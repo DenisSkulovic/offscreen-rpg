@@ -37,7 +37,7 @@ export class StoryIllustrationController {
       throw new RefusalError('unavailable');
     }
     const image = served(
-      await this.storyPlay.readIllustration(
+      await this.storyPlay.illustrations.readImage(
         { userId: request.user.id },
         { storyId, passage: number },
       ),

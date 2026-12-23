@@ -11,15 +11,14 @@ function setup(create) {
         return create?.() ?? Promise.resolve();
       },
     },
-    workflow: {},
   };
   const workload = storyPlayWorkload({
     client,
     taskQueue: 'story-play',
-    config: { db: {} },
     services: {
       writePassage: { write: () => Promise.reject(new Error('not used')) },
-      attemptEnds: {},
+      recovery: { recover: () => Promise.reject(new Error('not used')) },
+      imageJobs: undefined,
     },
   });
   return { workload, created };
@@ -31,30 +30,19 @@ test('WRK-60: the attempt and recovery Activities and the Workflows file are reg
   // The attempt's own Activity publishes; its retry and recovery repeat it (SP-82).
   assert.equal(workload.activities.attemptPublish, undefined);
   assert.equal(typeof workload.activities.recoveryPass, 'function');
-  assert.match(workload.workflowsPath, /workflows\.js$/);
+  assert.match(workload.workflowsPath, /story-play\.workflow\.js$/);
 });
 
 test('WRK-62: illustration Activities are registered only where illustrations are offered', () => {
   const without = setup().workload;
   assert.equal(without.activities.imageJobAuthorize, undefined);
-  const config = {
-    db: {},
-    usage: {},
-    clock: () => new Date(),
-    notify: () => undefined,
-    illustrations: {
-      generators: {},
-      storage: { get: async () => new Uint8Array() },
-      startIllustration: async () => undefined,
-    },
-  };
   const workload = storyPlayWorkload({
-    client: { schedule: {}, workflow: {} },
+    client: { schedule: {} },
     taskQueue: 'q',
-    config,
     services: {
       writePassage: { write: () => Promise.reject(new Error('unused')) },
-      attemptEnds: {},
+      recovery: { recover: () => Promise.reject(new Error('unused')) },
+      imageJobs: { submission: {}, completion: {} },
     },
   });
   assert.equal(typeof workload.activities.imageJobAuthorize, 'function');

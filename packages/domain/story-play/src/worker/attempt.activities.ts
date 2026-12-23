@@ -2,7 +2,7 @@ import { Context } from '@temporalio/activity';
 import type {
   AttemptEnd,
   WritePassageService,
-} from '../writing-a-passage/write-passage.service.js';
+} from '../writing/write-passage.service.js';
 
 const HEARTBEAT_MS = 5_000;
 

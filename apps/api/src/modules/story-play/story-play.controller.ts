@@ -59,20 +59,19 @@ export class StoryPlayController {
   ): Promise<unknown> {
     const play = this.play();
     const actor = { userId: request.user.id };
-    served(await traceOperation('story.start', () => play.start(actor, body)));
+    served(
+      await traceOperation('story.start', () =>
+        play.commands.start(actor, body),
+      ),
+    );
     // Admitted and replayed alike answer with the start's state (SP-18).
-    return play.readStart(actor, clientKeyOf(body));
+    return play.reading.readStart(actor, clientKeyOf(body));
   }
 
   /** The maximum a start would draw, before the first click (SP-200). */
   @Get('start-offer')
-  async startOffer(
-    @Req() request: AuthenticatedRequest,
-    @Query('mode') mode: unknown,
-  ): Promise<unknown> {
-    return served(
-      await this.play().readStartOffer({ userId: request.user.id }, mode),
-    );
+  startOffer(@Query('mode') mode: unknown): unknown {
+    return served(this.play().reading.readStartOffer(mode));
   }
 
   @Get('starts/:clientKey')
@@ -80,7 +79,10 @@ export class StoryPlayController {
     @Req() request: AuthenticatedRequest,
     @Param('clientKey') clientKey: string,
   ): Promise<unknown> {
-    return this.play().readStart({ userId: request.user.id }, clientKey);
+    return this.play().reading.readStart(
+      { userId: request.user.id },
+      clientKey,
+    );
   }
 
   @Post(':storyId/passages/:number/choice')
@@ -97,7 +99,7 @@ export class StoryPlayController {
     const input = typeof body === 'object' && body !== null ? body : {};
     return served(
       await traceOperation('story.choose', () =>
-        play.choose(
+        play.commands.choose(
           { userId: request.user.id },
           { ...input, storyId, passage },
         ),
@@ -119,7 +121,7 @@ export class StoryPlayController {
     const input = typeof body === 'object' && body !== null ? body : {};
     return served(
       await traceOperation('story.retry', () =>
-        play.retry(
+        play.commands.retry(
           { userId: request.user.id },
           { ...input, storyId, attemptId },
         ),
@@ -139,7 +141,7 @@ export class StoryPlayController {
   ): Promise<unknown> {
     const input = typeof body === 'object' && body !== null ? body : {};
     return served(
-      await this.play().requestIllustration(
+      await this.play().illustrations.request(
         { userId: request.user.id },
         { ...input, storyId, passage },
       ),
@@ -152,7 +154,10 @@ export class StoryPlayController {
     @Query({ schema: cursorQuery, pipes: [VALIDATE] }) query: CursorQuery,
   ): Promise<unknown> {
     return served(
-      await this.play().listStories({ userId: request.user.id }, query.cursor),
+      await this.play().reading.listStories(
+        { userId: request.user.id },
+        query.cursor,
+      ),
     );
   }
 
@@ -162,7 +167,7 @@ export class StoryPlayController {
     @Param('storyId', { schema: uuidParam, pipes: [VALIDATE] }) storyId: string,
   ): Promise<unknown> {
     return served(
-      await this.play().readStory({ userId: request.user.id }, storyId),
+      await this.play().reading.readStory({ userId: request.user.id }, storyId),
     );
   }
 
@@ -173,7 +178,7 @@ export class StoryPlayController {
     @Query({ schema: cursorQuery, pipes: [VALIDATE] }) query: CursorQuery,
   ): Promise<unknown> {
     return served(
-      await this.play().listPassages(
+      await this.play().reading.listPassages(
         { userId: request.user.id },
         storyId,
         query.before,
@@ -188,7 +193,7 @@ export class StoryPlayController {
     @Param('number', { schema: numberParam, pipes: [VALIDATE] }) number: number,
   ): Promise<unknown> {
     return served(
-      await this.play().readPassage(
+      await this.play().reading.readPassage(
         { userId: request.user.id },
         storyId,
         number,

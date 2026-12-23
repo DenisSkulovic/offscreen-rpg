@@ -10,15 +10,12 @@ import {
   type ObjectStorage,
 } from '@offscreen/object-storage';
 import type { Logger } from '@offscreen/observability';
-import { composeStoryPlayConfig, createStoryPlay } from '@offscreen/story-play';
-import { offscreenDeploymentSchema } from '@offscreen/story-play/schemas';
 import {
-  createChangeHub,
-  createInspection,
-  createPreviewHub,
-  receivePreviews,
-  type PreviewHub,
-} from '@offscreen/story-play/inspection';
+  composeStoryPlayConfig,
+  createStoryPlay,
+  type StoryPlay,
+} from '@offscreen/story-play';
+import { offscreenDeploymentSchema } from '@offscreen/story-play/schemas';
 import {
   startAttemptWith,
   startIllustrationWith,
@@ -77,13 +74,11 @@ export async function createStoryRuntime(
     .optional()
     .parse(env.OFFSCREEN_DEPLOYMENT);
   const start = startAttemptWith(client, taskQueue);
-  const changes = createChangeHub();
-  const previews = createPreviewHub();
   const storyPlayConfig = composeStoryPlayConfig({
     db,
     deployment: deployment === 'development-poc' ? 'development' : 'release',
     routes: config.writerRoutes,
-    changes,
+    inspectors: inspectionConfig.DEV_INSPECTORS ?? [],
     illustrations: illustrationsOf(objects, client, taskQueue, logger),
     // A failed start is left to recovery (API-33); only this fixed text is logged.
     startAttempt: (attemptId) =>
@@ -93,14 +88,7 @@ export async function createStoryRuntime(
     notify: hintOf(redis),
   });
   const storyPlay = createStoryPlay(storyPlayConfig);
-  const inspection = createInspection({
-    db,
-    usage: storyPlayConfig.usage,
-    deployment: deployment === 'development-poc' ? 'development' : 'release',
-    allowlist: inspectionConfig.DEV_INSPECTORS ?? [],
-    previews,
-    changes,
-  });
+  const { inspection } = storyPlay;
   // Worker notices reach this process's readers; without them readers recover by the recheck.
   const stopNotices = connected
     .then(() => storyPlay.receiveNotices(subscriber))
@@ -110,7 +98,7 @@ export async function createStoryRuntime(
     });
   // The Worker's previews, on the dedicated user: only with inspection and its own setting.
   const stopPreviews = inspection
-    ? openPreviews(env, logger, previews.receive)
+    ? openPreviews(env, logger, inspection)
     : Promise.resolve(undefined);
   let closed: Promise<void> | undefined;
   return {
@@ -172,7 +160,7 @@ function openHintSubscribers(redis: RedisClient, logger: Logger) {
 async function openPreviews(
   env: Record<string, string | undefined>,
   logger: Logger,
-  receive: PreviewHub['receive'],
+  inspection: NonNullable<StoryPlay['inspection']>,
 ): Promise<(() => Promise<void>) | undefined> {
   const url = readPreviewSubscriberUrl(env);
   if (url === undefined) {
@@ -185,7 +173,7 @@ async function openPreviews(
   try {
     const subscriber = createSubscriber(client, report);
     await subscriber.connect();
-    const stop = await receivePreviews(subscriber, receive);
+    const stop = await inspection.receivePreviews(subscriber);
     return async () => {
       await stop();
       subscriber.close();

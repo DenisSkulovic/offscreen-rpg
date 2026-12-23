@@ -53,7 +53,11 @@ export class StoryEventsController {
     };
     signal.addEventListener('abort', end, { once: true });
     const notices = served(
-      await play.subscribe({ userId: request.user.id }, storyId, abort.signal),
+      await play.progress.subscribe(
+        { userId: request.user.id },
+        storyId,
+        abort.signal,
+      ),
     );
     return messages(notices, ({ storyId: id }) => ({ storyId: id }), {
       response,

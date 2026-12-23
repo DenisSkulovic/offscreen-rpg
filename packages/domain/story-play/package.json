@@ -12,8 +12,8 @@
       "default": "./dist/src/db/tables/index.js"
     },
     "./inspection": {
-      "types": "./dist/src/inspection/index.d.ts",
-      "default": "./dist/src/inspection/index.js"
+      "types": "./dist/src/public/inspection.index.d.ts",
+      "default": "./dist/src/public/inspection.index.js"
     },
     "./schemas": {
       "types": "./dist/src/schemas/index.d.ts",
@@ -24,8 +24,8 @@
       "default": "./dist/src/worker/index.js"
     },
     "./workflows": {
-      "types": "./dist/src/worker/workflows.d.ts",
-      "default": "./dist/src/worker/workflows.js"
+      "types": "./dist/src/worker/story-play.workflow.d.ts",
+      "default": "./dist/src/worker/story-play.workflow.js"
     }
   },
   "scripts": {

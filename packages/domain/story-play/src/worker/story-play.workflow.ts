@@ -8,8 +8,8 @@ import {
   sleep,
 } from '@temporalio/workflow';
 import type { AttemptActivities } from './attempt.activities.js';
-import type { IllustrationActivities } from '../illustrations/activities.js';
-import type { RecoveryActivities } from './recovery.js';
+import type { IllustrationActivities } from './illustration.activities.js';
+import type { RecoveryActivities } from './recovery.activities.js';
 
 /** The ceiling of one paid activity; the turn stops itself at its own deadline well before. */
 const RUN_TIMEOUT = '30 minutes';

@@ -1,236 +1,339 @@
-import { createStoryServices } from '@offscreen/stories';
-import { createStorytellerServices } from '@offscreen/storyteller';
+import { createDocumentCollectionServices } from '@offscreen/document-collections';
 import {
+  createImageJobServices,
+  type ImageJobServices,
   createModelExecutionServices,
+  createStoredImageServices,
+  DISPOSAL_BUDGET_MS,
+  RECONCILIATION_BUDGET_MS,
   type ModelExecutionServices,
 } from '@offscreen/model-execution';
-import { AttemptAdmissionService } from './admitting-an-attempt/attempt-admission.service.js';
-import { AttemptLaunchService } from './admitting-an-attempt/attempt-launch.service.js';
-import { AttemptRepository } from './admitting-an-attempt/attempt.repository.js';
-import { ChoiceRepository } from './choosing-an-option/choice.repository.js';
-import { ChooseOptionService } from './choosing-an-option/choose-option.service.js';
-import { ContinuationStepService } from './choosing-an-option/continuation-step.service.js';
-import { NextAttemptService } from './retrying-a-step/next-attempt.service.js';
-import { RetriedAttemptRepository } from './retrying-a-step/retried-attempt.repository.js';
-import { RetryStepService } from './retrying-a-step/retry-step.service.js';
+import { createStoryServices } from '@offscreen/stories';
+import { createStorytellerServices } from '@offscreen/storyteller';
+import { createTextStore } from '@offscreen/text-versioning/store';
+import { createTurnService } from '@offscreen/agents/turn';
+import { AttemptRepository } from './attempts/attempt.repository.js';
+import { AttemptService } from './attempts/attempt.service.js';
+import { StoryErasureService } from './erasure/story-erasure.service.js';
+import { IllustrationAnswerService } from './illustrations/illustration-answer.service.js';
+import { IllustrationRepository } from './illustrations/illustration.repository.js';
+import { IllustrationService } from './illustrations/illustration.service.js';
+import { LibraryRepository } from './library/library.repository.js';
+import { LibraryService } from './library/library.service.js';
+import { StoryReadingRepository } from './reading/story-reading.repository.js';
+import { StoryReadingService } from './reading/story-reading.service.js';
 import { SpendingService } from './spending/spending.service.js';
-import { StartStoryService } from './starting-a-story/start-story.service.js';
-import { OpeningStepRepository } from './starting-a-story/opening-step.repository.js';
-import { OpeningStepService } from './starting-a-story/opening-step.service.js';
-import { StoryCreationService } from './starting-a-story/story-creation.service.js';
-import { StorySettingRepository } from './story-setting/story-setting.repository.js';
+import { StepAdmissionRepository } from './steps/admission/step-admission.repository.js';
+import { StepAdmissionService } from './steps/admission/step-admission.service.js';
+import { StoryCommandService } from './steps/story-command.service.js';
 import type { StoryPlayConfig } from './story-play-config.types.js';
-import { orientationOf } from './compose.js';
-import type { PreviewSink } from './inspection/index.js';
-import { ChangeNoticeService } from './progress/change-notice.service.js';
-import { PassageRepository } from './publishing-a-passage/passage.repository.js';
-import { ProposalDeliveryService } from './publishing-a-passage/proposal-delivery.service.js';
-import { SealedAttemptService } from './publishing-a-passage/sealed-attempt.service.js';
-import { PublishPassageService } from './publishing-a-passage/publish-passage.service.js';
-import { AttemptOperationService } from './spending/attempt-operation.service.js';
-import { StoryAccessService } from './story-access/story-access.service.js';
-import { StoryAccessService as NewStoryAccessService } from './story/story-access.service.js';
-import { AttemptPermissionService } from './writing-a-passage/attempt-permission.service.js';
-import { AttemptReportService } from './writing-a-passage/attempt-report.service.js';
-import { AttemptRunRepository } from './writing-a-passage/attempt-run.repository.js';
-import { BeginAttemptService } from './writing-a-passage/begin-attempt.service.js';
-import { FailAttemptService } from './writing-a-passage/fail-attempt.service.js';
-import { ModelAnswerService } from './writing-a-passage/model-answer.service.js';
-import { ModelStepService } from './writing-a-passage/model-step.service.js';
-import { StorytellerTurnService } from './writing-a-passage/storyteller-turn.service.js';
-import { TurnPreparationService } from './writing-a-passage/turn-preparation.service.js';
-import { WritePassageService } from './writing-a-passage/write-passage.service.js';
-import type { WriterModels } from './writing-a-passage/writer-model.rules.js';
+import { StoryAccessService } from './story/story-access.service.js';
+import { StoryHostClient } from './story/story-host.client.js';
+import type { StoryListener } from './story/story-host.types.js';
+import { InspectionRepository } from './watching/inspection/inspection.repository.js';
+import { InspectionService } from './watching/inspection/inspection.service.js';
+import type { NoticeSource } from './watching/progress/notice.rules.js';
+import { ProgressService } from './watching/progress/progress.service.js';
+import { BriefingRepository } from './writing/briefing/briefing.repository.js';
+import { BriefingService } from './writing/briefing/briefing.service.js';
+import { LibraryHistoryTool } from './library/library-history.tool.js';
+import { LibraryListTool } from './library/library-list.tool.js';
+import { LibraryReadTool } from './library/library-read.tool.js';
+import { LibrarySearchTool } from './library/library-search.tool.js';
+import { PassageReadTool } from './writing/publication/passage-read.tool.js';
+import { SubmitTool } from './writing/publication/submit.tool.js';
+import { ToolCallRepository } from './writing/turn/tool-calls/tool-call.repository.js';
+import { ToolCallService } from './writing/turn/tool-calls/tool-call.service.js';
+import { FileTool } from './writing/turn/workspace/file.tool.js';
+import { WorkspaceRepository } from './writing/turn/workspace/workspace.repository.js';
+import { WorkspaceService } from './writing/turn/workspace/workspace.service.js';
+import { PublicationRepository } from './writing/publication/publication.repository.js';
+import { PublicationService } from './writing/publication/publication.service.js';
+import { RecoveryService } from './writing/recovery/recovery.service.js';
+import type { UpkeepTask } from './writing/recovery/recovery.types.js';
+import { ModelStepService } from './writing/turn/model-step/model-step.service.js';
+import type { WriterModels } from './writing/turn/model-step/writer-model.types.js';
+import { StorytellerTurnService } from './writing/turn/storyteller-turn.service.js';
+import { WritePassageService } from './writing/write-passage.service.js';
 
-const stories = createStoryServices();
-
-export interface StoryPlayServices {
-  readonly startStory: StartStoryService;
-  readonly chooseOption: ChooseOptionService;
-  readonly retryStep: RetryStepService;
-  /** For requesting an illustration, until that is a service. */
-  readonly spending: SpendingService;
-  /** For erasing a story, until that is a service. */
-  readonly attemptEnds: AttemptEndServices;
+/** The parts both apps build on: other packages' services, who may act and what may be drawn. */
+function createParts(config: StoryPlayConfig) {
+  const { db, usage, clock, illustrations } = config;
+  const stories = createStoryServices();
+  const content = createDocumentCollectionServices();
+  const modelExecution = createModelExecutionServices({
+    db,
+    usage,
+    clock,
+    suppliers: config.suppliers,
+    generators: illustrations?.generators,
+    storage: illustrations?.storage,
+  });
+  const texts = createTextStore();
+  const access = new StoryAccessService(db, stories.stories, stories.members);
+  return {
+    stories,
+    profiles: createStorytellerServices().pins,
+    content,
+    modelExecution,
+    texts,
+    access,
+    spending: new SpendingService(db, usage, modelExecution, access),
+    library: new LibraryService(
+      content.reading,
+      content.search,
+      new LibraryRepository(),
+      access,
+    ),
+    illustrationRecords: new IllustrationRepository(db, clock, texts),
+  };
 }
 
-/** Creates the services that answer participants and connects them, once per process. */
-export function createStoryPlayServices(
+type Parts = ReturnType<typeof createParts>;
+
+/**
+ * The one boundary to the app, told of a change after this process's listeners, and what admits
+ * and ends attempts and asks for illustrations behind it.
+ */
+function createStoryParts(
   config: StoryPlayConfig,
-): StoryPlayServices {
-  const spending = new SpendingService(
-    config.db,
-    config.usage,
-    createModelExecutionServices({
-      db: config.db,
-      usage: config.usage,
-      clock: config.clock,
-      suppliers: config.suppliers,
-    }),
-    new NewStoryAccessService(config.db, stories.stories, stories.members),
+  parts: Parts,
+  listeners: readonly StoryListener[],
+) {
+  const { db, clock, illustrations: images } = config;
+  const { access, spending, stories } = parts;
+  const host = new StoryHostClient(
+    {
+      ...config,
+      ...(images && { startIllustration: images.startIllustration }),
+    },
+    listeners,
   );
-  const attempts = new AttemptAdmissionService(
+  const attempts = new AttemptService(
+    new AttemptRepository(db, clock),
     spending,
-    new AttemptRepository(),
+    access,
+    host,
+  );
+  const admission = new StepAdmissionService(
+    access,
+    new StepAdmissionRepository(clock),
+    stories.captures,
+    spending,
     {
       policy: config.policy,
       routes: config.routes,
       modes: config.modes,
       deployment: config.deployment,
     },
-    config.clock,
   );
-  const launcher = new AttemptLaunchService(
-    (attemptId) => config.startAttempt(attemptId),
-    new ChangeNoticeService((storyId) => config.notify(storyId)),
-  );
-  const access = new StoryAccessService(stories.stories, stories.members);
-  const settings = new StorySettingRepository();
-  const profiles = createStorytellerServices().pins;
-  return {
-    startStory: new StartStoryService(
-      spending,
-      new StoryCreationService(profiles, stories.creation),
-      new OpeningStepService(
-        access,
-        settings,
-        new OpeningStepRepository(),
-        attempts,
-      ),
-      launcher,
-    ),
-    chooseOption: new ChooseOptionService(
-      spending,
-      access,
-      new ContinuationStepService(
-        new ChoiceRepository(),
-        settings,
-        attempts,
-        stories.captures,
-      ),
-      launcher,
-    ),
-    retryStep: new RetryStepService(
-      spending,
-      access,
-      new NextAttemptService(
-        new RetriedAttemptRepository(),
-        settings,
-        attempts,
-      ),
-      launcher,
-    ),
+  const illustrations = new IllustrationService(
+    access,
+    parts.illustrationRecords,
     spending,
-    attemptEnds: createAttemptEndServices(config),
-  };
+    parts.modelExecution.imageJobs,
+    host,
+  );
+  return { host, attempts, admission, illustrations };
 }
 
-type AttemptEndConfig = Pick<
-  StoryPlayConfig,
-  'db' | 'clock' | 'usage' | 'notify' | 'attemptEnded' | 'suppliers'
->;
+/** What answers participants, and development inspection, over one set of parts. */
+export type StoryPlay = ReturnType<typeof createStoryPlay>;
 
-/** What ends an attempt, whether its own run does or recovery or erasure. */
-export interface AttemptEndServices {
-  readonly operations: AttemptOperationService;
-  readonly attempts: AttemptRunRepository;
-  readonly reports: AttemptReportService;
-  readonly publishPassage: PublishPassageService;
-  readonly failAttempt: FailAttemptService;
-  /** For recovery, until that is a service. */
-  readonly modelExecution: ModelExecutionServices;
-}
-
-export function createAttemptEndServices(
-  config: AttemptEndConfig,
-): AttemptEndServices {
-  const { db, usage, clock } = config;
-  const modelExecution = createModelExecutionServices({
-    db,
-    usage,
-    clock,
-    suppliers: config.suppliers,
-  });
-  const operations = new AttemptOperationService(
-    db,
-    usage,
-    modelExecution,
-    stories.stories,
-  );
-  const attempts = new AttemptRunRepository(db, clock);
-  const reports = new AttemptReportService(
-    attempts,
-    operations,
-    config.attemptEnded,
-  );
-  const publishPassage = new PublishPassageService(
-    operations,
-    new SealedAttemptService(
-      attempts,
-      new StoryAccessService(stories.stories, stories.members),
-      operations,
-      new ProposalDeliveryService(new PassageRepository(clock), attempts),
-    ),
-    new ChangeNoticeService((storyId) => config.notify(storyId)),
-    reports,
-  );
-  const failAttempt = new FailAttemptService(
-    operations,
-    attempts,
-    reports,
-    stories.stories,
+/** Creates the services that answer participants and connects them, once per process. */
+export function createStoryPlay(config: StoryPlayConfig) {
+  const parts = createParts(config);
+  const { access, spending, library, stories, profiles, texts } = parts;
+  const progress = new ProgressService(access);
+  const inspection =
+    config.deployment === 'development'
+      ? new InspectionService(
+          access,
+          new InspectionRepository(config.db, texts),
+          spending,
+          library,
+          config.inspectors ?? [],
+        )
+      : null;
+  const inspecting = inspection === null ? [] : [inspection];
+  const { host, attempts, admission, illustrations } = createStoryParts(
+    config,
+    parts,
+    [progress, ...inspecting],
   );
   return {
-    operations,
-    attempts,
-    reports,
-    publishPassage,
-    failAttempt,
-    modelExecution,
+    commands: new StoryCommandService(
+      spending,
+      stories.creation,
+      profiles,
+      admission,
+      host,
+    ),
+    reading: new StoryReadingService(
+      access,
+      new StoryReadingRepository(texts),
+      illustrations,
+      admission,
+      stories.receipts,
+      profiles,
+    ),
+    library,
+    illustrations,
+    progress,
+    /** Trusted operation, called by the story's erasure (SP-130, SP-131). */
+    erasure: new StoryErasureService(access, attempts, host, [
+      texts,
+      illustrations,
+    ]),
+    /** Null unless the deployment is development (SP-140). */
+    inspection,
+    /** The API calls it once, for the notices other processes publish (SP-180). */
+    receiveNotices: (source: NoticeSource) =>
+      progress.receiveNotices(source, inspecting),
   };
 }
 
-export interface StoryPlayWorkerServices {
-  readonly writePassage: WritePassageService;
-  /** For recovery, until that is a service. */
-  readonly attemptEnds: AttemptEndServices;
-}
+export type StoryPlayWorkerServices = ReturnType<
+  typeof createStoryPlayWorkerServices
+>;
 
 /** Creates the services of the Worker and connects them: only it has models to write passages with. */
 export function createStoryPlayWorkerServices(
   config: StoryPlayConfig,
   models: WriterModels,
-  preview?: PreviewSink,
-): StoryPlayWorkerServices {
-  const { db, clock, policy } = config;
-  const attemptEnds = createAttemptEndServices(config);
-  const { operations, attempts, publishPassage, failAttempt } = attemptEnds;
-  const permission = new AttemptPermissionService(
-    db,
+) {
+  const { db, clock } = config;
+  const parts = createParts(config);
+  const { host, attempts, illustrations } = createStoryParts(config, parts, []);
+  const publication = new PublicationService(
     attempts,
-    new StoryAccessService(stories.stories, stories.members),
+    new PublicationRepository(db, clock, parts.texts),
+    parts.library,
+    parts.content.managed,
+    parts.stories.captures,
+    parts.access,
   );
-  const storyteller = new StorytellerTurnService(
-    new TurnPreparationService(
+  /** The image job's steps; absent where illustrations are not offered. */
+  const imageJobs: ImageJobServices | undefined =
+    config.illustrations &&
+    createImageJobServices({
       db,
-      policy,
-      orientationOf(config),
-      createStorytellerServices().pins,
-    ),
-    permission,
-    new ModelStepService(
-      operations,
+      usage: config.usage,
+      clock,
+      generators: config.illustrations.generators,
+      storage: config.illustrations.storage,
+      consumer: new IllustrationAnswerService(
+        parts.access,
+        parts.illustrationRecords,
+        host,
+      ),
+    });
+  return {
+    writePassage: createWritePassage(config, parts, {
+      attempts,
+      publication,
+      host,
       models,
-      permission,
-      new ModelAnswerService(db, preview),
+    }),
+    recovery: new RecoveryService(
+      attempts,
+      publication,
+      host,
+      createUpkeep(config, parts.modelExecution, illustrations),
+      config.policy,
+      clock,
     ),
-    clock,
+    imageJobs,
+  };
+}
+
+interface WritingParts {
+  readonly attempts: AttemptService;
+  readonly publication: PublicationService;
+  readonly host: StoryHostClient;
+  readonly models: WriterModels;
+}
+
+/** One attempt from begin to end: the briefing, the turn with its tools, the publication. */
+function createWritePassage(
+  config: StoryPlayConfig,
+  parts: Parts,
+  { attempts, publication, host, models }: WritingParts,
+) {
+  const { db, clock } = config;
+  const { access, profiles, library, texts } = parts;
+  const toolCalls = createToolCalls(parts, db, { attempts, publication });
+  return new WritePassageService(
+    attempts,
+    new BriefingService(
+      new BriefingRepository(db, texts),
+      parts.stories.captures,
+      profiles,
+      library,
+      access,
+      config.policy,
+    ),
+    new StorytellerTurnService(
+      attempts,
+      toolCalls,
+      new ModelStepService(attempts, parts.spending, models, host),
+      (ports) => createTurnService({ ...ports, now: () => clock().getTime() }),
+    ),
+    publication,
   );
-  const writePassage = new WritePassageService(
-    new BeginAttemptService(db, operations, attempts, models),
-    storyteller,
-    publishPassage,
-    failAttempt,
+}
+
+/** The Storyteller's tools, in the order it is told of them. */
+function createToolCalls(
+  { access, library, profiles, texts }: Parts,
+  db: StoryPlayConfig['db'],
+  { attempts, publication }: Pick<WritingParts, 'attempts' | 'publication'>,
+) {
+  const workspace = new WorkspaceService(
+    new WorkspaceRepository(db, texts),
+    access,
   );
-  return { writePassage, attemptEnds };
+  return new ToolCallService(
+    [
+      new LibraryListTool(library),
+      new LibrarySearchTool(library),
+      new LibraryReadTool(library),
+      new LibraryHistoryTool(library),
+      new PassageReadTool(publication),
+      new FileTool(workspace, profiles, db),
+      new SubmitTool(publication, attempts, workspace),
+    ],
+    new ToolCallRepository(db, texts),
+    access,
+  );
+}
+
+/** SP-221: the other left work of a recovery pass, in the order it is started. */
+function createUpkeep(
+  config: StoryPlayConfig,
+  { reconciliation }: ModelExecutionServices,
+  illustration: IllustrationService,
+): UpkeepTask[] {
+  const { db, illustrations } = config;
+  const correctCosts: UpkeepTask = ({ rows }, signal) =>
+    reconciliation.reconcileCosts(
+      { rows, budgetMs: RECONCILIATION_BUDGET_MS },
+      signal,
+    );
+  if (illustrations === undefined) {
+    return [correctCosts];
+  }
+  const { images } = createStoredImageServices({
+    db,
+    generators: illustrations.generators,
+    storage: illustrations.storage,
+  });
+  return [
+    (limits, signal) => illustration.recover(limits, signal),
+    // SP-218: disposed jobs' stored images and provider jobs are deleted.
+    async ({ rows }, signal) => {
+      await images.drain({ rows, budgetMs: DISPOSAL_BUDGET_MS }, signal);
+    },
+    correctCosts,
+  ];
 }

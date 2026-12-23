@@ -57,7 +57,7 @@ export class StoryLibraryController {
     @Query({ schema: cursorQuery, pipes: [VALIDATE] }) query: CursorQuery,
   ): Promise<unknown> {
     return served(
-      await this.play().readLibrary(
+      await this.play().library.listForParticipant(
         { userId: request.user.id },
         {
           storyId,
@@ -75,7 +75,7 @@ export class StoryLibraryController {
     @Query({ schema: libraryQuery, pipes: [VALIDATE] }) query: LibraryQuery,
   ): Promise<unknown> {
     return served(
-      await this.play().readLibraryDocument(
+      await this.play().library.readForParticipant(
         { userId: request.user.id },
         {
           ...at,
@@ -91,7 +91,7 @@ export class StoryLibraryController {
     @Param(LOCATOR) at: DocumentAt,
   ): Promise<unknown> {
     return served(
-      await this.play().readLibraryHistory({ userId: request.user.id }, at),
+      await this.play().library.readHistory({ userId: request.user.id }, at),
     );
   }
 }

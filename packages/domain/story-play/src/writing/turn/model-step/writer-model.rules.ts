@@ -1,4 +1,4 @@
-import { quoteMicrousd } from '@offscreen/models/execution';
+import { openRouterRouting, quoteMicrousd } from '@offscreen/models/execution';
 import {
   usageRouteOf,
   type WriterRoute,
@@ -57,4 +57,15 @@ function quoteStep(route: WriterRoute): WriterModel['quote'] {
     }),
     maxOutputTokens: route.maxOutputTokensPerStep,
   });
+}
+
+/** The provider routing a route's requests carry: only its provider; a live route caps its prices (MOD-40). */
+export function providerRouting(
+  found: WriterRoute,
+  mode: Mode,
+): Readonly<Record<string, unknown>> {
+  return openRouterRouting(
+    found.providerId,
+    mode === 'live' ? found.unitPrices : undefined,
+  );
 }

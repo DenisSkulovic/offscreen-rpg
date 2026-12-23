@@ -3,28 +3,26 @@ import { join } from 'node:path';
 
 export { createAttemptActivities } from './attempt.activities.js';
 export type { AttemptActivities } from './attempt.activities.js';
+export { createRecoveryActivities } from './recovery.activities.js';
+export type { RecoveryActivities } from './recovery.activities.js';
+export { createIllustrationActivities } from './illustration.activities.js';
+export type { IllustrationActivities } from './illustration.activities.js';
 export {
-  createRecoveryActivities,
   ensureRecoverySchedule,
-  STORY_RECOVERY_SCHEDULE_ID,
-} from './recovery.js';
-export type { RecoveryActivities, RecoveryActivityDeps } from './recovery.js';
-export { lookupExecutionWith } from './lookup.js';
-export {
-  createIllustrationActivities,
-  type IllustrationActivities,
-} from '../illustrations/activities.js';
-export type { IllustrationActivityDeps } from '../illustrations/activities.js';
-export {
+  lookupExecutionWith,
   startAttemptWith,
   startIllustrationWith,
+  STORY_RECOVERY_SCHEDULE_ID,
   storyAttemptWorkflowId,
-} from './start.js';
+} from './story-workflow.client.js';
 
 /** The file the Worker bundles for the Workflow sandbox. */
-export const attemptWorkflowsPath = join(__dirname, 'workflows.js');
+export const attemptWorkflowsPath = join(__dirname, 'story-play.workflow.js');
 
-export { providerRouting, STEP_DEADLINE_MS } from '../compose.js';
+export { STEP_DEADLINE_MS } from '../story-play-config.module.js';
 export { createStoryPlayWorkerServices } from '../story-play.module.js';
 export type { StoryPlayWorkerServices } from '../story-play.module.js';
-export { toWriterModels } from '../writing-a-passage/writer-model.rules.js';
+export {
+  providerRouting,
+  toWriterModels,
+} from '../writing/turn/model-step/writer-model.rules.js';

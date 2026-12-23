@@ -4,21 +4,26 @@ import { gzipSync } from 'node:zlib';
 import { ID, withApp } from './fixtures/library-app.mjs';
 
 const calls = [];
-const storyPlay = {
+const commands = {
   start: async (_actor, body) => {
     calls.push(['start', body.clientKey]);
     return { storyId: ID, stepId: null, replayed: false };
   },
-  readStart: async (_actor, clientKey) => {
-    calls.push(['readStart', clientKey]);
-    return { state: 'being_started', storyId: ID };
+};
+const storyPlay = {
+  commands,
+  reading: {
+    readStart: async (_actor, clientKey) => {
+      calls.push(['readStart', clientKey]);
+      return { state: 'being_started', storyId: ID };
+    },
+    readStartOffer: (mode) =>
+      mode === 'live'
+        ? { maximum: '500' }
+        : mode === 'scripted'
+          ? { refused: 'mode_unavailable' }
+          : { refused: 'invalid_input' },
   },
-  readStartOffer: async (_actor, mode) =>
-    mode === 'live'
-      ? { maximum: '500' }
-      : mode === 'scripted'
-        ? { refused: 'mode_unavailable' }
-        : { refused: 'invalid_input' },
 };
 
 test('SP-200 the start offer is served and refused by status', async () => {
@@ -62,14 +67,16 @@ test('API-32 a start answers the start state under its client key', async () => 
 test('API-78 API-79 an illustration is requested with its maximum and read as bytes', async () => {
   const seen = [];
   const illustrating = {
-    requestIllustration: async (_actor, input) => {
-      seen.push(input);
-      return { illustrationId: ID, replayed: false };
+    illustrations: {
+      request: async (_actor, input) => {
+        seen.push(input);
+        return { illustrationId: ID, replayed: false };
+      },
+      readImage: async (_actor, at) =>
+        at.passage === 2
+          ? { refused: 'not_found' }
+          : { bytes: new Uint8Array([1, 2, 3]), contentType: 'image/png' },
     },
-    readIllustration: async (_actor, at) =>
-      at.passage === 2
-        ? { refused: 'not_found' }
-        : { bytes: new Uint8Array([1, 2, 3]), contentType: 'image/png' },
   };
   await withApp(
     { story: { storyPlay: illustrating } },
@@ -140,9 +147,11 @@ test('API-12 the story start takes the longest prompts whole, and refuses a body
   const received = [];
   const taking = {
     ...storyPlay,
-    start: async (_actor, body) => {
-      received.push(body);
-      return { storyId: ID, stepId: null, replayed: false };
+    commands: {
+      start: async (_actor, body) => {
+        received.push(body);
+        return { storyId: ID, stepId: null, replayed: false };
+      },
     },
   };
   await withApp({ story: { storyPlay: taking } }, async (_get, _owner, raw) => {
@@ -193,9 +202,11 @@ test('API-12 a JSON route refuses a body that is not application/json or is cont
   let started = 0;
   const counting = {
     ...storyPlay,
-    start: async () => {
-      started += 1;
-      return { storyId: ID, stepId: null, replayed: false };
+    commands: {
+      start: async () => {
+        started += 1;
+        return { storyId: ID, stepId: null, replayed: false };
+      },
     },
   };
   await withApp({ story: { storyPlay: counting } }, async (_get, _o, raw) => {

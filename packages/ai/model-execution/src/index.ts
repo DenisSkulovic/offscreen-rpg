@@ -4,6 +4,7 @@ export {
   createStoredImageServices,
   type ModelExecutionServices,
   type StoredImageServices,
+  type ImageJobServices,
 } from './model-execution.module.js';
 export type { ModelCallService } from './funded-call/model-call.service.js';
 export type { StepSource } from './funded-call/step.types.js';

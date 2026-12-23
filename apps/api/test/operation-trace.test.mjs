@@ -88,11 +88,13 @@ async function withApp(storyPlay, run) {
     ),
     story: {
       storyPlay: {
-        start: async () => admitted,
-        readStart: async () => ({ state: 'not_found' }),
-        choose: async () => admitted,
-        retry: async () => admitted,
-        ...storyPlay,
+        commands: {
+          start: async () => admitted,
+          choose: async () => admitted,
+          retry: async () => admitted,
+          ...storyPlay,
+        },
+        reading: { readStart: async () => ({ state: 'not_found' }) },
       },
     },
   });

@@ -18,9 +18,10 @@ import {
   type StoryPlayConfig,
 } from '@offscreen/story-play';
 import { checkTransportSuppliers } from '@offscreen/story-play/schemas';
-import { publishPreviewsTo } from '@offscreen/story-play/inspection';
+import { PreviewPublisherClient } from '@offscreen/story-play/inspection';
 import {
   createStoryPlayWorkerServices,
+  lookupExecutionWith,
   toWriterModels,
   providerRouting,
   startAttemptWith,
@@ -241,6 +242,7 @@ export async function createStoryPlayRole(
     'runtime',
   );
   const { cache, previews } = openRedis(config, log);
+  const publisher = previews && new PreviewPublisherClient(previews);
   const storyPlay = composeStoryPlayConfig({
     db: database.db,
     deployment:
@@ -249,6 +251,11 @@ export async function createStoryPlayRole(
         : 'release',
     routes: config.writerRoutes,
     startAttempt: startAttemptWith(client, config.TEMPORAL_TASK_QUEUE),
+    lookupExecution: lookupExecutionWith(client),
+    ...(publisher && {
+      preview: (attemptId: string, text: string) =>
+        publisher.publish(attemptId, text),
+    }),
     attemptEnded,
     illustrations: {
       storage: objects,
@@ -268,7 +275,6 @@ export async function createStoryPlayRole(
   const services = createStoryPlayWorkerServices(
     storyPlay,
     toWriterModels(config.writerRoutes, models.steps),
-    previews && publishPreviewsTo(previews),
   );
 
   return {
@@ -276,7 +282,6 @@ export async function createStoryPlayRole(
     ...storyPlayWorkload({
       client,
       taskQueue: config.TEMPORAL_TASK_QUEUE,
-      config: storyPlay,
       services,
     }),
     checkReady: () => database.checkConnection(),

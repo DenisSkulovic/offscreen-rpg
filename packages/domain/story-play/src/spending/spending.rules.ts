@@ -1,4 +1,4 @@
-import type { Refusal } from '../story-play.types.js';
+import type { Refusal } from '../story/story-play.types.js';
 
 /** Usage's reasons that a participant meets, in their words; any other reason is a defect (SP-36). */
 export function spendingRefusal(reason: string): Refusal | undefined {
