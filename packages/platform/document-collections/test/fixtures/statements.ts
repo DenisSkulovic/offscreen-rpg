@@ -71,7 +71,7 @@ export const membership = (
   userId: string,
   role: string | undefined,
 ): ExpectedStatement => ({
-  statement: 'from "collection_grant"',
+  statement: /^select .*from "collection_grant"/,
   values: [collectionId, userId],
   answer: role === undefined ? [] : [{ role }],
 });
