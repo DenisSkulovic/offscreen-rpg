@@ -87,9 +87,10 @@ export class AccessService {
       this.failures.report('session-check', error);
       return 'unavailable';
     }
-    if (session === 'unavailable') {
+    const refusal = toSessionRefusal(session);
+    if (refusal === 'unavailable') {
       this.failures.report('session-check', undefined);
     }
-    return toSessionRefusal(session);
+    return refusal;
   }
 }

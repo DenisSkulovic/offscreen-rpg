@@ -70,16 +70,14 @@ export const coversPermission = (
 export function toSessionRefusal(
   session: SessionCheck,
 ): AdminRefusalCode | undefined {
-  switch (session) {
-    case 'current':
-      return undefined;
-    case 'changed':
-      return 'web_owner_changed';
-    case 'unauthenticated':
-      return 'unauthenticated';
-    case 'unavailable':
-      return 'unavailable';
+  if (session === 'current') {
+    return undefined;
   }
+  if (session === 'changed') {
+    return 'web_owner_changed';
+  }
+  // Anything else a host may answer refuses.
+  return session === 'unauthenticated' ? 'unauthenticated' : 'unavailable';
 }
 
 export const toLapsedRefusal = ({ action }: Permission): AdminRefusalCode =>
