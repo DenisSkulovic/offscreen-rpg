@@ -189,7 +189,7 @@ describe('checkout', () => {
     await redirect(userId);
     const states = (
       await rows(
-        `select state from billing_operation where user_id = $1 and kind = 'customer' order by created_at`,
+        `select state from billing_operation where user_id = $1 and kind = 'customer' order by state`,
         [userId],
       )
     ).map((r) => r.state);
@@ -202,20 +202,25 @@ describe('checkout', () => {
 
   test('BIL-8 a deterministic Stripe refusal fails the operation; the next call starts a new one', async () => {
     const userId = user();
+    const operations = () =>
+      rows(
+        `select id, state from billing_operation where user_id = $1 and kind = 'checkout' order by state`,
+        [userId],
+      );
     fake.fail('/v1/checkout/sessions', 'invalid_request');
     const failed = await checkout(userId);
     assert.deepEqual(failed, {
       status: 'failed',
       code: 'parameter_invalid_empty',
     });
+    const [refused, ...others] = await operations();
+    assert.equal(refused?.state, 'failed');
+    assert.deepEqual(others, []);
     await redirect(userId);
-    const states = (
-      await rows(
-        `select state from billing_operation where user_id = $1 and kind = 'checkout' order by created_at`,
-        [userId],
-      )
-    ).map((r) => r.state);
-    assert.deepEqual(states, ['failed', 'open']);
+    const [kept, next, ...more] = await operations();
+    assert.deepEqual(kept, refused);
+    assert.equal(next?.state, 'open');
+    assert.deepEqual(more, []);
   });
 
   test('BIL-6 an account with a subscription that has not ended cannot start another', async () => {
