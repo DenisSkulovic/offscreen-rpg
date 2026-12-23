@@ -1,0 +1,29 @@
+import { canonicalJson } from '../canonical.js';
+import type { ProfileContent } from './profile.schema.js';
+
+/** Order of selected skills is not meaningful; the digest sorts it. */
+export function normalizeContent(content: ProfileContent): ProfileContent {
+  return {
+    ...content,
+    skillVersionIds: [...content.skillVersionIds].sort(),
+  };
+}
+
+/** Whether two normalized contents are exactly equal. */
+export const isSameContent = (a: ProfileContent, b: ProfileContent): boolean =>
+  canonicalJson(a) === canonicalJson(b);
+
+/**
+ * A captured skill set must exist and mount: stored versions with distinct
+ * names, the rule `skillSourceFor` enforces. `names` are the stored names of
+ * the `selected` unique ids.
+ */
+export function decideSkillSetRefusal(
+  selected: number,
+  names: readonly string[],
+): 'unknown-skill' | 'ambiguous-skill' | undefined {
+  if (names.length !== selected) {
+    return 'unknown-skill';
+  }
+  return new Set(names).size === names.length ? undefined : 'ambiguous-skill';
+}

@@ -1,7 +1,6 @@
 import type { Actor } from '@offscreen/document-collections';
 import {
-  defaultProfile,
-  requireSelectableProfileInTransaction,
+  createProfilePinServices,
   type ProfilePin,
 } from '@offscreen/storyteller';
 import type { Tx } from '@offscreen/db';
@@ -16,6 +15,8 @@ import {
   refUnavailable,
 } from './results.js';
 
+const storyteller = createProfilePinServices();
+
 /** `default` is the current default profile revision; a named pin is itself. */
 async function chosenPin(
   tx: Tx,
@@ -24,7 +25,7 @@ async function chosenPin(
   if (profile !== 'default') {
     return profile;
   }
-  const current = await defaultProfile(tx);
+  const current = await storyteller.defaultProfile.find(tx);
   return current.status === 'available' ? current.pin : undefined;
 }
 
@@ -45,7 +46,7 @@ export async function resolveChoices(
   if (named === undefined) {
     throw new StoryCreationRefused(PROFILE_NOT_AVAILABLE);
   }
-  const selection = await requireSelectableProfileInTransaction(
+  const selection = await storyteller.selection.requireSelectable(
     tx,
     actor.userId,
     named,

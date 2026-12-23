@@ -1,3 +1,21 @@
+import type {
+  storytellerProfile,
+  storytellerProfileReceipt,
+  storytellerProfileRevision,
+} from '../db/tables/index.js';
+
+export type ProfileRoot = typeof storytellerProfile.$inferSelect;
+export type RevisionRow = typeof storytellerProfileRevision.$inferSelect;
+export type ReceiptRow = typeof storytellerProfileReceipt.$inferSelect;
+
+export interface ReceiptKey {
+  actorId: string;
+  /** Locked scope of a mutation of an existing profile; null for create and clone. */
+  profileId: string | null;
+  action: string;
+  requestKey: string;
+}
+
 /** Business outcomes are values; only unexpected failures throw. */
 export type Refusal =
   | { status: 'not-available' }
@@ -19,24 +37,3 @@ interface Applied {
 }
 
 export type MutationResult = Applied | Refusal;
-
-/** Thrown inside a transaction to roll it back with a business outcome. */
-export class Rollback extends Error {
-  constructor(readonly outcome: Refusal) {
-    super(outcome.status);
-    this.name = 'Rollback';
-  }
-}
-
-export async function inTransaction<T extends { status: string }>(
-  run: () => Promise<T>,
-): Promise<T | Refusal> {
-  try {
-    return await run();
-  } catch (error) {
-    if (error instanceof Rollback) {
-      return error.outcome;
-    }
-    throw error;
-  }
-}

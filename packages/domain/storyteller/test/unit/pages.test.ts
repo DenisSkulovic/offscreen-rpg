@@ -1,11 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { scriptedDatabase, storedRow, storedRows } from '@offscreen/db/testing';
-import {
-  listProfileHistory,
-  listProfiles,
-  listSelectableProfiles,
-} from '../../src/index.js';
+import { createStorytellerServices } from '../../src/index.js';
 import {
   storytellerProfile,
   storytellerProfileMember,
@@ -14,7 +10,7 @@ import {
 import {
   decodeCatalogueCursor,
   decodeHistoryCursor,
-} from '../../src/profiles/pages.js';
+} from '../../src/browsing-profiles/cursor.rules.js';
 
 const b64 = (text: string) => Buffer.from(text).toString('base64url');
 const id = '00000000-0000-4000-8000-000000000001';
@@ -25,7 +21,8 @@ test('catalogue cursors and page sizes are refused before any query unless they 
   const valid = b64(JSON.stringify(position));
   assert.deepEqual(decodeCatalogueCursor(valid), position);
   const { db } = scriptedDatabase();
-  for (const list of [listProfiles, listSelectableProfiles]) {
+  const { catalogue } = createStorytellerServices(db);
+  for (const list of ['list', 'listSelectable'] as const) {
     for (const cursor of [
       '',
       '!!',
@@ -48,13 +45,13 @@ test('catalogue cursors and page sizes are refused before any query unless they 
       b64(`\uFEFF${JSON.stringify([at, id])}`),
     ]) {
       assert.deepEqual(
-        await list(db, 'alice', { cursor }),
+        await catalogue[list]('alice', { cursor }),
         { status: 'invalid-cursor' },
         cursor.slice(0, 40),
       );
     }
     for (const limit of [0, 51, 2.5, -1]) {
-      await assert.rejects(list(db, 'alice', { limit }), String(limit));
+      await assert.rejects(catalogue[list]('alice', { limit }), String(limit));
     }
   }
 });
@@ -80,13 +77,17 @@ test('history cursors are the canonical decimal of a revision, and others and pa
     b64('99999999999'),
   ]) {
     assert.deepEqual(
-      await listProfileHistory(db, 'alice', id, { cursor }),
+      await createStorytellerServices(db).reading.listHistory('alice', id, {
+        cursor,
+      }),
       { status: 'invalid-cursor' },
       cursor,
     );
   }
   for (const limit of [0, 51, 2.5]) {
-    await assert.rejects(listProfileHistory(db, 'alice', id, { limit }));
+    await assert.rejects(
+      createStorytellerServices(db).reading.listHistory('alice', id, { limit }),
+    );
   }
 });
 
@@ -119,11 +120,17 @@ test('the archived list asks only for custom profiles the caller owns, and conti
   ]);
   const cursor = b64(JSON.stringify([at, id]));
   assert.deepEqual(
-    await listProfiles(db, 'alice', { status: 'archived', limit: 1 }),
+    await createStorytellerServices(db).catalogue.list('alice', {
+      status: 'archived',
+      limit: 1,
+    }),
     { items: [item], nextCursor: cursor },
   );
   assert.deepEqual(
-    await listProfiles(db, 'alice', { status: 'archived', cursor }),
+    await createStorytellerServices(db).catalogue.list('alice', {
+      status: 'archived',
+      cursor,
+    }),
     { items: [item] },
   );
 });
@@ -183,28 +190,33 @@ test('history: a collaborator pages down from the newest revision; a public read
       values: [revision(1).id],
     },
   ]);
-  const page = await listProfileHistory(db, 'alice', id, {
-    limit: 1,
-    cursor: b64('3'),
-  });
+  const page = await createStorytellerServices(db).reading.listHistory(
+    'alice',
+    id,
+    {
+      limit: 1,
+      cursor: b64('3'),
+    },
+  );
   assert.ok(page.status === 'ok');
   assert.deepEqual(
     page.items.map((item) => [item.revision, item.skillVersionIds]),
     [[2, ['skill-a', 'skill-b']]],
   );
   assert.equal(page.nextCursor, b64('2'));
-  const whole = await listProfileHistory(db, 'alice', id);
+  const whole = await createStorytellerServices(db).reading.listHistory(
+    'alice',
+    id,
+  );
   assert.ok(whole.status === 'ok' && whole.nextCursor === undefined);
   assert.deepEqual(
     whole.items.map((item) => [item.revision, item.skillVersionIds]),
     [[1, []]],
   );
   assert.deepEqual(
-    await listProfileHistory(
+    await createStorytellerServices(
       scriptedDatabase(readable(undefined)).db,
-      'alice',
-      id,
-    ),
+    ).reading.listHistory('alice', id),
     { status: 'not-available' },
   );
 });
@@ -216,14 +228,20 @@ test('the active list offers built-in and public profiles beside those shared wi
       values: ['alice', false, 'builtin', true],
     },
   ]);
-  assert.deepEqual(await listProfiles(db, 'alice'), { items: [] });
+  assert.deepEqual(
+    await createStorytellerServices(db).catalogue.list('alice'),
+    { items: [] },
+  );
 });
 
 test('the history of a profile that does not exist is not-available', async () => {
   const { db } = scriptedDatabase([
     { statement: 'from "storyteller_profile" where', values: [id] },
   ]);
-  assert.deepEqual(await listProfileHistory(db, 'alice', id), {
-    status: 'not-available',
-  });
+  assert.deepEqual(
+    await createStorytellerServices(db).reading.listHistory('alice', id),
+    {
+      status: 'not-available',
+    },
+  );
 });

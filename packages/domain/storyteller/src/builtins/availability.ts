@@ -1,12 +1,14 @@
 import { and, eq } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
 import { storytellerProfile } from '../db/tables/index.js';
-import { lockRoot } from '../db/queries.js';
+import { ProfileRepository } from '../profiles/profile.repository.js';
 import { builtinRootId } from './digest.js';
 import {
   transactionFailure,
   type TransactionFailure,
 } from './transaction-outcome.js';
+
+const profiles = new ProfileRepository();
 
 export type SetBuiltinAvailabilityResult =
   /** `changed` is false when the root was already in the requested state. */
@@ -47,7 +49,7 @@ async function changeAvailability(
   archived: boolean,
 ): Promise<SetBuiltinAvailabilityResult> {
   const profileId = builtinRootId(key);
-  const root = await lockRoot(tx, profileId, 'update');
+  const root = await profiles.lock(tx, profileId, 'update');
   if (!root) {
     return { status: 'refused', code: 'not-found' };
   }

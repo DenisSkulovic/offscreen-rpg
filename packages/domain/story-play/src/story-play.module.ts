@@ -1,3 +1,4 @@
+import { createProfilePinServices } from '@offscreen/storyteller';
 import { AttemptAdmissionService } from './admitting-an-attempt/attempt-admission.service.js';
 import { AttemptLaunchService } from './admitting-an-attempt/attempt-launch.service.js';
 import { AttemptRepository } from './admitting-an-attempt/attempt.repository.js';
@@ -70,7 +71,7 @@ export function createStoryPlayServices(
   return {
     startStory: new StartStoryService(
       spending,
-      new StoryCreationService(),
+      new StoryCreationService(createProfilePinServices().capturedRevisions),
       new OpeningStepService(
         access,
         settings,

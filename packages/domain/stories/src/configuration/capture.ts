@@ -1,5 +1,5 @@
 import { and, asc, eq } from 'drizzle-orm';
-import { readProfileRevision } from '@offscreen/storyteller';
+import { createProfilePinServices } from '@offscreen/storyteller';
 import type { Tx } from '@offscreen/db';
 import { decodeDirection } from './write-configuration.js';
 import {
@@ -7,6 +7,8 @@ import {
   storyConfiguration,
   storyConfigurationReference,
 } from '../db/tables.js';
+
+const storyteller = createProfilePinServices();
 
 export interface ConfigurationCapture {
   readonly storyId: string;
@@ -72,7 +74,7 @@ export async function readCaptureForAdmission(
   if (!config) {
     throw new Error('story configuration missing');
   }
-  const profile = await readProfileRevision(tx, {
+  const profile = await storyteller.capturedRevisions.readRevision(tx, {
     profileId: config.profileId,
     revisionId: config.profileRevisionId,
   });

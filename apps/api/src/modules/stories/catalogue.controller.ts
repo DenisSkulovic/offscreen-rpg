@@ -5,7 +5,7 @@ import {
   catalogueProfilesSchema,
   catalogueTemplatesSchema,
 } from '@offscreen/story-play/schemas';
-import { defaultProfile, listSelectableProfiles } from '@offscreen/storyteller';
+import type { StorytellerServices } from '@offscreen/storyteller';
 import { z } from 'zod';
 import { DATABASE } from '../../database-token.js';
 import { RefusalError } from '../../http/refusal-codes.js';
@@ -14,6 +14,7 @@ import type { AuthenticatedRequest } from '../auth/auth.guard.js';
 import { OwnerTagGuard } from '../auth/owner-tag.guard.js';
 
 export const STARTER_RELEASE = Symbol('STARTER_RELEASE');
+export const STORYTELLER = Symbol('STORYTELLER');
 
 /** Only the selectable catalogue is a player route. */
 const profilesQuery = z.strictObject({
@@ -28,6 +29,7 @@ export class CatalogueController {
   constructor(
     @Inject(DATABASE) private readonly database: Database,
     @Inject(STARTER_RELEASE) private readonly release: StarterRelease | null,
+    @Inject(STORYTELLER) private readonly storyteller: StorytellerServices,
   ) {}
 
   @Get('storyteller/profiles')
@@ -36,15 +38,14 @@ export class CatalogueController {
     @Query({ schema: profilesQuery, pipes: [VALIDATE] })
     query: z.infer<typeof profilesQuery>,
   ) {
-    const page = await listSelectableProfiles(
-      this.database.db,
+    const page = await this.storyteller.catalogue.listSelectable(
       request.user.id,
       query.cursor === undefined ? {} : { cursor: query.cursor },
     );
     if ('status' in page) {
       throw new RefusalError('invalid_request');
     }
-    const found = await defaultProfile(this.database.db);
+    const found = await this.storyteller.defaultProfile.find(this.database.db);
     return catalogueProfilesSchema.parse({
       default: found.status === 'available' ? found.pin : null,
       ...page,

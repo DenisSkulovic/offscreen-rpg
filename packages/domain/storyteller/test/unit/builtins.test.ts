@@ -26,10 +26,10 @@ import { transactionFailure } from '../../src/builtins/transaction-outcome.js';
 import { canonicalDigest, canonicalJson } from '../../src/canonical.js';
 import {
   PROFILE_ROOT_NAMESPACE,
-  profileContentSchema,
   requestDigest,
   uuidV5,
-} from '../../src/profiles/schemas.js';
+} from '../../src/profiles/profile-identity.rules.js';
+import { profileContentSchema } from '../../src/profiles/profile.schema.js';
 
 const baseManifest = {
   key: 'novelist',

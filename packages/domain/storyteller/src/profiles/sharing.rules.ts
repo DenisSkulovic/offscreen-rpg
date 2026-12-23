@@ -1,4 +1,4 @@
-import type { ProfileRoot } from '../db/queries.js';
+import type { ProfileRoot } from './profile.types.js';
 import type { MemberRole, ProfileKind } from '../db/tables/index.js';
 
 /** What the verified actor currently holds on one locked profile root (STO E1 §4). */

@@ -7,7 +7,7 @@ import { openRouterRouting } from '@offscreen/models/execution';
 import { readCaptureForAdmission } from '@offscreen/stories';
 import {
   composeOrientation,
-  readProfileRevision,
+  createProfilePinServices,
 } from '@offscreen/storyteller';
 import type { RunningAttempt } from './writing-a-passage/running-attempt.types.js';
 import type { Briefing } from './writing-a-passage/turn-preparation.service.js';
@@ -26,6 +26,8 @@ import {
   type WriterRoute,
   type WriterRoutes,
 } from './schemas/writer-routes.js';
+
+const storyteller = createProfilePinServices();
 
 /** The deadline of one step: the Worker's shutdown grace time exceeds it. */
 export const STEP_DEADLINE_MS = 5 * 60_000;
@@ -152,7 +154,7 @@ export function orientationOf(
     const capture = await db.transaction((tx) =>
       readCaptureForAdmission(tx, context.storyId, step.revision),
     );
-    const profile = await readProfileRevision(db, {
+    const profile = await storyteller.capturedRevisions.readRevision(db, {
       profileId: capture.profile.profileId,
       revisionId: capture.profile.revisionId,
     });

@@ -5,7 +5,7 @@ import type { Client } from 'pg';
 import { createCollection } from '@offscreen/document-collections';
 import type { Db } from '@offscreen/db';
 import { createStoryInTransaction } from '@offscreen/stories';
-import { createProfile } from '@offscreen/storyteller';
+import { createStorytellerServices } from '@offscreen/storyteller';
 import type { StoryPlayFixture } from './postgres.js';
 
 let n = 0;
@@ -54,7 +54,7 @@ export interface Pin {
 }
 
 export async function newProfile(db: Db, owner: string): Promise<Pin> {
-  const r = await createProfile(db, {
+  const r = await createStorytellerServices(db).creation.create({
     actorId: owner,
     requestKey: key(),
     content: {

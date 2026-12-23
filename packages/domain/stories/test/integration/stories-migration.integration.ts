@@ -15,7 +15,7 @@ import { Client } from 'pg';
 import { z } from 'zod';
 import { createCollection } from '@offscreen/document-collections';
 import { applyMigrations } from '@offscreen/db/migrate';
-import { createProfile } from '@offscreen/storyteller';
+import { createStorytellerServices } from '@offscreen/storyteller';
 import {
   MIGRATOR,
   REAL_HISTORY,
@@ -67,7 +67,7 @@ const migrateToHead = (fx: StoriesFixture) =>
   );
 
 async function seedProfile(fx: StoriesFixture) {
-  const profile = await createProfile(fx.runtime, {
+  const profile = await createStorytellerServices(fx.runtime).creation.create({
     actorId: 'alice',
     requestKey: randomUUID(),
     content: {

@@ -12,11 +12,9 @@ import {
   setGrantRole,
 } from '@offscreen/document-collections';
 import {
-  createProfile,
   publishSkill,
-  saveProfile,
-  setProfileMember,
   type ProfileContent,
+  createStorytellerServices,
 } from '@offscreen/storyteller';
 import type { Db } from '@offscreen/db';
 import {
@@ -90,7 +88,7 @@ const content = (body = 'Narrate plainly.'): ProfileContent => ({
   skillVersionIds: [],
 });
 async function newProfile(owner: string, skillVersionIds: string[] = []) {
-  const r = await createProfile(db, {
+  const r = await createStorytellerServices(db).creation.create({
     actorId: owner,
     requestKey: key(),
     content: { ...content(), skillVersionIds },
@@ -764,7 +762,7 @@ test('STY-8 a capture holds the Library, the configuration of its revision and n
   );
   assert.equal(capture.libraryId, must(row).managed_collection_id);
   // A newer profile revision does not reach the pinned configuration.
-  const later = await saveProfile(db, {
+  const later = await createStorytellerServices(db).revisions.save({
     actorId: 'alice',
     profileId: pin.profileId,
     requestKey: key(),
@@ -820,7 +818,7 @@ test('c a late refusal throws and a caller that swallows it still commits nothin
   assert.deepEqual(await counts(), before);
 
   const bobProfile = await newProfile('bob');
-  await setProfileMember(db, {
+  await createStorytellerServices(db).members.setMember({
     actorId: 'bob',
     profileId: bobProfile.profileId,
     requestKey: key(),
@@ -911,7 +909,7 @@ test('STY-10 a save carries the storyteller prompt while the profile is the same
     'Speak like a pirate.',
   );
   // A newer revision of the same profile keeps the text.
-  const revised = await saveProfile(db, {
+  const revised = await createStorytellerServices(db).revisions.save({
     actorId: 'alice',
     profileId: pin.profileId,
     requestKey: key(),
@@ -946,7 +944,7 @@ test('9 a repeat replays after the chosen profile moved on or a source gained an
   const i = input(owner, { references: [src] });
   const first = await made(alice, i);
   // The profile's head moves: the pin named in the request is no longer its head.
-  const saved = await saveProfile(db, {
+  const saved = await createStorytellerServices(db).revisions.save({
     actorId: 'alice',
     profileId: owner.profileId,
     requestKey: key(),

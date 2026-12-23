@@ -1,5 +1,5 @@
-import { z } from 'zod';
-import { PROFILE_LIMITS, uuidSchema } from './schemas.js';
+import { PROFILE_LIMITS } from '../schemas.js';
+import { pageLimitSchema, uuidSchema } from '../profiles/profile.schema.js';
 
 /*
  * Page sizes and opaque cursors for the catalogue and for history. Every value
@@ -11,12 +11,21 @@ export interface PageOptions {
   cursor?: string;
 }
 
-/** Every list and history page: an integer from 1 to 50. */
-export const pageLimitSchema = z
-  .number()
-  .int()
-  .min(1)
-  .max(PROFILE_LIMITS.listMax);
+/** A validated page size and keyset position `[createdAt, id]`. */
+export interface PageInput {
+  limit: number;
+  after: [string, string] | undefined;
+}
+
+/** Undefined when the cursor is not in its exact form. */
+export function readPageInput(options: PageOptions): PageInput | undefined {
+  const limit = pageLimitSchema.parse(options.limit ?? PROFILE_LIMITS.listMax);
+  if (options.cursor === undefined) {
+    return { limit, after: undefined };
+  }
+  const after = decodeCatalogueCursor(options.cursor);
+  return after && { limit, after };
+}
 
 const BASE64URL = /^[A-Za-z0-9_-]+$/;
 // ignoreBOM keeps a leading BOM in the text, so the exact-form checks refuse it.

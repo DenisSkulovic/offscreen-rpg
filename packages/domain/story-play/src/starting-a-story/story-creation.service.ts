@@ -4,7 +4,10 @@ import {
   StoryCreationRefused,
 } from '@offscreen/stories';
 import { UNTITLED_STORY_TITLE } from '@offscreen/stories/schemas';
-import { readRevisionPin, type ProfilePin } from '@offscreen/storyteller';
+import type {
+  CapturedRevisionService,
+  ProfilePin,
+} from '@offscreen/storyteller';
 import type { StartInput } from '../schemas/shapes.js';
 import { Refused } from '../story-play.errors.js';
 import type { Actor, Refusal } from '../story-play.types.js';
@@ -27,6 +30,10 @@ export interface CreatedStory {
 
 /** Creates stories through Stories, whose refusals it answers in Story Play's words (SP-12, SP-39). */
 export class StoryCreationService {
+  constructor(
+    private readonly revisions: Pick<CapturedRevisionService, 'findPin'>,
+  ) {}
+
   /** The exact profile revision the participant named, or none when it does not exist (SP-12). */
   async findProfile(
     tx: Tx,
@@ -34,7 +41,7 @@ export class StoryCreationService {
   ): Promise<ProfilePin | 'default' | undefined> {
     return profile === undefined
       ? 'default'
-      : await readRevisionPin(tx, {
+      : await this.revisions.findPin(tx, {
           profileId: profile.id,
           revision: profile.revision,
         });

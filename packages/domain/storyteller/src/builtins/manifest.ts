@@ -1,11 +1,11 @@
 import { z } from 'zod';
 import { SKILL_NAME_PATTERN } from '../skills/prepare.js';
 import {
-  PROFILE_LIMITS,
   profileDescriptionSchema,
   profileNameSchema,
-  wellFormed,
-} from '../profiles/schemas.js';
+} from '../profiles/profile.schema.js';
+import { PROFILE_LIMITS } from '../schemas.js';
+import { wellFormed } from '../well-formed.js';
 const hex64 = /^[0-9a-f]{64}$/;
 
 const manifestSkillSchema = z.strictObject({

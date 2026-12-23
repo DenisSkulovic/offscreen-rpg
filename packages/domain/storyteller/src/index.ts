@@ -15,44 +15,31 @@ export { readRelease, resolveBuiltinRelease } from './builtins/resolve.js';
 export type { BuiltinReleasePin } from './builtins/resolve.js';
 export { prepareSkill } from './skills/prepare.js';
 export type { PreparedSkill, SkillRefusal } from './skills/prepare.js';
-export { cloneProfile } from './profiles/copy.js';
-export type { CloneProfileInput } from './profiles/copy.js';
-export { createProfile } from './profiles/create-profile.js';
-export { restoreProfile, saveProfile } from './profiles/revisions.js';
-export { removeProfileMember, setProfileMember } from './profiles/members.js';
 export {
-  setProfileAvailability,
-  setProfileVisibility,
-} from './profiles/availability.js';
-export {
-  getProfile,
-  getProfileRevision,
-  listProfileHistory,
-} from './profiles/reads.js';
-export {
-  defaultProfile,
-  listProfiles,
-  listSelectableProfiles,
-} from './profiles/catalogue.js';
+  createProfilePinServices,
+  createStorytellerServices,
+} from './storyteller.module.js';
+export type {
+  ProfilePinServices,
+  StorytellerServices,
+} from './storyteller.module.js';
+export type { CapturedRevisionService } from './selecting-a-profile/captured-revision.service.js';
+export type { ProfileRevisionCapture } from './selecting-a-profile/captured-revision.service.js';
+export type { SelectionResult } from './selecting-a-profile/profile-selection.service.js';
+export type { CloneProfileInput } from './creating-a-profile/profile-copy.service.js';
 export type {
   DefaultProfileResult,
   SelectableProfileListItem,
   SelectableProfilePage,
-} from './profiles/catalogue.js';
-export type { MutationResult, Refusal } from './profiles/results.js';
-export { PROFILE_LIMITS, profileBodySchema } from './profiles/schemas.js';
-export type { ProfileContent } from './profiles/schemas.js';
+} from './browsing-profiles/catalogue.types.js';
+export type { MutationResult, Refusal } from './profiles/profile.types.js';
 export {
+  PROFILE_LIMITS,
+  profileBodySchema,
   profilePinSchema,
-  readProfileRevision,
-  readRevisionPin,
-  requireSelectableProfileInTransaction,
-} from './profiles/selection.js';
-export type {
-  ProfilePin,
-  ProfileRevisionCapture,
-  SelectionResult,
-} from './profiles/selection.js';
+} from './schemas.js';
+export type { ProfilePin } from './schemas.js';
+export type { ProfileContent } from './profiles/profile.schema.js';
 export { publishSkill } from './skills/persist.js';
 export type { PublishResult } from './skills/persist.js';
 export { skillSourceFor } from './skills/skill-source.js';

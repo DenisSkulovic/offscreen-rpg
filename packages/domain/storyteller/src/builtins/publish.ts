@@ -5,14 +5,15 @@ import {
   storytellerBuiltinRelease,
   storytellerProfile,
 } from '../db/tables/index.js';
-import { appendRevision, headRevision, lockRoot } from '../db/queries.js';
-import { matchesHead, skillSetRefusal } from '../profiles/content.js';
+import { ContentCheckService } from '../profiles/content-check.service.js';
+import { normalizeContent } from '../profiles/content.rules.js';
 import {
-  normalizeContent,
-  profileBodySchema,
   profileContentSchema,
   type ProfileContent,
-} from '../profiles/schemas.js';
+} from '../profiles/profile.schema.js';
+import { ProfileRepository } from '../profiles/profile.repository.js';
+import { RevisionRepository } from '../profiles/revision.repository.js';
+import { profileBodySchema } from '../schemas.js';
 import { persistPreparedSkill } from '../skills/persist.js';
 import type { PreparedSkill, SkillRefusal } from '../skills/prepare.js';
 import { builtinReleaseDigest, builtinRootId } from './digest.js';
@@ -22,6 +23,10 @@ import {
   withSqlstate,
   type TransactionFailure,
 } from './transaction-outcome.js';
+
+const profiles = new ProfileRepository();
+const revisions = new RevisionRepository();
+const contents = new ContentCheckService(revisions);
 
 export interface PreparedBuiltinProfile {
   manifest: BuiltinManifest;
@@ -196,7 +201,10 @@ async function publishInTransaction(
 
   // Skill versions are immutable, so checking them first means a refusal
   // never commits a new root without its first revision.
-  const skillRefusal = await skillSetRefusal(tx, content.skillVersionIds);
+  const skillRefusal = await contents.findSkillSetRefusal(
+    tx,
+    content.skillVersionIds,
+  );
   if (skillRefusal) {
     return { status: 'refused', code: skillRefusal };
   }
@@ -208,7 +216,7 @@ async function publishInTransaction(
     .values({ id: profileId, kind: 'builtin', builtinKey: key })
     .onConflictDoNothing();
 
-  const root = await lockRoot(tx, profileId, 'update');
+  const root = await profiles.lock(tx, profileId, 'update');
   if (root?.kind !== 'builtin' || root.builtinKey !== key) {
     return { status: 'refused', code: 'integrity' };
   }
@@ -219,11 +227,11 @@ async function publishInTransaction(
   }
 
   // Unchanged content records the release against the existing head.
-  const head = await headRevision(tx, profileId);
+  const head = await revisions.findHead(tx, profileId);
   const revisionId =
-    head && (await matchesHead(tx, head, content))
+    head && (await contents.matchesHead(tx, head, content))
       ? head.id
-      : await appendRevision(tx, {
+      : await revisions.append(tx, {
           profileId,
           head,
           content,

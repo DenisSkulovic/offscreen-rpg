@@ -24,11 +24,11 @@ import { MemoryObjectStorage } from '@offscreen/object-storage/testing';
 import { removeMember, saveConfiguration } from '@offscreen/stories';
 import {
   builtinManifestSchema,
-  createProfile,
   prepareSkill,
   type PreparedSkill,
   publishBuiltinProfile,
   publishSkill,
+  createStorytellerServices,
 } from '@offscreen/storyteller';
 import { createSeedingServices } from '@offscreen/usage/testing';
 import {
@@ -871,7 +871,9 @@ export async function provision(
       body: string,
       skillVersionIds: string[] = [],
     ) => {
-      const created = await createProfile(fixture.runtime, {
+      const created = await createStorytellerServices(
+        fixture.runtime,
+      ).creation.create({
         actorId: actor.userId,
         requestKey: randomUUID(),
         content: {

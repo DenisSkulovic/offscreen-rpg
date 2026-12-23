@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import type { Actor } from '@offscreen/document-collections';
-import { requireSelectableProfileInTransaction } from '@offscreen/storyteller';
+import { createProfilePinServices } from '@offscreen/storyteller';
 import type { Db, Tx } from '@offscreen/db';
 import {
   story,
@@ -31,6 +31,8 @@ import {
 } from '../stories/schemas.js';
 import { resolveReferences } from './references.js';
 import { writeConfiguration } from './write-configuration.js';
+
+const storyteller = createProfilePinServices();
 
 /**
  * Saves a configuration in one native transaction (`appendRevision`). A refusal that
@@ -161,7 +163,7 @@ async function appendRevision(
     (profilePin.profileId !== pin.profileId ||
       profilePin.revisionId !== pin.revisionId)
   ) {
-    const selection = await requireSelectableProfileInTransaction(
+    const selection = await storyteller.selection.requireSelectable(
       tx,
       actor.userId,
       profilePin,

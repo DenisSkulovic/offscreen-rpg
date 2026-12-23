@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { Client } from 'pg';
 import { z } from 'zod';
 import { createCollection } from '@offscreen/document-collections';
-import { createProfile } from '@offscreen/storyteller';
+import { createStorytellerServices } from '@offscreen/storyteller';
 import type { Db } from '@offscreen/db';
 import { createStory } from '../../src/index.js';
 import { must } from '../fixtures/must.js';
@@ -114,7 +114,7 @@ test('game_runtime is an ordinary role with no inherited or PUBLIC bypass', asyn
 
 test('real runtime DML attempts match the matrix (denied is SQLSTATE 42501)', async () => {
   // Parents through the real operations, as the runtime role.
-  const prof = await createProfile(db, {
+  const prof = await createStorytellerServices(db).creation.create({
     actorId: 'alice',
     requestKey: randomUUID(),
     content: {

@@ -8,19 +8,17 @@ import {
   storytellerProfileRevision,
 } from '../../src/db/tables/index.js';
 import { builtinRootId } from '../../src/builtins/digest.js';
+import { createStorytellerServices } from '../../src/index.js';
+import { DEFAULT_BUILTIN_KEY } from '../../src/browsing-profiles/default-profile.rules.js';
+import { PROFILE_LIMITS } from '../../src/schemas.js';
 import {
-  DEFAULT_BUILTIN_KEY,
-  listSelectableProfiles,
-} from '../../src/profiles/catalogue.js';
-import {
-  PROFILE_LIMITS,
   PROFILE_ROOT_NAMESPACE,
   bodySha256,
-  normalizeContent,
-  profileContentSchema,
   requestDigest,
   uuidV5,
-} from '../../src/profiles/schemas.js';
+} from '../../src/profiles/profile-identity.rules.js';
+import { normalizeContent } from '../../src/profiles/content.rules.js';
+import { profileContentSchema } from '../../src/profiles/profile.schema.js';
 
 const base = { name: 'Dry wit', description: '', body: 'Narrate plainly.' };
 const parse = (patch: object) =>
@@ -201,12 +199,18 @@ test('STL-9 a selectable entry carries the instructions of its head revision', a
       answer: [row, row],
     },
   ]);
-  const page = await listSelectableProfiles(db, 'alice', { limit: 1 });
+  const page = await createStorytellerServices(db).catalogue.listSelectable(
+    'alice',
+    { limit: 1 },
+  );
   assert.ok('items' in page && page.nextCursor !== undefined);
   assert.equal(page.items[0]?.instructions, 'Narrate plainly.');
-  const next = await listSelectableProfiles(db, 'alice', {
-    cursor: page.nextCursor,
-  });
+  const next = await createStorytellerServices(db).catalogue.listSelectable(
+    'alice',
+    {
+      cursor: page.nextCursor,
+    },
+  );
   assert.ok('items' in next && next.nextCursor === undefined);
   assert.equal(next.items[0]?.instructions, 'Narrate plainly.');
 });

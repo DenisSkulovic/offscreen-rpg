@@ -78,16 +78,6 @@
       "count": 1
     }
   },
-  "packages/domain/storyteller/src/profiles/create-profile.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "packages/domain/storyteller/src/profiles/mutation.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "packages/foundation/object-storage/src/s3-object-storage.ts": {
     "complexity": {
       "count": 1

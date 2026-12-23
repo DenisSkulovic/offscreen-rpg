@@ -7,14 +7,8 @@ import {
   type ExpectedStatement,
 } from '@offscreen/db/testing';
 import {
-  cloneProfile,
-  createProfile,
-  defaultProfile,
-  getProfileRevision,
-  listProfileHistory,
-  readProfileRevision,
-  requireSelectableProfileInTransaction,
-  restoreProfile,
+  createProfilePinServices,
+  createStorytellerServices,
 } from '../../src/index.js';
 import {
   storytellerProfile,
@@ -23,7 +17,7 @@ import {
   storytellerProfileRevision,
   type MemberRole,
 } from '../../src/db/tables/index.js';
-import { bodySha256 } from '../../src/profiles/schemas.js';
+import { bodySha256 } from '../../src/profiles/profile-identity.rules.js';
 
 const id = (n: number) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -81,7 +75,11 @@ const skills: ExpectedStatement = {
 test('a public reader reads the current head by its revision id and no older one, and no history', async () => {
   const older = scriptedDatabase([root(), member(), exact(2), head(3)]);
   assert.deepEqual(
-    await getProfileRevision(older.db, 'bob', profileId, id(2)),
+    await createStorytellerServices(older.db).reading.getRevision(
+      'bob',
+      profileId,
+      id(2),
+    ),
     { status: 'stale-revision' },
   );
   const current = scriptedDatabase([
@@ -91,29 +89,45 @@ test('a public reader reads the current head by its revision id and no older one
     head(3),
     skills,
   ]);
-  const read = await getProfileRevision(current.db, 'bob', profileId, id(3));
+  const read = await createStorytellerServices(current.db).reading.getRevision(
+    'bob',
+    profileId,
+    id(3),
+  );
   assert.equal(read.status, 'ok');
   const history = scriptedDatabase([root(), member()]);
-  assert.deepEqual(await listProfileHistory(history.db, 'bob', profileId), {
-    status: 'not-available',
-  });
+  assert.deepEqual(
+    await createStorytellerServices(history.db).reading.listHistory(
+      'bob',
+      profileId,
+    ),
+    {
+      status: 'not-available',
+    },
+  );
 });
 
 test('a captured revision that is missing or does not match its digest is an integrity failure', async () => {
   const pin = { profileId, revisionId: id(2) };
   await assert.rejects(
-    readProfileRevision(scriptedDatabase([missing(2)]).db, pin),
+    createProfilePinServices().capturedRevisions.readRevision(
+      scriptedDatabase([missing(2)]).db,
+      pin,
+    ),
     /profile revision missing/,
   );
   await assert.rejects(
-    readProfileRevision(scriptedDatabase([exact(2, 'f'.repeat(64))]).db, pin),
+    createProfilePinServices().capturedRevisions.readRevision(
+      scriptedDatabase([exact(2, 'f'.repeat(64))]).db,
+      pin,
+    ),
     /does not match its digest/,
   );
 });
 
 test('the default is unavailable when the built-in is archived or its body does not match', async () => {
   const found = (patch: object) =>
-    defaultProfile(
+    createProfilePinServices().defaultProfile.find(
       scriptedDatabase([
         {
           statement: 'from "storyteller_profile"',
@@ -144,7 +158,7 @@ test('a pin of a revision the profile does not have is not selectable', async ()
   const { db } = scriptedDatabase([root(), member('OWNER'), missing(2)]);
   assert.deepEqual(
     await db.transaction((tx) =>
-      requireSelectableProfileInTransaction(tx, 'alice', {
+      createProfilePinServices().selection.requireSelectable(tx, 'alice', {
         profileId,
         revisionId: id(2),
       }),
@@ -162,7 +176,7 @@ test('a public reader may copy only the current head', async () => {
     head(3),
   ]);
   assert.deepEqual(
-    await cloneProfile(db, {
+    await createStorytellerServices(db).copies.clone({
       ...scope,
       sourceProfileId: profileId,
       sourceRevisionId: id(2),
@@ -187,7 +201,7 @@ test('a retried create is answered only to a member of the profile it made', asy
     member(),
   ]);
   assert.deepEqual(
-    await createProfile(db, {
+    await createStorytellerServices(db).creation.create({
       ...scope,
       content: {
         name: 'Dry wit',
@@ -210,7 +224,7 @@ test('restoring a revision the profile does not have is refused', async () => {
     missing(1),
   ]);
   assert.deepEqual(
-    await restoreProfile(db, {
+    await createStorytellerServices(db).revisions.restore({
       ...scope,
       profileId,
       expectedRevisionId: id(3),
