@@ -170,7 +170,7 @@ test('STY-13 STY-41 a creation writes its library, story, owner, configuration a
 
 test('STY-16 Creation: default is the current default revision, and each reference its current edition under an alias of its own, in request order', async () => {
   const referenced: unknown[] = [];
-  const { db } = scriptedDatabase([
+  const { db, statements } = scriptedDatabase([
     ...beginning,
     defaultHead(true),
     ...selectable,
@@ -199,6 +199,12 @@ test('STY-16 Creation: default is the current default revision, and each referen
     references: [id(10), id(9)],
   });
   assert.ok(result.kind === 'created');
+  // Story Play finds the story's Library by this scope.
+  assert.ok(
+    statements
+      .find(({ text }) => text.startsWith('insert into "document_collection"'))
+      ?.values.includes(`story:${result.storyId}`),
+  );
   assert.deepEqual(referenced, [
     ...[result.storyId, 1, id(10), 2, 'the-bell'],
     ...[result.storyId, 1, id(9), 5, 'the-bell-2'],

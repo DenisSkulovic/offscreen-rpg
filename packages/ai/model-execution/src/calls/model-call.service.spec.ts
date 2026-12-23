@@ -63,14 +63,18 @@ describe('the call and its record', () => {
     const result = await runModelCall(s.deps, s.input);
     assert.equal(result.kind, 'accepted');
     assert.deepEqual(
-      s.events.filter((e) => e !== 'admit' && e !== 'scope-lock'),
+      s.events.filter((e) => e !== 'admit'),
       [
+        'scope-lock',
         'insert model_call',
         'usage:financeTransaction',
+        'scope-lock',
         'usage:reserveAttempt',
         'usage:financeTransaction',
+        'scope-lock',
         'usage:authorizeAttempt',
         'usage:financeTransaction',
+        'scope-lock',
         'usage:settleAttempt',
       ],
     );

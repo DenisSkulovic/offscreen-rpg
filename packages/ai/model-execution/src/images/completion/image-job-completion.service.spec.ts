@@ -21,6 +21,7 @@ import {
   generatorWith,
   jobOf,
   jobUsage,
+  listing,
   reportsOf,
   requestIdOf,
   rowOf,
@@ -373,37 +374,23 @@ it('MEX-43: a delivery that is not clear is closed failed and finished as failed
   ]);
 });
 
-it('MEX-43: a delivered image closes the operation delivered, calls finish(delivered) and then tells the consumer after the commit', async () => {
-  const { closed, calls } = await end({});
-  assert.equal(closed, 'delivered');
-  assert.deepEqual(calls.outcomes, [{ kind: 'delivered' }]);
-  assert.equal(calls.notified.length, 1);
-});
-
-it('MEX-43: a subject that stopped is closed failed and finished as failed, never delivered', async () => {
-  const { closed, calls } = await end({ admit: ['continue', 'stop'] });
-  assert.equal(closed, 'failed');
-  assert.deepEqual(calls.outcomes, [{ kind: 'failed', reason: 'stopped' }]);
-});
-
-it('MEX-43: a subject that is gone is closed failed and finished with nothing', async () => {
-  const { closed, calls } = await end({ admit: ['continue', 'gone'] });
-  assert.equal(closed, 'failed');
-  assert.deepEqual(calls.outcomes, []);
-  assert.deepEqual(calls.notified, []);
-});
-
-it('MEX-43: a delivery that is not clear is closed failed and finished as failed, never delivered', async () => {
+it('MEX-43: a job another run already ended is not delivered again: nothing is closed or told', async () => {
   const generator = generatorWith();
-  const db = accepted(await requestIdOf(generator));
-  const usage = jobUsage();
-  usage.answer('deliverability', { status: 'closed' });
-  const deps = depsOf(db, generator, { usage });
-  await complete(deps);
-  assert.equal(closedAs(deps.funded), 'failed');
-  assert.deepEqual(deps.calls.outcomes, [
-    { kind: 'failed', reason: 'delivery_blocked' },
+  const row = jobOf({
+    requestId: await requestIdOf(generator),
+    submission: 'accepted',
+  });
+  const { db } = serverOf(RECORDED, [
+    found(row),
+    {
+      ...listing('update "model_image_job" set "state"', [JOB, 'pending'], []),
+      times: 2,
+    },
   ]);
+  const deps = depsOf(db, generator);
+  await complete(deps);
+  assert.equal(closedAs(deps.funded), null);
+  assert.deepEqual(deps.calls.outcomes, []);
 });
 
 it('MEX-38, MEX-39: the cancellation of a job past its deadline answers a finish as timed out', async () => {

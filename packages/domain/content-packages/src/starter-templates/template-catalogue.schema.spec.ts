@@ -19,7 +19,7 @@ test('CPK-6 a suggested profile, or any other unknown field, is refused', () => 
   assert.equal(accepts({ ...withFirst({}), extra: 1 }), false);
 });
 
-test('CPK-2 a catalogue holds 1 to 64 templates', () => {
+test('Bounds: a catalogue holds 1 to 64 templates', () => {
   assert.equal(accepts(catalogueOf(...entries(1))), true);
   assert.equal(accepts(catalogueOf(...entries(64))), true);
   assert.equal(accepts(catalogueOf()), false);
@@ -43,7 +43,7 @@ test('CPK-2 a catalogue of another format, a repeated key or a file not named <k
   }
 });
 
-test('CPK-8 a title is at most 160 units and a summary at most 512', () => {
+test('Bounds: a title is at most 160 units and a summary at most 512', () => {
   assert.equal(accepts(withFirst({ title: 't'.repeat(160) })), true);
   assert.equal(accepts(withFirst({ title: 't'.repeat(161) })), false);
   assert.equal(accepts(withFirst({ summary: 's'.repeat(512) })), true);

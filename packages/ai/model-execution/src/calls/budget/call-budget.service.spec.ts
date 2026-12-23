@@ -622,6 +622,11 @@ describe('recovery of an operation', () => {
       },
     });
     await recover(s);
+    assert.deepEqual(s.events.slice(0, 3), [
+      'usage:financeTransaction',
+      'scope-lock',
+      'usage:attemptClearance',
+    ]);
     assert.deepEqual(states(s), ['settled', 'released']);
     assert.equal(s.seen.invoked, 0);
   });
@@ -644,18 +649,24 @@ describe('recovery of an operation', () => {
     assert.equal(s.seen.invoked, 0);
   });
 
-  it('MEX-18 a consumer resolves the open calls inside its own finance transaction', async () => {
+  it('MEX-18 a consumer resolves the open calls inside its own finance transaction', async (t) => {
     const s = await setup({
       world: { calls: [callRow({ state: 'authorized' })] },
     });
+    const read = t.mock.method(
+      ModelCallRepository.prototype,
+      'findOfOperation',
+    );
     const committed = await s.usage.services.finance.financeTransaction(
       s.deps.db,
-      (tx, fin) =>
-        s.budget.settleOpenCallsIn(tx, fin, {
+      async (tx, fin) => {
+        await s.budget.settleOpenCallsIn(tx, fin, {
           operationId: OPERATION,
           execution: s.input.execution,
           scope: scopeOf(s.events),
-        }),
+        });
+        assert.equal(read.mock.calls[0]?.arguments[1], tx);
+      },
     );
     assert.deepEqual(committed, { status: 'committed', value: undefined });
     assert.equal(issued(s.statements, 'begin').length, 1);

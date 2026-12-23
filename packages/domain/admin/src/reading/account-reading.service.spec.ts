@@ -22,6 +22,7 @@ import {
   meterRow,
 } from '../../test/fixtures/usage-ledger.js';
 import { StepFailed } from '../failures/failures.errors.js';
+import type { AdminCaller } from '../access/admin-result.types.js';
 import { AccountReadingService } from './account-reading.service.js';
 
 const setup = (facts: StackFacts = {}) => {
@@ -251,6 +252,50 @@ test('AD-21 a listed account whose grant lapsed before release withholds the who
     },
   });
   assert.deepEqual(result, { ok: false, code: 'not_available' });
+});
+
+test('AD-21 every read whose own grant lapsed before release withholds what it read', async () => {
+  const lasting = { expiresAt: '2027-01-01T00:00:00.000Z' };
+  for (const [name, read] of Object.entries<
+    (
+      reading: AccountReadingService,
+      caller: AdminCaller,
+    ) => Promise<{ ok: boolean }>
+  >({
+    account: (reading, caller) => reading.readAccount(caller, 'player'),
+    usage: (reading, caller) => reading.readUsage(caller, 'player'),
+    spending: (reading, caller) =>
+      reading.readSpending(caller, 'player', {
+        mode: 'live',
+        cursor: { source: null, provider: null, item: null },
+      }),
+    accounts: (reading, caller) => reading.listUsageAccounts(caller, {}),
+    freeze: (reading, caller) => reading.readPlatformFreeze(caller),
+  })) {
+    let time = NOW;
+    const { reading } = setup({
+      now: () => time,
+      grants: [
+        grant('control.enter', null, lasting),
+        ...allOn('player'),
+        ...everyAccount.slice(1),
+      ],
+      ledger: figures,
+    });
+    const caller = (at: Date) => ({
+      actorId: 'staff',
+      recheckSession() {
+        time = at;
+        return Promise.resolve('current' as const);
+      },
+    });
+    assert.ok((await read(reading, caller(NOW))).ok, name);
+    assert.deepEqual(
+      await read(reading, caller(new Date(LATER))),
+      { ok: false, code: 'not_available' },
+      name,
+    );
+  }
 });
 
 test('AD-22 AD-24 an empty list queries nobody and still leaves one audit row', async () => {

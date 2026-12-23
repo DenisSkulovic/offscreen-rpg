@@ -3,18 +3,16 @@
 // and Usage faked.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import { it } from 'node:test';
 import type { Db } from '@offscreen/db';
 import { MemoryObjectStorage } from '@offscreen/object-storage/testing';
-import { IMAGE_JOB_FAILURES } from '../db/image-job-failure.types.js';
 import { modelImageJob } from '../db/index.js';
 import {
   JOB,
   NOW,
   OPERATION,
   SUBJECT,
+  closedAs,
   consumerOf,
   depsOf,
   generatorWith,
@@ -235,16 +233,6 @@ it('MEX-47: no job to dispose of asks nothing of the database', async () => {
   );
 });
 
-it('MEX-45: the closed set of failure reasons is the one the requirement lists', () => {
-  const text = readFileSync(
-    path.join(__dirname, '../../../REQUIREMENTS.md'),
-    'utf8',
-  );
-  const line = text.split('\n').find((l) => l.startsWith('- **MEX-45**')) ?? '';
-  const listed = [...line.matchAll(/`([a-z_]+)`/gu)].map((m) => m[1]);
-  assert.deepEqual([...IMAGE_JOB_FAILURES].sort(), listed.sort());
-});
-
 it('MEX-30: a composition missing a hook fails at composition; a records-only one is composed and runs no job', async () => {
   const { db } = serverOf({});
   const jobs = new ImageJobRepository(db, () => NOW);
@@ -333,4 +321,24 @@ it('MEX-46: the read asks the storage for no more than the recorded size, and lo
   assert.deepEqual(log.lines(), [
     `image job: the image of ${JOB} could not be read`,
   ]);
+});
+
+it('MEX-43: a job another run already ended is not failed again: nothing is closed, told or asked', async () => {
+  const ended = {
+    ...listing('update "model_image_job" set "state"', [JOB, 'pending'], []),
+    times: 1,
+  };
+  const { db } = serverOf({}, [ended]);
+  const deps = depsOf(db, generatorWith());
+  const records = new ImageJobService(
+    deps.db,
+    deps.usage,
+    deps.consumer,
+    new ImageJobRepository(db, deps.clock),
+    deps.generators,
+    deps.storage,
+  );
+  await records.end(jobOf({ requestId: 'req-1' }), { failure: 'deadline' });
+  assert.equal(closedAs(deps.funded), null);
+  assert.deepEqual(deps.calls.outcomes, []);
 });

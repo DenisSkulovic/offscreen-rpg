@@ -1,5 +1,6 @@
 // Specification: the public surface (MEX-22).
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import test from 'node:test';
 
@@ -76,4 +77,18 @@ test('MEX-22 the services of an image job are submission and completion, and sto
   const stored = main.createStoredImageServices(parts);
   assert.deepEqual(Object.keys(stored), ['images']);
   assertOffers(stored.images, ['drain']);
+});
+
+test('MEX-45 the failure reasons a job row accepts are the ones the requirement lists', () => {
+  const text = readFileSync(
+    new URL('../../REQUIREMENTS.md', import.meta.url),
+    'utf8',
+  );
+  const line = text.split('\n').find((l) => l.startsWith('- **MEX-45**')) ?? '';
+  const listed = [...line.matchAll(/`([a-z_]+)`/gu)].map((m) => m[1]);
+  assert.ok(listed.length > 0);
+  assert.deepEqual(
+    [...db.modelImageJob.failure.enumValues].sort(),
+    listed.sort(),
+  );
 });
