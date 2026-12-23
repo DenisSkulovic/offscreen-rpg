@@ -181,7 +181,7 @@ describe('recovery', () => {
     });
     const { db, usage } = s.deps;
     const committed = await usage.finance.financeTransaction(db, (tx, fin) =>
-      servicesOf({ db, usage }).recovery.settleOpenCallsIn(tx, fin, {
+      servicesOf({ db, usage }).budget.settleOpenCallsIn(tx, fin, {
         operationId: OPERATION,
         execution: s.input.execution,
         scope: scopeOf(s.events),

@@ -7,7 +7,7 @@ export {
 } from './model-execution.module.js';
 export type { ModelCallService } from './funded-call/model-call.service.js';
 export type { StepSource } from './funded-call/step.types.js';
-export type { CallRecoveryService } from './recovery/call-recovery.service.js';
+export type { CallBudgetService } from './call-budget/call-budget.service.js';
 export {
   RECONCILIATION_BUDGET_MS,
   type CostSupplier,

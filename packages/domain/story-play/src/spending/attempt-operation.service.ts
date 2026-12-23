@@ -32,7 +32,7 @@ export class AttemptOperationService {
   constructor(
     private readonly db: Db,
     private readonly usage: UsageServices,
-    private readonly models: Pick<ModelExecutionServices, 'calls' | 'recovery'>,
+    private readonly models: Pick<ModelExecutionServices, 'calls' | 'budget'>,
   ) {}
 
   /** For work nobody waits to be refused: what did not commit is an error, in the caller's words. */
@@ -95,7 +95,7 @@ export class AttemptOperationService {
     { tx, financeLock }: FundedTransaction,
     attempt: AttemptSpending,
   ): Promise<void> {
-    await this.models.recovery.settleOpenCallsIn(
+    await this.models.budget.settleOpenCallsIn(
       tx,
       financeLock,
       this.identifyCalls(attempt),

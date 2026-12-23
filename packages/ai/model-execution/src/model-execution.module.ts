@@ -13,8 +13,6 @@ import type {
 import { ModelCallRepository } from './model-call/model-call.repository.js';
 import { CostReconciliationService } from './reconciling-costs/cost-reconciliation.service.js';
 import type { CostSupplier } from './reconciling-costs/reconciliation.types.js';
-import { CallRecoveryService } from './recovery/call-recovery.service.js';
-import { CallSendingService } from './sending/call-sending.service.js';
 import { StoredImageService } from './stored-image/stored-image.service.js';
 import { ImageJobSubmissionService } from './submission/image-job-submission.service.js';
 import { CallTelemetryClient } from './telemetry/call-telemetry.client.js';
@@ -30,7 +28,7 @@ interface ModelExecutionSetup {
 
 export interface ModelExecutionServices {
   readonly calls: ModelCallService;
-  readonly recovery: CallRecoveryService;
+  readonly budget: CallBudgetService;
   readonly reconciliation: CostReconciliationService;
   /** The consumer's records of image jobs. */
   readonly imageJobs: ImageJobService;
@@ -44,20 +42,15 @@ export function createModelExecutionServices({
   suppliers = [],
 }: ModelExecutionSetup): ModelExecutionServices {
   const rows = new ModelCallRepository(db);
-  const budget = new CallBudgetService(db, usage, rows);
-  const recovery = new CallRecoveryService(
-    budget,
+  const budget = new CallBudgetService(
+    db,
+    usage,
     rows,
     new CallTelemetryClient(),
   );
   return {
-    calls: new ModelCallService(
-      db,
-      rows,
-      new CallSendingService(budget, rows, clock),
-      recovery,
-    ),
-    recovery,
+    calls: new ModelCallService(db, rows, budget, clock),
+    budget,
     reconciliation: new CostReconciliationService(db, usage, suppliers),
     imageJobs: new ImageJobService(
       db,

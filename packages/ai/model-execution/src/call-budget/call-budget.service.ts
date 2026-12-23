@@ -7,9 +7,19 @@ import type {
   UsageServices,
 } from '@offscreen/usage/composition';
 import { toFinalRefusal } from '../model-call/call.rules.js';
-import { ModelCallUnacknowledged } from '../model-call/model-call.errors.js';
+import {
+  ModelCallUnacknowledged,
+  ScopeMismatch,
+} from '../model-call/model-call.errors.js';
 import type { ModelCallRepository } from '../model-call/model-call.repository.js';
-import type { Call, ModelCallResult } from '../model-call/model-call.types.js';
+import type { CallTraceState } from '../model-call/call-trace.state.js';
+import type {
+  Call,
+  ModelCallInput,
+  ModelCallResult,
+  Row,
+} from '../model-call/model-call.types.js';
+import type { CallTelemetryClient } from '../telemetry/call-telemetry.client.js';
 import {
   toReservationOutcome,
   toSettlementWarning,
@@ -17,6 +27,14 @@ import {
 
 /** The tries of a finance transaction that must not be left to a rerun (MEX-13). */
 const BUSY_TRIES = 5;
+
+/** What closing one open call needs to know of its consumer. */
+type OpenCall = Pick<ModelCallInput, 'operationId' | 'execution' | 'scope'>;
+
+export interface OpenCallsInput extends OpenCall {
+  /** The consumer's identifiers for the spans of resolved calls (MEX-54). */
+  readonly traceAttributes?: Readonly<Record<string, string>>;
+}
 
 type Body<T> = (tx: Tx, fin: FinanceLock) => Promise<T>;
 
@@ -35,7 +53,10 @@ interface AttemptReference {
   readonly binding: string;
 }
 
-/** A call's money in Usage: its finance transactions and every step of its attempt. */
+/**
+ * A call's money in Usage: its finance transactions and every step of its attempt, and the answer or
+ * closing of a call from its records. Nothing is sent from here.
+ */
 export class CallBudgetService {
   constructor(
     private readonly db: Db,
@@ -44,6 +65,7 @@ export class CallBudgetService {
       'finance' | 'attempts' | 'settlement' | 'clearance'
     >,
     private readonly rows: ModelCallRepository,
+    private readonly telemetry: CallTelemetryClient,
   ) {}
 
   /** T1: reserve at the quoted amount, or only verify the stored reservation of a replay (MEX-5). */
@@ -125,6 +147,63 @@ export class CallBudgetService {
     });
   }
 
+  /** A call that may have been sent is never sent again; only a proven release leads to another send. */
+  async recover(
+    input: ModelCallInput,
+    trace: CallTraceState,
+  ): Promise<ModelCallResult> {
+    const row = await this.rows.find(input);
+    if (row === undefined) {
+      return { kind: 'held' };
+    }
+    if (row.state === 'accepted') {
+      return this.readAccepted(input, row, trace);
+    }
+    // A call that may have been sent and has no result is settled first (MEX-17).
+    const state =
+      row.state === 'authorized'
+        ? (await this.settleOpenCall(input, row)).state
+        : row.state;
+    if (state === 'settled') {
+      return { kind: 'failed', reason: 'model_failure' };
+    }
+    if (state === 'released') {
+      return { kind: 'released' };
+    }
+    trace.noteUnresolved('unresolved-record');
+    return { kind: 'held' };
+  }
+
+  /** MEX-18: closes each open call of the operation from Usage's record. */
+  async settleOpenCalls(input: OpenCallsInput): Promise<void> {
+    const calls = this.requireOpen(
+      input,
+      await this.rows.findOfOperation(input.operationId),
+    );
+    for (const call of calls) {
+      this.telemetry.traceResolved({
+        attributes: input.traceAttributes,
+        ordinal: call.ordinal,
+        ...(await this.settleOpenCall(input, call)),
+      });
+    }
+  }
+
+  /** Closes each open call inside the consumer's finance transaction, without a span. */
+  async settleOpenCallsIn(
+    tx: Tx,
+    fin: FinanceLock,
+    input: OpenCall,
+  ): Promise<void> {
+    const calls = this.requireOpen(
+      input,
+      await this.rows.findOfOperation(input.operationId, tx),
+    );
+    for (const call of calls) {
+      await this.closeCall(tx, fin, input, call);
+    }
+  }
+
   /**
    * The early record of the provider's effect id (MEX-12), in a finance transaction of its own; a
    * failure is logged without content and dropped.
@@ -162,28 +241,8 @@ export class CallBudgetService {
     return settled;
   }
 
-  /** What Usage records of the attempt, once one still authorized is settled at its reservation (MEX-18). */
-  async closeFromRecord(tx: Tx, fin: FinanceLock, reference: AttemptReference) {
-    const read = () =>
-      this.usage.clearance.attemptClearance(tx, fin, reference);
-    let found = await read();
-    if ('state' in found && found.state === 'authorized') {
-      await this.settle(tx, fin, {
-        attemptId: found.attemptId,
-        outcome: toReservationOutcome(found.amountMicrousd),
-      });
-      found = await read();
-    }
-    return found;
-  }
-
-  /** The committed value, or the throw that asks for a rerun (MEX-20). */
-  async commit<T>(what: string, body: Body<T>): Promise<T> {
-    return this.requireCommitted(await this.transaction(body), what);
-  }
-
   /**
-   * As `commit`, tried again while the transaction is refused as `busy`: its body never ran, and each
+   * The committed value, tried again while the transaction is refused as `busy`: its body never ran, and each
    * try waits for Usage's lock itself. An unacknowledged commit is answered as it is.
    */
   async commitWhenFree<T>(what: string, body: Body<T>): Promise<T> {
@@ -198,6 +257,91 @@ export class CallBudgetService {
       result = await this.transaction(body);
     }
     return this.requireCommitted(result, what);
+  }
+
+  /** The committed result of the call, only while its text is present and not erased (MEX-17). */
+  private async readAccepted(
+    input: ModelCallInput,
+    row: Row,
+    trace: CallTraceState,
+  ): Promise<ModelCallResult> {
+    const { resultTextId, resultDigest } = row;
+    const resultText =
+      resultTextId === null
+        ? undefined
+        : await this.rows.readText(input.scope.id, resultTextId);
+    if (resultDigest === null || resultText === undefined) {
+      trace.noteUnresolved('result-unavailable');
+      return { kind: 'held' };
+    }
+    return {
+      kind: 'accepted',
+      callId: row.id,
+      digest: resultDigest,
+      resultText,
+    };
+  }
+
+  /** Closes one open call in a finance transaction of its own. */
+  private settleOpenCall(input: OpenCall, call: Row) {
+    return this.commit('the recovery', (tx, fin) =>
+      this.closeCall(tx, fin, input, call),
+    );
+  }
+
+  /** The calls still open; all calls of the operation must be of the scope. */
+  private requireOpen(input: OpenCall, calls: readonly Row[]): Row[] {
+    if (calls.some((call) => call.scopeId !== input.scope.id)) {
+      throw new ScopeMismatch(input.operationId);
+    }
+    return calls.filter((call) => call.state === 'authorized');
+  }
+
+  /** Under the scope lock, from the record of the call's exact physical attempt. */
+  private async closeCall(
+    tx: Tx,
+    fin: FinanceLock,
+    input: OpenCall,
+    call: Row,
+  ) {
+    await input.scope.lock(tx);
+    const found = await this.closeFromRecord(tx, fin, {
+      operationId: input.operationId,
+      attemptKey: call.reservationKey,
+      binding: input.execution,
+    });
+    if (
+      !('state' in found) ||
+      (found.state !== 'settled' && found.state !== 'released')
+    ) {
+      throw new Error(`the open call ${call.id} was not settled`);
+    }
+    await this.rows.closeOpen(tx, call.id, found.state);
+    return { state: found.state, settlement: found.settlement };
+  }
+
+  /** What Usage records of the attempt, once one still authorized is settled at its reservation (MEX-18). */
+  private async closeFromRecord(
+    tx: Tx,
+    fin: FinanceLock,
+    reference: AttemptReference,
+  ) {
+    const read = () =>
+      this.usage.clearance.attemptClearance(tx, fin, reference);
+    let found = await read();
+    if ('state' in found && found.state === 'authorized') {
+      await this.settle(tx, fin, {
+        attemptId: found.attemptId,
+        outcome: toReservationOutcome(found.amountMicrousd),
+      });
+      found = await read();
+    }
+    return found;
+  }
+
+  /** The committed value, or the throw that asks for a rerun (MEX-20). */
+  private async commit<T>(what: string, body: Body<T>): Promise<T> {
+    return this.requireCommitted(await this.transaction(body), what);
   }
 
   private reserveAttempt({ input, row }: Call, wire: PreparedWire) {

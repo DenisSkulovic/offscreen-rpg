@@ -70,7 +70,7 @@ async function end(
     return;
   }
   const { mode } = await operations.read(row.id, row.operationId);
-  await settleAttemptCalls(run.attemptEnds.modelExecution.recovery, {
+  await settleAttemptCalls(run.attemptEnds.modelExecution.budget, {
     attemptId: row.id,
     storyId: found.step.storyId,
     operationId: row.operationId,
