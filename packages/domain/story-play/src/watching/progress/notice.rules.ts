@@ -1,0 +1,17 @@
+/** The Worker publishes `story:<id>:hint` after a commit (SP-180); the payload is not read. */
+export const NOTICE_PATTERN = 'story:*:hint';
+
+/** What Story Play needs of the Redis subscriber; `@offscreen/cache`'s `RedisSubscriber` fits. */
+export interface NoticeSource {
+  subscribePattern(
+    pattern: string,
+    listener: (message: string | null, channel: string | null) => void,
+  ): Promise<() => Promise<void>>;
+}
+
+const NOTICE_CHANNEL = /^story:([^:]+):hint$/;
+
+/** The story a notice channel names, if it is one. */
+export function readNoticeStory(channel: string | null): string | undefined {
+  return NOTICE_CHANNEL.exec(channel ?? '')?.[1];
+}
