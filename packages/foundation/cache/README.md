@@ -6,11 +6,10 @@ A thin layer over the official `redis` SDK (node-redis) for every process that u
 
 ## Source map
 
+The files under `src/`, and what each is for, are listed in [Files](REQUIREMENTS.md#files). Beside it:
+
 | Path                             | Holds                                                                                                                   |
 | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `src/config.ts`                  | `readRedisConfig`                                                                                                       |
-| `src/client.ts`                  | `createRedisClient`, `RedisClient` and the policy constants (deadline, queue limit, timeouts, reconnect, heartbeat)     |
-| `src/subscriber.ts`              | `createSubscriber`, `RedisSubscriber`, `SubscriberListener`                                                             |
 | `test/unit/` | Specification tests of this package's logic, with the SDK connection stubbed |
 | `test/integration/client.integration.ts`, `subscriber.integration.ts` | The same statements with the real SDK over a loopback RESP stub, `test/fixtures/stub-redis.ts` |
 | `test/integration/redis.integration.ts` | The client and subscriber statements against a real Redis                                                               |
