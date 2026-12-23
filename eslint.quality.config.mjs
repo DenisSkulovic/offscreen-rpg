@@ -47,6 +47,23 @@ export default [
   // A service holds the steps of its algorithms; the 300 above moved logic out of its owner.
   {
     files: ['apps/*/src/**/*.service.ts', 'packages/*/*/src/**/*.service.ts'],
-    rules: { 'max-lines': ['error', 500] },
+    rules: {
+      'max-lines': ['error', 500],
+      // `max-params` cannot tell a constructor, which only the wiring calls, from other functions.
+      'max-params': 'off',
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            'MethodDefinition[kind="constructor"] > FunctionExpression[params.length>6]',
+          message: "A service's constructor has at most 6 parameters.",
+        },
+        {
+          selector:
+            ':matches(FunctionDeclaration, ArrowFunctionExpression, :not(MethodDefinition[kind="constructor"]) > FunctionExpression)[params.length>4]',
+          message: 'A function has at most 4 parameters.',
+        },
+      ],
+    },
   },
 ];
