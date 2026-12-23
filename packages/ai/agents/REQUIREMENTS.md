@@ -106,7 +106,7 @@ Let a domain package give a model a bounded task: alternate model steps with cal
 - **AGT-55** If the signal aborts while the operation runs, the outcome is `cancelled` with the known effect, or `unknown`; the output is not returned.
 - **AGT-56** An `unknown` outcome carries the operation's recovery reference, or the effect key when it gave none.
 - **AGT-57** The invocation result keeps the reported effect apart from the model-visible outcome.
-- **AGT-76** `createToolServices().workspaceTools.settle` applies AGT-49 to AGT-57 to an operation and output check the caller supplies, for a tool that validates its input itself. Story Play settles its file reads with it.
+- **AGT-76** `createToolServices().workspaceTools.settle` applies AGT-49 to AGT-57 to an operation and output check the caller supplies, for a tool that validates its input itself.
 
 **Mastra workspace and skill tools.** Constrained by [writing skills](../../../docs/product/storyteller/library-and-workbench.md#writing-skills-and-research-assistants).
 
