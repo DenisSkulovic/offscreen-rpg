@@ -15,19 +15,30 @@ Maintenance against the baseline: the requirements of each package stay valid an
 
 ## Issues, in order
 
-| Issue                        | Outcome                                                                                                                                                                                                 | Depends on  |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
-| SERVICES-01                  | Done: the rule is binding and nothing contradicts it                                                                                                                                                    | none        |
-| SERVICES-02                  | Done, on `main`: Story Play's start, choose, retry, write and publish are services                                                                                                                      | 01          |
-| Owner reads SERVICES-02 cold | Open, on `main`: the shape is accepted, or the rule and the code are corrected before 03                                                                                                                | 02          |
-| SERVICES-03                  | A static check refuses a file without a kind, and each kind's plain violations, for converted packages; an unconverted package is listed and the list only shrinks                                      | the reading |
-| SERVICES-04                  | The rest of Story Play                                                                                                                                                                                  | 03          |
-| SERVICES-05 onward           | One issue per package, largest and most central first: Usage, Document Collections, Storyteller, model execution, Agents, Models, Stories, Admin, Billing, Images, then the smaller ones and the Worker | 04          |
+| Issue                        | Outcome                                                                                                                                                       | Depends on |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| SERVICES-01                  | Done: the rule is binding and nothing contradicts it                                                                                                          | none       |
+| SERVICES-02                  | Done, on `main`: Story Play's start, choose, retry, write and publish are services                                                                            | 01         |
+| Owner reads SERVICES-02 cold | Open, on `main`, and not a gate since the owner ordered the whole conversion on 2026-12-23. A correction to the shape is applied to every converted package   | 02         |
+| SERVICES-05                  | Usage                                                                                                                                                         | 02         |
+| SERVICES-06                  | Document Collections                                                                                                                                          | 02         |
+| SERVICES-08                  | Done: Agents                                                                                                                                                  | 02         |
+| SERVICES-09                  | Models                                                                                                                                                        | 02         |
+| SERVICES-10                  | Model Execution                                                                                                                                               | 05, 09     |
+| SERVICES-11                  | Storyteller                                                                                                                                                   | 02         |
+| SERVICES-12                  | Stories and Content Packages                                                                                                                                  | 06, 11     |
+| SERVICES-13                  | Admin                                                                                                                                                         | 05         |
+| SERVICES-14                  | Billing, Entitlements and Pricing                                                                                                                             | 02         |
+| SERVICES-15                  | Images                                                                                                                                                        | 10         |
+| SERVICES-16                  | Authn, Text Versioning and the foundation packages                                                                                                            | 06         |
+| SERVICES-04                  | The rest of Story Play, in slices, after the packages it uses                                                                                                 | 05 to 12   |
+| SERVICES-17                  | The Worker's own logic                                                                                                                                        | 04         |
+| SERVICES-03                  | A static check refuses a file without a kind and each kind's plain violations, in every server-side package. It comes last, so it needs no list of exceptions | all others |
 
 One package is converted at a time where they share files or callers; independent ones may run in parallel. A package lands whole, so no package keeps two structures for long.
 
 ## Acceptance
 
 - Each converted package: its unit, integration and affected browser suites pass, its uncovered lines and branches do not grow, and a reader who did not write it can retell its main operations.
-- The list of unconverted packages is empty.
+- The static check of SERVICES-03 passes on every server-side package with no exception.
 - The owner opens packages of their choice and can follow them.
