@@ -2,7 +2,7 @@
 
 **State:** In progress
 
-Builds the [baselined Story Play set](../../../../packages/domain/story-play/REQUIREMENTS.md) behind the [target interface](../E1-INTERFACE.md), judged by the [specification tests](../../../../packages/domain/story-play/test/spec/) and the [verification plan](../VERIFICATION.md). Design: [renewal proposal](../PROPOSAL.md), owner-approved 2026-12-18; model-call semantics: [generation-step design](https://github.com/DenisSkulovic/offscreen-rpg/blob/ec3f474089452d50f87eb65d5253837ffdcf5c98/work/archive/2026-12/story-play/2026-12-19--story-play-generation-step/PROPOSAL.md) (D6).
+Builds the [baselined Story Play set](../../../../packages/domain/story-play/REQUIREMENTS.md) behind the [target interface](../E1-INTERFACE.md), judged by the [specification tests](../../../../packages/domain/story-play/test/) and the [verification plan](../VERIFICATION.md). Design: [renewal proposal](../PROPOSAL.md), owner-approved 2026-12-18; model-call semantics: [generation-step design](https://github.com/DenisSkulovic/offscreen-rpg/blob/ec3f474089452d50f87eb65d5253837ffdcf5c98/work/archive/2026-12/story-play/2026-12-19--story-play-generation-step/PROPOSAL.md) (D6).
 
 **Standing:** planned 2026-12-18; [plan review 01](../reviews/plan-review-01.md) approved SPR-01 and SPR-02 (built, awaiting their database suites) and found SPR-03 and SPR-04 not ready; revised below, [re-review 02](../reviews/plan-review-02.md) closed nine of ten and found N1 to N5, answered below.
 
