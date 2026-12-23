@@ -1,6 +1,6 @@
 # <Unit name> requirements
 
-Component requirements of `<package name or path>`, ID prefix `<XX>`. **Owns:** <what this unit guarantees to its consumers, in one clause>. **Does not own:** <the nearest things a reader might expect here, linked to their owners>. The source map, development notes and known gaps are in the README (link `README.md`).
+Component requirements of `<package name or path>`, ID prefix `<XX>`. **Owns:** <what this unit guarantees to its consumers, in one clause>. **Does not own:** <the nearest things a reader might expect here, linked to their owners>. Development notes and known gaps are in the README (link `README.md`).
 
 <!--
 Template for one unit's requirement set. Procedure and writing practice:
@@ -44,6 +44,24 @@ More than four: give the reason here. Say that a statement no row names holds fo
 | Service         | Responsible for      | Statements | May call | Not its job                           |
 | --------------- | -------------------- | ---------- | -------- | ------------------------------------- |
 | `<Name>Service` | <one responsibility> | XX-1, XX-2 | none     | <nearest thing a reader might expect> |
+
+## Files
+
+<!--
+For every package and app, written before the code; rule: .agents/rules/service-structure.md#the-file-list.
+Paths are relative to src/. Every source file has one row, tables, entries and testing/ included; test files have none.
+"Must not hold" names the real temptation and the file where it belongs.
+-->
+
+| Folder      | Holds                  | May import from |
+| ----------- | ---------------------- | --------------- |
+| `<things>/` | <the one thing>        | `db/`           |
+| `./`        | The entries and wiring | every folder    |
+
+| File                          | Its job                                    | Must not hold                           |
+| ----------------------------- | ------------------------------------------ | --------------------------------------- |
+| `<things>/<thing>.service.ts` | `<Thing>Service`: <its row under Services> | <the temptation> (`<where it belongs>`) |
+| `<things>/<thing>.rules.ts`   | Decides <which decisions>                  | <the temptation> (`<where it belongs>`) |
 
 ## Owned data
 

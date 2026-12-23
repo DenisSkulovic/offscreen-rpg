@@ -11,7 +11,7 @@
 | **Living permanent authority**       | `docs/product/`, `docs/system/`, root agent entrypoints, `.agents/` rules, maintained runbooks | Keep one canonical owner and revise it in place. Check current meaning and dependencies, **not age-based deletion**. Replace obsolete meaning at its owner; Git retains prior versions, not a chain of override notes |
 | **Durable historical records**       | `evidence/`, curated `research/`, decision rationale, work ledgers, immutable Git history      | Preserve provenance, conclusions, limitations and recovery routes. Old does **not** mean obsolete. Review rights, sensitivity, duplicates and discoverability                                                         |
 | **High-turnover workspaces**         | `work/open/`, `work/backlog/`, `work/archive/`, `work/sessions/`                               | Every folder needs a current owner/outcome, a next decision/check, and terminal disposition. Promote **results** to durable homes; retire the temporary scaffolding                                                   |
-| **Source-owned or generated output** | `apps/`, `packages/`, `tools/`, `infra/`, `scripts/`, ignored `out/` and caches                | Code owners decide internal structure. Local/generated data should normally remain ignored; deliberately preserved, safe results go into evidence                                                                     |
+| **Source-owned or generated output** | `apps/`, `packages/`, `tools/`, `infra/`, `scripts/`, ignored `out/` and caches                | Each package's requirement set specifies its internal structure. Local/generated data should normally remain ignored; deliberately preserved, safe results go into evidence                                           |
 
 **Aging is a prompt to inspect, not proof of worthlessness.** A year-old selected invariant can be more current than yesterday's unratified proposal. Deleting a directory is never a substitute for resolving its authority, references and unique evidence.
 
@@ -57,7 +57,7 @@ Requirements live close to the boundary that owns them, in the [requirement-set 
 | Proof of a run                                                             | `evidence/` and verification records                                                                                                                      |
 
 - A package states its requirements in one document. `REQUIREMENTS.md` is the preferred name for a dedicated one; an existing `CONTRACT.md` that already serves that purpose clearly keeps its name.
-- The rest of the README is the source map, build and test notes, and known gaps. Folders, classes and helpers inside a package get no requirement files of their own.
+- The rest of the README is build and test notes, known gaps and a link to the package's [file list](.agents/rules/service-structure.md#the-file-list), which is its source map. Folders and files inside a package are specified in that list, in the package's one requirement set, and get no requirement files of their own.
 - A design proposal under `work/` is never the only place an accepted requirement is written. Writing it into its home is part of baseline approval and a condition of Ready. A missed one is an engineering failure to repair before implementation, not a deferred activity.
 
 ### Agent rules live in layers

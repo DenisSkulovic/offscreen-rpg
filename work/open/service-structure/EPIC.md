@@ -34,9 +34,9 @@ Maintenance against the baseline: the requirements of each package stay valid an
 | SERVICES-04                  | The rest of Story Play, in slices, after the packages it uses                                                                                                 | 05 to 12   |
 | SERVICES-17                  | The Worker's own logic                                                                                                                                        | 04         |
 | SERVICES-03                  | A static check refuses a file without a kind and each kind's plain violations, in every server-side package. It comes last, so it needs no list of exceptions | all others |
-| SERVICES-18                  | Usage rebuilt to its approved list of seven services; the service list is a binding rule and `check:trace` enforces it                                        | 05         |
+| SERVICES-18                  | Usage rebuilt to its approved list of seven services; the service list and the file list are binding rules and `check:trace` enforces both                    | 05         |
 
-**The owner read converted Usage on 2026-12-23 and rejected its shape:** 20 services and 84 files, most of them fragments. Conversion without a [service list](../../../.agents/rules/service-structure.md#the-service-list) produced it. No further package lands until the owner has approved its list; packages already on `main` (Agents, Models, Storyteller, Document Collections, Story Play's converted part) get a list and are rebuilt to it where they differ.
+**The owner read converted Usage on 2026-12-23 and rejected its shape:** 20 services and 84 files, most of them fragments. Conversion without a [service list](../../../.agents/rules/service-structure.md#the-service-list) produced it. No further package lands until the owner has approved its services and folders and its set specifies every file ([file list](../../../.agents/rules/service-structure.md#the-file-list)); packages already on `main` (Agents, Models, Storyteller, Document Collections, Story Play's converted part) get a list and are rebuilt to it where they differ.
 
 One package is converted at a time where they share files or callers; independent ones may run in parallel. A package lands whole, so no package keeps two structures for long.
 

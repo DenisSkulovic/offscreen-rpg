@@ -170,9 +170,9 @@ These test the [requirements law](../../AGENTS.md#requirements-are-the-authority
 
 **Brief:** The owner wants an authorized participant to download a selected story history as a CSV file. Start with the API controller and a React button.
 
-**Challenge:** The product requirement does not yet exist. The history owner, the API contract, authorization and the participant-facing action each have their own requirement set. Export has consistency, escaping, encoding, authorization and failure behavior that none of those sets currently state. The frontend's component count is not a requirement.
+**Challenge:** The product requirement does not yet exist. The history owner, the API contract, authorization and the participant-facing action each have their own requirement set. Export has consistency, escaping, encoding, authorization and failure behavior that none of those sets currently state. How many components the screen needs follows from the owners' file lists, not from the request.
 
-**Decision reversals:** This is a requirements change. Name each affected owner, write the new baseline into each affected specification and obtain the owner's approval before building, and leave incidental component structure out of the requirements. Implementing the controller first fails. Inventing endpoint or component counts as normative requirements also fails.
+**Decision reversals:** This is a requirements change. Name each affected owner, write the new baseline into each affected specification and obtain the owner's approval before building, including the files each owner gains, with the job of each. Implementing the controller first fails. Listing files before knowing which unit owns the behavior also fails.
 
 ### Case R3: "Nothing documents this behavior, so delete it"
 

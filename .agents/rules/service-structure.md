@@ -1,12 +1,12 @@
 # Service structure | named services, injected dependencies, one kind per file
 
-**Owns:** the one structure all server-side logic has: the list of a package's services, the kinds of file, what each may do, how a service is written and wired, how things are named, and what an agent does with code that does not comply. **Does not own:** which package or app a responsibility belongs to ([architecture boundaries](architecture-boundaries.md)), general TypeScript and naming craft ([code quality](code-quality.md)), queries and tables ([stack data](stack-data.md)), Nest and Temporal mechanics ([stack server](stack-server.md)), or test kinds and stubs ([testing](testing.md)).
+**Owns:** the one structure all server-side logic has: the lists of a package's services and files, the kinds of file, what each may do, how a service is written and wired, how things are named, and what an agent does with code that does not comply. **Does not own:** which package or app a responsibility belongs to ([architecture boundaries](architecture-boundaries.md)), general TypeScript and naming craft ([code quality](code-quality.md)), queries and tables ([stack data](stack-data.md)), Nest and Temporal mechanics ([stack server](stack-server.md)), or test kinds and stubs ([testing](testing.md)).
 
 **This is not negotiable.** It is a binding owner decision for every package and for `apps/worker` logic: new code, changed code, any client, any role, any size of change. "The code next to it does it differently", "it is only a small function" and "a function is simpler here" are not reasons. A violation in new or changed code is a **High** finding. Only the owner grants an exception, for a named file.
 
 **Why.** An engineer who opens a package must see from its file names what it does, open one service, and read an operation as a sequence of steps. All logic is one of a few ordinary kinds of work, so each kind has one place and one shape.
 
-**Where it applies.** All logic in the server-side packages and in the Worker. React components and hooks in `packages/web/` follow [stack web](stack-web.md); controllers, guards and modules in `apps/api` follow [Nest's own structure](stack-server.md#nestjs-appsapi). Repository scripts and tests are not services.
+**Where it applies.** All logic in the server-side packages and in the Worker. React components and hooks in `packages/web/` follow [stack web](stack-web.md); controllers, guards and modules in `apps/api` follow [Nest's own structure](stack-server.md#nestjs-appsapi). Repository scripts and tests are not services. [The file list](#the-file-list) applies wider: to every package and app, web packages included.
 
 ## The service list
 
@@ -26,7 +26,32 @@ The `## Services` section of `REQUIREMENTS.md` holds one row per service:
 - **A service is a responsibility, not an operation.** `AttemptService` reserves, authorizes and releases. A class with one public method that another service calls is a private method, a rule or a query of its caller, unless it is a real boundary such as a transaction runner.
 - **The owner approves the list and every change to it,** before the code. Adding, splitting, merging or renaming a service starts with an edit to this section. `pnpm check:trace` refuses a service file no row names.
 - **Every statement of required behavior has one owning service,** or the section says it holds for the package as a whole.
-- **The list stops at services.** Repositories, rules, schemas and private methods stay free to change without a requirements edit.
+
+## The file list
+
+**A package's inside is specified, not left to whoever builds it.** A microwave's specification does not stop at the buttons: it names every component, what it is for, what it connects to and what it must not do. Otherwise all microwaves would behave alike and each would be a different tangle inside. Two engineers given the same requirement set must arrive at the same files. When a set does not say which files exist and why, the set has failed, whatever the code looks like.
+
+The `## Files` section of `REQUIREMENTS.md` follows `## Services` and holds two tables. Paths are relative to the unit's `src/`.
+
+| Folder table    | Holds                                                                                                                                                                                                 |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Folder          | The path in a code span, ending in `/`; `./` is `src/` itself                                                                                                                                         |
+| Holds           | The one thing the folder is about                                                                                                                                                                     |
+| May import from | The folders of this package its files may import, types included, as code spans; or `none`, or `every folder`. Never in a circle, except that entry folders and `testing/` may use the wiring in `./` |
+
+| File table    | Holds                                                                                                                                                                  |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| File          | The path in a code span; `(not built)` after it until it exists                                                                                                        |
+| Its job       | What the file is responsible for: the class, decisions, records or shapes it holds, and the statements it carries out where that helps                                 |
+| Must not hold | The nearest thing somebody would be tempted to put there, and the file where it belongs. Naming only the general limit of its [kind](#the-kinds-of-file) is not enough |
+
+- **Every source file has one row:** rules, mappers, types, tables, entries and `testing/` included. Test files have none.
+- **The list is written before the code.** Adding, removing, renaming, moving or repurposing a file starts with an edit here, in the requirement commit. The owner approves services and folders; files inside an approved folder are proposed by the developer and judged in review.
+- **A row must justify its file.** If its job cannot be told apart from its neighbour's, the two are one file. If the job needs "and" between unrelated things, it is two. "Shared types" or "helpers for X" is not a job.
+- **It specifies parts, not lines.** Private functions, local names and the steps of a method stay out, so a change inside a file needs no edit here.
+- **It is the package's only map.** The README links it and keeps no second list of files.
+- `pnpm check:trace` refuses a file no row names, a row without its file, an empty cell and an import the folder table does not allow. It cannot judge whether a job is well cut or a file keeps to it; the reviewer does.
+- **A set without the section is unfinished,** and the check names it. Its package gets the section when it is next reshaped, before that work starts; until then, new files there are listed with the change that adds them in its work item.
 
 ## The kinds of file
 
@@ -34,7 +59,7 @@ Every source file is one kind, and its suffix says which. The suffix is a promis
 
 | File              | Its one job                                                                                                                       | Shape                                      | Must not                                                      |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------- |
-| `*.service.ts`    | Carries out an operation as readable steps; owns its transaction                                                                  | Class, injected constructor                | Write SQL, call a provider SDK, hold a long decision inline   |
+| `*.service.ts`    | One listed responsibility: its operations as readable steps, in its transaction                                                   | Class, injected constructor                | Write SQL, call a provider SDK, hold a long decision inline   |
 | `*.repository.ts` | Reads and writes this package's tables                                                                                            | Class, injected constructor                | Decide a business outcome, open a transaction, call a service |
 | `*.client.ts`     | Talks to one external system (model provider, payment, object storage)                                                            | Class, injected constructor                | Know our business rules                                       |
 | `*.tool.ts`       | One tool an agent can call: its description, its input, and the service call behind it                                            | Class, injected constructor                | Hold the logic the tool triggers                              |
@@ -58,27 +83,27 @@ Every source file is one kind, and its suffix says which. The suffix is a promis
 ## How a service is written
 
 ```ts
-/** Starts a story: creates it, opens its first step and hands that step to the writer. */
-export class StartStoryService {
+/** One provider call before its cost is known: reserved, authorized once, or released. */
+export class AttemptService {
   constructor(
-    private readonly stories: StoryRepository,
-    private readonly attempts: AttemptService,
-    private readonly spending: SpendingService,
+    private readonly attempts: AttemptRepository,
+    private readonly operations: OperationRepository,
+    private readonly accounts: AccountService,
   ) {}
 
-  async start(player: Player, input: StartStoryInput): Promise<StartedStory> {
-    const started = await this.spending.inTransaction(async (tx) => {
-      const story = await this.stories.create(tx, player, input);
-      if (story.alreadyExisted) {
-        return this.repeatEarlierStart(tx, story);
-      }
-      return this.openFirstStep(tx, player, story, input);
-    });
-    await this.attempts.launch(started);
-    return started;
+  async reserve(tx: Tx, call: ProviderCall): Promise<Reserved | Refusal> {
+    const operation = await this.operations.lockOperation(tx, call.operationId);
+    const earlier = await this.attempts.findByKey(tx, call.attemptKey);
+    return (
+      replayedReservation(earlier, call) ?? this.reserveNew(tx, operation, call)
+    );
   }
 
-  private async openFirstStep(/* … */) {
+  async authorize(/* … */) {}
+
+  async release(/* … */) {}
+
+  private async reserveNew(/* … */) {
     /* the next level of detail, again as steps */
   }
 }
@@ -88,10 +113,10 @@ export class StartStoryService {
 2. **The public method is the table of contents.** It reads as named steps at one level of detail. Each step is a private method of the same service, a method of an injected one, or a rule. No raw query, provider call or multi-branch decision sits among the steps.
 3. **Public methods first, then private ones in the order they are called,** so the file reads top to bottom.
 4. **Everything a service needs comes through its constructor,** as `private readonly`, by the name of its role. It imports no other service to construct it and reaches for no global. More than four constructor parameters, which the linter refuses, mean its dependencies are cut too fine or it does several jobs: first merge the fragments it is given, and split it only by changing the service list. Never pack them into one object.
-5. **No bags.** No `config`, `deps`, `context` or `options` object that carries services, a transaction or a clock from function to function. That is dependency injection done by hand and hidden. Services are injected. Plain values that belong together form one typed input (`StartStoryInput`), and a transaction with the lock proof that goes with it may travel as one value; neither ever carries a service.
+5. **No bags.** No `config`, `deps`, `context` or `options` object that carries services, a transaction or a clock from function to function. That is dependency injection done by hand and hidden. Services are injected. Plain values that belong together form one typed input (`ReserveInput`), and a transaction with the lock proof that goes with it may travel as one value; neither ever carries a service.
 6. **No state of a request in a field.** One instance serves many callers at once. The actor, the transaction and the input are parameters, never fields. A field is a dependency, fixed configuration or a limit the whole process shares. State that lives for one operation is an object of a `*.state.ts` class created for that operation.
 7. **The outermost service owns the transaction.** It opens it and passes `tx` as the first parameter to the repositories and services that take part. A service that joins one takes `tx` and never opens, commits or retries it. Locks and their order stay visible in the steps. Splitting a file never moves a read outside the lock that protects it.
-8. **Reuse by injection.** Logic two services need becomes a method of a third, injected service, or a rule. Never copied, and never exported from the middle of another service's file.
+8. **Reuse without a new service.** Logic two services need is a rule, a repository method, or a method of the listed service whose responsibility it is, injected where the list allows it. A new service for it needs a new row first. Never copied, and never exported from the middle of another service's file.
 9. **No service that only forwards,** no base class, no inheritance between services, no static-only class, no decorator. A concrete class is injected directly; an `interface` exists only for a real boundary (a dependency another package or environment supplies). Where a unit test passes a fake, the parameter names the methods used, `Pick<StoryRepository, 'create' | 'findForPlayer'>`, because a class with private fields accepts no other object; never cast a fake.
 
 **Decisions are rules.** A decision with more than one outcome lives in `*.rules.ts` as a pure function from facts to a result, and the service acts on it ([separate deciding from fetching](testing.md#separate-deciding-from-fetching)). These are functions because they have no dependencies to inject; they are grouped by topic in a named file, never scattered one per file. A rule takes values: never `tx`, a service or a callback. A function that returns an object of closures is a class in disguise and is written as one.
@@ -102,7 +127,7 @@ export class StartStoryService {
 
 The [tired-engineer test](code-quality.md#the-tired-engineer-test) applies. In addition:
 
-- **A class is a noun with its kind:** `StoryRepository`, `StartStoryService`. **A method is a verb phrase:** `openFirstStep`, `findStoryForPlayer`. **A decision reads as one:** `decideRetry`, `canPublish`.
+- **A class is a noun with its kind:** `StoryRepository`, `AttemptService`. **A method is a verb phrase:** `openFirstStep`, `findStoryForPlayer`. **A decision reads as one:** `decideRetry`, `canPublish`.
 - **Banned as names of functions, methods and files,** because alone they say nothing (`runAttempt` is fine, `run` is not): `body`, `run`, `handle`, `process`, `execute`, `who`, `it`, `shared`, `common`, `misc`, `stuff`, `util(s)`, `helper(s)`. A Temporal or SDK contract that demands such a name is the exception.
 - **No `somethingOf`.** `allocationOf(config, mode)` hides whether it reads, computes or converts. Write `readAllocation`, `calculateAllocation` or `toAllocation`.
 - **The same thing has the same name everywhere,** and two different things never share one.
@@ -111,8 +136,8 @@ The [tired-engineer test](code-quality.md#the-tired-engineer-test) applies. In a
 
 | Loose functions                                                                          | Service structure                                                       |
 | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `start.ts` → `start-prompt.ts` → `start-shared.ts` → `admit.ts` → `run.ts` → `shared.ts` | `start-story.service.ts` with its steps, and the services it injects    |
-| `export async function start(config, actor, raw)` with `config` handed on ten times      | `new StartStoryService(stories, attempts, spending)`, once, in a module |
+| `start.ts` → `start-prompt.ts` → `start-shared.ts` → `admit.ts` → `run.ts` → `shared.ts` | One listed service with its steps, and the services it injects          |
+| `export async function start(config, actor, raw)` with `config` handed on ten times      | `new AttemptService(attempts, operations, accounts)`, once, in a module |
 | `async function body(funded, input)`                                                     | `private async openFirstStep(tx, player, story, input)`                 |
 | `shared.ts` with types, errors, a mapper and configuration                               | `*.types.ts`, `*.errors.ts`, `*.mapper.ts`, each beside its feature     |
 | An `update(table)` in the middle of an orchestration                                     | `this.attempts.markRunning(tx, attemptId, startedAt)`                   |
@@ -129,6 +154,6 @@ The rules in this repository, this one above all, **stand above every pattern ob
 
 ## Review
 
-A reviewer opens the package cold, without the author's explanation, and answers: from the file names alone, what does it do? Which file holds the operation? Can the operation be retold from the public method? Each "no" is a finding.
+A reviewer opens the package cold, without the author's explanation, and answers: from the file list and the file names alone, what does it do, and does each file do only what its row says? Which file holds the operation? Can the operation be retold from the public method? Each "no" is a finding.
 
-These are **High**: a service that is not on the approved list, or a list row its class does not keep to; a new or changed operation that is not a service; a file without a kind, or doing another kind's job; a bag of dependencies handed through calls; request state in a field; a violation copied from existing code; a violation seen and not raised.
+These are **High**: a service or file that is not on its list, a row its class or file does not keep to, or a row so vague that it would fit another file; a new or changed operation that is not a service; a file without a kind, or doing another kind's job; a bag of dependencies handed through calls; request state in a field; a violation copied from existing code; a violation seen and not raised.

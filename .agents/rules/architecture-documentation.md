@@ -24,7 +24,7 @@ Quality scenarios are the bounds in the system requirements and are not repeated
 The obligations are [DOC-27 to DOC-30](../../docs/REQUIREMENTS.md#required-behavior). In practice:
 
 - **One model, many views.** Name an element once and reuse the name everywhere; a reader follows it from context to building blocks to a runtime flow.
-- **Stop at C4 level 3.** Inside a unit, its README source map and the code take over. Never draw code-level diagrams.
+- **Stop at C4 level 3.** Inside a unit, the [services and files](service-structure.md#the-file-list) of its requirement set and the code take over. Never draw code-level diagrams.
 - **Mermaid,** so diagrams render in Git and change in the same diff as the text. A notation that is not obvious gets a legend. A diagram is never the only statement of a responsibility or a trust boundary.
 
 ## Current and target

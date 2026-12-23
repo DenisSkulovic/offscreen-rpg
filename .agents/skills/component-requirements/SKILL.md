@@ -31,7 +31,7 @@ Every statement in the set must be traceable to the first three rows or to an ow
 
 ## Procedure
 
-1. **Fix the boundary.** Name the unit, its kind (table below), its public surface (`package.json` `exports`, routes, CLI, chart values, persisted tables or formats), the data it owns, its real consumers and its test suites. Compute consumers from the import graph; do not trust a README's list. Choose its ID prefix: two to four capital letters, unique across the repository (search the first lines of the existing sets for `ID prefix`).
+1. **Fix the boundary.** Name the unit, its [kind](references/unit-kinds.md), its public surface (`package.json` `exports`, routes, CLI, chart values, persisted tables or formats), the data it owns, its real consumers and its test suites. Compute consumers from the import graph; do not trust a README's list. Choose its ID prefix: two to four capital letters, unique across the repository (search the first lines of the existing sets for `ID prefix`).
 2. **Read the sources before the code.** In this order:
    - the product pages the unit realizes ([product specification](../../../docs/product/README.md));
    - every [system concern](../../../docs/system/README.md) that constrains it (search the concern pages for the unit's responsibilities, not its name);
@@ -41,6 +41,9 @@ Every statement in the set must be traceable to the first three rows or to an ow
 3. **Harvest.** Read the exports, the persisted schema, the tests and how each consumer uses the unit. List candidate statements, each with its source. Code and tests are evidence here: they show what exists and what consumers rely on. Then list what a conventional unit of this kind would also be expected to guarantee (failure behavior, bounds, data lifecycle, concurrency) and is missing; those are proposals for the owner.
 4. **Classify** every harvested fact using the table in [classification](#classification). Most facts in an existing README are not requirements.
 5. **Propose the services.** For a unit with server-side logic, write its [service list](../../rules/service-structure.md#the-service-list) from the statements, not from the classes that exist, and get the owner's approval. Assign every statement of required behavior to one service.
+
+   Then, for every package and app, write its [file list](../../rules/service-structure.md#the-file-list) from the services and the [kinds of file](../../rules/service-structure.md#the-kinds-of-file) (a web package's kinds are in [stack web](../../rules/stack-web.md#web-package-shape)): the folders and what each may import, then every file with its job and what it must not hold. Design it; do not transcribe the files that exist. An existing file you cannot give a distinct job is merged or removed, and the set says so by not listing it.
+
 6. **Write** the set from the [template](assets/REQUIREMENTS.md), following [statement practice](#statement-practice). Group required behavior by capability. Open each group with its source when it is not the unit's own purpose ("Constrained by …"). Give each statement its ID and, when it is not verified by a test, its verification method. Approved proposals go in; unapproved ones stay in the issue record.
 7. **Specify in tests.** Map every existing test to the IDs it proves:
    - a test that proves statements becomes a specification test: retitle it with the IDs, and rewrite it against the public contract when it asserts internals;
@@ -51,23 +54,12 @@ Every statement in the set must be traceable to the first three rows or to an ow
 
    Then write a specification test for every test-verified statement that has none. When the current code does not meet a statement, mark the statement `(not built)` and its test as an expected failure with the runner's native feature (`it.fails` in Vitest, the `todo` option in `node:test`) naming the statement; conformance work removes the mark. Run the unit's tests: everything else passes.
 
-8. **Move, don't drop.** Content that is not a requirement goes to its home in the same change: source map and known gaps to the README, rationale to a code comment or decision record, operating steps to the README's operating section or a guide. Retire the old document only after every unique claim has a home.
+8. **Move, don't drop.** Content that is not a requirement goes to its home in the same change: the source map into the [file list](../../rules/service-structure.md#the-file-list), known gaps to the README, rationale to a code comment or decision record, operating steps to the README's operating section or a guide. Retire the old document only after every unique claim has a home.
 9. **Link the set** from the README's first lines: `Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).` Rename nothing: an existing `CONTRACT.md` keeps its name.
 10. **Self-audit** with the [checklist](#self-audit) and fix every failure.
 11. **Hand off** a short list: proposals awaiting the owner, statements with a Needs clarification note, statements traced only to a consumer (for the owner to confirm), `(not built)` statements with their expected-failure tests, untraced tests and their disposition, content you moved and where, and behavior you found that no source requires.
 
 One unit per change. Work from providers to consumers (foundation, platform, then domain, web, apps, tools), so that a consumer's set can link to its providers instead of restating them.
-
-## Unit kinds: what the public contract is
-
-| Kind                                                     | Its requirements state                                                                                                                                                                                                                                                 | They do not state                                                                                             |
-| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| **Library package** (foundation, platform, ai, commerce) | Its declared surface (the names each export-map entry exposes) and the semantics of each export: preconditions, result, failure (which error, and that nothing happened), concurrency and limits. Persisted formats it writes or reads; owned data when it has tables. | Function signatures (the types are the interface specification), internal modules.                            |
-| **Domain package**                                       | Its commands and reads: who may call them, what they establish, what is refused, idempotency, events it emits. Its owned data: authority, identity, integrity, lifecycle, access paths and their load.                                                                 | Product behavior the user observes: link the product page that owns it.                                       |
-| **Web package**                                          | Which product pages and states it realizes (link them), the state each screen must handle (loading, empty, refused, failed, stale), accessibility, what it may hold in the browser and for how long.                                                                   | Visual design, component trees, copy already owned by the product page.                                       |
-| **App** (`web`, `api`, `worker`)                         | What it composes and exposes: the capabilities it hosts, its HTTP or task contract (linked to the interface specification), configuration it requires and refuses, start, readiness and shutdown behavior.                                                             | Product logic (it lives in packages), route lists, environment variable tables.                               |
-| **Tool**                                                 | The command's contract: inputs, outputs, exit status, what it may change and the guards that refuse an unsafe target, idempotency and re-run behavior.                                                                                                                 | Flags and usage text (`--help` and the source are the reference).                                             |
-| **Infrastructure unit**                                  | The service it provides to its consumers: guarantees, bounds, durability and recovery, what its operator can observe and control, which environments it serves.                                                                                                        | Chart values, resource names, versions, commands. They live in the source and the README's operating section. |
 
 ## Classification
 
@@ -79,7 +71,8 @@ One unit per change. Work from providers to consumers (foundation, platform, the
 | Is the exact shape of a contract (types, schema, OpenAPI, message format)                           | The interface specification beside the source, linked from the set                                                                          |
 | Is a table, column or index                                                                         | The schema module and migrations (the interface specification); the set states what must hold about the data under Owned data               |
 | Explains how or why the code does it (an algorithm, a tuning parameter, a measured trade-off)       | A comment beside the code, or a decision record                                                                                             |
-| Says where things are, how to build or test                                                         | The README source map and development notes                                                                                                 |
+| Says what a file or folder is for, or what it depends on                                            | The set's Files section                                                                                                                     |
+| Says how to build or test                                                                           | The README's development notes                                                                                                              |
 | Says what is not built or not proven                                                                | `(not built)` on the statement when an accepted baseline exists; otherwise the README's known gaps                                          |
 | Is observable product behavior                                                                      | The product page; the set links it                                                                                                          |
 | Is standing, evidence or history (accepted, pass N, PASS, a commit pinned as baseline)              | Issue records and evidence. Not in the set                                                                                                  |
@@ -94,7 +87,7 @@ This repository's style follows the characteristics of well-formed requirements 
 - **Singular:** one capability, constraint or bound. Split statements joined by "and also".
 - **Unambiguous:** no "appropriate", "fast", "robust", "properly", "as needed", "etc.", "supports". Name the subject, the condition and the observable result.
 - **Verifiable:** someone could check it by test, inspection, analysis or demonstration. If you cannot say how, it is not yet a requirement.
-- **Free of implementation:** it survives replacing the internals while keeping the contract. A technology name is allowed only when it is the contract (a wire format, a provider API, a standard).
+- **Free of implementation** (statements with an ID; the parts have their own sections, Services and Files): it survives replacing the internals while keeping the contract. A technology name is allowed only when it is the contract (a wire format, a provider API, a standard).
 - **Complete about failure:** every capability says what happens to invalid input, refusal and failure, and what is left unchanged.
 
 **Sentence patterns** (EARS, adapted):
@@ -115,11 +108,11 @@ This repository's style follows the characteristics of well-formed requirements 
 
 **Not required** says what a reader might reasonably assume the unit does, and who does it instead (linked). It is how the next simplification knows what it may remove.
 
-**Size.** A set states the contract, not the code. A small library is usually 30 to 80 lines; a domain package can be longer, organized by capability. If the set reads like a walkthrough of the source, most of it is realization.
+**Size.** A set states the contract, not the code. A small library is usually 30 to 80 lines; a domain package can be longer, organized by capability. Services and Files add one row per part, however many there are. If a statement or a row reads like a walkthrough of the source, it is realization.
 
 ## Self-audit
 
-Before handing off, check each item and fix every failure. `pnpm check:trace` enforces items 11, 12, 15 and the README link of item 10 mechanically; run it for the unit first:
+Before handing off, check each item and fix every failure. `pnpm check:trace` enforces items 11, 12, 15, the README link of item 10 and the presence and imports of items 17 and 18 mechanically; run it for the unit first:
 
 1. The first line names the type ("Component requirements of …"), the ID prefix, what the set owns and what it does not own.
 2. Headings are those of the [requirement-set shape](../../rules/documentation.md#requirement-sets), in order; empty ones are left out.
@@ -130,7 +123,7 @@ Before handing off, check each item and fix every failure. `pnpm check:trace` en
 7. Every capability states its failure behavior.
 8. Every limit and objective is labelled; every missing consequential bound is a Needs clarification note.
 9. Not required names its other owners.
-10. The README links the set in its first lines and keeps the source map, development notes and known gaps; nothing unique was lost in the move.
+10. The README links the set in its first lines and keeps development notes, known gaps and a link to the file list; nothing unique was lost in the move.
 11. Every statement that needs one has a unique ID with the set's prefix; no ID was renumbered or reused.
 12. Every statement has a verification method: a specification test whose title names its ID, or `(inspection)`, `(analysis)` or `(demonstration)`.
 13. The set states the declared public surface, and a public-surface test proves it against the built export map; a designed but withheld name is `(not built)` with a `todo` test, not a comment.
@@ -138,3 +131,4 @@ Before handing off, check each item and fix every failure. `pnpm check:trace` en
 15. Every specification test names only IDs that exist; every other test is an implementation test or is listed as untraced; the unit's tests pass apart from the marked expected failures of `(not built)` statements.
 16. A unit that persists state has Owned data, and its schema is linked, not copied.
 17. A unit with server-side logic has Services: every service file has a row, every statement of required behavior one owner, no calls in a circle, and more than four services their reason.
+18. A package or app has Files: every source file one row, every folder its allowed imports without a circle, every job distinct from its neighbours', and every "Must not hold" naming the real temptation and where it belongs. Test it: could another engineer, given only this set, arrive at the same files?
