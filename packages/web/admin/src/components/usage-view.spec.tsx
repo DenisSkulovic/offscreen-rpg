@@ -77,8 +77,20 @@ const secondPage = () =>
     scopes: [spendingEntry('model-page-two')],
     next: null,
   });
+/** Answers each read of a further page, and keeps what each one asked for. */
 const onSpending = (answer: () => Response) => {
-  server.use(http.get('*/api/admin/accounts/:userId/usage/spending', answer));
+  const asked: { mode: string | null; after: unknown }[] = [];
+  server.use(
+    http.get('*/api/admin/accounts/:userId/usage/spending', ({ request }) => {
+      const query = new URL(request.url).searchParams;
+      asked.push({
+        mode: query.get('mode'),
+        after: JSON.parse(query.get('after') ?? 'null'),
+      });
+      return answer();
+    }),
+  );
+  return asked;
 };
 const nextPage = () =>
   userEvent
@@ -132,12 +144,15 @@ describe('UsageView', () => {
   });
 
   it('ADW-6 shows the spending one page at a time, and a newer read starts again', async () => {
-    onSpending(secondPage);
+    const asked = onSpending(secondPage);
     const shown = render(view(paged()));
     expect(mode('Live').getByText(/model-page-one/)).toBeInTheDocument();
     expect(mode('Live').queryByText(/model-page-two/)).not.toBeInTheDocument();
     await nextPage();
     expect(await screen.findByText(/model-page-two/)).toBeInTheDocument();
+    expect(asked).toEqual([
+      { mode: 'live', after: spendingEntry('model-page-one').scope },
+    ]);
     // A newer read starts again: its pages never join older ones.
     shown.rerender(
       view({ ...paged(), observedAt: '2026-01-02T00:01:00.000Z' }),
