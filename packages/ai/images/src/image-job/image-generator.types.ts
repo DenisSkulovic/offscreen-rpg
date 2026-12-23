@@ -1,4 +1,4 @@
-/** The live generator: fal's queue through its official client (PIX-1). */
+/** The live generator: fal's queue API over plain HTTP (PIX-1). */
 export interface FalGeneratorConfig {
   readonly kind: 'fal';
   /** The fal key, sent only in the Authorization header. */
@@ -162,5 +162,44 @@ export interface ImageGenerator {
     image: ProviderImage,
     expected: { readonly width: number; readonly height: number },
     options?: CallOptions,
+  ): Promise<AcquireOutcome>;
+}
+
+/** What a generator offers: who bills, for which model, at what price (PIX-2, PIX-4). */
+export interface ImageOffer {
+  readonly supplier: ImageGenerator['supplier'];
+  readonly model: string;
+  readonly unitPriceMicrousd: number;
+}
+
+/**
+ * The port behind the service: one provider's answer to each step. The service has already checked
+ * the caller's permit and the request id.
+ */
+export interface ImageProviderClient {
+  submit(
+    job: PreparedImageJob,
+    signal: AbortSignal | undefined,
+  ): Promise<SubmitOutcome>;
+  status(
+    requestId: string,
+    signal: AbortSignal | undefined,
+  ): Promise<StatusOutcome>;
+  result(
+    requestId: string,
+    signal: AbortSignal | undefined,
+  ): Promise<ResultOutcome>;
+  cancel(
+    requestId: string,
+    signal: AbortSignal | undefined,
+  ): Promise<CancelOutcome>;
+  dispose(
+    requestId: string,
+    signal: AbortSignal | undefined,
+  ): Promise<DisposeOutcome>;
+  acquire(
+    image: ProviderImage,
+    expected: { readonly width: number; readonly height: number },
+    signal: AbortSignal | undefined,
   ): Promise<AcquireOutcome>;
 }

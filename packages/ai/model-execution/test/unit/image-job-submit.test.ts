@@ -29,6 +29,7 @@ import {
   reportsOf,
   writes,
   type ConsumerOptions,
+  delegatingTo,
 } from './image-job-fixtures.js';
 import { setOf } from './harness.js';
 
@@ -46,13 +47,12 @@ interface Options extends ConsumerOptions {
 async function step(options: Options = {}) {
   const base = generatorWith(options.script);
   const sent = { count: 0 };
-  const counting: ImageGenerator = {
-    ...base,
+  const counting = delegatingTo(base, {
     submit: (job, submitOptions) => {
       sent.count += 1;
       return base.submit(job, submitOptions);
     },
-  };
+  });
   const generator = options.generator ? options.generator(counting) : counting;
   const { db, statements } = serverOf(
     options.tables ?? RECORDED,
@@ -93,7 +93,10 @@ it('MEX-29: a job runs at most 10 minutes from its record, so a restart never ex
 
 it('MEX-38: a scripted job is polled every 2 seconds, a live one every 5', () => {
   assert.equal(pollMsOf(generatorWith()), 2_000);
-  assert.equal(pollMsOf({ ...generatorWith(), supplier: 'fal' }), 5_000);
+  assert.equal(
+    pollMsOf(delegatingTo(generatorWith(), { supplier: 'fal' })),
+    5_000,
+  );
   assert.equal(pollMsOf(undefined), 5_000);
 });
 
@@ -135,13 +138,12 @@ async function authorizeWith(frozen: boolean, stage: 'opened' | 'reserved') {
   let sent = 0;
   const deps = depsOf(
     db,
-    {
-      ...generator,
+    delegatingTo(generator, {
       submit: (...args) => {
         sent += 1;
         return generator.submit(...args);
       },
-    },
+    }),
     { usage },
   );
   const next = await authorizeStep(deps, jobOf());
@@ -265,10 +267,10 @@ it('MEX-36: a submission with an unknown outcome costs its quote and fails, reco
 
 it('MEX-36: a job proven unsent is released and fails', async () => {
   const { next, failure, failed, released, reports } = await step({
-    generator: (g) => ({
-      ...g,
-      submit: () => Promise.resolve({ kind: 'not_sent', reason: 'aborted' }),
-    }),
+    generator: (g) =>
+      delegatingTo(g, {
+        submit: () => Promise.resolve({ kind: 'not_sent', reason: 'aborted' }),
+      }),
   });
   assert.equal(next.next, 'end');
   assert.equal(failure, 'not_sent');
@@ -298,12 +300,12 @@ it('MEX-37: a route with no generator, no prompt or a different quote releases t
   const noPrompt = await step({ prompt: undefined });
   assert.equal(noPrompt.failure, 'prompt_unavailable');
   const refused = await step({
-    generator: (g) => ({
-      ...g,
-      prepare: () => {
-        throw new Error('refused');
-      },
-    }),
+    generator: (g) =>
+      delegatingTo(g, {
+        prepare: () => {
+          throw new Error('refused');
+        },
+      }),
   });
   assert.equal(refused.failure, 'prompt_unavailable');
   const quoted = await step({

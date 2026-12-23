@@ -29,6 +29,7 @@ import {
   reportsOf,
   writes,
   type ConsumerOptions,
+  delegatingTo,
 } from './image-job-fixtures.js';
 import { captureLog, refusal, setOf } from './harness.js';
 
@@ -325,13 +326,12 @@ it('MEX-40: a failed provider job carries its charge evidence to the last Activi
 it('MEX-39: a submitted job past its deadline is cancelled once; one with no request id sends nothing', async () => {
   const generator = generatorWith();
   const calls: string[] = [];
-  const spy = {
-    ...generator,
+  const spy = delegatingTo(generator, {
     cancel: (id: string) => {
       calls.push(id);
       return generator.cancel(id);
     },
-  };
+  });
   const { db, statements } = serverOf(RECORDED);
   const deps = depsOf(db, spy);
   await cancelJob(deps, jobOf({ requestId: 'req-1' }), signal());

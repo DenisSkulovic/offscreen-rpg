@@ -23,8 +23,9 @@ after(async () => {
   await fx.cleanup();
 });
 
-const generator = (dispose: ImageGenerator['dispose']): ImageGenerator => ({
-  ...createImageGenerator({
+/** The scripted generator with its disposal replaced; every other step is delegated to it. */
+const generator = (dispose: ImageGenerator['dispose']): ImageGenerator => {
+  const scripted = createImageGenerator({
     kind: 'scripted',
     model: 'scripted/image',
     unitPriceMicrousd: 40_000,
@@ -35,9 +36,20 @@ const generator = (dispose: ImageGenerator['dispose']): ImageGenerator => ({
       delayMs: 0,
       costUsd: '0.04',
     },
-  }),
-  dispose,
-});
+  });
+  return {
+    supplier: scripted.supplier,
+    model: scripted.model,
+    prepare: (request) => scripted.prepare(request),
+    submit: (job, options) => scripted.submit(job, options),
+    status: (requestId, options) => scripted.status(requestId, options),
+    result: (requestId, options) => scripted.result(requestId, options),
+    cancel: (requestId, options) => scripted.cancel(requestId, options),
+    acquire: (image, expected, options) =>
+      scripted.acquire(image, expected, options),
+    dispose,
+  };
+};
 
 async function job(subject: string, requestId: string | null) {
   const { operationId } = await funded(fx);

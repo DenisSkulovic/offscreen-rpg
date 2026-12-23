@@ -1,4 +1,9 @@
-export { createImageGenerator } from './images.module.js';
+import type {
+  ImageGenerator,
+  ImageGeneratorConfig,
+} from './image-job/image-generator.types.js';
+import { createImageGenerator as createGenerator } from './images.module.js';
+
 export { fitPrompt } from './image-job/request.rules.js';
 export type {
   ChargeEvidence,
@@ -6,3 +11,8 @@ export type {
   ImageGeneratorConfig,
   PreparedImageJob,
 } from './image-job/image-generator.types.js';
+
+/** PIX-1, PIX-17: the one way a consumer gets a generator. */
+export const createImageGenerator: (
+  config: ImageGeneratorConfig,
+) => ImageGenerator = createGenerator;

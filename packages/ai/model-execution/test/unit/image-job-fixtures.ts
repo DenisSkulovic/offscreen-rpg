@@ -216,6 +216,24 @@ export const generatorWith = (
     ...(clock && { clock }),
   });
 
+/** The same generator with some operations replaced; its methods are its class's, so each is delegated. */
+export const delegatingTo = (
+  generator: ImageGenerator,
+  replaced: Partial<ImageGenerator>,
+): ImageGenerator => ({
+  supplier: generator.supplier,
+  model: generator.model,
+  prepare: (request) => generator.prepare(request),
+  submit: (job, options) => generator.submit(job, options),
+  status: (requestId, options) => generator.status(requestId, options),
+  result: (requestId, options) => generator.result(requestId, options),
+  cancel: (requestId, options) => generator.cancel(requestId, options),
+  dispose: (requestId, options) => generator.dispose(requestId, options),
+  acquire: (image, expected, options) =>
+    generator.acquire(image, expected, options),
+  ...replaced,
+});
+
 /** What the consumer was asked and told, in order. */
 export interface Calls {
   readonly log: string[];
