@@ -14,7 +14,7 @@ import {
   buildScopeKey,
   type MeterMoney,
 } from '../meters/meter.rules.js';
-import { type Calendar } from '../db/calendar.types.js';
+import type { Calendar } from '../db/calendar.types.js';
 import type { LimitRepository } from './limit.repository.js';
 import {
   admissionRefusal,

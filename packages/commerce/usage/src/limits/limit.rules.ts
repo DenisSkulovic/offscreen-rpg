@@ -12,7 +12,7 @@ import {
   type MeterMoney,
   type Route,
 } from '../meters/meter.rules.js';
-import { type Calendar } from '../db/calendar.types.js';
+import type { Calendar } from '../db/calendar.types.js';
 import type { setLimitInput } from './limit.schema.js';
 
 /*

@@ -76,3 +76,9 @@ export function describePosition(
     settled: settledMicrousd,
   };
 }
+
+/** A new allocation holds its whole cap: nothing of it is reserved or spent yet. */
+export const describeNewPosition = (capMicrousd: bigint): Position => ({
+  held: capMicrousd,
+  settled: 0n,
+});

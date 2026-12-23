@@ -11,7 +11,11 @@ import type {
   MeterRepository,
   MovingOperation,
 } from '../meters/meter.repository.js';
-import { describePosition, type Route } from '../meters/meter.rules.js';
+import {
+  describeNewPosition,
+  describePosition,
+  type Route,
+} from '../meters/meter.rules.js';
 import { PLATFORM_TIME_ZONE } from '../db/calendar.types.js';
 import type { JoinedWindow, Opening } from './operation.rules.js';
 
@@ -278,7 +282,6 @@ export class OperationRepository {
     }
   }
 
-  /** Holds each allocation whole: nothing of a new operation is spent or reserved. */
   private async holdAllocations(
     tx: Tx,
     op: MovingOperation,
@@ -289,7 +292,7 @@ export class OperationRepository {
         op,
         route: a,
         before: undefined,
-        after: { held: a.maxMicrousd, settled: 0n },
+        after: describeNewPosition(a.maxMicrousd),
       });
     }
   }
