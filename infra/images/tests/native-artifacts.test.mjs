@@ -102,7 +102,7 @@ test('IMG-4 IMG-5 the API image has production dependencies only and the migrati
   );
   assert.match(
     chartJob,
-    /packages\/foundation\/db\/dist\/src\/migrations\/cli\.js/,
+    /packages\/foundation\/db\/dist\/src\/migrations\/migrate\.entry\.js/,
   );
   assert.match(chartJob, /workingDir: \/app/);
 });
