@@ -8,10 +8,10 @@ import { sql } from 'drizzle-orm';
 import { toDrizzle } from '../db/drizzle.mapper.js';
 
 type Scope = Parameters<
-  AdministrationServices['accountSpending']['readAccountSpending']
+  AdministrationServices['reports']['readAccountSpending']
 >[1]['after'];
 type FreezeInput = Parameters<
-  AdministrationServices['freezes']['setFreeze']
+  AdministrationServices['accounts']['setFreeze']
 >[2];
 type LimitInput = Parameters<AdministrationServices['limits']['setLimit']>[2];
 
@@ -34,14 +34,14 @@ export class UsageClient {
   }
 
   readAccountUsage(userId: string, mode: Mode) {
-    return this.usage.accountUsage.readAccountUsage(this.usageDb, {
+    return this.usage.reports.readAccountUsage(this.usageDb, {
       userId,
       mode,
     });
   }
 
   readAccountSpending(userId: string, mode: Mode, after: Scope, limit: number) {
-    return this.usage.accountSpending.readAccountSpending(this.usageDb, {
+    return this.usage.reports.readAccountSpending(this.usageDb, {
       userId,
       mode,
       after,
@@ -50,11 +50,11 @@ export class UsageClient {
   }
 
   readPlatformFreeze() {
-    return this.usage.freezes.readPlatformFreeze(this.usageDb);
+    return this.usage.reports.readPlatformFreeze(this.usageDb);
   }
 
   listAccounts(after: string | null, limit: number) {
-    return this.usage.accountList.listUsageAccounts(this.usageDb, {
+    return this.usage.reports.listUsageAccounts(this.usageDb, {
       after,
       limit,
     });
@@ -73,6 +73,6 @@ export class UsageClient {
   }
 
   setFreeze(tx: Tx, fin: FinanceLock, input: FreezeInput) {
-    return this.usage.freezes.setFreeze(tx, fin, input);
+    return this.usage.accounts.setFreeze(tx, fin, input);
   }
 }
