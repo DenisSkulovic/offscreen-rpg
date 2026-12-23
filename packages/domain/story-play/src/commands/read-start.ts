@@ -1,4 +1,4 @@
-import { createStoryTransactionServices } from '@offscreen/stories';
+import { createStoryServices } from '@offscreen/stories';
 import {
   latestAttempt,
   mayPlay,
@@ -14,7 +14,7 @@ import type { Actor, Mode, StepKind } from '../story-play.types.js';
 import type { StoryPlayConfig } from '../story-play-config.types.js';
 import type { Tx } from '@offscreen/db';
 
-const { receipts } = createStoryTransactionServices();
+const { receipts } = createStoryServices();
 
 export type StartState =
   | { readonly state: 'not_found' }

@@ -14,7 +14,7 @@ import { must } from '../fixtures/must.js';
 import { provision, type StoriesFixture } from '../fixtures/postgres.js';
 
 const createStory = (db: Db, actor: Actor, input: unknown) =>
-  createStoryServices(db).creation.create(db, actor, input);
+  createStoryServices().creation.create(db, actor, input);
 
 let fx: StoriesFixture;
 let rt: Client; // raw connection as game_runtime

@@ -107,4 +107,15 @@ export class StoryRepository {
       .orderBy(desc(storyMember.createdAt), desc(storyMember.storyId))
       .limit(take);
   }
+
+  async setCurrentRevision(
+    tx: Tx,
+    storyId: string,
+    revision: number,
+  ): Promise<void> {
+    await tx
+      .update(story)
+      .set({ currentConfigurationRevision: revision })
+      .where(eq(story.id, storyId));
+  }
 }

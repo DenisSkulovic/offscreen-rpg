@@ -4,11 +4,11 @@ import { randomUUID } from 'node:crypto';
 import type { Client } from 'pg';
 import { createDocumentCollectionServices } from '@offscreen/document-collections';
 import type { Db } from '@offscreen/db';
-import { createStoryTransactionServices } from '@offscreen/stories';
+import { createStoryServices } from '@offscreen/stories';
 import { createStorytellerServices } from '@offscreen/storyteller';
 import type { StoryPlayFixture } from './postgres.js';
 
-const { creation } = createStoryTransactionServices();
+const { creation } = createStoryServices();
 
 let n = 0;
 export const key = () =>

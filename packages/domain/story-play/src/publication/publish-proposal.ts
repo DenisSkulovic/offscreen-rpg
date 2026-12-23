@@ -4,14 +4,14 @@ import {
   createSnapshotReadServices,
   createTransactionWriteServices,
 } from '@offscreen/document-collections';
-import { createStoryTransactionServices } from '@offscreen/stories';
+import { createStoryServices } from '@offscreen/stories';
 import type { Tx } from '@offscreen/db';
 import type { storyAttempt, storyStep } from '../db/tables/progression.js';
 import { storyDocumentClass } from '../db/tables/records.js';
 import { SPOILER_DOCUMENT_LIMIT, type Proposal } from '../schemas/proposal.js';
 import { MEDIA_TYPE, managerOf } from './library-manager.js';
 
-const { captures } = createStoryTransactionServices();
+const { captures } = createStoryServices();
 
 const content = createSnapshotReadServices();
 const { managed } = createTransactionWriteServices();

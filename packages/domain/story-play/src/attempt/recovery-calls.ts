@@ -1,7 +1,7 @@
 import type { CallBudgetService } from '@offscreen/model-execution';
-import { createStoryTransactionServices } from '@offscreen/stories';
+import { createStoryServices } from '@offscreen/stories';
 
-const { stories } = createStoryTransactionServices();
+const { stories } = createStoryServices();
 
 /** SP-115: settles every model call an attempt that ends left open; it sends nothing. */
 export async function settleAttemptCalls(

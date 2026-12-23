@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { createSnapshotReadServices } from '@offscreen/document-collections';
-import { createStoryTransactionServices } from '@offscreen/stories';
+import { createStoryServices } from '@offscreen/stories';
 import type { Actor, Refusal } from '../story-play.types.js';
 import type { Tx } from '@offscreen/db';
 import { mayRead } from '../commands/story.js';
@@ -15,7 +15,7 @@ import {
   type Page,
 } from './passages.js';
 
-const { stories } = createStoryTransactionServices();
+const { stories } = createStoryServices();
 
 const content = createSnapshotReadServices();
 

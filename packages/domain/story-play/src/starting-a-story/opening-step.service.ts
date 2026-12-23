@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Tx } from '@offscreen/db';
-import { createStoryTransactionServices } from '@offscreen/stories';
+import { createStoryServices } from '@offscreen/stories';
 import type { AttemptAdmissionService } from '../admitting-an-attempt/attempt-admission.service.js';
 import type { FundedTransaction } from '../spending/spending.service.js';
 import type { StoryAccessService } from '../story-access/story-access.service.js';
@@ -11,7 +11,7 @@ import type {
 import type { Actor } from '../story-play.types.js';
 import type { OpeningStepRepository } from './opening-step.repository.js';
 
-const { captures } = createStoryTransactionServices();
+const { captures } = createStoryServices();
 
 /** The story a start opens, as the participant asked for it. */
 export interface Opening extends StorySetting {

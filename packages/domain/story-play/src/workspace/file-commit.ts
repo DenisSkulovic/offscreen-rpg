@@ -1,7 +1,7 @@
 import { and, desc, eq } from 'drizzle-orm';
 import type { ObserveEffect } from '@offscreen/agents/composition';
 import type { Db, Tx } from '@offscreen/db';
-import { createStoryTransactionServices } from '@offscreen/stories';
+import { createStoryServices } from '@offscreen/stories';
 import {
   assertStoryLive,
   putText,
@@ -12,7 +12,7 @@ import { storyStep } from '../db/tables/progression.js';
 import { storyToolCall, storyWorkspaceRevision } from '../db/tables/records.js';
 import { liveFiles, MAX_WORKSPACE_FILES, WorkspaceRefusal } from './files.js';
 
-const { stories } = createStoryTransactionServices();
+const { stories } = createStoryServices();
 
 /** A path's new text, or its deletion when `text` is absent. */
 export type Change =

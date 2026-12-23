@@ -14,11 +14,7 @@ import {
   storytellerProfile,
   storytellerProfileRevision,
 } from '@offscreen/storyteller/db';
-import {
-  AuthorityDenied,
-  createStoryServices,
-  createStoryTransactionServices,
-} from '../../src/index.js';
+import { AuthorityDenied, createStoryServices } from '../../src/index.js';
 import {
   story,
   storyConfiguration,
@@ -31,7 +27,7 @@ import {
   requestIntent,
 } from '../../src/receipts/identity.rules.js';
 
-const storyServices = createStoryTransactionServices();
+const storyServices = createStoryServices();
 const readCurrentParticipant = (
   ...args: Parameters<typeof storyServices.members.readCurrent>
 ) => storyServices.members.readCurrent(...args);
@@ -39,13 +35,13 @@ const requireCurrentParticipant = (
   ...args: Parameters<typeof storyServices.members.requireCurrent>
 ) => storyServices.members.requireCurrent(...args);
 const createStory = (db: Db, actor: Actor, input: unknown) =>
-  createStoryServices(db).creation.create(db, actor, input);
+  createStoryServices().creation.create(db, actor, input);
 const removeMember = (db: Db, actor: Actor, input: unknown) =>
-  createStoryServices(db).members.remove(actor, input);
+  createStoryServices().members.remove(db, actor, input);
 const saveConfiguration = (db: Db, actor: Actor, input: unknown) =>
-  createStoryServices(db).configurations.save(actor, input);
+  createStoryServices().configurations.save(db, actor, input);
 const setCapabilities = (db: Db, actor: Actor, input: unknown) =>
-  createStoryServices(db).members.setCapabilities(actor, input);
+  createStoryServices().members.setCapabilities(db, actor, input);
 
 const id = (n: number) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;

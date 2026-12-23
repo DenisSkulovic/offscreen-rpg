@@ -4,13 +4,13 @@ import { assembleModelContext, CONTEXT_CAPS } from '@offscreen/agents/turn';
 import type { Tx } from '@offscreen/db';
 import {
   type ConfigurationCapture,
-  createStoryTransactionServices,
+  createStoryServices,
 } from '@offscreen/stories';
 import { composeOrientation } from '@offscreen/storyteller';
 import type { Proposal } from '../schemas/proposal.js';
 import { chosenOptionText, stepContext } from '../step-context.js';
 
-const { captures } = createStoryTransactionServices();
+const { captures } = createStoryServices();
 
 const content = createSnapshotReadServices();
 

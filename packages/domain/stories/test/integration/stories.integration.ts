@@ -18,12 +18,11 @@ import {
   AuthorityDenied,
   StoryCreationRefused,
   createStoryServices,
-  createStoryTransactionServices,
 } from '../../src/index.js';
 import { provision, type StoriesFixture } from '../fixtures/postgres.js';
 import { must } from '../fixtures/must.js';
 
-const storyServices = createStoryTransactionServices();
+const storyServices = createStoryServices();
 const createStoryInTransaction = (
   ...args: Parameters<typeof storyServices.creation.createInTransaction>
 ) => storyServices.creation.createInTransaction(...args);
@@ -34,13 +33,13 @@ const requireCurrentParticipant = (
   ...args: Parameters<typeof storyServices.members.requireCurrent>
 ) => storyServices.members.requireCurrent(...args);
 const createStory = (db: Db, actor: Actor, input: unknown) =>
-  createStoryServices(db).creation.create(db, actor, input);
+  createStoryServices().creation.create(db, actor, input);
 const removeMember = (db: Db, actor: Actor, input: unknown) =>
-  createStoryServices(db).members.remove(actor, input);
+  createStoryServices().members.remove(db, actor, input);
 const saveConfiguration = (db: Db, actor: Actor, input: unknown) =>
-  createStoryServices(db).configurations.save(actor, input);
+  createStoryServices().configurations.save(db, actor, input);
 const setCapabilities = (db: Db, actor: Actor, input: unknown) =>
-  createStoryServices(db).members.setCapabilities(actor, input);
+  createStoryServices().members.setCapabilities(db, actor, input);
 
 let fx: StoriesFixture;
 let db: Db;

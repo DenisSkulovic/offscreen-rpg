@@ -5,14 +5,14 @@ import { and, eq } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
 import { fitPrompt } from '@offscreen/images';
 import type { Admission, ImageJobConsumer } from '@offscreen/model-execution';
-import { createStoryTransactionServices } from '@offscreen/stories';
+import { createStoryServices } from '@offscreen/stories';
 import { scopeErased } from '@offscreen/text-versioning/store';
 import { mayPlay } from '../commands/story.js';
 import { storyIllustration } from '../db/tables/illustrations.js';
 import { storyPassage } from '../db/tables/progression.js';
 import { readTexts } from '../text.js';
 
-const { stories } = createStoryTransactionServices();
+const { stories } = createStoryServices();
 
 /** The key under which Story Play opens and lists its image jobs (MEX-28, MEX-50). */
 export const ILLUSTRATION_CONSUMER = 'story-illustration';

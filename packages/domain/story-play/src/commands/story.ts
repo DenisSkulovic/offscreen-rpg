@@ -1,13 +1,13 @@
 import { desc, eq } from 'drizzle-orm';
 import type { Executor, Tx } from '@offscreen/db';
-import { createStoryTransactionServices } from '@offscreen/stories';
+import { createStoryServices } from '@offscreen/stories';
 import { storyAttempt } from '../db/tables/progression.js';
 import { StoryAccessService } from '../story-access/story-access.service.js';
 import { OpeningStepRepository } from '../starting-a-story/opening-step.repository.js';
 import { StorySettingRepository } from '../story-setting/story-setting.repository.js';
 import type { Actor } from '../story-play.types.js';
 
-const { stories, members } = createStoryTransactionServices();
+const { stories, members } = createStoryServices();
 const access = new StoryAccessService(stories, members);
 
 /** Until the operations that call these are services that receive the access service. */

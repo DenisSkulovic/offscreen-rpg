@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { Db } from '@offscreen/db';
 import { createImageGenerator } from '@offscreen/images';
 import { openRouterRouting } from '@offscreen/models/execution';
-import { createStoryTransactionServices } from '@offscreen/stories';
+import { createStoryServices } from '@offscreen/stories';
 import {
   composeOrientation,
   createProfilePinServices,
@@ -27,7 +27,7 @@ import {
   type WriterRoutes,
 } from './schemas/writer-routes.js';
 
-const { captures } = createStoryTransactionServices();
+const { captures } = createStoryServices();
 
 const storyteller = createProfilePinServices();
 

@@ -8,14 +8,14 @@ import {
   createTransactionWriteServices,
 } from '@offscreen/document-collections';
 import type { Db } from '@offscreen/db';
-import { createStoryTransactionServices } from '@offscreen/stories';
+import { createStoryServices } from '@offscreen/stories';
 import { storyDocumentClass } from '../../src/db/tables/records.js';
 import {
   managerOf,
   MEDIA_TYPE,
 } from '../../src/publication/library-manager.js';
 
-const { captures } = createStoryTransactionServices();
+const { captures } = createStoryServices();
 
 export interface SeededDocument {
   readonly path: string;

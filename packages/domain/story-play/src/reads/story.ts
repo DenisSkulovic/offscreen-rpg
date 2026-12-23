@@ -1,6 +1,6 @@
 import { and, desc, eq, isNull } from 'drizzle-orm';
 import { createProfilePinServices } from '@offscreen/storyteller';
-import { createStoryTransactionServices } from '@offscreen/stories';
+import { createStoryServices } from '@offscreen/stories';
 import { stepStateOf } from '../commands/read-start.js';
 import type { Actor, Mode, Refusal } from '../story-play.types.js';
 import type { StoryPlayConfig } from '../story-play-config.types.js';
@@ -17,7 +17,7 @@ import { pinnedCaptureSchema } from './stored.js';
 import type { StepState } from '../schemas/shapes.js';
 import { notFound, passageOf, type Page, type Passage } from './passages.js';
 
-const { stories } = createStoryTransactionServices();
+const { stories } = createStoryServices();
 
 const storyteller = createProfilePinServices();
 

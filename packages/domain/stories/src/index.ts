@@ -1,13 +1,7 @@
 // Server services and their result types. Browser-safe definitions (limits and
 // read shapes) are exported only by `./schemas`.
-export {
-  createStoryServices,
-  createStoryTransactionServices,
-} from './stories.module.js';
-export type {
-  StoryServices,
-  StoryTransactionServices,
-} from './stories.module.js';
+export { createStoryServices } from './stories.module.js';
+export type { StoryServices } from './stories.module.js';
 export type {
   AdmissionCaptureService,
   ConfigurationCapture,

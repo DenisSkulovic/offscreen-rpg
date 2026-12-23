@@ -7,7 +7,7 @@ import { after, before, describe, it } from 'node:test';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Tx } from '@offscreen/db';
-import { createStoryTransactionServices } from '@offscreen/stories';
+import { createStoryServices } from '@offscreen/stories';
 import { eraseScope } from '@offscreen/text-versioning/store';
 import { createAttemptEndServices } from '../../../src/story-play.module.js';
 import { commitChanges } from '../../../src/workspace/file-commit.js';
@@ -24,7 +24,7 @@ import {
 import { isRefusal, type Result } from '../target.js';
 import { tablesContaining } from './stored-data.js';
 
-const { stories } = createStoryTransactionServices();
+const { stories } = createStoryServices();
 
 let h: Harness;
 before(async () => {

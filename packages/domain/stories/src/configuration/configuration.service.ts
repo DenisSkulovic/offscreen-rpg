@@ -12,6 +12,7 @@ import {
   saveConfigurationSchema,
   type SaveConfigurationInput,
 } from '../story/operation.schema.js';
+import type { StoryRepository } from '../story/story.repository.js';
 import {
   NOT_AVAILABLE,
   OPERATION_CONFLICT,
@@ -42,7 +43,6 @@ interface AppendedRevision {
 /** A story's settings, each change saved as a new immutable revision. */
 export class ConfigurationService {
   constructor(
-    private readonly db: Pick<Db, 'transaction'>,
     private readonly receipts: Pick<
       RequestReceiptService,
       'admitSave' | 'record'
@@ -53,8 +53,9 @@ export class ConfigurationService {
     >,
     private readonly configurations: Pick<
       ConfigurationRepository,
-      'findProfile' | 'findCarriedReferences' | 'insert' | 'setCurrentRevision'
+      'findProfile' | 'findCarriedReferences' | 'insert'
     >,
+    private readonly stories: Pick<StoryRepository, 'setCurrentRevision'>,
   ) {}
 
   /**
@@ -62,7 +63,11 @@ export class ConfigurationService {
    * decided after the save has written is thrown as `SaveRefused` so the whole transaction
    * rolls back, and returned here; every other failure propagates unchanged.
    */
-  async save(actor: Actor, input: unknown): Promise<SaveConfigurationResult> {
+  async save(
+    db: Pick<Db, 'transaction'>,
+    actor: Actor,
+    input: unknown,
+  ): Promise<SaveConfigurationResult> {
     const trusted = actorSchema.safeParse(actor);
     const parsed = saveConfigurationSchema.safeParse(input);
     if (!trusted.success) {
@@ -82,7 +87,7 @@ export class ConfigurationService {
     const request = { intent, digest: intentDigest(intent) };
 
     try {
-      return await this.db.transaction((tx) =>
+      return await db.transaction((tx) =>
         this.saveRevision(tx, actor, save, request),
       );
     } catch (error) {
@@ -203,7 +208,7 @@ export class ConfigurationService {
           : null,
       references: resolved,
     });
-    await this.configurations.setCurrentRevision(tx, storyId, next);
+    await this.stories.setCurrentRevision(tx, storyId, next);
     return { kind: 'appended', revision: next };
   }
 

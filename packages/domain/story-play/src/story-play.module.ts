@@ -1,4 +1,4 @@
-import { createStoryTransactionServices } from '@offscreen/stories';
+import { createStoryServices } from '@offscreen/stories';
 import { createProfilePinServices } from '@offscreen/storyteller';
 import {
   createModelExecutionServices,
@@ -41,7 +41,7 @@ import { TurnPreparationService } from './writing-a-passage/turn-preparation.ser
 import { WritePassageService } from './writing-a-passage/write-passage.service.js';
 import type { WriterModels } from './writing-a-passage/writer-model.rules.js';
 
-const stories = createStoryTransactionServices();
+const stories = createStoryServices();
 
 export interface StoryPlayServices {
   readonly startStory: StartStoryService;

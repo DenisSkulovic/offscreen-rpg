@@ -2,13 +2,9 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import { scriptedDatabase, type Statement } from '@offscreen/db/testing';
-import {
-  AuthorityDenied,
-  createStoryServices,
-  createStoryTransactionServices,
-} from '../../src/index.js';
+import { AuthorityDenied, createStoryServices } from '../../src/index.js';
 
-const storyServices = createStoryTransactionServices();
+const storyServices = createStoryServices();
 import { deriveAlias, slugify } from '../../src/configuration/alias.rules.js';
 import {
   MANAGED_COLLECTION_OPERATION_LABEL,
@@ -319,7 +315,8 @@ test('STY-8 a creation or save that carries any other creative field is refused 
       ),
     );
     assert.equal(created.kind, 'invalid-input', JSON.stringify(extra));
-    const saved = await createStoryServices(db).configurations.save(
+    const saved = await createStoryServices().configurations.save(
+      db,
       { userId: 'u1' },
       { ...save, ...extra },
     );

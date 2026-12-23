@@ -7,7 +7,7 @@ import { it } from 'node:test';
 import { ChangeNoticeService } from '../../../src/progress/change-notice.service.js';
 import { SealedAttemptService } from '../../../src/publishing-a-passage/sealed-attempt.service.js';
 import type { FakeUsage } from '@offscreen/usage/testing';
-import { createStoryTransactionServices } from '@offscreen/stories';
+import { createStoryServices } from '@offscreen/stories';
 import type { StepRow } from '../../../src/publication/publish-proposal.js';
 import { PublishPassageService } from '../../../src/publishing-a-passage/publish-passage.service.js';
 import { describeUncommitted } from '../../../src/publishing-a-passage/publish-passage.rules.js';
@@ -27,7 +27,7 @@ import {
   storyUsage,
 } from './illustration-fixtures.js';
 
-const { stories, members } = createStoryTransactionServices();
+const { stories, members } = createStoryServices();
 
 const proposal = {
   title: 'Night',

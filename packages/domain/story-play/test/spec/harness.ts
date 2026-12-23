@@ -998,9 +998,8 @@ export async function provision(
         return page;
       },
       async removeMember(storyId, owner, member) {
-        const result = await createStoryServices(
+        const result = await createStoryServices().members.remove(
           fixture.runtime,
-        ).members.remove(
           { userId: owner.userId },
           {
             storyId,
@@ -1064,9 +1063,8 @@ export async function provision(
           'select id from storyteller_profile_revision where profile_id = $1 and revision = $2',
           [revised.id, revised.revision],
         );
-        const result = await createStoryServices(
+        const result = await createStoryServices().configurations.save(
           fixture.runtime,
-        ).configurations.save(
           { userId: owner.userId },
           {
             storyId,

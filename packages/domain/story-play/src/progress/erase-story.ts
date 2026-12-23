@@ -1,5 +1,5 @@
 import { eq, sql } from 'drizzle-orm';
-import { createStoryTransactionServices } from '@offscreen/stories';
+import { createStoryServices } from '@offscreen/stories';
 import { eraseScope } from '@offscreen/text-versioning/store';
 import { z } from 'zod';
 import type { AttemptEndServices } from '../story-play.module.js';
@@ -8,7 +8,7 @@ import type { StoryPlayConfig } from '../story-play-config.types.js';
 import { storyIllustration } from '../db/tables/illustrations.js';
 import { NON_FINAL_ATTEMPT_STATES } from '../db/tables/progression.js';
 
-const { stories } = createStoryTransactionServices();
+const { stories } = createStoryServices();
 
 const nonFinal = sql.raw(
   NON_FINAL_ATTEMPT_STATES.map((s) => `'${s}'`).join(', '),

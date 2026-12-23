@@ -27,7 +27,6 @@ export type MemberResult =
 /** Who may administer, read or play a story. The last administrator stays one. */
 export class MembershipService {
   constructor(
-    private readonly db: Pick<Db, 'transaction'>,
     private readonly stories: Pick<StoryRepository, 'lock'>,
     private readonly members: Pick<
       MemberRepository,
@@ -68,7 +67,11 @@ export class MembershipService {
   }
 
   /** Removes a member; the last admin cannot be removed. */
-  async remove(actor: Actor, input: unknown): Promise<MemberResult> {
+  async remove(
+    db: Pick<Db, 'transaction'>,
+    actor: Actor,
+    input: unknown,
+  ): Promise<MemberResult> {
     const trusted = actorSchema.safeParse(actor);
     const parsed = memberTargetSchema.safeParse(input);
     if (!trusted.success) {
@@ -77,7 +80,7 @@ export class MembershipService {
     if (!parsed.success) {
       return { kind: 'invalid-input', issues: issuesOf(parsed.error) };
     }
-    return this.db.transaction(async (tx) => {
+    return db.transaction(async (tx) => {
       const target = await this.lockTarget(tx, actor, parsed.data);
       if (!target) {
         return NOT_AVAILABLE;
@@ -94,7 +97,11 @@ export class MembershipService {
   }
 
   /** Sets a member's three capabilities; the last admin cannot lose `can_admin`. */
-  async setCapabilities(actor: Actor, input: unknown): Promise<MemberResult> {
+  async setCapabilities(
+    db: Pick<Db, 'transaction'>,
+    actor: Actor,
+    input: unknown,
+  ): Promise<MemberResult> {
     const trusted = actorSchema.safeParse(actor);
     const parsed = capabilitiesSchema.safeParse(input);
     if (!trusted.success) {
@@ -104,7 +111,7 @@ export class MembershipService {
       return { kind: 'invalid-input', issues: issuesOf(parsed.error) };
     }
     const change = parsed.data;
-    return this.db.transaction(async (tx) => {
+    return db.transaction(async (tx) => {
       const target = await this.lockTarget(tx, actor, change);
       if (!target) {
         return NOT_AVAILABLE;

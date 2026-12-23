@@ -4,10 +4,10 @@ import {
   createSnapshotReadServices,
 } from '@offscreen/document-collections';
 import type { Tx } from '@offscreen/db';
-import { createStoryTransactionServices } from '@offscreen/stories';
+import { createStoryServices } from '@offscreen/stories';
 import { storyPassage } from '../db/tables/progression.js';
 
-const { stories } = createStoryTransactionServices();
+const { stories } = createStoryServices();
 
 const content = createSnapshotReadServices();
 

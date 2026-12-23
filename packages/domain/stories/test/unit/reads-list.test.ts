@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { must } from '../fixtures/must.js';
-import { createStoryTransactionServices } from '../../src/index.js';
+import { createStoryServices } from '../../src/index.js';
 
-const storyServices = createStoryTransactionServices();
+const storyServices = createStoryServices();
 import { memberStorySchema } from '../../src/schemas/stories.schema.js';
 import {
   decodeStoryCursor,
