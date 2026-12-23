@@ -70,6 +70,7 @@ src/
   spending/               Spending
   attempts/               Attempt: an admitted attempt's whole life
   library/                Library: reads of the story's documents
+  tools/                  no service: the shape, refusals and paging every Storyteller tool shares
   steps/                  StoryCommand: start, choose, retry
     admission/            StepAdmission
   writing/                WritePassage
