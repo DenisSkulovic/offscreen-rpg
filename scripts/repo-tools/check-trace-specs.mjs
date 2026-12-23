@@ -6,6 +6,12 @@ import { basename, join, relative } from 'node:path';
 const LOGIC = /\.(service|rules|mapper|schema|state|tool)\.tsx?$/;
 const SPEC = /\.spec\.[cm]?[jt]sx?$/;
 const UNIT_TEST = /\.(spec|test)\.[cm]?[jt]sx?$/;
+// Imports a value from the file: a comment or a type import tests nothing.
+const imports = (text, name) =>
+  new RegExp(
+    `^import\\s(?!type\\b)[^;]*?from '\\./${name.replaceAll('.', '\\.')}\\.js'`,
+    'm',
+  ).test(text);
 const stem = (path) => path.replace(/(\.spec)?\.[cm]?[jt]sx?$/, '');
 
 // Every file with logic, outside the fakes, has a spec of its name beside it.
@@ -28,7 +34,7 @@ function checkSpecs({ root, unit, inSource, specs }, report) {
     const text = readFileSync(join(root, unit, spec), 'utf8');
     if (!sources.has(stem(spec)))
       report(`${unit}/${spec} has no file ${name} beside it`);
-    else if (!text.includes(`'./${name}.js'`))
+    else if (!imports(text, name))
       report(`${unit}/${spec} does not import ./${name}.js`);
   }
 }
@@ -40,7 +46,7 @@ function checkUnit({ root, unit, paths }, report) {
   checkSpecs({ root, unit, inSource, specs }, report);
   const allowed = new Set(specs);
   for (const path of paths.filter((file) => UNIT_TEST.test(file)))
-    if (!allowed.has(path) && !path.startsWith('test/public/'))
+    if (!allowed.has(path) && !/^(test\/public|e2e)\//.test(path))
       report(
         `${unit}/${path} is a unit test outside src/ specs and test/public/`,
       );
