@@ -1,5 +1,21 @@
+import type { DocumentCollectionServices } from '@offscreen/document-collections';
 import type { ContentState } from '../story/stored-text.rules.js';
 import type { BriefedToolContext } from '../tools/story-tool.types.js';
+
+/** What Document Collections reads of an edition. */
+export type LibraryReading = Pick<
+  DocumentCollectionServices['reading'],
+  | 'readDocumentAt'
+  | 'listDocumentsAt'
+  | 'listDocumentsByPathAt'
+  | 'readDocumentHistory'
+  | 'readEditionChanges'
+>;
+
+export type LibrarySearch = Pick<
+  DocumentCollectionServices['search'],
+  'searchDocumentsAt'
+>;
 
 /** The Libraries one turn reads: the story's own at the step's base, and the capture's references. */
 export type LibraryScope = Pick<BriefedToolContext, 'own' | 'references'>;
