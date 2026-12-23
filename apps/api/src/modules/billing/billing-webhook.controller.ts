@@ -4,7 +4,7 @@ import type { Request, Response } from 'express';
 import { RefusalError } from '../../http/problems/refusal.errors.js';
 import { Public } from '../auth/auth.guard.js';
 import { BILLING, type BillingRuntime } from './billing.providers.js';
-import { ApiTags } from '@nestjs/swagger';
+import { ApiBody, ApiHeader, ApiTags } from '@nestjs/swagger';
 import { DescribeRoute } from '../../openapi/route-description.mapper.js';
 
 const receivedSchema = z.strictObject({ received: z.literal(true) });
@@ -20,16 +20,17 @@ export class BillingWebhookController {
 
   @Public()
   @Post()
+  @ApiHeader({ name: 'Stripe-Signature', required: true })
+  @ApiBody({
+    description: 'The event, as the exact bytes Stripe signed.',
+    schema: { type: 'object', additionalProperties: true },
+  })
   @DescribeRoute({
     summary: "Receives Stripe's events",
     details: 'For Stripe only: its signature, not a session, admits it.',
     status: 200,
     answer: receivedSchema,
-    refuses: [
-      'invalid_signature',
-      'livemode_refused',
-      'unsupported_media_type',
-    ],
+    refuses: ['invalid_signature', 'livemode_refused', 'invalid_request'],
   })
   async receive(
     @Req() request: Request,

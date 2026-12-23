@@ -85,6 +85,7 @@ export class StoryPlayController {
       'allowance_used_up',
       'writing_unavailable',
       'writing_paused',
+      'outcome_unknown',
     ],
   })
   async start(
@@ -120,6 +121,7 @@ export class StoryPlayController {
     summary: 'Reads how far a start has come',
     details: 'An unknown key answers `200` with the state `not_found`.',
     answer: startStateSchema,
+    refuses: [],
   })
   async readStart(
     @Req() request: AuthenticatedRequest,
@@ -150,6 +152,7 @@ export class StoryPlayController {
       'allowance_used_up',
       'writing_unavailable',
       'writing_paused',
+      'outcome_unknown',
     ],
   })
   async choose(
@@ -188,6 +191,7 @@ export class StoryPlayController {
       'allowance_used_up',
       'writing_unavailable',
       'writing_paused',
+      'outcome_unknown',
     ],
   })
   async retry(
@@ -223,6 +227,7 @@ export class StoryPlayController {
       'allowance_used_up',
       'writing_unavailable',
       'writing_paused',
+      'outcome_unknown',
     ],
   })
   async requestIllustration(

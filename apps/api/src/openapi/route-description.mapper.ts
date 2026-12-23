@@ -18,8 +18,8 @@ type Described = Readonly<{
   summary: string;
   /** What a caller must know beyond its inputs and answers. */
   details?: string;
-  /** Its own refusals; those every route of its kind shares are added to the document. */
-  refuses?: readonly RefusalCode[];
+  /** Its own refusals, none stated as `[]`; those every route of its kind shares are added to the document. */
+  refuses: readonly RefusalCode[];
 }>;
 
 /** What a handler returns whose route answers with this schema. */
@@ -41,7 +41,7 @@ const described = ({ summary, details, refuses }: Described) => [
     summary,
     ...(details !== undefined && { description: details }),
   }),
-  ApiExtension(OWN_REFUSALS, refuses ?? []),
+  ApiExtension(OWN_REFUSALS, refuses),
 ];
 
 /** Describes a route that answers JSON (API-80); `status` is also what it answers with, 200 unless stated. */

@@ -26,6 +26,7 @@ export class BillingController {
     summary: 'Reads the membership',
     details: 'From the stored state; it never asks Stripe.',
     answer: billingViewSchema,
+    refuses: [],
   })
   read(@Req() request: AuthenticatedRequest) {
     return this.billing.services.membership.readBilling(request.user.id);
@@ -68,6 +69,7 @@ export class BillingController {
     summary: 'Reads the membership again from Stripe',
     status: 200,
     answer: billingViewSchema,
+    refuses: [],
   })
   refresh(@Req() request: AuthenticatedRequest) {
     return this.billing.services.membership.refreshAccount(request.user.id);

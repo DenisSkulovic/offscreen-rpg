@@ -31,6 +31,10 @@ A developer opens one page on the local API and studies every route: what it is 
 - **`@nestjs/swagger`**, Nest's own package: it reads the Zod schemas already on the route parameters. It is a runtime dependency, because its decorators run where the controllers load; the release serves no page.
 - **`@scarf/scarf`**, a dependency of the page's assets that reports installs to a third party, is refused in `pnpm-workspace.yaml`.
 
+## Review
+
+An independent review of the built result found no changed behavior and two High findings: the paid commands did not state `outcome_unknown`, and three staff routes did not state `not_available`. Both are fixed, with `content_busy` on text reads, the webhook's body and header, and API-17, which left out the webhook. `refuses` is now required, so a route that says nothing does not compile. What stays loose: the document adds `invalid_request` to every route with an input, also to the two of point 3, and does not say that a body sent to a route that takes none can be refused.
+
 ## Found while describing the routes
 
 Fixed here, because a true description needed it:
@@ -47,6 +51,6 @@ Open, none of it changed here:
 3. **Two inputs without an API schema** (API-14): the client key of `GET /api/stories/starts/{clientKey}` and `mode` of `GET /api/stories/start-offer`.
 4. **Three routes without a name in telemetry:** both illustration routes and the operator's spending page are missing in `observation/request-outcome.rules.ts`. The illustration request, which spends allowance, also has no operation span, unlike the other three commands.
 5. **Two routes nobody calls:** Web never reads the documents of a collection or one of them; it only lists collections. No capability is proposed for removal: the reading screen is not built.
-6. **API-17 is too narrow:** it names the probes and the authentication operations as the only public routes, but the Stripe webhook (API-77) is public too.
+6. **The probes are rate limited** with every other route, 300 a minute for each address, so a busy prober behind one address could be told `429`.
 7. **The refusal codes have no list in the requirements.** API-41 calls the table closed; only the code holds it.
 8. **The release image carries the page's assets,** about 13 MB, without serving them: the package that describes routes depends on them.

@@ -55,7 +55,7 @@ export class StoryLibraryController {
   @DescribeRoute({
     summary: 'Lists the documents of a story at a passage',
     answer: libraryPageSchema,
-    refuses: ['not_found', 'invalid_input'],
+    refuses: ['not_found'],
   })
   async library(
     @Req() request: AuthenticatedRequest,
@@ -80,7 +80,7 @@ export class StoryLibraryController {
   @DescribeRoute({
     summary: 'Reads a document of a story at a passage',
     answer: libraryDocumentSchema,
-    refuses: ['not_found'],
+    refuses: ['not_found', 'content_busy'],
   })
   async libraryDocument(
     @Req() request: AuthenticatedRequest,

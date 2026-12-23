@@ -32,13 +32,14 @@ class ThingsController {
     summary: 'Orders the thing',
     status: 202,
     answer: z.strictObject({ id: z.string() }),
+    refuses: [],
   })
   order() {
     return Promise.resolve({ id: 'a' });
   }
 
   @Get('image')
-  @DescribeMedia({ summary: 'The picture', media: 'image/png' })
+  @DescribeMedia({ summary: 'The picture', media: 'image/png', refuses: [] })
   image() {
     return new Uint8Array();
   }

@@ -113,7 +113,7 @@ export class CollectionsController {
     summary: 'Reads a range of one document of a collection',
     details: '`end` is exclusive; continue from `nextStart`.',
     answer: collectionDocumentSchema,
-    refuses: ['not_available'],
+    refuses: ['not_available', 'content_busy'],
   })
   async document(
     @Req() request: AuthenticatedRequest,

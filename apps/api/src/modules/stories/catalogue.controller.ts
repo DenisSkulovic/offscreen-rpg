@@ -39,6 +39,7 @@ export class CatalogueController {
   @DescribeRoute({
     summary: 'Lists the storytellers a story can start with',
     answer: catalogueProfilesSchema,
+    refuses: [],
   })
   async profiles(
     @Req() request: AuthenticatedRequest,
@@ -64,6 +65,7 @@ export class CatalogueController {
   @DescribeRoute({
     summary: 'Lists the starter prompts',
     answer: catalogueTemplatesSchema,
+    refuses: [],
   })
   templates() {
     return catalogueTemplatesSchema.parse({

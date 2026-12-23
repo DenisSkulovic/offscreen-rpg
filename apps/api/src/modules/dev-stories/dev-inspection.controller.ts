@@ -44,6 +44,7 @@ export class DevInspectionController {
   @DescribeRoute({
     summary: 'Reads whether this user may inspect stories',
     answer: capabilitiesSchema,
+    refuses: [],
   })
   capabilities(@Req() request: AuthenticatedRequest) {
     return { inspect: this.dev.inspectors.includes(request.user.id) };
@@ -54,7 +55,7 @@ export class DevInspectionController {
   @DescribeRoute({
     summary: 'Lists every step of a story with its model calls',
     answer: inspectionStepsSchema,
-    refuses: ['not_found'],
+    refuses: ['not_found', 'content_busy'],
   })
   async steps(
     @Req() request: AuthenticatedRequest,
@@ -71,7 +72,7 @@ export class DevInspectionController {
   @DescribeRoute({
     summary: 'Lists the documents a passage changed',
     answer: publishedChangesSchema,
-    refuses: ['not_found', 'invalid_input'],
+    refuses: ['not_found'],
   })
   async changes(
     @Req() request: AuthenticatedRequest,

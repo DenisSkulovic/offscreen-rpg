@@ -12,6 +12,7 @@ export class IdentityController {
     summary: 'Reads the signed-in user',
     details: 'Its `ownerTag` is what other routes need.',
     answer: currentUserSchema,
+    refuses: [],
   })
   me(@Req() request: AuthenticatedRequest) {
     return request.user;

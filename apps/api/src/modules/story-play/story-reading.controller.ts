@@ -63,7 +63,7 @@ export class StoryReadingController {
     details:
       'The latest passage, the step being written and what the next one would cost.',
     answer: storyViewSchema,
-    refuses: ['not_found'],
+    refuses: ['not_found', 'content_busy'],
   })
   async read(
     @Req() request: AuthenticatedRequest,
@@ -78,7 +78,7 @@ export class StoryReadingController {
   @DescribeRoute({
     summary: 'Lists the passages of a story, latest first',
     answer: passagePageSchema,
-    refuses: ['invalid_input', 'not_found'],
+    refuses: ['invalid_input', 'not_found', 'content_busy'],
   })
   async passages(
     @Req() request: AuthenticatedRequest,
@@ -98,7 +98,7 @@ export class StoryReadingController {
   @DescribeRoute({
     summary: 'Reads one passage',
     answer: passageSchema,
-    refuses: ['not_found'],
+    refuses: ['not_found', 'content_busy'],
   })
   async passage(
     @Req() request: AuthenticatedRequest,

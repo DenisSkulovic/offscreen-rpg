@@ -28,7 +28,11 @@ export class HealthController {
 
   /** Liveness never depends on a remote service. */
   @Get('live')
-  @DescribeRoute({ summary: 'Says that the process runs', answer: liveSchema })
+  @DescribeRoute({
+    summary: 'Says that the process runs',
+    answer: liveSchema,
+    refuses: [],
+  })
   live() {
     return { status: 'ok' };
   }

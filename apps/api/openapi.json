@@ -176,6 +176,9 @@
                 }
               }
             }
+          },
+          "429": {
+            "$ref": "#/components/responses/rate_limited"
           }
         },
         "security": [],
@@ -218,6 +221,9 @@
                 }
               }
             }
+          },
+          "429": {
+            "$ref": "#/components/responses/rate_limited"
           },
           "503": {
             "description": "The Health Check is not successful",
@@ -449,6 +455,9 @@
           },
           "403": {
             "$ref": "#/components/responses/forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_available"
           },
           "409": {
             "$ref": "#/components/responses/web_owner_changed"
@@ -1609,6 +1618,9 @@
           "403": {
             "$ref": "#/components/responses/forbidden"
           },
+          "404": {
+            "$ref": "#/components/responses/not_available"
+          },
           "409": {
             "$ref": "#/components/responses/web_owner_changed"
           },
@@ -1700,6 +1712,9 @@
           },
           "403": {
             "$ref": "#/components/responses/forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_available"
           },
           "409": {
             "$ref": "#/components/responses/web_owner_changed"
@@ -1798,6 +1813,9 @@
           },
           "403": {
             "$ref": "#/components/responses/forbidden-invalid_origin"
+          },
+          "404": {
+            "$ref": "#/components/responses/not_available"
           },
           "409": {
             "$ref": "#/components/responses/freeze_command_conflict-freeze_revision_mismatch-web_owner_changed"
@@ -2385,7 +2403,7 @@
             "$ref": "#/components/responses/internal_error"
           },
           "503": {
-            "$ref": "#/components/responses/unavailable"
+            "$ref": "#/components/responses/content_busy-unavailable"
           }
         },
         "security": [
@@ -2831,7 +2849,7 @@
             "$ref": "#/components/responses/internal_error"
           },
           "503": {
-            "$ref": "#/components/responses/unavailable-writing_paused-writing_unavailable"
+            "$ref": "#/components/responses/outcome_unknown-unavailable-writing_paused-writing_unavailable"
           }
         },
         "security": [
@@ -3276,7 +3294,7 @@
             "$ref": "#/components/responses/internal_error"
           },
           "503": {
-            "$ref": "#/components/responses/unavailable-writing_paused-writing_unavailable"
+            "$ref": "#/components/responses/outcome_unknown-unavailable-writing_paused-writing_unavailable"
           }
         },
         "security": [
@@ -3389,7 +3407,7 @@
             "$ref": "#/components/responses/internal_error"
           },
           "503": {
-            "$ref": "#/components/responses/unavailable-writing_paused-writing_unavailable"
+            "$ref": "#/components/responses/outcome_unknown-unavailable-writing_paused-writing_unavailable"
           }
         },
         "security": [
@@ -3499,7 +3517,7 @@
             "$ref": "#/components/responses/internal_error"
           },
           "503": {
-            "$ref": "#/components/responses/unavailable-writing_paused-writing_unavailable"
+            "$ref": "#/components/responses/outcome_unknown-unavailable-writing_paused-writing_unavailable"
           }
         },
         "security": [
@@ -3850,7 +3868,7 @@
             "$ref": "#/components/responses/internal_error"
           },
           "503": {
-            "$ref": "#/components/responses/unavailable"
+            "$ref": "#/components/responses/content_busy-unavailable"
           }
         },
         "security": [
@@ -3986,7 +4004,7 @@
             "$ref": "#/components/responses/internal_error"
           },
           "503": {
-            "$ref": "#/components/responses/unavailable"
+            "$ref": "#/components/responses/content_busy-unavailable"
           }
         },
         "security": [
@@ -4176,7 +4194,7 @@
             "$ref": "#/components/responses/internal_error"
           },
           "503": {
-            "$ref": "#/components/responses/unavailable"
+            "$ref": "#/components/responses/content_busy-unavailable"
           }
         },
         "security": [
@@ -4278,7 +4296,7 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/invalid_input-invalid_request-web_owner_malformed"
+            "$ref": "#/components/responses/invalid_request-web_owner_malformed"
           },
           "401": {
             "$ref": "#/components/responses/unauthenticated"
@@ -4422,7 +4440,7 @@
             "$ref": "#/components/responses/internal_error"
           },
           "503": {
-            "$ref": "#/components/responses/unavailable"
+            "$ref": "#/components/responses/content_busy-unavailable"
           }
         },
         "security": [
@@ -5002,7 +5020,28 @@
       "post": {
         "description": "For Stripe only: its signature, not a session, admits it.",
         "operationId": "BillingWebhookController_receive",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "Stripe-Signature",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "The event, as the exact bytes Stripe signed.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "The answer.",
@@ -5023,7 +5062,10 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/invalid_signature-livemode_refused"
+            "$ref": "#/components/responses/invalid_request-invalid_signature-livemode_refused"
+          },
+          "413": {
+            "$ref": "#/components/responses/body_too_large"
           },
           "415": {
             "$ref": "#/components/responses/unsupported_media_type"
@@ -5359,7 +5401,7 @@
             "$ref": "#/components/responses/internal_error"
           },
           "503": {
-            "$ref": "#/components/responses/unavailable"
+            "$ref": "#/components/responses/content_busy-unavailable"
           }
         },
         "security": [
@@ -5449,7 +5491,7 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/invalid_input-invalid_request-web_owner_malformed"
+            "$ref": "#/components/responses/invalid_request-web_owner_malformed"
           },
           "401": {
             "$ref": "#/components/responses/unauthenticated"
@@ -5954,6 +5996,35 @@
           }
         }
       },
+      "content_busy-unavailable": {
+        "description": "`content_busy`, `unavailable`",
+        "headers": {
+          "Retry-After": {
+            "description": "Seconds to wait.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                {
+                  "properties": {
+                    "code": {
+                      "enum": ["content_busy", "unavailable"]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
       "forbidden": {
         "description": "`forbidden`",
         "content": {
@@ -6134,6 +6205,31 @@
           }
         }
       },
+      "invalid_request-invalid_signature-livemode_refused": {
+        "description": "`invalid_request`, `invalid_signature`, `livemode_refused`",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                {
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "invalid_request",
+                        "invalid_signature",
+                        "livemode_refused"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
       "invalid_request-web_owner_malformed": {
         "description": "`invalid_request`, `web_owner_malformed`",
         "content": {
@@ -6147,27 +6243,6 @@
                   "properties": {
                     "code": {
                       "enum": ["invalid_request", "web_owner_malformed"]
-                    }
-                  }
-                }
-              ]
-            }
-          }
-        }
-      },
-      "invalid_signature-livemode_refused": {
-        "description": "`invalid_signature`, `livemode_refused`",
-        "content": {
-          "application/problem+json": {
-            "schema": {
-              "allOf": [
-                {
-                  "$ref": "#/components/schemas/Problem"
-                },
-                {
-                  "properties": {
-                    "code": {
-                      "enum": ["invalid_signature", "livemode_refused"]
                     }
                   }
                 }
@@ -6385,6 +6460,32 @@
           }
         }
       },
+      "outcome_unknown-unavailable-writing_paused-writing_unavailable": {
+        "description": "`outcome_unknown`, `unavailable`, `writing_paused`, `writing_unavailable`",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                {
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "outcome_unknown",
+                        "unavailable",
+                        "writing_paused",
+                        "writing_unavailable"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
       "rate_limited": {
         "description": "`rate_limited`",
         "headers": {
@@ -6477,31 +6578,6 @@
                   "properties": {
                     "code": {
                       "enum": ["unavailable"]
-                    }
-                  }
-                }
-              ]
-            }
-          }
-        }
-      },
-      "unavailable-writing_paused-writing_unavailable": {
-        "description": "`unavailable`, `writing_paused`, `writing_unavailable`",
-        "content": {
-          "application/problem+json": {
-            "schema": {
-              "allOf": [
-                {
-                  "$ref": "#/components/schemas/Problem"
-                },
-                {
-                  "properties": {
-                    "code": {
-                      "enum": [
-                        "unavailable",
-                        "writing_paused",
-                        "writing_unavailable"
-                      ]
                     }
                   }
                 }

@@ -85,7 +85,7 @@ export class AdminController {
   @DescribeRoute({
     summary: 'Lists the user accounts this operator may read',
     answer: adminAccountsSchema,
-    refuses: ['forbidden'],
+    refuses: ['forbidden', 'not_available'],
   })
   async accounts(@Req() request: AuthenticatedRequest) {
     return this.valueOrRefusal(
@@ -180,7 +180,7 @@ export class AdminController {
   @DescribeRoute({
     summary: 'Lists every account that can spend',
     answer: usageAccountsSchema,
-    refuses: ['forbidden'],
+    refuses: ['forbidden', 'not_available'],
   })
   async usageAccounts(
     @Req() request: AuthenticatedRequest,
@@ -196,7 +196,7 @@ export class AdminController {
   @DescribeRoute({
     summary: 'Reads whether all spending is stopped',
     answer: platformFreezeSchema,
-    refuses: ['forbidden'],
+    refuses: ['forbidden', 'not_available'],
   })
   async platformFreeze(@Req() request: AuthenticatedRequest) {
     return this.valueOrRefusal(
@@ -215,6 +215,7 @@ export class AdminController {
       'freeze_revision_mismatch',
       'freeze_command_conflict',
       'outcome_unknown',
+      'not_available',
     ],
   })
   async setPlatformFreeze(
