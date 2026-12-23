@@ -8,22 +8,12 @@ const require = createRequire(import.meta.url);
 const names = (entry) => Object.keys(require(entry)).sort();
 
 test('USG-52 the root exposes exactly the one runtime name', () => {
-  assert.deepEqual(names('@offscreen/usage'), ['readOperation']);
+  assert.deepEqual(names('@offscreen/usage'), ['createUsageReadServices']);
 });
 
-test('USG-53 the administration entry exposes exactly the eleven runtime names', () => {
+test('USG-53 the administration entry exposes exactly the one runtime name', () => {
   assert.deepEqual(names('@offscreen/usage/administration'), [
-    'createAccount',
-    'financeTransaction',
-    'listUsageAccounts',
-    'readAccountSpending',
-    'readAccountUsage',
-    'readOperation',
-    'readPlatformFreeze',
-    'readPlatformLimits',
-    'retireLimit',
-    'setFreeze',
-    'setLimit',
+    'createAdministrationServices',
   ]);
 });
 
@@ -53,12 +43,9 @@ test('USG-55 the db entry exposes exactly its constants and tables', () => {
   ]);
 });
 
-test('USG-60 the testing entry exposes exactly the fake and the four account, freeze and limit operations', () => {
+test('USG-60 the testing entry exposes exactly the fake and the seeding services', () => {
   assert.deepEqual(names('@offscreen/usage/testing'), [
-    'createAccount',
+    'createSeedingServices',
     'fakeUsage',
-    'retireLimit',
-    'setFreeze',
-    'setLimit',
   ]);
 });
