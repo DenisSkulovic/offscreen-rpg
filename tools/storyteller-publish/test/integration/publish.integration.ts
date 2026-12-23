@@ -16,13 +16,13 @@ import { join, relative } from 'node:path';
 import { test } from 'node:test';
 import { LocalSkillSource } from '@mastra/core/workspace';
 import { createStorytellerServices } from '@offscreen/storyteller';
-import {
-  readBoundedBytes,
-  ReleaseValidationError,
-} from '../../src/read-bounded.js';
-import { validateReleaseTree } from '../../src/validate-release-tree.js';
+import { ReleaseValidationError } from '../../src/release-tree/release-tree.errors.js';
+import { ReleaseTreeService } from '../../src/release-tree/release-tree.service.js';
+import { SourceFileClient } from '../../src/release-tree/source-file.client.js';
 import { contentRoot, packageRoot, readManifest } from '../fixtures/content.js';
 
+const files = new SourceFileClient();
+const tree = new ReleaseTreeService(files, createStorytellerServices().skills);
 const cliPath = join(packageRoot, 'dist/src/cli.js');
 
 function runCli(args: string[], env?: NodeJS.ProcessEnv) {
@@ -62,7 +62,7 @@ function runCliFails(args: string[], env?: NodeJS.ProcessEnv) {
   }
 }
 
-test('STL-8 the check command prints one line for each committed built-in', () => {
+test('PUB-1 STL-8 the check command prints one line for each committed built-in', () => {
   const output = runCli(['check', contentRoot]);
   const lines = output.trim().split('\n');
   assert.equal(lines.length, 4);
@@ -104,12 +104,12 @@ async function treeWithSkill(): Promise<string> {
   return base;
 }
 
-test('a release tree with no skills folder is accepted, and a manifest skill must be in it', async () => {
+test('PUB-2 a release tree with no skills folder is accepted, and a manifest skill must be in it', async () => {
   const base = await treeWithSkill();
   try {
-    assert.equal((await validateReleaseTree(base)).ok, true);
+    assert.equal((await tree.read(base)).ok, true);
     rmSync(join(base, 'skills'), { recursive: true, force: true });
-    const missing = await validateReleaseTree(base);
+    const missing = await tree.read(base);
     assert.equal(missing.ok, false);
     assert.ok(missing.error instanceof ReleaseValidationError);
     assert.equal(missing.error.code, 'missing-skill');
@@ -118,7 +118,7 @@ test('a release tree with no skills folder is accepted, and a manifest skill mus
   }
 });
 
-test('a skill folder that does not match its manifest is refused', async () => {
+test('PUB-2 a skill folder that does not match its manifest is refused', async () => {
   const freshFixture = () => treeWithSkill();
 
   const renameBase = await freshFixture();
@@ -129,7 +129,7 @@ test('a skill folder that does not match its manifest is refused', async () => {
       { recursive: true },
     );
     rmSync(join(renameBase, 'skills/fixture-craft'), { recursive: true });
-    const rename = await validateReleaseTree(renameBase);
+    const rename = await tree.read(renameBase);
     assert.equal(rename.ok, false);
   } finally {
     rmSync(renameBase, { recursive: true, force: true });
@@ -140,7 +140,7 @@ test('a skill folder that does not match its manifest is refused', async () => {
     const skillMd = join(nulBase, 'skills/fixture-craft/SKILL.md');
     const text = readFileSync(skillMd, 'utf8');
     writeFileSync(skillMd, text.replace('\n# ', '\n\0# '), 'utf8');
-    const nul = await validateReleaseTree(nulBase);
+    const nul = await tree.read(nulBase);
     assert.equal(nul.ok, false);
     assert.match(nul.error.message, /NUL/i);
   } finally {
@@ -164,7 +164,7 @@ test('a skill folder that does not match its manifest is refused', async () => {
       JSON.stringify(manifest, null, 2) + '\n',
       'utf8',
     );
-    const digestMismatch = await validateReleaseTree(digestBase);
+    const digestMismatch = await tree.read(digestBase);
     assert.equal(digestMismatch.ok, false);
     assert.match(digestMismatch.error.message, /treeDigest|digest/i);
   } finally {
@@ -172,7 +172,7 @@ test('a skill folder that does not match its manifest is refused', async () => {
   }
 });
 
-test('profile source reads are confined to the profile tree', async (t) => {
+test('PUB-3 profile source reads are confined to the profile tree', async (t) => {
   const cases = [
     'nested-file',
     'parent-escape',
@@ -247,7 +247,7 @@ test('profile source reads are confined to the profile tree', async (t) => {
         ) {
           writeFileSync(manifestPath, JSON.stringify(manifest), 'utf8');
         }
-        const result = await validateReleaseTree(root);
+        const result = await tree.read(root);
         if (kind === 'nested-file') {
           assert.equal(result.ok, true);
         } else {
@@ -271,16 +271,19 @@ test('profile source reads are confined to the profile tree', async (t) => {
   }
 });
 
-test('the contained reader keeps the empty and size bounds', async () => {
+test('PUB-3 the contained reader keeps the empty and size bounds', async () => {
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'storyteller-bounds-')));
   try {
     writeFileSync(join(base, 'empty'), '');
     writeFileSync(join(base, 'exact'), 'abcd');
-    assert.equal((await readBoundedBytes(base, 'exact', 4)).toString(), 'abcd');
-    await assert.rejects(readBoundedBytes(base, 'exact', 3), {
+    assert.equal(
+      (await files.readBoundedBytes(base, 'exact', 4)).toString(),
+      'abcd',
+    );
+    await assert.rejects(files.readBoundedBytes(base, 'exact', 3), {
       code: 'file-too-large',
     });
-    await assert.rejects(readBoundedBytes(base, 'empty', 4), {
+    await assert.rejects(files.readBoundedBytes(base, 'empty', 4), {
       code: 'empty-file',
     });
   } finally {
@@ -288,7 +291,7 @@ test('the contained reader keeps the empty and size bounds', async () => {
   }
 });
 
-test('publish fails fast on invalid content before database env is required', () => {
+test('PUB-5 publish fails fast on invalid content before database env is required', () => {
   const base = mkdtempSync(join(tmpdir(), 'storyteller-publish-cli-'));
   try {
     cpSync(contentRoot, base, { recursive: true });
@@ -314,7 +317,7 @@ test('publish fails fast on invalid content before database env is required', ()
   }
 });
 
-test('an unreachable database is definitive nonpublication: diagnostics, no error text, nonzero exit', () => {
+test('PUB-8 an unreachable database is definitive nonpublication: diagnostics, no error text, nonzero exit', () => {
   const result = runCliFails(
     ['publish', contentRoot, '--operator', 'test-operator'],
     { DATABASE_URL: 'postgres://nobody:x@127.0.0.1:1/none' },
@@ -334,7 +337,7 @@ test('an unreachable database is definitive nonpublication: diagnostics, no erro
   assert.doesNotMatch(result.stdout + result.stderr, /nobody|127\.0\.0\.1/);
 });
 
-test('an unreachable database leaves an archived built-in unchanged and says so', () => {
+test('PUB-7 an unreachable database leaves an archived built-in unchanged and says so', () => {
   const unreachable = runCliFails(
     ['archive', 'novelist', '--operator', 'ops jane'],
     { DATABASE_URL: 'postgres://nobody:x@127.0.0.1:1/none' },

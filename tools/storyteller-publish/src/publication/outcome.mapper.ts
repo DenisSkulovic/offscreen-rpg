@@ -1,16 +1,11 @@
 import {
   sqlstateOf,
+  type PublishBuiltinResult,
   type PublishFailure,
   type SetBuiltinAvailabilityResult,
-  type PublishBuiltinResult,
 } from '@offscreen/storyteller';
-import type { ValidatedProfile } from './validate-release-tree.js';
-
-/** Who publishes, and from which source revision. */
-interface PublicationContext {
-  operator: string;
-  sourceRef: string | null;
-}
+import { ReleaseValidationError } from '../release-tree/release-tree.errors.js';
+import type { ValidatedProfile } from '../release-tree/release-tree.types.js';
 
 /** One stdout line per key, and whether the command's intent is settled. */
 export interface Outcome {
@@ -45,74 +40,28 @@ export const unexpected = (key: string, error: unknown): Outcome => ({
   ok: false,
 });
 
-/**
- * Publish every profile in order, reporting each outcome as it settles; one
- * profile's failure never stops the others. True when every profile settled.
- */
-export async function publishAll(
-  services: PublicationSteps,
-  context: PublicationContext,
-  profiles: ValidatedProfile[],
-  run: { report: (outcome: Outcome) => void },
-): Promise<boolean> {
-  let ok = true;
-  for (const profile of profiles) {
-    const outcome = await publishProfile(services, context, profile);
-    run.report(outcome);
-    ok &&= outcome.ok;
-  }
-  return ok;
-}
+/** A refused release tree as the text printed for it. */
+export const releaseRefusal = (error: Error): string =>
+  error instanceof ReleaseValidationError
+    ? `${error.code}: ${error.message}`
+    : error.message;
 
-/** The two operations a publication uses, on the operator's database. */
-export interface PublicationSteps {
-  readonly publish: (
-    context: PublicationContext,
-    profile: ValidatedProfile,
-  ) => Promise<PublishBuiltinResult>;
-  readonly readRelease: (
-    key: string,
-    sourceSequence: number,
-  ) => Promise<{ manifestDigest: string } | undefined>;
-}
+/** The line `check` prints for one profile. */
+export const checkedLine = (profile: ValidatedProfile): string =>
+  JSON.stringify({
+    key: profile.manifest.key,
+    sourceSequence: profile.manifest.sourceSequence,
+    manifestDigest: profile.manifestDigest,
+  });
 
-async function readbackOf(
-  services: PublicationSteps,
-  profile: ValidatedProfile,
-): Promise<'match' | 'absent' | 'mismatch' | 'failed'> {
-  try {
-    const release = await services.readRelease(
-      profile.manifest.key,
-      profile.manifest.sourceSequence,
-    );
-    if (release === undefined) {
-      return 'absent';
-    }
-    return release.manifestDigest === profile.manifestDigest
-      ? 'match'
-      : 'mismatch';
-  } catch {
-    return 'failed';
-  }
-}
+/** What a primary read of an unknown publication found. */
+export type Readback = 'match' | 'absent' | 'mismatch' | 'failed';
 
-/**
- * Publish one validated profile. An unknown outcome is resolved only by an
- * exact primary read of key, sequence and manifest digest; anything else stays
- * unknown and is never retried under another identity.
- */
-export async function publishProfile(
-  services: PublicationSteps,
-  context: PublicationContext,
-  profile: ValidatedProfile,
-): Promise<Outcome> {
-  const key = profile.manifest.key;
-  let outcome;
-  try {
-    outcome = await services.publish(context, profile);
-  } catch (error) {
-    return unexpected(key, error);
-  }
+/** The line of a publication whose outcome is established. */
+export function settledOutcome(
+  key: string,
+  outcome: Exclude<PublishBuiltinResult, { status: 'unknown' }>,
+): Outcome {
   switch (outcome.status) {
     case 'published':
     case 'replayed':
@@ -127,11 +76,16 @@ export async function publishProfile(
         line: `${key} not-published${fields(failureFields(outcome.failure))}`,
         ok: false,
       };
-    case 'unknown':
-      break;
   }
-  const failure = failureFields(outcome.failure);
-  const readback = await readbackOf(services, profile);
+}
+
+/** The line of an unknown publication: only an exact release settles it. */
+export function unknownOutcome(
+  key: string,
+  publishFailure: PublishFailure,
+  readback: Readback,
+): Outcome {
+  const failure = failureFields(publishFailure);
   return readback === 'match'
     ? { line: `${key} replayed${fields({ ...failure, readback })}`, ok: true }
     : { line: `${key} unknown${fields({ ...failure, readback })}`, ok: false };
