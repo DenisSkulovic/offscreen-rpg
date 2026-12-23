@@ -52,14 +52,6 @@
       "count": 1
     }
   },
-  "packages/web/http/src/request.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 1
-    }
-  },
   "packages/web/stories/src/screens/my-stories-screen.tsx": {
     "complexity": {
       "count": 1

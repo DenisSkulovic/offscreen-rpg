@@ -6,7 +6,7 @@ export default defineConfig({
       include: ['src/**'],
     },
     environment: 'node',
-    include: ['test/**/*.test.ts'],
+    include: ['src/**/*.spec.{ts,tsx}', 'test/public/**/*.test.ts'],
     clearMocks: true,
     restoreMocks: true,
   },

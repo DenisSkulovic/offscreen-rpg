@@ -2,7 +2,7 @@
 
 Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
 
-Shared native Fetch transport for web features. It is a lower-level dependency, not a feature package.
+Shared native Fetch transport for web features. Its source files are listed in [Files](REQUIREMENTS.md#files). It is a lower-level dependency, not a feature package.
 
 ## Browser
 
@@ -51,4 +51,4 @@ The server entry is `server-only`. It uses the same executor as the browser. The
 
 `isOwnerRefusal` is the one session-end classifier (401, or 409 `web_owner_changed`). Feature packages import it from this package.
 
-`pnpm test:unit --filter=@offscreen/web-http` runs the specification tests in `test/request.test.ts`, titled by the `WH` IDs they prove. WH-9 is proven by Web's WEB-41 telemetry test: the host's `fetch` instrumentation carries trace context.
+`pnpm test:unit --filter=@offscreen/web-http` runs the specification tests, titled by the `WH` IDs they prove: each source file has its spec beside it, `test/public/` checks the exports and `test/fixtures/` holds shared data. WH-9 is proven by Web's WEB-41 telemetry test: the host's `fetch` instrumentation carries trace context.

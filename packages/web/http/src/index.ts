@@ -1,7 +1,4 @@
-export { problemSchema } from './problem';
-export {
-  ApiError,
-  isOwnerRefusal,
-  requestJson,
-  type JsonParser,
-} from './request';
+export type { JsonParser } from './answer';
+export { ApiError, isOwnerRefusal } from './api-error';
+export { requestJson } from './json-client';
+export { problemSchema } from './wire';

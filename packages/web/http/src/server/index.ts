@@ -1,4 +1,5 @@
 import 'server-only';
 
-export { ApiError, type JsonParser } from '../request';
-export { requestJsonFromOrigin as requestJson } from '../request';
+export type { JsonParser } from '../answer';
+export { ApiError } from '../api-error';
+export { requestJsonFromOrigin as requestJson } from '../json-client';
