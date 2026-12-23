@@ -1,6 +1,6 @@
 # Authentication requirements
 
-Component requirements of `@offscreen/authn`, ID prefix `AN`. **Owns:** sign-in with GitHub, the database-backed session and its verification, sign-out, the browser-safe projection of the signed-in user with its session incarnation tag, each user's display settings, the identity reads Admin uses, and the identity tables. **Does not own:** which operations a host exposes, its HTTP refusals and draining ([API](../../../apps/api/REQUIREMENTS.md#required-behavior)), the browser's session fencing and sign-in screens ([authn-web](../../web/authn/REQUIREMENTS.md)), any authorization, or the database pool ([db](../../foundation/db/REQUIREMENTS.md)). The source map, development notes and known gaps are in the [README](README.md).
+Component requirements of `@offscreen/authn`, ID prefix `AN`. **Owns:** sign-in with GitHub, the database-backed session and its verification, sign-out, the browser-safe projection of the signed-in user with its session incarnation tag, each user's display settings, the identity reads Admin uses, and the identity tables. **Does not own:** which operations a host exposes, its HTTP refusals and draining ([API](../../../apps/api/REQUIREMENTS.md#required-behavior)), the browser's session fencing and sign-in screens ([authn-web](../../web/authn/REQUIREMENTS.md)), any authorization, or the database pool ([db](../../foundation/db/REQUIREMENTS.md)). The files are listed under [Files](#files); development notes and known gaps are in the [README](README.md).
 
 ## Purpose
 
@@ -16,7 +16,7 @@ Establish who is making a request: a stable local user behind a verified, databa
 - **AN-4** Every error `readAuthConfig` throws names each invalid variable and contains none of the values.
 - **AN-5** If `BETTER_AUTH_TELEMETRY` holds a value that would turn the SDK's telemetry on, `readAuthConfig` throws.
 
-**Sign-in.** Constrained by [authentication](../../../docs/system/identity-and-access.md#authentication) and [signing in](../../../docs/product/experience/first-contact.md#signing-in). `createAuth(db, config)` returns the instance whose handler serves the operations below under `/api/auth`.
+**Sign-in.** Constrained by [authentication](../../../docs/system/identity-and-access.md#authentication) and [signing in](../../../docs/product/experience/first-contact.md#signing-in). `createAuthnServices(db, config)` returns, as `auth`, the instance whose handler serves the operations below under `/api/auth`, with the services `sessions` and `users`.
 
 - **AN-6** GitHub is the only way to sign in: a request to sign in with email and password, with another provider or anonymously creates no session.
 - **AN-7** Starting a GitHub sign-in from the trusted origin answers the GitHub authorization URL, carrying a single-use state and a PKCE challenge, and asking for exactly the profile and email read scopes (`read:user`, `user:email`).
@@ -31,9 +31,9 @@ Establish who is making a request: a stable local user behind a verified, databa
 - **AN-15** If issuing the session fails after provisioning, the callback issues no session. The provisioned user remains, and a later sign-in reaches it.
 - **AN-16** If the handler meets a failure it has no typed refusal for (a store error, an unparseable GitHub profile), it rejects with that failure and has produced no response, cookie or redirect, so the host answers it with its own [sanitized error](../../../apps/api/REQUIREMENTS.md#required-behavior).
 
-**Session read.** Constrained by [authentication](../../../docs/system/identity-and-access.md#authentication).
+**Session read.** `SessionService`. Constrained by [authentication](../../../docs/system/identity-and-access.md#authentication).
 
-- **AN-17** `resolveSession(auth, headers)` returns `authenticated`, with the session's user id as the actor and the browser-safe projection, when `headers` carry the cookie of a stored session that has not expired and was not revoked.
+- **AN-17** `resolveSession(headers)` returns `authenticated`, with the session's user id as the actor and the browser-safe projection, when `headers` carry the cookie of a stored session that has not expired and was not revoked.
 - **AN-18** It returns `unauthenticated` when `headers` carry no session cookie, or one whose signature fails or whose session is unknown, expired or revoked.
 - **AN-19** It returns `unavailable` when the identity store cannot answer.
 - **AN-20** If any other failure occurs, or the session's user does not fit the projection, it rejects. It never returns `authenticated` on a failure.
@@ -63,18 +63,60 @@ Establish who is making a request: a stable local user behind a verified, databa
 - **AN-29** A sign-out revokes only the session it carries; the user's other sessions stay valid.
 - **AN-30** If a cookie-carrying sign-out comes from an untrusted origin or names no origin, it is refused with 403 before anything is revoked or cleared.
 
-**Identity reads for administration.** For `@offscreen/admin`, which authorizes its caller first, and the offline local administration setup (`infra/development/admin-setup.mjs`).
+**Identity reads for administration.** For `@offscreen/admin`, which authorizes its caller first, and the offline local administration setup (`infra/development/admin-setup.mjs`). `UserDirectoryService` answers them, and `createUserDirectory(db)` returns it where no sign-in is configured.
 
-- **AN-31** `readUserSummariesForAdmin(db, userIds)` returns the user id, display name and creation time of exactly the existing users among `userIds`. Unknown ids are omitted, and an empty list returns an empty result without reading the store.
-- **AN-32** `readUserSummaryForAdmin(db, userId)` returns that user's record, or `undefined` when no user has that id.
-- **AN-33** `findUserIdByEmailForAdminSetup(db, email)` returns the id of the user whose email is exactly `email`, or `undefined` when none matches.
+- **AN-31** `readSummaries(userIds)` returns the user id, display name and creation time of exactly the existing users among `userIds`. Unknown ids are omitted, and an empty list returns an empty result without reading the store.
+- **AN-32** `readSummary(userId)` returns that user's record, or `undefined` when no user has that id.
+- **AN-33** `findUserIdByEmail(email)` returns the id of the user whose email is exactly `email`, or `undefined` when none matches.
 - **AN-34** If the store fails, each of these reads rejects with the store's error.
 
 **Public surface.** The declared exports of `package.json`; a runtime name not listed here is not exported.
 
-- **AN-58** `@offscreen/authn` exports at runtime exactly `APIError`, `OWNER_TAG_HEADER`, `authOptions`, `checkOwnerTag`, `createAuth`, `deriveOwnerTag`, `deriveOwnerTagKey`, `findUserIdByEmailForAdminSetup`, `parseCookies`, `readAuthConfig`, `readUserSummariesForAdmin`, `readUserSummaryForAdmin`, `resolveSession` and `toNodeHandler`.
+- **AN-58** `@offscreen/authn` exports at runtime exactly `APIError`, `OWNER_TAG_HEADER`, `SessionService`, `authOptions`, `checkOwnerTag`, `createAuthnServices`, `createUserDirectory`, `deriveOwnerTag`, `deriveOwnerTagKey`, `parseCookies`, `readAuthConfig` and `toNodeHandler`.
 - **AN-59** `@offscreen/authn/schemas` exports at runtime exactly `OWNER_TAG_PATTERN` and `currentUserSchema`.
 - **AN-60** `@offscreen/authn/db` exports at runtime exactly the tables `account`, `rateLimit`, `session`, `user` and `verification` and the relations `accountRelations`, `sessionRelations` and `userRelations`.
+
+## Services
+
+Authn is these two services ([what this section is](../../../.agents/rules/service-structure.md#the-service-list)). A statement no row names holds for the package as a whole: configuration and sign-in are carried out by the Better Auth instance, which `BetterAuthClient` sets up.
+
+| Service                            | Responsible for                                                                                                                | Statements                                   | May call | Not its job                               |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------- | -------- | ----------------------------------------- |
+| `SessionService` (not built)       | Who is asking: reads and verifies the session and its owner tag, confirms revocation before sign-out, removes expired sessions | AN-17 to AN-21, AN-23 to AN-29, AN-41, AN-51 | none     | Setting up sign-in, which is the client's |
+| `UserDirectoryService` (not built) | What Admin may know about users: name and sign-up time, and the one user with an exact email                                   | AN-31 to AN-34                               | none     | Deciding who may ask, which is Admin's    |
+
+## Files
+
+Authn is exactly these files ([what this section is](../../../.agents/rules/service-structure.md#the-file-list)). The folder column counts type-only imports.
+
+| Folder         | Holds                                              | May import from              |
+| -------------- | -------------------------------------------------- | ---------------------------- |
+| `schemas/`     | The browser-safe projection, the `./schemas` entry | none                         |
+| `config/`      | The environment the instance is configured from    | none                         |
+| `db/`          | The identity tables and the database type          | none                         |
+| `session/`     | Who is asking                                      | `schemas/`, `db/`            |
+| `users/`       | What Admin may know about users                    | `db/`                        |
+| `better-auth/` | Setting up the Better Auth instance                | `config/`, `db/`, `session/` |
+| `./`           | The package entry and the wiring                   | every folder                 |
+
+| File                                            | Its job                                                                                                                                          | Must not hold                                                                 |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| `index.ts`                                      | The package entry: the create functions, the two services, the owner-tag rules, the types and the three Better Auth pieces a host needs (AN-58). | Wiring (`authn.module.ts`)                                                    |
+| `authn.module.ts` (not built)                   | `createAuthnServices`, `createUserDirectory` and `authOptions`, which gives the fixed options to schema generation and test fixtures.            | Any option of the instance (`better-auth/better-auth.client.ts`)              |
+| `schemas/current-user.schema.ts` (not built)    | Declares the projection of the signed-in user and the tag format (AN-22).                                                                        | Deriving a tag (`session/owner-tag.rules.ts`)                                 |
+| `config/auth-config.schema.ts` (not built)      | Declares the environment variables and what each may hold (AN-2, AN-3, AN-5).                                                                    | The error and the returned shape (`config/auth-config.rules.ts`)              |
+| `config/auth-config.rules.ts` (not built)       | `readAuthConfig`: returns the configuration or refuses it, naming variables and no value (AN-1, AN-4).                                           | Reading the process environment (the caller passes it)                        |
+| `db/auth.table.ts` (not built)                  | Declares the five identity tables and their relations, the `./db` entry (AN-35 to AN-39). Generated.                                             | Queries (the repositories)                                                    |
+| `db/drizzle.mapper.ts` (not built)              | Declares the database type the adapter accepts and narrows it to this package's Drizzle type.                                                    | Queries (the repositories)                                                    |
+| `session/session.service.ts` (not built)        | `SessionService`: the verified session read, the confirmed revocation before sign-out and the pruning of expired sessions.                       | Which request paths call it (`better-auth/better-auth.client.ts`)             |
+| `session/session.repository.ts` (not built)     | `SessionRepository`: deletes the sessions that have expired.                                                                                     | Revoking a session, which the SDK does (`session/session.service.ts` asks it) |
+| `session/session.types.ts` (not built)          | Declares the actor, the outcomes of a read and what the service uses of the instance.                                                            | The projection (`schemas/current-user.schema.ts`)                             |
+| `session/owner-tag.rules.ts` (not built)        | Derives the tag key and a session's tag, and classifies a caller's header values (AN-23 to AN-25).                                               | The HTTP refusal for each outcome (the API)                                   |
+| `users/user-directory.service.ts` (not built)   | `UserDirectoryService`: an empty list reads nothing, and an email names a user only if exactly one has it (AN-31 to AN-33).                      | The queries (`users/user.repository.ts`)                                      |
+| `users/user.repository.ts` (not built)          | `UserRepository`: selects id, name and sign-up time, or ids by email.                                                                            | Deciding what a result means (`users/user-directory.service.ts`)              |
+| `users/user-summary.mapper.ts` (not built)      | Converts a user row to the summary Admin receives.                                                                                               | Selecting columns (`users/user.repository.ts`)                                |
+| `better-auth/better-auth.client.ts` (not built) | `BetterAuthClient`: the fixed options, the account and session hooks and the request hook of the instance (AN-6, AN-7, AN-42, AN-48, AN-50).     | What refuses a sign-in input (`better-auth/sign-in.rules.ts`)                 |
+| `better-auth/sign-in.rules.ts` (not built)      | Refuses caller-chosen OAuth inputs and a redirect URL that no header can carry (AN-8, AN-9).                                                     | Revoking at sign-out (`session/session.service.ts`)                           |
 
 ## Owned data
 
@@ -92,7 +134,7 @@ Retention: an expired session, expired OAuth state and an idle rate-limit counte
 
 ## Invariants
 
-- **AN-41** Only the verified session establishes the actor: no header, field, query value or tag a caller sends names or changes the user `resolveSession` returns.
+- **AN-41** Only the verified session establishes the actor: no header, field, query value or tag a caller sends names or changes the user `SessionService.resolveSession` returns.
 - **AN-42** The session cookie is HttpOnly and SameSite=Lax, Secure when the origin is HTTPS, and its name starts with the configured prefix where one is set.
 - **AN-43** The session token appears only in the session cookie: never in a response body, a URL or a redirect location.
 - **AN-44** The instance writes nothing to standard output or standard error, and no response it produces contains GitHub's error text, a store error, a token or the secret.
