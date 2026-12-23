@@ -43,6 +43,8 @@ export class FakeStripe {
     path: string;
     key: string | undefined;
   }[] = [];
+  /** The parameters of each request, in the order of `requests`: query or form fields. */
+  readonly sent: Record<string, string>[] = [];
   private readonly saved = new Map<
     string,
     { body: string; status: number; response: string }
@@ -201,6 +203,9 @@ export class FakeStripe {
     const raw = await req.text();
     const key = req.headers.get('idempotency-key') ?? undefined;
     this.requests.push({ method, path: url.pathname, key });
+    this.sent.push(
+      Object.fromEntries([...url.searchParams, ...new URLSearchParams(raw)]),
+    );
     const fault = this.faults.find(
       (f) => f.times > 0 && url.pathname.startsWith(f.prefix),
     );

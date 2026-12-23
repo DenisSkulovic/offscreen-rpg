@@ -1,21 +1,39 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { FakeStripe } from '../fixtures/fake-stripe.js';
+import { FakeStripe } from '../../test/fixtures/fake-stripe.js';
 import {
   billing,
+  CUSTOMER,
   inFlight,
   inMinutes,
   keepsPending,
   mapping,
   moves,
   operationRow,
-  RETURN_URL,
   synced,
   ticket,
   USER,
-} from '../fixtures/facts.js';
+} from '../../test/fixtures/facts.js';
+import { EventRepository } from '../events/event.repository.js';
+import { StripeEventService } from '../events/stripe-event.service.js';
+import { MembershipService } from './membership.service.js';
 
-type Facts = Parameters<typeof billing>[0];
+/** The service under test over scripted facts and the fake Stripe. */
+function made(facts: Parameters<typeof billing>[0], fake = new FakeStripe()) {
+  const parts = billing(facts, fake);
+  const membership = new MembershipService(
+    parts.records,
+    parts.projection,
+    parts.checkout,
+    new StripeEventService(
+      new EventRepository(parts.db),
+      parts.client,
+      parts.projection,
+      parts.checkout,
+    ),
+  );
+  return { ...parts, membership };
+}
 
 const subscriptions = () => ({
   statement: /^select .* from "billing_subscription" where .* order by/,
@@ -32,33 +50,6 @@ const NOTHING_VIEW = {
   canManage: false,
 };
 
-describe('the portal', () => {
-  const open = (facts: Facts, fake?: FakeStripe) =>
-    billing(facts, fake).parts.checkout.openPortal({
-      userId: USER,
-      returnUrl: RETURN_URL,
-    });
-
-  test('BIL-10 it opens only for the account’s own Customer', async () => {
-    assert.deepEqual(await open([mapping(null)]), { status: 'no_customer' });
-    assert.deepEqual(await open([mapping()]), {
-      status: 'redirect',
-      url: 'https://billing.stripe.test/p/session/bps_1',
-    });
-  });
-
-  test('BIL-10 a session Stripe fails is retry_later when unknown, failed when refused', async () => {
-    const fake = new FakeStripe();
-    fake.fail('/v1/billing_portal/sessions', 'server_error');
-    assert.deepEqual(await open([mapping()], fake), { status: 'retry_later' });
-    fake.fail('/v1/billing_portal/sessions', 'invalid_request');
-    assert.deepEqual(await open([mapping()], fake), {
-      status: 'failed',
-      code: 'parameter_invalid_empty',
-    });
-  });
-});
-
 describe('refreshing', () => {
   const lastSync = (at: string | null) => ({
     statement: /^select "synced_at" from "billing_customer" where/,
@@ -67,15 +58,15 @@ describe('refreshing', () => {
 
   test('BIL-23 an account without a Customer, or synced within 10 seconds, makes no Stripe call', async () => {
     const fake = new FakeStripe();
-    const unknown = billing(
+    const unknown = made(
       [{ ...mapping(null), times: 2 }, subscriptions(), inFlight()],
       fake,
     );
     assert.deepEqual(
-      await unknown.parts.membership.refreshAccount(USER),
+      await unknown.membership.refreshAccount(USER),
       NOTHING_VIEW,
     );
-    const recent = billing(
+    const recent = made(
       [
         { ...mapping(), times: 2 },
         lastSync(inMinutes(0)),
@@ -84,12 +75,12 @@ describe('refreshing', () => {
       ],
       fake,
     );
-    await recent.parts.membership.refreshAccount(USER);
+    await recent.membership.refreshAccount(USER);
     assert.deepEqual(fake.requests, []);
   });
 
   test('BIL-23 otherwise Stripe is asked and a checkout in flight is settled', async () => {
-    const { parts, fake } = billing([
+    const { membership, fake } = made([
       { ...mapping(), times: 2 },
       lastSync(null),
       ticket,
@@ -99,14 +90,14 @@ describe('refreshing', () => {
       subscriptions(),
       inFlight(),
     ]);
-    await parts.membership.refreshAccount(USER);
+    await membership.refreshAccount(USER);
     assert.equal(fake.count('GET', '/v1/subscriptions'), 1);
   });
 
   test('BIL-23 a failing Stripe leaves the view as it was', async () => {
     const fake = new FakeStripe();
     fake.fail('/v1/subscriptions', 'server_error');
-    const { parts } = billing(
+    const { membership } = made(
       [
         { ...mapping(), times: 2 },
         lastSync(inMinutes(-1)),
@@ -116,7 +107,7 @@ describe('refreshing', () => {
       ],
       fake,
     );
-    assert.equal((await parts.membership.refreshAccount(USER)).canManage, true);
+    assert.equal((await membership.refreshAccount(USER)).canManage, true);
   });
 });
 
@@ -133,14 +124,14 @@ describe('the sweep', () => {
   test('BIL-35 its limit is a whole number from 1 to 500, 25 by default', async () => {
     for (const limit of [0, 501, 1.5]) {
       await assert.rejects(
-        billing([]).parts.membership.reconcileBilling(limit),
+        made([]).membership.reconcileBilling(limit),
         RangeError,
       );
     }
-    const { parts } = billing(
+    const { membership } = made(
       Object.values(due).map((statement) => ({ statement, values: [25] })),
     );
-    assert.deepEqual(await parts.membership.reconcileBilling(), {
+    assert.deepEqual(await membership.reconcileBilling(), {
       operations: 0,
       events: 0,
       checkouts: 0,
@@ -149,7 +140,7 @@ describe('the sweep', () => {
   });
 
   test('BIL-4 BIL-24 a Customer create that can no longer be replayed is given up, never sent again', async () => {
-    const { parts, fake } = billing([
+    const { membership, fake } = made([
       {
         statement: due.operations,
         answer: [operationRow('customer', { age: 24 * 60 })],
@@ -159,7 +150,7 @@ describe('the sweep', () => {
       { statement: due.checkouts },
       { statement: due.customers },
     ]);
-    assert.equal((await parts.membership.reconcileBilling()).operations, 1);
+    assert.equal((await membership.reconcileBilling()).operations, 1);
     assert.equal(fake.count('POST', '/v1/customers'), 0);
   });
 
@@ -167,7 +158,7 @@ describe('the sweep', () => {
     const fake = new FakeStripe();
     fake.fail('/v1/customers', 'drop_after_effect');
     fake.fail('/v1/subscriptions', 'server_error');
-    const { parts } = billing(
+    const { membership } = made(
       [
         {
           statement: due.operations,
@@ -182,7 +173,7 @@ describe('the sweep', () => {
           statement: due.events,
           answer: [{ stripe_event_id: 'evt_1' }],
         },
-        { statement: /^update "billing_event"/ },
+        { statement: /^update "billing_event"/, values: ['evt_1'] },
         {
           statement: due.checkouts,
           answer: [
@@ -205,11 +196,72 @@ describe('the sweep', () => {
       ],
       fake,
     );
-    assert.deepEqual(await parts.membership.reconcileBilling(), {
+    assert.deepEqual(await membership.reconcileBilling(), {
       operations: 2,
       events: 1,
       checkouts: 1,
       customers: 2,
     });
+  });
+});
+
+describe('reading', () => {
+  const rowsOf = (statement: RegExp, answer: Record<string, unknown>[]) => ({
+    statement,
+    answer,
+  });
+  const subscriptionRow = {
+    stripe_subscription_id: 'sub_1',
+    user_id: USER,
+    stripe_customer_id: CUSTOMER,
+    stripe_price_id: 'price_membership',
+    offer_id: 'membership-monthly',
+    status: 'active',
+    current_period_end: null,
+    cancel_at_period_end: false,
+    ended_at: null,
+    latest_invoice_id: 'in_9',
+    livemode: false,
+    sync_ticket: '1',
+    synced_at: inMinutes(-1),
+  };
+  const invoiceRow = {
+    stripe_invoice_id: 'in_9',
+    stripe_subscription_id: 'sub_1',
+    user_id: USER,
+    status: 'paid',
+    amount_due: 1250,
+    amount_paid: 1250,
+    currency: 'jpy',
+    livemode: false,
+    sync_ticket: '1',
+    synced_at: inMinutes(-1),
+  };
+
+  test("BIL-21 BIL-22 the view is made of the account's own rows, without calling Stripe", async () => {
+    const { membership, fake } = made([
+      {
+        ...rowsOf(/^select .* from "billing_subscription" where .* order by/, [
+          subscriptionRow,
+        ]),
+        values: [USER],
+      },
+      {
+        ...rowsOf(/^select .* from "billing_invoice" where/, [invoiceRow]),
+        values: ['in_9', USER],
+      },
+      { ...inFlight(), values: [USER, 'checkout'] },
+      { ...mapping(), values: [USER] },
+    ]);
+    const view = await membership.readBilling(USER);
+    assert.equal(view.membership, 'member');
+    assert.deepEqual(view.latestInvoice, {
+      status: 'paid',
+      amountDue: 1250,
+      amountPaid: 1250,
+      currency: 'jpy',
+    });
+    assert.equal(view.canManage, true);
+    assert.deepEqual(fake.requests, []);
   });
 });

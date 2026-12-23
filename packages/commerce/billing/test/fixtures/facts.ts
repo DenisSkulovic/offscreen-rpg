@@ -1,6 +1,5 @@
 // What the database answers in Billing's unit tests: whole rows of its tables.
 import { getTableColumns, type Table } from 'drizzle-orm';
-import { readMembershipOffer } from '@offscreen/pricing';
 import {
   scriptedDatabase,
   type ExpectedStatement,
@@ -9,8 +8,11 @@ import {
   billingEvent,
   billingOperation,
 } from '../../src/db/tables/billing.table.js';
-import { createBillingParts } from '../../src/billing.module.js';
-import { must } from './must.js';
+import { CheckoutRepository } from '../../src/checkout/checkout.repository.js';
+import { CheckoutService } from '../../src/checkout/checkout.service.js';
+import { ProjectionRepository } from '../../src/projection/projection.repository.js';
+import { ProjectionService } from '../../src/projection/projection.service.js';
+import { BillingStripeClient } from '../../src/stripe/stripe.client.js';
 import { FakeStripe } from './fake-stripe.js';
 
 export const PRICE = 'price_membership';
@@ -19,7 +21,10 @@ export const RETURN_URL = 'https://storyhand.test/account/billing';
 export const USER = 'user_1';
 export const CUSTOMER = 'cus_1';
 
-/** Billing over scripted facts, each asked once unless it says otherwise, and the fake Stripe. */
+/**
+ * What Billing's services are made of, over scripted facts (each asked once unless it says
+ * otherwise) and the fake Stripe. A spec constructs the service it is named after.
+ */
 export function billing(
   expected: readonly ExpectedStatement[],
   fake = new FakeStripe(),
@@ -28,16 +33,24 @@ export function billing(
     expected.map((statement) => ({ times: 1, ...statement })),
   );
   const stripe = fake.client();
-  const parts = createBillingParts({
+  const client = new BillingStripeClient(stripe, SECRET);
+  const records = new CheckoutRepository(db);
+  const projection = new ProjectionService(
+    new ProjectionRepository(db),
+    client,
+    PRICE,
+  );
+  const checkout = new CheckoutService(db, records, client, projection);
+  return {
     db,
+    statements,
+    fake,
     stripe,
-    config: {
-      secretKey: 'sk_test_fake',
-      webhookSecret: SECRET,
-      offer: must(readMembershipOffer({ STRIPE_MEMBERSHIP_PRICE_ID: PRICE })),
-    },
-  });
-  return { parts, db, stripe, fake, statements };
+    client,
+    records,
+    projection,
+    checkout,
+  };
 }
 
 type Row = Readonly<Record<string, unknown>>;
