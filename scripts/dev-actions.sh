@@ -337,6 +337,59 @@ check_db() {
   )
 }
 
+# Looking at the data (DEV-22 to DEV-25): the login game_viewer can change nothing. Its password goes to the
+# database and to the map's reader on stdin, never in argv.
+DATA_DIR="$ROOT/.offscreen-dev-runtime/data"
+TBLS_IMAGE='ghcr.io/k1low/tbls:v1.97.0@sha256:4d602901a7f47821735d4cf75faf528ee300c40a4ed56dcd88c4cabf8403d1c3'
+
+data_password() {
+  local file="$DATA_DIR/viewer-password"
+  if [ ! -s "$file" ]; then
+    mkdir -p "$DATA_DIR"
+    (umask 077; node -p 'crypto.randomBytes(16).toString("hex")' >"$file")
+  fi
+  cat "$file"
+}
+
+data_renew_login() {
+  local password
+  password="$(data_password)" || refuse "the viewer password cannot be read"
+  { cat "$ROOT/infra/development/data-viewer.sql"
+    printf "ALTER ROLE game_viewer PASSWORD '%s';\n" "$password"
+  } | compose exec -T postgres psql -X -q -1 -o /dev/null -v ON_ERROR_STOP=1 -U postgres -d game \
+    || refuse "the read-only login could not be set up"
+}
+
+data_ensure_login() {
+  local found
+  found="$(compose exec -T postgres psql -X -At -U postgres -d game \
+    -c "SELECT 1 FROM pg_roles WHERE rolname = 'game_viewer'")" || refuse "PostgreSQL did not answer"
+  [ "$found" = 1 ] || data_renew_login
+}
+
+# As nobody inside the container: psql's own commands cannot touch the database's files.
+data_query() {
+  data_ensure_login
+  compose exec -T --user nobody postgres psql -X -v ON_ERROR_STOP=1 -P pager=off -U game_viewer -d game -c "$1"
+}
+
+data_connect() {
+  data_renew_login
+  printf '%s\n' "host      127.0.0.1" "port      $POSTGRES_PORT" "database  game" "user      game_viewer" \
+    "password  in $DATA_DIR/viewer-password"
+}
+
+data_map() {
+  data_renew_login
+  # tbls takes its whole configuration on stdin, and prints its errors where its answer goes.
+  printf '%s\n' "dsn: postgres://game_viewer:$(data_password)@127.0.0.1:5432/game?sslmode=disable" \
+    "exclude: ['drizzle.*', 'usage_archive.*']" \
+    | dk run --rm -i --network "container:$COMPOSE_PROJECT_NAME-postgres-1" --memory 256m "$TBLS_IMAGE" \
+      out -c /dev/stdin -t json >"$DATA_DIR/tables.json" \
+    || refuse "the tables could not be read: $(head -c 300 "$DATA_DIR/tables.json")"
+  exec node "$ROOT/infra/development/data-map.mjs" "$DATA_DIR" "$1"
+}
+
 # The optional observability group (infra/platform/observability/dev/REQUIREMENTS.md): five members in
 # this checkout's Compose project. compose-members.mjs decides ownership, observability-group.mjs readiness.
 OBS_GROUP="$ROOT/infra/development/observability-group.mjs"
@@ -472,7 +525,7 @@ admit() { ( load_role "$1" ) || exit 1; }
 
 action="${1:-}"
 [ "$#" -gt 0 ] && shift
-arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | api-dev | api-start | api-watch | check-db | web | play <prepare|provision-scripted|provision-live|worker> | admin <setup|disable> | service <redis|temporal|objects|observability|phoenix> <setup|up|ps|logs|stop|restart> | service observability query <kind> <expression>"; }
+arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | api-dev | api-start | api-watch | check-db | web | play <prepare|provision-scripted|provision-live|worker> | admin <setup|disable> | data <query|map|connect> | service <redis|temporal|objects|observability|phoenix> <setup|up|ps|logs|stop|restart> | service observability query <kind> <expression>"; }
 
 check_play_services() {
   local service state
@@ -657,6 +710,23 @@ case "$action" in
         [ "$#" -eq 0 ] || refuse "usage: dev.sh admin disable"
         exec node "$ROOT/infra/development/admin-setup.mjs" disable ;;
       *) refuse "usage: dev.sh admin <setup <email>|disable>" ;;
+    esac ;;
+  data)
+    usage='usage: dev.sh data <query <statement>|map [port]|connect>'
+    sub="${1:-}"
+    [ "$#" -gt 0 ] && shift
+    case "$sub" in
+      query) [ "$#" -eq 1 ] || refuse "$usage" ;;
+      connect) [ "$#" -eq 0 ] || refuse "$usage" ;;
+      map) [ "$#" -le 1 ] && [[ "${1:-8791}" =~ ^[1-9][0-9]{3,4}$ ]] || refuse "$usage" ;;
+      *) refuse "$usage" ;;
+    esac
+    check_db
+    load_role compose
+    case "$sub" in
+      query) data_query "$1" ;;
+      connect) data_connect ;;
+      map) data_map "${1:-8791}" ;;
     esac ;;
   check-db)
     arity 0 "$@"

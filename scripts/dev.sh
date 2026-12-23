@@ -14,6 +14,7 @@
 #   service observability <setup|up|ps|logs|stop|restart|query>   optional local telemetry group; qualification only, native proof NOT RUN
 #   service phoenix <setup|up|ps|logs|stop|restart>   optional authenticated Phoenix trace UI pair; native proof NOT RUN
 #   admin setup <email> | admin disable   turn local account administration on or off for the API
+#   data query <statement> | data map [port] | data connect   look at the data with a read-only login
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"

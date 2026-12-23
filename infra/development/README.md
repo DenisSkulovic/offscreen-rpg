@@ -28,6 +28,10 @@ Shell variables win over the env file, so a launcher must neutralize ambient `CO
 
 `cert.pem` (self-signed, 365 days, `127.0.0.1`), `key.pem` (mode `0600`) and an empty `trust-empty/`, created exclusively by setup or `host-identity`; never adopted, rotated or replaced by a normal launch. The API receives only the two derived paths; the Web dev server only trusts `cert.pem` and never sees the key. Expiry or loss: stop hosts, preserve the old directory privately, run `bash scripts/dev.sh host-identity` once. No global CA, no shared certificate between checkouts.
 
+## Looking at the data
+
+`pnpm dev:data query <statement> | map [port] | connect` (how to use it: [guide](../../docs/guides/database.md)) works through the login `game_viewer`, whose rights are [`data-viewer.sql`](data-viewer.sql). A table that will hold credentials is added to the list there. The password is in `.offscreen-dev-runtime/data/viewer-password`. `map` reads the schema with the pinned image of [tbls](https://github.com/k1LoW/tbls), splits it into areas and draws them with the pinned [Liam ERD](https://github.com/liam-hq/liam) ([`data-map.mjs`](data-map.mjs)). Liam is fetched when the map is drawn and is not a dependency of the workspace: it would bring about 140 packages to every install.
+
 ## Local Admin access
 
 `pnpm dev:admin setup <email> | disable` ([`admin-setup.mjs`](admin-setup.mjs); how to use it: [guide](../../docs/guides/local-admin.md)) turns on account administration for one signed-up user of this checkout. Setup creates the database login `game_admin_allowance` (no inheritance or special attributes, two connections, only the column grants in [`admin-allowance-grants.sql`](admin-allowance-grants.sql)), enables it after its password is set, then logs in with it and requires exactly those rights. It also refuses an ordinary API login that has more than it should (see [`@offscreen/admin`](../../packages/domain/admin/README.md)).

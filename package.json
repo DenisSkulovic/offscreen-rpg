@@ -15,6 +15,7 @@
     "dev:migrate": "bash scripts/dev.sh migrate",
     "dev:play": "bash scripts/dev.sh play",
     "dev:admin": "bash scripts/dev.sh admin",
+    "dev:data": "bash scripts/dev.sh data",
     "dev:stop": "bash scripts/dev.sh stop",
     "check": "turbo run build typecheck lint lint:root --continue=dependencies-successful --concurrency=4 && pnpm -s test:unit && pnpm -s test:unit:root",
     "build": "turbo run build",
