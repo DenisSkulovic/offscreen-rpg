@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { MessageEvent } from '@nestjs/common';
 import type { Response } from 'express';
+import { aborted } from '../../../test/fixtures/stream-abort.js';
 import {
   declared,
   parameterSchema,
@@ -24,10 +25,12 @@ const turn = () => new Promise((resolve) => setImmediate(resolve));
 
 type Inspection = DevInspection['inspection'];
 
-async function* changes() {
+/** As Story Play follows a story: it ends only when its signal fires. */
+async function* changes(signal: AbortSignal) {
   await Promise.resolve();
   yield { type: 'ready', storyId: STORY, developerId: 'user-1' } as const;
   yield { type: 'changed' } as const;
+  await aborted(signal);
 }
 
 async function* batches() {
@@ -36,11 +39,11 @@ async function* batches() {
 }
 
 function developer({
-  events = () => Promise.resolve(changes()),
+  events = (signal) => Promise.resolve(changes(signal)),
   preview = () => Promise.resolve(batches()),
   responding = true,
 }: {
-  events?: () => ReturnType<Inspection['events']>;
+  events?: (signal: AbortSignal) => ReturnType<Inspection['events']>;
   preview?: () => ReturnType<Inspection['preview']>;
   responding?: boolean;
 } = {}) {
@@ -54,7 +57,7 @@ function developer({
         events: (actor, storyId, signal) => {
           calls.push(['events', actor, storyId]);
           signals.push(signal);
-          return events();
+          return events(signal);
         },
         preview: (actor, attemptId, signal) => {
           calls.push(['preview', actor, attemptId]);
@@ -155,6 +158,28 @@ test('API-25 a developer stream sends nothing and ends by its next heartbeat onc
   t.mock.timers.tick(15_000);
   await turn();
   assert.deepEqual(sent, []);
+  assert.equal(ended.complete, true);
+  assert.equal(signals[0]?.aborted, true);
+});
+
+test('API-25 a developer stream whose session ends while its source waits ends at the next heartbeat', async (t) => {
+  mockedTime(t);
+  const { open, session, signals } = developer();
+  const sent: MessageEvent['data'][] = [];
+  const ended = { complete: false };
+  (await open()).subscribe({
+    next: (message) => sent.push(message.data),
+    complete: () => (ended.complete = true),
+  });
+  await turn();
+  assert.equal(sent.length, 2);
+  session.now = { status: 'unauthenticated' };
+  // Bounded: a stream that does not end fails here instead of waiting for ever.
+  for (let heartbeat = 0; heartbeat < 3; heartbeat += 1) {
+    t.mock.timers.tick(15_000);
+    await turn();
+  }
+  assert.equal(sent.length, 2);
   assert.equal(ended.complete, true);
   assert.equal(signals[0]?.aborted, true);
 });

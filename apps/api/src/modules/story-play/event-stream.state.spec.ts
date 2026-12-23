@@ -3,6 +3,7 @@ import { EventEmitter } from 'node:events';
 import { test } from 'node:test';
 import type { MessageEvent } from '@nestjs/common';
 import type { Response } from 'express';
+import { aborted } from '../../../test/fixtures/stream-abort.js';
 import { stub } from '../../../test/fixtures/stub.js';
 import { EventStream } from './event-stream.state.js';
 
@@ -34,10 +35,10 @@ function source(count: number) {
 
 function open(
   stillCurrent: () => Promise<boolean> = () => Promise.resolve(true),
-  items = source(3).items,
+  items: AsyncIterable<number> = source(3).items,
+  abort = new AbortController(),
 ) {
   const { response, drains, state } = socket();
-  const abort = new AbortController();
   const stream = new EventStream({ response, abort, stillCurrent });
   const sent: MessageEvent['data'][] = [];
   const ended = { complete: false, failed: false };
@@ -74,6 +75,30 @@ test('API-25 an event stream ends when its session no longer stands', async () =
   assert.equal(pulled.count, 2);
 });
 
+test('API-25 it ends also while closing its source waits for the abort signal', async () => {
+  const abort = new AbortController();
+  // As interleaved sources close: only once the pull still waiting on the signal has settled.
+  const items: AsyncIterable<number> = {
+    [Symbol.asyncIterator]: () => ({
+      next: () => Promise.resolve({ done: false, value: 1 }),
+      return: async () => {
+        await aborted(abort.signal);
+        return { done: true, value: undefined };
+      },
+    }),
+  };
+  const { subscribe, sent, ended } = open(
+    () => Promise.resolve(false),
+    items,
+    abort,
+  );
+  subscribe();
+  await turn();
+  assert.deepEqual(sent, []);
+  assert.equal(ended.complete, true);
+  assert.equal(abort.signal.aborted, true);
+});
+
 test('API-38 nothing more is taken from the source until the socket has drained', async () => {
   const { items, pulled } = source(3);
   const { subscribe, sent, drains, state } = open(undefined, items);
@@ -89,8 +114,17 @@ test('API-38 nothing more is taken from the source until the socket has drained'
 });
 
 test('API-38 a reader that leaves aborts the source, also while the socket is full', async () => {
-  const { items, pulled } = source(3);
-  const { subscribe, abort, drains, state } = open(undefined, items);
+  const abort = new AbortController();
+  const left = { source: false };
+  async function* items() {
+    try {
+      yield 1;
+      await aborted(abort.signal);
+    } finally {
+      left.source = true;
+    }
+  }
+  const { subscribe, drains, state } = open(undefined, items(), abort);
   state.writableNeedDrain = true;
   const subscription = subscribe();
   await turn();
@@ -100,7 +134,7 @@ test('API-38 a reader that leaves aborts the source, also while the socket is fu
   await turn();
   // The wait for the socket ended with the abort, so nothing is left listening on it.
   assert.equal(drains.listenerCount('drain'), 0);
-  assert.ok(pulled.count > 0);
+  assert.equal(left.source, true);
 });
 
 test('API-39 a stream whose source or session lookup fails ends without sending anything of it', async () => {
