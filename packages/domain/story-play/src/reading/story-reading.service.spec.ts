@@ -162,7 +162,11 @@ function readingOver(given: Given = {}) {
 }
 
 it('SP-99 who may not read a story finds neither it, its passages nor its start', async () => {
-  const reading = readingOver({ readable: false, playable: false });
+  const reading = readingOver({
+    readable: false,
+    playable: false,
+    passages: [passage(1)],
+  });
   assert.deepEqual(await reading.readStory(actor, STORY), NOT_FOUND);
   assert.deepEqual(await reading.listPassages(actor, STORY), NOT_FOUND);
   assert.deepEqual(await reading.readPassage(actor, STORY, 1), NOT_FOUND);

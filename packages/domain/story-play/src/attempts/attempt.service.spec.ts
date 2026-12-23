@@ -1,9 +1,13 @@
 // Specification: an admitted attempt's whole life: one execution, permission to go on, its end and the
 // report of it (SP-45, SP-46, SP-50, SP-64, SP-80 to SP-85, SP-175, SP-202, SP-207, SP-224, SP-227).
-// Usage is its fake and the rows are scripted; the locks are proved in the integration suites.
+// Usage is its fake and the rows are scripted; that the locks hold is proved in the integration suites.
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import { storedRows, type ExpectedStatement } from '@offscreen/db/testing';
+import {
+  storedRows,
+  type ExpectedStatement,
+  type Statement,
+} from '@offscreen/db/testing';
 import { modelCall } from '@offscreen/model-execution/db';
 import type { FakeUsage, SeededAttempt } from '@offscreen/usage/testing';
 import { AttemptCancellation } from './attempt-cancellation.state.js';
@@ -286,6 +290,12 @@ it('SP-82 a proposal seals a running attempt, and one already sealed stays so', 
 
 const tally = { toolCalls: 2, refusedCalls: 0 };
 
+/** The tables of the rows a service locked for change, in order. */
+const locked = (statements: readonly Statement[]) =>
+  statements
+    .filter(({ text }) => / for (no key )?update/.test(text))
+    .map(({ text }) => /from "(\w+)"/.exec(text)?.[1]);
+
 /** Publishes as `run-1` with a delivery that saves passage 1 once the operation is clear. */
 async function publish(given: Case, fails?: Error) {
   const made = serviceOver({ state: 'sealed', boundTo: 'run-1', ...given });
@@ -306,8 +316,10 @@ async function publish(given: Case, fails?: Error) {
   return { ...made, outcome, closed };
 }
 
-it('SP-80 SP-180 SP-224 a sealed attempt is saved and closed as delivered, then its readers and the host are told', async () => {
-  const { outcome, done, closed, reports } = await publish({});
+it('SP-80 SP-176 SP-180 SP-224 a sealed attempt is saved and closed as delivered, then its readers and the host are told', async () => {
+  const { outcome, done, closed, reports, statements } = await publish({});
+  // SP-176: the story before the attempt.
+  assert.deepEqual(locked(statements), ['story', 'story_attempt']);
   assert.deepEqual(outcome, { state: 'published', passage: 1 });
   assert.deepEqual(closed, ['delivered']);
   assert.deepEqual(done, [
@@ -432,14 +444,16 @@ const unbound = {
   executionRef: null,
 };
 
-it('SP-45 SP-224 SP-227 a failed attempt is closed as failed and reported with its totals', async () => {
-  const { service, reports, usage } = serviceOver({
+it('SP-45 SP-176 SP-224 SP-227 a failed attempt is closed as failed and reported with its totals', async () => {
+  const { service, reports, usage, statements } = serviceOver({
     state: 'admitted',
     calls: { attempts: calls },
   });
   assert.deepEqual(await service.fail(unbound, 'model_failure', tally), {
     reason: 'model_failure',
   });
+  // SP-176: the story before the attempt.
+  assert.deepEqual(locked(statements), ['story', 'story_attempt']);
   assert.deepEqual(
     usage.inputsOf('closeOperation').map((close) => close.outcome),
     ['failed'],

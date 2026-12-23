@@ -1,11 +1,11 @@
-// Specification: a write needs the file read since its last change (SP-54, SP-70).
+// Specification: a write needs the file read since its last change (SP-54).
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { FileReadState } from './file-read.state.js';
 
 const READ = new Date(1000);
 
-it('SP-70 a file never read, or changed since it was read, is read again', () => {
+it('SP-54 a file never read, or changed since it was read, is read again', () => {
   const state = new FileReadState();
   assert.equal(state.needsReRead('a.md', READ).needsReRead, true);
   state.recordRead('a.md', READ);
@@ -14,7 +14,7 @@ it('SP-70 a file never read, or changed since it was read, is read again', () =>
   assert.equal(state.needsReRead('b.md', READ).needsReRead, true);
 });
 
-it('SP-70 a cleared record is read again', () => {
+it('SP-54 a cleared record is read again', () => {
   const state = new FileReadState();
   state.recordRead('a.md', READ);
   state.recordRead('b.md', READ);

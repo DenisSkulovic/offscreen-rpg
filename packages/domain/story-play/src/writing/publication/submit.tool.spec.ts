@@ -1,7 +1,7 @@
 // Specification: a submission the story could not store, or cannot read as a proposal, is refused
-// before anything is read; a sound one is sealed once (SP-57, SP-61, SP-62, SP-204).
-// Specification: what the model is told about its tools (SP-229), read from the bytes of the
-// provider request that Models' real step invoker prepares. Nothing is sent and no tool runs.
+// before anything is read; a sound one is sealed once (SP-57, SP-61, SP-62, SP-204). What the model is
+// told about the tool (SP-229) is read from the bytes of the provider request that Models' real step
+// invoker prepares: nothing is sent and no tool runs.
 import assert from 'node:assert/strict';
 import { it, describe } from 'node:test';
 import type { RunningAttempt } from '../../story/running-attempt.types.js';
@@ -160,10 +160,16 @@ it('SP-204 an attempt that ended takes no submission', async () => {
   assert.equal(Reflect.get(outcome, 'code'), 'attempt-ended');
 });
 
-it('SP-204 SP-57 nothing of an erased story is sealed; a write refused unobserved is unknown', async () => {
-  const made = await submit(written, { checked: new StoryErased('story') });
-  assert.equal(made.outcome.kind, 'unknown');
-  assert.deepEqual(made.seals, []);
+it('SP-204 SP-57 nothing of an erased story is sealed, and a submission that failed before its seal is known to have had no effect', async () => {
+  const erased = await submit(written, { checked: new StoryErased('story') });
+  assert.equal(erased.outcome.kind, 'failed');
+  assert.equal(Reflect.get(erased.outcome, 'code'), 'attempt-ended');
+  const broken = await submit(written, { checked: new Error('unreadable') });
+  assert.equal(broken.outcome.kind, 'failed');
+  for (const { disposition, seals } of [erased, broken]) {
+    assert.equal(disposition.kind, 'known-no-effect');
+    assert.deepEqual(seals, []);
+  }
 });
 
 const says = (schema: Schema, ...expected: RegExp[]) => {

@@ -16,8 +16,8 @@ it('SP-54 SP-56 SP-232 searches for this turn’s scope, finding nothing is an e
   );
   assert.equal(binding.name, 'library_search');
   assert.equal(binding.kind, 'read');
-  // SP-232: every argument at its own bound, in the characters that take the most bytes.
-  const input = { query: '😀'.repeat(1000), library: '😀'.repeat(200) };
+  // SP-232: every argument at its own bound, in the characters that take the most bytes in JSON.
+  const input = { query: '\u0001'.repeat(1000), library: '\u0001'.repeat(200) };
   assert.deepEqual(await call(input), {
     kind: 'ok',
     output: { matches: [] },

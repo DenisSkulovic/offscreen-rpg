@@ -17,9 +17,9 @@ it('SP-54 SP-55 SP-232 reads the versions of the named document for this turn’
   );
   assert.equal(binding.name, 'library_history');
   assert.equal(binding.kind, 'read');
-  // SP-232: every argument at its own bound, in the characters that take the most bytes.
+  // SP-232: every argument at its own bound, in the characters that take the most bytes in JSON.
   const inputs = [
-    { path: '😀'.repeat(1000), library: '😀'.repeat(200) },
+    { path: '\u0001'.repeat(1000), library: '\u0001'.repeat(200) },
     { path: 'a' },
   ];
   for (const input of inputs) {

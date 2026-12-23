@@ -348,7 +348,8 @@ const publishing = (...paths: string[]) =>
       publish: paths.map((path) => ({
         file: path,
         path,
-        spoiler: path !== 'open.md',
+        // SP-63: one the Storyteller does not mark is spoiler-sensitive.
+        ...(path !== 'unmarked.md' && { spoiler: path !== 'open.md' }),
       })),
     },
   });
@@ -364,9 +365,9 @@ const changedDocument = (documentId: string, path: string) => ({
   contentChanged: true,
 });
 
-it('SP-96 SP-81 the documents a publication created are classed, one it revised is not', async () => {
+it('SP-63 SP-96 SP-81 the documents a publication created are classed, one it revised is not', async () => {
   const { classed, saved, outcome } = await publish({
-    row: publishing('open.md', 'secret.md', 'held.md'),
+    row: publishing('open.md', 'secret.md', 'unmarked.md', 'held.md'),
     fileState: 'present',
     live: new Map([
       ['held.md', { documentId: HELD, versionId: VERSION, digest: 'digest' }],
@@ -377,6 +378,7 @@ it('SP-96 SP-81 the documents a publication created are classed, one it revised 
       changed: [
         changedDocument('open', 'open.md'),
         changedDocument('secret', 'secret.md'),
+        changedDocument('unmarked', 'unmarked.md'),
         changedDocument(HELD, 'held.md'),
       ],
       removed: [],
@@ -387,6 +389,11 @@ it('SP-96 SP-81 the documents a publication created are classed, one it revised 
   assert.deepEqual(classed, [
     { libraryId: LIBRARY, documentId: 'open', class: 'ordinary' },
     { libraryId: LIBRARY, documentId: 'secret', class: 'spoiler_sensitive' },
+    {
+      libraryId: LIBRARY,
+      documentId: 'unmarked',
+      class: 'spoiler_sensitive',
+    },
   ]);
   assert.equal(Reflect.get(Object(saved[0]), 'libraryEdition'), 4);
 });

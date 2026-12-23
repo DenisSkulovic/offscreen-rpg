@@ -1,17 +1,17 @@
 // Specification: the file tools of one step over its workspace, the effect each call reports, and the
-// skill tools of the captured profile (SP-54, SP-57, SP-70, SP-72, SP-73). The workspace is a stub;
+// skill tools of the captured profile (SP-54, SP-57, SP-72, SP-73, SP-230). The workspace is a stub;
 // the tools are Agents' own.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { createTextStore } from '@offscreen/text-versioning/store';
-import type { ToolScope } from '../../../tools/story-tool.types.js';
 import { StoryErased } from '../../../story/story-play.errors.js';
 import { FileTool } from './file.tool.js';
 import { WorkspaceRefusal } from './workspace.errors.js';
 import { normalize } from './workspace.rules.js';
 import type { WorkspaceService } from './workspace.service.js';
 import type { Change, CurrentFile, WriteCall } from './workspace.types.js';
+import { toolScope } from '../../../../test/fixtures/bound-tool.js';
 import { bindTools, sentTools } from '../../../../test/fixtures/model-tools.js';
 
 describe('the tool definitions the model receives', () => {
@@ -22,9 +22,7 @@ describe('the tool definitions the model receives', () => {
       [['skill-1', 'skill-2']],
     );
   });
-});
 
-describe('the tool definitions the model receives', () => {
   it('SP-54 offers the skill tools only to a profile with skills', async () => {
     const plain = await sentTools();
     const skilled = await sentTools({ withSkills: true });
@@ -35,26 +33,6 @@ describe('the tool definitions the model receives', () => {
 });
 
 const texts = createTextStore();
-
-const scope: ToolScope = {
-  attempt: {
-    attemptId: 'attempt',
-    storyId: 'story',
-    stepId: 'step',
-    kind: 'opening',
-    mode: 'scripted',
-    actorId: 'actor',
-    operationId: 'operation',
-    executionRef: 'run-1',
-    startedAt: new Date(0),
-    capMicrousd: 1,
-  },
-  signal: new AbortController().signal,
-  own: { collectionId: 'library', edition: 0 },
-  references: [],
-  skillVersionIds: [],
-  nextPolicy: { steps: 1, toolCalls: 1, tokens: 1 },
-};
 
 /** The file tools over a workspace holding `notes/a.md`; `refusal` is what a commit throws, `tooLarge` what
  * preparing a change does. */
@@ -97,7 +75,7 @@ async function toolsOver(refusal?: Error, tooLarge?: Error) {
     workspace,
     { openSkills: () => Promise.reject(new Error('there are no skills')) },
     scriptedDatabase().db,
-  ).bind(scope);
+  ).bind(toolScope);
   const run = async (name: string, input: object) => {
     const binding = bindings.find((b) => b.name === name);
     assert.ok(binding, name);
@@ -175,7 +153,7 @@ it('SP-57 a commit whose outcome is lost is left unknown', async () => {
   assert.equal(result.disposition.kind, 'none-observed');
 });
 
-it('SP-70 a file that exists is written only after it was read in this turn', async () => {
+it('SP-54 a file that exists is written only after it was read in this turn', async () => {
   const { run, changed } = await toolsOver();
   const write = { path: 'notes/a.md', content: 'new' };
   const unread = await run('write_file', write);
@@ -186,7 +164,7 @@ it('SP-70 a file that exists is written only after it was read in this turn', as
   assert.deepEqual(changed(), [['notes/a.md', true]]);
 });
 
-it('SP-70 a move writes the new path and deletes the old in one commit, and a delete only deletes', async () => {
+it('SP-72 a move writes the new path and deletes the old in one commit, and a delete only deletes', async () => {
   const moved = await toolsOver();
   await moved.run('move_file', {
     source: '/notes/a.md',
@@ -202,7 +180,7 @@ it('SP-70 a move writes the new path and deletes the old in one commit, and a de
   assert.deepEqual(deleted.changed(), [['notes/a.md', false]]);
 });
 
-it('SP-70 a missing file, a directory read as a file and a missing folder are each refused', async () => {
+it('SP-57 a missing file, a directory read as a file and a missing folder are each refused', async () => {
   const { run } = await toolsOver();
   for (const [name, path, code] of [
     ['read_file', 'none.md', 'file-not-found'],
@@ -213,5 +191,19 @@ it('SP-70 a missing file, a directory read as a file and a missing folder are ea
     const { outcome } = await run(name, { path });
     assert.ok(outcome.kind === 'recoverable', `${name} ${path}`);
     assert.equal(outcome.code, code, `${name} ${path}`);
+  }
+});
+
+it('SP-230 every file tool takes the longest paths a submission may name', async () => {
+  const longest = '\u0001'.repeat(512);
+  for (const [name, input] of [
+    ['read_file', { path: longest }],
+    ['list_files', { path: longest }],
+    ['grep', { pattern: 'a', path: longest }],
+    ['delete', { path: longest }],
+    ['move_file', { source: longest, destination: `${longest.slice(1)}b` }],
+  ] as const) {
+    const { outcome } = await (await toolsOver()).run(name, input);
+    assert.notEqual(Reflect.get(outcome, 'code'), 'input-too-large', name);
   }
 });

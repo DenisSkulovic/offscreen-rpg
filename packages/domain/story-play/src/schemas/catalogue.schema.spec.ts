@@ -1,4 +1,4 @@
-// Specification: what a start and the start offer carry (SP-11, SP-200).
+// Specification: what a catalogue entry carries (SP-222).
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { catalogueProfilesSchema } from './catalogue.schema.js';

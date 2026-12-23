@@ -352,6 +352,31 @@ it('SP-40 SP-41 SP-44 a failed attempt gets one successor in its own step; one s
   }
 });
 
+it('SP-30 SP-32 a choice or a retry that echoes less than the maximum is refused with it, and nothing is saved or admitted', async () => {
+  const maximum = '1';
+  for (const work of [
+    (steps: StepAdmissionService, funding: Funding) =>
+      steps.continueFrom(funding, actor, { ...choice, maximum }),
+    (steps: StepAdmissionService, funding: Funding) =>
+      steps.retry(funding, actor, { ...failed, maximum }),
+  ]) {
+    const { answer, admitted } = await funded<unknown>(
+      {
+        findChoice: () => Promise.resolve(undefined),
+        findLatestPassage: () =>
+          Promise.resolve({ number: 3, options: [{}, {}] }),
+        saveChoice: () => assert.fail('nothing is saved'),
+        findRetried: () =>
+          Promise.resolve(retried('failed', 1, 'continuation')),
+        findNumbered: () => Promise.resolve(undefined),
+      },
+      work,
+    );
+    assert.equal(Reflect.get(Object(answer), 'refused'), 'maximum_changed');
+    assert.deepEqual(admitted, []);
+  }
+});
+
 it('SP-99 a choice or a retry for a story that may not be played gets no further than the lock', async () => {
   for (const work of [
     (steps: StepAdmissionService, funding: Funding) =>

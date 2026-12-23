@@ -17,12 +17,12 @@ it('SP-54 SP-55 SP-232 lists for this turn’s scope with what was asked, and re
   );
   assert.equal(binding.name, 'library_list');
   assert.equal(binding.kind, 'read');
-  // SP-232: every argument at its own bound, in the characters that take the most bytes.
+  // SP-232: every argument at its own bound, in the characters that take the most bytes in JSON.
   const inputs = [
     {
-      library: '😀'.repeat(200),
-      prefix: '😀'.repeat(1000),
-      cursor: '😀'.repeat(1000),
+      library: '\u0001'.repeat(200),
+      prefix: '\u0001'.repeat(1000),
+      cursor: '\u0001'.repeat(1000),
     },
     {},
   ];
