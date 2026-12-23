@@ -12,9 +12,8 @@ import {
 } from '../../../src/admitting-an-attempt/attempt-admission.rules.js';
 import { AttemptAdmissionService } from '../../../src/admitting-an-attempt/attempt-admission.service.js';
 import { AttemptRepository } from '../../../src/admitting-an-attempt/attempt.repository.js';
-import { SpendingService } from '../../../src/spending/spending.service.js';
 import { Refused } from '../../../src/story-play.errors.js';
-import { configOver, routes } from './illustration-config.js';
+import { configOver, routes, spendingOver } from './illustration-config.js';
 import {
   OPERATION,
   STORY,
@@ -27,7 +26,7 @@ import {
 const step = { kind: 'continuation', mode: 'scripted' } as const;
 
 function admissionOver(config: ReturnType<typeof configOver>['config']) {
-  const spending = new SpendingService(config.db, config.usage);
+  const spending = spendingOver(config);
   const attempts = new AttemptAdmissionService(
     spending,
     new AttemptRepository(),

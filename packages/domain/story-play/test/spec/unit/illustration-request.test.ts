@@ -4,13 +4,12 @@
 import { getTableConfig } from 'drizzle-orm/pg-core';
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import { SpendingService } from '../../../src/spending/spending.service.js';
 import type { IllustrationJob } from '../../../src/story-play-config.types.js';
 import { createModelExecutionServices } from '@offscreen/model-execution';
 import { fakeUsage, type FakeUsage } from '@offscreen/usage/testing';
 import { storyIllustration } from '../../../src/db/tables/illustrations.js';
 import { requestIllustration } from '../../../src/illustrations/request.js';
-import { configOver, QUOTE } from './illustration-config.js';
+import { configOver, QUOTE, spendingOver } from './illustration-config.js';
 import {
   ILLUSTRATION,
   JOB,
@@ -70,7 +69,7 @@ async function requestOver(
     ...(options.notify && { notify: options.notify }),
   });
   const result = await requestIllustration(
-    new SpendingService(config.db, config.usage),
+    spendingOver(config),
     imageJobsOf(config),
     config,
     { actor: { userId: USER }, input },
@@ -195,7 +194,7 @@ async function admitted(
     },
   });
   const result = await requestIllustration(
-    new SpendingService(config.db, config.usage),
+    spendingOver(config),
     imageJobsOf(config),
     config,
     {

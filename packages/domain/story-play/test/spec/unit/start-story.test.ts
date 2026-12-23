@@ -6,10 +6,9 @@ import { scriptedDatabase, storedRows } from '@offscreen/db/testing';
 import { UNTITLED_STORY_TITLE } from '@offscreen/stories/schemas';
 import { storyReceipt } from '@offscreen/stories/db';
 import { storyStep } from '../../../src/db/tables/progression.js';
-import { SpendingService } from '../../../src/spending/spending.service.js';
 import { StartStoryService } from '../../../src/starting-a-story/start-story.service.js';
 import { createStoryPlayServices } from '../../../src/story-play.module.js';
-import { configOver } from './illustration-config.js';
+import { configOver, spendingOver } from './illustration-config.js';
 import {
   STORY,
   USER,
@@ -182,7 +181,7 @@ it('SP-15 SP-50 a new story gets its opening step in the transaction that create
     return Promise.resolve(answer);
   };
   const service = new StartStoryService(
-    new SpendingService(db, config.usage),
+    spendingOver({ ...config, db }),
     {
       findProfile: () => note('profile', 'default'),
       create: () => note('created', { storyId: STORY, replayed: false }),

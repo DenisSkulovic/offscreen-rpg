@@ -2,12 +2,8 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { scriptedDatabase } from '@offscreen/db/testing';
-import { SpendingService } from '../../../src/spending/spending.service.js';
 import { Refused } from '../../../src/story-play.errors.js';
-import { configOver } from './illustration-config.js';
-
-const spendingOver = ({ db, usage }: ReturnType<typeof configOver>['config']) =>
-  new SpendingService(db, usage);
+import { configOver, spendingOver } from './illustration-config.js';
 
 const failing = (error: Error) =>
   spendingOver(configOver(scriptedDatabase().db).config).inTransaction(() =>

@@ -1,8 +1,12 @@
 // A real Story Play configuration over a scripted database, with the development illustration
 // generator (quote 40000 microusd) or without illustrations (the release deployment).
 import type { Db } from '@offscreen/db';
+import { createModelExecutionServices } from '@offscreen/model-execution';
 import { MemoryObjectStorage } from '@offscreen/object-storage/testing';
+import { createStoryServices } from '@offscreen/stories';
 import { composeStoryPlayConfig } from '../../../src/compose.js';
+import { SpendingService } from '../../../src/spending/spending.service.js';
+import { StoryAccessService } from '../../../src/story/story-access.service.js';
 import type { IllustrationJob } from '../../../src/story-play-config.types.js';
 import { writerRoutesSchema } from '../../../src/schemas/writer-routes.js';
 import { NOW, storyUsage } from './illustration-fixtures.js';
@@ -49,4 +53,19 @@ export function configOver(
     clock: () => NOW,
   });
   return { config: { ...composed, usage: usage.services }, storage, usage };
+}
+
+/** The package's Spending over a configuration, with its real model records and story lock. */
+export function spendingOver({
+  db,
+  usage,
+  clock,
+}: ReturnType<typeof configOver>['config']) {
+  const { stories, members } = createStoryServices();
+  return new SpendingService(
+    db,
+    usage,
+    createModelExecutionServices({ db, usage, clock }),
+    new StoryAccessService(db, stories, members),
+  );
 }

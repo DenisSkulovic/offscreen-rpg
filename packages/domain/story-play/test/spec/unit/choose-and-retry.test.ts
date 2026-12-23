@@ -1,6 +1,7 @@
 // Specification: what a choice and a retry answer, and that only a new attempt is launched (SP-21 to
 // SP-23, SP-33, SP-40, SP-41, SP-50). The queries, locks and writes are proved in
 // continuing.integration and retrying.integration.
+import type { SpendingService } from '../../../src/spending/spending.service.js';
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { scriptedDatabase } from '@offscreen/db/testing';
@@ -15,9 +16,8 @@ import {
   type NextAttempt,
 } from '../../../src/retrying-a-step/next-attempt.service.js';
 import { RetryStepService } from '../../../src/retrying-a-step/retry-step.service.js';
-import { SpendingService } from '../../../src/spending/spending.service.js';
 import { Refused } from '../../../src/story-play.errors.js';
-import { configOver } from './illustration-config.js';
+import { configOver, spendingOver } from './illustration-config.js';
 import { ATTEMPT, NOW, STORY, USER } from './illustration-fixtures.js';
 
 const STEP = '00000000-0000-4000-8000-0000000000c1';
@@ -31,7 +31,7 @@ function commandAround(mayPlay: boolean) {
   const done: string[] = [];
   return {
     done,
-    spending: new SpendingService(config.db, config.usage),
+    spending: spendingOver(config),
     access: {
       lockForPlay: () => {
         done.push('locked');
