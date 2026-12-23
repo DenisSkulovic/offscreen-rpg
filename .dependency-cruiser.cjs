@@ -150,7 +150,7 @@ module.exports = {
       comment:
         'A `./schemas` closure stays browser-safe: no core modules, server libraries, @offscreen/db or /db/ paths.',
       severity: 'error',
-      from: { path: SCHEMAS_SOURCE },
+      from: { path: SCHEMAS_SOURCE, pathNot: TEST_FILES },
       to: {
         dependencyTypes: ['core'],
       },
@@ -160,7 +160,7 @@ module.exports = {
       comment:
         'See first schemas-pure rule: server libraries, db package and /db/ paths.',
       severity: 'error',
-      from: { path: SCHEMAS_SOURCE },
+      from: { path: SCHEMAS_SOURCE, pathNot: TEST_FILES },
       to: {
         path: [
           SERVER_EXTERNALS,
