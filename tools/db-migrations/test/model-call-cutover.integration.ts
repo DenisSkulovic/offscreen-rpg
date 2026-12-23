@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import type pg from 'pg';
-import { applyMigrations } from '@offscreen/db/migrate';
+import { createMigrationService } from '@offscreen/db/migrate';
 import {
   HISTORY,
   ORDINARY,
@@ -228,7 +228,7 @@ before(async () => {
     'ALTER DEFAULT PRIVILEGES FOR ROLE game_migrate IN SCHEMA public GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO game_runtime',
   ]);
   // The "before" state: the real history up to and including 0029.
-  await applyMigrations(
+  await createMigrationService().applyMigrations(
     {
       connectionString: at(adminBase, 'game_migrate', password, baseDatabase),
       expectedDatabase: baseDatabase,

@@ -7,7 +7,7 @@ import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { createDatabase, readDatabaseConfig } from '@offscreen/db';
-import { applyMigrations } from '@offscreen/db/migrate';
+import { createMigrationService } from '@offscreen/db/migrate';
 
 const HISTORY = fileURLToPath(
   new URL('../../../db/migrations', import.meta.url),
@@ -88,7 +88,7 @@ export async function provision() {
       'ALTER DEFAULT PRIVILEGES FOR ROLE game_migrate IN SCHEMA public GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO game_runtime',
     ]);
     const migratorUrl = at(admin, 'game_migrate', password, database);
-    await applyMigrations(
+    await createMigrationService().applyMigrations(
       {
         connectionString: migratorUrl,
         expectedDatabase: database,

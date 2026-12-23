@@ -1,0 +1,50 @@
+import {
+  MigrationRefusedError,
+  MigrationUnconfirmedError,
+} from './migration.errors';
+import type { MigrationTarget } from './migration.types';
+
+/** The explicit migrator target: nothing is inferred from runtime credentials or defaults. */
+const VARIABLES = [
+  'DATABASE_URL',
+  'DB_MIGRATE_EXPECTED_DATABASE',
+  'DB_MIGRATE_EXPECTED_ROLE',
+] as const;
+
+/** What one run of the migrate command did, and the one line it prints. */
+export interface MigrateOutcome {
+  applied: boolean;
+  line: string;
+}
+
+/** The target the three variables name, or the outcome that names the missing ones. */
+export function readMigrationTarget(
+  env: Readonly<Record<string, string | undefined>>,
+): { target: MigrationTarget } | { refused: MigrateOutcome } {
+  const {
+    DATABASE_URL: connectionString,
+    DB_MIGRATE_EXPECTED_DATABASE: expectedDatabase,
+    DB_MIGRATE_EXPECTED_ROLE: expectedRole,
+  } = env;
+  if (!connectionString || !expectedDatabase || !expectedRole) {
+    const missing = VARIABLES.filter((name) => !env[name]);
+    return {
+      refused: {
+        applied: false,
+        line: `Migration not started: ${missing.join(', ')} not set.`,
+      },
+    };
+  }
+  return { target: { connectionString, expectedDatabase, expectedRole } };
+}
+
+/** One line for the operator: never SQL, a URL, a database identifier or a driver message. */
+export function describeMigrationFailure(error: unknown): string {
+  if (error instanceof MigrationRefusedError) {
+    return `${error.message}. Nothing was changed.`;
+  }
+  if (error instanceof MigrationUnconfirmedError) {
+    return error.message;
+  }
+  return 'Migration failed before applying anything: the database could not be reached or did not answer.';
+}

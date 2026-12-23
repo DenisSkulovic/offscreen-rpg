@@ -17,7 +17,10 @@ import {
   type Database,
 } from '@offscreen/db';
 import { REPO_ROOT } from './repo-root.js';
-import { applyMigrations, type MigrationTarget } from '@offscreen/db/migrate';
+import {
+  createMigrationService,
+  type MigrationTarget,
+} from '@offscreen/db/migrate';
 
 export const REAL_HISTORY = resolve(
   REPO_ROOT,
@@ -181,7 +184,7 @@ async function ensureTemplate(
     expectedDatabase: template,
     expectedRole: MIGRATOR,
   };
-  await applyMigrations(target, history);
+  await createMigrationService().applyMigrations(target, history);
   await admin.query(`COMMENT ON DATABASE ${template} IS '${MARK}'`);
   return template;
 }

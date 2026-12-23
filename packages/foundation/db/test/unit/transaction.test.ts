@@ -8,10 +8,10 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { test } from 'node:test';
 import { sql, TransactionRollbackError } from 'drizzle-orm';
-import { createDatabase } from '../../src/database';
-import { readDatabaseConfig } from '../../src/config';
+import { createDatabase } from '../../src/connection/database.module';
+import { readDatabaseConfig } from '../../src/connection/database-config.rules';
 import { must } from '../fixtures/must';
-import type { Db } from '../../src/database';
+import type { Db } from '../../src/connection/database.client';
 
 interface Script {
   failBegin?: boolean;

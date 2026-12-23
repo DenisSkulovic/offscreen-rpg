@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Client } from 'pg';
 import { createDatabase, readDatabaseConfig, type Db } from '@offscreen/db';
-import { applyMigrations } from '@offscreen/db/migrate';
+import { createMigrationService } from '@offscreen/db/migrate';
 
 // build/test/fixtures -> repository root.
 const HISTORY = resolve(__dirname, '../../../../../foundation/db/migrations');
@@ -119,7 +119,7 @@ export async function createTestDatabase(upTo?: string): Promise<TestDatabase> {
     expectedDatabase: name,
     expectedRole: 'game_migrate',
   };
-  await applyMigrations(
+  await createMigrationService().applyMigrations(
     migrator,
     upTo === undefined ? HISTORY : historyUpTo(upTo),
   );
@@ -135,7 +135,7 @@ export async function createTestDatabase(upTo?: string): Promise<TestDatabase> {
     db: database.db,
     admin,
     async migrate() {
-      await applyMigrations(migrator, HISTORY);
+      await createMigrationService().applyMigrations(migrator, HISTORY);
     },
     async close() {
       await database.close();

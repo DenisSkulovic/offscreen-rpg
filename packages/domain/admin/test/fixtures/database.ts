@@ -7,7 +7,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { createDatabase, readDatabaseConfig, type Db } from '@offscreen/db';
-import { applyMigrations } from '@offscreen/db/migrate';
+import { createMigrationService } from '@offscreen/db/migrate';
 
 // build/test/fixtures -> the repository root.
 const ROOT = resolve(
@@ -74,7 +74,7 @@ export async function createTestDatabase(): Promise<TestDatabase> {
     grant usage on schema public to game_runtime;
     alter default privileges for role game_migrate in schema public
       grant select, insert, update, delete on tables to game_runtime;`);
-  await applyMigrations(
+  await createMigrationService().applyMigrations(
     {
       connectionString: urlOf(name, 'game_migrate', password),
       expectedDatabase: name,

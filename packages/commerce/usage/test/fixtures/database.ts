@@ -14,7 +14,7 @@ import { join, resolve } from 'node:path';
 import { Client } from 'pg';
 import { z } from 'zod';
 import { createDatabase, readDatabaseConfig, type Db } from '@offscreen/db';
-import { applyMigrations } from '@offscreen/db/migrate';
+import { createMigrationService } from '@offscreen/db/migrate';
 import { must } from './must.js';
 
 // build/test/fixtures -> repository root.
@@ -112,7 +112,7 @@ export async function createTestDatabase(
     expectedDatabase: name,
     expectedRole: 'game_migrate',
   };
-  await applyMigrations(
+  await createMigrationService().applyMigrations(
     target,
     lastTag === undefined ? HISTORY : historyUpTo(lastTag),
   );
@@ -137,7 +137,7 @@ export async function createTestDatabase(
     owner: owner.db,
     admin,
     migrate: (until) =>
-      applyMigrations(
+      createMigrationService().applyMigrations(
         target,
         until === undefined ? HISTORY : historyUpTo(until),
       ),

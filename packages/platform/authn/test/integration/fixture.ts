@@ -12,7 +12,7 @@ import { after, before, type TestContext } from 'node:test';
 import type { Server } from 'node:http';
 import { z } from 'zod';
 import { createDatabase, readDatabaseConfig } from '@offscreen/db';
-import { applyMigrations } from '@offscreen/db/migrate';
+import { createMigrationService } from '@offscreen/db/migrate';
 import { createAuthnServices, type AuthConfig } from '../../src/index.js';
 
 // build/test/integration -> repository root.
@@ -381,7 +381,7 @@ export function useNativeStore(ready: () => void) {
     ]) {
       await sql(statement);
     }
-    await applyMigrations(
+    await createMigrationService().applyMigrations(
       {
         connectionString: urlFor('game_migrate', password),
         expectedDatabase: name,

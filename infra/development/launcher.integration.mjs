@@ -98,7 +98,7 @@ before(async () => {
   // The "applications" report which environment variable names they received.
   const names = `Object.keys(process.env).sort().join(',')`;
   writeFileSync(
-    join(tree, 'packages/foundation/db/dist/src/migrations/cli.js'),
+    join(tree, 'packages/foundation/db/dist/src/migrations/migrate.entry.js'),
     `require('node:fs').appendFileSync(${JSON.stringify(receipts)}, 'MIGRATE ' + ${names} + '\\n');`,
   );
   // No release `main.js` here: a launcher that started it would fail every API test.

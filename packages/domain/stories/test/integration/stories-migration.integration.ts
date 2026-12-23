@@ -14,7 +14,7 @@ import { test } from 'node:test';
 import { Client } from 'pg';
 import { z } from 'zod';
 import { createDocumentCollectionServices } from '@offscreen/document-collections';
-import { applyMigrations } from '@offscreen/db/migrate';
+import { createMigrationService } from '@offscreen/db/migrate';
 import { createStorytellerServices } from '@offscreen/storyteller';
 import {
   MIGRATOR,
@@ -57,7 +57,7 @@ async function onHistory(
 }
 
 const migrateToHead = (fx: StoriesFixture) =>
-  applyMigrations(
+  createMigrationService().applyMigrations(
     {
       connectionString: fx.migratorUrl,
       expectedDatabase: new URL(fx.migratorUrl).pathname.slice(1),

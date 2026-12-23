@@ -12,7 +12,10 @@ import {
   readDatabaseConfig,
   type Database,
 } from '@offscreen/db';
-import { applyMigrations, type MigrationTarget } from '@offscreen/db/migrate';
+import {
+  createMigrationService,
+  type MigrationTarget,
+} from '@offscreen/db/migrate';
 
 // build/test/fixtures -> test -> build -> stories -> domain -> packages -> repository root.
 const REPO_ROOT = resolve(__dirname, '../../../../../..');
@@ -133,7 +136,7 @@ export async function provision(
       expectedDatabase: db,
       expectedRole: MIGRATOR,
     };
-    await applyMigrations(target, history);
+    await createMigrationService().applyMigrations(target, history);
 
     const runtimeUrl = urlFor(adminUrl, RUNTIME, password, db);
     runtimeDb = createDatabase(

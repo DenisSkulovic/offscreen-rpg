@@ -1,4 +1,4 @@
-export { createDatabase } from './database';
-export type { Database, Db, Executor, Tx } from './database';
-export { readDatabaseConfig } from './config';
-export type { DatabaseConfig } from './config';
+export { createDatabase } from './connection/database.module';
+export type { Database, Db, Executor, Tx } from './connection/database.client';
+export { readDatabaseConfig } from './connection/database-config.rules';
+export type { DatabaseConfig } from './connection/database-config.schema';

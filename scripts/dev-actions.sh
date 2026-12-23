@@ -602,7 +602,7 @@ case "$action" in
     admit migrate
     pnpm --filter @offscreen/db build
     load_role migrate
-    exec node "$ROOT/packages/foundation/db/dist/src/migrations/cli.js" ;;
+    exec node "$ROOT/packages/foundation/db/dist/src/migrations/migrate.entry.js" ;;
   dev)
     arity 0 "$@"
     check_db

@@ -7,7 +7,7 @@ import { resolve } from 'node:path';
 import { PostgreSqlContainer } from '@testcontainers/postgresql';
 import { Client } from 'pg';
 import { createDatabase, readDatabaseConfig, type Db } from '@offscreen/db';
-import { applyMigrations } from '@offscreen/db/migrate';
+import { createMigrationService } from '@offscreen/db/migrate';
 import { must } from './must.js';
 
 // build/test/fixtures -> repository root.
@@ -88,7 +88,7 @@ export async function createTestDatabase(): Promise<TestDatabase> {
       grant select, insert, update, delete on tables to game_runtime;
     alter default privileges for role game_migrate in schema public
       grant usage, select on sequences to game_runtime;`);
-  await applyMigrations(
+  await createMigrationService().applyMigrations(
     {
       connectionString: adminUrl(name, 'game_migrate', password),
       expectedDatabase: name,

@@ -22,7 +22,7 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import pg from 'pg';
-import { applyMigrations } from '@offscreen/db/migrate';
+import { createMigrationService } from '@offscreen/db/migrate';
 import {
   createTextEncoding,
   calculateDigest,
@@ -226,7 +226,7 @@ export function broken(
 }
 
 export function migrate(target: Clone, folder: string) {
-  return applyMigrations(
+  return createMigrationService().applyMigrations(
     {
       connectionString: target.migratorUrl,
       expectedDatabase: target.database,
@@ -712,7 +712,7 @@ export async function provision(): Promise<Seed> {
     'ALTER DEFAULT PRIVILEGES FOR ROLE game_migrate IN SCHEMA public GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO game_runtime',
   ]);
   // The "before" state: the real history up to and including 0026.
-  await applyMigrations(
+  await createMigrationService().applyMigrations(
     {
       connectionString: at(adminBase, 'game_migrate', password, baseDatabase),
       expectedDatabase: baseDatabase,

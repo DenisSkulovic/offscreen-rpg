@@ -6,17 +6,14 @@ import { Client } from 'pg';
 import { must } from '../fixtures/must';
 import { readJournal } from '../fixtures/journal';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
-import {
-  applyMigrations,
-  MigrationRefusedError,
-} from '../../src/migrations/migrate';
-import { assertLedgerPrefix } from '../../src/migrations/history';
+import { createMigrationService } from '../../src/migrations/migration.module';
+import { assertLedgerPrefix } from '../../src/migrations/migration.rules';
 import { scriptedDatabase, type ExpectedStatement } from '../../src/testing';
-import { runMigrateCommand } from '../../src/migrations/command';
+import { describeMigrationFailure } from '../../src/migrations/migrate-command.rules';
 import {
-  describeMigrationFailure,
+  MigrationRefusedError,
   MigrationUnconfirmedError,
-} from '../../src/migrations/errors';
+} from '../../src/migrations/migration.errors';
 
 // Port 1 refuses connections at once: a run that tried to connect would fail with a
 // connection error, not a refusal.
@@ -26,6 +23,7 @@ const target = {
   expectedRole: 'game_migrate',
 };
 const FIXTURE = resolve(__dirname, '../../../test/fixtures/migrations');
+const migrations = createMigrationService();
 
 function refusal(reason: string, entry?: number) {
   return (error: unknown) => {
@@ -58,7 +56,7 @@ test('DB-20 DB-22 a URL that is not PostgreSQL is refused before connecting', as
     'not a url',
   ]) {
     await assert.rejects(
-      applyMigrations({ ...target, connectionString }, FIXTURE),
+      migrations.applyMigrations({ ...target, connectionString }, FIXTURE),
       refusal('url'),
     );
   }
@@ -71,7 +69,7 @@ test('DB-20 DB-22 a URL parameter that could change the role, schema or bounds i
     'statement_timeout=0',
   ]) {
     await assert.rejects(
-      applyMigrations(
+      migrations.applyMigrations(
         {
           ...target,
           connectionString: `${target.connectionString}?${parameter}`,
@@ -85,7 +83,7 @@ test('DB-20 DB-22 a URL parameter that could change the role, schema or bounds i
 
 test('DB-20 DB-21 an unreadable history is refused before connecting', async () => {
   await assert.rejects(
-    applyMigrations(target, '/no-such-history'),
+    migrations.applyMigrations(target, '/no-such-history'),
     refusal('history'),
   );
 });
@@ -95,7 +93,7 @@ test('DB-21 a history whose timestamps do not strictly increase is refused befor
     await t.test(`second timestamp ${String(when)}`, async (edited) => {
       secondEntry(edited, when);
       await assert.rejects(
-        applyMigrations(target, FIXTURE),
+        migrations.applyMigrations(target, FIXTURE),
         refusal('history', 1),
       );
     });
@@ -145,7 +143,7 @@ async function applied(
   t.mock.method(Client.prototype, 'query', server.query.bind(server));
   const end = t.mock.method(Client.prototype, 'end', () => Promise.resolve());
   try {
-    await applyMigrations(target, FIXTURE);
+    await migrations.applyMigrations(target, FIXTURE);
   } finally {
     assert.equal(end.mock.callCount(), 1);
   }
@@ -309,23 +307,30 @@ const env = {
   DB_MIGRATE_EXPECTED_ROLE: target.expectedRole,
 };
 
-test('DB-31 the command applies the history to the target its three variables name', async () => {
-  const targets: unknown[] = [];
-  const run = await runMigrateCommand(env, (asked) => {
-    targets.push(asked);
-    return Promise.resolve();
-  });
-  assert.deepEqual(targets, [target]);
+test('DB-31 the command applies the history to the target its three variables name', async (t) => {
+  const service = createMigrationService();
+  const apply = t.mock.method(service, 'applyMigrations', () =>
+    Promise.resolve(),
+  );
+  const run = await service.migrateFromEnvironment(env, FIXTURE);
+  assert.deepEqual(
+    apply.mock.calls.map((call) => call.arguments),
+    [[target, FIXTURE]],
+  );
   assert.deepEqual(run, {
     applied: true,
     line: 'Database migrations applied.',
   });
 });
 
-test('DB-31 a missing variable fails the command before connecting and is named', async () => {
-  const run = await runMigrateCommand(
+test('DB-31 a missing variable fails the command before connecting and is named', async (t) => {
+  const service = createMigrationService();
+  t.mock.method(service, 'applyMigrations', () =>
+    assert.fail('nothing is applied'),
+  );
+  const run = await service.migrateFromEnvironment(
     { DATABASE_URL: target.connectionString },
-    () => assert.fail('nothing is applied'),
+    FIXTURE,
   );
   assert.deepEqual(run, {
     applied: false,
@@ -333,19 +338,20 @@ test('DB-31 a missing variable fails the command before connecting and is named'
   });
 });
 
-test('DB-31 DB-32 a failed command says so in one line that carries no URL, credential or driver message', async () => {
-  const unreachable = await runMigrateCommand(env, () =>
+test('DB-31 DB-32 a failed command says so in one line that carries no URL, credential or driver message', async (t) => {
+  const service = createMigrationService();
+  t.mock.method(service, 'applyMigrations', () =>
     Promise.reject(
       new Error('connect ECONNREFUSED 127.0.0.1:1 for game_migrate'),
     ),
   );
-  assert.deepEqual(unreachable, {
+  assert.deepEqual(await service.migrateFromEnvironment(env, FIXTURE), {
     applied: false,
     line: 'Migration failed before applying anything: the database could not be reached or did not answer.',
   });
-  const refused = await runMigrateCommand(
+  const refused = await migrations.migrateFromEnvironment(
     { ...env, DATABASE_URL: `${target.connectionString}?options=x` },
-    (asked) => applyMigrations(asked, FIXTURE),
+    FIXTURE,
   );
   assert.deepEqual(refused, {
     applied: false,

@@ -22,7 +22,10 @@ import {
   readDatabaseConfig,
   type Database,
 } from '@offscreen/db';
-import { applyMigrations, type MigrationTarget } from '@offscreen/db/migrate';
+import {
+  createMigrationService,
+  type MigrationTarget,
+} from '@offscreen/db/migrate';
 
 // build/test/fixtures -> test -> build -> document-collections -> platform -> packages -> repository root.
 const REPO_ROOT = resolve(__dirname, '../../../../../..');
@@ -204,11 +207,11 @@ export async function provision(
       expectedRole: MIGRATOR,
     };
     if (options.stopAfter === undefined) {
-      await applyMigrations(target, REAL_HISTORY);
+      await createMigrationService().applyMigrations(target, REAL_HISTORY);
     } else {
       const partial = truncatedHistory(options.stopAfter);
       try {
-        await applyMigrations(target, partial.folder);
+        await createMigrationService().applyMigrations(target, partial.folder);
       } finally {
         partial.remove();
       }
@@ -228,7 +231,7 @@ export async function provision(
       applyRemaining: () =>
         options.stopAfter === undefined
           ? Promise.resolve()
-          : applyMigrations(target, REAL_HISTORY),
+          : createMigrationService().applyMigrations(target, REAL_HISTORY),
       cleanup,
     };
   } catch (error) {

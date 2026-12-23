@@ -10,17 +10,18 @@ import { join, resolve } from 'node:path';
 import { after, before, test } from 'node:test';
 import { sql } from 'drizzle-orm';
 import { Client } from 'pg';
-import { createDatabase, type Db } from '../../src/database';
-import { readDatabaseConfig } from '../../src/config';
+import type { Db } from '../../src/connection/database.client';
+import { createDatabase } from '../../src/connection/database.module';
+import { readDatabaseConfig } from '../../src/connection/database-config.rules';
 import { must } from '../fixtures/must';
 import { readJournal } from '../fixtures/journal';
+import { createMigrationService } from '../../src/migrations/migration.module';
 import {
-  applyMigrations,
   MigrationRefusedError,
   MigrationUnconfirmedError,
   type MigrationRefusal,
-  type MigrationTarget,
-} from '../../src/migrations/migrate';
+} from '../../src/migrations/migration.errors';
+import type { MigrationTarget } from '../../src/migrations/migration.types';
 
 const ADMIN_URL = process.env.DB_TEST_ADMIN_URL;
 assert.ok(
@@ -28,8 +29,9 @@ assert.ok(
   'DB_TEST_ADMIN_URL is required (disposable instance only)',
 );
 const adminUrl: string = ADMIN_URL;
+const migrations = createMigrationService();
 const FIXTURE = resolve(__dirname, '../../../test/fixtures/migrations');
-const CLI = resolve(__dirname, '../../src/migrations/cli.js');
+const CLI = resolve(__dirname, '../../src/migrations/migrate.entry.js');
 
 let admin: Client;
 const created: { dbs: string[]; roles: string[] } = { dbs: [], roles: [] };
@@ -211,14 +213,14 @@ after(async () => {
 
 test('DB-18 DB-29 DB-34 a clean database gets the history, a repeat run changes nothing, and an appended entry applies keeping rows', async () => {
   const f = await provision();
-  await applyMigrations(f.target, FIXTURE);
+  await migrations.applyMigrations(f.target, FIXTURE);
   assert.equal(await ledgerCount(f.target.connectionString), 1);
   await withClient(f.target.connectionString, (c) =>
     c.query('INSERT INTO db_component_fixture VALUES (1, 5)'),
   );
-  await applyMigrations(f.target, FIXTURE);
+  await migrations.applyMigrations(f.target, FIXTURE);
   assert.equal(await ledgerCount(f.target.connectionString), 1);
-  await applyMigrations(f.target, historyPlus(APPEND_NOTE));
+  await migrations.applyMigrations(f.target, historyPlus(APPEND_NOTE));
   assert.equal(await ledgerCount(f.target.connectionString), 2);
   const rows = await withClient(f.target.connectionString, (c) =>
     c.query('SELECT id, amount, note FROM db_component_fixture'),
@@ -230,16 +232,22 @@ test('DB-20 DB-23 a wrong database, a wrong role and the runtime credential are 
   const f = await provision();
   const other = await provision();
   await assert.rejects(
-    applyMigrations({ ...f.target, expectedDatabase: other.db }, FIXTURE),
+    migrations.applyMigrations(
+      { ...f.target, expectedDatabase: other.db },
+      FIXTURE,
+    ),
     refused('identity'),
   );
   await assert.rejects(
-    applyMigrations({ ...f.target, expectedRole: other.migrator }, FIXTURE),
+    migrations.applyMigrations(
+      { ...f.target, expectedRole: other.migrator },
+      FIXTURE,
+    ),
     refused('identity'),
   );
   // The runtime login is not the migrator, whatever the expected names say.
   await assert.rejects(
-    applyMigrations(
+    migrations.applyMigrations(
       {
         connectionString: f.runtimeUrl,
         expectedDatabase: f.db,
@@ -258,26 +266,26 @@ test('DB-20 DB-26 DB-27 an occupied database without a ledger, a changed ledger 
     c.query('CREATE TABLE foreign_thing (id int)'),
   );
   await assert.rejects(
-    applyMigrations(f.target, FIXTURE),
+    migrations.applyMigrations(f.target, FIXTURE),
     refused('occupied-without-ledger'),
   );
   await assertUntouched(f.target.connectionString);
 
   const g = await provision();
-  await applyMigrations(g.target, FIXTURE);
+  await migrations.applyMigrations(g.target, FIXTURE);
   await withClient(g.target.connectionString, (c) =>
     c.query("UPDATE drizzle.__drizzle_migrations SET hash = 'x'"),
   );
   await assert.rejects(
-    applyMigrations(g.target, historyPlus(APPEND_NOTE)),
+    migrations.applyMigrations(g.target, historyPlus(APPEND_NOTE)),
     refused('ledger-mismatch'),
   );
   assert.equal(await ledgerCount(g.target.connectionString), 1);
 
   const h = await provision();
-  await applyMigrations(h.target, historyPlus(APPEND_NOTE));
+  await migrations.applyMigrations(h.target, historyPlus(APPEND_NOTE));
   await assert.rejects(
-    applyMigrations(h.target, FIXTURE),
+    migrations.applyMigrations(h.target, FIXTURE),
     refused('ledger-mismatch'),
   );
   assert.equal(await ledgerCount(h.target.connectionString), 2);
@@ -289,14 +297,14 @@ test('DB-20 DB-25 a concurrent run is refused at once, not queued', async () => 
     await holder.query('SELECT pg_advisory_lock(683291351::bigint)');
     const started = Date.now();
     await assert.rejects(
-      applyMigrations(f.target, FIXTURE),
+      migrations.applyMigrations(f.target, FIXTURE),
       refused('lock-busy'),
     );
     assert.ok(Date.now() - started < 3000);
     await holder.query('SELECT pg_advisory_unlock(683291351::bigint)');
   });
   await assertUntouched(f.target.connectionString);
-  await applyMigrations(f.target, FIXTURE);
+  await migrations.applyMigrations(f.target, FIXTURE);
 });
 
 test('DB-20 DB-24 a role holding any forbidden attribute, directly or through membership, is refused', async () => {
@@ -310,7 +318,7 @@ test('DB-20 DB-24 a role holding any forbidden attribute, directly or through me
   ]) {
     await admin.query(`ALTER ROLE ${f.migrator} ${attribute}`);
     await assert.rejects(
-      applyMigrations(f.target, FIXTURE),
+      migrations.applyMigrations(f.target, FIXTURE),
       refused('privileged-role'),
       attribute,
     );
@@ -321,7 +329,7 @@ test('DB-20 DB-24 a role holding any forbidden attribute, directly or through me
   created.roles.unshift(privileged);
   await admin.query(`GRANT ${privileged} TO ${f.migrator}`);
   await assert.rejects(
-    applyMigrations(f.target, FIXTURE),
+    migrations.applyMigrations(f.target, FIXTURE),
     refused('privileged-role'),
   );
   await assertUntouched(f.target.connectionString);
@@ -336,23 +344,23 @@ test('DB-20 DB-28 a foreign-owned schema or relation and an invalid index are re
   const schema = await provision();
   await asSuperuser(schema.db, 'CREATE SCHEMA drizzle');
   await assert.rejects(
-    applyMigrations(schema.target, FIXTURE),
+    migrations.applyMigrations(schema.target, FIXTURE),
     refused('ownership'),
   );
   await asSuperuser(schema.db, 'DROP SCHEMA drizzle');
   await assertUntouched(schema.target.connectionString);
 
   const relation = await provision();
-  await applyMigrations(relation.target, FIXTURE);
+  await migrations.applyMigrations(relation.target, FIXTURE);
   await asSuperuser(relation.db, 'CREATE TABLE public.alien (id int)');
   await assert.rejects(
-    applyMigrations(relation.target, historyPlus(APPEND_NOTE)),
+    migrations.applyMigrations(relation.target, historyPlus(APPEND_NOTE)),
     refused('ownership'),
   );
   assert.equal(await ledgerCount(relation.target.connectionString), 1);
 
   const index = await provision();
-  await applyMigrations(index.target, FIXTURE);
+  await migrations.applyMigrations(index.target, FIXTURE);
   await withClient(index.target.connectionString, async (c) => {
     await c.query('INSERT INTO db_component_fixture VALUES (1, 7), (2, 7)');
     // A failed concurrent build leaves an invalid index behind.
@@ -363,7 +371,7 @@ test('DB-20 DB-28 a foreign-owned schema or relation and an invalid index are re
     );
   });
   await assert.rejects(
-    applyMigrations(index.target, historyPlus(APPEND_NOTE)),
+    migrations.applyMigrations(index.target, historyPlus(APPEND_NOTE)),
     refused('ownership'),
   );
   assert.equal(await ledgerCount(index.target.connectionString), 1);
@@ -408,7 +416,7 @@ test('DB-19 DB-30 DB-34 DB-37 a failing migration leaves no partial schema, is u
     'CREATE TABLE half_done (id int);\n--> statement-breakpoint\nINSERT INTO db_component_fixture VALUES (1, -1);\n',
   );
   await assert.rejects(
-    applyMigrations(f.target, failing),
+    migrations.applyMigrations(f.target, failing),
     (error: unknown) => error instanceof MigrationUnconfirmedError,
   );
   await withClient(f.target.connectionString, async (c) => {
@@ -446,13 +454,13 @@ test('DB-19 DB-30 DB-34 DB-37 a failing migration leaves no partial schema, is u
     );
   });
   // Recovery is a new reviewed history, never a replay of the failed one.
-  await applyMigrations(f.target, historyPlus(APPEND_NOTE));
+  await migrations.applyMigrations(f.target, historyPlus(APPEND_NOTE));
   assert.equal(await ledgerCount(f.target.connectionString), 2);
 });
 
 test('DB-30 DB-41 a migration that waits on a table lock beyond its bound fails the run instead of waiting', async () => {
   const f = await provision();
-  await applyMigrations(f.target, FIXTURE);
+  await migrations.applyMigrations(f.target, FIXTURE);
   await withClient(f.target.connectionString, async (holder) => {
     await holder.query('BEGIN');
     await holder.query(
@@ -460,7 +468,7 @@ test('DB-30 DB-41 a migration that waits on a table lock beyond its bound fails 
     );
     const started = Date.now();
     await assert.rejects(
-      applyMigrations(f.target, historyPlus(APPEND_NOTE)),
+      migrations.applyMigrations(f.target, historyPlus(APPEND_NOTE)),
       (error: unknown) => error instanceof MigrationUnconfirmedError,
     );
     assert.ok(Date.now() - started < 10_000);
@@ -471,7 +479,7 @@ test('DB-30 DB-41 a migration that waits on a table lock beyond its bound fails 
 
 test('DB-11 DB-12 DB-14 commit, rollback, savepoints and the thrown error on PostgreSQL', async () => {
   const f = await provision();
-  await applyMigrations(f.target, FIXTURE);
+  await migrations.applyMigrations(f.target, FIXTURE);
   const database = createDatabase(
     readDatabaseConfig({ DATABASE_URL: f.target.connectionString }),
     () => {

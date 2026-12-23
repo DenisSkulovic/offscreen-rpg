@@ -13,7 +13,7 @@ import {
   type ExpectedStatement,
   type ScriptedDatabase,
 } from '../../src/testing';
-import type { Db } from '../../src/database';
+import type { Db } from '../../src/connection/database.client';
 
 const items = pgTable('items', {
   id: integer('id').primaryKey(),

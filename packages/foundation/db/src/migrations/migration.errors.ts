@@ -34,14 +34,3 @@ export class MigrationUnconfirmedError extends Error {
     this.name = 'MigrationUnconfirmedError';
   }
 }
-
-/** One line for the operator: never SQL, a URL, a database identifier or a driver message. */
-export function describeMigrationFailure(error: unknown): string {
-  if (error instanceof MigrationRefusedError) {
-    return `${error.message}. Nothing was changed.`;
-  }
-  if (error instanceof MigrationUnconfirmedError) {
-    return error.message;
-  }
-  return 'Migration failed before applying anything: the database could not be reached or did not answer.';
-}

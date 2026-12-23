@@ -13,7 +13,10 @@ import {
   readDatabaseConfig,
   type Database,
 } from '@offscreen/db';
-import { applyMigrations, type MigrationTarget } from '@offscreen/db/migrate';
+import {
+  createMigrationService,
+  type MigrationTarget,
+} from '@offscreen/db/migrate';
 
 // build/test/fixtures -> test -> build -> storyteller -> domain -> packages -> repository root.
 const REPO_ROOT = resolve(__dirname, '../../../../../..');
@@ -134,7 +137,7 @@ export async function provision(): Promise<StorytellerFixture> {
       expectedDatabase: db,
       expectedRole: MIGRATOR,
     };
-    await applyMigrations(target, REAL_HISTORY);
+    await createMigrationService().applyMigrations(target, REAL_HISTORY);
 
     const connectRuntime = () => {
       const pool = createDatabase(

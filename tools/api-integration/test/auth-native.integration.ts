@@ -15,7 +15,7 @@ import { after, before, test } from 'node:test';
 import { createApp } from '@offscreen/api/app';
 import { createAuthnServices } from '@offscreen/authn';
 import { createDatabase, readDatabaseConfig } from '@offscreen/db';
-import { applyMigrations } from '@offscreen/db/migrate';
+import { createMigrationService } from '@offscreen/db/migrate';
 
 const ADMIN_URL = process.env.DB_TEST_ADMIN_URL;
 assert.ok(
@@ -304,7 +304,7 @@ before(async () => {
   ]) {
     await rows(inspect, statement);
   }
-  await applyMigrations(
+  await createMigrationService().applyMigrations(
     {
       connectionString: urlFor('game_migrate'),
       expectedDatabase: dbName,

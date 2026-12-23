@@ -24,7 +24,7 @@ spec:
         - name: migrate
           image: {{ include "storyhand.image" (dict "name" "api" "root" .) }}
           workingDir: /app
-          command: [node, packages/foundation/db/dist/src/migrations/cli.js]
+          command: [node, packages/foundation/db/dist/src/migrations/migrate.entry.js]
           env:
             - name: DATABASE_URL
               valueFrom: {secretKeyRef: {name: {{ .Values.database.migrationSecret }}, key: uri}}

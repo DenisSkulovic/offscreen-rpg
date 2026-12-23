@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createDatabase } from '../../src/database';
-import { readDatabaseConfig } from '../../src/config';
+import { createDatabase } from '../../src/connection/database.module';
+import { readDatabaseConfig } from '../../src/connection/database-config.rules';
 
 // Port 1 refuses connections at once: nothing here reaches a database.
 const config = readDatabaseConfig({

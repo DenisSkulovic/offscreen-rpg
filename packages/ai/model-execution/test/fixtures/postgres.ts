@@ -11,7 +11,7 @@ import {
   readDatabaseConfig,
   type Database,
 } from '@offscreen/db';
-import { applyMigrations } from '@offscreen/db/migrate';
+import { createMigrationService } from '@offscreen/db/migrate';
 import { REPO_ROOT } from './repo-root.js';
 
 const HISTORY = resolve(REPO_ROOT, 'packages/foundation/db/migrations');
@@ -116,7 +116,7 @@ export async function provision(): Promise<Fixture> {
     }
 
     const migratorUrl = urlFor(adminUrl, MIGRATOR, password, db);
-    await applyMigrations(
+    await createMigrationService().applyMigrations(
       {
         connectionString: migratorUrl,
         expectedDatabase: db,

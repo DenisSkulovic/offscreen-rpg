@@ -1,10 +1,6 @@
 import { getTableColumns, getTableName, type Table } from 'drizzle-orm';
-import {
-  plain,
-  type Row,
-  type ScriptedAnswer,
-  type Statement,
-} from './scripted-database';
+import type { Row, ScriptedAnswer, Statement } from './scripted-database.types';
+import { plain } from './statement.rules';
 
 /** The items of a select or returning list, split at its top-level commas. */
 function itemsOf(list: string): string[] {
