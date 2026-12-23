@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { Place } from './current';
-import { PLACE_LINK, PlaceLink } from './place-link';
+import { PlaceLink } from './place-link';
+import { PLACE_LINK } from './place-link.styles';
 
 const PLACES: readonly Place[] = [
   { label: 'Home', href: '/home' },
