@@ -16,6 +16,8 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { fileListFindings } from './check-trace-files.mjs';
+import { missingSections } from './check-trace-sections.mjs';
 import { serviceListFindings } from './check-trace-services.mjs';
 
 const args = process.argv.slice(2);
@@ -206,6 +208,9 @@ for (const unit of units) {
 
 for (const f of serviceListFindings({ root, files, setFiles, statements }))
   report(5, f.unit, f.text);
+for (const f of fileListFindings({ root, setFiles })) report(6, f.unit, f.text);
+for (const f of missingSections({ root, files, setFiles }))
+  report(7, f.unit, f.text);
 
 const key = (f) => `${f.rule}|${f.text}`;
 if (process.env.TRACE_JSON) {
@@ -252,7 +257,7 @@ if (target) {
 }
 
 const BLOCKING = new Set(
-  (process.env.TRACE_BLOCKING ?? '2,5').split(',').map(Number),
+  (process.env.TRACE_BLOCKING ?? '2,5,6').split(',').map(Number),
 );
 const byRule = (rule) => findings.filter((f) => f.rule === rule);
 const TITLES = {
@@ -261,6 +266,8 @@ const TITLES = {
   3: '(not built) and expected-failure test disagree',
   4: 'unit without a set, or README without the set link',
   5: 'service list and service files disagree',
+  6: 'file list and code disagree',
+  7: 'set without the `## Files` or `## Services` section',
 };
 function printRule(rule) {
   const list = byRule(rule);
@@ -277,7 +284,7 @@ function printRule(rule) {
   return BLOCKING.has(rule) ? list.length : 0;
 }
 let blocked = 0;
-for (const rule of [1, 2, 3, 4, 5]) blocked += printRule(rule);
+for (const rule of [1, 2, 3, 4, 5, 6, 7]) blocked += printRule(rule);
 const lead = [...untraced].sort();
 console.log(
   `untraced tests (leads, not errors): ${lead.reduce((n, [, c]) => n + c, 0)} in ${lead.length} units`,

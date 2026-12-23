@@ -2,24 +2,25 @@
 // Part of check-trace.mjs, which finds the sets and statements and decides what blocks.
 import { readFileSync } from 'node:fs';
 import { dirname, relative } from 'node:path';
+import { sectionRows } from './check-trace-sections.mjs';
 
 const CITED = /\b([A-Z]{2,5})-(\d+)(?:\s+to\s+\1-(\d+))?/g;
-const serviceRows = (file) => {
-  const section = /^## Services\s*$([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(
-    readFileSync(file, 'utf8'),
+const serviceRows = (file) =>
+  sectionRows(file, 'Services')?.flatMap(
+    ({ cells: [first = '', , ids = ''] }) => {
+      const name = /^`(\w+)`/.exec(first)?.[1];
+      return name
+        ? [{ name, notBuilt: first.includes('(not built)'), ids }]
+        : [];
+    },
   );
-  if (!section) return undefined;
-  return section[1].split('\n').flatMap((line) => {
-    const [, first = '', , ids = ''] = line.split(/(?<!\\)\|/);
-    const name = /^\s*`(\w+)`/.exec(first)?.[1];
-    return name ? [{ name, notBuilt: first.includes('(not built)'), ids }] : [];
-  });
-};
 // The IDs a cell cites: a range's ends must be declared; a retired ID inside it is not counted.
 function citedIds(cell, { unit, set }, statements, report) {
   const ids = new Set();
   const declared = (id) => statements.get(id)?.unit === unit;
-  for (const [, prefix, from, to = from] of cell.matchAll(CITED)) {
+  for (const [range, prefix, from, to = from] of cell.matchAll(CITED)) {
+    if (Number(from) > Number(to))
+      report(unit, `${set} cites the reversed range ${range}`);
     for (const end of new Set([from, to]))
       if (!declared(`${prefix}-${end}`))
         report(
@@ -61,7 +62,11 @@ function checkServiceList(file, repository, report) {
     if (!listed.has(name))
       report(unit, `${source} exports ${name}, which no row of ${set} names`);
   const seen = new Set();
+  const named = new Set();
   for (const row of rows) {
+    if (named.has(row.name))
+      report(unit, `${set} names ${row.name} in more than one row`);
+    named.add(row.name);
     if (!row.notBuilt && !classes.has(row.name))
       report(unit, `${set} names ${row.name}, which no service file exports`);
     for (const id of citedIds(row.ids, { unit, set }, statements, report)) {
