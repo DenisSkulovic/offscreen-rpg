@@ -48,7 +48,7 @@ On 2026-12-23 the owner approved, for SERVICES-18, one change of a [quality cont
 
 On 2026-12-23 the owner approved, for SERVICES-19, a second change: in `eslint.quality.config.mjs` `max-lines` is 500 for `*.service.ts` files. It stays 300 for every other file, and the limits on constructor parameters, function length and complexity stay as they are. At 300 the limit moved logic out of the service that owns it. Witness: a service file of 301 lines passes and one of 501 is refused; a rules file of 301 is refused.
 
-On 2026-12-23 the owner approved, for SERVICES-20, a third change: in `.dependency-cruiser.cjs` the rules `usage-composition-importers` and `usage-administration-importers` name the entries' new built paths, `packages/commerce/usage/dist/src/public/composition.index.js` and `administration.index.js`. Who may import them does not change. The same approval allows a package to keep its entries together as `src/public/<entry>.index.ts`.
+On 2026-12-23 the owner approved, for SERVICES-20, a third change: in `.dependency-cruiser.cjs` the rules `usage-composition-importers` and `usage-administration-importers` name the entries' new built paths, `packages/commerce/usage/dist/src/public/composition.index.js` and `administration.index.js`. Who may import them does not change. The same approval adds the file name `src/public/<entry>.index.ts` for re-exporting entries with no folder of their own; a folder whose only file re-exports is not allowed.
 
 ## Recorded for later issues
 
