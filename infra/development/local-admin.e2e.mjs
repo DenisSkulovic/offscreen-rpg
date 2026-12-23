@@ -297,7 +297,7 @@ async function holdTable(table, mode = 'exclusive') {
 async function withUsage(body) {
   const usageModule = load('packages/commerce/usage');
   const admin = usageModule(
-    './dist/src/account-administration.js',
+    './dist/src/administration/index.js',
   ).createAdministrationServices();
   const composition = usageModule(
     './dist/src/composition/index.js',

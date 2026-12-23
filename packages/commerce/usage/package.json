@@ -8,8 +8,8 @@
       "default": "./dist/src/index.js"
     },
     "./administration": {
-      "types": "./dist/src/account-administration.d.ts",
-      "default": "./dist/src/account-administration.js"
+      "types": "./dist/src/administration/index.d.ts",
+      "default": "./dist/src/administration/index.js"
     },
     "./composition": {
       "types": "./dist/src/composition/index.d.ts",

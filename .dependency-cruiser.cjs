@@ -302,7 +302,7 @@ module.exports = {
       severity: 'error',
       from: { pathNot: '^packages/(domain/admin|commerce/usage)/' },
       to: {
-        path: '^packages/commerce/usage/dist/src/account-administration\\.js$',
+        path: '^packages/commerce/usage/dist/src/administration/index\\.js$',
       },
     },
   ],

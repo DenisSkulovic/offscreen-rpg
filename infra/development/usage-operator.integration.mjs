@@ -14,7 +14,7 @@ const USAGE = join(REPO, 'packages/commerce/usage');
 
 test('DEV-18 provisioning against the real Usage ledger', async () => {
   const fixture = join(USAGE, 'build/test/fixtures/database.js');
-  const administration = join(USAGE, 'dist/src/account-administration.js');
+  const administration = join(USAGE, 'dist/src/administration/index.js');
   execFileSync('pnpm', ['exec', 'tsc', '-p', 'tsconfig.test.json'], {
     cwd: USAGE,
   });
