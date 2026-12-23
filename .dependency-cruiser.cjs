@@ -93,7 +93,7 @@ module.exports = {
     {
       name: 'no-import-app-api-integration',
       comment:
-        'tools/api-integration may import only @offscreen/api exports ./app and ./config (resolved dist/src/app.js and dist/src/config/env.schema.js).',
+        'tools/api-integration may import only @offscreen/api exports ./app and ./config (resolved dist/src/app.js and dist/src/config/env.rules.js).',
       severity: 'error',
       from: { path: '^tools/api-integration/' },
       to: {
@@ -101,7 +101,7 @@ module.exports = {
         pathNot: [
           '^tools/api-integration/',
           '^apps/api/dist/src/app\\.js$',
-          '^apps/api/dist/src/config/env\\.schema\\.js$',
+          '^apps/api/dist/src/config/env\\.rules\\.js$',
         ],
       },
     },
