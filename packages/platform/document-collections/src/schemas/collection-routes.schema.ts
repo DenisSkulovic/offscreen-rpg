@@ -1,6 +1,15 @@
 // Browser-safe request and response shapes of the catalogue and preview routes. Zod only.
 import { z } from 'zod';
 
+// Zod's own maximum counts characters; these two bounds are UTF-16 units (DC-87, DC-88).
+const titleFilter = z
+  .string()
+  .max(200)
+  .refine((text) => text.length <= 200);
+const rangeText = z
+  .string()
+  .max(32 * 1024)
+  .refine((text) => text.length <= 32 * 1024);
 const cursor = z.string().min(1).max(4096);
 const edition = z.int().min(1).max(2_147_483_647);
 const offset = z.coerce.number().int().min(0);
@@ -16,7 +25,7 @@ export const editionParamSchema = z.coerce
 export const collectionsQuerySchema = z.strictObject({
   usableAsStoryReference: z.literal('true'),
   scope: z.enum(['mine', 'shared', 'public']),
-  q: z.string().max(200).optional(),
+  q: titleFilter.optional(),
   cursor: cursor.optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
 });
@@ -78,7 +87,7 @@ const documentRangeShape = {
   documentId: z.uuid(),
   versionId: z.uuid(),
   path: z.string(),
-  text: z.string().max(32 * 1024),
+  text: rangeText,
   start: z.int().min(0),
   end: z.int().min(0),
   nextStart: z.int().min(0).optional(),

@@ -3,6 +3,7 @@ import type { CatalogueScope } from './adoption/eligibility-filter.mapper.js';
 import { readCursorPayload } from '../reading/search/cursor.rules.js';
 import type { Actor } from '../operations/operation.types.js';
 import type { CursorKey, ListCollectionsResult } from './catalogue.types.js';
+import { isTitleWithinBounds } from './title.rules.js';
 
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 100;
@@ -78,7 +79,7 @@ export function decodeListCursor(
 }
 
 function toCursorKey(title: unknown, id: unknown): CursorKey | undefined {
-  if (typeof title !== 'string' || title.length === 0 || title.length > 200) {
+  if (typeof title !== 'string' || !isTitleWithinBounds(title)) {
     return undefined;
   }
   if (typeof id !== 'string' || !UUID.test(id)) {
