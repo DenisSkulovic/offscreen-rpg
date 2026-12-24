@@ -10,10 +10,6 @@ const PENDING_DELAYS_MS = [2_000, 5_000, 10_000, 30_000] as const;
 const illustrationPending = (view: StoryView) =>
   view.passage?.illustration?.state === 'pending';
 
-/** A step in progress or an illustration pending: work that has not settled. Failed is settled; it waits for a click. */
-const inProgress = (view: StoryView) =>
-  view.continuation?.state === 'writing' || illustrationPending(view);
-
 /** The error count at the last successful read: failures since then drive the backoff. */
 const errorsBeforeSuccess = new WeakMap<object, number>();
 /** The view a pending illustration was first read with, and the read count at that point. */
@@ -55,11 +51,16 @@ function pollDelay<T>(
   return DELAYS_MS[Math.min(failures, DELAYS_MS.length - 1)] ?? DELAYS_MS[0];
 }
 
+/** A failed step is settled: it waits for a click. */
 const storyWork = (data: StorySnapshot | undefined) => {
-  if (data?.kind !== 'story' || !inProgress(data.view)) {
+  if (data?.kind !== 'story') {
     return false;
   }
-  return illustrationPending(data.view) ? 'pending' : 'writing';
+  // A passage being written must be read often, also beside a pending illustration (SPW-26).
+  if (data.view.continuation?.state === 'writing') {
+    return 'writing';
+  }
+  return illustrationPending(data.view) ? 'pending' : false;
 };
 
 /** A past passage's pending illustration is read again on the pending backoff (SPW-48). */

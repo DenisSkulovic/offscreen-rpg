@@ -15,7 +15,7 @@ import { Illustration } from '../components/illustration';
 import { InertOptions } from '../components/inert-options';
 import { Passage } from '../components/passage';
 import { StoryNav } from '../components/story-nav';
-import { passageOptions, storyViewOptions } from '../queries';
+import { passageOptions, storyRefusalOptions } from '../queries';
 
 export interface PublicationScreenProps {
   storyId: string;
@@ -59,17 +59,9 @@ interface PastPassageProps {
 
 function PastPassage({ storyId, ownerTag, number }: PastPassageProps) {
   const read = useQuery(passageOptions(ownerTag, storyId, number));
-  // Observes a refusal already recorded for the whole story; it never reads.
-  const story = useQuery({
-    ...storyViewOptions(ownerTag, storyId),
-    enabled: false,
-  });
-  if (
-    number === null ||
-    story.data?.kind === 'refused' ||
-    read.data?.kind === 'refused'
-  ) {
-    return <p>This passage is not available.</p>;
+  const refusal = useQuery(storyRefusalOptions(ownerTag, storyId));
+  if (number === null || refusal.data || read.data?.kind === 'refused') {
+    return <ReadFailure title="This passage is not available." />;
   }
   if (read.data) {
     const { passage } = read.data;

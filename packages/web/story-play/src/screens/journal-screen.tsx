@@ -21,7 +21,7 @@ import { StoryNav } from '../components/story-nav';
 import {
   type PassagePage,
   passagePagesOptions,
-  storyViewOptions,
+  storyRefusalOptions,
 } from '../queries';
 
 export interface JournalScreenProps {
@@ -46,13 +46,9 @@ export function JournalScreen(props: JournalScreenProps) {
 
 function Entries({ storyId, ownerTag }: JournalScreenProps) {
   const pages = useInfiniteQuery(passagePagesOptions(ownerTag, storyId));
-  // Observes a refusal already recorded for the whole story; it never reads.
-  const story = useQuery({
-    ...storyViewOptions(ownerTag, storyId),
-    enabled: false,
-  });
-  if (story.data?.kind === 'refused') {
-    return <p>This story is not available.</p>;
+  const refusal = useQuery(storyRefusalOptions(ownerTag, storyId));
+  if (refusal.data) {
+    return <ReadFailure title="This story is not available." />;
   }
   if (pages.isPending) {
     return (

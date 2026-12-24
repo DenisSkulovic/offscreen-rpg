@@ -20,7 +20,11 @@ export function ChoiceList({ view, command }: ChoiceListProps) {
   }
   const next =
     continuation === null && passage.chosen === undefined ? view.next : null;
-  const { sent } = command;
+  const { pressed, status } = command;
+  const isPressed = (option: number) =>
+    pressed?.kind === 'choose' &&
+    pressed.passage === passage.number &&
+    pressed.option === option;
   return (
     <ul aria-label="What you can do" className="space-y-3">
       {passage.options.map((option, index) => (
@@ -29,12 +33,9 @@ export function ChoiceList({ view, command }: ChoiceListProps) {
             variant="outline"
             size="choice"
             dir="auto"
-            pending={
-              sent?.kind === 'choose' &&
-              sent.passage === passage.number &&
-              sent.option === index
-            }
-            disabled={next === null || command.status !== 'idle'}
+            pending={status === 'sending' && isPressed(index)}
+            focusableWhenDisabled={isPressed(index)}
+            disabled={next === null || status !== 'idle'}
             onClick={() => {
               if (next) {
                 command.send({

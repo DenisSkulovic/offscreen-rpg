@@ -15,7 +15,11 @@ import { CurrentStory } from '../components/current-story';
 import { useCommand } from '../hooks/use-command';
 import { useNewPassage } from '../hooks/use-new-passage';
 import { useStoryEvents } from '../hooks/use-story-events';
-import { type StorySnapshot, storyViewOptions } from '../queries';
+import {
+  type StorySnapshot,
+  storyRefusalOptions,
+  storyViewOptions,
+} from '../queries';
 import { announcement } from '../story-text';
 
 export interface NowScreenProps {
@@ -27,18 +31,20 @@ export interface NowScreenProps {
 export function NowScreen({ storyId, ownerTag }: NowScreenProps) {
   const story = useQuery(storyViewOptions(ownerTag, storyId));
   const connection = useStoryEvents({ storyId, ownerTag });
-  const view = story.data?.kind === 'story' ? story.data.view : undefined;
-  const command = useCommand({ storyId, ownerTag, view });
+  const refusal = useQuery(storyRefusalOptions(ownerTag, storyId));
+  const shown = refusal.data ? REFUSED : story.data;
+  const view = shown?.kind === 'story' ? shown.view : undefined;
+  const command = useCommand({ storyId, ownerTag, story: shown });
   const headingRef = useRef<HTMLHeadingElement>(null);
   const reading = useNewPassage(view, headingRef);
 
   return (
     <Page width="prose">
       <p role="status" className="sr-only">
-        {announcement(story.data, command.status, reading.settled)}
+        {announcement(shown, command, reading.settled)}
       </p>
-      <PageHeader title={titleOf(story.data)} />
-      {story.data?.kind === 'refused' && (
+      <PageHeader title={titleOf(shown)} />
+      {shown?.kind === 'refused' && (
         <TextLink render={<Link href="/stories" />}>My stories</TextLink>
       )}
       {view && (
@@ -51,12 +57,12 @@ export function NowScreen({ storyId, ownerTag }: NowScreenProps) {
           reading={reading}
         />
       )}
-      {story.isPending && (
+      {!shown && story.isPending && (
         <Loading label="Loading the story">
           <Skeleton className="h-48 w-full" />
         </Loading>
       )}
-      {story.isError && (
+      {shown?.kind !== 'refused' && story.isError && (
         <ReadFailure
           title={
             view
@@ -70,6 +76,8 @@ export function NowScreen({ storyId, ownerTag }: NowScreenProps) {
     </Page>
   );
 }
+
+const REFUSED = { kind: 'refused' } as const;
 
 function titleOf(story: StorySnapshot | undefined) {
   if (!story) {

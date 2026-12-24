@@ -6,14 +6,19 @@ import {
   useMutation,
   useQueryClient,
 } from '@tanstack/react-query';
-import { type CommandBody, postCommand, storyViewOptions } from '../queries';
+import {
+  type CommandBody,
+  postCommand,
+  storyRefusalOptions,
+  storyViewOptions,
+} from '../queries';
 import {
   clearCommandRecord,
   commandRecordKey,
   readRawCommandRecord,
   saveCommandRecord,
 } from '../command-record';
-import { resolvedBy } from '../command-resolution';
+import { positionOf, resolvedBy } from '../command-resolution';
 import { isDefinitive, type NoticeCode, refusalNotice } from '../refusals';
 
 interface Target {
@@ -69,12 +74,12 @@ async function sendOnce(
   command: CommandBody,
   scope: AbortSignal | undefined,
 ): Promise<NoticeCode | null> {
-  const { ownerTag, storyId } = target;
+  const { client, ownerTag, storyId } = target;
   const key = keyOf(target);
   if (scope?.aborted) {
     return null;
   }
-  if (readSnapshot(target)?.kind === 'refused') {
+  if (client.getQueryData(storyRefusalOptions(ownerTag, storyId).queryKey)) {
     return 'refused';
   }
   // Another screen of this tab may have sent a command meanwhile.
@@ -94,7 +99,7 @@ async function sendOnce(
   return null;
 }
 
-/** Sends one command, at once or not at all; its result is the notice it leaves, if any. */
+/** Sends one command, at once or not at all; its result is the notice it leaves, if any, and where the story stood then. */
 export function useSendCommand({
   storyId,
   ownerTag,
@@ -106,13 +111,12 @@ export function useSendCommand({
 }) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (command: CommandBody, { meta }) =>
-      sendOnce(
-        { client, storyId, ownerTag },
-        command,
-        // Aborted once the session scope is known to be over.
-        meta?.scope,
-      ),
+    mutationFn: async (command: CommandBody, { meta }) => {
+      const target = { client, storyId, ownerTag };
+      // The scope is aborted once the session is known to be over.
+      const notice = await sendOnce(target, command, meta?.scope);
+      return { notice, position: positionOf(readSnapshot(target)) };
+    },
     onSettled,
   });
 }

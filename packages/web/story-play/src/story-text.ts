@@ -1,6 +1,6 @@
 import type { StepState } from '@offscreen/story-play/schemas';
 import type { CommandStatus } from './command-record';
-import type { StorySnapshot } from './queries';
+import type { CommandBody, StorySnapshot } from './queries';
 import { isDefinitive, type NoticeCode, refusalNotice } from './refusals';
 
 const ACTIVITY_TEXT = {
@@ -33,8 +33,7 @@ export function stepText(step: StepState): string {
 
 const NOTICE_TEXT: Record<NoticeCode, string> = {
   maximumChanged: '',
-  allowanceUsedUp:
-    'Your sponsored allowance cannot pay for this. Nothing was started.',
+  allowanceUsedUp: 'Your allowance cannot pay for this. Nothing was started.',
   writingPaused: 'Writing is paused for now. Nothing was started.',
   writerUnavailable:
     'The Storyteller cannot write right now. Nothing was started; try again soon.',
@@ -72,7 +71,7 @@ export function illustrationFailureText(error: unknown): string {
  */
 export function announcement(
   story: StorySnapshot | undefined,
-  command: CommandStatus,
+  { status, pressed }: { status: CommandStatus; pressed: CommandBody | null },
   isSettled: boolean,
 ): string {
   if (!story) {
@@ -81,14 +80,19 @@ export function announcement(
   if (story.kind === 'refused') {
     return 'This story is not available.';
   }
-  if (command === 'sending') {
+  if (status === 'sending') {
     return 'Sending your request.';
   }
-  if (command === 'unconfirmed' || command === 'checking') {
+  if (status === 'unconfirmed' || status === 'checking') {
     return 'Your last request is not confirmed yet.';
   }
-  if (story.view.continuation?.state === 'writing') {
-    return 'Your choice was received. The next passage is being written.';
+  const { passage, continuation } = story.view;
+  if (continuation?.state === 'writing') {
+    const isChoice =
+      pressed?.kind === 'choose' &&
+      pressed.passage === passage?.number &&
+      pressed.option === passage.chosen;
+    return `${isChoice ? 'Your choice was received. ' : ''}The next passage is being written.`;
   }
   return isSettled ? 'A new passage is ready.' : '';
 }

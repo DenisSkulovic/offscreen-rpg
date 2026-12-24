@@ -1,6 +1,5 @@
 'use client';
 
-import type { StoryView } from '@offscreen/story-play/schemas';
 import { useEffect, useSyncExternalStore } from 'react';
 import {
   clearCommandRecord,
@@ -11,13 +10,14 @@ import {
   type StoredCommand,
   subscribeCommandRecord,
 } from '../command-record';
-import { isResolved } from '../command-resolution';
+import { resolvedBy } from '../command-resolution';
+import type { StorySnapshot } from '../queries';
 
-/** The tab's record of this story's command; cleared once the view shows it resolved. */
+/** The tab's record of this story's command; cleared once a read shows it resolved. */
 export function useCommandRecord(
   ownerTag: string,
   storyId: string,
-  view: StoryView | undefined,
+  story: StorySnapshot | undefined,
 ): StoredCommand {
   const key = commandRecordKey(ownerTag, storyId);
   const raw = useSyncExternalStore(
@@ -27,10 +27,7 @@ export function useCommandRecord(
   );
   const stored = parseCommandRecord(raw);
 
-  const hasOutcome =
-    typeof stored === 'object' &&
-    view !== undefined &&
-    isResolved(view, stored);
+  const hasOutcome = typeof stored === 'object' && resolvedBy(story, stored);
   useEffect(() => {
     if (hasOutcome) {
       clearCommandRecord(key);

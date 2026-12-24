@@ -37,7 +37,14 @@ const readRequest = <T>(
 const REFUSED = { kind: 'refused' } as const;
 type Refused = typeof REFUSED;
 
-export type StorySnapshot = { kind: 'story'; view: StoryView } | Refused;
+export type StorySnapshot =
+  | {
+      kind: 'story';
+      view: StoryView;
+      /** The page was rendered with it; the browser itself has not read the story yet. */
+      rendered?: true;
+    }
+  | Refused;
 export type PassageRead = { kind: 'passage'; passage: Passage } | Refused;
 export type PassagePage =
   ({ kind: 'page' } & z.infer<typeof passagePageSchema>) | Refused;
@@ -46,12 +53,23 @@ export type PassagePage =
 export const passagesKey = (ownerTag: string, storyId: string) =>
   ['story-play', ownerTag, 'passages', storyId] as const;
 
+/** Whether the browser was refused the story and has not read it since; nothing reads this. */
+export const storyRefusalOptions = (ownerTag: string, storyId: string) =>
+  queryOptions<boolean>({
+    queryKey: ['story-play', ownerTag, 'refusal', storyId],
+    queryFn: skipToken,
+  });
+
 /** A refused story leaves nothing of itself. Removing its passages also cancels their reads. */
 function refuseStory(
   client: QueryClient,
   ownerTag: string,
   storyId: string,
 ): void {
+  const { queryKey } = storyRefusalOptions(ownerTag, storyId);
+  // Outlives the story's own entry: a page shown again as first rendered may come at any time (SPW-24).
+  client.setQueryDefaults(queryKey, { gcTime: Infinity });
+  client.setQueryData(queryKey, true);
   client.setQueryData(storyViewOptions(ownerTag, storyId).queryKey, REFUSED);
   client.removeQueries({ queryKey: passagesKey(ownerTag, storyId) });
 }
@@ -88,19 +106,23 @@ export const storyViewOptions = (ownerTag: string, storyId: string) =>
     queryFn: ({ client, signal }): Promise<StorySnapshot> =>
       readOrRefused(
         signal,
-        async () => ({
-          kind: 'story',
-          view: await requestJson({
+        async () => {
+          const view = await requestJson({
             ...storyViewRequest(ownerTag, storyId),
             signal,
-          }),
-        }),
+          });
+          signal.throwIfAborted();
+          const { queryKey } = storyRefusalOptions(ownerTag, storyId);
+          client.setQueryData(queryKey, false);
+          return { kind: 'story', view };
+        },
         () => {
           refuseStory(client, ownerTag, storyId);
         },
       ),
-    // A forgotten refusal would let a page restored as first rendered show the story again (SPW-24).
-    gcTime: Infinity,
+    // The change stream reads it as soon as it opens, so a rendered view needs no read before that.
+    refetchOnMount: ({ state: { data } }) =>
+      !(data?.kind === 'story' && data.rendered),
   });
 
 /** Newest first. */

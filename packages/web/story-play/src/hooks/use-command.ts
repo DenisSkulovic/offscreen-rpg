@@ -1,6 +1,5 @@
 'use client';
 
-import type { StoryView } from '@offscreen/story-play/schemas';
 import { useRef } from 'react';
 import {
   commandRecordKey,
@@ -9,7 +8,8 @@ import {
   parseCommandRecord,
   readRawCommandRecord,
 } from '../command-record';
-import type { CommandBody } from '../queries';
+import { positionOf } from '../command-resolution';
+import type { CommandBody, StorySnapshot } from '../queries';
 import type { NoticeCode } from '../refusals';
 import { useCheckCommand } from './use-check-command';
 import { useCommandRecord } from './use-command-record';
@@ -19,15 +19,15 @@ interface UseCommandOptions {
   storyId: string;
   ownerTag: string;
   /** The story as read; a recorded command it shows as resolved is cleared. */
-  view?: StoryView | undefined;
+  story?: StorySnapshot | undefined;
 }
 
 export interface Command {
   /** No paid control is enabled unless it is `idle`. */
   status: CommandStatus;
-  /** The command being sent, so that the control that was pressed can show it. */
-  sent: CommandBody | null;
-  /** What the last send or check left to say. */
+  /** The last command pressed on this screen, so that its control shows it and keeps the focus. */
+  pressed: CommandBody | null;
+  /** What the last send or check left to say, while it is still true. */
   notice: NoticeCode | null;
   send: (command: CommandBody) => void;
   checkStatus: () => void;
@@ -37,10 +37,10 @@ export interface Command {
 export function useCommand({
   storyId,
   ownerTag,
-  view,
+  story,
 }: UseCommandOptions): Command {
   const key = commandRecordKey(ownerTag, storyId);
-  const stored = useCommandRecord(ownerTag, storyId, view);
+  const stored = useCommandRecord(ownerTag, storyId, story);
   const inFlightRef = useRef(false);
   const submit = useSendCommand({
     storyId,
@@ -51,15 +51,23 @@ export function useCommand({
   });
   const check = useCheckCommand({ storyId, ownerTag });
 
+  const isUnknown =
+    submit.data?.notice === 'stillUnknown' ||
+    check.data === 'stillUnknown' ||
+    check.isError;
+  const refusal =
+    submit.data?.position === positionOf(story) ? submit.data?.notice : null;
+  // Any read of the story may resolve the record, and with it the doubt.
+  const doubt = typeof stored === 'object' ? 'stillUnknown' : null;
+
   return {
     status: commandStatus({
       stored,
       isSending: submit.isPending,
       isChecking: check.isPending,
     }),
-    sent: submit.isPending ? submit.variables : null,
-    notice:
-      submit.data ?? check.data ?? (check.isError ? 'stillUnknown' : null),
+    pressed: submit.variables ?? null,
+    notice: isUnknown ? doubt : (refusal ?? null),
     send: (command) => {
       // Synchronous guards: pending state alone lets a double click through.
       if (inFlightRef.current || readRawCommandRecord(key) !== null) {

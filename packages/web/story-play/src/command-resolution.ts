@@ -7,7 +7,7 @@ import type { StorySnapshot } from './queries';
  * passage (it was admitted), another choice or a later passage (the story moved on). A view
  * that shows none of it proves nothing.
  */
-export function isResolved(view: StoryView, record: CommandRecord): boolean {
+function isResolved(view: StoryView, record: CommandRecord): boolean {
   const { command } = record;
   if (command.kind === 'choose') {
     const { passage } = view;
@@ -27,7 +27,15 @@ export function isResolved(view: StoryView, record: CommandRecord): boolean {
   );
 }
 
+/** The view a page was rendered with may be older than the command, so it proves nothing. */
 export const resolvedBy = (
-  snapshot: StorySnapshot | undefined,
+  story: StorySnapshot | undefined,
   record: CommandRecord,
-) => snapshot?.kind === 'story' && isResolved(snapshot.view, record);
+) =>
+  story?.kind === 'story' && !story.rendered && isResolved(story.view, record);
+
+/** Where the story stands: what a refusal is about, and stops being about once it changes. */
+export const positionOf = (story: StorySnapshot | undefined) =>
+  story?.kind === 'story'
+    ? `${String(story.view.passage?.number)}:${String(story.view.continuation?.state)}`
+    : undefined;

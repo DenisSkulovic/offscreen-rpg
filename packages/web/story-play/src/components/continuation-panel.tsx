@@ -19,7 +19,9 @@ export function ContinuationPanel({ step, command }: ContinuationPanelProps) {
         <Button
           variant="outline"
           size="choice"
-          pending={command.sent?.kind === 'retry'}
+          pending={
+            command.status === 'sending' && command.pressed?.kind === 'retry'
+          }
           disabled={command.status !== 'idle'}
           onClick={() => {
             command.send({
