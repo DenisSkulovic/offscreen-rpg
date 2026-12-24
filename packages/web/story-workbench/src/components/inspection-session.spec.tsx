@@ -127,6 +127,7 @@ describe('InspectionSession', () => {
     emit({ type: 'changed' });
     expect(await screen.findByRole('alert')).toBeVisible();
     expect(screen.queryByText('one-latest')).not.toBeInTheDocument();
+    expect(screen.queryByText(/has not worked on/)).not.toBeInTheDocument();
     api.answer(() => HttpResponse.json(steps('two')));
     await click('Try again');
     expect(await text('two-latest')).toBeVisible();

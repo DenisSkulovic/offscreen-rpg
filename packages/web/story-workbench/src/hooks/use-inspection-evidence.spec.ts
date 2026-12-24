@@ -84,6 +84,25 @@ describe('useInspectionEvidence', () => {
     expect(result.current.attempts).toEqual([]);
   });
 
+  it('SWB-9 SWB-23 polls only while there is no live stream', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const api = inspectionApi();
+    const evidence = openPanel();
+    await waitFor(() => {
+      expect(evidence.current.steps.isSuccess).toBe(true);
+    });
+    const sent = api.requests.length;
+    // Longer than the interval of a settled story, shorter than the silence that ends a stream.
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    expect(api.requests).toHaveLength(sent);
+    act(() => {
+      stream().fail();
+    });
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    // The read of the loss, and one interval.
+    expect(api.requests).toHaveLength(sent + 2);
+  });
+
   it('SWB-23 a failed read is not sent again when the browser reconnects', async () => {
     const api = inspectionApi();
     api.answer(refusal(503, 'unavailable'));
