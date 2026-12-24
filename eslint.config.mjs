@@ -14,6 +14,7 @@ import unicorn from 'eslint-plugin-unicorn';
 import importX from 'eslint-plugin-import-x';
 import playwright from 'eslint-plugin-playwright';
 import tailwind from 'eslint-plugin-better-tailwindcss';
+import { getDefaultSelectors } from 'eslint-plugin-better-tailwindcss/defaults';
 import testingLibrary from 'eslint-plugin-testing-library';
 import jestDom from 'eslint-plugin-jest-dom';
 import { builtinRules } from 'eslint/use-at-your-own-risk';
@@ -115,7 +116,7 @@ const NO_RAW_HTML = {
 };
 const NO_SECOND_COMMAND_STATE = {
   selector:
-    'ImportSpecifier[imported.name=/^use(ActionState|FormStatus|Optimistic)$/]',
+    ':matches(ImportSpecifier[imported.name=/^use(ActionState|FormStatus|Optimistic)$/], MemberExpression[property.name=/^use(ActionState|FormStatus|Optimistic)$/])',
   message:
     'A command goes to the API through useMutation, which owns pending and error (stack web: state).',
 };
@@ -123,16 +124,39 @@ const NO_SUSPENSE_QUERY = {
   selector: 'ImportSpecifier[imported.name=/^useSuspense.*Quer(y|ies)$/]',
   message: 'Client reads use useQuery with explicit states (stack web: state).',
 };
-const NO_NEXT_IMAGE = {
-  name: 'next/image',
+const NO_NEXT_IMAGE = ['next/image', 'next/legacy/image'].map((name) => ({
+  name,
   message:
     'Web serves no image optimizer: use img with width and height (WEB-64).',
-};
+}));
 const NO_MARKDOWN_RENDERER = {
   name: 'react-markdown',
   message:
     '@offscreen/document-viewer is the only Markdown renderer (web interface: untrusted content).',
 };
+
+/** Where class names stand: the plugin's defaults, our merge function and our constants. */
+const classNames = (variable) => ({
+  'better-tailwindcss': {
+    // Tailwind and the theme are dependencies of the host, wherever lint is started.
+    cwd: path.join(import.meta.dirname, 'apps/web'),
+    entryPoint: path.join(import.meta.dirname, 'apps/web/app/globals.css'),
+    selectors: [
+      ...getDefaultSelectors(),
+      {
+        kind: 'attribute',
+        name: '^.*ClassName$',
+        match: [{ type: 'strings' }],
+      },
+      {
+        kind: 'callee',
+        name: '^mergeClassName$',
+        match: [{ type: 'strings' }],
+      },
+      { kind: 'variable', name: variable, match: [{ type: 'strings' }] },
+    ],
+  },
+});
 
 // Package entry points: the source files each workspace's `exports` names (`dist/` maps back to `src/`).
 function exportTargets(value) {
@@ -754,7 +778,7 @@ export default ts.config(
   {
     files: BROWSER,
     ignores: [
-      '**/*.{test,spec}.{ts,tsx}',
+      '**/*.test.{ts,tsx}',
       '**/*.stories.{ts,tsx}',
       'apps/web/src/test/**',
       'apps/web/src/server/**',
@@ -779,29 +803,23 @@ export default ts.config(
       ],
       'no-restricted-imports': [
         'error',
-        { paths: [NO_NEXT_IMAGE, NO_MARKDOWN_RENDERER] },
+        { paths: [...NO_NEXT_IMAGE, NO_MARKDOWN_RENDERER] },
       ],
     },
   },
   {
     files: ['packages/web/document-viewer/**/*.{ts,tsx}'],
     rules: {
-      'no-restricted-imports': ['error', { paths: [NO_NEXT_IMAGE] }],
+      'no-restricted-imports': ['error', { paths: NO_NEXT_IMAGE }],
     },
   },
   {
     // Class names, judged against the host's real theme. Prettier owns their order and wrapping.
     name: 'offscreen/tailwind',
-    files: ['apps/web/**/*.tsx', 'packages/web/*/**/*.tsx'],
-    ignores: ['**/*.spec.tsx'],
+    files: BROWSER,
+    ignores: ['**/*.spec.{ts,tsx}'],
     plugins: { 'better-tailwindcss': tailwind },
-    settings: {
-      'better-tailwindcss': {
-        // Tailwind and the theme are dependencies of the host, wherever lint is started.
-        cwd: path.join(import.meta.dirname, 'apps/web'),
-        entryPoint: path.join(import.meta.dirname, 'apps/web/app/globals.css'),
-      },
-    },
+    settings: classNames('^.*(ClassName|_CLASS)$'),
     rules: {
       'better-tailwindcss/no-conflicting-classes': 'error',
       'better-tailwindcss/no-duplicate-classes': 'error',
@@ -810,6 +828,11 @@ export default ts.config(
       // `cn-*` marks an element for the shared stylesheet and has no utility of its own.
       'better-tailwindcss/no-unknown-classes': ['error', { ignore: ['^cn-'] }],
     },
+  },
+  {
+    // A styles file holds class names only.
+    files: ['**/*.styles.ts'],
+    settings: classNames('^.*$'),
   },
   {
     // Component tests: the mistakes that make a case pass without proving anything.
