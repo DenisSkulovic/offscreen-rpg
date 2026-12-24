@@ -14,6 +14,8 @@ import { REPO_ROOT } from './workspace';
 export const TASK_QUEUE = 'story-play-e2e';
 export const DEPLOYMENT_NAME = 'story-play-e2e';
 export const BUILD_ID = 'e2e-1';
+/** The one operator of local Admin, named to the API when it starts. */
+export const OPERATOR_ID = 'e2e-operator';
 
 interface ObjectStorageTarget {
   readonly endpoint: string;
@@ -28,6 +30,7 @@ export interface EnvInput {
   readonly workerHealthPort: number;
   readonly stripePort: number;
   readonly databaseUrl: string;
+  readonly allowanceUrl: string;
   readonly redisUrl: string;
   readonly objectStorage: ObjectStorageTarget;
   readonly temporalAddress: string;
@@ -146,6 +149,8 @@ export function serviceEnvs(input: EnvInput): ServiceEnvs {
       previous: [],
     }),
     STARTER_CONTENT_DIR,
+    ADMIN_DATABASE_URL: input.allowanceUrl,
+    OFFSCREEN_E2E_OPERATOR: OPERATOR_ID,
   };
   const worker = {
     ...guarded(input.egressLog),

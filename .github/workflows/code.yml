@@ -200,27 +200,28 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        journeys: [participant, local Admin]
+        journeys: [application, local Admin]
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - name: Install Chromium
+        if: ${{ matrix.journeys != 'local Admin' }}
         run: pnpm --filter @offscreen/web exec playwright install --with-deps chromium
       # Each journey starts its own services and the whole application with a scripted model; no
       # provider is called.
-      - name: Participant journeys
-        if: ${{ matrix.journeys == 'participant' }}
+      - name: Journeys of participants and operators
+        if: ${{ matrix.journeys == 'application' }}
         # The coverage of each unit is in the run's summary.
         run: pnpm test:e2e:coverage
       - name: Keep the evidence of failed cases
-        if: ${{ failure() && matrix.journeys == 'participant' }}
+        if: ${{ failure() && matrix.journeys == 'application' }}
         uses: actions/upload-artifact@v4
         with:
           name: end-to-end-results
           path: apps/web/test-results
           retention-days: 7
-      - name: Local Admin journey
+      - name: Local Admin's launcher
         if: ${{ matrix.journeys == 'local Admin' }}
         run: pnpm test:e2e:root

@@ -15,8 +15,8 @@ A row belongs here when the behavior needs the browser, Web, API, Worker and dat
 | Lose the connection while starting, and still have one story | [Story creation](../../../docs/product/experience/story-creation.md) | `a start whose answer is lost begins one story` |
 | Continue the story by an option | [Reading and choosing](../../../docs/product/experience/reading-and-choosing.md) | `a chosen option is answered with the next passage` |
 | See a passage written meanwhile without reloading | [Reading and choosing](../../../docs/product/experience/reading-and-choosing.md) | `a passage published elsewhere appears without a reload` |
-| Try again when a step failed, with the story unchanged | [Reading and choosing](../../../docs/product/experience/reading-and-choosing.md) | `a step that failed is written when tried again` |
-| Lose the connection while choosing, and still get one passage | [Reading and choosing](../../../docs/product/experience/reading-and-choosing.md) | `a choice whose answer is lost is answered with the next passage` |
+| Try again when a step failed | [Reading and choosing](../../../docs/product/experience/reading-and-choosing.md) | `a step that failed is written when tried again` |
+| Lose the connection while choosing, and still get the next passage | [Reading and choosing](../../../docs/product/experience/reading-and-choosing.md) | `a choice whose answer is lost is answered with the next passage` |
 | Know when live updates are lost | [Reading and choosing](../../../docs/product/experience/reading-and-choosing.md) | `a lost live stream is stated until the browser has it back` |
 | Have a passage illustrated | [Reading and choosing](../../../docs/product/experience/reading-and-choosing.md) | `a passage is illustrated on request` |
 | Reread an earlier passage | [Journal and return](../../../docs/product/experience/journal-and-return.md) | `the Journal opens an earlier passage in its published text` |
@@ -30,15 +30,24 @@ A row belongs here when the behavior needs the browser, Web, API, Worker and dat
 | Sign out | [Getting around](../../../docs/product/experience/getting-around.md) | `signing out ends the session` |
 | Be led to sign in when the session ended | [First contact](../../../docs/product/experience/first-contact.md) | `an ended session leads to sign-in` |
 | Share a browser with someone else without mixing the two | [Privacy and data](../../../docs/product/policies/privacy-and-data.md) | `a tab of the account before cannot start a story, and shows none of its draft`, `a soft navigation under another session reloads the whole document` |
-| Use every page at 320 px, at 200 % zoom and by keyboard | [Accessibility](../../../docs/product/policies/accessibility.md) | `${name} is usable at ${size}`, one case for each page and size |
+| Use the pages of a signed-in person at 320 px, at 200 % zoom and by keyboard | [Accessibility](../../../docs/product/policies/accessibility.md) | `${name} is usable at ${size}`, one case for each page and size |
 
 ## Operator
 
-The local Admin journey, [`local-admin.e2e.mjs`](../../../infra/development/local-admin.e2e.mjs), finds a person in Control and sets their limit ([accounts and spending](../../../docs/product/experience/operator-accounts-and-spending.md)).
+| A person can | Product page | Proven by |
+| --- | --- | --- |
+| Find an account they were granted in Control | [Accounts and spending](../../../docs/product/experience/operator-accounts-and-spending.md) | `an operator opens an account from Control` |
+| Set what a person may spend, which then holds | [Accounts and spending](../../../docs/product/experience/operator-accounts-and-spending.md) | `a person is held to the limit an operator sets` |
+| Freeze a person's spending, who is told that writing is paused | [Accounts and spending](../../../docs/product/experience/operator-accounts-and-spending.md) | `a person whose spending is frozen cannot begin a story` |
+| Be the only one with Control | [Operator authority](../../../docs/product/policies/operator-authority.md) | `a person who is no operator has no Control` |
+
+These run against an Admin opened by the tests. That a developer's own setup opens it is proven by the launcher's test, [`local-admin.e2e.ts`](../../../infra/development/local-admin.e2e.ts).
 
 ## Not proven yet
 
 - Attaching a library collection to a new story, and reading it in the Archive.
-- An operator freezing one account or the platform, and the participant being told that writing is paused.
+- An operator freezing the whole platform: it would stop the cases that run beside it. The page and the refusal are each proven in their own unit.
+- The sign-in page, a single earlier passage and the pages of Control at 320 px, at 200 % zoom and by keyboard.
+- That coming back from managing a membership asks for its state: here Stripe's notice may bring it first. Its unit tests prove it.
 - Coming back to an unfinished Story Prompt.
 - Signing in through GitHub: a test cannot call the provider.

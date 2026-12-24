@@ -3,13 +3,16 @@
 // `testUtils` comes from `better-auth/plugins`: 1.7.5 exports no `./plugins/test-utils` subpath.
 import { randomUUID } from 'node:crypto';
 import type { BrowserContext } from '@playwright/test';
+import { OPERATOR_ID } from '../support/producer-env';
 import type { StackState } from '../support/state';
 import { loadFrom, openDatabase } from '../support/workspace';
 
 type Cookie = Parameters<BrowserContext['addCookies']>[0][number];
 
 interface TestHelpers {
-  createUser(overrides: { email: string; name: string }): { id: string };
+  createUser(overrides: { id?: string; email: string; name: string }): {
+    id: string;
+  };
   saveUser(user: { id: string }): Promise<{ id: string }>;
   getCookies(options: { userId: string; domain: string }): Promise<Cookie[]>;
 }
@@ -22,6 +25,9 @@ interface TestUser {
 export interface Sessions {
   /** Saves a new user and puts its session cookie into the context. */
   signIn(context: BrowserContext, name: string): Promise<TestUser>;
+  /** Signs in the one operator, whom the setup saved. */
+  signInOperator(context: BrowserContext): Promise<void>;
+  saveUser(user: { id?: string; name: string }): Promise<string>;
   close(): Promise<void>;
 }
 
@@ -57,17 +63,42 @@ export function createSessions(
     plugins: [testUtils()],
   });
 
+  const saveUser: Sessions['saveUser'] = async (user) => {
+    const { test } = await auth.$context;
+    const { id } = await test.saveUser(
+      test.createUser({ ...user, email: `${randomUUID()}@e2e.invalid` }),
+    );
+    return id;
+  };
+  const openSession = async (context: BrowserContext, userId: string) => {
+    const { test } = await auth.$context;
+    await context.addCookies(
+      await test.getCookies({ userId, domain: '127.0.0.1' }),
+    );
+  };
+
   return {
     async signIn(context, name) {
-      const { test } = await auth.$context;
-      const { id: userId } = await test.saveUser(
-        test.createUser({ name, email: `${randomUUID()}@e2e.invalid` }),
-      );
-      await context.addCookies(
-        await test.getCookies({ userId, domain: '127.0.0.1' }),
-      );
+      const userId = await saveUser({ name });
+      await openSession(context, userId);
       return { userId, name };
     },
+    signInOperator: (context) => openSession(context, OPERATOR_ID),
+    saveUser,
     close: () => database.close(),
   };
+}
+
+export const OPERATOR_NAME = 'E2E Operator';
+
+/** The operator the API was started for, saved once for a run. */
+export async function saveOperator(
+  state: Parameters<typeof createSessions>[0],
+): Promise<void> {
+  const sessions = createSessions(state);
+  try {
+    await sessions.saveUser({ id: OPERATOR_ID, name: OPERATOR_NAME });
+  } finally {
+    await sessions.close();
+  }
 }

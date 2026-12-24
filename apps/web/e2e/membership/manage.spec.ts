@@ -15,10 +15,11 @@ test('a checkout left unpaid is the one Subscribe opens again', async ({
   await expect(paymentScreen(page).pay).toBeVisible();
   const checkout = page.url();
   await paymentScreen(page).back.click();
+  const again = await go.backAtMembership();
   await expect(
     page.getByText('You have a checkout in progress.'),
   ).toBeVisible();
-  await membership.subscribe.click();
+  await again.subscribe.click();
   await expect(page).toHaveURL(checkout);
 });
 

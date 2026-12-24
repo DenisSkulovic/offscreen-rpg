@@ -13,6 +13,7 @@ import { readServerLogs } from '../support/server-logs';
 import { PAYMENT_ORIGINS } from '../support/stripe';
 import { readState, type StackState } from '../support/state';
 import { createSessions, type Sessions } from './auth';
+import { Control } from './control';
 import { Go } from './go';
 import { People, type Person, type PersonOptions } from './people';
 
@@ -53,6 +54,9 @@ async function guardContext(
   );
 }
 
+/** Opens another browser, guarded and recorded like the first. */
+type OpenBrowser = () => Promise<{ context: BrowserContext; page: Page }>;
+
 interface CaseFixtures {
   /** Requests that left the machine; any fails the case. A case's own routes use `route.fallback()`. */
   readonly egress: string[];
@@ -62,6 +66,9 @@ interface CaseFixtures {
   readonly reader: Person;
   /** Shortcuts to a place in `page`, as the reader. */
   readonly go: Go;
+  readonly openBrowser: OpenBrowser;
+  /** The operator in Control, in a browser of their own. */
+  readonly control: Control;
   /** Another new person, in a second browser. */
   readonly visit: (options?: PersonOptions) => Promise<Visitor>;
 }
@@ -127,23 +134,33 @@ export const test = base.extend<CaseFixtures, WorkerFixtures>({
   reader: async ({ context, people }, provide) =>
     provide(await people.signIn(context)),
   go: async ({ page, reader }, provide) => provide(new Go(page, reader)),
-  visit: async ({ browser, baseURL, people, egress, stack }, provide) => {
+  openBrowser: async ({ browser, baseURL, egress, stack }, provide) => {
     const contexts: BrowserContext[] = [];
     const keepRecords: (() => Promise<void>)[] = [];
-    await provide(async (options) => {
+    await provide(async () => {
       const context = await browser.newContext({
         ...(baseURL && { baseURL }),
         serviceWorkers: 'block',
       });
       contexts.push(context);
       await guardContext(context, egress, stack);
-      const person = await people.signIn(context, options);
       const page = await context.newPage();
       keepRecords.push(await recordPage(page));
-      return { page, person, go: new Go(page, person) };
+      return { context, page };
     });
     await Promise.all(keepRecords.map((keepRecord) => keepRecord()));
     await Promise.all(contexts.map((context) => context.close()));
+  },
+  visit: async ({ openBrowser, people }, provide) =>
+    provide(async (options) => {
+      const { context, page } = await openBrowser();
+      const person = await people.signIn(context, options);
+      return { page, person, go: new Go(page, person) };
+    }),
+  control: async ({ openBrowser, sessions }, provide) => {
+    const { context, page } = await openBrowser();
+    await sessions.signInOperator(context);
+    await provide(new Control(page));
   },
 });
 

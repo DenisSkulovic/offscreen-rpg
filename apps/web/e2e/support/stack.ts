@@ -58,17 +58,13 @@ export async function buildWorkspace(): Promise<void> {
     cwd: REPO_ROOT,
     env,
   });
-  // The database fixture is a test source of Story Play, the stand-in for Stripe one of Billing.
-  await Promise.all(
-    ['domain/story-play', 'commerce/billing'].map((unit) =>
-      run({
-        command: 'pnpm',
-        args: ['exec', 'tsc', '-p', 'tsconfig.test.json'],
-        cwd: join(REPO_ROOT, 'packages', unit),
-        env,
-      }),
-    ),
-  );
+  // The stand-in for Stripe is a test source of Billing.
+  await run({
+    command: 'pnpm',
+    args: ['exec', 'tsc', '-p', 'tsconfig.test.json'],
+    cwd: join(REPO_ROOT, 'packages/commerce/billing'),
+    env,
+  });
 }
 
 async function succeeds(command: string, args: string[]): Promise<boolean> {
@@ -93,7 +89,7 @@ async function retried(
       if (Date.now() > deadline) {
         throw error;
       }
-      await new Promise((done) => setTimeout(done, 1_000));
+      await new Promise((done) => setTimeout(done, 200));
     }
   }
 }
@@ -169,13 +165,14 @@ export async function startStack(pre: Preconditions): Promise<Stack> {
     database = await createStackDatabase(pre.adminUrl);
     await provisionScriptedLimits(database.migratorUrl);
     const funding: FundingState = { migratorUrl: database.migratorUrl };
-    await publishBuiltinStorytellers(database.fixtureUrl);
+    await publishBuiltinStorytellers(database.runtimeUrl);
     const env = serviceEnvs({
       origin,
       apiPort,
       workerHealthPort,
       stripePort,
-      databaseUrl: database.serviceUrl,
+      databaseUrl: database.runtimeUrl,
+      allowanceUrl: database.allowanceUrl,
       redisUrl: pre.redisUrl,
       objectStorage: pre.objectStorage,
       temporalAddress,
@@ -184,6 +181,40 @@ export async function startStack(pre: Preconditions): Promise<Stack> {
       egressLog,
       authSecret,
     });
+
+    const startWorker = async () => {
+      await add('worker', {
+        command: process.execPath,
+        args: ['dist/main.js'],
+        cwd: join(REPO_ROOT, 'apps/worker'),
+        env: env.worker,
+        ready: () =>
+          httpOk(`http://127.0.0.1:${String(workerHealthPort)}/readyz`),
+      });
+      // PINNED versioning: new Runs need a current deployment version (operator step). The deployment
+      // exists only once the Worker's pollers registered, so the step is retried for a bounded time.
+      await retried(30_000, () =>
+        run({
+          command: pre.temporalCli,
+          args: [
+            'worker',
+            'deployment',
+            'set-current-version',
+            '--address',
+            temporalAddress,
+            '--namespace',
+            namespace,
+            '--deployment-name',
+            DEPLOYMENT_NAME,
+            '--build-id',
+            BUILD_ID,
+            '--yes',
+          ],
+          cwd: workDir,
+          env: baseEnv(),
+        }),
+      );
+    };
 
     await add('temporal', {
       command: pre.temporalCli,
@@ -212,65 +243,42 @@ export async function startStack(pre: Preconditions): Promise<Stack> {
         ]),
     });
     stripe = await startStripe(stripePort, apiOrigin);
-    await add('api', {
-      command: process.execPath,
-      args: ['dist/src/main.js'],
-      cwd: join(REPO_ROOT, 'apps/api'),
-      env: env.api,
-      ready: () => httpOk(`${apiOrigin}/healthz/ready`),
-    });
-    await add('worker', {
-      command: process.execPath,
-      args: ['dist/main.js'],
-      cwd: join(REPO_ROOT, 'apps/worker'),
-      env: env.worker,
-      ready: () =>
-        httpOk(`http://127.0.0.1:${String(workerHealthPort)}/readyz`),
-    });
-    // PINNED versioning: new Runs need a current deployment version (operator step). The deployment
-    // exists only once the Worker's pollers registered, so the step is retried for a bounded time.
-    await retried(30_000, () =>
-      run({
-        command: pre.temporalCli,
-        args: [
-          'worker',
-          'deployment',
-          'set-current-version',
-          '--address',
-          temporalAddress,
-          '--namespace',
-          namespace,
-          '--deployment-name',
-          DEPLOYMENT_NAME,
-          '--build-id',
-          BUILD_ID,
-          '--yes',
-        ],
-        cwd: workDir,
-        env: baseEnv(),
+    // None waits for another to start, only for the database and Temporal.
+    const starting = [
+      add('api', {
+        command: process.execPath,
+        args: [join(REPO_ROOT, 'apps/web/e2e/support/api-with-admin.ts')],
+        cwd: join(REPO_ROOT, 'apps/api'),
+        env: env.api,
+        ready: () => httpOk(`${apiOrigin}/healthz/ready`),
       }),
-    );
-    await add('web', {
-      command: process.execPath,
-      args: [
-        'node_modules/next/dist/bin/next',
-        'start',
-        '-H',
-        '127.0.0.1',
-        '-p',
-        String(webPort),
-      ],
-      cwd: join(REPO_ROOT, 'apps/web'),
-      env: env.web,
-      ready: () => httpOk(`http://127.0.0.1:${String(webPort)}/healthz/ready`),
-    });
+      startWorker(),
+      add('web', {
+        command: process.execPath,
+        args: [
+          'node_modules/next/dist/bin/next',
+          'start',
+          '-H',
+          '127.0.0.1',
+          '-p',
+          String(webPort),
+        ],
+        cwd: join(REPO_ROOT, 'apps/web'),
+        env: env.web,
+        ready: () =>
+          httpOk(`http://127.0.0.1:${String(webPort)}/healthz/ready`),
+      }),
+    ];
+    // All have settled before a failure stops the stack, so that none starts after it.
+    await Promise.allSettled(starting);
+    await Promise.all(starting);
     gateway = await startGateway(originPort, apiPort, webPort);
 
     started = true;
     return {
       origin,
       stripeOrigin: `http://127.0.0.1:${String(stripePort)}`,
-      fixtureDatabaseUrl: database.fixtureUrl,
+      fixtureDatabaseUrl: database.runtimeUrl,
       authSecret,
       egressLog,
       workDir,

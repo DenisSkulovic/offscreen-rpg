@@ -39,7 +39,7 @@ A case belongs here only when it fails for a reason no smaller test can see: a p
 
 ## The helpers
 
-The helpers are in `apps/web/e2e/fixtures/` and `apps/web/e2e/screens/`. The ones a case starts from are Playwright fixtures (`go`, `reader`, `visit`, `people`), so it states what it needs and gets it ready. Three layers, each using only the one before it:
+The helpers are in `apps/web/e2e/fixtures/` and `apps/web/e2e/screens/`. The ones a case starts from are Playwright fixtures (`go`, `reader`, `visit`, `people`, and `control` for the operator), so it states what it needs and gets it ready. Three layers, each using only the one before it:
 
 | Layer       | Does                                                       | Example                                                                                     |
 | ----------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------- |

@@ -1,6 +1,6 @@
-// The one journey of local Admin, an operator sets a person's limit: the real launcher,
-// this checkout's own Compose services, a real AuthN session, the Admin API and a browser. No provider
-// calls. What the launcher, the grants, the API and the page each decide is tested in their own units.
+// The way into local Admin: the real launcher, this checkout's own Compose services, the profile and
+// login that setup makes, and Web asking the Admin API. No provider calls and no browser: what an
+// operator then does is proven by `apps/web/e2e/control`, and what each part decides in its own unit.
 //
 //   pnpm test:e2e:root
 //
@@ -17,23 +17,18 @@ import process from 'node:process';
 import { setTimeout as sleep } from 'node:timers/promises';
 import tls from 'node:tls';
 import { fileURLToPath } from 'node:url';
-import { chromium } from '@playwright/test';
 import { Client } from 'pg';
 import { afterAll, beforeAll, onTestFinished, test } from 'vitest';
 import { projectName } from './config/checkout.ts';
 import { readRole } from './config/role.ts';
 import { RUNTIME_DIR, identityPaths } from './host-identity.ts';
 import { freePort } from './tests/free-port.ts';
-import { openUsage } from './usage-database.ts';
-import { fundScriptedAccount, provisionScripted } from './usage-operator.ts';
 
 const ROOT = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
 
 const PROJECT = projectName(ROOT);
 
 const EMAIL = 'operator@example.invalid';
-
-const NAME = 'Local Operator';
 
 const docker = (...args: string[]): string[] =>
   execFileSync('docker', args, {
@@ -146,29 +141,20 @@ const startApi = () =>
     `https://127.0.0.1:${readRole(ROOT, 'api').API_PORT}/api/admin/me`,
   );
 
-/** A signed-up person with a Usage account and the scripted limits. */
+/** A signed-up person. */
 async function createOperator(): Promise<string> {
   const id = `e2e${randomBytes(8).toString('hex')}`;
   await query(
     'api',
     `insert into "user" (id, name, email, email_verified, created_at, updated_at)
-     values ($1, $2, $3, true, now(), now())`,
-    [id, NAME, EMAIL],
+     values ($1, 'Local Operator', $2, true, now(), now())`,
+    [id, EMAIL],
   );
-  process.env.DATABASE_URL = readRole(ROOT, 'migrate').DATABASE_URL;
-  const { usage, db, close } = await openUsage();
-  try {
-    await provisionScripted(usage, db);
-    await fundScriptedAccount(usage, db, id);
-  } finally {
-    await close();
-    delete process.env.DATABASE_URL;
-  }
   return id;
 }
 
 /** A real AuthN session and the cookie a browser holding it would send. */
-async function signIn(userId: string) {
+async function signIn(userId: string): Promise<string> {
   const api = readRole(ROOT, 'api');
   const token = randomBytes(24).toString('hex');
   await query(
@@ -180,11 +166,7 @@ async function signIn(userId: string) {
   const signature = createHmac('sha256', api.BETTER_AUTH_SECRET)
     .update(token)
     .digest('base64');
-  return {
-    name: `${api.BETTER_AUTH_COOKIE_PREFIX}.session_token`,
-    value: encodeURIComponent(`${token}.${signature}`),
-    url: api.APP_ORIGIN,
-  };
+  return `${api.BETTER_AUTH_COOKIE_PREFIX}.session_token=${encodeURIComponent(`${token}.${signature}`)}`;
 }
 
 let operatorId: string;
@@ -237,22 +219,15 @@ afterAll(() => {
   }
 });
 
-test('the operator opens a person in Control and sets their limit', async () => {
+test('the launcher opens Control for the operator it was set up for', async () => {
   const { APP_ORIGIN } = readRole(ROOT, 'api');
   await startApi();
   await start('web', `${APP_ORIGIN}/control`);
-  const browser = await chromium.launch();
-  onTestFinished(() => browser.close());
-  const context = await browser.newContext();
-  await context.addCookies([await signIn(operatorId)]);
-  const page = await context.newPage();
-  await page.goto(`${APP_ORIGIN}/control`);
-  await page.getByRole('link', { name: new RegExp(NAME) }).click();
-  const form = page.getByRole('form', { name: 'Set limit' });
-  await form.getByLabel('New lifetime limit (USD)').fill('0.5');
-  await form.getByLabel('Reason', { exact: true }).fill('e2e');
-  await form.getByRole('button', { name: 'Set limit' }).click();
-  await page.getByText('Saved to the scripted mode as version 2').waitFor();
+  const answer = await fetch(`${APP_ORIGIN}/control`, {
+    headers: { cookie: await signIn(operatorId) },
+  });
+  assert.equal(answer.status, 200);
+  assert.match(await answer.text(), /<h1[^>]*>Accounts</);
 });
 
 test('AD-30 the Admin API ends when asked, and none of its privileged sessions outlives it', async () => {

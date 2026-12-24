@@ -19,13 +19,17 @@ export interface ToStory extends StoryOptions {
   readonly story?: ArrangedStory;
 }
 
-/** Opens the address and waits until the page answers clicks: React marks an element it has taken over. */
-export async function openPage(page: Page, path: string): Promise<void> {
-  await page.goto(path);
+/** Waits until the loaded page answers clicks: React marks an element it has taken over. */
+async function untilAnswering(page: Page): Promise<void> {
   await page.waitForFunction(() => {
     const main = document.querySelector('main');
     return main && Object.keys(main).some((key) => key.startsWith('__react'));
   });
+}
+
+export async function openPage(page: Page, path: string): Promise<void> {
+  await page.goto(path);
+  await untilAnswering(page);
 }
 
 export class Go {
@@ -46,8 +50,20 @@ export class Go {
     await this.toPage('/account', 'Account');
   }
 
+  /** Where only an operator may go. */
+  async toControl() {
+    await openPage(this.page, '/control');
+  }
+
   async toMembership() {
     await this.toPage('/account/billing', 'Membership');
+    return membershipScreen(this.page);
+  }
+
+  /** The membership page, where a link of the payment service led back to. */
+  async backAtMembership() {
+    await this.page.waitForURL('**/account/billing?*');
+    await untilAnswering(this.page);
     return membershipScreen(this.page);
   }
 

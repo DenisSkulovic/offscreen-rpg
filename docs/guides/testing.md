@@ -49,13 +49,13 @@ Which proof a change needs is decided by the [verification rule](../../.agents/r
    pnpm test:integration --filter=@offscreen/design-system
    ```
 
-6. If you changed local Admin, run its end-to-end test in a checkout that was never set up (for example a fresh worktree). It creates its own configuration and database, and removes them:
+6. If you changed how local Admin is set up or started, run its launcher's test in a checkout that was never set up (for example a fresh worktree). It creates its own configuration and database, and removes them:
 
    ```sh
    pnpm test:e2e:root
    ```
 
-7. If you changed a participant journey, the API, the Worker or Web, run the browser tests in [`apps/web/e2e`](../../apps/web/e2e). They need Docker running and nothing else: each command starts its own database, services, browser and the whole application with a scripted model, and removes them when it ends or you press Ctrl-C.
+7. If you changed a participant journey, Control, the API, the Worker or Web, run the browser tests in [`apps/web/e2e`](../../apps/web/e2e). They need Docker running and nothing else: each command starts its own database, services, browser and the whole application with a scripted model, and removes them when it ends or you press Ctrl-C.
 
    | You want to | Run |
    | --- | --- |
@@ -67,7 +67,7 @@ Which proof a change needs is decided by the [verification rule](../../.agents/r
 
    The window's list of tests stays empty for about half a minute, while the application starts (longer when something must be built); the terminal says when it is up. After that the application stays up. **An edited test is picked up at once; for an edited application, close the window and open it again.** Without a desktop, add `--ui-host 127.0.0.1` and open the address it prints. On Linux a fresh machine needs the browser's system libraries once: `pnpm --filter @offscreen/web exec playwright install-deps chromium`.
 
-   A shell that holds a model provider's key is refused, so that no run can spend money: `unset` it first. The coverage run shows which code no journey reaches, as a lead for a missing test and not as a target; the Workflow file (Temporal runs it in a sandbox) and what only the local Admin test reaches are shown as not executed. All of them are expected to pass every time. Retries are off, so a test that fails sometimes is a defect: fix it, do not run it again. Write tests to the [end-to-end testing standard](../../.agents/rules/end-to-end-testing.md).
+   A shell that holds a model provider's key is refused, so that no run can spend money: `unset` it first. The coverage run shows which code no journey reaches, as a lead for a missing test and not as a target; the Workflow file (Temporal runs it in a sandbox) and local Admin's own startup are shown as not executed. All of them are expected to pass every time. Retries are off, so a test that fails sometimes is a defect: fix it, do not run it again. Write tests to the [end-to-end testing standard](../../.agents/rules/end-to-end-testing.md).
 
 8. If you changed starter content, follow [author starter content](content-package-authoring.md).
 
