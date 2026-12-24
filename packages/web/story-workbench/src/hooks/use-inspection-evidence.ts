@@ -5,7 +5,6 @@ import { chosenAttempt, listAttempts } from '../attempts';
 import { pollInterval } from '../poll-interval';
 import { changesOptions, stepsOptions } from '../queries';
 import { isConcealed } from '../refusals';
-import { startRead } from '../start-read';
 import { useDevEvents } from './use-dev-events';
 
 /** The steps read, polled with backing-off intervals while there is no live stream (SWB-9). */
@@ -61,7 +60,7 @@ export function useInspectionEvidence({
       chosen,
       loading: steps.isPending,
       failed: steps.isError,
-      onRetry: startRead(steps.refetch),
+      onRetry: () => steps.refetch(),
     },
     live: { connection, preview, unavailable: previewUnavailable },
   };

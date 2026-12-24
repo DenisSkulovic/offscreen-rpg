@@ -32,7 +32,6 @@ import {
   passagesOptions,
   type StoryArchive,
 } from '../queries';
-import { readOnClick } from '../read-on-click';
 import { isUnavailable } from '../refusals';
 
 export interface ArchiveScreenProps {
@@ -113,7 +112,7 @@ function LatestPassage({ archive }: Readonly<{ archive: StoryArchive }>) {
     return (
       <ReadFailure
         title="The latest passage could not be read"
-        onRetry={readOnClick(() => latest.refetch())}
+        onRetry={() => latest.refetch()}
         isRetrying={latest.isFetching}
       />
     );

@@ -4,7 +4,6 @@ import type {
 } from '@tanstack/react-query';
 import type { LibraryPage } from '@offscreen/story-play/schemas';
 import type { OpenedVersion } from '../address';
-import { readOnClick } from '../read-on-click';
 import { DocumentTree } from './document-tree';
 import { Loading, NextPage, ReadFailure } from './read-status';
 
@@ -53,7 +52,7 @@ function DocumentListBody({
     return (
       <ReadFailure
         title="The documents could not be read"
-        onRetry={readOnClick(() => documents.refetch())}
+        onRetry={() => documents.refetch()}
         isRetrying={documents.isFetching}
       />
     );

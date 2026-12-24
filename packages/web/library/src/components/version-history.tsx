@@ -1,7 +1,6 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { LibraryHistory } from '@offscreen/story-play/schemas';
 import { archiveHref, type OpenedVersion } from '../address';
-import { readOnClick } from '../read-on-click';
 import { Loading, ReadFailure } from './read-status';
 import { SelectionLink } from './selection-link';
 
@@ -35,7 +34,7 @@ function VersionHistoryBody({
     return (
       <ReadFailure
         title="The version history could not be read"
-        onRetry={readOnClick(() => history.refetch())}
+        onRetry={() => history.refetch()}
         isRetrying={history.isFetching}
       />
     );

@@ -15,8 +15,8 @@ export function MoreStories({
   loading: boolean;
   /** Any read of the list is under way. */
   busy: boolean;
-  onRetry: () => void;
-  onMore: () => void;
+  onRetry: () => Promise<unknown>;
+  onMore: () => Promise<unknown>;
 }>) {
   if (failed) {
     return (
@@ -29,7 +29,13 @@ export function MoreStories({
     );
   }
   return hasMore ? (
-    <Button variant="outline" onClick={onMore} disabled={busy}>
+    <Button
+      variant="outline"
+      onClick={() => {
+        onMore().catch(() => undefined);
+      }}
+      disabled={busy}
+    >
       {loading ? 'Loading more' : 'Load more'}
     </Button>
   ) : null;

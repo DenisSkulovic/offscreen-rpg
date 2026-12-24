@@ -14,7 +14,6 @@ import { StoriesSkeleton } from '../components/stories-skeleton';
 import { MoreStories } from '../components/more-stories';
 import { StoryList } from '../components/story-list';
 import { storyListQueryOptions } from '../queries';
-import { readAgain } from '../read-again';
 
 /** `whole`: the last read succeeded and no page is left, so an empty list is proven. */
 function sortStories(pages: StoryPage[] | undefined, whole: boolean) {
@@ -61,7 +60,7 @@ export function MyStoriesScreen({
               ? 'This list may be out of date.'
               : 'We could not read your stories. This does not mean you have none.'
           }
-          onRetry={readAgain(() => refetch({ cancelRefetch: false }))}
+          onRetry={() => refetch({ cancelRefetch: false })}
           retrying={isFetching}
         />
       ) : null}
@@ -81,8 +80,8 @@ export function MyStoriesScreen({
         failed={isFetchNextPageError}
         loading={isFetchingNextPage}
         busy={isFetching}
-        onRetry={readAgain(() => fetchNextPage({ cancelRefetch: false }))}
-        onMore={readAgain(() => fetchNextPage())}
+        onRetry={() => fetchNextPage({ cancelRefetch: false })}
+        onMore={() => fetchNextPage()}
       />
     </StoriesPage>
   );

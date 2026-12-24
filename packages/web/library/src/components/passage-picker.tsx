@@ -14,7 +14,6 @@ import {
 } from '@offscreen/design-system';
 import type { PassagePage } from '@offscreen/story-play/schemas';
 import { archiveHref, showSelection } from '../address';
-import { readOnClick } from '../read-on-click';
 import { Loading, NextPage, ReadFailure } from './read-status';
 import { TEXT_LINK } from './text-link.styles';
 
@@ -52,7 +51,7 @@ export function PassagePicker({
       {passages.isError && !passages.isFetchNextPageError ? (
         <ReadFailure
           title="The passages could not be read"
-          onRetry={readOnClick(() => passages.refetch())}
+          onRetry={() => passages.refetch()}
           isRetrying={passages.isFetching}
         />
       ) : null}

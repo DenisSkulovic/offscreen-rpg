@@ -1,7 +1,6 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import { DocumentViewer } from '@offscreen/document-viewer';
 import type { LibraryDocument } from '@offscreen/story-play/schemas';
-import { readOnClick } from '../read-on-click';
 import { ReadFailure, Loading } from './read-status';
 
 const CONTENT_NOTICE = {
@@ -23,7 +22,7 @@ export function OpenDocument({
     return (
       <ReadFailure
         title="This document could not be read"
-        onRetry={readOnClick(() => document.refetch())}
+        onRetry={() => document.refetch()}
         isRetrying={document.isFetching}
       />
     );

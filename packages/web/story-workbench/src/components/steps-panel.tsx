@@ -55,7 +55,7 @@ export function StepsPanel({
   chosen: ListedAttempt | undefined;
   loading: boolean;
   failed: boolean;
-  onRetry: () => void;
+  onRetry: () => Promise<unknown>;
   picked: string | undefined;
   onPick: (attemptId: string | undefined) => void;
 }>) {

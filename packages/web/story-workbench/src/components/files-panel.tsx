@@ -9,7 +9,6 @@ import type {
 import { Badge } from '@offscreen/design-system';
 import { ReadFailed } from './read-state';
 import type { Attempt, ListedAttempt } from '../attempts';
-import { startRead } from '../start-read';
 
 type Workspace = InspectionSteps[number]['workspace'][number];
 export type Changes = UseInfiniteQueryResult<
@@ -30,7 +29,7 @@ export function FilesPanel({
   chosen: ListedAttempt | undefined;
   loading: boolean;
   failed: boolean;
-  onRetry: () => void;
+  onRetry: () => Promise<unknown>;
   changes: Changes;
 }>) {
   if (failed) {
@@ -107,7 +106,7 @@ function ChangesList({
 function ChangesBody({ changes }: Readonly<{ changes: Changes }>) {
   if (changes.isError) {
     return (
-      <ReadFailed onRetry={startRead(() => changes.refetch())}>
+      <ReadFailed onRetry={() => changes.refetch()}>
         Library changes could not be read.
       </ReadFailed>
     );
@@ -137,7 +136,9 @@ function ChangesBody({ changes }: Readonly<{ changes: Changes }>) {
         <button
           type="button"
           className="text-link underline underline-offset-4"
-          onClick={startRead(() => changes.fetchNextPage())}
+          onClick={() => {
+            changes.fetchNextPage().catch(() => undefined);
+          }}
         >
           More Library changes
         </button>

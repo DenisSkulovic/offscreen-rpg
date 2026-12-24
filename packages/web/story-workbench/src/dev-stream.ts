@@ -2,7 +2,6 @@ import { keepStreamOpen } from '@offscreen/web-http';
 import type { QueryClient } from '@tanstack/react-query';
 import { isReadyFor, nextPreview, parseFrame, type Preview } from './frames';
 import { devKeys } from './queries';
-import { startRead } from './start-read';
 
 export type DevConnection = 'connecting' | 'live' | 'unavailable';
 
@@ -95,7 +94,7 @@ export class DevStream {
       this.listener.setPreviewUnavailable(true);
     } else {
       // A heartbeat reads too: a hint can be lost, and a row can change in place (SWB-9).
-      startRead(() => this.reread())();
+      this.reread().catch(() => undefined);
     }
   };
 
@@ -112,13 +111,15 @@ export class DevStream {
     }
     this.lost = true;
     this.listener.setConnection('unavailable');
-    startRead(() => this.client.resetQueries({ queryKey: this.queryKey() }))();
+    this.client
+      .resetQueries({ queryKey: this.queryKey() })
+      .catch(() => undefined);
   };
 
   private recover(): void {
     this.lost = false;
     this.listener.setConnection('live');
-    startRead(() => this.reread())();
+    this.reread().catch(() => undefined);
   }
 
   private reread(): Promise<void> {

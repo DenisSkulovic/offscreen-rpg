@@ -15,7 +15,6 @@ import { StoriesPage } from '../components/stories-page';
 import { StoriesSkeleton } from '../components/stories-skeleton';
 import { launchStatusHref } from '../paths';
 import { storyListQueryOptions } from '../queries';
-import { readAgain } from '../read-again';
 import type { StartRecord } from '../start.types';
 import { useStartRecord } from '../use-start-record';
 
@@ -115,7 +114,7 @@ export function HomeScreen({
               ? 'This page may be out of date.'
               : 'We could not read your stories. This does not mean you have none.'
           }
-          onRetry={readAgain(() => refetch({ cancelRefetch: false }))}
+          onRetry={() => refetch({ cancelRefetch: false })}
           retrying={isFetching}
         />
       ) : null}

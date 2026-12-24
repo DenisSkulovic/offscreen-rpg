@@ -5,7 +5,6 @@ import {
   AlertTitle,
   Button,
 } from '@offscreen/design-system';
-import { readOnClick } from '../read-on-click';
 
 /** A region that is still reading; `role="status"` announces it politely. */
 export function Loading({ label }: Readonly<{ label: string }>) {
@@ -20,13 +19,24 @@ export function ReadFailure({
   title,
   onRetry,
   isRetrying,
-}: Readonly<{ title: string; onRetry: () => void; isRetrying: boolean }>) {
+}: Readonly<{
+  title: string;
+  /** Reads again. Its rejection is handled here: the failure shows through the read. */
+  onRetry: () => Promise<unknown>;
+  isRetrying: boolean;
+}>) {
   return (
     <Alert role="alert" variant="destructive">
       <AlertTitle>{title}</AlertTitle>
       <AlertDescription>
         <p>This may be temporary.</p>
-        <Button variant="outline" onClick={onRetry} disabled={isRetrying}>
+        <Button
+          variant="outline"
+          onClick={() => {
+            onRetry().catch(() => undefined);
+          }}
+          disabled={isRetrying}
+        >
           Try again
         </Button>
       </AlertDescription>
@@ -48,7 +58,7 @@ export function NextPage({
   label,
   failure,
 }: Readonly<{ read: PagedRead; label: string; failure: string }>) {
-  const readNext = readOnClick(() => read.fetchNextPage());
+  const readNext = () => read.fetchNextPage();
   if (read.isFetchNextPageError) {
     return (
       <ReadFailure
@@ -64,7 +74,9 @@ export function NextPage({
   return (
     <Button
       variant="outline"
-      onClick={readNext}
+      onClick={() => {
+        readNext().catch(() => undefined);
+      }}
       disabled={read.isFetchingNextPage}
     >
       {read.isFetchingNextPage ? 'Loading…' : label}

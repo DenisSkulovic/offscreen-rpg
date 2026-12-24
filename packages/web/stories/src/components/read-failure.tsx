@@ -13,7 +13,8 @@ export function ReadFailure({
 }: Readonly<{
   title: string;
   description: string;
-  onRetry: () => void;
+  /** Reads again. Its rejection is handled here: the failure shows through the read. */
+  onRetry: () => Promise<unknown>;
   retrying: boolean;
 }>) {
   return (
@@ -21,7 +22,13 @@ export function ReadFailure({
       <AlertTitle>{title}</AlertTitle>
       <AlertDescription>
         <p>{description}</p>
-        <Button variant="outline" onClick={onRetry} disabled={retrying}>
+        <Button
+          variant="outline"
+          onClick={() => {
+            onRetry().catch(() => undefined);
+          }}
+          disabled={retrying}
+        >
           Try again
         </Button>
       </AlertDescription>
