@@ -203,6 +203,19 @@ describe('UsageView', () => {
     expect(screen.queryByText(/model-page-one/)).toBeNull();
   });
 
+  it.each([
+    ['of an account', usage()],
+    ['without an account', missingAccount()],
+  ])(
+    'ADW-10 shows when the figures %s were observed in local time',
+    (_name, read) => {
+      render(view(read));
+      expect(
+        screen.getByText(/Observed at/).querySelector('time'),
+      ).toHaveAttribute('datetime', read.observedAt);
+    },
+  );
+
   it('ADW-7 keeps negative headroom negative', () => {
     const read = usage();
     const accountLimit = read.modes.live.limits[0];
