@@ -51,7 +51,7 @@ export async function createStackDatabase(
   const previous = process.env.DB_TEST_ADMIN_URL;
   process.env.DB_TEST_ADMIN_URL = adminUrl;
   try {
-    const { createTestDatabase } = loadFrom<{
+    const { createTestDatabase } = await loadFrom<{
       createTestDatabase: () => Promise<TestDatabase>;
     }>('packages/foundation/db', './dist/src/test-database/index.js', [
       'createTestDatabase',

@@ -18,12 +18,13 @@ async function withUsage<T>(
   body: (usage: UsageAdministration, db: OperatorDatabase) => Promise<T>,
 ): Promise<T> {
   // The administration entry is restricted to Admin (no export): the built module is loaded by path.
-  const usage = loadFrom<{
+  const { createAdministrationServices } = await loadFrom<{
     createAdministrationServices: () => UsageAdministration;
   }>('packages/commerce/usage', './dist/src/public/administration.index.js', [
     'createAdministrationServices',
-  ]).createAdministrationServices();
-  const database = openDatabase(migratorUrl);
+  ]);
+  const usage = createAdministrationServices();
+  const database = await openDatabase(migratorUrl);
   try {
     return await body(usage, database.db);
   } finally {

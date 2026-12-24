@@ -84,7 +84,7 @@ export const test = base.extend<CaseFixtures, WorkerFixtures>({
   stack: [async ({}, provide) => provide(readState()), { scope: 'worker' }],
   sessions: [
     async ({ stack }, provide) => {
-      const sessions = createSessions(stack);
+      const sessions = await createSessions(stack);
       await provide(sessions);
       await sessions.close();
     },

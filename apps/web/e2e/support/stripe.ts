@@ -170,7 +170,7 @@ export async function startStripe(
   port: number,
   apiOrigin: string,
 ): Promise<Server> {
-  const fixture = loadFrom<BillingFixture>(
+  const fixture = await loadFrom<BillingFixture>(
     BILLING,
     './build/test/fixtures/fake-stripe.js',
     ['FakeStripe', 'ownerOf'],

@@ -31,28 +31,28 @@ export interface Sessions {
   close(): Promise<void>;
 }
 
-export function createSessions(
+export async function createSessions(
   state: Pick<StackState, 'origin' | 'authSecret' | 'fixtureDatabaseUrl'>,
-): Sessions {
+): Promise<Sessions> {
   const authn = 'packages/platform/authn';
-  const { authOptions } = loadFrom<{
+  const { authOptions } = await loadFrom<{
     authOptions: (
       db: unknown,
       config: Record<string, string>,
     ) => Record<string, unknown>;
   }>(authn, './dist/src/index.js', ['authOptions']);
-  const { betterAuth } = loadFrom<{
+  const { betterAuth } = await loadFrom<{
     betterAuth: (options: Record<string, unknown>) => {
       $context: Promise<{ test: TestHelpers }>;
     };
   }>(authn, 'better-auth', ['betterAuth']);
-  const { testUtils } = loadFrom<{ testUtils: () => unknown }>(
+  const { testUtils } = await loadFrom<{ testUtils: () => unknown }>(
     authn,
     'better-auth/plugins',
     ['testUtils'],
   );
 
-  const database = openDatabase(state.fixtureDatabaseUrl);
+  const database = await openDatabase(state.fixtureDatabaseUrl);
   const auth = betterAuth({
     ...authOptions(database.db, {
       origin: state.origin,
@@ -95,7 +95,7 @@ export const OPERATOR_NAME = 'E2E Operator';
 export async function saveOperator(
   state: Parameters<typeof createSessions>[0],
 ): Promise<void> {
-  const sessions = createSessions(state);
+  const sessions = await createSessions(state);
   try {
     await sessions.saveUser({ id: OPERATOR_ID, name: OPERATOR_NAME });
   } finally {
