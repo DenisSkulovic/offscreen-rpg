@@ -37,12 +37,13 @@ function made(facts: Parameters<typeof billing>[0], fake = new FakeStripe()) {
     parts.records,
     parts.client,
     parts.projection,
+    'price_membership',
   );
   return { ...parts, checkout };
 }
 
 const inFlightOf = ({ db }: ReturnType<typeof made>) =>
-  new CheckoutRepository(db).findInFlight(USER, 'customer');
+  new CheckoutRepository(db).listInFlight(USER, 'customer');
 const mapped = {
   statement: /^insert into "billing_customer".*on conflict do nothing/,
 };
@@ -93,7 +94,7 @@ test('BIL-7 what is in flight is read in the transaction that holds the account 
     mapping('cus_1'),
   ]);
   const locked = t.mock.method(records, 'lockAccount');
-  const read = t.mock.method(records, 'findOpen');
+  const read = t.mock.method(records, 'findInFlight');
   await checkout.ensureCustomer(USER);
   const tx = must(locked.mock.calls[0]).arguments[0];
   assert.equal(must(read.mock.calls[0]).arguments[2], tx);

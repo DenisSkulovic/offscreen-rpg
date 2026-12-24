@@ -40,7 +40,7 @@ export function billing(
     client,
     PRICE,
   );
-  const checkout = new CheckoutService(db, records, client, projection);
+  const checkout = new CheckoutService(db, records, client, projection, PRICE);
   return {
     db,
     statements,

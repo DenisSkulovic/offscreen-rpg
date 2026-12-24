@@ -50,7 +50,7 @@ export class CheckoutRepository {
     );
   }
 
-  findInFlight(userId: string, kind: Kind, tx?: Tx) {
+  listInFlight(userId: string, kind: Kind, tx?: Tx) {
     return (tx ?? this.db)
       .select()
       .from(billingOperation)
@@ -63,12 +63,12 @@ export class CheckoutRepository {
       );
   }
 
-  async findOpen(
+  async findInFlight(
     userId: string,
     kind: Kind,
     tx?: Tx,
   ): Promise<Operation | null> {
-    const [operation] = await this.findInFlight(userId, kind, tx);
+    const [operation] = await this.listInFlight(userId, kind, tx);
     return operation ?? null;
   }
 

@@ -17,7 +17,7 @@ export class ProjectionService {
     private readonly projections: ProjectionRepository,
     private readonly stripe: BillingStripeClient,
     /** The Price that is the membership offer (BIL-16). */
-    readonly offerPriceId: string,
+    private readonly offerPriceId: string,
   ) {}
 
   /** Read one subscription from Stripe with its latest invoice and project it (BIL-16). */

@@ -40,7 +40,7 @@ export class MembershipService {
         latestInvoice: invoiceId
           ? await this.projection.findInvoice(userId, invoiceId)
           : undefined,
-        checkouts: await this.records.findInFlight(userId, 'checkout'),
+        checkouts: await this.records.listInFlight(userId, 'checkout'),
         hasCustomer: (await this.records.findCustomerId(userId)) !== null,
       },
       Date.now(),
@@ -80,7 +80,7 @@ export class MembershipService {
   ): Promise<void> {
     try {
       await this.projection.syncCustomer(customerId);
-      const operation = await this.records.findOpen(userId, 'checkout');
+      const operation = await this.records.findInFlight(userId, 'checkout');
       if (operation) {
         await this.checkout.settleCheckout(operation);
       }

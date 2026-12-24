@@ -41,6 +41,8 @@ export class CheckoutService {
     private readonly records: CheckoutRepository,
     private readonly stripe: BillingStripeClient,
     private readonly projection: ProjectionService,
+    /** The Price a checkout sells (BIL-5). */
+    private readonly offerPriceId: string,
   ) {}
 
   async startCheckout(input: CheckoutInput): Promise<CheckoutResult> {
@@ -53,7 +55,10 @@ export class CheckoutService {
       if (await this.projection.hasUnendedSubscription(input.userId)) {
         return ALREADY_SUBSCRIBED;
       }
-      const operation = await this.records.findOpen(input.userId, 'checkout');
+      const operation = await this.records.findInFlight(
+        input.userId,
+        'checkout',
+      );
       if (!operation) {
         return this.createCheckout(input, customer.customerId);
       }
@@ -88,7 +93,7 @@ export class CheckoutService {
     if (mapped) {
       return { status: 'customer', customerId: mapped };
     }
-    const operation = await this.openOperation(
+    const operation = await this.findOrCreateOperation(
       userId,
       'customer',
       async (tx) => (await this.records.findCustomerId(userId, tx)) !== null,
@@ -194,7 +199,7 @@ export class CheckoutService {
   }
 
   /** Under the account lock: the one in flight, else a new one unless none is needed. */
-  private openOperation(
+  private findOrCreateOperation(
     userId: string,
     kind: Kind,
     isNeedless: (tx: Tx) => Promise<boolean>,
@@ -202,7 +207,7 @@ export class CheckoutService {
   ): Promise<Operation | null> {
     return this.db.transaction(async (tx) => {
       await this.records.lockAccount(tx, userId);
-      const existing = await this.records.findOpen(userId, kind, tx);
+      const existing = await this.records.findInFlight(userId, kind, tx);
       if (existing) {
         return existing;
       }
@@ -252,7 +257,7 @@ export class CheckoutService {
       return toFailure(error);
     }
     const { userId, returnUrl } = input;
-    const created = await this.openOperation(
+    const created = await this.findOrCreateOperation(
       userId,
       'checkout',
       (tx) => this.projection.hasUnendedSubscription(userId, tx),
@@ -261,7 +266,7 @@ export class CheckoutService {
           userId,
           returnUrl,
           customerId,
-          priceId: this.projection.offerPriceId,
+          priceId: this.offerPriceId,
           createdAt,
         }),
       }),

@@ -1,3 +1,4 @@
+import { MEMBERSHIP_OFFER_ID } from '@offscreen/pricing';
 import type {
   billingInvoice,
   billingSubscription,
@@ -25,7 +26,7 @@ function subscriptionView(
 ): NonNullable<BillingView['subscription']> {
   return {
     status: s.status,
-    offer: s.offerId === null ? null : 'membership-monthly',
+    offer: s.offerId === null ? null : MEMBERSHIP_OFFER_ID,
     currentPeriodEnd: s.currentPeriodEnd?.toISOString() ?? null,
     cancelAtPeriodEnd: s.cancelAtPeriodEnd,
     endedAt: s.endedAt?.toISOString() ?? null,

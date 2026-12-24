@@ -52,7 +52,13 @@ export function createBillingParts({ db, stripe, config }: BillingSupplies) {
     client,
     config.offer.stripePriceId,
   );
-  const checkout = new CheckoutService(db, records, client, projection);
+  const checkout = new CheckoutService(
+    db,
+    records,
+    client,
+    projection,
+    config.offer.stripePriceId,
+  );
   const stripeEvents = new StripeEventService(
     new EventRepository(db),
     client,
