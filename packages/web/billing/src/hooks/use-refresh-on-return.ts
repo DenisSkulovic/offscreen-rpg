@@ -4,7 +4,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { billingOptions, confirmMembership } from '../queries';
 
-export type ReturnStatus = 'none' | 'confirming' | 'answered' | 'unanswered';
+/** `none`: not opened from the payment pages. `idle`: not asked yet. */
+type ReturnStatus = 'none' | 'idle' | 'pending' | 'success' | 'error';
 
 /**
  * After the payment pages, asks the server once to confirm with the payment service; the return
@@ -34,12 +35,5 @@ export function useRefreshOnReturn(
     }
   }, [returned, mutate]);
 
-  return returned ? STATUS[status] : 'none';
+  return returned ? status : 'none';
 }
-
-const STATUS = {
-  idle: 'confirming',
-  pending: 'confirming',
-  success: 'answered',
-  error: 'unanswered',
-} as const;

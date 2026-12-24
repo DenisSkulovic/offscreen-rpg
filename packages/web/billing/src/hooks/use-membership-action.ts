@@ -1,13 +1,14 @@
 'use client';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useEffectEvent, useRef } from 'react';
+import { useRef } from 'react';
 import { billingOptions, openPaymentPage, type PaymentPage } from '../queries';
 
 export interface MembershipAction {
   /** Still `pending` once the page is being left. */
   status: 'idle' | 'pending' | 'failed';
-  error: Error | null;
+  /** Which page did not open, and why. */
+  failure: { page: PaymentPage; error: Error } | null;
   open: (page: PaymentPage) => void;
 }
 
@@ -15,39 +16,23 @@ export interface MembershipAction {
 export function useMembershipAction(ownerTag: string): MembershipAction {
   const client = useQueryClient();
   const sentRef = useRef(false);
-  const readAgain = () =>
-    client.invalidateQueries({ queryKey: billingOptions(ownerTag).queryKey });
-
   const request = useMutation({
     mutationFn: (page: PaymentPage, { meta }) =>
       openPaymentPage(page, { ownerTag, signal: meta?.scope }),
     // A lost answer may have opened a checkout, so the button waits for the membership as it is now.
     onError: async () => {
-      await readAgain();
+      await client.invalidateQueries({
+        queryKey: billingOptions(ownerTag).queryKey,
+      });
       sentRef.current = false;
     },
   });
 
-  const handlePageShow = useEffectEvent((event: PageTransitionEvent) => {
-    if (event.persisted && request.isSuccess) {
-      sentRef.current = false;
-      request.reset();
-      readAgain().catch(() => undefined);
-    }
-  });
-  useEffect(() => {
-    const listener = (event: PageTransitionEvent) => {
-      handlePageShow(event);
-    };
-    window.addEventListener('pageshow', listener);
-    return () => {
-      window.removeEventListener('pageshow', listener);
-    };
-  }, []);
-
   return {
     status: STATUS[request.status],
-    error: request.error,
+    failure: request.isError
+      ? { page: request.variables, error: request.error }
+      : null,
     open: (page) => {
       // The state alone lets a second press in the same turn through.
       if (sentRef.current) {
@@ -57,6 +42,12 @@ export function useMembershipAction(ownerTag: string): MembershipAction {
       request.mutate(page, {
         // Not called once the participant has left the page, so nobody is pulled away.
         onSuccess: ({ url }) => {
+          // If the browser brings this page back, the membership may have changed.
+          window.addEventListener('pageshow', (event) => {
+            if (event.persisted) {
+              window.location.reload();
+            }
+          });
           window.location.assign(url);
         },
       });
