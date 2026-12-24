@@ -36,7 +36,6 @@ test('DC-95 the one factory creates the listed services and mounts an edition', 
       'mountEdition',
       'reading',
       'search',
-      'texts',
       'writing',
     ],
   );
