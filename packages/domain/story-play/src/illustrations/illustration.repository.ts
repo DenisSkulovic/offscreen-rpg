@@ -4,7 +4,7 @@ import { modelImageJob } from '@offscreen/model-execution/db';
 import { storyIllustration } from '../db/tables/illustration.table.js';
 import { storyPassage } from '../db/tables/progression.table.js';
 
-/** An illustration record, the published passage it illustrates. */
+/** An illustration record and the published passage it illustrates. */
 export class IllustrationRepository {
   constructor(
     private readonly db: Db,

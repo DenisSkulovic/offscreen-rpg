@@ -111,7 +111,7 @@ export class PublicationService {
     });
   }
 
-  /** None for an attempt that is not sealed; the locked row is checked again in the transaction. */
+  /** None for an attempt that is not sealed; its state is checked again on the locked row, and a sealed proposal no longer changes. */
   private async readSealedTexts(
     attemptId: string,
   ): Promise<Sealed | undefined> {

@@ -129,7 +129,7 @@ export function createAttemptServices(
   return { host, attempts, admission, illustrations };
 }
 
-/** What answers participants, and development inspection, over one set of shared. */
+/** What answers participants, and development inspection, over one set of shared services. */
 export type StoryPlay = ReturnType<typeof createStoryPlay>;
 
 /** Creates the services that answer participants and connects them, once per process. */
