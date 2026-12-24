@@ -1,3 +1,5 @@
+'use client';
+
 import { useEffect } from 'react';
 
 /** Leaving the page asks for confirmation while a change is sending or unconfirmed. */

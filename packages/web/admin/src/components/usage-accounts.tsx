@@ -7,16 +7,17 @@ import {
   modeSchema,
   type UsageAccounts as UsageAccountsPage,
 } from '@offscreen/admin/schemas';
-import { Button } from '@offscreen/design-system';
-import { accountHref } from '../account-href';
+import { Button, TextLink } from '@offscreen/design-system';
+import { accountHref } from '../address';
 import { MODE_NAME } from '../modes';
 import { formatUsd } from '../money';
 import { usageAccountsOptions } from '../queries';
 import { isNotAvailable } from '../refusals';
+import { ControlSection } from './control-section';
 import { LocalTime } from './local-time';
 import { Loading, ReadFailure } from './read-states';
 
-export interface UsageAccountsProps {
+interface UsageAccountsProps {
   ownerTag: string;
   /** The signed-in user, marked in the list. */
   userId: string;
@@ -28,15 +29,11 @@ export function UsageAccounts({ ownerTag, userId }: UsageAccountsProps) {
   const list = useQuery(usageAccountsOptions(ownerTag, after));
   const next = list.data?.next ?? null;
   return (
-    <section aria-labelledby="usage-accounts-heading" className="space-y-3">
-      <h2 id="usage-accounts-heading" className="text-lg font-semibold">
-        Usage accounts
-      </h2>
+    <ControlSection title="Usage accounts" level={2}>
       <AccountRows list={list} userId={userId} />
       <div className="flex gap-2">
         {after !== null && (
           <Button
-            type="button"
             variant="outline"
             onClick={() => {
               setAfter(null);
@@ -47,7 +44,6 @@ export function UsageAccounts({ ownerTag, userId }: UsageAccountsProps) {
         )}
         {next !== null && (
           <Button
-            type="button"
             variant="outline"
             onClick={() => {
               setAfter(next);
@@ -57,7 +53,7 @@ export function UsageAccounts({ ownerTag, userId }: UsageAccountsProps) {
           </Button>
         )}
       </div>
-    </section>
+    </ControlSection>
   );
 }
 
@@ -68,46 +64,47 @@ function AccountRows({
   list: UseQueryResult<UsageAccountsPage>;
   userId: string;
 }) {
+  if (list.data) {
+    return list.data.accounts.length === 0 ? (
+      <p>No Usage account yet.</p>
+    ) : (
+      <ul className="space-y-3">
+        {list.data.accounts.map((account) => (
+          <AccountRow
+            key={account.userId}
+            account={account}
+            own={account.userId === userId}
+          />
+        ))}
+      </ul>
+    );
+  }
   if (isNotAvailable(list.error)) {
-    return <p role="status">Usage accounts are not available.</p>;
+    return <p>Usage accounts are not available.</p>;
   }
   if (list.isError) {
     return <ReadFailure what="Usage accounts" onRetry={list.refetch} />;
   }
-  if (list.isPending) {
-    return <Loading what="Usage accounts" className="h-24 w-full" />;
-  }
-  if (list.data.accounts.length === 0) {
-    return <p role="status">No Usage account yet.</p>;
-  }
-  return (
-    <ul className="space-y-3">
-      {list.data.accounts.map((account) => (
-        <AccountRow
-          key={account.userId}
-          account={account}
-          isOwn={account.userId === userId}
-        />
-      ))}
-    </ul>
-  );
+  return <Loading what="Usage accounts" className="h-24 w-full" />;
 }
 
 function AccountRow({
   account,
-  isOwn,
+  own,
 }: {
   account: UsageAccountsPage['accounts'][number];
-  isOwn: boolean;
+  own: boolean;
 }) {
   return (
     <li>
       <p className="break-all">
-        <Link href={accountHref(account.userId)} className="underline">
+        <TextLink
+          render={<Link href={accountHref(account.userId)} prefetch={false} />}
+        >
           {account.userId}
-        </Link>
-        {isOwn && ' (you)'}
-        {account.frozen && <strong className="ml-2">Frozen</strong>}
+        </TextLink>
+        {own && ' (you)'}
+        {account.frozen && <strong className="ms-2">Frozen</strong>}
       </p>
       <p className="text-sm text-muted-foreground">
         Created <LocalTime iso={account.createdAt} />

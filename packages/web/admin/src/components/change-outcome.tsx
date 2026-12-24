@@ -1,14 +1,7 @@
 'use client';
 
-import type { UseMutationResult } from '@tanstack/react-query';
 import { Button } from '@offscreen/design-system';
-
-/** The one change in flight: `variables` is the frozen command a retry sends unchanged. */
-export type ChangeSave<Command> = UseMutationResult<
-  { status: 'applied' | 'sameCommand'; version: string },
-  Error,
-  Command
->;
+import type { ChangeSave } from '../hooks/use-change-save';
 
 /* An outcome mounts only when it arrives, after the pending state; focus moves to it there. */
 function focusOnArrival(node: HTMLElement | null) {

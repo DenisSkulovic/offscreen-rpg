@@ -47,6 +47,23 @@ function get<T>(
   });
 }
 
+/** Puts one command at its own address, under its ID. */
+function put<T>(
+  path: string,
+  { commandId, body }: { commandId: string; body: unknown },
+  schema: JsonParser<T>,
+  ownerTag: string,
+): Promise<T> {
+  return requestJson({
+    path: `${path}/${encodeURIComponent(commandId)}`,
+    method: 'PUT',
+    body,
+    ownerTag,
+    schema,
+    problemSchema: adminProblemSchema,
+  });
+}
+
 const accountPath = (userId: string) =>
   `/api/admin/accounts/${encodeURIComponent(userId)}`;
 
@@ -102,43 +119,6 @@ export function platformFreezeOptions(ownerTag: string) {
   });
 }
 
-/** One intended freeze or unfreeze, of an account or (without one) of the platform. */
-export interface FreezeCommand {
-  commandId: string;
-  body: SetFreeze | SetPlatformFreeze;
-}
-
-export function sendFreeze(
-  ownerTag: string,
-  userId: string | null,
-  { commandId, body }: FreezeCommand,
-) {
-  const scope = userId === null ? '/api/admin' : `${accountPath(userId)}/usage`;
-  return requestJson({
-    path: `${scope}/freeze/${encodeURIComponent(commandId)}`,
-    method: 'PUT',
-    body,
-    ownerTag,
-    schema: freezeReceiptSchema,
-    problemSchema: adminProblemSchema,
-  });
-}
-
-/** The page of one mode's spending after the scope the previous page named as `next`. */
-function readSpendingPage(
-  path: string,
-  query: URLSearchParams,
-  ownerTag: string,
-  signal: AbortSignal,
-) {
-  return get(
-    `${path}/usage/spending?${query.toString()}`,
-    spendingPageSchema,
-    ownerTag,
-    signal,
-  );
-}
-
 /** A mode's spending pages: the first came with the figures, the others are read on request. */
 export function spendingPageOptions({
   ownerTag,
@@ -171,9 +151,10 @@ export function spendingPageOptions({
         return first;
       }
       const cursor = JSON.stringify(pageParam);
-      const page = await readSpendingPage(
-        accountPath(targetUserId),
-        new URLSearchParams({ mode, cursor }),
+      const query = new URLSearchParams({ mode, cursor }).toString();
+      const page = await get(
+        `${accountPath(targetUserId)}/usage/spending?${query}`,
+        spendingPageSchema,
         ownerTag,
         signal,
       );
@@ -195,17 +176,34 @@ export interface AllowanceCommand {
   body: SetAllowance;
 }
 
-export function sendAllowance(
+export const sendAllowance = (
   ownerTag: string,
   userId: string,
-  { commandId, body }: AllowanceCommand,
-) {
-  return requestJson({
-    path: `${accountPath(userId)}/usage/allowance/${encodeURIComponent(commandId)}`,
-    method: 'PUT',
-    body,
+  command: AllowanceCommand,
+) =>
+  put(
+    `${accountPath(userId)}/usage/allowance`,
+    command,
+    allowanceReceiptSchema,
     ownerTag,
-    schema: allowanceReceiptSchema,
-    problemSchema: adminProblemSchema,
-  });
+  );
+
+/** One intended freeze or unfreeze, of an account or (without one) of the platform. */
+export interface FreezeCommand {
+  commandId: string;
+  body: SetFreeze | SetPlatformFreeze;
 }
+
+export const sendFreeze = (
+  ownerTag: string,
+  userId: string | null,
+  command: FreezeCommand,
+) =>
+  put(
+    userId === null
+      ? '/api/admin/freeze'
+      : `${accountPath(userId)}/usage/freeze`,
+    command,
+    freezeReceiptSchema,
+    ownerTag,
+  );

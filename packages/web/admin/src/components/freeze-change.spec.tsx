@@ -1,6 +1,6 @@
 import { scopedQueryClient } from '@offscreen/authn-web/testing';
 import { QueryObserver } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -18,11 +18,7 @@ import {
 } from '../../test/fixtures/answers';
 import { renderWithClient } from '../../test/fixtures/render';
 import { ACCOUNT_ID, OWNER_TAG, change } from '../../test/fixtures/usage';
-import {
-  FreezeChange,
-  FreezeSummary,
-  type FreezeChangeProps,
-} from './freeze-control';
+import { FreezeChange, type FreezeChangeProps } from './freeze-change';
 
 const applied = (version: string) => () =>
   Response.json({ status: 'applied', version });
@@ -44,38 +40,13 @@ function show(props: Partial<FreezeChangeProps> = {}) {
       state={null}
       unfreezeEffect="Calls are allowed again."
       readKey={['state']}
-      stateIsCurrent
+      current
       {...props}
     />,
     client,
   );
   return { state, user: userEvent.setup() };
 }
-
-describe('FreezeSummary', () => {
-  it('ADW-35 says that nothing is frozen and that there was no change', () => {
-    render(<FreezeSummary subject="This account" state={null} />);
-    expect(screen.getByText('This account is not frozen.')).toBeInTheDocument();
-    expect(
-      screen.getByText('No freeze was ever recorded.'),
-    ).toBeInTheDocument();
-  });
-
-  it('ADW-35 shows that it is frozen, and who changed it, when and why', () => {
-    const view = render(
-      <FreezeSummary subject="The whole platform" state={change(true, '4')} />,
-    );
-    expect(view.container).toHaveTextContent('The whole platform is frozen.');
-    expect(view.container).toHaveTextContent(
-      'Last change: frozen by operator-1',
-    );
-    expect(view.container).toHaveTextContent('Runaway spending');
-    expect(view.container.querySelector('time')).toHaveAttribute(
-      'datetime',
-      change(true, '4').changedAt,
-    );
-  });
-});
 
 describe('FreezeChange', () => {
   it('ADW-35 ADW-36 requires a reason, sends it with the version just read, names the change and reads again', async () => {
@@ -158,7 +129,7 @@ describe('FreezeChange', () => {
   });
 
   it('ADW-17 ADW-36 offers no change while the state is being read or could not be', () => {
-    show({ stateIsCurrent: false });
+    show({ current: false });
     expect(freezeButton('Freeze')).toBeDisabled();
   });
 });

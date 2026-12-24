@@ -23,44 +23,6 @@ export type ChangeTarget = Pick<
   'mode' | 'accountId' | 'expectedVersion'
 >;
 
-/** The preview of what remains (ADW-16), and whether a limit below what is counted is confirmed. */
-function readHeadroom(
-  limit: string | undefined,
-  countedMicrousd: string | undefined,
-  confirmedLimit: string | null,
-) {
-  if (limit === undefined || countedMicrousd === undefined) {
-    return { remaining: undefined, confirmed: false, settled: true };
-  }
-  const remaining = BigInt(limit) - BigInt(countedMicrousd);
-  const confirmed = confirmedLimit === limit;
-  return { remaining, confirmed, settled: remaining >= 0n || confirmed };
-}
-
-/** What the typed amount and reason mean, and what a new change would send once complete. */
-function readDraft(
-  amount: string,
-  reason: string,
-  countedMicrousd: string | undefined,
-  confirmedLimit: string | null,
-) {
-  const limit = setAllowanceSchema.shape.limitMicrousd.safeParse(
-    usdToMicrousd(amount),
-  ).data;
-  const reasonIsValid =
-    setAllowanceSchema.shape.reason.safeParse(reason).success;
-  const headroom = readHeadroom(limit, countedMicrousd, confirmedLimit);
-  const complete = limit !== undefined && reasonIsValid && headroom.settled;
-  return {
-    ...headroom,
-    limit,
-    amountIsInvalid: amount !== '' && limit === undefined,
-    // An empty reason is not yet an error; it only keeps the change from being sent.
-    reasonIsInvalid: reason !== '' && !reasonIsValid,
-    ready: complete ? { limitMicrousd: limit, reason } : undefined,
-  };
-}
-
 export interface AllowanceDraftProps {
   target: ChangeTarget;
   /** What the chosen limit already counts; undefined while the limit is not set. */
@@ -206,4 +168,42 @@ function HeadroomPreview({
       )}
     </>
   );
+}
+
+/** The preview of what remains (ADW-16), and whether a limit below what is counted is confirmed. */
+function readHeadroom(
+  limit: string | undefined,
+  countedMicrousd: string | undefined,
+  confirmedLimit: string | null,
+) {
+  if (limit === undefined || countedMicrousd === undefined) {
+    return { remaining: undefined, confirmed: false, settled: true };
+  }
+  const remaining = BigInt(limit) - BigInt(countedMicrousd);
+  const confirmed = confirmedLimit === limit;
+  return { remaining, confirmed, settled: remaining >= 0n || confirmed };
+}
+
+/** What the typed amount and reason mean, and what a new change would send once complete. */
+function readDraft(
+  amount: string,
+  reason: string,
+  countedMicrousd: string | undefined,
+  confirmedLimit: string | null,
+) {
+  const limit = setAllowanceSchema.shape.limitMicrousd.safeParse(
+    usdToMicrousd(amount),
+  ).data;
+  const reasonIsValid =
+    setAllowanceSchema.shape.reason.safeParse(reason).success;
+  const headroom = readHeadroom(limit, countedMicrousd, confirmedLimit);
+  const complete = limit !== undefined && reasonIsValid && headroom.settled;
+  return {
+    ...headroom,
+    limit,
+    amountIsInvalid: amount !== '' && limit === undefined,
+    // An empty reason is not yet an error; it only keeps the change from being sent.
+    reasonIsInvalid: reason !== '' && !reasonIsValid,
+    ready: complete ? { limitMicrousd: limit, reason } : undefined,
+  };
 }

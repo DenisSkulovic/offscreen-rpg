@@ -22,29 +22,18 @@ import {
 } from '../queries';
 import { notSavedReason } from '../refusals';
 import { AllowanceDraft, type ChangeTarget } from './allowance-draft';
+import { useChangeSave } from '../hooks/use-change-save';
 import { accountLifetimeLimit, MODE_MEANING, MODE_NAME } from '../modes';
 import { ChangeOutcome } from './change-outcome';
-import { useChangeSave } from './use-change-save';
+import { ControlSection } from './control-section';
 
-export interface AllowanceFormProps {
+interface AllowanceFormProps {
   ownerTag: string;
   targetUserId: string;
   /** The latest figures: of this form's one account, or that there is none yet. */
   usage: AccountUsage;
   /** False while a read is running or has failed: no new change may start then. */
-  figuresAreCurrent: boolean;
-}
-
-/** What a change of this mode would replace: the account, or none, and its limit's version. */
-function changeTarget(usage: AccountUsage, mode: Mode) {
-  const account = usage.status === 'account' ? usage : null;
-  const current = account && accountLifetimeLimit(account.modes[mode]);
-  const target: ChangeTarget = {
-    mode,
-    accountId: account?.accountId ?? null,
-    expectedVersion: current?.version ?? null,
-  };
-  return { target, countedMicrousd: current?.countedMicrousd };
+  current: boolean;
 }
 
 /**
@@ -57,7 +46,7 @@ export function AllowanceForm({
   ownerTag,
   targetUserId,
   usage,
-  figuresAreCurrent,
+  current,
 }: AllowanceFormProps) {
   const { save, refusal, locked } = useChangeSave(
     (command: AllowanceCommand) =>
@@ -69,10 +58,7 @@ export function AllowanceForm({
   const { target, countedMicrousd } = changeTarget(usage, mode);
 
   return (
-    <section aria-labelledby="allowance-heading" className="space-y-3">
-      <h3 id="allowance-heading" className="font-semibold">
-        Set the account&apos;s lifetime limit
-      </h3>
+    <ControlSection title="Set the account's lifetime limit" level={3}>
       <ModeChoice mode={mode} locked={locked} onChange={setMode} />
       {/* Another account, mode or version of its limit starts an empty draft. */}
       <AllowanceDraft
@@ -81,7 +67,7 @@ export function AllowanceForm({
         countedMicrousd={countedMicrousd}
         locked={locked}
         pending={save.isPending}
-        canStart={figuresAreCurrent && !locked}
+        canStart={current && !locked}
         onSubmit={(command) => {
           save.mutate(command);
         }}
@@ -91,7 +77,7 @@ export function AllowanceForm({
         refusal={refusal}
         target={(command) => `the ${command.body.mode} mode`}
       />
-    </section>
+    </ControlSection>
   );
 }
 
@@ -123,4 +109,16 @@ function ModeChoice({
       <FieldDescription>{`Sets the ${mode} mode's account lifetime limit (${MODE_MEANING[mode]}).`}</FieldDescription>
     </Field>
   );
+}
+
+/** What a change of this mode would replace: the account, or none, and its limit's version. */
+function changeTarget(usage: AccountUsage, mode: Mode) {
+  const account = usage.status === 'account' ? usage : null;
+  const limit = account && accountLifetimeLimit(account.modes[mode]);
+  const target: ChangeTarget = {
+    mode,
+    accountId: account?.accountId ?? null,
+    expectedVersion: limit?.version ?? null,
+  };
+  return { target, countedMicrousd: limit?.countedMicrousd };
 }

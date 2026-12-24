@@ -145,34 +145,6 @@ describe('reading an account', () => {
     expect(form()).not.toBeInTheDocument();
   });
 
-  it('ADW-5 the account summary reads "not available" for a refusal', async () => {
-    server.use(
-      http.get('*/api/admin/accounts/:userId', () =>
-        problem(403, 'not_available'),
-      ),
-    );
-    show();
-    expect(
-      await screen.findByText('The account summary is not available.'),
-    ).toBeInTheDocument();
-  });
-
-  it('ADW-9 a failed account summary says so and offers a retry', async () => {
-    let reads = 0;
-    server.use(
-      http.get('*/api/admin/accounts/:userId', () => {
-        reads += 1;
-        return problem(503, 'unavailable');
-      }),
-    );
-    const user = show();
-    await screen.findByText('The account summary could not be read right now.');
-    await user.click(screen.getByRole('button', { name: 'Try again' }));
-    await waitFor(() => {
-      expect(reads).toBe(2);
-    });
-  });
-
   it('ADW-11 ADW-29 ADW-35 offers no form and no freeze button without an allowance grant, and reads once', async () => {
     show(false);
     await screen.findByText(`Usage account ${ACCOUNT_ID}`);

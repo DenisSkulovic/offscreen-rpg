@@ -6,15 +6,15 @@ import { AccountFreeze } from './account-freeze';
 
 const show = (
   read: ReturnType<typeof usage> | ReturnType<typeof missingAccount>,
-  canChange = true,
+  changeable = true,
 ) =>
   renderWithClient(
     <AccountFreeze
       ownerTag={OWNER_TAG}
       targetUserId="u1"
       usage={read}
-      canChange={canChange}
-      figuresAreCurrent
+      changeable={changeable}
+      current
     />,
   );
 

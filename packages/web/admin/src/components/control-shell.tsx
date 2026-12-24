@@ -1,17 +1,16 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { PageHeader } from '@offscreen/design-system';
-import { Loading } from './read-states';
 
-export interface ControlShellProps {
+interface ControlShellProps {
   environment: string;
   children: ReactNode;
 }
 
+/** The header of every Control page, around the page (ADW-27). */
 export function ControlShell({ environment, children }: ControlShellProps) {
   return (
     <>
-      <header className="mx-auto flex w-full max-w-4xl flex-wrap items-baseline gap-3 border-b p-4">
+      <header className="mx-auto flex w-full max-w-5xl flex-wrap items-baseline gap-3 border-b p-4 sm:px-6">
         <Link href="/control" className="font-semibold">
           Offscreen Control
         </Link>
@@ -21,25 +20,5 @@ export function ControlShell({ environment, children }: ControlShellProps) {
       </header>
       {children}
     </>
-  );
-}
-
-/** Shown instead of any Control content when admission could not be checked. */
-export function ControlUnavailable() {
-  return (
-    <main className="mx-auto w-full max-w-xl space-y-4 p-4">
-      <h1 className="text-xl font-semibold">Offscreen Control</h1>
-      <p role="alert">Control is unavailable right now. Reload to try again.</p>
-    </main>
-  );
-}
-
-/** Shown while a Control page asks the API whether it may open. */
-export function ControlLoading() {
-  return (
-    <main className="mx-auto w-full max-w-4xl space-y-4 p-4">
-      <PageHeader title="Offscreen Control" />
-      <Loading what="Control" className="h-24 w-full" />
-    </main>
   );
 }

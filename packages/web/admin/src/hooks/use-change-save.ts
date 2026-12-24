@@ -1,10 +1,19 @@
+'use client';
+
 import {
   useMutation,
+  type UseMutationResult,
   useQueryClient,
   type QueryKey,
 } from '@tanstack/react-query';
-import { useLeaveWarning } from '../use-leave-warning';
-import type { ChangeSave } from './change-outcome';
+import { useLeaveWarning } from './use-leave-warning';
+
+/** The one change in flight: `variables` is the frozen command a retry sends unchanged. */
+export type ChangeSave<Command> = UseMutationResult<
+  { status: 'applied' | 'sameCommand'; version: string },
+  Error,
+  Command
+>;
 
 /**
  * Sends one command and reads the state again once nothing is in doubt. `variables` is the one

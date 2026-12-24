@@ -25,12 +25,7 @@ import { accountUsageOptions } from '../queries';
 import { AllowanceForm } from './allowance-form';
 
 const form = (read: AccountUsage) => (
-  <AllowanceForm
-    ownerTag={OWNER_TAG}
-    targetUserId="u1"
-    usage={read}
-    figuresAreCurrent
-  />
+  <AllowanceForm ownerTag={OWNER_TAG} targetUserId="u1" usage={read} current />
 );
 
 /** Renders the form beside a reader of the figures, to see when they are asked for again. */

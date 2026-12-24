@@ -1,26 +1,29 @@
 import type { AccountUsage } from '@offscreen/admin/schemas';
 import { accountUsageOptions } from '../queries';
-import { FreezeChange, FreezeSummary } from './freeze-control';
+import { ControlSection } from './control-section';
+import { FreezeChange } from './freeze-change';
+import { FreezeSummary } from './freeze-summary';
+
+interface AccountFreezeProps {
+  ownerTag: string;
+  targetUserId: string;
+  usage: AccountUsage;
+  /** The operator holds the grant to freeze and unfreeze this account. */
+  changeable: boolean;
+  /** False while a read is running or has failed: no new change may start then. */
+  current: boolean;
+}
 
 /** The freezes that bear on one account, and the change of its own (ADW-35). */
 export function AccountFreeze({
   ownerTag,
   targetUserId,
   usage,
-  canChange,
-  figuresAreCurrent,
-}: {
-  ownerTag: string;
-  targetUserId: string;
-  usage: AccountUsage;
-  canChange: boolean;
-  figuresAreCurrent: boolean;
-}) {
+  changeable,
+  current,
+}: AccountFreezeProps) {
   return (
-    <section aria-labelledby="freeze-heading" className="space-y-3">
-      <h3 id="freeze-heading" className="font-semibold">
-        Freeze
-      </h3>
+    <ControlSection title="Freeze" level={3}>
       <FreezeSummary
         subject="The whole platform"
         state={usage.platformFreeze}
@@ -28,7 +31,7 @@ export function AccountFreeze({
       {usage.status === 'account' && (
         <>
           <FreezeSummary subject="This account" state={usage.accountFreeze} />
-          {canChange && (
+          {changeable && (
             <FreezeChange
               ownerTag={ownerTag}
               userId={targetUserId}
@@ -40,11 +43,11 @@ export function AccountFreeze({
                   : 'New provider calls are allowed again, within the allowance.'
               }
               readKey={accountUsageOptions(ownerTag, targetUserId).queryKey}
-              stateIsCurrent={figuresAreCurrent}
+              current={current}
             />
           )}
         </>
       )}
-    </section>
+    </ControlSection>
   );
 }

@@ -19,35 +19,8 @@ import {
 } from '@offscreen/design-system';
 import { sendFreeze, type FreezeCommand } from '../queries';
 import { freezeNotSavedReason } from '../refusals';
+import { useChangeSave } from '../hooks/use-change-save';
 import { ChangeOutcome } from './change-outcome';
-import { LocalTime } from './local-time';
-import { useChangeSave } from './use-change-save';
-
-/** Whether spending is frozen, and the last change that said so. */
-export function FreezeSummary({
-  subject,
-  state,
-}: {
-  subject: 'This account' | 'The whole platform';
-  state: FreezeState | null;
-}) {
-  return (
-    <div>
-      <p>{`${subject} is ${state?.frozen ? 'frozen' : 'not frozen'}.`}</p>
-      <p className="text-sm wrap-break-word text-muted-foreground">
-        {state ? (
-          <>
-            Last change: {state.frozen ? 'frozen' : 'unfrozen'} by{' '}
-            {state.operatorId} on <LocalTime iso={state.changedAt} />:{' '}
-            {state.reason}
-          </>
-        ) : (
-          'No freeze was ever recorded.'
-        )}
-      </p>
-    </div>
-  );
-}
 
 export interface FreezeChangeProps {
   ownerTag: string;
@@ -62,7 +35,7 @@ export interface FreezeChangeProps {
   /** The read that shows that state, read again once nothing is in doubt. */
   readKey: QueryKey;
   /** False while a read is running or has failed: no new change may start then. */
-  stateIsCurrent: boolean;
+  current: boolean;
 }
 
 /** The one button, its dialog and what became of the change. */
@@ -73,7 +46,7 @@ export function FreezeChange({
   state,
   unfreezeEffect,
   readKey,
-  stateIsCurrent,
+  current,
 }: FreezeChangeProps) {
   const { save, refusal, locked } = useChangeSave(
     (command: FreezeCommand) => sendFreeze(ownerTag, userId, command),
@@ -105,7 +78,7 @@ export function FreezeChange({
             ? unfreezeEffect
             : 'No new provider call is authorized until it is unfrozen; one already authorized may still be sent.'
         }
-        disabled={locked || !stateIsCurrent}
+        disabled={locked || !current}
         open={open}
         onOpenChange={setOpen}
         onConfirm={confirm}
@@ -139,9 +112,7 @@ function FreezeDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogTrigger
-        render={<Button type="button" variant="outline" disabled={disabled} />}
-      >
+      <DialogTrigger render={<Button variant="outline" disabled={disabled} />}>
         {action} spending
       </DialogTrigger>
       <DialogContent>
