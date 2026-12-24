@@ -3,12 +3,12 @@
 import type { JSONValue } from 'ai';
 import type { z } from 'zod';
 import {
-  byteLength,
   issuesDetail,
   prevalidateRaw,
   recoverable,
   UNSAFE_KEYS,
 } from './input-check.rules.js';
+import { jsonBytes } from '../canonical-json.mapper.js';
 import type { InvocationSettlementService } from './invocation-settlement.service.js';
 import type {
   InvocationContext,
@@ -113,7 +113,11 @@ export class LocalTool<
     value: unknown,
   ): { ok: true; output: JSONValue } | { ok: false } {
     const output = this.descriptor.outputSchema.safeParse(value);
-    return output.success && byteLength(output.data) <= this.maxOutputBytes
+    if (!output.success) {
+      return { ok: false };
+    }
+    const bytes = jsonBytes(output.data);
+    return bytes !== undefined && bytes <= this.maxOutputBytes
       ? { ok: true, output: output.data }
       : { ok: false };
   }

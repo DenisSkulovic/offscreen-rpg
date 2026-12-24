@@ -1,5 +1,5 @@
 // Checks before an operation (AGT-48, AGT-49): cancellation, size, unsafe keys.
-import { jsonText } from '../canonical-json.mapper.js';
+import { jsonBytes } from '../canonical-json.mapper.js';
 import type { ToolOutcome } from '../ports/ports.types.js';
 import type { InvocationResult } from './invocation.types.js';
 
@@ -8,11 +8,6 @@ export const UNSAFE_KEYS: ReadonlySet<string> = new Set([
   'prototype',
   'constructor',
 ]);
-const encoder = new TextEncoder();
-
-/** Serialized UTF-8 bytes; throws when the value is not serializable. */
-export const byteLength = (value: unknown): number =>
-  encoder.encode(jsonText(value) ?? '').length;
 
 function hasUnsafeKey(value: unknown): boolean {
   if (Array.isArray(value)) {
@@ -69,7 +64,11 @@ export function prevalidateRaw(
   }
   try {
     // The size first: it refuses an input that contains itself, whose keys have no end.
-    if (byteLength(raw) > maxInputBytes) {
+    const bytes = jsonBytes(raw);
+    if (bytes === undefined) {
+      return recoverable('invalid-input', 'not-json');
+    }
+    if (bytes > maxInputBytes) {
       return recoverable('input-too-large');
     }
     return hasUnsafeKey(raw)

@@ -3,7 +3,7 @@
 // admitted whole or refused whole and run serially, the submission last.
 import type { ModelMessage } from 'ai';
 import type { Rejection } from '../context/context.types.js';
-import { serializedBytes } from '../context/model-context.rules.js';
+import { jsonBytes } from '../canonical-json.mapper.js';
 import { acceptResponse } from '../context/response.rules.js';
 import { toolResultMessage } from '../context/tool-result.mapper.js';
 import type {
@@ -57,7 +57,7 @@ type Batch = Readonly<{
 }>;
 
 type Refusal = Readonly<{
-  /** The ordinal of the first call. */
+  /** The ordinal of the first call refused. */
   first: number;
   code: OverLimit | 'submission-not-run' | 'several-submissions';
   detail: string;
@@ -189,11 +189,11 @@ export class TurnService {
       return this.finish(turn, rejected(added));
     }
     turn.messages = [...turn.messages, ...added];
-    const bytes = serializedBytes({
+    const bytes = jsonBytes({
       instructions: turn.admission.instructions,
       messages: turn.messages,
     });
-    return bytes > turn.admission.caps.stepBytes
+    return bytes === undefined || bytes > turn.admission.caps.stepBytes
       ? this.finish(turn, 'context-limit')
       : undefined;
   }
@@ -301,9 +301,9 @@ export class TurnService {
     if (submissions.length === 1) {
       order.push(...submissions);
     } else {
-      for (const [i] of submissions) {
+      for (const submission of submissions) {
         const detail = severalSubmissions(submissions.length);
-        this.refuseSubmission(batch, i, 'several-submissions', detail);
+        this.refuseSubmission(batch, submission, 'several-submissions', detail);
       }
     }
     for (const [done, [i, call]] of order.entries()) {
@@ -311,7 +311,7 @@ export class TurnService {
         call.toolName === turn.submission ? this.listFailedCalls(batch) : [];
       if (failed.length > 0) {
         const detail = heldBack(failed);
-        this.refuseSubmission(batch, i, 'submission-not-run', detail);
+        this.refuseSubmission(batch, [i, call], 'submission-not-run', detail);
         continue;
       }
       const ended = await this.runCall(batch, i, call);
@@ -384,41 +384,39 @@ export class TurnService {
 
   /** AGT-29, AGT-80: a submission that does not run is listed, told and answered in words. */
   private refuseSubmission(
-    { turn, calls, first, results }: Batch,
-    i: number,
+    { turn, first, results }: Batch,
+    [i, call]: readonly [number, ProposedCall],
     code: 'submission-not-run' | 'several-submissions',
     detail: string,
   ): void {
     turn.effects.skip(first + i, 1);
-    const refused = calls.slice(i, i + 1);
-    for (const result of this.refuseEach(refused, {
-      first: first + i,
-      code,
-      detail,
-    })) {
-      results[i] = result;
-    }
+    results[i] = this.refuseCall(call, { first: first + i, code, detail });
   }
 
-  /**
-   * AGT-29, AGT-80, AGT-82: the results of calls that do not run, each told to the consumer
-   * first. Its report never changes the turn.
-   */
+  /** AGT-29, AGT-80, AGT-82: the results of calls that do not run, in their order. */
   private refuseEach(
     calls: readonly ProposedCall[],
     { first, code, detail }: Refusal,
   ): Refused[] {
-    return calls.map((call, i) => {
-      try {
-        this.ports.callRefused?.({
-          ordinal: first + i,
-          toolName: call.toolName,
-          code,
-        });
-      } catch {
-        // A consumer's failure is its own.
-      }
-      return { kind: 'recoverable', code, detail };
-    });
+    return calls.map((call, i) =>
+      this.refuseCall(call, { first: first + i, code, detail }),
+    );
+  }
+
+  /** The result of one call that does not run, told to the consumer first. Its report never changes the turn. */
+  private refuseCall(
+    call: ProposedCall,
+    { first, code, detail }: Refusal,
+  ): Refused {
+    try {
+      this.ports.callRefused?.({
+        ordinal: first,
+        toolName: call.toolName,
+        code,
+      });
+    } catch {
+      // A consumer's failure is its own.
+    }
+    return { kind: 'recoverable', code, detail };
   }
 }

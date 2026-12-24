@@ -1,11 +1,8 @@
 // Specification of the refusals before an operation (AGT-48).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import {
-  byteLength,
-  issuesDetail,
-  prevalidateRaw,
-} from './input-check.rules.js';
+import { issuesDetail, prevalidateRaw } from './input-check.rules.js';
+import { jsonBytes } from '../canonical-json.mapper.js';
 
 const live = new AbortController().signal;
 const outcome = (raw: unknown, max = 1024, signal = live) =>
@@ -46,7 +43,7 @@ test('AGT-48 a prototype, constructor or symbol key is unsafe at any depth', () 
 
 test('AGT-48 an input may be exactly the limit in UTF-8 bytes and not one more', () => {
   const input = { text: '€€' }; // {"text":"…"} is 11 bytes around 6
-  assert.equal(byteLength(input), 17);
+  assert.equal(jsonBytes(input), 17);
   assert.equal(outcome(input, 17), undefined);
   assert.deepEqual(prevalidateRaw(input, 16, live), {
     outcome: { kind: 'recoverable', code: 'input-too-large' },

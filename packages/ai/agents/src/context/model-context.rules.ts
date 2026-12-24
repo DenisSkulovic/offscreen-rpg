@@ -1,6 +1,7 @@
 // The task's model context (AGT-21 to AGT-25, AGT-74). Workflow-safe: types only from `ai`.
 // Over-cap or malformed context is refused, never truncated or sanitized.
 import type { ModelMessage } from 'ai';
+import { jsonBytes } from '../canonical-json.mapper.js';
 import type {
   ContextCaps,
   ContextRefusalCode,
@@ -23,8 +24,6 @@ const encoder = new TextEncoder();
 const LONE_SURROGATE = /\p{Cs}/u;
 
 export const utf8Bytes = (text: string): number => encoder.encode(text).length;
-export const serializedBytes = (value: unknown): number =>
-  utf8Bytes(JSON.stringify(value));
 export const wellFormed = (text: unknown): text is string =>
   typeof text === 'string' && !LONE_SURROGATE.test(text);
 
@@ -91,7 +90,8 @@ export function assembleModelContext(
   }
   const { instructions, userInput } = input;
   const messages: ModelMessage[] = [{ role: 'user', content: userInput }];
-  return serializedBytes({ instructions, messages }) > caps.stepBytes
+  const bytes = jsonBytes({ instructions, messages });
+  return bytes === undefined || bytes > caps.stepBytes
     ? { ok: false, code: 'text-too-large' }
     : { ok: true, value: { instructions, messages } };
 }

@@ -1,21 +1,11 @@
 // The turn's pure decisions on one step's observation: what an unsuccessful step means, whether a
 // batch of proposed calls is admitted (AGT-9 to AGT-13) and what an answer means (AGT-26 to AGT-30).
-import { jsonText } from '../canonical-json.mapper.js';
+import { jsonBytes } from '../canonical-json.mapper.js';
 import { utf8Bytes } from '../context/model-context.rules.js';
 import type { Terminal } from '../definition/definition.types.js';
 import type { TurnCode } from './outcome.types.js';
 import type { Rejection } from '../context/context.types.js';
 import type { ProposedCall, StepObservation } from '../ports/ports.types.js';
-
-/** Serialized bytes of a JSON value, or undefined when it is not JSON. */
-export function jsonBytes(value: unknown): number | undefined {
-  try {
-    const text = jsonText(value);
-    return text === undefined ? undefined : utf8Bytes(text);
-  } catch {
-    return undefined;
-  }
-}
 
 type CallBounds = Readonly<{
   maxCallsPerStep: number;
@@ -101,15 +91,17 @@ export function answerMeaning(
     : 'invalid';
 }
 
-/** The turn code of an unsuccessful step (AGT-6, AGT-7) or of rejected messages (AGT-22, AGT-24). */
 const LIMIT_REFUSALS = [
   'generation-limit',
   'capacity-limit',
   'context-limit',
 ] as const satisfies readonly TurnCode[];
+
+/** The turn code of rejected messages (AGT-22, AGT-24). */
 export const rejected = (reason: Rejection): TurnCode =>
   reason === 'limit' ? 'context-limit' : 'context-incompatible';
 
+/** The turn code of an unsuccessful step (AGT-6, AGT-7). */
 export function unsuccessful(
   observed: Exclude<StepObservation, { kind: 'answer' | 'proposals' }>,
 ): TurnCode {

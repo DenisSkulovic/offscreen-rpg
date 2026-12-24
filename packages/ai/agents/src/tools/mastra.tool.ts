@@ -2,8 +2,7 @@
 // Mastra's own input schema runs (native defaults apply), the raw and effective inputs are kept as
 // custody, and the shared settlement owns cancellation, the effect-fact sink and classification.
 import type { AnyWorkspace } from '@mastra/core/workspace';
-import { jsonCopyOf } from '../canonical-json.mapper.js';
-import { byteLength } from './input-check.rules.js';
+import { copyAsJson, jsonBytes } from '../canonical-json.mapper.js';
 import type { InvocationSettlementService } from './invocation-settlement.service.js';
 import type {
   InvocationContext,
@@ -101,9 +100,11 @@ export class MastraBoundTool implements LocalToolBinding {
 
   private project(value: unknown) {
     try {
-      const output = jsonCopyOf(value);
+      const output = copyAsJson(value);
+      const bytes = jsonBytes(value);
       return output !== undefined &&
-        byteLength(value) <= this.spec.maxOutputBytes
+        bytes !== undefined &&
+        bytes <= this.spec.maxOutputBytes
         ? { ok: true as const, output }
         : { ok: false as const };
     } catch {

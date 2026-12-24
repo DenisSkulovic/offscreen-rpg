@@ -1,12 +1,12 @@
 // Specification of the context caps and the initial context (AGT-21, AGT-25, AGT-74).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { jsonBytes } from '../canonical-json.mapper.js';
 import type { ModelContextInput } from './context.types.js';
 import {
   CONTEXT_CAPS,
   assembleModelContext,
   resolveCaps,
-  serializedBytes,
   utf8Bytes,
   wellFormed,
 } from './model-context.rules.js';
@@ -65,10 +65,11 @@ test('AGT-25 AGT-74 caps apply at their exact byte boundary, count UTF-8 and can
 });
 
 test('AGT-74 the whole first step may be exactly the step cap and not a byte more', () => {
-  const size = serializedBytes({
-    instructions: 'Follow the rules.',
-    messages: [{ role: 'user', content: 'Where is it?' }],
-  });
+  const size =
+    jsonBytes({
+      instructions: 'Follow the rules.',
+      messages: [{ role: 'user', content: 'Where is it?' }],
+    }) ?? 0;
   assert.equal(initial({ caps: { stepBytes: size } }).ok, true);
   assert.equal(
     code(initial({ caps: { stepBytes: size - 1 } })),

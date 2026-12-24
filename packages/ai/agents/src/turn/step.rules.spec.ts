@@ -7,7 +7,6 @@ import { call, read } from '../../test/fixtures/turn.js';
 import {
   answerMeaning,
   batchRefusal,
-  jsonBytes,
   rejected,
   unsuccessful,
   type BatchContext,
@@ -93,12 +92,6 @@ test('AGT-9 AGT-11 AGT-82 a batch that is inadmissible is not offered as merely 
     refusal([read('a'), read('b'), call('c', 'other')]),
     'invalid-proposal',
   );
-});
-
-test('AGT-17 a value with no JSON form has no size', () => {
-  assert.equal(jsonBytes('é'), 4);
-  assert.equal(jsonBytes(undefined), undefined);
-  assert.equal(jsonBytes(1n), undefined);
 });
 
 test('AGT-26 AGT-27 AGT-28 AGT-30 what an answer means under each terminal and phase', () => {

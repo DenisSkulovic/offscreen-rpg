@@ -14,8 +14,20 @@ export function jsonText(value: unknown): string | undefined {
   return JSON.stringify(value);
 }
 
+/** Serialized UTF-8 bytes of a JSON value, or undefined when it has no JSON form. */
+export function jsonBytes(value: unknown): number | undefined {
+  try {
+    const text = jsonText(value);
+    return text === undefined
+      ? undefined
+      : new TextEncoder().encode(text).length;
+  } catch {
+    return undefined;
+  }
+}
+
 /** A JSON copy of `value`, or undefined when it has no JSON form (throws as JSON.stringify does). */
-export function jsonCopyOf(value: unknown): JSONValue | undefined {
+export function copyAsJson(value: unknown): JSONValue | undefined {
   const text = jsonText(value);
   if (text === undefined) {
     return undefined;

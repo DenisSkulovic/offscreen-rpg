@@ -5,7 +5,7 @@ import type { ToolDescriptor } from '../definition/definition.types.js';
 import type { TurnLimits } from './admission.types.js';
 import type { TurnCode, TurnOutcome } from './outcome.types.js';
 import type { ToolOutcome } from '../ports/ports.types.js';
-import { jsonBytes } from './step.rules.js';
+import { jsonBytes } from '../canonical-json.mapper.js';
 
 const STOPPING = {
   denied: 'effect-denied',
