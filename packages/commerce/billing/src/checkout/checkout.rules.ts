@@ -29,6 +29,10 @@ export function checkoutStep(
     : 'abandon';
 }
 
+/** Where the payment pages send a participant back to, so that the page asks for the membership's state. */
+export const toReturnedUrl = (returnUrl: string) =>
+  `${returnUrl}?checkout=returned`;
+
 export function checkoutRequest(input: {
   createdAt: Date;
   customerId: string;
@@ -42,7 +46,7 @@ export function checkoutRequest(input: {
     customer: input.customerId,
     line_items: [{ price: input.priceId, quantity: 1 }],
     client_reference_id: input.userId,
-    success_url: `${input.returnUrl}?checkout=returned`,
+    success_url: toReturnedUrl(input.returnUrl),
     cancel_url: `${input.returnUrl}?checkout=cancelled`,
     metadata: owner,
     subscription_data: { metadata: owner },

@@ -139,7 +139,7 @@ export class AttemptService {
     return ended.outcome;
   }
 
-  /** Records that an attempt failed and ends its spending (SP-46, SP-172). */
+  /** Records that an attempt failed and ends its spending (SP-46, SP-172), then tells its readers (SP-180). */
   async fail(
     attempt: FailingAttempt,
     reason: FailureReason,
@@ -149,14 +149,17 @@ export class AttemptService {
       (funding) => this.failInTransaction(funding, attempt, reason),
       (status) => `the failure was not recorded: ${status}`,
     );
-    if (failed !== 'other') {
-      await this.reportEnd(attempt.attemptId, {
-        outcome: 'failed',
-        reason: failed.reason,
-        tally,
-      });
+    if (failed === 'other') {
+      return failed;
     }
-    return failed;
+    const { storyId, reason: recorded } = failed;
+    await this.host.announceSilently(storyId);
+    await this.reportEnd(attempt.attemptId, {
+      outcome: 'failed',
+      reason: recorded,
+      tally,
+    });
+    return { reason: recorded };
   }
 
   /**
@@ -395,7 +398,7 @@ export class AttemptService {
     funding: FundedTransaction,
     { attemptId, operationId, executionRef }: FailingAttempt,
     reason: FailureReason,
-  ): Promise<FailedAttempt> {
+  ): Promise<{ storyId: string; reason: FailureReason } | 'other'> {
     const { tx } = funding;
     const storyId = await this.records.findStoryId(tx, attemptId);
     if (storyId === undefined) {
@@ -424,7 +427,7 @@ export class AttemptService {
     if (closed !== 'closed') {
       throw new Error(`failed close refused: ${closed}`);
     }
-    return { reason: recorded };
+    return { storyId, reason: recorded };
   }
 
   /** SP-131: ends every attempt it may and answers which failed, to report once that has committed. */

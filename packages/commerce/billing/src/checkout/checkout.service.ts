@@ -16,6 +16,7 @@ import {
   createdSession,
   readSession,
   resolvedSession,
+  toReturnedUrl,
 } from './checkout.rules.js';
 import {
   ALREADY_SUBSCRIBED,
@@ -79,7 +80,7 @@ export class CheckoutService {
     try {
       const session = await this.stripe.createPortalSession(
         customer,
-        input.returnUrl,
+        toReturnedUrl(input.returnUrl),
       );
       return { status: 'redirect', url: session.url };
     } catch (error) {

@@ -1,4 +1,8 @@
-import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
+import {
+  infiniteQueryOptions,
+  queryOptions,
+  type QueryState,
+} from '@tanstack/react-query';
 import { collectionPageSchema } from '@offscreen/document-collections/schemas';
 import {
   catalogueProfilesSchema,
@@ -155,6 +159,25 @@ export function postStart(
 const START_POLL_MS = 500;
 const START_POLL_MAX_MS = 15_000;
 
+/** How many times each start had been read when it was last not being started. */
+const readsBeforeStart = new WeakMap<object, number>();
+
+/** The delay before the next read of a start; it grows from the start, or from its latest retry. */
+function startPollDelay(query: {
+  state: QueryState<StartState>;
+}): number | false {
+  const { data, status, dataUpdateCount } = query.state;
+  if (data?.state !== 'being_started') {
+    readsBeforeStart.set(query, dataUpdateCount);
+    return false;
+  }
+  if (status === 'error') {
+    return false;
+  }
+  const reads = dataUpdateCount - (readsBeforeStart.get(query) ?? 0);
+  return Math.min(START_POLL_MAX_MS, START_POLL_MS * 2 ** reads);
+}
+
 export const startStateKey = (ownerTag: string, clientKey: string) =>
   ['stories', ownerTag, 'start', clientKey] as const;
 
@@ -180,13 +203,7 @@ export function startStateOptions(ownerTag: string, clientKey: string) {
     staleTime: 0,
     retry: false,
     refetchIntervalInBackground: false,
-    refetchInterval: ({ state }) =>
-      state.data?.state === 'being_started' && state.status !== 'error'
-        ? Math.min(
-            START_POLL_MAX_MS,
-            START_POLL_MS * 2 ** state.dataUpdateCount,
-          )
-        : false,
+    refetchInterval: startPollDelay,
   });
 }
 
