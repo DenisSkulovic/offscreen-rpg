@@ -40,11 +40,17 @@ export function useRefreshOnReturn(
     }
   }, [due, mutate]);
 
+  const view = data ?? initial;
+  const confirming = due && !isSuccess && !isError;
+  // Still in progress after the answer: the participant may have paid all the same.
+  const isPaying = due && !confirming && view?.checkoutInProgress === true;
   return {
-    view: data ?? initial,
-    confirming: due && !isSuccess && !isError,
-    message: isError
-      ? 'We could not confirm your membership yet. Reload the page in a moment.'
-      : null,
+    view,
+    confirming,
+    isPaying,
+    message:
+      isError || isPaying
+        ? 'We could not confirm your membership yet. Reload the page in a moment.'
+        : null,
   };
 }

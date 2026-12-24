@@ -17,8 +17,8 @@ type Invoice = typeof billingInvoice.$inferSelect;
 const REFRESH_QUIET_MS = 10_000;
 
 /**
- * A Customer synced this recently is not read from Stripe again (BIL-23), unless its checkout in
- * progress opened after that: the payment may have come since.
+ * A Customer synced this recently is not read from Stripe again (BIL-23), unless its open checkout
+ * opened after that: the payment may have come since.
  */
 export function isRecentlySynced(
   syncedAt: Date | null,

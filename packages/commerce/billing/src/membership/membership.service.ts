@@ -59,7 +59,9 @@ export class MembershipService {
     }
     const syncedAt = await this.records.findSyncedAt(userId);
     const checkout = await this.records.findInFlight(userId, 'checkout');
-    if (!isRecentlySynced(syncedAt, checkout?.updatedAt ?? null, Date.now())) {
+    // Written last when Stripe answered with the page; a pending one has no page yet.
+    const openedAt = checkout?.state === 'open' ? checkout.updatedAt : null;
+    if (!isRecentlySynced(syncedAt, openedAt, Date.now())) {
       await this.syncFromStripe(customer, checkout);
     }
     return this.readBilling(userId);
