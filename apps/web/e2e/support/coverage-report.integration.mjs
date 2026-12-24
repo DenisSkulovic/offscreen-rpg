@@ -18,8 +18,8 @@ export function unused(): string {
 }
 `;
 
-/** A repository with one built unit, whose file `used.ts` one process has loaded. */
-function repository() {
+/** A repository with one built unit, whose file `used.ts` was loaded by as many processes as asked. */
+function repository({ processes = 3 } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'e2e-coverage-'));
   const unit = join(root, 'packages/domain/sample');
   for (const folder of ['src', 'dist']) {
@@ -51,16 +51,18 @@ function repository() {
     }),
   );
   mkdirSync(join(root, 'coverage/e2e-raw/browser'), { recursive: true });
-  execFileSync(
-    process.execPath,
-    ['-e', `import('${join(unit, 'dist/used.js')}').then((m) => m.used())`],
-    {
-      env: {
-        ...process.env,
-        NODE_V8_COVERAGE: join(root, 'coverage/e2e-raw/server'),
+  for (let count = 0; count < processes; count += 1) {
+    execFileSync(
+      process.execPath,
+      ['-e', `import('${join(unit, 'dist/used.js')}').then((m) => m.used())`],
+      {
+        env: {
+          ...process.env,
+          NODE_V8_COVERAGE: join(root, 'coverage/e2e-raw/server'),
+        },
       },
-    },
-  );
+    );
+  }
   return root;
 }
 
@@ -85,4 +87,28 @@ test('every source file is reported with what ran of it, one nothing loaded as n
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('a missing record is an error, never a lower number', async () => {
+  const { writeCoverageReport } = await import(
+    new URL('coverage-report.ts', import.meta.url).href
+  );
+  const root = repository({ processes: 2 });
+  try {
+    await assert.rejects(
+      writeCoverageReport(root),
+      /2 of the 3 application processes/,
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('a file beside the source folders counts, a configuration file does not', async () => {
+  const { isSource } = await import(
+    new URL('coverage-report.ts', import.meta.url).href
+  );
+  assert.equal(isSource('apps/web/proxy.ts'), true);
+  assert.equal(isSource('apps/web/next.config.ts'), false);
+  assert.equal(isSource('apps/web/e2e/fixtures/go.ts'), false);
 });
