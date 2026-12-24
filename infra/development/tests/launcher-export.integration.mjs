@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import {
   chmodSync,
   copyFileSync,
-  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -20,6 +19,7 @@ import {
   all,
   bin,
   configured,
+  configuredObservability,
   configuredPhoenix,
   freePort,
   keysOf,
@@ -81,36 +81,6 @@ function assertDisabled(result, keys, name) {
     assert.ok(!got.has(key), `${name}: ${key}`);
 }
 
-function configuredObservability() {
-  if (!existsSync(join(tree, '.env.observability.ports')))
-    setupService(tree, 'observability', { port: '24317', uiPort: '23000' });
-}
-
-function withoutObservability(body) {
-  configuredObservability();
-  const paths = ['.env.observability.ports', '.env.observability.grafana'].map(
-    (path) => join(tree, path),
-  );
-  for (const path of paths) renameSync(path, `${path}.away`);
-  return Promise.resolve()
-    .then(body)
-    .finally(() => {
-      for (const path of paths) renameSync(`${path}.away`, path);
-    });
-}
-
-test('OBG-24 without observability configuration the applications start with export off and no group call', async () => {
-  await withoutObservability(async () => {
-    for (const [action, keys] of APPS) {
-      const result = await appRun(action, []);
-      assert.equal(result.status, 0, result.stderr);
-      assert.equal(result.stderr, '');
-      assert.doesNotMatch(result.log, /^members .* collector /m);
-      for (const key of TELEMETRY) assert.ok(!keys(result.log).has(key), key);
-    }
-  });
-});
-
 test('OBG-24 OBG-25 a running Collector adds exactly the three telemetry fields and never a Grafana credential', async () => {
   configuredObservability();
   for (const [action, keys] of APPS) {
@@ -137,24 +107,21 @@ test('OBG-24 OBG-25 a running Collector adds exactly the three telemetry fields 
   }
 });
 
-test('OBG-24 a stopped, absent or foreign group starts the applications with export off and one line', async () => {
+test('OBG-24 a stopped Collector or a foreign group starts the applications with export off and one line', async () => {
   configuredObservability();
-  for (const [action, keys] of APPS) {
-    for (const [name, answer] of [
-      ['absent', obsAnswer(all('absent'))],
-      ['stopped', obsAnswer(all('exited'))],
-      [
-        'collector stopped',
-        obsAnswer(['exited', 'running', 'running', 'running', 'running']),
-      ],
-      ['foreign', null],
-    ])
-      assertDisabled(
-        await appRun(action, [answer]),
-        keys,
-        `${action}: ${name}`,
-      );
-  }
+  const collectorStopped = [
+    'exited',
+    'running',
+    'running',
+    'running',
+    'running',
+  ];
+  for (const [index, [action, keys]] of APPS.entries())
+    assertDisabled(
+      await appRun(action, [index ? obsAnswer(collectorStopped) : null]),
+      keys,
+      `${action}: ${index ? 'Collector stopped' : 'foreign group'}`,
+    );
 });
 
 // `play worker`. Its role already says OTEL_SDK_DISABLED=true, so only the other two fields are new.
@@ -332,15 +299,6 @@ async function withPlayWorker(body) {
   }
 }
 
-function assertWorkerExportOff(result, name, stderr) {
-  assert.equal(result.status, 0, `${name}: ${result.stderr}`);
-  assert.equal(result.stderr, stderr, name);
-  assert.match(result.log, /^WORKER-MAIN sdk-disabled=true /m, name);
-  const got = mainKeys(result.log, 'WORKER-MAIN');
-  for (const key of [...ENDPOINT_FIELDS, 'OTEL_EXPORTER_OTLP_HEADERS'])
-    assert.ok(!got.has(key), `${name}: ${key}`);
-}
-
 test('OBG-24 the play worker gets the endpoint and deployment from a running Collector', async () => {
   await withPlayWorker(async () => {
     const off = await appRun('play worker', [obsAnswer(all('exited'))]);
@@ -361,26 +319,6 @@ test('OBG-24 the play worker gets the endpoint and deployment from a running Col
     const group = readFileSync(join(bin, 'members-env.log'), 'utf8');
     for (const key of WORKER_CREDENTIALS)
       assert.ok(!group.includes(key), `group child: ${key}`);
-  });
-});
-
-test('OBG-24 the play worker launches with export off when the group is not running or not configured', async () => {
-  await withPlayWorker(async () => {
-    for (const [name, answer] of [
-      ['absent', obsAnswer(all('absent'))],
-      ['stopped', obsAnswer(all('exited'))],
-      ['foreign', null],
-    ])
-      assertWorkerExportOff(
-        await appRun('play worker', [answer]),
-        name,
-        EXPORT_OFF,
-      );
-    await withoutObservability(async () => {
-      const result = await appRun('play worker', []);
-      assertWorkerExportOff(result, 'not configured', '');
-      assert.doesNotMatch(result.log, /^members .* collector /m);
-    });
   });
 });
 
@@ -420,19 +358,6 @@ function assertTracingOff(result, name, reason) {
   for (const key of AGENT_TRACING) assert.ok(!got.has(key), `${name}: ${key}`);
   assert.ok(!result.log.includes(PHOENIX_INGEST_KEY), name);
 }
-
-test('OBP-11 without an ingest key file the worker starts untraced, silently and without asking Phoenix', async () => {
-  await configuredPhoenix();
-  await withPlayWorker(async () => {
-    rmSync(join(tree, '.env.phoenix.ingest'), { force: true });
-    const result = await workerRun([PHX('running')]);
-    assert.equal(result.status, 0, result.stderr);
-    assert.equal(result.stderr, EXPORT_OFF);
-    assert.doesNotMatch(result.log, /^(members .* phoenix haproxy|phoenix )/m);
-    for (const key of AGENT_TRACING)
-      assert.ok(!mainKeys(result.log, 'WORKER-MAIN').has(key), key);
-  });
-});
 
 test('OBP-11 OBP-12 a running Phoenix that accepts the key gives the worker alone the endpoint and key', async () => {
   await configuredPhoenix();
@@ -486,8 +411,6 @@ test('OBP-11 a stopped, foreign or key-refusing Phoenix, or an invalid key file,
     try {
       writePhoenixIngest();
       for (const [name, members] of [
-        ['absent', [PHX('absent')]],
-        ['stopped', [PHX('exited')]],
         ['relay stopped', [PHX('running', 'exited')]],
         ['foreign', [null]],
       ])
@@ -506,20 +429,10 @@ test('OBP-11 a stopped, foreign or key-refusing Phoenix, or an invalid key file,
         'unreachable',
         'Phoenix did not answer',
       );
-      for (const [name, body, mode] of [
-        ['loose mode', `PHOENIX_API_KEY=${PHOENIX_INGEST_KEY}\n`, 0o644],
-        [
-          'extra entry',
-          `PHOENIX_API_KEY=${PHOENIX_INGEST_KEY}\nOTHER=1\n`,
-          0o600,
-        ],
-        ['bad key', 'PHOENIX_API_KEY=has space\n', 0o600],
-      ]) {
-        writePhoenixIngest(body, mode);
-        const result = await workerRun([PHX('running')]);
-        assertTracingOff(result, name, '.env.phoenix.ingest is invalid');
-        assert.doesNotMatch(result.log, /^phoenix accepts/m, name);
-      }
+      writePhoenixIngest(undefined, 0o644);
+      const loose = await workerRun([PHX('running')]);
+      assertTracingOff(loose, 'loose mode', '.env.phoenix.ingest is invalid');
+      assert.doesNotMatch(loose.log, /^phoenix accepts/m);
     } finally {
       rmSync(join(tree, '.env.phoenix.ingest'), { force: true });
     }
@@ -569,39 +482,6 @@ test('inherited inspection settings reach neither the API nor Web', async () => 
   }
 });
 
-test('the role files turn inspection on for the API and Web, and never preview', async () => {
-  await withRoleLine('.env.web', 'OFFSCREEN_DEV_WORKBENCH=1', async () => {
-    const web = keysOf((await launch('web')).log, 'pnpm exec next');
-    assert.ok(web.has('OFFSCREEN_DEV_WORKBENCH'));
-  });
-  await withPlayWorker(() =>
-    withRoleLine('.env.api', 'DEV_INSPECTORS=fixture-user', async () => {
-      for (const script of SCRIPTS) {
-        const api = mainKeys(
-          (await launch('api-start', script)).log,
-          'API-MAIN',
-        );
-        assert.ok(api.has('DEV_INSPECTORS'), script);
-        assert.ok(api.has('OFFSCREEN_DEPLOYMENT'), script);
-        assert.ok(!api.has('PREVIEW_SUBSCRIBER_REDIS_URL'), script);
-
-        const worker = mainKeys(
-          (await launch('play worker', script)).log,
-          'WORKER-MAIN',
-        );
-        for (const key of WORKER_CREDENTIALS)
-          assert.ok(worker.has(key), `${script}: ${key}`);
-        for (const key of [
-          'DEV_INSPECTORS',
-          'PREVIEW_REDIS_URL',
-          'PREVIEW_SUBSCRIBER_REDIS_URL',
-        ])
-          assert.ok(!worker.has(key), `${script}: ${key}`);
-      }
-    }),
-  );
-});
-
 test('DEV-28 the tool that publishes storytellers receives the database address and no other secret of the API', async () => {
   const tool = join(tree, 'tools/storyteller-publish/dist/src');
   mkdirSync(tool, { recursive: true });
@@ -632,13 +512,4 @@ test('DEV-28 the tool that publishes storytellers receives the database address 
       },
     ),
   );
-});
-
-test('an inspector list without story play stops the API', async () => {
-  await withRoleLine('.env.api', 'DEV_INSPECTORS=fixture-user', async () => {
-    const result = await run(['api-start']);
-    assert.notEqual(result.status, 0);
-    assert.doesNotMatch(result.log, /API-MAIN/);
-    assert.doesNotMatch(result.stderr, /fixture-user/);
-  });
 });

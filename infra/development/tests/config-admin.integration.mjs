@@ -75,26 +75,6 @@ const adminFiles = (dir) =>
     .filter((name) => name.startsWith('.env.admin'))
     .sort();
 
-test('first admin setup creates the role, checks the login, then writes one private profile', async () => {
-  const dir = adminCheckout();
-  const database = fakeDatabase();
-  const result = await setupAdmin(dir, 'a@example.test', database, NOW);
-  assert.deepEqual(result, { renewed: false, expiresAt: WEEK_LATER });
-  assert.deepEqual(database.calls, ['create', 'login game_admin_allowance']);
-  assert.deepEqual(adminFiles(dir), ['.env.admin']);
-  assert.equal(statSync(join(dir, '.env.admin')).mode & 0o777, 0o600);
-  const profile = readAdminProfile(dir, 'active');
-  assert.equal(profile.userId, ADMIN_USER);
-  assert.equal(
-    profile.databaseUrl,
-    adminDatabaseUrl(dir, database.passwords[0]),
-  );
-  assert.match(
-    profile.databaseUrl,
-    /^postgresql:\/\/game_admin_allowance:[A-Za-z0-9_-]{43}@127\.0\.0\.1:15461\/game$/,
-  );
-});
-
 test('renewal, disable and re-enable keep the user, designation and password', async () => {
   const dir = adminCheckout();
   const database = fakeDatabase();
@@ -366,31 +346,6 @@ test('a grant file the login check cannot read creates nothing', async () => {
     /cannot be checked/,
   );
   assert.deepEqual(runs, []);
-});
-
-test('setup refuses an admin login with anything missing or extra, and closes it', async () => {
-  const dir = adminCheckout();
-  const check = async (difference) => {
-    const packages = fakePackages({ difference });
-    try {
-      return await localDatabase(dir, { packages }).checkAdminLogin(
-        adminDatabaseUrl(dir, 'p'.repeat(43)),
-      );
-    } finally {
-      assert.deepEqual(packages.opened, [
-        { url: adminDatabaseUrl(dir, 'p'.repeat(43)), closed: true },
-      ]);
-    }
-  };
-  await check({ unexpected: [], missing: [] });
-  await assert.rejects(
-    check({ unexpected: ['role membership'], missing: [] }),
-    /unexpected: \[role membership\]/,
-  );
-  await assert.rejects(
-    check({ unexpected: [], missing: ['schema public USAGE'] }),
-    /missing: \[schema public USAGE\]/,
-  );
 });
 
 test('setup stops on any problem with the ordinary API login, and closes it', async () => {

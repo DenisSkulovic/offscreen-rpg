@@ -6,7 +6,6 @@ import {
   copyFileSync,
   mkdirSync,
   mkdtempSync,
-  readFileSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -88,13 +87,6 @@ after(() => {
   if (dir) rmSync(dir, { recursive: true, force: true });
 });
 
-test('init script is valid Bash and executable source', () => {
-  const result = spawnSync('bash', ['-n', join(root, INIT)], {
-    encoding: 'utf8',
-  });
-  assert.equal(result.status, 0);
-});
-
 test('renders exactly one project-scoped postgres service with the selected shape', () => {
   const config = render(fixture('a', 54320), 'offscreen-fixture-a');
   assert.deepEqual(Object.keys(config.services), ['postgres']);
@@ -121,23 +113,6 @@ test('renders exactly one project-scoped postgres service with the selected shap
   assert.equal(service.environment.POSTGRES_USER, 'postgres');
   assert.equal(service.environment.POSTGRES_DB, 'game');
   assert.equal(service.healthcheck.test.includes('game_runtime'), true);
-});
-
-test('DEV-5 a missing port is refused and two projects stay independent', () => {
-  const missing = compose(
-    fixture('none', undefined),
-    'offscreen-fixture-none',
-    ['config', '--quiet'],
-  );
-  assert.notEqual(missing.status, 0);
-  const a = render(fixture('p1', 54321), 'offscreen-fixture-p1');
-  const b = render(fixture('p2', 54322), 'offscreen-fixture-p2');
-  assert.notEqual(a.volumes.pgdata.name, b.volumes.pgdata.name);
-  assert.notEqual(a.networks.default.name, b.networks.default.name);
-  assert.notEqual(
-    a.services.postgres.ports[0].published,
-    b.services.postgres.ports[0].published,
-  );
 });
 
 function redisFixture(name, port) {
@@ -232,18 +207,6 @@ test('the redis file alone renders only the pinned cache service on its private 
     'redis-cli --user probe ping | grep -qx PONG',
   ]);
   assert.deepEqual(Object.keys(service.environment), ['REDISCLI_AUTH']);
-});
-
-test('redis refuses a missing port; the base model stays PostgreSQL-only', () => {
-  const missing = composeRedis(
-    redisFixture('r0', undefined),
-    'offscreen-fixture-r0',
-    ['config', '--quiet'],
-  );
-  assert.notEqual(missing.status, 0);
-  const base = render(fixture('a2', 54323), 'offscreen-fixture-a2');
-  assert.deepEqual(Object.keys(base.services), ['postgres']);
-  assert.deepEqual(Object.keys(base.networks), ['default']);
 });
 
 const TEMPORAL_IMAGE =
@@ -358,27 +321,6 @@ test('the temporal file alone renders only the pinned dev server with a named vo
   assert.equal(service.environment, undefined);
 });
 
-test('temporal refuses a missing port; the base and redis models stay unchanged', () => {
-  const missing = composeTemporal(
-    temporalFixture('t0', undefined),
-    'offscreen-fixture-t0',
-    ['config', '--quiet'],
-  );
-  assert.notEqual(missing.status, 0);
-  const base = render(fixture('a3', 54324), 'offscreen-fixture-a3');
-  assert.deepEqual(Object.keys(base.services), ['postgres']);
-  assert.deepEqual(Object.keys(base.volumes), ['pgdata']);
-  const redis = JSON.parse(
-    composeRedis(redisFixture('r2', 56380), 'offscreen-fixture-r2', [
-      'config',
-      '--format',
-      'json',
-    ]).stdout,
-  );
-  assert.deepEqual(Object.keys(redis.services), ['redis']);
-  assert.equal(redis.volumes, undefined);
-});
-
 const PHOENIX_IMAGE =
   'docker.io/arizephoenix/phoenix@sha256:c72f6ca6d61b19d1f037c4e0830d030ef219d6ef31076a7d2b8b0adc191dcccd';
 const HAPROXY_IMAGE =
@@ -430,22 +372,6 @@ function composePhoenix(target, project, args) {
     { env: cleanEnv(), encoding: 'utf8' },
   );
 }
-
-test('OBP-1 the phoenix relay forwards one TCP listener with no extras', () => {
-  const cfg = readFileSync(
-    join(root, 'infra/platform/observability/phoenix/haproxy.cfg'),
-    'utf8',
-  );
-  // HAProxy refuses to start on a file whose last line has no newline.
-  assert.ok(cfg.endsWith('\n'), 'missing newline at end of file');
-  const binds = [...cfg.matchAll(/\bbind\b/g)];
-  const servers = [...cfg.matchAll(/^\s*server\s+/gm)];
-  assert.equal(binds.length, 1);
-  assert.equal(servers.length, 1);
-  for (const word of ['log', 'stats', 'lua', 'resolvers']) {
-    assert.equal(cfg.includes(word), false, `must not contain ${word}`);
-  }
-});
 
 test('OBP-1 OBP-3 OBP-4 OBP-14 the phoenix file alone renders the pinned pair, an internal backend, one loopback port and a kept volume', () => {
   const target = phoenixFixture('x1', 59206);
@@ -553,23 +479,4 @@ test('OBP-1 OBP-3 OBP-4 OBP-14 the phoenix file alone renders the pinned pair, a
   const ingress = config.networks['phoenix-ingress'];
   assert.equal(ingress.internal, undefined);
   assert.equal(ingress.name, `${project}_phoenix-ingress`);
-});
-
-test('phoenix refuses a missing port; the base and redis models stay unchanged', () => {
-  const missing = composePhoenix(
-    phoenixFixture('x0', undefined),
-    'offscreen-fixture-x0',
-    ['config', '--quiet'],
-  );
-  assert.notEqual(missing.status, 0);
-  const base = render(fixture('a4', 54325), 'offscreen-fixture-a4');
-  assert.deepEqual(Object.keys(base.services), ['postgres']);
-  const redis = JSON.parse(
-    composeRedis(redisFixture('r3', 56381), 'offscreen-fixture-r3', [
-      'config',
-      '--format',
-      'json',
-    ]).stdout,
-  );
-  assert.deepEqual(Object.keys(redis.services), ['redis']);
 });

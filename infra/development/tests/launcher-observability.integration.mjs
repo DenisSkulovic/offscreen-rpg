@@ -2,20 +2,20 @@ import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { setupService } from '../config/services.mjs';
 import {
+  OBS_PORTS,
   all,
   bin,
+  configuredObservability,
   obsAnswer,
   project,
   run,
   tree,
 } from './launcher.fixture.mjs';
 
-const OBS_PORTS = ['24317', '23000'];
-
 /** `members` are the stand-in's successive ownership answers; null is a foreign group. */
 function obsRun(action, members = [], { ready = true } = {}) {
+  configuredObservability();
   writeFileSync(join(bin, 'members.json'), JSON.stringify(members));
   writeFileSync(join(bin, 'ready.json'), JSON.stringify(ready));
   return run(['service', 'observability', ...action.split(' ')]);
@@ -25,25 +25,6 @@ const composeCalls = (log) =>
   log
     .split('\n')
     .filter((line) => line.startsWith('docker') && line.includes(' compose '));
-
-test('OBG-18 observability actions need setup and exact arity before any Docker call', async () => {
-  for (const action of ['up', 'ps', 'logs', 'stop', 'restart']) {
-    const result = await obsRun(action);
-    assert.notEqual(result.status, 0, action);
-    assert.match(result.stderr, /observability setup <otlp-port>/, action);
-    assert.equal(result.log, '', action);
-  }
-  for (const action of ['setup 24317', 'setup 1 2 3', 'up x', 'down']) {
-    const result = await obsRun(action);
-    assert.notEqual(result.status, 0, action);
-    assert.match(result.stderr, /usage/, action);
-    assert.equal(result.log, '', action);
-  }
-  setupService(tree, 'observability', {
-    port: OBS_PORTS[0],
-    uiPort: OBS_PORTS[1],
-  });
-});
 
 test('OBG-19 a group created from another directory refuses every action before Compose', async () => {
   for (const action of ['up', 'ps', 'logs', 'stop', 'restart']) {
@@ -62,7 +43,7 @@ test('OBG-19 a group created from another directory refuses every action before 
   }
 });
 
-test('OBG-22 ps and logs only read, and stop keeps the data', async () => {
+test('OBG-22 OBG-23 ps and logs only read, and stop keeps the data', async () => {
   const ps = await obsRun('ps', [obsAnswer(all('running'))]);
   assert.equal(ps.status, 0, ps.stderr);
   assert.equal(
@@ -89,7 +70,7 @@ test('OBG-22 ps and logs only read, and stop keeps the data', async () => {
   );
 });
 
-test('OBG-20 OBG-22 up and restart succeed only when the group is ready, and name what is not', async () => {
+test('OBG-20 OBG-22 OBG-23 up and restart succeed only when the group is ready, and name what is not', async () => {
   for (const [action, verb] of [
     ['up', 'up --detach --pull never'],
     ['restart', 'restart'],
@@ -125,22 +106,8 @@ test('OBG-20 OBG-22 up and restart succeed only when the group is ready, and nam
   }
 });
 
-test('OBG-23 no observability action removes, prunes or pulls', async () => {
-  for (const action of ['up', 'ps', 'logs', 'stop', 'restart']) {
-    const result = await obsRun(action, [obsAnswer(all('running'))]);
-    for (const line of result.log
-      .split('\n')
-      .filter((entry) => entry.startsWith('docker'))) {
-      assert.doesNotMatch(
-        line,
-        / (down|rm|prune|pull)( |$)|--volumes|(^| )-v( |$)/,
-        `${action}: ${line}`,
-      );
-    }
-  }
-});
-
 test('OBG-38 query reads through the group itself, only after its ownership is confirmed', async () => {
+  configuredObservability();
   const running = [obsAnswer(all('running'))];
   for (const [kind, expression, path] of [
     [

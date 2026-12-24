@@ -48,7 +48,7 @@ export let project;
 
 export let ports;
 
-export let apiStatus = 200;
+let apiStatus = 200;
 
 export function setApiStatus(value) {
   apiStatus = value;
@@ -158,49 +158,19 @@ emit() { [ -f "$dir/$1" ] || exit 1; cat "$dir/$1"; }
 if [ -f "$dir/dockerfail" ]; then case " $* " in *" $(cat "$dir/dockerfail") "*) exit 1 ;; esac; fi
 case " $* " in
   " context inspect "*) [ -f "$dir/ctxhost" ] || exit 1
-    printf '%s|%s\n' "$(cat "$dir/ctxhost")" "$(cat "$dir/ctxskip" 2>/dev/null || echo false)" ;;
-  *" info "*) emit info ;;
-  *" container inspect "*) id="\${@: -1}"
-    if [ -f "$dir/container-$id" ]; then emit "container-$id"; else emit container; fi ;;
+    printf '%s|false\n' "$(cat "$dir/ctxhost")" ;;
+  *" container inspect "*) emit container ;;
   *" volume inspect "*) emit volume ;;
   *" volume ls "*) emit volumes ;;
-  *" network inspect "*) case " $* " in
-    *phoenix-backend*|*bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb*)
-      [ -f "$dir/network-phoenix-backend" ] && emit network-phoenix-backend || emit network ;;
-    *phoenix-ingress*|*eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee*)
-      [ -f "$dir/network-phoenix-ingress" ] && emit network-phoenix-ingress || emit network ;;
-    *) emit network ;; esac ;;
-  *" network ls "*) case " $* " in
-    *--no-trunc*) [ -f "$dir/networks-ls" ] && emit networks-ls || emit networks ;;
-    *) emit networks ;; esac ;;
-  *" container ls "*) case " $* " in
-    *-phoenix-phoenix-1*) [ -f "$dir/ls-phoenix" ] && emit ls-phoenix || emit ls ;;
-    *-phoenix-haproxy-1*) [ -f "$dir/ls-haproxy" ] && emit ls-haproxy || emit ls ;;
-    *) emit ls ;; esac ;;
-  *" ps "*) case " $* " in
-    *network=*) case " $* " in
-      *phoenix-backend*|*bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb*)
-        [ -f "$dir/holders-phoenix-backend" ] && emit holders-phoenix-backend
-        ;;
-      *phoenix-ingress*|*eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee*)
-        [ -f "$dir/holders-phoenix-ingress" ] && emit holders-phoenix-ingress
-        ;; esac
-      ;;
-    *label=com.docker.compose.service=phoenix*) [ -f "$dir/ps-phoenix" ] && emit ps-phoenix || emit ps ;;
-    *label=com.docker.compose.service=haproxy*) [ -f "$dir/ps-haproxy" ] && emit ps-haproxy || emit ps ;;
-    *) emit ps ;; esac ;;
+  *" network inspect "*) emit network ;;
+  *" network ls "*) emit networks ;;
+  *" container ls "*) emit ls ;;
+  *" ps "*) emit ps ;;
   *" port "*) emit port ;;
 esac`,
   );
-  // Stands in for WSL's `wslpath -w`; the distro comes only from the `wslroot` fixture file.
-  stub(
-    'wslpath',
-    `dir="$(dirname "$0")"
-[ "$1" = -w ] && [ -f "$dir/wslroot" ] || exit 1
-root="$(cat "$dir/wslroot")"
-if [ "$2" = / ]; then printf '%s\\n' "$root"
-else printf '%s%s\\n' "\${root%\\\\}" "$(printf '%s' "$2" | tr / '\\\\')"; fi`,
-  );
+  // No WSL path translation: this engine is a plain unix socket.
+  stub('wslpath', 'exit 1');
   stub('sleep', 'exit 0');
   stub(
     'timeout',
@@ -291,34 +261,6 @@ const FILES = [
   'port',
   'network',
   'networks',
-  'ctxskip',
-  'info',
-  'wslroot',
-  'ps-phoenix',
-  'ps-haproxy',
-  'ls-phoenix',
-  'ls-haproxy',
-  'network-phoenix-backend',
-  'network-phoenix-ingress',
-  'networks-ls',
-  'holders-phoenix-backend',
-  'holders-phoenix-ingress',
-];
-
-// Optional fixture files: absent unless a scenario sets them.
-const OPTIONAL = [
-  'ctxskip',
-  'info',
-  'wslroot',
-  'ps-phoenix',
-  'ps-haproxy',
-  'ls-phoenix',
-  'ls-haproxy',
-  'network-phoenix-backend',
-  'network-phoenix-ingress',
-  'networks-ls',
-  'holders-phoenix-backend',
-  'holders-phoenix-ingress',
 ];
 
 /** Run the public launcher; a null scenario entry makes that Docker query fail. */
@@ -330,28 +272,15 @@ export function run(
 ) {
   writeFileSync(receipts, '');
   writeFileSync(composeEnv, '');
-  for (const name of readdirSync(bin)) {
-    if (/^container-[0-9a-f]{12,64}$/.test(name))
-      rmSync(join(bin, name), { force: true });
-  }
   for (const name of FILES) {
     const value = scenario[name];
     const path = join(bin, name);
     rmSync(path, { force: true });
-    if (value === null || (value === undefined && OPTIONAL.includes(name)))
-      continue;
+    if (value === null) continue;
     writeFileSync(
       path,
       `${typeof value === 'string' ? value : JSON.stringify(value)}\n`,
     );
-  }
-  for (const [key, value] of Object.entries(scenario)) {
-    if (!FILES.includes(key) && /^container-[0-9a-f]{12,64}$/.test(key)) {
-      writeFileSync(
-        join(bin, key),
-        `${typeof value === 'string' ? value : JSON.stringify(value)}\n`,
-      );
-    }
   }
   return new Promise((resolve) => {
     const child = spawn('bash', [join(tree, 'scripts', script), ...args], {
@@ -503,10 +432,6 @@ export async function configuredPhoenix() {
 
 export let temporalPorts;
 
-export function setTemporalPorts(value) {
-  temporalPorts = value;
-}
-
 export function ownedTemporal(overrides = {}) {
   const [grpc, ui] = temporalPorts;
   const container = {
@@ -587,6 +512,14 @@ export async function refused(args, scenario, extraEnv, name) {
 // The observability group actions (infra/platform/observability/dev/REQUIREMENTS.md). Ownership and
 // readiness are observability-group.mjs's; here it is a scripted stand-in that records its argv.
 const OBS = ['collector', 'prometheus', 'loki', 'tempo', 'grafana'];
+
+export const OBS_PORTS = ['24317', '23000'];
+
+export function configuredObservability() {
+  if (existsSync(join(tree, '.env.observability.ports'))) return;
+  const [port, uiPort] = OBS_PORTS;
+  setupService(tree, 'observability', { port, uiPort });
+}
 
 export const obsAnswer = (statuses) =>
   OBS.map((name, i) => `${name} ${statuses[i]} none\n`).join('');

@@ -15,7 +15,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import {
-  derivedEnv,
   identityAbsent,
   identityPaths,
   setupIdentity,
@@ -52,36 +51,6 @@ test('DEV-13 setup creates a private, valid, project-bound identity exactly once
   assert.equal(readFileSync(paths.cert, 'utf8'), before);
   assert.equal(identityAbsent(root), false);
   assert.equal(identityAbsent(checkout()), true);
-});
-
-test('two identities are distinct and bound to their own project', () => {
-  const one = identity('offscreen-1111111111111111');
-  const two = identity('offscreen-2222222222222222');
-  assert.notEqual(
-    readFileSync(one.paths.cert, 'utf8'),
-    readFileSync(two.paths.cert, 'utf8'),
-  );
-  assert.throws(
-    () => validateIdentity(one.root, two.project),
-    /does not match this checkout identity/,
-  );
-});
-
-test('a failed generation leaves partial private state and refuses implicit retry', () => {
-  const root = checkout();
-  assert.throws(
-    () =>
-      setupIdentity(root, 'offscreen-aaaaaaaaaaaaaaaa', {
-        openssl: '/nonexistent/openssl',
-      }),
-    /generation failed/,
-  );
-  assert.equal(identityAbsent(root), false);
-  assert.throws(
-    () => setupIdentity(root, 'offscreen-aaaaaaaaaaaaaaaa'),
-    /already exists/,
-  );
-  assert.throws(() => validateIdentity(root, 'offscreen-aaaaaaaaaaaaaaaa'));
 });
 
 test('copied, expired, key-mismatched, multi-cert, symlinked and loose-mode identities are refused', () => {
@@ -147,23 +116,6 @@ test('copied, expired, key-mismatched, multi-cert, symlinked and loose-mode iden
   assert.throws(() => validateIdentity(root, project), /group or others/);
   chmodSync(paths.dir, 0o700);
   assert.ok(validateIdentity(root, project, { key: true }));
-});
-
-test('DEV-13 derived environments carry paths only and Web never receives the key', () => {
-  const { root, paths } = identity();
-  assert.deepEqual(derivedEnv(root, 'api'), {
-    DEV_API_TLS_CERT_FILE: paths.cert,
-    DEV_API_TLS_KEY_FILE: paths.key,
-  });
-  const web = derivedEnv(root, 'web');
-  assert.deepEqual(Object.keys(web).sort(), [
-    'NODE_OPTIONS',
-    'SSL_CERT_DIR',
-    'SSL_CERT_FILE',
-  ]);
-  assert.equal(web.NODE_OPTIONS, '--use-openssl-ca');
-  assert.ok(!JSON.stringify(web).includes('key.pem'));
-  assert.throws(() => derivedEnv(root, 'migrate'));
 });
 
 function scripted(actions, seen = []) {

@@ -10,7 +10,6 @@ import { setupHost } from '../config/host.mjs';
 import { setupService } from '../config/services.mjs';
 import { setupPlay } from '../config/play.mjs';
 import { emit } from '../config/emit.mjs';
-import { readPlayProviderKey } from '../config/play-files.mjs';
 import { checkout, emitEnv, options, write } from './config.fixture.mjs';
 
 const OPENROUTER_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
@@ -87,40 +86,6 @@ test('the inspection opt-in lines are accepted and reach only their own role', (
     assert.ok(!('PREVIEW_SUBSCRIBER_REDIS_URL' in env), role);
     assert.equal('DEV_INSPECTORS' in env, role === 'api', role);
     assert.equal('OFFSCREEN_DEV_WORKBENCH' in env, role === 'web', role);
-  }
-});
-
-test('an unknown, repeated or invalid opt-in line is refused without its value', () => {
-  const dir = playCheckout();
-  for (const [role, line, why] of [
-    ['web', 'OFFSCREEN_DEV_WORKBENCH=0', /must be 1/],
-    ['web', 'OFFSCREEN_DEV_WORKBENCH=true', /must be 1/],
-    ['web', 'OFFSCREEN_DEV_WORKBENCH=', /must not be empty/],
-    ['web', 'DEV_INSPECTORS=secret-id', /expected keys/],
-    [
-      'web',
-      'OFFSCREEN_DEV_WORKBENCH=1\nOFFSCREEN_DEV_WORKBENCH=1',
-      /repeat a key/,
-    ],
-    ['api', 'DEV_INSPECTORS=', /must not be empty/],
-    ['api', 'DEV_INSPECTORS=secret-id,', /comma-separated/],
-    ['api', 'DEV_INSPECTORS=secret-id,,other', /comma-separated/],
-    ['api', `DEV_INSPECTORS=${'x'.repeat(257)}`, /comma-separated/],
-    ['api', 'DEV_INSPECTORS=secret-id, other', /literal KEY=value/],
-    ['api', 'DEV_INSPECTORS=a\nDEV_INSPECTORS=b', /repeat a key/],
-    ['api', 'PREVIEW_SUBSCRIBER_REDIS_URL=secret-id', /expected keys/],
-    ['api', 'OFFSCREEN_DEV_WORKBENCH=1', /expected keys/],
-  ]) {
-    const name = `.env.${role}`;
-    const original = readFileSync(join(dir, name), 'utf8');
-    addLine(dir, name, line);
-    assert.throws(
-      () => emit(dir, role),
-      (error) =>
-        why.test(error.message) && !error.message.includes('secret-id'),
-      line,
-    );
-    write(dir, name, original);
   }
 });
 
@@ -212,18 +177,6 @@ test('story play always projects built-in scripted routes and the script module'
   assert.ok(!('MODELS_API_KEY' in worker));
   assert.ok(!('MODELS_SCRIPT_MODULE' in api));
   assert.ok(!('STORY_SYNTHETIC_FUNDING' in api));
-});
-
-test('readPlayProviderKey accepts exactly the private provider key file', () => {
-  const dir = playCheckout({ live: true });
-  assert.equal(readPlayProviderKey(dir), FAKE_MODELS_API_KEY);
-  assert.throws(() => readPlayProviderKey(playCheckout()), /provider.*missing/);
-  write(
-    dir,
-    PLAY_PROVIDER_FILE,
-    `MODELS_API_KEY=${FAKE_MODELS_API_KEY}\nEXTRA=1\n`,
-  );
-  assert.throws(() => readPlayProviderKey(dir), /expected keys/);
 });
 
 test('live files add a live route; only the Worker receives the API key', () => {

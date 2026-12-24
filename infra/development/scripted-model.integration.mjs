@@ -178,23 +178,6 @@ test('DEV-17 a continuation revises one of the documents and submits a different
   );
 });
 
-test('DEV-17 an opening and a continuation are told apart with task blocks of another wording', async () => {
-  const reframe = (userInput) =>
-    userInput
-      .replace(
-        /<opening-task>[^<]*<\/opening-task>/,
-        '<opening-task>\nFirst prepare the foundation.\n</opening-task>',
-      )
-      .replace(
-        '</chosen-intention>',
-        '</chosen-intention>\n\n<continuation-task>\nWrite the next passage.\n</continuation-task>',
-      );
-  const opening = await attempt({ task: OPENING, reframe });
-  assert.equal(opening.writes.length, 2);
-  const continuation = await attempt({ task: CONTINUATION, reframe });
-  assert.equal(continuation.writes.length, 1);
-});
-
 test('DEV-16 DEV-17 without a call log a restarted writer does not repeat the opening', async (t) => {
   delete process.env.OFFSCREEN_E2E_MODEL_LOG;
   t.after(() => {

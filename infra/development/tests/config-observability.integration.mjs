@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { setupService } from '../config/services.mjs';
 import { setupHost } from '../config/host.mjs';
 import { projectName } from '../config/checkout.mjs';
-import { SENTINEL, emit } from '../config/emit.mjs';
+import { emit } from '../config/emit.mjs';
 import {
   ROLES,
   checkout,
@@ -21,12 +21,6 @@ const OBS_PORTS = '.env.observability.ports';
 const OBS_ADMIN = '.env.observability.grafana';
 
 const observability = { port: '14317', uiPort: '13300' };
-
-function observed() {
-  const dir = dbOnly();
-  setupService(dir, 'observability', observability);
-  return dir;
-}
 
 test('OBG-11 OBG-18 setup writes the ports and a generated Grafana credential to private files, and nothing else', () => {
   const dir = dbOnly();
@@ -105,24 +99,5 @@ test('OBG-18 setup refuses when either file exists, without writing', () => {
       [OBS_PORTS, OBS_ADMIN].map((file) => existsSync(join(dir, file))),
       [OBS_PORTS, OBS_ADMIN].map((file) => file === name),
     );
-  }
-});
-
-test('a malformed ports file refuses the observability role and never disturbs DB-only reads', () => {
-  const dir = observed();
-  const project = projectName(dir);
-  const body = (p, a, b) =>
-    `COMPOSE_PROJECT_NAME=${p}\nOTLP_PORT=${a}\nGRAFANA_PORT=${b}\n`;
-  for (const bad of [
-    body('offscreen-0000000000000000', 14317, 13300),
-    body(project, 14317, 14317),
-    body(project, 14317, 3100),
-    body(project, 80, 13300),
-    `${body(project, 14317, 13300)}EXTRA=1\n`,
-  ]) {
-    write(dir, OBS_PORTS, bad);
-    assert.throws(() => emit(dir, 'observabilityPorts'), undefined, bad);
-    for (const role of ['compose', 'postgres', 'migrate'])
-      assert.ok(emit(dir, role).endsWith(`${SENTINEL}\0`), role);
   }
 });

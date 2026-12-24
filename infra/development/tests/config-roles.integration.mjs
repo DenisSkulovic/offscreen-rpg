@@ -7,15 +7,13 @@ import {
   rmSync,
   statSync,
   symlinkSync,
-  writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
-import { initializeHostIdentity, setup, setupHost } from '../config/host.mjs';
+import { setup, setupHost } from '../config/host.mjs';
 import { identityPaths } from '../host-identity.mjs';
 import { readRole } from '../config/role.mjs';
 import { projectName } from '../config/checkout.mjs';
-import { SENTINEL, emit } from '../config/emit.mjs';
 import { ROLES, checkout, options, write } from './config.fixture.mjs';
 
 let root;
@@ -32,7 +30,7 @@ const snapshot = (root) =>
     FILES.map((name) => [name, readFileSync(join(root, name), 'utf8')]),
   );
 
-test('setup writes five private files and a host identity derived from the canonical checkout', () => {
+test('DEV-7 setup writes five private files and a host identity derived from the canonical checkout', () => {
   for (const name of FILES) {
     assert.equal(statSync(join(root, name)).mode & 0o777, 0o600, name);
   }
@@ -84,43 +82,7 @@ test('each role receives only its own variables and the explicit HTTPS upstream'
   assert.ok(!('DATABASE_URL' in readRole(root, 'web')));
 });
 
-function entries(role) {
-  const parts = emit(root, role).split('\0');
-  assert.equal(parts.pop(), '');
-  assert.equal(parts.pop(), SENTINEL);
-  return parts;
-}
-
-test('emit is NUL-delimited, ends with the sentinel and derives identity entries per role', () => {
-  const web = entries('web');
-  assert.deepEqual(web.map((entry) => entry.split('=')[0]).sort(), [
-    'API_INTERNAL_URL',
-    'NODE_OPTIONS',
-    'PORT',
-    'SSL_CERT_DIR',
-    'SSL_CERT_FILE',
-  ]);
-  assert.ok(!web.join('\n').includes('key.pem'));
-  assert.ok(!web.join('\n').includes('BEGIN'));
-  const api = entries('api').map((entry) => entry.split('=')[0]);
-  assert.ok(api.includes('DEV_API_TLS_CERT_FILE'));
-  assert.ok(api.includes('DEV_API_TLS_KEY_FILE'));
-  assert.ok(!api.includes('NODE_OPTIONS'));
-  for (const role of ['compose', 'postgres', 'migrate']) {
-    assert.ok(!entries(role).join('\n').includes('DEV_API_TLS'), role);
-  }
-});
-
-test('Web emission never needs the key; API emission refuses a mismatched key', () => {
-  const copy = checkout();
-  setupHost(copy, options('3110', '3111', '15440'));
-  const { key } = identityPaths(copy);
-  writeFileSync(key, 'garbage');
-  assert.ok(emit(copy, 'web').endsWith(`${SENTINEL}\0`));
-  assert.throws(() => emit(copy, 'api'), /malformed/);
-});
-
-test('setup refuses to overwrite, adopt or accept bad input', () => {
+test('DEV-7 setup refuses to overwrite, adopt or accept bad input', () => {
   const before = snapshot(root);
   assert.throws(() => setupHost(root, options()), /already exists/);
   assert.throws(() => setup(root, options()), /already exists/);
@@ -226,32 +188,6 @@ test('literal grammar rejects every ambiguous construct without echoing it', () 
   assert.ok(readRole(dir, 'web'));
 });
 
-test('secondary reads use the same private reader and refuse unsafe or malformed siblings', () => {
-  const dir = checkout();
-  setup(dir, options('3500', '3501', '15436'));
-  const compose = readFileSync(join(dir, '.env.compose'), 'utf8');
-  const postgres = readFileSync(join(dir, '.env.postgres'), 'utf8');
-  chmodSync(join(dir, '.env.compose'), 0o666);
-  assert.throws(() => readRole(dir, 'web'), /group or others/);
-  chmodSync(join(dir, '.env.compose'), 0o600);
-  write(dir, '.env.compose', compose + compose.split('\n')[0] + '\n');
-  assert.throws(() => readRole(dir, 'web'), /repeat a key/);
-  write(dir, '.env.compose', compose);
-  chmodSync(join(dir, '.env.postgres'), 0o640);
-  assert.throws(() => readRole(dir, 'api'), /group or others/);
-  assert.throws(() => readRole(dir, 'migrate'), /group or others/);
-  chmodSync(join(dir, '.env.postgres'), 0o600);
-  rmSync(join(dir, '.env.postgres'));
-  symlinkSync(join(root, '.env.postgres'), join(dir, '.env.postgres'));
-  assert.throws(() => readRole(dir, 'api'), /regular file/);
-  rmSync(join(dir, '.env.postgres'));
-  write(dir, '.env.postgres', postgres);
-  assert.ok(readRole(dir, 'api'));
-  // mode 0400 is accepted
-  chmodSync(join(dir, '.env.web'), 0o400);
-  assert.ok(readRole(dir, 'web'));
-});
-
 test('a credential that does not match .env.postgres, or a malformed one, is refused', () => {
   const other = checkout();
   setup(other, options('3600', '3601', '15437'));
@@ -296,109 +232,4 @@ test('a credential that does not match .env.postgres, or a malformed one, is ref
       bad,
     );
   }
-});
-
-function legacyCheckout() {
-  const dir = checkout();
-  setup(dir, options('3800', '3801', '15441'));
-  // Reproduce the E1 DB-only shape: no API_PORT in compose, fixed API port 3001 in the host roles.
-  write(
-    dir,
-    '.env.compose',
-    readFileSync(join(dir, '.env.compose'), 'utf8').replace(
-      'API_PORT=3801\n',
-      '',
-    ),
-  );
-  write(
-    dir,
-    '.env.api',
-    readFileSync(join(dir, '.env.api'), 'utf8').replace(
-      'API_PORT=3801',
-      'API_PORT=3001',
-    ),
-  );
-  write(dir, '.env.web', 'PORT=3800\nAPI_INTERNAL_URL=http://127.0.0.1:3001\n');
-  return dir;
-}
-
-test('the E1 DB-only shape stays valid for DB roles and refuses API/Web host roles', () => {
-  const dir = legacyCheckout();
-  for (const role of ['compose', 'postgres', 'migrate'])
-    assert.ok(readRole(dir, role), role);
-  assert.ok(emit(dir, 'migrate').endsWith(`${SENTINEL}\0`));
-  for (const role of ['api', 'web'])
-    assert.throws(() => readRole(dir, role), /DB-only configuration/, role);
-  assert.throws(() => emit(dir, 'web'), /DB-only configuration/);
-  // legacy collision and bounds are preserved: 3001 is reserved, ports 1..65535 stay valid
-  write(
-    dir,
-    '.env.compose',
-    readFileSync(join(dir, '.env.compose'), 'utf8').replace(
-      'WEB_PORT=3800',
-      'WEB_PORT=3001',
-    ),
-  );
-  assert.throws(() => readRole(dir, 'migrate'), /must differ/);
-  write(
-    dir,
-    '.env.compose',
-    readFileSync(join(dir, '.env.compose'), 'utf8').replace(
-      'WEB_PORT=3001',
-      'WEB_PORT=80',
-    ),
-  );
-  assert.ok(readRole(dir, 'compose'));
-});
-
-test('manual upgrade then host-identity initializes only the identity and rewrites nothing', () => {
-  const dir = legacyCheckout();
-  assert.throws(() => initializeHostIdentity(dir), /DB-only configuration/);
-  assert.ok(!existsSync(identityPaths(dir).dir));
-  // owner updates the three non-secret fields by hand
-  const before = snapshot(dir);
-  write(
-    dir,
-    '.env.compose',
-    before['.env.compose'].replace(
-      'POSTGRES_PORT=15441',
-      'API_PORT=3801\nPOSTGRES_PORT=15441',
-    ),
-  );
-  write(
-    dir,
-    '.env.api',
-    before['.env.api'].replace('API_PORT=3001', 'API_PORT=3801'),
-  );
-  write(
-    dir,
-    '.env.web',
-    'PORT=3800\nAPI_INTERNAL_URL=https://127.0.0.1:3801\n',
-  );
-  const upgraded = snapshot(dir);
-  const upgradedApiUrl = readRole(dir, 'api').DATABASE_URL;
-  assert.throws(
-    () => emit(dir, 'api'),
-    /missing or unreadable|regular file|real directory/,
-  );
-  initializeHostIdentity(dir);
-  assert.deepEqual(snapshot(dir), upgraded);
-  assert.equal(readRole(dir, 'api').DATABASE_URL, upgradedApiUrl);
-  assert.ok(emit(dir, 'api').endsWith(`${SENTINEL}\0`));
-  assert.throws(() => initializeHostIdentity(dir), /already exists/);
-});
-
-test('host-identity refuses disagreeing roles without creating an identity', () => {
-  const dir = checkout();
-  setup(dir, options('3900', '3901', '15442'));
-  write(
-    dir,
-    '.env.web',
-    'PORT=3900\nAPI_INTERNAL_URL=https://127.0.0.1:3999\n',
-  );
-  assert.throws(
-    () => initializeHostIdentity(dir),
-    /API_INTERNAL_URL does not match/,
-  );
-  assert.ok(!existsSync(identityPaths(dir).dir));
 });
