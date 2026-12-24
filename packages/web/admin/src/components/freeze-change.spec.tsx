@@ -167,11 +167,24 @@ describe('FreezeChange', () => {
     await screen.findByText(/Saved to this account’s freeze/);
   });
 
+  it('ADW-36 an unfreeze whose effect has changed since it was opened is not sent', async () => {
+    const writes = onWrite(ACCOUNT_FREEZE_WRITES, applied('5'));
+    const { user, reread } = show({ state: change(true, '4') });
+    await user.click(freezeButton('Unfreeze'));
+    const dialog = within(await findDialog('Unfreeze'));
+    await paste(user, dialog.getByRole('textbox', { name: 'Reason' }), 'Fixed');
+    reread({ unfreezeEffect: 'The platform stays frozen.' });
+    await user.click(dialog.getByRole('button', { name: 'Unfreeze' }));
+    expect(writes).toHaveLength(0);
+    expect(dialog.getByText('Calls are allowed again.')).toBeVisible();
+    expect(dialog.getByRole('status')).toHaveTextContent(/has changed since/);
+  });
+
   it.each([
     [
       'was changed by another operator',
       { state: change(true, '4') },
-      'The freeze was changed after this was opened. Close this and look at its state.',
+      'What this would do has changed since it was opened. Close this and look at the state.',
     ],
     [
       'is being read or could not be read',
