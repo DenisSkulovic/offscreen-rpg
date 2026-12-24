@@ -296,10 +296,11 @@ const settledAt = (costUsd: string) => ({ state: 'settled', costUsd }) as const;
 function stepsWith(
   operation?: Partial<SeededOperation>,
   recorded: Extra = [...recordsOf(), ...rest],
+  setting: Record<string, unknown>[] = [{ ...settingRow(), inspect: true }],
 ) {
   const { db } = serverOf(
     {
-      story_setting: [{ ...settingRow(), inspect: true }],
+      story_setting: setting,
       story_member: [memberRow(true)],
     },
     recorded,
@@ -318,6 +319,18 @@ function stepsWith(
   );
   return inspection.listSteps({ userId: USER }, STORY);
 }
+
+it('SP-120 inspecting a started story whose mode is not recorded fails and assumes none', async () => {
+  // Disclosure finds the setting once; the read of the mode finds none.
+  const disclosed = {
+    statement: 'from "story_setting"',
+    answer: [{ mode: 'scripted', inspect: true }],
+  };
+  await assert.rejects(
+    stepsWith({}, [disclosed, ...recordsOf(), ...rest], []),
+    /has no setting/,
+  );
+});
 
 it('SP-140 an attempt’s expense is what its operation has settled, without what it still holds', async () => {
   const steps = await stepsWith({
