@@ -1,5 +1,5 @@
 import { and, desc, eq } from 'drizzle-orm';
-import type { Executor, Tx } from '@offscreen/db';
+import type { Tx } from '@offscreen/db';
 import type { ConfigurationCapture } from '@offscreen/stories';
 import {
   storyAttempt,
@@ -8,14 +8,8 @@ import {
   storySetting,
   storyStep,
 } from '../../db/tables/progression.table.js';
-import type { Mode } from '../../story/story-play.types.js';
+import type { StorySetting } from '../../story/story-setting.repository.js';
 import { toStepCapture } from './step-capture.mapper.js';
-
-/** The story's mode (SP-120) and whether it may be inspected (SP-140), written once by its start. */
-export interface StorySetting {
-  readonly mode: Mode;
-  readonly inspect: boolean;
-}
 
 /** What admitting a step saves and reads: the setting, the step, the choice and the attempt. */
 export class StepAdmissionRepository {
@@ -32,31 +26,6 @@ export class StepAdmissionRepository {
     setting: StorySetting,
   ): Promise<void> {
     await tx.insert(storySetting).values({ storyId, ...setting });
-  }
-
-  async findSetting(
-    tx: Executor,
-    storyId: string,
-  ): Promise<StorySetting | undefined> {
-    const [row] = await tx
-      .select({ mode: storySetting.mode, inspect: storySetting.inspect })
-      .from(storySetting)
-      .where(eq(storySetting.storyId, storyId));
-    return (
-      row && {
-        mode: row.mode === 'live' ? 'live' : 'scripted',
-        inspect: row.inspect,
-      }
-    );
-  }
-
-  /** The mode of a story that was started; one without a setting is a defect. */
-  async readMode(tx: Executor, storyId: string): Promise<Mode> {
-    const setting = await this.findSetting(tx, storyId);
-    if (setting === undefined) {
-      throw new Error(`story ${storyId} has no setting`);
-    }
-    return setting.mode;
   }
 
   /** The opening step of a story: the first one, which its start makes. */

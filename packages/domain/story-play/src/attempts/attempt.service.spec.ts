@@ -1,6 +1,7 @@
 // Specification: an admitted attempt's whole life: one execution, permission to go on, its end and the
 // report of it (SP-45, SP-46, SP-50, SP-64, SP-80 to SP-85, SP-175, SP-202, SP-207, SP-224, SP-227).
 // Usage is its fake and the rows are scripted; that the locks hold is proved in the integration suites.
+import { StorySettingRepository } from '../story/story-setting.repository.js';
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import {
@@ -128,7 +129,14 @@ function serviceOver(given: Case) {
   const service = new AttemptService(
     new AttemptRepository(db, () => NOW),
     spendingOver(config),
-    new StoryAccessService(db, stories, members, captures, receipts),
+    new StoryAccessService(
+      db,
+      stories,
+      members,
+      captures,
+      receipts,
+      new StorySettingRepository(),
+    ),
     host,
   );
   return { service, statements, usage, done, reports };

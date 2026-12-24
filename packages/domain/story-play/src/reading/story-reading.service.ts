@@ -59,6 +59,7 @@ export class StoryReadingService {
       | 'readTitle'
       | 'listForMember'
       | 'readCreation'
+      | 'readMode'
     >,
     private readonly records: Pick<
       StoryReadingRepository,
@@ -82,7 +83,7 @@ export class StoryReadingService {
       if (title === undefined) {
         return NOT_FOUND;
       }
-      const mode = await this.records.readMode(tx, storyId);
+      const mode = await this.access.readMode(tx, storyId);
       const latest = await this.records.findLatestPassage(tx, storyId);
       const continuation = await this.readContinuation(tx, storyId, mode);
       const maximum = this.steps.readMaximum('continuation', mode);
@@ -280,7 +281,7 @@ export class StoryReadingService {
     if (attempt === undefined) {
       return undefined;
     }
-    const mode = await this.records.readMode(tx, storyId);
+    const mode = await this.access.readMode(tx, storyId);
     return await this.readStepState(tx, { kind: 'opening', mode }, attempt);
   }
 

@@ -5,7 +5,6 @@ import { modelCall } from '@offscreen/model-execution/db';
 import {
   storyAttempt,
   storyPassage,
-  storySetting,
   storyStep,
 } from '../../db/tables/progression.table.js';
 import {
@@ -27,14 +26,6 @@ export class InspectionRepository {
     await this.db
       .insert(storyInspectionAudit)
       .values({ id: randomUUID(), ...audit });
-  }
-
-  async findInspectSetting(tx: Tx, storyId: string): Promise<boolean> {
-    const [row] = await tx
-      .select({ mode: storySetting.mode, inspect: storySetting.inspect })
-      .from(storySetting)
-      .where(eq(storySetting.storyId, storyId));
-    return row?.inspect === true;
   }
 
   async findAttemptStory(attemptId: string): Promise<string | undefined> {
@@ -87,8 +78,8 @@ export class InspectionRepository {
         asc(storyWorkspaceRevision.path),
         asc(storyWorkspaceRevision.revision),
       );
-    const { passages, mode } = await this.loadPublications(storyId);
-    return { steps, attempts, calls, tools, revisions, passages, mode };
+    const passages = await this.listPublications(storyId);
+    return { steps, attempts, calls, tools, revisions, passages };
   }
 
   /** The model calls of the attempts, through each attempt's operation. */
@@ -108,18 +99,13 @@ export class InspectionRepository {
       .orderBy(asc(modelCall.ordinal));
   }
 
-  private async loadPublications(storyId: string) {
-    const passages = await this.db
+  private async listPublications(storyId: string) {
+    return await this.db
       .select({
         number: storyPassage.number,
         edition: storyPassage.libraryEdition,
       })
       .from(storyPassage)
       .where(eq(storyPassage.storyId, storyId));
-    const [setting] = await this.db
-      .select({ mode: storySetting.mode })
-      .from(storySetting)
-      .where(eq(storySetting.storyId, storyId));
-    return { passages, mode: setting?.mode ?? 'live' };
   }
 }

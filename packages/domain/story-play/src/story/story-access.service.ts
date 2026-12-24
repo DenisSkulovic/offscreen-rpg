@@ -6,7 +6,11 @@ import {
   type StoryServices,
 } from '@offscreen/stories';
 import { Refused } from './story-play.errors.js';
-import type { Actor } from './story-play.types.js';
+import type { Actor, Mode } from './story-play.types.js';
+import type {
+  StorySetting,
+  StorySettingRepository,
+} from './story-setting.repository.js';
 
 type Capability = 'read' | 'play';
 
@@ -24,6 +28,10 @@ export class StoryAccessService {
       'readForAdmission'
     >,
     private readonly receipts: Pick<StoryServices['receipts'], 'readCreation'>,
+    private readonly settings: Pick<
+      StorySettingRepository,
+      'findSetting' | 'readMode'
+    >,
   ) {}
 
   async inTransaction<T>(work: (tx: Tx) => Promise<T>): Promise<T> {
@@ -40,6 +48,18 @@ export class StoryAccessService {
   /** Serializes on the story until the transaction ends; none when it does not exist. */
   async lockStory(tx: Tx, storyId: string) {
     return await this.stories.lockRoot(tx, storyId);
+  }
+
+  /** What the start recorded (SP-120, SP-140); none for a story that was not started. */
+  async findSetting(
+    tx: Tx,
+    storyId: string,
+  ): Promise<StorySetting | undefined> {
+    return await this.settings.findSetting(tx, storyId);
+  }
+
+  async readMode(tx: Tx, storyId: string): Promise<Mode> {
+    return await this.settings.readMode(tx, storyId);
   }
 
   async mayRead(tx: Tx, actor: Actor, storyId: string): Promise<boolean> {

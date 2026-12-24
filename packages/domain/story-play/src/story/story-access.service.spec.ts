@@ -1,4 +1,5 @@
 // Specification: who may read and play a story (SP-33, SP-99). Stories is stubbed.
+import { StorySettingRepository } from './story-setting.repository.js';
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import type { Tx } from '@offscreen/db';
@@ -21,7 +22,14 @@ function accessOver(canPlay: boolean, exists = true) {
     story: exists ? [storyRow()] : [],
     story_member: [memberRow(canPlay)],
   });
-  return new StoryAccessService(db, stories, members, captures, receipts);
+  return new StoryAccessService(
+    db,
+    stories,
+    members,
+    captures,
+    receipts,
+    new StorySettingRepository(),
+  );
 }
 
 it('SP-99 a member reads, and plays only with the play capability', async () => {
@@ -47,6 +55,7 @@ it('SP-99 the play capability without the read capability plays nothing', async 
     },
     captures,
     receipts,
+    new StorySettingRepository(),
   );
   await access.inTransaction(async (tx) => {
     assert.equal(await access.mayPlay(tx, actor, STORY), false);
@@ -72,6 +81,7 @@ it('SP-33 a read runs in one repeatable read snapshot', async () => {
     members,
     captures,
     receipts,
+    new StorySettingRepository(),
   );
   await access.inSnapshot(() => Promise.resolve());
   assert.ok(statements.some(({ text }) => /repeatable read/i.test(text)));
@@ -90,6 +100,7 @@ it('SP-99 a failed membership read is an error, never the answer that the story 
     members,
     captures,
     receipts,
+    new StorySettingRepository(),
   );
   for (const check of ['mayRead', 'mayPlay'] as const) {
     await assert.rejects(
@@ -128,6 +139,7 @@ it('SP-33 a captured configuration is read from Stories in the caller’s transa
       },
     },
     receipts,
+    new StorySettingRepository(),
   );
   await access.inTransaction(async (tx) => {
     assert.equal(
@@ -156,6 +168,7 @@ it('SP-18 the receipt of a start is read from Stories for the actor and client k
         return Promise.resolve({ kind: 'replayed' as const, storyId: STORY });
       },
     },
+    new StorySettingRepository(),
   );
   const read = await access.inTransaction((tx) =>
     access.readCreation(tx, actor, 'key'),

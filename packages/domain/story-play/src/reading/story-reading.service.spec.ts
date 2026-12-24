@@ -91,7 +91,6 @@ const revision = {
 function readingOver(given: Given = {}) {
   const rows = given.passages ?? [];
   const records: ConstructorParameters<typeof StoryReadingService>[1] = {
-    readMode: () => Promise.resolve('scripted' as const),
     findLatestPassage: () => Promise.resolve(rows[0]),
     findPendingStep: () =>
       Promise.resolve(given.pending && step('continuation', null)),
@@ -116,6 +115,7 @@ function readingOver(given: Given = {}) {
       inTransaction: (work) => db.transaction(work),
       mayRead: () => Promise.resolve(given.readable ?? true),
       mayPlay: () => Promise.resolve(given.playable ?? true),
+      readMode: () => Promise.resolve('scripted' as const),
       readTitle: () => Promise.resolve('Lamp'),
       readCreation: (_tx: unknown, _actor: unknown, key: string) =>
         Promise.resolve(

@@ -18,10 +18,8 @@ import {
   decideRetry,
   findRepeatedStep,
 } from './next-step.rules.js';
-import type {
-  StepAdmissionRepository,
-  StorySetting,
-} from './step-admission.repository.js';
+import type { StepAdmissionRepository } from './step-admission.repository.js';
+import type { StorySetting } from '../../story/story-setting.repository.js';
 import {
   admissionRefusal,
   modeRefusal,
@@ -68,7 +66,11 @@ export class StepAdmissionService {
   constructor(
     private readonly access: Pick<
       StoryAccessService,
-      'lockStory' | 'lockForPlay' | 'readConfiguration'
+      | 'lockStory'
+      | 'lockForPlay'
+      | 'readConfiguration'
+      | 'findSetting'
+      | 'readMode'
     >,
     private readonly records: Pick<
       StepAdmissionRepository,
@@ -110,7 +112,7 @@ export class StepAdmissionService {
   /** What an earlier start gave the story; refused to a participant who may no longer play it (SP-99). */
   async findEarlierStart(tx: Tx, actor: Actor, storyId: string) {
     await this.access.lockForPlay(tx, actor, storyId);
-    const setting = await this.records.findSetting(tx, storyId);
+    const setting = await this.access.findSetting(tx, storyId);
     const step = await this.records.findOpeningStep(tx, storyId);
     return { setting, stepId: step?.id ?? null };
   }
@@ -165,7 +167,7 @@ export class StepAdmissionService {
     }
 
     const { number, step: kind } = decision;
-    const mode = await this.records.readMode(tx, storyId);
+    const mode = await this.access.readMode(tx, storyId);
     this.requireAdmissible({ kind, mode, maximum });
     const newAttemptId = await this.admit(funding, actor, {
       storyId,
@@ -206,7 +208,7 @@ export class StepAdmissionService {
   ): Promise<ContinuationStep> {
     const { tx } = funding;
     const kind = 'continuation';
-    const mode = await this.records.readMode(tx, storyId);
+    const mode = await this.access.readMode(tx, storyId);
     this.requireAdmissible({ kind, mode, maximum });
 
     const configuration = await this.access.readConfiguration(tx, storyId);

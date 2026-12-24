@@ -1,11 +1,10 @@
 import { and, desc, eq, ne } from 'drizzle-orm';
-import type { Db, Executor, Tx } from '@offscreen/db';
+import type { Db, Tx } from '@offscreen/db';
 import { modelImageJob } from '@offscreen/model-execution/db';
 import { storyIllustration } from '../db/tables/illustration.table.js';
-import { storyPassage, storySetting } from '../db/tables/progression.table.js';
-import type { Mode } from '../story/story-play.types.js';
+import { storyPassage } from '../db/tables/progression.table.js';
 
-/** An illustration record, the published passage it illustrates and the story's mode. */
+/** An illustration record, the published passage it illustrates. */
 export class IllustrationRepository {
   constructor(
     private readonly db: Db,
@@ -39,18 +38,6 @@ export class IllustrationRepository {
       .from(storyPassage)
       .where(this.matchPassage(storyId, passage));
     return row?.textId;
-  }
-
-  /** The mode of a story that was started; one without a setting is a defect. */
-  async readMode(tx: Executor, storyId: string): Promise<Mode> {
-    const [row] = await tx
-      .select({ mode: storySetting.mode, inspect: storySetting.inspect })
-      .from(storySetting)
-      .where(eq(storySetting.storyId, storyId));
-    if (row === undefined) {
-      throw new Error(`story ${storyId} has no setting`);
-    }
-    return row.mode === 'live' ? 'live' : 'scripted';
   }
 
   async find(tx: Tx, illustrationId: string) {

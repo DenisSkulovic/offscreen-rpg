@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { StorySettingRepository } from '../../src/story/story-setting.repository.js';
 import { createStoryServices } from '@offscreen/stories';
 import { createTextStore } from '@offscreen/text-versioning/store';
 import { StoryAccessService } from '../../src/story/story-access.service.js';
@@ -24,15 +25,23 @@ export function inspectionOver(given: Given = {}) {
   const { db } = serverOf({});
   const { stories, members, captures, receipts } = createStoryServices();
   const access = Object.assign(
-    new StoryAccessService(db, stories, members, captures, receipts),
+    new StoryAccessService(
+      db,
+      stories,
+      members,
+      captures,
+      receipts,
+      new StorySettingRepository(),
+    ),
     {
       mayRead: given.mayRead ?? (() => Promise.resolve(true)),
       readLibraryId: () => Promise.resolve(given.libraryId),
+      findSetting: () =>
+        Promise.resolve({ mode: 'scripted' as const, inspect: true }),
     },
   );
   const audited: string[] = [];
   const records = Object.assign(new InspectionRepository(db), {
-    findInspectSetting: () => Promise.resolve(true),
     saveAudit: ({ subject }: { subject: string }) => {
       audited.push(subject);
       return Promise.resolve();

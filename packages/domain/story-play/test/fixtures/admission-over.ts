@@ -1,8 +1,10 @@
 import type { Db } from '@offscreen/db';
 import type { StoryServices } from '@offscreen/stories';
+import { StorySettingRepository } from '../../src/story/story-setting.repository.js';
 import { StepAdmissionRepository } from '../../src/steps/admission/step-admission.repository.js';
 import type { AdmissionSettings } from '../../src/steps/admission/step-admission.rules.js';
 import { StepAdmissionService } from '../../src/steps/admission/step-admission.service.js';
+import type { Mode } from '../../src/story/story-play.types.js';
 import { Refused } from '../../src/story/story-play.errors.js';
 import { configOver, spendingOver } from './illustration-config.js';
 import { NOW, STORY } from './illustration-fixtures.js';
@@ -34,6 +36,8 @@ export function admissionOver(
     records?: Partial<StepAdmissionRepository>;
     offer?: Partial<AdmissionSettings>;
     hidden?: boolean;
+    /** The story's recorded mode, where the case does not script its row. */
+    mode?: Mode;
   } = {},
   serviceClass: typeof StepAdmissionService = StepAdmissionService,
 ) {
@@ -51,6 +55,12 @@ export function admissionOver(
     {
       lockStory: () => Promise.resolve(undefined),
       readConfiguration: () => captureAnswer(),
+      findSetting: (tx, storyId) =>
+        new StorySettingRepository().findSetting(tx, storyId),
+      readMode: (tx, storyId) =>
+        options.mode
+          ? Promise.resolve(options.mode)
+          : new StorySettingRepository().readMode(tx, storyId),
       lockForPlay: () => {
         done.push('locked');
         return options.hidden

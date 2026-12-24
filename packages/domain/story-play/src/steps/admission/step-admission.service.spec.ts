@@ -3,13 +3,9 @@
 // writes are proved in the integration suites.
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import {
-  scriptedDatabase,
-  type ExpectedStatement,
-  type ScriptedAnswer,
-} from '@offscreen/db/testing';
+import { scriptedDatabase } from '@offscreen/db/testing';
 import type { FakeUsage } from '@offscreen/usage/testing';
-import { StepAdmissionRepository } from './step-admission.repository.js';
+import type { StepAdmissionRepository } from './step-admission.repository.js';
 import { derivePolicy } from './step-admission.rules.js';
 import { StepAdmissionService } from './step-admission.service.js';
 import { Refused } from '../../story/story-play.errors.js';
@@ -83,10 +79,10 @@ async function refusalWhen(tell: (usage: FakeUsage) => void, offered = routes) {
     usage,
     routes: offered,
     offer: { modes: ['scripted'] },
+    mode: 'scripted',
     records: {
       findRetried: () => Promise.resolve(retried('failed', 1, 'continuation')),
       findNumbered: () => Promise.resolve(undefined),
-      readMode: () => Promise.resolve('scripted'),
     },
   });
   const maximum = config.policy.continuation.scripted.cap;
@@ -129,13 +125,13 @@ it('SP-31 SP-32 the operation of each kind of step is capped by the policy, what
     const { steps, spending } = admissionOver(db, {
       usage,
       routes: offered,
+      mode,
       records: {
         saveSetting: () => Promise.resolve(),
         saveOpeningStep: () => Promise.resolve(),
         findChoice: () => Promise.resolve(undefined),
         findLatestPassage: () =>
           Promise.resolve({ number: 3, options: [{}, {}] }),
-        readMode: () => Promise.resolve(mode),
         saveChoice: () => Promise.resolve(),
       },
     });
@@ -282,8 +278,8 @@ async function funded<T>(
   const admitted: unknown[] = [];
   const { steps, spending, done } = admissionOver(scriptedDatabase().db, {
     hidden,
+    mode: 'scripted',
     records: {
-      readMode: () => Promise.resolve('scripted'),
       saveChoice: () => Promise.resolve(),
       saveAttempt: (_tx, attempt) => {
         admitted.push([attempt.stepId, attempt.number]);
@@ -391,35 +387,3 @@ it('SP-99 a choice or a retry for a story that may not be played gets no further
 });
 
 type Funding = Parameters<Parameters<typeof funded>[1]>[1];
-
-it('SP-120 SP-140 a story is live or inspected only when its start wrote so', async () => {
-  const setting = (rows: ScriptedAnswer) => {
-    const expected: ExpectedStatement = {
-      statement: 'from "story_setting"',
-      answer: rows,
-    };
-    return new StepAdmissionRepository(() => NOW).findSetting(
-      scriptedDatabase([expected]).db,
-      STORY,
-    );
-  };
-  assert.deepEqual(await setting([{ mode: 'live', inspect: false }]), {
-    mode: 'live',
-    inspect: false,
-  });
-  assert.deepEqual(await setting([{ mode: 'scripted', inspect: true }]), {
-    mode: 'scripted',
-    inspect: true,
-  });
-  assert.equal(await setting([]), undefined);
-});
-
-it('SP-120 a story that was started has a mode; one without a setting is a defect', async () => {
-  const { db } = scriptedDatabase([
-    { statement: 'from "story_setting"', answer: [] },
-  ]);
-  await assert.rejects(
-    new StepAdmissionRepository(() => NOW).readMode(db, STORY),
-    /has no setting/,
-  );
-});

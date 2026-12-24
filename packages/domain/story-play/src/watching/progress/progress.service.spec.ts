@@ -1,5 +1,6 @@
 // Specification: the open change subscriptions of one process. A notice reaches the subscribers of
 // its story who may still read it (SP-180), and their number is bounded (SP-198).
+import { StorySettingRepository } from '../../story/story-setting.repository.js';
 import assert from 'node:assert/strict';
 import { it, mock } from 'node:test';
 import { storedRows } from '@offscreen/db/testing';
@@ -43,7 +44,14 @@ async function composed() {
     },
   ]);
   const play = new ProgressService(
-    new StoryAccessService(db, stories, members, captures, receipts),
+    new StoryAccessService(
+      db,
+      stories,
+      members,
+      captures,
+      receipts,
+      new StorySettingRepository(),
+    ),
   );
   const listeners: Listener[] = [];
   await play.receiveNotices({
@@ -150,6 +158,7 @@ function told() {
       members,
       captures,
       receipts,
+      new StorySettingRepository(),
     ),
   );
   const announced: string[] = [];

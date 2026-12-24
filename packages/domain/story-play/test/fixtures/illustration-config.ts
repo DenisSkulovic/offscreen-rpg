@@ -1,5 +1,6 @@
 // A real Story Play configuration over a scripted database, with the development illustration
 // generator (quote 40000 microusd) or without illustrations (the release deployment).
+import { StorySettingRepository } from '../../src/story/story-setting.repository.js';
 import type { Db } from '@offscreen/db';
 import { createModelExecutionServices } from '@offscreen/model-execution';
 import { MemoryObjectStorage } from '@offscreen/object-storage/testing';
@@ -65,6 +66,13 @@ export function spendingOver(
     db,
     usage,
     createModelExecutionServices({ db, usage, clock }),
-    new StoryAccessService(db, stories, members, captures, receipts),
+    new StoryAccessService(
+      db,
+      stories,
+      members,
+      captures,
+      receipts,
+      new StorySettingRepository(),
+    ),
   );
 }

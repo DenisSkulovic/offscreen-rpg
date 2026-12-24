@@ -50,7 +50,7 @@ export class IllustrationService {
   constructor(
     private readonly access: Pick<
       StoryAccessService,
-      'inTransaction' | 'lockForPlay' | 'mayRead' | 'mayPlay'
+      'inTransaction' | 'lockForPlay' | 'mayRead' | 'mayPlay' | 'readMode'
     >,
     private readonly records: Pick<
       IllustrationRepository,
@@ -136,7 +136,7 @@ export class IllustrationService {
     row: { readonly storyId: string; readonly number: number },
   ): Promise<Illustration | undefined> {
     const { storyId, number: passage } = row;
-    const quoted = this.jobs.quote(await this.records.readMode(tx, storyId));
+    const quoted = this.jobs.quote(await this.access.readMode(tx, storyId));
     if (quoted === undefined) {
       return undefined;
     }
@@ -226,7 +226,7 @@ export class IllustrationService {
   ): Promise<{ illustrationId: string; jobId: string }> {
     const { tx } = funding;
     const { storyId, passage } = input;
-    const mode = await this.records.readMode(tx, storyId);
+    const mode = await this.access.readMode(tx, storyId);
     const allocation = this.confirmQuote(mode, input.maximum);
     const illustrationId = randomUUID();
     const operationId = await this.spending.openOperation(funding, {

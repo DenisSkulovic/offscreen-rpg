@@ -1,6 +1,7 @@
 // Specification: what a participant's commands answer, and that only a new attempt is launched (SP-12,
 // SP-15, SP-16, SP-21 to SP-23, SP-33, SP-39, SP-40, SP-41, SP-50, SP-99). What a start writes is
 // proved in starting.integration.
+import { StorySettingRepository } from '../story/story-setting.repository.js';
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import type { Db } from '@offscreen/db';
@@ -39,7 +40,14 @@ function commandsOver(db: Db, launched: (entry: unknown) => void) {
   const { config } = configOver(db);
   const spending = spendingOver(config);
   const steps = new StepAdmissionService(
-    new StoryAccessService(db, stories, members, captures, receipts),
+    new StoryAccessService(
+      db,
+      stories,
+      members,
+      captures,
+      receipts,
+      new StorySettingRepository(),
+    ),
     new StepAdmissionRepository(() => NOW),
     spending,
     config,

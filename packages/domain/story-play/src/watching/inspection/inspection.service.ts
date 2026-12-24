@@ -43,7 +43,7 @@ export class InspectionService implements StoryListener {
   constructor(
     private readonly access: Pick<
       StoryAccessService,
-      'inTransaction' | 'mayRead' | 'readLibraryId'
+      'inTransaction' | 'mayRead' | 'readLibraryId' | 'findSetting' | 'readMode'
     >,
     private readonly records: Pick<
       InspectionRepository,
@@ -65,7 +65,10 @@ export class InspectionService implements StoryListener {
     }
     const records = await this.records.loadSteps(storyId);
     const expenses = await this.readExpenses(records.attempts);
-    const recorded = { ...records, expenses };
+    const mode = await this.access.inTransaction((tx) =>
+      this.access.readMode(tx, storyId),
+    );
+    const recorded = { ...records, expenses, mode };
     const texts = readsById(
       await this.access.inTransaction((tx) =>
         this.texts.readTexts(tx, storyId, listTextIds(recorded)),
@@ -171,7 +174,7 @@ export class InspectionService implements StoryListener {
         this.allowlist.includes(developer.userId) &&
         (await this.access.inTransaction(
           async (tx) =>
-            (await this.records.findInspectSetting(tx, storyId)) &&
+            (await this.access.findSetting(tx, storyId))?.inspect === true &&
             (await this.access.mayRead(tx, developer, storyId)),
         ));
       await this.records.saveAudit({

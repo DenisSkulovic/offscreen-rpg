@@ -2,6 +2,7 @@
 // Specification: what an inspected attempt spent is what Usage holds as settled for its operation
 // (SP-140), and records whose text is gone say so. What the stored texts show is proved in
 // inspection.integration.
+import { StorySettingRepository } from '../../story/story-setting.repository.js';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { createStoryServices } from '@offscreen/stories';
@@ -307,7 +308,14 @@ function stepsWith(
   );
   const { stories, members, captures, receipts } = createStoryServices();
   const inspection = new InspectionService(
-    new StoryAccessService(db, stories, members, captures, receipts),
+    new StoryAccessService(
+      db,
+      stories,
+      members,
+      captures,
+      receipts,
+      new StorySettingRepository(),
+    ),
     new InspectionRepository(db),
     createTextStore(),
     spendingOver({
@@ -325,6 +333,7 @@ it('SP-120 inspecting a started story whose mode is not recorded fails and assum
   const disclosed = {
     statement: 'from "story_setting"',
     answer: [{ mode: 'scripted', inspect: true }],
+    times: 1,
   };
   await assert.rejects(
     stepsWith({}, [disclosed, ...recordsOf(), ...rest], []),

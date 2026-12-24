@@ -1,5 +1,6 @@
 // The inner services a specification case drives directly: an attempt begun under another
 // execution, a publication or a workspace write raced against an erasure. Wired as the module does.
+import { StorySettingRepository } from '../../src/story/story-setting.repository.js';
 import { createDocumentCollectionServices } from '@offscreen/document-collections';
 import { createModelExecutionServices } from '@offscreen/model-execution';
 import { createStoryServices } from '@offscreen/stories';
@@ -30,6 +31,7 @@ export function partsOf(config: StoryPlayConfig) {
     stories.members,
     stories.captures,
     stories.receipts,
+    new StorySettingRepository(),
   );
   const spending = new SpendingService(
     db,

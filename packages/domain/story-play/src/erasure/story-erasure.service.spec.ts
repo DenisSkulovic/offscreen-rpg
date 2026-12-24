@@ -1,6 +1,7 @@
 // Specification: a story's end (SP-130, SP-131, SP-204). The story is locked, each content erased in
 // order inside the attempts' transaction, and the change announced once that has committed. What the
 // attempts' transaction settles and closes is AttemptService's specification.
+import { StorySettingRepository } from '../story/story-setting.repository.js';
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import type { Tx } from '@offscreen/db';
@@ -29,7 +30,14 @@ function erasureOver(given: { gone?: boolean; refuse?: Error } = {}) {
     },
   });
   const service = new StoryErasureService(
-    new StoryAccessService(db, stories, members, captures, receipts),
+    new StoryAccessService(
+      db,
+      stories,
+      members,
+      captures,
+      receipts,
+      new StorySettingRepository(),
+    ),
     {
       failAllOfStory: async (storyId, eraseContent) => {
         await db.transaction(async (tx) => {

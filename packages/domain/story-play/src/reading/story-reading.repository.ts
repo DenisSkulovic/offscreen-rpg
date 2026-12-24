@@ -4,27 +4,13 @@ import {
   storyAttempt,
   storyChoice,
   storyPassage,
-  storySetting,
   storyStep,
 } from '../db/tables/progression.table.js';
 import { storyToolCall } from '../db/tables/record.table.js';
-import type { Mode } from '../story/story-play.types.js';
 import type { PassageRow } from './story-view.mapper.js';
 
 /** The selects of the story view, lists, passages and a start's state. */
 export class StoryReadingRepository {
-  /** The mode of a story that was started; one without a setting is a defect. */
-  async readMode(tx: Tx, storyId: string): Promise<Mode> {
-    const [row] = await tx
-      .select({ mode: storySetting.mode })
-      .from(storySetting)
-      .where(eq(storySetting.storyId, storyId));
-    if (row === undefined) {
-      throw new Error(`story ${storyId} has no setting`);
-    }
-    return row.mode === 'live' ? 'live' : 'scripted';
-  }
-
   async findOpeningStep(tx: Tx, storyId: string) {
     const [step] = await tx
       .select()
