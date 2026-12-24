@@ -49,7 +49,10 @@ export class InspectionService implements StoryListener {
       InspectionRepository,
       keyof InspectionRepository
     >,
-    private readonly texts: Pick<TextStoreService, 'readTexts'>,
+    private readonly texts: Pick<
+      TextStoreService,
+      'readTexts' | 'isScopeErased'
+    >,
     private readonly spending: Pick<SpendingService, 'readOperation'>,
     private readonly library: Pick<LibraryService, 'readChanges'>,
     /** The developers (user ids) who may inspect. */
@@ -113,7 +116,7 @@ export class InspectionService implements StoryListener {
 
   /**
    * The output of one attempt from now on, one batch at a time. Permission is asked again before
-   * every batch is returned; a refusal or a failure ends the stream.
+   * every batch is returned; a refusal, an erased story (SP-204) or a failure ends the stream.
    */
   async preview(
     developer: Actor,
@@ -121,14 +124,19 @@ export class InspectionService implements StoryListener {
     signal: AbortSignal,
   ): Promise<Result<AsyncIterable<PreviewBatch>>> {
     const storyId = await this.findStory(attemptId);
-    const subject = `preview:${attemptId}`;
-    if (
-      storyId === undefined ||
-      !(await this.disclose(developer, storyId, subject))
-    ) {
+    if (storyId === undefined) {
       return DENIED;
     }
-    const permit = () => this.disclose(developer, storyId, subject);
+    const permit = () =>
+      this.disclose(
+        developer,
+        storyId,
+        `preview:${attemptId}`,
+        async (tx) => !(await this.texts.isScopeErased(tx, storyId)),
+      );
+    if (!(await permit())) {
+      return DENIED;
+    }
     return this.followPreview(attemptId, signal, permit);
   }
 
@@ -168,6 +176,7 @@ export class InspectionService implements StoryListener {
     developer: Actor,
     storyId: string,
     subject: string,
+    alsoRequires: (tx: Tx) => Promise<boolean> = () => Promise.resolve(true),
   ): Promise<boolean> {
     try {
       const granted =
@@ -175,7 +184,8 @@ export class InspectionService implements StoryListener {
         (await this.access.inTransaction(
           async (tx) =>
             (await this.access.findSetting(tx, storyId))?.inspect === true &&
-            (await this.access.mayRead(tx, developer, storyId)),
+            (await this.access.mayRead(tx, developer, storyId)) &&
+            (await alsoRequires(tx)),
         ));
       await this.records.saveAudit({
         developerId: developer.userId,
