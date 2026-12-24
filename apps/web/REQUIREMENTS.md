@@ -62,6 +62,7 @@ Serve the participant and operator interfaces to the browser: a conventional Nex
 - **WEB-25** Every page carries a Content Security Policy that runs a script only when it bears the response's own nonce (with `strict-dynamic`), loads style sheets, images and fonts and opens connections only to Web's own origin, and forbids plugins and a foreign base URL. Inline styles are allowed, because the style attributes positioned components set cannot carry a nonce.
 - **WEB-26** Every response outside `/api` carries a `Permissions-Policy` that disables the camera, microphone, geolocation and payment features.
 - **WEB-27** No response carries `X-Powered-By`.
+- **WEB-63** A build contains source maps for browser code only when it is made to measure the end-to-end tests' coverage (`E2E_COVERAGE=1`); every other build, a released one included, has none.
 
 **Errors.** Constrained by [sanitized errors](../../docs/system/security-boundaries.md#trust-boundaries).
 
