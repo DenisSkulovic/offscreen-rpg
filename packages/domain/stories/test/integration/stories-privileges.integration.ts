@@ -1,44 +1,39 @@
 import type { Actor } from '@offscreen/document-collections';
 // WVW-R02 native proof of the migration 0004 least-privilege tail, exercised as the real
-// `game_runtime` role (never the migrator or a superuser). Requires DB_TEST_ADMIN_URL; serial.
+// `game_runtime` role (never the migrator or a superuser). Requires DB_TEST_ADMIN_URL.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { randomUUID } from 'node:crypto';
-import { Client } from 'pg';
+import type { Client } from 'pg';
 import { z } from 'zod';
 import { createDocumentCollectionServices } from '@offscreen/document-collections';
 import { createStorytellerServices } from '@offscreen/storyteller';
 import type { Db } from '@offscreen/db';
+import {
+  createTestDatabase,
+  type TestDatabase,
+} from '@offscreen/db/test-database';
 import { createStoryServices } from '../../src/index.js';
 import { must } from '../fixtures/must.js';
-import { provision, type StoriesFixture } from '../fixtures/postgres.js';
 
 const createStory = (db: Db, actor: Actor, input: unknown) =>
   createStoryServices().creation.create(db, actor, input);
 
-let fx: StoriesFixture;
+let fx: TestDatabase;
 let rt: Client; // raw connection as game_runtime
 let admin: Client; // migrator, read-only catalog checks
 let db: Db;
 
 before(async () => {
-  fx = await provision();
-  db = fx.runtime;
-  rt = new Client({ connectionString: fx.runtimeUrl });
-  await rt.connect();
-  admin = new Client({ connectionString: fx.migratorUrl });
-  await admin.connect();
+  fx = await createTestDatabase();
+  db = fx.db;
+  rt = await fx.openClient('runtime');
+  admin = await fx.openClient('owner');
 });
 after(async () => {
-  // `before` may have failed part-way: whatever it did not assign is not there to close.
-  const made: { rt?: Client; admin?: Client; fx?: StoriesFixture } = {
-    rt,
-    admin,
-    fx,
-  };
-  await made.rt?.end().catch(() => undefined);
-  await made.admin?.end().catch(() => undefined);
-  await made.fx?.cleanup();
+  // `before` may have failed: then there is nothing to close.
+  const made: { fx?: TestDatabase } = { fx };
+  await made.fx?.close();
 });
 
 type Priv = 'SELECT' | 'INSERT' | 'UPDATE' | 'DELETE';

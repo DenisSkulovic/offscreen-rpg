@@ -1,98 +1,56 @@
-// Native proof of the pre-release cutover migrations: what 0035 and 0036 refuse and remove and what 0037 adds. Requires DB_TEST_ADMIN_URL (disposable PostgreSQL only); serial.
+// Native proof of the pre-release cutover migrations: what 0035 and 0036 refuse and remove and what 0037 adds. Requires DB_TEST_ADMIN_URL.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
-import {
-  cpSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { test } from 'node:test';
-import { Client } from 'pg';
-import { z } from 'zod';
+import type { Client } from 'pg';
 import { createDocumentCollectionServices } from '@offscreen/document-collections';
-import { createMigrationService } from '@offscreen/db/migrate';
-import { createStorytellerServices } from '@offscreen/storyteller';
 import {
-  MIGRATOR,
-  REAL_HISTORY,
-  provision,
-  type StoriesFixture,
-} from '../fixtures/postgres.js';
+  createTestDatabase,
+  type TestDatabase,
+} from '@offscreen/db/test-database';
+import { createStorytellerServices } from '@offscreen/storyteller';
 
 /** A revision's settings columns as they were before 0036. */
 const SETTINGS_COLUMNS = 'creative_settings, settings_schema_version';
 const SETTINGS_VALUES = `'{"overrides":{}}', 1`;
 
-const journalSchema = z.looseObject({
-  entries: z.array(z.looseObject({ idx: z.number() })),
-});
-
-/** Provisions a database whose migration history stops at `head`, runs `body`, and removes it. */
+/** Runs `body` on a database whose history ends at `head`, with a session of the migrator. */
 async function onHistory(
-  head: number,
-  body: (fx: StoriesFixture, admin: Client) => Promise<void>,
+  head: string,
+  body: (fx: TestDatabase, admin: Client) => Promise<void>,
 ) {
-  const history = mkdtempSync(join(tmpdir(), 'sty-history-'));
-  let fx: StoriesFixture | undefined;
-  let admin: Client | undefined;
+  const fx = await createTestDatabase({ upTo: head });
   try {
-    cpSync(REAL_HISTORY, history, { recursive: true });
-    const file = join(history, 'meta/_journal.json');
-    const journal = journalSchema.parse(JSON.parse(readFileSync(file, 'utf8')));
-    journal.entries = journal.entries.filter((e) => e.idx <= head);
-    writeFileSync(file, JSON.stringify(journal));
-    fx = await provision(history);
-    admin = new Client({ connectionString: fx.migratorUrl });
-    await admin.connect();
-    await body(fx, admin);
+    await body(fx, await fx.openClient('owner'));
   } finally {
-    await admin?.end().catch(() => undefined);
-    await fx?.cleanup();
-    rmSync(history, { recursive: true, force: true });
+    await fx.close();
   }
 }
 
-const migrateToHead = (fx: StoriesFixture) =>
-  createMigrationService().applyMigrations(
-    {
-      connectionString: fx.migratorUrl,
-      expectedDatabase: new URL(fx.migratorUrl).pathname.slice(1),
-      expectedRole: MIGRATOR,
+async function seedProfile(fx: TestDatabase) {
+  const profile = await createStorytellerServices().creation.create(fx.db, {
+    actorId: 'alice',
+    requestKey: randomUUID(),
+    content: {
+      name: 'P',
+      description: 'd',
+      body: 'b',
+      presentation: {},
+      skillVersionIds: [],
     },
-    REAL_HISTORY,
-  );
-
-async function seedProfile(fx: StoriesFixture) {
-  const profile = await createStorytellerServices().creation.create(
-    fx.runtime,
-    {
-      actorId: 'alice',
-      requestKey: randomUUID(),
-      content: {
-        name: 'P',
-        description: 'd',
-        body: 'b',
-        presentation: {},
-        skillVersionIds: [],
-      },
-    },
-  );
+  });
   assert.ok(profile.status === 'applied' && profile.revisionId);
   return { profileId: profile.profileId, revisionId: profile.revisionId };
 }
 
 async function seedStory(
-  fx: StoriesFixture,
+  fx: TestDatabase,
   admin: Client,
   currentRevision: number,
 ) {
   const collection =
     await createDocumentCollectionServices().collections.create(
-      fx.runtime,
+      fx.db,
       { userId: 'alice' },
       { operationId: randomUUID(), title: 'Managed' },
     );
@@ -107,7 +65,7 @@ async function seedStory(
 }
 
 test('0035 refuses a database that holds an authored passage', async () => {
-  await onHistory(34, async (fx, admin) => {
+  await onHistory('0034_retire_prepared_origin', async (fx, admin) => {
     const pin = await seedProfile(fx);
     const storyId = await seedStory(fx, admin, 1);
     await admin.query(
@@ -128,7 +86,7 @@ test('0035 refuses a database that holds an authored passage', async () => {
       [storyId, textId],
     );
     // The migrator hides the driver message from the operator line and keeps it as the cause.
-    await assert.rejects(migrateToHead(fx), (error: Error) =>
+    await assert.rejects(fx.migrate(), (error: Error) =>
       /stories begun from a retired prepared experience exist.*reset the database/s.test(
         String(error.cause),
       ),
@@ -137,9 +95,9 @@ test('0035 refuses a database that holds an authored passage', async () => {
 });
 
 test('STY-8 0036 refuses a database that holds any story and keeps its settings', async () => {
-  await onHistory(35, async (fx, admin) => {
+  await onHistory('0035_retire_prepared_passages', async (fx, admin) => {
     await seedStory(fx, admin, 1);
-    await assert.rejects(migrateToHead(fx), (error: Error) =>
+    await assert.rejects(fx.migrate(), (error: Error) =>
       /this database holds stories.*clear them or reset the database/s.test(
         String(error.cause),
       ),
@@ -206,13 +164,13 @@ async function seedRevision(
 }
 
 test('STL-8 0036 removes the built-in skill links with the skills and bytes only they used', async () => {
-  await onHistory(35, async (fx, admin) => {
+  await onHistory('0035_retire_prepared_passages', async (fx, admin) => {
     const guide = await seedSkill(admin, 'guide', ['guide only', 'shared']);
     const copied = await seedSkill(admin, 'copied', ['copied']);
     const own = await seedSkill(admin, 'own', ['shared', 'own only']);
     await seedRevision(admin, 'novelist', [guide, copied]);
     const custom = await seedRevision(admin, null, [copied, own]);
-    await migrateToHead(fx);
+    await fx.migrate();
 
     const links = await admin.query<{ revision: string; skill: string }>(
       `select profile_revision_id as revision, skill_version_id as skill
@@ -238,7 +196,7 @@ test('STL-8 0036 removes the built-in skill links with the skills and bytes only
 });
 
 test('STY-9 0037 keeps a database with stories, and their configurations have no storyteller prompt', async () => {
-  await onHistory(36, async (fx, admin) => {
+  await onHistory('0036_storyteller_is_its_prompt', async (fx, admin) => {
     const pin = await seedProfile(fx);
     const storyId = await seedStory(fx, admin, 1);
     await admin.query(
@@ -246,7 +204,7 @@ test('STY-9 0037 keeps a database with stories, and their configurations have no
        values ($1, 1, $2, $3, '"Before."')`,
       [storyId, pin.profileId, pin.revisionId],
     );
-    await migrateToHead(fx);
+    await fx.migrate();
     const kept = await admin.query(
       'select direction, storyteller_prompt from story_configuration',
     );
