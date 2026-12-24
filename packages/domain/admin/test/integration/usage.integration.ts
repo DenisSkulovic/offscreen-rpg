@@ -197,7 +197,7 @@ test('AD-12 AD-13 AD-14 a change sets one mode lifetime limit, replays, and refu
   });
 });
 
-test('spending comes one page at a time, resumed from the last scope', async () => {
+test('AD-11 spending comes one page at a time, resumed from the last scope', async () => {
   await testDb.admin.query(
     `insert into usage_meter (id, mode, account_id, source, provider, item, settled_microusd, held_microusd)
      select gen_random_uuid(), 'scripted', $1, 'source-' || lpad(n::text, 2, '0'), null, null, n, 0
@@ -231,6 +231,13 @@ test('spending comes one page at a time, resumed from the last scope', async () 
     ['source-51', 'source-52', 'source-53', 'source-54', 'source-55'],
   );
   assert.equal(second.value.next, null);
+  // After the last scope there is an empty page, not a missing account or a restart.
+  const past = await ops.readSpending(callerWith(), 'player', {
+    mode: 'scripted',
+    cursor: { source: 'source-55', provider: null, item: null },
+  });
+  assert.ok(past.ok && past.value.status === 'page');
+  assert.deepEqual([past.value.scopes, past.value.next], [[], null]);
   const none = await ops.readSpending(callerWith(), 'other', {
     mode: 'live',
     cursor: page.next,
@@ -545,4 +552,53 @@ test('the account list reads Usage only, needs the every-account grant and audit
   );
   assert.equal(listed.value.accounts[1].modes.live.provisionalMicrousd, '40');
   assert.equal(listed.value.next, null);
+});
+
+test('AD-15 AD-30 a change in flight at shutdown is saved and answers outcome_unknown', async () => {
+  await testDb.admin.query(
+    `insert into "user" (id, name, email) values ('straggler', 'Late', 'straggler@example.test')`,
+  );
+  const ops = operations({ grants: everyAccount() });
+  const command = change({ targetUserId: 'straggler', accountId: null });
+  const saved = async () =>
+    (
+      await testDb.admin.query(
+        'select 1 from usage_limit_change where change_id = $1',
+        [command.commandId],
+      )
+    ).rowCount;
+  let drained = false;
+  let write;
+  let drain;
+  // Holds the change at its insert, so that shutdown begins while it is in flight.
+  await testDb.admin.query('begin');
+  try {
+    await testDb.admin.query('lock table usage_limit_change in share mode');
+    // The session cannot be looked up again once shutdown has begun.
+    write = ops.setAllowance(callerWith(['current', 'unavailable']), command);
+    // Bounded, so that a change which never reaches the lock fails instead of hanging.
+    for (let waiting = 0, tries = 0; waiting === 0; tries += 1) {
+      assert.ok(tries < 300, 'the change never reached the held table');
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      const locks = await testDb.admin.query(
+        `select 1 from pg_locks
+          where not granted and relation = 'usage_limit_change'::regclass`,
+      );
+      waiting = locks.rowCount ?? 0;
+    }
+    ops.stopAdmission();
+    drain = ops.settled().then(() => {
+      drained = true;
+    });
+    assert.deepEqual(await ops.me(callerWith()), {
+      ok: false,
+      code: 'unavailable',
+    });
+    assert.equal(drained, false);
+  } finally {
+    await testDb.admin.query('commit');
+  }
+  assert.deepEqual(await write, { ok: false, code: 'outcome_unknown' });
+  await drain;
+  assert.equal(await saved(), 1);
 });
