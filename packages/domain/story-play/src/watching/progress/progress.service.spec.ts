@@ -70,7 +70,7 @@ async function composed() {
   return { play, rights, open, notice, reconnect };
 }
 
-it('SP-180 a notice and a reconnect reach the open subscriber, two at once as one, until it leaves', async () => {
+it('SP-100 SP-180 a notice and a reconnect reach the open subscriber, two at once as one, until it leaves', async () => {
   const { open, notice, reconnect } = await composed();
   const abort = new AbortController();
   const notices = await open(abort.signal);
@@ -88,7 +88,7 @@ it('SP-180 a notice and a reconnect reach the open subscriber, two at once as on
   assert.deepEqual(await late.next(), ENDED);
 });
 
-it('SP-180 a subscriber that lost the right to read, or whose right cannot be checked, is ended', async () => {
+it('SP-101 SP-180 a subscriber that lost the right to read, or whose right cannot be checked, is ended', async () => {
   for (const lost of ['none', 'unreadable'] as const) {
     const { rights, open, notice } = await composed();
     const notices = await open();
@@ -113,7 +113,7 @@ it('SP-180 the periodic recheck of rights tells a subscriber nothing', async () 
   }
 });
 
-it('SP-198 who may not read subscribes to nothing, and one reader holds at most two streams of a story', async () => {
+it('SP-101 SP-198 who may not read subscribes to nothing, and one reader holds at most two streams of a story', async () => {
   const { play, rights, open } = await composed();
   await open();
   await open();

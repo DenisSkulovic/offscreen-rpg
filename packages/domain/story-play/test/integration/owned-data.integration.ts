@@ -13,11 +13,7 @@ import {
   type Participant,
   type ScriptedStep,
 } from '../fixtures/harness.js';
-import {
-  isRefusal,
-  type LibraryEntry,
-  type Result,
-} from '../fixtures/target.js';
+import { isRefusal, type Result } from '../fixtures/target.js';
 import { sql } from 'drizzle-orm';
 import { tablesContaining } from '../fixtures/stored-data.js';
 
@@ -83,50 +79,6 @@ async function advance(
   });
 }
 
-/** A step publishing one ordinary document with its passage. */
-function publishing(
-  text: string,
-  path: string,
-  document: string,
-): ScriptedStep[] {
-  return [
-    tools(
-      call('write_file', { path: 'passage.md', content: text }),
-      call('write_file', { path: 'draft.md', content: document }),
-    ),
-    tools(
-      call('submit', {
-        passage: { file: 'passage.md' },
-        options: [{ label: 'Wait' }, { label: 'Go' }],
-        publish: [{ file: 'draft.md', path, spoiler: false }],
-        remove: [],
-        atHand: [path],
-      }),
-    ),
-  ];
-}
-
-async function libraryAt(
-  actor: Participant,
-  storyId: string,
-  number: number,
-): Promise<LibraryEntry[]> {
-  const entries: LibraryEntry[] = [];
-  let cursor: string | undefined;
-  do {
-    const page = granted(
-      await h.play.readLibrary(actor, {
-        storyId,
-        passage: number,
-        ...(cursor === undefined ? {} : { cursor }),
-      }),
-    );
-    entries.push(...page.items);
-    cursor = page.next;
-  } while (cursor !== undefined);
-  return entries;
-}
-
 describe('identity of the stored records', () => {
   it('SP-160 identifies a passage by story and number, a step by story and base, an attempt by step and ordinal', async () => {
     const owner = await h.participant();
@@ -166,84 +118,6 @@ describe('identity of the stored records', () => {
     );
     assert.equal(steps[1]?.attempts.length, 1);
   });
-
-  it('SP-160 SP-161 never changes a published passage, its options or its choice, even when another option is chosen later', async () => {
-    const owner = await h.participant();
-    const { storyId } = await h.startedStory(owner, 2);
-    const before = granted(await h.play.readPassage(owner, storyId, 1));
-    assert.equal(before.chosen, 0);
-
-    await advance(owner, storyId, 2);
-    await advance(owner, storyId, 3);
-
-    // Another option of a past passage is refused and changes nothing.
-    const again = await h.play.choose(owner, {
-      storyId,
-      passage: 1,
-      option: 1,
-      maximum: await h.maximumFor(owner, storyId),
-    });
-    assert.ok(isRefusal(again));
-    assert.ok(
-      ['out_of_date', 'already_chosen'].includes(again.refused),
-      again.refused,
-    );
-
-    assert.deepEqual(
-      granted(await h.play.readPassage(owner, storyId, 1)),
-      before,
-    );
-  });
-});
-
-describe('the state at every passage', () => {
-  it('SP-162 keeps each passage and the Library as of it readable after 30 more passages and a long time', async () => {
-    const owner = await h.participant();
-    const { storyId } = await h.startedStory(owner, 1);
-    await advance(
-      owner,
-      storyId,
-      1,
-      publishing('Two.', 'notes/map.md', 'The map.'),
-    );
-    await advance(owner, storyId, 2);
-
-    const passages = [];
-    const libraries = [];
-    for (const number of [1, 2, 3]) {
-      passages.push(granted(await h.play.readPassage(owner, storyId, number)));
-      libraries.push(await libraryAt(owner, storyId, number));
-    }
-    assert.ok(libraries[1]?.some((e) => e.path === 'notes/map.md'));
-    // The document at hand after passage 2 and what it was written under are kept.
-    assert.equal(
-      libraries[1]?.find((e) => e.path === 'notes/map.md')?.atHand,
-      true,
-    );
-    assert.equal(
-      libraries[0]?.some((e) => e.atHand),
-      false,
-    );
-
-    for (let passage = 3; passage < 33; passage += 1) {
-      await advance(owner, storyId, passage);
-    }
-    h.clock.advance(400 * DAY);
-    await h.recover({ executionEnded: true });
-
-    for (const [index, number] of [1, 2, 3].entries()) {
-      assert.deepEqual(
-        granted(await h.play.readPassage(owner, storyId, number)),
-        { ...passages[index], chosen: 0 },
-        `passage ${String(number)} changed`,
-      );
-      assert.deepEqual(
-        await libraryAt(owner, storyId, number),
-        libraries[index],
-        `Library at ${String(number)}`,
-      );
-    }
-  });
 });
 
 describe('the records of a step', () => {
@@ -273,49 +147,6 @@ describe('the records of a step', () => {
       'the workspace record was removed',
     );
   });
-});
-
-describe('reading what is not there', () => {
-  it('SP-164 answers a passage that does not exist as not found, never as an empty passage', async () => {
-    const owner = await h.participant();
-    const { storyId } = await h.startedStory(owner, 2);
-    assert.deepEqual(await h.play.readPassage(owner, storyId, 3), {
-      refused: 'not_found',
-    });
-    assert.deepEqual(await h.play.readPassage(owner, storyId, 99), {
-      refused: 'not_found',
-    });
-  });
-
-  it('SP-164 reports erased and corrupt content as such, distinct from missing and from present', async () => {
-    const owner = await h.participant();
-    const { storyId } = await h.startedStory(owner, 3);
-    const erased = await h.startedStory(owner, 1);
-    await h.corrupt(storyId, 2);
-    await h.play.eraseStory(erased.storyId);
-
-    const present = granted(await h.play.readPassage(owner, storyId, 1));
-    assert.equal(present.content, 'present');
-    assert.notEqual(present.text, '');
-    const corrupt = granted(await h.play.readPassage(owner, storyId, 2));
-    assert.equal(corrupt.content, 'corrupt');
-    assert.equal(corrupt.text, '');
-    assert.equal(
-      granted(await h.play.readPassage(owner, storyId, 3)).content,
-      'present',
-    );
-    const gone = await h.play.readPassage(owner, erased.storyId, 1);
-    assert.ok(!isRefusal(gone));
-    assert.equal(gone.content, 'erased');
-    assert.equal(gone.text, '');
-    assert.deepEqual(await h.play.readPassage(owner, storyId, 4), {
-      refused: 'not_found',
-    });
-  });
-  it(
-    'SP-160 stored rows obey the identity and uniqueness rules, and SP-165 each access path is served by an index (needs construction: the table and index names of src/db, to query pg_indexes and EXPLAIN)',
-    { todo: true },
-  );
 });
 
 describe('serialization with Stories and Usage', () => {

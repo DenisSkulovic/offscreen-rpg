@@ -298,25 +298,20 @@ export interface Proposal {
   readonly atHand: readonly string[];
 }
 
-export const STORYTELLER_TOOLS = [
-  'library_list',
-  'library_search',
-  'library_read',
-  'library_history',
-  'passage_read',
-  'list_files',
-  'read_file',
-  'grep',
-  'write_file',
-  'edit_file',
-  'move_file',
-  'delete',
-  'submit',
-] as const;
-/** Offered only when the captured profile revision has skills (SP-54). */
-export const SKILL_TOOLS = ['skill', 'skill_read'] as const;
 export type StorytellerTool =
-  (typeof STORYTELLER_TOOLS)[number] | (typeof SKILL_TOOLS)[number];
+  | 'library_list'
+  | 'library_search'
+  | 'library_read'
+  | 'library_history'
+  | 'passage_read'
+  | 'list_files'
+  | 'read_file'
+  | 'grep'
+  | 'write_file'
+  | 'edit_file'
+  | 'move_file'
+  | 'delete'
+  | 'submit';
 
 /** Development inspection (SP-140 to SP-143); exists only in the development deployment. */
 export interface DiffLine {

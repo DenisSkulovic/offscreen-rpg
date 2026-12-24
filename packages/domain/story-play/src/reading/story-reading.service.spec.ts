@@ -199,7 +199,7 @@ it('SP-89 SP-90 SP-91 the view shows the latest passage and offers the next step
   assert.equal(seen.next, null);
 });
 
-it('SP-18 SP-46 SP-92 an unpublished step reads as writing, or as failed with its retry', async () => {
+it('SP-18 SP-46 SP-92 an unpublished step reads as writing, or as failed with its retry, and a published start as playable', async () => {
   for (const [given, shown] of [
     [attempt('running'), 'writing'],
     [attempt('failed', 'deadline'), 'failed'],
@@ -216,6 +216,10 @@ it('SP-18 SP-46 SP-92 an unpublished step reads as writing, or as failed with it
     'made',
   );
   assert.equal(started.state, 'being_started');
+  assert.deepEqual(
+    await readingOver({ published: true }).readStart(actor, 'made'),
+    { state: 'playable', storyId: STORY },
+  );
 });
 
 it('SP-97 the list shows the opening state, the profile name and the retry of a failed opening', async () => {

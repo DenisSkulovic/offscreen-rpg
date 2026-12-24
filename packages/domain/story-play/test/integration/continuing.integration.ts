@@ -1,5 +1,5 @@
 // Specification: continuing a story (SP-20 to SP-24): what choose loads, locks and writes. What a
-// choice is, is decided in choose-option-rules.test; the continuation's input is proved in step.integration.
+// choice is, is decided in choose-option-rules.test.
 // VERIFICATION.md, Integration. Each test makes its own participants and stories.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -39,6 +39,21 @@ async function keepsNothing<T>(h: Harness, run: () => Promise<T>): Promise<T> {
   return result;
 }
 
+async function choose(
+  h: Harness,
+  owner: Participant,
+  storyId: string,
+  passage: number,
+  option: number,
+) {
+  return h.play.choose(owner, {
+    storyId,
+    passage,
+    option,
+    maximum: await h.maximumFor(owner, storyId),
+  });
+}
+
 /** A scripted story at passage 1, whose opening step steps through `steps`. */
 async function storyAtPassageOne(
   h: Harness,
@@ -59,21 +74,6 @@ async function storyAtPassageOne(
   return started.storyId;
 }
 
-async function choose(
-  h: Harness,
-  owner: Participant,
-  storyId: string,
-  passage: number,
-  option: number,
-) {
-  return h.play.choose(owner, {
-    storyId,
-    passage,
-    option,
-    maximum: await h.maximumFor(owner, storyId),
-  });
-}
-
 function requestText(request: {
   system: string;
   messages: readonly { content: string }[];
@@ -90,18 +90,28 @@ describe('continuing a story', () => {
     await h.cleanup();
   });
 
-  it('SP-20 a participant with play capability continues by choosing an option of the current passage', async () => {
+  it('SP-24 the continuation keeps the chosen option as offered and the first input carries its label and risk', async () => {
     const owner = await h.participant();
-    const { storyId } = await h.startedStory(owner, 1);
-    const before = h.started.length;
-    const chosen = admitted(await choose(h, owner, storyId, 1, 0));
-    assert.equal(chosen.replayed, false);
-    assert.equal(typeof chosen.stepId, 'string');
-    assert.equal(h.started.length, before + 1);
-    const view = admitted(await h.play.readStory(owner, storyId));
-    assert.equal(view.passage?.number, 1);
-    assert.equal(view.continuation?.state, 'writing');
-    assert.equal((await h.operationOf(lastAttempt(h)))?.state, 'open');
+    const offered: Option[] = [
+      { label: 'Open the door', risk: 'The hinges are rotten' },
+      { label: 'Wait for dawn' },
+    ];
+    const storyId = await storyAtPassageOne(
+      h,
+      owner,
+      submitting({ options: offered }),
+    );
+    admitted(await choose(h, owner, storyId, 1, 0));
+    const storyteller = h.storyteller(submitting({ text: 'The door opens.' }));
+    await h.runAttempt(lastAttempt(h), storyteller);
+    const first = storyteller.requests[0];
+    assert.ok(first);
+    const text = requestText(first);
+    assert.ok(text.includes('Open the door'));
+    assert.ok(text.includes('The hinges are rotten'));
+    const passage = admitted(await h.play.readPassage(owner, storyId, 1));
+    assert.deepEqual(passage.options, offered);
+    assert.equal(passage.chosen, 0);
   });
 
   it('SP-20 a published continuation becomes passage 2 and the choice is recorded on passage 1', async () => {
@@ -190,29 +200,5 @@ describe('continuing a story', () => {
       }
     }
     assert.equal(h.started.length, attempts);
-  });
-
-  it('SP-24 the continuation keeps the chosen option as offered and the first input carries its label and risk', async () => {
-    const owner = await h.participant();
-    const offered: Option[] = [
-      { label: 'Open the door', risk: 'The hinges are rotten' },
-      { label: 'Wait for dawn' },
-    ];
-    const storyId = await storyAtPassageOne(
-      h,
-      owner,
-      submitting({ options: offered }),
-    );
-    admitted(await choose(h, owner, storyId, 1, 0));
-    const storyteller = h.storyteller(submitting({ text: 'The door opens.' }));
-    await h.runAttempt(lastAttempt(h), storyteller);
-    const first = storyteller.requests[0];
-    assert.ok(first);
-    const text = requestText(first);
-    assert.ok(text.includes('Open the door'));
-    assert.ok(text.includes('The hinges are rotten'));
-    const passage = admitted(await h.play.readPassage(owner, storyId, 1));
-    assert.deepEqual(passage.options, offered);
-    assert.equal(passage.chosen, 0);
   });
 });

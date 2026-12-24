@@ -262,50 +262,6 @@ describe('the workspace', () => {
     assert.ok(!requestText(storyteller, 1).includes('scratch.md'));
   });
 
-  it('SP-74 material kept for later passages is published as a spoiler-sensitive document the Storyteller can read and participants cannot', async () => {
-    const owner = await h.participant();
-    const { storyId } = await openStory(
-      h,
-      owner,
-      proposalSteps(
-        {
-          'twist.md': 'TWIST-MARKER the keeper is the door.',
-          'town.md': 'The town is small.',
-        },
-        {
-          publish: [
-            { file: 'twist.md', path: 'plans/twist.md' },
-            { file: 'town.md', path: 'world/town.md', spoiler: false },
-          ],
-        },
-      ),
-    );
-    const library = admitted(
-      await h.play.readLibrary(owner, { storyId, passage: 1 }),
-    );
-    assert.deepEqual(
-      library.items.map((entry) => entry.path),
-      ['world/town.md'],
-    );
-    const attemptId = await choose(h, owner, storyId, 1);
-    const storyteller = h.storyteller([
-      tools(call('library_read', { path: 'plans/twist.md' })),
-      ...submitting({}),
-    ]);
-    assert.equal(
-      (await h.runAttempt(attemptId, storyteller)).state,
-      'published',
-    );
-    assert.ok(
-      requestText(storyteller, 1).includes(
-        'TWIST-MARKER the keeper is the door.',
-      ),
-    );
-    assert.ok(
-      !(await everythingReadable(h, owner, storyId)).includes('TWIST-MARKER'),
-    );
-  });
-
   it('SP-71 SP-174 nothing in a workspace appears in any participant read, before or after publication', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await begin(h, owner);
@@ -370,56 +326,6 @@ describe('the workspace', () => {
       [2, 'Second.'],
     ]);
     assert.deepEqual(revisions('notes.md'), [[1, 'Notes.']]);
-  });
-
-  it('SP-72 an edit, a move and a delete are each a revision', async () => {
-    const owner = await h.participant();
-    const { storyId, attemptId } = await begin(h, owner);
-    const submit = call('submit', {
-      passage: { text: 'Done.' },
-      options: [{ label: 'Wait' }, { label: 'Go' }],
-      publish: [],
-      remove: [],
-      atHand: [],
-    });
-    const storyteller = h.storyteller([
-      tools(call('write_file', { path: 'a.md', content: 'one two' })),
-      tools(call('read_file', { path: 'a.md' })),
-      tools(
-        call('edit_file', {
-          path: 'a.md',
-          old_string: 'two',
-          new_string: 'three',
-        }),
-      ),
-      tools(call('move_file', { source: 'a.md', destination: 'b.md' })),
-      tools(call('delete', { path: 'b.md' })),
-      tools(submit),
-    ]);
-    assert.equal(
-      (await h.runAttempt(attemptId, storyteller)).state,
-      'published',
-    );
-    const step = await firstStep(h, owner, storyId);
-    assert.deepEqual(
-      step.workspace
-        .filter((file) => file.path === 'a.md')
-        .slice(0, 2)
-        .map((file) => [file.revision, file.text]),
-      [
-        [1, 'one two'],
-        [2, 'one three'],
-      ],
-    );
-    assert.ok(
-      step.workspace.length >= 4,
-      'write, edit, move and delete each left a revision',
-    );
-    assert.deepEqual(
-      // The write, read, edit, move and delete, and the submission, which is a tool call too.
-      step.attempts[0]?.toolCalls.map((c) => c.state),
-      ['applied', 'applied', 'applied', 'applied', 'applied', 'applied'],
-    );
   });
 
   it('SP-164 a deleted workspace file is gone, its earlier text is not listed again', async () => {

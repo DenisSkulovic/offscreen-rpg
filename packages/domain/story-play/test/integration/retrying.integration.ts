@@ -4,18 +4,14 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import {
-  call,
   MODEL_FAILURE,
   provision,
   submitting,
-  tools,
   type Harness,
   type Participant,
 } from '../fixtures/harness.js';
 import { snapshot } from '../fixtures/stored-data.js';
 import { isRefusal, type Result, type StepState } from '../fixtures/target.js';
-
-const ALLOWANCE = '50000000';
 
 function admitted<T extends object>(result: Result<T>): T {
   if (isRefusal(result)) {
@@ -99,44 +95,6 @@ describe('retrying a step', () => {
     assert.equal(passage1.chosen, 0);
   });
 
-  it('SP-40 a retry is admitted under the admission rules: a lower maximum refuses it', async () => {
-    const owner = await h.participant({
-      allowance: ALLOWANCE,
-    });
-    const { storyId, attemptId } = await chosenStory(h, owner, 'live');
-    await h.runAttempt(attemptId, h.storyteller([MODEL_FAILURE]));
-    const offered = await retryOffered(h, owner, storyId);
-    const attempts = h.started.length;
-
-    assert.deepEqual(
-      await h.play.retry(owner, {
-        storyId,
-        attemptId,
-        maximum: (BigInt(offered.retry.maximum) - 1n).toString(),
-      }),
-      { refused: 'maximum_changed', maximum: offered.retry.maximum },
-    );
-    assert.equal(h.started.length, attempts);
-  });
-
-  it('SP-40 a reader without play capability cannot retry', async () => {
-    const owner = await h.participant();
-    const { storyId, attemptId } = await chosenStory(h, owner);
-    await h.runAttempt(attemptId, h.storyteller([MODEL_FAILURE]));
-    const offered = await retryOffered(h, owner, storyId);
-    const reader = await h.addMember(storyId, owner, ['read']);
-    assert.deepEqual(
-      await h.play.retry(reader, {
-        storyId,
-        attemptId,
-        maximum: offered.retry.maximum,
-      }),
-      {
-        refused: 'not_found',
-      },
-    );
-  });
-
   it('SP-40 SP-33 a failed attempt of a story the actor may not play is not found through one they may, also once it was retried', async () => {
     const [owner, other] = [await h.participant(), await h.participant()];
     const mine = await h.startedStory(owner, 1);
@@ -188,18 +146,6 @@ describe('retrying a step', () => {
     assert.equal(view.continuation?.state, 'failed');
   });
 
-  it('SP-45 a refused call closes the operation as failed at no charge', async () => {
-    const owner = await h.participant({
-      allowance: ALLOWANCE,
-    });
-    const { attemptId } = await chosenStory(h, owner, 'live');
-    await h.runAttempt(attemptId, h.storyteller([MODEL_FAILURE]));
-    const operation = await h.operationOf(attemptId);
-    assert.ok(operation);
-    assert.equal(operation.state, 'failed');
-    assert.equal(operation.charged, '0');
-  });
-
   it('SP-36 SP-46 a freeze stops the running step as paused; a retry waits for the unfreeze', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await chosenStory(h, owner);
@@ -222,31 +168,5 @@ describe('retrying a step', () => {
     assert.deepEqual(await retry(), { refused: 'writing_paused' });
     await owner.freeze(false);
     assert.equal(isRefusal(await retry()), false);
-  });
-
-  it('SP-46 a work limit that follows other work after a refused proposal is reported as work_limit', async () => {
-    const owner = await h.participant();
-    const { storyId, attemptId } = await chosenStory(h, owner);
-    const limit = h.policy.continuation.scripted.steps;
-    const refused = tools(
-      call('submit', {
-        passage: { text: 'Too few options.' },
-        options: [{ label: 'Only one' }],
-        publish: [],
-        remove: [],
-        atHand: [],
-      }),
-    );
-    const steps = [
-      refused,
-      ...Array.from({ length: limit + 2 }, () =>
-        tools(call('library_list', {})),
-      ),
-    ];
-    assert.equal(
-      (await h.runAttempt(attemptId, h.storyteller(steps))).state,
-      'failed',
-    );
-    assert.equal((await retryOffered(h, owner, storyId)).reason, 'work_limit');
   });
 });

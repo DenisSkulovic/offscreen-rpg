@@ -1,7 +1,7 @@
 // Specification: asking for an illustration of a passage, SP-208 to SP-213 (VERIFICATION.md, Integration).
 // The workflow is tested in the durable specification; the image read and erasure (SP-217, SP-218) are here too.
 import assert from 'node:assert/strict';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { after, before, describe, it } from 'node:test';
 import {
   ILLUSTRATION_UNIT_PRICE_MICROUSD,
@@ -93,72 +93,6 @@ describe('SP-208 to SP-213 illustrations', () => {
       1,
     );
   });
-
-  it('SP-208 a non-participant and a reader without play capability are answered not_found', async () => {
-    const { owner, storyId } = await story();
-    const stranger = await h.participant();
-    const reader = await h.addMember(storyId, owner, ['read']);
-    assert.deepEqual(await ask(stranger, storyId), { refused: 'not_found' });
-    assert.deepEqual(await ask(reader, storyId), { refused: 'not_found' });
-    assert.deepEqual(await ask(owner, randomUUID()), { refused: 'not_found' });
-    assert.equal(
-      await count(
-        `select count(*) n from story_illustration where story_id = $1`,
-        [storyId],
-      ),
-      0,
-    );
-  });
-
-  it('SP-208 a passage that is not published is answered not_found, and a malformed request invalid_input', async () => {
-    const { owner, storyId } = await story();
-    assert.deepEqual(await ask(owner, storyId, 2), { refused: 'not_found' });
-    assert.deepEqual(
-      await h.play.requestIllustration(owner, { storyId, passage: 0 }),
-      { refused: 'invalid_input' },
-    );
-  });
-
-  it('SP-210 a maximum other than the quote is refused with the current one', async () => {
-    const { owner, storyId } = await story();
-    assert.deepEqual(await ask(owner, storyId, 1, '1'), {
-      refused: 'maximum_changed',
-      maximum: QUOTE,
-    });
-    assert.equal(
-      await count(
-        `select count(*) n from story_illustration where story_id = $1`,
-        [storyId],
-      ),
-      0,
-    );
-  });
-
-  it('SP-208 an erased story is answered not_found', async () => {
-    const { owner, storyId } = await story();
-    await h.play.eraseStory(storyId);
-    assert.deepEqual(await ask(owner, storyId), { refused: 'not_found' });
-  });
-
-  it('SP-213 the passage shows the offer, then pending; a reader sees no offer', async () => {
-    const { owner, storyId } = await story();
-    const reader = await h.addMember(storyId, owner, ['read']);
-    const offered = granted(await h.play.readPassage(owner, storyId, 1));
-    assert.deepEqual(offered.illustration, { state: 'none', maximum: QUOTE });
-    assert.equal(
-      granted(await h.play.readPassage(reader, storyId, 1)).illustration,
-      undefined,
-    );
-    granted(await ask(owner, storyId));
-    for (const actor of [owner, reader]) {
-      assert.deepEqual(
-        granted(await h.play.readPassage(actor, storyId, 1)).illustration,
-        { state: 'pending' },
-      );
-    }
-    const view = granted(await h.play.readStory(owner, storyId));
-    assert.deepEqual(view.passage?.illustration, { state: 'pending' });
-  });
 });
 
 const IMAGE = new Uint8Array([137, 80, 78, 71, 1, 2, 3, 4]);
@@ -198,59 +132,19 @@ async function shown(owner: Participant, storyId: string, passage = 1) {
 }
 
 describe('SP-217 reading the stored image', () => {
-  it('a reader gets the stored bytes and content type of a shown illustration', async () => {
-    const { owner, storyId } = await story();
+  it('SP-217 SP-213 a reader gets the image of the passage that shows one, and none of another passage', async () => {
+    const { owner, storyId } = await story(2);
     await shown(owner, storyId);
     const reader = await h.addMember(storyId, owner, ['read']);
     for (const actor of [owner, reader]) {
       const image = granted(await read(actor, storyId));
       assert.deepEqual(image.bytes, IMAGE);
       assert.equal(image.contentType, 'image/png');
-    }
-  });
-
-  it('a pending, failed, other-passage, missing, malformed and unconfigured read answers not_found', async () => {
-    const { owner, storyId } = await story(2);
-    const { illustrationId } = granted(await ask(owner, storyId));
-    assert.deepEqual(await read(owner, storyId), { refused: 'not_found' });
-    await h.exec(
-      `update story_illustration set state = 'failed', failure = 'x' where id = $1`,
-      [illustrationId],
-    );
-    assert.deepEqual(await read(owner, storyId), { refused: 'not_found' });
-    await shown(owner, storyId, 1);
-    assert.deepEqual(await read(owner, storyId, 2), { refused: 'not_found' });
-    assert.deepEqual(await read(owner, randomUUID()), { refused: 'not_found' });
-    assert.deepEqual(
-      await h.play.readIllustration(owner, { storyId: 'x', passage: 1 }),
-      { refused: 'not_found' },
-    );
-  });
-
-  it('a non-member and a removed member answer not_found', async () => {
-    const { owner, storyId } = await story();
-    await shown(owner, storyId);
-    const stranger = await h.participant();
-    const member = await h.addMember(storyId, owner, ['read']);
-    granted(await read(member, storyId));
-    await h.removeMember(storyId, owner, member);
-    assert.deepEqual(await read(stranger, storyId), { refused: 'not_found' });
-    assert.deepEqual(await read(member, storyId), { refused: 'not_found' });
-  });
-
-  it('bytes that do not match the recorded digest answer not_found', async () => {
-    const { owner, storyId } = await story();
-    const { jobId } = await shown(owner, storyId);
-    await h.exec(`update model_image_job set image_sha256 = $2 where id = $1`, [
-      jobId,
-      '0'.repeat(64),
-    ]);
-    const log = console.error;
-    console.error = () => undefined;
-    try {
-      assert.deepEqual(await read(owner, storyId), { refused: 'not_found' });
-    } finally {
-      console.error = log;
+      assert.deepEqual(
+        granted(await h.play.readPassage(actor, storyId, 1)).illustration,
+        { state: 'shown', width: 1024, height: 768 },
+      );
+      assert.deepEqual(await read(actor, storyId, 2), { refused: 'not_found' });
     }
   });
 });

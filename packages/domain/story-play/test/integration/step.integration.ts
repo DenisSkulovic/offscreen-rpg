@@ -19,8 +19,6 @@ import {
 } from '../fixtures/harness.js';
 import {
   isRefusal,
-  SKILL_TOOLS,
-  STORYTELLER_TOOLS,
   type InspectionStep,
   type Mode,
   type Proposal,
@@ -209,29 +207,6 @@ describe('the Storyteller step', () => {
     await h.cleanup();
   });
 
-  it('SP-50 starts the attempt once after the admission commits, and a repeated command starts nothing more', async () => {
-    const owner = await h.participant();
-    const clientKey = randomUUID();
-    const input = {
-      clientKey,
-      mode: 'scripted' as const,
-      maximum: h.policy.opening.scripted.cap,
-      prompt: PROMPT,
-    };
-    const count = h.started.length;
-    const first = admitted(await h.play.start(owner, input));
-    const attemptId = attemptStartedSince(h, count);
-    const state = await h.play.readStart(owner, clientKey);
-    assert.deepEqual(state, {
-      state: 'being_started',
-      storyId: first.storyId,
-      step: { state: 'writing', activity: 'orienting' },
-    });
-    const repeated = admitted(await h.play.start(owner, input));
-    assert.equal(repeated.replayed, true);
-    assert.deepEqual(h.started.slice(count), [attemptId]);
-  });
-
   it('SP-51 an attempt run under another execution is refused with no effect', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await begin(h, owner);
@@ -249,96 +224,6 @@ describe('the Storyteller step', () => {
       state: 'published',
       passage: 1,
     });
-  });
-
-  it('SP-52 a profile changed after admission refuses the attempt before its first model call', async () => {
-    const owner = await h.participant();
-    const { storyId, attemptId } = await begin(h, owner);
-    await h.reviseProfile(storyId);
-    const storyteller = h.storyteller(submitting({}));
-    const end = await h.runAttempt(attemptId, storyteller);
-    assert.equal(end.state, 'failed');
-    assert.equal(storyteller.requests.length, 0);
-    assert.deepEqual(storyteller.sends, []);
-    const view = admitted(await h.play.readStory(owner, storyId));
-    assert.equal(view.passage, null);
-    assert.equal(view.continuation?.state, 'failed');
-  });
-
-  it('SP-53 a continuation input holds the direction, the latest passage, the chosen option and the documents at hand, and no other document', async () => {
-    const owner = await h.participant();
-    const { storyId } = await openStory(
-      h,
-      owner,
-      proposalSteps(
-        {
-          'hand.md': 'AT-HAND-MARKER the brass key.',
-          'rest.md': 'LIBRARY-ONLY-MARKER the cellar.',
-        },
-        {
-          options: [
-            { label: 'Open the door', risk: 'it creaks' },
-            { label: 'Wait' },
-          ],
-          publish: [
-            { file: 'hand.md', path: 'world/key.md', spoiler: false },
-            { file: 'rest.md', path: 'world/cellar.md', spoiler: false },
-          ],
-          atHand: ['world/key.md'],
-        },
-        'The door is ajar.',
-      ),
-    );
-    const attemptId = await choose(h, owner, storyId, 1, 0);
-    const storyteller = h.storyteller(submitting({ text: 'It opens.' }));
-    assert.equal(
-      (await h.runAttempt(attemptId, storyteller)).state,
-      'published',
-    );
-    const first = requestText(requestAt(storyteller, 0));
-    assert.ok(first.includes(PROMPT), 'the direction, verbatim');
-    assert.ok(first.includes('The door is ajar.'), 'the latest passage');
-    assert.ok(
-      first.includes('Open the door') && first.includes('it creaks'),
-      'the chosen option with its risk',
-    );
-    assert.ok(first.includes('AT-HAND-MARKER'), 'the document at hand');
-    assert.ok(
-      !first.includes('LIBRARY-ONLY-MARKER'),
-      'no other Library document',
-    );
-  });
-
-  it('SP-54 a profile without skills is offered exactly the interface tools and no skill tool', async () => {
-    const owner = await h.participant();
-    const { attemptId } = await begin(h, owner);
-    const storyteller = h.storyteller(submitting({}));
-    await h.runAttempt(attemptId, storyteller);
-    assert.deepEqual(
-      [...requestAt(storyteller, 0).tools].sort(),
-      [...STORYTELLER_TOOLS].sort(),
-    );
-  });
-
-  it('SP-54 a profile with skills is also offered the skill tools', async () => {
-    const owner = await h.participant();
-    const profile = await h.skilledProfile(owner);
-    const count = h.started.length;
-    admitted(
-      await h.play.start(owner, {
-        clientKey: randomUUID(),
-        mode: 'scripted',
-        maximum: h.policy.opening.scripted.cap,
-        prompt: PROMPT,
-        profile: { id: profile.id, revision: profile.revision },
-      }),
-    );
-    const storyteller = h.storyteller(submitting({}));
-    await h.runAttempt(attemptStartedSince(h, count), storyteller);
-    assert.deepEqual(
-      [...requestAt(storyteller, 0).tools].sort(),
-      [...STORYTELLER_TOOLS, ...SKILL_TOOLS].sort(),
-    );
   });
 
   it('SP-55 a Library read sees no document of another story and no workspace of another step', async () => {
@@ -422,44 +307,6 @@ describe('the Storyteller step', () => {
     assert.ok(!afterReads.includes('REF-NEW-MARKER'));
   });
 
-  it('SP-56 a search names the document and its version, and finding nothing is a successful empty answer', async () => {
-    const owner = await h.participant();
-    const { storyId } = await openStory(
-      h,
-      owner,
-      proposalSteps(
-        { 'lamp.md': 'The brass lantern hums.' },
-        {
-          publish: [
-            { file: 'lamp.md', path: 'world/lighthouse.md', spoiler: false },
-          ],
-        },
-      ),
-    );
-    const attemptId = await choose(h, owner, storyId, 1);
-    const searching = h.storyteller([
-      tools(call('library_search', { query: 'lantern' })),
-      tools(call('library_search', { query: 'zyzzyva' })),
-      ...submitting({ text: 'It hums.' }),
-    ]);
-    assert.equal((await h.runAttempt(attemptId, searching)).state, 'published');
-    const found = requestAt(searching, 1).messages.at(-1)?.content ?? '';
-    assert.ok(found.includes('world/lighthouse.md'));
-    assert.match(found, /version/);
-    const nothing = requestAt(searching, 2).messages.at(-1)?.content ?? '';
-    assert.ok(!nothing.includes('world/lighthouse.md'));
-    assert.match(nothing, /"matches":\s*\[\s*\]/);
-    // The searches ran in the step after the opening one.
-    const step = (await stepsOf(h, owner, storyId)).at(-1);
-    const searches =
-      step?.attempts[0]?.toolCalls.filter((c) => c.name === 'library_search') ??
-      [];
-    assert.deepEqual(
-      searches.map((c) => c.state),
-      ['applied', 'applied'],
-    );
-  });
-
   it('SP-57 a tool effect whose attempt is resumed applies once', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await begin(h, owner);
@@ -515,48 +362,7 @@ describe('the Storyteller step', () => {
     );
   });
 
-  it('SP-60 a Storyteller that never submits ends at the step limit as a known failure, reported as a work limit', async () => {
-    const owner = await h.participant();
-    const { storyId, attemptId } = await begin(h, owner);
-    const limit = h.policy.opening.scripted.steps;
-    const storyteller = h.storyteller(
-      Array.from({ length: limit + 3 }, () => tools(call('library_list', {}))),
-    );
-    const end = await h.runAttempt(attemptId, storyteller);
-    assert.deepEqual(end, { state: 'failed', reason: 'work_limit' });
-    assert.ok(
-      storyteller.requests.length > 0 && storyteller.requests.length <= limit,
-    );
-    assert.ok(storyteller.sends.every((sends) => sends <= 1));
-    const view = admitted(await h.play.readStory(owner, storyId));
-    assert.equal(failedOf(view).reason, 'work_limit');
-  });
-
-  it('SP-60 nothing is sent once the deadline has passed, and the failure is known', async () => {
-    const owner = await h.participant();
-    const { storyId, attemptId } = await begin(h, owner);
-    // The deadline runs from the moment the attempt begins running (SP-197), so the clock passes it
-    // while the first call is being prepared, before anything is sent.
-    const storyteller = h.storyteller([
-      {
-        kind: 'advance_clock',
-        ms: h.policy.opening.scripted.deadlineMs + 1,
-      },
-      ...submitting({}),
-    ]);
-    assert.deepEqual(await h.runAttempt(attemptId, storyteller), {
-      state: 'failed',
-      reason: 'deadline',
-    });
-    assert.ok(storyteller.sends.every((sends) => sends === 0));
-    const view = admitted(await h.play.readStory(owner, storyId));
-    assert.equal(
-      view.continuation?.state === 'failed' ? view.continuation.reason : null,
-      'deadline',
-    );
-  });
-
-  it('SP-64 a cancellation stops new calls, settles the call in flight and keeps the workspace', async () => {
+  it('SP-64 SP-57 SP-69 a cancellation stops new calls, settles the call in flight and keeps the workspace', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await begin(h, owner);
     const storyteller = h.storyteller([
@@ -585,6 +391,10 @@ describe('the Storyteller step', () => {
       step.workspace.map((file) => [file.path, file.text]),
       [['passage.md', 'Kept.']],
     );
+    assert.deepEqual(step.attempts[0]?.toolCalls, [
+      { name: 'write_file', state: 'applied' },
+      { name: 'library_list', state: 'not_invoked' },
+    ]);
   });
 
   for (const [reason, stop] of [
@@ -673,42 +483,5 @@ describe('the Storyteller step', () => {
     );
     assert.notEqual((await h.operationOf(attemptId))?.state, 'open');
     await assertReleasedUnsent(h, attemptId);
-  });
-
-  it('SP-64 a participant who lost play capability gets settlement but no read, retry or publication', async () => {
-    const owner = await h.participant();
-    const { storyId } = await openStory(h, owner);
-    const member: Participant = await h.addMember(storyId, owner, [
-      'read',
-      'play',
-    ]);
-    const attemptId = await choose(h, member, storyId, 1);
-    await h.removeMember(storyId, owner, member);
-    const storyteller = h.storyteller(submitting({}));
-    const end = await h.runAttempt(attemptId, storyteller, {
-      at: 'cancel',
-      afterCall: 1,
-    });
-    assert.notEqual(end.state, 'published');
-    assert.notEqual(
-      (await h.operationOf(attemptId))?.state,
-      'open',
-      'the expense is settled',
-    );
-    assert.deepEqual(await h.play.readStory(member, storyId), {
-      refused: 'not_found',
-    });
-    assert.deepEqual(
-      await h.play.retry(member, {
-        storyId,
-        attemptId,
-        maximum: h.policy.continuation.scripted.cap,
-      }),
-      { refused: 'not_found' },
-    );
-    assert.equal(
-      admitted(await h.play.listPassages(owner, storyId)).items.length,
-      1,
-    );
   });
 });

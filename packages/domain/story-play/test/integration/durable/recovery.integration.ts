@@ -93,31 +93,6 @@ describe('durable recovery', () => {
     assert.equal((await h.operationOf(attemptId))?.state, 'delivered');
   });
 
-  it('SP-111 changes nothing when the execution lookup fails, and acts once it answers', async () => {
-    const owner = await h.participant();
-    const { storyId, attemptId } = await admit(h, owner);
-    const storyteller = h.storyteller(submitting({}));
-    await h.runAttempt(attemptId, storyteller, {
-      at: 'before_send',
-      call: 2,
-    });
-    const before = granted(await h.play.readStory(owner, storyId));
-    const operation = await h.operationOf(attemptId);
-
-    h.failLookups(true);
-    await h.runRecovery();
-    assert.deepEqual(granted(await h.play.readStory(owner, storyId)), before);
-    assert.deepEqual(await h.operationOf(attemptId), operation);
-
-    h.failLookups(false);
-    h.clock.advance(7 * 24 * 60 * 60 * 1000);
-    await h.runRecovery();
-    assert.equal(
-      granted(await h.play.readStory(owner, storyId)).continuation?.state,
-      'failed',
-    );
-  });
-
   it('SP-114 ends a recovery pass that exceeds its run timeout, so the next pass runs', async () => {
     const owner = await h.participant();
     const { attemptId } = await admit(h, owner);

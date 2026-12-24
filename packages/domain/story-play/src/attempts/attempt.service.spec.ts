@@ -678,3 +678,7 @@ it('SP-115 a model call Usage has no attempt for is an error', async () => {
     /was not settled/,
   );
 });
+
+it('SP-228 a publication that committed unacknowledged is reported as well', {
+  todo: 'not built',
+});

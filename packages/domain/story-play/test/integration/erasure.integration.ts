@@ -215,13 +215,11 @@ describe('erasing a story', () => {
     assert.equal(kept.cap, operation.cap);
   });
 
-  it('SP-131 settles the expense of an erased attempt without depending on erased bytes', async () => {
+  it('SP-131 a call sent before the erasure is settled at its reservation once its execution ended', async () => {
     const owner = await h.participant();
     const { storyId } = await h.startedStory(owner, 1);
     const attemptId = await chooseFirst(owner, storyId);
     const storyteller = h.storyteller(submitting({ text: marker('settled') }));
-    const opened = await h.operationOf(attemptId);
-    assert.ok(opened !== null);
     assert.equal(
       (
         await h.runAttempt(attemptId, storyteller, {
@@ -236,8 +234,10 @@ describe('erasing a story', () => {
     await h.recover({ executionEnded: true });
 
     const operation = await h.operationOf(attemptId);
-    assert.ok(operation !== null, 'the financial record was removed');
-    assert.equal(operation.cap, opened.cap);
+    assert.deepEqual(
+      [operation?.state, operation?.charged],
+      ['failed', '100000'],
+    );
   });
 
   it('SP-204 a model result delivered after erasure is settled with no result text and reaches no passage, and the attempt fails cancelled', async () => {

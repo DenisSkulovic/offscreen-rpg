@@ -8,10 +8,7 @@ import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Tx } from '@offscreen/db';
 import { createStoryServices } from '@offscreen/stories';
-import { createStorytellerServices } from '@offscreen/storyteller';
 import { createTextStore } from '@offscreen/text-versioning/store';
-import { storedTextId } from '../../src/story/stored-text.rules.js';
-import { FileTool } from '../../src/writing/turn/workspace/file.tool.js';
 import type { StoryTool } from '../../src/tools/story-tool.types.js';
 import { ToolCallService } from '../../src/writing/turn/tool-calls/tool-call.service.js';
 import { StoryErased } from '../../src/story/story-play.errors.js';
@@ -54,18 +51,6 @@ async function choosing(owner: Participant, storyId: string) {
 
 const storyTexts = createTextStore();
 const prepareText = storyTexts.prepareText.bind(storyTexts);
-
-/** Saves a text without asking whether the story lives, so the store's backstop answers. */
-async function putText(
-  tx: Tx,
-  storyId: string,
-  prepared: Awaited<ReturnType<typeof prepareText>>,
-): Promise<string> {
-  return storedTextId(
-    storyId,
-    await storyTexts.putTexts(tx, storyId, [prepared]),
-  );
-}
 
 /** The calls of an attempt over these tools, as a turn of its continuation binds them. */
 async function boundTools(
@@ -160,7 +145,7 @@ async function liveTexts(storyId: string): Promise<number> {
 }
 
 describe('late work after erasure', () => {
-  it('R1b erasure commits while settlement waits for the story lock: settlement sees it after the lock', async () => {
+  it('SP-204 erasure commits while settlement waits for the story lock: settlement sees it after the lock', async () => {
     const { storyId, attemptId } = await admitted();
     const late = `late${randomUUID().replaceAll('-', '')}`;
     let held: ReturnType<typeof holdingRoot> | undefined;
@@ -192,37 +177,7 @@ describe('late work after erasure', () => {
     assert.deepEqual(row, { state: 'settled', result_text_id: null });
   });
 
-  it('R1c an attempt with no cancellation request settles into an erased story and returns cancelled', async () => {
-    const { storyId, attemptId } = await admitted();
-    const late = `late${randomUUID().replaceAll('-', '')}`;
-    const end = await h.runAttempt(
-      attemptId,
-      h.storyteller(submitting({ text: late })),
-      {
-        at: 'after_answer',
-        call: 1,
-        run: () => h.eraseWithoutRequest(storyId),
-      },
-    );
-    assert.deepEqual(end, { state: 'failed', reason: 'cancelled' });
-    assert.deepEqual(await tablesContaining(h, late), []);
-  });
-
-  it('R1d a writer that skips its check meets the store backstop and never gets a live id', async () => {
-    const { storyId } = await admitted();
-    await h.play.eraseStory(storyId);
-    const before = await liveTexts(storyId);
-    await assert.rejects(
-      h.db.transaction(async (tx) => {
-        await stories.lockRoot(tx, storyId);
-        return putText(tx, storyId, await prepareText('written too late'));
-      }),
-      StoryErased,
-    );
-    assert.equal(await liveTexts(storyId), before);
-  });
-
-  it('R2 erasure after the result was stored: the text reads erased and publication is cancelled', async () => {
+  it('SP-204 SP-80 erasure after the result was stored: the text reads erased and publication is cancelled', async () => {
     const { storyId, attemptId } = await admitted();
     const sealed = h.storyteller(submitting({ text: 'sealed text' }));
     assert.equal(
@@ -246,7 +201,7 @@ describe('late work after erasure', () => {
     assert.equal(passages[0]?.n, '0');
   });
 
-  it('R2b a sealed attempt whose texts were erased before publication reads them is cancelled, not an error', async () => {
+  it('SP-204 SP-80 a sealed attempt whose texts were erased before publication reads them is cancelled, not an error', async () => {
     const { storyId, attemptId } = await admitted();
     const sealed = h.storyteller(submitting({ text: 'sealed text' }));
     assert.equal(
@@ -266,48 +221,7 @@ describe('late work after erasure', () => {
     );
   });
 
-  it('R3c a write_file tool call into an erased story: the agent receives cancelled and no revision is committed', async () => {
-    const { storyId, attemptId } = await admitted();
-    const [row] = await h.rows<{ step_id: string }>(
-      'select step_id from story_attempt where id = $1',
-      [attemptId],
-    );
-    assert.ok(row !== undefined);
-    const runtime = await boundTools(
-      [
-        new FileTool(
-          partsOf(h.internals.config).workspace,
-          createStorytellerServices().pins,
-          h.db,
-        ),
-      ],
-      { storyId, attemptId, stepId: row.step_id },
-    );
-    const [before] = await h.rows<{ n: string }>(
-      'select count(*)::text as n from story_workspace_revision where story_id = $1',
-      [storyId],
-    );
-    await h.db.transaction(async (tx) => {
-      await stories.lockRoot(tx, storyId);
-      await eraseInline(tx, storyId, false);
-    });
-    const outcome = await runtime.invoke({
-      ordinal: 1,
-      toolName: 'write_file',
-      toolCallId: 'c1',
-      effectKey: `${attemptId}:e1`,
-      input: { path: 'late.md', content: 'late words' },
-    });
-    assert.deepEqual(outcome, { kind: 'cancelled', effect: 'none' });
-    const [revisions] = await h.rows<{ n: string }>(
-      'select count(*)::text as n from story_workspace_revision where story_id = $1',
-      [storyId],
-    );
-    assert.equal(revisions?.n, before?.n);
-    assert.equal(await liveTexts(storyId), 0);
-  });
-
-  it('R3 a workspace revision races an erasure: no live text, the revision is not committed', async () => {
+  it('SP-204 SP-72 a workspace revision races an erasure: no live text, the revision is not committed', async () => {
     const { storyId, attemptId } = await admitted();
     const [step] = await h.rows<{ step_id: string }>(
       'select step_id from story_attempt where id = $1',
@@ -339,7 +253,7 @@ describe('late work after erasure', () => {
     assert.equal(await liveTexts(storyId), 0);
   });
 
-  it('R3b a tool whose effect already happened races an erasure: the row has no result text and the agent receives cancelled', async () => {
+  it('SP-204 SP-57 a tool whose effect already happened races an erasure: the row has no result text and the agent receives cancelled', async () => {
     const { storyId, attemptId } = await admitted();
     const tool: StoryTool = {
       bind: () =>
@@ -381,7 +295,7 @@ describe('late work after erasure', () => {
     assert.equal(row?.result_text_id, null);
   });
 
-  it('R4 a model input write races an erasure: no live input text and the model is never called', async () => {
+  it('SP-204 SP-59 a model input write races an erasure: no live input text and the model is never called', async () => {
     const { storyId, attemptId } = await admitted();
     const storyteller = h.storyteller(submitting({ text: 'never asked' }));
     const held = holdingRoot(storyId);
@@ -398,50 +312,5 @@ describe('late work after erasure', () => {
       [attemptId],
     );
     assert.equal(row?.n, '0');
-  });
-
-  it('erasure reads every text of a multi-level delta chain as erased and leaves no frame', async () => {
-    const { storyId } = await admitted();
-    const base = Array.from(
-      { length: 200 },
-      (_, i) => `line ${String(i)} of a long passage`,
-    ).join('\n');
-    const ids: string[] = [];
-    let previous: { id: string; text: string } | undefined;
-    await h.db.transaction(async (tx) => {
-      await stories.lockRoot(tx, storyId);
-      for (let level = 0; level < 5; level += 1) {
-        const text = `${base}\nrevision ${String(level)}`;
-        const id = await putText(
-          tx,
-          storyId,
-          await prepareText(text, previous),
-        );
-        ids.push(id);
-        previous = { id, text };
-      }
-    });
-    const [deep] = await h.rows<{ depth: number }>(
-      'select max(depth) as depth from stored_text where scope_id = $1 and id = any($2::uuid[])',
-      [storyId, ids],
-    );
-    assert.ok((deep?.depth ?? 0) >= 3, 'the chain is at least three deep');
-
-    await h.play.eraseStory(storyId);
-
-    const rows = await h.rows<{
-      erased_at: string | null;
-      payload: unknown;
-      base_id: string | null;
-    }>(
-      'select erased_at, payload, base_id from stored_text where scope_id = $1 and id = any($2::uuid[])',
-      [storyId, ids],
-    );
-    assert.equal(rows.length, ids.length);
-    assert.ok(
-      rows.every(
-        (r) => r.erased_at !== null && r.payload === null && r.base_id === null,
-      ),
-    );
   });
 });

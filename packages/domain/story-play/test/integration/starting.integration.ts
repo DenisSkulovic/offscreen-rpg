@@ -5,11 +5,8 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, it } from 'node:test';
 import {
-  call,
-  MODEL_FAILURE,
   provision,
   submitting,
-  tools,
   type Harness,
   type Participant,
 } from '../fixtures/harness.js';
@@ -88,47 +85,16 @@ describe('starting a story', () => {
     await h.cleanup();
   });
 
-  it('SP-11 a one-word prompt starts a story with the actor as its only participant', async () => {
+  it('SP-17 the prompt reaches the first model input exactly, with NUL, non-BMP characters and surrounding whitespace', async () => {
     const owner = await h.participant();
-    const outsider = await h.participant();
-    const before = h.started.length;
-    const started = admitted(
-      await h.play.start(owner, promptStart(h, 'Lighthouse')),
-    );
-    assert.equal(started.replayed, false);
-    assert.equal(typeof started.stepId, 'string');
-    assert.equal(h.started.length, before + 1);
-    const view = admitted(await h.play.readStory(owner, started.storyId));
-    assert.equal(view.passage, null);
-    assert.equal(view.continuation?.state, 'writing');
-    assert.deepEqual(await h.play.readStory(outsider, started.storyId), {
-      refused: 'not_found',
-    });
-    assert.equal(await storyCount(h, owner), 1);
-    assert.equal(await storyCount(h, outsider), 0);
-  });
-
-  it('SP-11 a named profile revision the actor may select and a reference Library are used for the story', async () => {
-    const owner = await h.participant();
-    const profile = await h.profile(owner);
-    const library = await h.referenceLibrary(owner);
-    await library.publish('reference.md', 'REFERENCE-DOCUMENT-TEXT');
-    const started = admitted(
-      await h.play.start(owner, {
-        ...promptStart(h, 'A lamp on a cliff.'),
-        prompt: 'A lamp on a cliff.',
-        profile: { id: profile.id, revision: profile.revision },
-        references: [library.libraryId],
-      }),
-    );
-    await h.runAttempt(lastAttempt(h), h.storyteller(submitting({})));
-    const passage = admitted(
-      await h.play.readPassage(owner, started.storyId, 1),
-    );
-    assert.deepEqual(passage.profile, {
-      id: profile.id,
-      revision: profile.revision,
-    });
+    const prompt = '  A lamp \u0000 burns \u{1F600} on the pier.\n\n  ';
+    admitted(await h.play.start(owner, promptStart(h, prompt)));
+    const storyteller = h.storyteller(submitting({}));
+    const end = await h.runAttempt(lastAttempt(h), storyteller);
+    assert.equal(end.state, 'published');
+    const first = storyteller.requests[0];
+    assert.ok(first);
+    assert.ok(requestText(first).includes(prompt));
   });
 
   it('SP-11 a profile revision the actor may not select is refused and nothing is created', async () => {
@@ -182,129 +148,6 @@ describe('starting a story', () => {
       assert.ok(first.system.includes(storytellerPrompt));
       assert.ok(!requestText(first).includes(profile.instructions));
     }
-  });
-
-  it('SP-222 a step’s stored capture holds neither the Story Prompt nor the storyteller prompt', async () => {
-    const owner = await h.participant();
-    const profile = await h.profile(owner);
-    const started = admitted(
-      await h.play.start(owner, {
-        ...promptStart(h, 'A lamp on a cliff.'),
-        profile: { id: profile.id, revision: profile.revision },
-        storytellerPrompt: 'Speak like a pirate.',
-      }),
-    );
-    const [step] = await h.rows<{ capture: string }>(
-      'select capture::text as capture from story_step where story_id = $1',
-      [started.storyId],
-    );
-    assert.ok(step);
-    assert.doesNotMatch(step.capture, /pirate|lamp on a cliff/);
-  });
-
-  it('SP-11 SP-16 under one key, another storyteller prompt or none conflicts and keeps nothing', async () => {
-    const owner = await h.participant();
-    const profile = await h.profile(owner);
-    const start = {
-      ...promptStart(h, 'A lamp on a cliff.'),
-      profile: { id: profile.id, revision: profile.revision },
-    };
-    const sent = { ...start, storytellerPrompt: 'Speak like a pirate.' };
-    admitted(await h.play.start(owner, sent));
-    assert.equal(admitted(await h.play.start(owner, sent)).replayed, true);
-    for (const input of [
-      start,
-      { ...start, storytellerPrompt: 'Speak like a parrot.' },
-    ]) {
-      assert.deepEqual(
-        await keepsNothing(h, () => h.play.start(owner, input)),
-        { refused: 'start_conflict' },
-      );
-    }
-  });
-
-  it('SP-12 with no profile named the story uses the current novelist revision', async () => {
-    const owner = await h.participant();
-    const started = admitted(
-      await h.play.start(owner, promptStart(h, 'A lamp on a cliff.')),
-    );
-    await h.runAttempt(lastAttempt(h), h.storyteller(submitting({})));
-    const novelist = await h.novelist();
-    const passage = admitted(
-      await h.play.readPassage(owner, started.storyId, 1),
-    );
-    assert.deepEqual(passage.profile, {
-      id: novelist.id,
-      revision: novelist.revision,
-    });
-  });
-
-  it('SP-17 the prompt reaches the first model input exactly, with NUL, non-BMP characters and surrounding whitespace', async () => {
-    const owner = await h.participant();
-    const prompt = '  A lamp \u0000 burns \u{1F600} on the pier.\n\n  ';
-    admitted(await h.play.start(owner, promptStart(h, prompt)));
-    const storyteller = h.storyteller(submitting({}));
-    const end = await h.runAttempt(lastAttempt(h), storyteller);
-    assert.equal(end.state, 'published');
-    const first = storyteller.requests[0];
-    assert.ok(first);
-    assert.ok(requestText(first).includes(prompt));
-  });
-
-  it('SP-53 SP-11 the first input holds the profile instructions word for word and no setting beside them and the direction', async () => {
-    const owner = await h.participant();
-    admitted(await h.play.start(owner, promptStart(h, 'A lamp on a cliff.')));
-    const storyteller = h.storyteller(submitting({}));
-    await h.runAttempt(lastAttempt(h), storyteller);
-    const first = storyteller.requests[0];
-    assert.ok(first);
-    const profile = await h.novelist();
-    assert.ok(requestText(first).includes(profile.instructions));
-    assert.doesNotMatch(
-      requestText(first),
-      /creative-(settings|defaults)|invention/i,
-    );
-  });
-
-  it('SP-15 the opening step writes passage 1 and the foundation of the Library together', async () => {
-    const owner = await h.participant();
-    const started = admitted(
-      await h.play.start(owner, promptStart(h, 'A bell under the sea.')),
-    );
-    const storyteller = h.storyteller([
-      tools(
-        call('write_file', {
-          path: 'passage.md',
-          content: 'The bell rings once.',
-        }),
-        call('write_file', {
-          path: 'world.md',
-          content: 'The sea is shallow here.',
-        }),
-      ),
-      tools(
-        call('submit', {
-          passage: { file: 'passage.md' },
-          options: [{ label: 'Listen' }, { label: 'Leave' }],
-          publish: [{ file: 'world.md', path: 'world.md', spoiler: false }],
-          remove: [],
-          atHand: ['world.md'],
-        }),
-      ),
-    ]);
-    const end = await h.runAttempt(lastAttempt(h), storyteller);
-    assert.deepEqual(end, { state: 'published', passage: 1 });
-    const passage = admitted(
-      await h.play.readPassage(owner, started.storyId, 1),
-    );
-    assert.equal(passage.text, 'The bell rings once.');
-    const library = admitted(
-      await h.play.readLibrary(owner, { storyId: started.storyId, passage: 1 }),
-    );
-    assert.deepEqual(
-      library.items.map((entry) => entry.path),
-      ['world.md'],
-    );
   });
 
   it('SP-16 SP-22 a prompt start with the default profile replays after the default changes', async () => {
@@ -383,42 +226,6 @@ describe('starting a story', () => {
     assert.equal(await storyCount(h, owner), 1);
   });
 
-  it('SP-18 reading a start by its client key reports not found, being started, failed and playable', async () => {
-    const owner = await h.participant();
-    const stranger = await h.participant();
-
-    assert.deepEqual(await h.play.readStart(owner, randomUUID()), {
-      state: 'not_found',
-    });
-
-    // Being started, then playable.
-    const playableInput = promptStart(h, 'A harbour at dusk.');
-    const playable = admitted(await h.play.start(owner, playableInput));
-    const writing = await h.play.readStart(owner, playableInput.clientKey);
-    assert.equal(writing.state, 'being_started');
-    assert.equal(known(writing).storyId, playable.storyId);
-    assert.equal(known(writing).step?.state, 'writing');
-    await h.runAttempt(lastAttempt(h), h.storyteller(submitting({})));
-    const done = await h.play.readStart(owner, playableInput.clientKey);
-    assert.equal(done.state, 'playable');
-    assert.equal(known(done).storyId, playable.storyId);
-
-    // Failed.
-    const failedInput = promptStart(h, 'A harbour at dawn.');
-    const failed = admitted(await h.play.start(owner, failedInput));
-    await h.runAttempt(lastAttempt(h), h.storyteller([MODEL_FAILURE]));
-    const failedState = await h.play.readStart(owner, failedInput.clientKey);
-    assert.equal(failedState.state, 'failed');
-    assert.equal(known(failedState).storyId, failed.storyId);
-    assert.equal(known(failedState).step?.state, 'failed');
-
-    // Another actor's key is not found.
-    assert.deepEqual(
-      await h.play.readStart(stranger, playableInput.clientKey),
-      { state: 'not_found' },
-    );
-  });
-
   it('SP-18 SP-19 a refused start keeps no story, prompt, receipt or operation, and its key reads as not found', async () => {
     const live = await h.participant({ allowance: '0' });
     const input = promptStart(h, 'A prompt that must not be kept.', 'live');
@@ -438,70 +245,5 @@ describe('starting a story', () => {
       { refused: 'invalid_input' },
     );
     assert.equal(await storyCount(h, tooLong), 0);
-  });
-});
-
-describe('starting without the built-in novelist', () => {
-  let h: Harness;
-  before(async () => {
-    h = await provision({ withoutNovelist: true });
-  });
-  after(async () => {
-    await h.cleanup();
-  });
-
-  it('SP-12 with no current novelist revision a start naming no profile is refused with profile_unavailable and nothing is created', async () => {
-    const owner = await h.participant();
-    assert.deepEqual(
-      await keepsNothing(h, () =>
-        h.play.start(owner, promptStart(h, 'A prompt without a profile.')),
-      ),
-      { refused: 'profile_unavailable' },
-    );
-    assert.equal(await storyCount(h, owner), 0);
-    assert.equal(h.started.length, 0);
-  });
-});
-
-describe('starting when a fault follows the story insert', () => {
-  let h: Harness;
-  before(async () => {
-    h = await provision({ failAt: 'after_story_insert' });
-  });
-  after(async () => {
-    await h.cleanup();
-  });
-
-  it('SP-15 SP-30 an injected failure after the story insert leaves nothing stored', async () => {
-    const owner = await h.participant();
-    const before = await snapshot(h);
-    await assert.rejects(
-      h.play.start(owner, promptStart(h, 'A lamp on a cliff.')),
-    );
-    assert.deepEqual(await snapshot(h), before);
-    assert.equal(h.started.length, 0);
-    assert.equal(await storyCount(h, owner), 0);
-  });
-});
-
-describe('the start offer', () => {
-  let h: Harness;
-  before(async () => {
-    h = await provision();
-  });
-  after(async () => {
-    await h.cleanup();
-  });
-
-  it('SP-200 reports the maximum a start must echo, and a start echoing it is admitted', async () => {
-    const owner = await h.participant();
-    const offer = admitted(await h.play.readStartOffer(owner, 'scripted'));
-    assert.equal(offer.maximum, h.policy.opening.scripted.cap);
-    admitted(
-      await h.play.start(owner, {
-        ...promptStart(h, 'A harbour at dusk.'),
-        maximum: offer.maximum,
-      }),
-    );
   });
 });

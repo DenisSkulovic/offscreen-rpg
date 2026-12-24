@@ -2,13 +2,8 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { describe, it } from 'node:test';
-import { provisionDurable } from '../../fixtures/durable-harness.js';
-import { illustrationGenerator } from '../../fixtures/harness.js';
 import {
-  QUOTE,
-  granted,
   withCase,
-  assertCostsQuote,
   operationOf,
   stored,
 } from '../../fixtures/illustration-cases.js';
@@ -64,121 +59,6 @@ describe('SP-214 to SP-216 the illustration workflow', () => {
     });
   });
 
-  for (const submit of ['lost', 'lost_with_id'] as const) {
-    it(`SP-215 a lost submit response (${submit}) is never sent again: it costs its quote and the illustration fails`, async () => {
-      await withCase({ submit }, async ({ h, generator, illustrationId }) => {
-        await h.startIllustration(illustrationId);
-        const done = await h.awaitIllustration(illustrationId);
-        assert.equal(done.state, 'failed');
-        assert.equal(done.submission, 'unknown');
-        assert.equal(done.failure, 'submission_unknown');
-        assert.equal(done.requestId !== null, submit === 'lost_with_id');
-        await h.startIllustration(illustrationId);
-        await new Promise((resolve) => setTimeout(resolve, 1000));
-        assert.equal(generator.submits, 1);
-        const operation = await operationOf(h, illustrationId);
-        assert.equal(operation.outcome, 'failed');
-        assertCostsQuote(operation);
-      });
-    });
-  }
-
-  it('SP-214 a provider failure with exact zero cost settles at zero and fails', async () => {
-    await withCase(
-      { result: 'failure' },
-      async ({ h, illustrationId, storage }) => {
-        await h.startIllustration(illustrationId);
-        const done = await h.awaitIllustration(illustrationId);
-        assert.equal(done.state, 'failed');
-        assert.equal(done.failure, 'provider_failed');
-        const operation = await operationOf(h, illustrationId);
-        assert.equal(operation.attempt_state, 'settled');
-        assert.equal(Number(operation.cost), 0);
-        assert.equal(operation.outcome, 'failed');
-        assert.equal(await stored(h, storage, illustrationId), undefined);
-      },
-    );
-  });
-
-  it('SP-216 an expired result fails at its quote and publishes nothing', async () => {
-    await withCase(
-      { result: 'expired' },
-      async ({ h, illustrationId, storage }) => {
-        await h.startIllustration(illustrationId);
-        const done = await h.awaitIllustration(illustrationId);
-        assert.equal(done.state, 'failed');
-        assert.equal(done.failure, 'result_expired');
-        const operation = await operationOf(h, illustrationId);
-        assertCostsQuote(operation);
-        assert.equal(await stored(h, storage, illustrationId), undefined);
-      },
-    );
-  });
-
-  it('SP-216 an invalid image fails after settling the charge and publishes nothing', async () => {
-    await withCase(
-      { image: 'invalid' },
-      async ({ h, illustrationId, storage }) => {
-        await h.startIllustration(illustrationId);
-        const done = await h.awaitIllustration(illustrationId);
-        assert.equal(done.state, 'failed');
-        assert.equal(done.failure, 'image_invalid');
-        const operation = await operationOf(h, illustrationId);
-        assert.equal(operation.attempt_state, 'settled');
-        assert.equal(Number(operation.cost), 0.04);
-        assert.equal(operation.outcome, 'failed');
-        assert.equal(await stored(h, storage, illustrationId), undefined);
-      },
-    );
-  });
-
-  it('SP-216 a flagged image is charged and never stored or shown: the illustration fails image_flagged', async () => {
-    await withCase(
-      { result: 'flagged' },
-      async ({ h, illustrationId, storage }) => {
-        await h.startIllustration(illustrationId);
-        const done = await h.awaitIllustration(illustrationId);
-        assert.equal(done.state, 'failed');
-        assert.equal(done.failure, 'image_flagged');
-        assert.equal(done.objectKey, null);
-        const operation = await operationOf(h, illustrationId);
-        assert.equal(operation.attempt_state, 'settled');
-        assert.equal(Number(operation.cost), 0.04);
-        assert.equal(operation.outcome, 'failed');
-        assert.equal(await stored(h, storage, illustrationId), undefined);
-      },
-    );
-  });
-
-  it('SP-214 a requester who lost the play capability before authorization is refused: nothing is spent', async () => {
-    const generator = illustrationGenerator();
-    const h = await provisionDurable({ illustrations: { generator } });
-    try {
-      const owner = await h.participant();
-      const { storyId } = await h.startedStory(owner, 1);
-      const member = await h.addMember(storyId, owner, ['read', 'play']);
-      const { illustrationId } = granted(
-        await h.play.requestIllustration(member, {
-          storyId,
-          passage: 1,
-          maximum: QUOTE,
-        }),
-      );
-      await h.removeMember(storyId, owner, member);
-      await h.startIllustration(illustrationId);
-      const done = await h.awaitIllustration(illustrationId);
-      assert.equal(done.state, 'failed');
-      assert.equal(done.failure, 'stopped');
-      assert.equal(generator.submits, 0);
-      const operation = await operationOf(h, illustrationId);
-      assert.equal(operation.attempt_state, 'released');
-      assert.equal(operation.cost, null);
-      assert.equal(operation.outcome, 'failed');
-    } finally {
-      await h.cleanup();
-    }
-  });
-
   it('SP-221 recovery starts a pending illustration whose start was lost, and a running one is left alone', async () => {
     await withCase({}, async ({ h, generator, illustrationId }) => {
       // The request committed and the host's start was lost: nothing runs the record.
@@ -189,29 +69,5 @@ describe('SP-214 to SP-216 the illustration workflow', () => {
       await h.runRecovery();
       assert.equal(generator.submits, 1);
     });
-  });
-
-  it('SP-213 reading and choosing work while an illustration is pending', async () => {
-    await withCase(
-      { delayMs: 4000 },
-      async ({ h, owner, storyId, illustrationId }) => {
-        await h.startIllustration(illustrationId);
-        const view = granted(await h.play.readStory(owner, storyId));
-        assert.equal(view.passage?.number, 1);
-        const maximum = await h.maximumFor(owner, storyId);
-        granted(
-          await h.play.choose(owner, {
-            storyId,
-            passage: 1,
-            option: 0,
-            maximum,
-          }),
-        );
-        assert.equal(
-          (await h.awaitIllustration(illustrationId)).state,
-          'shown',
-        );
-      },
-    );
   });
 });

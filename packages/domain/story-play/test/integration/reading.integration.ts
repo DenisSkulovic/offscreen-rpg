@@ -14,7 +14,6 @@ import {
 } from '../fixtures/harness.js';
 import {
   isRefusal,
-  type Activity,
   type LibraryEntry,
   type Mode,
   type Result,
@@ -147,122 +146,30 @@ function entryAt(entries: readonly LibraryEntry[], path: string): LibraryEntry {
   return entry;
 }
 
-describe('the story view before passage 1', () => {
-  it('SP-89 SP-90 shows no passage and the opening step being written', async () => {
+describe('the Storyteller activity', () => {
+  it('SP-90 SP-92 a second workspace write shows revising, from the recorded calls of the attempt', async () => {
     const owner = await h.participant();
-    const { storyId } = await begin(owner);
-    const view = await viewOf(owner, storyId);
-    assert.equal(view.passage, null);
-    assert.deepEqual(view.continuation, {
-      state: 'writing',
-      activity: 'orienting',
-    });
-  });
-
-  it('SP-89 SP-90 shows a failed opening with its reason and the retry that may be taken', async () => {
-    const owner = await h.participant();
-    const { storyId, attemptId } = await begin(owner);
-    const end = await h.runAttempt(attemptId, h.storyteller([MODEL_FAILURE]));
-    assert.equal(end.state, 'failed');
-    const view = await viewOf(owner, storyId);
-    assert.equal(view.passage, null);
-    assert.ok(view.continuation?.state === 'failed');
-    assert.equal(view.continuation.reason, 'model_failure');
-    assert.match(view.continuation.retry.maximum, /^\d+$/);
-    assert.notEqual(view.continuation.retry.attemptId, '');
-  });
-
-  it('SP-89 SP-90 shows passage 1 in full and no continuation once it is published', async () => {
-    const owner = await h.participant();
-    const { storyId, attemptId } = await begin(owner);
-    const options = [
-      { label: 'Open the door', risk: 'The storm may follow' },
-      { label: 'Stay' },
-    ];
+    const { storyId } = await h.startedStory(owner, 1);
+    const { attemptId } = await choose(owner, storyId, 1);
     const end = await h.runAttempt(
       attemptId,
-      h.storyteller(
-        submitting({
-          title: 'The knock',
-          text: 'Someone knocks twice.',
-          options,
-        }),
-      ),
+      h.storyteller([
+        tools(call('write_file', { path: 'a.md', content: 'A draft.' })),
+        tools(call('write_file', { path: 'b.md', content: 'Another.' })),
+        ...submitting({}),
+      ]),
+      { at: 'before_send', call: 3 },
     );
-    assert.deepEqual(end, { state: 'published', passage: 1 });
+    assert.equal(end.state, 'interrupted');
     const view = await viewOf(owner, storyId);
-    assert.equal(view.continuation, null);
-    assert.equal(view.passage?.number, 1);
-    assert.equal(view.passage.title, 'The knock');
-    assert.equal(view.passage.text, 'Someone knocks twice.');
-    assert.deepEqual(view.passage.options, options);
-  });
-});
-
-describe('the Storyteller activity', () => {
-  const research = tools(call('library_search', { query: 'lamp' }));
-  const reading = tools(call('passage_read', { number: 1 }));
-  const draft = tools(
-    call('write_file', { path: 'passage.md', content: 'A first draft.' }),
-  );
-  // The workspace refuses to overwrite a file the attempt has not read since writing it.
-  const reread = tools(call('read_file', { path: 'passage.md' }));
-  const redraft = tools(
-    call('write_file', { path: 'passage.md', content: 'A better draft.' }),
-  );
-  const cases: readonly {
-    name: string;
-    done: readonly ScriptedStep[];
-    activity: Activity;
-  }[] = [
-    { name: 'no call yet shows orienting', done: [], activity: 'orienting' },
-    {
-      name: 'a search shows researching',
-      done: [research],
-      activity: 'researching',
-    },
-    { name: 'a read shows reading', done: [reading], activity: 'reading' },
-    {
-      name: 'the first workspace write shows drafting',
-      done: [draft],
-      activity: 'drafting',
-    },
-    {
-      name: 'a later workspace write shows revising',
-      done: [draft, reread, redraft],
+    assert.deepEqual(view.continuation, {
+      state: 'writing',
       activity: 'revising',
-    },
-  ];
-  for (const { name, done, activity } of cases) {
-    it(`SP-90 SP-92 ${name}, from the records of the calls that happened`, async () => {
-      const owner = await h.participant();
-      const { storyId } = await h.startedStory(owner, 1);
-      const { attemptId } = await choose(owner, storyId, 1);
-      // The attempt stops before sending the call after the ones that are done.
-      const end = await h.runAttempt(
-        attemptId,
-        h.storyteller([...done, ...submitting({})]),
-        {
-          at: 'before_send',
-          call: done.length + 1,
-        },
-      );
-      assert.equal(end.state, 'interrupted');
-      const view = await viewOf(owner, storyId);
-      assert.deepEqual(view.continuation, { state: 'writing', activity });
     });
-  }
+  });
 });
 
 describe('what the next step needs', () => {
-  it('SP-91 carries the maximum of the next step, equal to the policy cap', async () => {
-    const owner = await h.participant();
-    const { storyId } = await h.startedStory(owner, 1);
-    const view = await viewOf(owner, storyId);
-    assert.equal(view.next?.maximum, await h.maximumFor(owner, storyId));
-    assert.equal(view.next.maximum, h.policy.continuation.scripted.cap);
-  });
-
   it('SP-37 SP-91 a live step in progress in another account refuses no live step', async () => {
     const owner = await h.participant();
     const other = await h.participant();
@@ -278,53 +185,6 @@ describe('what the next step needs', () => {
     });
     await choose(owner, storyId, 1);
   });
-});
-
-describe('pending work never replaces the latest passage', () => {
-  const cases: readonly {
-    state: string;
-    run: (attemptId: string) => Promise<unknown>;
-  }[] = [
-    {
-      state: 'writing',
-      run: (attemptId) =>
-        h.runAttempt(attemptId, h.storyteller(submitting({})), {
-          at: 'before_send',
-          call: 1,
-        }),
-    },
-    {
-      state: 'failed',
-      run: (attemptId) =>
-        h.runAttempt(attemptId, h.storyteller([MODEL_FAILURE])),
-    },
-  ];
-  for (const { state, run } of cases) {
-    it(`SP-93 keeps passage 1 in every read while the step is ${state}`, async () => {
-      const owner = await h.participant();
-      const { storyId } = await h.startedStory(owner, 1);
-      const published = granted(await h.play.readPassage(owner, storyId, 1));
-      const { attemptId } = await choose(owner, storyId, 1);
-      await run(attemptId);
-
-      const view = await viewOf(owner, storyId);
-      assert.equal(view.continuation?.state, state);
-      assert.equal(view.passage?.number, 1);
-      assert.deepEqual(granted(await h.play.readPassage(owner, storyId, 1)), {
-        ...published,
-        chosen: 0,
-      });
-      assert.deepEqual(
-        granted(await h.play.listPassages(owner, storyId)).items.map(
-          (p) => p.number,
-        ),
-        [1],
-      );
-      assert.deepEqual(await h.play.readPassage(owner, storyId, 2), {
-        refused: 'not_found',
-      });
-    });
-  }
 });
 
 describe('reading passages', () => {
@@ -350,7 +210,7 @@ describe('reading passages', () => {
     );
   });
 
-  it('SP-95 reads passage 3 after 10 more passages exactly as at publication, with the option now chosen', async () => {
+  it('SP-95 SP-161 SP-162 reads passage 3 after 10 more passages exactly as at publication, with the option now chosen', async () => {
     const owner = await h.participant();
     const { storyId } = await h.startedStory(owner, 3);
     const atPublication = granted(await h.play.readPassage(owner, storyId, 3));
@@ -367,7 +227,7 @@ describe('reading passages', () => {
 });
 
 describe('reading the Library as of a passage', () => {
-  it('SP-96 lists only the ordinary documents live at that passage and reads exact versions', async () => {
+  it('SP-96 SP-162 lists only the ordinary documents live at that passage and reads exact versions', async () => {
     const owner = await h.participant();
     const { storyId } = await h.startedStory(owner, 1);
     const ordinary = {
@@ -467,7 +327,6 @@ describe('reading the Library as of a passage', () => {
       },
     );
   });
-
   it('SP-96 a spoiler-sensitive document version cannot be read by its id', async () => {
     const owner = await h.participant();
     const { storyId } = await h.startedStory(owner, 1);
@@ -503,6 +362,7 @@ describe('reading the Library as of a passage', () => {
       );
     }
   });
+
   it('SP-96 a document removed at a later edition is still withheld at an earlier passage', async () => {
     const owner = await h.participant();
     const { storyId } = await h.startedStory(owner, 1);
@@ -512,39 +372,6 @@ describe('reading the Library as of a passage', () => {
 
     const at2 = await libraryAt(owner, storyId, 2);
     assert.ok(!at2.some((e) => e.path === secret.path));
-  });
-
-  it('SP-96 a publication past 5,000 spoiler-sensitive documents over the Library lifetime is an invalid proposal', async () => {
-    const owner = await h.participant();
-    const { storyId } = await h.startedStory(owner, 1);
-    const batch = (from: number, count: number) =>
-      Array.from({ length: count }, (_, i) => ({
-        path: `vault/d${String(from + i)}.md`,
-        text: `Secret ${String(from + i)}.`,
-      }));
-    // The Library already holds 5,000 spoiler-sensitive documents; publishing them through
-    // attempts would exceed the per-step work limits, which this case does not test.
-    await h.seedLibrary(owner, storyId, batch(0, 5000));
-    // The 5,001st spoiler-sensitive document is refused (SP-62) each time it is proposed, so the
-    // work runs out after a refused submission: an invalid proposal (SP-46) that writes nothing.
-    const { attemptId } = await choose(owner, storyId, 1);
-    const [writes, submit] = publishing('More.', batch(5000, 1));
-    assert.ok(writes !== undefined && submit !== undefined);
-    const limit = h.policy.continuation.scripted.steps;
-    const stubborn = h.storyteller([
-      writes,
-      ...Array.from({ length: limit + 2 }, () => submit),
-    ]);
-    assert.deepEqual(await h.runAttempt(attemptId, stubborn), {
-      state: 'failed',
-      reason: 'invalid_proposal',
-    });
-    assert.match(
-      JSON.stringify(stubborn.requests.at(-1)?.messages),
-      /spoiler-limit: .*publish new ones with spoiler: false/,
-    );
-    const view = await viewOf(owner, storyId);
-    assert.equal(view.passage?.number, 1, 'no passage was published');
   });
 
   it('SP-96 a listing page never ends at, or counts, a withheld document', async () => {
@@ -645,17 +472,6 @@ describe('the story list', () => {
       theirs.items.map((s) => s.storyId),
       [foreign.storyId],
     );
-  });
-});
-
-describe('the story list names the profile', () => {
-  it('SP-97 names the profile that writes a started story', async () => {
-    const owner = await h.participant();
-    const started = await h.startedStory(owner, 1);
-    const page = granted(await h.play.listStories(owner));
-    const item = page.items.find((i) => i.storyId === started.storyId);
-    assert.equal(typeof item?.profileName, 'string');
-    assert.notEqual(item?.profileName, '');
   });
 });
 

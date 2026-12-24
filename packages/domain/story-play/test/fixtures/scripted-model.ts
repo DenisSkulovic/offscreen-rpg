@@ -26,13 +26,10 @@ export interface StorytellerState extends ScriptedStoryteller {
   readonly wires: { readonly digest: string; readonly step: number }[];
   /** The next script position to answer a new request. */
   cursor: number;
-  /** Called with the advance a script step asks for before it answers. */
-  advanceClock: (ms: number) => void;
 }
 
 export function newStoryteller(
   steps: readonly ScriptedStep[],
-  advanceClock: (ms: number) => void,
 ): StorytellerState {
   return {
     steps,
@@ -40,7 +37,6 @@ export function newStoryteller(
     sends: [],
     wires: [],
     cursor: 0,
-    advanceClock,
   };
 }
 
@@ -113,7 +109,7 @@ const COST = '0.000123';
 function completion(
   effectId: string,
   calls: readonly { name: string; input: unknown }[],
-  options: { readonly headerId?: string; readonly lose?: boolean } = {},
+  headerId = effectId,
 ): Response {
   const frames = [frame(effectId, { role: 'assistant', content: '' }, null)];
   calls.forEach((call, index) => {
@@ -160,17 +156,8 @@ function completion(
   frames.push('data: [DONE]\n\n');
   const headers = {
     'content-type': 'text/event-stream',
-    'x-generation-id': options.headerId ?? effectId,
+    'x-generation-id': headerId,
   };
-  if (options.lose === true) {
-    // The response is lost after the send: the stream breaks before any result arrives.
-    const body = new ReadableStream<Uint8Array>({
-      pull(controller) {
-        controller.error(new Error('the connection was lost'));
-      },
-    });
-    return new Response(body, { status: 200, headers });
-  }
   return new Response(ENCODER.encode(frames.join('')), {
     status: 200,
     headers,
@@ -210,15 +197,7 @@ export function register(state: StorytellerState, wire: Uint8Array): number {
   if (seen >= 0) {
     return seen;
   }
-  let position = state.cursor;
-  for (;;) {
-    const next = state.steps[position];
-    if (next?.kind !== 'advance_clock') {
-      break;
-    }
-    state.advanceClock(next.ms);
-    position += 1;
-  }
+  const position = state.cursor;
   state.cursor = position + 1;
   const index = state.requests.length;
   state.requests.push(decodeWire(wire));
@@ -296,14 +275,9 @@ function answer(
       // The stream completes but the supplier's record of the charge cannot be read.
       KIND_OF_EFFECT.set(effect, { kind: step.kind, cost: null });
       return completion(effect, []);
-    case 'lost_response':
-      KIND_OF_EFFECT.set(effect, { kind: step.kind, cost: null });
-      return completion(effect, [], { lose: true });
     case 'conflicting_effect_ids':
       KIND_OF_EFFECT.set(effect, { kind: step.kind, cost: COST });
-      return completion(effect, [], { headerId: `${effect}-other` });
-    case 'advance_clock':
-      return new Response('upstream error', { status: 500 });
+      return completion(effect, [], `${effect}-other`);
     default:
       return new Response('upstream error', { status: 500 });
   }

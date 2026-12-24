@@ -4,8 +4,8 @@
 //
 // The product carries no test hooks. This file creates the product's passage writer over a scripted
 // model (its invoker, route, quote and prices) and calls it; faults are the invoker wrapper (before
-// and after a send, cancellation) and database triggers (a failed input record, a failed
-// publication, a tool call whose result cannot be recorded, which the turn reads as unknown).
+// and after a send, cancellation) and database triggers (a failed publication, a
+// tool call whose result cannot be recorded, which the turn reads as unknown).
 // An injected fault is a `FaultInjected` thrown from a port; the product lets it propagate (a
 // crashed execution) and the harness reports the attempt as `interrupted`.
 import { randomUUID } from 'node:crypto';
@@ -51,7 +51,6 @@ import { isRefusal, type Mode, type StoryPlay } from './target.js';
 
 /** Faults that are failed database writes: the run that meets one has crashed. */
 const DATABASE_FAULTS: ReadonlySet<string> = new Set([
-  'record_input_fails',
   'before_publish_commit',
   'after_seal',
 ]);
@@ -117,11 +116,7 @@ async function installFaultTriggers(env: DriverEnvironment): Promise<void> {
   await env.sql(
     `create or replace function harness_fault_fires() returns trigger language plpgsql as
        $$ begin
-            if tg_table_name = 'model_call' then
-              if exists (select 1 from harness_fault where kind = 'record_input_fails' and call = new.ordinal) then
-                raise exception 'injected failure: recording the input';
-              end if;
-            elsif tg_table_name = 'story_tool_call' then
+            if tg_table_name = 'story_tool_call' then
               if exists (select 1 from harness_fault where kind = 'tool_unknown'
                   and call = (select count(*) from model_call c join story_attempt a on a.operation_id = c.operation_id where a.id = new.attempt_id)) then
                 raise exception 'injected failure: recording the tool result';
@@ -131,11 +126,6 @@ async function installFaultTriggers(env: DriverEnvironment): Promise<void> {
             end if;
             return new;
           end $$`,
-  );
-  await env.sql(`drop trigger if exists harness_record_input on model_call`);
-  await env.sql(
-    `create trigger harness_record_input before insert on model_call
-       for each row execute function harness_fault_fires()`,
   );
   await env.sql(
     `drop trigger if exists harness_tool_result on story_tool_call`,
@@ -300,9 +290,7 @@ export function createDriver(env: DriverEnvironment) {
     },
 
     storyteller(steps: readonly ScriptedStep[]): ScriptedStoryteller {
-      latest = newStoryteller(steps, (ms) => {
-        env.clock.advance(ms);
-      });
+      latest = newStoryteller(steps);
       states.set(latest, latest);
       // A script made after a bind serves the attempts that follow (an earlier case's bind is spent).
       bound = undefined;
@@ -335,7 +323,7 @@ export function createDriver(env: DriverEnvironment) {
         triggers = true;
       }
       await env.sql('delete from harness_fault');
-      if (fault?.at === 'record_input_fails' || fault?.at === 'tool_unknown') {
+      if (fault?.at === 'tool_unknown') {
         await env.sql(
           `insert into harness_fault (kind, call) values ($1, $2)`,
           [fault.at, fault.call],

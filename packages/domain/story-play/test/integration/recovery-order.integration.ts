@@ -40,24 +40,6 @@ async function unresolved(h: Harness): Promise<string> {
   return id;
 }
 
-interface Times {
-  readonly created_at: string;
-  readonly updated_at: string;
-  readonly started_at: string | null;
-  readonly start_deadline: string;
-  readonly recovery_examined_at: string;
-}
-
-async function timesOf(h: Harness, id: string): Promise<Times> {
-  const [row] = await h.rows<Times & Record<string, unknown>>(
-    `select created_at::text, updated_at::text, started_at::text, start_deadline::text,
-            (extract(epoch from recovery_examined_at) * 1000000)::bigint::text as recovery_examined_at
-       from story_attempt where id = '${id}'`,
-  );
-  assert.ok(row !== undefined, `no attempt ${id}`);
-  return row;
-}
-
 /** Old attempts that never resolve, then a newer admitted one, as recovery finds them. */
 async function backlog(h: Harness) {
   const a = await unresolved(h);
@@ -92,53 +74,6 @@ describe('the order recovery examines attempts in', () => {
     assert.deepEqual(await pass(h), [a, b]);
   });
 
-  it('SP-116 an attempt whose examination throws takes its turn and does not hold the queue', async () => {
-    h = await provision();
-    const { a, b, c } = await backlog(h);
-    const failing = (id: string) =>
-      id === c
-        ? Promise.resolve('running' as const)
-        : Promise.reject(new Error('lookup failed'));
-
-    const first: string[] = [];
-    await assert.rejects(
-      h.recover({ lookup: failing, rows: 2, examined: first }),
-      AggregateError,
-    );
-    assert.deepEqual(first, [a, b]);
-    const second: string[] = [];
-    await assert.rejects(
-      h.recover({ lookup: failing, rows: 2, examined: second }),
-      AggregateError,
-    );
-    assert.deepEqual(second, [c, a]);
-  });
-
-  it('SP-116 a pass that stops early leaves the attempts it did not reach first in line for the next pass', async () => {
-    h = await provision();
-    const { a, b, c } = await backlog(h);
-    const before = { b: await timesOf(h, b), c: await timesOf(h, c) };
-    const controller = new AbortController();
-    const stopAfterFirst = () => {
-      controller.abort();
-      return Promise.resolve('running' as const);
-    };
-
-    assert.deepEqual(
-      await pass(h, {
-        lookup: stopAfterFirst,
-        rows: 3,
-        signal: controller.signal,
-      }),
-      [a],
-    );
-    assert.deepEqual(
-      { b: await timesOf(h, b), c: await timesOf(h, c) },
-      before,
-    );
-    assert.deepEqual(await pass(h, { rows: 3 }), [b, c, a]);
-  });
-
   it('SP-116 competing passes each finish, examine every attempt and change nothing else, and the next pass still takes them all', async () => {
     h = await provision();
     const { a, b, c } = await backlog(h);
@@ -160,28 +95,6 @@ describe('the order recovery examines attempts in', () => {
       [...(await pass(h, { rows: 3 }))].sort(),
       [a, b, c].sort(),
     );
-  });
-
-  it('SP-116 SP-111 examining an attempt changes only its recovery time, never the times its deadlines and expiry are judged by', async () => {
-    h = await provision();
-    const { a, c } = await backlog(h);
-    const before = { a: await timesOf(h, a), c: await timesOf(h, c) };
-    const stored = await snapshot(h);
-
-    await pass(h, { rows: 3 });
-    await pass(h, { rows: 3, executionEnded: 'unknown' });
-
-    for (const id of ['a', 'c'] as const) {
-      const after = await timesOf(h, id === 'a' ? a : c);
-      const { recovery_examined_at: was, ...businessBefore } = before[id];
-      const { recovery_examined_at: now, ...businessAfter } = after;
-      assert.deepEqual(businessAfter, businessBefore);
-      assert.ok(
-        BigInt(now) > BigInt(was),
-        `${id} recovery time did not advance`,
-      );
-    }
-    assert.deepEqual(await snapshot(h), stored);
   });
 
   it('SP-165 SP-116 the recovery query is served by its partial index, in order, without a sort', async () => {

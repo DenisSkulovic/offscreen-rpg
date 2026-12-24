@@ -39,6 +39,7 @@ const policy: ExecutionPolicy = {
 interface Case {
   readonly missing?: 'step' | 'passage' | 'text';
   readonly revision?: number;
+  readonly ownPrompt?: false;
 }
 
 function serviceOver(given: Case = {}) {
@@ -118,7 +119,8 @@ function serviceOver(given: Case = {}) {
           configurationRevision: 7,
           libraryId: 'library',
           direction: 'A lighthouse.',
-          storytellerPrompt: 'Narrate in verse.',
+          storytellerPrompt:
+            given.ownPrompt === false ? null : 'Narrate in verse.',
           profile: {
             profileId: 'profile',
             revisionId: 'revision',
@@ -156,6 +158,13 @@ it('SP-53 the briefing carries the captured words, the passage, the choice and t
     assert.match(briefing.userInput, part);
   }
   assert.deepEqual(briefing.limits, limits(4));
+});
+
+it('SP-53 SP-11 a story without its own storyteller prompt is written with the profile’s instructions, word for word', async () => {
+  const { instructions } = await serviceOver({ ownPrompt: false }).compose(
+    attempt,
+  );
+  assert.ok(instructions.endsWith('Writer profile:\nThe profile.'));
 });
 
 it('SP-53 a step or a passage that cannot be read is an error', async () => {

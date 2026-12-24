@@ -203,7 +203,10 @@ it('SP-12 SP-39 a creation Stories gives up halfway is rolled back and answered 
 /** Commands over stubbed steps; `mayPlay` false refuses as the story lock does. */
 function commandsAround(
   steps: Partial<ConstructorParameters<typeof StoryCommandService>[3]>,
-  created = { storyId: STORY, replayed: false },
+  created: Error | { storyId: string; replayed: boolean } = {
+    storyId: STORY,
+    replayed: false,
+  },
 ) {
   const { db, statements } = scriptedDatabase();
   const done: unknown[] = [];
@@ -215,11 +218,13 @@ function commandsAround(
     spendingOver(configOver(db).config),
     {
       createInTransaction: () =>
-        note('created', {
-          kind: 'created' as const,
-          configurationRevision: 1,
-          ...created,
-        }),
+        created instanceof Error
+          ? Promise.reject(created)
+          : note('created', {
+              kind: 'created' as const,
+              configurationRevision: 1,
+              ...created,
+            }),
     },
     { findPin: () => note('profile', undefined) },
     {
@@ -257,6 +262,13 @@ it('SP-15 SP-50 a new story gets its opening step in the transaction that create
   const { mode, maximum } = earlier;
   assert.deepEqual(opened, [{ storyId: STORY, mode, inspect: false, maximum }]);
   assert.deepEqual(done, ['created', [STORY, 'attempt']]);
+});
+
+it('SP-15 a fault while the story is created is raised, not answered as a refusal, and launches nothing', async () => {
+  const fault = new Error('the connection was lost');
+  const { commands, done } = commandsAround({}, fault);
+  await assert.rejects(commands.start(actor, earlier), fault);
+  assert.deepEqual(done, []);
 });
 
 const choice = { storyId: STORY, passage: 3, option: 1, maximum: '500' };
