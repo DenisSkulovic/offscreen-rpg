@@ -3,6 +3,8 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import server from '../vitest/server.mjs';
+
 // The presets are read through the package's own export map, as a workspace extends them.
 async function preset(name) {
   const file = fileURLToPath(
@@ -86,4 +88,16 @@ test('CFG-5 the package exports exactly the presets, the commands and what they 
     assert.equal(exports[`./${name}`], `./bin/${name}.mjs`);
   for (const name of ['base', 'node', 'web'])
     assert.match(exports[`./typescript/${name}`], /\.json$/);
+});
+
+test('CFG-19 an integration case may take 10 s and its hooks 30 s, and a unit case sets no time of its own', () => {
+  const times = server.test.projects.map(({ test: project }) => [
+    project.name,
+    project.testTimeout,
+    project.hookTimeout,
+  ]);
+  assert.deepEqual(times, [
+    ['unit', undefined, undefined],
+    ['integration', 10_000, 30_000],
+  ]);
 });

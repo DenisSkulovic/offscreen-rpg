@@ -16,6 +16,10 @@
     "./edited-files": {
       "types": "./unit-test/edited-files.d.mts",
       "default": "./unit-test/edited-files.mjs"
+    },
+    "./vitest/server": {
+      "types": "./vitest/server.d.mts",
+      "default": "./vitest/server.mjs"
     }
   },
   "scripts": {
@@ -24,7 +28,13 @@
     "lint:deps": "node bin/lint-deps.mjs"
   },
   "peerDependencies": {
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "peerDependenciesMeta": {
+    "vitest": {
+      "optional": true
+    }
   },
   "dependencies": {
     "dependency-cruiser": "18.9.0"

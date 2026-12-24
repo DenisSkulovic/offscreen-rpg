@@ -1,4 +1,4 @@
-// Specification tests of the server test configuration (CFG-18 to CFG-20): throwaway workspaces run
+// Specification tests of the server test configuration (CFG-18, CFG-20): throwaway workspaces run
 // by the real Vitest.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -102,22 +102,6 @@ test('finds them back', () => {
   });
   const unit = run(root, 'unit');
   assert.equal(unit.status, 0, unit.stdout + unit.stderr);
-});
-
-test('CFG-19 an integration case is stopped at 10 s, and a hook may take up to 30 s', () => {
-  const root = workspace({
-    'test/a.integration.ts': `import { beforeAll, test } from 'vitest';
-const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
-beforeAll(() => wait(10_500));
-test('hangs', () => wait(60_000));
-`,
-  });
-  const integration = run(root, 'integration');
-  assert.equal(integration.status, 1, integration.stdout + integration.stderr);
-  assert.match(
-    readFileSync(join(root, 'result.json'), 'utf8'),
-    /Test timed out in 10000ms/u,
-  );
 });
 
 test('CFG-20 coverage counts a source file no test loads, and no spec', () => {
