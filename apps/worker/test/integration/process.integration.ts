@@ -3,29 +3,18 @@
 // program and the last waits out the Temporal client's own ten seconds, so this is no unit test.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { onTestFinished, test } from 'vitest';
+import { test } from 'vitest';
 import { recordsOf } from '../fixtures/logger.js';
 
 const main = fileURLToPath(new URL('../../dist/main.js', import.meta.url));
+const script = fileURLToPath(new URL('../fixtures/script.ts', import.meta.url));
 
 // Its last start waits out the Temporal client's own ten seconds.
 test(
   'WRK-2 WRK-23 WRK-25 WRK-33 WRK-34: the process reports a refused setting or an unreachable Temporal and exits 1',
   { timeout: 30_000 },
   () => {
-    const directory = mkdtempSync(join(tmpdir(), 'worker-'));
-    onTestFinished(() => {
-      rmSync(directory, { recursive: true, force: true });
-    });
-    const script = join(directory, 'script.mjs');
-    writeFileSync(
-      script,
-      'export const script = () => new Response();\nexport const generation = () => new Response();\n',
-    );
     const complete = {
       WORKER_ROLE: 'story-play',
       OFFSCREEN_DEPLOYMENT: 'development-poc',

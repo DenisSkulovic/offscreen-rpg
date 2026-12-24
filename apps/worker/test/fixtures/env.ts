@@ -44,7 +44,7 @@ export const env = {
     current: { id: 'k1', key: Buffer.alloc(32).toString('base64url') },
   }),
   WRITER_ROUTES: WRITER_ROUTES_SCRIPTED,
-  MODELS_SCRIPT_MODULE: 'script.mjs',
+  MODELS_SCRIPT_MODULE: 'script.ts',
 };
 
 export const database = {

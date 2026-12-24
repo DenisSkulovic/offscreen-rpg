@@ -10,7 +10,7 @@ import { onTestFinished } from 'vitest';
 import { env } from './env.js';
 
 const main = fileURLToPath(new URL('../../dist/main.js', import.meta.url));
-const script = fileURLToPath(new URL('script.mjs', import.meta.url));
+const script = fileURLToPath(new URL('script.ts', import.meta.url));
 
 export async function freePort(): Promise<number> {
   const server = createServer().listen(0, '127.0.0.1');

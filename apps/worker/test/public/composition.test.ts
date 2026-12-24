@@ -11,9 +11,7 @@ import { database, env, scriptedWriterRoute } from '../fixtures/env.js';
 import { recordingLogger } from '../fixtures/logger.js';
 
 /** Loaded as a file by the role, as a deployment's own is. */
-const script = fileURLToPath(
-  new URL('../fixtures/script.mjs', import.meta.url),
-);
+const script = fileURLToPath(new URL('../fixtures/script.ts', import.meta.url));
 
 /**
  * Starts the role of `given`, which must fail after asking for exactly `connections` to Temporal,
