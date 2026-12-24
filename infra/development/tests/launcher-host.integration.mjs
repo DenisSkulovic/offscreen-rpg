@@ -382,5 +382,12 @@ test('package manifests route supported host paths through the public launcher o
     readFileSync(join(repo, 'apps/worker/package.json'), 'utf8'),
   );
   assert.equal(worker.scripts.serve, 'bash ../../scripts/dev.sh play worker');
+  const development = JSON.parse(
+    readFileSync(join(repo, 'infra/development/package.json'), 'utf8'),
+  );
+  assert.equal(
+    development.scripts?.serve,
+    'bash ../../scripts/dev.sh stripe-forward',
+  );
   assert.equal(web.scripts.build, 'next build');
 });
