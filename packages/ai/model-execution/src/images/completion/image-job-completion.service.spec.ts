@@ -476,6 +476,31 @@ it('MEX-40, MEX-41: a result that is invalid or unavailable fails the job by its
   }
 });
 
+it('MEX-41: an answer the abort cut short fails no job: the finish throws and the job stays pending', async () => {
+  for (const cut of ['result', 'acquire'] as const) {
+    const base = generatorWith();
+    const requestId = await requestIdOf(base);
+    const { db, statements } = serverOf(RECORDED, [
+      found(jobOf({ requestId, submission: 'accepted' })),
+    ]);
+    const abort = new AbortController();
+    const answer = () => {
+      abort.abort();
+      return Promise.resolve({
+        kind: 'unavailable' as const,
+        reason: 'aborted' as const,
+      });
+    };
+    const deps = depsOf(db, delegatingTo(base, { [cut]: answer }));
+    await assert.rejects(
+      completionOf(deps).finish(JOB, { kind: 'completed' }, abort.signal),
+      { name: 'AbortError' },
+    );
+    assert.equal(setOf(failedWrite(statements)).failure, undefined);
+    assert.deepEqual(deps.calls.outcomes, []);
+  }
+});
+
 it('MEX-29, MEX-42: the image is asked for and acquired at 1024 by 768 with the caller’s signal', async () => {
   const given: unknown[] = [];
   const run = await finishWith((base) => ({
