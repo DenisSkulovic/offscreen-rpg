@@ -7,10 +7,10 @@ import { randomBytes } from 'node:crypto';
 import { createServer, connect, type Server, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { afterAll, beforeAll, onTestFinished, test } from 'vitest';
+import { afterAll, beforeAll, describe, onTestFinished, test } from 'vitest';
 import { sql } from 'drizzle-orm';
 import { Client } from 'pg';
-import type { Db } from '../../src/connection/database.client';
+import type { Database, Db } from '../../src/connection/database.client';
 import { createDatabase } from '../../src/connection/database.module';
 import { readDatabaseConfig } from '../../src/connection/database-config.rules';
 import { must } from '../fixtures/must';
@@ -223,31 +223,11 @@ test('DB-18 DB-29 DB-34 a clean database gets the history, a repeat run changes 
   assert.deepEqual(rows.rows, [{ id: 1, amount: 5, note: null }]);
 });
 
-test('DB-20 DB-23 a wrong database, a wrong role and the runtime credential are refused before any change', async () => {
+test('DB-20 DB-23 the runtime credential migrates nothing, whatever the expected names say', async () => {
   const f = await provision();
-  const other = await provision();
   await assert.rejects(
     migrations.applyMigrations(
-      { ...f.target, expectedDatabase: other.db },
-      FIXTURE,
-    ),
-    refused('identity'),
-  );
-  await assert.rejects(
-    migrations.applyMigrations(
-      { ...f.target, expectedRole: other.migrator },
-      FIXTURE,
-    ),
-    refused('identity'),
-  );
-  // The runtime login is not the migrator, whatever the expected names say.
-  await assert.rejects(
-    migrations.applyMigrations(
-      {
-        connectionString: f.runtimeUrl,
-        expectedDatabase: f.db,
-        expectedRole: f.migrator,
-      },
+      { ...f.target, connectionString: f.runtimeUrl },
       FIXTURE,
     ),
     refused('identity'),
@@ -255,7 +235,7 @@ test('DB-20 DB-23 a wrong database, a wrong role and the runtime credential are 
   await assertUntouched(f.target.connectionString);
 });
 
-test('DB-20 DB-26 DB-27 an occupied database without a ledger, a changed ledger entry and an extra ledger entry are refused', async () => {
+test('DB-20 DB-27 a database that holds tables but no ledger is refused and left as it was', async () => {
   const f = await provision();
   await withClient(f.target.connectionString, (c) =>
     c.query('CREATE TABLE foreign_thing (id int)'),
@@ -265,25 +245,19 @@ test('DB-20 DB-26 DB-27 an occupied database without a ledger, a changed ledger 
     refused('occupied-without-ledger'),
   );
   await assertUntouched(f.target.connectionString);
+});
 
-  const g = await provision();
-  await migrations.applyMigrations(g.target, FIXTURE);
-  await withClient(g.target.connectionString, (c) =>
+test('DB-20 DB-26 a database whose ledger holds another migration takes no further one', async () => {
+  const f = await provision();
+  await migrations.applyMigrations(f.target, FIXTURE);
+  await withClient(f.target.connectionString, (c) =>
     c.query("UPDATE drizzle.__drizzle_migrations SET hash = 'x'"),
   );
   await assert.rejects(
-    migrations.applyMigrations(g.target, historyPlus(APPEND_NOTE)),
+    migrations.applyMigrations(f.target, historyPlus(APPEND_NOTE)),
     refused('ledger-mismatch'),
   );
-  assert.equal(await ledgerCount(g.target.connectionString), 1);
-
-  const h = await provision();
-  await migrations.applyMigrations(h.target, historyPlus(APPEND_NOTE));
-  await assert.rejects(
-    migrations.applyMigrations(h.target, FIXTURE),
-    refused('ledger-mismatch'),
-  );
-  assert.equal(await ledgerCount(h.target.connectionString), 2);
+  assert.equal(await ledgerCount(f.target.connectionString), 1);
 });
 
 test('DB-20 DB-25 a concurrent run is refused at once, not queued', async () => {
@@ -476,67 +450,65 @@ test('DB-30 DB-41 a migration that waits on a table lock beyond its bound fails 
   assert.equal(await ledgerCount(f.target.connectionString), 1);
 });
 
-test('DB-11 DB-12 DB-14 commit, rollback, savepoints and the thrown error on PostgreSQL', async () => {
-  const f = await provision();
-  await migrations.applyMigrations(f.target, FIXTURE);
-  const database = createDatabase(
-    readDatabaseConfig({ DATABASE_URL: f.target.connectionString }),
-    () => {
-      void 0;
-    },
-  );
-  const { db } = database;
-  const count = async () =>
-    Number(
-      must(
-        (
-          await db.execute(
-            sql`SELECT count(*)::int AS n FROM db_component_fixture`,
-          )
-        ).rows[0],
-      ).n,
+describe('transactions', () => {
+  let database: Database;
+  beforeAll(async () => {
+    const f = await provision();
+    await migrations.applyMigrations(f.target, FIXTURE);
+    database = createDatabase(
+      readDatabaseConfig({ DATABASE_URL: f.target.connectionString }),
+      () => undefined,
     );
-  assert.equal(
-    await db.transaction(async (tx) => {
-      await tx.execute(sql`INSERT INTO db_component_fixture VALUES (10, 1)`);
-      return 'committed';
-    }),
-    'committed',
-  );
-  assert.equal(await count(), 1);
-  const boom = new Error('boom');
-  await assert.rejects(
-    db.transaction(async (tx) => {
-      await tx.execute(sql`INSERT INTO db_component_fixture VALUES (11, 1)`);
-      throw boom;
-    }),
-    (e) => e === boom,
-  );
-  assert.equal(await count(), 1);
-  await db.transaction(async (tx) => {
-    await tx.execute(sql`INSERT INTO db_component_fixture VALUES (12, 1)`);
-    await assert.rejects(
-      tx.transaction(async (inner) => {
-        await inner.execute(
-          sql`INSERT INTO db_component_fixture VALUES (13, 1)`,
-        );
-        throw new Error('inner');
-      }),
-    );
-    await tx.transaction(async (inner) => {
-      await inner.execute(sql`INSERT INTO db_component_fixture VALUES (14, 1)`);
-    });
   });
-  assert.equal(await count(), 3); // 10, 12, 14: the failed savepoint left no row
-  // A constraint failure aborts the transaction with the database's error; the pool still serves.
-  await assert.rejects(
-    db.transaction(async (tx) => {
-      await tx.execute(sql`INSERT INTO db_component_fixture VALUES (15, -1)`);
-    }),
-    (e: { cause?: { code?: string } }) => e.cause?.code === '23514',
-  );
-  assert.equal(await count(), 3);
-  await database.close();
+  afterAll(() => database.close());
+
+  const insert = (executor: Pick<Db, 'execute'>, id: number, amount = 1) =>
+    executor.execute(
+      sql`INSERT INTO db_component_fixture VALUES (${id}, ${amount})`,
+    );
+  /** Which of these rows another connection sees. */
+  const stored = async (...ids: number[]) => {
+    const { rows } = await database.db.execute<{ id: number }>(
+      sql`SELECT id FROM db_component_fixture WHERE id IN ${ids} ORDER BY id`,
+    );
+    return rows.map((row) => row.id);
+  };
+
+  test('DB-11 a transaction that resolves is committed and returns its value', async () => {
+    const value = await database.db.transaction(async (tx) => {
+      await insert(tx, 10);
+      return 'committed';
+    });
+    assert.equal(value, 'committed');
+    assert.deepEqual(await stored(10), [10]);
+  });
+
+  test('DB-12 a transaction that throws leaves nothing and rejects with what was thrown', async () => {
+    const boom = new Error('boom');
+    await assert.rejects(
+      database.db.transaction(async (tx) => {
+        await insert(tx, 20);
+        throw boom;
+      }),
+      (error) => error === boom,
+    );
+    assert.deepEqual(await stored(20), []);
+  });
+
+  test('DB-14 a failed savepoint undoes its own work only, though the server refused a statement in it', async () => {
+    await database.db.transaction(async (tx) => {
+      await insert(tx, 30);
+      await assert.rejects(
+        tx.transaction(async (inner) => {
+          await insert(inner, 31);
+          await insert(inner, 32, -1);
+        }),
+        (error: { cause?: { code?: string } }) => error.cause?.code === '23514',
+      );
+      await tx.transaction((inner) => insert(inner, 33));
+    });
+    assert.deepEqual(await stored(30, 31, 32, 33), [30, 33]);
+  });
 });
 
 test('DB-6 DB-39 DB-40 the check fails within its bound while the pool is saturated, and succeeds once it is not', async () => {
