@@ -29,6 +29,20 @@ let accountCall: { traceId: string; spanId: string } = {
   spanId: '',
 };
 
+/** Runs in the page before its scripts: marks the document once they listen for failures (WEB-51). */
+function markListening() {
+  const add = window.addEventListener.bind(window);
+  window.addEventListener = (
+    type: string,
+    ...rest: [EventListenerOrEventListenerObject, AddEventListenerOptions?]
+  ) => {
+    add(type, ...rest);
+    if (type === 'unhandledrejection') {
+      document.documentElement.dataset.listening = '';
+    }
+  };
+}
+
 test.beforeAll(async ({ request, browser }) => {
   test.setTimeout(90_000);
   api = await startStubApi();
@@ -96,29 +110,46 @@ test.beforeAll(async ({ request, browser }) => {
   // A page in a browser: an unhandled error, then an input that settles its largest paint.
   api.meStatus = 401;
   const reporting = await browser.newPage();
+  const reports: string[] = [];
+  reporting.on('request', (sent) => {
+    if (new URL(sent.url()).pathname === '/browser-reports') {
+      reports.push(sent.url());
+    }
+  });
+  await reporting.addInitScript(markListening);
   await reporting.goto(`${web.origin}/sign-in?q=${QUERY_VALUE}`);
+  // An error or input before the page's script listens is one that nothing reports.
+  await reporting.waitForSelector('html[data-listening]');
   await reporting.evaluate((message) => {
     setTimeout(() => {
       throw new TypeError(message);
     });
   }, BROWSER_SECRET);
   await reporting.mouse.click(1, 1);
-  // web-vitals reports the settled paint when the browser is next idle; a beacon has no response to await.
-  await reporting.waitForTimeout(1_000);
+  // The error, and the paint once the browser is idle; a beacon has no response to await.
+  await expect
+    .poll(() => reports.length, { message: 'the browser sent its reports' })
+    .toBeGreaterThanOrEqual(2);
   await reporting.close({ runBeforeUnload: true });
   api.meStatus = 200;
 
   // The metric interval is 15 s; spans and logs go out within 5 s.
+  const exported = { timeout: 40_000, intervals: [1_000] };
   await expect
     .poll(
       () =>
         receiver
           .histogram('http.server.request.duration')
-          .some((point) => point.attributes['http.route'] === '/home') &&
-        receiver.histogram(LCP).length > 0,
-      { timeout: 40_000, intervals: [1_000] },
+          .some((point) => point.attributes['http.route'] === '/home'),
+      { ...exported, message: 'the aborted request is exported' },
     )
     .toBe(true);
+  await expect
+    .poll(() => receiver.histogram(LCP).length, {
+      ...exported,
+      message: "the browser's paint is exported",
+    })
+    .toBeGreaterThan(0);
 });
 
 test.afterAll(async () => {
