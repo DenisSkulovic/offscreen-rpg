@@ -21,11 +21,16 @@ async function found(rule: string, file: string, text: string) {
 /** Any TypeScript file inside a workspace project. */
 const ANY_FILE = 'packages/foundation/cache/src/index.ts';
 const MODEL_EXECUTION = 'packages/ai/model-execution/src';
+const STYLES_FILE = 'apps/web/src/navigation/place-link.styles.ts';
 
 // The first file of a package makes ESLint load that package's whole TypeScript program.
 beforeAll(async () => {
   await found('', ANY_FILE, '');
   await found('', `${MODEL_EXECUTION}/model-execution.module.ts`, '');
+});
+// The host's program is the largest, so it has a hook of its own.
+beforeAll(async () => {
+  await found('', STYLES_FILE, '');
 });
 
 describe('double assertions', () => {
@@ -181,7 +186,7 @@ describe('web conventions', () => {
     ['in a constant', feature, `export const cardClassName = 'bg-red-500';\n`],
     [
       'in a styles file',
-      'apps/web/src/navigation/place-link.styles.ts',
+      STYLES_FILE,
       `export const TEXT_LINK = 'bg-red-500';\n`,
     ],
   ])('a palette color %s is refused', async (_, file, text) => {
