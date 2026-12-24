@@ -24,6 +24,18 @@ describe('build-time values in next.config', () => {
   });
 });
 
+describe('browser source maps in next.config', () => {
+  it.each([
+    ['1', true],
+    ['', false],
+    ['true', false],
+  ])('WEB-63 with E2E_COVERAGE set to "%s" are built: %s', (value, built) => {
+    vi.stubEnv('E2E_COVERAGE', value);
+    const config = nextConfig(PHASE_PRODUCTION_BUILD);
+    expect(config.productionBrowserSourceMaps).toBe(built);
+  });
+});
+
 describe('developer panels in next.config', () => {
   it('WEB-19 are on only for next dev with OFFSCREEN_DEV_WORKBENCH=1', () => {
     vi.stubEnv('API_INTERNAL_URL', 'https://127.0.0.1:3443');
