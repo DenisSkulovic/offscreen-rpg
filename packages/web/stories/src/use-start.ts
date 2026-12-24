@@ -7,6 +7,7 @@ import {
 } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef } from 'react';
+import { launchStatusHref } from './paths';
 import { postStart, startStateOptions, storyListQueryOptions } from './queries';
 import { isPreAdmissionRefusal, refusedOutcome } from './refusals';
 import { clearStartRecord, recordToSend, storedStart } from './start-record';
@@ -121,7 +122,7 @@ export function useStart({ ownerTag }: Readonly<{ ownerTag: string }>) {
   const start = useStartMutation(ownerTag, (clientKey) => {
     // Whoever is elsewhere by now is not pulled away from there (STW-49).
     if (screensShown > 0) {
-      router.push(`/stories/starts/${encodeURIComponent(clientKey)}`);
+      router.push(launchStatusHref(clientKey));
     }
   });
   const send = (sent: StartRequest | StartRecord) => {

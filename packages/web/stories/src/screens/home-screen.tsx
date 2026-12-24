@@ -13,6 +13,7 @@ import { PRIMARY_LINK, TEXT_LINK } from '../components/link.styles';
 import { ReadFailure } from '../components/read-failure';
 import { StoriesPage } from '../components/stories-page';
 import { StoriesSkeleton } from '../components/stories-skeleton';
+import { launchStatusHref } from '../paths';
 import { storyListQueryOptions } from '../queries';
 import { readAgain } from '../read-again';
 import type { StartRecord } from '../start.types';
@@ -81,10 +82,7 @@ function UnresolvedNotice({ record }: Readonly<{ record: StartRecord }>) {
   return (
     <p>
       A story you started in this tab is not confirmed yet.{' '}
-      <Link
-        className={TEXT_LINK}
-        href={`/stories/starts/${encodeURIComponent(record.clientKey)}`}
-      >
+      <Link className={TEXT_LINK} href={launchStatusHref(record.clientKey)}>
         Check status
       </Link>
     </p>

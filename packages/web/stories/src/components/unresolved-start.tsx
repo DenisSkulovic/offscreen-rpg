@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Button } from '@offscreen/design-system';
+import { launchStatusHref } from '../paths';
 import type { useStart } from '../use-start';
 import { TEXT_LINK } from './link.styles';
 
@@ -20,10 +21,7 @@ export function UnresolvedStart({
       <Button type="button" onClick={sendAgain}>
         Send the same start again
       </Button>
-      <Link
-        className={TEXT_LINK}
-        href={`/stories/starts/${encodeURIComponent(record.clientKey)}`}
-      >
+      <Link className={TEXT_LINK} href={launchStatusHref(record.clientKey)}>
         Check status
       </Link>
     </div>

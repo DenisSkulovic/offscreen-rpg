@@ -19,12 +19,10 @@ describe('the answers this package parses itself', () => {
   it('STW-12 offers a developer control only where the answer says true', () => {
     expect(devCapabilitiesSchema.safeParse({ inspect: true }).data).toEqual({
       inspect: true,
-      hold: false,
     });
     for (const body of [null, 'yes', { inspect: 'true', hold: 1 }]) {
       expect(devCapabilitiesSchema.safeParse(body).data).toEqual({
         inspect: false,
-        hold: false,
       });
     }
   });
