@@ -45,7 +45,7 @@ Standing is summarized here; each record owns the detail.
 
 | Item | Standing |
 | --- | --- |
-| [Frontend standard](open/frontend-standard/EPIC.md) (epic) | Selected by the owner 2026-12-24; FE-01 to FE-04 done; query policy (FE-05) and linked fields (FE-15) next |
+| [Frontend standard](open/frontend-standard/EPIC.md) (epic) | Selected by the owner 2026-12-24; FE-01 to FE-05 done; linked fields (FE-15) and refusals, reading on a click and streams (FE-16) next |
 | [Service structure](open/service-structure/EPIC.md) (epic) | Selected by the owner 2026-12-23; the rule is written; Story Play's two main operations are converted next, then read by the owner |
 | [COST-01 cost recorded at once](open/late-charge/ISSUE.md) | All four steps are on `main`; one real estimated price corrected by the supplier's record is still to be seen |
 | [FREEZE-01 admin freeze](open/admin-freeze/ISSUE.md) | Selected by the owner 2026-12-22; built on COST-01, awaiting review of the built result |
