@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'vitest';
 import { crc32, inflateSync } from 'node:zlib';
 import { greyPng } from './scripted-png.mapper.js';
 

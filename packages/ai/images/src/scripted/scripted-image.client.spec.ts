@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'vitest';
 import type { ScriptedGeneratorConfig } from '../image-job/image-generator.types.js';
 import { ScriptedImageClient } from './scripted-image.client.js';
 

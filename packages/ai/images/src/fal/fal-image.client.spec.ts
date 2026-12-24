@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'vitest';
 import { jpeg } from '../../test/fixtures/images.js';
 import { FalImageClient } from './fal-image.client.js';
 import { SingleSendClient } from './single-send.client.js';
