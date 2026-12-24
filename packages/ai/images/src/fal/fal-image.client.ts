@@ -124,14 +124,14 @@ export class FalImageClient implements ImageProviderClient {
     if (url === undefined) {
       return { kind: 'refused' };
     }
-    const token = await this.requestReadToken(signal);
-    if (token === undefined) {
-      return { kind: 'unavailable', reason: 'http_status' };
+    const exchange = await this.requestReadToken(signal);
+    if ('reason' in exchange) {
+      return { kind: 'unavailable', reason: exchange.reason };
     }
     const sent = await this.transport.sendOnce({
       method: 'GET',
       url: url.href,
-      headers: { authorization: `Bearer ${token}` },
+      headers: { authorization: `Bearer ${exchange.token}` },
       maxBytes: IMAGE_MAX_BYTES,
       signal,
     });
@@ -140,7 +140,7 @@ export class FalImageClient implements ImageProviderClient {
 
   private async requestReadToken(
     signal: AbortSignal | undefined,
-  ): Promise<string | undefined> {
+  ): Promise<ReturnType<typeof readTokenResponse>> {
     const sent = await this.transport.sendOnce({
       method: 'POST',
       url: TOKEN_URL,

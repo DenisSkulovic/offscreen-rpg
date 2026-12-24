@@ -1,4 +1,7 @@
-import type { AcquireOutcome } from '../image-job/image-generator.types.js';
+import type {
+  AcquireOutcome,
+  CallFailure,
+} from '../image-job/image-generator.types.js';
 import { validateImage } from '../image-job/image-format.rules.js';
 import { parseJson } from './http-body.mapper.js';
 import type { Sent } from './http.types.js';
@@ -19,17 +22,24 @@ export function trustedMediaUrl(raw: string): URL | undefined {
   return url.protocol === 'https:' && falMedia && plain ? url : undefined;
 }
 
-/** The storage read token of an exchange's answer; undefined if refused. */
-export function readTokenResponse(sent: Sent): string | undefined {
-  if (sent.kind !== 'response' || sent.status !== 200) {
-    return undefined;
+/** PIX-13: the storage read token of an exchange's answer, or why it gave none. */
+export function readTokenResponse(
+  sent: Sent,
+): { readonly token: string } | { readonly reason: CallFailure } {
+  if (sent.kind === 'failed') {
+    return { reason: sent.reason };
+  }
+  if (sent.status !== 200) {
+    return { reason: 'http_status' };
   }
   const body = parseJson(sent.bytes);
   const token =
     typeof body === 'object' && body !== null && 'token' in body
       ? body.token
       : undefined;
-  return typeof token === 'string' && TOKEN.test(token) ? token : undefined;
+  return typeof token === 'string' && TOKEN.test(token)
+    ? { token }
+    : { reason: 'malformed' };
 }
 
 /** PIX-14: what one download gave. */
