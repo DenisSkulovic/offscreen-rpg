@@ -21,7 +21,7 @@ import { DocumentTextService } from '../../texts/document-text.service.js';
 import { SearchTextRepository } from '../../texts/search-text.repository.js';
 import { DocumentVersionRepository } from '../../versions/document-version.repository.js';
 import { EditionRepository } from '../../versions/edition.repository.js';
-import { EditionReadingService } from '../editions/edition-reading.service.js';
+import { SnapshotService } from '../../operations/snapshot.service.js';
 import { cursorBinding, decodeCursor } from './cursor.rules.js';
 import { workingChunkRows } from './ranking-bounds.rules.js';
 import { SearchRepository } from './search.repository.js';
@@ -38,7 +38,7 @@ const search = new SearchService(
   editions,
   new SearchRepository(),
   texts,
-  new EditionReadingService(editions, versions, texts),
+  new SnapshotService(),
 );
 
 const ref = {

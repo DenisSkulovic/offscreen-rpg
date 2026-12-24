@@ -12,6 +12,8 @@ import { CollectionService } from './collections/collection.service.js';
 import { EditionWriteRepository } from './writing/editions/edition-write.repository.js';
 import { EditionWritingService } from './writing/editions/edition-writing.service.js';
 import { EditionReadingService } from './reading/editions/edition-reading.service.js';
+import { EditionFileService } from './reading/files/edition-file.service.js';
+import { SnapshotService } from './operations/snapshot.service.js';
 import { GrepPageRepository } from './reading/grep/grep-page.repository.js';
 import { GrepService } from './reading/grep/grep.service.js';
 import { MatchWorkerClient } from './reading/grep/match-worker.client.js';
@@ -57,6 +59,8 @@ export function createDocumentCollectionServices() {
     texts,
   );
   const reading = new EditionReadingService(editions, versions, texts);
+  const files = new EditionFileService(editions, versions, texts);
+  const snapshots = new SnapshotService();
   return {
     collections,
     writing,
@@ -78,7 +82,12 @@ export function createDocumentCollectionServices() {
       versions,
       texts,
     ),
-    search: new SearchService(editions, new SearchRepository(), texts, reading),
+    search: new SearchService(
+      editions,
+      new SearchRepository(),
+      texts,
+      snapshots,
+    ),
     grep: new GrepService(
       editions,
       new GrepPageRepository(),
@@ -91,7 +100,7 @@ export function createDocumentCollectionServices() {
       db: Db,
       mount: EditionFilesystemOptions,
     ): WorkspaceFilesystem =>
-      new EditionFilesystem(db, reading, editions, mount),
+      new EditionFilesystem(db, snapshots, files, editions, mount),
   };
 }
 

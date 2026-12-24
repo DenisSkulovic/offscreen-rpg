@@ -1,0 +1,24 @@
+import type { Db, Tx } from '@offscreen/db';
+import { isSerializationFailure } from './serialization.rules.js';
+
+/** The one consistent snapshot a read that opens its own transaction runs in (DC-77). */
+export class SnapshotService {
+  /**
+   * Runs `read` in one repeatable-read transaction, retrying the whole transaction once when
+   * PostgreSQL reports a serialization failure. A second failure is thrown.
+   */
+  async readSnapshot<T>(db: Db, read: (tx: Tx) => Promise<T>): Promise<T> {
+    try {
+      return await this.openSnapshot(db, read);
+    } catch (error) {
+      if (!isSerializationFailure(error)) {
+        throw error;
+      }
+      return this.openSnapshot(db, read);
+    }
+  }
+
+  private openSnapshot<T>(db: Db, read: (tx: Tx) => Promise<T>): Promise<T> {
+    return db.transaction(read, { isolationLevel: 'repeatable read' });
+  }
+}

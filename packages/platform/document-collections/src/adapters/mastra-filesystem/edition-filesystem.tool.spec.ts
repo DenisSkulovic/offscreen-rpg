@@ -17,7 +17,8 @@ import {
   liveDocuments,
   storedChains,
 } from '../../../test/fixtures/statements.js';
-import { EditionReadingService } from '../../reading/editions/edition-reading.service.js';
+import { SnapshotService } from '../../operations/snapshot.service.js';
+import { EditionFileService } from '../../reading/files/edition-file.service.js';
 import { DocumentTextService } from '../../texts/document-text.service.js';
 import { SearchTextRepository } from '../../texts/search-text.repository.js';
 import { DocumentVersionRepository } from '../../versions/document-version.repository.js';
@@ -29,7 +30,7 @@ import {
 
 const versions = new DocumentVersionRepository();
 const editions = new EditionRepository();
-const reading = new EditionReadingService(
+const files = new EditionFileService(
   editions,
   versions,
   new DocumentTextService(
@@ -48,11 +49,17 @@ const mount = (
   options: Partial<EditionFilesystemOptions> = {},
 ) => {
   const fake = scriptedDatabase(reads);
-  const fs = new EditionFilesystem(fake.db, reading, editions, {
-    edition: ref,
-    authorize: () => Promise.resolve(),
-    ...options,
-  });
+  const fs = new EditionFilesystem(
+    fake.db,
+    new SnapshotService(),
+    files,
+    editions,
+    {
+      edition: ref,
+      authorize: () => Promise.resolve(),
+      ...options,
+    },
+  );
   return { fake, fs };
 };
 

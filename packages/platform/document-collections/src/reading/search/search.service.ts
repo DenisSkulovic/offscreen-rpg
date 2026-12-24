@@ -1,6 +1,6 @@
 import { CorruptContentError } from '@offscreen/text-versioning';
 import type { Db, Tx } from '@offscreen/db';
-import type { EditionReadingService } from '../editions/edition-reading.service.js';
+import type { SnapshotService } from '../../operations/snapshot.service.js';
 import { NOT_AVAILABLE } from '../../operations/operation.types.js';
 import type { DocumentTextService } from '../../texts/document-text.service.js';
 import type { EditionRepository } from '../../versions/edition.repository.js';
@@ -78,7 +78,7 @@ export class SearchService {
     >,
     private readonly search: SearchRepository,
     private readonly texts: Pick<DocumentTextService, 'readBodies'>,
-    private readonly reading: Pick<EditionReadingService, 'readSnapshot'>,
+    private readonly snapshots: Pick<SnapshotService, 'readSnapshot'>,
   ) {}
 
   /** Ranked search that admits its reader and owns its repeatable-read transaction. */
@@ -92,15 +92,18 @@ export class SearchService {
       return planned.refused;
     }
     const startedAt = performance.now();
-    return this.reading.readSnapshot(db, async (tx): Promise<SearchResult> => {
-      await input.authorize(tx);
-      return this.rankInSnapshot(tx, {
-        scope,
-        input,
-        plan: planned.plan,
-        startedAt,
-      });
-    });
+    return this.snapshots.readSnapshot(
+      db,
+      async (tx): Promise<SearchResult> => {
+        await input.authorize(tx);
+        return this.rankInSnapshot(tx, {
+          scope,
+          input,
+          plan: planned.plan,
+          startedAt,
+        });
+      },
+    );
   }
 
   /**

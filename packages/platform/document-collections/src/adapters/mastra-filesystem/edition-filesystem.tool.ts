@@ -13,7 +13,8 @@ import type {
   EditionRef,
   ExactAuthorize,
 } from '../../versions/edition.types.js';
-import type { EditionReadingService } from '../../reading/editions/edition-reading.service.js';
+import type { SnapshotService } from '../../operations/snapshot.service.js';
+import type { EditionFileService } from '../../reading/files/edition-file.service.js';
 
 export interface EditionFilesystemOptions {
   readonly edition: EditionRef;
@@ -49,9 +50,10 @@ export class EditionFilesystem implements WorkspaceFilesystem {
 
   constructor(
     private readonly db: Db,
-    private readonly reading: Pick<
-      EditionReadingService,
-      'readSnapshot' | 'readFile' | 'fileExists' | 'statFile' | 'readDirectory'
+    private readonly snapshots: Pick<SnapshotService, 'readSnapshot'>,
+    private readonly files: Pick<
+      EditionFileService,
+      'readFile' | 'fileExists' | 'statFile' | 'readDirectory'
     >,
     private readonly editions: Pick<EditionRepository, 'exists'>,
     private readonly mount: EditionFilesystemOptions,
@@ -73,7 +75,7 @@ export class EditionFilesystem implements WorkspaceFilesystem {
 
   async readFile(path: string): Promise<string> {
     const read = await this.inReadTransaction((tx) =>
-      this.reading.readFile(tx, this.mount.edition, path),
+      this.files.readFile(tx, this.mount.edition, path),
     );
     this.mount.onRead?.({ documentId: read.documentId, path: read.path });
     return read.text;
@@ -81,19 +83,19 @@ export class EditionFilesystem implements WorkspaceFilesystem {
 
   exists(path: string): Promise<boolean> {
     return this.inReadTransaction((tx) =>
-      this.reading.fileExists(tx, this.mount.edition, path),
+      this.files.fileExists(tx, this.mount.edition, path),
     );
   }
 
   stat(path: string): Promise<FileStat> {
     return this.inReadTransaction((tx) =>
-      this.reading.statFile(tx, this.mount.edition, path),
+      this.files.statFile(tx, this.mount.edition, path),
     );
   }
 
   readdir(path: string, options?: ListOptions): Promise<FileEntry[]> {
     return this.inReadTransaction((tx) =>
-      this.reading.readDirectory(tx, this.mount.edition, path, options),
+      this.files.readDirectory(tx, this.mount.edition, path, options),
     );
   }
 
@@ -130,7 +132,7 @@ export class EditionFilesystem implements WorkspaceFilesystem {
    * may take share row locks, so it cannot be read-only). The read performs no mutation.
    */
   private inReadTransaction<T>(read: (tx: Tx) => Promise<T> | T): Promise<T> {
-    return this.reading.readSnapshot(this.db, async (tx) => {
+    return this.snapshots.readSnapshot(this.db, async (tx) => {
       await this.mount.authorize(tx);
       if (!(await this.editions.exists(tx, this.mount.edition))) {
         throw new FileNotFoundError('/');
