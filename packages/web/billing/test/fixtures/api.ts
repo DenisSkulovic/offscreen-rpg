@@ -29,5 +29,24 @@ export function holdPost(
   };
 }
 
+/** Answers every membership read with `answer`, but only once the case releases it, and counts them. */
+export function holdRead(answer: () => Response) {
+  let count = 0;
+  const gate = Promise.withResolvers<null>();
+  server.use(
+    http.get('*/api/billing', async () => {
+      count += 1;
+      await gate.promise;
+      return answer();
+    }),
+  );
+  return {
+    count: () => count,
+    release: () => {
+      gate.resolve(null);
+    },
+  };
+}
+
 export const refusal = (status: number, code: string) => () =>
   HttpResponse.json({ status, code }, { status });

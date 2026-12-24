@@ -1,18 +1,23 @@
-import { onlineManager } from '@tanstack/react-query';
+import { onlineManager, useQuery } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 import {
   CHECKOUT_URL,
   holdPost,
+  holdRead,
   PORTAL_URL,
   refusal,
 } from '../../test/fixtures/api';
-import { scoped } from '../../test/fixtures/scope';
+import { showPage } from '../../test/fixtures/page-show';
+import { scoped, scopedWith } from '../../test/fixtures/scope';
+import { view } from '../../test/fixtures/views';
 import { server } from '../../test/server';
+import { billingOptions } from '../queries';
 import { useMembershipAction } from './use-membership-action';
 
 const OWNER = 'owner-tag-1';
+const PAYING = view({ checkoutInProgress: true });
 
 /** MSW cannot observe a navigation, so the browser's way out is replaced. */
 const leaving = () =>
@@ -20,7 +25,6 @@ const leaving = () =>
 
 const live = () => scoped(new AbortController().signal);
 
-/** In StrictMode, as in development, where React runs every effect twice. */
 const action = () =>
   renderHook(() => useMembershipAction(OWNER), { wrapper: live() }).result;
 
@@ -32,10 +36,10 @@ describe('useMembershipAction', () => {
     );
     const result = action();
     act(() => {
-      result.current.go('checkout');
+      result.current.open('checkout');
     });
     await waitFor(() => {
-      expect(result.current.busy).toBe(true);
+      expect(result.current.status).toBe('pending');
     });
     await waitFor(() => {
       expect(post.owners).toEqual([OWNER]);
@@ -46,8 +50,7 @@ describe('useMembershipAction', () => {
       expect(assign).toHaveBeenCalledWith(CHECKOUT_URL);
     });
     // Still busy: the page is being left, so no second request may start.
-    expect(result.current.busy).toBe(true);
-    expect(result.current.message).toBeNull();
+    expect(result.current.status).toBe('pending');
   });
 
   it('BLW-4 a refusal is reported, and the next attempt starts without it', async () => {
@@ -59,23 +62,23 @@ describe('useMembershipAction', () => {
     );
     const result = action();
     act(() => {
-      result.current.go('portal');
+      result.current.open('portal');
     });
     await waitFor(() => {
-      expect(result.current.message).toBe(
-        'There is no membership to manage yet.',
-      );
+      expect(result.current).toMatchObject({
+        status: 'failed',
+        error: { code: 'no_customer' },
+      });
     });
-    expect(result.current.busy).toBe(false);
     expect(assign).not.toHaveBeenCalled();
     const post = holdPost('portal', () =>
       HttpResponse.json({ url: PORTAL_URL }),
     );
     act(() => {
-      result.current.go('portal');
+      result.current.open('portal');
     });
     await waitFor(() => {
-      expect(result.current.message).toBeNull();
+      expect(result.current).toMatchObject({ status: 'pending', error: null });
     });
     post.release();
     await waitFor(() => {
@@ -92,7 +95,7 @@ describe('useMembershipAction', () => {
       wrapper: live(),
     });
     act(() => {
-      left.result.current.go('checkout');
+      left.result.current.open('checkout');
     });
     await waitFor(() => {
       expect(late.owners).toHaveLength(1);
@@ -103,7 +106,7 @@ describe('useMembershipAction', () => {
     holdPost('portal', () => HttpResponse.json({ url: PORTAL_URL })).release();
     const result = action();
     act(() => {
-      result.current.go('portal');
+      result.current.open('portal');
     });
     await waitFor(() => {
       expect(assign).toHaveBeenCalledWith(PORTAL_URL);
@@ -122,12 +125,11 @@ describe('useMembershipAction', () => {
     server.use(http.post('*/api/billing/checkout', answer));
     const result = action();
     act(() => {
-      result.current.go('checkout');
+      result.current.open('checkout');
     });
     await waitFor(() => {
-      expect(result.current.message).toBe('Something went wrong. Try again.');
+      expect(result.current.status).toBe('failed');
     });
-    expect(result.current.busy).toBe(false);
     expect(assign).not.toHaveBeenCalled();
   });
 
@@ -141,17 +143,111 @@ describe('useMembershipAction', () => {
       wrapper: scoped(scope.signal),
     });
     act(() => {
-      result.current.go('checkout');
+      result.current.open('checkout');
     });
     await waitFor(() => {
       expect(post.owners).toHaveLength(1);
     });
     scope.abort();
     await waitFor(() => {
-      expect(result.current.busy).toBe(false);
+      expect(result.current.status).toBe('failed');
     });
     expect(assign).not.toHaveBeenCalled();
     post.release();
+  });
+
+  it('BLW-4 after a failure the membership is read again before the button works, and nothing is sent again', async () => {
+    leaving();
+    const post = holdPost('checkout', () => HttpResponse.error());
+    const reads = holdRead(() => HttpResponse.json(PAYING));
+    const { client, wrapper } = scopedWith(view());
+    const { result } = renderHook(
+      () => {
+        useQuery(billingOptions(OWNER));
+        return useMembershipAction(OWNER);
+      },
+      { wrapper },
+    );
+    act(() => {
+      result.current.open('checkout');
+    });
+    post.release();
+    await waitFor(() => {
+      expect(reads.count()).toBe(1);
+    });
+    expect(result.current.status).toBe('pending');
+    reads.release();
+    await waitFor(() => {
+      expect(result.current.status).toBe('failed');
+    });
+    expect(client.getQueryData(billingOptions(OWNER).queryKey)).toEqual(PAYING);
+    expect(post.owners).toHaveLength(1);
+  });
+
+  it('BLW-4 a page the browser brings back as it was left works again and reads the membership again', async () => {
+    const assign = leaving();
+    const post = holdPost('checkout', () =>
+      HttpResponse.json({ url: CHECKOUT_URL }),
+    );
+    post.release();
+    const reads = holdRead(() => HttpResponse.json(PAYING));
+    reads.release();
+    const { client, wrapper } = scopedWith(view());
+    const { result } = renderHook(
+      () => {
+        useQuery(billingOptions(OWNER));
+        return useMembershipAction(OWNER);
+      },
+      { wrapper },
+    );
+    act(() => {
+      result.current.open('checkout');
+    });
+    await waitFor(() => {
+      expect(assign).toHaveBeenCalledTimes(1);
+    });
+    showPage({ persisted: false });
+    act(() => {
+      result.current.open('checkout');
+    });
+    showPage({ persisted: true });
+    await waitFor(() => {
+      expect(result.current.status).toBe('idle');
+      expect(client.getQueryData(billingOptions(OWNER).queryKey)).toEqual(
+        PAYING,
+      );
+    });
+    act(() => {
+      result.current.open('checkout');
+    });
+    await waitFor(() => {
+      expect(assign).toHaveBeenCalledTimes(2);
+    });
+    expect(post.owners).toHaveLength(2);
+  });
+
+  it('BLW-4 a page brought back while its request is still running sends no second one', async () => {
+    const assign = leaving();
+    const post = holdPost('checkout', () =>
+      HttpResponse.json({ url: CHECKOUT_URL }),
+    );
+    const result = action();
+    act(() => {
+      result.current.open('checkout');
+    });
+    await waitFor(() => {
+      expect(post.owners).toHaveLength(1);
+    });
+    showPage({ persisted: true });
+    act(() => {
+      result.current.open('checkout');
+    });
+    expect(result.current.status).toBe('pending');
+    post.release();
+    await waitFor(() => {
+      expect(assign).toHaveBeenCalled();
+    });
+    expect(post.owners).toHaveLength(1);
   });
 
   it('BLW-4 two activations in the same tick send one request', async () => {
@@ -161,8 +257,8 @@ describe('useMembershipAction', () => {
     );
     const result = action();
     act(() => {
-      result.current.go('checkout');
-      result.current.go('checkout');
+      result.current.open('checkout');
+      result.current.open('checkout');
     });
     post.release();
     await waitFor(() => {
@@ -179,7 +275,7 @@ describe('useMembershipAction', () => {
     onlineManager.setOnline(false);
     const result = action();
     act(() => {
-      result.current.go('checkout');
+      result.current.open('checkout');
     });
     await waitFor(() => {
       expect(post.owners).toHaveLength(1);

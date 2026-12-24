@@ -1,4 +1,10 @@
 import { OwnerScope } from '@offscreen/authn-web';
+import type { BillingView } from '@offscreen/billing/schemas';
+import {
+  dehydrate,
+  HydrationBoundary,
+  QueryClient,
+} from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -6,111 +12,101 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   CHECKOUT_URL,
   holdPost,
+  holdRead,
   PORTAL_URL,
   refusal,
 } from '../../test/fixtures/api';
-import { active, activeSubscription, view } from '../../test/fixtures/views';
+import { active, view } from '../../test/fixtures/views';
 import { server } from '../../test/server';
+import { billingOptions } from '../queries';
 import { BillingScreen } from './billing-screen';
 
 const OWNER = 'owner-tag-1';
 
-const show = (
-  initial: Parameters<typeof BillingScreen>[0]['initial'],
-  returned = false,
-) =>
-  render(
+/** The page as the route mounts it: with the view the server read, or without when that read failed. */
+function show(read?: BillingView, returned = false) {
+  const client = new QueryClient();
+  if (read) {
+    client.setQueryData(billingOptions(OWNER).queryKey, read);
+  }
+  return render(
     <OwnerScope ownerTag={OWNER}>
-      <BillingScreen ownerTag={OWNER} initial={initial} returned={returned} />
+      <HydrationBoundary state={dehydrate(client)}>
+        <BillingScreen ownerTag={OWNER} returned={returned} />
+      </HydrationBoundary>
     </OwnerScope>,
   );
+}
+
+const headings = () =>
+  screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent);
 
 describe('BillingScreen states', () => {
-  it('BLW-2 not a member: the sentence is announced, with Subscribe and the test-mode notice', () => {
-    show({ status: 'ready', view: view() });
-    expect(screen.getByText('You are not a member.')).toHaveAttribute(
-      'aria-live',
-      'polite',
-    );
-    expect(screen.getByRole('button', { name: 'Subscribe' })).toBeEnabled();
-    expect(
-      screen.queryByRole('button', { name: 'Manage membership' }),
-    ).not.toBeInTheDocument();
-    expect(screen.getByText(/Test mode/)).toBeInTheDocument();
-  });
-
-  it('BLW-2 member: Manage membership only', () => {
-    show({ status: 'ready', view: active });
+  it('BLW-1 BLW-2 shows what the server read, without reading again', () => {
+    const sent = vi.spyOn(window, 'fetch');
+    show(active);
+    expect(screen.getByText(/Your membership is active/)).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Manage membership' }),
     ).toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: 'Subscribe' }),
-    ).not.toBeInTheDocument();
+    expect(sent).not.toHaveBeenCalled();
+    expect(headings()).toEqual(['Membership']);
   });
 
-  it('BLW-2 a failed payment offers Manage membership', () => {
-    show({
-      status: 'ready',
-      view: view({
-        subscription: { ...activeSubscription, status: 'past_due' },
-        canSubscribe: false,
-        canManage: true,
-      }),
-    });
+  it('BLW-1 BLW-3 says that it loads, and reads for itself what the server could not', async () => {
+    const read = holdRead(() => HttpResponse.json(view()));
+    show();
+    expect(screen.getByText('Loading your membership')).toBeInTheDocument();
+    expect(headings()).toEqual(['Membership']);
+    read.release();
     expect(
-      screen.getByRole('button', { name: 'Manage membership' }),
+      await screen.findByText('You are not a member.'),
     ).toBeInTheDocument();
   });
 
-  it('BLW-2 an ended membership offers Subscribe again, not Manage membership', () => {
-    show({
-      status: 'ready',
-      view: view({
-        subscription: { ...activeSubscription, status: 'canceled' },
-        canManage: true,
-      }),
-    });
-    expect(
-      screen.getByRole('button', { name: 'Subscribe' }),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: 'Manage membership' }),
-    ).not.toBeInTheDocument();
-  });
-
-  it('BLW-2 a checkout in progress still offers Subscribe', () => {
-    show({ status: 'ready', view: view({ checkoutInProgress: true }) });
-    expect(screen.getByRole('button', { name: 'Subscribe' })).toBeEnabled();
-  });
-
-  it('BLW-3 unavailable shows no action; an error offers to try again', () => {
-    const { unmount } = show({ status: 'unavailable' });
-    expect(screen.getByText(/not available/)).toBeInTheDocument();
+  it('BLW-3 billing that is not configured shows no action', async () => {
+    server.use(http.get('*/api/billing', refusal(404, 'not_available')));
+    show();
+    expect(await screen.findByText(/not available/)).toBeInTheDocument();
     expect(screen.queryAllByRole('button')).toEqual([]);
-    unmount();
-    show({ status: 'error' });
+    expect(headings()).toEqual(['Membership']);
+  });
+
+  it('BLW-3 Try again reads a membership that could not be loaded', async () => {
+    server.use(http.get('*/api/billing', refusal(403, 'forbidden')));
+    show();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The membership could not be loaded.',
+    );
+    expect(headings()).toEqual(['Membership']);
+    server.use(http.get('*/api/billing', () => HttpResponse.json(view())));
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(
-      screen.getByText('We could not load your membership.'),
+      await screen.findByText('You are not a member.'),
     ).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('BLW-3 a later read that fails keeps the membership and says so', async () => {
+    server.use(
+      http.get('*/api/billing', refusal(403, 'forbidden')),
+      http.post('*/api/billing/portal', refusal(409, 'no_customer')),
+    );
+    show(active);
+    // A failed command reads the membership again.
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Manage membership' }),
+    );
     expect(
-      screen.getByRole('button', { name: 'Try again' }),
+      await screen.findByText('The membership could not be refreshed.'),
     ).toBeInTheDocument();
+    expect(screen.getByText(/Your membership is active/)).toBeInTheDocument();
   });
 });
 
 const PAYING = view({ checkoutInProgress: true });
 
 describe('BillingScreen journeys', () => {
-  it('BLW-3 Try again loads the page again', async () => {
-    const reload = vi
-      .spyOn(window.location, 'reload')
-      .mockImplementation(() => undefined);
-    show({ status: 'error' });
-    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(reload).toHaveBeenCalledOnce();
-  });
-
   it.each([
     ['Subscribe', 'checkout', view(), CHECKOUT_URL],
     ['Manage membership', 'portal', active, PORTAL_URL],
@@ -121,10 +117,10 @@ describe('BillingScreen journeys', () => {
         .spyOn(window.location, 'assign')
         .mockImplementation(() => undefined);
       const post = holdPost(command, () => HttpResponse.json({ url }));
-      show({ status: 'ready', view: initial });
+      show(initial);
       const button = screen.getByRole('button', { name });
       await userEvent.click(button);
-      expect(button).toBeDisabled();
+      expect(button).toHaveAttribute('aria-disabled', 'true');
       await userEvent.click(button);
       post.release();
       await waitFor(() => {
@@ -134,21 +130,24 @@ describe('BillingScreen journeys', () => {
     },
   );
 
-  it('BLW-4 a refusal is shown and the page stays', async () => {
+  it('BLW-4 a refusal is shown, the page stays and shows the membership as it is now', async () => {
     server.use(
       http.post('*/api/billing/checkout', refusal(409, 'already_subscribed')),
+      http.get('*/api/billing', () => HttpResponse.json(active)),
     );
-    show({ status: 'ready', view: view() });
+    show(view());
     await userEvent.click(screen.getByRole('button', { name: 'Subscribe' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'You already have a membership.',
     );
-    expect(screen.getByRole('button', { name: 'Subscribe' })).toBeEnabled();
+    expect(
+      screen.getByRole('button', { name: 'Manage membership' }),
+    ).toBeEnabled();
   });
 
   it('BLW-5 returning from checkout confirms with the server once before showing a state', async () => {
     const post = holdPost('refresh', () => HttpResponse.json(active));
-    show({ status: 'ready', view: view({ checkoutInProgress: true }) }, true);
+    show(PAYING, true);
     expect(screen.getByText('Confirming your membership…')).toBeInTheDocument();
     expect(screen.queryByText(/active/)).not.toBeInTheDocument();
     expect(screen.queryAllByRole('button')).toEqual([]);
@@ -164,7 +163,7 @@ describe('BillingScreen journeys', () => {
 
   it('BLW-5 a return that cannot be confirmed says so and does not claim a membership', async () => {
     server.use(http.post('*/api/billing/refresh', () => HttpResponse.error()));
-    show({ status: 'ready', view: view({ checkoutInProgress: true }) }, true);
+    show(PAYING, true);
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'We could not confirm your membership yet.',
     );
@@ -173,7 +172,7 @@ describe('BillingScreen journeys', () => {
 
   it('BLW-5 a member whose return cannot be confirmed still sees the membership and can manage it', async () => {
     server.use(http.post('*/api/billing/refresh', () => HttpResponse.error()));
-    show({ status: 'ready', view: active }, true);
+    show(active, true);
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'We could not confirm your membership yet.',
     );
@@ -195,7 +194,7 @@ describe('BillingScreen journeys', () => {
     'BLW-5 a person who may have paid is not asked to subscribe when the answer %s',
     async (_name, initial, answer) => {
       server.use(http.post('*/api/billing/refresh', answer));
-      show({ status: 'ready', view: initial }, true);
+      show(initial, true);
       expect(await screen.findByRole('alert')).toHaveTextContent(
         'We could not confirm your membership yet.',
       );
@@ -212,7 +211,7 @@ describe('BillingScreen journeys', () => {
       server.use(
         http.post(`*/api/billing/${command}`, refusal(401, 'unauthenticated')),
       );
-      show({ status: 'ready', view: view() }, returned);
+      show(view(), returned);
       if (!returned) {
         await userEvent.click(
           screen.getByRole('button', { name: 'Subscribe' }),

@@ -1,7 +1,9 @@
+import { render } from '@testing-library/react';
+import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { BillingView } from '@offscreen/billing/schemas';
-import { active, activeSubscription, view } from '../test/fixtures/views';
-import { statusText } from './membership-status';
+import { active, activeSubscription, view } from '../../test/fixtures/views';
+import { MembershipStatus } from './membership-status';
 
 const attention =
   'Your membership needs attention: a payment failed or needs your action.';
@@ -16,13 +18,12 @@ const ended = view({
   canManage: true,
 });
 
-// The date is written in the reader's locale, so only its year is fixed here.
-const sentences: [string, BillingView, RegExp | string][] = [
+const sentences: [string, BillingView, string][] = [
   ['not a member', view(), 'You are not a member.'],
   [
     'active',
     active,
-    /^Your membership is active\. The current period ends on .*2030.*\.$/,
+    'Your membership is active. The current period ends on Mar 17, 2030.',
   ],
   [
     'cancelled at period end',
@@ -30,7 +31,7 @@ const sentences: [string, BillingView, RegExp | string][] = [
       ...active,
       subscription: { ...activeSubscription, cancelAtPeriodEnd: true },
     },
-    /^Your membership is active\. It ends on .*2030.*\.$/,
+    'Your membership is active. It ends on Mar 17, 2030.',
   ],
   [
     'active without a period end',
@@ -56,10 +57,15 @@ const sentences: [string, BillingView, RegExp | string][] = [
   ],
 ];
 
-describe('statusText', () => {
+describe('MembershipStatus', () => {
   it.each(sentences)('BLW-2 %s', (_state, given, sentence) => {
-    expect(statusText(given)).toEqual(
-      typeof sentence === 'string' ? sentence : expect.stringMatching(sentence),
+    const { container } = render(<MembershipStatus view={given} />);
+    expect(container.textContent).toBe(sentence);
+  });
+
+  it('BLW-2 the server names the zone of the date, so the browser repeats the same text', () => {
+    expect(renderToString(<MembershipStatus view={active} />)).toContain(
+      'Mar 17, 2030, UTC',
     );
   });
 });

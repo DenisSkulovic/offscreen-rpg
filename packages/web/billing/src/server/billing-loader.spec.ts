@@ -1,9 +1,11 @@
 // @vitest-environment node
+import { hydrate, QueryClient } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 import { refusal } from '../../test/fixtures/api';
 import { view } from '../../test/fixtures/views';
 import { server } from '../../test/server';
+import { billingOptions } from '../queries';
 import { loadBilling } from './billing-loader';
 
 vi.mock('server-only', () => ({}));
@@ -19,8 +21,15 @@ function onRead(answer: () => Response) {
   server.use(http.get('http://api.test/api/billing', answer));
 }
 
+/** What the browser's cache holds once it takes over the server's state. */
+async function firstView() {
+  const client = new QueryClient();
+  hydrate(client, await loadBilling(input));
+  return client.getQueryData(billingOptions(input.ownerTag).queryKey);
+}
+
 describe('loadBilling', () => {
-  it('BLW-1 reads the view with the cookie and the owner tag', async () => {
+  it('BLW-1 reads the view with the cookie and the owner tag, for the first render', async () => {
     const seen: (string | null)[] = [];
     server.use(
       http.get('http://api.test/api/billing', ({ request }) => {
@@ -31,26 +40,23 @@ describe('loadBilling', () => {
         return HttpResponse.json(view());
       }),
     );
-    await expect(loadBilling(input)).resolves.toEqual({
-      status: 'ready',
-      view: view(),
-    });
+    await expect(firstView()).resolves.toEqual(view());
     expect(seen).toEqual(['session=1', 'owner-1']);
   });
 
-  it('BLW-1 404 is unavailable; anything else is an error, never an invented view', async () => {
-    onRead(refusal(404, 'not_available'));
-    await expect(loadBilling(input)).resolves.toEqual({
-      status: 'unavailable',
-    });
-    onRead(refusal(503, 'unavailable'));
-    await expect(loadBilling(input)).resolves.toEqual({ status: 'error' });
-    onRead(() => HttpResponse.json({ ...view(), membership: 'gold' }));
-    await expect(loadBilling(input)).resolves.toEqual({ status: 'error' });
-  });
-
-  it('BLW-1 an API that does not answer is an error', async () => {
-    onRead(() => HttpResponse.error());
-    await expect(loadBilling(input)).resolves.toEqual({ status: 'error' });
-  });
+  it.each([
+    ['is not configured', refusal(404, 'not_available')],
+    ['is unavailable', refusal(503, 'unavailable')],
+    [
+      'answers an unknown membership',
+      () => HttpResponse.json({ ...view(), membership: 'gold' }),
+    ],
+    ['does not answer', () => HttpResponse.error()],
+  ])(
+    'BLW-1 leaves the read to the screen when billing %s',
+    async (_, answer) => {
+      onRead(answer);
+      await expect(firstView()).resolves.toBeUndefined();
+    },
+  );
 });

@@ -1,0 +1,13 @@
+import { describe, expect, it } from 'vitest';
+import { readBillingAddress } from './address';
+
+describe('readBillingAddress', () => {
+  it.each([
+    [{ checkout: 'returned' }, true],
+    [{}, false],
+    [{ checkout: 'cancelled' }, false],
+    [{ checkout: ['returned', 'returned'] }, false],
+  ])('BLW-5 %j means returned: %s', (query, returned) => {
+    expect(readBillingAddress(query)).toEqual({ returned });
+  });
+});
