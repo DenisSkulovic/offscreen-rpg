@@ -148,6 +148,29 @@ test.describe('a running server', () => {
     expect(violations).toEqual([]);
   });
 
+  test('WEB-30 Try again recovers a page whose read on the server failed, once the read succeeds', async ({
+    page,
+  }) => {
+    api.meStatus = 500;
+    try {
+      await page.goto(`${web.origin}/account`);
+      await expect(
+        page.getByRole('heading', { name: 'Something went wrong' }),
+      ).toBeVisible();
+    } finally {
+      api.meStatus = 200;
+    }
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.getByRole('heading', { name: 'Account' })).toBeVisible();
+  });
+
+  test('WEB-64 there is no image optimizer', async ({ request }) => {
+    const response = await request.get(
+      `${web.origin}/_next/image?url=%2Ficon.png&w=640&q=75`,
+    );
+    expect(response.status()).toBe(404);
+  });
+
   test('WEB-35 readiness answers 200 and is never cached', async ({
     request,
   }) => {

@@ -14,17 +14,17 @@ describe('root layout error page', () => {
   afterEach(cleanup);
 
   it('WEB-29 a failing root layout still gets an error page with retry', async () => {
-    const reset = vi.fn();
-    render(<GlobalError error={new Error('x')} reset={reset} />);
+    const retry = vi.fn();
+    render(<GlobalError error={new Error('x')} retry={retry} />);
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(reset).toHaveBeenCalledTimes(1);
+    expect(retry).toHaveBeenCalledTimes(1);
   });
 
   it('WEB-28 WEB-43 shows the digest of a failure on the server and nothing from the error itself, and reports nothing: the server recorded it', () => {
     const error = Object.assign(new Error('secret detail'), {
       digest: '1234567890',
     });
-    render(<GlobalError error={error} reset={vi.fn()} />);
+    render(<GlobalError error={error} retry={vi.fn()} />);
     expect(screen.queryByText(/secret detail/)).toBeNull();
     expect(screen.getByText('Reference: 1234567890')).toBeInTheDocument();
     expect(sendBeacon).not.toHaveBeenCalled();
@@ -32,7 +32,7 @@ describe('root layout error page', () => {
 
   it('WEB-31 WEB-32 is its own document, in English and with a title naming Storyhand', () => {
     const html = renderToStaticMarkup(
-      <GlobalError error={new Error('x')} reset={vi.fn()} />,
+      <GlobalError error={new Error('x')} retry={vi.fn()} />,
     );
     expect(html).toMatch(/^<html lang="en">/);
     expect(html).toMatch(/<title>[^<]+ · Storyhand<\/title>/);
@@ -40,7 +40,7 @@ describe('root layout error page', () => {
 
   it('WEB-28 reports a failure in the browser once and shows the reference its report records', async () => {
     const page = () => (
-      <GlobalError error={new TypeError('private detail')} reset={vi.fn()} />
+      <GlobalError error={new TypeError('private detail')} retry={vi.fn()} />
     );
     const { rerender } = render(page());
     rerender(page());
