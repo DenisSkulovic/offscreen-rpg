@@ -121,3 +121,27 @@ test('DC-56 deadline wait and abort release a permit without over-release on rep
     await b.close();
   }
 });
+
+test('DC-56 an operation aborted while it waits for a permit is refused at once and keeps no place in the queue', async () => {
+  const matcherWith = (signal?: AbortSignal) =>
+    snapshot.grep.boundedMatch({
+      source: 'x',
+      flags: 'g',
+      deadlineAt: soon(5000),
+      ...(signal && { signal }),
+    });
+  const [first, second] = [await matcherWith(), await matcherWith()];
+  try {
+    const controller = new AbortController();
+    const waiting = matcherWith(controller.signal);
+    const next = matcherWith();
+    controller.abort();
+    await assert.rejects(waiting, { reason: 'aborted' });
+    // The permit that comes free goes to the next in the queue, not to the one that left.
+    await first.close();
+    await (await next).close();
+  } finally {
+    await first.close();
+    await second.close();
+  }
+});

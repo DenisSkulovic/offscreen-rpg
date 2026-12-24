@@ -579,6 +579,68 @@ test('DC-78 DC-90 the deadline passing between decode batches ends the grep as s
   });
 });
 
+test('DC-78 DC-90 an operation that ends while its page is being opened runs no query and says why', async () => {
+  for (const reason of ['statement-timeout', 'aborted'] as const) {
+    let now = 1000;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const controller = new AbortController();
+    const unused = () => assert.fail('the page was queried');
+    const service = serviceOf({
+      setStatementTimeout: unused,
+      findIndexed: unused,
+    });
+    const result = await inSnapshot(
+      (tx) =>
+        service.grepEdition(
+          tx,
+          ref,
+          asked('a', { deadlineAt: 2000, signal: controller.signal }),
+        ),
+      {
+        more: [
+          {
+            statement: /^savepoint/i,
+            answer: () => {
+              if (reason === 'aborted') {
+                controller.abort();
+              } else {
+                now = 2000;
+              }
+              return [];
+            },
+          },
+        ],
+      },
+    );
+    assert.deepEqual(result, { kind: 'ok', results: [], incomplete: reason });
+  }
+});
+
+test('DC-78 DC-90 the deadline passing before tampered indexed text is replaced ends the grep, returning none of it', async () => {
+  let now = 1000;
+  vi.spyOn(performance, 'now').mockImplementation(() => now);
+  const service = serviceOf({
+    findIndexed: () => {
+      now = 5000;
+      return Promise.resolve([
+        {
+          ...stored('p', 't1', 'a'),
+          text: 'a tampered',
+          digest: calculateDigest('a'),
+        },
+      ]);
+    },
+  });
+  const result = await inSnapshot((tx) =>
+    service.grepEdition(tx, ref, asked('a', { deadlineAt: 2000 })),
+  );
+  assert.deepEqual(result, {
+    kind: 'ok',
+    results: [],
+    incomplete: 'statement-timeout',
+  });
+});
+
 test('DC-67 DC-76 DC-90 indexed text that does not hash to its digest is replaced by the committed body and recounted', async () => {
   const service = serviceOf({
     findIndexed: () =>
