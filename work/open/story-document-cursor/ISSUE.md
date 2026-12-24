@@ -1,7 +1,7 @@
 # SP-CURSOR-01 | the cursor of a story's document list holds nothing anyone wrote
 
 **Type:** Fix
-**State:** In verification
+**State:** Done
 **Blocked:** no
 **Parent:** none
 **Target branch:** `main`
@@ -62,7 +62,7 @@ Product code 44 lines added and 8 removed, in `library.service.ts` and `library.
 
 ## Progress
 
-Built. Next: independent review, then landing on `main`.
+Built and reviewed by the coordinator, who did not write it: accepted, no finding.
 
 ## Verification record
 
