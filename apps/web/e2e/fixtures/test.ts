@@ -1,5 +1,6 @@
 // The `test` every case imports: the running stack, its people, and the shortcuts to a place.
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import {
   test as base,
   expect,
@@ -8,6 +9,7 @@ import {
 } from '@playwright/test';
 import { recordPage } from '../support/coverage';
 import { isLoopbackUrl } from '../support/preconditions';
+import { readServerLogs } from '../support/server-logs';
 import { readState, type StackState } from '../support/state';
 import { createSessions, type Sessions } from './auth';
 import { Go } from './go';
@@ -44,6 +46,8 @@ async function guardContext(
 interface CaseFixtures {
   /** Requests that left the machine; any fails the case. A case's own routes use `route.fallback()`. */
   readonly egress: string[];
+  /** What the servers logged during a failed case, in its result. */
+  readonly serverLogs: undefined;
   /** A new person with an allowance, signed in to `page`. */
   readonly reader: Person;
   /** Shortcuts to a place in `page`, as the reader. */
@@ -91,6 +95,21 @@ export const test = base.extend<CaseFixtures, WorkerFixtures>({
         readFileSync(stack.egressLog, 'utf8').slice(serverBefore),
         'non-loopback server connections',
       ).toBe('');
+    },
+    { auto: true },
+  ],
+  serverLogs: [
+    async ({ stack }, provide, testInfo) => {
+      const since = readServerLogs(dirname(stack.egressLog));
+      await provide(undefined);
+      if (testInfo.status === testInfo.expectedStatus) {
+        return;
+      }
+      for (const { name, text } of since()) {
+        const path = testInfo.outputPath(name);
+        writeFileSync(path, text);
+        await testInfo.attach(name, { path });
+      }
     },
     { auto: true },
   ],

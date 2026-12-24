@@ -218,6 +218,13 @@ jobs:
         if: ${{ matrix.journeys == 'participant' }}
         # The coverage of each unit is in the run's summary.
         run: pnpm test:e2e:coverage
+      - name: Keep the evidence of failed cases
+        if: ${{ failure() && matrix.journeys == 'participant' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: end-to-end-results
+          path: apps/web/test-results
+          retention-days: 7
       - name: Local Admin journey
         if: ${{ matrix.journeys == 'local Admin' }}
         run: pnpm test:e2e:root
