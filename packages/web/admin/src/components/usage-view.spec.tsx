@@ -1,4 +1,5 @@
-import { render, screen, within } from '@testing-library/react';
+import { OwnerScope } from '@offscreen/authn-web';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
@@ -10,6 +11,7 @@ import {
   missingAccount,
   usage,
 } from '../../test/fixtures/usage';
+import { renderWithClient as render } from '../../test/fixtures/render';
 import { server } from '../../test/server';
 import { UsageView } from './usage-view';
 
@@ -171,6 +173,34 @@ describe('UsageView', () => {
     expect(
       mode('Live').getByRole('button', { name: /next page/i }),
     ).toBeEnabled();
+  });
+
+  it.each([403, 404])(
+    'ADW-5 a next page answered %s reads as not available, and the pages before go',
+    async (status) => {
+      onSpending(() => problem(status, 'not_available'));
+      render(view(paged()));
+      await nextPage();
+      expect(
+        await mode('Live').findByText(
+          'Spending is not available for this account.',
+        ),
+      ).toBeInTheDocument();
+      expect(mode('Live').queryByText(/settled \$1\.00/)).toBeNull();
+      expect(
+        mode('Live').queryByRole('button', { name: /next page/i }),
+      ).toBeNull();
+    },
+  );
+
+  it('ADW-6 a next page refused for the session ends the scope', async () => {
+    onSpending(() => problem(401, 'unauthenticated'));
+    render(<OwnerScope ownerTag={OWNER_TAG}>{view(paged())}</OwnerScope>);
+    await nextPage();
+    expect(
+      await screen.findByText(/Your session needs refreshing/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/model-page-one/)).toBeNull();
   });
 
   it('ADW-7 keeps negative headroom negative', () => {
