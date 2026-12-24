@@ -50,11 +50,17 @@ export class DevFrames {
     yield { type: 'preview-unavailable' };
   }
 
-  /** The frames of several sources in the order they arrive; closing it closes every source. */
+  /**
+   * The first frame of `opening`, which is `ready` (API-40), then the frames of every source in
+   * the order they arrive. Closing it closes every source.
+   */
   async *interleave(
-    sources: readonly AsyncIterable<InspectionFrame>[],
+    opening: AsyncIterable<InspectionFrame>,
+    others: readonly AsyncIterable<InspectionFrame>[],
   ): AsyncGenerator<InspectionFrame> {
-    const iterators = sources.map((source) => source[Symbol.asyncIterator]());
+    const iterators = [opening, ...others].map((source) =>
+      source[Symbol.asyncIterator](),
+    );
     const pending = new Map<
       number,
       Promise<{ index: number; result: IteratorResult<InspectionFrame> }>
@@ -68,10 +74,15 @@ export class DevFrames {
         );
       }
     };
-    iterators.forEach((_, index) => {
-      pull(index);
-    });
     try {
+      const first = await iterators[0]?.next();
+      if (first === undefined || first.done === true) {
+        return;
+      }
+      yield first.value;
+      iterators.forEach((_, index) => {
+        pull(index);
+      });
       while (pending.size > 0) {
         const { index, result } = await Promise.race(pending.values());
         if (result.done === true) {

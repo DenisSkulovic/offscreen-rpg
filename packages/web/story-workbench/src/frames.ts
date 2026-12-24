@@ -6,6 +6,8 @@ import {
 /** Provisional model text of one attempt. It is never replayed and never a result. */
 export interface Preview {
   attemptId: string;
+  /** Above 1, the text before it was never received. */
+  firstPiece: number;
   lastPiece: number;
   text: string;
   interrupted: boolean;
@@ -44,10 +46,16 @@ export function nextPreview(
 ): Preview {
   const { attemptId, from, to, text } = frame;
   if (current?.attemptId !== attemptId) {
-    return { attemptId, lastPiece: to, text, interrupted: false };
+    return {
+      attemptId,
+      firstPiece: from,
+      lastPiece: to,
+      text,
+      interrupted: false,
+    };
   }
   if (current.interrupted || from !== current.lastPiece + 1) {
-    return { attemptId, lastPiece: to, text: '', interrupted: true };
+    return { ...current, lastPiece: to, text: '', interrupted: true };
   }
   return { ...current, lastPiece: to, text: current.text + text };
 }

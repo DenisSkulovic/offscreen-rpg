@@ -75,17 +75,14 @@ export class DevEventsController {
       await this.dev.inspection.events(developer, storyId, abort.signal),
     );
     const frames = new DevFrames(query.owner, abort.signal);
-    const sources: AsyncIterable<InspectionFrame>[] = [
-      frames.changes(changes),
-      frames.heartbeats(),
-    ];
+    const others: AsyncIterable<InspectionFrame>[] = [frames.heartbeats()];
     if (query.attempt !== undefined) {
       const previews = await this.dev.inspection.preview(
         developer,
         query.attempt,
         abort.signal,
       );
-      sources.push(
+      others.push(
         'refused' in previews
           ? frames.previewUnavailable()
           : frames.previews(previews, query.attempt),
@@ -96,6 +93,9 @@ export class DevEventsController {
       abort,
       stillCurrent: this.checks.stillStands(request),
     });
-    return stream.messages(frames.interleave(sources), (frame) => frame);
+    return stream.messages(
+      frames.interleave(frames.changes(changes), others),
+      (frame) => frame,
+    );
   }
 }

@@ -86,6 +86,7 @@ export function useDevEvents({
     });
     return () => {
       listening.abort();
+      setOpened(undefined);
     };
   }, [attempt, client, ownerTag, storyId]);
 

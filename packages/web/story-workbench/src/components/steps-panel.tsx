@@ -209,7 +209,7 @@ function PreviewPane({ preview }: Pick<StepsPanelProps, 'preview'>) {
   return (
     <section className="space-y-2">
       <h3 className="font-semibold">Live preview (provisional)</h3>
-      <p role="status">{text === undefined && previewNote(preview)}</p>
+      <p role="status">{previewNote(preview)}</p>
       {text !== undefined && <EvidenceText text={text} content="present" />}
     </section>
   );
@@ -219,5 +219,13 @@ function previewNote(preview: LivePreview): string {
   if (preview === 'unavailable') {
     return 'The preview is unavailable.';
   }
-  return preview ? 'The preview was interrupted.' : 'No preview yet.';
+  if (!preview) {
+    return 'No preview yet.';
+  }
+  if (preview.interrupted) {
+    return 'The preview was interrupted.';
+  }
+  return preview.firstPiece > 1
+    ? 'Earlier text of this preview is missing.'
+    : '';
 }
