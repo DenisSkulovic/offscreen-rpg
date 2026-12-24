@@ -425,7 +425,7 @@ export class ProfileChangeService {
   private async findSkillSetRefusal(tx: Tx, content: ProfileContent) {
     const ids = content.skillVersionIds;
     return decideSkillSetRefusal(
-      ids.length,
+      ids,
       await this.revisions.listSkillNames(tx, ids),
     );
   }

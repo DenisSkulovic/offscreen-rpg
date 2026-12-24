@@ -185,7 +185,7 @@ export class BuiltinPublishingService {
     // Skill versions are immutable, so checking them first means a refusal
     // never commits a new root without its first revision.
     const skillRefusal = decideSkillSetRefusal(
-      content.skillVersionIds.length,
+      content.skillVersionIds,
       await this.revisions.listSkillNames(tx, content.skillVersionIds),
     );
     if (skillRefusal) {

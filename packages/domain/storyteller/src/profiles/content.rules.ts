@@ -18,13 +18,13 @@ export const isSameContent = (a: ProfileContent, b: ProfileContent): boolean =>
 /**
  * A captured skill set must exist and mount: stored versions with distinct
  * names, the rule `ProfilePinService.openSkills` enforces. `names` are the stored names of
- * the `selected` unique ids.
+ * the selected unique ids.
  */
 export function decideSkillSetRefusal(
-  selected: number,
+  skillVersionIds: readonly string[],
   names: readonly string[],
 ): 'unknown-skill' | 'ambiguous-skill' | undefined {
-  if (names.length !== selected) {
+  if (names.length !== skillVersionIds.length) {
     return 'unknown-skill';
   }
   return new Set(names).size === names.length ? undefined : 'ambiguous-skill';

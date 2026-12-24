@@ -70,8 +70,11 @@ test('STL-11 STL-34 content equals the head only when every part of it does', ()
 });
 
 test('STL-44 a skill set must be stored whole and have distinct names', () => {
-  assert.equal(decideSkillSetRefusal(0, []), undefined);
-  assert.equal(decideSkillSetRefusal(2, ['a', 'b']), undefined);
-  assert.equal(decideSkillSetRefusal(2, ['a']), 'unknown-skill');
-  assert.equal(decideSkillSetRefusal(2, ['a', 'a']), 'ambiguous-skill');
+  assert.equal(decideSkillSetRefusal([], []), undefined);
+  assert.equal(decideSkillSetRefusal(['1', '2'], ['a', 'b']), undefined);
+  assert.equal(decideSkillSetRefusal(['1', '2'], ['a']), 'unknown-skill');
+  assert.equal(
+    decideSkillSetRefusal(['1', '2'], ['a', 'a']),
+    'ambiguous-skill',
+  );
 });

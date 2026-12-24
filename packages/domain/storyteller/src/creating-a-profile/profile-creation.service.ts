@@ -250,7 +250,7 @@ export class ProfileCreationService {
   ): Promise<RootWrite> {
     const { profileId, ownerId, content } = root;
     const refusal = decideSkillSetRefusal(
-      content.skillVersionIds.length,
+      content.skillVersionIds,
       await this.revisions.listSkillNames(tx, content.skillVersionIds),
     );
     if (refusal) {
