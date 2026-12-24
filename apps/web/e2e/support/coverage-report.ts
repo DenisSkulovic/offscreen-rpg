@@ -32,9 +32,7 @@ const NOT_SOURCE =
 export const isSource = (path: string): boolean =>
   UNIT_SOURCE.test(path) && /\.[jt]sx?$/.test(path) && !NOT_SOURCE.test(path);
 
-const recorded = z.array(
-  z.looseObject({ url: z.string(), source: z.string() }),
-);
+const recorded = z.array(z.looseObject({ url: z.string() }));
 const browserMap = z.looseObject({ sources: z.array(z.string()) });
 /** What Turbopack writes before a source's path from the repository root. */
 const PROJECT = 'turbopack:///[project]/';
@@ -43,23 +41,27 @@ const readJson = (path: string): unknown =>
 
 /**
  * What the browser ran of the application, each script with the source map it names. Only the
- * bundler's polyfills name none.
+ * bundler's polyfills name none. The text is the built file's: the browser may no longer have it.
  */
 function browserEntries(root: string, record: string): V8CoverageEntry[] {
   return recorded.parse(readJson(record)).flatMap((entry) => {
-    const map = /\/\/# sourceMappingURL=(\S+\.map)\s*$/.exec(entry.source)?.[1];
-    if (!entry.url.includes(BROWSER_FILES) || !map) {
+    if (!entry.url.includes(BROWSER_FILES)) {
       return [];
     }
     const [, file = ''] = decodeURIComponent(new URL(entry.url).pathname).split(
       BROWSER_FILES,
     );
-    const folder = dirname(join(root, 'apps/web/.next/static', file));
-    const sourceMap = browserMap.parse(readJson(join(folder, map)));
+    const script = join(root, 'apps/web/.next/static', file);
+    const source = readFileSync(script, 'utf8');
+    const map = /\/\/# sourceMappingURL=(\S+\.map)\s*$/.exec(source)?.[1];
+    if (!map) {
+      return [];
+    }
+    const sourceMap = browserMap.parse(readJson(join(dirname(script), map)));
     const sources = sourceMap.sources.map((path) =>
       path.replace(PROJECT, `${root}/`),
     );
-    return [{ ...entry, sourceMap: { ...sourceMap, sources } }];
+    return [{ ...entry, source, sourceMap: { ...sourceMap, sources } }];
   });
 }
 
