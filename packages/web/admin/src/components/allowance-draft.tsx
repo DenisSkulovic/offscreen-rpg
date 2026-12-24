@@ -14,6 +14,7 @@ import {
   FieldLabel,
   Input,
 } from '@offscreen/design-system';
+import type { ChangeAvailability } from '../hooks/use-change-save';
 import { formatUsd, usdToMicrousd } from '../money';
 import type { AllowanceCommand } from '../queries';
 
@@ -27,25 +28,22 @@ export interface AllowanceDraftProps {
   target: ChangeTarget;
   /** What the chosen limit already counts; undefined while the limit is not set. */
   countedMicrousd: string | undefined;
-  locked: boolean;
-  pending: boolean;
-  canStart: boolean;
+  availability: ChangeAvailability;
   onSubmit: (command: AllowanceCommand) => void;
 }
 
 export function AllowanceDraft({
   target,
   countedMicrousd,
-  locked,
-  pending,
-  canStart,
+  availability,
   onSubmit,
 }: AllowanceDraftProps) {
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState('');
   const [confirmedLimit, setConfirmedLimit] = useState<string | null>(null);
   const draft = readDraft(amount, reason, countedMicrousd, confirmedLimit);
-  const ready = canStart ? draft.ready : undefined;
+  const ready = availability === 'ready' ? draft.ready : undefined;
+  const locked = availability === 'sending' || availability === 'unconfirmed';
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (ready) {
@@ -87,7 +85,7 @@ export function AllowanceDraft({
         onConfirm={setConfirmedLimit}
       />
       <Button type="submit" disabled={!ready}>
-        {pending ? 'Saving…' : 'Set limit'}
+        {availability === 'sending' ? 'Saving…' : 'Set limit'}
       </Button>
     </form>
   );

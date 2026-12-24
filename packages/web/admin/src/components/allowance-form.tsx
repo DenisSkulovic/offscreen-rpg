@@ -48,50 +48,48 @@ export function AllowanceForm({
   usage,
   current,
 }: AllowanceFormProps) {
-  const { save, refusal, locked } = useChangeSave(
-    (command: AllowanceCommand) =>
-      sendAllowance(ownerTag, targetUserId, command),
-    accountUsageOptions(ownerTag, targetUserId).queryKey,
+  const { change, availability, send } = useChangeSave<AllowanceCommand>({
+    request: (command) => sendAllowance(ownerTag, targetUserId, command),
+    readKey: accountUsageOptions(ownerTag, targetUserId).queryKey,
+    current,
     notSavedReason,
-  );
+  });
   const [mode, setMode] = useState<Mode>('scripted');
   const { target, countedMicrousd } = changeTarget(usage, mode);
 
   return (
     <ControlSection title="Set the account's lifetime limit" level={3}>
-      <ModeChoice mode={mode} locked={locked} onChange={setMode} />
+      <ModeChoice
+        mode={mode}
+        disabled={availability === 'sending' || availability === 'unconfirmed'}
+        onChange={setMode}
+      />
       {/* Another account, mode or version of its limit starts an empty draft. */}
       <AllowanceDraft
         key={`${target.accountId ?? 'none'} ${mode} ${target.expectedVersion ?? 'not set'}`}
         target={target}
         countedMicrousd={countedMicrousd}
-        locked={locked}
-        pending={save.isPending}
-        canStart={current && !locked}
-        onSubmit={(command) => {
-          save.mutate(command);
-        }}
+        availability={availability}
+        onSubmit={send}
       />
       <ChangeOutcome
-        save={save}
-        refusal={refusal}
+        change={change}
         target={(command) => `the ${command.body.mode} mode`}
+        onRetry={send}
       />
     </ControlSection>
   );
 }
 
-function ModeChoice({
-  mode,
-  locked,
-  onChange,
-}: {
+interface ModeChoiceProps {
   mode: Mode;
-  locked: boolean;
+  disabled: boolean;
   onChange: (mode: Mode) => void;
-}) {
+}
+
+function ModeChoice({ mode, disabled, onChange }: ModeChoiceProps) {
   return (
-    <Field disabled={locked}>
+    <Field disabled={disabled}>
       <FieldTitle>Mode</FieldTitle>
       <RadioGroup
         value={mode}

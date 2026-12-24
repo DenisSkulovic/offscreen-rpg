@@ -48,24 +48,25 @@ export function FreezeChange({
   readKey,
   current,
 }: FreezeChangeProps) {
-  const { save, refusal, locked } = useChangeSave(
-    (command: FreezeCommand) => sendFreeze(ownerTag, userId, command),
+  const { change, availability, send } = useChangeSave<FreezeCommand>({
+    request: (command) => sendFreeze(ownerTag, userId, command),
     readKey,
-    freezeNotSavedReason,
-  );
+    current,
+    notSavedReason: freezeNotSavedReason,
+  });
   const [open, setOpen] = useState(false);
   const action = state?.frozen ? 'Unfreeze' : 'Freeze';
 
   const confirm = (reason: string) => {
-    const change = {
+    const body = {
       frozen: !state?.frozen,
       expectedVersion: state?.version ?? null,
       reason,
     };
     setOpen(false);
-    save.mutate({
+    send({
       commandId: crypto.randomUUID(),
-      body: accountId === null ? change : { accountId, ...change },
+      body: accountId === null ? body : { accountId, ...body },
     });
   };
 
@@ -78,17 +79,17 @@ export function FreezeChange({
             ? unfreezeEffect
             : 'No new provider call is authorized until it is unfrozen; one already authorized may still be sent.'
         }
-        disabled={locked || !current}
+        disabled={availability !== 'ready'}
         open={open}
         onOpenChange={setOpen}
         onConfirm={confirm}
       />
       <ChangeOutcome
-        save={save}
-        refusal={refusal}
+        change={change}
         target={() =>
           accountId === null ? 'the platform’s freeze' : 'this account’s freeze'
         }
+        onRetry={send}
       />
     </>
   );

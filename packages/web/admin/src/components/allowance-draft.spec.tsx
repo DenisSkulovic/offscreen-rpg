@@ -17,9 +17,7 @@ function show(props: Partial<AllowanceDraftProps> = {}) {
     <AllowanceDraft
       target={{ mode: 'live', accountId: ACCOUNT_ID, expectedVersion: '7' }}
       countedMicrousd="2500000"
-      locked={false}
-      pending={false}
-      canStart
+      availability="ready"
       onSubmit={onSubmit}
       {...props}
     />,
@@ -116,13 +114,13 @@ describe('AllowanceDraft', () => {
   });
 
   it('ADW-17 sends nothing while no new change may start', async () => {
-    const { user } = show({ canStart: false });
+    const { user } = show({ availability: 'stale' });
     await fillDraft(user, '12');
     expect(submitButton()).toBeDisabled();
   });
 
   it('ADW-21 a locked draft cannot be edited', () => {
-    show({ locked: true, canStart: false });
+    show({ availability: 'unconfirmed' });
     expect(amountField()).toBeDisabled();
     expect(reasonField()).toBeDisabled();
   });

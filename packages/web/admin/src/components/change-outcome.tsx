@@ -1,83 +1,74 @@
 'use client';
 
-import { Button } from '@offscreen/design-system';
-import type { ChangeSave } from '../hooks/use-change-save';
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  Button,
+} from '@offscreen/design-system';
+import type { ChangeState } from '../hooks/use-change-save';
 
-/* An outcome mounts only when it arrives, after the pending state; focus moves to it there. */
-function focusOnArrival(node: HTMLElement | null) {
-  node?.focus();
-}
-
-interface OutcomeProps<Command> {
-  save: ChangeSave<Command>;
-  refusal: string | undefined;
+interface ChangeOutcomeProps<Command> {
+  change: ChangeState<Command>;
   /** Names what the frozen command was sent to change. */
   target: (command: Command) => string;
+  onRetry: (command: Command) => void;
 }
 
 /**
  * What became of the frozen command. Both live regions stay mounted, so an outcome is announced
- * as a change of their text: saved politely, the rest as alerts.
+ * as a change of their text: saved politely, the rest as alerts (ADW-24, ADW-27).
  */
-export function ChangeOutcome<Command>(props: OutcomeProps<Command>) {
+export function ChangeOutcome<Command>({
+  change,
+  target,
+  onRetry,
+}: ChangeOutcomeProps<Command>) {
   return (
     <>
       <div role="status">
-        <SavedOutcome {...props} />
+        {change.status === 'saved' && (
+          <p tabIndex={-1} ref={focusOnArrival}>
+            {change.receipt.status === 'applied' ? 'Saved' : 'Already saved'} to{' '}
+            {target(change.command)} as version {change.receipt.version}.
+          </p>
+        )}
       </div>
       <div role="alert">
-        <FailedOutcome {...props} />
+        {change.status === 'refused' && (
+          <Alert variant="destructive" tabIndex={-1} ref={focusOnArrival}>
+            <AlertTitle>
+              Not saved to {target(change.command)}: {change.why}
+            </AlertTitle>
+          </Alert>
+        )}
+        {change.status === 'unconfirmed' && (
+          <Alert variant="destructive" tabIndex={-1} ref={focusOnArrival}>
+            <AlertTitle>
+              Not confirmed: the change to {target(change.command)} may or may
+              not have been saved.
+            </AlertTitle>
+            <AlertDescription>
+              Leaving or reloading this page drops this retry. Read the figures
+              again before making another change.
+            </AlertDescription>
+            <Button
+              variant="outline"
+              className="mt-2 justify-self-start text-foreground"
+              onClick={() => {
+                onRetry(change.command);
+              }}
+            >
+              Retry the same change
+            </Button>
+          </Alert>
+        )}
       </div>
     </>
   );
 }
 
-function SavedOutcome<Command>({ save, target }: OutcomeProps<Command>) {
-  if (!save.isSuccess) {
-    return null;
-  }
-  return (
-    <p tabIndex={-1} ref={focusOnArrival}>
-      {save.data.status === 'applied' ? 'Saved' : 'Already saved'} to{' '}
-      {target(save.variables)} as version {save.data.version}.
-    </p>
-  );
-}
-
-function FailedOutcome<Command>({
-  save,
-  refusal,
-  target,
-}: OutcomeProps<Command>) {
-  if (!save.isError) {
-    return null;
-  }
-  const command = save.variables;
-  if (refusal) {
-    return (
-      <p tabIndex={-1} ref={focusOnArrival}>
-        Not saved to {target(command)}: {refusal}
-      </p>
-    );
-  }
-  return (
-    <div tabIndex={-1} ref={focusOnArrival} className="space-y-2">
-      <p>
-        Not confirmed: the change to {target(command)} may or may not have been
-        saved.
-      </p>
-      <p className="text-sm">
-        Leaving or reloading this page drops this retry. Read the figures again
-        before making another change.
-      </p>
-      <Button
-        type="button"
-        onClick={() => {
-          save.mutate(command);
-        }}
-      >
-        Retry the same change
-      </Button>
-    </div>
-  );
+/** An outcome mounts only when it arrives, after the pending state; focus moves to it there. */
+function focusOnArrival(node: HTMLElement | null) {
+  node?.focus();
 }
