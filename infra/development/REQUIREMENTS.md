@@ -45,6 +45,7 @@ Let a developer run the whole system from one checkout: the API, Web and Worker 
 **Applications.**
 
 - **DEV-12** One command starts the API, Web and Worker on the host in watch mode against the services that are running. Each process receives only the settings and credentials its role needs (WL-9 to WL-11 apply alike): the API and Worker get the runtime database credential, never the migration or bootstrap one, and Web gets no backing-service credential.
+- **DEV-28** The API's environment file may carry the three Stripe test-mode settings of [Billing](../../packages/commerce/billing/REQUIREMENTS.md) (BIL-1): all three lines or none, each allowed to be empty. They reach the API alone. The launcher does not judge their values: Billing refuses a partial or live set at startup, naming the setting.
 - **DEV-13** The Web dev server reaches the API over TLS with a certificate generated once per checkout, which Web alone trusts ([development and release separation](../../docs/system/security-boundaries.md#development-and-release-separation)).
 
 **Live accounts and recovery.** Local operator commands, using the migrator login.
