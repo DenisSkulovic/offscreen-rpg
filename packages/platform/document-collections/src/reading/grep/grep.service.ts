@@ -1,7 +1,7 @@
 import { UnsupportedGrepPatternError } from '@mastra/core/workspace';
 import type { Tx } from '@offscreen/db';
 import { calculateDigest } from '@offscreen/text-versioning';
-import { normalizeMaskedIds } from '../masks/mask.rules.js';
+import { normalizeMaskedIds } from '../../masks/mask.rules.js';
 import {
   NOT_AVAILABLE,
   type NotAvailable,

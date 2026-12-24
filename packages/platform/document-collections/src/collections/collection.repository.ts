@@ -10,7 +10,7 @@ import {
   documentCollection,
 } from '../db/index.js';
 import type { GrantRole } from '../operations/operation.types.js';
-import { likeContains } from '../reading/search/query.rules.js';
+import { likeContains } from '../operations/like-pattern.rules.js';
 import type { CatalogueScope, CursorKey } from './catalogue.types.js';
 import type { NewRoot } from './collection.types.js';
 

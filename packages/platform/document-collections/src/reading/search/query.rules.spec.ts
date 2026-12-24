@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  likeContains,
   localizeLine,
   MAX_QUERY_LENGTH,
   positiveTerms,
@@ -51,11 +50,6 @@ test('DC-53 DC-88 a query of exactly the limit, and a negation-only metadata que
   assert.equal(validateQuery('x'.repeat(1000), 'content'), undefined);
   assert.equal(validateQuery('x'.repeat(998) + '😀', 'content'), undefined);
   assert.equal(validateQuery('-castle', 'metadata'), undefined);
-});
-
-test('DC-51 LIKE metacharacters are escaped', () => {
-  assert.equal(likeContains('100%_a\\b'), '%100\\%\\_a\\\\b%');
-  assert.equal(likeContains('plain'), '%plain%');
 });
 
 test('DC-50 line localization is document-relative and null when absent', () => {

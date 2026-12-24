@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
-
-const MAX_CURSOR_LENGTH = 4096;
+import { readCursorPayload } from '../../cursors/cursor-payload.rules.js';
 
 const bindingOf = (parts: readonly (string | number)[]) =>
   createHash('sha256').update(JSON.stringify(parts)).digest('hex').slice(0, 16);
@@ -21,19 +20,11 @@ export function decodePathCursor(
   view: readonly (string | number)[],
   cursor: string,
 ): string | undefined {
-  if (cursor.length > MAX_CURSOR_LENGTH || !/^[A-Za-z0-9_-]+$/.test(cursor)) {
+  const payload = readCursorPayload(cursor);
+  if (payload === undefined) {
     return undefined;
   }
-  let value: unknown;
-  try {
-    value = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));
-  } catch {
-    return undefined;
-  }
-  if (typeof value !== 'object' || value === null) {
-    return undefined;
-  }
-  const { h, p } = value as { h?: unknown; p?: unknown };
+  const { h, p } = payload;
   return h === bindingOf(view) && typeof p === 'string' && !p.includes('\0')
     ? p
     : undefined;

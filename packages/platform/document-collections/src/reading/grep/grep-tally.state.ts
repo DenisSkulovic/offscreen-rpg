@@ -5,7 +5,7 @@ import type {
   IncompleteReason,
   ScanOptions,
 } from './grep.types.js';
-import type { ExtractedLines } from './lines.rules.js';
+import type { ExtractedLines } from '../../lines/lines.rules.js';
 
 /** What one scan has examined and found so far, against its two bounds. */
 export class GrepTally {

@@ -2,7 +2,7 @@ import type { Worker } from 'node:worker_threads';
 import { errorField } from '../../operations/statement-timeout.rules.js';
 import { BoundedMatchStopped } from './grep.errors.js';
 import type { BoundedMatchStop } from './grep.types.js';
-import type { ExtractedLines, LineBounds } from './lines.rules.js';
+import type { ExtractedLines, LineBounds } from '../../lines/lines.rules.js';
 
 export interface BoundedMatchOptions {
   /** The regular expression, as `new RegExp(source, flags)`. */

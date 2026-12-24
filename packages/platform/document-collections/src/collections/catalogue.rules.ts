@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readCursorPayload } from '../reading/search/cursor.rules.js';
+import { readCursorPayload } from '../cursors/cursor-payload.rules.js';
 import type { Actor } from '../operations/operation.types.js';
 import type {
   CatalogueScope,

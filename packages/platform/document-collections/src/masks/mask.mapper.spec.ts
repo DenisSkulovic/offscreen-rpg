@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { sql } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
-import { collectionDocumentVersion } from '../../db/index.js';
-import { must } from '../../../test/fixtures/must.js';
+import { collectionDocumentVersion } from '../db/index.js';
+import { must } from '../../test/fixtures/must.js';
 import { maskedOut } from './mask.mapper.js';
 
 test('DC-58 the excluded ids are bound one parameter each; an empty set adds no condition', () => {

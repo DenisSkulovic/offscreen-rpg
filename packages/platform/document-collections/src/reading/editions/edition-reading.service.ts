@@ -3,7 +3,10 @@ import {
   NOT_AVAILABLE,
   type NotAvailable,
 } from '../../operations/operation.types.js';
-import { normalizeMaskedIds, type MaskRefusal } from '../masks/mask.rules.js';
+import {
+  normalizeMaskedIds,
+  type MaskRefusal,
+} from '../../masks/mask.rules.js';
 import type { DocumentTextService } from '../../texts/document-text.service.js';
 import {
   toDocumentPage,

@@ -35,7 +35,7 @@ import type {
   PageScope,
   ScanOptions,
 } from './grep.types.js';
-import { extractLines } from './lines.rules.js';
+import { extractLines } from '../../lines/lines.rules.js';
 import { MatchWorkerClient } from './match-worker.client.js';
 
 const texts = new DocumentTextService(

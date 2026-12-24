@@ -1,8 +1,7 @@
 import { createHash } from 'node:crypto';
+import { readCursorPayload } from '../../cursors/cursor-payload.rules.js';
 import type { EditionRef } from '../../versions/edition.types.js';
 import type { CursorKey, SearchMode } from './search.types.js';
-
-const MAX_CURSOR_LENGTH = 4096;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SCORE_TEXT = /^\d+(\.\d+)?(e[+-]?\d+)?$/i;
@@ -29,30 +28,6 @@ export function encodeCursor(binding: string, key: CursorKey): string {
     payload.s = key.score;
   }
   return Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
-}
-
-/** The cursor's fields, or undefined when it is not one bounded base64url JSON object. */
-export function readCursorPayload(
-  cursor: string,
-): Record<string, unknown> | undefined {
-  if (
-    typeof cursor !== 'string' ||
-    cursor.length === 0 ||
-    cursor.length > MAX_CURSOR_LENGTH ||
-    !/^[A-Za-z0-9_-]+$/.test(cursor)
-  ) {
-    return undefined;
-  }
-  let value: unknown;
-  try {
-    value = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));
-  } catch {
-    return undefined;
-  }
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    return undefined;
-  }
-  return Object.fromEntries(Object.entries(value));
 }
 
 function readPosition(

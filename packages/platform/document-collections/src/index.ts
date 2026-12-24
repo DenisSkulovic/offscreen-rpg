@@ -59,7 +59,7 @@ export type {
   ExtractedLines,
   GrepLineMatch,
   LineBounds,
-} from './reading/grep/lines.rules.js';
+} from './lines/lines.rules.js';
 export type {
   BoundedMatcher,
   BoundedMatchOptions,

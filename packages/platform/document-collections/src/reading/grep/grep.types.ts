@@ -1,5 +1,5 @@
 import type { SQL } from 'drizzle-orm';
-import type { GrepLineMatch } from './lines.rules.js';
+import type { GrepLineMatch } from '../../lines/lines.rules.js';
 import type { BoundedMatcher } from './bounded-matcher.state.js';
 
 /** Why matching stopped before every body was examined. */

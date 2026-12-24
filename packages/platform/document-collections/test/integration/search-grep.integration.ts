@@ -28,7 +28,7 @@ import {
   isPgNarrowable,
   toCandidateSql,
 } from '../../src/reading/grep/dialect.rules.js';
-import { extractLines } from '../../src/reading/grep/lines.rules.js';
+import { extractLines } from '../../src/lines/lines.rules.js';
 
 let ids: Map<string, string>;
 let collectionId: string;

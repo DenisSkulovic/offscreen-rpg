@@ -1,4 +1,4 @@
-import { extractLines } from '../grep/lines.rules.js';
+import { extractLines } from '../../lines/lines.rules.js';
 import type { InvalidQuery, SearchMode } from './search.types.js';
 
 export const MAX_QUERY_LENGTH = 1000;
@@ -66,11 +66,6 @@ export function validateQuery(
     return { kind: 'invalid-query', reason: 'no-positive-terms' };
   }
   return undefined;
-}
-
-/** `LIKE` pattern matching `needle` as a case-sensitive substring (escape char `\`). */
-export function likeContains(needle: string): string {
-  return `%${needle.replace(/[\\%_]/g, '\\$&')}%`;
 }
 
 const escapeRegExp = (text: string) =>

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Workspace, type WorkspaceFilesystem } from '@mastra/core/workspace';
-import { must } from '../../../test/fixtures/must.js';
-import { mastraGrepTool } from '../../../test/fixtures/search.js';
+import { must } from '../../test/fixtures/must.js';
+import { mastraGrepTool } from '../../test/fixtures/search.js';
 import { extractLines } from './lines.rules.js';
 
 const CORPUS = [

@@ -7,8 +7,8 @@ import {
 } from '../../db/index.js';
 import { liveAt } from '../../versions/edition-scope.mapper.js';
 import type { EditionRef } from '../../versions/edition.types.js';
-import { maskedOut } from '../masks/mask.mapper.js';
-import { likeContains } from './query.rules.js';
+import { maskedOut } from '../../masks/mask.mapper.js';
+import { likeContains } from '../../operations/like-pattern.rules.js';
 import type { CursorKey, WorkingChunkRow } from './search.types.js';
 
 // Pure statement builders; tests render them with PgDialect.

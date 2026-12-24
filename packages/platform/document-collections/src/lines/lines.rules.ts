@@ -2,7 +2,7 @@
  * Line extraction for `grep`, matching the host-side grep of Mastra 1.82.0
  * (`@mastra/core` workspace `mastra_workspace_grep`), which is what the
  * local filesystem runs. Pinned conventions, all verified by
- * `src/reading/grep/lines.rules.spec.ts` against that tool:
+ * `src/lines/lines.rules.spec.ts` against that tool:
  * - lines are `body.split('\n')`; `\r` stays in the line text, a BOM stays in
  *   line 1 (so it shifts the column), a trailing `\n` yields a final empty line;
  * - at most ONE match per line: `regex.exec` from index 0; the reported
