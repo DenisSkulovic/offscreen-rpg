@@ -75,6 +75,7 @@ test('CFG-5 the package exports exactly the presets, the commands and what they 
     './unit-test/guard',
     './unit-test/reporter',
     './unit-test/vitest-reporter',
+    './vitest/server',
   ]);
   for (const name of [
     'tsc-build',
