@@ -1,6 +1,6 @@
 import type { Passage, StoryView } from '@offscreen/story-play/schemas';
 import { onlineManager } from '@tanstack/react-query';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -68,6 +68,7 @@ async function press(name = 'Open the door') {
 beforeEach(stubEventSource);
 afterEach(() => {
   onlineManager.setOnline(true);
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -179,7 +180,7 @@ describe('Now: reading', () => {
     expect(alerts()).toBeEmptyDOMElement();
   });
 
-  it('SPW-22 says when the connection is lost, and when live updates are', async () => {
+  it('SPW-22 SPW-26 says when the connection is lost, and when live updates are, keeping the passage', async () => {
     serve();
     renderNow();
     await screen.findByText(TEXT);
@@ -190,6 +191,7 @@ describe('Now: reading', () => {
     expect(
       screen.getByText(/Live updates are unavailable/),
     ).toBeInTheDocument();
+    expect(screen.getByText(TEXT)).toBeInTheDocument();
     onlineManager.setOnline(false);
     expect(await screen.findByText(/You are offline/)).toBeInTheDocument();
   });
@@ -469,12 +471,33 @@ describe('Now: illustrations', () => {
     expect(option()).toBeInTheDocument();
   });
 
-  it('SPW-47 shows a pending illustration quietly, not as an announcement', async () => {
+  it('SPW-45 SPW-47 shows a pending illustration quietly, and the passage stays readable and playable', async () => {
     serve(() => illustrated({ state: 'pending' }));
     renderNow();
     const pending = await screen.findByText('Illustration pending');
     expect(pending.closest('[role="alert"], [aria-live]')).toBeNull();
     expect(screen.queryByRole('button', { name: /llustrat/ })).toBeNull();
+    expect(screen.getByText(TEXT)).toBeVisible();
+    await waitFor(() => {
+      expect(option()).toBeEnabled();
+    });
+    expect(option('Walk away')).toBeEnabled();
+  });
+
+  it('SPW-48 reads the current story again while its illustration is pending and shows the image in place', async () => {
+    // Real time keeps passing, so the screen settles; the wait between two reads is skipped.
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let current = illustrated({ state: 'pending' });
+    serve(() => current);
+    renderNow();
+    expect(await screen.findByText('Illustration pending')).toBeVisible();
+    current = illustrated({ state: 'shown', width: 64, height: 32 });
+    await act(() => vi.advanceTimersByTimeAsync(4000));
+    expect(
+      await screen.findByRole('img', { name: 'Illustration of passage 1' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Illustration pending')).toBeNull();
+    expect(screen.getByText(TEXT)).toBeInTheDocument();
   });
 
   it('SPW-45 SPW-47 offers an illustration without an amount and sends the reported maximum once, then reads the story again', async () => {
