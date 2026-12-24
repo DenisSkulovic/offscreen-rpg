@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { isUuid } from '../operations/identifier.rules.js';
 import { readCursorPayload } from '../cursors/cursor-payload.rules.js';
 import type { Actor } from '../operations/operation.types.js';
 import type {
@@ -11,8 +12,6 @@ import { isTitleWithinBounds } from './title.rules.js';
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 100;
 const MAX_NAME_QUERY_LENGTH = 200;
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function clampPageLimit(limit: number | undefined): number {
   return Math.min(
@@ -85,7 +84,7 @@ function toCursorKey(title: unknown, id: unknown): CursorKey | undefined {
   if (typeof title !== 'string' || !isTitleWithinBounds(title)) {
     return undefined;
   }
-  if (typeof id !== 'string' || !UUID.test(id)) {
+  if (typeof id !== 'string' || !isUuid(id)) {
     return undefined;
   }
   return { title, collectionId: id };

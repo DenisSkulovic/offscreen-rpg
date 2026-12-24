@@ -1,7 +1,7 @@
+import { isUuid } from '../operations/identifier.rules.js';
+
 /** Bind-parameter bound: one masked id is one parameter in a single statement. */
 export const MAX_MASKED_DOCUMENTS = 5000;
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type MaskRefusal = 'too-many-masked' | 'invalid-masked-id';
 
@@ -24,7 +24,7 @@ export function normalizeMaskedIds(
   }
   const ids = new Set<string>();
   for (const id of masked) {
-    if (typeof id !== 'string' || !UUID.test(id)) {
+    if (typeof id !== 'string' || !isUuid(id)) {
       return { ok: false, reason: 'invalid-masked-id' };
     }
     ids.add(id.toLowerCase());

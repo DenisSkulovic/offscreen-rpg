@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
+import { isUuid } from '../../operations/identifier.rules.js';
 import { readCursorPayload } from '../../cursors/cursor-payload.rules.js';
 import type { EditionRef } from '../../versions/edition.types.js';
 import type { CursorKey, SearchMode } from './search.types.js';
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SCORE_TEXT = /^\d+(\.\d+)?(e[+-]?\d+)?$/i;
 
 /** Binds a cursor to its edition, mode and query so it cannot be replayed elsewhere. */
@@ -38,7 +38,7 @@ function readPosition(
     p.length > 0 &&
     p.length <= 320 &&
     typeof d === 'string' &&
-    UUID.test(d)
+    isUuid(d)
     ? { path: p, documentId: d }
     : undefined;
 }
