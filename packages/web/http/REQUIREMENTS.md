@@ -1,10 +1,10 @@
 # Web HTTP requirements
 
-Component requirements of `@offscreen/web-http`, ID prefix `WH`. **Owns:** the one JSON-over-Fetch transport every web package uses to call the API, in the browser and from server loaders: what a call sends, when it counts as acknowledged, its deadline and cancellation, and the error it reports. **Does not own:** endpoint paths, response schemas, the meaning of a business error, query keys, caching, and when a read is repeated or a lost command recovered ([AW-20](../authn/REQUIREMENTS.md) and the calling web package); the session and the host's own session read ([WEB-10](../../../apps/web/REQUIREMENTS.md)); the API's routes and problem codes ([API](../../../apps/api/README.md)). The source files are listed in [Files](#files); development notes are in the [README](README.md).
+Component requirements of `@offscreen/web-http`, ID prefix `WH`. **Owns:** the one JSON-over-Fetch transport every web package uses to call the API, in the browser and from server loaders: what a call sends, when it counts as acknowledged, its deadline and cancellation, and the error it reports; and keeping an event stream of the API open. **Does not own:** endpoint paths, response schemas, the meaning of a business error, query keys, the meaning of a stream's events, caching, and when a read is repeated or a lost command recovered ([AW-20](../authn/REQUIREMENTS.md) and the calling web package); the session and the host's own session read ([WEB-10](../../../apps/web/REQUIREMENTS.md)); the API's routes and problem codes ([API](../../../apps/api/README.md)). The source files are listed in [Files](#files); development notes are in the [README](README.md).
 
 ## Purpose
 
-One small, native Fetch transport, so that no web package writes its own request wrapper ([stack web: state and data](../../../.agents/rules/web-data.md#transport)). Consumers: admin-web, library-web, stories-web, story-play-web, story-workbench-web and authn-web, through the browser entry, the server entry, `isOwnerRefusal` and `retryTransientOnce`.
+One small, native Fetch transport, so that no web package writes its own request wrapper ([stack web: state and data](../../../.agents/rules/web-data.md#transport)). Consumers: admin-web, library-web, stories-web, story-play-web, story-workbench-web and authn-web, through the browser entry, the server entry, `isOwnerRefusal` and `retryTransientOnce`; story-play-web and story-workbench-web also use `keepStreamOpen`.
 
 ## Required behavior
 
@@ -33,7 +33,7 @@ One small, native Fetch transport, so that no web package writes its own request
 - **WH-27** A failure is transient when it is an `ApiError` that is a lost connection or deadline (`transport` or `timeout`) the server had not already refused with a `4xx`, or that carries a `5xx` status with a code other than `invalid_problem`. No other value is. Only the retry rule (WH-28) asks this.
 - **WH-28** The package exports `retryTransientOnce`, the one retry rule of a safe read: given how often the read has already failed and the latest failure, it answers yes only after the first failure and only when that failure is transient (WH-27). The session scope applies it to every read ([AW-20](../authn/REQUIREMENTS.md)); the transport itself never retries (WH-18).
 - **WH-26** The package exports `problemSchema`, the one schema of the API's error body ([API-41, API-42](../../../apps/api/REQUIREMENTS.md)) that feature packages parse with. It requires `status` (400 to 599) and `code`, keeps only those, and accepts a body with any other field, `requestId` included, so a field the API sends or adds never hides a refusal. A package that reads another field of its own refusals extends this schema.
-- **WH-24** `@offscreen/web-http` exports exactly `ApiError`, `isOwnerRefusal`, `problemSchema`, `requestJson` and `retryTransientOnce` at runtime, and nothing else.
+- **WH-24** `@offscreen/web-http` exports exactly `ApiError`, `isOwnerRefusal`, `keepStreamOpen`, `problemSchema`, `requestJson` and `retryTransientOnce` at runtime, and nothing else.
 - **WH-25** `@offscreen/web-http/server` exports exactly `ApiError` and `requestJson` at runtime, and nothing else.
 
 **Deadline and cancellation.** Constrained by [WEB-48](../../../apps/web/REQUIREMENTS.md): no API call waits without a deadline.
@@ -42,6 +42,12 @@ One small, native Fetch transport, so that no web package writes its own request
 - **WH-15** When the caller's signal aborts, at any point, the request and the body are aborted and the call rejects with the caller's abort reason, not a transport error. A signal already aborted sends nothing.
 - **WH-16** Once response headers have arrived, a failure while reading the body (the deadline, a lost connection, the size limit) is reported with that HTTP status.
 - **WH-17** If no response arrives, the call fails with `transport` and status 0.
+
+**An event stream.** A browser reconnects a dropped `EventSource` itself, but gives up for good when the server answers with anything but a stream, and never reveals that answer ([live changes](../../../.agents/rules/web-data.md#live-changes)).
+
+- **WH-29** `keepStreamOpen` opens one `EventSource` on a path that WH-1 allows, with the owner tag in its `owner` parameter, and gives each connection to the caller for its listeners. While the browser reconnects by itself, it does nothing.
+- **WH-30** When the browser gives a connection up, the caller's read of the same resource runs first, because only a read can tell that the resource or the session is refused. Once that read has settled, a new connection is opened after a randomized wait that doubles with each connection given up in a row, up to its limit, and starts again from the first wait once a stream was accepted. It is not opened while the page is hidden or the browser offline, but as soon as neither holds.
+- **WH-31** Once the caller's signal aborts, the connection is closed and none is opened again. A caller aborts when it leaves, when its session ends, and when its read is refused.
 
 ## Invariants
 
@@ -53,6 +59,7 @@ One small, native Fetch transport, so that no web package writes its own request
 ## Bounds
 
 - **WH-22** **Limit:** a response body larger than the response size limit is not decoded; the call fails with `response_too_large` and the status ([no unbounded read](../../../docs/system/performance-and-capacity.md#invariants)).
+- **Policy:** the waits before a stream is opened again (doubling from 2 s to at most 60 s; half of each wait is random): `FIRST_WAIT_MS` and `LONGEST_WAIT_MS` in [`src/event-stream.ts`](src/event-stream.ts).
 - **Policy:** the read deadline (10 s), the write deadline (15 s) and the response size limit (4 MiB): `GET_DEADLINE_MS`, `WRITE_DEADLINE_MS` and `RESPONSE_LIMIT_BYTES` in [`src/json-client.ts`](src/json-client.ts).
 
 ## Files
@@ -71,6 +78,7 @@ Web HTTP is exactly these files ([what this section is](../../../.agents/rules/s
 | `answer.ts`       | What an answer that arrived whole means: the accepted body, or the error for a wrong body, another success or a refusal (WH-10 to WH-13).                                                                                             | Reading the response or the deadline (`json-client.ts`)                   |
 | `api-error.ts`    | The error a failed call is reported as, with its fixed message, and which failures are owner refusals, transient or worth one more try (WH-20, WH-23, WH-27, WH-28).                                                                  | Which code a failure gets (`answer.ts`, `json-client.ts`)                 |
 | `input.ts`        | Which path, server origin and header value may be sent, and the `TypeError` for invalid input (WH-1, WH-5, WH-7).                                                                                                                     | Which headers a call carries (`json-client.ts`)                           |
+| `event-stream.ts` | One event stream kept open: the connection, when a given-up one is opened again and when no more (WH-29 to WH-31).                                                                                                                    | What an event means or what is read again (the calling package)           |
 | `wire.ts`         | `problemSchema`, the one schema of the API's error body (WH-26).                                                                                                                                                                      | The check that its status is the HTTP status (`answer.ts`)                |
 | `server/index.ts` | The `server` entry, `server-only`: exports exactly the server names, with the origin request as `requestJson` (WH-6, WH-21, WH-25).                                                                                                   | A request of its own (`json-client.ts`)                                   |
 
@@ -78,6 +86,6 @@ Web HTTP is exactly these files ([what this section is](../../../.agents/rules/s
 
 - Performing retries, backoff, deduplication and caching: the session scope's query client and a feature's exceptions to it ([stack web](../../../.agents/rules/web-data.md#policy-lives-on-the-client)).
 - What an unknown command outcome means and how it is recovered: the calling package.
-- Methods other than `GET`, `POST` and `PUT`, streaming and server-sent events: no consumer needs them.
+- Methods other than `GET`, `POST` and `PUT`, and streamed response bodies: no consumer needs them.
 - Logging and metrics of calls: the host's request telemetry ([WEB-40](../../../apps/web/REQUIREMENTS.md)) and browser diagnostics ([WEB-51](../../../apps/web/REQUIREMENTS.md)).
 - The host's session read, which has its own deadline and redirect rule ([WEB-10](../../../apps/web/REQUIREMENTS.md)).
