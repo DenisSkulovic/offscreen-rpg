@@ -6,6 +6,7 @@ import { CallBudgetService } from './calls/budget/call-budget.service.js';
 import { ImageJobCompletionService } from './images/completion/image-job-completion.service.js';
 import { ModelCallService } from './calls/model-call.service.js';
 import { ImageJobRepository } from './images/image-job.repository.js';
+import { ImageJobRecordsService } from './images/image-job-records.service.js';
 import { ImageJobService } from './images/image-job.service.js';
 import type {
   ImageGenerators,
@@ -36,7 +37,7 @@ export interface ModelExecutionServices {
   readonly budget: CallBudgetService;
   readonly reconciliation: CostReconciliationService;
   /** The consumer's records of image jobs, their quotes and their images. */
-  readonly imageJobs: ImageJobService;
+  readonly imageJobs: ImageJobRecordsService;
 }
 
 /** Creates the services of funded text-model calls and connects them. */
@@ -61,10 +62,7 @@ export function createModelExecutionServices({
     calls: new ModelCallService(db, rows, budget, clock, texts),
     budget,
     reconciliation: new CostReconciliationService(db, usage, suppliers),
-    imageJobs: new ImageJobService(
-      db,
-      usage,
-      'records-only',
+    imageJobs: new ImageJobRecordsService(
       new ImageJobRepository(db, clock),
       generators,
       storage,
@@ -97,14 +95,7 @@ export function createImageJobServices({
   consumer,
 }: ImageJobSetup): ImageJobServices {
   const jobs = new ImageJobRepository(db, clock);
-  const records = new ImageJobService(
-    db,
-    usage,
-    consumer,
-    jobs,
-    generators,
-    storage,
-  );
+  const records = new ImageJobService(db, usage, consumer, jobs);
   const completion = new ImageJobCompletionService(
     records,
     jobs,

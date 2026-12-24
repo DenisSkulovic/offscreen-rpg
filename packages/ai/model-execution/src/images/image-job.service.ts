@@ -1,13 +1,11 @@
 import type { Db, Tx } from '@offscreen/db';
 import type { ChargeEvidence, ImageGenerator } from '@offscreen/images';
-import type { ObjectStorage } from '@offscreen/object-storage';
 import type {
   AttemptView,
   FinanceLock,
   Outcome,
   UsageServices,
 } from '@offscreen/usage/composition';
-import { createHash, randomUUID } from 'node:crypto';
 import type { ImageJobFailure } from '../db/image-job-failure.types.js';
 import {
   toReservationOutcome,
@@ -16,10 +14,7 @@ import {
 } from '../money/attempt-outcome.rules.js';
 import { assertHooks } from './image-job-composition.rules.js';
 import {
-  IMAGE_JOB_DEADLINE_MS,
   imageJobAllocation,
-  imageJobQuote,
-  toImageObjectKey,
   toJobAttemptKey,
   toJobExecution,
 } from './image-job-policy.rules.js';
@@ -29,32 +24,19 @@ import type { ImageJobRepository } from './image-job.repository.js';
 import type {
   Admission,
   AttemptEnding,
-  ImageGenerators,
   ImageJobConsumer,
   ImageJobOutcome,
   ImageJobRow,
   ImageJobStep,
   JobEnding,
-  JobImage,
   JobScope,
 } from './image-job.types.js';
 import { JobNoticeState } from './job-notice.state.js';
 
-export interface NewImageJob {
-  readonly operationId: string;
-  /** Names the consumer, so that each lists only its own jobs (MEX-50). */
-  readonly consumer: string;
-  readonly subject: string;
-  readonly route: string;
-  readonly now: Date;
-}
-
 /**
- * A job's records, the quote and image a consumer asks of it and, for a composition with the
- * consumer's hooks, its one finance transaction, what
- * it asks and tells the consumer in it, the job's money in Usage and how a job ends without an image:
- * the attempt is settled or released first, then the job and its operation close, then the consumer
- * is told (MEX-43).
+ * A job's one finance transaction under the consumer's lock, what it asks and tells the consumer in
+ * it, the job's money in Usage and how a job ends without an image: the attempt is settled or
+ * released first, then the job and its operation close, then the consumer is told (MEX-43).
  */
 export class ImageJobService {
   constructor(
@@ -63,100 +45,10 @@ export class ImageJobService {
       UsageServices,
       'finance' | 'reports' | 'operations' | 'attempts' | 'settlement'
     >,
-    /** `records-only` composes without hooks, to open, list and queue jobs; no step of a job runs. */
-    private readonly consumer: ImageJobConsumer | 'records-only',
+    private readonly consumer: ImageJobConsumer,
     private readonly jobs: ImageJobRepository,
-    /** By route key; a composition without them quotes nothing. */
-    private readonly generators: ImageGenerators = {},
-    /** A composition without it reads no image. */
-    private readonly storage?: ObjectStorage,
   ) {
-    if (consumer !== 'records-only') {
-      assertHooks(consumer);
-    }
-  }
-
-  /** MEX-28: what a job of the route costs and allocates; nothing without its generator. */
-  quote(route: string) {
-    const generator = Object.hasOwn(this.generators, route)
-      ? this.generators[route]
-      : undefined;
-    if (generator === undefined) {
-      return undefined;
-    }
-    return {
-      quoteMicrousd: imageJobQuote(generator),
-      allocation: imageJobAllocation(generator),
-    };
-  }
-
-  /**
-   * MEX-28: records one job in the consumer's transaction, after its Usage operation is open. The
-   * route names the generator and is fixed from here on. Returns the job's id.
-   */
-  async open(tx: Tx, { now, ...job }: NewImageJob): Promise<string> {
-    const id = randomUUID();
-    await this.jobs.insert(tx, {
-      id,
-      ...job,
-      deadline: new Date(now.getTime() + IMAGE_JOB_DEADLINE_MS).toISOString(),
-    });
-    return id;
-  }
-
-  /** MEX-50: the consumer's jobs not yet ended, oldest first, up to `limit`. */
-  listPending(
-    consumer: string,
-    limit: number,
-  ): Promise<{ jobId: string; subject: string }[]> {
-    return this.jobs.listPending(consumer, limit);
-  }
-
-  /** MEX-47: queues the listed jobs that reached the provider, in the consumer's own transaction. */
-  async queueDisposals(tx: Tx, jobIds: readonly string[]): Promise<void> {
-    if (jobIds.length === 0) {
-      return;
-    }
-    for (const { id, requestId, route } of await this.jobs.findReached(
-      tx,
-      jobIds,
-    )) {
-      if (requestId !== null) {
-        await this.jobs.queueDisposal(tx, { id, requestId, route });
-      }
-    }
-  }
-
-  /**
-   * MEX-46: the delivered image of a job, or `not_found` when the job has none, the object is
-   * absent or its digest differs from the recorded one.
-   */
-  async read(jobId: string): Promise<JobImage | 'not_found'> {
-    if (this.storage === undefined) {
-      return 'not_found';
-    }
-    const job = await this.jobs.find(jobId);
-    if (
-      job?.state !== 'delivered' ||
-      job.contentType === null ||
-      job.byteSize === null
-    ) {
-      return 'not_found';
-    }
-    let bytes: Uint8Array;
-    try {
-      bytes = await this.storage.get(toImageObjectKey(job.id), job.byteSize);
-    } catch {
-      console.error(`image job: the image of ${job.id} could not be read`);
-      return 'not_found';
-    }
-    if (createHash('sha256').update(bytes).digest('hex') !== job.imageSha256) {
-      console.error(
-        `image job: the image of ${job.id} does not match its digest`,
-      );
-      return 'not_found';
-    }
-    return { bytes, contentType: job.contentType };
+    assertHooks(consumer);
   }
 
   /** Runs `work` in one finance transaction that holds the consumer's lock after Usage's. */
@@ -166,7 +58,7 @@ export class ImageJobService {
     work: (scope: JobScope) => Promise<T>,
   ): Promise<T> {
     const notice = new JobNoticeState();
-    const consumer = this.requireHooks();
+    const consumer = this.consumer;
     const result = await this.usage.finance.financeTransaction(
       this.db,
       async (tx, fin) => {
@@ -186,11 +78,11 @@ export class ImageJobService {
 
   /** The consumer's answer for the job's subject now (MEX-32). */
   admit({ tx }: JobScope, row: ImageJobRow): Promise<Admission> {
-    return this.requireHooks().admit(tx, row.subject);
+    return this.consumer.admit(tx, row.subject);
   }
 
   readPrompt({ tx }: JobScope, row: ImageJobRow): Promise<string | undefined> {
-    return this.requireHooks().prompt(tx, row.subject);
+    return this.consumer.prompt(tx, row.subject);
   }
 
   /** Tells the consumer the job's end; the job tells its readers after the commit (MEX-44). */
@@ -199,7 +91,7 @@ export class ImageJobService {
     row: ImageJobRow,
     outcome: ImageJobOutcome,
   ): Promise<void> {
-    await this.requireHooks().finish(tx, row.subject, outcome);
+    await this.consumer.finish(tx, row.subject, outcome);
     notice.finished = true;
   }
 
@@ -363,13 +255,6 @@ export class ImageJobService {
     });
   }
 
-  private requireHooks(): ImageJobConsumer {
-    if (this.consumer === 'records-only') {
-      throw new TypeError('image job: this composition has no consumer hooks');
-    }
-    return this.consumer;
-  }
-
   /** Settles an attempt; what Usage warns of is logged and holds nothing (MEX-13). */
   private async settleAttempt(
     tx: Tx,
@@ -444,7 +329,7 @@ export class ImageJobService {
   /** Tells the consumer its subject changed; a lost notice is only a refresh hint (MEX-44). */
   private async announce(subject: string): Promise<void> {
     try {
-      await this.requireHooks().notify(subject);
+      await this.consumer.notify(subject);
     } catch {
       // A lost notice is only a refresh hint.
     }

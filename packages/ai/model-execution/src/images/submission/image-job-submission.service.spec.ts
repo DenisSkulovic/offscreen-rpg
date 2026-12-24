@@ -38,14 +38,7 @@ import { ImageJobSubmissionService } from './image-job-submission.service.js';
 
 function submissionOf(deps: JobDeps) {
   const jobs = new ImageJobRepository(deps.db, deps.clock);
-  const records = new ImageJobService(
-    deps.db,
-    deps.usage,
-    deps.consumer,
-    jobs,
-    deps.generators,
-    deps.storage,
-  );
+  const records = new ImageJobService(deps.db, deps.usage, deps.consumer, jobs);
   return new ImageJobSubmissionService(
     records,
     jobs,
