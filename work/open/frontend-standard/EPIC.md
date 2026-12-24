@@ -1,0 +1,56 @@
+# Frontend standard | the web code follows one conventional, enforced shape
+
+**State:** In progress
+**Selected by:** owner, 2026-12-24
+
+The owner asked on 2026-12-24 to study current practice in depth, strengthen the rules and standards for everything frontend and its interaction with the backend, and improve the code to match: conventional patterns, hooks, state, queries and caching, readable syntax, folder and file structure, harmonization, better use of the design system, and the topics a person who is not a frontend expert would not know to ask about.
+
+## Outcome
+
+Opening any web package, an engineer finds the same folders, the same way to read data, send a command, show loading and failure, and place a page. The [web rules](../../../.agents/rules/stack-web.md) state that shape in short checkable sentences, and lint refuses what it can judge. Product behavior and contracts change only where a requirement is changed first.
+
+## Why
+
+Five studies of current practice were compared with our source on 2026-12-24. They are dated inputs, not rules: [server state and the contract](evidence/server-state-and-contract.md), [Next](evidence/next-app-router.md), [React](evidence/react.md), [design system and forms](evidence/design-system-and-forms.md), [other concerns](evidence/other-concerns.md). The base is sound: one transport, answers parsed by schema, no replay of paid commands, strict lint, real-browser component tests. What they found:
+
+- **The same decision taken many times.** 16 page frames, two title sizes, links styled by hand in 17 files, four versions of "could not be read", three copies of the retry function, hooks in four kinds of place.
+- **Conventions never written down, or written wrongly.** The rule's own query example fails our lint; its form advice does not fit a separate API; it forbids the shared parts whose absence causes the copies.
+- **Real defects.** "Try again" read nothing again (fixed in FE-01). A date rendered on the server can differ from the browser's. A live stream refused once never reopens. A button that disables itself drops keyboard focus.
+- **Topics nobody owned.** JavaScript weight, headings and landmarks, story text in other languages, browser policy, releases while tabs are open, dependency advisories.
+
+## Issues
+
+| Issue                                | Outcome                                                                                                                                                                                                                | Depends on     |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| [FE-01](fe-01-next-upgrade/ISSUE.md) | Published frontend advisories closed; "Try again" recovers; no unused image optimizer                                                                                                                                  | none           |
+| FE-02                                | The web rules say the target shape, in short sentences, split by the question a reader has; their errors are gone                                                                                                      | none           |
+| FE-03                                | Lint and formatting enforce what they can judge and the code already meets (tooling issue: changes quality controls)                                                                                                   | FE-02          |
+| FE-04                                | The design system has the missing shared parts: page, page header, links, loading, read failure, local time, linked fields, pending and wrapping buttons                                                               | FE-02          |
+| FE-05                                | Query policy is set once on the client; `meta` and refusal tables are typed; retry and click-to-read exist once; a refused stream reopens                                                                              | FE-02          |
+| FE-06                                | Shell: error and loading states inside the signed-in layout, skip link, page metadata, missing headers, a release that old tabs survive, early browser errors, an accessibility check that sees headings and landmarks | FE-04          |
+| FE-07                                | Each route sends measurably less JavaScript, and a budget keeps it so                                                                                                                                                  | FE-04          |
+| FE-08 to FE-13                       | Each package follows the rules: billing and authn, stories, story-play, library, admin, story-workbench                                                                                                                | FE-04, FE-05   |
+| FE-14                                | The remaining lint rules are on, since every package meets them (tooling issue)                                                                                                                                        | FE-08 to FE-13 |
+
+A conversion keeps behavior unless its package's requirements change first. FE-02 lands before any conversion, so no package is converted twice.
+
+## Owner decisions
+
+| Decision                                                                                                                                                                                  | Recommendation                                                                                         | Needed by                           |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------- |
+| Whether the browser ignores fields it does not know in an answer. Today one added field breaks every open tab until it reloads. The privacy requirement asks for "a strict public schema" | Yes, together with the API removing unlisted fields before it answers, so nothing private can slip out | the first added field after release |
+| Whether the API names a story's language, so a screen reader pronounces it correctly                                                                                                      | Yes; until then the direction of the text alone is set                                                 | FE-10                               |
+| A minimum height of 44 px for the main controls on touch screens                                                                                                                          | Yes; 24 px remains the floor elsewhere                                                                 | FE-04                               |
+
+## Routed elsewhere
+
+| Finding                                                                    | Owner                                                             |
+| -------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Advisories in server-side dependencies, and no check that reports new ones | [Repository health](../repository-health/EPIC.md)                 |
+| HSTS, HTTP/2 and unbuffered streams at the release gateway                 | The release gateway in [infrastructure](../../../infra/README.md) |
+| Drafts of a Story Prompt saved on the server (STW-35, not built)           | [Stories web](../../../packages/web/stories/REQUIREMENTS.md)      |
+| Next 17: Cache Components on by default, in conflict with the nonce policy | Its own issue when Next 17 is released                            |
+
+## Acceptance
+
+The owner opens two packages cold and finds the same shape in both. Every rule marked as enforced has a refused case. The browser journeys pass on `main` after each landing.
