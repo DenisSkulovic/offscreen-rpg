@@ -17,6 +17,7 @@ import {
   createTestDatabase,
   type TestDatabase,
 } from '@offscreen/db/test-database';
+import { inLine } from '../fixtures/in-line.js';
 import { sqlErrorCode } from '../fixtures/sql-error.js';
 import { chunkBounds } from '../../src/texts/body.rules.js';
 
@@ -24,15 +25,14 @@ const { adoption } = createDocumentCollectionServices();
 
 const snapshot = createDocumentCollectionServices();
 
-let fx: TestDatabase | undefined;
+let fx: TestDatabase;
 let db: Db;
 beforeAll(async () => {
-  const provisioned = await createTestDatabase();
-  fx = provisioned;
-  db = provisioned.db;
+  fx = await createTestDatabase();
+  db = fx.db;
 });
 afterAll(async () => {
-  await fx?.close();
+  await fx.close();
 });
 
 const alice = { userId: 'alice' };
@@ -180,7 +180,7 @@ test('DC-1 DC-30 creation makes a private collection at genesis edition 0 with t
   );
 });
 
-test('DC-7 DC-75 demoting or revoking the last Owner returns last-owner and changes nothing, also under concurrent demotions', async () => {
+test('DC-7 DC-75 demoting or revoking the last Owner returns last-owner and changes nothing, also when two Owners demote each other at once', async () => {
   const id = await newCollection();
   const self = await createDocumentCollectionServices().collections.revoke(
     db,
@@ -219,31 +219,25 @@ test('DC-7 DC-75 demoting or revoking the last Owner returns last-owner and chan
   assert.equal(added.kind, 'grant-added');
 
   // Each demotion alone is legal; together they would leave no owner.
-  const results = await Promise.all([
-    createDocumentCollectionServices().collections.setRole(db, alice, {
+  const demote = (actor: { userId: string }, userId: string) => () =>
+    createDocumentCollectionServices().collections.setRole(db, actor, {
       collectionId: id,
       operationId: op(),
-      userId: 'bob',
+      userId,
       role: 'reader',
-    }),
-    createDocumentCollectionServices().collections.setRole(db, bob, {
-      collectionId: id,
-      operationId: op(),
-      userId: 'alice',
-      role: 'reader',
-    }),
+    });
+  const [first, second] = await inLine(
+    fx,
+    id,
+    demote(alice, 'bob'),
+    demote(bob, 'alice'),
+  );
+  assert.equal(first.kind, 'grant-role-changed');
+  assert.deepEqual(second, { kind: 'forbidden' });
+  assert.deepEqual(await members(id), [
+    ['alice', 'owner'],
+    ['bob', 'reader'],
   ]);
-  assert.equal(
-    results.filter((r) => r.kind === 'grant-role-changed').length,
-    1,
-    JSON.stringify(results),
-  );
-  assert.equal(
-    await count(
-      sql`select count(*) n from collection_grant where collection_id = ${id} and role = 'owner'`,
-    ),
-    1,
-  );
 });
 
 test('DC-18 DC-20 DC-25 DC-26 DC-69 swaps, path conflicts, remove and restore keep one live version per document and path', async () => {
@@ -409,18 +403,17 @@ test('DC-21 DC-23 DC-75 concurrent edits of one version: exactly one wins; an ed
   );
   const x = must(made.changed.find((c) => c.path === 'x.md'));
   const y = must(made.changed.find((c) => c.path === 'y.md'));
-  const edits = await Promise.all(
-    ['x1', 'x2'].map((body) =>
-      createDocumentCollectionServices().writing.editDocument(db, alice, {
-        collectionId: id,
-        operationId: op(),
-        documentId: x.documentId,
-        expectedVersionId: x.versionId,
-        body,
-      }),
-    ),
-  );
-  assert.deepEqual(edits.map((e) => e.kind).sort(), ['committed', 'conflict']);
+  const edit = (body: string) => () =>
+    createDocumentCollectionServices().writing.editDocument(db, alice, {
+      collectionId: id,
+      operationId: op(),
+      documentId: x.documentId,
+      expectedVersionId: x.versionId,
+      body,
+    });
+  const [first, second] = await inLine(fx, id, edit('x1'), edit('x2'));
+  committed(first);
+  assert.equal(second.kind, 'conflict');
   const other = await createDocumentCollectionServices().writing.editDocument(
     db,
     alice,
@@ -684,6 +677,32 @@ test('DC-101 adopting the current edition pins the edition current under the roo
   );
 });
 
+test('DC-101 a publication racing the adoption is the edition adopted, or follows the commit of the adoption', async () => {
+  const id = await newCollection();
+  const publish = (path: string, baseEdition: number) => () =>
+    createDocumentCollectionServices().writing.applyBatch(db, alice, {
+      collectionId: id,
+      operationId: op(),
+      baseEdition,
+      changes: [create(path, path)],
+    });
+  const adopt = () =>
+    db.transaction((tx) => adoption.adoptCurrentEdition(tx, alice, id));
+  const adopted = (edition: number) => ({
+    kind: 'ok',
+    pin: { collectionId: id, edition },
+    title: 'Story',
+  });
+
+  const [ahead, after] = await inLine(fx, id, publish('a.md', 0), adopt);
+  assert.equal(committed(ahead).edition, 1);
+  assert.deepEqual(after, adopted(1));
+
+  const [before, behind] = await inLine(fx, id, adopt, publish('b.md', 1));
+  assert.deepEqual(before, adopted(1));
+  assert.equal(committed(behind).edition, 2);
+});
+
 test('DC-68 the application runtime cannot rewrite or delete committed rows; only a version end may be set', async () => {
   const id = await newCollection();
   const made = must(
@@ -719,22 +738,6 @@ test('DC-68 the application runtime cannot rewrite or delete committed rows; onl
   );
 });
 
-const stillPending = async (promise: Promise<unknown>, ms = 400) => {
-  const marker = Symbol('pending');
-  const winner = await Promise.race([
-    promise.then(
-      () => 'settled',
-      () => 'settled',
-    ),
-    new Promise((resolve) =>
-      setTimeout(() => {
-        resolve(marker);
-      }, ms),
-    ),
-  ]);
-  return winner === marker;
-};
-
 async function sharedReader() {
   const id = await newCollection();
   committed(await batch(id, [create('a.md', 'first')]));
@@ -762,7 +765,7 @@ const revokeBob = (id: string) =>
 test('DC-74 a revocation waits for an admitted filesystem read and refuses every read admitted after it commits', async () => {
   const id = await sharedReader();
   let revoke: ReturnType<typeof revokeBob> | undefined;
-  let blockedDuringRead = false;
+  let revoked = false;
   const fs = createDocumentCollectionServices().mountEdition(db, {
     edition: { collectionId: id, edition: 1 },
     authorize: async (tx) => {
@@ -771,13 +774,15 @@ test('DC-74 a revocation waits for an admitted filesystem read and refuses every
       );
       assert.equal(locked.rows.length, 1);
       if (revoke === undefined) {
-        revoke = revokeBob(id);
-        blockedDuringRead = await stillPending(revoke);
+        revoke = revokeBob(id).finally(() => {
+          revoked = true;
+        });
+        await fx.waitUntilBlocked();
+        assert.equal(revoked, false, 'the revoke waits for the read');
       }
     },
   });
   assert.equal(await fs.readFile('/a.md'), 'first');
-  assert.equal(blockedDuringRead, true, 'revoke must wait for the read');
   assert.equal((await must(revoke)).kind, 'grant-revoked');
 
   // The revoke committed first: the same provider now refuses, locking authorize included.
@@ -838,7 +843,7 @@ test('DC-74 an ordinary read racing a revocation never returns content committed
       documentId: doc.documentId,
     },
   );
-  assert.equal(await stillPending(read), true, 'read waits on the member row');
+  await fx.waitUntilBlocked();
   release();
   await revoking;
   assert.deepEqual(await read, NOT_AVAILABLE_RESULT);

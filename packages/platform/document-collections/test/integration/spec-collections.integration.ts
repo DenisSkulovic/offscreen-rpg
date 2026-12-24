@@ -160,22 +160,6 @@ const catalogue = async (actor: Actor, options: ListCollectionsOptions) => {
   return page;
 };
 
-const stillPending = async (promise: Promise<unknown>, ms = 400) => {
-  const marker = Symbol('pending');
-  const winner = await Promise.race([
-    promise.then(
-      () => 'settled',
-      () => 'settled',
-    ),
-    new Promise((resolve) =>
-      setTimeout(() => {
-        resolve(marker);
-      }, ms),
-    ),
-  ]);
-  return winner === marker;
-};
-
 test('DC-9 a retired collection: Owners read, other members get not-available, writes get retired, no adoption, out of the catalogue, nothing deleted', async () => {
   const owner = user('owner');
   const editor = user('editor');
@@ -464,6 +448,7 @@ test('DC-79 a committed adoption keeps reading its exact edition after a later e
   // Admission returns the named edition, never the newer one. A revocation that starts
   // while the admission is open waits for the consumer's commit.
   let revocation: Promise<GrantResult> | undefined;
+  let revoked = false;
   const admitted = await db.transaction(async (tx) => {
     const result = await adoption.requireAdoptableEdition(tx, reader, pin);
     revocation = createDocumentCollectionServices().collections.revoke(
@@ -475,7 +460,11 @@ test('DC-79 a committed adoption keeps reading its exact edition after a later e
         userId: reader.userId,
       },
     );
-    assert.equal(await stillPending(revocation), true);
+    revocation = revocation.finally(() => {
+      revoked = true;
+    });
+    await must(fx).waitUntilBlocked();
+    assert.equal(revoked, false);
     return result;
   });
   assert.ok(admitted.kind === 'ok');
