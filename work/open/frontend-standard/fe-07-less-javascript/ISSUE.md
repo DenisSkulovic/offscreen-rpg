@@ -1,7 +1,7 @@
 # FE-07 | Each route sends measurably less JavaScript, and a budget keeps it so
 
 **Type:** Improvement
-**State:** In verification
+**State:** Done
 **Blocked:** no
 **Parent:** [Frontend standard](../EPIC.md)
 **Target branch:** `main`
@@ -87,7 +87,7 @@ Documentation excludes this record, FE-18's and the epic.
 
 ## Progress
 
-Built. Next: independent review.
+Built and reviewed by the coordinator, who did not write it: accepted, no finding.
 
 ## Verification record
 
