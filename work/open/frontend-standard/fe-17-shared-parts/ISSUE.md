@@ -2,7 +2,7 @@
 
 **Type:** Improvement
 **State:** In progress
-**Blocked:** the independent boundary review of the [allocation](#allocation); FE-13 lands before the build
+**Blocked:** no
 **Parent:** [Frontend standard](../EPIC.md)
 **Target branch:** `main`
 **Branch:** `change/FE-17-shared-parts`
@@ -15,10 +15,12 @@ Each of the three parts has one implementation that every web package uses, a fa
 ## Requirements
 
 - **Kind of change:** requirements change.
-- **Requirements built to:** to be written after the boundary review. [Design system](../../../../packages/web/design-system/REQUIREMENTS.md): Owns, DS-18, DS-19, DS-42, the file list and three new statements. [Stories](../../../../packages/web/stories/REQUIREMENTS.md) STW-30 and STW-52, and Story Workbench SWB-16, lose their "not built". [Web](../../../../apps/web/REQUIREMENTS.md) gains that the header's links ask. The file lists of admin, library, stories and story-workbench lose their files.
-- **Unchanged and still judged against:** STW-7, LW-12, LW-16, LW-24, SPW-28, ADW-5, ADW-6, ADW-23, SWB-4.
+- **Requirements built to:** [design system](../../../../packages/web/design-system/REQUIREMENTS.md) DS-18, DS-41, DS-42 and DS-53 to DS-56; [stories](../../../../packages/web/stories/REQUIREMENTS.md) STW-30 and STW-52; [story-workbench](../../../../packages/web/story-workbench/REQUIREMENTS.md) SWB-16; [admin](../../../../packages/web/admin/REQUIREMENTS.md) ADW-6; [story-play](../../../../packages/web/story-play/REQUIREMENTS.md) SPW-28; [web](../../../../apps/web/REQUIREMENTS.md) WEB-71; the file lists of each; the [web data rule](../../../../.agents/rules/web-data.md#reading).
+- **Unchanged and still judged against:** STW-7, LW-12, LW-16, LW-24, ADW-5, ADW-23, SWB-2, SWB-4.
 
 ## Allocation
+
+Accepted by the independent boundary review, with the changes that this table now holds.
 
 Checked against the Owns of the [design system](../../../../packages/web/design-system/REQUIREMENTS.md), [web-http](../../../../packages/web/http/REQUIREMENTS.md) and [authn-web](../../../../packages/web/authn/REQUIREMENTS.md), and against the dependency rules `web-peer-isolation`, `web-http-leaf` and `design-system-leaf`.
 
@@ -32,9 +34,10 @@ Checked against the Owns of the [design system](../../../../packages/web/design-
 | The notice in place of a broken region, which hands the defect to the browser once                                                           | design system; `apps/web` telemetry; each feature package, as today | Design system                                                              | An alert with the caller's title, like ReadFailure. It calls the native `window.reportError` and knows no telemetry.                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | Catching the defect, and which region it covers                                                                                              | the feature package                                                 | Feature package                                                            | `catchError` comes from `next/error`, which the design system may not import (DS-39).                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | Sending a reported defect to the server                                                                                                      | `apps/web`                                                          | `apps/web`, unchanged                                                      | Its listener for unhandled errors already does this.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| Keeping "Try again" on the screen while a failed first read is read again                                                                    | each component that shows the read                                  | Unchanged: no shared code                                                  | One condition on what TanStack Query already counts. The [web data rule](../../../../.agents/rules/web-data.md#reading) states the pattern.                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Showing the failure of a first read until something else takes its place                                                                     | design system; each component; TanStack's own count                 | Design system                                                              | Presentation state of one alert, like the rest of its feedback parts. Without it each of a dozen screens would hold the same state.                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| What a refusal means, and when there is something to show                                                                                    | the feature package                                                 | Feature package                                                            | It decides which branch is rendered at all.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 
-**The point to judge first:** DS-18 says that the design system exports no hook. The warning needs one, so DS-18 would name it as the only one. A component that renders nothing would satisfy the sentence and hide the fact.
+DS-18 names the one hook. A component that renders nothing would satisfy the old sentence and hide the fact.
 
 **Rejected mechanism:** one listener for every click on a link would spare the links their `onNavigate`, but would repeat Next's own decision of which click is a navigation (modifier keys, `target`, `download`).
 
@@ -46,28 +49,11 @@ Checked against the Owns of the [design system](../../../../packages/web/design-
 
 ## The retry that keeps focus
 
-Checked in the installed `@tanstack/query-core` 5.107.1, by its source and by a throwaway probe outside the repository.
-
-| Case                                                              | `errorUpdateCount` | Shown by the new condition                                        |
-| ----------------------------------------------------------------- | ------------------ | ----------------------------------------------------------------- |
-| Automatic retry before the first failure is final                 | 0                  | Loading, as now                                                   |
-| Failed for good                                                   | 1                  | The failure                                                       |
-| "Try again" pressed; `status` is `pending`, `error` is `null`     | 1                  | The failure, its button pending; the same element keeps the focus |
-| That retry cancelled                                              | 1                  | The failure                                                       |
-| `resetQueries`, another key, a new session scope, a disabled read | 0                  | Loading, as now                                                   |
-| The screen left and opened again after a failure, while it reads  | 1                  | The failure, pending; until now loading                           |
-| A later refresh fails, or fails and then succeeds                 | stays above 0      | Not reached: `data` comes first                                   |
-| `select` throws                                                   | 0                  | Loading for ever. No read has a `select` today                    |
-
-It holds, with three conditions for the build:
-
-- The count is never set back by a success, so it may be asked only where there is no `data`. The places that refuse before they look at `data` (`files-panel.tsx`, `home-screen.tsx`, `my-stories-screen.tsx`) keep `isError` for that and add the count only for a read without data.
-- `error` is `null` during the retry, so a branch that reads its code (`isUnavailable`, `isNotAvailable`) does not match meanwhile. A refused read that is read again by itself, as on return to the window, then shows "could not be loaded" for a moment where it showed loading.
-- The rule says that a `select` that throws is not counted.
+After a failed first read TanStack Query goes back to `pending` with no error, so a branch on `isError` takes the pressed button away. Its count of past failures (`errorUpdateCount`) would keep it, but was rejected: `error` is `null` meanwhile, so a refused read that is read again by itself would be shown as "could not be loaded", and a `select` that throws is not counted. `FirstRead` keeps the failure in the component instead. A refusal is another branch, so it replaces the component, and a later read starts at loading.
 
 ## Plan
 
-After the boundary review and the landing of FE-13: requirements, failing tests, code, one part after another. SWB-16 hides the earlier rows on any failure; for a failed further page they would stay, as STW-7 and LW-16 have it, and that sentence changes first.
+Requirements, failing tests, code.
 
 ## Specification impact
 
@@ -95,4 +81,4 @@ The expected removals count FE-13's `use-error-report.ts` and its spec.
 
 ## Progress
 
-The allocation is written and waits for its independent boundary review. Nothing is built.
+The requirements are written; the failing tests follow.

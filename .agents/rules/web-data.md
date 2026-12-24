@@ -53,23 +53,21 @@ if (story.data) {
     </>
   );
 }
-if (story.isError) {
-  return (
-    <ReadFailure
-      title="The story could not be loaded."
-      onRetry={story.refetch}
-      retrying={story.isFetching}
-    />
-  );
-}
 return (
-  <Loading label="Loading the story">
-    <Skeleton className="h-40" />
-  </Loading>
+  <FirstRead
+    failed={story.isError}
+    title="The story could not be loaded."
+    onRetry={story.refetch}
+    retrying={story.isFetching}
+  >
+    <Loading label="Loading the story">
+      <Skeleton className="h-40" />
+    </Loading>
+  </FirstRead>
 );
 ```
 
-`onRetry` is typed `() => Promise<unknown>`, and the shared part handles the promise. Refuse first, on purpose, when old content must not stay visible: access was withdrawn, or figures are about to be edited.
+`onRetry` is typed `() => Promise<unknown>`, and the shared part handles the promise. `FirstRead` keeps "Try again" and its focus: a first read that is tried again is `pending` once more, so a branch on `isError` would take the pressed button away. Give it a `key` where another subject takes its place without a new screen. Refuse first, on purpose, when old content must not stay visible: access was withdrawn, or figures are about to be edited.
 
 - **(B)** A route seeds the cache one way: its server loader fills a request-local `QueryClient` through the same options factory and returns `dehydrate(client)`, the page renders `HydrationBoundary`, and the screen uses plain `useQuery`. The boundary sits inside `PageIdentity`, never around it: outside, it would write into the cache of the previous session. `initialData` has no age, so an old payload would count as fresh; use it only for a value already in the browser. A fact is not rendered both by a Server Component and from Query. A read that is audited, or whose result is not kept after the screen closes, is not seeded: the screen reads it.
 - **(D)** A read that has no argument yet uses `skipToken`, not placeholder arguments. `isPending` also means "disabled": a read that may be disabled shows its spinner on `isLoading`.
