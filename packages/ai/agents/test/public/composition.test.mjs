@@ -31,6 +31,18 @@ test('AGT-39 the definition lists the tools in declared order as plain JSON, ide
   assert.equal(JSON.stringify(rebuilt.definition), JSON.stringify(definition));
 });
 
-test('AGT-76 createToolServices holds exactly the workspace tools', () => {
-  assert.deepEqual(Object.keys(createToolServices()), ['workspaceTools']);
+test('AGT-76 createToolServices holds the workspace tools and the invocation settlement', async () => {
+  const services = createToolServices();
+  assert.deepEqual(Object.keys(services), [
+    'workspaceTools',
+    'invocationSettlement',
+  ]);
+  const settled = await services.invocationSettlement.settle({
+    isWrite: false,
+    signal: new AbortController().signal,
+    effectKey: 'turn-1:e0',
+    run: () => Promise.resolve('x'),
+    project: (value) => ({ ok: true, output: value }),
+  });
+  assert.deepEqual(settled.outcome, { kind: 'ok', output: 'x' });
 });
