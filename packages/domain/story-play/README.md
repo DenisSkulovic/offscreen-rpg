@@ -11,7 +11,7 @@ Playing a story: accept what the participant asked for, run the Storyteller's st
 
 1. **Start or choose.** `StoryCommandService` (`steps/`) takes the command; `StepAdmissionService` (`steps/admission/`) checks the actor, the story and the maximum the participant echoed and admits one step in one finance transaction (`spending/`). A start creates the story through Stories and its creation receipt is the start's identity; `StoryReadingService` answers by client key. A repeated choice is recognised from its passage and option before any admission check.
 2. **Attempt.** After the commit `StoryHostClient` starts the attempt Workflow (`worker/story-workflow.client.ts`). The Worker's Activity (`worker/attempt.activities.ts`) calls `WritePassageService` (`writing/`): `AttemptService` binds the attempt to one execution, `BriefingService` says what the Storyteller is told, `StorytellerTurnService` conducts the turn with model calls run through [`@offscreen/model-execution`](../../ai/model-execution/README.md) and a private workspace (`writing/turn/workspace/`), and one submitted proposal seals the attempt.
-3. **Publication.** `PublicationService` (`writing/publication/`) has `AttemptService` fence the attempt, reads Usage's clearance in the same transaction and, only when clear, commits the Library edition, the passage and the attempt's end together.
+3. **Publication.** `SubmissionCheckService` (`writing/publication/`) judges a submission before its seal; `PublicationService` beside it then has `AttemptService` fence the attempt, reads Usage's clearance in the same transaction and, only when clear, commits the Library edition, the passage and the attempt's end together.
 4. **Return.** A content-free change notice reaches `ProgressService` (`watching/progress/`); the browser rereads the story view (`reading/`), the only source of content.
 
 ## When something is interrupted
@@ -38,7 +38,7 @@ Playing a story: accept what the participant asked for, run the Storyteller's st
 | `.`            | API, Worker           | `createStoryPlay`, `STORY_PLAY_REFUSALS`, `composeStoryPlayConfig`, the three error classes                        |
 | `./worker`     | Worker                | Activities, recovery schedule, start, lookup, `createStoryPlayWorkerServices`, `toWriterModels`, `providerRouting` |
 | `./workflows`  | Worker                | the registered workflows (resolved with `import.meta.resolve`)                                                     |
-| `./inspection` | API, Worker           | `InspectionService`'s type and shapes, `PreviewPublisherClient` |
+| `./inspection` | API, Worker           | `InspectionService`'s type and shapes, `PreviewPublisherClient`                                                    |
 | `./schemas`    | anyone (browser safe) | request and response shapes, Zod only                                                                              |
 | `./db`         | migrations            | Drizzle tables, declared in `db/tables/`                                                                           |
 
