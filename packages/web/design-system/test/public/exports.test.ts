@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import * as root from '@offscreen/design-system';
 
 const components = [
+  'ActionButton',
   'Alert',
   'AlertAction',
   'AlertDescription',
