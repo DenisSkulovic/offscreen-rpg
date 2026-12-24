@@ -381,6 +381,8 @@ export default ts.config(
       '**/.check-schema-*/**',
       '**/.next/**',
       '**/storybook-static/**',
+      // The generated report of `pnpm test:e2e:coverage`.
+      'coverage/**',
       '**/next-env.d.ts',
       // Throwaway design prototypes.
       'work/**/prototypes/**',
