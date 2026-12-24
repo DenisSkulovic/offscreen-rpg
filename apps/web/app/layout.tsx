@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
-import { BrowserReports } from '../src/telemetry/browser-reports';
+import { BrowserReports } from '@/src/telemetry/browser-reports';
 import './globals.css';
 
 // Every page renders per request, so each carries its own Content Security Policy nonce (proxy.ts).

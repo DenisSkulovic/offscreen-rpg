@@ -1,7 +1,7 @@
 'use client';
 
 import { Button } from '@offscreen/design-system';
-import { useFailureReference } from '../src/telemetry/use-failure-reference';
+import { useFailureReference } from '@/src/telemetry/use-failure-reference';
 
 export default function RootError({
   error,

@@ -62,7 +62,7 @@ function TextLine({ lineNumber, text }: { lineNumber: number; text: string }) {
     <span>
       <span
         aria-hidden
-        className="mr-3 inline-block w-8 text-right text-muted-foreground select-none"
+        className="me-3 inline-block w-8 text-end text-muted-foreground select-none"
       >
         {lineNumber}
       </span>

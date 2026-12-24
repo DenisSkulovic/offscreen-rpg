@@ -1,9 +1,8 @@
 'use client';
 import { askBeforeLeaving } from '@offscreen/design-system';
-import Link from 'next/link';
 import type { Place } from './current';
+import { HeaderLink } from './header-link';
 import { PlaceLink } from './place-link';
-import { PLACE_LINK } from './place-link.styles';
 
 const PLACES: readonly Place[] = [
   { label: 'Home', href: '/home' },
@@ -24,14 +23,10 @@ export function ParticipantHeader() {
         className="mx-auto w-full max-w-5xl px-2 sm:px-4"
       >
         <ul className="flex flex-wrap items-center gap-x-2">
-          <li className="mr-auto">
-            <Link
-              href="/home"
-              onNavigate={askBeforeLeaving}
-              className={`${PLACE_LINK} font-semibold`}
-            >
-              Storyhand
-            </Link>
+          <li className="me-auto">
+            <HeaderLink href="/home" onNavigate={askBeforeLeaving}>
+              <span className="font-semibold">Storyhand</span>
+            </HeaderLink>
           </li>
           {PLACES.map((place) => (
             <li key={place.href}>

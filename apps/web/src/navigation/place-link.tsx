@@ -1,15 +1,14 @@
 'use client';
 import { askBeforeLeaving } from '@offscreen/design-system';
-import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { currentMark, type Place } from './current';
-import { PLACE_LINK } from './place-link.styles';
+import { HeaderLink } from './header-link';
 
 /** One header place, marked when the current page is it or lies in it (WEB-61). */
-export function PlaceLink({ place }: Readonly<{ place: Place }>) {
+export function PlaceLink({ place }: { place: Place }) {
   const mark = currentMark(usePathname(), place);
   return (
-    <Link
+    <HeaderLink
       href={place.href}
       aria-current={mark}
       // The link to this very page leaves nothing (WEB-72).
@@ -18,9 +17,8 @@ export function PlaceLink({ place }: Readonly<{ place: Place }>) {
           askBeforeLeaving(event);
         }
       }}
-      className={PLACE_LINK}
     >
       {place.label}
-    </Link>
+    </HeaderLink>
   );
 }

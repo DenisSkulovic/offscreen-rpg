@@ -3,8 +3,8 @@ import { createLogger } from '@offscreen/observability';
 import {
   createReportHandler,
   VITAL_BOUNDARIES,
-} from '../../src/server/browser-reports';
-import type { VitalName } from '../../src/telemetry/vitals';
+} from '@/src/server/browser-reports';
+import type { VitalName } from '@/src/telemetry/vitals';
 
 const meter = metrics.getMeter('offscreen.web.vitals');
 const histogram = (

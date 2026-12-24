@@ -16,8 +16,8 @@ import {
   PageHeader,
 } from '@offscreen/design-system';
 import { isOwnerRefusal } from '@offscreen/web-http';
+import { type Fence, type Scope, ScopeContext } from '../hooks/use-page-scope';
 import { scopeDefaults } from '../scope-defaults';
-import { type Fence, type Scope, ScopeContext } from './page-identity';
 
 interface OwnerScopeProps {
   /** The session incarnation this cache belongs to. Fixed for the life of the scope. */

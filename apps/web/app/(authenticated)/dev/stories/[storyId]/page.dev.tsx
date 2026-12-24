@@ -14,9 +14,9 @@ export const metadata: Metadata = { title: 'Workbench' };
  */
 export default async function WorkbenchPage({
   params,
-}: Readonly<{
+}: {
   params: Promise<{ storyId: string }>;
-}>) {
+}) {
   const { storyId } = await params;
   const { ownerTag } = await requireUser();
   if (!(await loadCanInspect({ ...(await apiRequest()), ownerTag }))) {

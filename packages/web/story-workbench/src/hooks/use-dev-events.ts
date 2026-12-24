@@ -46,6 +46,7 @@ export function useDevEvents({
   const [opened, setOpened] = useState<OpenStream>();
 
   useEffect(() => {
+    // eslint-disable-next-line no-restricted-globals -- asks only whether the browser has it; web-http opens it
     if (typeof EventSource === 'undefined') {
       return;
     }

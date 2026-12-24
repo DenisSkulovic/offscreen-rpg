@@ -141,7 +141,10 @@ const REHYPE_PLUGINS: NonNullable<
 export function MarkdownBody({
   body,
   headingLevel,
-}: Readonly<{ body: string; headingLevel: HeadingLevel }>) {
+}: {
+  body: string;
+  headingLevel: HeadingLevel;
+}) {
   return (
     <ReactMarkdown
       skipHtml

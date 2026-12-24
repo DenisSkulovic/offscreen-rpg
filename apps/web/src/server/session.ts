@@ -35,6 +35,7 @@ export async function fetchSessionUser(
 
   let user: unknown;
   try {
+    // eslint-disable-next-line no-restricted-globals -- the read that learns the owner tag cannot send it, and the transport requires one
     const response = await fetch(`${origin}/api/me`, {
       method: 'GET',
       headers: cookieHeader ? { cookie: cookieHeader } : {},

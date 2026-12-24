@@ -1,7 +1,7 @@
 'use client';
 
 import { Button } from '@offscreen/design-system';
-import { useFailureReference } from '../src/telemetry/use-failure-reference';
+import { useFailureReference } from '@/src/telemetry/use-failure-reference';
 import './globals.css';
 
 /** Replaces the root layout when the layout itself fails, so it renders its own document. */
