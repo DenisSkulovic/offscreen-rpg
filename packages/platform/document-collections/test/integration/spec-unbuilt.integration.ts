@@ -3,7 +3,7 @@
 // story forks (DC-36..DC-38) and erasure (DC-66). Each is a node:test `todo` until conformance work
 // builds it. The operation names and input and result shapes used here (setPublicVisibility, copyCollection, readCopySource, forkManagedCollection,
 // eraseVersion) are PROVISIONAL until the conformance issue builds them; that issue adjusts the
-// names and shapes and keeps the asserted outcomes. Requires DB_TEST_ADMIN_URL (disposable PostgreSQL only).
+// names and shapes and keeps the asserted outcomes. Requires DB_TEST_ADMIN_URL.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
@@ -17,21 +17,24 @@ import {
   createDocumentCollectionServices,
 } from '../../src/index.js';
 import { must } from '../fixtures/must.js';
-import { provision, type CollectionsFixture } from '../fixtures/postgres.js';
+import {
+  createTestDatabase,
+  type TestDatabase,
+} from '@offscreen/db/test-database';
 
 const { adoption } = createDocumentCollectionServices();
 
 const snapshot = createDocumentCollectionServices();
 
-let fx: CollectionsFixture | undefined;
+let fx: TestDatabase | undefined;
 let db: Db;
 before(async () => {
-  const provisioned = await provision();
+  const provisioned = await createTestDatabase();
   fx = provisioned;
-  db = provisioned.runtime;
+  db = provisioned.db;
 });
 after(async () => {
-  await fx?.cleanup();
+  await fx?.close();
 });
 
 interface Actor {
