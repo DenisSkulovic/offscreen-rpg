@@ -19,7 +19,7 @@ delete process.env.GIT_INDEX_FILE;
 delete process.env.GIT_COMMON_DIR;
 
 describe('reviewMigrationChange against a git fixture', () => {
-  it('compares main to HEAD without refusal when history unchanged', () => {
+  it('accepts an unchanged history and refuses a rewritten migration', () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'review-change-'));
     try {
       const git = (/** @type {string[]} */ ...args) =>
@@ -60,15 +60,22 @@ describe('reviewMigrationChange against a git fixture', () => {
       git('add', '.');
       git('commit', '-q', '-m', 'head');
 
-      const result = reviewMigrationChange({
-        base: 'main',
-        head: 'HEAD',
-        runGit: defaultRunGit(dir),
-      });
-      assert.equal(result.exitCode, 0);
-      assert.equal(result.historyOk, true);
-      assert.ok(result.baseSha);
-      assert.ok(result.headSha);
+      const review = () =>
+        reviewMigrationChange({
+          base: 'HEAD~1',
+          head: 'HEAD',
+          runGit: defaultRunGit(dir),
+        });
+      assert.equal(review().exitCode, 0);
+
+      writeFileSync(
+        path.join(migrations, `${TAG}.sql`),
+        'CREATE TABLE other ();',
+      );
+      git('commit', '-qam', 'rewrite');
+      const rewritten = review();
+      assert.equal(rewritten.historyOk, false);
+      assert.notEqual(rewritten.exitCode, 0);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

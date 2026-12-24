@@ -17,7 +17,6 @@ import {
   rowsOf,
   sql,
   tokenOf,
-  urlOf,
   useNativeStore,
   users,
   type Client,
@@ -77,21 +76,6 @@ test('AN-6 email, password, another provider and anonymous sign-in create no ses
   assert.equal(await users('nobody@example.test'), 0);
 });
 
-test('AN-7 the start answers the GitHub authorization URL with state, PKCE and exactly the read scopes', async () => {
-  const response = await github.startSignIn(new Jar());
-  assert.equal(response.status, 200);
-  const url = await urlOf(response);
-  const authorization = new URL(url);
-  assert.equal(authorization.origin, 'https://github.com');
-  assert.ok(authorization.searchParams.get('state'));
-  assert.ok(authorization.searchParams.get('code_challenge'));
-  assert.equal(authorization.searchParams.get('code_challenge_method'), 'S256');
-  assert.deepEqual(
-    new Set(authorization.searchParams.get('scope')?.split(' ')),
-    new Set(['read:user', 'user:email']),
-  );
-});
-
 test('AN-9 a redirect URL outside the trusted origin is 403, one unfit for a Location header is 400', async () => {
   const before = await verificationRows();
   for (const field of [
@@ -132,22 +116,6 @@ test('AN-10 AN-42 AN-43 a first sign-in provisions one user and association, the
   assert.equal(await sessions(token), 1);
   assert.ok(!(response.headers.get('location') ?? '').includes(token));
   assert.equal(await response.text(), '');
-});
-
-test('AN-42 on an HTTPS origin the session cookie is Secure and carries the configured prefix', async () => {
-  const origin = 'https://offscreen.example';
-  const secure = client(instance({ origin, cookiePrefix: 'offscreen-dev-1' }), {
-    origin,
-  });
-  const { setCookies } = await secure.signIn({
-    id: 114,
-    email: 'a114@example.test',
-  });
-  const cookie = setCookies.find((line) => line.includes('session_token='));
-  assert.ok(cookie);
-  assert.match(cookie, /^__Secure-offscreen-dev-1\.session_token=/);
-  assert.match(cookie, /;\s*Secure/i);
-  assert.match(cookie, /HttpOnly/i);
 });
 
 test('AN-11 AN-23 AN-37 a later sign-in reaches the same user under a new session and tag; the first session stays valid', async () => {

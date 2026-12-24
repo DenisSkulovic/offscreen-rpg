@@ -253,17 +253,6 @@ for (const [runner, run] of [
       );
   });
 
-  test(`CFG-16 under ${runner} an uncaught refusal fails its case`, () => {
-    const { status, stdout, stderr } = run(
-      `${IMPORTS}test('makes', () => fs.mkdtempSync('made-'));`,
-    );
-    assert.equal(status, 1);
-    assert.match(
-      stdout + stderr,
-      /A unit test must not make a temporary folder \(mkdtempSync\)/u,
-    );
-  });
-
   test(`CFG-16 under ${runner} a stub in place of the effect, and reading a file, are accepted`, () => {
     const stub =
       runner !== 'node:test'

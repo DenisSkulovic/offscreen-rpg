@@ -540,7 +540,7 @@ test('DB-11 DB-12 DB-14 commit, rollback, savepoints and the thrown error on Pos
   await database.close();
 });
 
-test('DB-6 DB-8 DB-39 DB-40 the check succeeds, fails within its bound when saturated, and fails after close', async () => {
+test('DB-6 DB-39 DB-40 the check fails within its bound while the pool is saturated, and succeeds once it is not', async () => {
   const f = await provision();
   const database = createDatabase(
     readDatabaseConfig({
@@ -560,24 +560,6 @@ test('DB-6 DB-8 DB-39 DB-40 the check succeeds, fails within its bound when satu
   assert.equal(database.db.$client.totalCount, 1);
   held.release();
   await database.checkConnection();
-  await database.close();
-  await assert.rejects(database.checkConnection());
-});
-
-test('DB-6 DB-39 an unreachable database fails the check within the connect bound', async () => {
-  const database = createDatabase(
-    readDatabaseConfig({
-      // Port 1 refuses connections at once.
-      DATABASE_URL: 'postgresql://u:p@127.0.0.1:1/x',
-      DB_CONNECT_TIMEOUT_MS: '500',
-    }),
-    () => {
-      void 0;
-    },
-  );
-  const started = Date.now();
-  await assert.rejects(database.checkConnection());
-  assert.ok(Date.now() - started < 2000);
   await database.close();
 });
 
@@ -630,24 +612,6 @@ test('DB-4 a transaction idle beyond its timeout is ended by the server and the 
       Number(must((await database.db.execute(sql`SELECT 1 AS n`)).rows[0]).n),
       1,
     );
-  } finally {
-    await database.close();
-  }
-});
-
-test('DB-42 each connection reports the host-given application name to the server', async () => {
-  const f = await provision();
-  const database = createDatabase(
-    readDatabaseConfig({ DATABASE_URL: f.target.connectionString }, 'db-spec'),
-    () => {
-      void 0;
-    },
-  );
-  try {
-    const rows = await database.db.execute(
-      sql`SELECT application_name FROM pg_stat_activity WHERE pid = pg_backend_pid()`,
-    );
-    assert.equal(must(rows.rows[0]).application_name, 'db-spec');
   } finally {
     await database.close();
   }

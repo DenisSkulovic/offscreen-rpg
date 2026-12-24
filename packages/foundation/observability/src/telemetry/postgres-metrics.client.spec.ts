@@ -14,6 +14,13 @@ class CollectingReader extends MetricReader {
   }
 }
 
+test('OBS-16 a failed statement is recorded with its error type', {
+  todo: 'not built',
+});
+test('OBS-17 a refused or never acquired connection is counted', {
+  todo: 'not built',
+});
+
 test('OBS-15 the views keep the query duration with the database system alone, and drop the pool metrics of the instrumentation', async () => {
   const reader = new CollectingReader();
   const meter = new MeterProvider({

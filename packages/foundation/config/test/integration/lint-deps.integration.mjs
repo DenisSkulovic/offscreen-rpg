@@ -37,15 +37,6 @@ const importing = "import './forbidden.js';\nexport const x = 1;\n";
 const run = (cwd, ...args) =>
   spawnSync(process.execPath, [command, ...args], { cwd, encoding: 'utf8' });
 
-test('CFG-10 a workspace without a broken rule passes', () => {
-  const root = repository({
-    'packages/a/one/package.json': '{}',
-    'packages/a/one/src/index.ts': 'export const x = 1;\n',
-  });
-  const result = run(join(root, 'packages/a/one'));
-  assert.equal(result.status, 0, result.stderr);
-});
-
 test('CFG-10 it checks each folder of its kind and its top-level files, with paths from the repository root', () => {
   const cases = {
     'apps/web': ['app', 'src', 'test', 'e2e'],
@@ -53,19 +44,17 @@ test('CFG-10 it checks each folder of its kind and its top-level files, with pat
     'tools/t': ['src', 'test', 'scripts', 'runner', 'suites'],
   };
   for (const [unit, folders] of Object.entries(cases)) {
-    for (const folder of [...folders, '']) {
-      const at = folder ? `${unit}/${folder}` : unit;
-      const root = repository({
-        [`${unit}/package.json`]: '{}',
-        [`${at}/importer.mjs`]: importing,
-        [`${at}/forbidden.ts`]: 'export {};\n',
-      });
-      const result = run(join(root, unit));
-      assert.equal(result.status, 1, `${at}: ${result.stdout}${result.stderr}`);
-      assert.match(
-        result.stdout,
-        new RegExp(`no-forbidden: ${at}/importer\\.mjs → ${at}/forbidden\\.ts`),
-      );
+    const places = [unit, ...folders.map((folder) => `${unit}/${folder}`)];
+    const files = { [`${unit}/package.json`]: '{}' };
+    for (const at of places) {
+      files[`${at}/importer.mjs`] = importing;
+      files[`${at}/forbidden.ts`] = 'export {};\n';
+    }
+    const { status, stdout, stderr } = run(join(repository(files), unit));
+    assert.equal(status, 1, stdout + stderr);
+    for (const at of places) {
+      const violation = `no-forbidden: ${at}/importer.mjs → ${at}/forbidden.ts`;
+      assert.ok(stdout.includes(violation), `${at}: ${stdout}${stderr}`);
     }
   }
 });

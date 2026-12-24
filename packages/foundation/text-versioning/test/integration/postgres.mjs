@@ -135,14 +135,12 @@ export async function asRole(url, text, params = []) {
   }
 }
 
-/** Damages stored data as a superuser with triggers off, as only a fault or an operator could. */
-export async function damage(superUrl, text, params) {
-  const client = new pg.Client({ connectionString: superUrl });
-  await client.connect();
-  try {
-    await client.query('SET session_replication_role = replica');
-    await client.query(text, params);
-  } finally {
-    await client.end();
+/** Resolves once a statement on this database waits for a lock another transaction holds. */
+export async function waitsForLock(superUrl) {
+  const deadline = Date.now() + 5000;
+  const waiting = `SELECT 1 FROM pg_stat_activity
+     WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+  while ((await asRole(superUrl, waiting)).rowCount === 0) {
+    assert.ok(Date.now() < deadline, 'no statement waits for a lock');
   }
 }

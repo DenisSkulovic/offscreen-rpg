@@ -64,20 +64,3 @@ test('OBS-15 statements are recorded in one duration histogram with the database
   }
   assert.equal(bodies('traces'), '');
 });
-
-test(
-  'OBS-16 a failed statement is recorded with its error type',
-  { todo: 'OBS-16 (not built)' },
-  async () => {
-    const { bodies } = await exported;
-    assert.match(bodies('metrics'), /error\.type/);
-  },
-);
-
-test(
-  'OBS-17 a refused connection is counted',
-  { todo: 'OBS-17 (not built)' },
-  () => {
-    assert.fail('no mechanism selected');
-  },
-);

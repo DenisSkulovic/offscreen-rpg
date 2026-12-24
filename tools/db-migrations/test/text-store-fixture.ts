@@ -5,13 +5,14 @@
 // creates the `game_migrate` and `game_runtime` roles the history expects (refusing to adopt existing
 // ones), builds the schema of migration 0026 from a copy of the history without 0027, seeds old-format
 // data with real codec frames, and keeps that database as a template. Every case clones the template,
-// applies the real 0027 (or a deliberately broken copy of it) through the production migrator, and drops
+// applies the real 0027 through the production migrator, and drops
 // what it created. Legacy data is written as a superuser with triggers and foreign keys off
 // (session_replication_role = replica), because legacy rows that violate the old keys are exactly what the
 // stop cases and assertion families have to meet. Serial use only. Not part of the provider-free default run.)
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
 import {
+  copyFileSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -38,7 +39,6 @@ export const ROLES = ['game_migrate', 'game_runtime'];
 export const ORDINARY =
   'LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS';
 export const MIGRATION = '0027_text_store_cutover.sql';
-export const SEPARATOR = '--> statement-breakpoint';
 export const NEW_ONLY = [
   'collection_document_version_collection_id_body_text_id_fkey',
   'story_attempt_story_id_step_id_fkey',
@@ -158,14 +158,13 @@ export async function legacy(
 }
 
 /**
- * A copy of the history in a scratch folder, optionally without 0027 and with 0027 rewritten. It stops at
+ * A copy of the history in a scratch folder, optionally without 0027. It stops at
  * `through` (default: the text-store cutover); later migrations are other cutovers with their own suites.
  */
 export function historyCopy(
   name: string,
   options: {
     without0027?: boolean;
-    patch?: (sql: string) => string;
     through?: string;
   },
 ): string {
@@ -179,11 +178,7 @@ export function historyCopy(
     if (file === MIGRATION && options.without0027) {
       continue;
     }
-    const source = readFileSync(path.join(HISTORY, file), 'utf8');
-    writeFileSync(
-      path.join(folder, file),
-      file === MIGRATION && options.patch ? options.patch(source) : source,
-    );
+    copyFileSync(path.join(HISTORY, file), path.join(folder, file));
   }
   const journal: unknown = JSON.parse(
     readFileSync(path.join(HISTORY, 'meta', '_journal.json'), 'utf8'),
@@ -209,20 +204,6 @@ export function historyCopy(
     JSON.stringify({ ...journal, entries: kept }),
   );
   return folder;
-}
-
-/** The real 0027 with one exact snippet replaced; a drifted snippet fails the test, not silently passes. */
-export function broken(
-  name: string,
-  snippet: string,
-  replacement: string,
-): string {
-  return historyCopy(name, {
-    patch: (sql) => {
-      assert.ok(sql.includes(snippet), `0027 no longer contains: ${snippet}`);
-      return sql.replace(snippet, () => replacement);
-    },
-  });
 }
 
 export function migrate(target: Clone, folder: string) {

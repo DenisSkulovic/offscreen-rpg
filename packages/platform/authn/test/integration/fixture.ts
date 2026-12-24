@@ -9,7 +9,6 @@ import { randomBytes } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { after, before, type TestContext } from 'node:test';
-import type { Server } from 'node:http';
 import { z } from 'zod';
 import { createDatabase, readDatabaseConfig } from '@offscreen/db';
 import { createMigrationService } from '@offscreen/db/migrate';
@@ -263,12 +262,6 @@ const codeBody = z.object({ code: z.string() });
 export async function urlOf(response: Response) {
   return urlBody.parse(await response.json()).url;
 }
-/** The port a listening server was given. */
-export function portOf(server: Server) {
-  const address = server.address();
-  assert.ok(address !== null && typeof address === 'object', 'not listening');
-  return address.port;
-}
 /** The refusal `code` of a response body. */
 export async function codeOf(response: Response) {
   return codeBody.parse(await response.json()).code;
@@ -424,7 +417,3 @@ export function useNativeStore(ready: () => void) {
     await admin?.close();
   });
 }
-
-/** A store no server answers: every query fails to connect. */
-export const unreachableStore = () =>
-  runtimeStore('postgresql://game_runtime:x@127.0.0.1:1/none');

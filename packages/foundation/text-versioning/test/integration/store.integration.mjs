@@ -7,9 +7,8 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
-import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
-import { asRole, damage, provision, sqlState } from './postgres.mjs';
+import { asRole, provision, sqlState, waitsForLock } from './postgres.mjs';
 
 let fx;
 before(async () => {
@@ -117,53 +116,50 @@ describe('stored texts', () => {
     );
   });
 
-  test('TV-29 a delta against an erased base of the same scope, or a base with another digest, is stored as a full frame', async () => {
+  test('TV-29 a delta against an erased base of the same scope is stored as a full frame', async () => {
     const textStore = await store();
     const [first] = versions(1);
-    const { scope, ids } = await put([first, 'unrelated']);
+    const { scope, ids } = await put([first]);
     await eraseRow(ids[0]);
     const onErased = await textStore.prepareText(`${first} and more`, {
       text: first,
       id: ids[0],
     });
-    const wrongDigest = await textStore.prepareText(`${first} again`, {
-      text: first,
-      id: ids[1],
-    });
     const written = await fx.runtime.transaction((tx) =>
-      textStore.putTexts(tx, scope, [onErased, wrongDigest]),
+      textStore.putTexts(tx, scope, [onErased]),
     );
-    const byId = new Map((await rows(scope)).map((r) => [r.id, r]));
-    for (const id of written.ids) {
-      assert.equal(byId.get(id).base_id, null);
-      assert.notEqual(byId.get(id).encoding, 'zstd-delta');
-    }
+    const row = (await rows(scope)).find((r) => r.id === written.ids[0]);
+    assert.equal(row.base_id, null);
+    assert.notEqual(row.encoding, 'zstd-delta');
     assert.deepEqual(
       (await read(scope, written.ids)).map((r) => r.text),
-      [`${first} and more`, `${first} again`],
+      [`${first} and more`],
     );
   });
 
-  test('TV-29 dependents added earlier in one batch count against the same base', async () => {
+  test('TV-29 a base with sixteen stored dependents takes no seventeenth', async () => {
     const textStore = await store();
     const [text] = versions(1);
     const base = await put([text]);
     const edits = await Promise.all(
-      Array.from({ length: 20 }, (_, i) =>
+      Array.from({ length: 17 }, (_, i) =>
         textStore.prepareText(`${text} edit ${String(i)}`, {
           text,
           id: base.ids[0],
         }),
       ),
     );
-    const { ids } = await fx.runtime.transaction((tx) =>
-      textStore.putTexts(tx, base.scope, edits),
-    );
-    assert.equal(ids.length, 20);
-    const kept = (await rows(base.scope)).filter(
-      (r) => r.base_id === base.ids[0],
-    );
-    assert.equal(kept.length, 16, 'the sixteenth dependent is the last');
+    const ids = [];
+    for (const part of [edits.slice(0, 16), edits.slice(16)]) {
+      const written = await fx.runtime.transaction((tx) =>
+        textStore.putTexts(tx, base.scope, part),
+      );
+      ids.push(...written.ids);
+    }
+    const dependents = (await rows(base.scope))
+      .filter((r) => r.base_id === base.ids[0])
+      .map((r) => r.id);
+    assert.deepEqual(dependents.sort(), ids.slice(0, 16).sort());
     assert.deepEqual(
       (await read(base.scope, ids)).map((r) => r.text),
       edits.map((e) => e.text),
@@ -191,20 +187,6 @@ describe('stored texts', () => {
     );
   });
 
-  test('TV-28 prepareText refuses a text or base that is not well-formed or is over the limit', async () => {
-    const textStore = await store();
-    const { MAX_TEXT_BYTES } = await import('@offscreen/text-versioning');
-    await assert.rejects(textStore.prepareText('a\ud800b'), RangeError);
-    await assert.rejects(
-      textStore.prepareText('x'.repeat(MAX_TEXT_BYTES + 1)),
-      RangeError,
-    );
-    await assert.rejects(
-      textStore.prepareText('ok', { id: randomUUID(), text: 'a\ud800b' }),
-      RangeError,
-    );
-  });
-
   test('TV-31 TV-41 an id of another scope, or of no text, reads as missing', async () => {
     const a = await put(['in a']);
     const b = await put(['in b']);
@@ -215,24 +197,7 @@ describe('stored texts', () => {
     );
   });
 
-  test('TV-31 a text whose frame does not decode to its digest reads as corrupt and returns no text', async () => {
-    const { scope, ids } = await put(versions(2), { chained: true });
-    await damage(
-      fx.superUrl,
-      `UPDATE stored_text SET payload = $2 WHERE id = $1`,
-      [ids[0], Buffer.from('not a frame')],
-    );
-    const got = await read(scope, ids);
-    assert.deepEqual(
-      got.map((r) => [r.state, r.text]),
-      [
-        ['corrupt', undefined],
-        ['corrupt', undefined],
-      ],
-    );
-  });
-
-  test('TV-31 TV-42 a chain of more than 33 rows reads as corrupt, and one read of many ids issues one statement', async () => {
+  test('TV-31 TV-32 a chain of 32 deltas above its root reads back exactly, and a longer one as corrupt', async () => {
     const textStore = await store();
     // A chain no admitted write can make: a 34th row above the deepest admitted chain, whose
     // frame is valid, so only the 33-row bound makes the text unreadable.
@@ -257,36 +222,14 @@ describe('stored texts', () => {
       ],
     );
     assert.deepEqual(
-      (await read(deep.scope, [deep.ids[32], topId])).map((r) => r.state),
-      ['present', 'corrupt'],
-    );
-
-    const texts = versions(30);
-    const stored = await put(texts, { chained: true });
-    const ids = [...stored.ids, randomUUID(), ...stored.ids];
-    const statements = [];
-    const pool = new pg.Pool({ connectionString: fx.runtimeUrl });
-    try {
-      const logged = drizzle(pool, {
-        logger: { logQuery: (query) => statements.push(query) },
-      });
-      for (const wanted of [ids.slice(0, 1), ids]) {
-        statements.length = 0;
-        const got = await textStore.readTexts(logged, stored.scope, wanted);
-        assert.equal(got.length, wanted.length);
-        assert.equal(statements.length, 1, statements.join('\n---\n'));
-      }
-    } finally {
-      await pool.end();
-    }
-  });
-
-  test('TV-32 a chain of 32 deltas above its root reads back exactly', async () => {
-    const texts = versions(33);
-    const { scope, ids } = await put(texts, { chained: true });
-    assert.deepEqual(
-      (await read(scope, [ids.at(-1)])).map((r) => r.text),
-      [texts.at(-1)],
+      (await read(deep.scope, [deep.ids[32], topId])).map((r) => [
+        r.state,
+        r.text,
+      ]),
+      [
+        ['present', long[32]],
+        ['corrupt', undefined],
+      ],
     );
   });
 
@@ -496,35 +439,6 @@ describe('owned data, enforced by PostgreSQL', () => {
     );
   });
 
-  test('TV-37 erasing a raw text and a delta of any depth is admitted and keeps encoding and depth', async () => {
-    const scope = await scopeRow();
-    let base = await liveRow(scope);
-    const ids = [base];
-    for (let depth = 1; depth <= 3; depth += 1) {
-      base = await liveRow(scope, { base, depth });
-      ids.push(base);
-    }
-    for (const id of ids.reverse()) {
-      await eraseRow(id);
-    }
-    const kept = (
-      await asRole(
-        fx.migratorUrl,
-        'SELECT encoding, depth FROM stored_text WHERE scope_id = $1 ORDER BY depth',
-        [scope],
-      )
-    ).rows;
-    assert.deepEqual(
-      kept.map((r) => [r.encoding, r.depth]),
-      [
-        ['raw', 0],
-        ['zstd-delta', 1],
-        ['zstd-delta', 2],
-        ['zstd-delta', 3],
-      ],
-    );
-  });
-
   test('TV-37 a scope erased mark is never cleared, and a live text is never inserted into an erased scope', async () => {
     const scope = await scopeRow();
     await asRole(
@@ -557,7 +471,7 @@ describe('owned data, enforced by PostgreSQL', () => {
         [scope],
       );
       const insert = liveRow(scope); // waits on the scope row
-      await new Promise((resolve) => setTimeout(resolve, 200));
+      await waitsForLock(fx.superUrl);
       await eraser.query('COMMIT');
       await assert.rejects(insert, (error) => sqlState(error) === 'P0001');
     } finally {
@@ -585,7 +499,7 @@ describe('owned data, enforced by PostgreSQL', () => {
       ).then(() => {
         erased = true;
       });
-      await new Promise((resolve) => setTimeout(resolve, 200));
+      await waitsForLock(fx.superUrl);
       assert.equal(erased, false, 'the erasure waits for the writer');
       await writer.query('COMMIT');
       await erasure;

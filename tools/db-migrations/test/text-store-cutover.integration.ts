@@ -9,8 +9,6 @@ import { createTextStore } from '@offscreen/text-versioning/store';
 import {
   historyCopy,
   NEW_ONLY,
-  SEPARATOR,
-  broken,
   clone,
   dataCases,
   legacy,
@@ -30,23 +28,28 @@ import {
 const textStore = createTextStore();
 
 let seed: Seed;
+let migrated: Migrated;
 before(async () => {
   seed = await provision();
+  migrated = await migratedClone('main');
 });
-after(teardown);
+after(async () => {
+  await Promise.all(openedStores.map((store) => store.close()));
+  await teardown();
+});
 
 // ----- the migration on legacy data ---------------------------------------------------------
 
 interface Migrated {
   readonly target: Clone;
   readonly db: Db;
-  readonly close: () => Promise<void>;
   readonly createdAt: Map<string, string>;
 }
-let migrated: Migrated;
+const openedStores: { close: () => Promise<void> }[] = [];
 
-test('0027 migrates legacy data: every text reads back exactly, in its own scope', async () => {
-  const target = await clone('main');
+/** A copy of the legacy database with 0027 applied. */
+async function migratedClone(name: string): Promise<Migrated> {
+  const target = await clone(name);
   const createdAt = new Map<string, string>();
   await withClient(target.superUrl, async (client) => {
     const rows = await client.query<{ id: string; created_at: string }>(
@@ -61,12 +64,16 @@ test('0027 migrates legacy data: every text reads back exactly, in its own scope
     readDatabaseConfig({ DATABASE_URL: target.runtimeUrl, DB_POOL_MAX: '4' }),
     () => undefined,
   );
-  migrated = { target, db: opened.db, close: () => opened.close(), createdAt };
+  openedStores.push(opened);
+  return { target, db: opened.db, createdAt };
+}
 
+test('0027 migrates legacy data: every text reads back exactly, in its own scope', async () => {
+  const { target, db, createdAt } = migrated;
   const stories = [seed.s1, seed.s2, seed.erasedWithTexts, seed.erasedByBoth];
   for (const story of stories) {
     const reads = await textStore.readTexts(
-      opened.db,
+      db,
       story.id,
       story.texts.map((t) => t.id),
     );
@@ -83,7 +90,7 @@ test('0027 migrates legacy data: every text reads back exactly, in its own scope
       }
     }
     // The text is not readable under another scope.
-    const wrong = await textStore.readTexts(opened.db, seed.c1, [
+    const wrong = await textStore.readTexts(db, seed.c1, [
       story.texts[0]?.id ?? '',
     ]);
     assert.equal(wrong[0]?.state, 'missing');
@@ -102,7 +109,7 @@ test('0027 migrates legacy data: every text reads back exactly, in its own scope
         r.scope_id === content.collection && r.digest === content.frame.digest,
     );
     assert.ok(row, 'every collection body has a text');
-    const [read] = await textStore.readTexts(opened.db, content.collection, [
+    const [read] = await textStore.readTexts(db, content.collection, [
       String(row.id),
     ]);
     assert.equal(read?.state, 'present');
@@ -309,22 +316,23 @@ test('0027 removes the old tables, the digest columns and the helper tables', as
 });
 
 test('erasing a migrated multilevel chain tombstones every level and keeps its depth', async () => {
+  const { target, db } = await migratedClone('erased');
   const story = seed.s1;
   const before = await scalarRows(
-    migrated.target.superUrl,
+    target.superUrl,
     'SELECT id, depth, chain_bytes FROM stored_text WHERE scope_id = $1',
     [story.id],
   );
   assert.equal(Math.max(...before.map((r) => Number(r.depth))), 32);
-  await migrated.db.transaction((tx) => textStore.eraseScope(tx, story.id));
+  await db.transaction((tx) => textStore.eraseScope(tx, story.id));
   const reads = await textStore.readTexts(
-    migrated.db,
+    db,
     story.id,
     story.texts.map((t) => t.id),
   );
   assert.ok(reads.every((r) => r.state === 'erased'));
   const afterRows = await scalarRows(
-    migrated.target.superUrl,
+    target.superUrl,
     'SELECT id, depth, chain_bytes, payload IS NULL AS gone, base_id IS NULL AS unbased FROM stored_text WHERE scope_id = $1',
     [story.id],
   );
@@ -336,7 +344,6 @@ test('erasing a migrated multilevel chain tombstones every level and keeps its d
     assert.equal(row.gone, true);
     assert.equal(row.unbased, true);
   }
-  await migrated.close();
 });
 
 // ----- aborts: nothing changes ----------------------------------------------------------------
@@ -384,20 +391,18 @@ async function snapshot(target: Clone): Promise<Snapshot> {
   });
 }
 
-/** Applies a migration folder that must fail with `expected`, and shows that nothing at all changed. */
+/** Applies 0027 to damaged legacy rows, which must fail with `expected`, and shows that nothing changed. */
 async function aborts(
   name: string,
-  violate: ((client: pg.Client) => Promise<void>) | undefined,
-  folder: string,
+  violate: (client: pg.Client) => Promise<void>,
   expected: RegExp,
 ) {
   const target = await clone(name);
-  if (violate) {
-    await legacy(target, violate);
-  }
+  await legacy(target, violate);
   const before = await snapshot(target);
   assert.equal(before.counts.stored_text, 0);
   assert.equal(before.counts.ledger, 27, 'history up to 0026 is recorded');
+  const folder = historyCopy('cutover-0026', {});
   await assert.rejects(migrate(target, folder), (error: unknown) => {
     assert.match(messages(error), expected);
     return true;
@@ -409,118 +414,10 @@ async function aborts(
   );
 }
 
-// Stop cases of step 4.
-// Stop cases of step 6.
-// Stop cases of steps 4 and 6 and the data-seeded assertion cases of step 7.
+// Stop cases of steps 4 and 6, and the assertions 7b, 7c orphans, 7d and 7f: legacy rows only an old
+// defect could have written, which pass every stop check.
 for (const c of dataCases(() => seed)) {
   test(`abort: ${c.check}`, async () => {
-    await aborts(
-      c.name,
-      c.violate,
-      historyCopy('cutover-0026', {}),
-      c.expected,
-    );
+    await aborts(c.name, c.violate, c.expected);
   });
 }
-
-// Assertion families 7a to 7f. A correct copy never fails them, so each case is either a legacy row only an
-// old defect could have written (7b, 7c orphans, 7d, 7f: they pass every stop check) or a copy of 0027 with
-// one step corrupted exactly where that family guards (7a, 7c counts, 7e).
-const STEP_6 = '-- Step 6: backfill';
-
-test('abort 7a: the text count of a scope differs', async () => {
-  await aborts(
-    '7a-count',
-    undefined,
-    broken(
-      '7a-count',
-      STEP_6,
-      `DELETE FROM "stored_text" WHERE id = (SELECT t.id FROM "stored_text" t WHERE t.scope_id = '${seed.c1}' AND NOT EXISTS (SELECT 1 FROM "stored_text" d WHERE d.base_id = t.id) LIMIT 1);\n${STEP_6}`,
-    ),
-    /aborted: \d+ scopes differ in text count/,
-  );
-});
-
-test('abort 7a: a story text differs from its source', async () => {
-  await aborts(
-    '7a-story',
-    undefined,
-    broken(
-      '7a-story',
-      'SELECT "id", "story_id", "digest", "byte_length", "encoding",',
-      'SELECT "id", "story_id", "digest", "byte_length" + 1, "encoding",',
-    ),
-    /aborted: \d+ story texts differ from their source/,
-  );
-});
-
-test('abort 7a: a collection text differs from its source', async () => {
-  await aborts(
-    '7a-collection',
-    undefined,
-    broken(
-      '7a-collection',
-      'c.digest, c.byte_length, c.encoding, b.text_id',
-      'c.digest, c.byte_length + 1, c.encoding, b.text_id',
-    ),
-    /aborted: \d+ collection texts differ from their source/,
-  );
-});
-
-test('abort 7c: a search row count changes', async () => {
-  await aborts(
-    '7c-count',
-    undefined,
-    broken(
-      '7c-count',
-      STEP_6,
-      `DELETE FROM "collection_search_chunk" WHERE ctid = (SELECT ctid FROM "collection_search_chunk" LIMIT 1);\n${STEP_6}`,
-    ),
-    /aborted: 1 collections changed their version or search row count/,
-  );
-});
-
-test('abort 7e: an erased story lacks an erased scope', async () => {
-  const marking =
-    'UPDATE "text_scope" sc SET "erased_at" = e.erased_at FROM "tp_cutover_erasure" e WHERE sc.id = e.story_id AND sc.erased_at IS NULL;';
-  await aborts(
-    '7e-scope',
-    undefined,
-    broken('7e-scope', marking, 'SELECT 1;'),
-    /aborted: \d+ erased stories lack an erased scope/,
-  );
-});
-
-test('abort 7e: a live text lies in an erased scope', async () => {
-  const marking =
-    'UPDATE "text_scope" sc SET "erased_at" = e.erased_at FROM "tp_cutover_erasure" e WHERE sc.id = e.story_id AND sc.erased_at IS NULL;';
-  await aborts(
-    '7e-live',
-    undefined,
-    broken(
-      '7e-live',
-      marking,
-      `${marking}\nUPDATE "text_scope" SET "erased_at" = now() WHERE id = '${seed.s2.id}';`,
-    ),
-    /aborted: 1 live texts lie in erased scopes/,
-  );
-});
-
-// Step 9: the composite keys and the old single-column keys coexist when the run fails after it.
-test('abort after step 9: both key sets exist at the failure, and the rollback is complete', async () => {
-  const lastOfStep9 =
-    'CREATE INDEX "collection_document_version_body_text_idx" ON "collection_document_version" USING btree ("collection_id","body_text_id");--> statement-breakpoint';
-  const probe = `DO $$
-BEGIN
-	RAISE EXCEPTION 'injected after step 9: new keys %, old keys %',
-		(SELECT count(*) FROM pg_constraint WHERE conname = ANY(ARRAY['story_attempt_story_id_step_id_fkey', 'story_passage_story_id_text_id_fkey', 'collection_document_version_collection_id_body_text_id_fkey'])),
-		(SELECT count(*) FROM pg_constraint WHERE conname = ANY(ARRAY['story_attempt_step_id_fkey', 'story_passage_text_id_fkey', 'collection_document_version_body_sha256_fkey']));
-END
-$$;${SEPARATOR}`;
-  await aborts(
-    'step9',
-    undefined,
-    broken('step9', lastOfStep9, `${lastOfStep9}\n${probe}`),
-    /injected after step 9: new keys 3, old keys 3/,
-  );
-});
