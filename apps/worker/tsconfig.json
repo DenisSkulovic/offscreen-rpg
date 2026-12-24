@@ -2,6 +2,8 @@
   "extends": "@offscreen/config/typescript/node",
   "compilerOptions": {
     "outDir": "dist",
+    // Integration tests run without a build, so they import helpers by their real name.
+    "rewriteRelativeImportExtensions": true,
     "types": ["node"]
   },
   "include": ["src/**/*.ts", "test/**/*.ts"],

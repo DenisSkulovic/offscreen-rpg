@@ -44,7 +44,7 @@ Statements under this heading hold for every role and every source. How each sou
 - **WRK-16** Startup reports started only after the role has started and every source has begun taking units.
 - **WRK-17** Readiness is true only while the process has started, every source is taking units and no shutdown has begun.
 - **WRK-18** One owner in the process handles SIGTERM and SIGINT. (inspection)
-- **WRK-19** On SIGTERM or SIGINT, readiness turns false at once and no source takes a further unit. Units in flight then have until the drain deadline to finish. (unverified: no test stops the built process while a unit is writing)
+- **WRK-19** On SIGTERM or SIGINT, readiness turns false at once and no source takes a further unit. Units in flight then have until the drain deadline to finish.
 - **WRK-20** The drain deadline exceeds the longest execution time bound (WRK-10) of the role's units; a shorter deadline is refused at startup.
 - **WRK-21** At the drain deadline, the units still in flight are cancelled and given a further bounded time to settle, after which the process stops them. A unit not acknowledged by then is offered again by its transport (WRK-7).
 - **WRK-22** When the sources have stopped, the process closes its health surface, its role's resources and its transport connections, then flushes telemetry, then exits.
