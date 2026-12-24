@@ -2,18 +2,24 @@
 import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import test from 'node:test';
-import { migrationsDir, toolRoot, validateHistory } from './check-history.mjs';
+import { onTestFinished, test } from 'vitest';
+import {
+  migrationsDir,
+  toolRoot,
+  validateHistory,
+} from '../scripts/check-history.mjs';
 import {
   checkSchema,
   inventory,
   runKit,
   writeConfig,
-} from './check-schema.mjs';
+} from '../scripts/check-schema.mjs';
 
-function fixture(t) {
+function fixture() {
   const root = mkdtempSync(path.join(toolRoot, '.check-schema-test-'));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  onTestFinished(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
   const folder = path.join(root, 'history');
   cpSync(migrationsDir, folder, {
     recursive: true,
@@ -23,8 +29,17 @@ function fixture(t) {
   return { root, folder };
 }
 
-test('actual added table requires matching migration metadata; generated history then passes', async (t) => {
-  const { root, folder } = fixture(t);
+/** The number of migrations in a valid history. */
+function countEntries(folder: string): number {
+  const journal: unknown = validateHistory(folder).journal;
+  assert.ok(typeof journal === 'object' && journal !== null);
+  const entries: unknown = Reflect.get(journal, 'entries');
+  assert.ok(Array.isArray(entries));
+  return entries.length;
+}
+
+test('actual added table requires matching migration metadata; generated history then passes', async () => {
+  const { root, folder } = fixture();
   const schema = path.join(root, 'specimen.ts');
   writeFileSync(
     schema,
@@ -38,8 +53,8 @@ test('actual added table requires matching migration metadata; generated history
   assert.deepEqual(inventory(folder), before);
   const config = path.join(root, 'drizzle.config.ts');
   writeConfig(config, folder, schema);
-  const count = validateHistory(folder).journal.entries.length;
+  const count = countEntries(folder);
   runKit('generate', config, ['--name=rolling_guard_specimen']);
-  assert.equal(validateHistory(folder).journal.entries.length, count + 1);
+  assert.equal(countEntries(folder), count + 1);
   await checkSchema({ folder, schema });
 });

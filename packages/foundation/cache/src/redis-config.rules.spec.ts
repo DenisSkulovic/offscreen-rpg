@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { readRedisConfig } from './redis-config.rules.js';
 
 const read = (redisUrl?: string) =>

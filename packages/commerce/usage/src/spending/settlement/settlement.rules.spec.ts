@@ -1,7 +1,7 @@
 // Specification: what one report about a provider call does to its attempt (USG-22 to USG-28,
 // USG-68) and how an estimated cost is corrected (USG-74), decided from plain values.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import type { Outcome } from './settlement.schema.js';
 import {
   decideCorrection,

@@ -6,6 +6,6 @@
     "types": ["node"],
     "declaration": false
   },
-  "include": ["src/**/*.ts", "test/**/*.ts"],
+  "include": ["src/**/*.ts", "test/**/*.ts", "vitest.config.ts"],
   "exclude": ["build", "dist", "node_modules"]
 }

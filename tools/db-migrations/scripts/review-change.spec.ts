@@ -1,24 +1,29 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 
 import {
   buildManualChecklist,
   collectLexicalHintCategories,
   reviewNewMigrationSql,
 } from './migration-hints.mjs';
+import type { GitResult } from './git-history.mjs';
 import { printReviewResult } from './review-output.mjs';
 import { reviewMigrationChange, runCli } from './review-change.mjs';
+import { must } from '../test/fixtures/must.js';
 
-/**
- * @param {Record<string, string>} blobs sha:path -> content
- * @param {object} config
- * @param {Record<string, string>} [config.refs]
- * @param {boolean} [config.ancestor]
- * @param {string[]} [config.nameStatusLines]
- */
-function createFakeRunGit(blobs, config = {}) {
-  const refs = {
+interface FakeGit {
+  readonly refs?: Readonly<Record<string, string>>;
+  readonly ancestor?: boolean;
+  readonly nameStatusLines?: readonly string[];
+}
+
+/** Git over `blobs`, the content of each file by `sha:path`. */
+function createFakeRunGit(
+  blobs: Readonly<Record<string, string>>,
+  config: FakeGit = {},
+): (args: string[]) => GitResult {
+  const refs: Record<string, string> = {
     HEAD: 'headsha',
     main: 'basesha',
     basesha: 'basesha',
@@ -28,9 +33,9 @@ function createFakeRunGit(blobs, config = {}) {
   const ancestor = config.ancestor ?? true;
   const nameStatusLines = config.nameStatusLines ?? [];
 
-  return (/** @type {string[]} */ args) => {
+  return (args) => {
     if (args[0] === 'rev-parse' && args[1] === '--verify') {
-      const raw = args[2];
+      const raw = args[2] ?? '';
       const ref = raw.replace(/\^\{commit\}$/u, '');
       if (ref.startsWith('-')) {
         return { ok: false, stdout: '', stderr: 'invalid ref', status: 128 };
@@ -48,7 +53,7 @@ function createFakeRunGit(blobs, config = {}) {
       return { ok: true, stdout: '', stderr: '', status: 0 };
     }
     if (args[0] === 'show') {
-      const spec = args[1];
+      const spec = args[1] ?? '';
       const content = blobs[spec];
       if (content === undefined) {
         return { ok: false, stdout: '', stderr: 'missing', status: 128 };
@@ -73,8 +78,7 @@ function createFakeRunGit(blobs, config = {}) {
   };
 }
 
-/** @param {object[]} entries */
-function journal(entries) {
+function journal(entries: readonly object[]) {
   return JSON.stringify({
     version: '7',
     dialect: 'postgresql',
@@ -82,8 +86,7 @@ function journal(entries) {
   });
 }
 
-/** @param {string} sql */
-function sqlDigest(sql) {
+function sqlDigest(sql: string) {
   return createHash('sha256').update(sql).digest('hex');
 }
 
@@ -149,6 +152,10 @@ function unchangedFixtures() {
   };
 }
 
+/** Why there was no review, or nothing when there was one. */
+const reasonOf = (result: ReturnType<typeof reviewMigrationChange>) =>
+  'unavailable' in result ? result.unavailable : '';
+
 describe('reviewMigrationChange', () => {
   it('accepts unchanged migration history', () => {
     const { runGit } = unchangedFixtures();
@@ -198,13 +205,11 @@ describe('reviewMigrationChange', () => {
     });
     assert.equal(result.historyOk, true);
     assert.equal(result.newMigrations.length, 1);
-    assert.equal(result.newMigrations[0].tag, '0002_fair_magus');
-    assert.equal(result.newMigrations[0].sqlSha256, sqlDigest(newSql));
-    assert.equal(result.newMigrations[0].hintCategories.length, 0);
-    assert.match(
-      result.newMigrations[0].lexicalRiskNote,
-      /not classify.*safe/i,
-    );
+    const added = must(result.newMigrations[0]);
+    assert.equal(added.tag, '0002_fair_magus');
+    assert.equal(added.sqlSha256, sqlDigest(newSql));
+    assert.equal(added.hintCategories.length, 0);
+    assert.match(added.lexicalRiskNote, /not classify.*safe/i);
   });
 
   it('refuses rewritten historical journal entries', () => {
@@ -320,7 +325,7 @@ describe('reviewMigrationChange', () => {
       ),
     });
     assert.equal(result.exitCode, 2);
-    assert.match(result.unavailable ?? '', /not an ancestor/);
+    assert.match(reasonOf(result), /not an ancestor/);
   });
 
   it('refuses unresolved refs and option-like refs', () => {
@@ -331,7 +336,7 @@ describe('reviewMigrationChange', () => {
       runGit,
     });
     assert.equal(missing.exitCode, 2);
-    assert.match(missing.unavailable ?? '', /unresolved git ref/);
+    assert.match(reasonOf(missing), /unresolved git ref/);
 
     const option = reviewMigrationChange({
       base: '--dry-run',
@@ -339,7 +344,7 @@ describe('reviewMigrationChange', () => {
       runGit,
     });
     assert.equal(option.exitCode, 2);
-    assert.match(option.unavailable ?? '', /option-like/);
+    assert.match(reasonOf(option), /option-like/);
   });
 
   it('reports missing terminal snapshot as warning only', () => {
@@ -363,7 +368,7 @@ describe('reviewMigrationChange', () => {
     });
     assert.equal(result.historyOk, true);
     assert.equal(result.warnings.length, 1);
-    assert.match(result.warnings[0], /missing terminal snapshot/);
+    assert.match(must(result.warnings[0]), /missing terminal snapshot/);
   });
 });
 
@@ -442,9 +447,9 @@ describe('review output contract', () => {
 
   it('human output reports hints without printing SQL bodies', () => {
     const sql = 'DROP TABLE demo;';
-    const logs = [];
+    const logs: string[] = [];
     const originalLog = console.log;
-    console.log = (...args) => {
+    console.log = (...args: unknown[]) => {
       logs.push(args.join(' '));
     };
     try {

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { toRouteOrder } from './operation-input.mapper.js';
 
 test('USG-67 allocations are put in route order and their sum is the cap', () => {

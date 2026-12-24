@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { after, afterEach, before, test } from 'node:test';
+import { afterAll, afterEach, beforeAll, test } from 'vitest';
 import { createAccount, setLimit } from '../fixtures/administration.js';
 import { financeTransaction, openOperation } from '../fixtures/funded.js';
 import { assertReconciled } from '../fixtures/reconcile.js';
@@ -12,10 +12,10 @@ import { defaultAllocations, run, tomorrow } from '../fixtures/usage.js';
 
 // A database of its own: it has no platform limit until a test sets one.
 let t: TestDatabase;
-before(async () => {
+beforeAll(async () => {
   t = await createTestDatabase();
 });
-after(async () => {
+afterAll(async () => {
   await t.close();
 });
 afterEach(() => assertReconciled(t.admin));

@@ -4,8 +4,15 @@
     "rootDir": ".",
     "outDir": "dist",
     "types": ["node"],
-    "declaration": false
+    "declaration": false,
+    "allowJs": true
   },
-  "include": ["src/**/*.ts", "test/**/*.ts", "drizzle.config.ts"],
+  "include": [
+    "scripts/**/*.ts",
+    "src/**/*.ts",
+    "test/**/*.ts",
+    "drizzle.config.ts",
+    "vitest.config.ts"
+  ],
   "exclude": ["dist", "node_modules"]
 }

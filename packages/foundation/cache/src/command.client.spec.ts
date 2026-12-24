@@ -1,7 +1,7 @@
 // What this package decides about the client, without a connection: its options and its error
 // handling. What the SDK then does on a connection is in test/integration.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test, vi } from 'vitest';
 import { CommandClient } from './command.client.js';
 import { must } from '../test/fixtures/must.js';
 
@@ -26,7 +26,7 @@ test('CA-6 CA-7 CA-20 a command has a deadline also once sent, and nothing queue
   assert.equal(options.commandsQueueMaxLength, 256);
 });
 
-test('CA-22 the reconnection delay grows with each attempt, with up to 200 ms of jitter, to a cap', (t) => {
+test('CA-22 the reconnection delay grows with each attempt, with up to 200 ms of jitter, to a cap', () => {
   const strategy = create().options.socket?.reconnectStrategy;
   assert.ok(typeof strategy === 'function');
   const delay = (retries: number) =>
@@ -43,9 +43,9 @@ test('CA-22 the reconnection delay grows with each attempt, with up to 200 ms of
       [0.5, 100],
       [0.9999, 199],
     ] as const) {
-      const drawn = t.mock.method(Math, 'random', () => random);
+      const drawn = vi.spyOn(Math, 'random').mockImplementation(() => random);
       assert.equal(delay(retries), base + jitter, `retry ${String(retries)}`);
-      drawn.mock.restore();
+      drawn.mockRestore();
     }
   }
 });

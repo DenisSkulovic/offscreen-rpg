@@ -4,10 +4,10 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 
-import { defaultRunGit } from './git-history.mjs';
-import { reviewMigrationChange } from './review-change.mjs';
+import { defaultRunGit } from '../scripts/git-history.mjs';
+import { reviewMigrationChange } from '../scripts/review-change.mjs';
 
 const TAG = '0000_tiny_pandemic';
 
@@ -22,7 +22,7 @@ describe('reviewMigrationChange against a git fixture', () => {
   it('accepts an unchanged history and refuses a rewritten migration', () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'review-change-'));
     try {
-      const git = (/** @type {string[]} */ ...args) =>
+      const git = (...args: string[]) =>
         execFileSync(
           'git',
           [

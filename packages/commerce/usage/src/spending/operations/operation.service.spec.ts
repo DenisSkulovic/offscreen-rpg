@@ -1,7 +1,7 @@
 // Specification: what opening, checking headroom, binding, closing and clearing an operation read,
 // write and refuse (USG-9 to USG-14, USG-33, USG-58, USG-64, USG-70), over a scripted driver.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { scriptedDatabase, storedRow } from '@offscreen/db/testing';
 import { usageLimit } from '../../db/tables/index.js';
 import { MeterRepository } from '../../allowance/meters/meter.repository.js';

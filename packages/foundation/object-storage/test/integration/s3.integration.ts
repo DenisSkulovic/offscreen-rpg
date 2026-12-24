@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { after, before, test } from 'node:test';
+import { afterAll, beforeAll, test } from 'vitest';
 import {
   CreateBucketCommand,
   DeleteBucketCommand,
@@ -8,7 +8,12 @@ import {
   ListObjectsV2Command,
   S3Client,
 } from '@aws-sdk/client-s3';
-import { createObjectStorage, ObjectStorageError } from '../../dist/index.js';
+import {
+  createObjectStorage,
+  type ObjectStorageConfig,
+} from '../../src/index.js';
+import { code } from '../fixtures/code.js';
+import { must } from '../fixtures/must.js';
 
 // The write-once and bounded-read statements against a real S3-compatible server, confirming what
 // the unit tests show at the SDK boundary. Requires
@@ -16,7 +21,7 @@ import { createObjectStorage, ObjectStorageError } from '../../dist/index.js';
 // credentials in the environment (a SeaweedFS without identities accepts any). The suite creates
 // its own bucket, and empties and deletes it afterwards.
 
-const endpoint = process.env['OBJECT_STORAGE_TEST_ENDPOINT'];
+const endpoint = process.env.OBJECT_STORAGE_TEST_ENDPOINT;
 assert.ok(
   endpoint,
   'OBJECT_STORAGE_TEST_ENDPOINT is required for the integration suite',
@@ -25,13 +30,13 @@ assert.ok(
   ['127.0.0.1', '[::1]', 'localhost'].includes(new URL(endpoint).hostname),
   'integration suite connects to loopback only',
 );
-process.env['AWS_ACCESS_KEY_ID'] ??= 'obj-test';
-process.env['AWS_SECRET_ACCESS_KEY'] ??= 'obj-test';
+process.env.AWS_ACCESS_KEY_ID ??= 'obj-test';
+process.env.AWS_SECRET_ACCESS_KEY ??= 'obj-test';
 
 const region = 'us-east-1';
 const bucket = `obj-test-${randomBytes(4).toString('hex')}`;
 const admin = new S3Client({ region, endpoint, forcePathStyle: true });
-const storage = (options = {}) =>
+const storage = (options: Partial<ObjectStorageConfig> = {}) =>
   createObjectStorage({
     bucket,
     region,
@@ -39,14 +44,13 @@ const storage = (options = {}) =>
     forcePathStyle: true,
     ...options,
   });
-const code = (c) => (e) => e instanceof ObjectStorageError && e.code === c;
-const text = (bytes) => Buffer.from(bytes).toString();
+const text = (bytes: Uint8Array) => Buffer.from(bytes).toString();
 
-before(async () => {
+beforeAll(async () => {
   await admin.send(new CreateBucketCommand({ Bucket: bucket }));
 });
 
-after(async () => {
+afterAll(async () => {
   const listed = await admin.send(new ListObjectsV2Command({ Bucket: bucket }));
   for (const { Key } of listed.Contents ?? []) {
     await admin.send(new DeleteObjectCommand({ Bucket: bucket, Key }));
@@ -70,8 +74,8 @@ test('OBJ-10 OBJ-11 OBJ-16 a written object reads back; a second write leaves it
 
 test('OBJ-12 of eight concurrent writers of one key exactly one writes, and its bytes are stored', async () => {
   const s = storage();
-  const payloads = Array.from({ length: 8 }, (unused, index) =>
-    Buffer.from(`w${index}`),
+  const payloads = Array.from({ length: 8 }, (_, index) =>
+    Buffer.from(`w${String(index)}`),
   );
   const results = await Promise.all(
     payloads.map((p) => s.putIfAbsent('race/a', p, 'text/plain')),
@@ -80,7 +84,7 @@ test('OBJ-12 of eight concurrent writers of one key exactly one writes, and its 
   assert.equal(results.filter((r) => r === 'already-exists').length, 7);
   assert.equal(
     text(await s.get('race/a', 8)),
-    text(payloads[results.indexOf('written')]),
+    text(must(payloads[results.indexOf('written')])),
   );
 });
 

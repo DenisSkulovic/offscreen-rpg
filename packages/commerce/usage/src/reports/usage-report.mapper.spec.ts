@@ -1,7 +1,7 @@
 // What the reads report of a stored attempt and of counted limits (USG-35, USG-36), from plain
 // values.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import type { usageAttempt } from '../db/tables/index.js';
 import type { CountedLimit, Limit } from '../allowance/limits/limit.rules.js';
 import { toAttemptView, toLimitUsages } from './usage-report.mapper.js';

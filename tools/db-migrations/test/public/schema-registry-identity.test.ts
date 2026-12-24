@@ -2,14 +2,14 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import test from 'node:test';
+import { test } from 'vitest';
 import { is, Relations } from 'drizzle-orm';
 import { getTableConfig, PgTable, pgTable, integer } from 'drizzle-orm/pg-core';
 import {
   accountRelations as registryAccountRelations,
   sessionRelations as registrySessionRelations,
   userRelations as registryUserRelations,
-} from '../src/index.js';
+} from '../../src/index.js';
 import * as admin from '@offscreen/admin/db';
 import * as usage from '@offscreen/usage/db';
 import * as entitlements from '@offscreen/entitlements/db';
@@ -21,13 +21,13 @@ import * as stories from '@offscreen/stories/db';
 import * as textVersioning from '@offscreen/text-versioning/db';
 import * as modelExecution from '@offscreen/model-execution/db';
 import * as auth from '@offscreen/authn/db';
-import * as registry from '../src/index.js';
+import * as registry from '../../src/index.js';
 import {
   accountRelations as sourceAccountRelations,
   sessionRelations as sourceSessionRelations,
   userRelations as sourceUserRelations,
 } from '@offscreen/authn/db';
-import { canonicalSnapshotDigest } from '../src/canonical-snapshot.rules.js';
+import { canonicalSnapshotDigest } from '../../src/canonical-snapshot.rules.js';
 
 const AUTH_TABLE_EXPORTS = [
   'user',

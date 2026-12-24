@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import type { MigrationMeta } from 'drizzle-orm/migrator';
 
 import { must } from '../../test/fixtures/must.js';

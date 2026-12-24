@@ -76,7 +76,7 @@ Give each process that runs SQL against the authoritative PostgreSQL store a bou
 - **DB-57** With `upTo`, a migration's tag, the database holds the history only through that migration; an unknown tag is refused. `migrate(upTo?)` then applies the rest, or the part through that tag, as a deployment does.
 - **DB-58** The result offers `db` (the runtime login's client), `owner` (the migrator's client), `admin` (a superuser session), the `urls` of the three logins, and `openClient(login)` and `openDatabase(login)` for a further connection or pool.
 - **DB-59** `waitUntilBlocked(sessions?)` resolves once that many sessions of this database, one by default, wait for a lock, and rejects when they do not within its deadline. A session of another database never counts.
-- **DB-60** `close()` ends every client the database handed out and drops that database only; repeated calls return the same promise.
+- **DB-60** `close()` ends every client the database handed out and drops that database only. If one of them fails to end, the others are ended and the database is dropped all the same, and the promise then rejects with that failure. Repeated calls return the same promise.
 
 **Public surface.** The entries of the package's export map are the contract consumers import.
 

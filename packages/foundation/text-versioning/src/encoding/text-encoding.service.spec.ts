@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import test from 'node:test';
+import { test } from 'vitest';
 import zlib from 'node:zlib';
 import { calculateDigest } from './content.rules.js';
 import { CodecBusyError, CorruptContentError } from './encoding.errors.js';

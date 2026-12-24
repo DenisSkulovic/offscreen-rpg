@@ -1,32 +1,22 @@
 // Specification test of the model_call cutover migration (MEX-03; migration 0030) on a real
-// PostgreSQL. The fixture module provisions the throwaway roles and clones. The "before" database is the real
+// PostgreSQL. The fixture module provides the test database and its clones. The "before" database is the real
 // history through 0029 with legacy story_model_call rows in every state: an erased story, outstanding
 // (authorized and held) calls with their Usage attempts, and a released-and-retried key `/2`. Legacy data
 // is written as a superuser with triggers and foreign keys off, so the precondition cases can break it.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
-import { after, before, test } from 'node:test';
+import { afterAll, beforeAll, test } from 'vitest';
 import { is } from 'drizzle-orm';
 import { PgTable, getTableConfig } from 'drizzle-orm/pg-core';
 import type pg from 'pg';
-import { createMigrationService } from '@offscreen/db/migrate';
 import * as registry from '../src/index';
 import {
   HISTORY,
-  ORDINARY,
-  ROLES,
-  adminBase,
-  admin,
-  at,
-  baseDatabase,
   clone,
-  createdDatabases,
-  createdRoles,
-  historyCopy,
+  createBase,
   insert,
   messages,
   migrate,
-  password,
   run,
   teardown,
   withClient,
@@ -197,59 +187,22 @@ async function seedStory(client: pg.Client, erased: boolean) {
   return ids;
 }
 
-before(async () => {
-  assert.ok(admin, 'DB_TEST_ADMIN_URL is required (disposable instance only)');
-  assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(adminBase.hostname));
-  const taken = await withClient(admin, (client) =>
-    client.query('SELECT 1 FROM pg_roles WHERE rolname = ANY($1)', [ROLES]),
-  );
-  assert.equal(taken.rowCount, 0, `refusing preexisting ${ROLES.join(', ')}`);
-  for (const role of ROLES) {
-    await run(admin, [
-      `CREATE ROLE ${role} ${ORDINARY} PASSWORD '${password}'`,
-    ]);
-    createdRoles.push(role);
-  }
-  await run(admin, [`CREATE DATABASE ${baseDatabase}`]);
-  createdDatabases.push(baseDatabase);
-  await run(admin, [
-    `REVOKE CONNECT, TEMPORARY ON DATABASE ${baseDatabase} FROM PUBLIC`,
-    `GRANT CONNECT, CREATE ON DATABASE ${baseDatabase} TO game_migrate`,
-    `GRANT CONNECT ON DATABASE ${baseDatabase} TO game_runtime`,
-  ]);
-  const superUrl = at(
-    adminBase,
-    adminBase.username,
-    decodeURIComponent(adminBase.password),
-    baseDatabase,
-  );
-  await run(superUrl, [
-    'REVOKE CREATE ON SCHEMA public FROM PUBLIC',
-    'ALTER SCHEMA public OWNER TO game_migrate',
-    'GRANT USAGE ON SCHEMA public TO game_runtime',
-    'ALTER DEFAULT PRIVILEGES FOR ROLE game_migrate IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO game_runtime',
-    'ALTER DEFAULT PRIVILEGES FOR ROLE game_migrate IN SCHEMA public GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO game_runtime',
-  ]);
+beforeAll(async () => {
   // The "before" state: the real history up to and including 0029.
-  await createMigrationService().applyMigrations(
-    {
-      connectionString: at(adminBase, 'game_migrate', password, baseDatabase),
-      expectedDatabase: baseDatabase,
-      expectedRole: 'game_migrate',
+  seeded = await createBase(
+    '0029_story_attempt_recovery_order',
+    async (client) => {
+      await client.query('SET session_replication_role = replica');
+      return {
+        callIds: [
+          ...(await seedStory(client, false)),
+          ...(await seedStory(client, true)),
+        ],
+      };
     },
-    historyCopy('before', { through: '0029_story_attempt_recovery_order.sql' }),
   );
-  seeded = await withClient(superUrl, async (client) => {
-    await client.query('SET session_replication_role = replica');
-    return {
-      callIds: [
-        ...(await seedStory(client, false)),
-        ...(await seedStory(client, true)),
-      ],
-    };
-  });
 });
-after(teardown);
+afterAll(teardown);
 
 const OLD_ROWS = `SELECT c.id, a.operation_id, c.ordinal, c.story_id, c.deadline, c.input_text_id,
     c.reservation_key, c.physical_attempt_key, c.state, c.result_text_id, c.result_digest, c.evidence, c.created_at

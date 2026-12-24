@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { onTestFinished, test, vi } from 'vitest';
 import {
   DeleteObjectCommand,
   GetObjectCommand,
@@ -393,8 +393,11 @@ test('OBJ-22 OBJ-24 an abort while the request is pending rejects only after the
   assert.equal(settled, true);
 });
 
-test('OBJ-23 the call deadline aborts a call in progress and never a finished one', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
+test('OBJ-23 the call deadline aborts a call in progress and never a finished one', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
   let seen: AbortSignal | undefined;
   let release: () => void = () => undefined;
   const gate = new Promise<void>((resolve) => (release = resolve));
@@ -406,9 +409,9 @@ test('OBJ-23 the call deadline aborts a call in progress and never a finished on
   const pending = s.get('a.bin', 8).catch((error: unknown) => error);
   await turn();
   assert.equal(seen?.aborted, false);
-  t.mock.timers.tick(29_999);
+  vi.advanceTimersByTime(29_999);
   assert.equal(seen.aborted, false);
-  t.mock.timers.tick(1);
+  vi.advanceTimersByTime(1);
   assert.equal(seen.aborted, true);
   release();
   assert.ok(code('unavailable')(await pending));
@@ -419,12 +422,15 @@ test('OBJ-23 the call deadline aborts a call in progress and never a finished on
     return { Body: body(sample(2)), ContentLength: 2 };
   });
   await ok.get('a.bin', 8);
-  t.mock.timers.tick(60_000);
+  vi.advanceTimersByTime(60_000);
   assert.equal(signal?.aborted, false, 'timer cleared after completion');
 });
 
-test('OBJ-23 a put and a delete are under the call deadline, cleared when they finish', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
+test('OBJ-23 a put and a delete are under the call deadline, cleared when they finish', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
   const calls = [
     (s: S3ObjectStorage) => s.putIfAbsent('a', new Uint8Array(1), 'text/plain'),
     (s: S3ObjectStorage) => s.delete('a'),
@@ -439,7 +445,7 @@ test('OBJ-23 a put and a delete are under the call deadline, cleared when they f
     );
     const pending = assert.rejects(() => call(slow), code('unavailable'));
     await turn();
-    t.mock.timers.tick(30_000);
+    vi.advanceTimersByTime(30_000);
     await pending;
 
     let signal: AbortSignal | undefined;
@@ -449,7 +455,7 @@ test('OBJ-23 a put and a delete are under the call deadline, cleared when they f
         return {};
       }),
     );
-    t.mock.timers.tick(60_000);
+    vi.advanceTimersByTime(60_000);
     assert.equal(signal?.aborted, false);
   }
 });

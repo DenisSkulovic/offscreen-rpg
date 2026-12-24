@@ -1,12 +1,16 @@
 import assert from 'node:assert/strict';
 import { join, resolve } from 'node:path';
-import { test, type TestContext } from 'node:test';
+import { describe, test, vi } from 'vitest';
 import { editFiles } from '@offscreen/config/edited-files';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
-import { Client } from 'pg';
 
 import { readJournal } from '../../test/fixtures/journal.js';
 import { must } from '../../test/fixtures/must.js';
+import {
+  spyOnConnect,
+  spyOnEnd,
+  spyOnQuery,
+} from '../../test/fixtures/pg-calls.js';
 import { scriptedDatabase, type ExpectedStatement } from '../testing/index.js';
 import {
   MigrationRefusedError,
@@ -24,13 +28,8 @@ const target = {
   expectedDatabase: 'game',
   expectedRole: 'game_migrate',
 };
-const FIXTURE = resolve(__dirname, '../../../test/fixtures/migrations');
+const FIXTURE = resolve(__dirname, '../../test/fixtures/migrations');
 const migrations = createMigrationService();
-
-/** Counts connection attempts, to show that a refused run made none. */
-function connects(t: TestContext) {
-  return t.mock.method(Client.prototype, 'connect', () => Promise.resolve());
-}
 
 function refusal(reason: string, entry?: number) {
   return (error: unknown) => {
@@ -57,8 +56,8 @@ function secondEntry(when: number): void {
   });
 }
 
-test('DB-20 DB-22 a URL that is not PostgreSQL is refused before connecting', async (t) => {
-  const connect = connects(t);
+test('DB-20 DB-22 a URL that is not PostgreSQL is refused before connecting', async () => {
+  const connect = spyOnConnect();
   for (const connectionString of [
     'mysql://game_migrate:x@h/game',
     'not a url',
@@ -68,11 +67,11 @@ test('DB-20 DB-22 a URL that is not PostgreSQL is refused before connecting', as
       refusal('url'),
     );
   }
-  assert.equal(connect.mock.callCount(), 0);
+  assert.equal(connect.mock.calls.length, 0);
 });
 
-test('DB-20 DB-22 a URL parameter that could change the role, schema or bounds is refused before connecting', async (t) => {
-  const connect = connects(t);
+test('DB-20 DB-22 a URL parameter that could change the role, schema or bounds is refused before connecting', async () => {
+  const connect = spyOnConnect();
   for (const parameter of [
     'options=-c%20role%3Dpostgres',
     'role=postgres',
@@ -89,30 +88,28 @@ test('DB-20 DB-22 a URL parameter that could change the role, schema or bounds i
       refusal('url-option'),
     );
   }
-  assert.equal(connect.mock.callCount(), 0);
+  assert.equal(connect.mock.calls.length, 0);
 });
 
-test('DB-20 DB-21 an unreadable history is refused before connecting', async (t) => {
-  const connect = connects(t);
+test('DB-20 DB-21 an unreadable history is refused before connecting', async () => {
+  const connect = spyOnConnect();
   await assert.rejects(
     migrations.applyMigrations(target, '/no-such-history'),
     refusal('history'),
   );
-  assert.equal(connect.mock.callCount(), 0);
+  assert.equal(connect.mock.calls.length, 0);
 });
 
-test('DB-21 a history whose timestamps do not strictly increase is refused before connecting', async (t) => {
-  for (const when of [1, 0]) {
-    await t.test(`second timestamp ${String(when)}`, async () => {
-      secondEntry(when);
-      const connect = connects(t);
-      await assert.rejects(
-        migrations.applyMigrations(target, FIXTURE),
-        refusal('history', 1),
-      );
-      assert.equal(connect.mock.callCount(), 0);
-    });
-  }
+describe('DB-21 a history whose timestamps do not strictly increase is refused before connecting', () => {
+  test.each([1, 0])('second timestamp %i', async (when) => {
+    secondEntry(when);
+    const connect = spyOnConnect();
+    await assert.rejects(
+      migrations.applyMigrations(target, FIXTURE),
+      refusal('history', 1),
+    );
+    assert.equal(connect.mock.calls.length, 0);
+  });
 });
 
 const recorded = () =>
@@ -149,18 +146,17 @@ const ACCEPTED = [
 
 /** A run against a server that answers only these statements, and closes when it ends. */
 async function applied(
-  t: TestContext,
   expected: readonly ExpectedStatement[],
 ): Promise<readonly { readonly text: string }[]> {
   const { db, statements } = scriptedDatabase(expected);
   const server = await db.$client.connect();
-  t.mock.method(Client.prototype, 'connect', () => Promise.resolve());
-  t.mock.method(Client.prototype, 'query', server.query.bind(server));
-  const end = t.mock.method(Client.prototype, 'end', () => Promise.resolve());
+  spyOnConnect();
+  spyOnQuery(server.query.bind(server));
+  const end = spyOnEnd();
   try {
     await migrations.applyMigrations(target, FIXTURE);
   } finally {
-    assert.equal(end.mock.callCount(), 1);
+    assert.equal(end.mock.calls.length, 1);
   }
   return statements;
 }
@@ -171,21 +167,21 @@ for (const [statement, changed] of [
   ['DB-23 another database', { db: 'other' }],
   ['DB-44 a server in recovery', { recovery: true }],
 ] as const) {
-  test(`${statement} is refused, and nothing else is asked`, async (t) => {
-    await assert.rejects(applied(t, [identity(changed)]), refusal('identity'));
+  test(`${statement} is refused, and nothing else is asked`, async () => {
+    await assert.rejects(applied([identity(changed)]), refusal('identity'));
   });
 }
 
-test('DB-24 a role with a privilege beyond its own is refused', async (t) => {
+test('DB-24 a role with a privilege beyond its own is refused', async () => {
   await assert.rejects(
-    applied(t, [identity(), answered('pg_has_role', { found: 1 })]),
+    applied([identity(), answered('pg_has_role', { found: 1 })]),
     refusal('privileged-role'),
   );
 });
 
-test('DB-25 a held migration lock refuses the run at once', async (t) => {
+test('DB-25 a held migration lock refuses the run at once', async () => {
   await assert.rejects(
-    applied(t, [
+    applied([
       identity(),
       ...ACCEPTED.slice(0, 2),
       answered('pg_try_advisory_lock', { acquired: false }),
@@ -194,9 +190,9 @@ test('DB-25 a held migration lock refuses the run at once', async (t) => {
   );
 });
 
-test('DB-28 a foreign owner or an invalid index is refused before the ledger is read', async (t) => {
+test('DB-28 a foreign owner or an invalid index is refused before the ledger is read', async () => {
   await assert.rejects(
-    applied(t, [
+    applied([
       identity(),
       ...ACCEPTED.slice(0, 4),
       answered('nspowner', { found: 1 }),
@@ -205,9 +201,9 @@ test('DB-28 a foreign owner or an invalid index is refused before the ledger is 
   );
 });
 
-test('DB-26 a ledger that is not a prefix of the history is refused', async (t) => {
+test('DB-26 a ledger that is not a prefix of the history is refused', async () => {
   await assert.rejects(
-    applied(t, [
+    applied([
       identity(),
       ...ACCEPTED,
       answered(LEDGER, { ...must(recorded()[0]), hash: 'other' }),
@@ -216,9 +212,9 @@ test('DB-26 a ledger that is not a prefix of the history is refused', async (t) 
   );
 });
 
-test('DB-27 relations without a ledger are refused', async (t) => {
+test('DB-27 relations without a ledger are refused', async () => {
   await assert.rejects(
-    applied(t, [
+    applied([
       identity(),
       ...ACCEPTED.slice(0, 5),
       answered('to_regclass', { ledger: null }),
@@ -239,9 +235,9 @@ const empty = () => [
   answered('order by created_at desc limit 1'),
 ];
 
-test('DB-29 a database whose ledger records the whole history is accepted and takes nothing more', async (t) => {
+test('DB-29 a database whose ledger records the whole history is accepted and takes nothing more', async () => {
   const last = must(recorded().at(-1));
-  const statements = await applied(t, [
+  const statements = await applied([
     identity(),
     ...ACCEPTED,
     answered(LEDGER, ...recorded()),
@@ -252,16 +248,16 @@ test('DB-29 a database whose ledger records the whole history is accepted and ta
   assert.ok(!statements.some(({ text }) => /insert into|fixture/i.test(text)));
 });
 
-test('DB-29 DB-32 DB-38 an empty database takes the whole history, which its ledger then records, and no SQL is printed', async (t) => {
-  const printed = t.mock.method(console, 'log', () => undefined);
-  const statements = await applied(t, [
+test('DB-29 DB-32 DB-38 an empty database takes the whole history, which its ledger then records, and no SQL is printed', async () => {
+  const printed = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+  const statements = await applied([
     ...empty(),
     { statement: 'insert into "drizzle"' },
     { statement: /fixture/i },
     answered('to_regclass', { ledger: 'drizzle.__drizzle_migrations' }),
     answered(LEDGER, ...recorded()),
   ]);
-  assert.equal(printed.mock.callCount(), 0);
+  assert.equal(printed.mock.calls.length, 0);
   const texts = statements.map(({ text }) => text.toLowerCase());
   assert.ok(
     texts.findIndex((text) => text.startsWith('begin')) <
@@ -291,9 +287,9 @@ test('DB-29 DB-32 DB-38 an empty database takes the whole history, which its led
   }
 });
 
-test('DB-30 a failure once applying began is unconfirmed, whatever the server said', async (t) => {
+test('DB-30 a failure once applying began is unconfirmed, whatever the server said', async () => {
   await assert.rejects(
-    applied(t, [
+    applied([
       ...empty(),
       { statement: /fixture/i, answer: new Error('connection lost') },
     ]),
@@ -301,9 +297,9 @@ test('DB-30 a failure once applying began is unconfirmed, whatever the server sa
   );
 });
 
-test('DB-30 a ledger shorter than the history after the run is unconfirmed', async (t) => {
+test('DB-30 a ledger shorter than the history after the run is unconfirmed', async () => {
   await assert.rejects(
-    applied(t, [
+    applied([
       ...empty(),
       { statement: 'insert into "drizzle"' },
       { statement: /fixture/i },
@@ -313,9 +309,9 @@ test('DB-30 a ledger shorter than the history after the run is unconfirmed', asy
   );
 });
 
-test('DB-30 a ledger of the right length that records something else after the run is unconfirmed', async (t) => {
+test('DB-30 a ledger of the right length that records something else after the run is unconfirmed', async () => {
   await assert.rejects(
-    applied(t, [
+    applied([
       ...empty(),
       { statement: 'insert into "drizzle"' },
       { statement: /fixture/i },
@@ -334,31 +330,28 @@ const env = {
   DB_MIGRATE_EXPECTED_ROLE: target.expectedRole,
 };
 
-test('DB-31 the command applies the history to the target its three variables name', async (t) => {
+test('DB-31 the command applies the history to the target its three variables name', async () => {
   const service = new MigrationService(
     new MigratorClient(),
     new TargetDatabaseRepository(),
   );
-  const apply = t.mock.method(service, 'applyMigrations', () =>
-    Promise.resolve(),
-  );
+  const apply = vi
+    .spyOn(service, 'applyMigrations')
+    .mockImplementation(() => Promise.resolve());
   const run = await service.migrateFromEnvironment(env, FIXTURE);
-  assert.deepEqual(
-    apply.mock.calls.map((call) => call.arguments),
-    [[target, FIXTURE]],
-  );
+  assert.deepEqual(apply.mock.calls, [[target, FIXTURE]]);
   assert.deepEqual(run, {
     applied: true,
     line: 'Database migrations applied.',
   });
 });
 
-test('DB-31 a missing variable fails the command before connecting and is named', async (t) => {
+test('DB-31 a missing variable fails the command before connecting and is named', async () => {
   const service = new MigrationService(
     new MigratorClient(),
     new TargetDatabaseRepository(),
   );
-  t.mock.method(service, 'applyMigrations', () =>
+  vi.spyOn(service, 'applyMigrations').mockImplementation(() =>
     assert.fail('nothing is applied'),
   );
   const run = await service.migrateFromEnvironment(
@@ -371,12 +364,12 @@ test('DB-31 a missing variable fails the command before connecting and is named'
   });
 });
 
-test('DB-31 DB-32 a failed command says so in one line that carries no URL, credential or driver message', async (t) => {
+test('DB-31 DB-32 a failed command says so in one line that carries no URL, credential or driver message', async () => {
   const service = new MigrationService(
     new MigratorClient(),
     new TargetDatabaseRepository(),
   );
-  t.mock.method(service, 'applyMigrations', () =>
+  vi.spyOn(service, 'applyMigrations').mockImplementation(() =>
     Promise.reject(
       new Error('connect ECONNREFUSED 127.0.0.1:1 for game_migrate'),
     ),

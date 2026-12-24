@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { micro } from './money.schema.js';
 
 test('USG-46 an input amount is a whole bigint of micro-USD from zero to the largest storable', () => {

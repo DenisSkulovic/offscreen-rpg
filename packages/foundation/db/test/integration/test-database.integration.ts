@@ -2,7 +2,7 @@
 // and that DB-54's refusal reaches the caller. Needs DB_TEST_ADMIN_URL.
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
-import { after, before, test, type TestContext } from 'node:test';
+import { afterAll, beforeAll, onTestFinished, test, vi } from 'vitest';
 import { sql } from 'drizzle-orm';
 import { Client } from 'pg';
 import { MigrationHistoryClient } from '../../src/test-database/migration-history.client';
@@ -11,7 +11,7 @@ import type { TestDatabase } from '../../src/test-database/test-database.client'
 import { createTestDatabase } from '../../src/test-database/test-database.module';
 import { readJournal } from '../fixtures/journal';
 
-const HISTORY = resolve(__dirname, '../../../migrations');
+const HISTORY = resolve(__dirname, '../../migrations');
 /** The migration before the one that adds `story_attempt.recovery_examined_at`. */
 const EARLIER = '0028_usage_metering';
 /** An end of the history no other case uses, so that its template may be broken here. */
@@ -20,12 +20,12 @@ const INTERRUPTED = '0003_document_collections';
 let shared: TestDatabase;
 /** Outside every test database, to see what the server holds. */
 let server: Client;
-before(async () => {
+beforeAll(async () => {
   server = new Client({ connectionString: process.env.DB_TEST_ADMIN_URL });
   await server.connect();
   shared = await createTestDatabase();
 });
-after(async () => {
+afterAll(async () => {
   // `before` may have failed part-way.
   const made: { shared?: TestDatabase } = { shared };
   await made.shared?.close();
@@ -33,9 +33,9 @@ after(async () => {
 });
 
 /** One closed when the case ends, whatever its result. */
-async function ownDatabase(t: TestContext, upTo?: string) {
+async function ownDatabase(upTo?: string) {
   const database = await createTestDatabase(upTo === undefined ? {} : { upTo });
-  t.after(() => database.close());
+  onTestFinished(() => database.close());
   return database;
 }
 
@@ -102,8 +102,8 @@ test("DB-52 the runtime login has a deployment's rights and no others", async ()
   ]);
 });
 
-test('DB-53 what one database holds is not in another', async (t) => {
-  const other = await ownDatabase(t);
+test('DB-53 what one database holds is not in another', async () => {
+  const other = await ownDatabase();
   await shared.db.execute(
     sql`INSERT INTO "user" (id, name, email) VALUES ('private', 'P', 'p@example.test')`,
   );
@@ -112,9 +112,9 @@ test('DB-53 what one database holds is not in another', async (t) => {
   assert.equal(await valueOf(other.admin, count), 0);
 });
 
-test('DB-53 ten databases created at once are all complete and distinct', async (t) => {
+test('DB-53 ten databases created at once are all complete and distinct', async () => {
   const made = await Promise.all(
-    Array.from({ length: 10 }, () => ownDatabase(t)),
+    Array.from({ length: 10 }, () => ownDatabase()),
   );
   assert.equal(new Set(made.map(nameOf)).size, 10);
   assert.deepEqual(
@@ -123,9 +123,9 @@ test('DB-53 ten databases created at once are all complete and distinct', async 
   );
 });
 
-test('DB-54 a missing server names the command that starts one', async (t) => {
+test('DB-54 a missing server names the command that starts one', async () => {
   const url = process.env.DB_TEST_ADMIN_URL;
-  t.after(() => {
+  onTestFinished(() => {
     process.env.DB_TEST_ADMIN_URL = url;
   });
   delete process.env.DB_TEST_ADMIN_URL;
@@ -135,8 +135,8 @@ test('DB-54 a missing server names the command that starts one', async (t) => {
   );
 });
 
-test('DB-57 a database at an earlier migration keeps its rows when the rest applies', async (t) => {
-  const database = await ownDatabase(t, EARLIER);
+test('DB-57 a database at an earlier migration keeps its rows when the rest applies', async () => {
+  const database = await ownDatabase(EARLIER);
   const column = `SELECT count(*)::int AS value FROM information_schema.columns
     WHERE table_name = 'story_attempt' AND column_name = 'recovery_examined_at'`;
   assert.equal(await ledgerLength(database), 29);
@@ -160,7 +160,7 @@ test('DB-57 a database at an earlier migration keeps its rows when the rest appl
   );
 });
 
-test('DB-55 a template whose preparation was killed is prepared again', async (t) => {
+test('DB-55 a template whose preparation was killed is prepared again', async () => {
   const template = nameTemplate(
     new MigrationHistoryClient(HISTORY).read(INTERRUPTED),
   );
@@ -172,10 +172,10 @@ test('DB-55 a template whose preparation was killed is prepared again', async (t
   const dying = new Client({ connectionString: url.href });
   dying.on('error', () => undefined);
   await dying.connect();
-  t.after(() => dying.end());
+  onTestFinished(() => dying.end());
   await dying.query('CREATE TABLE half_prepared (id int)');
 
-  const database = await ownDatabase(t, INTERRUPTED);
+  const database = await ownDatabase(INTERRUPTED);
   assert.equal(await ledgerLength(database), 4);
   assert.equal(
     await valueOf(
@@ -231,8 +231,8 @@ async function blocked(database: TestDatabase, waiters: number) {
   };
 }
 
-test('DB-59 the wait ends once the asked number of sessions wait for a lock', async (t) => {
-  const database = await ownDatabase(t);
+test('DB-59 the wait ends once the asked number of sessions wait for a lock', async () => {
+  const database = await ownDatabase();
   const releaseOne = await blocked(database, 1);
   await database.waitUntilBlocked();
   await releaseOne();
@@ -241,17 +241,20 @@ test('DB-59 the wait ends once the asked number of sessions wait for a lock', as
   await releaseTwo();
 });
 
-test("DB-59 another database's blocked session does not count, and the wait fails at its deadline", async (t) => {
-  const busy = await ownDatabase(t);
+test("DB-59 another database's blocked session does not count, and the wait fails at its deadline", async () => {
+  const busy = await ownDatabase();
   const release = await blocked(busy, 1);
   await busy.waitUntilBlocked();
   // The deadline is reached by moving the clock, not by sitting it out.
-  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  vi.useFakeTimers({ toFake: ['Date'] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
   const wait = assert.rejects(
     shared.waitUntilBlocked(),
     /no session waited for a lock within 5000 ms/,
   );
-  t.mock.timers.tick(5001);
+  vi.advanceTimersByTime(5001);
   await wait;
   await release();
 });

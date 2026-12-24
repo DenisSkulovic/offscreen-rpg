@@ -1,8 +1,8 @@
 // The local operator's Usage actions against the real Usage ledger in a disposable PostgreSQL
 // (DB_TEST_ADMIN_URL), with `@offscreen/usage` built.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { createRequire } from 'node:module';
 import { join, dirname } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -13,12 +13,10 @@ const REPO = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const USAGE = join(REPO, 'packages/commerce/usage');
 
 test('DEV-18 provisioning against the real Usage ledger', async () => {
-  const fixture = join(USAGE, 'build/test/fixtures/database.js');
   const administration = join(USAGE, 'dist/src/public/administration.index.js');
-  execFileSync('pnpm', ['exec', 'tsc', '-p', 'tsconfig.test.json'], {
-    cwd: USAGE,
-  });
-  const { createTestDatabase } = await import(pathToFileURL(fixture).href);
+  const { createTestDatabase } = createRequire(join(USAGE, 'package.json'))(
+    '@offscreen/db/test-database',
+  );
   const { createAdministrationServices } = await import(
     pathToFileURL(administration).href
   );

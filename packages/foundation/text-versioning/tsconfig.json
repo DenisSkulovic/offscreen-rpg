@@ -1,10 +1,11 @@
 {
   "extends": "@offscreen/config/typescript/node",
   "compilerOptions": {
+    "rootDir": ".",
     "outDir": "dist",
     "lib": ["ES2024"],
     "declaration": false
   },
-  "include": ["src/**/*.ts", "test/**/*.ts"],
+  "include": ["src/**/*.ts", "test/**/*.ts", "vitest.config.ts"],
   "exclude": ["build", "dist", "node_modules"]
 }

@@ -1,26 +1,21 @@
 // The rights of the read-only login on the real schema, in a disposable PostgreSQL (DB_TEST_ADMIN_URL).
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const USAGE = join(HERE, '../../packages/commerce/usage');
-const { Client } = createRequire(join(USAGE, 'package.json'))('pg');
+const fromUsage = createRequire(join(USAGE, 'package.json'));
+const { Client } = fromUsage('pg');
+const { createTestDatabase } = fromUsage('@offscreen/db/test-database');
 const CREDENTIAL_TABLES = ['account', 'session', 'verification'];
 
 test('DEV-23 the viewer reads every table but the credential ones and changes nothing', async () => {
   const rights = readFileSync(join(HERE, 'data-viewer.sql'), 'utf8');
-  execFileSync('pnpm', ['exec', 'tsc', '-p', 'tsconfig.test.json'], {
-    cwd: USAGE,
-  });
-  const { createTestDatabase } = await import(
-    pathToFileURL(join(USAGE, 'build/test/fixtures/database.js')).href
-  );
   const database = await createTestDatabase();
   const password = randomBytes(12).toString('hex');
   let viewer;

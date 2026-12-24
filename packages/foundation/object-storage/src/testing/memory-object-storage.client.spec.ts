@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'vitest';
 import { code } from '../../test/fixtures/code.js';
 import { maximumObjectBytes } from '../object-storage.types.js';
 import { MemoryObjectStorage } from './memory-object-storage.client.js';

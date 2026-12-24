@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { after, before, test } from 'node:test';
+import { afterAll, beforeAll, test } from 'vitest';
 import {
   createRedisClient,
   createSubscriber,
@@ -72,7 +72,7 @@ async function subscriber(): Promise<RedisSubscriber> {
   return created;
 }
 
-before(async () => {
+beforeAll(async () => {
   admin = createRedisClient(adminUrl, () => undefined);
   await admin.connect();
   const password = randomBytes(24).toString('hex');
@@ -106,7 +106,7 @@ before(async () => {
   ).url;
 });
 
-after(async () => {
+afterAll(async () => {
   for (const entry of opened) {
     (entry.close ?? entry.destroy)?.call(entry);
   }

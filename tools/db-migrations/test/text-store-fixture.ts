@@ -1,14 +1,11 @@
-// Fixture of the migration 0027 suites: provisioning, legacy seed and clones on a real PostgreSQL.
-// (Specification test of migration 0027 (the text store cutover) on a real PostgreSQL.
+// Fixture of the cutover suites: legacy databases, seeds and clones on a real PostgreSQL.
 //
-// DB_TEST_ADMIN_URL names a loopback superuser of a throwaway instance, never a real one. The suite
-// creates the `game_migrate` and `game_runtime` roles the history expects (refusing to adopt existing
-// ones), builds the schema of migration 0026 from a copy of the history without 0027, seeds old-format
-// data with real codec frames, and keeps that database as a template. Every case clones the template,
-// applies the real 0027 through the production migrator, and drops
-// what it created. Legacy data is written as a superuser with triggers and foreign keys off
-// (session_replication_role = replica), because legacy rows that violate the old keys are exactly what the
-// stop cases and assertion families have to meet. Serial use only. Not part of the provider-free default run.)
+// DB_TEST_ADMIN_URL names the disposable server of scripts/test-services.sh, never a real one. A suite takes
+// a test database at the migration before its cutover, seeds it with old-format data and real codec
+// frames, and keeps it as a template. Every case clones the template, applies the real migration through
+// the production migrator, and drops what it created. Legacy data is written as a superuser with triggers
+// and foreign keys off (session_replication_role = replica), because legacy rows that violate the old keys
+// are exactly what the stop cases and assertion families have to meet.
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
 import {
@@ -23,7 +20,12 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import pg from 'pg';
+import { must } from './fixtures/must';
 import { createMigrationService } from '@offscreen/db/migrate';
+import {
+  createTestDatabase,
+  type TestDatabase,
+} from '@offscreen/db/test-database';
 import {
   createTextEncoding,
   calculateDigest,
@@ -33,11 +35,8 @@ const textEncoding = createTextEncoding();
 
 export const HISTORY = path.resolve(
   __dirname,
-  '../../../../packages/foundation/db/migrations',
+  '../../../packages/foundation/db/migrations',
 );
-export const ROLES = ['game_migrate', 'game_runtime'];
-export const ORDINARY =
-  'LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS';
 export const MIGRATION = '0027_text_store_cutover.sql';
 export const NEW_ONLY = [
   'collection_document_version_collection_id_body_text_id_fkey',
@@ -50,19 +49,6 @@ export const NEW_ONLY = [
 // ---------------------------------------------------------------------------------------------
 // Database plumbing
 // ---------------------------------------------------------------------------------------------
-
-export function at(
-  base: URL,
-  user: string,
-  password: string,
-  database: string,
-) {
-  const url = new URL(base);
-  url.username = user;
-  url.password = password;
-  url.pathname = `/${database}`;
-  return url.toString();
-}
 
 export async function withClient<T>(
   url: string,
@@ -87,11 +73,6 @@ export async function run(url: string, statements: readonly string[]) {
 
 export type Row = Record<string, unknown>;
 
-export function must<T>(value: T | undefined): T {
-  assert.ok(value !== undefined);
-  return value;
-}
-
 export async function insert(client: pg.Client, table: string, row: Row) {
   const columns = Object.keys(row);
   const marks = columns.map((_, index) => `$${String(index + 1)}`);
@@ -108,14 +89,29 @@ export async function scalar(url: string, text: string): Promise<string> {
   });
 }
 
-export const admin = process.env.DB_TEST_ADMIN_URL;
-export const adminBase = new URL(admin ?? 'postgres://invalid');
-export const suffix = randomBytes(4).toString('hex');
-export const password = randomBytes(12).toString('hex');
-export const baseDatabase = `tpc_base_${suffix}`;
-export const createdDatabases: string[] = [];
-export const createdRoles: string[] = [];
-export const scratch = mkdtempSync(path.join(tmpdir(), 'tp-cutover-'));
+const suffix = randomBytes(4).toString('hex');
+const createdDatabases: string[] = [];
+const scratch = mkdtempSync(path.join(tmpdir(), 'tp-cutover-'));
+/** The seeded database before the cutover, which every case clones. */
+let base: TestDatabase | undefined;
+
+/** Runs statements on the server itself, outside every test database. */
+const onServer = (statements: readonly string[]) =>
+  run(must(process.env.DB_TEST_ADMIN_URL), statements);
+
+const nameOf = (url: string) => new URL(url).pathname.slice(1);
+
+/** Prepares the database that `clone` copies: the history through `upTo`, then what `seed` writes. */
+export async function createBase<T>(
+  upTo: string,
+  seed: (client: pg.Client) => Promise<T>,
+): Promise<T> {
+  base = await createTestDatabase({ upTo });
+  const seeded = await seed(base.admin);
+  // PostgreSQL does not copy a database that someone is connected to.
+  await base.admin.end();
+  return seeded;
+}
 
 export interface Clone {
   readonly database: string;
@@ -125,24 +121,24 @@ export interface Clone {
 }
 
 export async function clone(name: string): Promise<Clone> {
-  assert.ok(admin);
+  const { urls } = must(base);
   const database = `tpc_${name.replaceAll('-', '_')}_${suffix}`;
-  await run(admin, [
-    `CREATE DATABASE ${database} TEMPLATE ${baseDatabase}`,
+  await onServer([
+    `CREATE DATABASE ${database} TEMPLATE ${nameOf(urls.admin)}`,
     `GRANT CONNECT, CREATE ON DATABASE ${database} TO game_migrate`,
     `GRANT CONNECT ON DATABASE ${database} TO game_runtime`,
   ]);
   createdDatabases.push(database);
+  const urlOf = (login: keyof typeof urls) => {
+    const url = new URL(urls[login]);
+    url.pathname = `/${database}`;
+    return url.href;
+  };
   return {
     database,
-    migratorUrl: at(adminBase, 'game_migrate', password, database),
-    runtimeUrl: at(adminBase, 'game_runtime', password, database),
-    superUrl: at(
-      adminBase,
-      adminBase.username,
-      decodeURIComponent(adminBase.password),
-      database,
-    ),
+    migratorUrl: urlOf('owner'),
+    runtimeUrl: urlOf('runtime'),
+    superUrl: urlOf('admin'),
   };
 }
 
@@ -157,27 +153,14 @@ export async function legacy(
   });
 }
 
-/**
- * A copy of the history in a scratch folder, optionally without 0027. It stops at
- * `through` (default: the text-store cutover); later migrations are other cutovers with their own suites.
- */
-export function historyCopy(
-  name: string,
-  options: {
-    without0027?: boolean;
-    through?: string;
-  },
-): string {
+/** A copy of the history through the text-store cutover; later cutovers have their own suites. */
+export function historyCopy(name: string): string {
   const folder = path.join(scratch, name);
   mkdirSync(path.join(folder, 'meta'), { recursive: true });
-  const through = options.through ?? MIGRATION;
-  const upToCutover = (file: string) => file <= through;
+  const upToCutover = (file: string) => file <= MIGRATION;
   for (const file of readdirSync(HISTORY).filter(
     (f) => f.endsWith('.sql') && upToCutover(f),
   )) {
-    if (file === MIGRATION && options.without0027) {
-      continue;
-    }
     copyFileSync(path.join(HISTORY, file), path.join(folder, file));
   }
   const journal: unknown = JSON.parse(
@@ -196,8 +179,7 @@ export function historyCopy(
       entry !== null &&
       'tag' in entry &&
       typeof entry.tag === 'string' &&
-      upToCutover(`${entry.tag}.sql`) &&
-      !(options.without0027 && entry.tag === MIGRATION.slice(0, -4)),
+      upToCutover(`${entry.tag}.sql`),
   );
   writeFileSync(
     path.join(folder, 'meta', '_journal.json'),
@@ -659,60 +641,15 @@ export async function seedLegacy(client: pg.Client): Promise<Seed> {
 // Suite
 // ---------------------------------------------------------------------------------------------
 
-export async function provision(): Promise<Seed> {
-  assert.ok(admin, 'DB_TEST_ADMIN_URL is required (disposable instance only)');
-  assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(adminBase.hostname));
-  const taken = await withClient(admin, (client) =>
-    client.query('SELECT 1 FROM pg_roles WHERE rolname = ANY($1)', [ROLES]),
-  );
-  assert.equal(taken.rowCount, 0, `refusing preexisting ${ROLES.join(', ')}`);
-  for (const role of ROLES) {
-    await run(admin, [
-      `CREATE ROLE ${role} ${ORDINARY} PASSWORD '${password}'`,
-    ]);
-    createdRoles.push(role);
-  }
-  await run(admin, [`CREATE DATABASE ${baseDatabase}`]);
-  createdDatabases.push(baseDatabase);
-  await run(admin, [
-    `REVOKE CONNECT, TEMPORARY ON DATABASE ${baseDatabase} FROM PUBLIC`,
-    `GRANT CONNECT, CREATE ON DATABASE ${baseDatabase} TO game_migrate`,
-    `GRANT CONNECT ON DATABASE ${baseDatabase} TO game_runtime`,
-  ]);
-  const superUrl = at(
-    adminBase,
-    adminBase.username,
-    decodeURIComponent(adminBase.password),
-    baseDatabase,
-  );
-  await run(superUrl, [
-    'REVOKE CREATE ON SCHEMA public FROM PUBLIC',
-    'ALTER SCHEMA public OWNER TO game_migrate',
-    'GRANT USAGE ON SCHEMA public TO game_runtime',
-    'ALTER DEFAULT PRIVILEGES FOR ROLE game_migrate IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO game_runtime',
-    'ALTER DEFAULT PRIVILEGES FOR ROLE game_migrate IN SCHEMA public GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO game_runtime',
-  ]);
-  // The "before" state: the real history up to and including 0026.
-  await createMigrationService().applyMigrations(
-    {
-      connectionString: at(adminBase, 'game_migrate', password, baseDatabase),
-      expectedDatabase: baseDatabase,
-      expectedRole: 'game_migrate',
-    },
-    historyCopy('before', { without0027: true }),
-  );
-  return withClient(superUrl, seedLegacy);
-}
+export const provision = () => createBase('0026_text_store', seedLegacy);
 
 export async function teardown() {
-  if (admin) {
-    for (const database of createdDatabases) {
-      await run(admin, [`DROP DATABASE IF EXISTS ${database} WITH (FORCE)`]);
-    }
-    for (const role of createdRoles.reverse()) {
-      await run(admin, [`DROP ROLE IF EXISTS ${role}`]);
-    }
-  }
+  await onServer(
+    createdDatabases.map(
+      (database) => `DROP DATABASE IF EXISTS ${database} WITH (FORCE)`,
+    ),
+  );
+  await base?.close();
   rmSync(scratch, { recursive: true, force: true });
 }
 

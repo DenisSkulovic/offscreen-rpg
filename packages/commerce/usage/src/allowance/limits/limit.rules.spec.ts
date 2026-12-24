@@ -2,7 +2,7 @@
 // USG-61, USG-67) and whether allocations fit all of them (USG-8 to USG-10, USG-62), decided from
 // plain values.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import {
   LIMIT_ACCOUNT as ACCOUNT,
   limitRow,

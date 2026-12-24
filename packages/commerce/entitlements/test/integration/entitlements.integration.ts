@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { after, before, test } from 'node:test';
+import { afterAll, beforeAll, test } from 'vitest';
 import {
   createEntitlementServices,
   type SetFeatureInput,
@@ -14,10 +14,10 @@ import { must } from '../fixtures/must.js';
 const { features } = createEntitlementServices();
 
 let t: TestDatabase;
-before(async () => {
+beforeAll(async () => {
   t = await createTestDatabase();
 });
-after(async () => {
+afterAll(async () => {
   await t.close();
 });
 

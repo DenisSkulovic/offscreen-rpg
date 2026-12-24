@@ -1,7 +1,7 @@
 // The input bounds of an opening (USG-46, USG-67) and how its allocations are read (USG-11,
 // USG-66). Pure parsing: no database.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { headroomInput, openInput } from './operation.schema.js';
 
 const accountId = '00000000-0000-4000-8000-000000000001';

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { hasValidDuration } from './limit-input.rules.js';
 
 test('USG-67 an elapsed window of an account has 60 to 527,040 minutes, no other window any', () => {

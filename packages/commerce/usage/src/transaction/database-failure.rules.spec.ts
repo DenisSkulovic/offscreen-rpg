@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { decideFailure } from './database-failure.rules.js';
 
 const inBody = { locked: true, finished: false };

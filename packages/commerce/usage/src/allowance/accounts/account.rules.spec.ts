@@ -1,7 +1,7 @@
 // Specification: whether a payer may spend and whether a change of a freeze is recorded (USG-13,
 // USG-69, USG-70), decided from plain values.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import {
   freezeRefusal,
   payerRefusal,

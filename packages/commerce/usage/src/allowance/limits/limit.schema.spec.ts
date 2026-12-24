@@ -1,6 +1,6 @@
 // The input bounds of limits (USG-67). Pure parsing: no database.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { retireLimitInput, setLimitInput } from './limit.schema.js';
 
 const accountId = '00000000-0000-4000-8000-000000000001';

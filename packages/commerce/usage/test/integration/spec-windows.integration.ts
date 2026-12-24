@@ -1,13 +1,13 @@
-// Specification tests of the metering statements about windows and admission time, marked
-// `(not built)` in REQUIREMENTS.md (USG-D02): calendar and elapsed periods (USG-5), the
-// admission time (USG-63), elapsed windows (USG-64) and what a limit counts (USG-6). Each is a
-// node:test `todo` until the construction issues build it. The admission-time seam (an internal
-// admission step taking `at`, see fixtures/provisional.ts), the scoped limit shapes and the usage_limit_window and
-// usage_operation_window tables are PROVISIONAL; construction adjusts names and shapes and keeps
-// the asserted outcomes. Every case is written against the admission time, never the wall clock.
+// Specification tests of the metering statements about windows and admission time, marked `(not
+// built)` in REQUIREMENTS.md (USG-D02): calendar and elapsed periods (USG-5), the admission time
+// (USG-63), elapsed windows (USG-64) and what a limit counts (USG-6). The admission-time seam (an
+// internal admission step taking `at`, see fixtures/provisional.ts), the scoped limit shapes and
+// the usage_limit_window and usage_operation_window tables are PROVISIONAL; construction adjusts
+// names and shapes and keeps the asserted outcomes. Every case is written against the admission
+// time, never the wall clock.
 // Needs DB_TEST_ADMIN_URL (a disposable PostgreSQL only).
 import assert from 'node:assert/strict';
-import { after, afterEach, before, test } from 'node:test';
+import { afterAll, afterEach, beforeAll, test } from 'vitest';
 import {
   createTestDatabase,
   type TestDatabase,
@@ -35,10 +35,10 @@ import { assertReconciled } from '../fixtures/reconcile.js';
 import { fundedAccount, show } from '../fixtures/usage.js';
 
 let t: TestDatabase;
-before(async () => {
+beforeAll(async () => {
   t = await createTestDatabase();
 });
-after(async () => {
+afterAll(async () => {
   await t.close();
 });
 afterEach(() => assertReconciled(t.admin));

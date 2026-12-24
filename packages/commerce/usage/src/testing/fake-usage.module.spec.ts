@@ -2,12 +2,16 @@
 // one keeps, answers what a case tells it, and shows what it was asked.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { it } from 'node:test';
+import { atCaseEnd } from '@offscreen/config/case-end';
+import { it, vi } from 'vitest';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { createUsageServices } from '../public/composition.index.js';
 import { ToldAnswers } from './told-answers.state.js';
 import { fakeUsage } from './fake-usage.module.js';
 import { usageContract } from '../../test/fixtures/usage-contract.js';
+
+// Watched only: every other case registers its check as always.
+vi.mock('@offscreen/config/case-end', { spy: true });
 
 const { db } = scriptedDatabase();
 const ACCOUNT = randomUUID();
@@ -165,6 +169,21 @@ it('USG-72 an answer nobody asked for, or asked for too seldom, fails the case t
   assert.doesNotThrow(() => {
     answers.verify();
   });
+});
+
+it('USG-72 the fake itself registers that check for the end of the case', () => {
+  const checks: (() => void)[] = [];
+  vi.mocked(atCaseEnd).mockImplementationOnce((check) => {
+    checks.push(check);
+  });
+  fakeUsage().answer('lockPayer', {
+    status: 'denied',
+    reason: 'payer_missing',
+  });
+  assert.equal(checks.length, 1);
+  assert.throws(() => {
+    checks[0]?.();
+  }, /lockPayer: asked 0 of 1 times/);
 });
 
 it('USG-44 USG-72 a commit the case’s database loses is unknown and leaves nothing', async () => {

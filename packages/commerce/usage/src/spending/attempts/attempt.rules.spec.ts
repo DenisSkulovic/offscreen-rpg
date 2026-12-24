@@ -1,7 +1,7 @@
 // Specification: what may be done with one provider call (USG-16 to USG-21, USG-56, USG-57),
 // decided from plain values.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { ATTEMPT_STATES } from '../../db/tables/index.js';
 import type { DenyReason } from '../../transaction/refusal.rules.js';
 import {

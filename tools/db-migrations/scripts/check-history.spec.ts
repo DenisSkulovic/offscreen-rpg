@@ -2,25 +2,37 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import test from 'node:test';
+import { test } from 'vitest';
 import { editFiles } from '@offscreen/config/edited-files';
 import { migrationsDir, validateHistory } from './check-history.mjs';
 import { checkSchema } from './check-schema.mjs';
 
-const read = (name) =>
-  JSON.parse(readFileSync(path.join(migrationsDir, name), 'utf8'));
+/** The content of each file changed for a case; `null` is a file that is not there. */
+type Edits = Readonly<Record<string, string | null>>;
+
+function read(name: string): object {
+  const value: unknown = JSON.parse(
+    readFileSync(path.join(migrationsDir, name), 'utf8'),
+  );
+  assert.ok(typeof value === 'object' && value !== null);
+  return value;
+}
 const terminal = `meta/${validateHistory(migrationsDir).terminalName}`;
-const terminalWith = (change) => ({
+const terminalWith = (change: object): Edits => ({
   [terminal]: JSON.stringify({ ...read(terminal), ...change }),
 });
 
-function journalOutOfOrder() {
+function journalOutOfOrder(): Edits {
   const journal = read('meta/_journal.json');
-  journal.entries.at(-1).idx = 99;
+  const entries: unknown = Reflect.get(journal, 'entries');
+  assert.ok(Array.isArray(entries));
+  const last: unknown = entries.at(-1);
+  assert.ok(typeof last === 'object' && last !== null);
+  Reflect.set(last, 'idx', 99);
   return { 'meta/_journal.json': JSON.stringify(journal) };
 }
 
-for (const [label, edits, reason] of [
+const DAMAGED: readonly (readonly [string, Edits, RegExp])[] = [
   ['missing terminal', { [terminal]: null }, /terminal snapshot/],
   ['malformed terminal', { [terminal]: '{' }, /JSON/],
   [
@@ -44,12 +56,12 @@ for (const [label, edits, reason] of [
     /inventory mismatch/,
   ],
   ['invalid journal order', journalOutOfOrder(), /journal entry/],
-]) {
-  test(`history guard refuses ${label}`, () => {
-    editFiles(migrationsDir, edits);
-    assert.throws(() => validateHistory(migrationsDir), reason);
-  });
-}
+];
+
+test.each(DAMAGED)('history guard refuses %s', (_, edits, reason) => {
+  editFiles(migrationsDir, edits);
+  assert.throws(() => validateHistory(migrationsDir), reason);
+});
 
 test('missing terminal refuses before running Kit', async () => {
   editFiles(migrationsDir, { [terminal]: null });

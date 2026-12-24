@@ -1,7 +1,7 @@
 // Specification test of migration 0027 (the text store cutover) on a real PostgreSQL. The fixture module
-// provisions the throwaway roles and databases, the legacy seed and the per-case clones.
+// provides the test database, the legacy seed and the per-case clones.
 import assert from 'node:assert/strict';
-import { after, before, test } from 'node:test';
+import { afterAll, beforeAll, test } from 'vitest';
 import type pg from 'pg';
 import { createDatabase, readDatabaseConfig, type Db } from '@offscreen/db';
 import { calculateDigest } from '@offscreen/text-versioning';
@@ -13,7 +13,6 @@ import {
   dataCases,
   legacy,
   messages,
-  must,
   migrate,
   provision,
   scalar,
@@ -24,16 +23,17 @@ import {
   type Row,
   type Seed,
 } from './text-store-fixture';
+import { must } from './fixtures/must';
 
 const textStore = createTextStore();
 
 let seed: Seed;
 let migrated: Migrated;
-before(async () => {
+beforeAll(async () => {
   seed = await provision();
   migrated = await migratedClone('main');
 });
-after(async () => {
+afterAll(async () => {
   await Promise.all(openedStores.map((store) => store.close()));
   await teardown();
 });
@@ -59,7 +59,7 @@ async function migratedClone(name: string): Promise<Migrated> {
       createdAt.set(row.id, row.created_at);
     }
   });
-  await migrate(target, historyCopy('cutover-0026', {}));
+  await migrate(target, historyCopy('cutover-0026'));
   const opened = createDatabase(
     readDatabaseConfig({ DATABASE_URL: target.runtimeUrl, DB_POOL_MAX: '4' }),
     () => undefined,
@@ -402,7 +402,7 @@ async function aborts(
   const before = await snapshot(target);
   assert.equal(before.counts.stored_text, 0);
   assert.equal(before.counts.ledger, 27, 'history up to 0026 is recorded');
-  const folder = historyCopy('cutover-0026', {});
+  const folder = historyCopy('cutover-0026');
   await assert.rejects(migrate(target, folder), (error: unknown) => {
     assert.match(messages(error), expected);
     return true;

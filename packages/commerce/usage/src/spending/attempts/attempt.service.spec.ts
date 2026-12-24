@@ -2,7 +2,7 @@
 // and refuse (USG-16 to USG-21, USG-56, USG-57), over a scripted driver; `attempt.rules.spec`
 // proves the decisions.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { AccountRepository } from '../../allowance/accounts/account.repository.js';
 import { AccountService } from '../../allowance/accounts/account.service.js';
 import { MeterRepository } from '../../allowance/meters/meter.repository.js';

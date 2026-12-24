@@ -1,7 +1,7 @@
 // Specification: what the reads for people and consumers answer (USG-35, USG-36, USG-65, USG-69,
 // USG-71), over a scripted driver.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import {
   scriptedDatabase,
   storedRow,

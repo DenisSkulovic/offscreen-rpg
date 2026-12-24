@@ -1,7 +1,7 @@
 // The input bounds of one page of an account's scopes (USG-46, USG-62, USG-65). Pure parsing: no
 // database.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { spendingInput } from './usage-report.schema.js';
 
 const page = (over: Record<string, unknown> = {}) =>

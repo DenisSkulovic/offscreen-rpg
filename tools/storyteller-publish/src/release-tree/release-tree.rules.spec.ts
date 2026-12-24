@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { decodeUtf8Fatal } from './release-tree.rules.js';
 
 test('PUB-4 a body keeps a leading byte order mark and a manifest drops it', () => {
