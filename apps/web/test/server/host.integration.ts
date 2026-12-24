@@ -40,9 +40,6 @@ test.describe('a running server', () => {
   test.afterAll(async () => {
     await web.stop();
   });
-  test.beforeEach(() => {
-    api.meDelayMs = 0;
-  });
 
   test('WEB-3 an unknown path answers 404 with the not-found page', async ({
     request,
@@ -218,24 +215,27 @@ test.describe('the process lifecycle', () => {
     }
   });
 
-  test('WEB-37 on SIGTERM an admitted request completes, then the server exits and accepts nothing', async ({
-    request,
-  }) => {
+  test('WEB-37 on SIGTERM an admitted request completes, then the server exits and accepts nothing', async () => {
     const web = await startWebServer(api.port);
+    const release = api.holdMe();
     try {
-      api.meDelayMs = 2000;
       const earlier = api.traceparents.length;
-      const admitted = request.get(`${web.origin}/account`);
+      const admitted = fetch(`${web.origin}/account`, {
+        headers: { connection: 'close' },
+      });
       await expect.poll(() => api.traceparents.length).toBeGreaterThan(earlier);
       web.process.kill('SIGTERM');
-      await expect(async () => {
-        await expect(fetch(`${web.origin}/healthz/live`)).rejects.toThrow();
-      }).toPass({ timeout: 1500 });
-      expect((await admitted).status()).toBe(200);
+      const refused = () =>
+        fetch(`${web.origin}/healthz/live`).then(
+          () => false,
+          () => true,
+        );
+      await expect.poll(refused).toBe(true);
+      release();
+      expect((await admitted).status).toBe(200);
       await web.exited;
-      await expect(fetch(`${web.origin}/healthz/live`)).rejects.toThrow();
     } finally {
-      api.meDelayMs = 0;
+      release();
       await web.stop();
     }
   });
