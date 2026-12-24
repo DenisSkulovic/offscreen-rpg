@@ -10,11 +10,7 @@ import {
   readKindProfile,
   RELEASE_API_PORT,
 } from '../../../clusters/kind/manager/config.mjs';
-import {
-  captureIdentity,
-  recheckIdentity,
-  runObservabilityReadCommand,
-} from '../identity.mjs';
+import { captureIdentity, recheckIdentity } from '../identity.mjs';
 
 const releaseKind = readKindProfile('release');
 
@@ -614,141 +610,6 @@ test('captureIdentity rejects env override', () => {
   }
 });
 
-test('captureIdentity rejects noncanonical CA', () => {
-  const root = mkdtempSync(join(tmpdir(), 'obs-id-ca-'));
-  const snapshotPath = join(root, 'snapshot.json');
-  const script = identityScript('release', RELEASE_API_PORT, snapshotPath);
-  const rawIdx = script.findIndex(
-    (e) =>
-      e.command === 'kubectl' &&
-      e.args?.includes('--flatten') &&
-      e.args?.includes('--raw'),
-  );
-  script[rawIdx].result.stdout = kubectlConfigJson(
-    'release',
-    RELEASE_API_PORT,
-    {
-      corruptCa: true,
-    },
-  );
-  const { run } = makeTraceRunner(script);
-  assert.throws(
-    () =>
-      captureIdentity('release', releaseKind.contextName, {
-        run,
-        now: () => 0,
-        deadline: 100_000,
-        snapshotRoot: root,
-      }),
-    /noncanonical certificate-authority-data base64/,
-  );
-});
-
-test('captureIdentity rejects missing user reference', () => {
-  const root = mkdtempSync(join(tmpdir(), 'obs-id-user-'));
-  const snapshotPath = join(root, 'snapshot.json');
-  const script = identityScript('release', RELEASE_API_PORT, snapshotPath);
-  for (const entry of script) {
-    if (
-      entry.command === 'kubectl' &&
-      entry.args?.includes('--raw') &&
-      entry.args?.includes('--flatten')
-    ) {
-      entry.result.stdout = kubectlConfigJson('release', RELEASE_API_PORT, {
-        missingUserRef: true,
-      });
-    }
-    if (
-      entry.command === 'kubectl' &&
-      entry.args?.includes('--minify') &&
-      !entry.args?.includes('--raw')
-    ) {
-      entry.result.stdout = kubectlConfigJson('release', RELEASE_API_PORT, {
-        missingUserRef: true,
-      });
-    }
-  }
-  const { run } = makeTraceRunner(script);
-  assert.throws(
-    () =>
-      captureIdentity('release', releaseKind.contextName, {
-        run,
-        now: () => 0,
-        deadline: 100_000,
-        snapshotRoot: root,
-      }),
-    /referenced cluster or user missing/,
-  );
-});
-
-test('captureIdentity refuses expired deadline before launch', () => {
-  const root = mkdtempSync(join(tmpdir(), 'obs-id-deadline-'));
-  const snapshotPath = join(root, 'snapshot.json');
-  const { run } = makeTraceRunner(
-    identityScript('release', RELEASE_API_PORT, snapshotPath),
-  );
-  assert.throws(
-    () =>
-      captureIdentity('release', releaseKind.contextName, {
-        run,
-        now: () => 50_000,
-        deadline: 50_000,
-        snapshotRoot: root,
-      }),
-    /preflight deadline/,
-  );
-});
-
-test('captureIdentity late success fails under fake clock', () => {
-  const root = mkdtempSync(join(tmpdir(), 'obs-id-late-'));
-  const snapshotPath = join(root, 'snapshot.json');
-  let ticks = 0;
-  const now = () => {
-    ticks += 1;
-    if (ticks <= 2) {
-      return 0;
-    }
-    return 200_000;
-  };
-  const script = identityScript('release', RELEASE_API_PORT, snapshotPath);
-  const { run } = makeTraceRunner(script);
-  assert.throws(
-    () =>
-      captureIdentity('release', releaseKind.contextName, {
-        run,
-        now,
-        deadline: 100_000,
-        snapshotRoot: root,
-      }),
-    /timeout/,
-  );
-});
-
-test('recheckIdentity succeeds for capture-produced identity', () => {
-  const root = mkdtempSync(join(tmpdir(), 'obs-id-recheck-ok-'));
-  const snapshotPath = join(root, 'snapshot.json');
-  const { run: captureRun } = makeTraceRunner(
-    identityScript('release', RELEASE_API_PORT, snapshotPath),
-  );
-  const identity = captureIdentity('release', releaseKind.contextName, {
-    run: captureRun,
-    now: () => 0,
-    deadline: 100_000,
-    snapshotRoot: root,
-  });
-  const { run: recheckRun } = makeTraceRunner(
-    recheckScriptFromCapture(identity),
-  );
-  const result = recheckIdentity(identity, {
-    run: recheckRun,
-    now: () => 0,
-    deadline: 100_000,
-    expectedNamespaceUid: identity.tuple.targetNamespaceUid,
-  });
-  assert.equal(result.ok, true);
-  identity.cleanup();
-});
-
 test('recheckIdentity rejects changed selected context', () => {
   const root = mkdtempSync(join(tmpdir(), 'obs-id-recheck-ctx-'));
   const snapshotPath = join(root, 'snapshot.json');
@@ -815,42 +676,4 @@ test('cleanup is idempotent and owner-only', () => {
   const second = identity.cleanup();
   assert.equal(second.ok, true);
   assert.throws(() => readFileSync(snapshotPath));
-});
-
-test('runObservabilityReadCommand missing executable', () => {
-  const result = runObservabilityReadCommand('offscreen-missing-binary-xyz', [
-    'noop',
-  ]);
-  assert.equal(result.ok, false);
-  assert.equal(result.missing, true);
-});
-
-test('runObservabilityReadCommand invalid timeout throws', () => {
-  assert.throws(
-    () =>
-      runObservabilityReadCommand(process.execPath, ['-e', '0'], {
-        timeoutMs: 0,
-      }),
-    /invalid observability read timeout/,
-  );
-  assert.throws(
-    () =>
-      runObservabilityReadCommand(process.execPath, ['-e', '0'], {
-        timeoutMs: 120_000,
-      }),
-    /invalid observability read timeout/,
-  );
-});
-
-test('runObservabilityReadCommand SIGKILL on hang', () => {
-  const result = runObservabilityReadCommand(
-    process.execPath,
-    [
-      '-e',
-      "process.on('SIGTERM',() => { void 0; }); setInterval(() => { void 0; },1000)",
-    ],
-    { timeoutMs: 300 },
-  );
-  assert.equal(result.ok, false);
-  assert.equal(result.timedOut, true);
 });

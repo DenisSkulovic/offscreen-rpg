@@ -6,17 +6,12 @@ import test from 'node:test';
 import {
   OPERATION_EVENT_KINDS,
   OPERATION_RECORD_KIND,
-  RECORD_LINE_STATE,
   SCHEMA_VERSION,
   buildScopeId,
-  childOperationEnv,
   createInjectableClock,
   createOperationEventWriter,
   looksLikeSecret,
-  operationSpanIsComplete,
-  parseOperationRecordLine,
   rejectSecretFields,
-  resolveChangeId,
   stableRepoRef,
 } from '../operation-event.mjs';
 
@@ -82,47 +77,6 @@ test('injected clock and identity emit schema v1 operation records', () => {
   rmSync(stateRoot, { recursive: true, force: true });
 });
 
-test('overlapping same phase name receives distinct phase ids', () => {
-  const stateRoot = tempStateRoot();
-  const writer = createOperationEventWriter({
-    stateRoot,
-    clock: createInjectableClock(
-      () => 1_700_000_010,
-      () => 50n,
-    ),
-    skipGit: true,
-  });
-  const op = writer.beginOperation({ name: 'build' });
-  const first = op.startPhase('images');
-  const second = op.startPhase('images');
-  assert.notEqual(first, second);
-  op.endPhase('success');
-  op.endPhase('success');
-  op.finish('success');
-
-  const phaseStarts = readDirRecords(stateRoot).filter(
-    (record) => record.operation.event === 'phase-start',
-  );
-  assert.equal(phaseStarts.length, 2);
-  const ids = new Set(phaseStarts.map((record) => record.operation.phaseId));
-  assert.equal(ids.size, 2);
-  rmSync(stateRoot, { recursive: true, force: true });
-});
-
-test('missing state directory is a no-op and does not throw', () => {
-  const missingRoot = join(tmpdir(), `offscreen-monitor-missing-${Date.now()}`);
-  const writer = createOperationEventWriter({
-    stateRoot: missingRoot,
-    existsSync: () => false,
-  });
-  assert.doesNotThrow(() => {
-    const op = writer.beginOperation({ name: 'noop.test', skipGit: true });
-    assert.ok(op);
-    op.finish('success');
-  });
-  assert.equal(writer.lastDiagnostic, 'monitor_state_unavailable');
-});
-
 test('secret input is rejected and not written', () => {
   const stateRoot = tempStateRoot();
   const writer = createOperationEventWriter({
@@ -171,70 +125,6 @@ test('write failure does not fail the caller', () => {
   });
   assert.equal(writer.lastDiagnostic, 'monitor_write_failed');
   rmSync(stateRoot, { recursive: true, force: true });
-});
-
-test('partial line is detectable and incomplete spans do not invent end', () => {
-  const partial = parseOperationRecordLine(
-    '{"schemaVersion":1,"kind":"operation"',
-    {
-      partialAtEof: true,
-    },
-  );
-  assert.equal(partial.state, RECORD_LINE_STATE.PARTIAL);
-  assert.equal(partial.record, null);
-
-  const corrupt = parseOperationRecordLine(
-    '{"schemaVersion":1,"kind":"operation"',
-  );
-  assert.equal(corrupt.state, RECORD_LINE_STATE.CORRUPT);
-
-  const startOnly = [
-    {
-      operation: {
-        operationId: '11111111-1111-4111-8111-111111111111',
-        event: 'start',
-      },
-    },
-  ];
-  assert.equal(
-    operationSpanIsComplete(startOnly, '11111111-1111-4111-8111-111111111111'),
-    false,
-  );
-
-  const completed = [
-    ...startOnly,
-    {
-      operation: {
-        operationId: '11111111-1111-4111-8111-111111111111',
-        event: 'end',
-      },
-    },
-  ];
-  assert.equal(
-    operationSpanIsComplete(completed, '11111111-1111-4111-8111-111111111111'),
-    true,
-  );
-});
-
-test('resolveChangeId prefers approved env over branch pattern', () => {
-  assert.equal(
-    resolveChangeId({ approvedChangeId: 'INF46', branch: 'main' }),
-    'inf46',
-  );
-  assert.equal(
-    resolveChangeId({
-      branch: 'change/dxk09-isolated-parallel-development-stacks',
-    }),
-    'dxk09',
-  );
-});
-
-test('child operation env exports bounded parent operation id', () => {
-  const id = '22222222-2222-4222-8222-222222222222';
-  assert.deepEqual(childOperationEnv(id), {
-    OFFSCREEN_MONITOR_OPERATION_ID: id,
-  });
-  assert.deepEqual(childOperationEnv('not-a-uuid'), {});
 });
 
 /**

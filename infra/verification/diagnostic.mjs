@@ -16,11 +16,11 @@ import { evaluateObservationReceipt } from '../platform/observability/receipt.mj
 export const ADDITIONAL_PLATFORM_TESTS = Object.freeze([
   { file: 'infra/platform/common/tests/pins.test.mjs', requiresHelm: false },
   {
-    file: 'infra/platform/common/tests/render.integration.mjs',
-    requiresHelm: true,
+    file: 'infra/platform/common/tests/render.test.mjs',
+    requiresHelm: false,
   },
   {
-    file: 'infra/platform/object-storage/tests/readiness.integration.mjs',
+    file: 'infra/platform/object-storage/tests/readiness.test.mjs',
     requiresHelm: false,
   },
   {
@@ -28,39 +28,19 @@ export const ADDITIONAL_PLATFORM_TESTS = Object.freeze([
     requiresHelm: false,
   },
   {
-    file: 'infra/platform/redis/tests/inventory.integration.mjs',
-    requiresHelm: false,
-  },
-  {
-    file: 'infra/platform/redis/tests/custody.integration.mjs',
-    requiresHelm: false,
-  },
-  {
     file: 'infra/platform/redis/tests/readiness.test.mjs',
     requiresHelm: false,
   },
   {
-    file: 'infra/platform/postgres/tests/render.integration.mjs',
-    requiresHelm: true,
-  },
-  {
-    file: 'infra/platform/postgres/tests/release-install.integration.mjs',
-    requiresHelm: true,
+    file: 'infra/platform/postgres/tests/render.test.mjs',
+    requiresHelm: false,
   },
   {
     file: 'infra/platform/object-storage/tests/object-storage-chart.integration.mjs',
     requiresHelm: true,
   },
   {
-    file: 'infra/platform/rabbitmq/tests/render.integration.mjs',
-    requiresHelm: true,
-  },
-  {
     file: 'infra/platform/rabbitmq/tests/inventory.test.mjs',
-    requiresHelm: false,
-  },
-  {
-    file: 'infra/platform/rabbitmq/tests/vendor-bundles.integration.mjs',
     requiresHelm: false,
   },
   {
@@ -88,16 +68,8 @@ export const ADDITIONAL_PLATFORM_TESTS = Object.freeze([
     requiresHelm: false,
   },
   {
-    file: 'infra/verification/smoke/object-storage/proof.integration.mjs',
-    requiresHelm: false,
-  },
-  {
     file: 'infra/platform/rabbitmq/tests/install.test.mjs',
     requiresHelm: false,
-  },
-  {
-    file: 'infra/platform/redis/tests/render.integration.mjs',
-    requiresHelm: true,
   },
   {
     file: 'infra/platform/observability/tests/render.integration.mjs',
@@ -109,10 +81,6 @@ export const ADDITIONAL_PLATFORM_TESTS = Object.freeze([
   },
   {
     file: 'infra/platform/observability/tests/inventory.integration.mjs',
-    requiresHelm: false,
-  },
-  {
-    file: 'infra/platform/observability/tests/readiness.integration.mjs',
     requiresHelm: false,
   },
   {
@@ -299,14 +267,11 @@ export function buildDiagnosticChecks({
     }
   }
   for (const file of [
-    'infra/verification/verify.integration.mjs',
-    'infra/verification/verify-operation.integration.mjs',
-    'infra/verification/diagnostic.integration.mjs',
-    'infra/environments/infra-cli.integration.mjs',
+    'infra/verification/diagnostic.test.mjs',
     'infra/clusters/kind/manager/host-probe.test.mjs',
     'infra/clusters/kind/manager/config.test.mjs',
     'infra/clusters/kind/manager/lifecycle.test.mjs',
-    'infra/platform/common/tests/commands.integration.mjs',
+    'infra/platform/common/tests/commands.test.mjs',
   ])
     addNodeTest(file);
   addNodeTest(

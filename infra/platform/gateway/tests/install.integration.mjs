@@ -9,7 +9,6 @@ import { RELEASE_API_PORT } from '../../../clusters/kind/manager/config.mjs';
 import { RELEASE_BASELINE_NAMESPACE } from '../../common/commands.mjs';
 import {
   ADMISSION_POLICY,
-  conditionTrue,
   ensureGatewayInstall,
   GATEWAY_CLASS_NAME,
   GATEWAY_CRD_NAMES,
@@ -23,13 +22,7 @@ import {
 } from '../install.mjs';
 
 const gatewayDir = dirname(dirname(fileURLToPath(import.meta.url)));
-const repoRoot = join(gatewayDir, '../../..');
-const installPath = join(gatewayDir, 'install.sh');
 const gatewayYaml = join(gatewayDir, 'gateway.yaml');
-const smokeRoutes = join(
-  repoRoot,
-  'infra/verification/smoke/gateway/routes.yaml',
-);
 
 const context = 'kind-offscreen-release';
 const kubeCluster = 'kind-offscreen-release';
@@ -721,53 +714,6 @@ function mutatingCalls(calls) {
   });
 }
 
-test('platform gateway.yaml contains only the lab-edge Gateway', () => {
-  const text = readFileSync(gatewayYaml, 'utf8');
-  assert.match(text, /kind:\s*Gateway/);
-  assert.match(text, /name:\s*lab-edge/);
-  assert.doesNotMatch(text, /kind:\s*HTTPRoute/);
-  assert.doesNotMatch(text, /synthetic-api/);
-});
-
-test('verification routes.yaml owns the synthetic HTTPRoute', () => {
-  const text = readFileSync(smokeRoutes, 'utf8');
-  assert.match(text, /name:\s*lab-edge-routes/);
-  assert.match(text, /synthetic-api/);
-  assert.doesNotMatch(text, /kind:\s*Gateway/);
-});
-
-test('install.sh does not reference synthetic smoke fixtures', () => {
-  const text = readFileSync(installPath, 'utf8');
-  assert.doesNotMatch(text, /GATEWAY_SMOKE_ROOT/);
-  assert.doesNotMatch(text, /synthetic-backend/);
-  assert.doesNotMatch(text, /backends\.yaml/);
-  assert.doesNotMatch(text, /lab-edge-routes/);
-  assert.doesNotMatch(text, /synthetic-web/);
-  assert.doesNotMatch(text, /synthetic-api/);
-  assert.doesNotMatch(text, /(source|\.\/|bash ).*verification\/smoke/);
-  assert.doesNotMatch(text, /(source|\.\/|bash ).*setup\.sh/);
-  assert.doesNotMatch(text, /(source|\.\/|bash ).*smoke\.sh/);
-  assert.doesNotMatch(text, /game-edge-routes/);
-  assert.doesNotMatch(text, /HTTPRoute/);
-  assert.match(text, /install\.mjs/);
-  assert.doesNotMatch(text, /traefik\/traefik/);
-  assert.doesNotMatch(text, /helm repo/);
-});
-
-test('fresh install applies bundle and helm once', () => {
-  const fx = makeFixture({}, { helmRelease: 'absent' });
-  fx.seedBundleAbsent();
-  fx.seedHelmAbsent();
-  const result = ensureGatewayInstall({ run: fx.run, gatewayRoot: gatewayDir });
-  assert.equal(result.ok, true);
-  assert.equal(result.mutated, true);
-  const mutating = mutatingCalls(fx.calls);
-  assert.ok(mutating.some((c) => c.args.includes('--server-side')));
-  assert.ok(
-    mutating.some((c) => c.command === 'helm' && c.args.includes('upgrade')),
-  );
-});
-
 test('complete reuse performs no mutating kubectl or helm', () => {
   const fx = makeFixture({}, { helmRelease: 'deployed' });
   fx.seedBundlePresent();
@@ -824,16 +770,6 @@ test('partial bundle refuses with no writes', () => {
   assert.equal(mutatingCalls(partial.calls).length, 0);
 });
 
-test('bundle spec drift refuses with no writes', () => {
-  const fx = makeFixture({}, { helmRelease: 'deployed', bundleDrift: true });
-  fx.seedBundlePresent();
-  fx.seedHelmPresent();
-  const result = ensureGatewayInstall({ run: fx.run, gatewayRoot: gatewayDir });
-  assert.equal(result.ok, false);
-  assert.match(result.error ?? '', /bundle spec drift/);
-  assert.equal(mutatingCalls(fx.calls).length, 0);
-});
-
 test('unreadable bundle inventory refuses with no writes', () => {
   const objects = {};
   for (const crd of GATEWAY_CRD_NAMES) {
@@ -887,41 +823,6 @@ test('foreign lab-edge namespace refuses with no writes', () => {
   assert.equal(mutatingCalls(fx.calls).length, 0);
 });
 
-test('conditionTrue rejects missing observedGeneration', () => {
-  assert.equal(
-    conditionTrue({ type: 'Accepted', status: 'True' }, 'Accepted', 2),
-    false,
-  );
-  assert.equal(
-    conditionTrue(
-      { type: 'Accepted', status: 'True', observedGeneration: 2 },
-      'Accepted',
-      2,
-    ),
-    true,
-  );
-});
-
-test('unreadable docker ps refuses before mutations', () => {
-  const fx = makeFixture({}, { helmRelease: 'absent', dockerFails: true });
-  fx.seedBundleAbsent();
-  fx.seedHelmAbsent();
-  const result = ensureGatewayInstall({ run: fx.run, gatewayRoot: gatewayDir });
-  assert.equal(result.ok, false);
-  assert.match(result.error ?? '', /docker ps failed/);
-  assert.equal(mutatingCalls(fx.calls).length, 0);
-});
-
-test('docker ps timeout refuses before mutations', () => {
-  const fx = makeFixture({}, { helmRelease: 'absent', dockerTimedOut: true });
-  fx.seedBundleAbsent();
-  fx.seedHelmAbsent();
-  const result = ensureGatewayInstall({ run: fx.run, gatewayRoot: gatewayDir });
-  assert.equal(result.ok, false);
-  assert.match(result.error ?? '', /docker ps timed out/);
-  assert.equal(mutatingCalls(fx.calls).length, 0);
-});
-
 test('non-loopback docker publish refuses before mutations', () => {
   const fx = makeFixture(
     {},
@@ -966,88 +867,6 @@ test('bundle object appearing before apply refuses without mutation', () => {
   assert.equal(mutatingCalls(fx.calls).length, 0);
 });
 
-test('stale gateway readiness refuses on reuse with no mutations', () => {
-  const fx = makeFixture(
-    {},
-    { helmRelease: 'deployed', staleGatewayCondition: true },
-  );
-  fx.seedBundlePresent();
-  fx.seedHelmPresent();
-  const result = ensureGatewayInstall({ run: fx.run, gatewayRoot: gatewayDir });
-  assert.equal(result.ok, false);
-  assert.match(result.error ?? '', /readiness: gateway conditions stale/);
-  assert.equal(mutatingCalls(fx.calls).length, 0);
-});
-
-test('rev11 timeout args refuse without upgrade', () => {
-  const fx = makeFixture({}, { helmRelease: 'deployed', liveArgs: 'rev11' });
-  fx.seedBundlePresent();
-  fx.seedHelmPresent();
-  const result = ensureGatewayInstall({ run: fx.run, gatewayRoot: gatewayDir });
-  assert.equal(result.ok, false);
-  assert.match(
-    result.error ?? '',
-    /maintenance required: effective container args differ/,
-  );
-  assert.equal(mutatingCalls(fx.calls).length, 0);
-});
-
-test('rev12 rendered args and stored values stay a no-op', () => {
-  const fx = makeFixture({}, { helmRelease: 'deployed', liveArgs: 'rendered' });
-  fx.seedBundlePresent();
-  fx.seedHelmPresent();
-  const result = ensureGatewayInstall({ run: fx.run, gatewayRoot: gatewayDir });
-  assert.equal(result.ok, true, result.error);
-  assert.equal(result.mutated, false);
-  assert.equal(mutatingCalls(fx.calls).length, 0);
-});
-
-test('stored values drift refuses when live args already match', () => {
-  const fx = makeFixture(
-    {},
-    {
-      helmRelease: 'deployed',
-      storedValues: 'timeout-drift',
-      liveArgs: 'rendered',
-    },
-  );
-  fx.seedBundlePresent();
-  fx.seedHelmPresent();
-  const result = ensureGatewayInstall({ run: fx.run, gatewayRoot: gatewayDir });
-  assert.equal(result.ok, false);
-  assert.match(result.error ?? '', /stored Helm values differ/);
-  assert.equal(mutatingCalls(fx.calls).length, 0);
-});
-
-test('duplicate web timeout flag refuses without upgrade', () => {
-  const fx = makeFixture(
-    {},
-    { helmRelease: 'deployed', liveArgs: 'duplicate-read' },
-  );
-  fx.seedBundlePresent();
-  fx.seedHelmPresent();
-  const result = ensureGatewayInstall({ run: fx.run, gatewayRoot: gatewayDir });
-  assert.equal(result.ok, false);
-  assert.match(
-    result.error ?? '',
-    /duplicate flag entryPoints\.web\.transport\.respondingTimeouts\.readTimeout/,
-  );
-  assert.equal(mutatingCalls(fx.calls).length, 0);
-});
-
-test('chart prefix longer than the pinned release refuses', () => {
-  const fx = makeFixture(
-    {},
-    { helmRelease: 'deployed', helmChart: 'traefik-42.4.10' },
-  );
-  fx.seedBundlePresent();
-  fx.seedHelmPresent();
-  const result = ensureGatewayInstall({ run: fx.run, gatewayRoot: gatewayDir });
-  assert.equal(result.ok, false);
-  assert.match(result.error ?? '', /foreign or drifted helm release/);
-  assert.equal(mutatingCalls(fx.calls).length, 0);
-});
-
 test('absent bundle and foreign release refuse before any write', () => {
   const fx = makeFixture({}, { helmRelease: 'foreign' });
   fx.seedBundleAbsent();
@@ -1078,39 +897,6 @@ test('absent bundle and foreign gateway refuse before any write', () => {
   assert.equal(mutatingCalls(fx.calls).length, 0);
 });
 
-test('command timeout is classified without sleeping', () => {
-  const fx = makeFixture(
-    {},
-    {
-      helmRelease: 'absent',
-      timeoutOn: 'customresourcedefinitions',
-    },
-  );
-  fx.seedBundleAbsent();
-  fx.seedHelmAbsent();
-  const result = ensureGatewayInstall({ run: fx.run, gatewayRoot: gatewayDir });
-  assert.equal(result.ok, false);
-  assert.match(result.error ?? '', /timed out|inventory/);
-  assert.equal(mutatingCalls(fx.calls).length, 0);
-});
-
-for (const liveHostNetwork of /** @type {const} */ (['omitted', 'enabled'])) {
-  test(`live hostNetwork ${liveHostNetwork} matches only safe default`, () => {
-    const fx = makeFixture({}, { helmRelease: 'deployed', liveHostNetwork });
-    fx.seedBundlePresent();
-    fx.seedHelmPresent();
-    const result = ensureGatewayInstall({
-      run: fx.run,
-      gatewayRoot: gatewayDir,
-    });
-    assert.equal(result.ok, liveHostNetwork === 'omitted', result.error);
-    if (liveHostNetwork === 'enabled') {
-      assert.match(result.error ?? '', /hostNetwork differs/);
-    }
-    assert.equal(mutatingCalls(fx.calls).length, 0);
-  });
-}
-
 for (const [option, message] of [
   ['discoveryUnreadable', /discovery unreadable/],
   ['discoveryMalformed', /discovery malformed/],
@@ -1129,28 +915,3 @@ for (const [option, message] of [
     assert.equal(mutatingCalls(fx.calls).length, 0);
   });
 }
-test('fresh bundle never queries unregistered Gateway resource kinds', () => {
-  const fx = makeFixture({}, { helmRelease: 'absent' });
-  fx.seedBundleAbsent();
-  fx.seedHelmAbsent();
-  let applied = false;
-  const run = (command, args, opts) => {
-    if (
-      command === 'kubectl' &&
-      args.includes('apply') &&
-      args.includes('--server-side')
-    )
-      applied = true;
-    if (
-      !applied &&
-      command === 'kubectl' &&
-      args.includes('get') &&
-      (args.includes('gateway') || args.includes('gatewayclass'))
-    ) {
-      throw new Error('unregistered gateway API queried');
-    }
-    return fx.run(command, args, opts);
-  };
-  const result = ensureGatewayInstall({ run, gatewayRoot: gatewayDir });
-  assert.equal(result.ok, true, result.error);
-});

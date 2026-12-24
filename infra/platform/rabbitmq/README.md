@@ -10,7 +10,7 @@ Optional single-instance broker on `offscreen-release`, installed only when expl
 - `install.mjs` — `plan|ensure|status` for release with explicit context and authorization (`OFFSCREEN_RABBITMQ_ENSURE=authorized` on ensure).
 - `install.sh` — no-arg release wrapper: `node install.mjs ensure release kind-offscreen-release` (does not set authorization itself).
 - `vendor/` — pinned cert-manager and cluster-operator manifests (transformed at apply time).
-- `tests/` — chart render, inventory, readiness, lifecycle, and install source tests (see `pnpm infra:verify --suite source`).
+- `tests/` — inventory, readiness, lifecycle and install source tests (see `pnpm infra:verify --suite source`).
 
 Namespace `offscreen-rabbitmq`. Broker name `rabbitmq`. The older identities, namespace `messaging` and broker `lab-broker`, are reported as `legacy_occupied` and refused; nothing repairs them.
 

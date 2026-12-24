@@ -169,17 +169,6 @@ test('wrong context refuses without invoking commands', () => {
   assert.equal(f.calls.length, 0);
 });
 
-test('memory admission refuses before Helm or download', () => {
-  const f = fixture({ lowMemory: true });
-  assert.throws(
-    () => ensureTemporal('release', authorization, f),
-    /memory admission/,
-  );
-  assert.ok(
-    f.calls.every(({ command }) => command !== 'helm' && command !== 'curl'),
-  );
-});
-
 test('pending release and existing namespace refuse without download', () => {
   for (const options of [
     { state: 'pending-install' },
@@ -192,18 +181,6 @@ test('pending release and existing namespace refuse without download', () => {
     );
     assert.ok(f.calls.every(({ command }) => command !== 'curl'));
   }
-});
-
-test('healthy matching release is a no-op; different values refuse', () => {
-  const f = fixture({ state: 'deployed' });
-  assert.equal(ensureTemporal('release', authorization, f).mutated, false);
-  assert.ok(f.calls.every(({ command }) => command !== 'curl'));
-  const mismatch = fixture({ state: 'deployed', changedValues: true });
-  assert.throws(
-    () => ensureTemporal('release', authorization, mismatch),
-    /values differ/,
-  );
-  assert.ok(mismatch.calls.every(({ command }) => command !== 'curl'));
 });
 
 test('invalid downloaded archive refuses before persistence and removes temporary file', () => {

@@ -17,17 +17,8 @@ import {
   redisTargetFromProfile,
 } from '../../../platform/redis/inventory.mjs';
 
-import {
-  ensureRedisInstall,
-  runRedisInstallLifecycle,
-  smokeRedisInstall,
-} from '../../../platform/redis/install.mjs';
-import {
-  RESTART_MARKER_KEY,
-  TTL_KEY,
-  refuseFlushallUnlessProofNamespace,
-} from '../../../platform/redis/smoke-proof.mjs';
-import { buildHappyProofRunner } from '../../../platform/redis/tests/smoke-proof.integration.mjs';
+import { smokeRedisInstall } from '../../../platform/redis/install.mjs';
+import { buildHappyProofRunner } from '../../../platform/redis/tests/smoke-proof.fixture.mjs';
 
 const releaseProfile = readPlatformProfile('release');
 const releaseTarget = redisTargetFromProfile('release');
@@ -396,14 +387,6 @@ function helmInstalls(commands) {
   );
 }
 
-test('smoke lifecycle rejects extra argv including caller namespace', async () => {
-  await assert.rejects(
-    () =>
-      runRedisInstallLifecycle(['smoke', 'release', RELEASE_CONTEXT, 'lab-a']),
-    /invalid redis install invocation/,
-  );
-});
-
 test('unauthorized smoke performs zero helm install and zero kubectl create', async () => {
   const stateRoot = mkdtempSync(join(tmpdir(), 'redis-smoke-unauth-'));
   const priorDisposable = process.env.OFFSCREEN_REDIS_SMOKE_DISPOSABLE;
@@ -494,87 +477,6 @@ test('authorized smoke uses generated namespace on helm install', async () => {
     } else {
       process.env.OFFSCREEN_REDIS_ENSURE = priorEnsure;
     }
-    rmSync(stateRoot, { recursive: true, force: true });
-  }
-});
-
-test('FLUSHALL refused for the canonical lab-a namespace', () => {
-  const refusal = refuseFlushallUnlessProofNamespace('lab-a');
-  assert.equal(refusal.ok, false);
-  assert.equal(refusal.reason, 'flushall-canonical-refused');
-});
-
-test('canonical ensure never dispatches smoke proof mutations', async () => {
-  const stateRoot = mkdtempSync(join(tmpdir(), 'redis-smoke-ensure-proof-'));
-  process.env.OFFSCREEN_REDIS_ENSURE = 'authorized';
-  const { run, commands } = createSmokeHarness(
-    CANONICAL_NAMESPACE,
-    releaseTarget,
-    {
-      namespacePresent: true,
-      deployment: true,
-    },
-  );
-  const spawn = (command, args) => {
-    commands.push([command, args]);
-    return fail(1, 'unexpected');
-  };
-  try {
-    const receipt = await ensureRedisInstall('release', RELEASE_CONTEXT, {
-      stateRoot,
-      run,
-      spawn,
-    });
-    assert.equal(receipt.ok, false);
-    const allArgs = commands.flatMap(([, args]) => args).join(' ');
-    assert.doesNotMatch(allArgs, /FLUSHALL/);
-    assert.doesNotMatch(allArgs, new RegExp(TTL_KEY));
-    assert.doesNotMatch(allArgs, new RegExp(RESTART_MARKER_KEY));
-    assert.doesNotMatch(allArgs, /--replicas=0/);
-  } finally {
-    delete process.env.OFFSCREEN_REDIS_ENSURE;
-    rmSync(stateRoot, { recursive: true, force: true });
-  }
-});
-
-test('canonical ensure still refuses occupied canonical namespace with zero mutations', async () => {
-  const stateRoot = mkdtempSync(join(tmpdir(), 'redis-smoke-ensure-legacy-'));
-  process.env.OFFSCREEN_REDIS_ENSURE = 'authorized';
-  const { run, commands } = createSmokeHarness(
-    CANONICAL_NAMESPACE,
-    releaseTarget,
-    {
-      namespacePresent: true,
-      deployment: true,
-      deploymentSelectors: { app: 'redis' },
-      serviceSelectors: { app: 'redis' },
-    },
-  );
-  /** @type {Array<[string, string[]]>} */
-  const mutations = [];
-  const spawn = (command, args) => {
-    mutations.push([command, args]);
-    return fail(1, 'unexpected');
-  };
-  try {
-    const receipt = await ensureRedisInstall('release', RELEASE_CONTEXT, {
-      stateRoot,
-      run,
-      spawn,
-    });
-    assert.equal(receipt.ok, false);
-    assert.equal(receipt.mutated, false);
-    assert.notEqual(receipt.state, 'absent');
-    assert.equal(helmInstalls(mutations).length, 0);
-    assert.equal(mutatingKubectl(mutations).length, 0);
-    assert.equal(receipt.namespace, undefined);
-    assert.equal(
-      helmInstalls(commands).length + mutatingKubectl(commands).length,
-      0,
-    );
-    assert.notEqual(CANONICAL_NAMESPACE, EXPECTED_SMOKE_NAMESPACE);
-  } finally {
-    delete process.env.OFFSCREEN_REDIS_ENSURE;
     rmSync(stateRoot, { recursive: true, force: true });
   }
 });

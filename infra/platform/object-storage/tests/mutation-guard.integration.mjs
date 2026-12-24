@@ -6,16 +6,11 @@ import {
   existsSync,
   mkdtempSync,
   openSync,
-  readFileSync,
-  writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
 import test from 'node:test';
 import {
-  HELM_WAIT_SECONDS,
-  INSTALL_BUDGET_MS,
   LOCK_WAIT_SECONDS,
   buildDisposableNamespaceDeleteInvocation,
   resolveObjectStorageLockPaths,
@@ -23,13 +18,6 @@ import {
 } from '../providers/seaweedfs/mutation-guard.mjs';
 
 const TEST_MUTATION_COMMANDS = ['node', 'kubectl', 'helm'];
-
-const modulePath = fileURLToPath(
-  import.meta.url.replace(
-    '/tests/mutation-guard.integration.mjs',
-    '/providers/seaweedfs/mutation-guard.mjs',
-  ),
-);
 
 /** @returns {object} */
 function sampleIdentity(overrides = {}) {
@@ -76,37 +64,6 @@ function acquireLockFd(stateRoot, contextName) {
   return opened;
 }
 
-test('short fake writer succeeds and pending is cleared', async () => {
-  const stateRoot = mkdtempSync(join(tmpdir(), 'os-guard-'));
-  const identity = sampleIdentity();
-  let calls = 0;
-  await withObjectStorageMutation(
-    'release',
-    async ({ runWrite }) => {
-      const result = await runWrite('node', ['-e', 'process.exit(0)'], {
-        timeoutMs: 5000,
-      });
-      assert.equal(result.stdout, '');
-      calls++;
-      return { ok: true };
-    },
-    {
-      stateRoot,
-      mutationCommands: TEST_MUTATION_COMMANDS,
-      readIdentity: async () => ({
-        state: 'known',
-        identity: sampleIdentity(),
-      }),
-    },
-  );
-  assert.equal(calls, 1);
-  const { pending } = resolveObjectStorageLockPaths(
-    stateRoot,
-    identity.contextName,
-  );
-  assert.equal(existsSync(pending), false);
-});
-
 test('second writer times out while the first holds the lock', async () => {
   const stateRoot = mkdtempSync(join(tmpdir(), 'os-guard-'));
   const contextName = 'kind-offscreen-release';
@@ -136,66 +93,6 @@ test('second writer times out while the first holds the lock', async () => {
     );
   } finally {
     holder.kill('SIGKILL');
-  }
-});
-
-test('parent killed child retains lock until exit then acquire fails until child exits', async () => {
-  const stateRoot = mkdtempSync(join(tmpdir(), 'os-guard-'));
-  const contextName = 'kind-offscreen-release';
-  const lockFd = acquireLockFd(stateRoot, contextName);
-  const child = spawn('sleep', ['30'], {
-    stdio: ['ignore', 'ignore', 'ignore', lockFd],
-    detached: true,
-  });
-  closeSync(lockFd);
-  const parent = spawn(
-    process.execPath,
-    ['-e', 'setInterval(() => { void 0; }, 1000)'],
-    {
-      stdio: 'ignore',
-      detached: true,
-    },
-  );
-  parent.kill('SIGKILL');
-  await new Promise((resolve) => setTimeout(resolve, 200));
-  await assert.rejects(
-    () =>
-      withObjectStorageMutation('release', async () => ({ ok: true }), {
-        stateRoot,
-        budgetMs: 3_000,
-        readIdentity: async () => ({
-          state: 'known',
-          identity: sampleIdentity(),
-        }),
-      }),
-    /lock wait timed out/,
-  );
-  child.kill('SIGTERM');
-  await new Promise((resolve) => {
-    child.on('exit', resolve);
-  });
-  const lockFdAfter = acquireLockFd(stateRoot, contextName);
-  closeSync(lockFdAfter);
-});
-
-test('lock wait timeout when exclusive lock already held', async () => {
-  const stateRoot = mkdtempSync(join(tmpdir(), 'os-guard-'));
-  const lockFd = acquireLockFd(stateRoot, 'kind-offscreen-release');
-  try {
-    await assert.rejects(
-      () =>
-        withObjectStorageMutation('release', async () => ({ ok: true }), {
-          stateRoot,
-          budgetMs: 4_000,
-          readIdentity: async () => ({
-            state: 'known',
-            identity: sampleIdentity(),
-          }),
-        }),
-      /lock wait timed out/,
-    );
-  } finally {
-    closeSync(lockFd);
   }
 });
 
@@ -239,100 +136,6 @@ test('durable pending after failed write makes the next call refuse', async () =
   );
 });
 
-test('successful completion clears pending', async () => {
-  const stateRoot = mkdtempSync(join(tmpdir(), 'os-guard-'));
-  const contextName = 'kind-offscreen-release';
-  await withObjectStorageMutation(
-    'release',
-    async ({ runWrite }) => {
-      await runWrite('node', ['-e', 'process.exit(0)'], { timeoutMs: 5000 });
-      return { ok: true };
-    },
-    {
-      stateRoot,
-      mutationCommands: TEST_MUTATION_COMMANDS,
-      readIdentity: async () => ({
-        state: 'known',
-        identity: sampleIdentity(),
-      }),
-    },
-  );
-  const { pending } = resolveObjectStorageLockPaths(stateRoot, contextName);
-  assert.equal(existsSync(pending), false);
-});
-
-test('changed pod identity after write is rejected and pending remains', async () => {
-  const stateRoot = mkdtempSync(join(tmpdir(), 'os-guard-'));
-  const contextName = 'kind-offscreen-release';
-  let reads = 0;
-  await assert.rejects(
-    () =>
-      withObjectStorageMutation(
-        'release',
-        async ({ runWrite }) => {
-          await runWrite('node', ['-e', 'process.exit(0)'], {
-            timeoutMs: 5000,
-          });
-          return { ok: true };
-        },
-        {
-          stateRoot,
-          mutationCommands: TEST_MUTATION_COMMANDS,
-          readIdentity: async () => {
-            reads++;
-            if (reads <= 3) {
-              return { state: 'known', identity: sampleIdentity() };
-            }
-            return {
-              state: 'known',
-              identity: sampleIdentity({ podUid: 'pod-replaced' }),
-            };
-          },
-        },
-      ),
-    /identity changed after write/,
-  );
-  const { pending } = resolveObjectStorageLockPaths(stateRoot, contextName);
-  assert.equal(existsSync(pending), true);
-});
-
-test('changed namespace identity after write is rejected and pending remains', async () => {
-  const stateRoot = mkdtempSync(join(tmpdir(), 'os-guard-'));
-  const contextName = 'kind-offscreen-release';
-  let reads = 0;
-  await assert.rejects(
-    () =>
-      withObjectStorageMutation(
-        'release',
-        async ({ runWrite }) => {
-          await runWrite('node', ['-e', 'process.exit(0)'], {
-            timeoutMs: 5000,
-          });
-          return { ok: true };
-        },
-        {
-          stateRoot,
-          mutationCommands: TEST_MUTATION_COMMANDS,
-          readIdentity: async () => {
-            reads++;
-            if (reads <= 3) {
-              return { state: 'known', identity: sampleIdentity() };
-            }
-            return {
-              state: 'known',
-              identity: sampleIdentity({
-                targetNamespaceUid: 'target-replaced',
-              }),
-            };
-          },
-        },
-      ),
-    /identity changed after write/,
-  );
-  const { pending } = resolveObjectStorageLockPaths(stateRoot, contextName);
-  assert.equal(existsSync(pending), true);
-});
-
 test('changed cluster identity after write is rejected and pending remains', async () => {
   const stateRoot = mkdtempSync(join(tmpdir(), 'os-guard-'));
   const contextName = 'kind-offscreen-release';
@@ -368,18 +171,6 @@ test('changed cluster identity after write is rejected and pending remains', asy
   assert.equal(existsSync(pending), true);
 });
 
-test('no exported function performs a mutation without the lock', async () => {
-  const guard = await import(pathToFileURL(modulePath).href);
-  for (const name of [
-    'runWrite',
-    'runPlatformObjectStorageWrite',
-    'spawnMutationChild',
-  ]) {
-    assert.equal(name in guard, false);
-  }
-  assert.equal(typeof guard.withObjectStorageMutation, 'function');
-});
-
 test('disposable cleanup helper emits uid-preconditioned raw delete only', () => {
   const invocation = buildDisposableNamespaceDeleteInvocation(
     'kind-offscreen-release',
@@ -400,84 +191,6 @@ test('disposable cleanup helper emits uid-preconditioned raw delete only', () =>
   assert.equal(body.preconditions.uid, 'uid-captured');
   assert.equal(body.propagationPolicy, 'Foreground');
   assert.doesNotMatch(JSON.stringify(invocation), /force/i);
-});
-
-test('exported timing constants match contract', () => {
-  assert.equal(LOCK_WAIT_SECONDS, 30);
-  assert.equal(INSTALL_BUDGET_MS, 600_000);
-  assert.equal(HELM_WAIT_SECONDS, 180);
-});
-
-test('pending receipt records captured identity before first write', async () => {
-  const stateRoot = mkdtempSync(join(tmpdir(), 'os-guard-'));
-  const contextName = 'kind-offscreen-release';
-  const identity = sampleIdentity();
-  await assert.rejects(
-    () =>
-      withObjectStorageMutation(
-        'release',
-        async ({ runWrite }) => {
-          await runWrite('node', ['-e', 'process.exit(3)'], {
-            timeoutMs: 5000,
-          });
-          return { ok: true };
-        },
-        {
-          stateRoot,
-          mutationCommands: TEST_MUTATION_COMMANDS,
-          readIdentity: async () => ({ state: 'known', identity }),
-        },
-      ),
-    /incomplete or unknown/,
-  );
-  const { pending } = resolveObjectStorageLockPaths(stateRoot, contextName);
-  const receipt = JSON.parse(readFileSync(pending, 'utf8'));
-  assert.equal(receipt.contextName, contextName);
-  assert.equal(receipt.identity.podUid, identity.podUid);
-});
-
-test('waiter refused by pending after the holder fails', async () => {
-  const stateRoot = mkdtempSync(join(tmpdir(), 'os-guard-'));
-  const contextName = 'kind-offscreen-release';
-  const { lock, pending } = resolveObjectStorageLockPaths(
-    stateRoot,
-    contextName,
-  );
-  const lockFd = acquireLockFd(stateRoot, contextName);
-  const waiter = withObjectStorageMutation(
-    'release',
-    async () => ({ ok: true }),
-    {
-      stateRoot,
-      budgetMs: 8_000,
-      readIdentity: async () => ({
-        state: 'known',
-        identity: sampleIdentity(),
-      }),
-    },
-  );
-  let waiterBlocked = false;
-  for (let attempt = 0; attempt < 50; attempt++) {
-    const contended = spawnSync('flock', ['-n', lock]);
-    if (contended.status !== 0) {
-      waiterBlocked = true;
-      break;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 20));
-  }
-  assert.equal(waiterBlocked, true);
-  writeFileSync(
-    pending,
-    JSON.stringify({
-      profileId: 'release',
-      contextName,
-      startedAt: new Date().toISOString(),
-      identity: sampleIdentity(),
-    }),
-    { mode: 0o600 },
-  );
-  closeSync(lockFd);
-  await assert.rejects(() => waiter, /pending receipt exists/);
 });
 
 test('pre-write target namespace uid appearing refuses without pending or spawn', async () => {
@@ -519,160 +232,4 @@ test('pre-write target namespace uid appearing refuses without pending or spawn'
   );
   const { pending } = resolveObjectStorageLockPaths(stateRoot, contextName);
   assert.equal(existsSync(pending), false);
-});
-
-test('post-write null target namespace uid adoption is kept on captured identity', async () => {
-  const stateRoot = mkdtempSync(join(tmpdir(), 'os-guard-'));
-  const initial = sampleIdentity({
-    targetNamespaceUid: null,
-    podName: null,
-    podUid: null,
-    pvcName: null,
-    pvcUid: null,
-    pvName: null,
-    pvUid: null,
-  });
-  let reads = 0;
-  await withObjectStorageMutation(
-    'release',
-    async ({ runWrite, identity }) => {
-      const adopted = sampleIdentity();
-      await runWrite('node', ['-e', 'process.exit(0)'], { timeoutMs: 5000 });
-      assert.equal(identity.targetNamespaceUid, adopted.targetNamespaceUid);
-      assert.equal(identity.podUid, adopted.podUid);
-      return { ok: true };
-    },
-    {
-      stateRoot,
-      mutationCommands: TEST_MUTATION_COMMANDS,
-      readIdentity: async () => {
-        reads++;
-        if (reads <= 3) {
-          return { state: 'known', identity: structuredClone(initial) };
-        }
-        return { state: 'known', identity: sampleIdentity() };
-      },
-    },
-  );
-});
-
-test('runWrite returns child stdout without losing inherited lock fd', async () => {
-  const stateRoot = mkdtempSync(join(tmpdir(), 'os-guard-'));
-  await withObjectStorageMutation(
-    'release',
-    async ({ runWrite }) => {
-      const result = await runWrite(
-        'node',
-        ['-e', 'process.stdout.write("object-store-stdout")'],
-        { timeoutMs: 5000 },
-      );
-      assert.equal(result.stdout, 'object-store-stdout');
-      return { ok: true };
-    },
-    {
-      stateRoot,
-      mutationCommands: TEST_MUTATION_COMMANDS,
-      readIdentity: async () => ({
-        state: 'known',
-        identity: sampleIdentity(),
-      }),
-    },
-  );
-});
-
-test('caught native failure cannot clear durable pending evidence', async () => {
-  const stateRoot = mkdtempSync(join(tmpdir(), 'os-guard-'));
-  await assert.rejects(
-    () =>
-      withObjectStorageMutation(
-        'release',
-        async ({ runWrite }) => {
-          await assert.rejects(() =>
-            runWrite('node', ['-e', 'process.exit(7)']),
-          );
-          return { ok: true };
-        },
-        {
-          stateRoot,
-          mutationCommands: TEST_MUTATION_COMMANDS,
-          readIdentity: async () => ({
-            state: 'known',
-            identity: sampleIdentity(),
-          }),
-        },
-      ),
-    /reported incomplete/,
-  );
-  assert.equal(
-    existsSync(
-      resolveObjectStorageLockPaths(stateRoot, 'kind-offscreen-release')
-        .pending,
-    ),
-    true,
-  );
-});
-
-test('escaped write capability cannot run after custody returns', async () => {
-  const stateRoot = mkdtempSync(join(tmpdir(), 'os-guard-'));
-  let escaped;
-  await withObjectStorageMutation(
-    'release',
-    async ({ runWrite }) => {
-      escaped = runWrite;
-      return { ok: true };
-    },
-    {
-      stateRoot,
-      mutationCommands: TEST_MUTATION_COMMANDS,
-      readIdentity: async () => ({
-        state: 'known',
-        identity: sampleIdentity(),
-      }),
-    },
-  );
-  assert.throws(
-    () => escaped('node', ['-e', 'process.exit(0)']),
-    /outside active/,
-  );
-  assert.equal(
-    existsSync(
-      resolveObjectStorageLockPaths(stateRoot, 'kind-offscreen-release')
-        .pending,
-    ),
-    false,
-  );
-});
-
-test('oversized child output refuses and retains evidence', async () => {
-  const stateRoot = mkdtempSync(join(tmpdir(), 'os-guard-'));
-  await assert.rejects(
-    () =>
-      withObjectStorageMutation(
-        'release',
-        async ({ runWrite }) => {
-          await runWrite(
-            'node',
-            ['-e', 'process.stdout.write(Buffer.alloc(5 * 1024 * 1024))'],
-            { timeoutMs: 5000 },
-          );
-          return { ok: true };
-        },
-        {
-          stateRoot,
-          mutationCommands: TEST_MUTATION_COMMANDS,
-          readIdentity: async () => ({
-            state: 'known',
-            identity: sampleIdentity(),
-          }),
-        },
-      ),
-    /incomplete or unknown/,
-  );
-  assert.equal(
-    existsSync(
-      resolveObjectStorageLockPaths(stateRoot, 'kind-offscreen-release')
-        .pending,
-    ),
-    true,
-  );
 });

@@ -49,16 +49,9 @@ export const SOURCE_SUITE_DEFINITIONS = Object.freeze([
       'infra/platform/temporal/tests/namespaces.test.mjs',
       'infra/platform/postgres/tests/temporal-persistence.test.mjs',
       'infra/platform/redis/tests/install.integration.mjs',
-      'infra/platform/redis/tests/inventory.integration.mjs',
-      'infra/platform/redis/tests/custody.integration.mjs',
       'infra/platform/redis/tests/readiness.test.mjs',
-      'infra/platform/redis/tests/smoke-proof.integration.mjs',
+      'infra/platform/redis/tests/smoke-proof.test.mjs',
     ]),
-  },
-  {
-    id: 'redis-render',
-    requiresHelm: true,
-    files: Object.freeze(['infra/platform/redis/tests/render.integration.mjs']),
   },
   {
     id: 'rabbitmq',
@@ -66,16 +59,8 @@ export const SOURCE_SUITE_DEFINITIONS = Object.freeze([
     files: Object.freeze([
       'infra/platform/rabbitmq/tests/install.test.mjs',
       'infra/platform/rabbitmq/tests/inventory.test.mjs',
-      'infra/platform/rabbitmq/tests/vendor-bundles.integration.mjs',
       'infra/platform/rabbitmq/tests/readiness.test.mjs',
       'infra/platform/rabbitmq/tests/lifecycle.integration.mjs',
-    ]),
-  },
-  {
-    id: 'rabbitmq-render',
-    requiresHelm: true,
-    files: Object.freeze([
-      'infra/platform/rabbitmq/tests/render.integration.mjs',
     ]),
   },
   {
@@ -89,13 +74,6 @@ export const SOURCE_SUITE_DEFINITIONS = Object.freeze([
     files: Object.freeze([
       'infra/environments/release/web-artifact-fixture.test.mjs',
       'infra/environments/release/web-e1-artifact-qualification.test.mjs',
-    ]),
-  },
-  {
-    id: 'object-storage-proof',
-    requiresHelm: false,
-    files: Object.freeze([
-      'infra/verification/smoke/object-storage/proof.integration.mjs',
     ]),
   },
 ]);

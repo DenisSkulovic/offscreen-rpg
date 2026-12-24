@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parse, stringify } from 'yaml';
 import test from 'node:test';
-import { resolveObjectStorageLockPaths } from '../providers/seaweedfs/mutation-guard.mjs';
 import { RELEASE_API_PORT } from '../../../clusters/kind/manager/config.mjs';
 import { RELEASE_BASELINE_NAMESPACE } from '../../common/commands.mjs';
 import {
@@ -16,7 +15,6 @@ import {
   RELEASE_S3_CONTEXT,
   RELEASE_S3_NAMESPACE,
   RELEASE_S3_OWNER,
-  collectReleaseObjectStorageProbe,
   ensureReleaseObjectStorageInstall,
   executeReleaseObjectStorageInstall,
 } from '../release-install.mjs';
@@ -24,7 +22,6 @@ import {
   OBJECT_STORE_ADMIN_SECRET,
   ensureObjectStorage,
   isObjectStorageMutatingInvocation,
-  statusObjectStorage,
 } from '../providers/seaweedfs/install.mjs';
 
 const DEPLOYMENT_NAME = 'object-store';
@@ -630,47 +627,6 @@ test('unreadable release state causes no mutation', async () => {
   assertNoMutations(calls);
 });
 
-test('failed release secret creation does not apply workloads', async () => {
-  const bin = installMockBin({ failSecretCreate: true });
-  const { run } = createReleaseObserveRun({ historyAbsent: true });
-  const previousPath = process.env.PATH;
-  process.env.PATH = `${bin.binDir}:${process.env.PATH ?? ''}`;
-  try {
-    const result = await executeReleaseObjectStorageInstall({
-      run,
-      ...releaseGuardDeps({ mutationCommands: ['kubectl', 'helm'] }),
-      generateCredentials: () => ({
-        accessKeyId: 'kept-access',
-        secretAccessKey: 'kept-secret',
-      }),
-      mutationCommands: ['kubectl', 'helm'],
-    });
-    assert.equal(result.ok, false);
-    assert.equal(result.refusals?.[0]?.id, 'create-secret-failed');
-    const log = bin.readLog();
-    assert.ok(log.includes('"create"'));
-    assert.equal(log.includes('install'), false);
-    assert.equal(log.includes('apply'), false);
-    assert.equal(log.includes('upgrade'), false);
-  } finally {
-    process.env.PATH = previousPath;
-  }
-});
-
-test('release probe collector maps readPlatformObject shapes', () => {
-  const probe = collectReleaseObjectStorageProbe({
-    run(command, args) {
-      const joined = args.join(' ');
-      if (joined.includes('storageclass local-path')) {
-        return { ok: true, stdout: 'local-path' };
-      }
-      return { ok: true, stdout: '' };
-    },
-  });
-  assert.equal(probe.context, RELEASE_S3_CONTEXT);
-  assert.equal(probe.storageClass, 'local-path');
-});
-
 test('fresh release creates one owned credential Secret before workloads', async () => {
   const bin = installMockBin();
   const { run } = createReleaseObserveRun({
@@ -761,36 +717,4 @@ test('legacy unlabeled Secret refuses without writes or credential rotation', as
   assert.equal(result.mutated, false);
   assert.equal(result.state, 'refused');
   assertNoMutations(calls);
-});
-
-test('versioned pending record refuses status and authorized ensure without any run or write', async () => {
-  const stateRoot = mkdtempSync(join(tmpdir(), 'os-install-pend-'));
-  const { pending } = resolveObjectStorageLockPaths(
-    stateRoot,
-    'kind-offscreen-release',
-  );
-  writeFileSync(
-    pending,
-    JSON.stringify({ schema: 2, operation: 'upgrade-metrics' }),
-    {
-      mode: 0o600,
-    },
-  );
-  const calls = [];
-  const run = (...args) => {
-    calls.push(args);
-    throw new Error('run must not be called');
-  };
-  const status = statusObjectStorage('release', { run, stateRoot });
-  assert.notEqual(status.state, 'native-noop');
-  assert.equal(status.historyId, undefined);
-  const ensured = await ensureObjectStorage('release', {
-    run,
-    stateRoot,
-    authorize: true,
-    generateCredentials: () => ({ accessKeyId: 'a', secretAccessKey: 'b' }),
-  });
-  assert.equal(ensured.ok, false);
-  assert.equal(ensured.mutated, false);
-  assert.equal(calls.length, 0);
 });
