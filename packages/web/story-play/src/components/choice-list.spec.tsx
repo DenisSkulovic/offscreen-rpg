@@ -1,7 +1,7 @@
 import type { StoryView } from '@offscreen/story-play/schemas';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { CommandStatus } from '../command-record';
 import { commandState } from '../../test/fixtures/command';
 import { passage, view } from '../../test/fixtures/story';
@@ -70,6 +70,23 @@ describe('ChoiceList', () => {
     expect(
       screen.getByRole('button', { name: 'Open the door' }),
     ).toBeDisabled();
+  });
+
+  it('SPW-33 every option is reached and chosen by keyboard', async () => {
+    const send = vi.fn();
+    render(
+      <ChoiceList
+        view={view(passage(1, 'x'))}
+        command={commandState({ send })}
+      />,
+    );
+    await userEvent.tab();
+    await userEvent.tab();
+    expect(screen.getByRole('button', { name: 'Walk away' })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    expect(send).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ kind: 'choose', passage: 1, option: 1 }),
+    );
   });
 
   it('SPW-51 the options of a newer passage are not shown as the one that was pressed', () => {
