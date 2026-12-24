@@ -34,9 +34,11 @@ Name the way the **dependency** could prove us wrong. If there is none, the case
 - **Scripts and tooling get no general suites.** They keep proof only for a control that enforces a rule, and for what could destroy data, leak a secret or act on the wrong target.
 - **Size is never a reason to cut** proof of money, races, locks, grants, isolation between people, erasure, or upgrades of existing rows, nor the only proof of a requirement.
 
-## Written in TypeScript
+## Vitest, in TypeScript
 
-Test files and their helpers are `.ts`, checked by the unit's `typecheck`, and run by Node directly without a build where the unit allows it. A `.mjs` test is refused: nothing checks its types, so it keeps passing against a fake that no longer matches the real thing. `.mjs` stays only where a tool requires it.
+- **[Vitest](https://vitest.dev) runs unit and integration tests, Playwright the end-to-end ones.** A unit has one `vitest.config.ts` with a project for each kind, built from the shared configuration. No third runner is added. Units still on Node's runner move over whole, and new files there follow the unit until its turn.
+- **Vitest's own features come first:** `test.extend` for what a case starts from, `globalSetup` for what a run needs once, `vi` for time and spies, `expect.poll` and `vi.waitFor` for waiting, `test.todo` for what is not built.
+- **Test files and their helpers are `.ts`,** checked by the unit's `typecheck` and run without a build. A `.mjs` test is refused: nothing checks its types, so it keeps passing against a fake that no longer matches the real thing. `.mjs` stays only where a tool requires it.
 
 ## One behavior for each case
 
@@ -88,7 +90,7 @@ Test files and their helpers are `.ts`, checked by the unit's `typecheck`, and r
 Two questions, two tools. Neither is a target for its own sake.
 
 - **Which promises are proven?** Every requirement statement that needs a real dependency names its case, by the ID in the title. `pnpm check:trace` lists statements without one.
-- **Which code was never run against the real thing?** The integration run writes its own coverage report, `coverage-integration/`, apart from the unit report. Read it for `*.repository.ts`, `*.client.ts`, `*.workflow.ts` and `*.activities.ts`: an uncovered query there is unproven, since no unit test can prove it. Coverage of rules files in this report means nothing.
+- **Which code was never run against the real thing?** The integration run writes its own V8 coverage report, `coverage-integration/`, apart from the unit report that the floors judge. Read it for `*.repository.ts`, `*.client.ts`, `*.workflow.ts` and `*.activities.ts`: an uncovered query there is unproven, since no unit test can prove it. Coverage of rules files in this report means nothing.
 
 ## Review
 
