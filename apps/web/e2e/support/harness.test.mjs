@@ -32,15 +32,9 @@ test('no production module imports the Better Auth test utilities', () => {
   }
 });
 
-test('the Temporal CLI digest matches the durable fixture', () => {
-  const fixture = readFileSync(
-    join(
-      root,
-      'packages/foundation/temporal-payloads/test/integration/fixtures/harness.ts',
-    ),
-    'utf8',
-  );
-  assert.ok(fixture.includes(`'${TEMPORAL_CLI_SHA256}'`));
+test('the Temporal CLI digest is the one the test services provide', () => {
+  const services = readFileSync(join(root, 'scripts/test-services.sh'), 'utf8');
+  assert.ok(services.includes(`"${TEMPORAL_CLI_SHA256} `));
 });
 
 test('missing variables, provider keys and remote targets are NOT RUN', () => {

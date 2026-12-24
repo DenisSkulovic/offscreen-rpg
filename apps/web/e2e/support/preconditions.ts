@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 
-/** Pinned Temporal CLI 1.10.1; `harness.test.mjs` asserts equality with the models durable fixture. */
+/** Pinned Temporal CLI 1.10.1; `harness.test.mjs` asserts that the test services provide it. */
 export const TEMPORAL_CLI_SHA256 =
   '960afddde142595ea4bf6c74f0213b4634a4ef2ef8778c2e930af2cce30d7c8a';
 
