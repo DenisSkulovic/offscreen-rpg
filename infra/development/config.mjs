@@ -147,6 +147,12 @@ const FILE_KEYS = {
 };
 /** Developer inspection opt-in: the one extra line a role file may carry, added by hand. */
 const OPT_IN_KEYS = { api: 'DEV_INSPECTORS', web: 'OFFSCREEN_DEV_WORKBENCH' };
+/** Billing's test-mode settings in the API role file: all three lines or none. Billing judges the values. */
+const STRIPE_KEYS = [
+  'STRIPE_SECRET_KEY',
+  'STRIPE_WEBHOOK_SECRET',
+  'STRIPE_MEMBERSHIP_PRICE_ID',
+];
 /**
  * Local Admin access (`pnpm dev:admin`). Only the active file makes the API start with Admin. The API
  * reads the same file with packages/domain/admin/src/local-setup/local-profile.rules.ts, so the two must accept the same
@@ -168,7 +174,11 @@ const LOWERCASE_UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const UTC_INSTANT =
   /^([0-9]{4}-[0-9]{2}-[0-9]{2})T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\.[0-9]+)?Z$/;
-const EMPTY_ALLOWED = new Set(['GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET']);
+const EMPTY_ALLOWED = new Set([
+  'GITHUB_CLIENT_ID',
+  'GITHUB_CLIENT_SECRET',
+  ...STRIPE_KEYS,
+]);
 const SECRET = /^[A-Za-z0-9_-]{43}$/;
 /** Phoenix requires at least 32 characters with a lowercase letter and a digit. */
 const PHOENIX_SIGNING_SECRET = /^(?=.*[a-z])(?=.*[0-9])[a-z0-9]{32,}$/;
@@ -1032,6 +1042,8 @@ export function readRole(root, role) {
   const keySets = [FILE_KEYS[role]];
   if (Object.hasOwn(OPT_IN_KEYS, role))
     keySets.push([...FILE_KEYS[role], OPT_IN_KEYS[role]]);
+  if (role === 'api')
+    keySets.push(...keySets.map((keys) => [...keys, ...STRIPE_KEYS]));
   const values =
     role === 'compose' ? compose.values : readPrivateRole(root, role, keySets);
   const { web, api, pg } = compose;

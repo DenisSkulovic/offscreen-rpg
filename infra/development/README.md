@@ -49,6 +49,10 @@ Running setup again for the same user applies the grant file to the existing log
 
 How to use it: [guide](../../docs/guides/story-play.md#inspection-panels-optional). The launcher always starts a local API entry (`dev-main.js` or `admin-dev-main.js`), never the release `main.js`. `config.mjs` accepts one extra hand-added line in each of two role files: `OFFSCREEN_DEV_WORKBENCH=1` in `.env.web`, and `DEV_INSPECTORS=<user IDs>` in `.env.api` (only with story play configured). The launcher drops these names, and the preview Redis names, from its own environment before it loads a role, so only the role files can set them. The Worker receives none of them.
 
+## Stripe test settings
+
+`.env.api` may also carry `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `STRIPE_MEMBERSHIP_PRICE_ID`: all three lines or none, each possibly empty. Where the values come from: [Billing sandbox guide](../../packages/commerce/billing/README.md#sandbox-guide-stripe-cli).
+
 ## Optional Redis service
 
 `compose.redis.yaml` (digest-pinned `redis:8.2.11-bookworm`, `user 999:999`, read-only `redis.conf` and ACL, tmpfs `/data`, 128M/0.5 CPU, `cache` network, loopback port only) is driven only by `scripts/dev-actions.sh service redis <setup|up|ps|logs|stop|restart>`. `config.mjs setup-service redis <port>` writes `.env.redis.ports`, `.env.redis.probe`, `.env.redis.runtime` and the ACL; ACL key pattern `~*`, with the command allowlist as the authority boundary; the only Pub/Sub channels are `story:*:hint` (publish, and subscribe by name or pattern), and there is no preview user. The `cache` user also runs the API's shared rate-limit count (`MULTI`, `EXEC`, `INCR`, `PEXPIRE`, `PTTL`). An ACL generated before a grant change no longer matches and is refused: stop the service, delete `.offscreen-dev-runtime/redis/` and the three `.env.redis.*` files, then run `service redis setup <port>` again. Source tests: `compose.integration.mjs`, `tests/launcher-*.integration.mjs`, `config.integration.mjs`.

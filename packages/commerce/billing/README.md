@@ -42,23 +42,23 @@ Needs a Stripe account in test mode and the [Stripe CLI](https://docs.stripe.com
 2. **Dashboard settings.**
    - Checkout and Payment Links: enable **limit customers to one subscription** (defence in depth behind BIL-6 and BIL-7).
    - Customer Portal: allow **cancel subscriptions** and **update payment methods**; turn **off** switching plans and quantities (not in scope; another Price would project as no offer).
-3. **Forward webhooks.** `stripe listen --forward-to localhost:<api-port>/api/billing/webhook` prints a `whsec_…` secret for this session.
-4. **Settings** for the API, in the checkout's local env file, never committed:
+3. **Forward webhooks.** `stripe listen --skip-verify --forward-to https://127.0.0.1:<api-port>/api/billing/webhook` prints a `whsec_…` secret. The local API serves HTTPS with this checkout's own certificate, hence `--skip-verify`.
+4. **Settings** for the API, as three lines of the checkout's `.env.api`, never committed. All three may stay empty (billing is off):
 
    ```text
-   STRIPE_SECRET_KEY=sk_test_…          # or a restricted rk_test_… key
-   STRIPE_WEBHOOK_SECRET=whsec_…        # from stripe listen
+   STRIPE_SECRET_KEY=sk_test_…
+   STRIPE_WEBHOOK_SECRET=whsec_…
    STRIPE_MEMBERSHIP_PRICE_ID=price_…
    ```
 
-   Start the stack as usual. The billing routes exist only with all three set, and a live key refuses startup.
+   A restricted `rk_test_…` key works too. The file takes no comments, quotes or spaces. Restart `pnpm dev` after a change. The billing routes exist only with all three set, and a live key refuses startup.
 5. **Subscribe.** Open `/account/billing`, choose **Subscribe**, pay with `4242 4242 4242 4242`. Back on the page it shows "Confirming…", then active. `stripe listen` shows `checkout.session.completed`, `customer.subscription.created` and `invoice.paid` answered `200`.
 6. **Failure cases.**
    - A card that attaches and then declines, `4000 0000 0000 0341`: the subscription is `incomplete` and the page says it needs attention.
    - Manage membership, then cancel in the Portal: the page shows when it ends; after "cancel immediately" it shows ended and offers Subscribe again.
    - Renewal failure: attach a [test clock](https://docs.stripe.com/billing/testing/test-clocks) to the customer and advance it past the period with a declining card: `past_due`.
 7. **Replays and missed events.** `stripe events resend <evt_…>` must change nothing visible. Stop `stripe listen`, cancel in the Portal, start it again: the page stays stale until `pnpm --filter @offscreen/billing reconcile` runs (with `DATABASE_URL` and the three settings) or the page is opened with `?checkout=returned`.
-8. **Signature.** `curl -X POST localhost:<api-port>/api/billing/webhook -H 'content-type: application/json' -d '{}'` answers `400 invalid_signature`.
+8. **Signature.** `curl -k -X POST https://127.0.0.1:<api-port>/api/billing/webhook -H 'content-type: application/json' -d '{}'` answers `400 invalid_signature`.
 
 ## Known gaps
 
