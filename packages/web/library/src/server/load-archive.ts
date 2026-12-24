@@ -17,14 +17,6 @@ import {
   type StoryArchive,
 } from '../queries';
 
-/**
- * One attempt per server read: a failed read is left to the browser, which has its own retry, so a
- * hanging API delays the page by one deadline at most.
- */
-function once<T extends object>(options: T): T & { retry: false } {
-  return { ...options, retry: false };
-}
-
 export interface LoadArchiveInput {
   /** The internal API origin, resolved by the host. */
   apiOrigin: string;
@@ -71,12 +63,13 @@ export async function loadArchive(
         problemSchema,
       }),
   };
+  // One attempt per read: `query` on a bare client does not retry, so a hanging API costs one deadline.
   const client = new QueryClient();
   const address = readArchiveAddress(toSearchParams(input.searchParams));
 
   if (address.kind === 'latest') {
     const latest = await client
-      .query(once(latestPassageOptions(archive)))
+      .query(latestPassageOptions(archive))
       .catch(() => undefined);
     const newest = latest?.items[0];
     if (newest) {
@@ -90,17 +83,17 @@ export async function loadArchive(
     const { passage, open } = address;
     const ignoreFailure = () => undefined;
     await Promise.all([
-      client.infiniteQuery(once(passagesOptions(archive))).catch(ignoreFailure),
+      client.infiniteQuery(passagesOptions(archive)).catch(ignoreFailure),
       client
-        .infiniteQuery(once(documentsOptions(archive, passage)))
+        .infiniteQuery(documentsOptions(archive, passage))
         .catch(ignoreFailure),
       open &&
         client
-          .query(once(documentOptions(archive, passage, open)))
+          .query(documentOptions(archive, passage, open))
           .catch(ignoreFailure),
       open &&
         client
-          .query(once(historyOptions(archive, passage, open.documentId)))
+          .query(historyOptions(archive, passage, open.documentId))
           .catch(ignoreFailure),
     ]);
   }

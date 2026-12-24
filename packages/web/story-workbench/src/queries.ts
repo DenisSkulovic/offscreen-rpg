@@ -12,8 +12,9 @@ export const devKeys = {
 };
 
 /*
- * Every read is audited by the server, so one is sent only when the screen or its stream asks,
- * is not repeated by itself, and leaves nothing behind (SWB-23).
+ * Every read is audited by the server, so one is sent when the screen or its stream asks, never as
+ * an automatic retry or on focus, and nothing stays cached (SWB-23). A read that failed is still
+ * sent again when the browser reconnects.
  */
 const ON_REQUEST_ONLY = {
   retry: false,

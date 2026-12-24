@@ -41,7 +41,7 @@ export function isOwnerRefusal(error: unknown): boolean {
  * Whether a failed call may succeed on another try: a lost connection or deadline, unless the
  * server had already refused (4xx), or a valid server error.
  */
-export function isTransientFailure(error: unknown): boolean {
+function isTransientFailure(error: unknown): boolean {
   if (!(error instanceof ApiError)) {
     return false;
   }
