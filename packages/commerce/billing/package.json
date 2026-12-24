@@ -22,8 +22,8 @@
   "scripts": {
     "build": "node node_modules/@offscreen/config/bin/tsc-build.mjs -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
-    "test:unit": "node node_modules/@offscreen/config/bin/unit-test-vitest.mjs --coverage.enabled --coverage.reporter=json-summary --coverage.reporter=json --project=unit",
-    "test:integration": "vitest run --project=integration --coverage.enabled --coverage.reporter=json-summary --coverage.reporter=text-summary --coverage.reportsDirectory=coverage-integration",
+    "test:unit": "node node_modules/@offscreen/config/bin/unit-test-vitest.mjs --coverage.enabled --project=unit",
+    "test:integration": "vitest run --project=integration --coverage.enabled --coverage.reportsDirectory=coverage-integration",
     "reconcile": "node dist/src/reconciling/reconcile.entry.js",
     "lint": "eslint . --max-warnings 0",
     "lint:deps": "node node_modules/@offscreen/config/bin/lint-deps.mjs"

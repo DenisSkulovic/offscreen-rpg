@@ -18,9 +18,17 @@ const VITEST =
   'node node_modules/@offscreen/config/bin/unit-test-vitest.mjs --coverage.enabled --coverage.reporter=json-summary --coverage.reporter=json';
 const INTEGRATION = 'node --test --test-concurrency=1 ';
 
+/** A server unit on the shared configuration, `@offscreen/config/vitest/server`. */
+const SERVER = {
+  unit: 'node node_modules/@offscreen/config/bin/unit-test-vitest.mjs --coverage.enabled --project=unit',
+  integration:
+    'vitest run --project=integration --coverage.enabled --coverage.reportsDirectory=coverage-integration',
+};
+
 /** The permitted test scripts of a workspace. The ones after the comment serve one unit each. */
 const SCRIPTS = {
   'test:unit': [
+    SERVER.unit,
     `${COVER}${UNIT}'test/**/*.test.{mjs,ts}'`,
     `${COMPILE}${COVER}${UNIT}'{build,scripts,test}/**/*.test.{js,mjs}'`,
     `${COMPILE}${COVER_SPECS}${UNIT}'{build,scripts,test}/**/*.{spec,test}.{js,mjs}'`,
@@ -32,6 +40,7 @@ const SCRIPTS = {
     `${UNIT}'e2e/support/*.test.mjs' && ${VITEST}`,
   ],
   'test:integration': [
+    SERVER.integration,
     `${INTEGRATION}'test/**/*.integration.{mjs,ts}'`,
     `${COMPILE}${INTEGRATION}'{build,scripts}/**/*.integration.{js,mjs}'`,
     // Own needs: verification, Story Play, the API, the design system, Web and Temporal Payloads.
@@ -148,6 +157,7 @@ test('a unit with specs in its src/ runs them', () => {
     const script = scriptsOf(`${unit}/package.json`)['test:unit'] ?? '';
     if (!script.includes('unit-test-vitest'))
       return script.includes('{spec,test}');
+    if (script === SERVER.unit) return true; // checked file by file below
     const config = read(`${unit}/vitest.config.ts`).replace(/\/\/.*$/gmu, '');
     const lists = [...config.matchAll(/\binclude: \[([^\]]*)\]/gu)]
       .map(([, list]) => list)
@@ -158,6 +168,26 @@ test('a unit with specs in its src/ runs them', () => {
   };
   const idle = [...new Set(units)].filter((unit) => !runs(unit));
   assert.deepEqual(idle, []);
+});
+
+/** What the two projects of the shared server configuration run (CFG-18). */
+const SERVER_TESTS =
+  /^(?:(?:src|scripts)\/.*\.(?:spec|integration)|test\/public\/.*\.test|test\/.*\.integration)\.ts$/u;
+
+test('a server unit on Vitest has no test file that neither project runs', () => {
+  const units = files
+    .filter((file) => file.endsWith('/package.json'))
+    .filter((file) => scriptsOf(file)['test:unit'] === SERVER.unit)
+    .map((file) => path.dirname(file));
+  const skipped = files.filter((file) => {
+    const unit = units.find((each) => file.startsWith(`${each}/`));
+    return (
+      unit &&
+      /\.(?:spec|test|integration)\.[cm]?[jt]sx?$/u.test(file) &&
+      !SERVER_TESTS.test(file.slice(unit.length + 1))
+    );
+  });
+  assert.deepEqual(skipped, []);
 });
 
 test('every CI job runs the test commands listed for it, and no other job runs any', () => {
