@@ -416,10 +416,15 @@ describe('the preview of model output', () => {
     );
 
     assert.ok(h.previewed.length > offered, 'the model wrote nothing');
+    const audits = (await h.audits()).length;
     assert.equal((await open[Symbol.asyncIterator]().next()).done, true);
     assert.deepEqual(await inspection.preview(owner, attemptId, signal), {
       refused: 'not_found',
     });
+    assert.deepEqual((await h.audits()).slice(audits), [
+      { developer: owner.userId, storyId, granted: false },
+      { developer: owner.userId, storyId, granted: false },
+    ]);
   });
 
   it('SP-141 SP-181 refuses a preview of a story that did not opt in, audited as denied', async () => {
