@@ -49,7 +49,7 @@ Let a participant read their story and steer it, with every state of continuing 
 
 - **SPW-28** The journal lists published passages newest first, loads older ones only when asked, and shows their options as inert text.
 - **SPW-29** Each listed passage opens on its own page in its exact original text.
-- **SPW-39** A past passage is shown with what it was published with, never with the story's current styling or state ([continuity and history](../../../docs/product/story/continuity-and-history.md#history)). (not built: the publication carries no publication-time presentation)
+- **SPW-39** A past passage is shown with what it was published with, the risk each option showed included, never with the story's current styling or state ([continuity and history](../../../docs/product/story/continuity-and-history.md#history)). (not built: the publication carries no publication-time presentation)
 - **SPW-30** From the journal the participant returns to the current passage in one step, and their place in the journal is kept when they come back. (unverified: the return to the journal entry is proven against a stand-in for Next navigation, not in a browser)
 - **SPW-31** An empty journal says there are no passages yet; a failed or refused journal is never shown as empty.
 
