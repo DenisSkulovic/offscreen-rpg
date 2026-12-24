@@ -1,8 +1,7 @@
 # FE-18 | The server packages that the browser reads are ES modules, so Zod ships once
 
 **Type:** Improvement
-**State:** In progress
-Planned from a trial; selected on 2026-12-25.
+**State:** In verification
 **Blocked:** no
 **Parent:** [Frontend standard](../EPIC.md)
 **Target branch:** `main`
@@ -15,7 +14,7 @@ No route carries more than one copy of Zod, every server package is an ES module
 
 ## Requirements
 
-- **Kind of change:** maintenance. No statement changes except the limits of WEB-71, and the sentences about the type conversion below.
+- **Kind of change:** maintenance, with one sentence added to WEB-71: a route's first JavaScript holds at most one copy of Zod. The words of TV-16 no longer name CommonJS consumers, since none remain; its guarantee stays.
 - **Requirements built to:** [WEB-71](../../../../apps/web/REQUIREMENTS.md#bounds), and the unchanged sets of the eleven packages.
 - **Open questions:** none known.
 
@@ -23,52 +22,82 @@ No route carries more than one copy of Zod, every server package is an ES module
 
 - **In scope:** `db`, `text-versioning`, `usage`, `entitlements`, `pricing`, `billing`, `model-execution`, `document-collections`, `stories`, `story-play`, `storyteller`; then the type conversion in `admin` and `authn`; then the limits.
 - **Out of scope:** `apps/api`, `apps/worker` and the other packages, which are ES modules already; `apps/web`, which names no format.
-- **Removed or replaced:** the CommonJS builds, and the conversion of Drizzle's types in `src/db/drizzle.mapper.ts` of `admin` and `authn`, whose stated reason is that `@offscreen/db` is CommonJS.
+- **Removed or replaced:** the CommonJS builds; the conversion of Drizzle's types in `admin` and `authn`, with `db/drizzle.mapper.ts` of `authn` and the type `AuthDatabase`, which no one else named; the setting that pointed Storyteller's tests at Drizzle's CommonJS copy; the filter for the names Node adds to a CommonJS module, in the tests of eleven packages.
 
 ## Findings
 
 `billing`, `document-collections`, `stories`, `story-play` and `storyteller` publish `./schemas` as CommonJS. Zod's CommonJS build comes with them, about 96 kB gzip with every translation, beside the ES module build that the web packages import. The latter holds English only, so the translations need no work of their own.
 
-A trial on 2026-12-25 at `f17c352cdd`, together with FE-07's `sideEffects`, in kB gzip:
+Measured on 2026-12-25, in kB gzip. "Before" is `4c5c875775`; "Now" includes FE-17.
 
-| Route                                   | Now | With ES modules |
-| --------------------------------------- | --: | --------------: |
-| `/_not-found`                           | 162 |             163 |
-| `/`                                     | 162 |             163 |
-| `/sign-in`                              | 179 |             180 |
-| `/account`                              | 191 |             192 |
-| `/account/billing`                      | 313 |             218 |
-| `/home`                                 | 329 |             226 |
-| `/stories`                              | 326 |             223 |
-| `/stories/new`                          | 362 |             260 |
-| `/stories/starts/[clientKey]`           | 334 |             230 |
-| `/stories/[storyId]`                    | 335 |             232 |
-| `/stories/[storyId]/history`            | 325 |             222 |
-| `/stories/[storyId]/history/[sequence]` | 327 |             224 |
-| `/stories/[storyId]/archive`            | 420 |             317 |
-| `/control`                              | 250 |             252 |
-| `/control/[userId]`                     | 259 |             261 |
+| Route                                   | Before |   Now | Limit |
+| --------------------------------------- | -----: | ----: | ----: |
+| `/_not-found`, `/`                      |    162 | 162.7 |   172 |
+| `/sign-in`                              |    179 | 179.6 |   190 |
+| `/account`                              |    191 | 191.7 |   203 |
+| `/account/billing`                      |  313.7 | 218.3 |   232 |
+| `/home`                                 |  329.2 | 226.3 |   240 |
+| `/stories`                              |  326.7 | 223.3 |   237 |
+| `/stories/new`                          |  362.9 | 260.3 |   276 |
+| `/stories/starts/[clientKey]`           |  334.3 | 230.8 |   244 |
+| `/stories/[storyId]`                    |  335.4 | 232.0 |   246 |
+| `/stories/[storyId]/history`            |  325.4 | 222.4 |   236 |
+| `/stories/[storyId]/history/[sequence]` |  327.4 | 224.5 |   238 |
+| `/stories/[storyId]/archive`            |  420.8 | 317.6 |   337 |
+| `/control`                              |    250 | 251.7 |   266 |
+| `/control/[userId]`                     |    259 | 260.8 |   275 |
+
+**Found while building**
+
+- Playwright compiles what a test requires to CommonJS, where `import.meta` is an error, so the end-to-end setup stopped. The harness now imports the server packages.
+- `pg` is now loaded by an import, which only the import hook of the telemetry can patch. It does: the database metrics suite now loads `pg` that way, and in a started process the client is patched.
+- That hook reads every ES module, and there are more of them. Loading the Worker's modules takes about 2.5 s instead of 1.5 s and 530 MB instead of 416 MB, three runs each; the API's takes about 0.3 s more and no more memory. It is paid once, at the start.
 
 ## Plan
 
-1. `"type": "module"` in the eleven manifests, all at once. The five browser-facing ones alone fail with 911 type errors: TypeScript then loads Drizzle's declarations twice, once through `@offscreen/db` as CommonJS and once for the package.
-2. Source: the 65 relative imports of `db` that lack it get their `.js` ending (`/index.js` for a folder), in 25 files. `import.meta.dirname` replaces `__dirname` in `match-worker.client.ts` (`document-collections`), `src/worker/index.ts` (`story-play`) and `migrate.entry.ts` (`db`); `import.meta.url` replaces `pathToFileURL(__filename)` in `test-database.module.ts` (`db`).
-3. Tests: the same endings in the integration tests of `db`; the BIL-28 case, which looks for `require("zod")` in the built file. Other tests still name `__dirname` or `__filename`, which Vitest provides.
-4. Remove the type conversion in `admin` and `authn`, with the sentences about it in their requirement sets and READMEs. Not tried.
-5. Lower the limits of WEB-71 to 5 to 8 percent above the new sizes.
+1. `"type": "module"` in the eleven manifests, all at once: the five browser-facing ones alone make TypeScript load Drizzle's declarations twice.
+2. The missing `.js` endings in `db`, and `import.meta` for `__dirname` and `__filename`, in source and tests.
+3. The type conversion of `admin` and `authn`. `authn` names the type of `@offscreen/db`, which moves from its development to its production dependencies.
+4. The limits of WEB-71, first, as the failing test.
 
 ## Risks
 
-| Risk                               | What the trial showed                                                                                                                                                        | Still to run                                                               |
-| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| A class loaded twice, `instanceof` | One format, so one copy of each package                                                                                                                                      | The API's suite, whose fixture compares with `z.ZodType`                   |
-| Types                              | All 23 server units build; the type check fails only in `db`'s integration test, on endings                                                                                  | Lint                                                                       |
-| Behavior                           | Every public entry the API and the Worker use loads in Node 24. Unit tests of `storyteller`, `db`, `document-collections` and `story-play` pass; `billing` fails only BIL-28 | Unit tests of the other six; every integration suite; the end-to-end suite |
-| Durable workflows                  | The workflow bundle builds                                                                                                                                                   | Replay of a workflow started by the old build                              |
-| Commands run as files              | Nothing                                                                                                                                                                      | The migration command and the reconcile command, from `dist`               |
-| Production images                  | Nothing                                                                                                                                                                      | Build and start the API and Worker images                                  |
+| Risk                               | Result                                                                                                                                                                                                                                                         |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A class loaded twice, `instanceof` | PASS. One format, so one copy of each; the API's suite, which compares with `z.ZodType`, passes                                                                                                                                                                |
+| Types and lint                     | PASS                                                                                                                                                                                                                                                           |
+| Behavior                           | PASS. All unit suites, the integration suites of the server packages, the API, the Worker and the repository's root, and the end-to-end suite. One Worker case (WRK-22) failed once; see below                                                                 |
+| Durable workflows                  | PASS. The durable suites; and six histories of the three Workflows, one cut off while its Activity ran, recorded from the old build with stand-in Activities, replay on the new one. A history with a changed Activity name is refused. No replay test is kept |
+| Commands run as files              | PASS. The migration command applied the last migration to a disposable database, and the reconcile command ended with an empty report, both in the API image                                                                                                   |
+| Production image of the API        | PASS. Built from its Dockerfile, started without the story routes, answered both health routes and ended with code 0                                                                                                                                           |
+| Production image of the Worker     | NOT RUN: none exists. PASS for its entry file from a pruned production install: ready beside a Temporal server and a database, and ended with code 0                                                                                                           |
+| A prebuilt workflow bundle         | NOT RUN: nothing builds one yet                                                                                                                                                                                                                                |
 
 ## Verification plan
 
-- **Acceptance criteria:** each route is within the lowered limits, and no first chunk holds Zod's CommonJS build.
-- **Checks and verification points:** everything in the last column above, and `pnpm check:structure`.
+- **Acceptance criteria:** each route is within the lowered limits, and no route's first chunks hold two copies of Zod.
+- **Checks and verification points:** the table above, and `pnpm check:structure`.
+
+## Footprint
+
+| Lines         | Actual added | Actual removed |
+| ------------- | ------------ | -------------- |
+| Product code  | 152          | 156            |
+| Tests         | 163          | 229            |
+| Documentation | 5            | 8              |
+
+Documentation excludes this record and the epic. No estimate was made.
+
+## Progress
+
+Built; awaits an independent review.
+
+## Verification record
+
+2026-12-25, in the linked worktree:
+
+- Red on the unchanged build: the nine routes over the new limits, and two copies of Zod on the same nine.
+- The server suites and the image ran before the rebase onto FE-17, which changed no server file. The suites of `apps/web` (64), the end-to-end suite (60), types, lint, unit tests and the structure gate ran after it.
+- WRK-22 failed once, while the API's suite ran beside it: the Worker did not answer its readiness route within 20 s. It passed in the nine runs since, three of them started beside the API's suite. The cause is not established.
+- The case of `apps/web` that ends an end-to-end run with SIGHUP failed in two of three runs on the old server build, before any change to the code, and passed in the last run. It is not of this issue.
+- NOT RUN: a cluster, a real Temporal service, a paid model call.

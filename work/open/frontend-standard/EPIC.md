@@ -39,7 +39,7 @@ Five studies of current practice were compared with our source on 2026-12-24. Th
 | [FE-15](fe-15-linked-fields/ISSUE.md)        | **Done.** Field links its own label, help and error (DS-33 changes first)                                                                                                                                                        | FE-04                      |
 | [FE-16](fe-16-refusals-and-streams/ISSUE.md) | **Done.** Refusal tables are typed by the codes of the contract; reading on a click exists once; a refused event stream reopens; workbench reads are not repeated on reconnect                                                   | FE-05                      |
 | [FE-17](fe-17-shared-parts/ISSUE.md)         | **Done.** The button for a further page, the warning before leaving, the notice of a broken region, and a retry that keeps focus exist once and are used by every package                                                        | FE-08 to FE-12             |
-| [FE-18](fe-18-server-es-modules/ISSUE.md)    | The server packages that the browser reads are ES modules, so Zod ships once, about 100 kB less on nine routes; lowers the limits of FE-07                                                                                       | FE-07                      |
+| [FE-18](fe-18-server-es-modules/ISSUE.md)    | **In verification.** The server packages that the browser reads are ES modules, so Zod ships once, 95 to 104 kB less on nine routes, whose limits are lower                                                                      | FE-07                      |
 
 A conversion keeps behavior unless its package's requirements change first. FE-02 lands before any conversion, so no package is converted twice.
 
