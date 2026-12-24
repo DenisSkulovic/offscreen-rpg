@@ -96,13 +96,12 @@ describe('in a frontend package', () => {
   const web = (src: Files) =>
     run({ 'packages/web/demo': { set: BASE, src: { ...RULES, ...src } } });
 
-  test('rule 8 wants no spec for exports, types and styles', () => {
+  test('rule 8 wants no spec for exports and types', () => {
     accepts(
       web({
         'index.ts': ONE,
         'server/index.ts': ONE,
         'a/one.types.ts': ONE,
-        'a/link.styles.ts': ONE,
         'a/shim.d.ts': ONE,
         'components/card.tsx': ONE,
         'components/card.spec.tsx': "import { one } from './card';\n",
@@ -117,11 +116,13 @@ describe('in a frontend package', () => {
         'screens/now-screen.tsx': ONE,
         'use-start.ts': ONE,
         'queries.ts': ONE,
+        'a/link.styles.ts': ONE,
       }),
       /screens\/index\.tsx has no index\.spec\.tsx beside it/,
       /now-screen\.tsx has no now-screen\.spec\.tsx beside it/,
       /use-start\.ts has no use-start\.spec\.ts beside it/,
       /queries\.ts has no queries\.spec\.ts beside it/,
+      /link\.styles\.ts has no link\.styles\.spec\.ts beside it/,
     );
   });
 });

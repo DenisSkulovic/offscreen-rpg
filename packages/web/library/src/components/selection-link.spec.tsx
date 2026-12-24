@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { ARCHIVE } from '../../test/fixtures/archive';
@@ -34,26 +34,26 @@ describe('selection link', () => {
     expect(window.location.search).toBe('?passage=1');
   });
 
-  it.each([
-    { metaKey: true },
-    { ctrlKey: true },
-    { shiftKey: true },
-    { altKey: true },
-  ])('LW-7 leaves a click with %o to the browser', (init) => {
-    const link = show();
-    let prevented: boolean | undefined;
-    // Runs after the link's own handler; stops happy-dom from following the address.
-    const after = (event: Event) => {
-      prevented = event.defaultPrevented;
-      event.preventDefault();
-    };
-    window.addEventListener('click', after);
-    fireEvent.click(link, init);
-    window.removeEventListener('click', after);
-    expect(prevented).toBe(false);
-    expect(window.location.search).toBe('?passage=2');
-    expect(link).toHaveAttribute('href', HREF);
-  });
+  it.each(['Meta', 'Control', 'Shift', 'Alt'])(
+    'LW-7 leaves a click with %s to the browser',
+    async (key) => {
+      const user = userEvent.setup();
+      const link = show();
+      let prevented: boolean | undefined;
+      // Runs after the link's own handler; stops happy-dom from following the address.
+      const after = (event: Event) => {
+        prevented = event.defaultPrevented;
+        event.preventDefault();
+      };
+      window.addEventListener('click', after);
+      await user.keyboard(`{${key}>}`);
+      await user.click(link);
+      window.removeEventListener('click', after);
+      expect(prevented).toBe(false);
+      expect(window.location.search).toBe('?passage=2');
+      expect(link).toHaveAttribute('href', HREF);
+    },
+  );
 
   it('LW-17 marks the current selection as current, and no other', () => {
     expect(show(true)).toHaveAttribute('aria-current', 'true');
