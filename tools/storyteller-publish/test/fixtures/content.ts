@@ -6,10 +6,9 @@ import {
   type BuiltinManifest,
 } from '@offscreen/storyteller';
 
-/** `build/test/fixtures` -> the package root. */
 export const packageRoot = join(
   dirname(fileURLToPath(import.meta.url)),
-  '../../..',
+  '../..',
 );
 export const contentRoot = join(packageRoot, '../../content/storyteller');
 

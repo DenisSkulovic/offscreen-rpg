@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { parseArgs } from './command-line.rules.js';
 
 test('PUB-9 an out-of-bounds operator or source ref, a bad key and an unknown argument or command are refused', () => {

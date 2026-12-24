@@ -12,7 +12,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
-import { test } from 'node:test';
+import { describe, test } from 'vitest';
 import { LocalSkillSource } from '@mastra/core/workspace';
 import { createStorytellerServices } from '@offscreen/storyteller';
 import { ReleaseValidationError } from '../../src/release-tree/release-tree.errors.js';
@@ -166,8 +166,8 @@ test('PUB-2 a skill folder that does not match its manifest is refused', async (
   }
 });
 
-test('PUB-3 profile source reads are confined to the profile tree', async (t) => {
-  const cases = [
+describe('PUB-3 profile source reads are confined to the profile tree', () => {
+  test.each([
     'nested-file',
     'parent-escape',
     'symlink-body',
@@ -176,93 +176,90 @@ test('PUB-3 profile source reads are confined to the profile tree', async (t) =>
     'nonregular-body',
     'symlink-profiles',
     'symlink-profile',
-  ] as const;
-  for (const kind of cases) {
-    await t.test(kind, async () => {
-      const base = mkdtempSync(join(tmpdir(), 'storyteller-containment-'));
-      try {
-        const root = join(base, 'release');
-        cpSync(contentRoot, root, { recursive: true });
-        const profileDir = join(root, 'profiles/novelist');
-        const manifestPath = join(profileDir, 'profile.json');
-        const manifest = readManifest(manifestPath);
-        const original = join(profileDir, manifest.profileFile);
-        const outside = join(base, 'PROFILE.md');
-        cpSync(original, outside);
-        switch (kind) {
-          case 'nested-file':
-            mkdirSync(join(profileDir, 'nested'));
-            cpSync(original, join(profileDir, 'nested/PROFILE.md'));
-            manifest.profileFile = 'nested/PROFILE.md';
-            break;
-          case 'parent-escape':
-            manifest.profileFile = relative(profileDir, outside);
-            break;
-          case 'symlink-body':
-            rmSync(original);
-            symlinkSync(outside, original);
-            break;
-          case 'symlink-directory':
-            symlinkSync(base, join(profileDir, 'alias'), 'dir');
-            manifest.profileFile = 'alias/PROFILE.md';
-            break;
-          case 'symlink-manifest': {
-            const outsideManifest = join(base, 'profile.json');
-            cpSync(manifestPath, outsideManifest);
-            rmSync(manifestPath);
-            symlinkSync(outsideManifest, manifestPath);
-            break;
-          }
-          case 'nonregular-body':
-            rmSync(original);
-            mkdirSync(original);
-            break;
-          case 'symlink-profiles': {
-            const outsideProfiles = join(base, 'profiles');
-            cpSync(join(root, 'profiles'), outsideProfiles, {
-              recursive: true,
-            });
-            rmSync(join(root, 'profiles'), { recursive: true });
-            symlinkSync(outsideProfiles, join(root, 'profiles'), 'dir');
-            break;
-          }
-          case 'symlink-profile': {
-            const outsideProfile = join(base, 'novelist');
-            cpSync(profileDir, outsideProfile, { recursive: true });
-            rmSync(profileDir, { recursive: true });
-            symlinkSync(outsideProfile, profileDir, 'dir');
-            break;
-          }
+  ] as const)('%s', async (kind) => {
+    const base = mkdtempSync(join(tmpdir(), 'storyteller-containment-'));
+    try {
+      const root = join(base, 'release');
+      cpSync(contentRoot, root, { recursive: true });
+      const profileDir = join(root, 'profiles/novelist');
+      const manifestPath = join(profileDir, 'profile.json');
+      const manifest = readManifest(manifestPath);
+      const original = join(profileDir, manifest.profileFile);
+      const outside = join(base, 'PROFILE.md');
+      cpSync(original, outside);
+      switch (kind) {
+        case 'nested-file':
+          mkdirSync(join(profileDir, 'nested'));
+          cpSync(original, join(profileDir, 'nested/PROFILE.md'));
+          manifest.profileFile = 'nested/PROFILE.md';
+          break;
+        case 'parent-escape':
+          manifest.profileFile = relative(profileDir, outside);
+          break;
+        case 'symlink-body':
+          rmSync(original);
+          symlinkSync(outside, original);
+          break;
+        case 'symlink-directory':
+          symlinkSync(base, join(profileDir, 'alias'), 'dir');
+          manifest.profileFile = 'alias/PROFILE.md';
+          break;
+        case 'symlink-manifest': {
+          const outsideManifest = join(base, 'profile.json');
+          cpSync(manifestPath, outsideManifest);
+          rmSync(manifestPath);
+          symlinkSync(outsideManifest, manifestPath);
+          break;
         }
-        if (
-          kind !== 'symlink-manifest' &&
-          kind !== 'symlink-profiles' &&
-          kind !== 'symlink-profile'
-        ) {
-          writeFileSync(manifestPath, JSON.stringify(manifest), 'utf8');
+        case 'nonregular-body':
+          rmSync(original);
+          mkdirSync(original);
+          break;
+        case 'symlink-profiles': {
+          const outsideProfiles = join(base, 'profiles');
+          cpSync(join(root, 'profiles'), outsideProfiles, {
+            recursive: true,
+          });
+          rmSync(join(root, 'profiles'), { recursive: true });
+          symlinkSync(outsideProfiles, join(root, 'profiles'), 'dir');
+          break;
         }
-        const result = await tree.read(root);
-        if (kind === 'nested-file') {
-          assert.equal(result.ok, true);
-        } else {
-          assert.equal(result.ok, false);
-          assert.ok(result.error instanceof ReleaseValidationError);
-          assert.equal(result.error.code, 'unsafe-source-path');
+        case 'symlink-profile': {
+          const outsideProfile = join(base, 'novelist');
+          cpSync(profileDir, outsideProfile, { recursive: true });
+          rmSync(profileDir, { recursive: true });
+          symlinkSync(outsideProfile, profileDir, 'dir');
+          break;
         }
-        if (kind === 'parent-escape') {
-          const refused = runCliFails(
-            ['publish', root, '--operator', 'test-operator'],
-            { DATABASE_URL: '' },
-          );
-          assert.equal(refused.status, 1);
-          assert.match(refused.stderr, /unsafe-source-path/);
-          assert.equal(refused.stdout, '');
-        }
-      } finally {
-        rmSync(base, { recursive: true, force: true });
       }
-    });
-  }
+      if (
+        kind !== 'symlink-manifest' &&
+        kind !== 'symlink-profiles' &&
+        kind !== 'symlink-profile'
+      ) {
+        writeFileSync(manifestPath, JSON.stringify(manifest), 'utf8');
+      }
+      const result = await tree.read(root);
+      if (kind === 'nested-file') {
+        assert.equal(result.ok, true);
+      } else {
+        assert.equal(result.ok, false);
+        assert.ok(result.error instanceof ReleaseValidationError);
+        assert.equal(result.error.code, 'unsafe-source-path');
+      }
+      if (kind === 'parent-escape') {
+        const refused = runCliFails(
+          ['publish', root, '--operator', 'test-operator'],
+          { DATABASE_URL: '' },
+        );
+        assert.equal(refused.status, 1);
+        assert.match(refused.stderr, /unsafe-source-path/);
+        assert.equal(refused.stdout, '');
+      }
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
 });
 
 test('PUB-8 an unreachable database is definitive nonpublication: diagnostics, no error text, nonzero exit', () => {

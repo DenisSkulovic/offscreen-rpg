@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { editFiles } from '@offscreen/config/edited-files';
 import { contentRoot } from '../../test/fixtures/content.js';
 import { SourceFileClient } from './source-file.client.js';

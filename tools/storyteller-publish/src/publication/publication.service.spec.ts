@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { createDatabase, readDatabaseConfig } from '@offscreen/db';
 import { createStorytellerServices } from '@offscreen/storyteller';
 import { contentRoot } from '../../test/fixtures/content.js';
