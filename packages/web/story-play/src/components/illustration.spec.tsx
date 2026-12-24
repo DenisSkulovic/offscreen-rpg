@@ -5,7 +5,8 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 import { held, servePost } from '../../test/fixtures/api';
-import { queryClient, renderWithQuery } from '../../test/fixtures/render';
+import { scopedQueryClient } from '../../test/fixtures/scoped-query-client';
+import { renderWithQuery } from '../../test/fixtures/render';
 import { API, OWNER, problem, STORY, uuid } from '../../test/fixtures/story';
 import { server } from '../../test/server';
 import { storyKeys } from '../story-keys';
@@ -222,7 +223,7 @@ describe('Illustration', () => {
         illustration={none}
         disabled={false}
       />,
-      queryClient(scope.signal),
+      scopedQueryClient(scope.signal),
     );
     await ask();
     await waitFor(() => {

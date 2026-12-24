@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { held } from '../../test/fixtures/api';
-import { queryClient, renderWithQuery } from '../../test/fixtures/render';
+import { scopedQueryClient } from '../../test/fixtures/scoped-query-client';
+import { renderWithQuery } from '../../test/fixtures/render';
 import { API, OWNER, problem, STORY } from '../../test/fixtures/story';
 import { server } from '../../test/server';
 import { storyKeys } from '../story-keys';
@@ -16,7 +17,7 @@ const entry = (number: number, preview: string) => ({
   publishedAt: 'then',
 });
 
-const render = (client = queryClient()) =>
+const render = (client = scopedQueryClient()) =>
   renderWithQuery(<JournalScreen storyId={STORY} ownerTag={OWNER} />, client);
 
 const serve = (answer: (cursor: string | null) => Response) => {
@@ -157,7 +158,7 @@ describe('Journal', () => {
 
   it('SPW-24 a story already refused shows nothing of its journal', () => {
     serve(() => HttpResponse.json({ items: [entry(1, 'Secret.')] }));
-    const client = queryClient();
+    const client = scopedQueryClient();
     client.setQueryData(storyKeys.story(OWNER, STORY), { kind: 'refused' });
     render(client);
     expect(

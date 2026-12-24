@@ -1,7 +1,8 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { servePost } from '../test/fixtures/api';
-import { queryClient, queryWrapper } from '../test/fixtures/render';
+import { scopedQueryClient } from '../test/fixtures/scoped-query-client';
+import { queryWrapper } from '../test/fixtures/render';
 import { accepted, OWNER, RECORD, STORY } from '../test/fixtures/story';
 import { useSendCommand } from './use-send-command';
 
@@ -17,7 +18,7 @@ describe('useSendCommand', () => {
           recordKey: RECORD,
           onSettled,
         }),
-      { wrapper: queryWrapper(queryClient()) },
+      { wrapper: queryWrapper(scopedQueryClient()) },
     );
     act(() => {
       result.current.mutate({

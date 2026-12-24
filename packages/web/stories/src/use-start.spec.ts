@@ -54,7 +54,7 @@ const nothing = () => HttpResponse.json({ state: 'not_found' });
 function rendered(scope?: AbortSignal, strict = false) {
   return renderScopedHook(
     () => useStart({ ownerTag: OWNER_TAG }),
-    scope && { scope },
+    scope,
     strict,
   );
 }

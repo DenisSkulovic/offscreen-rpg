@@ -1,7 +1,8 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { serveStory } from '../../test/fixtures/api';
-import { queryClient, queryWrapper } from '../../test/fixtures/render';
+import { scopedQueryClient } from '../../test/fixtures/scoped-query-client';
+import { queryWrapper } from '../../test/fixtures/render';
 import { OWNER, passage, STORY, view } from '../../test/fixtures/story';
 import { useProgressFallback } from './use-progress-fallback';
 
@@ -19,7 +20,7 @@ const readTimes = (story: { reads: number }, times: number) =>
 async function fallback(live: boolean) {
   const hook = renderHook(
     (isLive: boolean) => useProgressFallback(OWNER, STORY, isLive),
-    { initialProps: live, wrapper: queryWrapper(queryClient()) },
+    { initialProps: live, wrapper: queryWrapper(scopedQueryClient()) },
   );
   const answered = async () => {
     await waitFor(() => {

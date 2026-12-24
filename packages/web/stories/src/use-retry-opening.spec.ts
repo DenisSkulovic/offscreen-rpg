@@ -1,3 +1,4 @@
+import { onlineManager } from '@tanstack/react-query';
 import { waitFor } from '@testing-library/react';
 import { act } from 'react';
 import { http, HttpResponse } from 'msw';
@@ -35,6 +36,32 @@ describe('the retry of the opening', () => {
     expect(sent).toEqual([{ maximum: '1000' }]);
   });
 
+  it('STW-24 offline, the retry is sent at once and not again on reconnect', async () => {
+    let sent = 0;
+    server.use(
+      http.post('*/api/stories/:storyId/attempts/:attemptId/retry', () => {
+        sent += 1;
+        return HttpResponse.error();
+      }),
+    );
+    const { client, result } = renderScopedHook(() =>
+      useRetryOpening(OWNER_TAG, id(9), id(3)),
+    );
+    onlineManager.setOnline(false);
+    try {
+      act(() => {
+        result.current.mutate({ attemptId: id(4), maximum: '1000' });
+      });
+      await waitFor(() => {
+        expect(result.current.isError).toBe(true);
+      });
+    } finally {
+      onlineManager.setOnline(true);
+    }
+    await act(() => client.resumePausedMutations());
+    expect(sent).toBe(1);
+  });
+
   it('STW-24 the retry ends with the session scope it runs under', async () => {
     let sent = 0;
     server.use(
@@ -50,7 +77,7 @@ describe('the retry of the opening', () => {
     const scope = new AbortController();
     const { result } = renderScopedHook(
       () => useRetryOpening(OWNER_TAG, id(9), id(3)),
-      { scope: scope.signal },
+      scope.signal,
     );
     act(() => {
       result.current.mutate({ attemptId: id(4), maximum: '1000' });

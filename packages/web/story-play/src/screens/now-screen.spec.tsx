@@ -5,11 +5,12 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { held, servePost, serveStory } from '../../test/fixtures/api';
+import { scopedQueryClient } from '../../test/fixtures/scoped-query-client';
 import {
   FakeEventSource,
   stubEventSource,
 } from '../../test/fixtures/event-source';
-import { queryClient, renderWithQuery } from '../../test/fixtures/render';
+import { renderWithQuery } from '../../test/fixtures/render';
 import { breakStorage } from '../../test/fixtures/storage';
 import {
   accepted,
@@ -46,7 +47,7 @@ const serve = (read: () => StoryView | Response = () => view(first)) =>
 const illustrated = (illustration: Passage['illustration']) =>
   view({ ...first, ...(illustration && { illustration }) });
 
-const renderNow = (initial?: StoryView, client = queryClient()) =>
+const renderNow = (initial?: StoryView, client = scopedQueryClient()) =>
   renderWithQuery(
     <NowScreen storyId={STORY} ownerTag={OWNER} initial={initial} />,
     client,
@@ -112,7 +113,7 @@ describe('Now: reading', () => {
 
   it('SPW-24 does not start from a snapshot of a story since refused', () => {
     server.use(http.get(API, held(accepted).respond));
-    const client = queryClient();
+    const client = scopedQueryClient();
     client.setQueryData(storyKeys.refusal(OWNER, STORY), true);
     renderNow(view(first), client);
     expect(screen.queryByText(TEXT)).not.toBeInTheDocument();

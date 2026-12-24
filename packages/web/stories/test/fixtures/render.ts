@@ -1,36 +1,28 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { render, renderHook, screen, waitFor } from '@testing-library/react';
 import type userEvent from '@testing-library/user-event';
 import { createElement, type ReactElement, type ReactNode } from 'react';
 import { expect } from 'vitest';
+import { scopedQueryClient } from './scoped-query-client';
 
-/** The owner scope's client defaults; `retryDelay` only shortens the one transient retry. */
-export function scopedClient(mutationMeta?: Record<string, unknown>) {
-  const client = new QueryClient({
-    defaultOptions: {
-      queries: { retry: false, retryDelay: 1 },
-      ...(mutationMeta && { mutations: { meta: mutationMeta } }),
-    },
-  });
+function scopedClient(scope?: AbortSignal) {
+  const client = scopedQueryClient(scope);
   const wrapper = ({ children }: { children: ReactNode }) =>
     createElement(QueryClientProvider, { client }, children);
   return { client, wrapper };
 }
 
-export function renderScoped(
-  ui: ReactElement,
-  mutationMeta?: Record<string, unknown>,
-) {
-  const { client, wrapper } = scopedClient(mutationMeta);
+export function renderScoped(ui: ReactElement, scope?: AbortSignal) {
+  const { client, wrapper } = scopedClient(scope);
   return { client, ...render(ui, { wrapper }) };
 }
 
 export function renderScopedHook<T>(
   hook: () => T,
-  mutationMeta?: Record<string, unknown>,
+  scope?: AbortSignal,
   reactStrictMode = false,
 ) {
-  const { client, wrapper } = scopedClient(mutationMeta);
+  const { client, wrapper } = scopedClient(scope);
   return { client, ...renderHook(hook, { wrapper, reactStrictMode }) };
 }
 

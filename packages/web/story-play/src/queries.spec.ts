@@ -2,7 +2,7 @@ import { QueryObserver } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { held, servePost, serveStory } from '../test/fixtures/api';
-import { queryClient } from '../test/fixtures/render';
+import { scopedQueryClient } from '../test/fixtures/scoped-query-client';
 import {
   accepted,
   API,
@@ -38,13 +38,13 @@ describe('story queries', () => {
         return HttpResponse.json(first);
       }),
     );
-    const client = queryClient();
+    const client = scopedQueryClient();
     await expect(client.query(options())).resolves.toEqual({
       kind: 'story',
       view: first,
     });
     expect(owner).toBe(OWNER);
-    const seeded = queryClient();
+    const seeded = scopedQueryClient();
     const observer = new QueryObserver(
       seeded,
       storyViewOptions(OWNER, STORY, first),
@@ -58,7 +58,7 @@ describe('story queries', () => {
   it('SPW-24 a refused story drops its history, stays marked, and a later read clears the mark', async () => {
     let answer: Response | undefined = problem(404, 'not_found');
     serveStory(() => answer ?? first);
-    const client = queryClient();
+    const client = scopedQueryClient();
     client.setQueryData(passagesKey, ['old history']);
     await expect(client.query(options())).resolves.toEqual({
       kind: 'refused',
@@ -72,7 +72,7 @@ describe('story queries', () => {
 
   it('SPW-24 an outage is retried once and stays an error', async () => {
     const story = serveStory(() => problem(503, 'unavailable'));
-    const client = queryClient();
+    const client = scopedQueryClient();
     await expect(client.query(options())).rejects.toMatchObject({
       status: 503,
     });
@@ -90,7 +90,7 @@ describe('story queries', () => {
           : HttpResponse.json(view(passage(2, 'Newer.')));
       }),
     );
-    const client = queryClient();
+    const client = scopedQueryClient();
     const stale = client.query(options()).catch(() => undefined);
     await expect.poll(() => calls).toBe(1);
     await client.cancelQueries({ queryKey: storyKey });
@@ -121,7 +121,7 @@ describe('story queries', () => {
         });
       }),
     );
-    const client = queryClient();
+    const client = scopedQueryClient();
     const read = await client.infiniteQuery({
       ...passagePagesOptions(OWNER, STORY),
       pages: 3,
@@ -140,7 +140,7 @@ describe('story queries', () => {
         return older.respond();
       }),
     );
-    const client = queryClient();
+    const client = scopedQueryClient();
     const story = client.query(options()).catch(() => undefined);
     await expect.poll(() => reads).toBe(1);
     // Dropping the history cancels the very read that found the refusal.
@@ -156,7 +156,7 @@ describe('story queries', () => {
 
   it('SPW-24 a missing single passage says nothing about the story', async () => {
     server.use(http.get(`${API}/passages/7`, () => problem(404, 'not_found')));
-    const client = queryClient();
+    const client = scopedQueryClient();
     await expect(
       client.query(passageOptions(OWNER, STORY, 7)),
     ).resolves.toEqual({ kind: 'refused' });
@@ -165,7 +165,7 @@ describe('story queries', () => {
 
   it('SPW-29 a passage that fails to read stays an error', async () => {
     server.use(http.get(`${API}/passages/1`, () => problem(400, 'bad')));
-    const client = queryClient();
+    const client = scopedQueryClient();
     await expect(
       client.query(passageOptions(OWNER, STORY, 1)),
     ).rejects.toMatchObject({ status: 400 });
@@ -211,7 +211,7 @@ describe('story queries', () => {
         return problem(503, 'unavailable');
       }),
     );
-    const client = queryClient();
+    const client = scopedQueryClient();
     const before = new QueryObserver(
       client,
       archiveAvailableOptions(OWNER, STORY, null),

@@ -3,11 +3,12 @@ import { http } from 'msw';
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { serveStory } from '../../test/fixtures/api';
+import { scopedQueryClient } from '../../test/fixtures/scoped-query-client';
 import {
   FakeEventSource,
   stubEventSource,
 } from '../../test/fixtures/event-source';
-import { queryClient, queryWrapper } from '../../test/fixtures/render';
+import { queryWrapper } from '../../test/fixtures/render';
 import {
   OWNER,
   passage,
@@ -23,7 +24,7 @@ const first = view(passage(1, 'x'));
 const OTHER = '22222222-2222-4222-8222-222222222222';
 
 function watch(strict = false) {
-  const client = queryClient();
+  const client = scopedQueryClient();
   const QueryWrapper = queryWrapper(client);
   const hook = renderHook(
     (storyId: string) => useStoryEvents({ storyId, ownerTag: OWNER }),

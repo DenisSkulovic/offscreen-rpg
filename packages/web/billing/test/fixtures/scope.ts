@@ -1,16 +1,10 @@
-import {
-  MutationCache,
-  QueryClient,
-  QueryClientProvider,
-} from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { createElement, type ReactNode, StrictMode } from 'react';
+import { scopedQueryClient } from './scoped-query-client';
 
-/** A query client as the session scope configures it: commands are handed its abort signal. */
+/** A query client with the session scope's defaults: commands are handed its abort signal. */
 export function scoped(signal: AbortSignal) {
-  const client = new QueryClient({
-    mutationCache: new MutationCache(),
-    defaultOptions: { mutations: { meta: { scope: signal } } },
-  });
+  const client = scopedQueryClient(signal);
   return function Scoped({ children }: { children: ReactNode }) {
     return createElement(
       StrictMode,

@@ -1,4 +1,4 @@
-import { QueryClient, QueryObserver } from '@tanstack/react-query';
+import { QueryObserver } from '@tanstack/react-query';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse } from 'msw';
@@ -12,6 +12,7 @@ import {
   submitButton,
   submitDraft,
 } from '../../test/fixtures/actions';
+import { scopedQueryClient } from '../../test/fixtures/scoped-query-client';
 import {
   onWrite,
   problem,
@@ -34,7 +35,7 @@ const form = (read: AccountUsage) => (
 
 /** Renders the form beside a reader of the figures, to see when they are asked for again. */
 function show(read: AccountUsage = usage()) {
-  const client = new QueryClient();
+  const client = scopedQueryClient();
   const figures = vi.fn(() => Promise.resolve(usage()));
   new QueryObserver(client, {
     queryKey: accountUsageOptions(OWNER_TAG, 'u1').queryKey,

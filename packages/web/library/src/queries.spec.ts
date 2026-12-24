@@ -1,4 +1,3 @@
-import { QueryClient } from '@tanstack/react-query';
 import { ApiError } from '@offscreen/web-http';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -11,6 +10,7 @@ import {
   STORY,
   V1,
 } from '../test/fixtures/archive';
+import { scopedQueryClient } from '../test/fixtures/scoped-query-client';
 import { server } from '../test/server';
 import {
   browserArchive,
@@ -22,8 +22,6 @@ import {
 } from './queries';
 
 const archive = browserArchive(STORY, OWNER_TAG);
-const client = () =>
-  new QueryClient({ defaultOptions: { queries: { retryDelay: 1 } } });
 const base = `/api/stories/${STORY}/passages`;
 
 beforeEach(serveArchive);
@@ -31,7 +29,7 @@ beforeEach(serveArchive);
 describe('archive reads', () => {
   it('LW-1 LW-3 LW-4 asks for each read at its own address', async () => {
     const sent = recordRequests();
-    const reads = client();
+    const reads = scopedQueryClient();
     await reads.query(latestPassageOptions(archive));
     await reads.infiniteQuery(passagesOptions(archive));
     await reads.infiniteQuery(documentsOptions(archive, 1));
@@ -53,7 +51,7 @@ describe('archive reads', () => {
     server.events.on('request:start', ({ request }) => {
       owners.push(request.headers.get('X-Offscreen-Owner'));
     });
-    const reads = client();
+    const reads = scopedQueryClient();
     await reads.infiniteQuery(passagesOptions(archive));
     await reads.infiniteQuery(documentsOptions(archive, 2));
     await reads.query(historyOptions(archive, 2, KEPT));
@@ -71,7 +69,7 @@ describe('archive reads', () => {
       ),
     );
     const sent = recordRequests();
-    await client().infiniteQuery({
+    await scopedQueryClient().infiniteQuery({
       ...documentsOptions(archive, 2),
       pages: 2,
     });
@@ -99,7 +97,7 @@ describe('archive reads', () => {
       server.use(http.get('*/passages/:number/library', answer));
       const sent = recordRequests();
       await expect(
-        client().infiniteQuery(documentsOptions(archive, 2)),
+        scopedQueryClient().infiniteQuery(documentsOptions(archive, 2)),
       ).rejects.toBeInstanceOf(ApiError);
       return sent.length;
     }

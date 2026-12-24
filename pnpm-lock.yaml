@@ -1779,6 +1779,9 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
+      '@offscreen/authn-web':
+        specifier: workspace:*
+        version: link:../authn
       '@offscreen/config':
         specifier: workspace:*
         version: link:../../foundation/config
@@ -1852,6 +1855,9 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
+      '@offscreen/authn-web':
+        specifier: workspace:*
+        version: link:../authn
       '@offscreen/config':
         specifier: workspace:*
         version: link:../../foundation/config

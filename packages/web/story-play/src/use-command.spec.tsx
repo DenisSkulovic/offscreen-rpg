@@ -8,7 +8,8 @@ import { http, HttpResponse } from 'msw';
 import { StrictMode } from 'react';
 import { describe, expect, it } from 'vitest';
 import { held, servePost, serveStory } from '../test/fixtures/api';
-import { queryClient, queryWrapper } from '../test/fixtures/render';
+import { scopedQueryClient } from '../test/fixtures/scoped-query-client';
+import { queryWrapper } from '../test/fixtures/render';
 import {
   accepted,
   API,
@@ -43,7 +44,7 @@ const stored = () => window.sessionStorage.getItem(RECORD);
 
 /** The command beside the story read a screen holds, in StrictMode, once the story is read. */
 async function commandOnScreen(scope?: AbortSignal) {
-  const client = queryClient(scope);
+  const client = scopedQueryClient(scope);
   const QueryWrapper = queryWrapper(client);
   const { result } = renderHook(
     () => {

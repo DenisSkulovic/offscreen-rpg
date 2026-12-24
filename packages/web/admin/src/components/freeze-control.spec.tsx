@@ -1,4 +1,4 @@
-import { QueryClient, QueryObserver } from '@tanstack/react-query';
+import { QueryObserver } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -9,6 +9,7 @@ import {
   paste,
   retryButton,
 } from '../../test/fixtures/actions';
+import { scopedQueryClient } from '../../test/fixtures/scoped-query-client';
 import {
   onWrite,
   problem,
@@ -28,7 +29,7 @@ const applied = (version: string) => () =>
 
 /** An account's freeze, beside a reader of its state, to see when that is asked for again. */
 function show(props: Partial<FreezeChangeProps> = {}) {
-  const client = new QueryClient();
+  const client = scopedQueryClient();
   const state = vi.fn(() => Promise.resolve(null));
   new QueryObserver(client, {
     queryKey: ['state'],

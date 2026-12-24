@@ -4,7 +4,8 @@ import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Passage } from '@offscreen/story-play/schemas';
 import { servePost } from '../../test/fixtures/api';
-import { queryClient, renderWithQuery } from '../../test/fixtures/render';
+import { scopedQueryClient } from '../../test/fixtures/scoped-query-client';
+import { renderWithQuery } from '../../test/fixtures/render';
 import {
   API,
   OWNER,
@@ -31,7 +32,7 @@ const serve = (answer: () => Passage | Response) => {
   );
 };
 
-const render = (sequence = '1', client = queryClient()) =>
+const render = (sequence = '1', client = scopedQueryClient()) =>
   renderWithQuery(
     <PublicationScreen storyId={STORY} ownerTag={OWNER} sequence={sequence} />,
     client,
@@ -96,7 +97,7 @@ describe('past passage', () => {
 
   it('SPW-24 shows nothing of a story already refused', () => {
     serve(() => passage(1, 'Secret.'));
-    const client = queryClient();
+    const client = scopedQueryClient();
     client.setQueryData(storyKeys.story(OWNER, STORY), { kind: 'refused' });
     render('1', client);
     expect(
