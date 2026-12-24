@@ -32,9 +32,9 @@ export function createAuthnServices(
 
 /** The fixed options, for schema generation and test fixtures that build their own instance. */
 export function authOptions(db: AuthDatabase, config: AuthConfig) {
-  const sessions = new SessionService(
-    () => createAuthnServices(db, config).auth,
-    new SessionRepository(db),
-  );
+  const sessions = new SessionService(() => {
+    // Only the request hook reads the instance, and options() carries none.
+    throw new Error('authOptions has no instance');
+  }, new SessionRepository(db));
   return new BetterAuthClient(db, config, sessions).options();
 }
