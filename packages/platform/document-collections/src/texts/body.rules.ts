@@ -62,7 +62,7 @@ const WHITESPACE: ReadonlySet<number> = new Set([
  * window, else after the last line break, else after the last whitespace; with none of
  * these it splits at the limit. No token counting. A phrase crossing a chunk boundary is
  * not matched by ranked search (documented limit; `grep` still finds it). Pure and
- * deterministic; shared with Story Play for working documents.
+ * deterministic.
  */
 export function chunkBounds(text: string): ChunkBound[] {
   const codePoints: number[] = [];
