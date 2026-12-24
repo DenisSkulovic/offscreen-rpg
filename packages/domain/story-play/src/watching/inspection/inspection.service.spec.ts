@@ -57,8 +57,8 @@ async function eventsOf(inspection: InspectionService, signal: AbortSignal) {
 
 const turn = () => new Promise((resolve) => setImmediate(resolve));
 
-/** The receiving side of a preview channel, subscribed; the result delivers one batch on it. */
-async function channelInto(inspection: InspectionService) {
+/** The receiving side of the preview channels, subscribed; the result delivers one raw message. */
+async function messagesInto(inspection: InspectionService) {
   let deliver: (message: string | null, channel: string | null) => void = () =>
     assert.fail('not subscribed');
   await inspection.receivePreviews({
@@ -68,6 +68,14 @@ async function channelInto(inspection: InspectionService) {
       return Promise.resolve(() => Promise.resolve());
     },
   });
+  return (message: string | null, channel: string): void => {
+    deliver(message, channel);
+  };
+}
+
+/** The same; the result delivers one batch of an attempt. */
+async function channelInto(inspection: InspectionService) {
+  const deliver = await messagesInto(inspection);
   return (attemptId: string, batch: PreviewBatch): void => {
     deliver(JSON.stringify(batch), `preview:${attemptId}`);
   };
@@ -88,6 +96,15 @@ describe('change stream', () => {
     await turn();
     controller.abort();
     assert.equal((await next).done, true);
+  });
+
+  it('SP-141 SP-148 a developer not allowed gets no stream, and the refusal is audited', async () => {
+    const { inspection, audited } = inspectionOver({ allowlist: [] });
+    const { signal } = new AbortController();
+    assert.deepEqual(await inspection.events(developer, STORY, signal), {
+      refused: 'not_found',
+    });
+    assert.deepEqual(audited, ['events']);
   });
 
   it('SP-148 a change committed as soon as `ready` is delivered is not lost', async () => {
@@ -145,6 +162,27 @@ describe('preview batches', () => {
       text: 'z',
     });
     controller.abort();
+  });
+
+  it('SP-149 SP-181 a message that cannot be read is a lost piece: the ones around it still arrive', async () => {
+    const { inspection: hub } = inspectionOver();
+    const deliver = await messagesInto(hub);
+    const { signal } = new AbortController();
+    const batches = await previewOf(hub, 'a', signal);
+    const piece = (n: number) => JSON.stringify({ from: n, to: n, text: 'x' });
+    for (const message of [piece(1), 'not a batch', null, piece(3)]) {
+      deliver(message, 'preview:a');
+    }
+    assert.deepEqual((await batches.next()).value, {
+      from: 1,
+      to: 1,
+      text: 'x',
+    });
+    assert.deepEqual((await batches.next()).value, {
+      from: 3,
+      to: 3,
+      text: 'x',
+    });
   });
 
   it('SP-149 a subscriber that lost pieces sees the gap in the numbers', async () => {

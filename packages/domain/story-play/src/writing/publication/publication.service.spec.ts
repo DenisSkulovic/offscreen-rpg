@@ -242,6 +242,15 @@ it('SP-81 a Library edition that was not committed saves no passage', async () =
   assert.deepEqual([...saved, ...classed], []);
 });
 
+it('SP-81 a sealed change the Library refuses commits no edition and saves no passage', async () => {
+  const { outcome, committed, saved, classed } = await publish({
+    row: publishing('../outside.md'),
+    held: ['../outside.md'],
+  });
+  assert.match(failure(outcome), /proposal edition refused/);
+  assert.deepEqual([...committed, ...saved, ...classed], []);
+});
+
 it('SP-80 SP-81 an attempt that may not be delivered writes nothing', async () => {
   const refusal = new Error('the attempt was cancelled');
   const { outcome, committed, saved } = await publish({
