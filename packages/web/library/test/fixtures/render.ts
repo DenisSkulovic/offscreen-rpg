@@ -1,5 +1,5 @@
 import { scopedQueryClient } from '@offscreen/authn-web/testing';
-import { QueryClientProvider } from '@tanstack/react-query';
+import { focusManager, QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
 import { RouterContext } from 'next/dist/shared/lib/router-context.shared-runtime';
 import mitt from 'next/dist/shared/lib/mitt';
@@ -9,6 +9,12 @@ import { ARCHIVE } from './archive';
 
 export function visit(search: string) {
   window.history.replaceState(null, '', `${ARCHIVE}${search}`);
+}
+
+/** The reader comes back to the window, which reads again whatever is stale. */
+export function returnToWindow() {
+  focusManager.setFocused(false);
+  focusManager.setFocused(true);
 }
 
 export const addressQuery = () => new URL(window.location.href).searchParams;

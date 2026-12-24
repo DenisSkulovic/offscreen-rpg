@@ -16,7 +16,12 @@ const page = (state: {
 });
 const show = (read: ReturnType<typeof page>) =>
   render(
-    <NextPage read={read} label="More" failure="More could not be loaded." />,
+    <NextPage
+      read={read}
+      label="More"
+      failure="More could not be loaded."
+      listRef={{ current: null }}
+    />,
   );
 
 describe('next page', () => {
@@ -37,7 +42,12 @@ describe('next page', () => {
   it('LW-16 while a further page is read the button keeps focus, ignores presses and announces the wait', async () => {
     const read = page({});
     const more = (state: ReturnType<typeof page>) => (
-      <NextPage read={state} label="More" failure="More could not be loaded." />
+      <NextPage
+        read={state}
+        label="More"
+        failure="More could not be loaded."
+        listRef={{ current: null }}
+      />
     );
     const view = render(more(read));
     const status = screen.getByRole('status');
@@ -55,7 +65,12 @@ describe('next page', () => {
   it('LW-12 LW-16 a further page that failed is an alert, and the same button tries again without losing focus', async () => {
     const read = page({});
     const more = (state: ReturnType<typeof page>) => (
-      <NextPage read={state} label="More" failure="More could not be loaded." />
+      <NextPage
+        read={state}
+        label="More"
+        failure="More could not be loaded."
+        listRef={{ current: null }}
+      />
     );
     const view = render(more(read));
     const button = screen.getByRole('button', { name: 'More' });
@@ -87,6 +102,7 @@ describe('next page', () => {
         read={{ ...page({}), fetchNextPage: lost }}
         label="More"
         failure="More could not be loaded."
+        listRef={{ current: null }}
       />,
     );
     expect(reads).toBe(0);

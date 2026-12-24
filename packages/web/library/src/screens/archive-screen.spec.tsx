@@ -77,22 +77,10 @@ describe('archive screen', () => {
     ).toHaveAttribute('href', `/stories/${STORY}`);
   });
 
-  it('LW-2 resolves latest to the newest passage and names it in the address', async () => {
-    const entries = window.history.length;
+  it('LW-2 opened without a passage shows the documents of the latest', async () => {
     show();
-    expect(screen.getByText('Finding the latest passage')).toBeVisible();
-    await waitFor(() => {
-      expect(addressQuery().get('passage')).toBe('2');
-    });
     expect(await screen.findByText('a.txt')).toBeVisible();
     expect(screen.queryByText('deleted.txt')).not.toBeInTheDocument();
-    expect(window.history.length).toBe(entries);
-  });
-
-  it('LW-4 opens a document version exactly', async () => {
-    visit(`?passage=2&document=${KEPT}&version=${V1}`);
-    show();
-    expect(await screen.findByText(`body of ${KEPT} at ${V1}`)).toBeVisible();
   });
 
   it('LW-8 a selection adds a history entry', async () => {
@@ -106,13 +94,16 @@ describe('archive screen', () => {
     expect(await screen.findByText(`body of ${KEPT} at ${V2}`)).toBeVisible();
   });
 
-  it('LW-4 LW-8 opens an earlier version from the history', async () => {
+  it('LW-4 LW-8 LW-11 opens an earlier version from the history, whose link keeps the focus', async () => {
     visit(`?passage=2&document=${KEPT}&version=${V2}`);
     const { user } = show();
-    await user.click(
-      await screen.findByRole('link', { name: 'Version from passage 1' }),
-    );
+    const earlier = await screen.findByRole('link', {
+      name: 'Version from passage 1',
+    });
+    await user.click(earlier);
+    expect(earlier).toHaveFocus();
     expect(await screen.findByText(`body of ${KEPT} at ${V1}`)).toBeVisible();
+    expect(earlier).toHaveFocus();
   });
 
   it('LW-7 LW-8 an address that returns to an earlier selection shows it again', async () => {
@@ -209,6 +200,28 @@ describe('archive screen', () => {
     expect(
       screen.getByRole('link', { name: 'Go to the latest passage' }),
     ).toHaveAttribute('href', ARCHIVE);
+  });
+
+  it('LW-16 a further page that is not found leaves the archive as it was', async () => {
+    visit('?passage=2');
+    server.use(
+      http.get('*/passages/:number/library', ({ request }) =>
+        new URL(request.url).searchParams.has('cursor')
+          ? refusal(404, 'not_found')
+          : HttpResponse.json({
+              items: [entry(KEPT, 'notes/a.txt')],
+              next: 'notes/a.txt',
+            }),
+      ),
+    );
+    const { user } = show();
+    await user.click(
+      await screen.findByRole('button', { name: 'More documents' }),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'More documents could not be loaded.',
+    );
+    expect(screen.getByText('a.txt')).toBeVisible();
   });
 
   it('LW-14 an address naming a document without a passage is not available', () => {

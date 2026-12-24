@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   KEPT,
   OWNER_TAG,
@@ -56,6 +56,9 @@ const answers = (path: string, text: string, content = 'present') => {
 };
 
 beforeEach(serveArchive);
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe('open document region', () => {
   it('LW-11 says the document is loading', () => {
@@ -94,8 +97,10 @@ describe('open document region', () => {
     },
   );
 
-  it('LW-24 text that cannot be shown says so, and another version is shown again', async () => {
+  it('LW-24 text that cannot be shown says so and is reported once, and another version is shown again', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const reportError = vi.fn();
+    vi.stubGlobal('reportError', reportError);
     answers('notes/a.txt', BREAKS);
     const view = renderWithClient(<Region />);
     expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -105,6 +110,9 @@ describe('open document region', () => {
     answers('notes/a.txt', 'an earlier text');
     view.rerender(<Region versionId={V1} />);
     expect(await screen.findByText('an earlier text')).toBeVisible();
+    expect(reportError.mock.calls).toEqual([
+      [new Error('a defect of the viewer')],
+    ]);
   });
 
   it('LW-12 a failed read is an alert with a retry', async () => {

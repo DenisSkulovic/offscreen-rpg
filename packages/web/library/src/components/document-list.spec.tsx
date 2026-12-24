@@ -1,5 +1,5 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -14,7 +14,7 @@ import {
   serveArchive,
   STORY,
 } from '../../test/fixtures/archive';
-import { renderWithClient } from '../../test/fixtures/render';
+import { renderWithClient, returnToWindow } from '../../test/fixtures/render';
 import { server } from '../../test/server';
 import { browserArchive, documentsOptions } from '../queries';
 import { DocumentList } from './document-list';
@@ -68,10 +68,12 @@ describe('documents region', () => {
     await screen.findByText(/There are no documents/);
   });
 
-  it('LW-13 an empty passage says so', async () => {
+  it('LW-13 a passage with nothing to show says so, and not that there is nothing', async () => {
     libraryAnswers(() => HttpResponse.json({ items: [] }));
     show();
-    expect(await screen.findByText(/There are no documents/)).toBeVisible();
+    expect(
+      await screen.findByText(/There are no documents to show at this passage/),
+    ).toBeVisible();
   });
 
   it('LW-12 a failed read is an alert with a retry', async () => {
@@ -91,7 +93,7 @@ describe('documents region', () => {
     expect(await screen.findByText('a.txt')).toBeVisible();
   });
 
-  it('LW-16 documents are read in pages the reader extends', async () => {
+  it('LW-16 documents are read in pages the reader extends, and after the last one the focus is on their heading', async () => {
     server.use(
       http.get('*/passages/:number/library', ({ request }) => {
         const cursor = new URL(request.url).searchParams.get('cursor');
@@ -110,6 +112,9 @@ describe('documents region', () => {
       screen.getByRole('button', { name: 'More documents' }),
     );
     expect(await screen.findByText('more.txt')).toBeVisible();
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Documents' })).toHaveFocus();
+    });
   });
 
   it('LW-12 LW-16 keeps what is listed when a further page fails', async () => {
@@ -131,5 +136,27 @@ describe('documents region', () => {
       'More documents could not be loaded.',
     );
     expect(screen.getByRole('link', { name: 'a.txt' })).toBeVisible();
+  });
+
+  it('LW-12 a list whose further page failed is not read again when the reader comes back', async () => {
+    server.use(
+      http.get('*/passages/:number/library', ({ request }) =>
+        new URL(request.url).searchParams.has('cursor')
+          ? refusal(409, 'writing_unavailable')
+          : HttpResponse.json({
+              items: [entry(KEPT, 'notes/a.txt')],
+              next: 'notes/a.txt',
+            }),
+      ),
+    );
+    show();
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'More documents' }),
+    );
+    await screen.findByRole('alert');
+    const sent = recordRequests();
+    returnToWindow();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(sent).toEqual([]);
   });
 });

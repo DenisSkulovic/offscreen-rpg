@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   OWNER_TAG,
   refusal,
@@ -12,6 +12,7 @@ import {
 import {
   addressQuery,
   renderWithClient,
+  returnToWindow,
   visit,
 } from '../../test/fixtures/render';
 import { server } from '../../test/server';
@@ -29,6 +30,10 @@ const passagesAnswer = (answer: () => Response) => {
 beforeEach(() => {
   visit('');
   serveArchive();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe('an archive opened without a passage', () => {
@@ -66,6 +71,18 @@ describe('an archive opened without a passage', () => {
     ).toBeVisible();
     expect(screen.queryByText(/not available/i)).not.toBeInTheDocument();
     expect(addressQuery().has('passage')).toBe(false);
+  });
+
+  it('LW-13 the first passage published meanwhile is found when the reader comes back', async () => {
+    passagesAnswer(() => HttpResponse.json({ items: [] }));
+    show();
+    await screen.findByText('This story has no passages yet.');
+    passagesAnswer(() => HttpResponse.json({ items: [summary(1)] }));
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 60_000 });
+    returnToWindow();
+    await waitFor(() => {
+      expect(addressQuery().get('passage')).toBe('1');
+    });
   });
 
   it('LW-14 a story that is not there is not available, without a link that leads back here', async () => {

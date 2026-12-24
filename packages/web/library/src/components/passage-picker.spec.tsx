@@ -129,7 +129,7 @@ describe('passages region', () => {
     });
   });
 
-  it('LW-16 older passages are read when the reader asks', async () => {
+  it('LW-16 older passages are read when the reader asks, and after the last ones the focus is on the choice', async () => {
     passagesAnswer((cursor) =>
       HttpResponse.json(
         cursor
@@ -144,6 +144,7 @@ describe('passages region', () => {
     await expect
       .poll(() => screen.queryByRole('button', { name: 'Older passages' }))
       .toBeNull();
+    expect(combobox()).toHaveFocus();
     await user.click(combobox());
     expect(
       await screen.findByRole('option', { name: 'Passage 1' }),
