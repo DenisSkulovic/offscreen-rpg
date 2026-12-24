@@ -16,6 +16,6 @@ export const spyOnEnd = (answer = done) =>
 
 /** The queries of `client`, or of every pg client, answered by `query`. */
 export const spyOnQuery = (
-  query: (asked: string | QueryConfig) => unknown,
+  query: (asked: string | QueryConfig, values?: unknown[]) => unknown,
   client = Client.prototype,
 ) => vi.spyOn(client, 'query').mockImplementation(query);

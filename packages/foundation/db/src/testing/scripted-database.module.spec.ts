@@ -3,7 +3,8 @@
  * what a case scripted, and refuses everything else.
  */
 import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { atCaseEnd } from '@offscreen/config/case-end';
+import { test, vi } from 'vitest';
 import { and, eq, sql } from 'drizzle-orm';
 import { integer, pgTable, text } from 'drizzle-orm/pg-core';
 import {
@@ -15,6 +16,9 @@ import {
 import { databaseOver, scriptedDatabase } from './scripted-database.module.js';
 import { Script } from './script.state.js';
 import type { Db } from '../connection/database.client.js';
+
+// Watched only: every other case registers its check as always.
+vi.mock('@offscreen/config/case-end', { spy: true });
 
 const items = pgTable('items', {
   id: integer('id').primaryKey(),
@@ -226,6 +230,20 @@ test('DB-47 DB-49 an answer counted by times answers that often, then the next o
     await ask(scripted);
     await assert.rejects(ask(scripted));
   });
+});
+
+test('DB-48 DB-49 the check is registered for the end of the case by the call itself', async () => {
+  const checks: (() => unknown)[] = [];
+  vi.mocked(atCaseEnd).mockImplementationOnce((check) => {
+    checks.push(check);
+  });
+  const { db } = scriptedDatabase([{ statement: 'select 1' }]);
+  await assert.rejects(db.execute(sql`select 2`));
+  assert.equal(checks.length, 1);
+  assert.throws(
+    () => checks[0]?.(),
+    /no expected statement fits: select 2[^]*never asked: select 1/,
+  );
 });
 
 test('DB-47 text is matched whatever its white space, and answers do not depend on the order asked', async () => {
