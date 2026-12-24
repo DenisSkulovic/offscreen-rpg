@@ -53,6 +53,15 @@ Measured on 2026-12-25, in kB gzip. "Before" is `4c5c875775`; "Now" includes FE-
 - `pg` is now loaded by an import, which only the import hook of the telemetry can patch. It does: the database metrics suite now loads `pg` that way, and in a started process the client is patched.
 - That hook reads every ES module, and there are more of them. Loading the Worker's modules takes about 2.5 s instead of 1.5 s and 530 MB instead of 416 MB, three runs each; the API's takes about 0.3 s more and no more memory. It is paid once, at the start.
 
+## Specification impact
+
+| Specification | Disposition                                                                | Evidence or decision                                     |
+| ------------- | -------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Product       | Unchanged                                                                  | No page looks or behaves differently                     |
+| System        | Unchanged                                                                  | No guarantee between units changes                       |
+| Component     | Changed: WEB-71; the words of TV-16; the file lists of `admin` and `authn` | The conversion's reason was the format of the db package |
+| Related pages | Changed: the README of `admin`, which explained the conversion             | The same                                                 |
+
 ## Plan
 
 1. `"type": "module"` in the eleven manifests, all at once: the five browser-facing ones alone make TypeScript load Drizzle's declarations twice.
@@ -98,6 +107,7 @@ Built; awaits an independent review.
 
 - Red on the unchanged build: the nine routes over the new limits, and two copies of Zod on the same nine.
 - The server suites and the image ran before the rebase onto FE-17, which changed no server file. The suites of `apps/web` (64), the end-to-end suite (60), types, lint, unit tests and the structure gate ran after it.
-- WRK-22 failed once, while the API's suite ran beside it: the Worker did not answer its readiness route within 20 s. It passed in the nine runs since, three of them started beside the API's suite. The cause is not established.
+- WRK-22 failed once, while the API's suite ran beside it: the Worker did not answer its readiness route within 20 s. It passed in the nine runs since, one of them beside the API's suite. The cause is not established.
 - The case of `apps/web` that ends an end-to-end run with SIGHUP failed in two of three runs on the old server build, before any change to the code, and passed in the last run. It is not of this issue.
+- `schema:generate` of `authn` still runs offline. It leaves out the unique index `account_provider_identity_unique`, which the committed table file holds; the script as it was before this issue does the same. The committed file is unchanged.
 - NOT RUN: a cluster, a real Temporal service, a paid model call.
