@@ -46,7 +46,7 @@ Standing is summarized here; each record owns the detail.
 | Item | Standing |
 | --- | --- |
 | [Service structure](open/service-structure/EPIC.md) (epic) | Selected by the owner 2026-12-23; the rule is written; Story Play's two main operations are converted next, then read by the owner |
-| [TEST-01 integration tests](open/integration-tests/ISSUE.md) | Selected by the owner 2026-12-24; the cut, the shared database and the move of every server package to Vitest are built; the API, the Worker and the rewrites are open |
+| [TEST-01 integration tests](open/integration-tests/ISSUE.md) | Selected by the owner 2026-12-24; the cut, the shared database and the move of every server package and the Worker to Vitest are built; the API and the rewrites are open |
 | [COST-01 cost recorded at once](open/late-charge/ISSUE.md) | All four steps are on `main`; one real estimated price corrected by the supplier's record is still to be seen |
 | [FREEZE-01 admin freeze](open/admin-freeze/ISSUE.md) | Selected by the owner 2026-12-22; built on COST-01, awaiting review of the built result |
 | [API-DOC-01 API description](open/api-description/ISSUE.md) | Selected by the owner 2026-12-23; in construction |

@@ -40,12 +40,11 @@ const SCRIPTS = {
   'test:integration': [
     SERVER.integration,
     `${INTEGRATION}'test/**/*.integration.{mjs,ts}'`,
-    // Own needs: verification, the API, the design system, Web and Temporal Payloads.
+    // Own needs: verification, the API, the design system and Web.
     "node --test 'runner/**/*.integration.mjs'",
     `pnpm -C ../../packages/domain/story-play exec tsc -p tsconfig.test.json && ${INTEGRATION}'test/**/*.integration.{mjs,ts}'`,
     'vitest run --project browser --project stories-light --project stories-dark',
     "node --test 'e2e/support/*.integration.mjs' && playwright test -c test/server/playwright.config.ts",
-    `timeout --kill-after=10s 300s unshare --user --map-root-user --net -- sh -c 'ip link set lo up && exec env -i TEMPORAL_CLI="$1" "$2" --test test/integration/*.integration.ts' sh "\${TEMPORAL_CLI:?}" "$(command -v node)"`,
   ],
   'test:e2e': ['playwright test'],
 };

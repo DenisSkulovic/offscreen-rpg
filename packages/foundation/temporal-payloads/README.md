@@ -22,7 +22,7 @@ A decode error is non-retryable because the key ring is fixed for the life of a 
 
 ## Tests
 
-`pnpm test:unit --filter=@offscreen/temporal-payloads` builds and runs the unit specifications. `TEMPORAL_CLI=<path to the pinned Temporal CLI 1.10.1> pnpm test:integration --filter=@offscreen/temporal-payloads` runs the integration specifications inside an offline user namespace against a test-owned dev server ([WSL setup](../../../infra/host/windows-wsl/README.md)).
+`pnpm test:unit --filter=@offscreen/temporal-payloads` runs the unit specifications. `pnpm test:integration --filter=@offscreen/temporal-payloads`, with the services of `scripts/test-services.sh`, starts a Temporal server and searches what it stored for the clear text.
 
 ## Known gaps
 

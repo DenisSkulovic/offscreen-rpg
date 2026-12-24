@@ -1,39 +1,13 @@
+import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import proto from '@temporalio/proto';
 import { TestWorkflowEnvironment } from '@temporalio/testing';
-import { must } from '../../fixtures/must.ts';
+import { must } from '../../fixtures/must.js';
 
-/** SHA-256 of the pinned Temporal CLI 1.10.1 (same pin as the durable agent proof). */
-const pinnedCliSha256 =
-  '960afddde142595ea4bf6c74f0213b4634a4ef2ef8778c2e930af2cce30d7c8a';
-
-/** Requires the offline unshare sandbox (lo only), the pinned CLI and nothing else in the environment. */
-export function requireNativeSandbox(): string {
-  const interfaces = readFileSync('/proc/net/dev', 'utf8')
-    .trimEnd()
-    .split('\n')
-    .slice(2)
-    .map((l) => l.split(':')[0]?.trim());
-  const envOk = Object.keys(process.env).every(
-    (k) => k === 'TEMPORAL_CLI' || k.startsWith('NODE_TEST_'),
-  );
+/** The Temporal CLI of `scripts/test-services.sh`. */
+export function requireCli(): string {
   const cli = process.env.TEMPORAL_CLI;
-  if (
-    interfaces.length !== 1 ||
-    interfaces[0] !== 'lo' ||
-    !envOk ||
-    !cli?.startsWith('/')
-  ) {
-    throw new Error('NATIVE_ISOLATION_REQUIRED');
-  }
-  if (
-    createHash('sha256').update(readFileSync(cli)).digest('hex') !==
-    pinnedCliSha256
-  ) {
-    throw new Error('NATIVE_CLI_DIGEST_MISMATCH');
-  }
+  assert.ok(cli, 'start the services: scripts/test-services.sh start');
   return cli;
 }
 

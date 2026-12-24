@@ -1,18 +1,18 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import test from 'node:test';
+import { test } from 'vitest';
 import { Client } from '@temporalio/client';
 import { Worker } from '@temporalio/worker';
 import type { DataConverter } from '@temporalio/common';
 import { MemoryObjectStorage } from '@offscreen/object-storage/testing';
-import { createDataConverter, KeyRing } from '../../dist/index.js';
-import * as activities from './fixtures/activities.ts';
+import { createDataConverter, KeyRing } from '@offscreen/temporal-payloads';
+import * as activities from './fixtures/activities.js';
 import {
   observableSurfaces,
-  requireNativeSandbox,
+  requireCli,
   startServer,
-} from './fixtures/harness.ts';
+} from './fixtures/harness.js';
 
 const canary = 'CANARY-9d41c2e07b';
 const workflowsPath = fileURLToPath(
@@ -77,33 +77,37 @@ const replay = (
   dataConverter: DataConverter,
 ) => Worker.runReplayHistory({ workflowsPath, dataConverter }, history);
 
-test('TP-4 TP-8 TP-9 TP-17 no input, heartbeat, result or failure text reaches Temporal in the clear; replay needs the key', async () => {
-  const cli = requireNativeSandbox();
-  const claimCheck = {
-    storage: new MemoryObjectStorage(),
-    namespace: 'native',
-  };
-  const keyRing = new KeyRing({ current: ring('a') });
-  // The Worker bundles the workflows with this converter's failureConverterPath (TP-9).
-  const converter = createDataConverter({ keyRing, claimCheck });
-  const protectedRun = await run(cli, converter, 'canary-protected');
-  for (const surface of protectedRun.surfaces) {
-    assert.ok(!surface.includes(canary));
-  }
-  const control = await run(cli, undefined, 'canary-control');
-  assert.ok(
-    control.surfaces.some((surface) => surface.includes(canary)),
-    'control must leak, proving the check can fail',
-  );
-  await replay(protectedRun.history, converter);
-  const rotated = createDataConverter({
-    keyRing: new KeyRing({ current: ring('b'), previous: [keyRing.current] }),
-    claimCheck,
-  });
-  await replay(protectedRun.history, rotated);
-  const withoutA = createDataConverter({
-    keyRing: new KeyRing({ current: ring('b') }),
-    claimCheck,
-  });
-  await assert.rejects(replay(protectedRun.history, withoutA));
-});
+test(
+  'TP-4 TP-8 TP-9 TP-17 no input, heartbeat, result or failure text reaches Temporal in the clear; replay needs the key',
+  { timeout: 30_000 },
+  async () => {
+    const cli = requireCli();
+    const claimCheck = {
+      storage: new MemoryObjectStorage(),
+      namespace: 'native',
+    };
+    const keyRing = new KeyRing({ current: ring('a') });
+    // The Worker bundles the workflows with this converter's failureConverterPath (TP-9).
+    const converter = createDataConverter({ keyRing, claimCheck });
+    const protectedRun = await run(cli, converter, 'canary-protected');
+    for (const surface of protectedRun.surfaces) {
+      assert.ok(!surface.includes(canary));
+    }
+    const control = await run(cli, undefined, 'canary-control');
+    assert.ok(
+      control.surfaces.some((surface) => surface.includes(canary)),
+      'control must leak, proving the check can fail',
+    );
+    await replay(protectedRun.history, converter);
+    const rotated = createDataConverter({
+      keyRing: new KeyRing({ current: ring('b'), previous: [keyRing.current] }),
+      claimCheck,
+    });
+    await replay(protectedRun.history, rotated);
+    const withoutA = createDataConverter({
+      keyRing: new KeyRing({ current: ring('b') }),
+      claimCheck,
+    });
+    await assert.rejects(replay(protectedRun.history, withoutA));
+  },
+);

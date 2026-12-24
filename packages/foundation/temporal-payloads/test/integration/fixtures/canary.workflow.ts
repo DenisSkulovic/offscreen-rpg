@@ -1,5 +1,5 @@
 import { proxyActivities } from '@temporalio/workflow';
-import type * as activities from './activities.ts';
+import type * as activities from './activities.js';
 
 const { echo, parkWithHeartbeat, failWith } = proxyActivities<
   typeof activities
