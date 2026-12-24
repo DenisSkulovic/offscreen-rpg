@@ -5,7 +5,6 @@
   "type": "module",
   "scripts": {
     "test:unit": "node node_modules/@offscreen/config/bin/unit-test.mjs '{runner,suites}/**/*.test.mjs'",
-    "test:integration": "node --test 'runner/**/*.integration.mjs'",
     "lint": "eslint . --max-warnings 0",
     "lint:deps": "node node_modules/@offscreen/config/bin/lint-deps.mjs"
   },

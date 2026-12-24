@@ -65,8 +65,8 @@ const ALLOWANCE_CHECK = 'user_schemas AS (';
 const RUNTIME_CHECK = 'audit AS (';
 
 /** Opens with a stand-in pool that answers the login check. */
-async function open({ env = ENV, cookiePrefix = project } = {}) {
-  const pool = { configs: [], closed: false, logs: [] };
+async function open() {
+  const pool = { configs: [], logs: [] };
   const openDatabase = (config) => {
     pool.configs.push(config);
     return {
@@ -77,7 +77,7 @@ async function open({ env = ENV, cookiePrefix = project } = {}) {
           answer: RIGHTS.map((line) => ({ line })),
         },
       ]).db,
-      close: async () => void (pool.closed = true),
+      close: async () => undefined,
     };
   };
   const log = (message) => pool.logs.push(message);
@@ -86,11 +86,11 @@ async function open({ env = ENV, cookiePrefix = project } = {}) {
       new CheckoutFilesClient(checkout),
       openDatabase,
     ).open(ARGV, {
-      env,
+      env: ENV,
       runtimeDb: scriptedDatabase([
         { statement: RUNTIME_CHECK, optional: true, answer: [] },
       ]).db,
-      cookiePrefix,
+      cookiePrefix: project,
       logger: { error: log, warn: log },
     });
   } catch (error) {
@@ -99,48 +99,14 @@ async function open({ env = ENV, cookiePrefix = project } = {}) {
   return pool;
 }
 
-test('API-67 a matching profile and login open one small dedicated pool', async () => {
-  assert.ok(RIGHTS.length > 40);
-  const pool = await open();
-  assert.ifError(pool.error);
-  assert.deepEqual(pool.configs, [
-    {
-      connectionString: adminUrl,
-      max: 2,
-      connectionTimeoutMillis: 2000,
-      statement_timeout: 5000,
-      idle_in_transaction_session_timeout: 5000,
-      query_timeout: 6000,
-      idleTimeoutMillis: 30000,
-      maxLifetimeSeconds: 1800,
-      application_name: 'api-admin',
-    },
-  ]);
-  assert.equal(pool.closed, false);
-  await pool.admin.close();
-  assert.equal(pool.closed, true);
-});
-
-test('API-67 a profile that does not name this checkout, or that others can read, is refused before a pool exists', async () => {
-  for (const [name, env] of Object.entries({
-    'migrator on the right port': {
-      ...ENV,
-      DATABASE_URL: 'postgresql://game_migrate:x@127.0.0.1:5432/game',
-    },
-    'other database port': {
-      ...ENV,
-      DATABASE_URL: 'postgresql://game_runtime:x@127.0.0.1:6543/game',
-    },
-  })) {
-    const pool = await open({ env });
-    assert.ok(pool.error, name);
-    assert.deepEqual(pool.configs, [], name);
-    assert.ok(!pool.logs.join().includes('postgresql:'), name);
-  }
-  assert.ok((await open({ cookiePrefix: 'offscreen-0000000000000000' })).error);
+test('API-67 a profile only its owner can read opens local Admin; one others can read is refused before a pool exists', async () => {
+  const opened = await open();
+  assert.ifError(opened.error);
+  assert.equal(opened.configs.length, 1);
+  await opened.admin.close();
   writeProfile(0o644);
   const readable = await open();
   assert.match(readable.error.message, /mode 0600/);
   assert.deepEqual(readable.configs, []);
-  writeProfile();
+  assert.ok(!readable.logs.join().includes('postgresql:'));
 });

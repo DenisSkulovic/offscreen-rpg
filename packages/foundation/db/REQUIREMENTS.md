@@ -4,7 +4,7 @@ Component requirements of `@offscreen/db`, ID prefix `DB`. **Owns:** the connect
 
 ## Purpose
 
-Give each process that runs SQL against the authoritative PostgreSQL store a bounded connection pool and the native Drizzle client over it, and apply the reviewed migration history to one database only after exact checks. Consumers: the API and Worker composition roots (including the API's local Admin composition), `tools/storyteller-publish`, every capability package that runs SQL (through the shared types), the release migration Job (through the `migrate` command), and the PostgreSQL test fixtures of the capability packages and `tools/api-integration` (through `applyMigrations`).
+Give each process that runs SQL against the authoritative PostgreSQL store a bounded connection pool and the native Drizzle client over it, and apply the reviewed migration history to one database only after exact checks. Consumers: the API and Worker composition roots (including the API's local Admin composition), `tools/storyteller-publish`, every capability package that runs SQL (through the shared types), the release migration Job (through the `migrate` command), and the PostgreSQL test fixtures of the capability packages and the API (through `applyMigrations`).
 
 ## Required behavior
 

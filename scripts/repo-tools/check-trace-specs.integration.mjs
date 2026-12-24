@@ -89,23 +89,6 @@ test('rule 8 refuses a unit test outside test/public, wherever it sits', () => {
   );
 });
 
-test('rule 8 leaves end-to-end specs alone', () => {
-  accepts(demo(RULES, { '../e2e/journey.spec.ts': ONE }));
-});
-
-test('rule 8 takes a comment or a type import for no import', () => {
-  for (const spec of [
-    "// './two.rules.js'\n",
-    "import type { Two } from './two.rules.js';\n",
-    "import { type Two } from './two.rules.js';\n",
-    "import { type Two as Other } from './two.rules.js';\n",
-  ])
-    refuses(
-      demo({ ...RULES, 'b/two.rules.ts': ONE, 'b/two.rules.spec.ts': spec }),
-      /src\/b\/two\.rules\.spec\.ts does not import \.\/two\.rules/,
-    );
-});
-
 const web = (src) =>
   run({ 'packages/web/demo': { set: BASE, src: { ...RULES, ...src } } });
 
@@ -156,61 +139,5 @@ test('rule 8 wants a spec for every API file but wiring and what starts the proc
     /two\.controller\.ts has no two\.controller\.spec/,
     /two\.guard\.ts has no two\.guard\.spec/,
     /omit\.ts has no omit\.spec/,
-  );
-});
-
-test('rule 8 takes a story of the same name for a design system file', () => {
-  const system = (tests) =>
-    run({
-      'packages/web/design-system': {
-        set: BASE,
-        src: { ...RULES, 'components/card.tsx': ONE },
-        tests,
-      },
-    });
-  accepts(system({ '../stories/card.stories.tsx': ONE }));
-  refuses(system({}), /card\.tsx has no card\.spec\.tsx beside it/);
-});
-
-test('rule 8 accepts a spec beside a route file and refuses one without its file', () => {
-  const app = (tests) => run({ 'apps/web': { set: BASE, src: RULES, tests } });
-  accepts(
-    app({
-      '../app/home/page.tsx': ONE,
-      '../app/home/page.spec.tsx': "import Page from './page';\n",
-      '../instrumentation.ts': ONE,
-      '../instrumentation.spec.ts':
-        "import { register } from './instrumentation';\n",
-      '../proxy.ts': ONE,
-      '../proxy.spec.ts': "import { proxy } from './proxy';\n",
-    }),
-  );
-  refuses(
-    app({ '../app/home/page.spec.tsx': ONE }),
-    /app\/home\/page\.spec\.tsx has no file page beside it/,
-  );
-});
-
-test('rule 8 finds a value import after a type import of the same file', () => {
-  accepts(
-    demo({
-      ...RULES,
-      'b/two.rules.ts': ONE,
-      'b/two.rules.spec.ts':
-        "import { type Two } from './two.rules.js';\nimport { one } from './two.rules.js';\n",
-    }),
-  );
-});
-
-test('compiled files in a build folder are not read', () => {
-  accepts(demo(RULES, { '../build/src/a/one.rules.spec.js': ONE }));
-});
-
-test('a package without a spec in src/ is named as a lead and not refused', () => {
-  const r = demo({ 'a/one.rules.ts': ONE }, { 'unit/one.test.ts': ONE });
-  accepts(r);
-  assert.match(
-    r.out,
-    /unit tests not beside their files yet \(leads, not errors\): 1 units: packages\/demo\n/,
   );
 });

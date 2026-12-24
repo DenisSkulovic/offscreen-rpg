@@ -152,4 +152,3 @@ Feature packages also import browser-safe schemas from their server-side counter
 | ---------------------------------------------------------------- | ---- | ---------------- | ------------------------------------------------------------------------ |
 | [db-migrations](../../tools/db-migrations/README.md)             | Tool | Drizzle Kit      | Generates migrations from every package's tables                         |
 | [storyteller-publish](../../tools/storyteller-publish/README.md) | Tool | Node CLI         | Validates and publishes built-in Storyteller profiles and writing skills |
-| [api-integration](../../tools/api-integration/README.md)         | Tool | Node test runner | Tests across the real API, database and worker boundaries                |

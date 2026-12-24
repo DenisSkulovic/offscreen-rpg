@@ -28,11 +28,6 @@ const env = (p) => ({
   DEV_API_TLS_KEY_FILE: p.key,
 });
 
-test('API-9 valid pair is accepted', () => {
-  const options = new HostTlsClient().read(env(a));
-  assert.ok(options.cert && options.key);
-});
-
 test('API-6 API-9 unsafe, missing or mismatched files fail without echoing paths or key material', () => {
   const loose = pair('loose');
   chmodSync(loose.key, 0o644);

@@ -34,9 +34,11 @@ Name the way the **dependency** could prove us wrong. If there is none, the case
 - **Scripts and tooling get no general suites.** They keep proof only for a control that enforces a rule, and for what could destroy data, leak a secret or act on the wrong target.
 - **Size is never a reason to cut** proof of money, races, locks, grants, isolation between people, erasure, or upgrades of existing rows, nor the only proof of a requirement.
 
-## Written in TypeScript
+## Vitest, in TypeScript
 
-Test files and their helpers are `.ts`, checked by the unit's `typecheck`, and run by Node directly without a build where the unit allows it. A `.mjs` test is refused: nothing checks its types, so it keeps passing against a fake that no longer matches the real thing. `.mjs` stays only where a tool requires it.
+- **[Vitest](https://vitest.dev) runs unit and integration tests, Playwright the end-to-end ones.** A unit has one `vitest.config.ts` with a project for each kind, built from the shared configuration. No third runner is added. Units still on Node's runner move over whole, and new files there follow the unit until its turn.
+- **Vitest's own features come first:** `test.extend` for what a case starts from, `globalSetup` for what a run needs once, `vi` for time and spies, `expect.poll` and `vi.waitFor` for waiting, `test.todo` for what is not built.
+- **Test files and their helpers are `.ts`,** checked by the unit's `typecheck` and run without a build. A `.mjs` test is refused: nothing checks its types, so it keeps passing against a fake that no longer matches the real thing. `.mjs` stays only where a tool requires it.
 
 ## One behavior for each case
 
@@ -53,7 +55,7 @@ Test files and their helpers are `.ts`, checked by the unit's `typecheck`, and r
 
 - **The same version as production, never a substitute:** no SQLite, no in-memory imitation of PostgreSQL, no Redis stand-in.
 - **`scripts/test-services.sh` starts the services,** one disposable set for each checkout, kept in memory with durability off. A test never starts a container itself and never skips because a service is missing: it fails and names the command to run. Only where the Compose services themselves are the subject does the test start them, as a disposable project.
-- **Each test file gets a database of its own, cloned from one migrated template.** The migrations run once for each version of the history. A clone costs about 10 to 25 ms where a full migration costs about 450 ms (measured 2026-12-24), so files run side by side. Redis and object storage give each file its own key prefix or bucket, Temporal one server for each file and a task queue for each case.
+- **Each test file gets a database of its own, cloned from one migrated template.** The migrations run once for each version of the history. A clone costs about 10 to 25 ms where a full migration costs about 450 ms, so files run side by side. Redis and object storage give each file its own key prefix or bucket, Temporal one server for each file and a task queue for each case.
 - **Inside a file, each case makes its own account and records with unique values.** Nothing is cleaned between cases. A case gets a clone of its own when it touches what accounts share: platform limits and freezes, sweeps and queues, table locks, the schema, or a count of everything.
 - **Do not wrap a case in a transaction that is rolled back.** Our commands open and commit their own transactions, so the wrapper either leaks or changes the code under test, and it hides commit-time failures and races.
 - **Roles belong to the server, databases to the test.** The service setup creates the roles; a test file never creates, alters or drops one. The few cases that prove roles themselves run on a server of their own.
@@ -88,7 +90,7 @@ Test files and their helpers are `.ts`, checked by the unit's `typecheck`, and r
 Two questions, two tools. Neither is a target for its own sake.
 
 - **Which promises are proven?** Every requirement statement that needs a real dependency names its case, by the ID in the title. `pnpm check:trace` lists statements without one.
-- **Which code was never run against the real thing?** The integration run writes its own coverage report, `coverage-integration/`, apart from the unit report. Read it for `*.repository.ts`, `*.client.ts`, `*.workflow.ts` and `*.activities.ts`: an uncovered query there is unproven, since no unit test can prove it. Coverage of rules files in this report means nothing.
+- **Which code was never run against the real thing?** The integration run writes its own V8 coverage report, `coverage-integration/`, apart from the unit report that the floors judge. Read it for `*.repository.ts`, `*.client.ts`, `*.workflow.ts` and `*.activities.ts`: an uncovered query there is unproven, since no unit test can prove it. Coverage of rules files in this report means nothing.
 
 ## Review
 

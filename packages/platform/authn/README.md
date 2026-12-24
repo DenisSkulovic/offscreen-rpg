@@ -50,9 +50,9 @@ pnpm test:unit --filter=@offscreen/authn
 DB_TEST_ADMIN_URL=... pnpm test:integration --filter=@offscreen/authn
 ```
 
-`test:integration` creates the `game_migrate` and `game_runtime` roles and one uniquely named database, refuses an instance that already has those roles, and drops only what it created. The API's own handling (mount, 503, sanitized 500, draining) is tested in [`tools/api-integration`](../../../tools/api-integration/test/README.md).
+`test:integration` creates the `game_migrate` and `game_runtime` roles and one uniquely named database, refuses an instance that already has those roles, and drops only what it created. The API's own handling (mount, 503, sanitized 500, draining) is tested in [`apps/api`](../../../apps/api/test/integration/sign-in.integration.ts).
 
 ## Known gaps
 
 - **Paths outside the API.** API request logs and spans never record URLs, so the event-stream `?owner=` tag and the OAuth callback parameters do not reach API telemetry. Whether Next rewrites, the ingress or other telemetry record them is unproved; that proof belongs to the infrastructure owner.
-- **AN-46** (analysis) is exercised only through the API's shutdown test in `tools/api-integration`.
+- **AN-46** (analysis) is exercised only through the API's shutdown test in `apps/api/test/integration/sign-in.integration.ts`.

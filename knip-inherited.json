@@ -24,7 +24,6 @@
   "packages/web/stories",
   "packages/web/story-play",
   "packages/web/story-workbench",
-  "tools/api-integration",
   "tools/db-migrations",
   "tools/storyteller-publish",
   "tools/verification"

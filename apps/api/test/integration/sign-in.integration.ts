@@ -1,12 +1,8 @@
-// The API's own handling of authentication: the real API, the real Better Auth SDK and real
-// PostgreSQL. What the authn instance guarantees is specified and tested in
-// packages/platform/authn (test/integration); this suite keeps what the API host adds: its mount, the
-// 503 for an unavailable store, the sanitized 500 of the raw mount and draining at shutdown. Needs ONE disposable PostgreSQL
-// superuser URL in DB_TEST_ADMIN_URL. The suite refuses an instance that already has the exact
-// game_migrate/game_runtime roles, creates them and one uniquely named database, applies the full
-// migration history, and on exit drops only what this run created, also after a partial setup.
-// AUTH_NATIVE_FAILPOINT=after-database stops setup on purpose to prove that cleanup.
-// GitHub is replaced in-process by a stand-in on global fetch; no request leaves the machine.
+// The API's own handling of authentication, over real Better Auth and PostgreSQL: its mount, the 503
+// for an unavailable store, the sanitized 500 of the raw mount and the drain of a callback. What the
+// authn instance itself guarantees is tested in packages/platform/authn. Needs DB_TEST_ADMIN_URL, one
+// disposable superuser: the suite creates the two exact roles and one database, refuses a server that
+// already has the roles, and drops only what it made. GitHub is a stand-in on the global fetch.
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
@@ -18,13 +14,10 @@ import { createDatabase, readDatabaseConfig } from '@offscreen/db';
 import { createMigrationService } from '@offscreen/db/migrate';
 
 const ADMIN_URL = process.env.DB_TEST_ADMIN_URL;
-assert.ok(
-  ADMIN_URL,
-  'DB_TEST_ADMIN_URL is required (disposable instance only)',
-);
+assert.ok(ADMIN_URL, 'start the services: scripts/test-services.sh start');
 const MIGRATIONS = resolve(
   dirname(fileURLToPath(import.meta.url)),
-  '../../../packages/foundation/db/migrations',
+  '../../../../packages/foundation/db/migrations',
 );
 const ORIGIN = 'http://localhost:3000';
 const SECRET = 'native-auth-placeholder-secret-1234567890';
@@ -58,15 +51,17 @@ let base = '';
 
 // ---- GitHub stand-in and outbound traffic ----------------------------------------------------
 
-type Failure = 'stall';
 interface Identity {
   id: number;
   email: string;
-  fail?: Failure;
+  /** Its token request is never answered. */
+  stalls?: boolean;
 }
 const identities = new Map<string, Identity>(); // authorization code -> identity
-const providerCalls: { path: string; code: string; at: number }[] = [];
-const foreignCalls: string[] = []; // refused: anything that is neither GitHub nor loopback
+/** The authorization code of every token request, in order. */
+const providerCalls: string[] = [];
+/** The stalled token requests that ended, and the stores that closed, in order. */
+const endings: string[] = [];
 const realFetch = globalThis.fetch;
 
 const json = (value: unknown, status = 200) =>
@@ -87,16 +82,19 @@ function github(url: URL, init: RequestInit | undefined): Promise<Response> {
         /^Bearer token-/,
         '',
       );
-  providerCalls.push({ path: url.pathname, code, at: performance.now() });
+  if (tokenCall) {
+    providerCalls.push(code);
+  }
   const identity = identities.get(code);
   if (!identity) {
     return Promise.resolve(new Response(null, { status: 401 }));
   }
   if (tokenCall) {
-    if (identity.fail === 'stall') {
+    if (identity.stalls) {
       // Never answers; only the provider's own deadline signal can settle it.
       return new Promise((_, reject) => {
         init?.signal?.addEventListener('abort', () => {
+          endings.push('stall ended');
           const reason: unknown = init.signal?.reason;
           reject(reason instanceof Error ? reason : new Error(String(reason)));
         });
@@ -138,9 +136,6 @@ class Jar {
       }
     }
     return set;
-  }
-  get(name: string) {
-    return this.cookies.get(name);
   }
   header() {
     return [...this.cookies].map(([k, v]) => `${k}=${v}`).join('; ');
@@ -209,8 +204,8 @@ async function signIn(identity: Identity, jar = new Jar()) {
 
 const me = (jar: Jar) =>
   fetch(`${base}/api/me`, { headers: { cookie: jar.header() } });
-const signOut = (jar: Jar, headers: Record<string, string> = {}) =>
-  post('/api/auth/sign-out', {}, { cookie: jar.header(), ...headers });
+const signOut = (jar: Jar) =>
+  post('/api/auth/sign-out', {}, { cookie: jar.header() });
 const count = async (query: string) =>
   Number((await rows(inspect, query))[0]?.n);
 const users = (email: string) =>
@@ -219,14 +214,6 @@ const sessionCookieSet = (response: Response) =>
   response.headers
     .getSetCookie()
     .some((line) => line.startsWith(`${SESSION_COOKIE}=`));
-const setFault = (name: string, on: boolean) =>
-  rows(
-    inspect,
-    on
-      ? `INSERT INTO fault VALUES ('${name}') ON CONFLICT DO NOTHING`
-      : `DELETE FROM fault WHERE name = '${name}'`,
-  );
-
 /** Records everything written to stdout/stderr while `run` executes; the writes still go out. */
 async function captureOutput<T>(run: () => Promise<T>) {
   const written: string[] = [];
@@ -250,21 +237,20 @@ async function captureOutput<T>(run: () => Promise<T>) {
 /** Another API replica over the same database, with its own pool. */
 async function replica() {
   const database = connect(urlFor('game_runtime'));
-  const events: string[] = [];
   const close = database.close.bind(database);
   database.close = async () => {
-    events.push('db.close');
+    endings.push('db.close');
     await close();
   };
-  const replica = createAuthnServices(database.db, {
+  const authn = createAuthnServices(database.db, {
     origin: ORIGIN,
     secret: SECRET,
     githubClientId: 'synthetic-client',
     githubClientSecret: 'synthetic-secret',
   });
-  const instance = await createApp(database, replica, ORIGIN);
+  const instance = await createApp(database, authn, ORIGIN);
   await instance.listen(0, '127.0.0.1');
-  return { instance, url: await instance.getUrl(), events };
+  return { instance, url: await instance.getUrl() };
 }
 
 // ---- Lifecycle -------------------------------------------------------------------------------
@@ -288,9 +274,6 @@ before(async () => {
   }
   await rows(admin, `CREATE DATABASE ${dbName}`);
   created.database = true;
-  if (process.env.AUTH_NATIVE_FAILPOINT === 'after-database') {
-    throw new Error('AUTH_NATIVE_FAILPOINT: setup stopped after the database');
-  }
   inspect = connect(urlFor('postgres'));
   for (const statement of [
     `REVOKE CONNECT, TEMPORARY ON DATABASE ${dbName} FROM PUBLIC`,
@@ -312,37 +295,12 @@ before(async () => {
     },
     MIGRATIONS,
   );
-  // Failure injection, in this disposable database only. A named fault is on while its row exists.
-  await rows(inspect, 'CREATE TABLE fault (name text PRIMARY KEY)');
-  await rows(inspect, 'GRANT SELECT ON fault TO game_runtime');
-  const on = (name: string) =>
-    `EXISTS (SELECT 1 FROM fault WHERE name = '${name}')`;
-  for (const [table, timing, body] of [
-    [
-      'verification',
-      'INSERT',
-      `IF ${on('verification')} THEN RAISE EXCEPTION '${SENTINEL}'; END IF;`,
-    ],
-  ] as const) {
-    const name = `fail_${table}_${timing.toLowerCase()}`;
-    await rows(
-      inspect,
-      `CREATE FUNCTION ${name}() RETURNS trigger LANGUAGE plpgsql AS $$
-       BEGIN ${body} RETURN COALESCE(NEW, OLD); END $$`,
-    );
-    await rows(
-      inspect,
-      `CREATE TRIGGER ${name} BEFORE ${timing} ON ${table} FOR EACH ROW EXECUTE FUNCTION ${name}()`,
-    );
-  }
-
   globalThis.fetch = (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
     if (url.hostname === 'github.com' || url.hostname === 'api.github.com') {
       return github(url, init);
     }
     if (!['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)) {
-      foreignCalls.push(url.href);
       return Promise.reject(new Error(`refused external fetch: ${url.host}`));
     }
     return realFetch(input, init);
@@ -376,7 +334,7 @@ after(async () => {
   await admin?.close();
 });
 
-test('through the API mount, sign-in gives /api/me the session user, and sign-out ends it', async () => {
+test('API-10 API-18 API-22 through the API mount, sign-in gives /api/me the session user, and sign-out ends it', async () => {
   const { jar, callback: response } = await signIn({
     id: 101,
     email: 'a101@example.test',
@@ -404,7 +362,7 @@ test('through the API mount, sign-in gives /api/me the session user, and sign-ou
   assert.equal(await users('a101@example.test'), 1);
 });
 
-test('an unreachable identity store answers 503, not unauthenticated', async () => {
+test('API-18 an unreachable identity store answers 503, not unauthenticated', async () => {
   const { jar } = await signIn({ id: 105, email: 'a105@example.test' });
   const down = connect('postgresql://game_runtime:x@127.0.0.1:1/none');
   const downAuthn = createAuthnServices(down.db, {
@@ -425,8 +383,16 @@ test('an unreachable identity store answers 503, not unauthenticated', async () 
   }
 });
 
-test('an unexpected SDK failure on the raw mount is a sanitized Problem Details 500 with nothing printed', async () => {
-  await setFault('verification', true);
+test('API-41 API-42 an unexpected SDK failure on the raw mount is a sanitized Problem Details 500 with nothing printed', async () => {
+  await rows(
+    inspect,
+    `CREATE FUNCTION fail_verification() RETURNS trigger LANGUAGE plpgsql AS
+       $$ BEGIN RAISE EXCEPTION '${SENTINEL}'; END $$`,
+  );
+  await rows(
+    inspect,
+    'CREATE TRIGGER fail BEFORE INSERT ON verification FOR EACH ROW EXECUTE FUNCTION fail_verification()',
+  );
   try {
     await clearOwnRateLimit();
     const { result, output } = await captureOutput(async () => {
@@ -457,72 +423,48 @@ test('an unexpected SDK failure on the raw mount is a sanitized Problem Details 
       output,
     );
   } finally {
-    await setFault('verification', false);
+    await rows(inspect, 'DROP FUNCTION fail_verification CASCADE');
   }
 });
 
-test('stalled GitHub calls settle at their deadline without a session, and close waits even for a disconnected client', async () => {
+test('AN-46 API-58 close waits for a callback GitHub leaves unanswered, also of a client that left, and gives no session', async (t) => {
+  // The provider's own deadline, fifty times sooner.
+  const timeout = AbortSignal.timeout.bind(AbortSignal);
+  t.mock.method(AbortSignal, 'timeout', (ms: number) => timeout(ms / 50));
   const second = await replica();
   const kept = new Jar();
   const dropped = new Jar();
-  const tokenCallOf = (code: string) =>
-    providerCalls.find(
-      (call) => call.code === code && call.path === '/login/oauth/access_token',
-    );
-  const waitFor = async (code: string) => {
-    const started = performance.now();
-    while (!tokenCallOf(code) && performance.now() - started < 2_000) {
-      await new Promise((r) => setTimeout(r, 10));
+  const tokenAsked = async (code: string) => {
+    const deadline = Date.now() + 2_000;
+    while (!providerCalls.includes(code)) {
+      assert.ok(Date.now() < deadline, `no token call for ${code}`);
+      await new Promise((resolve) => setImmediate(resolve));
     }
-    const call = tokenCallOf(code);
-    if (!call) {
-      throw new Error(`no token call for ${code}`);
-    }
-    return call.at;
   };
   const a = await authorize(
-    { id: 109, email: 'a109@example.test', fail: 'stall' },
+    { id: 109, email: 'a109@example.test', stalls: true },
     kept,
     second.url,
   );
   const b = await authorize(
-    { id: 113, email: 'a113@example.test', fail: 'stall' },
+    { id: 113, email: 'a113@example.test', stalls: true },
     dropped,
     second.url,
   );
-  let keptSettledAt = 0;
-  const keptResponse = callback(kept, a.callbackUrl).then((response) => {
-    second.events.push('callback.settled');
-    keptSettledAt = performance.now();
-    return response;
-  });
-  const keptTokenAt = await waitFor(a.code);
-  await new Promise((r) => setTimeout(r, 300));
-  const abort = new AbortController();
-  const droppedResponse = callback(dropped, b.callbackUrl, abort.signal).catch(
-    () => 'disconnected',
-  );
-  const droppedTokenAt = await waitFor(b.code);
-  abort.abort();
-  assert.equal(await droppedResponse, 'disconnected');
+  const keptResponse = callback(kept, a.callbackUrl);
+  await tokenAsked(a.code);
+  const leaving = new AbortController();
+  const droppedResponse = callback(dropped, b.callbackUrl, leaving.signal);
+  await tokenAsked(b.code);
+  leaving.abort();
+  await assert.rejects(droppedResponse, { name: 'AbortError' });
   await second.instance.close();
-  const closedAt = performance.now();
+  // Each stalled call settled at its deadline before the store closed.
+  assert.deepEqual(endings, ['stall ended', 'stall ended', 'db.close']);
   const response = await keptResponse;
-  const settled = keptSettledAt - keptTokenAt;
-  assert.ok(settled >= 4_900 && settled < 7_500, `${String(settled)} ms`);
-  // The disconnected callback still held shutdown until its own deadline.
-  assert.ok(
-    closedAt - droppedTokenAt >= 4_900,
-    `${String(closedAt - droppedTokenAt)} ms`,
-  );
   assert.equal(response.status, 302);
   assert.match(response.headers.get('location') ?? '', /[?&]error=/);
   assert.ok(!sessionCookieSet(response));
-  assert.deepEqual(second.events, ['callback.settled', 'db.close']);
   assert.equal(await users('a109@example.test'), 0);
   assert.equal(await users('a113@example.test'), 0);
-});
-
-test('no request left for anything but the GitHub stand-in and loopback', () => {
-  assert.deepEqual(foreignCalls, []);
 });

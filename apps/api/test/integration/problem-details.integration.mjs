@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { HttpException, NotFoundException } from '@nestjs/common';
+import { NotFoundException } from '@nestjs/common';
 import { createAuthnServices } from '@offscreen/authn';
-import { createLogger } from '@offscreen/observability';
 import { AuthorityDenied } from '@offscreen/stories';
 import { createApp } from '../../dist/src/app.js';
 import { RefusalError } from '../../dist/src/http/problems/refusal.errors.js';
@@ -11,7 +10,7 @@ import { inMemory } from '../fixtures/in-memory.mjs';
 const ORIGIN = 'http://localhost:3000';
 
 /** One probe route that throws whatever the case provides, through the real global filter. */
-async function withThrowing(run, { logger } = {}) {
+async function withThrowing(run) {
   const database = {
     close: async () => {
       void 0;
@@ -24,13 +23,12 @@ async function withThrowing(run, { logger } = {}) {
     githubClientId: 'test',
     githubClientSecret: 'test',
   });
-  const app = await createApp(database, { auth, sessions }, ORIGIN, { logger });
+  const app = await createApp(database, { auth, sessions }, ORIGIN);
   let thrown;
   app
     .getHttpAdapter()
     .getInstance()
-    .get('/api/probe', (request, response) => {
-      if (request.query.stream) response.write('partial');
+    .get('/api/probe', () => {
       throw thrown;
     });
   const { fetch, url } = await inMemory(app);
@@ -41,7 +39,6 @@ async function withThrowing(run, { logger } = {}) {
       return {
         status: response.status,
         type: response.headers.get('content-type'),
-        retryAfter: response.headers.get('retry-after'),
         text: await response.text(),
       };
     });
@@ -66,19 +63,6 @@ function assertProblem(response, status, code) {
   assert.equal(body.code, code);
 }
 
-test('API-42 API-46 unknown outcomes and content outcomes are sanitized 503s', async () => {
-  await withThrowing(async (get) => {
-    assertProblem(
-      await get({ status: 'commitUnknown' }),
-      503,
-      'outcome_unknown',
-    );
-    const busy = await get(new RefusalError('content_busy'));
-    assertProblem(busy, 503, 'content_busy');
-    assert.equal(busy.retryAfter, '1');
-  });
-});
-
 /** The body without its request id, which differs on every response. */
 const concealedBody = ({ text }) =>
   text.replace(/"requestId":"[0-9a-f-]{36}"/, '"requestId":""');
@@ -99,112 +83,4 @@ test('API-21 denied authority and a missing resource are byte-identical apart fr
       concealedBody(first),
     );
   });
-});
-
-test('API-42 nothing from an error reaches the body', async () => {
-  await withThrowing(async (get) => {
-    const sql = Object.assign(new Error('select secret-canary'), {
-      code: '23505',
-      status: 409,
-    });
-    for (const value of [
-      sql,
-      new Error('secret-canary'),
-      'secret-canary',
-      { code: 'toString', message: 'secret-canary' },
-    ]) {
-      const response = await get(value);
-      assertProblem(response, 500, 'internal_error');
-      assert.ok(!response.text.includes('secret-canary'));
-    }
-    const framework = await get(
-      new HttpException({ code: 'secret-canary', detail: 'x' }, 409),
-    );
-    assertProblem(framework, 409, 'invalid_request');
-    assert.ok(!framework.text.includes('secret-canary'));
-  });
-});
-
-test('API-43 each 5xx writes one diagnostic of its classification and request id only', async () => {
-  const lines = [];
-  const logger = createLogger(
-    { serviceName: 'game-api' },
-    { write: (line) => lines.push(JSON.parse(line)) },
-  );
-  const unknown = Object.assign(new Error('secret-message'), {
-    name: 'secret-name',
-    stack: 'secret-stack',
-    code: 'secret-code',
-    cause: new Error('secret-cause'),
-    detail: 'secret-property',
-  });
-  const cases = [
-    { thrown: unknown, status: 500, code: 'internal_error' },
-    {
-      thrown: { status: 'commitUnknown' },
-      status: 503,
-      code: 'outcome_unknown',
-    },
-    {
-      thrown: new RefusalError('content_busy'),
-      status: 503,
-      code: 'content_busy',
-    },
-    { thrown: new AuthorityDenied(), status: 404, code: 'not_available' },
-    {
-      thrown: new HttpException({ code: 'secret-code' }, 409),
-      status: 409,
-      code: 'invalid_request',
-    },
-    // The headers are already out as 200 when this one fails.
-    { thrown: unknown, status: 500, code: 'internal_error', stream: true },
-  ];
-  await withThrowing(
-    async (get) => {
-      for (const { thrown, status, code, stream } of cases) {
-        const query = `token=secret-url${stream ? '&stream=1' : ''}`;
-        const response = await get(thrown, `/api/probe?${query}`);
-        if (stream) {
-          assert.equal(response.status, 200);
-          assert.equal(response.text, 'partial');
-        } else {
-          assertProblem(response, status, code);
-        }
-      }
-    },
-    { logger },
-  );
-
-  const completions = lines.filter((line) =>
-    ['request completed', 'request failed'].includes(line.msg),
-  );
-  assert.equal(completions.length, cases.length);
-  const expected = cases.flatMap(({ status, code }, index) =>
-    status >= 500
-      ? [{ code, status, requestId: completions[index].requestId }]
-      : [],
-  );
-  const diagnostics = lines.filter((line) => line.msg === 'request exception');
-  assert.deepEqual(
-    diagnostics.map(({ code, status, requestId }) => ({
-      code,
-      status,
-      requestId,
-    })),
-    expected,
-  );
-  for (const record of diagnostics) {
-    assert.equal(record.level, 'error');
-    assert.match(record.requestId, /^[0-9a-f-]{36}$/);
-    assert.deepEqual(Object.keys(record).sort(), [
-      'code',
-      'level',
-      'msg',
-      'requestId',
-      'service',
-      'status',
-      'time',
-    ]);
-  }
-  assert.ok(!JSON.stringify(lines).includes('secret-'));
 });

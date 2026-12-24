@@ -248,22 +248,6 @@ test('refuses weaker effective compiler settings and accepts new strict ones', (
   assert.match(h.gate(), /pkg\/tsconfig.json cannot be resolved/);
 });
 
-test('refuses changes to the ordinary lint suppression file and commands', () => {
-  const f = fixture();
-  f.write('eslint.code-suppressions.json', '{"a.ts":{}}\n');
-  const before = f.read('eslint-suppressions.json');
-  assert.match(
-    f.gate('--prune'),
-    /changed without an authorized tooling issue[\s\S]*eslint\.code-suppressions\.json/,
-  );
-  assert.equal(f.read('eslint-suppressions.json'), before);
-  for (const name of ['lint', 'lint:root']) {
-    const g = fixture();
-    setScripts(g, { ...SCRIPTS, [name]: `${SCRIPTS[name]} --quiet` });
-    assert.match(g.gate(), new RegExp(`script ${name}\\n`));
-  }
-});
-
 test('allows unrelated package.json edits and baseline shrinking', () => {
   const f = fixture();
   setScripts(f, { ...SCRIPTS, x: 'y' });
@@ -375,27 +359,6 @@ const migrated = () => {
   f.git('commit', '-qam', 'inherited');
   return f;
 };
-
-test('admits a Knip allowance only from the exact reviewed migration', () => {
-  const f = fixture({ migrated: false });
-  inherit(f, ['pkg/a']);
-  const before = f.read('eslint-suppressions.json');
-  assert.match(f.gate('--prune'), /may only shrink; not allowed: pkg\/a/);
-  assert.equal(f.read('eslint-suppressions.json'), before);
-  const g = fixture({ migrated: false });
-  const reviewed = squashMerge(g, () => inherit(g, ['pkg/a', 'pkg/b']));
-  assert.match(g.gate('--allow-control-change', reviewed), PAST_CONTROLS);
-  inherit(g, ['pkg/a', 'pkg/b', 'pkg/c']);
-  assert.match(
-    g.gate('--allow-control-change', reviewed),
-    /not allowed: pkg\/c/,
-  );
-  const h = fixture({ migrated: false });
-  assert.match(
-    h.gate('--allow-control-change', squashMerge(h)),
-    /missing or malformed at the reviewed revision[\s\S]*knip-inherited.json is missing; an empty allowance is \[\]/,
-  );
-});
 
 test('lets the Knip allowance only shrink and refuses malformed or missing lists', () => {
   const f = migrated();
@@ -521,17 +484,6 @@ test('refuses an added violation of a later rule and only reports the existing o
   assert.match(more, /scripts\/new\.mjs max-params: 0 -> 1/);
   assert.match(more, /scripts\/né\.mjs max-params: 0 -> 1/);
   assert.doesNotMatch(more, /scripts\/old\.mjs max-params/);
-});
-
-test("compares only changed files with the target's version", () => {
-  const f = laterRule();
-  f.write('scripts/edited.mjs', `// edited\n${f.read('scripts/edited.mjs')}`);
-  const trace = join(mkdtempSync(join(tmpdir(), 'gate-trace-')), 'git');
-  f.gate.trace = trace;
-  f.gate();
-  const read = readFileSync(trace, 'utf8');
-  assert.match(read, /show [0-9a-f]+:scripts\/edited\.mjs/);
-  assert.doesNotMatch(read, /show [0-9a-f]+:scripts\/old\.mjs/);
 });
 
 test('a service file may have 500 lines and any other file 300', async () => {

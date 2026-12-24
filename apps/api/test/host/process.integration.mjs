@@ -1,6 +1,7 @@
 // The built API as a process: what its entry reports and how it exits.
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { createServer } from 'node:net';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -49,7 +50,7 @@ async function listenOnFreePort() {
   return server;
 }
 
-test('API-3 the ordinary entry has no admin routes whatever the environment says', async () => {
+test('API-3 API-58 the ordinary entry has no admin routes whatever the environment says, and stops on a signal', async () => {
   const free = await listenOnFreePort();
   const { port } = free.address();
   await new Promise((resolve) => free.close(resolve));
@@ -82,7 +83,10 @@ test('API-3 the ordinary entry has no admin routes whatever the environment says
       );
     }
     assert.equal(response?.status, 404);
+    const exited = once(child, 'exit');
+    child.kill('SIGTERM');
+    assert.deepEqual(await exited, [0, null]);
   } finally {
-    child.kill();
+    child.kill('SIGKILL');
   }
 });

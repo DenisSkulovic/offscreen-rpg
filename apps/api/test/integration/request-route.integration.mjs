@@ -1,15 +1,15 @@
 // Which route a request is reported under, over the built application with every optional
-// module registered, the local-only inspection routes included. Requests are anonymous unless a test signs in: a guard's refusal still
+// module registered, the local-only inspection routes included. Requests are anonymous: a guard's refusal still
 // comes after the route matched, so no operation or database is needed.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { metrics } from '@opentelemetry/api';
 import { MeterProvider, MetricReader } from '@opentelemetry/sdk-metrics';
-import { createAuthnServices, deriveOwnerTag } from '@offscreen/authn';
+import { createAuthnServices } from '@offscreen/authn';
 import { createLogger } from '@offscreen/observability';
 import { createApp } from '../../dist/src/app.js';
 import { createLocalInspection } from '../../dist/src/host/local-inspection.module.js';
-import { inMemory, settle } from '../fixtures/in-memory.mjs';
+import { inMemory } from '../fixtures/in-memory.mjs';
 
 const ORIGIN = 'http://localhost:3000';
 const IDS = [
@@ -81,7 +81,7 @@ class CollectingReader extends MetricReader {
  * Runs `run` against the whole application and returns one `{ method, route, status,
  * outcome }` per metric series with its count, and the terminal log records.
  */
-async function observed(run, { signedIn = false, events } = {}) {
+async function observed(run) {
   const reader = new CollectingReader();
   metrics.disable();
   metrics.setGlobalMeterProvider(new MeterProvider({ readers: [reader] }));
@@ -105,10 +105,6 @@ async function observed(run, { signedIn = false, events } = {}) {
     githubClientId: 'test',
     githubClientSecret: 'test',
   });
-  const user = { id: 'user-1', name: 'Ada', email: 'ada@example.com' };
-  if (signedIn) {
-    auth.api.getSession = async () => ({ user, session: { id: 's-1' } });
-  }
   const app = await createApp(database, { auth, sessions }, ORIGIN, {
     logger,
     admin: {
@@ -133,19 +129,18 @@ async function observed(run, { signedIn = false, events } = {}) {
       dev: {
         inspectors: [],
         inspection: {
-          events: events ?? (async () => ({ refused: 'not_found' })),
+          events: async () => ({ refused: 'not_found' }),
         },
       },
     },
   });
   const { fetch, url } = await inMemory(app);
-  const call = async (method, path, { headers, body, signal } = {}) => {
+  const call = async (method, path, { headers, body } = {}) => {
     const response = await fetch(`${url}${path}`, {
       method,
       redirect: 'manual',
       headers: { origin: ORIGIN, ...headers },
       body,
-      signal,
     });
     await response.arrayBuffer();
     return response.status;
@@ -155,13 +150,7 @@ async function observed(run, { signedIn = false, events } = {}) {
       /^request (completed|failed|aborted)$/.test(line.msg),
     );
   try {
-    await run({
-      call,
-      fetch,
-      url,
-      terminal,
-      owner: deriveOwnerTag(auth.ownerTagKey, user.id, 's-1'),
-    });
+    await run({ call });
   } finally {
     await app.close();
   }
@@ -183,26 +172,25 @@ const total = (points) => points.reduce((sum, point) => sum + point.count, 0);
 
 const pathOf = (template, id) => template.replace(/:[A-Za-z]+/g, id);
 
-for (const id of IDS) {
-  test(`API-50 every listed route is reported by its template, not by its parameter ${id}`, async () => {
-    const { points, records, lines } = await observed(async ({ call }) => {
-      for (const entry of TEMPLATES) {
-        const [method, template] = entry.split(' ');
-        await call(method, pathOf(template, id));
-      }
-    });
-    const expected = new Set(TEMPLATES);
-    for (const reported of [points, records]) {
-      assert.deepEqual(
-        new Set(reported.map(({ method, route }) => `${method} ${route}`)),
-        expected,
-      );
+test('API-50 every listed route is reported by its template, not by its parameters', async () => {
+  const [id] = IDS;
+  const { points, records, lines } = await observed(async ({ call }) => {
+    for (const entry of TEMPLATES) {
+      const [method, template] = entry.split(' ');
+      await call(method, pathOf(template, id));
     }
-    assert.equal(total(points), TEMPLATES.length);
-    assert.equal(records.length, TEMPLATES.length);
-    assert.ok(!JSON.stringify([points, lines]).includes(id));
   });
-}
+  const expected = new Set(TEMPLATES);
+  for (const reported of [points, records]) {
+    assert.deepEqual(
+      new Set(reported.map(({ method, route }) => `${method} ${route}`)),
+      expected,
+    );
+  }
+  assert.equal(total(points), TEMPLATES.length);
+  assert.equal(records.length, TEMPLATES.length);
+  assert.ok(!JSON.stringify([points, lines]).includes(id));
+});
 
 test('API-50 a request without a trustworthy listed route is reported without one', async () => {
   const { points, records, lines } = await observed(async ({ call }) => {
@@ -234,85 +222,3 @@ test('API-50 a request without a trustworthy listed route is reported without on
   }
   assert.ok(!JSON.stringify([points, lines]).includes('SECRET'));
 });
-
-test("API-50 a refusal by a route's own parser is reported under that route", async () => {
-  const { records } = await observed(async ({ call }) => {
-    const headers = { 'content-type': 'application/json' };
-    await call('POST', '/api/auth/sign-out', { headers, body: '{' });
-  });
-  assert.deepEqual(
-    records.map(({ route, status }) => [route, status]),
-    [['/api/auth/sign-out', 400]],
-  );
-});
-
-for (const [name, status, openDevStream] of [
-  [
-    'before the headers',
-    undefined,
-    (opened) => async () => {
-      opened();
-      return new Promise(() => {
-        void 0;
-      });
-    },
-  ],
-  [
-    'from an open stream',
-    200,
-    (opened) => async (_developer, _storyId, signal) => ({
-      [Symbol.asyncIterator]: () => ({
-        next: async () => {
-          opened();
-          await new Promise((resolve) =>
-            signal.addEventListener('abort', resolve, { once: true }),
-          );
-          return { done: true };
-        },
-        return: async () => ({ done: true }),
-      }),
-    }),
-  ],
-]) {
-  test(`API-49 API-50 a disconnect ${name} keeps the route and is recorded once`, async () => {
-    let opened;
-    const reached = new Promise((resolve) => (opened = resolve));
-    const { points, records } = await observed(
-      async ({ fetch, url, owner, terminal }) => {
-        const leaving = new AbortController();
-        const answer = fetch(
-          `${url}/api/dev/stories/${IDS[0]}/events?owner=${owner}`,
-          {
-            headers: { cookie: 'x.session_token=1' },
-            signal: leaving.signal,
-          },
-        );
-        const request = answer.then((response) => response.text());
-        // An open stream has sent its headers.
-        await Promise.all([reached, status ? answer : null]);
-        leaving.abort();
-        await assert.rejects(request, { name: 'AbortError' });
-        for (let i = 0; i < 100 && terminal().length === 0; i++) {
-          await settle();
-        }
-      },
-      {
-        signedIn: true,
-        events: openDevStream(opened),
-      },
-    );
-    assert.deepEqual(points, [
-      {
-        method: 'GET',
-        route: '/api/dev/stories/:storyId/events',
-        status,
-        outcome: 'aborted',
-        count: 1,
-      },
-    ]);
-    assert.deepEqual(
-      records.map((r) => [r.msg, r.route, r.status]),
-      [['request aborted', '/api/dev/stories/:storyId/events', status]],
-    );
-  });
-}

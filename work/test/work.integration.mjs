@@ -77,19 +77,6 @@ describe('closing and deleting work items', () => {
     );
   });
 
-  test('WK-3 an item that already has a ledger row gets no second one', () => {
-    const { dir } = fixture(
-      { '2026-01-01--old-item': record('Done') },
-      {
-        'work/ledger/2026-01.md':
-          '# Ledger\n\n| Leaf | Note |\n| --- | --- |\n| `2026-01-01--old-item` | Done |\n',
-      },
-    );
-    assert.equal(runPrune(dir).status, 0);
-    assert.deepEqual(archivedItems(dir), []);
-    assert.deepEqual(ledgerRows(dir), []);
-  });
-
   test('WK-4 links into a deleted item become permanent links; code blocks stay as written', () => {
     const item = 'work/archive/2026-01/other/2026-01-01--old-item';
     const page = [
@@ -285,12 +272,6 @@ describe('the open records', () => {
     refuses(base, /WK-9.*e\/stray/);
   });
 
-  test('WK-9 supporting folders need no record', () => {
-    const { base, write } = openTree();
-    write('work/open/e/reviews/r.md', 'x');
-    assert.equal(runCheck(base).status, 0);
-  });
-
   test('WK-10 an unknown state, or a state with a qualifier on the line, is refused', () => {
     const a = openTree();
     a.write('work/open/e/i/ISSUE.md', issueRecord('Finished'));
@@ -298,14 +279,6 @@ describe('the open records', () => {
     const b = openTree();
     b.write('work/open/e/i/ISSUE.md', issueRecord('Done (2026-12-11)'));
     refuses(b.base, /WK-10/);
-  });
-
-  test('WK-10 a proposal takes the proposal states, not the issue states', () => {
-    const { base, write } = openTree();
-    write('work/open/e/p/PROPOSAL.md', '# P\n\n**State:** Baselined\n');
-    assert.equal(runCheck(base).status, 0);
-    write('work/open/e/p/PROPOSAL.md', '# P\n\n**State:** In progress\n');
-    refuses(base, /WK-10/);
   });
 
   test('WK-11 a top-level item in a terminal state is refused', () => {

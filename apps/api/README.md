@@ -96,9 +96,7 @@ Two things a trace does not tell you. A child span marked `returned` only came b
 pnpm --filter @offscreen/api build
 pnpm --filter @offscreen/api typecheck
 pnpm test:unit --filter=@offscreen/api                # each file's own spec, nothing real behind it
-pnpm test:integration --filter=@offscreen/api         # requests through the application in memory; the real process, listener, TLS pair and local Admin files; the story routes over DB_TEST_ADMIN_URL
+pnpm test:integration --filter=@offscreen/api         # requests through the application in memory; the real process, listener, TLS pair and local Admin files; the sign-in and story routes over DB_TEST_ADMIN_URL
 ```
 
 Development host: `pnpm --filter @offscreen/api dev` (checkout launcher via `scripts/dev.sh api-dev`, which runs `dist/src/dev-main.js`). Database role, TLS and ports are described in the [local development guide](../../docs/guides/fresh-clone-bootstrap.md). Deployment and production configuration are owned by application-deployment and infrastructure docs — not duplicated here.
-
-Integration harness: [`tools/api-integration`](../../tools/api-integration).
