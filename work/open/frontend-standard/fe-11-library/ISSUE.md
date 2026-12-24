@@ -1,7 +1,7 @@
 # FE-11 | The story archive follows the web rules, in the shape of billing and authn
 
 **Type:** Improvement
-**State:** In verification
+**State:** Done
 **Blocked:** no
 **Parent:** [Frontend standard](../EPIC.md)
 **Target branch:** `main`
