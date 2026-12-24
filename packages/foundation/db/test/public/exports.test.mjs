@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import root from '@offscreen/db';
 import migrate from '@offscreen/db/migrate';
 import testing from '@offscreen/db/testing';
+import testDatabase from '@offscreen/db/test-database';
 
 // Post-build check of the public surface through the package's own export map. The package
 // is CommonJS, so each default import is the whole module.
@@ -28,4 +29,8 @@ test('DB-45 ./testing exposes exactly the database stub and its stored rows', ()
     'storedRow',
     'storedRows',
   ]);
+});
+
+test('DB-45 ./test-database exposes exactly the test database', () => {
+  assert.deepEqual(Object.keys(testDatabase), ['createTestDatabase']);
 });
