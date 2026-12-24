@@ -24,7 +24,7 @@ Build it as a serious company would build a Next.js App Router app, and nothing 
 
 **Forbidden in `apps/web`:** business rules, database access, SQL or Drizzle, provider or AI calls, billing or entitlement calculation, domain state machines, workflow code, a general-purpose component library or design system, hand-rolled data-fetching or caching layers, a custom server, a homemade auth or session framework, generic `lib/`/`utils/`/`helpers/` dumping grounds, and server-only code reachable from a client bundle through a barrel.
 
-**Use the platform:** Server Components by default, `'use client'` only at leaves that need it, route handlers only for the host itself and no Server Actions ([route files](stack-web.md#route-files-appswebapp)), `next/font`, `next/image`, `next/navigation`. Do not rebuild routing, data loading, forms or caching.
+**Use the platform:** Server Components by default, `'use client'` only at leaves that need it, route handlers only for the host itself and no Server Actions ([route files](stack-web.md#route-files-appswebapp)), `next/font`, `next/navigation`. Do not rebuild routing, data loading, forms or caching.
 
 **Where UI content lives:** feature screens and design-system components live in the **`web` package family** (next section), never in the app and never in the capability's server package.
 

@@ -16,7 +16,7 @@ Stack: Next.js App Router, React, Zod, TanStack Query, Tailwind CSS, shadcn/ui o
 - **(D)** Type a page with Next's generated `PageProps<'/route'>` and a layout with `LayoutProps<'/route'>`, never by hand: a repeated query parameter arrives as an array.
 - **(D)** Each route that reads search parameters has one parser: a plain function in the owning package, given the raw values, that returns a typed result. Server and browser use the same one. For a change only the browser needs, use `history.replaceState` or `pushState`.
 - **(B)** `error.tsx` recovers with `retry()`, which reads from the server again. `reset()` only draws the failed answer once more. Each route group with a layout has its own `error.tsx`, so the header survives a failing page.
-- **(D)** Every page has a `loading.tsx` at or above it inside its route group; without one a click shows nothing until the server answers. Streaming fixes the status at 200, so a check that must answer 307 or 404 happens above it.
+- **(D)** Every page has a `loading.tsx` at or above it inside its route group; without one a click shows nothing until the server answers. Streaming fixes the status at 200, so where the HTTP status matters the layout above `loading.tsx` makes the same check as well. The page's own check stays, and is the one that protects the data.
 - **(D)** Every page has a title. Layouts of private pages set `robots: { index: false }`.
 - **(D)** A route file imports its host through `@/*` (`@/src/server/session`), never by a relative path that leaves `app/`. Another package is imported through its declared exports.
 - **(D)** `prefetch={false}` on links in a list that can grow long: each visible link costs a server render.
@@ -27,20 +27,17 @@ export default async function NowPage({
   params,
 }: PageProps<'/stories/[storyId]'>) {
   const { storyId } = await params;
-  const { id, ownerTag } = await requireUser();
-  const initial = await loadStoryView({
+  const { ownerTag } = await requireUser();
+  const state = await loadStoryView({
     ...(await apiRequest()),
     ownerTag,
     storyId,
   });
   return (
     <PageIdentity ownerTag={ownerTag}>
-      <NowScreen
-        key={storyId}
-        storyId={storyId}
-        userId={id}
-        initial={initial}
-      />
+      <HydrationBoundary state={state}>
+        <NowScreen key={storyId} storyId={storyId} ownerTag={ownerTag} />
+      </HydrationBoundary>
     </PageIdentity>
   );
 }
@@ -93,7 +90,8 @@ packages/web/<feature>/src/
 - **(B)** Exclusive states are one union, never several booleans, in state, in props and in what a hook returns: `status: 'idle' | 'pending' | 'failed'`, not `pending` beside `failed`.
 - **(D)** The states of a whole component are early returns, most exceptional first; a `kind` is a `switch`. Inside markup, show-or-nothing is `condition && <Part />` and a ternary chooses between two real alternatives.
 - **(D)** Compose with `children` and named slots. A second boolean that changes appearance means a variant or a slot.
-- **(D)** Server Components by default. `'use client'` goes on the file that needs state, effects or browser APIs, with minimal serializable props.
+- **(D)** Server Components by default. `'use client'` goes on the file that needs state, effects or browser APIs.
+- **(B)** Props that cross to the browser are only the fields shown, never a whole server record or a secret.
 - **(B)** A component that shows remote data has a state for each case: loading, refused, failed, empty, populated, and populated while a refresh failed ([order](web-data.md#reading)).
 - **(B)** Expected failures are values shown in place; only a defect throws. A region that shows long or generated content gets its own boundary (`catchError` from `next/error`), so its defect does not take the page.
 
@@ -128,7 +126,7 @@ Choose by who owns the state:
 
 ## Enforcement
 
-`eslint.config.mjs` applies the strict React, React Hooks, accessibility and TanStack Query rules to `apps/web` and every `packages/web/*` package, and the Next rules to `apps/web`. Direct imports of server code from browser code are refused; that is not a guarantee about the bundle. The rest is judged in review, against the packages' source and not a green run.
+`eslint.config.mjs` applies the strict React, React Hooks, accessibility and TanStack Query rules to `apps/web` and every `packages/web/*` package, and the Next rules to `apps/web`. It refuses a direct import of server code from a `'use client'` file in `apps/web`, and dependency-cruiser (`pnpm lint:deps`) does so for the packages; neither is a guarantee about the bundle. The rest is judged in review, against the packages' source and not a green run.
 
 ## Anti-patterns (review triggers)
 

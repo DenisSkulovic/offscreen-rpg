@@ -23,7 +23,7 @@ Let a participant explore their story's committed supporting documents and their
 - **LW-8** Each new selection is a browser history entry, so Back and Forward move between selections. (unverified: proven only against a stand-in for Next's navigation; a browser case for Back and Forward is not run)
 - **LW-9** The archive links back to the story's current passage in one step.
 
-**Reading and failure.** Constrained by the [stack's four states](../../../.agents/rules/stack-web.md#components), [story context states](../../../docs/product/experience/story-context.md#states) and [responsiveness](../../../docs/product/policies/responsiveness.md#required-behavior).
+**Reading and failure.** Constrained by the [stack's remote-data states](../../../.agents/rules/stack-web.md#components), [story context states](../../../docs/product/experience/story-context.md#states) and [responsiveness](../../../docs/product/policies/responsiveness.md#required-behavior).
 
 - **LW-10** The first view is read on the server and rendered with the page.
 - **LW-11** While a region (the passages, the documents, the open document, its history) is loading, that region says so and is never shown as empty.

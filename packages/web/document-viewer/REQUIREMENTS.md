@@ -15,7 +15,7 @@ Show a Storyteller-written document so a reader can read it comfortably and noth
 - **DV-3** Only an absolute `https:` link, or a fragment link within the document, is a link. Any other target (another scheme, a relative or malformed URL) renders as plain text.
 - **DV-4** An external link opens in a new browsing context without a referrer and without access to the opening page.
 
-**Reading.** Constrained by [accessibility](../../../docs/product/policies/accessibility.md#required-behavior) (WCAG 2.2 AA) and the [stack's accessibility rule](../../../.agents/rules/stack-web.md#components).
+**Reading.** Constrained by [accessibility](../../../docs/product/policies/accessibility.md#required-behavior) (WCAG 2.2 AA) and the [stack's accessibility rule](../../../.agents/rules/web-interface.md#accessibility).
 
 - **DV-5** A link is a native link: announced as a link, reachable and activated by keyboard, with visible focus.
 - **DV-6** The document's headings start one level below the heading level the caller names, and never above it, so the page keeps one heading outline.
@@ -23,7 +23,7 @@ Show a Storyteller-written document so a reader can read it comfortably and noth
 - **DV-8** At a 320 CSS pixel wide viewport and at 200 % text size, prose wraps without horizontal scrolling; only a preformatted block or plain-text body may scroll, inside its own region, which is reachable by keyboard. (not built)
 - **DV-9** The viewer is styled only with the design system's semantic tokens and typography, so it follows the reader's display settings. (inspection)
 
-**Fragments and states.** Constrained by the [stack's four states](../../../.agents/rules/stack-web.md#components).
+**Fragments and states.** Constrained by the [stack's remote-data states](../../../.agents/rules/stack-web.md#components).
 
 - **DV-10** A fragment of a longer document is labelled as part of a longer document, and says that more follows when the caller reports a continuation.
 - **DV-11** While the caller reports loading, the viewer shows and politely announces that the document is loading, and shows no document text.

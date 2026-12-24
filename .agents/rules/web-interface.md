@@ -7,7 +7,7 @@
 - **(B)** A control (`button`, `input`, `textarea`, `select`, `label`, a dialog, a menu) comes from `@offscreen/design-system`, never from raw HTML in a feature. Links, headings inside content, paragraphs, lists and tables stay plain HTML.
 - **(B)** A look that repeats has one component: the page frame, the page title, a text link, a link that looks like a button, loading, a failed read, a local time. If the shared part is missing, add it there first. A wrapper that adds nothing is still refused: no `Text`, `Heading`, `Stack` or `Box`.
 - **(B)** From outside, `className` places a component: width, margin, grid position. Color, type, padding, height and border come from a variant. If no variant fits, add one.
-- **(D)** A link is never a `Button` rendered as `a`: that tells a screen reader it is a button.
+- **(B)** An action is a button; a change of address is a link. A link is never a `Button` rendered as `a`: that tells a screen reader it is a button.
 - **(D)** Inside the design system: variants are named unions through `class-variance-authority`; props extend the element's or primitive's props and are passed on; every part has a `data-slot`; states are styled through `data-*` and `aria-*`; the element is replaced through `render`.
 
 ## Styling
@@ -45,7 +45,7 @@ The target is WCAG 2.2 AA.
 
 - **(B)** Each page has exactly one `main` and one `h1` in every state, loading and failure included, with headings in order. Layouts with a header start with a "Skip to content" link. Next announces the new page's title, so add no focus manager.
 - **(B)** Everything works from the keyboard with visible focus. Dialogs, menus and other widgets come from the design system, which follows the [ARIA patterns](https://www.w3.org/WAI/ARIA/apg/). A control that is busy because it was pressed keeps focus: use the button's pending state, not `disabled` alone.
-- **(B)** `role="status"` and `role="alert"` announce changes. The element is on the page before its message, and its text changes only on a real transition: received, writing, ready; never each token. Permanent text such as "No stories yet" is a plain paragraph.
+- **(B)** `role="status"` and `role="alert"` announce changes. A `status` element is on the page before its message, and its text changes only on a real transition: received, writing, ready; never each token. An `alert` may be inserted with its text. Permanent text such as "No stories yet" is a plain paragraph.
 - **(B)** Text a person or a model wrote carries `dir="auto"`, and its `lang` where the language is known. Passages are real paragraphs.
 - **(B)** Nothing that arrives moves the reader: add below, or offer a button. Pictures reserve their space. Respect `prefers-reduced-motion`.
 - **(D)** Targets are at least 24 px.
@@ -54,7 +54,7 @@ The target is WCAG 2.2 AA.
 ## Dates, numbers and wording
 
 - **(B)** An instant is shown only through the shared local-time component. Server and browser are in different zones, and formatting in render makes React discard the page it was sent. Format with `Intl` and the interface language, never the default locale; money stays exact and is never converted to a floating-point number.
-- **(D)** Sentence case. A button is a verb and its object. An error says what happened, what it means and what to do, without codes or blame: "The story could not be loaded." Where money is involved, always say whether anything was started.
+- **(D)** Sentence case. A button is a verb and its object. An error says what happened, what it means and what to do, without codes or blame: "The story could not be loaded." Where money is involved, say that it was started, that nothing was started, or that this is not yet known; never guess.
 - **(D)** The interface is in English, without a translation library. Keep it translatable: whole sentences, plurals through one helper, wording in topic files.
 
 ## Untrusted content and the browser
@@ -63,30 +63,30 @@ The target is WCAG 2.2 AA.
 - **(B)** A redirect target passes `returnDestination` or comes from the API. A third-party script needs an owner decision.
 - **(B)** What the browser may store:
 
-| Store             | For                                          | Never                           |
-| ----------------- | -------------------------------------------- | ------------------------------- |
-| `HttpOnly` cookie | the session                                  | anything scripts read           |
-| `sessionStorage`  | an unresolved paid command, keyed by session | story text                      |
-| `localStorage`    | harmless preferences of the device           | anything private or identifying |
+| Store             | For                                                                                       | Never                                   |
+| ----------------- | ----------------------------------------------------------------------------------------- | --------------------------------------- |
+| `HttpOnly` cookie | the session                                                                               | anything scripts read                   |
+| `sessionStorage`  | an unresolved paid command, with only the input needed to send it again, keyed by session | published passages, drafts, credentials |
+| `localStorage`    | harmless preferences of the device                                                        | anything private or identifying         |
 
 Each key starts with `offscreen.`, belongs to one module, and is parsed by a schema inside `try`.
 
 - **(D)** We support browsers with the features of [Baseline Widely available](https://web.dev/how-to-use-baseline). Newer features are an enhancement whose absence costs nothing. No polyfills.
-- **(D)** Reset a "leaving the page" state on `pageshow`: the Back button can restore the page as it was. Use `pagehide`, never `unload`.
+- **(D)** Reset a "leaving the page" state on `pageshow`: the Back button can restore the page as it was. Use `pagehide`, never `unload`, and `beforeunload` only while unsaved changes exist.
 
 ## Performance
 
 - **(B)** Less JavaScript first: Server Components, `next/dynamic` for heavy parts that are rarely opened, browser entries published as ES modules so nothing ships twice. Measure the route's size before and after.
 - **(D)** A new browser dependency states its compressed size and the native feature or existing package considered instead. Dates and numbers use `Intl`, not a library.
 - **(D)** The truth is what readers' browsers report ([web vitals](../../apps/web/REQUIREMENTS.md)). Optimize a measured problem. No virtualized reading lists: they break find-in-page and screen readers.
-- **(D)** Fonts through `next/font/local`, public pictures through `next/image`, private pictures as `img` with width and height.
+- **(D)** Fonts through `next/font/local`, pictures as `img` with width and height; Web serves no image optimizer (WEB-64).
 
 ## Maintaining the design system
 
 - **(B)** Components are shadcn/ui source we own, on one primitive library, Base UI. Each comes from reviewed registry source with its provenance and local changes recorded in the [README](../../packages/web/design-system/README.md); nothing overwrites them unattended. Export by name from one entry; keep static parts usable in Server Components.
 - **(D)** New families need real reuse or a control whose interaction is hard to get right ([public contract](../../packages/web/design-system/README.md#public-contract)).
-- **(D)** Every component has a story for each state that shows the real state, with synthetic data. CI runs the stories in a real browser: accessibility, the `play` interaction, and a screenshot in both schemes. A changed screenshot is reviewed like code.
-- **(D)** Do not add `--text-*` tokens: the class merger takes them for colors and drops them. A type role is a component.
+- **(D)** Every component has a story for each state that shows the real state, with synthetic data; the application never serves stories. CI runs the stories in a real browser: accessibility, the `play` interaction, and a screenshot in both schemes. A changed screenshot is reviewed like code.
+- **(D)** Do not add `--text-*` tokens: the class merger takes them for colors, so beside a text color one of the two is dropped. A type role is a component.
 
 ## References
 

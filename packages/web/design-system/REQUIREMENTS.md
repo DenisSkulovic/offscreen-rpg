@@ -40,7 +40,7 @@ One visual and interaction foundation for the Storyhand web product, so that eve
 - **DS-16** An overlay (Dialog, Alert Dialog, Sheet, Popover, Dropdown Menu, Select and Combobox lists, Tooltip) renders in a portal and takes the root theme, never the appearance of the area it was opened from.
 - **DS-17** Open overlays stack above page content in the order they were opened; a nested overlay is never drawn beneath its parent, and closing one returns to the one beneath it.
 
-**Primitives.** Constrained by [accessibility](../../../docs/product/policies/accessibility.md#required-behavior) and the [component conventions](../../../.agents/rules/stack-web.md#components).
+**Primitives.** Constrained by [accessibility](../../../docs/product/policies/accessibility.md#required-behavior) and the [component conventions](../../../.agents/rules/web-interface.md#using-the-design-system).
 
 - **DS-18** The package exports by name from its root the families in the [family table](README.md#public-contract). It exports no variant helper, hook or wildcard, and its root module is not a client module.
 - **DS-19** A family without interaction state (Card, Table, Label, Alert, Skeleton, Empty) is not a client module, so it adds no client JavaScript and renders in a React Server Component.
@@ -137,6 +137,6 @@ The stylesheets have no table row, because [`pnpm check:trace`](../../../.agents
 - Storing a participant's display settings ([AN-54](../../platform/authn/REQUIREMENTS.md)) and rendering them on the document root ([WEB-50](../../../apps/web/REQUIREMENTS.md)).
 - Product components (reading surface, option group, journal), copy and product state: the web feature packages.
 - Generating a story's appearance: the Storyteller. This package only bounds what an appearance may change (DS-15).
-- Families no consumer needs yet (Toast, Context Menu, Tree): added on demand under the [web stack rule](../../../.agents/rules/stack-web.md#web-package-shape).
+- Families no consumer needs yet (Context Menu, Tree): added on demand under the [design system rule](../../../.agents/rules/web-interface.md#maintaining-the-design-system).
 - Right-to-left layout and translated component text: no product requirement names another language yet.
 - A pending or loading Button variant: the caller disables the control and shows a named Spinner.

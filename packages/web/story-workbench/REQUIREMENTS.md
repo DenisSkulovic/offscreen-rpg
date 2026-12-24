@@ -36,7 +36,7 @@ Let a designated developer see what the Storyteller did for each attempt of a st
 - **SWB-15** Evidence the API withholds (document bodies, diffs, the working tree) is shown as unavailable with its reason, never as empty.
 - **SWB-26** A step's admitted configuration says beside its profile that the story has its own storyteller prompt, when it has one ([SP-146](../../domain/story-play/REQUIREMENTS.md#development-inspection)), and never shows the text.
 
-**States and layout.** Constrained by the [stack's four states](../../../.agents/rules/stack-web.md#components) and [accessibility](../../../docs/product/policies/accessibility.md#required-behavior).
+**States and layout.** Constrained by the [stack's remote-data states](../../../.agents/rules/stack-web.md#components) and [accessibility](../../../docs/product/policies/accessibility.md#required-behavior).
 
 - **SWB-16** Each panel shows loading (announced politely), failure (an alert with a retry that hides the earlier rows), empty (a message) and populated distinctly.
 - **SWB-17** The side panels can be opened, closed and resized by keyboard as window splitters, around a centre that keeps its position.

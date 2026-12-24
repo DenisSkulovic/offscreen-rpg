@@ -55,7 +55,7 @@ Give a designated operator an honest view of the accounts they were granted and 
 - **ADW-25** The account page shows each feature, whether the account holds it, its limit, today's use and who last changed it, when and why. (not built: Admin has no features read and the API no route for it)
 - **ADW-26** The operator can grant or revoke a feature, or set its limit, with a required reason, and sees the outcome as saved, refused or unknown under the same identity, retry and refresh rules as a limit change (ADW-18 to ADW-22). (not built: Admin has no features command and the API no route for it)
 
-**Accessibility.** Constrained by [accessibility](../../../docs/product/policies/accessibility.md#required-behavior) and the [stack's component rules](../../../.agents/rules/stack-web.md#components).
+**Accessibility.** Constrained by [accessibility](../../../docs/product/policies/accessibility.md#required-behavior) and the [stack's accessibility rule](../../../.agents/rules/web-interface.md#accessibility).
 
 - **ADW-27** Every control is labelled and operable by keyboard; loading and saved outcomes are announced politely and refusals and failures as alerts.
 
