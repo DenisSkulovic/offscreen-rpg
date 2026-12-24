@@ -44,7 +44,7 @@ A codec and a store for versioned UTF-8 text. The codec, the root entry, is stor
 
 **Module format.**
 
-- **TV-16** Every entry of the package loads on Node 24 both through `import` from an ES module and through `require()` from a CommonJS one. The `./db` tables and the store's executors use the same Drizzle declarations as `@offscreen/db`, so a consumer's foreign keys to `stored_text` and its queries type-check without casts.
+- **TV-16** Every entry of the package loads through `import` from an ES module on Node 24. The `./db` tables and the store's executors use the same Drizzle declarations as `@offscreen/db`, so a consumer's foreign keys to `stored_text` and its queries type-check without casts.
 
 **Public surface.**
 
