@@ -1,56 +1,45 @@
 'use client';
 
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
-import {
-  billingViewSchema,
-  type BillingView,
-} from '@offscreen/billing/schemas';
-import { problemSchema, requestJson } from '@offscreen/web-http';
-import { BILLING_PATH } from '../wire';
+import { billingOptions, confirmMembership } from '../queries';
 
-/** A person who may just have paid is told no state; a member keeps the one last known (BLW-5). */
-const isMember = (view: BillingView | null): boolean =>
-  view?.canManage === true && !view.canSubscribe;
+export type ReturnStatus = 'none' | 'confirming' | 'answered' | 'unanswered';
 
-/** After the payment pages, ask the server once to confirm with Stripe; the return itself proves nothing (BLW-5). */
+/**
+ * After the payment pages, asks the server once to confirm with the payment service; the return
+ * itself proves nothing (BLW-5). The answer replaces the membership read before.
+ */
 export function useRefreshOnReturn(
   ownerTag: string,
-  initial: BillingView | null,
   returned: boolean,
-) {
-  const due = returned && initial !== null;
+): ReturnStatus {
+  const client = useQueryClient();
   const sentRef = useRef(false);
-  const { mutate, data, isError, isSuccess } = useMutation({
+  const { mutate, status } = useMutation({
     mutationFn: (_: null, { meta }) =>
-      requestJson({
-        path: `${BILLING_PATH}/refresh`,
-        method: 'POST',
-        ownerTag,
-        schema: billingViewSchema,
-        problemSchema,
-        // Cancelled once the session scope is known to be over.
-        ...(meta && { signal: meta.scope }),
-      }),
+      confirmMembership({ ownerTag, signal: meta?.scope }),
+    onSuccess: async (view) => {
+      const { queryKey } = billingOptions(ownerTag);
+      // A read sent earlier must not put the older membership back.
+      await client.cancelQueries({ queryKey });
+      client.setQueryData(queryKey, view);
+    },
   });
 
   useEffect(() => {
-    if (due && !sentRef.current) {
+    if (returned && !sentRef.current) {
       sentRef.current = true;
       mutate(null);
     }
-  }, [due, mutate]);
+  }, [returned, mutate]);
 
-  const view = data ?? initial;
-  const confirming = due && !isSuccess && !isError;
-  // Unanswered, or still in progress after the answer: the participant may have paid all the same.
-  const isUnconfirmed = isError || (isSuccess && data.checkoutInProgress);
-  return {
-    view,
-    confirming,
-    hidesState: isUnconfirmed && !isMember(view),
-    message: isUnconfirmed
-      ? 'We could not confirm your membership yet. Reload the page in a moment.'
-      : null,
-  };
+  return returned ? STATUS[status] : 'none';
 }
+
+const STATUS = {
+  idle: 'confirming',
+  pending: 'confirming',
+  success: 'answered',
+  error: 'unanswered',
+} as const;

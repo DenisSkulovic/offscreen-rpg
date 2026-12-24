@@ -1,12 +1,14 @@
 import 'server-only';
 
-import { billingViewSchema } from '@offscreen/billing/schemas';
-import { ApiError, problemSchema } from '@offscreen/web-http';
+import {
+  dehydrate,
+  type DehydratedState,
+  QueryClient,
+} from '@tanstack/react-query';
 import { requestJson } from '@offscreen/web-http/server';
-import type { BillingLoad } from '../billing.types';
-import { BILLING_PATH } from '../wire';
+import { billingOptions, billingRequest } from '../queries';
 
-export interface BillingLoaderInput {
+interface BillingLoaderInput {
   /** The internal API origin, resolved by the app. */
   apiOrigin: string;
   /** The incoming request's cookie header. */
@@ -14,23 +16,26 @@ export interface BillingLoaderInput {
   ownerTag: string;
 }
 
-/** The membership view; `unavailable` when billing is not configured, never an invented view (BLW-1). */
-export async function loadBilling(
-  input: BillingLoaderInput,
-): Promise<BillingLoad> {
-  try {
-    const view = await requestJson({
-      origin: input.apiOrigin,
-      cookie: input.cookie,
-      path: BILLING_PATH,
-      ownerTag: input.ownerTag,
-      schema: billingViewSchema,
-      problemSchema,
-    });
-    return { status: 'ready', view };
-  } catch (error) {
-    return error instanceof ApiError && error.status === 404
-      ? { status: 'unavailable' }
-      : { status: 'error' };
-  }
+/**
+ * The first render's membership read, for the page's `HydrationBoundary` (BLW-1). A failed read is
+ * left out: the screen then reads in the browser, where a refusal and an outage are told apart.
+ */
+export async function loadBilling({
+  apiOrigin,
+  cookie,
+  ownerTag,
+}: BillingLoaderInput): Promise<DehydratedState> {
+  const client = new QueryClient();
+  await client
+    .query({
+      ...billingOptions(ownerTag),
+      queryFn: () =>
+        requestJson({
+          ...billingRequest(ownerTag),
+          origin: apiOrigin,
+          cookie,
+        }),
+    })
+    .catch(() => undefined);
+  return dehydrate(client);
 }

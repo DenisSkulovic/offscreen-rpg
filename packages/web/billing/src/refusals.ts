@@ -10,6 +10,10 @@ const REFUSALS: Readonly<Record<string, string>> = {
 export function refusalText(error: unknown): string {
   return (
     REFUSALS[error instanceof ApiError ? error.code : ''] ??
-    'Something went wrong. Try again.'
+    'We got no clear answer, so we do not know whether the payment page was opened. Nothing is paid until you confirm it there, so you can try again.'
   );
 }
+
+/** Whether a failed read says that billing is not configured (BLW-3). */
+export const isUnavailable = (error: unknown): boolean =>
+  error instanceof ApiError && error.code === 'not_available';

@@ -25,6 +25,7 @@
     "@offscreen/story-play-web": "workspace:*",
     "@offscreen/story-workbench-web": "workspace:*",
     "@opentelemetry/api": "1.10.0",
+    "@tanstack/react-query": "catalog:",
     "next": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",

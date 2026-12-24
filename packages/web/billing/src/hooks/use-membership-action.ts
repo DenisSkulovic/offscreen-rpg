@@ -1,43 +1,60 @@
 'use client';
 
-import { useMutation } from '@tanstack/react-query';
-import { useRef } from 'react';
-import { problemSchema, requestJson } from '@offscreen/web-http';
-import { refusalText } from '../refusals';
-import { BILLING_PATH, redirectSchema } from '../wire';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useEffectEvent, useRef } from 'react';
+import { billingOptions, openPaymentPage, type PaymentPage } from '../queries';
 
-type Action = 'checkout' | 'portal';
+export interface MembershipAction {
+  /** Still `pending` once the page is being left. */
+  status: 'idle' | 'pending' | 'failed';
+  error: Error | null;
+  open: (page: PaymentPage) => void;
+}
 
-/** Subscribe or Manage membership: one request in flight, then off to Stripe's page (BLW-4). */
-export function useMembershipAction(ownerTag: string) {
+/** Subscribe or Manage membership: one request in flight, then off to the payment service's page (BLW-4). */
+export function useMembershipAction(ownerTag: string): MembershipAction {
+  const client = useQueryClient();
   const sentRef = useRef(false);
+  const readAgain = () =>
+    client.invalidateQueries({ queryKey: billingOptions(ownerTag).queryKey });
+
   const request = useMutation({
-    mutationFn: (action: Action, { meta }) =>
-      requestJson({
-        path: `${BILLING_PATH}/${action}`,
-        method: 'POST',
-        ownerTag,
-        schema: redirectSchema,
-        problemSchema,
-        // Cancelled once the session scope is known to be over.
-        ...(meta && { signal: meta.scope }),
-      }),
-    onError: () => {
+    mutationFn: (page: PaymentPage, { meta }) =>
+      openPaymentPage(page, { ownerTag, signal: meta?.scope }),
+    // A lost answer may have opened a checkout, so the button waits for the membership as it is now.
+    onError: async () => {
+      await readAgain();
       sentRef.current = false;
     },
   });
 
+  const handlePageShow = useEffectEvent((event: PageTransitionEvent) => {
+    if (event.persisted && request.isSuccess) {
+      sentRef.current = false;
+      request.reset();
+      readAgain().catch(() => undefined);
+    }
+  });
+  useEffect(() => {
+    const listener = (event: PageTransitionEvent) => {
+      handlePageShow(event);
+    };
+    window.addEventListener('pageshow', listener);
+    return () => {
+      window.removeEventListener('pageshow', listener);
+    };
+  }, []);
+
   return {
-    // Still busy after success: the page is being left.
-    busy: request.isPending || request.isSuccess,
-    message: request.isError ? refusalText(request.error) : null,
-    go: (action: Action) => {
-      // Synchronous guard: pending state alone lets a double click through.
+    status: STATUS[request.status],
+    error: request.error,
+    open: (page) => {
+      // The state alone lets a second press in the same turn through.
       if (sentRef.current) {
         return;
       }
       sentRef.current = true;
-      request.mutate(action, {
+      request.mutate(page, {
         // Not called once the participant has left the page, so nobody is pulled away.
         onSuccess: ({ url }) => {
           window.location.assign(url);
@@ -46,3 +63,10 @@ export function useMembershipAction(ownerTag: string) {
     },
   };
 }
+
+const STATUS = {
+  idle: 'idle',
+  pending: 'pending',
+  success: 'pending',
+  error: 'failed',
+} as const;

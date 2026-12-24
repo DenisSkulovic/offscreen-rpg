@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
+import { HydrationBoundary } from '@tanstack/react-query';
 import { PageIdentity } from '@offscreen/authn-web';
-import { BillingScreen } from '@offscreen/billing-web';
+import { BillingScreen, readBillingAddress } from '@offscreen/billing-web';
 import { loadBilling } from '@offscreen/billing-web/server';
 import { apiRequest } from '@/src/server/api-request';
 import { requireUser } from '@/src/server/session';
@@ -9,19 +10,15 @@ export const metadata: Metadata = { title: 'Membership' };
 
 export default async function BillingPage({
   searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
+}: PageProps<'/account/billing'>) {
   const { ownerTag } = await requireUser();
-  const initial = await loadBilling({ ...(await apiRequest()), ownerTag });
-  const { checkout } = await searchParams;
+  const { returned } = readBillingAddress(await searchParams);
+  const state = await loadBilling({ ...(await apiRequest()), ownerTag });
   return (
     <PageIdentity ownerTag={ownerTag}>
-      <BillingScreen
-        ownerTag={ownerTag}
-        initial={initial}
-        returned={checkout === 'returned'}
-      />
+      <HydrationBoundary state={state}>
+        <BillingScreen ownerTag={ownerTag} returned={returned} />
+      </HydrationBoundary>
     </PageIdentity>
   );
 }
