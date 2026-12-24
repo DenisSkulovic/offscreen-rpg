@@ -1,14 +1,30 @@
 'use client';
 import { isOwnerRefusal } from '@offscreen/web-http';
 
-import { type QueryClient, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import {
+  onlineManager,
+  type QueryClient,
+  useQueryClient,
+} from '@tanstack/react-query';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { changeNoticeSchema } from '../wire';
 import { storyKeys } from '../queries';
 import { useProgressFallback } from './use-progress-fallback';
 
 /** `unavailable` means progress shown may be stale. The last passage stays either way. */
-export type StreamConnection = 'connecting' | 'live' | 'unavailable';
+export type StreamConnection =
+  'connecting' | 'live' | 'unavailable' | 'offline';
+
+const subscribeOnline = (listener: () => void) =>
+  onlineManager.subscribe(listener);
+
+function useOnline(): boolean {
+  return useSyncExternalStore(
+    subscribeOnline,
+    () => onlineManager.isOnline(),
+    () => true,
+  );
+}
 
 /** Whether this frame is a change notice for the story: it names the story and nothing else. */
 function isNoticeFor(data: unknown, storyId: string): boolean {
@@ -43,6 +59,7 @@ export function useStoryEvents({
   ownerTag: string;
 }): StreamConnection {
   const client = useQueryClient();
+  const online = useOnline();
   const scope = JSON.stringify([ownerTag, storyId]);
   const [state, setState] = useState<{
     scope: string;
@@ -93,5 +110,5 @@ export function useStoryEvents({
     };
   }, [client, denied, ownerTag, storyId, scope]);
 
-  return connection;
+  return online ? connection : 'offline';
 }

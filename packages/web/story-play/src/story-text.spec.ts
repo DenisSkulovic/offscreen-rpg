@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { commandState } from '../test/fixtures/command';
 import { passage, view } from '../test/fixtures/story';
-import { noticeText, politeText, stepText } from './story-text';
+import { announcement, noticeText, stepText } from './story-text';
 
 const writing = view(passage(1, 'x'), {
   continuation: { state: 'writing', activity: 'drafting' },
@@ -74,7 +74,18 @@ describe('story text', () => {
   ])(
     'SPW-15 SPW-34 announces %s in its own words',
     (_name, current, state, settled, words) => {
-      expect(politeText(current, commandState(state), settled)).toMatch(words);
+      const read = { pending: false, refused: false, view: current };
+      expect(announcement(read, commandState(state), settled)).toMatch(words);
     },
   );
+
+  it.each([
+    ['a first read', { pending: true, refused: false }, /^Loading the story/],
+    ['a refused story', { pending: false, refused: true }, /not available/],
+    ['a failed first read', { pending: false, refused: false }, /^$/],
+  ])('SPW-34 announces %s', (_name, read, words) => {
+    expect(
+      announcement({ ...read, view: undefined }, commandState(), false),
+    ).toMatch(words);
+  });
 });

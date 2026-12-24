@@ -54,7 +54,7 @@ export function noticeText(code: NoticeCode, again = 'Choose again'): string {
 }
 
 /** Received, pending and settled, each in its own words; the text changes only on a transition. */
-export function politeText(
+function politeText(
   view: StoryView,
   command: Command,
   settled: boolean,
@@ -70,4 +70,19 @@ export function politeText(
     return 'Your choice was received. The next passage is being written.';
   }
   return settled ? 'A new passage is ready.' : '';
+}
+
+/** What the screen's one live region says: the read's state first, then the story's. */
+export function announcement(
+  read: { pending: boolean; refused: boolean; view: StoryView | undefined },
+  command: Command,
+  settled: boolean,
+): string {
+  if (read.refused) {
+    return 'This story is not available.';
+  }
+  if (read.view) {
+    return politeText(read.view, command, settled);
+  }
+  return read.pending ? 'Loading the story.' : '';
 }

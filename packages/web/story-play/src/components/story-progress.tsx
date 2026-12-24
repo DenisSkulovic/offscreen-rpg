@@ -6,7 +6,7 @@ import type { Command } from '../use-command';
 
 export interface StoryProgressProps {
   command: Command;
-  connection: StreamConnection | 'offline';
+  connection: StreamConnection;
 }
 
 /** The connection and the state of the participant's own request. */

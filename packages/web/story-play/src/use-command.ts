@@ -1,34 +1,10 @@
 'use client';
-import { isOwnerRefusal } from '@offscreen/web-http';
-
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useSyncExternalStore,
-} from 'react';
-import {
-  type CommandBody,
-  isStoryRefused,
-  postCommand,
-  storyKeys,
-  type StorySnapshot,
-  storyViewOptions,
-} from './queries';
-import { abortSignalOf } from './abort-signal-of';
-import {
-  clearPointer,
-  type CommandPointer,
-  parseStored,
-  pointerKey,
-  readRaw,
-  savePointer,
-  subscribe,
-} from './command-record';
-import { isResolved, resolvedBy } from './command-resolution';
-import { isDefinitive, type NoticeCode, refusalNotice } from './refusals';
+import { useCallback, useRef } from 'react';
+import type { CommandBody } from './queries';
+import { parseStored, pointerKey, readRaw } from './command-record';
+import { useCheckCommand } from './use-check-command';
+import { useCommandRecord } from './use-command-record';
+import { useSendCommand } from './use-send-command';
 import type { StoryView } from '@offscreen/story-play/schemas';
 
 export interface UseCommandOptions {
@@ -39,102 +15,18 @@ export interface UseCommandOptions {
 }
 
 export function useCommand({ storyId, ownerTag, view }: UseCommandOptions) {
-  const client = useQueryClient();
   const key = pointerKey(ownerTag, storyId);
-  const raw = useSyncExternalStore(
-    subscribe,
-    () => readRaw(key),
-    () => null,
-  );
-  const stored = useMemo(() => parseStored(raw), [raw]);
-  const pointer = typeof stored === 'string' ? null : stored;
+  const record = useCommandRecord(key, view);
   const inFlightRef = useRef(false);
 
-  const refresh = () =>
-    client.invalidateQueries({ queryKey: storyKeys.story(ownerTag, storyId) });
-  const snapshot = () =>
-    client.getQueryData<StorySnapshot>(storyKeys.story(ownerTag, storyId));
-
-  const resolvedNow = pointer && view ? isResolved(view, pointer) : false;
-  useEffect(() => {
-    if (resolvedNow) {
-      clearPointer(key);
-    }
-  }, [resolvedNow, key]);
-
-  // Each refresh is awaited, so the controls stay disabled until the story is read again.
-  const submit = useMutation({
-    // Never paused and replayed later: no offline queue. `retry` alone does not stop that.
-    networkMode: 'always',
-    retry: false,
-    mutationFn: async (
-      command: CommandBody,
-      { meta },
-    ): Promise<NoticeCode | null> => {
-      // Aborted once the session scope is known to be over.
-      const scope = abortSignalOf(meta?.scope);
-      if (scope?.aborted) {
-        return null;
-      }
-      if (isStoryRefused(client, ownerTag, storyId)) {
-        return 'refused';
-      }
-      // Another screen of this tab may have sent a command meanwhile.
-      if (readRaw(key) !== null) {
-        return null;
-      }
-      const recorded = { storyId, command };
-      if (!savePointer(key, recorded)) {
-        return 'storageUnavailable';
-      }
-      try {
-        await postCommand(ownerTag, storyId, command);
-      } catch (error) {
-        if (isDefinitive(error)) {
-          clearPointer(key);
-          await refresh();
-          return refusalNotice(error);
-        }
-        if (isOwnerRefusal(error)) {
-          throw error;
-        }
-        // Unknown under a dead scope: the record stays for a later authorized check.
-        if (scope?.aborted) {
-          return null;
-        }
-        // The command may have committed: one story read, never a resend.
-        await refresh().catch(() => undefined);
-        if (resolvedBy(snapshot(), recorded)) {
-          clearPointer(key);
-          return null;
-        }
-        return 'stillUnknown';
-      }
-      clearPointer(key);
-      await refresh();
-      return null;
-    },
+  const target = { storyId, ownerTag, recordKey: key };
+  const submit = useSendCommand({
+    ...target,
     onSettled: () => {
       inFlightRef.current = false;
     },
   });
-
-  const check = useMutation({
-    // A check is the player's click, never a reconnect replay.
-    networkMode: 'always',
-    retry: false,
-    mutationFn: async (pending: CommandPointer): Promise<NoticeCode | null> => {
-      const options = storyViewOptions(ownerTag, storyId);
-      // A story read issued now, never one already under way.
-      await client.cancelQueries({ queryKey: options.queryKey });
-      const read = await client.query({ ...options, staleTime: 0 });
-      if (resolvedBy(read, pending)) {
-        clearPointer(key);
-        return null;
-      }
-      return 'stillUnknown';
-    },
-  });
+  const check = useCheckCommand(target);
 
   const { mutate: sendCommand, reset: resetSubmit } = submit;
   const { mutate: sendCheck, reset: resetCheck } = check;
@@ -164,12 +56,12 @@ export function useCommand({ storyId, ownerTag, view }: UseCommandOptions) {
   return {
     send,
     checkStatus,
-    pointer,
-    unreadable: stored === 'unreadable',
+    pointer: record.pointer,
+    unreadable: record.unreadable,
     sending: submit.isPending,
     checking: check.isPending,
     /** No paid control is enabled while a command is being sent or is unresolved. */
-    blocked: submit.isPending || stored !== 'absent',
+    blocked: submit.isPending || record.kept,
     notice:
       submit.data ??
       check.data ??

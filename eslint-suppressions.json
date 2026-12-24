@@ -38,22 +38,6 @@
       "count": 1
     }
   },
-  "packages/web/story-play/src/screens/now-screen.tsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "packages/web/story-play/src/use-command.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "packages/web/story-workbench/src/components/inspection-session.tsx": {
     "max-lines-per-function": {
       "count": 1
