@@ -25,6 +25,7 @@ const meta = {
         'sm',
         'lg',
         'touch',
+        'choice',
         'icon',
         'icon-xs',
         'icon-sm',
@@ -79,6 +80,22 @@ export const Touch: Story = {
       <Button size="touch">Short</Button>
       <Button size="touch" variant="outline">
         Ask the ferry keeper why the lamp has been dark since the storm
+      </Button>
+    </div>
+  ),
+};
+
+export const Choice: Story = {
+  render: () => (
+    <div className="flex w-64 flex-col gap-2">
+      <Button size="choice" variant="outline">
+        Wait
+      </Button>
+      <Button size="choice" variant="outline">
+        Ask the ferry keeper why the lamp has been dark since the storm
+      </Button>
+      <Button size="choice" variant="outline" pending>
+        Row out to the lighthouse alone before the tide turns
       </Button>
     </div>
   ),

@@ -56,6 +56,33 @@ describe('LocalTime', () => {
     expect(onRecoverableError).not.toHaveBeenCalled();
   });
 
+  it('DS-50 follows the summer time of the reader', () => {
+    const { printed, shown } = hydrate(
+      <LocalTime iso="2026-07-01T22:30:00.000Z" />,
+      'UTC',
+      'Europe/Berlin',
+    );
+    expect(printed).toBe('Jul 1, 2026, 22:30 UTC');
+    expect(shown).toBe('Jul 2, 2026, 00:30 GMT+2');
+  });
+
+  it.each([undefined, 'Etc/Unknown'])(
+    'DS-50 shows the local time of a browser that names its zone %s',
+    (timeZone) => {
+      const options = Intl.DateTimeFormat().resolvedOptions();
+      vi.spyOn(
+        Intl.DateTimeFormat.prototype,
+        'resolvedOptions',
+      ).mockReturnValue(Object.assign(options, { timeZone }));
+      const { shown } = hydrate(
+        <LocalTime iso={iso} />,
+        'UTC',
+        'Europe/Berlin',
+      );
+      expect(shown).toBe('Feb 2, 2026, 00:30 GMT+1');
+    },
+  );
+
   it('DS-50 carries the exact instant', () => {
     render(<LocalTime iso={iso} data-testid="time" />);
     const time = screen.getByTestId('time');

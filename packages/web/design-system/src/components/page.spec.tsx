@@ -50,4 +50,24 @@ describe('PageHeader', () => {
         .querySelector('[data-slot="page-header-actions"]'),
     ).toBeNull();
   });
+
+  it.each([null, false])(
+    'DS-47 leaves no empty place for a description and actions of %s',
+    (missing) => {
+      render(
+        <PageHeader
+          title="My stories"
+          description={missing}
+          actions={missing}
+        />,
+      );
+      const header = screen.getByRole('banner');
+      expect(
+        header.querySelector('[data-slot="page-header-description"]'),
+      ).toBeNull();
+      expect(
+        header.querySelector('[data-slot="page-header-actions"]'),
+      ).toBeNull();
+    },
+  );
 });
