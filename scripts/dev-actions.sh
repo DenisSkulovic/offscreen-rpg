@@ -620,7 +620,7 @@ watch_apps() {
 NOT_FORWARDED="Stripe events are not forwarded"
 
 # Stripe cannot reach a workstation, so its CLI fetches the test account's events and posts them to the
-# API. The CLI prints the webhook secret when it starts; it is masked here.
+# API. The CLI prints the webhook secret when it starts; that and the key are masked here.
 forward_stripe_events() {
   local issued
   load_role api
@@ -633,7 +633,9 @@ forward_stripe_events() {
     || refuse "$NOT_FORWARDED: STRIPE_WEBHOOK_SECRET in .env.api is not the secret of this key; see packages/commerce/billing/README.md"
   # --skip-verify: the API has this checkout's own certificate (DEV-13).
   stripe listen --all-snapshot --skip-verify --skip-update --color off \
-    --forward-to "https://127.0.0.1:$port/api/billing/webhook" 2>&1 | sed -u 's/whsec_[A-Za-z0-9_]*/whsec_…/g'
+    --forward-to "https://127.0.0.1:$port/api/billing/webhook" 2>&1 \
+    | sed -u -E 's/(whsec|[sr]k_test)_[A-Za-z0-9_]*/\1_…/g' || true
+  refuse "$NOT_FORWARDED any more: the Stripe CLI ended; restart pnpm dev"
 }
 
 run_dev_apps() {

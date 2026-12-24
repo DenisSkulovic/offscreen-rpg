@@ -42,7 +42,7 @@ Needs a Stripe account in test mode and the [Stripe CLI](https://docs.stripe.com
 2. **Dashboard settings.**
    - Checkout and Payment Links: enable **limit customers to one subscription** (defence in depth behind BIL-6 and BIL-7).
    - Customer Portal: allow **cancel subscriptions** and **update payment methods**; turn **off** switching plans and quantities (not in scope; another Price would project as no offer) and **pausing** (it was on in a new sandbox): the product has no paused membership, and the page would not say that one pauses.
-3. **Webhook secret.** `STRIPE_API_KEY=<your test key> stripe listen --print-secret` prints the `whsec_…` secret; it stays the same for one key. Forwarding itself needs no command: `pnpm dev` does it once the settings below are filled, and says in one line when it cannot.
+3. **Webhook secret.** `read -rs STRIPE_API_KEY && export STRIPE_API_KEY`, paste the test key and press Enter (this keeps it out of the shell history), then `stripe listen --print-secret` prints the `whsec_…` secret; it stays the same for one key. Forwarding itself needs no command: `pnpm dev` does it once the settings below are filled, and says in one line when it cannot.
 4. **Settings** for the API, as three lines of the checkout's `.env.api`, never committed. All three may stay empty (billing is off):
 
    ```text
