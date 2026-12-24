@@ -9,7 +9,7 @@ export const FEATURE_NAMES = ['live_writing'] as const;
 export type Feature = (typeof FEATURE_NAMES)[number];
 
 export const FEATURES = {
-  /** Writing with real models; granted by an operator. */
+  /** Granted by an operator. No step asks for it today, and it is no permission to spend. */
   live_writing: { kind: 'boolean', heldByDefault: false },
 } as const satisfies Record<Feature, unknown>;
 
