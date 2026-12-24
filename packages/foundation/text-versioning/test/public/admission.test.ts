@@ -1,15 +1,13 @@
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
-import { test } from 'node:test';
+import {
+  calculateDigest,
+  CodecBusyError,
+  createTextEncoding,
+} from '@offscreen/text-versioning';
+import { createTextStore } from '@offscreen/text-versioning/store';
+import { test } from 'vitest';
 
 // The admission the built package's own factories wire: one limiter for the process.
-const require = createRequire(import.meta.url);
-const {
-  CodecBusyError,
-  calculateDigest,
-  createTextEncoding,
-} = require('@offscreen/text-versioning');
-const { createTextStore } = require('@offscreen/text-versioning/store');
 
 const BOUND = 68; // 4 permits + 64 waiters
 const threshold = 1_048_576;

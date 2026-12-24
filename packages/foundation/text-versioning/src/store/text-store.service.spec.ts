@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
-import test from 'node:test';
+import { test, vi } from 'vitest';
 import { scriptedDatabase, type Statement } from '@offscreen/db/testing';
 import { StoredTextRepository } from './stored-text.repository.js';
 import { TextStoreService } from './text-store.service.js';
@@ -463,24 +463,24 @@ test('TV-42 readTexts asks for at most 33 rows per chain and issues one statemen
   assert.ok(read.every(({ state }) => state === 'missing'));
 });
 
-test('TV-12 a full frame is prepared beside a delta only from a quarter of the text on', async (t) => {
+test('TV-12 a full frame is prepared beside a delta only from a quarter of the text on', async () => {
   const text = 'x'.repeat(400);
-  const full = t.mock.method(encoding, 'encodeFull');
+  const full = vi.spyOn(encoding, 'encodeFull');
   for (const [length, frames] of [
     [99, 0],
     [100, 1],
   ] as const) {
-    full.mock.resetCalls();
-    const delta = t.mock.method(encoding, 'encodeDelta', () =>
+    full.mockClear();
+    const delta = vi.spyOn(encoding, 'encodeDelta').mockImplementation(() =>
       Promise.resolve({
         encoding: 'zstd-delta' as const,
         payload: Buffer.alloc(length),
       }),
     );
     const prepared = await prepareText(text, { id: randomUUID(), text: 'y' });
-    assert.equal(full.mock.callCount(), frames, String(length));
+    assert.equal(full.mock.calls.length, frames, String(length));
     assert.equal(prepared.full !== undefined, frames === 1);
-    delta.mock.restore();
+    delta.mockRestore();
   }
 });
 

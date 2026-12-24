@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'vitest';
 import { CorruptContentError } from './encoding.errors.js';
 import { decideFrameDecoding, isMeteredReconstruction } from './frame.rules.js';
 import type { Frame } from './frame.types.js';

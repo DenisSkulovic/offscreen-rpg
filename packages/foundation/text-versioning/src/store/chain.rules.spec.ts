@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'vitest';
 import { decideChain, keepsDelta } from './chain.rules.js';
 import type { ChainRow, PreparedText, StoredBase } from './store.types.js';
 
