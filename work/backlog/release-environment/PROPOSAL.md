@@ -4,6 +4,8 @@
 
 **Settled since (2026-12-11).** Questions 1 to 4 below are answered by the owner's decisions in [INFRA-REQ-01](../../open/component-requirements/infra-req-01-infrastructure-requirements/ISSUE.md): every platform service is in the release definition as upstream charts plus values, enabled per environment; one Kind cluster replaces both; the toolkit installers are retired as each service is replaced. Question 2 is answered the same day: the cluster only collects and exports telemetry to a backend in a separate failure domain, a managed service or separate stack when hosted and a workstation Compose instance on Kind ([release observability](../../../infra/kubernetes/platform/observability/REQUIREMENTS.md)).
 
+**Deferred by the owner (2026-12-24).** The local development environment has priority. Kubernetes and Kind stay maintained, and a change that needs them is still made there, tested offline and marked as not proven live; no cluster is created or run until the owner returns to it. The first step then is a run on Kind of what is listed in the [release definition](../../../infra/kubernetes/README.md).
+
 **Owner intent (2026-12-07).** The release environment is a Kind cluster that runs the whole infrastructure as it would run in a real company (database, gateway/edge, Temporal, Redis, observability and the other platform services the product needs). Observability must not share the cluster's failure domain: if the cluster is lost, its telemetry and history must survive, so retention is held outside the cluster (shipped out, or hosted elsewhere).
 
 **What exists today.**

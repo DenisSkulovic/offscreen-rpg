@@ -21,7 +21,7 @@ Deferred work items: worthwhile, but outside the current horizon. Each record st
 | [Agent skill management](agent-skill-management/PROPOSAL.md) | Follow-on to the [agent foundation](https://github.com/DenisSkulovic/offscreen-rpg/blob/a401970ae320c579c47612acaa92fa6a56f00c8a/work/archive/2026-12/other/2026-12-10--agent-foundation/INITIATIVE.md) E1 baseline |
 | [Agent tool discovery](agent-tool-discovery/PROPOSAL.md) | Follow-on to the [agent foundation](https://github.com/DenisSkulovic/offscreen-rpg/blob/a401970ae320c579c47612acaa92fa6a56f00c8a/work/archive/2026-12/other/2026-12-10--agent-foundation/INITIATIVE.md) E1 baseline |
 | [Platform-estate simplification](platform-estate-simplification/PROPOSAL.md) | Recorded 2026-12-03; to be judged with the release environment |
-| [Release environment](release-environment/PROPOSAL.md) | Owner intent recorded 2026-12-07 |
+| [Release environment](release-environment/PROPOSAL.md) | Owner intent recorded 2026-12-07; deferred 2026-12-24 behind the local development environment |
 | [Usage exhaustion and continuation](usage-exhaustion-continuation/PROPOSAL.md) | Owner product direction recorded 2026-12-07 |
 | [Further decision records](further-decision-records/PROPOSAL.md) | Choices left without a record when 0003 to 0014 were accepted, 2026-12-11 |
 | [Real-time story life](real-time-life/PROPOSAL.md) | Legacy product specification; deferred by the owner 2026-12-10 |

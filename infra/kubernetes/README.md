@@ -4,6 +4,8 @@ Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
 
 The Kubernetes desired state of the release environment, for any conforming cluster: upstream Helm charts and the application chart, composed by one Helmfile with one values file per environment. The local Kind cluster that runs it is a separate unit, [infra/kind](../kind/README.md).
 
+**Not proven live.** The definition is maintained and checked by offline rendering only. Expect problems at the next run on a cluster, above all in what changed since the last one: the billing repair CronJob and the API's Stripe settings (WL-21 to WL-23), the database's network policy for the repair (PG-7), and the API's start without story settings (WL-20). By the owner's decision of 2026-12-24 no cluster is run for now: local development comes first ([release environment](../../work/backlog/release-environment/PROPOSAL.md)).
+
 ## Source map
 
 | Path | Holds |
