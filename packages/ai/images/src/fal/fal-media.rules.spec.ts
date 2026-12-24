@@ -33,11 +33,13 @@ test('PIX-13 only fal.media and its subdomains over plain https are trusted', ()
   }
 });
 
-test('PIX-13 only a 200 answer with a token of at most 4096 token characters gives a token', () => {
+test('PIX-13 only a 200 answer with a token of at most 4096 token characters gives a token; else why', () => {
   const token = 'a.b~c+d/e=f-g_1';
-  assert.equal(readTokenResponse(answered(200, { token })), token);
+  assert.deepEqual(readTokenResponse(answered(200, { token })), { token });
   const longest = 't'.repeat(4096);
-  assert.equal(readTokenResponse(answered(200, { token: longest })), longest);
+  assert.deepEqual(readTokenResponse(answered(200, { token: longest })), {
+    token: longest,
+  });
   for (const sent of [
     answered(200, { token: `${longest}t` }),
     answered(200, { token: '' }),
@@ -45,12 +47,15 @@ test('PIX-13 only a 200 answer with a token of at most 4096 token characters giv
     answered(200, { token: 7 }),
     answered(200, {}),
     answered(200, 'not json'),
-    answered(201, { token }),
-    answered(401, { token }),
-    lost,
   ]) {
-    assert.equal(readTokenResponse(sent), undefined);
+    assert.deepEqual(readTokenResponse(sent), { reason: 'malformed' });
   }
+  for (const status of [201, 401]) {
+    assert.deepEqual(readTokenResponse(answered(status, { token })), {
+      reason: 'http_status',
+    });
+  }
+  assert.deepEqual(readTokenResponse(lost), { reason: 'transport' });
 });
 
 test('PIX-14 a missing file is expired; other failures are unavailable; an overflowing body is too large', () => {

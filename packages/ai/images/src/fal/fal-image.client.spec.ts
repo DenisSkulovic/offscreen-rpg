@@ -186,19 +186,22 @@ test('PIX-13 an untrusted URL is refused and nothing is fetched', async () => {
   assert.equal(calls.length, 0);
 });
 
-test('PIX-13 a refused token exchange is unavailable and nothing is downloaded', async () => {
-  for (const exchange of [
-    json(401, { detail: 'no' }),
-    json(200, { token: '' }),
-    declaring(16_385, { token: 'storage-token' }),
-    () => {
-      throw new TypeError('fetch failed');
-    },
-  ]) {
+test('PIX-13 an exchange that gives no token is unavailable with why, and nothing is downloaded', async () => {
+  for (const [exchange, reason] of [
+    [json(401, { detail: 'no' }), 'http_status'],
+    [json(200, { token: '' }), 'malformed'],
+    [declaring(16_385, { token: 'storage-token' }), 'malformed'],
+    [
+      () => {
+        throw new TypeError('fetch failed');
+      },
+      'transport',
+    ],
+  ] as const) {
     const { fal, calls } = client(exchange);
     assert.deepEqual(await fal.acquire(image, size, undefined), {
       kind: 'unavailable',
-      reason: 'http_status',
+      reason,
     });
     assert.equal(calls.length, 1);
   }
