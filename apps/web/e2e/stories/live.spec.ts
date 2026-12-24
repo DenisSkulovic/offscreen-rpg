@@ -11,5 +11,6 @@ test('a lost live stream is stated until the browser has it back', async ({
   await expect(now.updatesLost).toBeVisible();
   await expect(now.passage).toBeVisible();
   await page.unroute(EVENTS);
-  await expect(now.updatesLost).toBeHidden();
+  // The browser itself tries again after about three seconds.
+  await expect(now.updatesLost).toBeHidden({ timeout: 10_000 });
 });

@@ -31,6 +31,8 @@ type Passage = z.infer<typeof passageSchema>;
 
 export interface ArrangedStory {
   readonly storyId: string;
+  /** Names the story's start, whose page a person waits on. */
+  readonly startKey: string;
   /** The published passages as the API gave them, oldest first. */
   readonly passages: readonly Passage[];
 }
@@ -54,12 +56,12 @@ export async function arrangeStory(
   { api }: Person,
   { prompt = PREMISE, passages = 1 }: StoryOptions = {},
 ): Promise<ArrangedStory> {
-  const storyId = await start(api, prompt);
+  const { storyId, startKey } = await start(api, prompt);
   const published = [await readPassage(api, storyId, 1)];
   while (published.length < passages) {
     published.push(await choose(api, storyId, published.length));
   }
-  return { storyId, passages: published };
+  return { storyId, startKey, passages: published };
 }
 
 /** Chooses the first option of the current passage, elsewhere than on the page under test. */
@@ -79,7 +81,10 @@ export async function choose(
   return readPassage(api, storyId, current + 1);
 }
 
-async function start(api: Person['api'], prompt: string): Promise<string> {
+async function start(
+  api: Person['api'],
+  prompt: string,
+): Promise<{ storyId: string; startKey: string }> {
   const { maximum } = await answered(
     offerSchema,
     await api.get('/api/stories/start-offer?mode=scripted'),
@@ -103,7 +108,7 @@ async function start(api: Person['api'], prompt: string): Promise<string> {
       return read.state;
     }, READS)
     .toBe('playable');
-  return storyId;
+  return { storyId, startKey: clientKey };
 }
 
 const readView = async (api: Person['api'], storyId: string) =>

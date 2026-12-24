@@ -16,7 +16,7 @@ A case belongs here only when it fails for a reason no smaller test can see: a p
 | Whether a process starts or refuses its settings; a launcher; database grants | An integration test of that process, script or grant                       |
 | A process killed or restarted under a request                                 | An integration test of that process, unless a person's screen is the point |
 | A whole page with real data at 320 px, at 200 % zoom and by keyboard          | End-to-end, one case for each page and size                                |
-| Signing in and reaching the page; starting, reading and continuing a story    | End-to-end                                                                 |
+| A session that ends or changes; starting, reading and continuing a story      | End-to-end                                                                 |
 
 ## One behavior for each case
 
@@ -33,7 +33,7 @@ A case belongs here only when it fails for a reason no smaller test can see: a p
 2. **A package's public service,** for state no route creates, such as an allowance.
 3. **Never SQL into a product table.** It skips the checks and builds states that cannot exist.
 
-- **Each case makes its own person and data.** A new signed-in account costs milliseconds, so nothing is shared between cases and nothing needs cleaning up. Signing in through the screen is tested once, by its own case.
+- **Each case makes its own person and data.** A new signed-in account costs milliseconds, so nothing is shared between cases and nothing needs cleaning up. The sign-in screen is proven by its own specs: the provider behind it cannot be called from a test.
 - **One flow is tested through the interface once;** every other case arranges its result. Starting a story is tested by the cases about starting a story.
 
 ## The helpers

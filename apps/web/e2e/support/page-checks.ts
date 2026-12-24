@@ -11,13 +11,20 @@ export async function readBarriers(page: Page): Promise<string[]> {
     .map(({ id, nodes }) => `${id}: ${nodes.map((n) => n.html).join(' ')}`);
 }
 
-/** How far the page is wider than its window, in pixels. */
+/** How far the page, or an open dialog, is wider than its window, in pixels. */
 export const readOverflow = (page: Page): Promise<number> =>
-  page.evaluate(
-    () =>
-      document.documentElement.scrollWidth -
-      document.documentElement.clientWidth,
-  );
+  page.evaluate(() => {
+    const { scrollWidth, clientWidth } = document.documentElement;
+    // A dialog floats above the page, so one that is too wide does not widen it.
+    const floating = [...document.querySelectorAll('[role="dialog"]')].map(
+      (dialog) => {
+        const { left, right } = dialog.getBoundingClientRect();
+        const inside = dialog.scrollWidth - dialog.clientWidth;
+        return Math.max(-left, right - clientWidth, inside);
+      },
+    );
+    return Math.max(0, scrollWidth - clientWidth, ...floating);
+  });
 
 /** Marks each control a person can operate with its index; a radio group is one stop. */
 const markControls = (page: Page): Promise<number> =>

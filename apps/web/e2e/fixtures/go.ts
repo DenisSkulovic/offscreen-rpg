@@ -41,11 +41,11 @@ export class Go {
   }
 
   async toAccountSettings() {
-    await openPage(this.page, '/account');
+    await this.toPage('/account', 'Account');
   }
 
   async toMembership() {
-    await openPage(this.page, '/account/billing');
+    await this.toPage('/account/billing', 'Membership');
   }
 
   /** The form, filled in so that the story can begin. */
@@ -82,6 +82,22 @@ export class Go {
     const screen = archiveScreen(this.page);
     await expect(screen.documents.first()).toBeVisible();
     return { ...screen, story };
+  }
+
+  /** The page a person waits on after starting a story, once it offers the story. */
+  async toStartedStory(options: ToStory = {}) {
+    const story = await this.arrange(options);
+    await openPage(this.page, `/stories/starts/${story.startKey}`);
+    const open = this.page.getByRole('link', { name: 'Open', exact: true });
+    await expect(open).toBeVisible();
+    return { open, story };
+  }
+
+  private async toPage(path: string, heading: string) {
+    await openPage(this.page, path);
+    await expect(
+      this.page.getByRole('heading', { name: heading, level: 1 }),
+    ).toBeVisible();
   }
 
   private async arrange({ story, ...options }: ToStory) {

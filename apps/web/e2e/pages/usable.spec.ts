@@ -1,7 +1,7 @@
 // Each page as the host composes it with real data: usable at 320 px and at 200 % zoom, by keyboard,
 // without a serious barrier. A single component is checked in its Storybook.
 import type { Page } from '@playwright/test';
-import type { Go } from '../fixtures/go';
+import { type Go, openPage } from '../fixtures/go';
 import { expect, test } from '../fixtures/test';
 import {
   readBarriers,
@@ -15,11 +15,41 @@ const WINDOWS = {
   '200 % zoom': { width: 640, height: 360 },
 } as const;
 
+const PASSAGES = '**/api/stories/*/passages*';
+
+async function openLoadingJournal(go: Go, page: Page) {
+  const { story } = await go.toStory();
+  await page.route(PASSAGES, () => undefined);
+  await openPage(page, `/stories/${story.storyId}/history`);
+  await expect(
+    page.getByRole('status', { name: 'Loading the journal' }),
+  ).toBeVisible();
+}
+
+async function openFailedJournal(go: Go, page: Page) {
+  const { story } = await go.toStory();
+  await page.route(PASSAGES, (route) => route.fulfill({ status: 503 }));
+  await page.clock.install();
+  await openPage(page, `/stories/${story.storyId}/history`);
+  const failure = page.getByText('The journal is unavailable right now.');
+  // The page tries again by itself before it gives up; the clock passes those pauses.
+  await expect(async () => {
+    await page.clock.fastForward(5_000);
+    await expect(failure).toBeVisible({ timeout: 100 });
+  }).toPass({ intervals: [50] });
+}
+
 const PAGES: Record<string, (go: Go, page: Page) => Promise<unknown>> = {
-  Home: (go) => go.toHome(),
-  'My stories': async (go) => {
+  Home: async (go, page) => {
+    await go.toHome();
+    await expect(page.getByText('No stories yet')).toBeVisible();
+  },
+  'My stories': async (go, page) => {
     await go.toStory();
     await go.toMyStories();
+    await expect(
+      page.getByRole('heading', { name: 'Untitled story' }),
+    ).toBeVisible();
   },
   'New story': (go) => go.toNewStory(),
   'Choosing a storyteller': async (go, page) => {
@@ -30,8 +60,11 @@ const PAGES: Record<string, (go: Go, page: Page) => Promise<unknown>> = {
       page.getByRole('dialog').getByRole('button').first(),
     ).toBeFocused();
   },
+  'A started story': (go) => go.toStartedStory(),
   Now: (go) => go.toStory(),
   Journal: (go) => go.toJournal({ passages: 2 }),
+  'The Journal while it is read': openLoadingJournal,
+  'The Journal when it cannot be read': openFailedJournal,
   'Archive document': async (go, page) => {
     const archive = await go.toArchive();
     await archive.documents.first().click();
