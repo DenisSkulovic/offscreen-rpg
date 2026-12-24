@@ -1,7 +1,7 @@
 'use client';
 
 import type { UseInfiniteQueryResult } from '@tanstack/react-query';
-import { Button, ReadFailure } from '@offscreen/design-system';
+import { ActionButton } from '@offscreen/design-system';
 
 interface NextPageProps {
   read: Pick<
@@ -17,33 +17,29 @@ interface NextPageProps {
 
 /** Reads the next page of a list only when the reader asks (LW-16). */
 export function NextPage({ read, label, failure }: NextPageProps) {
-  if (read.isFetchNextPageError) {
-    return (
-      <ReadFailure
-        title={failure}
-        onRetry={() => read.fetchNextPage()}
-        retrying={read.isFetchingNextPage}
-      />
-    );
-  }
   if (!read.hasNextPage) {
     return null;
   }
   return (
-    <>
-      <Button
-        variant="outline"
-        pending={read.isFetchingNextPage}
-        onClick={() => {
-          // The failure shows through the read.
-          read.fetchNextPage().catch(() => undefined);
-        }}
-      >
-        {label}
-      </Button>
-      <span role="status" className="sr-only">
-        {read.isFetchingNextPage && 'Loading…'}
-      </span>
-    </>
+    <ActionButton
+      variant="outline"
+      size="default"
+      status={statusOf(read)}
+      pendingLabel="Loading…"
+      failure={failure}
+      onClick={() => {
+        // The failure shows through the read.
+        read.fetchNextPage().catch(() => undefined);
+      }}
+    >
+      {label}
+    </ActionButton>
   );
+}
+
+function statusOf(read: NextPageProps['read']) {
+  if (read.isFetchingNextPage) {
+    return 'pending';
+  }
+  return read.isFetchNextPageError ? 'failed' : 'idle';
 }
