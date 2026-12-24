@@ -134,6 +134,19 @@ describe('FilesPanel', () => {
     expect(asked).toBe(1);
   });
 
+  // Not built: FE-17 decides where the focus goes, for every package.
+  it.fails(
+    'SWB-16 the focus is kept when the last page removes the button',
+    async () => {
+      pagedChanges();
+      show();
+      await line('added: a.md');
+      await click('More Library changes');
+      await line('removed: b.md');
+      expect(document.body).not.toHaveFocus();
+    },
+  );
+
   it('SWB-12 says a step with no passage published none', () => {
     show([step('one', { passage: null })]);
     expect(

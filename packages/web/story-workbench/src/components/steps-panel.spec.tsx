@@ -227,6 +227,26 @@ describe('StepsPanel', () => {
     ).toBeVisible();
   });
 
+  // Not built: the inspection API does not disclose them.
+  it.fails(
+    'SWB-29 shows the tokens, bookings, allowance, skills, references and context of the attempt',
+    () => {
+      show();
+      const shown = attemptRegion().parentElement;
+      for (const part of [
+        /input tokens/i,
+        /output tokens/i,
+        /booked/i,
+        /allowance/i,
+        /skills/i,
+        /references/i,
+        /chosen option/i,
+      ]) {
+        expect(shown).toHaveTextContent(part);
+      }
+    },
+  );
+
   it('SWB-10 one status that stays says why there is no preview, and changes with it', () => {
     const shown = show();
     const status = screen.getByRole('status');

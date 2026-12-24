@@ -27,14 +27,20 @@ const SINCE = steps('since');
 
 beforeEach(installEventSource);
 
-function open(followed: string | undefined = LATEST) {
+interface Shown {
+  storyId: string;
+  attempt: string | undefined;
+}
+
+function open() {
+  const initialProps: Shown = { storyId: STORY, attempt: LATEST };
   const client = new QueryClient();
   client.setQueryData(KEY, READ);
   const view = renderHook(
-    ({ storyId, attempt }: { storyId: string; attempt: string | undefined }) =>
+    ({ storyId, attempt }: Shown) =>
       useDevEvents({ storyId, ownerTag: OWNER_TAG, attempt }),
     {
-      initialProps: { storyId: STORY, attempt: followed },
+      initialProps,
       wrapper: providing(client),
     },
   );
