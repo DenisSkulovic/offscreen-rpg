@@ -3,7 +3,7 @@ import { onlineManager } from '@tanstack/react-query';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { held, servePost } from '../../test/fixtures/api';
 import { renderWithQuery } from '../../test/fixtures/render';
 import { API, OWNER, problem, STORY, uuid } from '../../test/fixtures/story';
@@ -152,6 +152,42 @@ describe('Illustration', () => {
       expect(
         screen.getByRole('button', { name: 'Illustrate this passage' }),
       ).toBeEnabled();
+    },
+  );
+
+  it.each([
+    ['whose connection is lost', () => HttpResponse.error(), false],
+    ['that times out', accept, true],
+    ['answered by a server failure', () => problem(500, 'internal'), false],
+    [
+      'whose outcome the server does not know',
+      () => problem(503, 'outcome_unknown'),
+      false,
+    ],
+  ])(
+    'SPW-47 a request %s reads as not known, never as nothing started',
+    async (_name, respond, timedOut) => {
+      const sent = servePost(POST, respond);
+      const { client } = show(none);
+      const story = storyKeys.story(OWNER, STORY);
+      client.setQueryData(story, 'read before');
+      if (timedOut) {
+        // The deadline of the next request has already passed.
+        vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(
+          AbortSignal.abort(new DOMException('late', 'TimeoutError')),
+        );
+      }
+      await ask();
+      expect(
+        await screen.findByText(
+          /It is not yet known whether your request was received\./,
+        ),
+      ).toBeInTheDocument();
+      expect(document.body).not.toHaveTextContent(
+        /refused|nothing was started/i,
+      );
+      expect(client.getQueryState(story)?.isInvalidated).toBe(true);
+      expect(sent.length).toBeLessThanOrEqual(1);
     },
   );
 
