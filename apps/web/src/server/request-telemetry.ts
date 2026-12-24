@@ -16,7 +16,7 @@ import {
   type Tracer,
 } from '@opentelemetry/api';
 import type { Logger } from '@offscreen/observability';
-import { routeOf } from '../telemetry/routes';
+import { findRouteTemplate } from '../telemetry/routes';
 
 /** The standard HTTP server duration boundaries, in seconds. */
 const BOUNDARIES = [
@@ -74,7 +74,7 @@ function startRequest(
     message.method !== undefined && METHODS.has(message.method)
       ? message.method
       : '_OTHER';
-  const route = routeOf(pathname);
+  const route = findRouteTemplate(pathname);
   const name = method === '_OTHER' ? 'HTTP' : method;
   const span = tracer.startSpan(
     route === undefined ? name : `${name} ${route}`,

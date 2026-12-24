@@ -2,10 +2,11 @@
 
 import { useReportWebVitals } from 'next/web-vitals';
 import { useEffect } from 'react';
-import { routeOf } from './routes';
+import { findRouteTemplate } from './routes';
 import { reportError, sendReport } from './send-report';
+import { VITAL_NAMES } from './vitals';
 
-const VITALS = new Set(['LCP', 'INP', 'CLS']);
+const VITALS = new Set<string>(VITAL_NAMES);
 
 /**
  * Policy: the share of page loads that report their Web Vitals (WEB-51). Every load while traffic
@@ -24,7 +25,7 @@ let pageLoad:
 const thisPageLoad = () =>
   (pageLoad ??= {
     sampled: Math.random() < VITALS_SAMPLE_RATE,
-    route: routeOf(window.location.pathname),
+    route: findRouteTemplate(window.location.pathname),
     sent: new Set(),
   });
 

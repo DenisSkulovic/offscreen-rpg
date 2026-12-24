@@ -1,6 +1,7 @@
 import 'server-only';
 import { z } from 'zod';
 import { isRoute } from '../telemetry/routes';
+import { VITAL_NAMES, type VitalName } from '../telemetry/vitals';
 
 /** Policy (WEB-52, WEB-53): the largest report body read, and the reports recorded per second. */
 export const REPORT_LIMIT_BYTES = 4 * 1024;
@@ -10,7 +11,7 @@ const route = z.string().refine(isRoute);
 const report = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('vital'),
-    name: z.enum(['LCP', 'INP', 'CLS']),
+    name: z.enum(VITAL_NAMES),
     // Milliseconds for LCP and INP, a unitless score for CLS; an hour bounds any real value.
     value: z.number().nonnegative().max(3_600_000),
     route,
@@ -22,8 +23,6 @@ const report = z.discriminatedUnion('type', [
     route,
   }),
 ]);
-
-export type VitalName = 'LCP' | 'INP' | 'CLS';
 
 /**
  * Histogram bucket edges for each vital as recorded (seconds; CLS unitless), dense around the Core

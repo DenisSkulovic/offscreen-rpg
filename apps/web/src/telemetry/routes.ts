@@ -39,7 +39,7 @@ const isDynamic = (segment: string) => segment.startsWith('[');
  * The template of the route that serves `pathname`, preferring a static segment over a
  * dynamic one from the left, as Next does; `undefined` when no route does.
  */
-export function routeOf(pathname: string): string | undefined {
+export function findRouteTemplate(pathname: string): string | undefined {
   const segments = pathname.split('/').filter(Boolean);
   let best: { route: string; rank: string } | undefined;
   for (const template of TEMPLATES) {
