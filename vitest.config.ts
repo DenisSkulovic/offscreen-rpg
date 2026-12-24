@@ -27,6 +27,16 @@ export default {
         },
       },
       {
+        // The whole system on real services: the test's setup starts and removes them.
+        extends: true,
+        test: {
+          name: 'e2e',
+          include: [`${FOLDERS}/**/*.e2e.ts`],
+          testTimeout: 60_000,
+          hookTimeout: 600_000,
+        },
+      },
+      {
         // Static checks of the repository's own files (`pnpm docs:check`).
         extends: true,
         test: {

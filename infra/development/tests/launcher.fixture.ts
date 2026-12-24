@@ -16,7 +16,6 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { createServer } from 'node:https';
-import { createServer as createTcpServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import process from 'node:process';
@@ -35,6 +34,7 @@ import {
   writeState,
 } from './docker-state.fixture.ts';
 import type { DockerState } from './docker-state.fixture.ts';
+import { freePort } from './free-port.ts';
 
 const REPO = fileURLToPath(new URL('../../..', import.meta.url));
 
@@ -155,19 +155,6 @@ export interface LauncherRun {
   readonly log: string;
   /** Each Docker call with the names of its environment. */
   readonly dockerLog: string;
-}
-
-async function freePort(): Promise<string> {
-  const server = createTcpServer();
-  await new Promise<void>((resolve) => {
-    server.listen(0, '127.0.0.1', resolve);
-  });
-  const address = server.address();
-  assert.ok(typeof address === 'object' && address !== null);
-  await new Promise((resolve) => {
-    server.close(resolve);
-  });
-  return String(address.port);
 }
 
 /** The names in the brackets that end the receipt which starts with `prefix`. */

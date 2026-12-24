@@ -176,12 +176,18 @@ test('OBG-38 query is refused for a group of another directory', async () => {
   );
 });
 
-test('OBG-38 a malformed query is refused before any Docker call', async () => {
-  const launcher = await createLauncher();
-  launcher.setup('observability');
-  const { log } = await launcher.refuses(
-    ['service', 'observability', 'query', 'users', 'x'],
-    /query <logs\|traces\|trace\|metrics>/,
-  );
-  assert.equal(log, '');
-});
+test.each([
+  ['users', 'x'],
+  ['logs', 'x', 'y'],
+])(
+  'OBG-38 a malformed query is refused before any Docker call: %s',
+  async (...query) => {
+    const launcher = await createLauncher();
+    launcher.setup('observability');
+    const { log } = await launcher.refuses(
+      ['service', 'observability', 'query', ...query],
+      /query <logs\|traces\|trace\|metrics>/,
+    );
+    assert.equal(log, '');
+  },
+);

@@ -28,7 +28,7 @@ pnpm test:unit --filter=@offscreen/admin
 pnpm test:integration --filter=@offscreen/admin   # needs the test services: docs/guides/testing.md
 ```
 
-The unit tests sit beside the files they test and run Usage's statements against a scripted database, which proves nothing about the queries themselves. The integration tests (`test/integration/usage.integration.ts`) run the Usage read and the change against a fresh migrated database as the real `game_admin_allowance` login with the grant file applied: figures per mode, spending pages, replay, conflict, stale version, foreign account, database-clock expiry, answers after Usage wrote, and that the runtime login cannot write limits or delete Usage ledger rows. The API's `admin-startup` and `admin-routes` tests, the setup tests in `infra/development/tests/config-admin.integration.ts` and the local Admin journey (`infra/development/local-admin.e2e.mjs`) cover the rest.
+The unit tests sit beside the files they test and run Usage's statements against a scripted database, which proves nothing about the queries themselves. The integration tests (`test/integration/usage.integration.ts`) run the Usage read and the change against a fresh migrated database as the real `game_admin_allowance` login with the grant file applied: figures per mode, spending pages, replay, conflict, stale version, foreign account, database-clock expiry, answers after Usage wrote, and that the runtime login cannot write limits or delete Usage ledger rows. The API's `admin-startup` and `admin-routes` tests, the setup tests in `infra/development/tests/config-admin.integration.ts` and the local Admin journey (`infra/development/local-admin.e2e.ts`) cover the rest.
 
 ## Known gaps
 

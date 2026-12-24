@@ -5,7 +5,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import process from 'node:process';
@@ -19,6 +18,7 @@ import type { Psql, SetupDatabase } from './admin-setup.ts';
 import { readAdminProfile } from './config/admin-profile.ts';
 import { setup } from './config/host.ts';
 import { readRole } from './config/role.ts';
+import { freePort } from './tests/free-port.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '../..');
@@ -52,30 +52,17 @@ const psql = (args: readonly string[], input?: string): string =>
     input,
   );
 
-async function freePort(): Promise<number> {
-  const server = createServer();
-  await new Promise<void>((resolve) => {
-    server.listen(0, '127.0.0.1', resolve);
-  });
-  const address = server.address();
-  assert.ok(typeof address === 'object' && address !== null);
-  await new Promise((resolve) => {
-    server.close(resolve);
-  });
-  return address.port;
-}
-
 beforeAll(async () => {
   root = mkdtempSync(join(tmpdir(), 'admin-setup-db-'));
   const port = await freePort();
   setup(root, {
     context: 'default',
-    webPort: port === 3101 ? '3103' : '3101',
-    apiPort: port === 3102 ? '3104' : '3102',
-    postgresPort: String(port),
+    webPort: port === '3101' ? '3103' : '3101',
+    apiPort: port === '3102' ? '3104' : '3102',
+    postgresPort: port,
   });
   const passwords = readRole(root, 'postgres');
-  container = `admin-setup-test-${String(process.pid)}-${String(port)}`;
+  container = `admin-setup-test-${String(process.pid)}-${port}`;
   // Values as arguments and the script on stdin, not inherited variables and a mount: on WSL the
   // Docker client may be the Windows one, which passes neither. All are throwaway.
   const variables = Object.entries({
@@ -83,14 +70,7 @@ beforeAll(async () => {
     POSTGRES_USER: 'postgres',
   }).flatMap(([name, value]) => ['-e', `${name}=${value}`]);
   docker([
-    ...[
-      'run',
-      '-d',
-      '--name',
-      container,
-      '-p',
-      `127.0.0.1:${String(port)}:5432`,
-    ],
+    ...['run', '-d', '--name', container, '-p', `127.0.0.1:${port}:5432`],
     ...['--tmpfs', '/var/lib/postgresql', '-e', 'POSTGRES_DB=game'],
     ...['-e', 'POSTGRES_INITDB_ARGS=--auth-host=scram-sha-256 --no-sync'],
     ...variables,

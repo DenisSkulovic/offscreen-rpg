@@ -54,7 +54,7 @@ const ROOT = {
     'pnpm --filter @offscreen/web exec playwright install chromium && pnpm --filter @offscreen/web exec playwright test --ui',
   'test:e2e:coverage': 'E2E_COVERAGE=1 pnpm --filter @offscreen/web test:e2e',
   'test:e2e:root':
-    "turbo run build --filter=@offscreen/api --filter=@offscreen/web^... && node --test --test-force-exit 'infra/**/*.e2e.mjs'",
+    'turbo run build --filter=@offscreen/api --filter=@offscreen/web^... && vitest run --project=e2e',
 };
 
 /** The test commands of each CI job that has any, by the job's name. */
