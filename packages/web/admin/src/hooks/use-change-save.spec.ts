@@ -92,7 +92,7 @@ describe('useChangeSave', () => {
     expect(isReadAgain()).toBe(true);
   });
 
-  it('ADW-21 stays in doubt, with the command to retry, while the outcome is unknown, and reads again', async () => {
+  it('ADW-21 ADW-23 stays in doubt, with the command to retry, while the outcome is unknown, reads again and asks before leaving', async () => {
     const { result, send, isReadAgain } = setup(() =>
       Promise.reject(new Error('lost')),
     );
@@ -104,6 +104,9 @@ describe('useChangeSave', () => {
       });
     });
     expect(isReadAgain()).toBe(true);
+    const leave = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(leave);
+    expect(leave.defaultPrevented).toBe(true);
   });
 
   it('ADW-28 pressed again before the screen shows it, sends one change, and the next only after its answer', async () => {

@@ -1,7 +1,14 @@
 import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { findDialog, freezeButton } from '../../test/fixtures/actions';
 import { renderWithClient } from '../../test/fixtures/render';
-import { missingAccount, OWNER_TAG, usage } from '../../test/fixtures/usage';
+import {
+  change,
+  missingAccount,
+  OWNER_TAG,
+  usage,
+} from '../../test/fixtures/usage';
 import { AccountFreeze } from './account-freeze';
 
 const show = (
@@ -38,4 +45,17 @@ describe('AccountFreeze', () => {
     expect(screen.queryByText(/This account is/)).not.toBeInTheDocument();
     expect(button()).toBeNull();
   });
+
+  it.each([
+    [null, /New provider calls are allowed again, within the allowance/],
+    [change(true, '2'), /the whole platform is.*until that is unfrozen too/],
+  ])(
+    'ADW-35 the unfreeze dialog promises calls only when the platform is not frozen',
+    async (platformFreeze, words) => {
+      show(usage({ accountFreeze: change(true, '4'), platformFreeze }));
+      expect(screen.getByText('This account is frozen.')).toBeInTheDocument();
+      await userEvent.setup().click(freezeButton('Unfreeze'));
+      expect(await findDialog('Unfreeze')).toHaveTextContent(words);
+    },
+  );
 });

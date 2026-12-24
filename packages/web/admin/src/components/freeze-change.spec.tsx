@@ -107,9 +107,6 @@ describe('FreezeChange', () => {
     await screen.findByText(/Not saved to this account’s freeze/);
     await changeFreeze(user, 'Freeze', 'Second');
     await screen.findByText(/may or may not have been saved/);
-    const leave = new Event('beforeunload', { cancelable: true });
-    window.dispatchEvent(leave);
-    expect(leave.defaultPrevented).toBe(true);
     await user.click(retryButton());
     await screen.findByText(/Already saved to this account’s freeze/);
     expect(writes[2]).toEqual(writes[1]);

@@ -1,13 +1,12 @@
 import { scopedQueryClient } from '@offscreen/authn-web/testing';
 import { QueryObserver } from '@tanstack/react-query';
-import { act, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 import type { AccountUsage } from '@offscreen/admin/schemas';
 import {
   amountField,
-  fillDraft,
   paste,
   queryRetryButton,
   retryButton,
@@ -116,18 +115,6 @@ describe('AllowanceForm', () => {
     expect(writes[1]?.body).toMatchObject({ expectedVersion: '4' });
   });
 
-  it('ADW-28 pressed twice at once, sends one change', async () => {
-    const writes = onWrite(ALLOWANCE_WRITES, saved);
-    const { user } = show();
-    await fillDraft(user, '10');
-    act(() => {
-      submitButton().click();
-      submitButton().click();
-    });
-    await screen.findByText('Saved to the scripted mode as version 9.');
-    expect(writes).toHaveLength(1);
-  });
-
   it('ADW-27 chooses the mode with the keyboard', async () => {
     const { user } = show();
     await user.tab();
@@ -186,16 +173,6 @@ describe('AllowanceForm', () => {
       expect(writes[1]).toEqual(writes[0]);
     },
   );
-
-  it('ADW-23 warns before leaving while an unconfirmed change waits for its retry', async () => {
-    onWrite(ALLOWANCE_WRITES, () => problem(503, 'outcome_unknown'));
-    const { user } = show();
-    await submitDraft(user, '10');
-    await screen.findByText(/may or may not have been saved/);
-    const leave = new Event('beforeunload', { cancelable: true });
-    window.dispatchEvent(leave);
-    expect(leave.defaultPrevented).toBe(true);
-  });
 
   it("ADW-22 another version of the chosen mode's limit empties the draft and its confirmation", async () => {
     const { user, reread } = show();

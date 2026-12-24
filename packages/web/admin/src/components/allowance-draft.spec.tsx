@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -155,10 +155,14 @@ describe('AllowanceDraft', () => {
     expect(screen.queryByText(/can be changed once/)).not.toBeInTheDocument();
   });
 
-  it('ADW-21 a draft in doubt cannot be edited or sent', () => {
-    show({ availability: 'unconfirmed' });
+  it('ADW-21 a draft in doubt cannot be edited or sent', async () => {
+    const { user, onSubmit, become } = show();
+    await fillDraft(user, '12');
+    become('unconfirmed');
     expect(amountField()).toBeDisabled();
     expect(reasonField()).toBeDisabled();
     expect(submitButton()).toBeDisabled();
+    fireEvent.submit(screen.getByRole('form'));
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 });

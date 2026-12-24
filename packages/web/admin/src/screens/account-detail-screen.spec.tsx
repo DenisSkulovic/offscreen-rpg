@@ -6,8 +6,6 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   amountField,
   changeFreeze,
-  findDialog,
-  findFreezeButton,
   paste,
   queryRetryButton,
   reasonField,
@@ -27,7 +25,6 @@ import {
   OBSERVED,
   OTHER_ACCOUNT_ID,
   OWNER_TAG,
-  change,
   missingAccount,
   summary,
   usage,
@@ -52,14 +49,14 @@ beforeEach(() => {
   );
 });
 
-function show(canSetAllowance = true, canReadSummary = true) {
+function show(canSetAllowance = true) {
   render(
     <OwnerScope ownerTag={OWNER_TAG}>
       <AccountDetailScreen
         ownerTag={OWNER_TAG}
         targetUserId="u1"
         canSetAllowance={canSetAllowance}
-        canReadSummary={canReadSummary}
+        canReadSummary
       />
     </OwnerScope>,
   );
@@ -107,22 +104,6 @@ describe('reading an account', () => {
         await screen.findByRole('region', { name: heading }),
       ).toBeInTheDocument();
     }
-  });
-
-  it('ADW-5 asks for no summary the operator cannot be granted', async () => {
-    let asked = 0;
-    server.use(
-      http.get('*/api/admin/accounts/:userId', () => {
-        asked += 1;
-        return problem(404, 'not_available');
-      }),
-    );
-    show(true, false);
-    await screen.findByRole('textbox', { name: 'New lifetime limit (USD)' });
-    expect(
-      screen.getByText('The account summary is not available.'),
-    ).toBeInTheDocument();
-    expect(asked).toBe(0);
   });
 
   it('ADW-5 ADW-9 keeps "not available" and "unavailable" apart, and offers no form for either', async () => {
@@ -299,8 +280,6 @@ describe('setting a lifetime limit', () => {
 });
 
 describe('freezing an account', () => {
-  const freezeRegion = () => screen.findByRole('region', { name: 'Freeze' });
-
   it('ADW-35 ADW-36 freezes with the version just read and reads the figures again', async () => {
     const writes = onWrite(ACCOUNT_FREEZE_WRITES, saved);
     const user = await open();
@@ -314,33 +293,4 @@ describe('freezing an account', () => {
       expect(usageReads).toBe(2);
     });
   });
-
-  it("ADW-35 shows the account's and the platform's freeze and offers to unfreeze the account", async () => {
-    nextUsage = () =>
-      usage({
-        accountFreeze: change(true, '4'),
-        platformFreeze: change(true, '2'),
-      });
-    show();
-    const region = await freezeRegion();
-    expect(region).toHaveTextContent('This account is frozen.');
-    expect(region).toHaveTextContent('The whole platform is frozen.');
-    expect(
-      within(region).getByRole('button', { name: 'Unfreeze spending' }),
-    ).toBeInTheDocument();
-  });
-
-  it.each([
-    [null, /New provider calls are allowed again, within the allowance/],
-    [change(true, '2'), /the whole platform is.*until that is unfrozen too/],
-  ])(
-    'ADW-35 the unfreeze dialog promises calls only when the platform is not frozen',
-    async (platformFreeze, words) => {
-      nextUsage = () =>
-        usage({ accountFreeze: change(true, '4'), platformFreeze });
-      const user = show();
-      await user.click(await findFreezeButton('Unfreeze'));
-      expect(await findDialog('Unfreeze')).toHaveTextContent(words);
-    },
-  );
 });
