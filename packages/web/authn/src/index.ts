@@ -3,3 +3,4 @@ export { AccountScreen } from './screens/account-screen';
 export { OwnerScope } from './components/owner-scope';
 export { PageIdentity } from './components/page-identity';
 export { returnDestination } from './return-destination';
+export { readSignInAddress } from './address';

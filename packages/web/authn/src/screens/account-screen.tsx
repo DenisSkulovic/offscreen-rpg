@@ -1,27 +1,21 @@
-import type { CurrentUser } from '@offscreen/authn/schemas';
 import Link from 'next/link';
-import { Card, CardContent, CardHeader } from '@offscreen/design-system';
+import type { CurrentUser } from '@offscreen/authn/schemas';
+import { Page, PageHeader, TextLink } from '@offscreen/design-system';
 import { SignOutButton } from '../components/sign-out-button';
 
-export function AccountScreen({ user }: Readonly<{ user: CurrentUser }>) {
+export function AccountScreen({ user }: { user: CurrentUser }) {
   return (
-    <main className="mx-auto w-full max-w-xl px-4 py-8 sm:px-6 sm:py-12">
-      <Card>
-        <CardHeader>
-          <h1 className="text-2xl font-semibold">Account</h1>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <p className="min-w-0 wrap-anywhere">
-            Signed in as <strong>{user.name}</strong> ({user.email}).
-          </p>
-          <p>
-            <Link className="underline" href="/account/billing">
-              Membership
-            </Link>
-          </p>
-          <SignOutButton />
-        </CardContent>
-      </Card>
-    </main>
+    <Page width="form">
+      <PageHeader title="Account" />
+      <p className="wrap-anywhere">
+        Signed in as <strong dir="auto">{user.name}</strong> ({user.email}).
+      </p>
+      <p>
+        <TextLink render={<Link href="/account/billing" />}>
+          Membership
+        </TextLink>
+      </p>
+      <SignOutButton />
+    </Page>
   );
 }

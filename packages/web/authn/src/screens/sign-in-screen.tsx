@@ -1,31 +1,30 @@
-import { Card, CardContent, CardHeader } from '@offscreen/design-system';
 import Link from 'next/link';
+import {
+  Alert,
+  AlertTitle,
+  Page,
+  PageHeader,
+  TextLink,
+} from '@offscreen/design-system';
+import type { SignInAddress } from '../address';
 import { SignInButton } from '../components/sign-in-button';
 
-export function SignInScreen({ failed }: Readonly<{ failed: boolean }>) {
+export function SignInScreen({ failed, destination }: SignInAddress) {
   return (
-    <main className="mx-auto w-full max-w-md px-4 py-8 sm:px-6 sm:py-12">
-      <Card>
-        <CardHeader>
-          <h1 className="text-2xl font-semibold">Sign in</h1>
-          <p className="text-muted-foreground">
-            Use your GitHub account to continue.
-          </p>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {failed ? (
-            <p role="alert" className="text-destructive">
-              Sign-in was not completed. You can try again.
-            </p>
-          ) : null}
-          <SignInButton />
-          <p>
-            <Link className="text-link underline underline-offset-4" href="/">
-              Back to home
-            </Link>
-          </p>
-        </CardContent>
-      </Card>
-    </main>
+    <Page width="form">
+      <PageHeader
+        title="Sign in"
+        description="Use your GitHub account to continue."
+      />
+      {failed && (
+        <Alert role="alert" variant="destructive">
+          <AlertTitle>Sign-in was not completed. You can try again.</AlertTitle>
+        </Alert>
+      )}
+      <SignInButton destination={destination} />
+      <p>
+        <TextLink render={<Link href="/" />}>Back to home</TextLink>
+      </p>
+    </Page>
   );
 }

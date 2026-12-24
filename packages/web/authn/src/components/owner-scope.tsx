@@ -7,7 +7,14 @@ import {
   QueryClientProvider,
 } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
-import { Button } from '@offscreen/design-system';
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  Button,
+  Page,
+  PageHeader,
+} from '@offscreen/design-system';
 import { isOwnerRefusal } from '@offscreen/web-http';
 import { type Fence, type Scope, ScopeContext } from '../hooks/use-page-scope';
 import { scopeDefaults } from '../scope-defaults';
@@ -83,25 +90,30 @@ function focusOnMount(element: HTMLElement | null) {
   element?.focus();
 }
 
-function ScopeNotice({ ended }: Readonly<{ ended: Ended }>) {
-  const unknown = ended.commandUnknown ? (
-    <p>Your last change may or may not have taken effect.</p>
-  ) : null;
-  if (ended.reason === 'changed') {
-    return (
-      <div role="status" tabIndex={-1} ref={focusOnMount}>
-        <p>Reloading your session…</p>
-        {unknown}
-      </div>
-    );
-  }
+function ScopeNotice({ ended }: { ended: Ended }) {
+  const isReloading = ended.reason === 'changed';
   return (
-    <main className="mx-auto max-w-prose space-y-4 p-4">
-      <div role="alert" tabIndex={-1} ref={focusOnMount}>
-        <p>Your session needs refreshing. Reload to continue securely.</p>
-        {unknown}
-      </div>
-      <Button onClick={reloadDocument}>Reload</Button>
-    </main>
+    <Page width="prose">
+      <PageHeader
+        title={isReloading ? 'Reloading this page' : 'Reload this page'}
+      />
+      <Alert
+        role={isReloading ? 'status' : 'alert'}
+        tabIndex={-1}
+        ref={focusOnMount}
+      >
+        <AlertTitle>
+          {isReloading
+            ? 'Reloading your session…'
+            : 'Your session needs refreshing. Reload to continue securely.'}
+        </AlertTitle>
+        {ended.commandUnknown && (
+          <AlertDescription>
+            Your last change may or may not have taken effect.
+          </AlertDescription>
+        )}
+      </Alert>
+      {!isReloading && <Button onClick={reloadDocument}>Reload</Button>}
+    </Page>
   );
 }
