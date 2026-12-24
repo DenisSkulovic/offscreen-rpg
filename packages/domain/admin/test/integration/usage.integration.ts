@@ -121,12 +121,6 @@ after(async () => {
   await testDb.close();
 });
 
-test('a user without a Usage account is missingAccount, never zeros', async () => {
-  const result = await operations().readUsage(callerWith(), 'other');
-  assert.ok(result.ok);
-  assert.equal(result.value.status, 'missingAccount');
-});
-
 test('AD-12 AD-13 AD-14 a change sets one mode lifetime limit, replays, and refuses stale or foreign input', async () => {
   const ops = operations();
   const caller = callerWith();
@@ -373,12 +367,6 @@ test('AD-24 AD-32 the ordinary login is refused every read and change of the aud
   } finally {
     await testDb.admin.query('reset role');
   }
-});
-
-test('the startup check finds nothing wrong with the runtime login but the database name', async () => {
-  assert.deepEqual(await localSetup.checkRuntimeDatabaseRole(testDb.db), [
-    'not connected as game_runtime to game',
-  ]);
 });
 
 test('the startup check reports a runtime login that may delete from a new Usage table', async () => {

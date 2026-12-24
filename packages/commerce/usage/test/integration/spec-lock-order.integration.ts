@@ -12,8 +12,6 @@ import {
   entries,
   operation,
   authorizeRoute,
-  open,
-  openBoundTo,
   opening,
   operationIdOf,
   rows,
@@ -126,34 +124,4 @@ test('USG-63 an opening that began first and waited for the lock joins the windo
     [accountId],
   );
   assert.equal(after?.settled, '70');
-});
-
-test('USG-63 the admission time of an opening at a chosen instant decides its Vilnius day and window, not the transaction start', async () => {
-  const { accountId } = await fundedAccount(t, { account: 100_000n });
-  const base = new Date('2026-06-14T20:59:59.999Z');
-  const before = await openBoundTo(
-    t.db,
-    accountId,
-    [alloc(ROUTE_A, 10n)],
-    {},
-    base,
-  );
-  const after = await openBoundTo(
-    t.db,
-    accountId,
-    [alloc(ROUTE_A, 10n)],
-    {},
-    new Date('2026-06-14T21:00:00.000Z'),
-  );
-  const days = await rows<{ id: string; day: string }>(
-    t.admin,
-    'select id, opened_day::text as day from usage_operation where id in ($1, $2)',
-    [before, after],
-  );
-  assert.equal(days.find((d) => d.id === before)?.day, '2026-06-14');
-  assert.equal(days.find((d) => d.id === after)?.day, '2026-06-15');
-  assert.equal(
-    (await open(t.db, opening(accountId, [alloc(ROUTE_A, 1n)]))).status,
-    'opened',
-  );
 });

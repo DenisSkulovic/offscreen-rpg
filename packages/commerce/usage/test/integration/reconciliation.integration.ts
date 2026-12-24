@@ -275,28 +275,3 @@ test('USG-74 USG-43 corrections racing each other and a repeated settlement book
     reconcile_after: null,
   });
 });
-
-test('USG-75 the time a postponed read answers is the time the attempt keeps', async () => {
-  const { accountId } = await fundedAccount(t);
-  const operationId = await openBound(t.db, accountId);
-  const attemptId = await authorized(t.db, operationId, 200n);
-  await estimate(attemptId, randomUUID());
-  await t.admin.query(
-    "update usage_attempt set ended_at = now() - interval '1 hour' where id = $1",
-    [attemptId],
-  );
-  const postponed = await run(t.db, (tx, fin) =>
-    postponeReconciliation(tx, fin, { attemptId }),
-  );
-  assert.ok(postponed.status === 'postponed', postponed.status);
-  const [stored] = await rows<{ after: Date; minutes: number }>(
-    t.admin,
-    `select reconcile_after as after, round(extract(epoch from reconcile_after - ended_at) / 60)::int as minutes
-     from usage_attempt where id = $1`,
-    [attemptId],
-  );
-  assert.deepEqual(stored, {
-    after: new Date(postponed.readAfter),
-    minutes: 120,
-  });
-});

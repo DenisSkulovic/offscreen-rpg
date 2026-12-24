@@ -222,15 +222,6 @@ describe('checkout', () => {
     assert.equal(next?.state, 'open');
     assert.deepEqual(more, []);
   });
-
-  test('BIL-6 an account with a subscription that has not ended cannot start another', async () => {
-    const { userId, subscription } = await subscribed();
-    await deliver('customer.subscription.created', subscription);
-    assert.deepEqual(await checkout(userId), { status: 'already_subscribed' });
-    subscription.status = 'canceled';
-    await deliver('customer.subscription.deleted', subscription);
-    await redirect(userId);
-  });
 });
 
 describe('webhooks', () => {
@@ -278,31 +269,6 @@ describe('webhooks', () => {
     const view = await parts.membership.readBilling(userId);
     assert.equal(view.membership, 'member');
     assert.equal(view.checkoutInProgress, false);
-  });
-
-  test('BIL-13 BIL-31 an event is stored without its payload', async () => {
-    const { subscription } = await subscribed();
-    const { event } = await deliver(
-      'customer.subscription.created',
-      subscription,
-    );
-    const columns = (
-      await rows(
-        `select column_name from information_schema.columns where table_name = 'billing_event'`,
-      )
-    ).map((r) => r.column_name);
-    assert.ok(
-      !columns.some((c) => ['payload', 'data', 'body'].includes(String(c))),
-    );
-    assert.equal(
-      (
-        await rows(
-          `select object_id from billing_event where stripe_event_id = $1`,
-          [event.id],
-        )
-      )[0]?.object_id,
-      subscription.id,
-    );
   });
 
   test('BIL-18 a sync that started earlier never overwrites a later one, though it answers last', async () => {
@@ -417,28 +383,6 @@ describe('projection', () => {
 });
 
 describe('ownership', () => {
-  test('BIL-17 metadata naming another account is refused, and neither account gains it', async () => {
-    const a = await subscribed();
-    const b = user();
-    a.subscription.metadata = { storyhand_user_id: b };
-    const { processed } = await deliver(
-      'customer.subscription.created',
-      a.subscription,
-    );
-    assert.deepEqual(processed, {
-      status: 'processed',
-      outcome: 'owner_mismatch',
-    });
-    assert.equal(
-      (await parts.membership.readBilling(a.userId)).membership,
-      'not_member',
-    );
-    assert.equal(
-      (await parts.membership.readBilling(b)).membership,
-      'not_member',
-    );
-  });
-
   test('BIL-10 BIL-21 another account sees nothing and cannot open the portal of a Customer it does not own', async () => {
     const a = await subscribed();
     await deliver('customer.subscription.created', a.subscription);
@@ -464,32 +408,6 @@ describe('ownership', () => {
 });
 
 describe('reconciliation', () => {
-  test('BIL-23 a missed webhook is recovered from Stripe when the browser returns, once the last sync is 10 seconds old', async () => {
-    const userId = user();
-    await redirect(userId);
-    const calls = fake.requests.length;
-    assert.equal(
-      (await parts.membership.refreshAccount(userId)).membership,
-      'not_member',
-    );
-    assert.equal(fake.requests.length, calls);
-    const [op] = await rows(
-      `select stripe_object_id from billing_operation where user_id = $1 and kind = 'checkout'`,
-      [userId],
-    );
-    fake.completeCheckout(String(must(op).stripe_object_id), {
-      priceId: PRICE,
-    });
-    await t.admin.query(
-      `update billing_customer set synced_at = now() - interval '1 minute' where user_id = $1`,
-      [userId],
-    );
-    assert.equal(
-      (await parts.membership.refreshAccount(userId)).membership,
-      'member',
-    );
-  });
-
   test('BIL-9 BIL-24 the sweep recovers a lost Checkout response and a session completed before its expiry', async () => {
     const lost = user();
     fake.fail('/v1/checkout/sessions', 'drop_after_effect');

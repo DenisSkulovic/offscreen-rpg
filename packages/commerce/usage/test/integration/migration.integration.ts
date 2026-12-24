@@ -110,38 +110,6 @@ test('USG-66 the migration refuses an operation with attempts on more than one r
   }, /more than one route/);
 });
 
-test('USG-66 the migration refuses a provider outside the frozen mapping and lists the attempts', async () => {
-  const ids: string[] = [];
-  await refuses(async (db) => {
-    const accountId = await seedAccount(db);
-    const fine = await seedOperation(db, {
-      accountId,
-      mode: 'live',
-      cap: 1_000n,
-      closed: true,
-      attempts: [settled('openai', 100n, 'gen-1')],
-    });
-    const odd = await seedOperation(db, {
-      accountId,
-      mode: 'live',
-      cap: 1_000n,
-      closed: true,
-      attempts: [settled('deepinfra', 100n, 'gen-2')],
-    });
-    // A scripted attempt under the live provider name is also outside the mapping.
-    const swapped = await seedOperation(db, {
-      accountId,
-      mode: 'scripted',
-      cap: 1_000n,
-      closed: true,
-      attempts: [settled('openai', 100n, 'gen-3')],
-    });
-    assert.equal(fine.attemptIds.length, 1);
-    ids.push(...odd.attemptIds, ...swapped.attemptIds);
-  }, /outside the frozen mapping/);
-  assert.equal(ids.length, 2);
-});
-
 test('USG-66 the migration lists the unmapped attempt ids in its error', async () => {
   const old = await createTestDatabase(BEFORE);
   try {

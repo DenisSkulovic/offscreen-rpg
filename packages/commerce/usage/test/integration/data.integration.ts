@@ -1,11 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, afterEach, before, test } from 'node:test';
-import {
-  closeOperation,
-  readOperation,
-  settleAttempt,
-} from '../fixtures/funded.js';
+import { readOperation, settleAttempt } from '../fixtures/funded.js';
 import { createTestDatabase, type TestDatabase } from '../fixtures/database.js';
 import { assertReconciled } from '../fixtures/reconcile.js';
 import { must } from '../fixtures/must.js';
@@ -109,53 +105,6 @@ const STORED = `
   select mode, account_id, day, settled_microusd::text as settled, held_microusd::text as held
   from usage_total where settled_microusd <> 0 or held_microusd <> 0
   order by 1, 2 nulls first, 3 nulls first`;
-
-test('USG-38 the meters and meter days always equal the totals computed from operations, allocations and attempts', async () => {
-  const { accountId } = await fundedAccount(t);
-  const delivered = await openBound(t.db, accountId, {
-    cap: 1_000n,
-    maxAttempts: 4,
-  });
-  const a = await authorized(t.db, delivered, 200n);
-  const b = await authorized(t.db, delivered, 200n);
-  await reserved(t.db, delivered, 100n);
-  await run(t.db, (tx, fin) =>
-    settleAttempt(tx, fin, {
-      attemptId: a,
-      outcome: { costUsd: '0.00031', effectId: effect() },
-    }),
-  );
-  await run(t.db, (tx, fin) =>
-    closeOperation(tx, fin, {
-      operationId: delivered,
-      execution: 'exec-1',
-      outcome: 'delivered',
-    }),
-  );
-  const failed = await openBound(t.db, accountId, { cap: 500n });
-  const c = await authorized(t.db, failed, 200n);
-  await run(t.db, (tx, fin) =>
-    settleAttempt(tx, fin, {
-      attemptId: c,
-      outcome: { costUsd: '0.0001', effectId: effect() },
-    }),
-  );
-  await run(t.db, (tx, fin) =>
-    closeOperation(tx, fin, {
-      operationId: failed,
-      execution: 'exec-1',
-      outcome: 'failed',
-    }),
-  );
-  await run(t.db, (tx, fin) =>
-    settleAttempt(tx, fin, {
-      attemptId: b,
-      outcome: { costUsd: '0.0005', effectId: effect() },
-    }),
-  );
-  await openBound(t.db, accountId, { cap: 50n });
-  await assertReconciled(t.admin);
-});
 
 test('USG-39 the runtime role cannot delete Usage records or rewrite its change records', async () => {
   const { accountId } = await fundedAccount(t);

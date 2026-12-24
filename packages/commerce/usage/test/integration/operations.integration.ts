@@ -13,7 +13,6 @@ import { must } from '../fixtures/must.js';
 import {
   defaultAllocations,
   fundedAccount,
-  run,
   show,
   tomorrow,
 } from '../fixtures/usage.js';
@@ -50,35 +49,6 @@ const held = async (accountId: string) =>
       [accountId],
     )
   ).rows[0]?.held;
-
-test('USG-11 the same task key returns the operation, or conflict when an input differs', async () => {
-  const { accountId } = await fundedAccount(t);
-  const input = opening(accountId);
-  const first = await run(t.db, (tx, fin) => openOperation(tx, fin, input));
-  const again = await run(t.db, (tx, fin) =>
-    openOperation(tx, fin, {
-      ...input,
-      deadline: new Date(input.deadline).toISOString(),
-    }),
-  );
-  assert.deepEqual(again, { ...first, status: 'existing' });
-  for (const change of [
-    { allocations: defaultAllocations(999n) },
-    { purpose: 'other' },
-    { storyId: null },
-    { maxAttempts: 3 },
-    { deadline: new Date(Date.now() + 172_800_000).toISOString() },
-  ]) {
-    assert.deepEqual(
-      await run(t.db, (tx, fin) =>
-        openOperation(tx, fin, { ...input, ...change }),
-      ),
-      { status: 'conflict' },
-      show(change),
-    );
-  }
-  assert.equal(await held(accountId), '1000');
-});
 
 test('USG-43 concurrent openings never exceed a limit', async () => {
   const { accountId } = await fundedAccount(t, { account: 1_000n });

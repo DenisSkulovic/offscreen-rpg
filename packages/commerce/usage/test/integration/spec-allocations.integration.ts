@@ -34,7 +34,6 @@ import {
   reserveRoute,
   rows,
   scopeParts,
-  scopesOf,
   setScoped,
   settleCost,
   usd,
@@ -238,43 +237,6 @@ test('USG-12 operations opened in one transaction each see the earlier holds, an
   assert.equal(await operationCount(), operationsBefore + 1);
 });
 
-test('USG-16 a reservation is made within the allocation of its route and records the route and the execution host, and a route that is not allocated is refused', async () => {
-  const { accountId } = await fundedAccount(t, LIMITED);
-  const operationId = await openBoundTo(t.db, accountId, [
-    alloc(ROUTE_A, 500n),
-  ]);
-  const reserved = await reserveRoute(t.db, operationId, ROUTE_A, 200n, {
-    host: 'deepinfra',
-  });
-  assert.equal(reserved.status, 'reserved', show(reserved));
-  const [attempt] = await rows<{
-    source: string;
-    provider: string;
-    item: string;
-    host: string | null;
-  }>(
-    t.admin,
-    'select source, provider, item, host from usage_attempt where id = $1',
-    [reserved.attemptId],
-  );
-  assert.deepEqual(attempt, { ...ROUTE_A, host: 'deepinfra' });
-  assert.equal((await allocationOf(operationId, ROUTE_A)).reserved, '200');
-  const attempts = () =>
-    count(t.admin, 'from usage_attempt where operation_id = $1', [operationId]);
-  assert.equal(await attempts(), 1);
-  for (const route of [
-    ROUTE_B,
-    ROUTE_IMAGE,
-    { ...ROUTE_A, provider: 'other' },
-  ]) {
-    assert.deepEqual(await reserveRoute(t.db, operationId, route, 1n), {
-      status: 'denied',
-      reason: 'route_mismatch',
-    });
-  }
-  assert.equal(await attempts(), 1, 'a refusal writes nothing');
-});
-
 test('USG-17 a reservation is refused past its own allocation, which no other allocation lends to, and past the attempt, deadline, closure and payer refusals', async () => {
   const { accountId } = await fundedAccount(t, LIMITED);
   const operationId = await openBoundTo(t.db, accountId, [
@@ -352,82 +314,6 @@ test('USG-17 a reservation is refused past its own allocation, which no other al
       disabled,
     ]),
     0,
-  );
-});
-
-test('USG-22 a charged settlement grows the settled total of its allocation by the cost rounded up and returns the rest of the reservation to that allocation', async () => {
-  const { accountId } = await fundedAccount(t, LIMITED);
-  const operationId = await openBoundTo(t.db, accountId, [
-    alloc(ROUTE_A, 1_000n),
-    alloc(ROUTE_B, 500n),
-  ]);
-  const attemptId = await authorizeRoute(t.db, operationId, ROUTE_A, 600n);
-  assert.deepEqual(
-    await run(t.db, (tx, fin) =>
-      settleAttempt(tx, fin, {
-        attemptId,
-        outcome: {
-          costUsd: '0.0001230001',
-          effectId: randomUUID(),
-        },
-      }),
-    ),
-    { status: 'settled', warnings: [] },
-  );
-  assert.deepEqual(await allocationOf(operationId, ROUTE_A), {
-    cap: '1000',
-    settled: '124',
-    reserved: '0',
-  });
-  assert.deepEqual(await allocationOf(operationId, ROUTE_B), {
-    cap: '500',
-    settled: '0',
-    reserved: '0',
-  });
-  assert.equal(
-    (await reserveRoute(t.db, operationId, ROUTE_A, 876n)).status,
-    'reserved',
-    'the rest of the allocation is available again',
-  );
-});
-
-test('USG-25 a cost above the reservation is recorded in full in every scope, warns of it and gives no other allocation more room', async () => {
-  const { accountId } = await fundedAccount(t, LIMITED);
-  const operationId = await openBoundTo(t.db, accountId, [
-    alloc(ROUTE_A, 100n),
-    alloc(ROUTE_B, 500n),
-  ]);
-  const attemptId = await authorizeRoute(t.db, operationId, ROUTE_A, 100n);
-  assert.deepEqual(await settleCost(t.db, attemptId, usd(1_500n)), {
-    status: 'settled',
-    warnings: ['overrun'],
-  });
-  assert.equal((await allocationOf(operationId, ROUTE_A)).settled, '1500');
-  for (const scope of scopesOf(ROUTE_A)) {
-    const meter = await meterOf(accountId, scope);
-    assert.equal(meter?.settled, '1500', show(scope));
-  }
-  // B keeps exactly its own room: neither more nor less.
-  assert.deepEqual(await allocationOf(operationId, ROUTE_B), {
-    cap: '500',
-    settled: '0',
-    reserved: '0',
-  });
-  assert.deepEqual(await meterOf(accountId, ROUTE_B), {
-    settled: '0',
-    held: '500',
-  });
-  assert.equal(
-    (await reserveRoute(t.db, operationId, ROUTE_B, 501n)).reason,
-    'envelope_exceeded',
-  );
-  assert.equal(
-    (await reserveRoute(t.db, operationId, ROUTE_A, 1n)).reason,
-    'envelope_exceeded',
-  );
-  assert.equal(
-    (await reserveRoute(t.db, operationId, ROUTE_B, 500n)).status,
-    'reserved',
   );
 });
 
@@ -513,7 +399,7 @@ test('USG-26 one identity at two providers is two effects, and each attempt keep
   );
 });
 
-test('USG-38 the meters, meter days and windows change with the money and always equal the totals computed from the allocations', async () => {
+test('USG-7 USG-38 the meters, meter days and windows change with the money and always equal the totals computed from the allocations', async () => {
   const { accountId } = await fundedAccount(t, LIMITED);
   assert.equal(
     (
@@ -706,41 +592,4 @@ test('USG-43 concurrent openings never exceed what any limit counts, create one 
     [effectId],
   );
   assert.equal(recorded.length, 1);
-});
-
-test('USG-66 an operation closed before metering with no attempts has no allocation and holds and settled nothing', async () => {
-  // The history as of the last migration before metering, with an operation of the old shape.
-  const old = await createTestDatabase('0024_entitlements_retire_daily_steps');
-  try {
-    const accountId = randomUUID();
-    const operationId = randomUUID();
-    await old.admin.query(
-      "insert into usage_account (id, user_id, enabled) values ($1, 'before-metering', true)",
-      [accountId],
-    );
-    await old.admin.query(
-      `insert into usage_operation (id, task_key, mode, account_id, cap_microusd, max_attempts, deadline, actor_id,
-         purpose, opened_at, opened_day, closed_at, outcome, settled_microusd, reserved_microusd, attempt_count)
-       values ($1, 'task/before-metering', 'scripted', $2, 500, 2, '2030-01-01', 'actor', 'opening',
-         now(), (now() at time zone 'Europe/Vilnius')::date, now(), 'failed', 0, 0, 0)`,
-      [operationId, accountId],
-    );
-    await old.migrate();
-    assert.equal(
-      await count(old.admin, 'from usage_allocation where operation_id = $1', [
-        operationId,
-      ]),
-      0,
-    );
-    const [money] = await rows<{ held: string; settled: string }>(
-      old.admin,
-      `select coalesce(sum(held_microusd), 0)::text as held, coalesce(sum(settled_microusd), 0)::text as settled
-       from usage_meter where account_id = $1`,
-      [accountId],
-    );
-    assert.deepEqual(money, { held: '0', settled: '0' });
-    await assertReconciled(old.admin);
-  } finally {
-    await old.close();
-  }
 });

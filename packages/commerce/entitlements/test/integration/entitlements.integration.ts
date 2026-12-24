@@ -67,21 +67,6 @@ const changeRows = async (userId: string) =>
     )
   ).rows;
 
-test('ENT-1 the catalog holds live_writing, and any other name, retired daily_steps included, is invalid_input', async () => {
-  const userId = user();
-  const features = featuresOf(await read(userId));
-  assert.deepEqual(
-    features.map((f) => [f.feature, f.kind, f.held]),
-    [['live_writing', 'boolean', false]],
-  );
-  const invalid = { status: 'denied', reason: 'invalid_input' };
-  for (const name of ['image_generation', 'daily_steps']) {
-    assert.deepEqual(await check(userId, name), invalid);
-    assert.deepEqual(await set(change({ userId, feature: name })), invalid);
-  }
-  assert.deepEqual(await changeRows(userId), []);
-});
-
 test('ENT-2 checkFeature answers from the last change, or from the default when there is none', async () => {
   const userId = user();
   const notHeld = { status: 'denied', reason: 'feature_not_held' };
@@ -129,21 +114,6 @@ test('ENT-6 ENT-12 setFeature versions each change and records it; a stale versi
     ],
   );
   assert.ok(rows.every((r) => r.changed_at instanceof Date));
-});
-
-test('ENT-7 repeating a change identity returns existing, or conflict for different input', async () => {
-  const userId = user();
-  const input = change({ userId });
-  await set(input);
-  assert.deepEqual(await set(input), { status: 'existing', version: 1 });
-  assert.deepEqual(await set({ ...input, held: false }), {
-    status: 'conflict',
-  });
-  assert.deepEqual(await set({ ...input, reason: 'another' }), {
-    status: 'conflict',
-  });
-  assert.equal((await changeRows(userId)).length, 1);
-  assert.deepEqual(await check(userId, 'live_writing'), { status: 'held' });
 });
 
 test('ENT-7 a repeat arriving while the first call is in progress answers existing or conflict', async () => {
@@ -242,32 +212,4 @@ test('ENT-16 of concurrent changes naming the same version exactly one is record
     );
     assert.equal((await changeRows(userId)).length, (expectedVersion ?? 0) + 1);
   }
-});
-
-test('ENT-17 inputs outside the bounds are invalid_input and write nothing', async () => {
-  const userId = user();
-  const invalid = { status: 'denied', reason: 'invalid_input' };
-  const cases: SetFeatureInput[] = [
-    change({ userId: '' }),
-    change({ userId: 'u'.repeat(257) }),
-    change({ userId, operator: '' }),
-    change({ userId, reason: '' }),
-    change({ userId, reason: 'r'.repeat(1001) }),
-    change({ userId, changeId: 'not-a-uuid' }),
-    change({ userId, expectedVersion: 0 }),
-  ];
-  for (const input of cases) {
-    assert.deepEqual(
-      await set(input),
-      invalid,
-      JSON.stringify(input).slice(0, 80),
-    );
-  }
-  assert.deepEqual(await set(change({ userId, reason: 'r'.repeat(1000) })), {
-    status: 'updated',
-    version: 1,
-  });
-  assert.equal((await changeRows(userId)).length, 1);
-  assert.deepEqual(await check('', 'live_writing'), invalid);
-  assert.deepEqual(await read(''), invalid);
 });

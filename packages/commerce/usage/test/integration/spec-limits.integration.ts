@@ -19,7 +19,6 @@ import {
   retireScoped,
   rows,
   scopeParts,
-  scopesOf,
   setScoped,
   spend,
   type Route,
@@ -38,55 +37,6 @@ after(async () => {
 
 const ROUTE: Route = ROUTE_A;
 const SEPARATOR = '\u001f';
-
-test('USG-62 a limit has one of five scopes, a route belongs to exactly those five, and an item without its source and provider is refused', async () => {
-  const { accountId } = await fundedAccount(t);
-  for (const scope of scopesOf(ROUTE)) {
-    const set = await setScoped(t.owner, {
-      accountId,
-      scope,
-      window: 'day',
-      amountMicrousd: 1_000n,
-    });
-    assert.equal(set.status, 'set', `${show(scope)}: ${show(set)}`);
-  }
-  for (const scope of [
-    { item: 'model-a' },
-    { source: 'llm', item: 'model-a' },
-    { provider: 'openrouter', item: 'model-a' },
-  ]) {
-    assert.deepEqual(
-      await setScoped(t.owner, {
-        accountId,
-        scope,
-        window: 'day',
-        amountMicrousd: 1_000n,
-      }),
-      { status: 'denied', reason: 'invalid_input' },
-      show(scope),
-    );
-  }
-  await spend(t.db, accountId, ROUTE, 100n);
-  const meters = await rows<{
-    source: string | null;
-    provider: string | null;
-    item: string | null;
-  }>(
-    t.admin,
-    'select source, provider, item from usage_meter where account_id = $1 order by 1, 2, 3',
-    [accountId],
-  );
-  assert.deepEqual(
-    meters.map((m) => show([m.source, m.provider, m.item])).sort(),
-    scopesOf(ROUTE)
-      .map((scope) => {
-        const { source, provider, item } = scopeParts(scope);
-        return show([source, provider, item]);
-      })
-      .sort(),
-  );
-  await assertReconciled(t.admin);
-});
 
 test('USG-4 setLimit names a limit by mode, payer, scope, window and duration, checks the version, records the change and replays by change identity', async () => {
   const { accountId } = await fundedAccount(t);

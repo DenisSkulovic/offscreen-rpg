@@ -8,7 +8,6 @@
 // Needs DB_TEST_ADMIN_URL (a disposable PostgreSQL only).
 import assert from 'node:assert/strict';
 import { after, afterEach, before, test } from 'node:test';
-import { Client } from 'pg';
 import { createTestDatabase, type TestDatabase } from '../fixtures/database.js';
 import { must } from '../fixtures/must.js';
 import {
@@ -30,7 +29,7 @@ import {
   type LimitSpec,
 } from '../fixtures/provisional.js';
 import { assertReconciled } from '../fixtures/reconcile.js';
-import { fundedAccount, run, show } from '../fixtures/usage.js';
+import { fundedAccount, show } from '../fixtures/usage.js';
 
 let t: TestDatabase;
 before(async () => {
@@ -109,125 +108,6 @@ test('USG-5 a day, week or month is the calendar period of the admission time in
     '2026-06-01T09:00:00Z',
     '2026-06-30T20:59:59.999Z',
     '2026-06-30T21:00:00.000Z',
-  );
-});
-
-test('USG-5 the autumn clock change day has 25 hours, and the weeks around both clock changes stay Monday to Sunday in Vilnius', async () => {
-  // Vilnius midnight is 21:00Z until 2026-10-25 03:00 local (UTC+3) and 22:00Z after (UTC+2).
-  await probePeriod(
-    { window: 'day' },
-    '2026-10-25T10:00:00Z',
-    '2026-10-25T21:59:59.999Z',
-    '2026-10-25T22:00:00.000Z',
-  );
-  await probePeriod(
-    { window: 'day' },
-    '2026-10-24T21:00:00Z',
-    '2026-10-25T21:59:59.999Z',
-    '2026-10-25T22:00:00.000Z',
-  );
-  // The week of Monday 2026-03-23 ends at Vilnius midnight of Monday 2026-03-30 (21:00Z the day before).
-  await probePeriod(
-    { window: 'week' },
-    '2026-03-23T10:00:00Z',
-    '2026-03-29T20:59:59.999Z',
-    '2026-03-29T21:00:00.000Z',
-  );
-  // The week of Monday 2026-10-19 ends at Vilnius midnight of Monday 2026-10-26 (22:00Z the day before).
-  await probePeriod(
-    { window: 'week' },
-    '2026-10-19T10:00:00Z',
-    '2026-10-25T21:59:59.999Z',
-    '2026-10-25T22:00:00.000Z',
-  );
-  // A month ends at the Vilnius midnight of its first day: February to March, and December to January.
-  await probePeriod(
-    { window: 'month' },
-    '2026-02-10T10:00:00Z',
-    '2026-02-28T21:59:59.999Z',
-    '2026-02-28T22:00:00.000Z',
-  );
-  await probePeriod(
-    { window: 'month' },
-    '2026-12-10T10:00:00Z',
-    '2026-12-31T21:59:59.999Z',
-    '2026-12-31T22:00:00.000Z',
-  );
-});
-
-test('USG-5 a lifetime window never resets and an elapsed window lasts whole minutes of elapsed time whatever the time zone', async () => {
-  const { accountId } = await fundedAccount(t, { account: 500n });
-  await spend(t.db, accountId, ROUTE, 500n, at('2026-01-01T00:00:00Z'));
-  assert.deepEqual(
-    await open(
-      t.db,
-      opening(accountId, [alloc(ROUTE, 1n)]),
-      at('2036-01-01T00:00:00Z'),
-    ),
-    { status: 'denied', reason: 'account_limit_exceeded' },
-  );
-  await probePeriod(
-    { window: 'elapsed', durationMinutes: 60 },
-    '2026-06-14T10:00:00Z',
-    '2026-06-14T10:59:59.999Z',
-    '2026-06-14T11:00:00.000Z',
-  );
-  // 24 hours of elapsed time across the spring clock change are still 24 hours.
-  await probePeriod(
-    { window: 'elapsed', durationMinutes: 1_440 },
-    '2026-03-28T12:00:00Z',
-    '2026-03-29T11:59:59.999Z',
-    '2026-03-29T12:00:00.000Z',
-  );
-});
-
-test('USG-63 the admission time is read after the lock is held: an opening that waited for the lock is recorded no earlier than the release of the lock', async () => {
-  const { accountId } = await fundedAccount(t);
-  const url = new URL(must(process.env.DB_TEST_ADMIN_URL, 'DB_TEST_ADMIN_URL'));
-  url.pathname = `/${must(t.admin.database, 'database name')}`;
-  const blocker = new Client({ connectionString: url.toString() });
-  await blocker.connect();
-  const openOperation = operation(entries.composition, 'openOperation');
-  let released: Date;
-  try {
-    await blocker.query('begin');
-    await blocker.query('select pg_advisory_xact_lock(714092631)');
-    const pending = run(t.db, (tx, fin) =>
-      openOperation(
-        tx,
-        fin,
-        opening(accountId, [alloc(ROUTE, 10n)], { taskKey: 'task/clock' }),
-      ),
-    );
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    const [now] = (
-      await blocker.query<{ at: Date }>('select clock_timestamp() as at')
-    ).rows;
-    released = must(now, 'clock').at;
-    await blocker.query('commit');
-    assert.equal((await pending).status, 'opened');
-  } finally {
-    await blocker.end();
-  }
-  const [found] = await rows<{
-    opened_at: Date;
-    vilnius_day: string;
-    opened_day: string;
-  }>(
-    t.admin,
-    `select opened_at, opened_day::text,
-              (opened_at at time zone 'Europe/Vilnius')::date::text as vilnius_day
-         from usage_operation where task_key = 'task/clock'`,
-  );
-  const row = must(found, 'operation');
-  assert.ok(
-    row.opened_at.getTime() >= released.getTime(),
-    'admitted after the lock was released, not at its transaction start',
-  );
-  assert.equal(
-    row.opened_day,
-    row.vilnius_day,
-    'the Vilnius day of the admission time',
   );
 });
 

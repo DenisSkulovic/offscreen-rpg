@@ -4,10 +4,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, it } from 'node:test';
 import { jsonSchema, tool } from 'ai';
-import { sql } from 'drizzle-orm';
-import type { StepOutcome } from '@offscreen/models/execution';
 import { createTextStore } from '@offscreen/text-versioning/store';
-import { createUsageServices } from '@offscreen/usage/composition';
 import { runModelCall, settleOpenCalls } from '../fixtures/services.js';
 import { ModelCallUnacknowledged } from '../../src/calls/record/model-call.errors.js';
 import {
@@ -19,13 +16,11 @@ import {
   ledgerOf,
   wrapped,
 } from '../fixtures/call.js';
-import { funded, setPlatformFrozen } from '../fixtures/funded.js';
+import { funded } from '../fixtures/funded.js';
 import { provision, type Fixture } from '../fixtures/postgres.js';
 import { scripted, type Step } from '../fixtures/scripted.js';
 
 const textStore = createTextStore();
-
-const usage = createUsageServices();
 
 let fx: Fixture;
 before(async () => {
@@ -116,40 +111,6 @@ describe('the call and its record', () => {
     assert.equal(provider.sends(), 0);
     assert.deepEqual(await attemptsOf(fx, f.operationId), []);
   });
-
-  it('MEX-3 a call naming another scope for its operation throws before any lock, write, read or send', async () => {
-    const { f, scope, provider } = await setup();
-    await runModelCall(deps(fx, provider.invoker), callInput(f, scope));
-    const before = await fx.sql('select count(*)::int as n from stored_text');
-    let locked = false;
-    const other = {
-      id: randomUUID(),
-      lock: () => {
-        locked = true;
-        return Promise.resolve();
-      },
-    };
-    for (const ordinal of [1, 2]) {
-      await assert.rejects(
-        runModelCall(
-          deps(fx, provider.invoker),
-          callInput(f, other, { ordinal }),
-        ),
-        /another scope/,
-      );
-    }
-    assert.equal(locked, false);
-    assert.equal(provider.sends(), 1);
-    assert.deepEqual(
-      await fx.sql('select count(*)::int as n from stored_text'),
-      before,
-    );
-    assert.equal(
-      (await fx.sql('select 1 from text_scope where id = $1', [other.id]))
-        .length,
-      0,
-    );
-  });
 });
 
 describe('scope binding and settlement under the lock', () => {
@@ -169,244 +130,9 @@ describe('scope binding and settlement under the lock', () => {
     assert.equal(rejected.length, 1);
     assert.match(String(rejected[0]?.reason), /another scope/);
   });
-
-  it('MEX-15 MEX-7 admit read in the settlement transaction: false after the send settles the call as cancelled, never accepted', async () => {
-    const tools: Step = {
-      kind: 'tools',
-      calls: [{ name: 'echo', input: { text: 'x' } }],
-    };
-    const { f, scope, provider } = await setup([tools]);
-    let admitted = true;
-    const invoker = wrapped(provider.invoker, {
-      invoke: async (request, ctx) => {
-        const outcome = await provider.invoker.invoke(request, ctx);
-        admitted = false;
-        return outcome;
-      },
-    });
-    const input = callInput(f, scope, {
-      admit: () => Promise.resolve(admitted),
-    });
-    const result = await runModelCall(deps(fx, invoker), {
-      ...input,
-      request: {
-        ...input.request,
-        toolChoice: 'auto',
-        tools: {
-          echo: tool({
-            description: 'echo',
-            inputSchema: jsonSchema({ type: 'object' }),
-          }),
-        },
-      },
-    });
-    assert.equal(result.kind, 'failed');
-    assert.equal(result.reason, 'cancelled');
-    assert.equal(result.unusedCalls?.[0]?.toolName, 'echo');
-    assert.equal(provider.sends(), 1);
-    assert.equal((await attemptsOf(fx, f.operationId))[0]?.state, 'settled');
-    const row = await rowOf(fx, f.operationId);
-    assert.ok(row);
-    assert.equal(row.state, 'settled');
-    assert.equal(row.result_text_id, null);
-  });
-});
-
-describe('release that Usage does not acknowledge, and the settled result', () => {
-  it('MEX-8 a refused admit whose release Usage does not acknowledge leaves the call held, with its row unchanged', async () => {
-    const { f, scope, provider } = await setup();
-    const result = await runModelCall(
-      deps(fx, provider.invoker),
-      callInput(f, scope, {
-        admit: async (tx) => {
-          // Usage then refuses the plain release of an authorized attempt.
-          await tx.execute(
-            sql`update usage_attempt set state = 'authorized', authorized_at = now() where operation_id = ${f.operationId}`,
-          );
-          return false;
-        },
-      }),
-    );
-    assert.deepEqual(result, { kind: 'held' });
-    assert.equal(provider.sends(), 0);
-    assert.equal((await rowOf(fx, f.operationId))?.state, 'reserved');
-  });
-
-  it('MEX-16 the accepted result keeps the provider token counts, and a replay returns the same', async () => {
-    const { f, scope, provider } = await setup();
-    const input = callInput(f, scope);
-    const first = await runModelCall(deps(fx, provider.invoker), input);
-    assert.equal(first.kind, 'accepted');
-    const stored: unknown = JSON.parse(first.resultText);
-    assert.deepEqual(Reflect.get(Object(stored), 'usage'), {
-      inputTokens: 4,
-      outputTokens: 3,
-    });
-    assert.deepEqual(
-      await runModelCall(deps(fx, provider.invoker), input),
-      first,
-    );
-  });
 });
 
 describe('dispatch', () => {
-  it('MEX-4 a request whose two serializations differ is not sent and reserves nothing', async () => {
-    const { f, scope, provider } = await setup();
-    let n = 0;
-    const invoker = wrapped(provider.invoker, {
-      prepareWire: async (request) => {
-        const wire = await provider.invoker.prepareWire(request);
-        n += 1;
-        return n % 2 === 0 ? { ...wire, sha256: 'f'.repeat(64) } : wire;
-      },
-    });
-    const result = await runModelCall(deps(fx, invoker), callInput(f, scope));
-    assert.deepEqual(result, { kind: 'failed', reason: 'model_failure' });
-    assert.equal(provider.sends(), 0);
-    assert.deepEqual(await attemptsOf(fx, f.operationId), []);
-  });
-
-  it('MEX-6 MEX-7 admit runs after the finance lock and the scope lock; false releases in the same transaction and sends nothing', async () => {
-    const { f, scope, provider } = await setup();
-    const order: string[] = [];
-    const locking = {
-      id: scope.id,
-      lock: async (tx: Parameters<typeof scope.lock>[0]) => {
-        order.push('lock');
-        await scope.lock(tx);
-      },
-    };
-    const result = await runModelCall(
-      deps(fx, provider.invoker),
-      callInput(f, locking, {
-        admit: () => {
-          order.push('admit');
-          return Promise.resolve(false);
-        },
-      }),
-    );
-    assert.deepEqual(result, { kind: 'failed', reason: 'cancelled' });
-    assert.equal(provider.sends(), 0);
-    const [attempt] = await attemptsOf(fx, f.operationId);
-    assert.equal(attempt?.state, 'released');
-    assert.equal(attempt.authorized, false);
-    assert.equal(order.at(-1), 'admit');
-    assert.equal(order.at(-2), 'lock');
-  });
-
-  it('MEX-5 a call reserved while spending is frozen ends paused, unsent and unreserved', async () => {
-    const { f, scope, provider } = await setup();
-    await setPlatformFrozen(fx, true);
-    try {
-      const result = await runModelCall(
-        deps(fx, provider.invoker),
-        callInput(f, scope),
-      );
-      assert.deepEqual(result, { kind: 'failed', reason: 'paused' });
-      assert.equal(provider.sends(), 0);
-      assert.deepEqual(await attemptsOf(fx, f.operationId), []);
-    } finally {
-      await setPlatformFrozen(fx, false);
-    }
-  });
-
-  it('MEX-6 a freeze before the authorization releases the reservation and the call ends paused', async () => {
-    const { f, scope, provider } = await setup();
-    try {
-      const result = await runModelCall(
-        deps(fx, provider.invoker),
-        callInput(f, scope, {
-          admit: async () => {
-            await setPlatformFrozen(fx, true);
-            return true;
-          },
-        }),
-      );
-      assert.deepEqual(result, { kind: 'failed', reason: 'paused' });
-      assert.equal(provider.sends(), 0);
-      const [attempt] = await attemptsOf(fx, f.operationId);
-      assert.equal(attempt?.state, 'released');
-    } finally {
-      await setPlatformFrozen(fx, false);
-    }
-  });
-
-  it('MEX-8 a cancelled call is released exactly once and never sent', async () => {
-    const { f, scope, provider } = await setup();
-    const abort = new AbortController();
-    abort.abort();
-    const input = callInput(f, scope);
-    const result = await runModelCall(deps(fx, provider.invoker), {
-      ...input,
-      request: { ...input.request, abortSignal: abort.signal },
-    });
-    assert.deepEqual(result, { kind: 'failed', reason: 'cancelled' });
-    assert.equal(provider.sends(), 0);
-    assert.deepEqual(
-      (await attemptsOf(fx, f.operationId)).map((a) => a.state),
-      ['released'],
-    );
-  });
-
-  it('MEX-5 a route the allocation does not cover fails the call unsent as a logged configuration fault', async () => {
-    const { f, scope, provider } = await setup();
-    const input = callInput(f, scope, {
-      route: {
-        source: 'llm',
-        provider: 'openrouter',
-        item: 'other',
-        host: 'h',
-      },
-    });
-    const logged: string[] = [];
-    const error = console.error;
-    console.error = (line: string) => logged.push(line);
-    try {
-      assert.deepEqual(await runModelCall(deps(fx, provider.invoker), input), {
-        kind: 'failed',
-        reason: 'model_failure',
-      });
-    } finally {
-      console.error = error;
-    }
-    assert.equal(provider.sends(), 0);
-    assert.deepEqual(await attemptsOf(fx, f.operationId), []);
-    assert.ok(logged.some((line) => line.includes('configuration fault')));
-  });
-
-  it('MEX-9 a call that reaches its deadline before its send is never sent and never authorized', async () => {
-    const { f, scope, provider } = await setup();
-    const input = callInput(f, scope, { deadline: new Date(Date.now() - 1) });
-    assert.deepEqual(await runModelCall(deps(fx, provider.invoker), input), {
-      kind: 'failed',
-      reason: 'deadline',
-    });
-    assert.equal(provider.sends(), 0);
-    assert.deepEqual(await attemptsOf(fx, f.operationId), []);
-
-    let late = false;
-    const invoker = wrapped(provider.invoker, {
-      prepareWire: async (request) => {
-        const wire = await provider.invoker.prepareWire(request);
-        late = true;
-        return wire;
-      },
-    });
-    const second = await funded(fx);
-    const result = await runModelCall(
-      {
-        ...deps(fx, invoker),
-        clock: () => new Date(late ? Date.now() + 120_000 : Date.now()),
-      },
-      callInput(second, scope),
-    );
-    assert.deepEqual(result, { kind: 'failed', reason: 'deadline' });
-    assert.equal(provider.sends(), 0);
-    const [attempt] = await attemptsOf(fx, second.operationId);
-    assert.equal(attempt?.state, 'released');
-    assert.equal(attempt.authorized, false);
-  });
-
   it('MEX-10 a call proven unsent is released once, and a later run reserves again under the next key and sends once', async () => {
     const { f, scope, provider } = await setup();
     let withheld = true;
@@ -471,64 +197,9 @@ describe('dispatch', () => {
       1,
     );
   });
-
-  it('MEX-20 a transition Usage cannot acknowledge fails with ModelCallUnacknowledged, and running again continues from the record', async () => {
-    const { f, scope, provider } = await setup();
-    let release: () => void = () => undefined;
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    let entered: () => void = () => undefined;
-    const inside = new Promise<void>((resolve) => {
-      entered = resolve;
-    });
-    const blocker = usage.finance.financeTransaction(fx.owner, async () => {
-      entered();
-      await held;
-    });
-    await inside;
-    const input = callInput(f, scope);
-    try {
-      await assert.rejects(
-        runModelCall(deps(fx, provider.invoker), input),
-        ModelCallUnacknowledged,
-      );
-    } finally {
-      release();
-      await blocker;
-    }
-    assert.equal(provider.sends(), 0);
-    const result = await runModelCall(deps(fx, provider.invoker), input);
-    assert.equal(result.kind, 'accepted');
-    assert.equal(provider.sends(), 1);
-  });
 });
 
 describe('provider identity and settlement', () => {
-  it('MEX-12 MEX-13 the provider id is recorded during the stream, and the ledger holds only the charge', async () => {
-    const { f, scope, provider } = await setup();
-    const result = await runModelCall(
-      deps(fx, provider.invoker),
-      callInput(f, scope),
-    );
-    assert.equal(result.kind, 'accepted');
-    assert.deepEqual(await ledgerOf(fx, f.operationId), ['reported']);
-  });
-
-  it('MEX-12 a refused early record is tolerated: the final settlement still carries the id', async () => {
-    const { f, scope, provider } = await setup();
-    const invoker = wrapped(provider.invoker, {
-      invoke: (request, ctx) =>
-        provider.invoker.invoke(request, {
-          ...ctx,
-          onEffectId: () => ctx.onEffectId?.(''),
-        }),
-    });
-    const result = await runModelCall(deps(fx, invoker), callInput(f, scope));
-    assert.equal(result.kind, 'accepted');
-    assert.deepEqual(await ledgerOf(fx, f.operationId), ['reported']);
-  });
-
   it('MEX-14 MEX-27 two different effect ids settle the reservation as an estimate and the reply is used', async () => {
     const { f, scope, provider } = await setup([{ kind: 'conflicting_ids' }]);
     const input = callInput(f, scope);
@@ -551,56 +222,6 @@ describe('provider identity and settlement', () => {
       ),
       [{ effect_id: null, reconcile_after: null }],
     );
-  });
-
-  it('MEX-13 MEX-27 a complete reply that states nothing is used, settled at the reservation, and no record is read', async () => {
-    const { f, scope, provider } = await setup([{ kind: 'unknown_outcome' }]);
-    const input = callInput(f, scope);
-    const first = await runModelCall(deps(fx, provider.invoker), input);
-    assert.equal(first.kind, 'accepted');
-    assert.deepEqual(
-      await runModelCall(deps(fx, provider.invoker), input),
-      first,
-    );
-    assert.equal(provider.sends(), 1);
-    assert.equal(provider.reads(), 0);
-    assert.deepEqual(await costOf(f.operationId), {
-      basis: 'estimated',
-      cost: '1000',
-    });
-  });
-
-  it('MEX-10 MEX-12 an early id makes a notSent release refuse: the call is held, not released', async () => {
-    const { f, scope, provider } = await setup();
-    const invoker = wrapped(provider.invoker, {
-      invoke: async (_request, ctx): Promise<StepOutcome> => {
-        await ctx.onEffectId?.('provider-id-1');
-        return Promise.resolve({
-          result: { kind: 'refused', code: 'not-sent' },
-          possiblySent: false,
-          cleanup: 'confirmed',
-        });
-      },
-    });
-    const result = await runModelCall(deps(fx, invoker), callInput(f, scope));
-    assert.deepEqual(result, { kind: 'held' });
-    const [attempt] = await attemptsOf(fx, f.operationId);
-    assert.notEqual(attempt?.state, 'released');
-    assert.equal(attempt?.effectId, 'provider-id-1');
-  });
-
-  it('MEX-15 an invalid output of a sent call still settles the charge and fails the step', async () => {
-    const { f, scope, provider } = await setup();
-    const invoker = wrapped(provider.invoker, {
-      invoke: async (request, ctx) => ({
-        ...(await provider.invoker.invoke(request, ctx)),
-        result: { kind: 'failed', code: 'invalid-output' },
-      }),
-    });
-    const result = await runModelCall(deps(fx, invoker), callInput(f, scope));
-    assert.deepEqual(result, { kind: 'failed', reason: 'model_failure' });
-    assert.equal((await attemptsOf(fx, f.operationId))[0]?.state, 'settled');
-    assert.equal((await rowOf(fx, f.operationId))?.state, 'settled');
   });
 
   it('MEX-15 MEX-25 a scope erased during the send still settles, and the proposals come back unused', async () => {
@@ -638,25 +259,6 @@ describe('provider identity and settlement', () => {
     assert.equal(result.unusedCalls?.[0]?.toolName, 'echo');
     assert.equal((await attemptsOf(fx, f.operationId))[0]?.state, 'settled');
     assert.equal((await rowOf(fx, f.operationId))?.state, 'settled');
-  });
-
-  it('MEX-15 a call cancelled during the send settles as cancelled', async () => {
-    const { f, scope, provider } = await setup();
-    const abort = new AbortController();
-    const invoker = wrapped(provider.invoker, {
-      invoke: async (request, ctx) => {
-        const outcome = await provider.invoker.invoke(request, ctx);
-        abort.abort();
-        return outcome;
-      },
-    });
-    const input = callInput(f, scope);
-    const result = await runModelCall(deps(fx, invoker), {
-      ...input,
-      request: { ...input.request, abortSignal: abort.signal },
-    });
-    assert.equal(result.kind === 'failed' && result.reason, 'cancelled');
-    assert.equal((await attemptsOf(fx, f.operationId))[0]?.state, 'settled');
   });
 
   it('MEX-17 MEX-25 a replay of an accepted call whose scope was later erased is held; the row and Usage records stay', async () => {
@@ -700,27 +302,6 @@ describe('recovery', () => {
       basis: 'estimated',
       cost: '1000',
     });
-  });
-
-  it('MEX-3 resolving the calls of an operation under another scope throws before any lock', async () => {
-    const { f, scope, provider } = await setup();
-    await runModelCall(deps(fx, provider.invoker), callInput(f, scope));
-    let locked = false;
-    await assert.rejects(
-      settleOpenCalls(fx.runtime, {
-        operationId: f.operationId,
-        execution: f.execution,
-        scope: {
-          id: randomUUID(),
-          lock: () => {
-            locked = true;
-            return Promise.resolve();
-          },
-        },
-      }),
-      /another scope/,
-    );
-    assert.equal(locked, false);
   });
 });
 

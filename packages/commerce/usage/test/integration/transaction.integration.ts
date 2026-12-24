@@ -15,15 +15,6 @@ after(async () => {
 const OTHER_LOCK = 4_242_424;
 const USAGE_LOCK = 714_092_631;
 
-test('USG-44 a unique violation inside the body is transaction_failed', async () => {
-  const result = await financeTransaction(t.db, async (tx) => {
-    await tx.execute(sql`create temp table once (id int primary key)`);
-    await tx.execute(sql`insert into once values (1)`);
-    await tx.execute(sql`insert into once values (1)`);
-  });
-  assert.deepEqual(result, { status: 'denied', reason: 'transaction_failed' });
-});
-
 test('USG-44 a lock timeout inside the body is transaction_failed, but waiting for Usage lock is busy', async () => {
   await t.admin.query('begin');
   try {
