@@ -1320,6 +1320,63 @@ test('an inspector list is refused until story play is configured', () => {
   assert.throws(() => emit(dir, 'api'), /needs story play/);
 });
 
+const STRIPE_NAMES = [
+  'STRIPE_SECRET_KEY',
+  'STRIPE_WEBHOOK_SECRET',
+  'STRIPE_MEMBERSHIP_PRICE_ID',
+];
+
+test('DEV-28 the Stripe settings are accepted, empty or filled, and reach the API alone', () => {
+  const dir = playCheckout();
+  const original = readFileSync(join(dir, '.env.api'), 'utf8');
+  for (const values of [
+    ['', '', ''],
+    ['sk_test_abc', '', ''],
+    ['sk_test_abc', 'whsec_abc', 'price_abc'],
+  ]) {
+    write(dir, '.env.api', original);
+    addLine(
+      dir,
+      '.env.api',
+      STRIPE_NAMES.map((name, index) => `${name}=${values[index]}`).join('\n'),
+    );
+    const api = emitEnv(dir, 'api');
+    assert.deepEqual(
+      STRIPE_NAMES.map((name) => api[name]),
+      values,
+    );
+  }
+  addLine(dir, '.env.api', 'DEV_INSPECTORS=user-one');
+  assert.equal(emitEnv(dir, 'api').DEV_INSPECTORS, 'user-one');
+  for (const role of ['web', 'worker', 'migrate']) {
+    const env = emitEnv(dir, role);
+    assert.ok(!STRIPE_NAMES.some((name) => name in env), role);
+  }
+});
+
+test('DEV-28 an incomplete set of Stripe lines, or one in another file, is refused', () => {
+  const dir = playCheckout();
+  const all = STRIPE_NAMES.map((name) => `${name}=secret-id`);
+  for (const [role, lines] of [
+    ['api', all.slice(0, 1)],
+    ['api', all.slice(1)],
+    ['web', all],
+    ['migrate', all],
+  ]) {
+    const name = `.env.${role}`;
+    const original = readFileSync(join(dir, name), 'utf8');
+    addLine(dir, name, lines.join('\n'));
+    assert.throws(
+      () => emit(dir, role),
+      (error) =>
+        /expected keys/.test(error.message) &&
+        !error.message.includes('secret-id'),
+      `${role} ${lines.length}`,
+    );
+    write(dir, name, original);
+  }
+});
+
 const CONFIG_CLI = fileURLToPath(new URL('./config.mjs', import.meta.url));
 
 function configCli(dir, ...args) {
