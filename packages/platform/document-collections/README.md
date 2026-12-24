@@ -28,6 +28,7 @@ The services and every file are named in the requirement set: [Services](REQUIRE
 
 ## Known limitations and deferred proof
 
+- **Two cursors hold written text.** The preview's cursor (DC-40) carries the last document's path and the catalogue's (DC-48) the last collection's title, in base64url that anyone can read back. Over HTTP both stand in the address of a read and in any log of addresses. Holding the id instead, as Story Play's document list does ([SP-96](../../domain/story-play/REQUIREMENTS.md)), needs a change to `path-cursor.rules.ts` and `catalogue.rules.ts`.
 - **Not measured.** Codec load, peak memory and event-loop delay; on-demand latency at its bound; adoption lock hold; dump and restore and logical replication; and calibration against a real agent workload.
 - **Decode admission.** Every codec call that decompresses takes one of the codec's process-wide permits ([codec contract](../../foundation/text-versioning/CONTRACT.md#required-behavior)). A chain rebuild calls the codec once per step, so one read can queue several times and be refused partway. `CodecBusyError` then leaves the operation unconverted and rolls back its transaction; callers treat it as transient.
 - **Snapshot proof granularity.** The native snapshot-consistency case holds the reader open before its first page, not between pages. The page fetcher is internal.
