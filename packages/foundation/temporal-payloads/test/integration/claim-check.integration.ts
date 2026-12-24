@@ -1,9 +1,14 @@
-import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
+import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { test, vi } from 'vitest';
+import { afterAll, beforeAll, test, vi } from 'vitest';
 import { Client } from '@temporalio/client';
-import { Worker } from '@temporalio/worker';
+import type { TestWorkflowEnvironment } from '@temporalio/testing';
+import {
+  bundleWorkflowCode,
+  Worker,
+  type WorkflowBundleWithSourceMap,
+} from '@temporalio/worker';
 import { MemoryObjectStorage } from '@offscreen/object-storage/testing';
 import {
   ObjectStorageError,
@@ -17,121 +22,122 @@ import {
   startServer,
 } from './fixtures/harness.js';
 
-const workflowsPath = fileURLToPath(
-  new URL('./fixtures/canary.workflow.ts', import.meta.url),
-);
+/** 600 KiB, far over the claim threshold. */
+const BLOB = 'CANARY-BLOB-'.repeat(50_000);
+const cli = requireCli();
 
-test(
-  'TP-10 TP-13 TP-17 a 600 KiB payload round-trips with only a reference in history; a storage outage holds the task; a missing object fails replay',
-  { timeout: 30_000 },
-  async () => {
-    const cli = requireCli();
-    const memory = new MemoryObjectStorage();
-    const stored = new Set<string>();
-    let unreadable = false;
-    let refused = 0;
-    const storage: ObjectStorage = {
-      putIfAbsent: (key, ...rest) => {
-        stored.add(key);
-        return memory.putIfAbsent(key, ...rest);
-      },
-      get: (...args) => {
-        if (!unreadable) {
-          return memory.get(...args);
-        }
-        refused += 1;
-        return Promise.reject(new ObjectStorageError('unavailable'));
-      },
-      delete: (...args) => memory.delete(...args),
-    };
-    const dataConverter = createDataConverter({
-      keyRing: new KeyRing({ current: { id: 'a', key: randomBytes(32) } }),
-      claimCheck: { storage, namespace: 'native' },
-    });
-    const replay = (history: Parameters<typeof Worker.runReplayHistory>[1]) =>
-      Worker.runReplayHistory({ workflowsPath, dataConverter }, history);
-    const env = await startServer(cli);
-    try {
-      const client = new Client({
-        connection: env.connection,
-        namespace: env.namespace ?? 'default',
-        dataConverter,
-      });
-      const blob = 'CANARY-BLOB-'.repeat(50_000);
-      const start = (id: string) =>
-        client.workflow.start('largeWorkflow', {
-          args: [blob],
-          taskQueue: 'claim',
-          workflowId: id,
-        });
-      const worker = await Worker.create({
-        connection: env.nativeConnection,
-        taskQueue: 'claim',
-        workflowsPath,
-        activities,
-        dataConverter,
-      });
-      const history = await worker.runUntil(async () => {
-        const handle = await start('claim-roundtrip');
-        assert.equal(await handle.result(), blob);
-        for (const surface of await observableSurfaces(
-          env,
-          cli,
-          'claim-roundtrip',
-        )) {
-          assert.ok(!surface.includes('CANARY'));
-          assert.ok(
-            surface.byteLength < 64 * 1024,
-            'history holds references only',
-          );
-        }
-        return handle.fetchHistory();
-      });
-      // Worker restart plus replay through the same converter.
-      await replay(history);
-      const newWorker = () =>
-        Worker.create({
-          connection: env.nativeConnection,
-          taskQueue: 'claim',
-          workflowsPath,
-          activities,
-          dataConverter,
-        });
-      await (
-        await newWorker()
-      ).runUntil(async () => {
-        assert.equal(await (await start('claim-restart')).result(), blob);
-      });
+let env: TestWorkflowEnvironment;
+let workflowBundle: WorkflowBundleWithSourceMap;
+beforeAll(async () => {
+  env = await startServer(cli);
+  workflowBundle = await bundleWorkflowCode({
+    workflowsPath: fileURLToPath(
+      new URL('./fixtures/canary.workflow.ts', import.meta.url),
+    ),
+  });
+});
+afterAll(async () => {
+  await env.teardown();
+});
 
-      // Outage: storage unreadable before the activity is scheduled; it must not start until storage returns.
-      unreadable = true;
-      const outage = await (
-        await newWorker()
-      ).runUntil(async () => {
-        const handle = await start('claim-outage');
-        // The task was tried, and tried again, while the storage was away.
-        await vi.waitUntil(() => refused >= 2, { timeout: 15_000 });
-        const description = await handle.describe();
-        assert.equal(description.status.name, 'RUNNING');
-        assert.equal(
-          description.raw.pendingActivities?.length ?? 0,
-          0,
-          'no Activity started during the outage',
-        );
-        unreadable = false;
-        assert.equal(await handle.result(), blob);
-        return handle;
-      });
-      assert.ok(outage);
-
-      // Objects aged out by a lifecycle rule make the closed history undecodable.
+/** One Worker and its client over a storage of their own, on the task queue `name`. */
+async function claimWorld(name: string) {
+  const memory = new MemoryObjectStorage();
+  const stored = new Set<string>();
+  const outage = { reads: false, refused: 0 };
+  const storage: ObjectStorage = {
+    putIfAbsent: (key, ...rest) => {
+      stored.add(key);
+      return memory.putIfAbsent(key, ...rest);
+    },
+    get: (...args) => {
+      if (!outage.reads) {
+        return memory.get(...args);
+      }
+      outage.refused += 1;
+      return Promise.reject(new ObjectStorageError('unavailable'));
+    },
+    delete: (...args) => memory.delete(...args),
+  };
+  const dataConverter = createDataConverter({
+    keyRing: new KeyRing({ current: { id: 'a', key: randomBytes(32) } }),
+    claimCheck: { storage, namespace: name },
+  });
+  const worker = await Worker.create({
+    connection: env.nativeConnection,
+    taskQueue: name,
+    workflowBundle,
+    activities,
+    dataConverter,
+  });
+  const client = new Client({
+    connection: env.connection,
+    namespace: env.namespace ?? 'default',
+    dataConverter,
+  });
+  return {
+    outage,
+    /** Runs `body` with the workflow, started under the name of the queue, while the Worker polls. */
+    withWorkflow: <T>(
+      body: (
+        handle: Awaited<ReturnType<typeof client.workflow.start>>,
+      ) => Promise<T>,
+    ) =>
+      worker.runUntil(async () =>
+        body(
+          await client.workflow.start('largeWorkflow', {
+            args: [BLOB],
+            taskQueue: name,
+            workflowId: name,
+            // A refused task is tried again after this long.
+            workflowTaskTimeout: '1s',
+          }),
+        ),
+      ),
+    /** Replays `history` as a restarted Worker does. */
+    replay: (history: Parameters<typeof Worker.runReplayHistory>[1]) =>
+      Worker.runReplayHistory({ workflowBundle, dataConverter }, history),
+    /** Every object goes, as a lifecycle rule removes it. */
+    expireObjects: async () => {
       assert.ok(stored.size > 0);
       for (const key of stored) {
         await memory.delete(key);
       }
-      await assert.rejects(replay(history));
-    } finally {
-      await env.teardown();
-    }
-  },
-);
+    },
+  };
+}
+
+test('TP-10 a payload over the threshold round-trips, and Temporal holds only a reference to it', async () => {
+  const world = await claimWorld('claim-roundtrip');
+  await world.withWorkflow(async (handle) => {
+    assert.equal(await handle.result(), BLOB);
+  });
+  for (const surface of await observableSurfaces(env, cli, 'claim-roundtrip')) {
+    assert.ok(!surface.includes('CANARY'));
+    assert.ok(surface.byteLength < 64 * 1024);
+  }
+});
+
+test('TP-13 while the storage cannot be read the task is retried and nothing runs, and the workflow finishes once it can', async () => {
+  const { outage, withWorkflow } = await claimWorld('claim-outage');
+  outage.reads = true;
+  await withWorkflow(async (handle) => {
+    await vi.waitUntil(() => outage.refused >= 2, { timeout: 8_000 });
+    const { status, raw } = await handle.describe();
+    assert.equal(status.name, 'RUNNING');
+    assert.deepEqual(raw.pendingActivities, []);
+    outage.reads = false;
+    assert.equal(await handle.result(), BLOB);
+  });
+});
+
+test('TP-17 a history replays while its objects are there, and fails once they are gone', async () => {
+  const world = await claimWorld('claim-replay');
+  const history = await world.withWorkflow(async (handle) => {
+    await handle.result();
+    return handle.fetchHistory();
+  });
+  await world.replay(history);
+  await world.expireObjects();
+  await assert.rejects(world.replay(history));
+});
