@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { getEventListeners } from 'node:events';
 import { Readable } from 'node:stream';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { body, sample, type BodyLog } from '../test/fixtures/body.js';
 import { code } from '../test/fixtures/code.js';
 import { ObjectBody } from './object-body.state.js';

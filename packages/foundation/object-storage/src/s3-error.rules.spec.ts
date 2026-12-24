@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { failure } from '../test/fixtures/failure.js';
 import { httpStatus, isNoSuchKey } from './s3-error.rules.js';
 

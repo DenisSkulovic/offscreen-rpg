@@ -1,33 +1,36 @@
 import assert from 'node:assert/strict';
-import { test, type TestContext } from 'node:test';
+import { onTestFinished, test, vi } from 'vitest';
 import { CallDeadline } from './call-deadline.state.js';
 
-const fakeTimers = (t: TestContext) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
+const fakeTimers = () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
 };
 
-test('OBJ-23 the signal aborts when 30 s have passed, with and without a caller signal', (t) => {
-  fakeTimers(t);
+test('OBJ-23 the signal aborts when 30 s have passed, with and without a caller signal', () => {
+  fakeTimers();
   const alone = new CallDeadline(undefined);
   const joined = new CallDeadline(new AbortController().signal);
-  t.mock.timers.tick(29_999);
+  vi.advanceTimersByTime(29_999);
   assert.equal(alone.signal.aborted, false);
   assert.equal(joined.signal.aborted, false);
-  t.mock.timers.tick(1);
+  vi.advanceTimersByTime(1);
   assert.equal(alone.signal.aborted, true);
   assert.equal(joined.signal.aborted, true);
 });
 
-test('OBJ-23 a cleared deadline never aborts', (t) => {
-  fakeTimers(t);
+test('OBJ-23 a cleared deadline never aborts', () => {
+  fakeTimers();
   const deadline = new CallDeadline(undefined);
   deadline.clear();
-  t.mock.timers.tick(60_000);
+  vi.advanceTimersByTime(60_000);
   assert.equal(deadline.signal.aborted, false);
 });
 
-test('OBJ-22 the caller signal aborts the call at once, with its reason', (t) => {
-  fakeTimers(t);
+test('OBJ-22 the caller signal aborts the call at once, with its reason', () => {
+  fakeTimers();
   const controller = new AbortController();
   const deadline = new CallDeadline(controller.signal);
   assert.equal(deadline.signal.aborted, false);
