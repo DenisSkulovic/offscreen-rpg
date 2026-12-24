@@ -1,7 +1,7 @@
 import { loseAnswer } from '../fixtures/network';
 import { choose, failingPrompt } from '../fixtures/stories';
 import { expect, test } from '../fixtures/test';
-import { passageText } from '../screens/story.screen';
+import { paragraphsOf, passageText } from '../screens/story.screen';
 
 test('a chosen option is answered with the next passage', async ({ go }) => {
   const now = await go.toStory();
@@ -18,7 +18,7 @@ test('a passage published elsewhere appears without a reload', async ({
   const now = await go.toStory();
   const next = await choose(reader.api, now.story.storyId, 1);
   await expect(now.heading(next.title)).toBeVisible();
-  await expect(passageText(now.passage)).toHaveText(next.text);
+  await expect(passageText(now.passage)).toHaveText(paragraphsOf(next.text));
 });
 
 test('a step that failed is written when tried again', async ({ page, go }) => {

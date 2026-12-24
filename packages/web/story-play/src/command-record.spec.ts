@@ -7,6 +7,7 @@ import {
   forgetOtherSessions,
   parseCommandRecord,
   commandRecordKey,
+  commandStatus,
   readRawCommandRecord,
   saveCommandRecord,
   subscribeCommandRecord,
@@ -87,4 +88,30 @@ describe('command record', () => {
       forgetOtherSessions(OWNER);
     }).not.toThrow();
   });
+
+  it.each([
+    ['nothing recorded', 'absent', {}, 'idle'],
+    ['a command being sent', record, { isSending: true }, 'sending'],
+    [
+      'one accepted, the story not yet read',
+      'absent',
+      { isSending: true },
+      'sending',
+    ],
+    ['a record without an outcome', record, {}, 'unconfirmed'],
+    ['a record being checked', record, { isChecking: true }, 'checking'],
+    ['a record that cannot be read', 'unreadable', {}, 'unreadable'],
+  ] as const)(
+    'SPW-6 SPW-10 with %s only the first leaves the paid controls free',
+    (_name, stored, running, status) => {
+      expect(
+        commandStatus({
+          stored,
+          isSending: false,
+          isChecking: false,
+          ...running,
+        }),
+      ).toBe(status);
+    },
+  );
 });

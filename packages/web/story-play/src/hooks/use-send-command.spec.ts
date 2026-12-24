@@ -15,7 +15,6 @@ describe('useSendCommand', () => {
         useSendCommand({
           storyId: STORY,
           ownerTag: OWNER,
-          recordKey: RECORD,
           onSettled,
         }),
       { wrapper: queryWrapper(scopedQueryClient()) },

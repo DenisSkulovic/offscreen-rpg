@@ -1,24 +1,64 @@
+import type { StoryView } from '@offscreen/story-play/schemas';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { commandState } from '../../test/fixtures/command';
+import { isAfter } from '../../test/fixtures/page';
 import { renderWithQuery } from '../../test/fixtures/render';
-import { passage, view } from '../../test/fixtures/story';
+import { OWNER, passage, STORY, view } from '../../test/fixtures/story';
 import { CurrentStory } from './current-story';
 
+const first = passage(1, 'The tide is out.');
+
+function show(
+  shown: StoryView,
+  { command = commandState(), offered = false, dismiss = vi.fn() } = {},
+) {
+  renderWithQuery(
+    <CurrentStory
+      ownerTag={OWNER}
+      view={shown}
+      command={command}
+      headingRef={{ current: null }}
+      connection="unavailable"
+      reading={{ offered, settled: offered, dismiss }}
+    />,
+  );
+  return dismiss;
+}
+
 describe('CurrentStory', () => {
-  it('SPW-27 offers a newer passage and dismisses the offer when taken', async () => {
-    const dismiss = vi.fn();
-    renderWithQuery(
-      <CurrentStory
-        ownerTag="tag"
-        view={view(passage(1, 'The tide is out.'))}
-        command={commandState()}
-        headingRef={{ current: null }}
-        connection="live"
-        reading={{ offered: true, settled: true, dismiss }}
-      />,
+  it('SPW-4 leads to the journal of the story', () => {
+    show(view(first));
+    expect(screen.getByRole('link', { name: 'Journal' })).toHaveAttribute(
+      'href',
+      `/stories/${STORY}/history`,
     );
+  });
+
+  it('SPW-27 SPW-45 whatever arrives stands below the passage and its options', () => {
+    show(
+      view(
+        { ...first, illustration: { state: 'pending' } },
+        { continuation: { state: 'writing', activity: 'drafting' } },
+      ),
+      { command: commandState({ notice: 'stillUnknown' }), offered: true },
+    );
+    const options = screen.getByRole('list', { name: 'What you can do' });
+    expect(isAfter(options, screen.getByText('The tide is out.'))).toBe(true);
+    for (const arriving of [
+      screen.getByText(/Live updates are unavailable/),
+      screen.getByRole('alert'),
+      screen.getByText('The Storyteller is drafting.'),
+      screen.getByText('Illustration pending'),
+      screen.getByRole('button', { name: 'Read new passage' }),
+    ]) {
+      expect(isAfter(arriving, options)).toBe(true);
+    }
+  });
+
+  it('SPW-27 offers a newer passage and dismisses the offer when taken', async () => {
+    const dismiss = show(view(first), { offered: true });
     await userEvent.click(
       screen.getByRole('button', { name: 'Read new passage' }),
     );

@@ -1,7 +1,7 @@
 import { scopedQueryClient } from '@offscreen/authn-web/testing';
 import { QueryObserver } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { held, servePost, serveStory } from '../test/fixtures/api';
 import {
   accepted,
@@ -16,21 +16,26 @@ import {
 import { server } from '../test/server';
 import {
   archiveAvailableOptions,
+  illustrationImagePath,
   passageOptions,
   passagePagesOptions,
+  passagesKey,
   postCommand,
+  postIllustration,
   storyViewOptions,
 } from './queries';
-import { isStoryRefused } from './story-refusal';
-import { storyKeys } from './story-keys';
 
 const first = view(passage(1, 'The tide is out.'));
 const options = () => storyViewOptions(OWNER, STORY);
-const storyKey = storyKeys.story(OWNER, STORY);
-const passagesKey = storyKeys.passages(OWNER, STORY);
+const storyKey = options().queryKey;
+const historyKey = passagesKey(OWNER, STORY);
 
 describe('story queries', () => {
-  it('SPW-24 SPW-35 reads the story as the owner, and starts from a server snapshot', async () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('SPW-24 reads the story as the owner, under keys of that session', async () => {
     let owner: string | null = null;
     server.use(
       http.get(API, ({ request }) => {
@@ -38,36 +43,33 @@ describe('story queries', () => {
         return HttpResponse.json(first);
       }),
     );
-    const client = scopedQueryClient();
-    await expect(client.query(options())).resolves.toEqual({
+    await expect(scopedQueryClient().query(options())).resolves.toEqual({
       kind: 'story',
       view: first,
     });
     expect(owner).toBe(OWNER);
-    const seeded = scopedQueryClient();
-    const observer = new QueryObserver(
-      seeded,
-      storyViewOptions(OWNER, STORY, first),
-    );
-    const snapshot = { kind: 'story', view: first };
-    expect(observer.getCurrentResult().data).toEqual(snapshot);
-    // Held as data of the query, not as a placeholder the cache does not know.
-    expect(seeded.getQueryData(storyKey)).toEqual(snapshot);
+    expect(storyKey).toEqual(['story-play', OWNER, 'view', STORY]);
+    expect(historyKey).toEqual(['story-play', OWNER, 'passages', STORY]);
   });
 
-  it('SPW-24 a refused story drops its history, stays marked, and a later read clears the mark', async () => {
+  it('SPW-24 a refused story drops its history and stays refused however long ago it was left, until it is read again', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     let answer: Response | undefined = problem(404, 'not_found');
     serveStory(() => answer ?? first);
     const client = scopedQueryClient();
-    client.setQueryData(passagesKey, ['old history']);
+    client.setQueryData(historyKey, ['old history']);
     await expect(client.query(options())).resolves.toEqual({
       kind: 'refused',
     });
-    expect(client.getQueryData(passagesKey)).toBeUndefined();
-    expect(isStoryRefused(client, OWNER, STORY)).toBe(true);
+    expect(client.getQueryData(historyKey)).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    expect(client.getQueryData(storyKey)).toEqual({ kind: 'refused' });
     answer = undefined;
     await client.query({ ...options(), staleTime: 0 });
-    expect(isStoryRefused(client, OWNER, STORY)).toBe(false);
+    expect(client.getQueryData(storyKey)).toEqual({
+      kind: 'story',
+      view: first,
+    });
   });
 
   it('SPW-24 an outage is retried once and stays an error', async () => {
@@ -149,9 +151,8 @@ describe('story queries', () => {
       .catch(() => undefined);
     older.release();
     await story;
-    expect(client.getQueryData(passagesKey)).toBeUndefined();
+    expect(client.getQueryData(historyKey)).toBeUndefined();
     expect(client.getQueryData(storyKey)).toEqual({ kind: 'refused' });
-    expect(isStoryRefused(client, OWNER, STORY)).toBe(true);
   });
 
   it('SPW-24 a missing single passage says nothing about the story', async () => {
@@ -160,7 +161,7 @@ describe('story queries', () => {
     await expect(
       client.query(passageOptions(OWNER, STORY, 7)),
     ).resolves.toEqual({ kind: 'refused' });
-    expect(isStoryRefused(client, OWNER, STORY)).toBe(false);
+    expect(client.getQueryData(storyKey)).toBeUndefined();
   });
 
   it('SPW-29 a passage that fails to read stays an error', async () => {
@@ -223,5 +224,28 @@ describe('story queries', () => {
       client.query(archiveAvailableOptions(OWNER, STORY, 2)),
     ).rejects.toMatchObject({ status: 503 });
     expect(asked).toBe(1);
+  });
+
+  it('SPW-45 reads the image with the owner tag in its address', () => {
+    expect(illustrationImagePath('a b&c', 's/1', 2)).toBe(
+      '/api/stories/s%2F1/passages/2/illustration?owner=a%20b%26c',
+    );
+  });
+
+  it('SPW-47 asks for an illustration with the maximum, and accepts only a 202', async () => {
+    let status = 202;
+    const sent = servePost('passages/1/illustration', () =>
+      HttpResponse.json({}, { status }),
+    );
+    const request = {
+      ownerTag: OWNER,
+      storyId: STORY,
+      passage: 1,
+      maximum: '40000',
+    };
+    await expect(postIllustration(request)).resolves.toEqual({});
+    expect(sent.map((call) => call.body)).toEqual([{ maximum: '40000' }]);
+    status = 200;
+    await expect(postIllustration(request)).rejects.toMatchObject({ status });
   });
 });

@@ -1,10 +1,11 @@
 import { scopedQueryClient } from '@offscreen/authn-web/testing';
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Passage } from '@offscreen/story-play/schemas';
 import { servePost } from '../../test/fixtures/api';
+import { isAfter, pageTitle } from '../../test/fixtures/page';
 import { renderWithQuery } from '../../test/fixtures/render';
 import {
   API,
@@ -15,7 +16,7 @@ import {
   uuid,
 } from '../../test/fixtures/story';
 import { server } from '../../test/server';
-import { storyKeys } from '../story-keys';
+import { passageOptions, storyViewOptions } from '../queries';
 import { PublicationScreen } from './publication-screen';
 
 const illustrated = (illustration: Passage['illustration']): Passage => ({
@@ -45,18 +46,25 @@ describe('past passage', () => {
     vi.useRealTimers();
   });
 
-  it('SPW-29 shows its exact text and its options as inert text', async () => {
+  it('SPW-29 SPW-39 SPW-52 shows its exact text, and its options and their risk as inert text', async () => {
     server.use(
       http.get(`${API}/passages/3`, () =>
         HttpResponse.json(passage(3, 'The tide is <b>out</b>.')),
       ),
     );
     render('3');
+    expect(screen.getByText('Loading the passage')).toBeInTheDocument();
+    expect(pageTitle()).toBe('Past passage');
     expect(
       await screen.findByText('The tide is <b>out</b>.'),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
-    expect(screen.getByText('Walk away (Costly)')).toBeInTheDocument();
+    expect(
+      within(
+        screen.getByRole('list', { name: 'Options offered then' }),
+      ).getByText('Walk away (Costly)'),
+    ).toBeInTheDocument();
+    expect(pageTitle()).toBe('Past passage');
   });
 
   it('SPW-30 returns to its journal entry, or to the current passage', () => {
@@ -87,32 +95,54 @@ describe('past passage', () => {
     },
   );
 
-  it('SPW-24 a missing passage reads as not available', async () => {
+  it('SPW-24 SPW-52 a missing passage reads as not available', async () => {
     serve(() => problem(404, 'not_found'));
     render();
     expect(
       await screen.findByText('This passage is not available.'),
     ).toBeInTheDocument();
+    expect(pageTitle()).toBe('Past passage');
   });
 
   it('SPW-24 shows nothing of a story already refused', () => {
     serve(() => passage(1, 'Secret.'));
     const client = scopedQueryClient();
-    client.setQueryData(storyKeys.story(OWNER, STORY), { kind: 'refused' });
+    client.setQueryData(storyViewOptions(OWNER, STORY).queryKey, {
+      kind: 'refused',
+    });
     render('1', client);
     expect(
       screen.getByText('This passage is not available.'),
     ).toBeInTheDocument();
   });
 
-  it('SPW-24 an outage is retried by asking', async () => {
+  it('SPW-24 SPW-52 an outage says what could not be loaded, and is retried by asking', async () => {
     let answer: Passage | undefined = undefined;
     serve(() => answer ?? problem(400, 'invalid_request'));
     render();
-    const retry = await screen.findByRole('button', { name: 'Try again' });
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The passage could not be loaded.',
+    );
+    expect(pageTitle()).toBe('Past passage');
+    const retry = screen.getByRole('button', { name: 'Try again' });
     answer = passage(1, 'The tide is out.');
     await userEvent.click(retry);
     expect(await screen.findByText('The tide is out.')).toBeInTheDocument();
+  });
+
+  it('SPW-24 keeps the passage when a later read fails, and says so', async () => {
+    let answer: () => Passage | Response = () => passage(1, 'Old words.');
+    serve(() => answer());
+    const { client } = render();
+    await screen.findByText('Old words.');
+    answer = () => problem(400, 'invalid_request');
+    act(() => {
+      client.invalidateQueries().catch(() => undefined);
+    });
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The passage could not be refreshed.',
+    );
+    expect(screen.getByText('Old words.')).toBeInTheDocument();
   });
 
   it('SPW-47 offers the request on a past passage, sends its maximum and shows it pending after reading it again', async () => {
@@ -150,14 +180,19 @@ describe('past passage', () => {
           : { state: 'shown', width: 64, height: 32 },
       );
     });
-    render();
+    const client = scopedQueryClient();
+    await client.query(passageOptions(OWNER, STORY, 1));
+    render('1', client);
     expect(await screen.findByText('Illustration pending')).toBeVisible();
     await act(() => vi.advanceTimersByTimeAsync(4000));
-    expect(
-      await screen.findByRole('img', { name: 'Illustration of passage 1' }),
-    ).toBeInTheDocument();
+    const image = await screen.findByRole('img', {
+      name: 'Illustration of passage 1',
+    });
+    expect(isAfter(image, screen.getByText('Walk away (Costly)'))).toBe(true);
     await act(() => vi.advanceTimersByTimeAsync(4000));
     expect(screen.queryByText('Illustration pending')).not.toBeInTheDocument();
     expect(reads).toBe(2);
   });
+
+  it.todo('SPW-39 a past passage is shown with what it was published with');
 });

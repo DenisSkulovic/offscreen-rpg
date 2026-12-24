@@ -2,6 +2,7 @@ import type { StoryView } from '@offscreen/story-play/schemas';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import type { CommandStatus } from '../command-record';
 import { commandState } from '../../test/fixtures/command';
 import { passage, view } from '../../test/fixtures/story';
 import { ChoiceList } from './choice-list';
@@ -24,26 +25,73 @@ describe('ChoiceList', () => {
     });
   });
 
-  it.each<[string, StoryView, boolean]>([
-    ['a command is out or unresolved', view(current), true],
+  it.each<[string, StoryView, CommandStatus]>([
+    ['another command is out', view(current), 'sending'],
+    ['an earlier command is unresolved', view(current), 'unconfirmed'],
+    ['its record cannot be read', view(current), 'unreadable'],
     [
       'a step is under way',
       view(current, {
         continuation: { state: 'writing', activity: 'reading' },
       }),
-      false,
+      'idle',
     ],
-    ['the server offers no next step', view(current, { next: null }), false],
+    ['the server offers no next step', view(current, { next: null }), 'idle'],
     [
       'the passage already has its choice',
       view({ ...current, chosen: 0 }),
-      false,
+      'idle',
     ],
-  ])('SPW-6 SPW-23 options are inert when %s', (_name, shown, blocked) => {
-    render(<ChoiceList view={shown} command={commandState({ blocked })} />);
+  ])('SPW-6 SPW-23 options are inert when %s', (_name, shown, status) => {
+    render(<ChoiceList view={shown} command={commandState({ status })} />);
     expect(
       screen.getByRole('button', { name: 'Open the door' }),
     ).toBeDisabled();
+  });
+
+  it('SPW-6 SPW-51 the option that was pressed is busy and keeps the focus; the others are disabled', () => {
+    const { rerender } = render(
+      <ChoiceList view={view(current)} command={commandState()} />,
+    );
+    const pressed = screen.getByRole('button', { name: 'Walk away' });
+    pressed.focus();
+    rerender(
+      <ChoiceList
+        view={view(current)}
+        command={commandState({
+          status: 'sending',
+          sent: { kind: 'choose', passage: 1, option: 1, maximum: '12000' },
+        })}
+      />,
+    );
+    expect(pressed).toHaveFocus();
+    expect(pressed).toBeEnabled();
+    expect(pressed).toHaveAttribute('aria-disabled', 'true');
+    expect(
+      screen.getByRole('button', { name: 'Open the door' }),
+    ).toBeDisabled();
+  });
+
+  it('SPW-51 the options of a newer passage are not shown as the one that was pressed', () => {
+    render(
+      <ChoiceList
+        view={view(passage(2, 'y'))}
+        command={commandState({
+          status: 'sending',
+          sent: { kind: 'choose', passage: 1, option: 1, maximum: '12000' },
+        })}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Walk away' })).toBeDisabled();
+  });
+
+  it('SPW-51 an option and its risk read in the direction of their script', () => {
+    render(<ChoiceList view={view(current)} command={commandState()} />);
+    expect(screen.getByRole('button', { name: 'Walk away' })).toHaveAttribute(
+      'dir',
+      'auto',
+    );
+    expect(screen.getByText('Costly')).toHaveAttribute('dir', 'auto');
   });
 
   it('SPW-44 offers nothing before the first passage', () => {

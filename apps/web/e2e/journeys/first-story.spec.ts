@@ -14,7 +14,8 @@ test('a one-word prompt begins a story that is read, continued and found again',
   await startedStoryScreen(page).open.click();
 
   const now = storyScreen(page);
-  const opening = await passageText(now.passage).innerText();
+  await expect(now.options.first()).toBeVisible();
+  const opening = await passageText(now.passage).allInnerTexts();
   await now.options.first().click();
   await expect(passageText(now.passage)).not.toHaveText(opening);
 

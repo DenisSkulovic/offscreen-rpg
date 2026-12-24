@@ -1,15 +1,9 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import type { CommandRecord } from '../command-record';
 import { commandState } from '../../test/fixtures/command';
-import { STORY } from '../../test/fixtures/story';
 import { StoryProgress } from './story-progress';
 
-const record: CommandRecord = {
-  storyId: STORY,
-  command: { kind: 'retry', attemptId: 'a', maximum: '1' },
-};
 const unconfirmed = () =>
   screen.getByRole('region', { name: 'Unconfirmed request' });
 
@@ -23,7 +17,7 @@ describe('StoryProgress', () => {
   });
 
   it('SPW-12 offers to check an unconfirmed request', async () => {
-    const command = commandState({ record });
+    const command = commandState({ status: 'unconfirmed' });
     render(<StoryProgress command={command} connection="live" />);
     await userEvent.click(
       within(unconfirmed()).getByRole('button', { name: 'Check status' }),
@@ -31,24 +25,44 @@ describe('StoryProgress', () => {
     expect(command.checkStatus).toHaveBeenCalledOnce();
   });
 
-  it('SPW-12 cannot be asked twice while checking', () => {
-    render(
-      <StoryProgress
-        command={commandState({ record, checking: true })}
-        connection="live"
-      />,
-    );
-    expect(screen.getByRole('button', { name: 'Check status' })).toBeDisabled();
+  it('SPW-12 SPW-51 cannot be asked twice while checking, and keeps the focus', async () => {
+    const command = commandState({ status: 'checking' });
+    render(<StoryProgress command={command} connection="live" />);
+    const check = screen.getByRole('button', { name: 'Check status' });
+    await userEvent.click(check);
+    expect(command.checkStatus).not.toHaveBeenCalled();
+    expect(check).toBeEnabled();
   });
 
   it('SPW-6 SPW-15 a request being sent is not yet unconfirmed', () => {
     render(
       <StoryProgress
-        command={commandState({ record, sending: true })}
+        command={commandState({ status: 'sending' })}
         connection="connecting"
       />,
     );
     expect(screen.getByText('Sending your request…')).toBeInTheDocument();
     expect(screen.queryByRole('region')).not.toBeInTheDocument();
   });
+
+  it.each([
+    ['its refusal', { notice: 'allowanceUsedUp' }, /allowance cannot pay/],
+    [
+      'an unreadable record',
+      { status: 'unreadable' },
+      /cannot read its record/,
+    ],
+  ] as const)(
+    'SPW-10 SPW-16 SPW-34 says %s as an alert, and nothing when nothing is wrong',
+    (_name, state, words) => {
+      const { rerender, container } = render(
+        <StoryProgress command={commandState()} connection="live" />,
+      );
+      expect(container).toBeEmptyDOMElement();
+      rerender(
+        <StoryProgress command={commandState(state)} connection="live" />,
+      );
+      expect(screen.getByRole('alert')).toHaveTextContent(words);
+    },
+  );
 });

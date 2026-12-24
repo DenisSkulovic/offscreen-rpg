@@ -44,6 +44,18 @@ export class FakeEventSource extends EventTarget {
   }
 }
 
+/** The streams still open; StrictMode closes the first one of a mount. */
+export const openStreams = () =>
+  FakeEventSource.opened.filter((source) => !source.closed);
+
+export function openStream(): FakeEventSource {
+  const [only] = openStreams();
+  if (!only) {
+    throw new Error('no open stream');
+  }
+  return only;
+}
+
 export function stubEventSource() {
   FakeEventSource.opened = [];
   vi.stubGlobal('EventSource', FakeEventSource);

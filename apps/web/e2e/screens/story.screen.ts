@@ -18,6 +18,8 @@ export function storyScreen(page: Page) {
   };
 }
 
-/** The words of a passage as a person reads them, without its heading (SPW-1). */
-export const passageText = (passage: Locator) =>
-  passage.getByRole('paragraph').first();
+/** The words of a passage as a person reads them, a paragraph at a time, without its heading (SPW-1). */
+export const passageText = (passage: Locator) => passage.getByRole('paragraph');
+
+/** What `passageText` shows of a published text. */
+export const paragraphsOf = (text: string) => text.split('\n\n');

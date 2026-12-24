@@ -11,12 +11,7 @@ describe('useCheckCommand', () => {
     const story = serveStory(() => view(passage(1, 'The tide is out.')));
     window.sessionStorage.setItem(RECORD, 'kept');
     const { result } = renderHook(
-      () =>
-        useCheckCommand({
-          storyId: STORY,
-          ownerTag: OWNER,
-          recordKey: RECORD,
-        }),
+      () => useCheckCommand({ storyId: STORY, ownerTag: OWNER }),
       { wrapper: queryWrapper(scopedQueryClient()) },
     );
     act(() => {

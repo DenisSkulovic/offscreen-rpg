@@ -6,10 +6,9 @@ import {
 } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { StrictMode } from 'react';
 import { describe, expect, it } from 'vitest';
 import { held, servePost, serveStory } from '../../test/fixtures/api';
-import { queryWrapper } from '../../test/fixtures/render';
+import { clientWithStory, queryWrapper } from '../../test/fixtures/render';
 import {
   accepted,
   API,
@@ -24,7 +23,6 @@ import {
 import { breakStorage } from '../../test/fixtures/storage';
 import { server } from '../../test/server';
 import { type CommandBody, storyViewOptions } from '../queries';
-import { storyKeys } from '../story-keys';
 import { useCommand } from './use-command';
 
 const CHOICE = 'passages/1/choice';
@@ -42,10 +40,9 @@ const admitted = view(passage(1, 'The tide is out.'), {
 
 const stored = () => window.sessionStorage.getItem(RECORD);
 
-/** The command beside the story read a screen holds, in StrictMode, once the story is read. */
+/** The command beside the story read a screen holds, once the story is read. */
 async function commandOnScreen(scope?: AbortSignal) {
-  const client = scopedQueryClient(scope);
-  const QueryWrapper = queryWrapper(client);
+  const client = await clientWithStory(scopedQueryClient(scope));
   const { result } = renderHook(
     () => {
       const story = useQuery(storyViewOptions(OWNER, STORY));
@@ -56,16 +53,9 @@ async function commandOnScreen(scope?: AbortSignal) {
       };
     },
     {
-      wrapper: ({ children }) => (
-        <StrictMode>
-          <QueryWrapper>{children}</QueryWrapper>
-        </StrictMode>
-      ),
+      wrapper: queryWrapper(client),
     },
   );
-  await waitFor(() => {
-    expect(result.current.story).toBeDefined();
-  });
   return { result, client };
 }
 
@@ -85,8 +75,9 @@ function check(result: Screen) {
 
 const settled = (result: Screen) =>
   waitFor(() => {
-    expect(result.current.command.sending).toBe(false);
-    expect(result.current.command.checking).toBe(false);
+    expect(['sending', 'checking']).not.toContain(
+      result.current.command.status,
+    );
   });
 
 /** Waits for the one command to have ended so, however quickly it did. */
@@ -114,7 +105,7 @@ describe('useCommand: sending', () => {
     );
     const sent = servePost(CHOICE, accepted);
     const { result } = await commandOnScreen();
-    expect(result.current.command.blocked).toBe(false);
+    expect(result.current.command.status).toBe('idle');
     send(result);
     await waitFor(() => {
       expect(reads).toBe(2);
@@ -127,11 +118,13 @@ describe('useCommand: sending', () => {
       },
     ]);
     expect(stored()).toBeNull();
-    expect(result.current.command.sending).toBe(true);
-    expect(result.current.command.blocked).toBe(true);
+    expect(result.current.command).toMatchObject({
+      status: 'sending',
+      sent: choose,
+    });
     reread.release();
     await settled(result);
-    expect(result.current.command.blocked).toBe(false);
+    expect(result.current.command.status).toBe('idle');
     expect(result.current.command.notice).toBeNull();
     send(result);
     await waitFor(() => {
@@ -154,7 +147,7 @@ describe('useCommand: sending', () => {
     });
     // The second click started nothing, so the first is still the one on the screen.
     expect(client.getMutationCache().getAll()).toHaveLength(1);
-    expect(result.current.command.sending).toBe(true);
+    expect(result.current.command.status).toBe('sending');
     answer.release();
     await settled(result);
     expect(sent).toHaveLength(1);
@@ -196,13 +189,12 @@ describe('useCommand: sending', () => {
     await waitFor(() => {
       expect(sent).toHaveLength(1);
     });
-    expect(other.result.current.blocked).toBe(true);
-    expect(other.result.current.record).toEqual(JSON.parse(record));
+    expect(other.result.current.status).toBe('unconfirmed');
     answer.release();
     await settled(result);
     expect(sent).toHaveLength(1);
     await waitFor(() => {
-      expect(other.result.current.blocked).toBe(false);
+      expect(other.result.current.status).toBe('idle');
     });
   });
 
@@ -211,10 +203,9 @@ describe('useCommand: sending', () => {
     serveStory(() => first);
     const sent = servePost(CHOICE, accepted);
     const { result } = await commandOnScreen();
-    expect(result.current.command.record).toEqual(JSON.parse(record));
-    expect(result.current.command.blocked).toBe(true);
+    expect(result.current.command.status).toBe('unconfirmed');
     send(result);
-    expect(result.current.command.sending).toBe(false);
+    expect(result.current.command.status).toBe('unconfirmed');
     expect(sent).toHaveLength(0);
     expect(stored()).toBe(record);
   });
@@ -249,9 +240,7 @@ describe('useCommand: sending', () => {
     const story = serveStory(() => first);
     const sent = servePost(CHOICE, accepted);
     const { result, client } = await commandOnScreen();
-    expect(result.current.command.unreadable).toBe(true);
-    expect(result.current.command.blocked).toBe(true);
-    expect(result.current.command.record).toBeNull();
+    expect(result.current.command.status).toBe('unreadable');
     send(result);
     check(result);
     expect(client.getMutationCache().getAll()).toHaveLength(0);
@@ -290,12 +279,12 @@ describe('useCommand: sending', () => {
     });
     expect(stored()).toBeNull();
     expect(result.current.command.notice).toBeNull();
-    expect(result.current.command.blocked).toBe(true);
+    expect(result.current.command.status).toBe('sending');
     reread.release();
     await waitFor(() => {
       expect(result.current.command.notice).toBe('maximumChanged');
     });
-    expect(result.current.command.blocked).toBe(false);
+    expect(result.current.command.status).toBe('idle');
   });
 });
 
@@ -308,7 +297,7 @@ describe('useCommand: an unknown outcome', () => {
     expect(story.reads).toBe(2);
     expect(sent).toHaveLength(1);
     expect(stored()).toBe(record);
-    expect(result.current.command.blocked).toBe(true);
+    expect(result.current.command.status).toBe('unconfirmed');
   });
 
   it('SPW-12 SPW-13 a failure the API does not publish as made before admission is unknown too', async () => {
@@ -399,7 +388,7 @@ describe('useCommand: resolving a record', () => {
     await waitFor(() => {
       expect(stored()).toBeNull();
     });
-    expect(result.current.command.blocked).toBe(false);
+    expect(result.current.command.status).toBe('idle');
   });
 
   it('SPW-12 checking reads the story now, not a read already under way', async () => {
@@ -418,14 +407,16 @@ describe('useCommand: resolving a record', () => {
     const { result, client } = await commandOnScreen();
     act(() => {
       client
-        .invalidateQueries({ queryKey: storyKeys.story(OWNER, STORY) })
+        .invalidateQueries({
+          queryKey: storyViewOptions(OWNER, STORY).queryKey,
+        })
         .catch(() => undefined);
     });
     await waitFor(() => {
       expect(reads).toBe(2);
     });
     check(result);
-    expect(result.current.command.blocked).toBe(true);
+    expect(result.current.command.status).not.toBe('idle');
     await waitFor(() => {
       expect(stored()).toBeNull();
     });

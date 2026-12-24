@@ -1,17 +1,23 @@
 import { scopedQueryClient } from '@offscreen/authn-web/testing';
 import type { Passage, StoryView } from '@offscreen/story-play/schemas';
-import { onlineManager } from '@tanstack/react-query';
+import {
+  dehydrate,
+  HydrationBoundary,
+  onlineManager,
+  QueryClient,
+} from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { held, servePost, serveStory } from '../../test/fixtures/api';
 import {
-  FakeEventSource,
+  openStream,
+  openStreams,
   stubEventSource,
 } from '../../test/fixtures/event-source';
+import { isAfter, pageTitle } from '../../test/fixtures/page';
 import { renderWithQuery } from '../../test/fixtures/render';
-import { breakStorage } from '../../test/fixtures/storage';
 import {
   accepted,
   API,
@@ -24,7 +30,7 @@ import {
   view,
 } from '../../test/fixtures/story';
 import { server } from '../../test/server';
-import { storyKeys } from '../story-keys';
+import { type StorySnapshot, storyViewOptions } from '../queries';
 import { NowScreen } from './now-screen';
 
 const CHOICE = 'passages/:number/choice';
@@ -47,14 +53,41 @@ const serve = (read: () => StoryView | Response = () => view(first)) =>
 const illustrated = (illustration: Passage['illustration']) =>
   view({ ...first, ...(illustration && { illustration }) });
 
-const renderNow = (initial?: StoryView, client = scopedQueryClient()) =>
-  renderWithQuery(
-    <NowScreen storyId={STORY} ownerTag={OWNER} initial={initial} />,
+interface Opened {
+  /** What the server read for the first render, and when. */
+  read?: StoryView;
+  readAt?: number;
+  client?: QueryClient;
+}
+
+/** The page as the route mounts it. */
+function renderNow({
+  read,
+  readAt = Date.now(),
+  client = scopedQueryClient(),
+}: Opened = {}) {
+  const onServer = new QueryClient();
+  if (read) {
+    const snapshot: StorySnapshot = { kind: 'story', view: read };
+    onServer.setQueryData(storyViewOptions(OWNER, STORY).queryKey, snapshot, {
+      updatedAt: readAt,
+    });
+  }
+  return renderWithQuery(
+    <HydrationBoundary state={dehydrate(onServer)}>
+      <NowScreen storyId={STORY} ownerTag={OWNER} />
+    </HydrationBoundary>,
     client,
   );
+}
 
-const alerts = () => screen.getByRole('alert');
-const announced = () => screen.getByRole('status');
+const said = () => screen.findByRole('alert');
+/** The live region is on the page from the start, before anything else. */
+const announced = () => screen.getAllByRole('status')[0];
+const streamOpens = () =>
+  waitFor(() => {
+    expect(openStreams()).toHaveLength(1);
+  });
 const stored = () => window.sessionStorage.getItem(RECORD);
 const option = (name = 'Open the door') => screen.getByRole('button', { name });
 
@@ -74,14 +107,14 @@ afterEach(() => {
 });
 
 describe('Now: reading', () => {
-  it('SPW-1 SPW-2 SPW-5 shows the passage as text and each option once, with no amount', async () => {
+  it('SPW-1 SPW-2 SPW-5 SPW-52 shows the passage as text and each option once, with no amount', async () => {
     serve();
     renderNow();
-    expect(announced()).toHaveTextContent('Loading the story.');
+    expect(screen.getByText('Loading the story')).toBeInTheDocument();
+    expect(pageTitle()).toBe('Story');
     expect(await screen.findByText(TEXT)).toBeInTheDocument();
-    expect(
-      screen.getByRole('heading', { name: 'The Lagoon' }),
-    ).toBeInTheDocument();
+    expect(pageTitle()).toBe('The Lagoon');
+    expect(screen.getByText('The Lagoon')).toHaveAttribute('dir', 'auto');
     expect(
       screen.getAllByRole('button', { name: 'Open the door' }),
     ).toHaveLength(1);
@@ -105,17 +138,26 @@ describe('Now: reading', () => {
     ).toHaveAttribute('href', `/stories/${STORY}/archive`);
   });
 
-  it('SPW-35 shows the server snapshot before any read answers', () => {
-    server.use(http.get(API, held(accepted).respond));
-    renderNow(view(first));
+  it('SPW-35 shows what the server read, without reading it again', async () => {
+    const story = serve();
+    renderNow({ read: view(first) });
     expect(screen.getByText(TEXT)).toBeInTheDocument();
+    await streamOpens();
+    expect(story.reads).toBe(0);
   });
 
-  it('SPW-24 does not start from a snapshot of a story since refused', () => {
-    server.use(http.get(API, held(accepted).respond));
-    const client = scopedQueryClient();
-    client.setQueryData(storyKeys.refusal(OWNER, STORY), true);
-    renderNow(view(first), client);
+  it('SPW-24 a page shown again as it was first rendered does not bring back a story since refused', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const readAt = Date.now() - 1000;
+    serve(() => problem(404, 'not_found'));
+    const { client, unmount } = renderNow({ read: view(first), readAt });
+    await streamOpens();
+    openStream().send({ storyId: STORY });
+    await screen.findByRole('heading', { name: 'This story is not available' });
+    unmount();
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    renderNow({ read: view(first), readAt, client });
+    expect(pageTitle()).toBe('This story is not available');
     expect(screen.queryByText(TEXT)).not.toBeInTheDocument();
   });
 
@@ -130,70 +172,56 @@ describe('Now: reading', () => {
     );
   });
 
-  it('SPW-24 removes the prose when access is refused', async () => {
+  it('SPW-24 SPW-52 removes the prose when access is refused, and leads to the list', async () => {
     serve(() => problem(404, 'not_found'));
     renderNow();
     expect(
-      await screen.findByRole('heading', {
-        name: 'This story is not available',
-      }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'My stories' })).toHaveAttribute(
-      'href',
-      '/stories',
-    );
+      await screen.findByRole('link', { name: 'My stories' }),
+    ).toHaveAttribute('href', '/stories');
+    expect(pageTitle()).toBe('This story is not available');
     expect(announced()).toHaveTextContent('This story is not available.');
   });
 
-  it('SPW-24 an outage reads as unavailable, and Try again reads the story', async () => {
+  it('SPW-24 SPW-52 an outage says what could not be loaded, and Try again reads the story', async () => {
     let answer: StoryView | undefined = undefined;
     serve(() => answer ?? problem(400, 'invalid_request'));
     renderNow();
-    expect(
-      await within(alerts()).findByText('The story is unavailable right now.'),
-    ).toBeInTheDocument();
+    expect(await said()).toHaveTextContent('The story could not be loaded.');
+    expect(pageTitle()).toBe('Story');
     answer = view(first);
-    await userEvent.click(
-      within(alerts()).getByRole('button', { name: 'Try again' }),
-    );
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText(TEXT)).toBeInTheDocument();
   });
 
-  it('SPW-34 keeps the passage when a refresh fails, and Refresh reads again', async () => {
+  it('SPW-24 SPW-34 keeps the passage when a refresh fails, says so below it, and Try again reads again', async () => {
     let answer: StoryView | Response = view(first);
     serve(() => answer);
     renderNow();
     await screen.findByText(TEXT);
-    await waitFor(() => {
-      expect(FakeEventSource.opened).toHaveLength(1);
-    });
+    await streamOpens();
     answer = problem(400, 'invalid_request');
-    FakeEventSource.opened[0]?.send({ storyId: STORY });
-    expect(
-      await within(alerts()).findByText(/could not be refreshed/),
-    ).toBeInTheDocument();
+    openStream().send({ storyId: STORY });
+    const failure = await said();
+    expect(failure).toHaveTextContent('The story could not be refreshed.');
+    expect(isAfter(failure, option('Walk away'))).toBe(true);
     expect(screen.getByText(TEXT)).toBeInTheDocument();
     answer = view(passage(2, 'The tide returns.'));
-    await userEvent.click(
-      within(alerts()).getByRole('button', { name: 'Refresh' }),
-    );
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('The tide returns.')).toBeInTheDocument();
-    expect(alerts()).toBeEmptyDOMElement();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('SPW-22 SPW-26 says when the connection is lost, and when live updates are, keeping the passage', async () => {
     serve();
     renderNow();
     await screen.findByText(TEXT);
-    await waitFor(() => {
-      expect(FakeEventSource.opened).toHaveLength(1);
-    });
-    FakeEventSource.opened[0]?.fail();
+    await streamOpens();
+    openStream().fail();
     expect(
       screen.getByText(/Live updates are unavailable/),
     ).toBeInTheDocument();
     expect(screen.getByText(TEXT)).toBeInTheDocument();
-    FakeEventSource.opened[0]?.open();
+    openStream().open();
     expect(
       screen.queryByText(/Live updates are unavailable/),
     ).not.toBeInTheDocument();
@@ -206,11 +234,9 @@ describe('Now: reading', () => {
     serve(() => current);
     renderNow();
     await screen.findByText(TEXT);
-    await waitFor(() => {
-      expect(FakeEventSource.opened).toHaveLength(1);
-    });
+    await streamOpens();
     current = view(passage(2, 'The tide returns.'));
-    FakeEventSource.opened[0]?.send({ storyId: STORY });
+    openStream().send({ storyId: STORY });
     expect(await screen.findByText('The tide returns.')).toBeInTheDocument();
     expect(announced()).toHaveTextContent('A new passage is ready.');
   });
@@ -224,11 +250,9 @@ describe('Now: reading', () => {
     serve(() => current);
     renderNow();
     await screen.findByText(TEXT);
-    await waitFor(() => {
-      expect(FakeEventSource.opened).toHaveLength(1);
-    });
+    await streamOpens();
     current = view(passage(2, 'The tide returns.'));
-    FakeEventSource.opened[0]?.send({ storyId: STORY });
+    openStream().send({ storyId: STORY });
     const offer = await screen.findByRole('button', {
       name: 'Read new passage',
     });
@@ -262,54 +286,21 @@ describe('Now: choosing', () => {
     });
   });
 
-  it('SPW-9 sends nothing when the record cannot be written', async () => {
+  it('SPW-7 SPW-13 SPW-16 a refused choice says why below the options, clears the record, and can be made again', async () => {
     serve();
-    const sent = servePost(CHOICE, accepted);
-    breakStorage('setItem');
+    const sent = servePost(CHOICE, () => problem(409, 'maximum_changed'));
     renderNow();
     await press();
-    expect(
-      await within(alerts()).findByText(/cannot keep a record/),
-    ).toBeInTheDocument();
-    expect(sent).toHaveLength(0);
-  });
-
-  it('SPW-5 SPW-7 SPW-13 says something changed on maximum_changed, with no amount, clears the record and starts nothing', async () => {
-    serve();
-    servePost(CHOICE, () =>
-      problem(409, 'maximum_changed', { maximum: '20000' }),
+    const refusal = await said();
+    expect(refusal).toHaveTextContent(
+      'Something changed, so nothing was started. Choose again.',
     );
-    renderNow();
-    await press();
-    expect(
-      await within(alerts()).findByText(
-        /Something changed, so nothing was started/,
-      ),
-    ).toBeInTheDocument();
-    expect(document.body).not.toHaveTextContent(/\$/);
+    expect(isAfter(refusal, option('Walk away'))).toBe(true);
     expect(stored()).toBeNull();
-  });
-
-  it('SPW-20 names an exhausted allowance', async () => {
-    serve();
-    servePost(CHOICE, () => problem(402, 'allowance_used_up'));
-    renderNow();
     await press();
-    expect(
-      await within(alerts()).findByText(/allowance cannot pay/),
-    ).toBeInTheDocument();
-  });
-
-  it('SPW-49 says writing is paused', async () => {
-    serve();
-    servePost(CHOICE, () => problem(503, 'writing_paused'));
-    renderNow();
-    await press();
-    expect(
-      await within(alerts()).findByText(
-        'Writing is paused for now. Nothing was started.',
-      ),
-    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(sent).toHaveLength(2);
+    });
   });
 
   it('SPW-13 SPW-12 keeps the record after a lost response and reads the story once', async () => {
@@ -317,9 +308,7 @@ describe('Now: choosing', () => {
     servePost(CHOICE, () => HttpResponse.error());
     renderNow();
     await press();
-    expect(
-      await within(alerts()).findByText(/not yet known/),
-    ).toBeInTheDocument();
+    expect(await said()).toHaveTextContent(/not yet known/);
     expect(stored()).not.toBeNull();
     expect(story.reads).toBeGreaterThanOrEqual(2);
     expect(option('Walk away')).toBeDisabled();
@@ -331,7 +320,7 @@ describe('Now: choosing', () => {
     servePost(CHOICE, () => HttpResponse.error());
     renderNow();
     await press();
-    await within(alerts()).findByText(/not yet known/);
+    expect(await said()).toHaveTextContent(/not yet known/);
     admitted = true;
     await press('Check status');
     await waitFor(() => {
@@ -347,24 +336,13 @@ describe('Now: choosing', () => {
     window.sessionStorage.setItem(RECORD, '{not json');
     serve(() => illustrated({ state: 'none', maximum: '40000' }));
     renderNow();
-    expect(
-      await within(alerts()).findByText(/cannot read its record/),
-    ).toBeInTheDocument();
+    expect(await said()).toHaveTextContent(/cannot read its record/);
     expect(option()).toBeDisabled();
     expect(option('Illustrate this passage')).toBeDisabled();
     expect(stored()).toBe('{not json');
   });
 
-  it('SPW-10 an unreadable record disables the retry of a failed step too', async () => {
-    window.sessionStorage.setItem(RECORD, '{not json');
-    serve(() => failedStep);
-    renderNow();
-    expect(
-      await screen.findByRole('button', { name: 'Try this step again' }),
-    ).toBeDisabled();
-  });
-
-  it('SPW-6 SPW-15 SPW-34 while a choice is being sent, says so and does not call it unconfirmed', async () => {
+  it('SPW-6 SPW-15 SPW-34 SPW-51 while a choice is being sent, says so, keeps the focus on it and does not call it unconfirmed', async () => {
     serve();
     const answer = held(accepted);
     const sent = servePost(CHOICE, answer.respond);
@@ -378,10 +356,12 @@ describe('Now: choosing', () => {
     expect(
       screen.queryByRole('region', { name: 'Unconfirmed request' }),
     ).not.toBeInTheDocument();
-    expect(option()).toBeDisabled();
+    expect(option()).toHaveFocus();
+    expect(option()).toHaveAttribute('aria-disabled', 'true');
+    expect(option('Walk away')).toBeDisabled();
     answer.release();
     await waitFor(() => {
-      expect(option()).toBeEnabled();
+      expect(option('Walk away')).toBeEnabled();
     });
   });
 
@@ -410,33 +390,6 @@ describe('Now: choosing', () => {
     ).toBeNull();
   });
 
-  it('SPW-12 clears a record found at mount that the story view shows admitted', async () => {
-    window.sessionStorage.setItem(
-      RECORD,
-      JSON.stringify({
-        storyId: STORY,
-        command: { kind: 'choose', passage: 1, option: 0, maximum: '12000' },
-      }),
-    );
-    serve(() => writing);
-    renderNow();
-    await screen.findByText('The Storyteller is drafting.');
-    await waitFor(() => {
-      expect(stored()).toBeNull();
-    });
-  });
-
-  it('SPW-6 SPW-23 options are inert once the step is under way', async () => {
-    serve(() =>
-      view(first, { continuation: { state: 'writing', activity: 'reading' } }),
-    );
-    renderNow();
-    expect(
-      await screen.findByText('The Storyteller is reading.'),
-    ).toBeInTheDocument();
-    expect(option()).toBeDisabled();
-  });
-
   it('SPW-44 SPW-17 before passage 1 shows the opening step, and retries a failed one with its attempt', async () => {
     serve(() => failedStep);
     const sent = servePost(`attempts/${uuid(8)}/retry`, accepted);
@@ -450,48 +403,7 @@ describe('Now: choosing', () => {
 });
 
 describe('Now: illustrations', () => {
-  it('SPW-45 shows nothing where the story has no illustrations', async () => {
-    serve();
-    renderNow();
-    await screen.findByText(TEXT);
-    expect(screen.queryByText(/llustrat/)).not.toBeInTheDocument();
-    expect(screen.queryByRole('img')).not.toBeInTheDocument();
-  });
-
-  it('SPW-45 SPW-46 shows the image below the text, and hides one that cannot load without disturbing the passage', async () => {
-    serve(() => illustrated({ state: 'shown', width: 10, height: 10 }));
-    renderNow();
-    const image = await screen.findByRole('img', {
-      name: 'Illustration of passage 1',
-    });
-    expect(
-      screen.getByText(TEXT).compareDocumentPosition(image) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    image.dispatchEvent(new Event('error'));
-    await waitFor(() => {
-      expect(screen.queryByRole('img')).not.toBeInTheDocument();
-    });
-    expect(screen.getByText(TEXT)).toBeInTheDocument();
-    expect(option()).toBeInTheDocument();
-  });
-
-  it('SPW-45 SPW-47 shows a pending illustration quietly, and the passage stays readable and playable', async () => {
-    serve(() => illustrated({ state: 'pending' }));
-    renderNow();
-    const pending = await screen.findByText('Illustration pending');
-    expect(pending.closest('[role="alert"], [aria-live]')).toBeNull();
-    expect(
-      screen.queryByRole('button', { name: /llustrat/ }),
-    ).not.toBeInTheDocument();
-    expect(screen.getByText(TEXT)).toBeVisible();
-    await waitFor(() => {
-      expect(option()).toBeEnabled();
-    });
-    expect(option('Walk away')).toBeEnabled();
-  });
-
-  it('SPW-48 reads the current story again while its illustration is pending and shows the image in place', async () => {
+  it('SPW-45 SPW-48 reads the current story again while its illustration is pending, and the image moves neither text nor options', async () => {
     // Real time keeps passing, so the screen settles; the wait between two reads is skipped.
     vi.useFakeTimers({ shouldAdvanceTime: true });
     let current = illustrated({ state: 'pending' });
@@ -500,9 +412,10 @@ describe('Now: illustrations', () => {
     expect(await screen.findByText('Illustration pending')).toBeVisible();
     current = illustrated({ state: 'shown', width: 64, height: 32 });
     await act(() => vi.advanceTimersByTimeAsync(4000));
-    expect(
-      await screen.findByRole('img', { name: 'Illustration of passage 1' }),
-    ).toBeInTheDocument();
+    const image = await screen.findByRole('img', {
+      name: 'Illustration of passage 1',
+    });
+    expect(isAfter(image, option('Walk away'))).toBe(true);
     expect(screen.queryByText('Illustration pending')).not.toBeInTheDocument();
     expect(screen.getByText(TEXT)).toBeInTheDocument();
   });

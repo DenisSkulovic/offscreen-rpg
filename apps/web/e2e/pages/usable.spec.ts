@@ -23,9 +23,7 @@ async function openLoadingJournal(go: Go, page: Page) {
   const { story } = await go.toStory();
   await page.route(PASSAGES, () => undefined);
   await openPage(page, `/stories/${story.storyId}/history`);
-  await expect(
-    page.getByRole('status', { name: 'Loading the journal' }),
-  ).toBeVisible();
+  await expect(page.getByText('Loading the journal')).toBeVisible();
 }
 
 async function openFailedJournal(go: Go, page: Page) {
@@ -33,7 +31,7 @@ async function openFailedJournal(go: Go, page: Page) {
   await page.route(PASSAGES, (route) => route.fulfill({ status: 503 }));
   await page.clock.install();
   await openPage(page, `/stories/${story.storyId}/history`);
-  const failure = page.getByText('The journal is unavailable right now.');
+  const failure = page.getByText('The journal could not be loaded.');
   // The page tries again by itself before it gives up; the clock passes those pauses.
   await expect(async () => {
     await page.clock.fastForward(5_000);

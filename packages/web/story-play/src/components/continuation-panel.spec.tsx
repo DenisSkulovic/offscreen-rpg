@@ -45,12 +45,27 @@ describe('ContinuationPanel', () => {
     render(
       <ContinuationPanel
         step={failed}
-        command={commandState({ blocked: true })}
+        command={commandState({ status: 'unreadable' })}
       />,
     );
     expect(
       screen.getByRole('button', { name: 'Try this step again' }),
     ).toBeDisabled();
+  });
+
+  it('SPW-51 the retry that was pressed is busy and keeps the focus', () => {
+    render(
+      <ContinuationPanel
+        step={failed}
+        command={commandState({
+          status: 'sending',
+          sent: { kind: 'retry', ...failed.retry },
+        })}
+      />,
+    );
+    const retry = screen.getByRole('button', { name: 'Try this step again' });
+    expect(retry).toBeEnabled();
+    expect(retry).toHaveAttribute('aria-disabled', 'true');
   });
 
   it.todo('SPW-18 taking longer than expected is its own state');

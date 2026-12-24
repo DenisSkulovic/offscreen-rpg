@@ -1,14 +1,15 @@
 import { scopedQueryClient } from '@offscreen/authn-web/testing';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { http } from 'msw';
-import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { serveStory } from '../../test/fixtures/api';
 import {
   FakeEventSource,
+  openStream,
+  openStreams,
   stubEventSource,
 } from '../../test/fixtures/event-source';
-import { queryWrapper } from '../../test/fixtures/render';
+import { clientWithStory, queryWrapper } from '../../test/fixtures/render';
 import {
   OWNER,
   passage,
@@ -17,41 +18,29 @@ import {
   view,
 } from '../../test/fixtures/story';
 import { server } from '../../test/server';
-import { storyKeys } from '../story-keys';
+import { storyViewOptions } from '../queries';
 import { useStoryEvents } from './use-story-events';
 
 const first = view(passage(1, 'x'));
 const OTHER = '22222222-2222-4222-8222-222222222222';
 
-function watch(strict = false) {
-  const client = scopedQueryClient();
-  const QueryWrapper = queryWrapper(client);
+function watch(client = scopedQueryClient()) {
   const hook = renderHook(
     (storyId: string) => useStoryEvents({ storyId, ownerTag: OWNER }),
     {
       initialProps: STORY,
-      wrapper: ({ children }) => {
-        const tree = <QueryWrapper>{children}</QueryWrapper>;
-        return strict ? <StrictMode>{tree}</StrictMode> : tree;
-      },
+      wrapper: queryWrapper(client),
     },
   );
   /** The first read has answered, not merely left. */
   const read = () =>
     waitFor(() => {
-      expect(client.getQueryData(storyKeys.story(OWNER, STORY))).toBeDefined();
+      expect(
+        client.getQueryData(storyViewOptions(OWNER, STORY).queryKey),
+      ).toBeDefined();
     });
   return { ...hook, read };
 }
-
-const open = () => FakeEventSource.opened.filter((source) => !source.closed);
-const source = () => {
-  const [only] = open();
-  if (!only) {
-    throw new Error('no open stream');
-  }
-  return only;
-};
 
 describe('useStoryEvents', () => {
   beforeEach(stubEventSource);
@@ -62,29 +51,29 @@ describe('useStoryEvents', () => {
 
   it('SPW-26 keeps one stream per story, closed on unmount', async () => {
     serveStory(() => first);
-    const { result, unmount } = watch(true);
-    expect(open()).toHaveLength(1);
-    expect(source().url).toBe(
+    const { result, unmount } = watch();
+    expect(openStreams()).toHaveLength(1);
+    expect(openStream().url).toBe(
       `/api/stories/${STORY}/events?owner=${encodeURIComponent(OWNER)}`,
     );
     expect(result.current).toBe('connecting');
-    source().open();
+    openStream().open();
     await waitFor(() => {
       expect(result.current).toBe('live');
     });
     unmount();
-    expect(open()).toHaveLength(0);
+    expect(openStreams()).toHaveLength(0);
   });
 
   it('SPW-26 reads the story again for a notice of this story, and for nothing else', async () => {
     const story = serveStory(() => first);
     const { read } = watch();
     await read();
-    source().send({ storyId: OTHER });
-    source().send({ text: 'no story named' });
-    source().sendRaw('{not json');
-    source().sendRaw(7);
-    source().send({ storyId: STORY });
+    openStream().send({ storyId: OTHER });
+    openStream().send({ text: 'no story named' });
+    openStream().sendRaw('{not json');
+    openStream().sendRaw(7);
+    openStream().send({ storyId: STORY });
     await waitFor(() => {
       expect(story.reads).toBe(2);
     });
@@ -94,18 +83,18 @@ describe('useStoryEvents', () => {
     const story = serveStory(() => first);
     const { result, read } = watch();
     await read();
-    source().fail();
-    source().fail();
+    openStream().fail();
+    openStream().fail();
     expect(result.current).toBe('unavailable');
     await waitFor(() => {
       expect(story.reads).toBe(2);
     });
-    source().open();
+    openStream().open();
     expect(result.current).toBe('live');
     await waitFor(() => {
       expect(story.reads).toBe(3);
     });
-    source().fail();
+    openStream().fail();
     await waitFor(() => {
       expect(story.reads).toBe(4);
     });
@@ -120,13 +109,12 @@ describe('useStoryEvents', () => {
         continuation: { state: 'writing', activity: 'drafting' },
       }),
     );
-    const { read } = watch();
-    await read();
+    watch(await clientWithStory());
     await pass(2500);
     await waitFor(() => {
       expect(story.reads).toBe(2);
     });
-    source().open();
+    openStream().open();
     // The one read of the opening, for what changed before it.
     await waitFor(() => {
       expect(story.reads).toBe(3);
@@ -138,7 +126,7 @@ describe('useStoryEvents', () => {
     await waitFor(() => {
       expect(story.reads).toBe(4);
     });
-    source().fail();
+    openStream().fail();
     // The one read of the loss, then the polling again.
     await waitFor(() => {
       expect(story.reads).toBe(5);
@@ -153,18 +141,17 @@ describe('useStoryEvents', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
     const story = serveStory(() => first);
-    const { result, read } = watch();
-    await read();
-    source().refuse();
+    const { result } = watch(await clientWithStory());
+    openStream().refuse();
     expect(result.current).toBe('unavailable');
     await waitFor(() => {
       expect(story.reads).toBe(2);
     });
-    expect(open()).toHaveLength(0);
+    expect(openStreams()).toHaveLength(0);
     await pass(2_000);
-    expect(open()).toHaveLength(1);
+    expect(openStreams()).toHaveLength(1);
     expect(story.reads).toBe(2);
-    source().open();
+    openStream().open();
     expect(result.current).toBe('live');
     await waitFor(() => {
       expect(story.reads).toBe(3);
@@ -183,12 +170,13 @@ describe('useStoryEvents', () => {
       const { read } = watch();
       await read();
       refused = true;
-      source().refuse();
+      const opened = FakeEventSource.opened.length;
+      openStream().refuse();
       await waitFor(() => {
         expect(story.reads).toBe(2);
       });
       await act(() => vi.advanceTimersByTimeAsync(120_000));
-      expect(FakeEventSource.opened).toHaveLength(1);
+      expect(FakeEventSource.opened).toHaveLength(opened);
     },
   );
 
@@ -197,20 +185,21 @@ describe('useStoryEvents', () => {
     const story = serveStory(() => first);
     const { read, unmount } = watch();
     await read();
-    source().refuse();
+    const opened = FakeEventSource.opened.length;
+    openStream().refuse();
     await waitFor(() => {
       expect(story.reads).toBe(2);
     });
     unmount();
     await vi.advanceTimersByTimeAsync(120_000);
-    expect(FakeEventSource.opened).toHaveLength(1);
+    expect(FakeEventSource.opened).toHaveLength(opened);
   });
 
   it('SPW-24 keeps no stream for a refused story', async () => {
     serveStory(() => problem(404, 'not_found'));
     watch();
     await waitFor(() => {
-      expect(open()).toHaveLength(0);
+      expect(openStreams()).toHaveLength(0);
     });
   });
 
@@ -218,7 +207,7 @@ describe('useStoryEvents', () => {
     serveStory(() => problem(401, 'unauthenticated'));
     watch();
     await waitFor(() => {
-      expect(open()).toHaveLength(0);
+      expect(openStreams()).toHaveLength(0);
     });
   });
 
@@ -228,9 +217,9 @@ describe('useStoryEvents', () => {
       http.get(`*/api/stories/${OTHER}`, () => problem(400, 'invalid_request')),
     );
     const { result, rerender } = watch();
-    source().open();
+    openStream().open();
     rerender(OTHER);
     expect(result.current).toBe('connecting');
-    expect(source().url).toContain(OTHER);
+    expect(openStream().url).toContain(OTHER);
   });
 });

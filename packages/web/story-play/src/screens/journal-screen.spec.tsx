@@ -1,13 +1,14 @@
 import { scopedQueryClient } from '@offscreen/authn-web/testing';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { held } from '../../test/fixtures/api';
+import { pageTitle } from '../../test/fixtures/page';
 import { renderWithQuery } from '../../test/fixtures/render';
 import { API, OWNER, problem, STORY } from '../../test/fixtures/story';
 import { server } from '../../test/server';
-import { storyKeys } from '../story-keys';
+import { storyViewOptions } from '../queries';
 import { JournalScreen } from './journal-screen';
 
 const entry = (number: number, preview: string) => ({
@@ -73,58 +74,84 @@ describe('Journal', () => {
   });
 
   it('SPW-28 loads older passages only when asked, keeping those shown through a failure', async () => {
-    const asked: (string | null)[] = [];
+    const asked: string[] = [];
     let older = () => problem(400, 'invalid_request') as Response;
     serve((before) => {
-      asked.push(before);
+      if (before !== null) {
+        asked.push(before);
+      }
       return before === null
         ? HttpResponse.json({ items: [entry(2, 'Newer.')], next: 'c1' })
         : older();
     });
     render();
     await screen.findByText('Newer.');
-    expect(asked).toEqual([null]);
+    expect(asked).toEqual([]);
     await userEvent.click(button('Load older'));
-    expect(
-      await screen.findByText('The journal is unavailable right now.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /^Older passages could not be loaded\.$/,
+    );
     expect(screen.getByText('Newer.')).toBeInTheDocument();
+    expect(button('Load older')).toHaveFocus();
     older = () => HttpResponse.json({ items: [entry(1, 'Older.')] });
-    await userEvent.click(button('Try again'));
+    await userEvent.click(button('Load older'));
     expect(await screen.findByText('Older.')).toBeInTheDocument();
-    expect(asked).toEqual([null, 'c1', 'c1']);
+    expect(asked).toEqual(['c1', 'c1']);
     expect(
       screen.queryByRole('button', { name: 'Load older' }),
     ).not.toBeInTheDocument();
   });
 
-  it('SPW-28 cannot be asked for older passages twice while they are read', async () => {
+  it('SPW-28 SPW-51 cannot be asked for older passages twice while they are read, and keeps the focus', async () => {
     const older = held(() => HttpResponse.json({ items: [] }));
+    let asked = 0;
     server.use(
-      http.get(`${API}/passages`, ({ request }) =>
-        request.url.includes('cursor')
-          ? older.respond()
-          : HttpResponse.json({ items: [entry(2, 'Newer.')], next: 'c1' }),
-      ),
+      http.get(`${API}/passages`, ({ request }) => {
+        if (!request.url.includes('cursor')) {
+          return HttpResponse.json({ items: [entry(2, 'Newer.')], next: 'c1' });
+        }
+        asked += 1;
+        return older.respond();
+      }),
     );
     render();
     await screen.findByText('Newer.');
     await userEvent.click(button('Load older'));
-    expect(button('Load older')).toBeDisabled();
+    await userEvent.click(button('Load older'));
+    expect(button('Load older')).toHaveFocus();
     older.release();
     await waitFor(() => {
       expect(
         screen.queryByRole('button', { name: 'Load older' }),
       ).not.toBeInTheDocument();
     });
+    expect(asked).toBe(1);
   });
 
-  it('SPW-31 says there are no passages yet only for a successful empty read', async () => {
+  it('SPW-24 keeps the passages when a later read fails, and says so', async () => {
+    let answer = () =>
+      HttpResponse.json({ items: [entry(1, 'Kept.')] }) as Response;
+    serve(() => answer());
+    const { client } = render();
+    await screen.findByText('Kept.');
+    answer = () => problem(400, 'invalid_request');
+    act(() => {
+      client.invalidateQueries().catch(() => undefined);
+    });
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The journal could not be refreshed.',
+    );
+    expect(screen.getByText('Kept.')).toBeInTheDocument();
+    answer = () => HttpResponse.json({ items: [entry(1, 'Back.')] });
+    await userEvent.click(button('Try again'));
+    expect(await screen.findByText('Back.')).toBeInTheDocument();
+  });
+
+  it('SPW-31 SPW-52 says there are no passages yet only for a successful empty read', async () => {
     serve(() => HttpResponse.json({ items: [] }));
     render();
-    expect(
-      screen.getByRole('status', { name: 'Loading the journal' }),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Loading the journal')).toBeInTheDocument();
+    expect(pageTitle()).toBe('Journal');
     expect(
       screen.queryByText('There are no passages yet.'),
     ).not.toBeInTheDocument();
@@ -133,13 +160,14 @@ describe('Journal', () => {
     ).toBeInTheDocument();
   });
 
-  it('SPW-31 a failed journal is never shown as empty, and Try again reads it', async () => {
+  it('SPW-31 SPW-52 a failed journal is never shown as empty, and Try again reads it', async () => {
     let answer = () => problem(400, 'invalid_request') as Response;
     serve(() => answer());
     render();
-    expect(
-      await screen.findByText(/unavailable right now/),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The journal could not be loaded.',
+    );
+    expect(pageTitle()).toBe('Journal');
     expect(
       screen.queryByText('There are no passages yet.'),
     ).not.toBeInTheDocument();
@@ -148,18 +176,21 @@ describe('Journal', () => {
     expect(await screen.findByText('Back.')).toBeInTheDocument();
   });
 
-  it('SPW-24 a refused story removes the journal', async () => {
+  it('SPW-24 SPW-52 a refused story removes the journal', async () => {
     serve(() => problem(404, 'not_found'));
     render();
     expect(
       await screen.findByText('This story is not available.'),
     ).toBeInTheDocument();
+    expect(pageTitle()).toBe('Journal');
   });
 
   it('SPW-24 a story already refused shows nothing of its journal', () => {
     serve(() => HttpResponse.json({ items: [entry(1, 'Secret.')] }));
     const client = scopedQueryClient();
-    client.setQueryData(storyKeys.story(OWNER, STORY), { kind: 'refused' });
+    client.setQueryData(storyViewOptions(OWNER, STORY).queryKey, {
+      kind: 'refused',
+    });
     render(client);
     expect(
       screen.getByText('This story is not available.'),

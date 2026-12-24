@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { JournalEntry } from './journal-entry';
 
 describe('JournalEntry', () => {
-  it('SPW-28 shows the options as text, with nothing to choose', () => {
+  it('SPW-28 SPW-30 SPW-51 shows a passage with its options as text, and a place and a way to open it', () => {
     render(
       <ol>
         <JournalEntry
@@ -18,7 +18,14 @@ describe('JournalEntry', () => {
         />
       </ol>,
     );
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Passage 2' }),
+    ).toBeVisible();
+    expect(screen.getByText('Rain.')).toHaveAttribute('dir', 'auto');
     expect(screen.getByText('Wait (cold)')).toBeVisible();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    const open = screen.getByRole('link', { name: 'Open passage 2' });
+    expect(open).toHaveAttribute('href', '/stories/s/history/2');
+    expect(open.closest('#entry-2')).toBeInTheDocument();
   });
 });

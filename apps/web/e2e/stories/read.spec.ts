@@ -1,5 +1,5 @@
 import { expect, test } from '../fixtures/test';
-import { passageText } from '../screens/story.screen';
+import { paragraphsOf, passageText } from '../screens/story.screen';
 
 test('the Journal opens an earlier passage in its published text', async ({
   page,
@@ -8,7 +8,7 @@ test('the Journal opens an earlier passage in its published text', async ({
   const journal = await go.toJournal({ passages: 2 });
   await journal.open(1).click();
   await expect(passageText(page.getByRole('article'))).toHaveText(
-    journal.story.passages[0]?.text ?? 'the first passage',
+    paragraphsOf(journal.story.passages[0]?.text ?? 'the first passage'),
   );
 });
 
