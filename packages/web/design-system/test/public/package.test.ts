@@ -89,6 +89,10 @@ describe('public surface', () => {
     expect(manifest.scripts.build).toBeUndefined();
   });
 
+  it('DS-38 declares that only its style sheets act when loaded', () => {
+    expect(Reflect.get(parsedManifest, 'sideEffects')).toEqual(['**/*.css']);
+  });
+
   it('DS-39 source imports nothing outside the package except its declared dependencies', () => {
     const allowed = new Set([
       ...Object.keys(manifest.dependencies),
