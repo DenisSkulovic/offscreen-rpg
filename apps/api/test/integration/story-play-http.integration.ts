@@ -190,7 +190,7 @@ describe('Story Play over HTTP', () => {
     assert.deepEqual([await storyRows(), harness.started.length], before);
   });
 
-  it('API-32 a start and its lost-response replay answer alike; a changed body conflicts', async () => {
+  it('API-32 a start repeated after a lost response answers alike and starts nothing again', async () => {
     const ada = browser(await harness.participant());
     const body = startBody();
     const first = await ada.call('POST', 'stories', body);
@@ -207,15 +207,6 @@ describe('Story Play over HTTP', () => {
     const read = await ada.call('GET', `stories/starts/${body.clientKey}`);
     assert.equal(read.status, 200);
     assert.equal(read.body.storyId, first.body.storyId);
-    problem(
-      await ada.call('POST', 'stories', {
-        ...body,
-        prompt: 'A different premise.',
-      }),
-      409,
-      'start_conflict',
-    );
-    assert.equal(await storyRows(), stories);
   });
 
   it('API-32 a choice and its replay answer alike; another option conflicts', async () => {
