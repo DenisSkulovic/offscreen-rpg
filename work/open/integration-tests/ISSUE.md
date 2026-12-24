@@ -24,6 +24,7 @@ Every integration case names a failure that only a real dependency can show. Ser
   1. `packages/foundation/config/package.json`: the entries `./vitest/server` and `./case-end`, and Vitest as an optional peer.
   2. `.dependency-cruiser.cjs`: the exception for `tools/api-integration`, which no longer exists, goes.
   3. The root `test:integration` script runs two packages at once instead of one.
+- 2026-12-24, after the first landing: the comment in `.github/workflows/code.yml` that said the suites run one at a time is corrected; nothing else in that file.
 
 ## Scope
 
@@ -64,4 +65,4 @@ Test files, fixtures, test scripts and `vitest.config.ts` of every server unit; 
 - **Not moved yet:** the API, the Worker, `temporal-payloads`, `tools/verification`, `@offscreen/config`'s own tests, and the `.mjs` tests of `infra/` and `scripts/`.
 - **Independent review** of the foundation and a sample of the deletions, 2026-12-24, at `5933b2bb1e`: one High finding, the only proof that the runtime role cannot change a built-in release had been deleted. It is back, with the autumn clock change of USG-5, the story race of two different requests, two refusals of the structure gate and the branches of the coverage check. A focused case now fails the run (CFG-23).
 - **Checks on the merged tree:** `pnpm test:integration` 47 tasks PASS; `pnpm test:integration:root` PASS, with one case repeated alone after a Docker command timed out; Web and design system integration PASS; browser journeys 35 of 35; `pnpm test:e2e:root` PASS; `infra:verify` source suite PASS.
-- **Leads:** a comment in `.github/workflows/code.yml` still says the suites run one at a time, and correcting it needs the owner's approval because the file is a quality control; `test-kinds.check.mjs` does not read a unit's `vitest.config.ts`, so an overridden `include` would go unseen; the cases to rewrite and the missing proofs of the audit (Plan, step 5).
+- **Leads:** `test-kinds.check.mjs` does not read a unit's `vitest.config.ts`, so an overridden `include` would go unseen; the cases to rewrite and the missing proofs of the audit (Plan, step 5).
