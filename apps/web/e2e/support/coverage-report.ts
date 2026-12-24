@@ -9,7 +9,7 @@ import { dirname, join } from 'node:path';
 import ts from 'typescript';
 import { z } from 'zod';
 
-export interface Lines {
+interface Lines {
   readonly covered: number;
   readonly total: number;
 }
