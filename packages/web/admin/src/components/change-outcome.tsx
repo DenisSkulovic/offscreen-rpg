@@ -27,6 +27,7 @@ export function ChangeOutcome<Command>({
   return (
     <>
       <div role="status">
+        {change.status === 'sending' && <p>Saving…</p>}
         {change.status === 'saved' && (
           <p tabIndex={-1} ref={focusOnArrival}>
             {change.receipt.status === 'applied' ? 'Saved' : 'Already saved'} to{' '}

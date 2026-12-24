@@ -2,7 +2,7 @@
 
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { Mode, ModeUsage } from '@offscreen/admin/schemas';
-import { Button } from '@offscreen/design-system';
+import { Button, ReadFailure } from '@offscreen/design-system';
 import { formatUsd } from '../money';
 import { spendingPageOptions } from '../queries';
 import { isNotAvailable } from '../refusals';
@@ -46,12 +46,12 @@ export function SpendingByScope(figures: SpendingProps) {
         </p>
       )}
       {pages.isError && !pages.isFetching && (
-        <p role="alert">The next page could not be read right now.</p>
+        <ReadFailure title="The next page could not be loaded." />
       )}
       {pages.hasNextPage && (
         <Button
           variant="outline"
-          disabled={pages.isFetching}
+          pending={pages.isFetching}
           onClick={() => {
             pages.fetchNextPage().catch(() => undefined);
           }}

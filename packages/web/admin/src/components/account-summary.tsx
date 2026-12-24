@@ -1,10 +1,14 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
+import {
+  Loading,
+  LocalTime,
+  ReadFailure,
+  Skeleton,
+} from '@offscreen/design-system';
 import { accountOptions } from '../queries';
 import { isNotAvailable } from '../refusals';
-import { LocalTime } from './local-time';
-import { Loading, ReadFailure } from './read-states';
 
 interface AccountSummaryProps {
   ownerTag: string;
@@ -29,7 +33,9 @@ export function AccountSummary({
   if (account.data) {
     return (
       <div>
-        <p>Name: {account.data.name || 'Unnamed account'}</p>
+        <p>
+          Name: <span dir="auto">{account.data.name || 'Unnamed account'}</span>
+        </p>
         <p>
           Created: <LocalTime iso={account.data.createdAt} />
         </p>
@@ -37,7 +43,17 @@ export function AccountSummary({
     );
   }
   if (account.isError) {
-    return <ReadFailure what="The account summary" onRetry={account.refetch} />;
+    return (
+      <ReadFailure
+        title="The account summary could not be loaded."
+        onRetry={account.refetch}
+        retrying={account.isFetching}
+      />
+    );
   }
-  return <Loading what="the account" className="h-10 w-full" />;
+  return (
+    <Loading label="Loading the account">
+      <Skeleton className="h-10 w-full" />
+    </Loading>
+  );
 }

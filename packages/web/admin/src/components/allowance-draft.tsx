@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type SubmitEvent } from 'react';
+import { useRef, useState, type SubmitEvent } from 'react';
 import {
   setAllowanceSchema,
   type SetAllowance,
@@ -17,6 +17,7 @@ import {
 import type { ChangeAvailability } from '../hooks/use-change-save';
 import { formatUsd, usdToMicrousd } from '../money';
 import type { AllowanceCommand } from '../queries';
+import { ReasonField } from './reason-field';
 
 /** The limit a new change sets: exactly the account, mode and version just read. */
 export type ChangeTarget = Pick<
@@ -32,6 +33,7 @@ export interface AllowanceDraftProps {
   onSubmit: (command: AllowanceCommand) => void;
 }
 
+/** The typed limit and its reason, checked when the button is pressed (ADW-13 to ADW-18). */
 export function AllowanceDraft({
   target,
   countedMicrousd,
@@ -40,16 +42,36 @@ export function AllowanceDraft({
 }: AllowanceDraftProps) {
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState('');
+  // Which limit was confirmed, so another amount needs confirming again.
   const [confirmedLimit, setConfirmedLimit] = useState<string | null>(null);
-  const draft = readDraft(amount, reason, countedMicrousd, confirmedLimit);
-  const ready = availability === 'ready' ? draft.ready : undefined;
-  const locked = availability === 'sending' || availability === 'unconfirmed';
-  const submit = (event: SubmitEvent<HTMLFormElement>) => {
+  const [isPressed, setIsPressed] = useState(false);
+  const amountRef = useRef<HTMLInputElement>(null);
+  const reasonRef = useRef<HTMLInputElement>(null);
+  const confirmationRef = useRef<HTMLElement>(null);
+
+  const limit = parse('limitMicrousd', usdToMicrousd(amount));
+  const validReason = parse('reason', reason);
+  const remaining = remainingAfter(limit, countedMicrousd);
+  const isBelowCounted = remaining !== undefined && remaining < 0n;
+  const isUnconfirmed = isBelowCounted && confirmedLimit !== limit;
+  const isLocked = availability === 'sending' || availability === 'unconfirmed';
+
+  const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (ready) {
+    if (availability !== 'ready') {
+      return;
+    }
+    setIsPressed(true);
+    if (limit === undefined) {
+      amountRef.current?.focus();
+    } else if (validReason === undefined) {
+      reasonRef.current?.focus();
+    } else if (isUnconfirmed) {
+      confirmationRef.current?.focus();
+    } else {
       onSubmit({
         commandId: crypto.randomUUID(),
-        body: { ...target, ...ready },
+        body: { ...target, limitMicrousd: limit, reason: validReason },
       });
     }
   };
@@ -57,151 +79,91 @@ export function AllowanceDraft({
   return (
     <form
       aria-label="Set limit"
-      onSubmit={submit}
+      noValidate
+      onSubmit={handleSubmit}
       className="max-w-sm space-y-3"
     >
-      <DraftField
-        label="New lifetime limit (USD)"
-        description="The whole lifetime limit, not an amount to add."
-        error="Enter a plain amount with at most 6 decimal places."
-        invalid={draft.amountIsInvalid}
-        decimal
-        value={amount}
-        locked={locked}
-        onChange={setAmount}
-      />
-      <DraftField
-        label="Reason"
-        description="Recorded with the change."
-        error="Enter a reason."
-        invalid={draft.reasonIsInvalid}
+      <Field invalid={isPressed && limit === undefined} disabled={isLocked}>
+        <FieldLabel>New lifetime limit (USD)</FieldLabel>
+        <Input
+          ref={amountRef}
+          name="amount"
+          inputMode="decimal"
+          autoComplete="off"
+          required
+          value={amount}
+          onChange={(event) => {
+            setAmount(event.target.value);
+          }}
+        />
+        <FieldDescription>
+          The whole lifetime limit, not an amount to add.
+        </FieldDescription>
+        {isPressed && limit === undefined && (
+          <FieldError>
+            Enter a plain amount with at most 6 decimal places.
+          </FieldError>
+        )}
+      </Field>
+      <ReasonField
+        ref={reasonRef}
         value={reason}
-        locked={locked}
+        invalid={isPressed && validReason === undefined}
+        disabled={isLocked}
         onChange={setReason}
       />
-      <HeadroomPreview
-        draft={draft}
-        locked={locked}
-        onConfirm={setConfirmedLimit}
-      />
-      <Button type="submit" disabled={!ready}>
-        {availability === 'sending' ? 'Saving…' : 'Set limit'}
+      {remaining !== undefined && (
+        <p>
+          Remaining after this change: {formatUsd(remaining)}. A preview from
+          the figures above, not a reservation.
+        </p>
+      )}
+      {isBelowCounted && (
+        <Field invalid={isPressed && isUnconfirmed} disabled={isLocked}>
+          <div className="flex items-center gap-2">
+            <Checkbox
+              ref={confirmationRef}
+              checked={!isUnconfirmed}
+              onCheckedChange={(checked) => {
+                setConfirmedLimit(checked ? (limit ?? null) : null);
+              }}
+            />
+            <FieldLabel className="font-normal">
+              This is below what the limit already counts (settled and held).
+              Those amounts remain owed.
+            </FieldLabel>
+          </div>
+          {isPressed && isUnconfirmed && (
+            <FieldError>Confirm this, or enter a higher limit.</FieldError>
+          )}
+        </Field>
+      )}
+      <Button
+        type="submit"
+        pending={availability === 'sending'}
+        disabled={availability !== 'ready'}
+      >
+        Set limit
       </Button>
+      {availability === 'stale' && (
+        <p className="text-sm text-muted-foreground">
+          The limit can be changed once the figures are read again.
+        </p>
+      )}
     </form>
   );
 }
 
-/** A required text field of the draft; it says why its value cannot be sent. */
-function DraftField({
-  label,
-  description,
-  error,
-  invalid,
-  decimal = false,
-  value,
-  locked,
-  onChange,
-}: {
-  label: string;
-  description: string;
-  /** Shown while the value is invalid. */
-  error: string;
-  invalid: boolean;
-  decimal?: boolean;
-  value: string;
-  locked: boolean;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <Field invalid={invalid} disabled={locked}>
-      <FieldLabel>{label}</FieldLabel>
-      <Input
-        inputMode={decimal ? 'decimal' : undefined}
-        autoComplete="off"
-        required
-        value={value}
-        onChange={(event) => {
-          onChange(event.target.value);
-        }}
-      />
-      <FieldDescription>{description}</FieldDescription>
-      {invalid && <FieldError>{error}</FieldError>}
-    </Field>
-  );
-}
+/** The value as the command accepts it, or undefined. */
+const parse = (field: 'limitMicrousd' | 'reason', value: string | null) =>
+  setAllowanceSchema.shape[field].safeParse(value).data;
 
-/** The preview of what remains, and the confirmation a limit below the counted amount needs. */
-function HeadroomPreview({
-  draft: { remaining, confirmed, limit },
-  locked,
-  onConfirm,
-}: {
-  draft: ReturnType<typeof readDraft>;
-  locked: boolean;
-  /** Records which limit was confirmed, so a changed amount needs confirming again. */
-  onConfirm: (limit: string | null) => void;
-}) {
-  if (remaining === undefined) {
-    return null;
-  }
-  return (
-    <>
-      <p>
-        Remaining after this change: {formatUsd(remaining)}. A preview from the
-        figures above, not a reservation.
-      </p>
-      {remaining < 0n && (
-        <Field orientation="horizontal" disabled={locked}>
-          <Checkbox
-            checked={confirmed}
-            onCheckedChange={(checked) => {
-              onConfirm(checked ? (limit ?? null) : null);
-            }}
-          />
-          <FieldLabel className="font-normal">
-            This is below what the limit already counts (settled and held).
-            Those amounts remain owed.
-          </FieldLabel>
-        </Field>
-      )}
-    </>
-  );
-}
-
-/** The preview of what remains (ADW-16), and whether a limit below what is counted is confirmed. */
-function readHeadroom(
+/** What the new limit would leave of the figures on screen (ADW-16). */
+function remainingAfter(
   limit: string | undefined,
   countedMicrousd: string | undefined,
-  confirmedLimit: string | null,
-) {
-  if (limit === undefined || countedMicrousd === undefined) {
-    return { remaining: undefined, confirmed: false, settled: true };
-  }
-  const remaining = BigInt(limit) - BigInt(countedMicrousd);
-  const confirmed = confirmedLimit === limit;
-  return { remaining, confirmed, settled: remaining >= 0n || confirmed };
-}
-
-/** What the typed amount and reason mean, and what a new change would send once complete. */
-function readDraft(
-  amount: string,
-  reason: string,
-  countedMicrousd: string | undefined,
-  confirmedLimit: string | null,
-) {
-  const limit = setAllowanceSchema.shape.limitMicrousd.safeParse(
-    usdToMicrousd(amount),
-  ).data;
-  const reasonIsValid =
-    setAllowanceSchema.shape.reason.safeParse(reason).success;
-  const headroom = readHeadroom(limit, countedMicrousd, confirmedLimit);
-  const complete = limit !== undefined && reasonIsValid && headroom.settled;
-  return {
-    ...headroom,
-    limit,
-    amountIsInvalid: amount !== '' && limit === undefined,
-    // An empty reason is not yet an error; it only keeps the change from being sent.
-    reasonIsInvalid: reason !== '' && !reasonIsValid,
-    ready: complete ? { limitMicrousd: limit, reason } : undefined,
-  };
+): bigint | undefined {
+  return limit === undefined || countedMicrousd === undefined
+    ? undefined
+    : BigInt(limit) - BigInt(countedMicrousd);
 }

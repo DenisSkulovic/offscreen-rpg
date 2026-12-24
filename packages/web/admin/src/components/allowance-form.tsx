@@ -15,6 +15,8 @@ import {
   RadioGroup,
   RadioGroupItem,
 } from '@offscreen/design-system';
+import { useChangeSave } from '../hooks/use-change-save';
+import { accountLifetimeLimit, MODE_MEANING, MODE_NAME } from '../modes';
 import {
   accountUsageOptions,
   sendAllowance,
@@ -22,8 +24,6 @@ import {
 } from '../queries';
 import { notSavedReason } from '../refusals';
 import { AllowanceDraft, type ChangeTarget } from './allowance-draft';
-import { useChangeSave } from '../hooks/use-change-save';
-import { accountLifetimeLimit, MODE_MEANING, MODE_NAME } from '../modes';
 import { ChangeOutcome } from './change-outcome';
 import { ControlSection } from './control-section';
 
@@ -37,10 +37,10 @@ interface AllowanceFormProps {
 }
 
 /**
- * The one change in flight and its outcome for one account. The caller keys it by that
- * account, so another account, or none where there was one, discards it. It lives above the draft, so a refresh
- * that shows a new version of the chosen limit empties the draft but keeps an unconfirmed
- * change and its retry.
+ * The one change in flight and its outcome for one account. The caller keys it by that account,
+ * so another account, or none where there was one, discards it. It lives above the draft, so a
+ * refresh that shows a new version of the chosen limit empties the draft but keeps an unconfirmed
+ * change and its retry (ADW-22).
  */
 export function AllowanceForm({
   ownerTag,
@@ -49,7 +49,8 @@ export function AllowanceForm({
   current,
 }: AllowanceFormProps) {
   const { change, availability, send } = useChangeSave<AllowanceCommand>({
-    request: (command) => sendAllowance(ownerTag, targetUserId, command),
+    request: (command, signal) =>
+      sendAllowance(ownerTag, targetUserId, command, signal),
     readKey: accountUsageOptions(ownerTag, targetUserId).queryKey,
     current,
     notSavedReason,

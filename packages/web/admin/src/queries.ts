@@ -1,4 +1,8 @@
-import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
+import {
+  infiniteQueryOptions,
+  keepPreviousData,
+  queryOptions,
+} from '@tanstack/react-query';
 import {
   accountUsageSchema,
   adminAccountSchema,
@@ -53,6 +57,7 @@ function put<T>(
   { commandId, body }: { commandId: string; body: unknown },
   schema: JsonParser<T>,
   ownerTag: string,
+  signal: AbortSignal | undefined,
 ): Promise<T> {
   return requestJson({
     path: `${path}/${encodeURIComponent(commandId)}`,
@@ -61,6 +66,7 @@ function put<T>(
     ownerTag,
     schema,
     problemSchema: adminProblemSchema,
+    ...(signal && { signal }),
   });
 }
 
@@ -106,6 +112,7 @@ export function usageAccountsOptions(ownerTag: string, after: string | null) {
       const path = `/api/admin/usage-accounts${query}`;
       return get(path, usageAccountsSchema, ownerTag, signal);
     },
+    placeholderData: keepPreviousData,
     ...ON_REQUEST_ONLY,
   });
 }
@@ -180,12 +187,14 @@ export const sendAllowance = (
   ownerTag: string,
   userId: string,
   command: AllowanceCommand,
+  signal?: AbortSignal,
 ) =>
   put(
     `${accountPath(userId)}/usage/allowance`,
     command,
     allowanceReceiptSchema,
     ownerTag,
+    signal,
   );
 
 /** One intended freeze or unfreeze, of an account or (without one) of the platform. */
@@ -198,6 +207,7 @@ export const sendFreeze = (
   ownerTag: string,
   userId: string | null,
   command: FreezeCommand,
+  signal?: AbortSignal,
 ) =>
   put(
     userId === null
@@ -206,4 +216,5 @@ export const sendFreeze = (
     command,
     freezeReceiptSchema,
     ownerTag,
+    signal,
   );

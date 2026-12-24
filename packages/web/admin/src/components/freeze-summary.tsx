@@ -1,5 +1,5 @@
 import type { FreezeState } from '@offscreen/admin/schemas';
-import { LocalTime } from './local-time';
+import { LocalTime } from '@offscreen/design-system';
 
 interface FreezeSummaryProps {
   subject: 'This account' | 'The whole platform';
@@ -16,7 +16,7 @@ export function FreezeSummary({ subject, state }: FreezeSummaryProps) {
           <>
             Last change: {state.frozen ? 'frozen' : 'unfrozen'} by{' '}
             {state.operatorId} on <LocalTime iso={state.changedAt} />:{' '}
-            {state.reason}
+            <span dir="auto">{state.reason}</span>
           </>
         ) : (
           'No freeze was ever recorded.'

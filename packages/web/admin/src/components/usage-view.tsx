@@ -4,6 +4,7 @@ import type {
   ModeUsage,
 } from '@offscreen/admin/schemas';
 import {
+  LocalTime,
   Table,
   TableBody,
   TableCell,
@@ -15,7 +16,6 @@ import { accountLifetimeLimit, MODE_MEANING, MODE_NAME } from '../modes';
 import { formatUsd } from '../money';
 import { describeScope } from '../scopes';
 import { ControlSection } from './control-section';
-import { LocalTime } from './local-time';
 import { SpendingByScope, type SpendingProps } from './spending-by-scope';
 
 interface UsageViewProps {

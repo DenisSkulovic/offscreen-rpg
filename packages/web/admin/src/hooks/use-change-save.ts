@@ -6,6 +6,7 @@ import {
   useQueryClient,
   type QueryKey,
 } from '@tanstack/react-query';
+import { useRef } from 'react';
 import { useLeaveWarning } from './use-leave-warning';
 
 interface ChangeReceipt {
@@ -30,7 +31,11 @@ export interface ChangeSave<Command> {
 }
 
 interface ChangeSaveOptions<Command> {
-  request: (command: Command) => Promise<ChangeReceipt>;
+  request: (
+    command: Command,
+    /** Aborted when the session scope ends. */
+    signal?: AbortSignal,
+  ) => Promise<ChangeReceipt>;
   /** The read that shows what is changed. */
   readKey: QueryKey;
   /** False while that read is running or has failed. */
@@ -47,16 +52,29 @@ export function useChangeSave<Command>({
   notSavedReason,
 }: ChangeSaveOptions<Command>): ChangeSave<Command> {
   const client = useQueryClient();
-  const readAgain = () => client.invalidateQueries({ queryKey: readKey });
+  const sentRef = useRef(false);
   const save = useMutation({
-    mutationFn: request,
-    onSuccess: readAgain,
-    onError: (error) => (notSavedReason(error) ? readAgain() : undefined),
+    mutationFn: (command: Command, { meta }) => request(command, meta?.scope),
+    // Also without a clear answer: the change may have been saved.
+    onSettled: async () => {
+      await client.invalidateQueries({ queryKey: readKey });
+      sentRef.current = false;
+    },
   });
   const change = changeState(save, notSavedReason);
   const availability = availabilityAfter(change, current);
   useLeaveWarning(availability === 'sending' || availability === 'unconfirmed');
-  return { change, availability, send: save.mutate };
+  return {
+    change,
+    availability,
+    send: (command) => {
+      // The state alone lets a second press in the same turn through.
+      if (!sentRef.current) {
+        sentRef.current = true;
+        save.mutate(command);
+      }
+    },
+  };
 }
 
 function changeState<Command>(

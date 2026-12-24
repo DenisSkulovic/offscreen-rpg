@@ -7,15 +7,20 @@ import {
   modeSchema,
   type UsageAccounts as UsageAccountsPage,
 } from '@offscreen/admin/schemas';
-import { Button, TextLink } from '@offscreen/design-system';
+import {
+  Button,
+  Loading,
+  LocalTime,
+  ReadFailure,
+  Skeleton,
+  TextLink,
+} from '@offscreen/design-system';
 import { accountHref } from '../address';
 import { MODE_NAME } from '../modes';
 import { formatUsd } from '../money';
 import { usageAccountsOptions } from '../queries';
 import { isNotAvailable } from '../refusals';
 import { ControlSection } from './control-section';
-import { LocalTime } from './local-time';
-import { Loading, ReadFailure } from './read-states';
 
 interface UsageAccountsProps {
   ownerTag: string;
@@ -45,6 +50,7 @@ export function UsageAccounts({ ownerTag, userId }: UsageAccountsProps) {
         {next !== null && (
           <Button
             variant="outline"
+            pending={list.isPlaceholderData}
             onClick={() => {
               setAfter(next);
             }}
@@ -68,7 +74,10 @@ function AccountRows({
     return list.data.accounts.length === 0 ? (
       <p>No Usage account yet.</p>
     ) : (
-      <ul className="space-y-3">
+      <ul
+        aria-busy={list.isPlaceholderData}
+        className="space-y-3 aria-busy:opacity-60"
+      >
         {list.data.accounts.map((account) => (
           <AccountRow
             key={account.userId}
@@ -83,9 +92,19 @@ function AccountRows({
     return <p>Usage accounts are not available.</p>;
   }
   if (list.isError) {
-    return <ReadFailure what="Usage accounts" onRetry={list.refetch} />;
+    return (
+      <ReadFailure
+        title="The Usage accounts could not be loaded."
+        onRetry={list.refetch}
+        retrying={list.isFetching}
+      />
+    );
   }
-  return <Loading what="Usage accounts" className="h-24 w-full" />;
+  return (
+    <Loading label="Loading the Usage accounts">
+      <Skeleton className="h-24 w-full" />
+    </Loading>
+  );
 }
 
 function AccountRow({

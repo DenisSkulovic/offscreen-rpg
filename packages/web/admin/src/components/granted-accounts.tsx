@@ -5,11 +5,18 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import type { AdminAccounts } from '@offscreen/admin/schemas';
-import { Field, FieldLabel, Input, TextLink } from '@offscreen/design-system';
+import {
+  Field,
+  FieldLabel,
+  Input,
+  Loading,
+  ReadFailure,
+  Skeleton,
+  TextLink,
+} from '@offscreen/design-system';
 import { accountHref, readFilter, withFilter } from '../address';
 import { accountListOptions } from '../queries';
 import { isNotAvailable } from '../refusals';
-import { Loading, ReadFailure } from './read-states';
 
 interface GrantedAccountsProps {
   ownerTag: string;
@@ -27,9 +34,19 @@ export function GrantedAccounts({ ownerTag, userId }: GrantedAccountsProps) {
     return <p>Accounts are not available.</p>;
   }
   if (list.isError) {
-    return <ReadFailure what="Accounts" onRetry={list.refetch} />;
+    return (
+      <ReadFailure
+        title="The accounts could not be loaded."
+        onRetry={list.refetch}
+        retrying={list.isFetching}
+      />
+    );
   }
-  return <Loading what="accounts" className="h-24 w-full" />;
+  return (
+    <Loading label="Loading the accounts">
+      <Skeleton className="h-24 w-full" />
+    </Loading>
+  );
 }
 
 function FilteredAccounts({
@@ -67,6 +84,7 @@ function FilteredAccounts({
         {shown.map((account) => (
           <li key={account.userId}>
             <TextLink
+              dir="auto"
               render={
                 <Link href={accountHref(account.userId)} prefetch={false} />
               }

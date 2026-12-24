@@ -4,13 +4,20 @@ import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import Link from 'next/link';
 import { Fragment } from 'react';
 import type { AccountUsage } from '@offscreen/admin/schemas';
-import { Button, Page, PageHeader, TextLink } from '@offscreen/design-system';
+import {
+  Button,
+  Loading,
+  LocalTime,
+  Page,
+  PageHeader,
+  ReadFailure,
+  Skeleton,
+  TextLink,
+} from '@offscreen/design-system';
 import { AccountFreeze } from '../components/account-freeze';
 import { AccountSummary } from '../components/account-summary';
 import { AllowanceForm } from '../components/allowance-form';
 import { ControlSection } from '../components/control-section';
-import { LocalTime } from '../components/local-time';
-import { Loading, ReadFailure } from '../components/read-states';
 import { UsageView } from '../components/usage-view';
 import { useAccountGeneration } from '../hooks/use-account-generation';
 import { accountUsageOptions } from '../queries';
@@ -67,7 +74,7 @@ function AccountFigures(props: FiguresProps) {
     <ControlSection title="Usage" level={2}>
       <Button
         variant="outline"
-        disabled={usage.isFetching}
+        pending={usage.isFetching}
         onClick={() => {
           usage.refetch().catch(() => undefined);
         }}
@@ -106,7 +113,11 @@ function Figures({
       <>
         {usage.isError && (
           <>
-            <ReadFailure what="Usage" onRetry={usage.refetch} />
+            <ReadFailure
+              title="The figures could not be refreshed."
+              onRetry={usage.refetch}
+              retrying={usage.isFetching}
+            />
             <p>
               The figures below were read at{' '}
               <LocalTime iso={usage.data.observedAt} /> and may be out of date.
@@ -127,7 +138,17 @@ function Figures({
     );
   }
   if (usage.isError) {
-    return <ReadFailure what="Usage" onRetry={usage.refetch} />;
+    return (
+      <ReadFailure
+        title="The figures could not be loaded."
+        onRetry={usage.refetch}
+        retrying={usage.isFetching}
+      />
+    );
   }
-  return <Loading what="usage" className="h-40 w-full" />;
+  return (
+    <Loading label="Loading the figures">
+      <Skeleton className="h-40 w-full" />
+    </Loading>
+  );
 }

@@ -1,12 +1,12 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
+import { Loading, ReadFailure, Skeleton } from '@offscreen/design-system';
 import { platformFreezeOptions } from '../queries';
 import { isNotAvailable } from '../refusals';
 import { ControlSection } from './control-section';
 import { FreezeChange } from './freeze-change';
 import { FreezeSummary } from './freeze-summary';
-import { Loading, ReadFailure } from './read-states';
 
 /** The platform's freeze, for an operator who may change it (ADW-35). */
 export function PlatformFreeze({ ownerTag }: { ownerTag: string }) {
@@ -28,7 +28,11 @@ function PlatformFreezeState({ ownerTag }: { ownerTag: string }) {
     return (
       <>
         {read.isError && (
-          <ReadFailure what="The platform’s freeze" onRetry={read.refetch} />
+          <ReadFailure
+            title="The platform’s freeze could not be refreshed."
+            onRetry={read.refetch}
+            retrying={read.isFetching}
+          />
         )}
         <FreezeSummary subject="The whole platform" state={read.data.freeze} />
         <FreezeChange
@@ -44,7 +48,17 @@ function PlatformFreezeState({ ownerTag }: { ownerTag: string }) {
     );
   }
   if (read.isError) {
-    return <ReadFailure what="The platform’s freeze" onRetry={read.refetch} />;
+    return (
+      <ReadFailure
+        title="The platform’s freeze could not be loaded."
+        onRetry={read.refetch}
+        retrying={read.isFetching}
+      />
+    );
   }
-  return <Loading what="the platform’s freeze" className="h-10 w-full" />;
+  return (
+    <Loading label="Loading the platform’s freeze">
+      <Skeleton className="h-10 w-full" />
+    </Loading>
+  );
 }
