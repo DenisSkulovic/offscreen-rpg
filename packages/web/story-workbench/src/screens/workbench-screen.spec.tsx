@@ -168,9 +168,17 @@ describe('EmbeddedWorkbench', () => {
   });
 
   it('SWB-10 watches the live preview of the running attempt', async () => {
+    api.answer(() =>
+      HttpResponse.json(
+        steps('one', { attempts: [attempt(LATEST, 'running', 'one-latest')] }),
+      ),
+    );
     open(STORY);
     await click('Agent execution');
     await text('one-latest');
+    await waitFor(() => {
+      expect(stream().url).toContain(`attempt=${LATEST}`);
+    });
     act(() => {
       stream().emit(ready);
       stream().emit(piece(LATEST, 1, 1, 'Once upon'));

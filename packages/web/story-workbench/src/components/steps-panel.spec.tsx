@@ -240,14 +240,11 @@ describe('StepsPanel', () => {
     expect(status).toBeInTheDocument();
   });
 
-  it('SWB-10 labels the preview provisional, and shows it only for its attempt', () => {
-    const shown = show({ preview: once });
+  it('SWB-10 labels the preview provisional', () => {
+    show({ preview: once });
     expect(
       screen.getByRole('heading', { name: 'Live preview (provisional)' }),
     ).toBeVisible();
     expect(screen.getByText('Once upon')).toHaveAttribute('dir', 'auto');
-    shown.with({ picked: OLDER, preview: once });
-    expect(screen.queryByText('Once upon')).not.toBeInTheDocument();
-    expect(screen.getByText('No preview yet.')).toBeVisible();
   });
 });

@@ -1,13 +1,21 @@
 import { onlineManager, QueryClient } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { HttpResponse } from 'msw';
 import { inspectionApi, refusal } from '../../test/fixtures/api';
 import {
+  FakeEventSource,
   installEventSource,
   ready,
   stream,
 } from '../../test/fixtures/event-source';
-import { LATEST, OWNER_TAG, STORY } from '../../test/fixtures/evidence';
+import {
+  attempt,
+  LATEST,
+  OWNER_TAG,
+  steps,
+  STORY,
+} from '../../test/fixtures/evidence';
 import { providing } from '../../test/fixtures/render';
 
 import { useInspectionEvidence } from './use-inspection-evidence';
@@ -82,6 +90,38 @@ describe('useInspectionEvidence', () => {
     });
     expect(onConcealed).toHaveBeenCalledOnce();
     expect(result.current.attempts).toEqual([]);
+  });
+
+  it('SWB-10 SWB-28 streams the running attempt, keeps to it over a loss, and lets it go once it ended', async () => {
+    const api = inspectionApi();
+    const latest = (state: string) => () =>
+      HttpResponse.json(
+        steps('one', { attempts: [attempt(LATEST, state, 'x')] }),
+      );
+    api.answer(latest('running'));
+    const evidence = openPanel();
+    await waitFor(() => {
+      expect(stream().url).toContain(`attempt=${LATEST}`);
+    });
+    const opened = FakeEventSource.opened.length;
+    act(() => {
+      stream().emit(ready);
+      stream().fail();
+    });
+    expect(evidence.current.steps.isPending).toBe(true);
+    await waitFor(() => {
+      expect(evidence.current.steps.isSuccess).toBe(true);
+    });
+    // Opening again on a loss would pass by the waits between two openings.
+    expect(FakeEventSource.opened).toHaveLength(opened);
+    api.answer(latest('published'));
+    act(() => {
+      stream().emit(ready);
+    });
+    await waitFor(() => {
+      expect(stream().url).not.toContain('attempt');
+    });
+    expect(evidence.current.steps.isSuccess).toBe(true);
   });
 
   it('SWB-9 SWB-23 polls only while there is no live stream', async () => {

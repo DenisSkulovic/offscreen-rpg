@@ -10,6 +10,7 @@ import {
 } from '../../test/fixtures/event-source';
 import {
   LATEST,
+  OLDER,
   OTHER_STORY,
   OWNER_TAG,
   steps,
@@ -26,12 +27,16 @@ const SINCE = steps('since');
 
 beforeEach(installEventSource);
 
-function open() {
+function open(followed: string | undefined = LATEST) {
   const client = new QueryClient();
   client.setQueryData(KEY, READ);
   const view = renderHook(
-    ({ storyId }) => useDevEvents({ storyId, ownerTag: OWNER_TAG }),
-    { initialProps: { storyId: STORY }, wrapper: providing(client) },
+    ({ storyId, attempt }: { storyId: string; attempt: string | undefined }) =>
+      useDevEvents({ storyId, ownerTag: OWNER_TAG, attempt }),
+    {
+      initialProps: { storyId: STORY, attempt: followed },
+      wrapper: providing(client),
+    },
   );
   const read = () => client.getQueryState(KEY);
   return {
@@ -62,7 +67,12 @@ function openLive() {
 describe('useDevEvents', () => {
   it('SWB-7 keeps one stream, and listens to it, when the effect runs twice', () => {
     const { result } = renderHook(
-      () => useDevEvents({ storyId: STORY, ownerTag: OWNER_TAG }),
+      () =>
+        useDevEvents({
+          storyId: STORY,
+          ownerTag: OWNER_TAG,
+          attempt: undefined,
+        }),
       { wrapper: providing(new QueryClient()), reactStrictMode: true },
     );
     expect(FakeEventSource.opened).toHaveLength(2);
@@ -71,10 +81,10 @@ describe('useDevEvents', () => {
     expect(result.current.live).toBe(true);
   });
 
-  it('SWB-7 opens the stream of this story for this owner and waits', () => {
+  it('SWB-7 SWB-10 opens the stream of this story and attempt for this owner and waits', () => {
     const { result } = open();
     expect(FakeEventSource.opened.map((s) => s.url)).toEqual([
-      `/api/dev/stories/${STORY}/events?owner=${encodeURIComponent(OWNER_TAG)}`,
+      `/api/dev/stories/${STORY}/events?attempt=${LATEST}&owner=${encodeURIComponent(OWNER_TAG)}`,
     ]);
     expect(result.current).toEqual({ live: false, preview: 'unavailable' });
   });
@@ -112,6 +122,36 @@ describe('useDevEvents', () => {
       text: '',
       interrupted: true,
     });
+  });
+
+  it('SWB-10 ignores a preview of another attempt', () => {
+    const { result } = openLive();
+    send(piece(LATEST, 1, 1, 'Once'), piece(OLDER, 1, 1, 'Never'));
+    expect(result.current.preview).toMatchObject({
+      attemptId: LATEST,
+      text: 'Once',
+    });
+  });
+
+  it('SWB-10 opens the stream anew for another attempt, and leaves the evidence', () => {
+    const { result, rerender, held } = openLive();
+    send(piece(LATEST, 1, 1, 'Once'));
+    const first = stream();
+    rerender({ storyId: STORY, attempt: OLDER });
+    expect(first.closed).toBe(true);
+    expect(stream().url).toContain(`attempt=${OLDER}`);
+    expect(result.current).toEqual({ live: false, preview: 'unavailable' });
+    expect(held()).toEqual(READ);
+    send(ready);
+    expect(result.current).toEqual({ live: true, preview: undefined });
+  });
+
+  it('SWB-10 without a running attempt the stream is live and carries no preview', () => {
+    const { result, rerender } = openLive();
+    rerender({ storyId: STORY, attempt: undefined });
+    expect(stream().url).not.toContain('attempt');
+    send(ready);
+    expect(result.current).toEqual({ live: true, preview: 'unavailable' });
   });
 
   it('SWB-10 says the stream carries no preview, until a new ready', () => {
@@ -220,7 +260,7 @@ describe('useDevEvents', () => {
     vi.useFakeTimers();
     const { rerender, unmount, held, client } = openLive();
     const first = stream();
-    rerender({ storyId: OTHER_STORY });
+    rerender({ storyId: OTHER_STORY, attempt: LATEST });
     expect(first.closed).toBe(true);
     expect(FakeEventSource.open()).toHaveLength(1);
     expect(stream().url).toContain(OTHER_STORY);
