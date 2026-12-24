@@ -260,7 +260,7 @@ it('SP-200 SP-98 the start offer is the policy’s maximum alone, read without t
     refused: 'mode_unavailable',
   });
   assert.deepEqual(steps.readStartOffer('slow'), {
-    refused: 'invalid_input',
+    refused: 'invalid_request',
   });
 });
 

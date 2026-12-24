@@ -124,7 +124,7 @@ function nothingOpened({
   assert.deepEqual([host.started, host.notified], [[], []]);
 }
 
-it('SP-208: an input that is not a story, a passage and a maximum is invalid_input and touches nothing', async () => {
+it('SP-208: an input that is not a story, a passage and a maximum is invalid_request and touches nothing', async () => {
   for (const input of [
     {},
     { ...INPUT, storyId: 'x' },
@@ -132,7 +132,7 @@ it('SP-208: an input that is not a story, a passage and a maximum is invalid_inp
     { ...INPUT, extra: true },
   ]) {
     const run = await requestOver({ input });
-    assert.deepEqual(run.result, { refused: 'invalid_input' });
+    assert.deepEqual(run.result, { refused: 'invalid_request' });
     assert.equal(run.statements.length, 0);
   }
 });

@@ -237,7 +237,7 @@ it('SP-97 the list shows the opening state, the profile name and the retry of a 
     assert.equal(first.retry !== undefined, state === 'opening_failed');
   }
   assert.deepEqual(await readingOver().listStories(actor, 'bad'), {
-    refused: 'invalid_input',
+    refused: 'invalid_request',
   });
 });
 
@@ -249,7 +249,7 @@ it('SP-93 passages come a page of 20 at a time, the next cursor the last number 
   assert.equal(page.items.length, 20);
   assert.equal(page.next, '2');
   assert.deepEqual(await reading.listPassages(actor, STORY, 'x'), {
-    refused: 'invalid_input',
+    refused: 'invalid_request',
   });
 });
 

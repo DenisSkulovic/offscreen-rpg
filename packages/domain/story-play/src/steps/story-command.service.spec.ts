@@ -69,7 +69,7 @@ it('SP-12 SP-39 a malformed start and one that names a missing profile are refus
   const commands = commandsOver(db, (launch) => done.push(String(launch)));
   const actor = { userId: USER };
   assert.deepEqual(await commands.start(actor, {}), {
-    refused: 'invalid_input',
+    refused: 'invalid_request',
   });
   assert.equal(statements.length, 0);
   const named = {
@@ -306,7 +306,7 @@ it('SP-41 SP-50 a retry launches its new attempt; the same retry again launches 
 
 it('SP-39 a malformed choice or retry touches nothing', async () => {
   const { commands, done } = commandsAround({});
-  const refused = { refused: 'invalid_input' };
+  const refused = { refused: 'invalid_request' };
   assert.deepEqual(await commands.choose(actor, {}), refused);
   assert.deepEqual(await commands.retry(actor, {}), refused);
   assert.deepEqual(done, []);

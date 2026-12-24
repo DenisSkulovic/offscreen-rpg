@@ -54,7 +54,7 @@ it('SP-200 the start offer is the cap of an opening, and nothing is read from th
     maximum: config.policy.opening.scripted.cap,
   });
   assert.deepEqual(play.reading.readStartOffer('dreamed'), {
-    refused: 'invalid_input',
+    refused: 'invalid_request',
   });
 });
 

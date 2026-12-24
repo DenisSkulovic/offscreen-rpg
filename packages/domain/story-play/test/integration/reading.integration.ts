@@ -483,7 +483,7 @@ describe('the story list pages', () => {
     } while (cursor !== undefined);
     assert.deepEqual(listed, ids.toReversed());
     assert.deepEqual(await h.play.listStories(owner, 'not-a-cursor'), {
-      refused: 'invalid_input',
+      refused: 'invalid_request',
     });
   });
 });

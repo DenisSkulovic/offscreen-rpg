@@ -9,7 +9,7 @@ export interface Actor {
 }
 
 export const STORY_PLAY_REFUSAL_CODES = [
-  'invalid_input',
+  'invalid_request',
   'not_found',
   'profile_unavailable',
   'start_conflict',

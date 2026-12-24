@@ -14,7 +14,7 @@ it('SP-16 SP-39 what Stories answers to a creation is the start’s own refusal'
     ['operation-conflict', 'start_conflict'],
     ['not-available', 'not_found'],
     ['copy-first', 'not_found'],
-    ['invalid', 'invalid_input'],
+    ['invalid', 'invalid_request'],
   ] as const) {
     assert.deepEqual(declinedCreationRefusal(kind), { refused });
   }

@@ -13,31 +13,37 @@ describe('what a failure means', () => {
     ['mode_unavailable', 422],
     ['inspection_unavailable', 422],
     ['not_offered', 422],
+    ['already_chosen', 409],
+    ['out_of_date', 409],
     ['writing_unavailable', 503],
     ['writing_paused', 503],
   ])('STW-21 %s at %i was refused before admission', (code, status) => {
     expect(isPreAdmissionRefusal(new ApiError(status, code))).toBe(true);
   });
 
-  it('STW-21 a code on another status is not a refusal made before admission', () => {
-    expect(isPreAdmissionRefusal(new ApiError(500, 'allowance_used_up'))).toBe(
-      false,
-    );
-    expect(isPreAdmissionRefusal(new ApiError(409, 'start_conflict'))).toBe(
-      false,
-    );
-    expect(isPreAdmissionRefusal(new Error('x'))).toBe(false);
+  it.each([
+    [
+      'a published code at another status',
+      new ApiError(500, 'allowance_used_up'),
+    ],
+    ['a start that may exist', new ApiError(409, 'start_conflict')],
+    ['a server failure', new ApiError(500, 'internal_error')],
+    ['a lost answer', new ApiError(0, 'timeout')],
+    ['a failure that is no refusal', new Error('x')],
+  ])('STW-21 %s does not prove that nothing was started', (_name, error) => {
+    expect(isPreAdmissionRefusal(error)).toBe(false);
   });
 
   it('STW-21 STW-34 a refusal carries its code, and a maximum only where the server reports one', () => {
-    const changed = new ApiError(409, 'maximum_changed', {
-      maximum: '2000000',
-    });
-    expect(refusedOutcome(changed)).toEqual({
+    const outcomeOf = (error: ApiError) =>
+      isPreAdmissionRefusal(error) && refusedOutcome(error);
+    expect(
+      outcomeOf(new ApiError(409, 'maximum_changed', { maximum: '2000000' })),
+    ).toEqual({
       refused: 'maximum_changed',
       maximum: '2000000',
     });
-    expect(refusedOutcome(new ApiError(503, 'writing_paused'))).toEqual({
+    expect(outcomeOf(new ApiError(503, 'writing_paused'))).toEqual({
       refused: 'writing_paused',
     });
   });

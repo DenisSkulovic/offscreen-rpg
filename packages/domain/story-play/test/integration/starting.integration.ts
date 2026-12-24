@@ -242,7 +242,7 @@ describe('starting a story', () => {
       await keepsNothing(h, () =>
         h.play.start(tooLong, promptStart(h, 'a'.repeat(24_001))),
       ),
-      { refused: 'invalid_input' },
+      { refused: 'invalid_request' },
     );
     assert.equal(await storyCount(h, tooLong), 0);
   });
