@@ -3,8 +3,7 @@ import process from 'node:process';
 import { expect, test, vi } from 'vitest';
 import { parse } from 'yaml';
 
-import { runCli, selectContext } from './headlamp-kubeconfig.ts';
-import { CONTEXT_NAME } from './stack-pins.mjs';
+import { CONTEXT_NAME, runCli, selectContext } from './headlamp-kubeconfig.ts';
 
 const KUBECONFIG = `apiVersion: v1
 kind: Config

@@ -7,8 +7,8 @@ import process from 'node:process';
 import { parse, stringify } from 'yaml';
 import { z } from 'zod';
 
-import { CONTEXT_NAME } from './stack-pins.mjs';
-
+/** The only context whose credentials are exported: the Kind release cluster's. */
+export const CONTEXT_NAME = 'kind-offscreen-release';
 const REPO_ROOT = resolve(import.meta.dirname, '../..');
 const DEFAULT_OUT = join(homedir(), '.kube/offscreen-release-headlamp.config');
 
