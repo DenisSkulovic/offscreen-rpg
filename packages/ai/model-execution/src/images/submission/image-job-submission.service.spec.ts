@@ -218,7 +218,7 @@ it('MEX-38: a poll step carries the polling interval', async () => {
   const { next } = await step();
   assert.deepEqual(next, {
     next: 'poll',
-    pollMs: 2_000,
+    pollMs: 250,
   });
 });
 
@@ -533,7 +533,7 @@ it('MEX-35, MEX-38: the send gets a permit and the caller’s signal, and a stat
   ]);
   assert.deepEqual(
     await submissionOf(depsOf(reading.db, spy)).status(JOB, abort),
-    { next: 'poll', pollMs: 2_000 },
+    { next: 'poll', pollMs: 250 },
   );
   assert.deepEqual(given, [
     [true, abort],

@@ -20,8 +20,8 @@ it('MEX-29: a job runs at most 10 minutes from its record, so a restart never ex
   );
 });
 
-it('MEX-38: a scripted job is polled every 2 seconds, a live one every 5', () => {
-  assert.equal(decidePollMs(generatorWith()), 2_000);
+it('MEX-38: a scripted job is polled every quarter of a second, a live one every 5 seconds', () => {
+  assert.equal(decidePollMs(generatorWith()), 250);
   assert.equal(
     decidePollMs(delegatingTo(generatorWith(), { supplier: 'fal' })),
     5_000,

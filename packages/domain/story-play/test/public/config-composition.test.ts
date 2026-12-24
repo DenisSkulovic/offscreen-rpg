@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { composeStoryPlayConfig } from '../../src/story-play-config.module.js';
-import { routes } from '../fixtures/illustration-config.js';
+import { configOver, routes } from '../fixtures/illustration-config.js';
 
 it('SP-181 SP-224 the preview and end reports the host gives are used, and none is made up', () => {
   const host = {
@@ -34,4 +34,20 @@ it('SP-110 deadlines are judged by the present time unless the host gives a cloc
   });
   t.mock.timers.setTime(5_000);
   assert.equal(clock().getTime(), 5_000);
+});
+
+it('SP-211 the scripted image is complete half a second after its submission', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1_000 });
+  const { illustrations } = configOver(scriptedDatabase().db).config;
+  const read = async (now: number) => {
+    t.mock.timers.setTime(now);
+    const status = await illustrations?.generators.scripted?.status(
+      'scripted-1000-256x256-00000000-0000-4000-8000-000000000000',
+    );
+    return status?.kind;
+  };
+  assert.deepEqual(
+    [await read(1_249), await read(1_499), await read(1_500)],
+    ['queued', 'running', 'completed'],
+  );
 });
