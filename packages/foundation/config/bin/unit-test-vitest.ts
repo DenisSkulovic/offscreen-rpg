@@ -1,4 +1,4 @@
-// `node node_modules/@offscreen/config/bin/unit-test-vitest.mjs [options] [files]`: runs a
+// `node node_modules/@offscreen/config/bin/unit-test-vitest.ts [options] [files]`: runs a
 // workspace's Vitest unit tests once under the shared limit (CFG-12, CFG-13, CFG-15, CFG-16). Options
 // given to Vitest here win over the workspace's configuration; the reporter judges what a case sets.
 import { spawnSync } from 'node:child_process';
@@ -7,9 +7,9 @@ import { join } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
-import { LIMIT_MS } from '../unit-test/limit.mjs';
+import { LIMIT_MS } from '../unit-test/limit.ts';
 
-const own = (name) =>
+const own = (name: string): string =>
   import.meta.resolve(`@offscreen/config/unit-test/${name}`);
 // The workspace's own Vitest.
 const { resolve } = createRequire(join(process.cwd(), 'package.json'));
@@ -23,8 +23,8 @@ const { status } = spawnSync(
     '--maxWorkers=2',
     '--retry=0',
     '--allowOnly=false',
-    `--testTimeout=${LIMIT_MS}`,
-    `--hookTimeout=${LIMIT_MS}`,
+    `--testTimeout=${String(LIMIT_MS)}`,
+    `--hookTimeout=${String(LIMIT_MS)}`,
     '--reporter=default',
     `--reporter=${fileURLToPath(own('vitest-reporter'))}`,
     ...process.argv.slice(2),

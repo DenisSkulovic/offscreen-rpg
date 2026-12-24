@@ -1,9 +1,11 @@
 import { relative } from 'node:path';
 import process from 'node:process';
 
-import { overLimit } from './limit.mjs';
+import type { Reporter, TestModule, Vitest } from 'vitest/node';
 
-function measuredIn(module) {
+import { overLimit, type Measured } from './limit.ts';
+
+function measuredIn(module: TestModule): Measured[] {
   const file = relative(process.cwd(), module.moduleId);
   const cases = [...module.children.allTests()].map((test) => ({
     file,
@@ -22,8 +24,8 @@ function measuredIn(module) {
  * @public Vitest loads it by address.
  */
 // eslint-disable-next-line import-x/no-default-export -- Vitest loads a reporter from its default export
-export default class UnitTestLimit {
-  onInit({ config, projects }) {
+export default class UnitTestLimit implements Reporter {
+  onInit({ config, projects }: Vitest): void {
     // The projects of a configuration do not take these two from the command line.
     for (const project of projects) {
       project.config.pool = config.pool;
@@ -31,9 +33,11 @@ export default class UnitTestLimit {
     }
   }
 
-  onTestRunEnd(modules) {
+  onTestRunEnd(modules: readonly TestModule[]): void {
     const report = overLimit(modules.flatMap(measuredIn));
-    if (!report) return;
+    if (!report) {
+      return;
+    }
     process.stderr.write(report);
     process.exitCode = 1;
   }

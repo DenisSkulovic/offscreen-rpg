@@ -2,34 +2,27 @@
   "name": "@offscreen/config",
   "private": true,
   "version": "0.0.0",
+  "type": "module",
   "exports": {
     "./typescript/base": "./typescript/base.json",
     "./typescript/node": "./typescript/node.json",
+    "./typescript/scripts": "./typescript/scripts.json",
     "./typescript/web": "./typescript/web.json",
-    "./tsc-build": "./bin/tsc-build.mjs",
-    "./lint-deps": "./bin/lint-deps.mjs",
-    "./unit-test": "./bin/unit-test.mjs",
-    "./unit-test-vitest": "./bin/unit-test-vitest.mjs",
-    "./unit-test/reporter": "./unit-test/node-reporter.mjs",
-    "./unit-test/vitest-reporter": "./unit-test/vitest-reporter.mjs",
-    "./unit-test/guard": "./unit-test/guard.mjs",
-    "./edited-files": {
-      "types": "./unit-test/edited-files.d.mts",
-      "default": "./unit-test/edited-files.mjs"
-    },
-    "./vitest/server": {
-      "types": "./vitest/server.d.mts",
-      "default": "./vitest/server.mjs"
-    },
-    "./case-end": {
-      "types": "./unit-test/case-end.d.mts",
-      "default": "./unit-test/case-end.mjs"
-    }
+    "./tsc-build": "./bin/tsc-build.ts",
+    "./lint-deps": "./bin/lint-deps.ts",
+    "./unit-test": "./bin/unit-test.ts",
+    "./unit-test-vitest": "./bin/unit-test-vitest.ts",
+    "./unit-test/reporter": "./unit-test/node-reporter.ts",
+    "./unit-test/vitest-reporter": "./unit-test/vitest-reporter.ts",
+    "./unit-test/guard": "./unit-test/guard.ts",
+    "./edited-files": "./unit-test/edited-files.ts",
+    "./vitest/server": "./vitest/server.ts",
+    "./case-end": "./unit-test/case-end.ts"
   },
   "scripts": {
-    "test:unit": "node bin/unit-test.mjs 'test/**/*.test.mjs'",
-    "test:integration": "node --test --test-concurrency=1 'test/**/*.integration.{mjs,ts}'",
-    "lint:deps": "node bin/lint-deps.mjs"
+    "test:unit": "node bin/unit-test.ts 'test/**/*.test.ts'",
+    "test:integration": "node --test --test-concurrency=1 'test/**/*.integration.ts'",
+    "lint:deps": "node bin/lint-deps.ts"
   },
   "peerDependencies": {
     "typescript": "catalog:",
@@ -41,7 +34,8 @@
     }
   },
   "dependencies": {
-    "dependency-cruiser": "18.9.0"
+    "dependency-cruiser": "18.9.0",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "vitest": "catalog:"

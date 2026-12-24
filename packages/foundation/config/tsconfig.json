@@ -1,4 +1,4 @@
 {
-  "extends": "./typescript/web.json",
-  "include": ["unit-test", "vitest"]
+  "extends": "./typescript/scripts.json",
+  "include": ["bin", "test", "unit-test", "vitest"]
 }

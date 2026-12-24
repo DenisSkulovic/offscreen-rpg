@@ -1,4 +1,4 @@
-// `node node_modules/@offscreen/config/bin/tsc-build.mjs [tsc options]`: builds a TypeScript unit so
+// `node node_modules/@offscreen/config/bin/tsc-build.ts [tsc options]`: builds a TypeScript unit so
 // that `dist` holds only what the current sources produce (engineering environment invariant).
 //
 // tsc emits into a staging folder of this build's own (`dist.next-*`), so two builds of one unit (the
@@ -22,13 +22,13 @@ import process from 'node:process';
 
 const target = 'dist';
 
-const files = (root, dir = '') =>
+const files = (root: string, dir = ''): string[] =>
   readdirSync(join(root, dir), { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
     return entry.isDirectory() ? files(root, path) : [path];
   });
 
-const folders = (root, dir = '') =>
+const folders = (root: string, dir = ''): string[] =>
   readdirSync(join(root, dir), { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .flatMap((entry) => [
@@ -36,23 +36,28 @@ const folders = (root, dir = '') =>
       join(dir, entry.name),
     ]);
 
-function publish(staged) {
+function publish(staged: string): void {
   const produced = new Set(files(staged));
   for (const file of produced) {
     const from = join(staged, file);
     const to = join(target, file);
-    if (existsSync(to) && readFileSync(to).equals(readFileSync(from))) continue;
+    if (existsSync(to) && readFileSync(to).equals(readFileSync(from))) {
+      continue;
+    }
     mkdirSync(dirname(to), { recursive: true });
     copyFileSync(from, to);
   }
   // `force`: a concurrent build of this unit may have removed the same file or folder already.
   for (const file of files(target)) {
-    if (!produced.has(file)) rmSync(join(target, file), { force: true });
+    if (!produced.has(file)) {
+      rmSync(join(target, file), { force: true });
+    }
   }
   for (const folder of folders(target)) {
     const path = join(target, folder);
-    if (existsSync(path) && readdirSync(path).length === 0)
+    if (existsSync(path) && readdirSync(path).length === 0) {
       rmSync(path, { recursive: true, force: true });
+    }
   }
 }
 
@@ -61,10 +66,14 @@ try {
   const tsc = spawnSync('tsc', [...process.argv.slice(2), '--outDir', staged], {
     stdio: 'inherit',
   });
-  if (tsc.error)
+  if (tsc.error) {
     console.error(`tsc-build: cannot run tsc: ${tsc.error.message}`);
-  if (tsc.status === 0) publish(staged);
-  else process.exitCode = tsc.status ?? 1;
+  }
+  if (tsc.status === 0) {
+    publish(staged);
+  } else {
+    process.exitCode = tsc.status ?? 1;
+  }
 } finally {
   rmSync(staged, { recursive: true, force: true });
 }

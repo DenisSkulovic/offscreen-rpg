@@ -6,7 +6,7 @@
     "pnpm-workspace.yaml",
     "tsconfig*.json",
     "packages/foundation/config/typescript/*.json",
-    "packages/foundation/config/bin/unit-test.mjs",
+    "packages/foundation/config/bin/unit-test.ts",
     "packages/foundation/config/unit-test/*",
     "patches/**"
   ],
@@ -101,7 +101,7 @@
         "!*.md",
         "$TURBO_ROOT$/.dependency-cruiser.cjs",
         "$TURBO_ROOT$/apps/web/tsconfig.json",
-        "$TURBO_ROOT$/packages/foundation/config/bin/lint-deps.mjs"
+        "$TURBO_ROOT$/packages/foundation/config/bin/lint-deps.ts"
       ],
       "outputs": []
     },

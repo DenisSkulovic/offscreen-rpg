@@ -9,11 +9,11 @@
     }
   },
   "scripts": {
-    "build": "node node_modules/@offscreen/config/bin/tsc-build.mjs -p tsconfig.build.json",
+    "build": "node node_modules/@offscreen/config/bin/tsc-build.ts -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
-    "test:unit": "node node_modules/@offscreen/config/bin/unit-test-vitest.mjs --coverage.enabled --project=unit",
+    "test:unit": "node node_modules/@offscreen/config/bin/unit-test-vitest.ts --coverage.enabled --project=unit",
     "lint": "eslint . --max-warnings 0",
-    "lint:deps": "node node_modules/@offscreen/config/bin/lint-deps.mjs"
+    "lint:deps": "node node_modules/@offscreen/config/bin/lint-deps.ts"
   },
   "devDependencies": {
     "@offscreen/config": "workspace:*",

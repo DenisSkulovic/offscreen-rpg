@@ -7,11 +7,11 @@
     "serve": "bash ../../scripts/dev.sh web",
     "build": "next build",
     "typecheck": "next typegen && tsc --noEmit",
-    "test:unit": "node node_modules/@offscreen/config/bin/unit-test.mjs 'e2e/support/*.test.mjs' && node node_modules/@offscreen/config/bin/unit-test-vitest.mjs --coverage.enabled --coverage.reporter=json-summary --coverage.reporter=json",
+    "test:unit": "node node_modules/@offscreen/config/bin/unit-test.ts 'e2e/support/*.test.mjs' && node node_modules/@offscreen/config/bin/unit-test-vitest.ts --coverage.enabled --coverage.reporter=json-summary --coverage.reporter=json",
     "test:integration": "node --test 'e2e/support/*.integration.mjs' && playwright test -c test/server/playwright.config.ts",
     "test:e2e": "playwright test",
     "lint": "eslint . --max-warnings 0",
-    "lint:deps": "node node_modules/@offscreen/config/bin/lint-deps.mjs"
+    "lint:deps": "node node_modules/@offscreen/config/bin/lint-deps.ts"
   },
   "dependencies": {
     "@offscreen/admin-web": "workspace:*",

@@ -1,23 +1,28 @@
 import { relative } from 'node:path';
 import process from 'node:process';
+import type { TestEvent } from 'node:test/reporters';
 
-import { overLimit } from './limit.mjs';
+import { overLimit, type Measured } from './limit.ts';
 
 /**
  * A `node --test` reporter that names the cases over the limit and fails the run for them.
  * @public node loads it by address.
  */
 // eslint-disable-next-line import-x/no-default-export -- node loads a reporter from its default export
-export default async function* unitTestLimit(events) {
-  const measured = [];
+export default async function* unitTestLimit(
+  events: AsyncIterable<TestEvent>,
+): AsyncGenerator<string, void> {
+  const measured: Measured[] = [];
   // Time spent in cases, per nesting level, of the file being reported; node reports file by file.
-  let inCases = [];
+  let inCases: number[] = [];
   for await (const { type, data } of events) {
     if (type === 'test:pass' || type === 'test:fail') {
       const { name, nesting, details } = data;
       const file = relative(process.cwd(), data.file ?? '');
       const suite = details.type === 'suite';
-      if (!suite) measured.push({ file, name, ms: details.duration_ms });
+      if (!suite) {
+        measured.push({ file, name, ms: details.duration_ms });
+      }
       const nested = inCases[nesting + 1] ?? 0;
       inCases[nesting + 1] = 0;
       inCases[nesting] =
@@ -33,6 +38,8 @@ export default async function* unitTestLimit(events) {
     }
   }
   const report = overLimit(measured);
-  if (report) process.exitCode = 1;
+  if (report) {
+    process.exitCode = 1;
+  }
   yield report;
 }

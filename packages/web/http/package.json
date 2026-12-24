@@ -9,9 +9,9 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test:unit": "node node_modules/@offscreen/config/bin/unit-test-vitest.mjs --coverage.enabled --coverage.reporter=json-summary --coverage.reporter=json",
+    "test:unit": "node node_modules/@offscreen/config/bin/unit-test-vitest.ts --coverage.enabled --coverage.reporter=json-summary --coverage.reporter=json",
     "lint": "eslint . --max-warnings 0",
-    "lint:deps": "node node_modules/@offscreen/config/bin/lint-deps.mjs"
+    "lint:deps": "node node_modules/@offscreen/config/bin/lint-deps.ts"
   },
   "dependencies": {
     "server-only": "0.0.1",

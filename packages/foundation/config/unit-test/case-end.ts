@@ -9,15 +9,18 @@ const VITEST_HOOKS = Symbol.for('@offscreen/config/case-end');
  * Compiled code cannot import Vitest, so its hooks come from the setup file.
  * @public Stubs of other packages use it.
  */
-export function atCaseEnd(check) {
+export function atCaseEnd(check: () => void): void {
   if (process.env.VITEST === undefined) {
-    after(() => check());
+    after(() => {
+      check();
+    });
     return;
   }
-  const register = globalThis[VITEST_HOOKS];
-  if (register === undefined)
+  const register: unknown = Reflect.get(globalThis, VITEST_HOOKS);
+  if (typeof register !== 'function') {
     throw new Error(
       'atCaseEnd: Vitest runs without the configuration @offscreen/config/vitest/server, so this check would never run',
     );
-  register(check);
+  }
+  Reflect.apply(register, undefined, [check]);
 }

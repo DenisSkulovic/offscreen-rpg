@@ -8,14 +8,14 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { parse } from 'yaml';
 
-const UNIT = 'node node_modules/@offscreen/config/bin/unit-test.mjs ';
+const UNIT = 'node node_modules/@offscreen/config/bin/unit-test.ts ';
 const VITEST =
-  'node node_modules/@offscreen/config/bin/unit-test-vitest.mjs --coverage.enabled --coverage.reporter=json-summary --coverage.reporter=json';
+  'node node_modules/@offscreen/config/bin/unit-test-vitest.ts --coverage.enabled --coverage.reporter=json-summary --coverage.reporter=json';
 const INTEGRATION = 'node --test --test-concurrency=1 ';
 
 /** A server unit on the shared configuration, `@offscreen/config/vitest/server`. */
 const SERVER = {
-  unit: 'node node_modules/@offscreen/config/bin/unit-test-vitest.mjs --coverage.enabled --project=unit',
+  unit: 'node node_modules/@offscreen/config/bin/unit-test-vitest.ts --coverage.enabled --project=unit',
   integration:
     'vitest run --project=integration --coverage.enabled --coverage.reportsDirectory=coverage-integration',
 };
@@ -26,13 +26,13 @@ const SCRIPTS = {
     SERVER.unit,
     VITEST,
     // Own needs: config, the design system and Web.
-    "node bin/unit-test.mjs 'test/**/*.test.mjs'",
+    "node bin/unit-test.ts 'test/**/*.test.ts'",
     `${VITEST} --project=unit`,
     `${UNIT}'e2e/support/*.test.mjs' && ${VITEST}`,
   ],
   'test:integration': [
     SERVER.integration,
-    `${INTEGRATION}'test/**/*.integration.{mjs,ts}'`,
+    `${INTEGRATION}'test/**/*.integration.ts'`,
     // Own needs: the design system and Web.
     'vitest run --project browser --project stories-light --project stories-dark',
     "node --test 'e2e/support/*.integration.mjs' && playwright test -c test/server/playwright.config.ts",
@@ -47,7 +47,7 @@ const MISNAMED =
 const ROOT = {
   'test:unit': `turbo run test:unit --concurrency=\${UNIT_TASKS:-4} ${TURBO}`,
   'test:unit:root':
-    "node packages/foundation/config/bin/unit-test.mjs '{infra,scripts,work/test,.cursor}/**/!(web-artifact-fixture|web-e1-artifact-qualification).test.mjs'",
+    "node packages/foundation/config/bin/unit-test.ts '{infra,scripts,work/test,.cursor}/**/!(web-artifact-fixture|web-e1-artifact-qualification).test.mjs'",
   // Two at a time: every suite makes its own database on the shared server.
   'test:integration': `turbo run test:integration --concurrency=2 ${TURBO}`,
   'test:integration:root': `turbo run build --filter=@offscreen/api --filter=@offscreen/web^... && node --test --test-concurrency=4 '{infra,scripts,work/test,.cursor}/**/*.integration.mjs' '${MISNAMED}'`,

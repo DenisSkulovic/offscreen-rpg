@@ -7,17 +7,25 @@ beforeAll(() => {
   loading = false;
 });
 
-globalThis[Symbol.for('@offscreen/config/case-end')] = (check) => {
-  if (loading) {
-    afterAll(() => check());
-    return;
-  }
-  try {
-    onTestFinished(() => check());
-  } catch (cause) {
-    throw new Error(
-      'atCaseEnd: Vitest drops a check registered in beforeAll; register it in the case, in beforeEach or at the top of the file',
-      { cause },
-    );
-  }
-};
+Reflect.set(
+  globalThis,
+  Symbol.for('@offscreen/config/case-end'),
+  (check: () => void) => {
+    if (loading) {
+      afterAll(() => {
+        check();
+      });
+      return;
+    }
+    try {
+      onTestFinished(() => {
+        check();
+      });
+    } catch (cause) {
+      throw new Error(
+        'atCaseEnd: Vitest drops a check registered in beforeAll; register it in the case, in beforeEach or at the top of the file',
+        { cause },
+      );
+    }
+  },
+);

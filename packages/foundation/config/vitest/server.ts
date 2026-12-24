@@ -1,5 +1,7 @@
 import { fileURLToPath } from 'node:url';
 
+import type { ViteUserConfig } from 'vitest/config';
+
 /**
  * The Vitest configuration of a server workspace (CFG-18 to CFG-20).
  * @public Its `vitest.config.ts` exports it, or extends it with `mergeConfig`.
@@ -8,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 export default {
   test: {
     environment: 'node',
-    setupFiles: [fileURLToPath(new URL('setup.mjs', import.meta.url))],
+    setupFiles: [fileURLToPath(new URL('setup.ts', import.meta.url))],
     allowOnly: false,
     restoreMocks: true,
     unstubGlobals: true,
@@ -37,4 +39,4 @@ export default {
       },
     ],
   },
-};
+} satisfies ViteUserConfig;
