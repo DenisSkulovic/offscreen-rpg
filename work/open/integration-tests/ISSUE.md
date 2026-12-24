@@ -31,6 +31,15 @@ Every integration case names a failure that only a real dependency can show. Ser
 - **Out of scope:** `infra/environments/release/` and `infra/verification/dev-environments/`; the infrastructure scripts themselves; coverage floors, limits and allowances.
 - **Removed or replaced:** a provisioner in each of eleven units, Testcontainers, `tools/api-integration`.
 
+## Specification impact
+
+| Specification | Disposition | Evidence or decision                                                                                                                |
+| ------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Product       | Unchanged   | No behavior of the product changes; only its tests and their tools do                                                               |
+| System        | Changed     | [Engineering environment](../../../docs/system/engineering-environment.md): how the kinds of test run, when the last unit has moved |
+| Component     | Changed     | `@offscreen/config` CFG-17 to CFG-22; `@offscreen/db` DB-52 to DB-60                                                                |
+| Related pages | Changed     | The integration testing standard, `docs/guides/testing.md`, the README of each moved unit                                           |
+
 ## Plan
 
 1. Audit and cut, area by area. Built.
@@ -44,3 +53,15 @@ Every integration case names a failure that only a real dependency can show. Ser
 
 - **Acceptance criteria:** the lines integration reaches before and after a cut are compared, and a loss is explained; the same titles run before and after a move; in each moved unit a planted failure is seen.
 - **Checks and verification points:** every suite on the merged tree, `pnpm check:structure` with the reviewed revision, `pnpm check:trace`, `pnpm docs:check`; then the pre-push hook.
+
+## Footprint
+
+Test files, fixtures, test scripts and `vitest.config.ts` of every server unit; `packages/foundation/db/src/test-database/`; `packages/foundation/config/{unit-test,vitest}/`; `scripts/repo-tools/test-kinds.check.mjs`. Production code changes only where a test shows a defect.
+
+## Progress
+
+- The cut is built: integration files fell from about 79,000 to about 44,600 lines, and no line of code lost its only test.
+- Twelve PostgreSQL suites pass on one shared server, three at a time.
+- `billing` runs on Vitest. The stubs' last checks did not run there at first; `atCaseEnd` (CFG-21, CFG-22) corrects that.
+- Three groups of units are being moved.
+- NOT RUN: the browser journeys, `infra:verify` and the container tests of the local observability tools.
