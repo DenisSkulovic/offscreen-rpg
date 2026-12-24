@@ -2,39 +2,29 @@
 
 import { useInfiniteQuery } from '@tanstack/react-query';
 import {
-  Button,
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
 } from '@offscreen/design-system';
-import type { StoryPage, StorySummary } from '@offscreen/story-play/schemas';
+import type { StoryPage } from '@offscreen/story-play/schemas';
 import { ReadFailure } from '../components/read-failure';
 import { StoriesPage } from '../components/stories-page';
 import { StoriesSkeleton } from '../components/stories-skeleton';
-import { StoryRow } from '../components/story-row';
+import { MoreStories } from '../components/more-stories';
+import { StoryList } from '../components/story-list';
 import { storyListQueryOptions } from '../queries';
 import { readAgain } from '../read-again';
 
-function StoryList({
-  title,
-  stories,
-}: Readonly<{ title: string; stories: StorySummary[] }>) {
-  if (stories.length === 0) {
-    return null;
-  }
-  return (
-    <section aria-label={title} className="space-y-3">
-      <h2 className="text-lg font-semibold">{title}</h2>
-      <ul className="space-y-3">
-        {stories.map((story) => (
-          <li key={story.storyId}>
-            <StoryRow story={story} />
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
+/** `whole`: the last read succeeded and no page is left, so an empty list is proven. */
+function sortStories(pages: StoryPage[] | undefined, whole: boolean) {
+  const stories = pages?.flatMap((page) => page.items) ?? [];
+  // The server reports which stories are still being started (STW-9).
+  const started = stories.filter((story) => story.state !== 'being_started');
+  const starting = stories.filter((story) => story.state === 'being_started');
+  // Empty is claimed only by a successful read of the whole collection.
+  const verifiedEmpty = pages !== undefined && whole && stories.length === 0;
+  return { stories, started, starting, verifiedEmpty };
 }
 
 export function MyStoriesScreen({
@@ -56,13 +46,10 @@ export function MyStoriesScreen({
       ? { initialData: { pages: [initialPage], pageParams: [undefined] } }
       : {}),
   });
-  const stories = data?.pages.flatMap((page) => page.items) ?? [];
-  // The server reports which stories are still being started (STW-9).
-  const started = stories.filter((story) => story.state !== 'being_started');
-  const starting = stories.filter((story) => story.state === 'being_started');
-  // Empty is claimed only by a successful read of the whole collection.
-  const verifiedEmpty =
-    data !== undefined && !isError && !hasNextPage && stories.length === 0;
+  const { stories, started, starting, verifiedEmpty } = sortStories(
+    data?.pages,
+    !isError && !hasNextPage,
+  );
 
   return (
     <StoriesPage title="My Stories">
@@ -89,23 +76,14 @@ export function MyStoriesScreen({
       ) : null}
       <StoryList title="Your stories" stories={started} />
       <StoryList title="Stories being started" stories={starting} />
-      {isFetchNextPageError ? (
-        <ReadFailure
-          title="More stories could not be loaded"
-          description="The list above is not complete."
-          onRetry={readAgain(() => fetchNextPage({ cancelRefetch: false }))}
-          retrying={isFetchingNextPage}
-        />
-      ) : null}
-      {hasNextPage && !isFetchNextPageError ? (
-        <Button
-          variant="outline"
-          onClick={readAgain(() => fetchNextPage())}
-          disabled={isFetching}
-        >
-          {isFetchingNextPage ? 'Loading more' : 'Load more'}
-        </Button>
-      ) : null}
+      <MoreStories
+        hasMore={hasNextPage}
+        failed={isFetchNextPageError}
+        loading={isFetchingNextPage}
+        busy={isFetching}
+        onRetry={readAgain(() => fetchNextPage({ cancelRefetch: false }))}
+        onMore={readAgain(() => fetchNextPage())}
+      />
     </StoriesPage>
   );
 }

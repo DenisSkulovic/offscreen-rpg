@@ -14,7 +14,7 @@ import { clearStartRecord, recordToSend, storedStart } from './start-record';
 import type { StartOutcome, StartRecord, StartRequest } from './start.types';
 import { useStoredStart } from './use-start-record';
 
-function scopeOf(meta: Record<string, unknown> | undefined) {
+function readScope(meta: Record<string, unknown> | undefined) {
   const scope = meta?.scope;
   return scope instanceof AbortSignal ? scope : undefined;
 }
@@ -57,7 +57,7 @@ function useStartMutation(
       { meta },
     ): Promise<StartOutcome> => {
       // Aborted once the session scope is known to be over.
-      const scope = scopeOf(meta);
+      const scope = readScope(meta);
       if (scope?.aborted) {
         return 'not_sent';
       }
@@ -128,7 +128,7 @@ export function useStart({ ownerTag }: Readonly<{ ownerTag: string }>) {
   const send = (sent: StartRequest | StartRecord) => {
     // Synchronous guards: pending state alone lets a double click through, and a scope
     // already over sends nothing. A new start never overwrites an unresolved record.
-    const scope = scopeOf(queryClient.getDefaultOptions().mutations?.meta);
+    const scope = readScope(queryClient.getDefaultOptions().mutations?.meta);
     if (sentRef.current || scope?.aborted) {
       return;
     }

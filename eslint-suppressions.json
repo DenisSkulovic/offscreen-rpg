@@ -9,18 +9,7 @@
       "count": 1
     }
   },
-  "packages/web/stories/src/screens/my-stories-screen.tsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "packages/web/stories/src/screens/new-story-screen.tsx": {
-    "complexity": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     }

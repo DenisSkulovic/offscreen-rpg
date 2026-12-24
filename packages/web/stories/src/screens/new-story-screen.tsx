@@ -7,7 +7,7 @@ import {
   ReferencePicker,
   type ChosenReference,
 } from '../components/reference-picker';
-import { DeveloperOption } from '../components/developer-option';
+import { DeveloperOptions } from '../components/developer-options';
 import { StartControl } from '../components/start-control';
 import { StartProblems } from '../components/start-problems';
 import { UnresolvedStart } from '../components/unresolved-start';
@@ -16,47 +16,12 @@ import { StorytellerPicker } from '../components/storyteller-picker';
 import {
   devCapabilitiesOptions,
   profilesOptions,
-  startOfferOptions,
   templatesOptions,
 } from '../queries';
-import { PREMISE_LIMIT } from '../premise';
-import { isEdited, type StorytellerChoice } from '../storyteller-choice';
+import { lastStart, toStartRequest } from '../start-request';
+import type { StorytellerChoice } from '../storyteller-choice';
+import { useModeOffer } from '../use-mode-offer';
 import { useStart } from '../use-start';
-
-/** The start offer of the mode the developer's checkbox chooses: live unless ticked (STW-48). */
-function useModeOffer(ownerTag: string) {
-  const [scripted, setScripted] = useState(false);
-  const liveOffer = useQuery(startOfferOptions(ownerTag, 'live'));
-  // Answered only where the scripted mode is offered, which a release never does.
-  const scriptedOffer = useQuery(startOfferOptions(ownerTag, 'scripted'));
-  return {
-    mode: scripted ? ('scripted' as const) : ('live' as const),
-    offer: scripted ? scriptedOffer : liveOffer,
-    scriptedOffered: scriptedOffer.data !== undefined,
-    scripted,
-    setScripted,
-  };
-}
-
-/**
- * What the last start says (STW-48). A refusal of a Begin speaks only for the mode it was sent in;
- * that of a start sent again speaks of the earlier start, whatever is chosen. Its maximum is for
- * its own mode only.
- */
-function lastStart(
-  start: ReturnType<typeof useStart>,
-  mode: 'live' | 'scripted',
-) {
-  const { outcome } = start;
-  if (typeof outcome !== 'object' || outcome === null) {
-    return { outcome, maximum: undefined };
-  }
-  const sameMode = start.sentMode === mode;
-  return {
-    outcome: sameMode || start.resent ? outcome : null,
-    maximum: sameMode ? outcome.maximum : undefined,
-  };
-}
 
 export function NewStoryScreen({ ownerTag }: Readonly<{ ownerTag: string }>) {
   const profiles = useQuery(profilesOptions(ownerTag));
@@ -68,17 +33,20 @@ export function NewStoryScreen({ ownerTag }: Readonly<{ ownerTag: string }>) {
   const [chosen, setChosen] = useState<StorytellerChoice>();
   const [references, setReferences] = useState<ChosenReference[]>([]);
   const [inspect, setInspect] = useState(false);
-  const { mode, offer, scriptedOffered, scripted, setScripted } =
-    useModeOffer(ownerTag);
+  const { mode, offer, scriptedOffered, setScripted } = useModeOffer(ownerTag);
+  const scripted = mode === 'scripted';
   const canInspect = capabilities.data?.inspect === true;
-
-  const prompt =
-    premise.trim().length > 0 && premise.length <= PREMISE_LIMIT
-      ? premise
-      : null;
   // A refusal's maximum is the newest the server reported; else the offer read before the click.
   const last = lastStart(start, mode);
   const maximum = last.maximum ?? offer.data?.maximum ?? null;
+  const request = toStartRequest({
+    mode,
+    maximum,
+    premise,
+    chosen,
+    references,
+    inspect: canInspect && inspect,
+  });
 
   return (
     <main className="mx-auto w-full max-w-xl space-y-6 px-4 py-8 sm:px-6 sm:py-12">
@@ -89,27 +57,8 @@ export function NewStoryScreen({ ownerTag }: Readonly<{ ownerTag: string }>) {
         className="space-y-6"
         onSubmit={(event) => {
           event.preventDefault();
-          if (prompt !== null && maximum !== null) {
-            start.start({
-              mode,
-              maximum,
-              prompt,
-              ...(chosen
-                ? {
-                    profile: {
-                      id: chosen.profile.profileId,
-                      revision: chosen.profile.headRevision,
-                    },
-                    ...(isEdited(chosen)
-                      ? { storytellerPrompt: chosen.prompt }
-                      : {}),
-                  }
-                : {}),
-              ...(references.length > 0
-                ? { references: references.map((r) => r.collectionId) }
-                : {}),
-              ...(canInspect && inspect ? { inspect: true as const } : {}),
-            });
+          if (request) {
+            start.start(request);
           }
         }}
       >
@@ -134,34 +83,18 @@ export function NewStoryScreen({ ownerTag }: Readonly<{ ownerTag: string }>) {
           value={references}
           onChange={setReferences}
         />
-        {canInspect ? (
-          <DeveloperOption
-            id="inspect"
-            label="Inspect (developer)"
-            checked={inspect}
-            onChange={setInspect}
-          />
-        ) : null}
-        {scriptedOffered ? (
-          <DeveloperOption
-            id="scripted"
-            label="Scripted run (developer)"
-            checked={scripted}
-            onChange={setScripted}
-          />
-        ) : null}
-        {scripted ? (
-          <p className="text-sm text-muted-foreground">
-            Scripted mode (development only): writer steps use the built-in
-            scripted model, not a live provider.
-          </p>
-        ) : null}
+        <DeveloperOptions
+          inspect={canInspect ? { checked: inspect, set: setInspect } : null}
+          scripted={
+            scriptedOffered ? { checked: scripted, set: setScripted } : null
+          }
+        />
         <StartProblems outcome={last.outcome} unreadable={start.unreadable} />
         <StartControl
           label="Begin"
           sending={start.sending}
           blocked={start.blocked}
-          disabled={prompt === null || maximum === null}
+          disabled={!request}
         />
       </form>
     </main>
