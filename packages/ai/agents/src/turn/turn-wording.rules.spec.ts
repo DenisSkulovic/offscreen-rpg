@@ -1,6 +1,6 @@
 // Specification of the sentences a turn writes to the model (AGT-12, AGT-29, AGT-31, AGT-81, AGT-82).
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import {
   attemptsExceeded,
   finalInstructions,

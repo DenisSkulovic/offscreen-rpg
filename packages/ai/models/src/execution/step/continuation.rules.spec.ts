@@ -1,6 +1,6 @@
 // Specification tests of the continuation state a response may carry (MOD-15).
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'vitest';
 import {
   responseMessage,
   part,

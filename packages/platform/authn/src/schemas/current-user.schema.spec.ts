@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { currentUserSchema, OWNER_TAG_PATTERN } from './current-user.schema.js';
 
 const user = {

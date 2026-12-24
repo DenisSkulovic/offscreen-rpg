@@ -1,6 +1,6 @@
 // Sign-in through the instance's own handler, over real PostgreSQL and a GitHub stand-in.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { z } from 'zod';
 import {
   Jar,
@@ -324,8 +324,8 @@ test('AN-38 concurrent first sign-ins of one GitHub identity leave one user and 
   assert.equal(ids.size, 1);
 });
 
-test('AN-49 a GitHub call that stalls settles at its deadline with an error redirect and no session', async (t) => {
-  const deadlines = hurryDeadlines(t);
+test('AN-49 a GitHub call that stalls settles at its deadline with an error redirect and no session', async () => {
+  const deadlines = hurryDeadlines();
   const jar = new Jar();
   const { callbackPath } = await github.authorize(
     { id: 109, email: 'a109@example.test', fail: 'stall' },

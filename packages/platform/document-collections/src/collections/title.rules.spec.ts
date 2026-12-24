@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { isTitleWithinBounds } from './title.rules.js';
 
 test('DC-2 DC-86 a title is 1 to 200 characters, counted in code points', () => {

@@ -1,5 +1,5 @@
 // Stands in for the OTLP exporters of the unit tests: what would be sent is kept, nothing is sent.
-import { mock } from 'node:test';
+import { vi } from 'vitest';
 import { OTLPLogExporter } from '@opentelemetry/exporter-logs-otlp-grpc';
 import { OTLPMetricExporter } from '@opentelemetry/exporter-metrics-otlp-grpc';
 import { OTLPTraceExporter as GrpcTraceExporter } from '@opentelemetry/exporter-trace-otlp-grpc';
@@ -25,16 +25,12 @@ export function stubExporters(
     sent.sends += 1;
     answer(done);
   };
-  mock.method(
-    OTLPLogExporter.prototype,
-    'export',
+  vi.spyOn(OTLPLogExporter.prototype, 'export').mockImplementation(
     (_items: unknown, done: Done) => {
       send(done);
     },
   );
-  mock.method(
-    OTLPMetricExporter.prototype,
-    'export',
+  vi.spyOn(OTLPMetricExporter.prototype, 'export').mockImplementation(
     (_items: unknown, done: Done) => {
       send(done);
     },
@@ -43,10 +39,12 @@ export function stubExporters(
     GrpcTraceExporter.prototype,
     HttpTraceExporter.prototype,
   ]) {
-    mock.method(exporter, 'export', (items: ReadableSpan[], done: Done) => {
-      sent.spans.push(...items);
-      send(done);
-    });
+    vi.spyOn(exporter, 'export').mockImplementation(
+      (items: ReadableSpan[], done: Done) => {
+        sent.spans.push(...items);
+        send(done);
+      },
+    );
   }
   for (const exporter of [
     OTLPLogExporter.prototype,
@@ -54,7 +52,7 @@ export function stubExporters(
     GrpcTraceExporter.prototype,
     HttpTraceExporter.prototype,
   ]) {
-    mock.method(exporter, 'shutdown', () => Promise.resolve());
+    vi.spyOn(exporter, 'shutdown').mockImplementation(() => Promise.resolve());
   }
   return sent;
 }

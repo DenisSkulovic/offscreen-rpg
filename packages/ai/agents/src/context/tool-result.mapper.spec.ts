@@ -1,6 +1,6 @@
 // Specification of the tool message of one batch (AGT-15).
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { read } from '../../test/fixtures/turn.js';
 import { CONTEXT_CAPS } from './model-context.rules.js';
 import { toolResultMessage } from './tool-result.mapper.js';

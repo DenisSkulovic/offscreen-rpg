@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test, vi } from 'vitest';
 import { metrics } from '@opentelemetry/api';
 import { MeterProvider, MetricReader } from '@opentelemetry/sdk-metrics';
 import pg from 'pg';
@@ -204,16 +204,18 @@ test('OBS-19 without a valid idle or total count no used count is reported', asy
   }
 });
 
-test('OBS-21 a meter that fails leaves a stop that does nothing, and a failing removal is swallowed', (t) => {
+test('OBS-21 a meter that fails leaves a stop that does nothing, and a failing removal is swallowed', () => {
   recording();
   const meter = metrics.getMeter('probe');
-  t.mock.method(meter, 'removeBatchObservableCallback', () => {
+  vi.spyOn(meter, 'removeBatchObservableCallback').mockImplementation(() => {
     throw new Error('telemetry fault');
   });
-  const getMeter = t.mock.method(metrics, 'getMeter', () => meter);
+  const getMeter = vi
+    .spyOn(metrics, 'getMeter')
+    .mockImplementation(() => meter);
   const pool = { totalCount: 0, idleCount: 0, waitingCount: 0, options: {} };
   assert.doesNotThrow(new PoolReportClient(pool, 'runtime').startReporting());
-  getMeter.mock.mockImplementation(() => {
+  getMeter.mockImplementation(() => {
     throw new Error('telemetry fault');
   });
   assert.doesNotThrow(new PoolReportClient(pool, 'runtime').startReporting());

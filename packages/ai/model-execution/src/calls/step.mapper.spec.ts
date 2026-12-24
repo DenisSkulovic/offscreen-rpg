@@ -1,7 +1,7 @@
 // Specification: an agent step request as a call input, and a stored result as an observation
 // (MEX-21).
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import type { StepRequest } from '@offscreen/agents/turn';
 import { PRICES, inputOf } from '../../test/fixtures/call-world.js';
 import { toCallInput, toCallObservation } from './step.mapper.js';

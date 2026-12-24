@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { onTestFinished, test } from 'vitest';
 import { readTelemetryConfig } from './telemetry-config.rules.js';
 
 test('OBS-3 export is off unless OTEL_SDK_DISABLED is false, and the variables map to the configuration', () => {
@@ -29,10 +29,10 @@ test('OBS-3 export is off unless OTEL_SDK_DISABLED is false, and the variables m
   );
 });
 
-test('OBS-3 it reads only the environment it is given', (t) => {
+test('OBS-3 it reads only the environment it is given', () => {
   const before = process.env.LOG_LEVEL;
   process.env.LOG_LEVEL = 'trace';
-  t.after(() => {
+  onTestFinished(() => {
     if (before === undefined) {
       delete process.env.LOG_LEVEL;
     } else {

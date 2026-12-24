@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { SearchRepository } from './search.repository.js';
 

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { decideRoleChange, GRANT_KINDS, isLastOwner } from './grant.rules.js';
 
 test('DC-3 giving a role says whether the membership is added, changed or already held', () => {

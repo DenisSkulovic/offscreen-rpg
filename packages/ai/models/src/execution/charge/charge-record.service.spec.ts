@@ -1,7 +1,7 @@
 // Specification tests of one read of the provider's record of an earlier call (MOD-22, MOD-24, MOD-31, MOD-38),
 // with the transport's record read replaced.
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test, vi } from 'vitest';
 import { record } from '../../../test/fixtures/provider.js';
 import { ChargeRecordService } from './charge-record.service.js';
 
@@ -78,13 +78,11 @@ test('MOD-24 the body of a refused read is cancelled, not read', async () => {
   assert.equal(cancelled, true);
 });
 
-test('MOD-31 the caller’s abort ends the read, and so does the request bound of 5 s', async (context) => {
+test('MOD-31 the caller’s abort ends the read, and so does the request bound of 5 s', async () => {
   const bound = new AbortController();
-  const timeout = context.mock.method(
-    AbortSignal,
-    'timeout',
-    () => bound.signal,
-  );
+  const timeout = vi
+    .spyOn(AbortSignal, 'timeout')
+    .mockImplementation(() => bound.signal);
   for (const controller of [new AbortController(), bound]) {
     const { read } = service(
       (signal) =>
@@ -99,10 +97,7 @@ test('MOD-31 the caller’s abort ends the read, and so does the request bound o
     controller.abort();
     assert.deepEqual(await pending, unavailable('read-failed'));
   }
-  assert.deepEqual(
-    timeout.mock.calls.map((one) => one.arguments),
-    [[5_000], [5_000]],
-  );
+  assert.deepEqual(timeout.mock.calls, [[5_000], [5_000]]);
 });
 
 test('MOD-31 a record of 64 KiB is read and a byte more is not taken', async () => {

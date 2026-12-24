@@ -1,7 +1,7 @@
 // Specification: the content-free span of one running funded call (MEX-53), as `CallTraceState`
 // writes it, collected by a real OpenTelemetry SDK provider.
 import assert from 'node:assert/strict';
-import { beforeEach, it } from 'node:test';
+import { beforeEach, it } from 'vitest';
 import { SpanKind, SpanStatusCode } from '@opentelemetry/api';
 import {
   inputOf,

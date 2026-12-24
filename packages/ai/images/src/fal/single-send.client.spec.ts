@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test, { type TestContext } from 'node:test';
+import { test, vi } from 'vitest';
 import type { SendRequest } from './http.types.js';
 import { SingleSendClient } from './single-send.client.js';
 
@@ -13,13 +13,11 @@ const request: SendRequest = {
 };
 
 /** The deadline signal replaced by one the case fires, so no case waits. */
-function deadlineOf(context: TestContext) {
+function deadlineOf() {
   const controller = new AbortController();
-  const timeout = context.mock.method(
-    AbortSignal,
-    'timeout',
-    () => controller.signal,
-  );
+  const timeout = vi
+    .spyOn(AbortSignal, 'timeout')
+    .mockImplementation(() => controller.signal);
   return { controller, timeout };
 }
 
@@ -107,8 +105,8 @@ test('PIX-7 a connection that fails is transport, after that one request', async
   assert.equal(calls.length, 1);
 });
 
-test('PIX-22 every request is given a deadline of 30 s, whose end is deadline', async (context) => {
-  const { controller, timeout } = deadlineOf(context);
+test('PIX-22 every request is given a deadline of 30 s, whose end is deadline', async () => {
+  const { controller, timeout } = deadlineOf();
   const { client, calls } = answering(() => {
     controller.abort();
     throw new DOMException('aborted', 'TimeoutError');
@@ -117,15 +115,12 @@ test('PIX-22 every request is given a deadline of 30 s, whose end is deadline', 
     kind: 'failed',
     reason: 'deadline',
   });
-  assert.deepEqual(
-    timeout.mock.calls.map((call) => call.arguments),
-    [[30_000]],
-  );
+  assert.deepEqual(timeout.mock.calls, [[30_000]]);
   assert.equal(calls[0]?.init.signal?.aborted, true);
 });
 
-test("PIX-8 the caller's abort ends the request as aborted, also with a deadline past", async (context) => {
-  const { controller: deadline } = deadlineOf(context);
+test("PIX-8 the caller's abort ends the request as aborted, also with a deadline past", async () => {
+  const { controller: deadline } = deadlineOf();
   for (const alsoLate of [false, true]) {
     const caller = new AbortController();
     const { client, calls } = answering(() => {
@@ -143,8 +138,8 @@ test("PIX-8 the caller's abort ends the request as aborted, also with a deadline
   }
 });
 
-test('PIX-22 the deadline still ends a request whose caller gave a signal', async (context) => {
-  const { controller } = deadlineOf(context);
+test('PIX-22 the deadline still ends a request whose caller gave a signal', async () => {
+  const { controller } = deadlineOf();
   const caller = new AbortController();
   const { client } = answering(() => {
     controller.abort();

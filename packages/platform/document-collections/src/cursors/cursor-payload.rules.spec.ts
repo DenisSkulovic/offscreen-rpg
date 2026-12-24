@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { readCursorPayload } from './cursor-payload.rules.js';
 
 const forge = (value: unknown) =>

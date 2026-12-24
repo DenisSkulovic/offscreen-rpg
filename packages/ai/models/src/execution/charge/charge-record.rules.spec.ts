@@ -1,6 +1,6 @@
 // Specification tests of what a supplier's record says of one call (MOD-22).
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'vitest';
 import { record } from '../../../test/fixtures/provider.js';
 import { judgeRecord, unavailable } from './charge-record.rules.js';
 import type { ChargedCall } from './charge-record.types.js';

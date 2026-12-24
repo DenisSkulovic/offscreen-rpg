@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'vitest';
 import { isRecord, parseJson } from './http-body.mapper.js';
 
 test('PIX-10 response bytes are read as JSON, and anything else as nothing', () => {

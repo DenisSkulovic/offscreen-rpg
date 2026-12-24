@@ -3,7 +3,7 @@
 // stand-in; real undici reads the headers and bodies. No request leaves the machine.
 import assert from 'node:assert/strict';
 import { createServer, type ServerResponse } from 'node:http';
-import { after, before, test } from 'node:test';
+import { afterAll, beforeAll, test } from 'vitest';
 import { github } from 'better-auth/social-providers';
 import { hurryDeadlines } from './fixture.js';
 
@@ -72,7 +72,7 @@ const server = createServer((request, response) => {
 let base = '';
 const realFetch = globalThis.fetch;
 
-before(async () => {
+beforeAll(async () => {
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const address = server.address();
   assert.ok(address !== null && typeof address === 'object', 'not listening');
@@ -93,7 +93,7 @@ before(async () => {
   };
 });
 
-after(async () => {
+afterAll(async () => {
   globalThis.fetch = realFetch;
   for (const response of open) {
     response.destroy();
@@ -154,8 +154,8 @@ const cases: [Call, Stall][] = (['token', 'user', 'emails'] as const).flatMap(
     ),
 );
 
-test('AN-49 each GitHub call settles at its deadline, once, with no result', async (t) => {
-  const deadlines = hurryDeadlines(t);
+test('AN-49 each GitHub call settles at its deadline, once, with no result', async () => {
+  const deadlines = hurryDeadlines();
   const runs = await Promise.all(
     cases.map(([call, stall]) => run(call, stall)),
   );

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import {
   scriptedDatabase,
   type ExpectedStatement,
@@ -211,3 +211,8 @@ test('DC-79 an admission outside READ COMMITTED fails and records nothing', asyn
     await assert.rejects(result, /READ COMMITTED/);
   }
 });
+
+// (not built)
+test.todo(
+  'DC-65 a public reader adopts the current edition; a stale edition conflicts',
+);

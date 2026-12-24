@@ -1,6 +1,6 @@
 // The guarded `fetch` of one exchange, over a provider endpoint that only records.
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'vitest';
 import { GuardedTransportClient } from './guarded-transport.client.js';
 import { TransportRefused, WireCaptured } from './transport.errors.js';
 import type { ProviderEndpoint, SendContext } from './transport.types.js';

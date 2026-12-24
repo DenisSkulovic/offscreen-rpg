@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { APIError } from 'better-auth/api';
 import { refuseSignInInput } from './sign-in.rules.js';
 

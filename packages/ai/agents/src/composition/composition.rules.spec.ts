@@ -1,6 +1,6 @@
 // Specification of what a composed agent holds (AGT-39, AGT-41, AGT-42).
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { z } from 'zod';
 import { harness, skillWorkspace } from '../../test/fixtures/file-tools.js';
 import { LocalTool } from '../tools/local.tool.js';

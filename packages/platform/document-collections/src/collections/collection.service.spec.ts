@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import {
   scriptedDatabase,
   type ExpectedStatement,
@@ -618,16 +618,23 @@ test('DC-49 the public scope is refused before any read', async () => {
   assert.deepEqual(fake.statements, []);
 });
 
-test(
-  'DC-49 the catalogue lists active public collections for discovery',
-  { todo: 'DC-49 not built: the public scope is refused' },
-  async () => {
-    const result = await collections.list(
-      scriptedDatabase([listing(rows)]).db,
-      alice,
-      { scope: 'public' },
-    );
-    assert.ok(result.kind === 'ok');
-    assert.deepEqual(result.items, rows);
-  },
+// (not built)
+test.todo('DC-49 the catalogue lists active public collections for discovery');
+test.todo(
+  'DC-10 an Owner makes the current edition public; naming a stale edition conflicts and stays private; withdrawal ends it',
+);
+test.todo(
+  'DC-12 withdrawing public reading refuses later public reads, adoptions and copies but keeps committed ones',
+);
+test.todo(
+  'DC-13 a reader copies an exact edition into a new private collection with new identities and the copier as only Owner',
+);
+test.todo(
+  'DC-14 a copy carries no history, members or visibility; its source record is readable by its members only and grants nothing',
+);
+test.todo(
+  'DC-15 a copy of a missing, private, retired or managed source, or of a stale public edition, creates nothing',
+);
+test.todo(
+  'DC-93 a copy of an edition over 5,000 documents is too-large and creates nothing',
 );

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { test } from 'node:test';
+import { onTestFinished, test, vi } from 'vitest';
 import { context, ROOT_CONTEXT, trace } from '@opentelemetry/api';
 import {
   BasicTracerProvider,
@@ -148,7 +148,7 @@ test('OBS-27 record never throws when the span cannot be recorded', () => {
   assert.equal(spans().length, 0);
 });
 
-test('OBS-24 OBS-25 a record is never a child of the span active in the process', (t) => {
+test('OBS-24 OBS-25 a record is never a child of the span active in the process', () => {
   const active = trace.setSpanContext(ROOT_CONTEXT, {
     traceId: 'ab'.repeat(16),
     spanId: 'cd'.repeat(8),
@@ -165,7 +165,7 @@ test('OBS-24 OBS-25 a record is never a child of the span active in the process'
       return this;
     },
   });
-  t.after(() => {
+  onTestFinished(() => {
     context.disable();
   });
   const { tracing, spans } = tracer();
@@ -190,13 +190,16 @@ test('OBS-28 a shutdown after successful exports reports nothing', async () => {
   assert.deepEqual(diagnostics, []);
 });
 
-test('OBS-28 a provider that never stops is given up at the bound and reported', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
+test('OBS-28 a provider that never stops is given up at the bound and reported', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  onTestFinished(() => void vi.useRealTimers());
   const { tracing, diagnostics, provider } = tracer();
-  t.mock.method(provider, 'shutdown', () => new Promise(() => void 0));
+  vi.spyOn(provider, 'shutdown').mockImplementation(
+    () => new Promise(() => void 0),
+  );
   const stopping = tracing.shutdown();
   await Promise.resolve();
-  t.mock.timers.tick(5_000);
+  vi.advanceTimersByTime(5_000);
   await stopping;
   assert.deepEqual(diagnostics, ['agent_tracing_shutdown_failed']);
 });

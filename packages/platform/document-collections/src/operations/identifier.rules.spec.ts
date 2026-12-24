@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { isUuid } from './identifier.rules.js';
 
 test('an id is a UUID in any letter case, and nothing around it', () => {

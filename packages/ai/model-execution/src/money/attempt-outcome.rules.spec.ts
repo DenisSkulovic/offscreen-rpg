@@ -1,7 +1,7 @@
 // Specification: what a settlement without a reply states: the estimate at the reservation, an
 // image job's stated cost, decimal USD and the text of Usage's warnings (MEX-13, MEX-18, MEX-40).
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import {
   toReservationOutcome,
   toSettlementWarning,

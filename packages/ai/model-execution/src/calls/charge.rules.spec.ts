@@ -1,6 +1,6 @@
 // Specification: what a sent call cost, from its reply and the reservation (MEX-13, MEX-14, MEX-27).
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import type { StepEvidence } from '@offscreen/models/execution';
 import {
   PRICES,

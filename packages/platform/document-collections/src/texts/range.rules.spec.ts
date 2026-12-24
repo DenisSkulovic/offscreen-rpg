@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { MAX_WINDOW_UNITS, sliceUtf16, windowUtf16 } from './range.rules.js';
 
 test('DC-41 an explicit range is exact; out of bounds, reversed, fractional or pair-splitting is invalid-range', () => {

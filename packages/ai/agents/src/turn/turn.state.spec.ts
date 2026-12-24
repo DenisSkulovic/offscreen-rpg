@@ -1,6 +1,6 @@
 // Specification of what one turn remembers between its steps (AGT-12, AGT-21, AGT-44).
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import {
   LIMITS,
   SUBMIT_TOOLS,

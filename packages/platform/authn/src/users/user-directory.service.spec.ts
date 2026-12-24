@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { UserDirectoryService } from './user-directory.service.js';
 import { UserRepository } from './user.repository.js';

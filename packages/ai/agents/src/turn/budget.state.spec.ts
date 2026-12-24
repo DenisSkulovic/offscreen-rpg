@@ -1,6 +1,6 @@
 // Specification of the turn's budget (AGT-12, AGT-13, AGT-31, AGT-33, AGT-36 to AGT-38).
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { DEADLINE, LIMITS } from '../../test/fixtures/turn.js';
 import type { StepUsage } from '../ports/ports.types.js';
 import type { TurnLimits } from './admission.types.js';

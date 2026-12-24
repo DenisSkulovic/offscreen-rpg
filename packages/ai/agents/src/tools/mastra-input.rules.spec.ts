@@ -1,7 +1,7 @@
 // Specification of the checked input and custody of one Mastra call (AGT-61, AGT-62).
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { z } from 'zod';
 import { ctx } from '../../test/fixtures/invocation.js';
 import { checkInput } from './mastra-input.rules.js';

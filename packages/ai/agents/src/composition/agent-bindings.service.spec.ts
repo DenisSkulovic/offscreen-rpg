@@ -1,6 +1,6 @@
 // Specification of which tools a composed agent exposes and invokes (AGT-43).
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { z } from 'zod';
 import { ctx } from '../../test/fixtures/invocation.js';
 import { LocalTool } from '../tools/local.tool.js';

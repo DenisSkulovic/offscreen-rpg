@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { choosePinMode } from './pin-mode.rules.js';
 
 test('DC-89 an edition is pinned eager only within 64 MiB and 500 bodies of unindexed text', () => {

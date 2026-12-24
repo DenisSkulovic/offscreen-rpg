@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { toScanOptions } from './grep-options.mapper.js';
 
 const matcher = { matchBody: () => Promise.reject(new Error('unused')) };

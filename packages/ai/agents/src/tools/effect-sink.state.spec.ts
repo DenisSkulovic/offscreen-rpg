@@ -1,6 +1,6 @@
 // Specification of the effect fact of one invocation (AGT-50, AGT-51, AGT-56, AGT-57).
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { EffectSinkState } from './effect-sink.state.js';
 import type { EffectFact } from './invocation.types.js';
 

@@ -1,6 +1,6 @@
 // Specification tests of the outcome of one step from what happened (MOD-16 to MOD-19, MOD-21, MOD-37).
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'vitest';
 import { text, type NativeOk } from '../../../test/fixtures/native.js';
 import {
   describeUnsent,

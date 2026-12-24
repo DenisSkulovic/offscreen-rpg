@@ -2,7 +2,7 @@
 // or fails the job, and a job past its deadline is cancelled (MEX-30, MEX-39 to MEX-43), with the
 // database scripted, Usage faked and the package's own services real.
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it, onTestFinished } from 'vitest';
 import { modelImageJob } from '../../db/index.js';
 import {
   ATTEMPT,
@@ -183,9 +183,9 @@ it('MEX-40: a failed job costs what the provider states, zero included, and its 
   }
 });
 
-it('MEX-13, MEX-40: a stated cost above the quote is booked, warned about and never holds the image back', async (t) => {
+it('MEX-13, MEX-40: a stated cost above the quote is booked, warned about and never holds the image back', async () => {
   const log = captureLog('warn');
-  t.after(log.restore);
+  onTestFinished(log.restore);
   const { closed, statements } = await finish(
     { kind: 'completed' },
     { usage: jobUsage({ amountMicrousd: 1n }) },
@@ -196,9 +196,9 @@ it('MEX-13, MEX-40: a stated cost above the quote is booked, warned about and ne
   assert.ok(line?.includes('overrun') && line.includes(ATTEMPT), line);
 });
 
-it('MEX-40: a stated cost Usage refuses is logged and the job costs its quote, whether it delivers or fails', async (t) => {
+it('MEX-40: a stated cost Usage refuses is logged and the job costs its quote, whether it delivers or fails', async () => {
   const log = captureLog('error');
-  t.after(log.restore);
+  onTestFinished(log.restore);
   const exact = { state: 'exact', costUsd: '0.02', effectId: 'r' } as const;
   for (const [end, closed] of [
     [{ kind: 'completed' }, 'delivered'],

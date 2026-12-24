@@ -1,6 +1,6 @@
 // Specification of what a thrown error means once the effect is known (AGT-53, AGT-54).
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { LocalToolRefusal } from './invocation.errors.js';
 import { thrownOutcome } from './settlement.rules.js';
 

@@ -2,7 +2,7 @@
 // migration history and a scripted provider. Each test makes its own operation and scope.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { after, before, describe, it } from 'node:test';
+import { afterAll, beforeAll, describe, it } from 'vitest';
 import { jsonSchema, tool } from 'ai';
 import { createTextStore } from '@offscreen/text-versioning/store';
 import { runModelCall, settleOpenCalls } from '../fixtures/services.js';
@@ -27,10 +27,10 @@ import { scripted, type Step } from '../fixtures/scripted.js';
 const textStore = createTextStore();
 
 let fx: TestDatabase;
-before(async () => {
+beforeAll(async () => {
   fx = await createTestDatabase();
 });
-after(async () => {
+afterAll(async () => {
   await fx.close();
 });
 

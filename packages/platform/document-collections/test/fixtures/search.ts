@@ -13,7 +13,10 @@ import {
 } from '@mastra/core/workspace';
 import type { Db, Tx } from '@offscreen/db';
 import {
+  createDocumentCollectionServices as createBuiltServices,
   type BoundedMatcher,
+} from '@offscreen/document-collections';
+import {
   type EditionRef,
   type EditResult,
   type GrepEditionResult,
@@ -24,7 +27,8 @@ import { must } from './must.js';
 import { type GrepEditionOptions } from '../../src/reading/grep/grep-options.mapper.js';
 import { type LineBounds } from '../../src/lines/lines.rules.js';
 
-const snapshot = createDocumentCollectionServices();
+// Grep starts a thread from the emitted worker file, which only the built package has.
+const { grep } = createBuiltServices();
 
 export const alice = { userId: 'alice' };
 
@@ -182,7 +186,7 @@ export async function grepOutcome(
   const matcher = {
     matchBody: async (text: string, bounds?: LineBounds) =>
       (
-        await (opened ??= snapshot.grep.boundedMatch({
+        await (opened ??= grep.boundedMatch({
           source: options.pattern,
           flags: options.caseSensitive ? 'g' : 'gi',
           deadlineAt,
@@ -194,7 +198,7 @@ export async function grepOutcome(
     return await db.transaction(
       async (tx) => {
         await authorize(tx);
-        return snapshot.grep.grepEdition(tx, ref, {
+        return grep.grepEdition(tx, ref, {
           ...options,
           deadlineAt,
           matcher,

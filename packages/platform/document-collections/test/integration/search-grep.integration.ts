@@ -2,7 +2,7 @@
 // deadline) against Mastra's real local grep.
 // Requires DB_TEST_ADMIN_URL.
 import assert from 'node:assert/strict';
-import { after, before, test } from 'node:test';
+import { afterAll, beforeAll, test } from 'vitest';
 import { sql } from 'drizzle-orm';
 import { UnsupportedGrepPatternError } from '@mastra/core/workspace';
 import type { Db } from '@offscreen/db';
@@ -36,7 +36,7 @@ let collectionId: string;
 let edition: number;
 let fx: TestDatabase | undefined;
 let db: Db;
-before(async () => {
+beforeAll(async () => {
   fx = await createTestDatabase();
   db = fx.db;
   collectionId = await newCollection(db, 'q1-corpus');
@@ -48,7 +48,7 @@ before(async () => {
   edition = result.edition;
   ids = new Map(result.changed.map((c) => [c.path, c.documentId]));
 });
-after(async () => {
+afterAll(async () => {
   await fx?.close();
 });
 

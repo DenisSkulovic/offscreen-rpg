@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { onTestFinished, test, vi } from 'vitest';
 import {
   PreviewHandoffState,
   type PreviewHandoffOptions,
@@ -86,8 +86,9 @@ test('MOD-32: a throw and a refusal each turn preview off and later offers are d
   }
 });
 
-test('MOD-32: drain waits for at most drainMs, drops what remains and never rejects', async (context) => {
-  context.mock.timers.enable({ apis: ['setTimeout'] });
+test('MOD-32: drain waits for at most drainMs, drops what remains and never rejects', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  onTestFinished(() => void vi.useRealTimers());
   let release = (): void => undefined;
   const seen: string[] = [];
   const handoff = make((chunk) => {
@@ -103,10 +104,10 @@ test('MOD-32: drain waits for at most drainMs, drops what remains and never reje
     drained = true;
   });
   await tick();
-  context.mock.timers.tick(19);
+  vi.advanceTimersByTime(19);
   await tick();
   assert.equal(drained, false);
-  context.mock.timers.tick(1);
+  vi.advanceTimersByTime(1);
   await draining;
   assert.equal(handoff.state(), 'off');
   release();

@@ -2,7 +2,7 @@
 // MEX-13, MEX-18, MEX-20, MEX-26), with the
 // database scripted and Usage's fake holding the attempts.
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, it, onTestFinished, vi } from 'vitest';
 import {
   ATTEMPT,
   CALL_ID,
@@ -102,9 +102,9 @@ describe('the reservation', () => {
     assert.deepEqual(states(s), ['reserved']);
   });
 
-  it('MEX-5 a route the allocation does not cover ends the call failed, unsent, and is logged as a configuration fault', async (t) => {
+  it('MEX-5 a route the allocation does not cover ends the call failed, unsent, and is logged as a configuration fault', async () => {
     const errors = captureLog('error');
-    t.after(errors.restore);
+    onTestFinished(errors.restore);
     const s = await setup({
       world: { row: callRow() },
       tell: (u) => {
@@ -333,9 +333,9 @@ describe('the release', () => {
 });
 
 describe('the early provider id', () => {
-  it('MEX-12 a refused early record is logged without content', async (t) => {
+  it('MEX-12 a refused early record is logged without content', async () => {
     const errors = captureLog('error');
-    t.after(errors.restore);
+    onTestFinished(errors.restore);
     const s = await setup({
       tell: (u) => {
         u.answer('recordEffect', refusal('attempt_missing'));
@@ -347,9 +347,9 @@ describe('the early provider id', () => {
     ]);
   });
 
-  it('MEX-12 an early record that throws is dropped the same way', async (t) => {
+  it('MEX-12 an early record that throws is dropped the same way', async () => {
     const errors = captureLog('error');
-    t.after(errors.restore);
+    onTestFinished(errors.restore);
     const s = await setup({
       tell: (u) => {
         u.answer('recordEffect', new Error('boom'));
@@ -361,9 +361,9 @@ describe('the early provider id', () => {
     ]);
   });
 
-  it('MEX-12 a recorded id logs nothing', async (t) => {
+  it('MEX-12 a recorded id logs nothing', async () => {
     const errors = captureLog('error');
-    t.after(errors.restore);
+    onTestFinished(errors.restore);
     const s = await setup({
       world: {
         row: callRow({ state: 'authorized', usageAttemptId: ATTEMPT }),
@@ -378,9 +378,9 @@ describe('the early provider id', () => {
 });
 
 describe('the settlement', () => {
-  it('MEX-13 what Usage warns of is logged with the attempt’s id, and the settlement stands', async (t) => {
+  it('MEX-13 what Usage warns of is logged with the attempt’s id, and the settlement stands', async () => {
     const log = captureLog('warn');
-    t.after(log.restore);
+    onTestFinished(log.restore);
     const s = await setup({
       world: {
         row: callRow({ state: 'authorized', usageAttemptId: ATTEMPT }),
@@ -517,14 +517,11 @@ describe('recovery of an operation', () => {
     assert.equal(s.seen.invoked, 0);
   });
 
-  it('MEX-18 a consumer resolves the open calls inside its own finance transaction', async (t) => {
+  it('MEX-18 a consumer resolves the open calls inside its own finance transaction', async () => {
     const s = await setup({
       world: { calls: [callRow({ state: 'authorized' })] },
     });
-    const read = t.mock.method(
-      ModelCallRepository.prototype,
-      'findOfOperation',
-    );
+    const read = vi.spyOn(ModelCallRepository.prototype, 'findOfOperation');
     const committed = await s.usage.services.finance.financeTransaction(
       s.deps.db,
       async (tx, fin) => {
@@ -533,7 +530,7 @@ describe('recovery of an operation', () => {
           execution: s.input.execution,
           scope: scopeOf(s.events),
         });
-        assert.equal(read.mock.calls[0]?.arguments[1], tx);
+        assert.equal(read.mock.calls[0]?.[1], tx);
       },
     );
     assert.deepEqual(committed, { status: 'committed', value: undefined });

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { clampLimit, MAX_PAGE, splitPage } from './page.rules.js';
 
 test('DC-87 a page limit is held to 1 to 100, and is a whole page when not named', () => {

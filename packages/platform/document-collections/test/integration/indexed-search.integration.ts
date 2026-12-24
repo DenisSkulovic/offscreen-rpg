@@ -2,7 +2,7 @@
 // "Indexed text", "On-demand search"). Requires DB_TEST_ADMIN_URL.
 import assert from 'node:assert/strict';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { after, test } from 'node:test';
+import { afterAll, test } from 'vitest';
 import { sql } from 'drizzle-orm';
 import {
   createTextEncoding,
@@ -43,7 +43,7 @@ async function main(): Promise<Db> {
   db = fx.db;
   return db;
 }
-after(async () => {
+afterAll(async () => {
   await fx?.close();
 });
 

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { isSerializationFailure } from './serialization.rules.js';
 
 test('DC-77 a serialization failure is SQLSTATE 40001, also wrapped as a cause', () => {

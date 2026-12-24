@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test, vi } from 'vitest';
 import type { TracerProvider } from '@opentelemetry/api';
 import { MeterProvider, MetricReader } from '@opentelemetry/sdk-metrics';
 import { PostgresMetricsClient } from './postgres-metrics.client.js';
 
-// What the instrumentation records for real statements is in test/integration/postgres-metrics.integration.mjs.
+// What the instrumentation records for real statements is in test/integration/postgres-metrics.integration.ts.
 class CollectingReader extends MetricReader {
   protected async onForceFlush(): Promise<void> {
     await Promise.resolve();
@@ -14,12 +14,8 @@ class CollectingReader extends MetricReader {
   }
 }
 
-test('OBS-16 a failed statement is recorded with its error type', {
-  todo: 'not built',
-});
-test('OBS-17 a refused or never acquired connection is counted', {
-  todo: 'not built',
-});
+test.todo('OBS-16 a failed statement is recorded with its error type');
+test.todo('OBS-17 a refused or never acquired connection is counted');
 
 test('OBS-15 the views keep the query duration with the database system alone, and drop the pool metrics of the instrumentation', async () => {
   const reader = new CollectingReader();
@@ -66,12 +62,10 @@ test('OBS-15 the instrumentation reports no statement text, parameter or connect
   );
 });
 
-test('OBS-15 without spans the instrumentation is given a tracer that records nothing', (t) => {
+test('OBS-15 without spans the instrumentation is given a tracer that records nothing', () => {
   const client = new PostgresMetricsClient();
   const providers: TracerProvider[] = [];
-  t.mock.method(
-    client.instrumentation,
-    'setTracerProvider',
+  vi.spyOn(client.instrumentation, 'setTracerProvider').mockImplementation(
     (provider: TracerProvider) => providers.push(provider),
   );
   client.withoutSpans();

@@ -2,7 +2,7 @@
 // statements, Usage's fake holding what the calls reserved, and a scripted invoker.
 // Nothing here connects to a database or a provider.
 import { createHash, randomUUID } from 'node:crypto';
-import { mock } from 'node:test';
+import { vi } from 'vitest';
 import { getTableColumns } from 'drizzle-orm';
 import {
   scriptedDatabase,
@@ -442,11 +442,11 @@ export function inputOf(
 
 /** Silences and records what the package logs at one level. */
 export function captureLog(level: 'error' | 'warn') {
-  const log = mock.method(console, level, () => undefined);
+  const log = vi.spyOn(console, level).mockImplementation(() => undefined);
   return {
-    lines: () => log.mock.calls.map((call) => String(call.arguments[0])),
+    lines: () => log.mock.calls.map((call) => String(call[0])),
     restore: () => {
-      log.mock.restore();
+      log.mockRestore();
     },
   };
 }

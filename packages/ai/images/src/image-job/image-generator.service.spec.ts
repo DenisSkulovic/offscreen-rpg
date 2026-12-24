@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'vitest';
 import { ImageGeneratorService } from './image-generator.service.js';
 import type { ImageProviderClient } from './image-generator.types.js';
 

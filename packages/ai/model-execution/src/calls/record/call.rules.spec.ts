@@ -1,7 +1,7 @@
 // Specification: the decisions about a call's keys, state, cutoff and refusals (MEX-5, MEX-8 to
 // MEX-10).
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import { callRow } from '../../../test/fixtures/call-world.js';
 import {
   readAttemptNumber,

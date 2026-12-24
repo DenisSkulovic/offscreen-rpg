@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { MAX_TEXT_BYTES } from '@offscreen/text-versioning';
 import { MAX_BODY_BYTES } from '../db/index.js';
 import {

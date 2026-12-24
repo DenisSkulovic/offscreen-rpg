@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { likeContains } from './like-pattern.rules.js';
 
 test('DC-51 LIKE metacharacters are escaped', () => {

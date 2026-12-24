@@ -1,7 +1,7 @@
 // Specification: image jobs in real PostgreSQL: the record and its listing, the disposal queue, its
 // order and the conditional removal that keeps a re-armed entry (MEX-28, MEX-47 to MEX-52).
 import assert from 'node:assert/strict';
-import { after, before, describe, it } from 'node:test';
+import { afterAll, beforeAll, describe, it } from 'vitest';
 import { createImageGenerator, type ImageGenerator } from '@offscreen/images';
 import { MemoryObjectStorage } from '@offscreen/object-storage/testing';
 import {
@@ -19,11 +19,11 @@ import { rowsOf } from '../fixtures/rows.js';
 
 let fx: TestDatabase;
 let records: ReturnType<typeof servicesOf>['imageJobs'];
-before(async () => {
+beforeAll(async () => {
   fx = await createTestDatabase();
   records = servicesOf({ db: fx.db }).imageJobs;
 });
-after(async () => {
+afterAll(async () => {
   await fx.close();
 });
 

@@ -1,6 +1,6 @@
 // Specification: what a composition must supply (MEX-30).
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import { consumerOf } from '../../test/fixtures/image-job.js';
 import { assertHooks, assertSupplied } from './image-job-composition.rules.js';
 

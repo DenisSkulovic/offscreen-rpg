@@ -1,6 +1,6 @@
 // Specification of what a turn knows of its tool effects (AGT-16 to AGT-20, AGT-44).
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { LIMITS, descriptor, ok } from '../../test/fixtures/turn.js';
 import type { ToolOutcome } from '../ports/ports.types.js';
 import { EffectsState } from './effects.state.js';

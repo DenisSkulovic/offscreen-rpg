@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import {
   scriptedDatabase,
   type ExpectedStatement,
@@ -326,3 +326,8 @@ test('DC-40 an invalid or foreign preview continuation is invalid-cursor before 
     assert.deepEqual(fake.statements, []);
   }
 });
+
+// (not built)
+test.todo(
+  'DC-11 any reader reads the current edition of a public collection, no other edition, and never edits',
+);

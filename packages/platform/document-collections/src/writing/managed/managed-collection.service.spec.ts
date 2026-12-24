@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import type { Tx } from '@offscreen/db';
 import {
   scriptedDatabase,
@@ -256,3 +256,14 @@ test('DC-83 a managed creation input that is not an object names the input as a 
   assert.ok(invalid.kind === 'invalid-input');
   assert.match(invalid.issues[0] ?? '', /^\(input\): /);
 });
+
+// (not built)
+test.todo(
+  'DC-36 a fork reads exactly as its source up to the fork edition, with the same identities and edition numbers',
+);
+test.todo(
+  'DC-37 after a fork, a new edition of either collection never appears in the other',
+);
+test.todo(
+  'DC-38 a fork commits with the consumer transaction or not at all, refuses a missing source edition and replays',
+);

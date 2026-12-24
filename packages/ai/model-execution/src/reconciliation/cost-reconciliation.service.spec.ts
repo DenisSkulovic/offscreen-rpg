@@ -1,7 +1,7 @@
 // Specification: estimated costs are corrected from the suppliers' records (MEX-55 to MEX-57), over
 // Usage's fake and stub suppliers. A real OpenTelemetry SDK provider collects the spans.
 import assert from 'node:assert/strict';
-import { beforeEach, it, type TestContext } from 'node:test';
+import { beforeEach, it, vi } from 'vitest';
 import { trace } from '@opentelemetry/api';
 import {
   BasicTracerProvider,
@@ -119,9 +119,11 @@ function setup(attempts: readonly SeededAttempt[], answers: Answers) {
   return { usage, events, pass, costs, supplier };
 }
 
-function warnings(t: TestContext) {
-  const { mock } = t.mock.method(console, 'warn', () => undefined);
-  return () => mock.calls.map((call) => call.arguments as unknown[]);
+function warnings() {
+  const { mock } = vi
+    .spyOn(console, 'warn')
+    .mockImplementation(() => undefined);
+  return (): unknown[][] => mock.calls;
 }
 
 /** The counts on the one span of the pass. */
@@ -142,8 +144,8 @@ const counts = (over: Record<string, number>) => ({
   ),
 });
 
-it('MEX-55 MEX-57 a pass commits its claim, reads each due record once, longest due first, and records each answer apart', async (t) => {
-  const warned = warnings(t);
+it('MEX-55 MEX-57 a pass commits its claim, reads each due record once, longest due first, and records each answer apart', async () => {
+  const warned = warnings();
   const s = setup([estimate(3), estimate(2), estimate(1)], {
     'gen-1': () => record('gen-1', '0.00035', { cancelled: true }),
     'gen-2': () => new Response('{}', { status: 404 }),
@@ -196,8 +198,8 @@ it('MEX-55 without a supplier a pass does nothing', async () => {
   assert.deepEqual(s.events, []);
 });
 
-it('MEX-55 MEX-57 a row that fails leaves its attempt, logs no error text and does not stop the others', async (t) => {
-  const warned = warnings(t);
+it('MEX-55 MEX-57 a row that fails leaves its attempt, logs no error text and does not stop the others', async () => {
+  const warned = warnings();
   const s = setup([estimate(1), estimate(2), estimate(3)], {
     'gen-1': () => record('gen-1', '0.0003'),
     'gen-2': () => record('gen-2', '0.0003'),
@@ -229,8 +231,8 @@ it('MEX-55 MEX-57 a row that fails leaves its attempt, logs no error text and do
   );
 });
 
-it('MEX-55 MEX-57 a cost Usage cannot hold is logged and postpones the reads', async (t) => {
-  const warned = warnings(t);
+it('MEX-55 MEX-57 a cost Usage cannot hold is logged and postpones the reads', async () => {
+  const warned = warnings();
   const s = setup([estimate(1)], {
     'gen-1': () => record('gen-1', '1000000000000000000'),
   });
@@ -252,8 +254,8 @@ it('MEX-55 a pass whose claim is refused reads nothing', async () => {
   assert.deepEqual(s.events, ['financeTransaction']);
 });
 
-it('MEX-57 a correction above the reservation and a contradicted cost are logged', async (t) => {
-  const warned = warnings(t);
+it('MEX-57 a correction above the reservation and a contradicted cost are logged', async () => {
+  const warned = warnings();
   const s = setup([estimate(1), estimate(2), estimate(3)], {
     'gen-1': () => record('gen-1', '0.000501'),
     'gen-2': () => record('gen-2', '0.0005'),
@@ -299,9 +301,11 @@ it('MEX-55 MEX-56 a pass takes nothing once its time is spent, and a read cut sh
   ]);
 });
 
-it('MEX-55 MEX-56 the pass is bounded by its budget, and its claim outlasts it by 30 seconds', async (t) => {
+it('MEX-55 MEX-56 the pass is bounded by its budget, and its claim outlasts it by 30 seconds', async () => {
   const spent = new AbortController();
-  const timeout = t.mock.method(AbortSignal, 'timeout', () => spent.signal);
+  const timeout = vi
+    .spyOn(AbortSignal, 'timeout')
+    .mockImplementation(() => spent.signal);
   const s = setup([estimate(1), estimate(2)], {
     'gen-1': () => {
       spent.abort();
@@ -310,7 +314,7 @@ it('MEX-55 MEX-56 the pass is bounded by its budget, and its claim outlasts it b
   });
   await s.pass({ budgetMs: 1_001 });
   // The first deadline asked for is the pass's; each read sets its own after it.
-  assert.deepEqual(timeout.mock.calls[0]?.arguments, [1_001]);
+  assert.deepEqual(timeout.mock.calls[0], [1_001]);
   assert.deepEqual(s.usage.inputsOf('claimReconciliations'), [
     { provider: 'openrouter', limit: 10, claimSeconds: 32 },
   ]);

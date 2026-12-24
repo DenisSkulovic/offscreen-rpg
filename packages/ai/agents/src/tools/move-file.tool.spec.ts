@@ -1,6 +1,6 @@
 // Specification of `move_file` (AGT-58).
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { z } from 'zod';
 import { harness } from '../../test/fixtures/file-tools.js';
 import { ctx } from '../../test/fixtures/invocation.js';

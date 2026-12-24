@@ -1,7 +1,7 @@
 // Specification tests of what validation makes of one native result (MOD-12 to MOD-15, MOD-18). Native results the
 // AI SDK adapter does not produce at the pinned version are given here, since a step must never accept them.
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'vitest';
 import {
   responseMessage,
   call,

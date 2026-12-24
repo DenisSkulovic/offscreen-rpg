@@ -1,7 +1,7 @@
 // Specification of TurnService: the order of a turn, its steps and batches, what each port receives
 // and what every outcome becomes (AGT-1 to AGT-38, AGT-44, AGT-46, AGT-67, AGT-68, AGT-80 to AGT-82).
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test, vi } from 'vitest';
 import type { JSONValue, ToolResultPart } from 'ai';
 import {
   DEADLINE,
@@ -990,7 +990,7 @@ test('AGT-67 tool results and model text cannot add a tool, change the terminal 
   assert.equal(r.outcome.code, 'ok');
 });
 
-test('AGT-68 the same inputs and port results give the same port calls and outcome, without wall clock or randomness', async (t) => {
+test('AGT-68 the same inputs and port results give the same port calls and outcome, without wall clock or randomness', async () => {
   const script = (): Setup => ({
     tools: EDIT_TOOLS,
     generate: [
@@ -999,10 +999,10 @@ test('AGT-68 the same inputs and port results give the same port calls and outco
     ],
     invoke: [ok(), ok()],
   });
-  t.mock.method(Date, 'now', () => {
+  vi.spyOn(Date, 'now').mockImplementation(() => {
     throw new Error('wall clock read');
   });
-  t.mock.method(Math, 'random', () => {
+  vi.spyOn(Math, 'random').mockImplementation(() => {
     throw new Error('randomness used');
   });
   const a = await run(script());
@@ -1130,10 +1130,12 @@ test('AGT-80 a submission held back by a failed call is told with the ordinal of
   assert.equal(r.outcome.code, 'ok');
 });
 
-test('AGT-1 a turn writes no prompt, answer or tool text to the console', async (t) => {
+test('AGT-1 a turn writes no prompt, answer or tool text to the console', async () => {
   const written = (
     ['debug', 'error', 'info', 'log', 'trace', 'warn'] as const
-  ).map((level) => t.mock.method(console, level, () => undefined));
+  ).map((level) =>
+    vi.spyOn(console, level).mockImplementation(() => undefined),
+  );
   const failing = () => {
     throw new Error('secret provider text');
   };
@@ -1149,7 +1151,7 @@ test('AGT-1 a turn writes no prompt, answer or tool text to the console', async 
     ],
   });
   assert.equal(
-    written.reduce((n, method) => n + method.mock.callCount(), 0),
+    written.reduce((n, method) => n + method.mock.calls.length, 0),
     0,
   );
 });

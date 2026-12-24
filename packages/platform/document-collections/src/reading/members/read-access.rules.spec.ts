@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { canRead } from './read-access.rules.js';
 
 test('DC-5 DC-9 DC-46 every member reads an active collection; only an owner a retired one', () => {

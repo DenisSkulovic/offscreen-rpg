@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-/** The repository root, found from the compiled file's folder whatever the build depth. */
+/** The repository root, found from this file's folder. */
 function findRoot(from: string): string {
   for (let dir = from; dir !== dirname(dir); dir = dirname(dir)) {
     if (existsSync(join(dir, 'pnpm-workspace.yaml'))) {

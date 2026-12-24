@@ -1,6 +1,6 @@
 // Specification of which response messages of a step join the context (AGT-22, AGT-23).
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { proposals, read } from '../../test/fixtures/turn.js';
 import type { ProposedCall } from '../ports/ports.types.js';
 import { CONTEXT_CAPS } from './model-context.rules.js';

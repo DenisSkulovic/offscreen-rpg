@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
-import { test, type TestContext } from 'node:test';
+import { test, vi } from 'vitest';
 import {
   scriptedDatabase,
   type ExpectedStatement,
@@ -273,9 +273,9 @@ test('DC-47 a search in the caller transaction searches its snapshot, and refuse
 const docId = (n: number) => `00000000-0000-4000-8000-00000000000${String(n)}`;
 
 /** A clock the case moves by hand, so a deadline passes without waiting. */
-function clock(t: TestContext) {
+function clock() {
   let now = 1000;
-  t.mock.method(performance, 'now', () => now);
+  vi.spyOn(performance, 'now').mockImplementation(() => now);
   return {
     pass(ms: number) {
       now += ms;
@@ -390,8 +390,8 @@ test('DC-50 DC-52 DC-78 DC-89 on-demand ranked search: localized line, score/pat
   );
 });
 
-test('DC-78 on-demand ranked search: a whole edition within the bounds is not incomplete', async (t) => {
-  const time = clock(t);
+test('DC-78 on-demand ranked search: a whole edition within the bounds is not incomplete', async () => {
+  const time = clock();
   const fake = onDemandDb({
     versions: onDemandVersions.slice(0, 3),
     scores,
@@ -416,8 +416,8 @@ test('DC-78 on-demand ranked search: a whole edition within the bounds is not in
   );
 });
 
-test('DC-78 DC-89 on-demand ranked search: the statement budget returns incomplete instead of ranking', async (t) => {
-  const time = clock(t);
+test('DC-78 DC-89 on-demand ranked search: the statement budget returns incomplete instead of ranking', async () => {
+  const time = clock();
   const fake = onDemandDb({
     versions: onDemandVersions.slice(0, 3),
     whileDecoding: () => {
@@ -434,8 +434,8 @@ test('DC-78 DC-89 on-demand ranked search: the statement budget returns incomple
   );
 });
 
-test('DC-89 a budget already spent decodes nothing', async (t) => {
-  const time = clock(t);
+test('DC-89 a budget already spent decodes nothing', async () => {
+  const time = clock();
   const fake = scriptedDatabase([
     editionCheck(ref),
     indexedEdition(ref, false),

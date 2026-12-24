@@ -1,6 +1,6 @@
 // The identity store's integrity, the administration reads, rate limits and outbound traffic.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { z } from 'zod';
 import { createUserDirectory } from '../../src/index.js';
 import {

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { scriptedDatabase, storedRows } from '@offscreen/db/testing';
 import { config, refusal, unread } from '../../test/fixtures/instance.js';
 import { deriveOwnerTagKey } from '../session/owner-tag.rules.js';

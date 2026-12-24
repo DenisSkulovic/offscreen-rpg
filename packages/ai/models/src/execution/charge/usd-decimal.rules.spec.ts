@@ -1,6 +1,6 @@
 // MOD-22: a supplier cost is accepted only as a nonnegative exact decimal lexeme.
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'vitest';
 import { DecimalLexemeError } from './usd-decimal.errors.js';
 import { validateUsdDecimalLexeme } from './usd-decimal.rules.js';
 

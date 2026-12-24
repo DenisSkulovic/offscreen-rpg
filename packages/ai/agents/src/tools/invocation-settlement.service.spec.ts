@@ -1,7 +1,7 @@
 // Specification of InvocationSettlementService: settling an invocation into one outcome (AGT-49 to
 // AGT-57, AGT-76).
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { applied, none } from '../../test/fixtures/invocation.js';
 import { InvocationSettlementService } from './invocation-settlement.service.js';
 import { LocalToolRefusal } from './invocation.errors.js';

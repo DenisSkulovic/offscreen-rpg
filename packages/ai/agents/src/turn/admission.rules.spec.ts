@@ -1,7 +1,7 @@
 // Specification of turn admission (AGT-1 to AGT-4, AGT-42, AGT-73, AGT-75): what may start a turn
 // and what it starts with.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import {
   LIMITS,
   SUBMIT_TOOLS,

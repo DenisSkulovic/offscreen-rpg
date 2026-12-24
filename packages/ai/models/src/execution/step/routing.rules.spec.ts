@@ -1,6 +1,6 @@
 // Specification tests of OpenRouter provider routing and the strict-routing refusal (MOD-9, MOD-40).
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'vitest';
 import { openRouterRouting, requireStrictRouting } from './routing.rules.js';
 
 const strict = {

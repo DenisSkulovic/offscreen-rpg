@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import test, { type TestContext } from 'node:test';
+import { onTestFinished, test, vi } from 'vitest';
 import {
   answer,
   call,
@@ -76,11 +76,15 @@ const settle = async () => {
   }
 };
 /** Mocked setTimeout and Date: deadlines and cleanup bounds pass only when told to. */
-function virtualTime(t: TestContext) {
-  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() });
+function virtualTime() {
+  vi.useFakeTimers({
+    toFake: ['setTimeout', 'clearTimeout', 'Date'],
+    now: Date.now(),
+  });
+  onTestFinished(() => void vi.useRealTimers());
   return async (ms: number) => {
     await settle();
-    t.mock.timers.tick(ms);
+    vi.advanceTimersByTime(ms);
     await settle();
   };
 }
@@ -123,9 +127,9 @@ test('MOD-6: the live credential is sent in the Authorization header only', asyn
   }
 });
 
-test('MOD-11: every kind of failure makes exactly one send, and logs neither prompt nor credential', async (t) => {
+test('MOD-11: every kind of failure makes exactly one send, and logs neither prompt nor credential', async () => {
   const logged = (['log', 'info', 'warn', 'error', 'debug'] as const).map(
-    (level) => t.mock.method(console, level, () => undefined),
+    (level) => vi.spyOn(console, level).mockImplementation(() => undefined),
   );
   const truncated = async () => {
     const body = await sse([
@@ -150,7 +154,7 @@ test('MOD-11: every kind of failure makes exactly one send, and logs neither pro
     assert.equal(posts().length, 1, name);
   }
   for (const method of logged) {
-    assert.equal(method.mock.callCount(), 0);
+    assert.equal(method.mock.calls.length, 0);
   }
 });
 
@@ -307,7 +311,7 @@ test('MOD-16 MOD-17 MOD-35: an aborted signal cancels and a passed deadline refu
   assert.equal(exchanges.length, 0);
 });
 
-test('MOD-16: an abort or a deadline during the stream is never accepted', async (t) => {
+test('MOD-16: an abort or a deadline during the stream is never accepted', async () => {
   const controller = new AbortController();
   answer(() =>
     stalledStream({
@@ -320,7 +324,7 @@ test('MOD-16: an abort or a deadline during the stream is never accepted', async
   notAccepted(aborted);
   assert.equal(aborted.possiblySent, true);
 
-  const pass = virtualTime(t);
+  const pass = virtualTime();
   let release = (): void => undefined;
   const released = new Promise<void>((resolve) => {
     release = resolve;
@@ -516,7 +520,7 @@ test('MOD-36: the outcome carries no financial authority, only plain facts', asy
 });
 
 test('MOD-35: the step module graph holds no financial port', () => {
-  const root = new URL('../../../../src/execution/', import.meta.url);
+  const root = new URL('../', import.meta.url);
   const seen = new Set<string>();
   const walk = (file: URL): void => {
     if (seen.has(file.href)) {
@@ -573,8 +577,8 @@ test('MOD-29: each stream cap stops the stream, once, and the result is not acce
   }
 });
 
-test('MOD-30: a stopped step returns within the cleanup bound though its body never acknowledges cancellation', async (t) => {
-  const pass = virtualTime(t);
+test('MOD-30: a stopped step returns within the cleanup bound though its body never acknowledges cancellation', async () => {
+  const pass = virtualTime();
   const controller = new AbortController();
   answer(() =>
     stalledStream({
@@ -589,8 +593,8 @@ test('MOD-30: a stopped step returns within the cleanup bound though its body ne
   notAccepted(await pending);
 });
 
-test('MOD-32: preview gets the text, never reasoning, and a stalled or failing publisher changes nothing', async (t) => {
-  virtualTime(t);
+test('MOD-32: preview gets the text, never reasoning, and a stalled or failing publisher changes nothing', async () => {
+  virtualTime();
   const chunk = (delta: object, finish: string | null) => ({
     id: GENERATION_ID,
     model: MODEL,
@@ -627,8 +631,8 @@ test('MOD-32: preview gets the text, never reasoning, and a stalled or failing p
   }
 });
 
-test('MOD-32: preview gets each tool call’s input as it arrives, between two pieces that name the tool', async (t) => {
-  virtualTime(t);
+test('MOD-32: preview gets each tool call’s input as it arrives, between two pieces that name the tool', async () => {
+  virtualTime();
   const chunk = (delta: object, finish: string | null) => ({
     id: GENERATION_ID,
     model: MODEL,
@@ -796,8 +800,8 @@ const onAbort: Stream = (hooks, signal) =>
       }),
   );
 
-test('MOD-16: the step stops at its deadline, not before, and an answer completed by the stop is not accepted', async (t) => {
-  const pass = virtualTime(t);
+test('MOD-16: the step stops at its deadline, not before, and an answer completed by the stop is not accepted', async () => {
+  const pass = virtualTime();
   let returned = false;
   const run = step(onAbort, { deadlineIn: 5_000 });
   run.outcome.then(
@@ -814,8 +818,8 @@ test('MOD-16: the step stops at its deadline, not before, and an answer complete
   });
 });
 
-test('MOD-16: an answer completed by the abort is cancelled, also when the deadline has passed as well', async (t) => {
-  virtualTime(t);
+test('MOD-16: an answer completed by the abort is cancelled, also when the deadline has passed as well', async () => {
+  virtualTime();
   const cancelled = { kind: 'cancelled', code: 'caller-abort' };
   const early = step(
     (hooks, _signal, caller) => (caller.abort(), answered(hooks)),
@@ -824,12 +828,12 @@ test('MOD-16: an answer completed by the abort is cancelled, also when the deadl
   const both = step(onAbort, { deadlineIn: 5_000 });
   await settle();
   both.caller.abort();
-  t.mock.timers.tick(5_000);
+  vi.advanceTimersByTime(5_000);
   assert.deepEqual((await both.outcome).result, cancelled);
 });
 
-test('MOD-30: a native call that ignores the stop is unknown exactly at the cleanup bound', async (t) => {
-  const pass = virtualTime(t);
+test('MOD-30: a native call that ignores the stop is unknown exactly at the cleanup bound', async () => {
+  const pass = virtualTime();
   let returned = false;
   const run = step(
     (hooks, _signal, caller) => (caller.abort(), answered(hooks)),
@@ -883,12 +887,8 @@ const deltas =
   };
 
 /** The texts published when the stalled publisher is released `after` ms later. */
-async function publishedAfter(
-  t: TestContext,
-  texts: readonly string[],
-  after: number,
-) {
-  const pass = virtualTime(t);
+async function publishedAfter(texts: readonly string[], after: number) {
+  const pass = virtualTime();
   const run = step(deltas(texts), { preview: true });
   await run.outcome;
   await pass(after);
@@ -903,22 +903,22 @@ async function publishedAfter(
 
 const many = (count: number) => Array.from({ length: count }, () => 'a');
 
-test('MOD-32: 1024 text deltas may wait for the publisher', async (t) => {
-  assert.equal(await publishedAfter(t, many(1025), 0), 1025);
+test('MOD-32: 1024 text deltas may wait for the publisher', async () => {
+  assert.equal(await publishedAfter(many(1025), 0), 1025);
 });
 
-test('MOD-32: one more waiting delta turns preview off', async (t) => {
-  assert.equal(await publishedAfter(t, many(1026), 0), 1);
+test('MOD-32: one more waiting delta turns preview off', async () => {
+  assert.equal(await publishedAfter(many(1026), 0), 1);
 });
 
-test('MOD-32: 256 KiB of text may wait and not a byte more', async (t) => {
-  assert.equal(await publishedAfter(t, ['a', 'x'.repeat(262_143), 'y'], 0), 3);
-  t.mock.timers.reset();
-  assert.equal(await publishedAfter(t, ['a', 'x'.repeat(262_144), 'y'], 0), 1);
+test('MOD-32: 256 KiB of text may wait and not a byte more', async () => {
+  assert.equal(await publishedAfter(['a', 'x'.repeat(262_143), 'y'], 0), 3);
+  vi.useRealTimers();
+  assert.equal(await publishedAfter(['a', 'x'.repeat(262_144), 'y'], 0), 1);
 });
 
-test('MOD-32: the preview is drained for one second after the step, then dropped', async (t) => {
-  assert.equal(await publishedAfter(t, ['a', 'b'], 999), 2);
-  t.mock.timers.reset();
-  assert.equal(await publishedAfter(t, ['a', 'b'], 1_000), 1);
+test('MOD-32: the preview is drained for one second after the step, then dropped', async () => {
+  assert.equal(await publishedAfter(['a', 'b'], 999), 2);
+  vi.useRealTimers();
+  assert.equal(await publishedAfter(['a', 'b'], 1_000), 1);
 });

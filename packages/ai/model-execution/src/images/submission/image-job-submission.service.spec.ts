@@ -2,7 +2,7 @@
 // fresh check and then read; whatever is not provably unsent costs its quote (MEX-30, MEX-33 to
 // MEX-38), with the database scripted, Usage faked and the package's own services real.
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import type { ImageGenerator } from '@offscreen/images';
 import { modelImageJob } from '../../db/index.js';
 import {

@@ -2,7 +2,7 @@
 // Requires DB_TEST_ADMIN_URL.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { after, test } from 'node:test';
+import { afterAll, test } from 'vitest';
 import type { Db } from '@offscreen/db';
 import {
   prepareManagedEdition,
@@ -26,7 +26,7 @@ const snapshot = createDocumentCollectionServices();
 let fx: TestDatabase | undefined;
 let db: Db;
 const provisioned = createTestDatabase();
-after(async () => {
+afterAll(async () => {
   await fx?.close();
 });
 async function main(): Promise<Db> {

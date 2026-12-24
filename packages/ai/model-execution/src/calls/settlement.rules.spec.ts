@@ -1,7 +1,7 @@
 // Specification: whether a reply's output may be kept and what the settlement makes of the call
 // (MEX-15, MEX-16).
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import type { StepOutcome } from '@offscreen/models/execution';
 import { sentOutcome } from '../../test/fixtures/call-world.js';
 import {

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { step, VOCABULARY } from '../../test/fixtures/agent-tracing.js';
 import type { MetadataRecord } from './agent-tracing.types.js';
 import { admittedAttributes } from './vocabulary.rules.js';
