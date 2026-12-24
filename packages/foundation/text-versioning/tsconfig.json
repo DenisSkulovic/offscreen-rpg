@@ -6,6 +6,11 @@
     "lib": ["ES2024"],
     "declaration": false
   },
-  "include": ["src/**/*.ts", "test/**/*.ts", "vitest.config.ts"],
+  "include": [
+    "src/**/*.ts",
+    "test/**/*.ts",
+    "test/**/*.mts",
+    "vitest.config.ts"
+  ],
   "exclude": ["build", "dist", "node_modules"]
 }
