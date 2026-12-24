@@ -35,7 +35,7 @@ const REFUSED = 'This could not be started. Nothing was started.';
 const REFUSALS: Readonly<Record<PreAdmissionRefusal, string>> = {
   maximum_changed: 'Something changed, so nothing was started. Begin again.',
   allowance_used_up:
-    'Your sponsored allowance is not enough for this. Nothing was started.',
+    'Your allowance is not enough for this. Nothing was started.',
   writing_unavailable:
     'Writing is unavailable right now. Nothing was started. Try again soon.',
   writing_paused: 'Writing is paused for now. Nothing was started.',

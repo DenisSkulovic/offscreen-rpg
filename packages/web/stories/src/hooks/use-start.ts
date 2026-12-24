@@ -12,6 +12,7 @@ import { launchStatusHref } from '../address';
 import { postStart, startStateOptions, storyListOptions } from '../queries';
 import { isStartRefusal, refusedOutcome } from '../refusals';
 import { clearStartRecord, recordToSend, storedStart } from '../start-record';
+import { hasArrived } from '../start-request';
 import type {
   LastStart,
   StartOutcome,
@@ -102,11 +103,6 @@ export function useStart(ownerTag: string): Start {
     },
   };
 }
-
-const hasArrived = (
-  outcome: StartOutcome | undefined,
-): outcome is { arrived: string } =>
-  typeof outcome === 'object' && 'arrived' in outcome;
 
 /**
  * Sends a new start, or the recorded one again (STW-16). A lost answer is followed by one read by

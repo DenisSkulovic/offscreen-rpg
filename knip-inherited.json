@@ -21,7 +21,6 @@
   "packages/web/design-system",
   "packages/web/document-viewer",
   "packages/web/http",
-  "packages/web/stories",
   "packages/web/story-play",
   "packages/web/story-workbench",
   "tools/db-migrations",

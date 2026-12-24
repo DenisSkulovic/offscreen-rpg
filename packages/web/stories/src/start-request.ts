@@ -48,6 +48,22 @@ function toWriter(chosen: StorytellerChoice) {
   };
 }
 
+/** The start is known to exist; its status page is about to open. */
+export const hasArrived = (
+  outcome: LastStart['outcome'] | undefined,
+): outcome is { arrived: string } =>
+  typeof outcome === 'object' && 'arrived' in outcome;
+
+/** Which start is on its way, if any; one that arrived stays so until its page opens. */
+export function startUnderWay(
+  last: LastStart | null,
+): 'none' | 'first' | 'again' {
+  if (last?.outcome !== 'sending' && !hasArrived(last?.outcome)) {
+    return 'none';
+  }
+  return last.resent ? 'again' : 'first';
+}
+
 /**
  * What the last start says (STW-48). A refusal of a Begin speaks only for the mode it was sent in;
  * that of a start sent again speaks of the earlier start, whatever is chosen. Its maximum is for
