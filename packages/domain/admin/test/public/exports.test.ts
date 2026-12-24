@@ -5,14 +5,8 @@ import { createAdminLoginServices } from '@offscreen/admin';
 import * as api2 from '@offscreen/admin/schemas';
 import * as api3 from '@offscreen/admin/db';
 
-// The compiled CommonJS interop adds `default`; it is not a declared export.
-const names = (api: object): string[] =>
-  Object.keys(api)
-    .filter((name) => name !== 'default')
-    .sort();
-
 test('AD-1 @offscreen/admin exports exactly its declared runtime names', () => {
-  assert.deepEqual(names(api1), [
+  assert.deepEqual(Object.keys(api1).sort(), [
     'createAdminLoginServices',
     'createAdminServices',
     'errorCode',
@@ -21,7 +15,7 @@ test('AD-1 @offscreen/admin exports exactly its declared runtime names', () => {
 });
 
 test('AD-2 @offscreen/admin/schemas exports exactly its declared runtime names', () => {
-  assert.deepEqual(names(api2), [
+  assert.deepEqual(Object.keys(api2).sort(), [
     'accountUsageSchema',
     'adminAccountSchema',
     'adminAccountsSchema',
@@ -48,7 +42,7 @@ test('AD-2 @offscreen/admin/schemas exports exactly its declared runtime names',
 });
 
 test('AD-3 @offscreen/admin/db exports exactly its declared runtime names', () => {
-  assert.deepEqual(names(api3), ['accessAudit', 'adminSchema']);
+  assert.deepEqual(Object.keys(api3).sort(), ['accessAudit', 'adminSchema']);
 });
 
 test('AD-32 local setup gets one service for the profile file and both logins', () => {

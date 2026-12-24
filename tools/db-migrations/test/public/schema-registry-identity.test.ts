@@ -266,8 +266,7 @@ function collectTables(
 ): Map<string, PgTable> {
   const tables = new Map<string, PgTable>();
   for (const [name, value] of Object.entries(moduleNs)) {
-    // The compiler adds `default` when a CommonJS file imports a whole module.
-    if (name !== 'default' && is(value, PgTable)) {
+    if (is(value, PgTable)) {
       tables.set(name, value);
     }
   }
