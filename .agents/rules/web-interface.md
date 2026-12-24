@@ -45,7 +45,7 @@ The target is WCAG 2.2 AA.
 
 - **(B)** Each page has exactly one `main` and one `h1` in every state, loading and failure included, with headings in order. Layouts with a header start with a "Skip to content" link. Next announces the new page's title, so add no focus manager.
 - **(B)** Everything works from the keyboard with visible focus. Dialogs, menus and other widgets come from the design system, which follows the [ARIA patterns](https://www.w3.org/WAI/ARIA/apg/). A control that is busy because it was pressed keeps focus: use the button's pending state, not `disabled` alone.
-- **(B)** `role="status"` and `role="alert"` announce changes. A `status` element is on the page before its message, and its text changes only on a real transition: received, writing, ready; never each token. An `alert` may be inserted with its text. Permanent text such as "No stories yet" is a plain paragraph.
+- **(B)** `role="status"` and `role="alert"` announce changes. A `status` element is on the page before its message, and its text changes only on a real transition: received, writing, ready; never each token. The shared `Loading` appears together with its label, so it names a wait but does not reliably announce it. An `alert` may be inserted with its text. Permanent text such as "No stories yet" is a plain paragraph.
 - **(B)** Text a person or a model wrote carries `dir="auto"`, and its `lang` where the language is known. Passages are real paragraphs.
 - **(B)** Nothing that arrives moves the reader: add below, or offer a button. Pictures reserve their space. Respect `prefers-reduced-motion`.
 - **(D)** Targets are at least 24 px.
