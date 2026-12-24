@@ -69,9 +69,27 @@ test('DEV-18 provisioning against the real Usage ledger', async () => {
       1,
     );
     assert.equal(await provisionScripted(usage, db), 0);
+    // A scripted limit someone changed survives provisioning the account live again.
+    await usage.finance.financeTransaction(db, (tx, fin) =>
+      usage.limits.setLimit(tx, fin, {
+        changeId: randomUUID(),
+        mode: 'scripted',
+        accountId: account.id,
+        window: 'lifetime',
+        scope: { source: null, provider: null, item: null },
+        amountMicrousd: 5n * USD,
+        expectedVersion: 1,
+        operatorId: 'test',
+        reason: 'test',
+      }),
+    );
+    assert.equal(
+      (await provisionLive(usage, db, userId, 2n * USD)).created,
+      false,
+    );
     assert.deepEqual(await limits(), [
       'live:account:lifetime=2000000',
-      'scripted:account:lifetime=20000000',
+      'scripted:account:lifetime=5000000',
       'scripted:platform:day=1000000000',
       'scripted:platform:lifetime=1000000000',
     ]);
