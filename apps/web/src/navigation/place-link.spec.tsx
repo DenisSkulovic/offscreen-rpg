@@ -57,7 +57,7 @@ describe('header link', () => {
     { at: '/stories/s1', asked: 1 },
     { at: '/stories', asked: 0 },
   ])(
-    'WEB-71 on $at, where something would be lost, the link asks $asked times',
+    'WEB-72 on $at, where something would be lost, the link asks $asked times',
     async ({ at, asked }) => {
       pathname.current = at;
       const confirm = vi.fn(() => false);

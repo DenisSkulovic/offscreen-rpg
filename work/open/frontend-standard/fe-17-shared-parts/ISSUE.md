@@ -15,7 +15,7 @@ Each of the three parts has one implementation that every web package uses, a fa
 ## Requirements
 
 - **Kind of change:** requirements change.
-- **Requirements built to:** [design system](../../../../packages/web/design-system/REQUIREMENTS.md) DS-18, DS-41, DS-42 and DS-53 to DS-56; [stories](../../../../packages/web/stories/REQUIREMENTS.md) STW-30 and STW-52; [story-workbench](../../../../packages/web/story-workbench/REQUIREMENTS.md) SWB-16; [admin](../../../../packages/web/admin/REQUIREMENTS.md) ADW-6; [story-play](../../../../packages/web/story-play/REQUIREMENTS.md) SPW-28; [web](../../../../apps/web/REQUIREMENTS.md) WEB-71; the file lists of each; the [web data rule](../../../../.agents/rules/web-data.md#reading).
+- **Requirements built to:** [design system](../../../../packages/web/design-system/REQUIREMENTS.md) DS-18, DS-41, DS-42 and DS-53 to DS-56; [stories](../../../../packages/web/stories/REQUIREMENTS.md) STW-30 and STW-52; [story-workbench](../../../../packages/web/story-workbench/REQUIREMENTS.md) SWB-16; [admin](../../../../packages/web/admin/REQUIREMENTS.md) ADW-6; [story-play](../../../../packages/web/story-play/REQUIREMENTS.md) SPW-28; [web](../../../../apps/web/REQUIREMENTS.md) WEB-72; the file lists of each; the [web data rule](../../../../.agents/rules/web-data.md#reading).
 - **Unchanged and still judged against:** STW-7, LW-12, LW-16, LW-24, ADW-5, ADW-23, SWB-2, SWB-4.
 
 ## Allocation

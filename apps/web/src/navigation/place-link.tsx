@@ -12,7 +12,7 @@ export function PlaceLink({ place }: Readonly<{ place: Place }>) {
     <Link
       href={place.href}
       aria-current={mark}
-      // The link to this very page leaves nothing (WEB-71).
+      // The link to this very page leaves nothing (WEB-72).
       onNavigate={(event) => {
         if (mark !== 'page') {
           askBeforeLeaving(event);
