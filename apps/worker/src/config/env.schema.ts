@@ -109,5 +109,4 @@ export const schema = z.object({
 export interface WorkerConfig extends z.output<typeof schema> {
   readonly writerRoutes: WriterRoutes;
   readonly objectStorage: ObjectStorageConfig;
-  readonly providerBaseUrl: string | undefined;
 }

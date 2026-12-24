@@ -1,8 +1,16 @@
-import type { Refusal } from '@offscreen/story-play';
+import type { Refusal, StoryPlay } from '@offscreen/story-play';
 import { RefusalError } from '../../http/problems/refusal.errors.js';
 
 const isRefusal = (value: unknown): value is Refusal =>
   typeof value === 'object' && value !== null && 'refused' in value;
+
+/** Story Play, or the refusal every story route answers without it (API-31). */
+export function requireStoryPlay(storyPlay: StoryPlay | undefined): StoryPlay {
+  if (storyPlay === undefined) {
+    throw new RefusalError('unavailable');
+  }
+  return storyPlay;
+}
 
 /** The method's success value, or the refusal the error filter renders through the table. */
 export function served<T>(result: T | Refusal): T {

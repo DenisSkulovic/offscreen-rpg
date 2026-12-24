@@ -8,7 +8,7 @@ import type { Mode } from '@offscreen/story-play';
 import { checkTransportSuppliers } from '@offscreen/story-play/schemas';
 import { providerRouting } from '@offscreen/story-play/worker';
 import { ConfigurationError } from '../config/env.errors.js';
-import type { WorkerConfig } from '../config/env.schema.js';
+import { SEND_PATH, type WorkerConfig } from '../config/env.schema.js';
 import type { ScriptedAnswers } from './script-module.types.js';
 
 type Routes = Pick<WorkerConfig, 'writerRoutes'>;
@@ -25,7 +25,6 @@ const STREAM_CAPS = {
   metadataBytes: 2 * 1024 * 1024,
   rawBytes: EXCHANGE.maxResponseBytes,
 };
-const SEND_PATH = '/chat/completions';
 
 /** Configuration validation guarantees these; a missing one is a startup error. */
 function required<T>(value: T | undefined, name: string): T {

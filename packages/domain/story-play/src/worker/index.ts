@@ -16,6 +16,7 @@ export { storyAttemptWorkflowId } from './story-workflow.rules.js';
 /** The file the Worker bundles for the Workflow sandbox. */
 export const attemptWorkflowsPath = join(__dirname, 'story-play.workflow.js');
 
+export { toNoticeChannel } from '../watching/progress/notice.rules.js';
 export { STEP_DEADLINE_MS } from '../story-play-config.module.js';
 export { createStoryPlayWorkerServices } from '../story-play-worker.module.js';
 export type { StoryPlayWorkerServices } from '../story-play-worker.module.js';

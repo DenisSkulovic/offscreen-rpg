@@ -4,6 +4,7 @@ import {
   type RedisClient,
 } from '@offscreen/cache';
 import type { Logger } from '@offscreen/observability';
+import { toNoticeChannel } from '@offscreen/story-play';
 
 type Subscriber = ReturnType<typeof createSubscriber>;
 type Stop = () => Promise<void>;
@@ -22,7 +23,7 @@ export class StoryHintsClient {
 
   /** Content-free and best effort (SP-180). */
   publishHint(storyId: string): Promise<void> {
-    return this.redis.publish(`story:${storyId}:hint`, '1').then(
+    return this.redis.publish(toNoticeChannel(storyId), '1').then(
       () => undefined,
       () => undefined,
     );

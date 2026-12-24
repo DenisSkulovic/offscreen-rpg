@@ -16,7 +16,7 @@ import type { AuthenticatedRequest } from '../auth/auth.guard.js';
 import { RequireOwnerQueryTag } from '../auth/owner-tag.guard.js';
 import { SessionCheckService } from '../auth/session-check.service.js';
 import { EventStream } from './event-stream.state.js';
-import { served } from './refusal.mapper.js';
+import { requireStoryPlay, served } from './refusal.mapper.js';
 import { STORY_PLAY } from './story-play.providers.js';
 import { ApiTags } from '@nestjs/swagger';
 import { DescribeMedia } from '../../openapi/route-description.mapper.js';
@@ -48,10 +48,7 @@ export class StoryEventsController {
     @Param('storyId', { schema: uuidParam, pipes: [VALIDATE] }) storyId: string,
     @SseSignal() signal: AbortSignal,
   ): Promise<Observable<MessageEvent>> {
-    const play = this.storyPlay;
-    if (play === undefined) {
-      throw new RefusalError('unavailable');
-    }
+    const play = requireStoryPlay(this.storyPlay);
     const response = request.res;
     if (!response) {
       throw new RefusalError('unavailable');

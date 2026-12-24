@@ -1,5 +1,10 @@
-/** The Worker publishes `story:<id>:hint` after a commit (SP-180); the payload is not read. */
+/** Every story's notice channel (SP-180); the payload is not read. */
 export const NOTICE_PATTERN = 'story:*:hint';
+
+/** The channel a story's notice is published on after a commit (SP-180). */
+export function toNoticeChannel(storyId: string): string {
+  return `story:${storyId}:hint`;
+}
 
 /** What Story Play needs of the Redis subscriber; `@offscreen/cache`'s `RedisSubscriber` fits. */
 export interface NoticeSource {

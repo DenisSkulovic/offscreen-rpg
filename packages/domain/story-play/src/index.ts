@@ -13,4 +13,5 @@ export {
   StoryPlayOutcomeUnknown,
   StoryPlayUnavailable,
 } from './story/story-play.errors.js';
+export { toNoticeChannel } from './watching/progress/notice.rules.js';
 export { SubscriptionLimitReached } from './watching/progress/progress.errors.js';

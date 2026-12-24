@@ -19,12 +19,11 @@ import {
 } from '@nestjs/common';
 import type { StoryPlay } from '@offscreen/story-play';
 import { OperationTraceClient } from '../../observation/operation-trace.client.js';
-import { RefusalError } from '../../http/problems/refusal.errors.js';
 import { StoryWork } from '../../http/limits/rate-limit.guard.js';
 import { uuidParam, VALIDATE } from '../../http/validation.pipe.js';
 import { type AuthenticatedRequest } from '../auth/auth.guard.js';
 import { RequireOwnerTag } from '../auth/owner-tag.guard.js';
-import { served } from './refusal.mapper.js';
+import { requireStoryPlay, served } from './refusal.mapper.js';
 import {
   choiceBody,
   clientKeyParam,
@@ -54,10 +53,7 @@ export class StoryPlayController {
   ) {}
 
   private play(): StoryPlay {
-    if (this.storyPlay === undefined) {
-      throw new RefusalError('unavailable');
-    }
-    return this.storyPlay;
+    return requireStoryPlay(this.storyPlay);
   }
 
   @Post()

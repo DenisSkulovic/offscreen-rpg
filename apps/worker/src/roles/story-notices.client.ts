@@ -1,4 +1,5 @@
 import { createRedisClient } from '@offscreen/cache';
+import { toNoticeChannel } from '@offscreen/story-play/worker';
 import type { WorkerConfig } from '../config/env.schema.js';
 import type { RoleLog } from '../host/worker-host.types.js';
 
@@ -30,7 +31,7 @@ export class StoryNoticesClient {
 
   /** Content-free and best effort (SP-180). */
   async publishHint(storyId: string): Promise<void> {
-    await this.cache?.publish(`story:${storyId}:hint`, '1').catch(() => {
+    await this.cache?.publish(toNoticeChannel(storyId), '1').catch(() => {
       // Readers recover by their next read.
     });
   }

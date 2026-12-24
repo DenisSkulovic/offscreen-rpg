@@ -6,11 +6,10 @@ import {
 import { Controller, Get, Inject, Param, Query, Req } from '@nestjs/common';
 import type { StoryPlay } from '@offscreen/story-play';
 import { z } from 'zod';
-import { RefusalError } from '../../http/problems/refusal.errors.js';
 import { uuidParam, VALIDATE } from '../../http/validation.pipe.js';
 import { type AuthenticatedRequest } from '../auth/auth.guard.js';
 import { RequireOwnerTag } from '../auth/owner-tag.guard.js';
-import { served } from './refusal.mapper.js';
+import { requireStoryPlay, served } from './refusal.mapper.js';
 import { pageQuery, numberParam, type PageQuery } from './story-play.schema.js';
 import { STORY_PLAY } from './story-play.providers.js';
 import { ApiTags } from '@nestjs/swagger';
@@ -40,10 +39,7 @@ export class StoryLibraryController {
   ) {}
 
   private play(): StoryPlay {
-    if (this.storyPlay === undefined) {
-      throw new RefusalError('unavailable');
-    }
-    return this.storyPlay;
+    return requireStoryPlay(this.storyPlay);
   }
 
   @Get(':storyId/passages/:number/library')

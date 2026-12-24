@@ -1,7 +1,7 @@
 import { readObjectStorageConfig } from '@offscreen/object-storage';
 import type { z } from 'zod';
 import { ConfigurationError } from './env.errors.js';
-import { schema, SEND_PATH, type WorkerConfig } from './env.schema.js';
+import { schema, type WorkerConfig } from './env.schema.js';
 
 type Settings = z.output<typeof schema>;
 
@@ -88,13 +88,9 @@ export function readWorkerConfig(
   }
   const data = parsed.data;
   const objectStorage = readObjectStorage(env);
-  const providerBaseUrl = data.WRITER_ROUTES.live
-    ? data.WRITER_ROUTES.live.endpoint.slice(0, -SEND_PATH.length)
-    : undefined;
   return {
     ...data,
     writerRoutes: data.WRITER_ROUTES,
     objectStorage,
-    providerBaseUrl,
   };
 }

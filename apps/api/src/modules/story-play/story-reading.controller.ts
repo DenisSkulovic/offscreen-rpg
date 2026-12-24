@@ -7,7 +7,6 @@ import {
 import { Controller, Get, Inject, Param, Query, Req } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import type { StoryPlay } from '@offscreen/story-play';
-import { RefusalError } from '../../http/problems/refusal.errors.js';
 import { uuidParam, VALIDATE } from '../../http/validation.pipe.js';
 import {
   DescribeRoute,
@@ -15,7 +14,7 @@ import {
 } from '../../openapi/route-description.mapper.js';
 import { type AuthenticatedRequest } from '../auth/auth.guard.js';
 import { RequireOwnerTag } from '../auth/owner-tag.guard.js';
-import { served } from './refusal.mapper.js';
+import { requireStoryPlay, served } from './refusal.mapper.js';
 import { pageQuery, numberParam, type PageQuery } from './story-play.schema.js';
 import { STORY_PLAY } from './story-play.providers.js';
 
@@ -29,10 +28,7 @@ export class StoryReadingController {
   ) {}
 
   private reading(): StoryPlay['reading'] {
-    if (this.storyPlay === undefined) {
-      throw new RefusalError('unavailable');
-    }
-    return this.storyPlay.reading;
+    return requireStoryPlay(this.storyPlay).reading;
   }
 
   @Get()
