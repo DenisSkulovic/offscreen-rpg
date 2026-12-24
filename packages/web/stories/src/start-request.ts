@@ -48,21 +48,20 @@ function toWriter(chosen: StorytellerChoice) {
   };
 }
 
-/** The Storyteller of the last Begin was refused: that is said at the picker, while it is still chosen. */
-export function writerRefusal(
+/** A Begin was refused for its Storyteller: the picker says so, not the form (STW-43). */
+export const refusesWriter = (last: LastStart | null): boolean =>
+  last !== null &&
+  !last.resent &&
+  typeof last.outcome === 'object' &&
+  'refused' in last.outcome &&
+  last.outcome.refused === 'profile_unavailable';
+
+/** It is still the one chosen; choosing another corrects the problem. */
+export const refusesChosenWriter = (
   last: LastStart | null,
   chosen: StorytellerChoice | undefined,
-): 'none' | 'shown' | 'corrected' {
-  const outcome = last?.outcome;
-  const isUnavailable =
-    typeof outcome === 'object' &&
-    'refused' in outcome &&
-    outcome.refused === 'profile_unavailable';
-  if (!last || last.resent || !isUnavailable) {
-    return 'none';
-  }
-  return last.profileId === chosen?.profile.profileId ? 'shown' : 'corrected';
-}
+): boolean =>
+  refusesWriter(last) && last?.profileId === chosen?.profile.profileId;
 
 /** The start is known to exist; its status page is about to open. */
 export const hasArrived = (

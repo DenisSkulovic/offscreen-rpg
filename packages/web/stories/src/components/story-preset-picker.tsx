@@ -9,14 +9,14 @@ import { PickerWindow } from './picker-window';
 interface StoryPresetPickerProps {
   ownerTag: string;
   premise: string;
-  onFill: (text: string) => void;
+  onChange: (patch: { premise: string }) => void;
 }
 
 /** Story presets: choosing one only fills the Story Prompt field (STW-42). */
 export function StoryPresetPicker({
   ownerTag,
   premise,
-  onFill,
+  onChange,
 }: StoryPresetPickerProps) {
   const presets = useQuery(presetsOptions(ownerTag));
   const listed = presets.data?.items ?? [];
@@ -31,7 +31,10 @@ export function StoryPresetPicker({
         items={listed.map((preset) => toPickerItem(preset, premise, isOwnText))}
         initialId={held?.key}
         onSelect={(key) => {
-          onFill(listed.find((preset) => preset.key === key)?.text ?? premise);
+          onChange({
+            premise:
+              listed.find((preset) => preset.key === key)?.text ?? premise,
+          });
         }}
       />
     </PickerWindow>

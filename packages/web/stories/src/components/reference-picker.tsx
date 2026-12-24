@@ -10,7 +10,7 @@ import { ReferenceCatalogue } from './reference-catalogue';
 interface ReferencePickerProps {
   ownerTag: string;
   value: readonly ChosenReference[];
-  onChange: (value: readonly ChosenReference[]) => void;
+  onChange: (patch: { references: readonly ChosenReference[] }) => void;
 }
 
 /** The attached collections, and the window that attaches and detaches them (STW-44). */
@@ -33,9 +33,11 @@ export function ReferencePicker(props: ReferencePickerProps) {
                 variant="ghost"
                 aria-label={`Remove ${title}`}
                 onClick={() => {
-                  onChange(
-                    value.filter((r) => r.collectionId !== collectionId),
-                  );
+                  onChange({
+                    references: value.filter(
+                      (r) => r.collectionId !== collectionId,
+                    ),
+                  });
                   triggerRef.current?.focus();
                 }}
               >

@@ -416,11 +416,11 @@ describe('A start whose answer comes after the participant left New Story', () =
   });
 
   it('STW-48 on New Story it speaks only for the mode it was sent in', async () => {
+    server.use(offers('1500000', '700000'));
     const release = await leftFor(
       () => <NewStoryScreen key="again" ownerTag={OWNER_TAG} />,
       paused,
     );
-    server.use(offers('1500000', '700000'));
     release();
     await screen.findByText(/Writing is paused/);
     await userEvent.click(await screen.findByRole('checkbox'));

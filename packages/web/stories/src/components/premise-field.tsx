@@ -13,7 +13,7 @@ interface PremiseFieldProps {
   value: string;
   /** Begin was pressed: from then on a blank prompt is wrong. */
   checked: boolean;
-  onChange: (value: string) => void;
+  onChange: (patch: { premise: string }) => void;
 }
 
 /** The counter is in UTF-16 units; typing is never blocked. */
@@ -35,7 +35,7 @@ export function PremiseField({
         className="min-h-40"
         value={value}
         onChange={(event) => {
-          onChange(event.target.value);
+          onChange({ premise: event.target.value });
         }}
       />
       <FieldDescription>

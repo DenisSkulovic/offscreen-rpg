@@ -8,11 +8,12 @@ import {
   EMPTY_DRAFT,
   modeOf,
   outcomeInMode,
+  refusesChosenWriter,
+  refusesWriter,
   toStartRequest,
-  writerRefusal,
 } from '../start-request';
 import type { LastStart, StartDraft } from '../start.types';
-import { useLastRefusal } from './use-start';
+import { useRefusalLeftBehind } from './use-start';
 
 /** What the form holds, what a developer is offered, and the start both make with the last one's answer. */
 export function useStartDraft(ownerTag: string, last: LastStart | null) {
@@ -27,12 +28,9 @@ export function useStartDraft(ownerTag: string, last: LastStart | null) {
     scripted: scriptedOffer.data !== undefined,
   };
   const offer = draft.scripted ? scriptedOffer : liveOffer;
-  const said = outcomeInMode(last, modeOf(draft));
-  const refusal = writerRefusal(last, draft.chosen);
-  // Before this form sends a start, that of one left behind speaks (STW-21).
-  const leftBehind = useLastRefusal(ownerTag);
-  const ownOutcome = refusal === 'none' ? said.outcome : null;
-  const outcome = last ? ownOutcome : leftBehind;
+  // Before this form sends a start, a refusal left behind speaks (STW-21).
+  const leftBehind = useRefusalLeftBehind(ownerTag);
+  const said = outcomeInMode(last ?? leftBehind, modeOf(draft));
   // A refusal's maximum is the newest the server reported; else the offer read before the click.
   const maximum = said.maximum ?? offer.data?.maximum ?? null;
   return {
@@ -43,9 +41,11 @@ export function useStartDraft(ownerTag: string, last: LastStart | null) {
     offered,
     offer,
     maximum,
-    outcome,
+    outcome: refusesWriter(last) ? null : said.outcome,
     /** Why the chosen Storyteller cannot write. */
-    writerProblem: refusal === 'shown' ? startProblem(said.outcome) : null,
+    writerProblem: refusesChosenWriter(last, draft.chosen)
+      ? startProblem(said.outcome)
+      : null,
     request: toStartRequest(
       { ...draft, inspect: offered.inspect && draft.inspect },
       maximum,

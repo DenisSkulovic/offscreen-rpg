@@ -20,7 +20,7 @@ interface ReferenceCatalogueProps {
   scope: ReferenceScope;
   /** What is attached, from either catalogue. */
   value: readonly ChosenReference[];
-  onChange: (value: readonly ChosenReference[]) => void;
+  onChange: (patch: { references: readonly ChosenReference[] }) => void;
 }
 
 /** The participant's own collections, or those shared with them; each is attached at once (STW-44). */
@@ -119,7 +119,7 @@ function ReferenceOption({
       <Checkbox
         checked={isAttached}
         onCheckedChange={(next) => {
-          onChange(next ? [...value, reference] : others);
+          onChange({ references: next ? [...value, reference] : others });
         }}
       />
       <FieldLabel className="min-h-11 min-w-0 wrap-break-word">

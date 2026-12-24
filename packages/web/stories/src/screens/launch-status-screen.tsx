@@ -5,9 +5,10 @@ import type { StartState } from '@offscreen/story-play/schemas';
 import type { ReactNode } from 'react';
 import { Button, ReadFailure } from '@offscreen/design-system';
 import { OfferedActions } from '../components/offered-actions';
+import { StartProblems } from '../components/start-problems';
 import { StoriesPage } from '../components/stories-page';
 import { useRecordRemoval } from '../hooks/use-record-removal';
-import { useLastRefusal } from '../hooks/use-start';
+import { useRefusalLeftBehind } from '../hooks/use-start';
 import { offersCheck, toAnnouncement } from '../launch-status';
 import { startStateOptions } from '../queries';
 
@@ -32,12 +33,13 @@ export function LaunchStatusScreen({
     state && state.state !== 'not_found' ? state.storyId : undefined;
   useRecordRemoval(ownerTag, clientKey, storyId !== undefined);
 
-  // The page itself says why a start was refused; nothing may still arrive then.
-  const isRefused = useLastRefusal(ownerTag)?.clientKey === clientKey;
+  const refusal = useRefusalLeftBehind(ownerTag)?.outcome;
 
   const screen = (
-    <StoriesPage ownerTag={ownerTag} title="Starting your story">
-      {!isRefused && (
+    <StoriesPage title="Starting your story">
+      {refusal?.clientKey === clientKey ? (
+        <StartProblems outcome={refusal} unreadable={false} />
+      ) : (
         <StartProgress read={read} ownerTag={ownerTag} clientKey={clientKey} />
       )}
     </StoriesPage>

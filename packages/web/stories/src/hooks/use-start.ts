@@ -22,13 +22,17 @@ import { clearStartRecord, recordToSend, storedStart } from '../start-record';
 import { hasArrived } from '../start-request';
 import type {
   LastStart,
-  RefusedStart,
   StartOutcome,
   StartRecord,
   StartRequest,
   StoredStart,
 } from '../start.types';
 import { useStoredStart } from './use-stored-start';
+
+type Sending = Pick<
+  MutationState<StartOutcome, Error, StartRequest | StartRecord>,
+  'variables' | 'status' | 'data'
+>;
 
 export interface Start {
   /** Unless it is `absent`, no other start may be sent. */
@@ -55,8 +59,9 @@ export function useStart(ownerTag: string): Start {
     };
   }, []);
 
-  const { mutate, status, data, variables } = useMutation({
-    mutationKey: startMutationKey(ownerTag),
+  const mutationKey = startMutationKey(ownerTag);
+  const sending = useMutation({
+    mutationKey,
     mutationFn: (sent: StartRequest | StartRecord, { meta }) =>
       sendOnce(client, ownerTag, sent, meta?.scope),
     onSuccess: async (outcome, _sent, _held, { meta }) => {
@@ -78,24 +83,22 @@ export function useStart(ownerTag: string): Start {
       return;
     }
     sentRef.current = true;
-    mutate(sent, {
+    sending.mutate(sent, {
       onSettled: (outcome) => {
         // After one that arrived this screen sends no other before it navigates.
         sentRef.current = hasArrived(outcome);
+        // This runs only while the form is shown: it tells the answer, and no other page does.
+        const cache = client.getMutationCache();
+        cache.findAll({ mutationKey, status: 'success' }).forEach((told) => {
+          cache.remove(told);
+        });
       },
     });
   };
 
   return {
     stored,
-    last: variables
-      ? {
-          mode: variables.mode,
-          profileId: variables.profile?.id,
-          resent: 'clientKey' in variables,
-          outcome: status === 'pending' ? 'sending' : (data ?? 'unknown'),
-        }
-      : null,
+    last: toLastStart(sending),
     send: (request) => {
       // A new start never overwrites an unresolved record.
       if (storedStart(ownerTag) === 'absent') {
@@ -128,15 +131,28 @@ async function readAgain(
   );
 }
 
+const toLastStart = ({ variables, status, data }: Sending): LastStart | null =>
+  variables
+    ? {
+        mode: variables.mode,
+        profileId: variables.profile?.id,
+        resent: 'clientKey' in variables,
+        outcome: status === 'pending' ? 'sending' : (data ?? 'unknown'),
+      }
+    : null;
+
 /**
- * The refusal of the last start, for a page that did not send it (STW-21). TanStack keeps it for
- * five minutes after New Story was left.
+ * The last start, where it was refused after its form was left (STW-21). TanStack keeps it for
+ * five minutes from then.
  */
-export function useLastRefusal(ownerTag: string): RefusedStart | null {
-  const outcome = useMutationState<MutationState<StartOutcome>>({
+export function useRefusalLeftBehind(ownerTag: string) {
+  const sending = useMutationState<Sending>({
     filters: { mutationKey: startMutationKey(ownerTag) },
-  }).at(-1)?.data;
-  return typeof outcome === 'object' && 'refused' in outcome ? outcome : null;
+  }).at(-1);
+  const last = sending ? toLastStart(sending) : null;
+  return last && typeof last.outcome === 'object' && 'refused' in last.outcome
+    ? { ...last, outcome: last.outcome }
+    : null;
 }
 
 /**

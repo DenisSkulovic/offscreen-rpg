@@ -70,9 +70,7 @@ function StartForm({
         ref={premiseRef}
         value={draft.premise}
         checked={isChecked}
-        onChange={(premise) => {
-          change({ premise });
-        }}
+        onChange={change}
       />
       <Pickers
         ownerTag={ownerTag}
@@ -115,24 +113,18 @@ function Pickers({
       <StoryPresetPicker
         ownerTag={ownerTag}
         premise={draft.premise}
-        onFill={(premise) => {
-          onChange({ premise });
-        }}
+        onChange={onChange}
       />
       <StorytellerPicker
         ownerTag={ownerTag}
         problem={writerProblem}
         value={draft.chosen}
-        onChange={(chosen) => {
-          onChange({ chosen });
-        }}
+        onChange={onChange}
       />
       <ReferencePicker
         ownerTag={ownerTag}
         value={draft.references}
-        onChange={(references) => {
-          onChange({ references });
-        }}
+        onChange={onChange}
       />
     </>
   );

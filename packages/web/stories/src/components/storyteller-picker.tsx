@@ -34,7 +34,7 @@ interface StorytellerPickerProps {
   problem: string | null;
   /** The chosen profile itself, so the choice outlives a list that drops it. */
   value: StorytellerChoice | undefined;
-  onChange: (choice: StorytellerChoice) => void;
+  onChange: (patch: { chosen: StorytellerChoice }) => void;
 }
 
 /** Who will write, and the window that chooses another or edits its prompt (STW-43, STW-46). */
@@ -93,7 +93,7 @@ function StorytellerChoices({
       onSelect={(id) => {
         const profile = shown.find((p) => p.profileId === id);
         if (profile) {
-          onChange(readDraft(drafts, value, profile));
+          onChange({ chosen: readDraft(drafts, value, profile) });
         }
       }}
     />
