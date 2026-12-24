@@ -16,6 +16,7 @@ import {
 import { isRefusal, type Result } from '../fixtures/target.js';
 import { sql } from 'drizzle-orm';
 import { tablesContaining } from '../fixtures/stored-data.js';
+import { holdStory } from '../fixtures/story-lock.js';
 
 let h: Harness;
 beforeAll(async () => {
@@ -139,7 +140,11 @@ describe('the records of a step', () => {
       await advance(owner, storyId, passage);
     }
     h.clock.advance(400 * DAY);
-    await h.recover({ executionEnded: true });
+    try {
+      await h.recover({ executionEnded: true });
+    } finally {
+      h.clock.advance(-400 * DAY);
+    }
 
     assert.notDeepEqual(
       await tablesContaining(h, note),
@@ -150,36 +155,65 @@ describe('the records of a step', () => {
 });
 
 describe('serialization with Stories and Usage', () => {
-  it('SP-176 a command racing a membership removal ends one way: refused, or admitted and then fenced at publication', async () => {
-    for (let round = 0; round < 6; round += 1) {
-      const owner = await h.participant();
-      const { storyId } = await h.startedStory(owner, 1);
-      const member = await h.addMember(storyId, owner, ['read', 'play']);
-      const maximum = await h.maximumFor(member, storyId);
+  /** Starts both, `first` ahead of `second` in line for the story's lock, and lets them go. */
+  async function inLine<A, B>(
+    storyId: string,
+    first: () => Promise<A>,
+    second: () => Promise<B>,
+  ): Promise<[A, B]> {
+    const held = await holdStory(h, storyId);
+    const ahead = first();
+    await h.waitUntilBlocked(1);
+    const behind = second();
+    await h.waitUntilBlocked(2);
+    await held.finish();
+    return Promise.all([ahead, behind]);
+  }
 
-      const [answer] = await Promise.all([
+  /** A story at passage 1 with a member who may play it, and their next choice. */
+  async function storyWithPlayer() {
+    const owner = await h.participant();
+    const { storyId } = await h.startedStory(owner, 1);
+    const member = await h.addMember(storyId, owner, ['read', 'play']);
+    const maximum = await h.maximumFor(member, storyId);
+    return {
+      storyId,
+      remove: () => h.removeMember(storyId, owner, member),
+      choose: () =>
         h.play.choose(member, { storyId, passage: 1, option: 0, maximum }),
-        h.removeMember(storyId, owner, member),
-      ]);
+    };
+  }
 
-      if (isRefusal(answer)) {
-        assert.deepEqual(answer, { refused: 'not_found' });
-      } else {
-        const end = await h.runAttempt(
-          lastAttempt(),
-          h.storyteller(submitting({})),
-        );
-        // Revocation cancels the run (SP-64); one revoked after its last check is fenced at publication.
-        assert.ok(
-          end.state === 'fenced' ||
-            (end.state === 'failed' && end.reason === 'cancelled'),
-          JSON.stringify(end),
-        );
-      }
-      assert.deepEqual(await h.play.readStory(member, storyId), {
-        refused: 'not_found',
-      });
-    }
+  it('SP-176 a command that waited while its member was removed is refused and starts nothing', async () => {
+    const { storyId, remove, choose: ask } = await storyWithPlayer();
+    const started = h.started.length;
+    const [, answer] = await inLine(storyId, remove, ask);
+    assert.deepEqual(answer, { refused: 'not_found' });
+    assert.equal(h.started.length, started);
+    assert.deepEqual(
+      await h.rows(
+        'select 1 from story_step where story_id = $1 and base = 1',
+        [storyId],
+      ),
+      [],
+    );
+  });
+
+  it('SP-176 SP-64 a command admitted just before its member was removed publishes nothing', async () => {
+    const { storyId, remove, choose: ask } = await storyWithPlayer();
+    const [answer] = await inLine(storyId, ask, remove);
+    granted(answer);
+    const storyteller = h.storyteller(submitting({}));
+    assert.deepEqual(await h.runAttempt(lastAttempt(), storyteller), {
+      state: 'failed',
+      reason: 'cancelled',
+    });
+    assert.deepEqual(
+      await h.rows('select number from story_passage where story_id = $1', [
+        storyId,
+      ]),
+      [{ number: 1 }],
+    );
   });
 
   it('SP-176 concurrent commands of one payer on different stories all complete and are admitted', async () => {

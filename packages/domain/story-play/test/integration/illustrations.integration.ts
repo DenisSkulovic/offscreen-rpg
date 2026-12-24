@@ -241,12 +241,14 @@ describe('SP-219 the illustration record', () => {
         `update story_illustration set state = 'pending', failure = null where id = $1`,
         [first.illustrationId],
       ),
+      { constraint: 'story_illustration_live_passage_idx' },
     );
     await assert.rejects(
       h.exec(
         'update story_illustration set passage_number = 99 where id = $1',
         [first.illustrationId],
       ),
+      { constraint: 'story_illustration_story_id_passage_number_fkey' },
     );
   });
 });

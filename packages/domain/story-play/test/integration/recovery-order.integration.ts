@@ -2,8 +2,10 @@
 // `h.recover(...)` with a small row limit. Each case provisions its own database so the
 // attempts it makes are the only non-final ones.
 import assert from 'node:assert/strict';
-import { afterEach, describe, it } from 'vitest';
+import { afterEach, describe, it, vi } from 'vitest';
+import type { Db } from '@offscreen/db';
 import { createTestDatabase } from '@offscreen/db/test-database';
+import { AttemptRepository } from '../../src/attempts/attempt.repository.js';
 import { provision, submitting, type Harness } from '../fixtures/harness.js';
 import { isRefusal, type Result } from '../fixtures/target.js';
 import { snapshot } from '../fixtures/stored-data.js';
@@ -56,6 +58,25 @@ async function pass(
   return examined;
 }
 
+/** The one statement `run` sends, with its values. */
+async function statementOf(db: Db, run: () => Promise<unknown>) {
+  const queries: { mock: { calls: unknown[][] } }[] = [];
+  db.$client.on('acquire', (client) => {
+    queries.push(vi.spyOn(client, 'query'));
+  });
+  await run();
+  const sent = [];
+  for (const [config, values] of queries.flatMap(({ mock }) => mock.calls)) {
+    const text: unknown = Reflect.get(Object(config), 'text');
+    if (typeof text === 'string' && Array.isArray(values)) {
+      sent.push({ text, values });
+    }
+  }
+  const [only, ...rest] = sent;
+  assert.ok(only && rest.length === 0, `${String(sent.length)} statements`);
+  return only;
+}
+
 describe('the order recovery examines attempts in', () => {
   let h: Harness | undefined;
   afterEach(async () => {
@@ -100,14 +121,16 @@ describe('the order recovery examines attempts in', () => {
     const fx = await createTestDatabase();
     const { admin } = fx;
     try {
-      // The pass's own query; the planner may not fall back to a scan or a sort.
+      // The pass's own statement, as it is sent; the planner may not fall back to a scan or a sort.
+      const sent = await statementOf(fx.db, () =>
+        new AttemptRepository(fx.db, () => new Date()).listUnfinished(2),
+      );
       await admin.query('begin');
       await admin.query('set local enable_seqscan = off');
       await admin.query('set local enable_sort = off');
       const { rows } = await admin.query<{ 'QUERY PLAN': string }>(
-        `explain select * from story_attempt
-           where state in ('admitted', 'running', 'sealed')
-           order by recovery_examined_at, id limit 2`,
+        `explain ${sent.text}`,
+        sent.values,
       );
       await admin.query('rollback');
       const plan = rows.map((r) => r['QUERY PLAN']).join('\n');

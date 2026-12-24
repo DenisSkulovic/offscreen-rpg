@@ -2,6 +2,7 @@
 // server (VERIFICATION.md, Durable). The Temporal CLI path is `TEMPORAL_CLI`.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { join } from 'node:path';
 import { createStoryPlayWorkerServices } from '../../src/story-play-worker.module.js';
 import { sql } from 'drizzle-orm';
 import { Context } from '@temporalio/activity';
@@ -19,6 +20,7 @@ import {
   createRecoveryActivities,
   StoryWorkflowClient,
 } from '../../src/worker/index.js';
+import { deferred } from './deferred.js';
 import {
   provision,
   type AttemptEnd,
@@ -30,6 +32,7 @@ import {
 // The Workflow's source beside the constant's compiled file: Temporal bundles it for each run of a
 // file, so a case never runs an earlier build.
 const WORKFLOWS = attemptWorkflowsPath.replace(/\.js$/u, '.ts');
+const SHORT_HEARTBEAT = join(__dirname, 'short-heartbeat.interceptor.ts');
 const RECOVERY_RUN_TIMEOUT_MS = 4_000;
 const END_TIMEOUT_MS = 60_000;
 
@@ -53,8 +56,10 @@ export interface TemporalHost {
   close(): Promise<void>;
 }
 
-/** Starts a Temporal test server and bundles the Workflows. */
-export async function startTemporal(): Promise<TemporalHost> {
+/** Starts a Temporal test server and bundles the Workflows; `losesWorkers` shortens how long a lost Worker goes unnoticed. */
+export async function startTemporal({
+  losesWorkers = false,
+} = {}): Promise<TemporalHost> {
   const env = await TestWorkflowEnvironment.createLocal({
     server: {
       executable: { type: 'existing-path', path: cliPath() },
@@ -71,6 +76,7 @@ export async function startTemporal(): Promise<TemporalHost> {
   try {
     const workflowBundle = await bundleWorkflowCode({
       workflowsPath: WORKFLOWS,
+      workflowInterceptorModules: losesWorkers ? [SHORT_HEARTBEAT] : [],
     });
     return { env, workflowBundle, close };
   } catch (error) {
@@ -163,12 +169,37 @@ export async function provisionDurable(
     running = undefined;
   };
   await startWorker();
+  /** Lets the Worker that was lost end, once its case is over. */
+  let endLost: (() => Promise<void>) | undefined;
 
   const durable: DurableHarness = {
     ...h,
     async execute(attemptId: string, storyteller: ScriptedStoryteller) {
       h.internals.bind(storyteller);
       await realStart(attemptId);
+    },
+    async executeUntilLost(attemptId, storyteller, beforeCall) {
+      const reached = deferred();
+      const gone = deferred<never>();
+      gone.promise.catch(() => undefined);
+      h.internals.bind(storyteller, {
+        beforeCall,
+        reached: () => {
+          reached.resolve(undefined);
+        },
+        gone: gone.promise,
+      });
+      await realStart(attemptId);
+      await reached.promise;
+      // Its attempt never returns, so the Worker stops polling now and does not end.
+      worker?.shutdown();
+      const ending = running;
+      worker = undefined;
+      running = undefined;
+      endLost = async () => {
+        gone.reject(new Error('the case of the lost Worker is over'));
+        await ending?.catch(() => undefined);
+      };
     },
     async awaitEnd(attemptId: string): Promise<AttemptEnd> {
       const until = Date.now() + END_TIMEOUT_MS;
@@ -204,6 +235,17 @@ export async function provisionDurable(
         illustrationId,
         jobId: rows[0]?.job_id ?? '',
       });
+    },
+    async awaitIllustrationClosed(illustrationId: string) {
+      await env.client.workflow
+        .getHandle(`illustration/${illustrationId}`)
+        .result()
+        .catch((error: unknown) => {
+          // A run that failed has closed as well.
+          if (!(error instanceof WorkflowFailedError)) {
+            throw error;
+          }
+        });
     },
     async awaitIllustration(illustrationId: string) {
       const until = Date.now() + END_TIMEOUT_MS;
@@ -255,8 +297,7 @@ export async function provisionDurable(
         recovering = false;
       }
     },
-    killWorker: stopWorker,
-    restartWorker: startWorker,
+    replaceWorker: startWorker,
     failLookups(fail) {
       lookupsFail = fail;
     },
@@ -265,6 +306,7 @@ export async function provisionDurable(
     },
     recoveryRunTimeoutMs: RECOVERY_RUN_TIMEOUT_MS,
     async cleanup() {
+      await endLost?.();
       await stopWorker();
       await h.cleanup();
     },

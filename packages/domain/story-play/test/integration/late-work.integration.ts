@@ -21,6 +21,7 @@ import {
 } from '../fixtures/harness.js';
 import { isRefusal, type Result } from '../fixtures/target.js';
 import { tablesContaining } from '../fixtures/stored-data.js';
+import { holdStory } from '../fixtures/story-lock.js';
 
 const { stories } = createStoryServices();
 
@@ -94,32 +95,6 @@ async function eraseInline(tx: Tx, storyId: string, withRequest = true) {
   }
 }
 
-/** Holds the story's lock in its own connection until `finish` runs `action` and commits. */
-function holdingRoot(storyId: string) {
-  let proceed!: (action: (tx: Tx) => Promise<void>) => void;
-  const next = new Promise<(tx: Tx) => Promise<void>>((resolve) => {
-    proceed = resolve;
-  });
-  let locked!: () => void;
-  const ready = new Promise<void>((resolve) => {
-    locked = resolve;
-  });
-  const done = h.db.transaction(async (tx) => {
-    await stories.lockRoot(tx, storyId);
-    locked();
-    await (
-      await next
-    )(tx);
-  });
-  return {
-    ready,
-    finish: (action: (tx: Tx) => Promise<void>) => {
-      proceed(action);
-      return done;
-    },
-  };
-}
-
 async function liveTexts(storyId: string): Promise<number> {
   const [row] = await h.rows<{ n: string }>(
     'select count(*)::text as n from stored_text where scope_id = $1 and erased_at is null',
@@ -132,7 +107,7 @@ describe('late work after erasure', () => {
   it('SP-204 erasure commits while settlement waits for the story lock: settlement sees it after the lock', async () => {
     const { storyId, attemptId } = await admitted();
     const late = `late${randomUUID().replaceAll('-', '')}`;
-    let held: ReturnType<typeof holdingRoot> | undefined;
+    let held: Awaited<ReturnType<typeof holdStory>> | undefined;
     const run = h.runAttempt(
       attemptId,
       h.storyteller(submitting({ text: late })),
@@ -140,8 +115,7 @@ describe('late work after erasure', () => {
         at: 'after_answer',
         call: 1,
         run: async () => {
-          held = holdingRoot(storyId);
-          await held.ready;
+          held = await holdStory(h, storyId);
         },
       },
     );
@@ -170,8 +144,7 @@ describe('late work after erasure', () => {
     );
     // Publication reads the sealed texts, then waits for the lock; the scope is erased meanwhile
     // (a request is not recorded on the attempt).
-    const held = holdingRoot(storyId);
-    await held.ready;
+    const held = await holdStory(h, storyId);
     const run = h.runAttempt(attemptId, sealed);
     await h.waitUntilBlocked();
     await held.finish((tx) => eraseInline(tx, storyId, false));
@@ -212,8 +185,7 @@ describe('late work after erasure', () => {
       [attemptId],
     );
     assert.ok(step !== undefined);
-    const held = holdingRoot(storyId);
-    await held.ready;
+    const held = await holdStory(h, storyId);
     const commit = partsOf(h.internals.config).workspace.commit(
       {
         storyId,
@@ -282,8 +254,7 @@ describe('late work after erasure', () => {
   it('SP-204 SP-59 a model input write races an erasure: no live input text and the model is never called', async () => {
     const { storyId, attemptId } = await admitted();
     const storyteller = h.storyteller(submitting({ text: 'never asked' }));
-    const held = holdingRoot(storyId);
-    await held.ready;
+    const held = await holdStory(h, storyId);
     const run = h.runAttempt(attemptId, storyteller);
     await h.waitUntilBlocked();
     await held.finish((tx) => eraseInline(tx, storyId, false));

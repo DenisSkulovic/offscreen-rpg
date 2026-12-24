@@ -141,6 +141,14 @@ async function installFaultTriggers(env: DriverEnvironment): Promise<void> {
   );
 }
 
+/** Where a process is lost: just before it prepares this model call, which is 1-based. */
+export interface LostProcess {
+  readonly beforeCall: number;
+  reached(): void;
+  /** Never resolves: a lost process does nothing more. It rejects when the case is cleaned up. */
+  readonly gone: Promise<never>;
+}
+
 export function createDriver(env: DriverEnvironment) {
   let latest: StorytellerState | undefined;
   const states = new WeakMap<ScriptedStoryteller, StorytellerState>();
@@ -177,6 +185,7 @@ export function createDriver(env: DriverEnvironment) {
     },
   });
   let bound: StorytellerState | undefined;
+  let lost: LostProcess | undefined;
 
   let refusesSettlement = false;
   const real = createUsageServices();
@@ -264,27 +273,40 @@ export function createDriver(env: DriverEnvironment) {
   });
 
   const driver = {
-    /** Durable runs: serves every attempt from this script until another is bound (else the latest). */
-    bind(storyteller: ScriptedStoryteller): void {
+    /**
+     * Durable runs: serves every attempt from this script until another is bound (else the latest).
+     * With `losing`, the first run that comes to that call stops there for good.
+     */
+    bind(storyteller: ScriptedStoryteller, losing?: LostProcess): void {
       bound = states.get(storyteller);
+      lost = losing;
     },
 
     /** Durable runs: a writer whose model transport follows the bound, or the latest, script. */
     passageWriter(): WritePassageService {
-      const current = () => {
+      const serving = () => {
         const state = bound ?? latest;
         if (state === undefined) {
           throw new Error('harness: no storyteller was made');
         }
-        return Promise.resolve(invokerOf(state));
+        return state;
       };
       return createStoryPlayWorkerServices(
         withPreview({ ...env.config, usage }),
         modelsOver({
-          prepareWire: async (request) =>
-            (await current()).prepareWire(request),
-          invoke: async (request, ctx) =>
-            (await current()).invoke(request, ctx),
+          prepareWire: async (request) => {
+            const state = serving();
+            const wire = await invokerOf(state).prepareWire(request);
+            const call = register(state, wire.bytes) + 1;
+            if (lost?.beforeCall === call) {
+              const here = lost;
+              lost = undefined;
+              here.reached();
+              await here.gone;
+            }
+            return wire;
+          },
+          invoke: (request, ctx) => invokerOf(serving()).invoke(request, ctx),
         }),
       ).writePassage;
     },

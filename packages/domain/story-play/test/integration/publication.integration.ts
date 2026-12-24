@@ -183,6 +183,45 @@ describe('publication', () => {
     assert.notEqual(library.items[0]?.versionId, first.items[0]?.versionId);
   });
 
+  it('SP-96 a Library that has had 4,999 spoiler-sensitive documents takes one more and not two, whatever else it or another Library holds', async () => {
+    const owner = await h.participant();
+    const { storyId } = await openStory(h, owner);
+    const other = await openStory(h, owner);
+    // Documents of the past: classed, and in no edition any more.
+    const classed = (story: string, amount: number, kind: string) =>
+      h.exec(
+        `with library as (select managed_collection_id as id from story where id = $1),
+              had as (insert into collection_document (id, collection_id)
+                      select gen_random_uuid(), library.id from library, generate_series(1, $2)
+                      returning id, collection_id)
+         insert into story_document_class (library_id, document_id, class)
+         select collection_id, id, $3 from had`,
+        [story, amount, kind],
+      );
+    await classed(storyId, 4_999, 'spoiler_sensitive');
+    await classed(storyId, 1, 'ordinary');
+    await classed(other.storyId, 1, 'spoiler_sensitive');
+    const two = proposalSteps(
+      { 'a.md': 'The first secret.', 'b.md': 'The second secret.' },
+      {
+        publish: [
+          { file: 'a.md', path: 'world/a.md' },
+          { file: 'b.md', path: 'world/b.md' },
+        ],
+      },
+    );
+    const storyteller = h.storyteller([
+      ...two,
+      submission({ publish: [{ file: 'a.md', path: 'world/a.md' }] }),
+    ]);
+    const end = await h.runAttempt(
+      await choose(h, owner, storyId, 1),
+      storyteller,
+    );
+    assert.match(textOf(storyteller, 2), /spoiler-limit/);
+    assert.deepEqual(end, { state: 'published', passage: 2 });
+  });
+
   it('SP-80 SP-82 a sealed attempt whose operation is not clear is an error that publishes nothing, and publishes once it is, without being regenerated', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await begin(h, owner);

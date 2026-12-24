@@ -51,17 +51,12 @@ describe('SP-215 MEX-39 an illustration job interrupted or out of time', () => {
         }),
       );
       await h.startIllustration(illustrationId);
-      for (;;) {
-        const [row] = await h.rows<{ submission: string }>(
-          'select submission from model_image_job where subject = $1',
-          [illustrationId],
-        );
-        if (row?.submission === 'sending') {
-          break;
-        }
-        await new Promise((resolve) => setTimeout(resolve, 200));
-      }
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+      await h.awaitIllustrationClosed(illustrationId);
+      const [left] = await h.rows<{ submission: string }>(
+        'select submission from model_image_job where subject = $1',
+        [illustrationId],
+      );
+      assert.equal(left?.submission, 'sending');
       assert.equal(attempts, 1);
       await h.startIllustration(illustrationId);
       const done = await h.awaitIllustration(illustrationId);

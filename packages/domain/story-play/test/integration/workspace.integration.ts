@@ -22,6 +22,8 @@ import {
   type Proposal,
   type Result,
 } from '../fixtures/target.js';
+import { partsOf } from '../fixtures/parts.js';
+import { holdStory } from '../fixtures/story-lock.js';
 import { WorkspaceRepository } from '../../src/writing/turn/workspace/workspace.repository.js';
 
 const PROMPT = 'A lighthouse keeper finds a door in the cliff.';
@@ -342,28 +344,44 @@ describe('the workspace', () => {
     assert.ok(!live.some((file) => file.path === 'gone.md'));
   });
 
-  it('SP-73 once the step publishes, its workspace accepts no change', async () => {
+  it('SP-73 a workspace write that waited while its step published is refused and leaves nothing', async () => {
     const owner = await h.participant();
-    const { storyId, attemptId } = await openStory(h, owner);
+    const { storyId, attemptId } = await begin(h, owner);
+    const storyteller = h.storyteller(submitting({}));
+    await h.runAttempt(attemptId, storyteller, { at: 'after_seal' });
     const before = await firstStep(h, owner, storyId);
-    const late = h.storyteller([
-      tools(call('write_file', { path: 'late.md', content: 'Too late.' })),
-    ]);
-    await h.runAttempt(attemptId, late);
+    const { texts, workspace } = partsOf(h.internals.config);
+    const text = await texts.prepareText('Too late.');
+    const held = await holdStory(h, storyId);
+    // The publication is first in line for the story, the write second.
+    const publishing = h.runAttempt(attemptId, storyteller);
+    await h.waitUntilBlocked();
+    const refused = assert.rejects(
+      workspace.commit(
+        {
+          storyId,
+          stepId: before.stepId,
+          attemptId,
+          effectKey: 'late',
+          tool: 'write_file',
+          inputDigest: 'd',
+        },
+        [{ path: 'late.md', text }],
+      ),
+      { name: 'WorkspaceRefusal', code: 'workspace-closed' },
+    );
+    await h.waitUntilBlocked(2);
+    await held.finish();
+    assert.equal((await publishing).state, 'published');
+    await refused;
     const after = await firstStep(h, owner, storyId);
     assert.deepEqual(after.workspace, before.workspace);
-    assert.equal(
-      late.requests.length,
-      0,
-      'a published attempt runs nothing more',
-    );
     assert.deepEqual(
-      await h.play.retry(owner, {
-        storyId,
-        attemptId,
-        maximum: h.policy.opening.scripted.cap,
-      }),
-      { refused: 'not_retryable' },
+      await h.rows(
+        `select 1 from story_tool_call where attempt_id = $1 and effect_key = 'late'`,
+        [attemptId],
+      ),
+      [],
     );
   });
 

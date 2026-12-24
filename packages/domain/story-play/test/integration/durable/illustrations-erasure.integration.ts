@@ -8,6 +8,7 @@ import {
 import {
   withCase,
   stored,
+  awaitAccepted,
   awaitDeleted,
 } from '../../fixtures/illustration-cases.js';
 
@@ -26,7 +27,7 @@ describe('SP-218 erasure around an illustration', () => {
       { delayMs: 3000 },
       async ({ h, storyId, illustrationId, storage }) => {
         await h.startIllustration(illustrationId);
-        await new Promise((resolve) => setTimeout(resolve, 500));
+        await awaitAccepted(h, illustrationId);
         await h.eraseWithoutRequest(storyId);
         await awaitDeleted(h, illustrationId);
         assert.equal(await stored(h, storage, illustrationId), undefined);

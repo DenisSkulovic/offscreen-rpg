@@ -26,7 +26,7 @@ import {
   type FinanceLock,
 } from '@offscreen/usage/composition';
 import { REPO_ROOT } from './repo-root.js';
-import { createDriver } from './attempt-driver.js';
+import { createDriver, type LostProcess } from './attempt-driver.js';
 import { seedLibrary, type SeededDocument } from './seed-library.js';
 import type { WritePassageService } from '../../src/writing/write-passage.service.js';
 import type { StoryPlayConfig } from '../../src/story-play-config.types.js';
@@ -157,7 +157,7 @@ export interface RecoverOptions {
 export interface HarnessInternals {
   readonly config: StoryPlayConfig;
   passageWriter(): WritePassageService;
-  bind(storyteller: ScriptedStoryteller): void;
+  bind(storyteller: ScriptedStoryteller, losing?: LostProcess): void;
 }
 
 export interface Harness {
@@ -273,8 +273,8 @@ export interface Harness {
   readonly attemptEnds: readonly AttemptEndReport[];
   /** Keeps Usage's clearance of the attempt pending until released (SP-80, SP-82). */
   holdClearance(attemptId: string): Promise<{ release(): Promise<void> }>;
-  /** Resolves once a session of this harness's database waits for a lock. */
-  waitUntilBlocked(): Promise<void>;
+  /** Resolves once `sessions` sessions (one, unless given) of this harness's database wait for a lock. */
+  waitUntilBlocked(sessions?: number): Promise<void>;
   cleanup(): Promise<void>;
 }
 
@@ -362,8 +362,18 @@ export interface DurableHarness extends Harness {
   awaitEnd(attemptId: string): Promise<AttemptEnd>;
   /** Runs the real recovery workflow once. */
   runRecovery(): Promise<void>;
-  killWorker(): Promise<void>;
-  restartWorker(): Promise<void>;
+  /**
+   * Starts the attempt's real workflow and resolves once its Worker is lost, just before the
+   * attempt's model call `beforeCall`: that Worker polls, heartbeats and works no more. The file's
+   * Temporal server is started with `losesWorkers`.
+   */
+  executeUntilLost(
+    attemptId: string,
+    storyteller: ScriptedStoryteller,
+    beforeCall: number,
+  ): Promise<void>;
+  /** Starts a Worker in the place of a lost one. */
+  replaceWorker(): Promise<void>;
   /** Makes execution lookups fail (SP-111). */
   failLookups(fail: boolean): void;
   /** Makes the recovery pass stall past its run timeout (SP-114). */
@@ -371,6 +381,8 @@ export interface DurableHarness extends Harness {
   readonly recoveryRunTimeoutMs: number;
   /** Starts the illustration's real workflow; the same call twice is a duplicate start. */
   startIllustration(illustrationId: string): Promise<void>;
+  /** Waits until the illustration's latest workflow run is closed, however it ended. */
+  awaitIllustrationClosed(illustrationId: string): Promise<void>;
   /** Waits until the illustration is no longer pending and returns its record. */
   awaitIllustration(illustrationId: string): Promise<{
     readonly state: string;
@@ -819,8 +831,8 @@ export async function provision(
       internals: {
         config,
         passageWriter: () => driver.passageWriter(),
-        bind: (storyteller) => {
-          driver.bind(storyteller);
+        bind: (storyteller, losing) => {
+          driver.bind(storyteller, losing);
         },
       },
       services,
@@ -996,7 +1008,7 @@ export async function provision(
           [storyId],
         );
       },
-      waitUntilBlocked: () => fixture.waitUntilBlocked(),
+      waitUntilBlocked: (sessions) => fixture.waitUntilBlocked(sessions),
       cleanup,
       storyteller: (steps) => driver.storyteller(steps),
       runAttempt: (attemptId, storyteller, fault, runOptions) =>

@@ -10,6 +10,10 @@ import {
   type TemporalHost,
 } from '../../fixtures/durable-harness.js';
 import {
+  STORY_RECOVERY_SCHEDULE_ID,
+  StoryWorkflowClient,
+} from '../../../src/worker/index.js';
+import {
   submitting,
   type DurableHarness,
   type Participant,
@@ -39,7 +43,7 @@ async function admit(h: DurableHarness, owner: Participant) {
 
 let temporal: TemporalHost;
 beforeAll(async () => {
-  temporal = await startTemporal();
+  temporal = await startTemporal({ losesWorkers: true });
 });
 afterAll(async () => {
   await temporal.close();
@@ -83,26 +87,46 @@ describe('durable recovery', () => {
     await h.cleanup();
   });
 
-  it('SP-110 finishes an attempt after its worker was killed, without a second send', async () => {
+  // About 2.5 s: Temporal gives a lost Worker's attempt away only once its heartbeats have stopped.
+  it('SP-50 SP-57 SP-67 an attempt whose Worker is lost in the middle is finished by another one, repeating no call and no write', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await admit(h, owner);
     const storyteller = h.storyteller(submitting({ text: 'Survived.' }));
-    await h.execute(attemptId, storyteller);
-    await h.killWorker();
-    await h.restartWorker();
-    await h.runRecovery();
+    await h.executeUntilLost(attemptId, storyteller, 2);
+    assert.deepEqual(storyteller.sends, [1, 0]);
+    await h.replaceWorker();
 
     const end = await h.awaitEnd(attemptId);
     assert.deepEqual(end, { state: 'published', passage: 1 });
-    assert.ok(
-      storyteller.sends.every((sends) => sends === 1),
-      'a model call was sent twice',
+    assert.deepEqual(storyteller.sends, [1, 1]);
+    assert.deepEqual(
+      await h.rows(
+        `select r.path, r.revision from story_workspace_revision r
+           join story_attempt a on a.step_id = r.step_id where a.id = $1`,
+        [attemptId],
+      ),
+      [{ path: 'passage.md', revision: 1 }],
     );
     assert.equal(
       granted(await h.play.readStory(owner, storyId)).passage?.text,
       'Survived.',
     );
     assert.equal((await h.operationOf(attemptId))?.state, 'delivered');
+  });
+
+  it('SP-110 every Worker keeps one recovery schedule at start, and a later one brings its interval up to date', async () => {
+    const client = new StoryWorkflowClient(temporal.env.client, 'recovery');
+    await client.keepRecoverySchedule({ intervalMs: 3_600_000 });
+    await client.keepRecoverySchedule({ intervalMs: 7_200_000 });
+    const { spec, action, policies } = await temporal.env.client.schedule
+      .getHandle(STORY_RECOVERY_SCHEDULE_ID)
+      .describe();
+    assert.deepEqual(
+      spec.intervals?.map(({ every }) => every),
+      [7_200_000],
+    );
+    assert.equal(action.workflowType, 'storyRecoveryWorkflow');
+    assert.equal(policies.overlap, 'SKIP');
   });
 
   it('SP-114 ends a recovery pass that exceeds its run timeout, so the next pass runs', async () => {

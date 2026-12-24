@@ -65,8 +65,9 @@ describe('SP-214 to SP-216 the illustration workflow', () => {
       ]);
       assert.equal((await h.awaitIllustration(illustrationId)).state, 'shown');
       // A closed execution may start again; the record finishes nothing twice.
+      await h.awaitIllustrationClosed(illustrationId);
       await h.startIllustration(illustrationId);
-      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await h.awaitIllustrationClosed(illustrationId);
       assert.equal(generator.submits, 1);
       assert.equal((await operationOf(h, illustrationId)).outcome, 'delivered');
     });
