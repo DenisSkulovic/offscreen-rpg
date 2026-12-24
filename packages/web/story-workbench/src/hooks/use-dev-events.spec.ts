@@ -152,6 +152,14 @@ describe('useDevEvents', () => {
     expect(result.current).toEqual({ live: true, preview: undefined });
   });
 
+  it('SWB-10 SWB-7 back at an attempt before the other stream was confirmed, it waits for ready again', () => {
+    const { result, rerender } = openLive();
+    send(piece(LATEST, 1, 1, 'Once'));
+    rerender({ storyId: STORY, attempt: OLDER });
+    rerender({ storyId: STORY, attempt: LATEST });
+    expect(result.current).toEqual({ live: false, preview: 'unavailable' });
+  });
+
   it('SWB-10 without a running attempt the stream is live and carries no preview', () => {
     const { result, rerender } = openLive();
     rerender({ storyId: STORY, attempt: undefined });

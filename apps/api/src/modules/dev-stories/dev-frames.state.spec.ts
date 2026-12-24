@@ -24,15 +24,32 @@ test('SP-148 SP-149 API-40 a developer stream names its owner and interleaves it
     yield { type: 'changed' } as const;
   }
   const got = await all(
-    stream.interleave([stream.changes(events()), stream.previewUnavailable()]),
+    stream.interleave(stream.changes(events()), [stream.previewUnavailable()]),
   );
-  assert.equal(got.length, 3);
+  assert.deepEqual(got[0], { type: 'ready', owner: 'owner-1', storyId: 's' });
   assert.deepEqual(
-    got.find((frame) => frame.type === 'ready'),
-    { type: 'ready', owner: 'owner-1', storyId: 's' },
+    got
+      .slice(1)
+      .map((frame) => frame.type)
+      .sort(),
+    ['changed', 'preview-unavailable'],
   );
-  assert.ok(got.some((frame) => frame.type === 'changed'));
-  assert.ok(got.some((frame) => frame.type === 'preview-unavailable'));
+});
+
+test('API-40 ready is the first frame, however long it takes and whatever else is there before it', async () => {
+  const stream = frames();
+  async function* late() {
+    await turn();
+    await turn();
+    yield { type: 'ready', storyId: 's', developerId: 'user-1' } as const;
+  }
+  const got = await all(
+    stream.interleave(stream.changes(late()), [stream.previewUnavailable()]),
+  );
+  assert.deepEqual(
+    got.map((frame) => frame.type),
+    ['ready', 'preview-unavailable'],
+  );
 });
 
 test('SP-149 each preview batch names its attempt', async () => {
@@ -86,14 +103,18 @@ test('API-40 frames arrive in the order their sources give them, and closing clo
       closed.push(name);
     }
   }
-  const merged = frames().interleave([gated('changed'), gated('heartbeat')]);
+  const merged = frames().interleave(gated('changed'), [gated('heartbeat')]);
   const first = merged.next();
   await turn();
-  gates.heartbeat?.();
-  assert.deepEqual((await first).value, { type: 'heartbeat' });
-  const second = merged.next();
   gates.changed?.();
-  assert.deepEqual((await second).value, { type: 'changed' });
+  assert.deepEqual((await first).value, { type: 'changed' });
+  const second = merged.next();
+  await turn();
+  gates.heartbeat?.();
+  assert.deepEqual((await second).value, { type: 'heartbeat' });
+  const third = merged.next();
+  gates.changed?.();
+  assert.deepEqual((await third).value, { type: 'changed' });
   const closing = merged.return(undefined);
   // A source waiting for its next frame closes once that wait ends.
   await turn();

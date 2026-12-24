@@ -35,6 +35,7 @@ function Shown({ steps: read, picked, ...rest }: Props) {
 
 const once: Panel['preview'] = {
   attemptId: LATEST,
+  firstPiece: 1,
   lastPiece: 1,
   text: 'Once upon',
   interrupted: false,
@@ -247,7 +248,7 @@ describe('StepsPanel', () => {
     },
   );
 
-  it('SWB-10 one status that stays says why there is no preview, and changes with it', () => {
+  it('SWB-10 one status that stays says what the preview lacks, and changes with it', () => {
     const shown = show();
     const status = screen.getByRole('status');
     expect(status).toHaveTextContent('The preview is unavailable.');
@@ -255,6 +256,11 @@ describe('StepsPanel', () => {
     expect(status).toHaveTextContent('No preview yet.');
     shown.with({ preview: once });
     expect(status).toBeEmptyDOMElement();
+    shown.with({ preview: { ...once, firstPiece: 4, lastPiece: 4 } });
+    expect(status).toHaveTextContent(
+      'Earlier text of this preview is missing.',
+    );
+    expect(screen.getByText('Once upon')).toBeVisible();
     shown.with({ preview: { ...once, text: '', interrupted: true } });
     expect(status).toHaveTextContent('The preview was interrupted.');
     expect(status).toBeInTheDocument();

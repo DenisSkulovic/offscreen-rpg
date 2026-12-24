@@ -51,6 +51,7 @@ describe('nextPreview', () => {
   it('SWB-10 joins pieces that follow on', () => {
     expect(nextPreview(first, piece(3, 3, 'upon'))).toEqual({
       attemptId: LATEST,
+      firstPiece: 1,
       lastPiece: 3,
       text: 'Once upon',
       interrupted: false,
@@ -61,6 +62,7 @@ describe('nextPreview', () => {
     const gap = nextPreview(first, piece(7, 7, 'lost'));
     expect(gap).toEqual({
       attemptId: LATEST,
+      firstPiece: 1,
       lastPiece: 7,
       text: '',
       interrupted: true,
@@ -71,10 +73,20 @@ describe('nextPreview', () => {
     });
   });
 
+  it('SWB-10 keeps where a text joined in the middle began', () => {
+    const middle = nextPreview(undefined, piece(5, 6, 'upon a '));
+    expect(nextPreview(middle, piece(7, 7, 'time'))).toMatchObject({
+      firstPiece: 5,
+      text: 'upon a time',
+      interrupted: false,
+    });
+  });
+
   it('SWB-10 a new attempt starts again', () => {
     const gap = nextPreview(first, piece(7, 7, 'lost'));
     expect(nextPreview(gap, piece(1, 1, 'Anew', id(8)))).toEqual({
       attemptId: id(8),
+      firstPiece: 1,
       lastPiece: 1,
       text: 'Anew',
       interrupted: false,
