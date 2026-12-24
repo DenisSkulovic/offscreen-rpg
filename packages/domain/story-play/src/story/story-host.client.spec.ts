@@ -92,14 +92,17 @@ it('SP-111 recovery gets a failed start and a failed lookup as errors', async ()
   assert.equal(await client.lookupExecution(asked), 'unknown');
 });
 
-it('SP-181 a preview reaches the host, and a failing or absent one changes nothing', async () => {
+it('SP-181 a preview reaches the host, and the answer says whether the host took it', async () => {
   const offered: string[] = [];
-  await hostOver({
+  const answer = (client: StoryHostClient): Promise<unknown> =>
+    client.offerPreview('attempt', 'words');
+  const taking = hostOver({
     preview: (id, text) => void offered.push(`${id}: ${text}`),
-  }).client.offerPreview('attempt', 'words');
+  }).client;
+  assert.equal(await answer(taking), true);
   assert.deepEqual(offered, ['attempt: words']);
-  await hostOver({ preview: down }).client.offerPreview('attempt', 'words');
-  await hostOver().client.offerPreview('attempt', 'words');
+  assert.equal(await answer(hostOver({ preview: down }).client), false);
+  assert.equal(await answer(hostOver().client), false);
 });
 
 it('SP-224 SP-182 the host gets the report; nothing is read without a sink, and a failure is swallowed', async () => {

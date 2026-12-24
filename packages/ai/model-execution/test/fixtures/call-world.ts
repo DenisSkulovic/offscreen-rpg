@@ -14,6 +14,7 @@ import type {
   PreparedWire,
   StepEvidence,
   StepOutcome,
+  InvokeContext,
 } from '@offscreen/models/execution';
 import { createTextStore } from '@offscreen/text-versioning/store';
 import type { DenyReason } from '@offscreen/usage/composition';
@@ -317,6 +318,7 @@ export function scriptedInvoker(script: InvokerScript) {
     invoked: 0,
     permits: [] as boolean[],
     deadlineAt: undefined as number | undefined,
+    preview: undefined as InvokeContext['preview'],
   };
   const invoker: ModelCallDeps['invoker'] = {
     prepareWire: () => {
@@ -330,6 +332,7 @@ export function scriptedInvoker(script: InvokerScript) {
     invoke: (_request, ctx) => {
       seen.invoked += 1;
       seen.deadlineAt = ctx.deadlineAt;
+      seen.preview = ctx.preview;
       if (script.skipPermit !== true) {
         if (script.wrongBytesFirst === true) {
           seen.permits.push(ctx.consume(new Uint8Array([1, 2, 3])));

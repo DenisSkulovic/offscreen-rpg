@@ -401,6 +401,44 @@ const acceptedRow = (over: Partial<Row> = {}) =>
   });
 const STORED = JSON.stringify({ kind: 'answer', responseMessages: [] });
 
+describe('the preview port', () => {
+  const previewer = () => {
+    const offered: string[] = [];
+    const preview = (text: string) => Promise.resolve(offered.push(text));
+    return { offered, preview };
+  };
+
+  it('MEX-58 the port goes to Models with the send and changes neither the record, the settlement nor the answer', async () => {
+    const plain = await scenario();
+    const expected = await runModelCall(plain.deps, plain.input);
+    const s = await scenario();
+    const { preview } = previewer();
+    const input = { ...s.input, preview };
+    assert.deepEqual(await runModelCall(s.deps, input), expected);
+    assert.equal(s.seen.preview, preview);
+    assert.deepEqual(s.events, plain.events);
+  });
+
+  it('MEX-58 a step of a turn hands the port of its source to Models', async () => {
+    const s = await scenario();
+    const { preview } = previewer();
+    const from = { ...source(s), preview };
+    await generateStep(s.deps, from)(request);
+    assert.equal(s.seen.preview, preview);
+  });
+
+  it('MEX-58 a replayed call previews nothing', async () => {
+    const s = await scenario({
+      world: { row: acceptedRow(), resultText: { text: STORED } },
+    });
+    const { offered, preview } = previewer();
+    const input = { ...s.input, preview };
+    assert.equal((await runModelCall(s.deps, input)).kind, 'accepted');
+    assert.equal(s.seen.invoked, 0);
+    assert.deepEqual(offered, []);
+  });
+});
+
 describe('the answer from the record', () => {
   const recover = (s: Awaited<ReturnType<typeof scenario>>) =>
     callsOf(s.deps).recover(s.input, new CallTraceState(s.input));

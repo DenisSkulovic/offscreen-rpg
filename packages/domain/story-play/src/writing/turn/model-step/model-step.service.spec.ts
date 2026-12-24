@@ -32,11 +32,16 @@ type Answer = Parameters<NonNullable<StepSource['onResult']>>[0];
 interface Case {
   readonly answer?: Answer;
   readonly fails?: Error;
+  /** Text the model writes during the call. */
+  readonly pieces?: readonly string[];
+  /** Whether the host takes a preview piece. */
+  readonly taken?: boolean;
 }
 
 /** A step whose funded call gives the case's answer to the turn. */
 function stepOver(given: Case) {
   const offered: [string, string][] = [];
+  const answered: unknown[] = [];
   const unrun: unknown[] = [];
   const funded: FundedStepOptions[] = [];
   let asked = 0;
@@ -60,6 +65,12 @@ function stepOver(given: Case) {
           if (given.fails !== undefined) {
             throw given.fails;
           }
+          const port: object & {
+            readonly preview?: ((text: string) => Promise<unknown>) | undefined;
+          } = options;
+          for (const piece of given.pieces ?? []) {
+            answered.push(await port.preview?.(piece));
+          }
           if (given.answer !== undefined) {
             await options.onResult?.(given.answer);
           }
@@ -71,7 +82,7 @@ function stepOver(given: Case) {
     {
       offerPreview: (id, text) => {
         offered.push([id, text]);
-        return Promise.resolve();
+        return Promise.resolve(given.taken ?? true);
       },
     },
     {
@@ -101,6 +112,7 @@ function stepOver(given: Case) {
     service,
     steps,
     offered,
+    answered,
     unrun,
     funded,
     admitted,
@@ -118,8 +130,9 @@ it('SP-202: a mode this Worker has no route for is refused', () => {
   }, /no live route/);
 });
 
-it('SP-181 SP-207: the call is funded under the attempt’s permission, and its output is offered to the preview', async () => {
+it('SP-181 SP-207: the call is funded under the attempt’s permission, and each piece the model writes is offered to the preview as it arrives', async () => {
   const made = stepOver({
+    pieces: ['The door ', 'opens.'],
     answer: {
       kind: 'accepted',
       resultText: 'The door opens.',
@@ -129,12 +142,22 @@ it('SP-181 SP-207: the call is funded under the attempt’s permission, and its 
   });
   await made.generate();
   assert.equal(made.asked(), 1);
-  assert.deepEqual(made.offered, [['attempt-1', 'The door opens.']]);
+  assert.deepEqual(made.offered, [
+    ['attempt-1', 'The door '],
+    ['attempt-1', 'opens.'],
+  ]);
+  assert.deepEqual(made.answered, [true, true]);
   assert.equal(made.steps.failureReason, undefined);
   assert.deepEqual(made.funded[0]?.traceAttributes, {
     'offscreen.story.id': 'story-1',
     'offscreen.story.attempt.id': 'attempt-1',
   });
+});
+
+it('SP-181 MEX-58 a piece the host does not take is answered as refused, which turns the preview off', async () => {
+  const made = stepOver({ pieces: ['The door '], taken: false });
+  await made.generate();
+  assert.deepEqual(made.answered, [false]);
 });
 
 it('SP-69 the tool calls of a failed answer are recorded as never run, under the step that proposed them', async () => {
