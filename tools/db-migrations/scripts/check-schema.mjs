@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { deepStrictEqual, strictEqual } from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { spawnSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import {
   cpSync,
   lstatSync,
@@ -13,6 +13,7 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { promisify } from 'node:util';
 import { migrationsDir, toolRoot, validateHistory } from './check-history.mjs';
 
 /** Started directly: `pnpm exec` takes as long to start as the Kit itself. */
@@ -43,27 +44,22 @@ export function inventory(folder) {
 
 // Config paths relative to the tool cwd: the installed 0.31.10 specimen proved
 // this layout. No env file or database connection is used by check/generate.
-function runKit(command, config, args = []) {
+async function runKit(command, config, args = []) {
   const env = { ...process.env };
   delete env.DATABASE_URL;
   delete env.DATABASE_TEST_URL;
-  const r = spawnSync(
-    process.execPath,
-    [KIT, command, `--config=${config}`, ...args],
-    {
-      cwd: toolRoot,
-      env,
-      encoding: 'utf8',
-      timeout: 60_000,
-      maxBuffer: 4 * 1024 * 1024,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    },
-  );
-  if (r.error) throw r.error;
-  if (r.status !== 0 || r.signal)
-    throw new Error(
-      `drizzle-kit ${command} failed (status ${r.status}, signal ${r.signal})`,
+  try {
+    await promisify(execFile)(
+      process.execPath,
+      [KIT, command, `--config=${config}`, ...args],
+      { cwd: toolRoot, env, timeout: 60_000, maxBuffer: 4 * 1024 * 1024 },
     );
+  } catch (cause) {
+    throw new Error(
+      `drizzle-kit ${command} failed (status ${cause.code}, signal ${cause.signal})`,
+      { cause },
+    );
+  }
 }
 
 function writeConfig(file, out, schema) {
@@ -109,6 +105,18 @@ function checkFreshGeneration({ fresh, terminal, canonicalSnapshotDigest }) {
   );
 }
 
+/** Kit accepts the history, and finds nothing to add to it. */
+async function checkHistory({ kit, config, history, before }) {
+  await kit('check', config);
+  deepStrictEqual(inventory(history), before, 'Kit check modified history');
+  await kit('generate', config);
+  deepStrictEqual(
+    inventory(history),
+    before,
+    'unchanged generation modified history',
+  );
+}
+
 export async function checkSchema({
   folder = migrationsDir,
   schema = path.join(toolRoot, 'src/index.ts'),
@@ -123,18 +131,15 @@ export async function checkSchema({
     const history = path.join(scratch, 'history');
     const fresh = path.join(scratch, 'fresh');
     const config = path.join(scratch, 'drizzle.config.ts');
+    const freshConfig = path.join(scratch, 'drizzle-fresh.config.ts');
     copyHistory(folder, history, before);
     writeConfig(config, history, schema);
-    kit('check', config);
-    deepStrictEqual(inventory(history), before, 'Kit check modified history');
-    kit('generate', config);
-    deepStrictEqual(
-      inventory(history),
-      before,
-      'unchanged generation modified history',
-    );
-    writeConfig(config, fresh, schema);
-    kit('generate', config, ['--name=rolling_schema_check']);
+    writeConfig(freshConfig, fresh, schema);
+    // The fresh history has its own folder, so the two orders do not meet.
+    await Promise.all([
+      checkHistory({ kit, config, history, before }),
+      kit('generate', freshConfig, ['--name=rolling_schema_check']),
+    ]);
     checkFreshGeneration({ fresh, terminal, canonicalSnapshotDigest });
   } finally {
     // No prefix-wide cleanup; only remove the directory allocated by this call.
