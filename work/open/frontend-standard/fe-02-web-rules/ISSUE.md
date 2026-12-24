@@ -52,11 +52,11 @@ Write from the five studies, have the result reviewed against the old rule and t
 
 ## Progress
 
-Done. The review found four High findings (a contradiction with AW-20, two ways to seed a route, a field removal that breaks open tabs, a statement that could be false after an unknown outcome). All are corrected; the first is resolved by FE-05.
+Done. The review found four High findings (a contradiction with AW-20, two ways to seed a route, a field removal that breaks open tabs, a statement that could be false after an unknown outcome). Three are corrected; the first stays open until FE-05 changes AW-20.
 
 ## Verification record
 
-| Check                                                                                  | Result                                         |
-| -------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| `pnpm docs:check`                                                                      | PASS                                           |
-| Independent review against the old rule, the requirement sets and the installed source | 0 Critical, 4 High, 7 Medium, 4 Low; corrected |
+| Check                                                                                  | Result                                                                                                          |
+| -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `pnpm docs:check`                                                                      | PASS                                                                                                            |
+| Independent review against the old rule, the requirement sets and the installed source | 0 Critical, 4 High, 7 Medium, 4 Low; corrected and confirmed, except the AW-20 contradiction, assigned to FE-05 |
