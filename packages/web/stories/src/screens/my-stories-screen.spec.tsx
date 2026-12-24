@@ -30,7 +30,7 @@ describe('My Stories', () => {
     expect(playable).not.toHaveTextContent('Bells');
   });
 
-  it('STW-6 names the profile that writes a story, where it has one', async () => {
+  it('STW-6 names the profile that writes a story', async () => {
     server.use(
       http.get('*/api/stories', () =>
         HttpResponse.json({ items: [{ ...story(1), profileName: 'Noir' }] }),
