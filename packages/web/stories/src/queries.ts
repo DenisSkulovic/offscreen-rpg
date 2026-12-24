@@ -152,7 +152,7 @@ export function postStart(
   });
 }
 
-const START_POLL_MS = 2_000;
+const START_POLL_MS = 500;
 const START_POLL_MAX_MS = 15_000;
 
 export const startStateKey = (ownerTag: string, clientKey: string) =>
