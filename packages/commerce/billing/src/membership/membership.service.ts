@@ -1,4 +1,5 @@
 import type { CheckoutRepository } from '../checkout/checkout.repository.js';
+import type { Operation } from '../checkout/checkout.types.js';
 import type { CheckoutService } from '../checkout/checkout.service.js';
 import type { StripeEventService } from '../events/stripe-event.service.js';
 import type { ProjectionService } from '../projection/projection.service.js';
@@ -57,8 +58,9 @@ export class MembershipService {
       return this.readBilling(userId);
     }
     const syncedAt = await this.records.findSyncedAt(userId);
-    if (!isRecentlySynced(syncedAt, Date.now())) {
-      await this.syncFromStripe(userId, customer);
+    const checkout = await this.records.findInFlight(userId, 'checkout');
+    if (!isRecentlySynced(syncedAt, checkout?.updatedAt ?? null, Date.now())) {
+      await this.syncFromStripe(customer, checkout);
     }
     return this.readBilling(userId);
   }
@@ -75,15 +77,14 @@ export class MembershipService {
 
   /** Best effort: on a failure the projection stays as it was, and the sweep tries again. */
   private async syncFromStripe(
-    userId: string,
     customerId: string,
+    checkout: Operation | null,
   ): Promise<void> {
     let failed: string | null = null;
     try {
       await this.projection.syncCustomer(customerId);
-      const operation = await this.records.findInFlight(userId, 'checkout');
-      if (operation) {
-        failed = failureCode(await this.checkout.settleCheckout(operation));
+      if (checkout) {
+        failed = failureCode(await this.checkout.settleCheckout(checkout));
       }
     } catch (error) {
       failed = errorCode(error);

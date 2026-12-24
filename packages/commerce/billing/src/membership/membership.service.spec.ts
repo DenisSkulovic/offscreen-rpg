@@ -126,9 +126,9 @@ describe('refreshing', () => {
       [
         { ...mapping(), times: 2 },
         lastSync(inMinutes(-1)),
+        { ...inFlight(), times: 2 },
         ticket,
         subscriptions(),
-        inFlight(),
       ],
       fake,
     );
