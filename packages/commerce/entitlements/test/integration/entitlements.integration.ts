@@ -9,7 +9,6 @@ import {
   createTestDatabase,
   type TestDatabase,
 } from '@offscreen/db/test-database';
-import { must } from '../fixtures/must.js';
 
 const { features } = createEntitlementServices();
 
@@ -116,40 +115,37 @@ test('ENT-6 ENT-12 setFeature versions each change and records it; a stale versi
   assert.ok(rows.every((r) => r.changed_at instanceof Date));
 });
 
-test('ENT-7 a repeat arriving while the first call is in progress answers existing or conflict', async () => {
-  const userId = user();
-  const input = change({ userId });
-  const same = await Promise.all([set(input), set(input), set(input)]);
-  assert.deepEqual(
-    same.map((r) => r.status).sort(),
-    ['existing', 'existing', 'updated'],
-    JSON.stringify(same),
-  );
+/** Makes one change, and a second one that waits for the first to commit. */
+async function overlap(first: SetFeatureInput, second: SetFeatureInput) {
+  const { made, waiting } = await t.db.transaction(async (tx) => {
+    const made = await features.setFeature(tx, first);
+    const waiting = set(second);
+    await t.waitUntilBlocked();
+    return { made, waiting };
+  });
+  return [made, await waiting];
+}
 
-  const other = user();
-  const shared = randomUUID();
-  const mixed = await Promise.all([
-    set(change({ userId: user(), changeId: shared })),
-    set(change({ userId: other, changeId: shared })),
+test('ENT-7 a repeat that arrives while the first call is in progress answers existing', async () => {
+  const input = change({ userId: user() });
+  assert.deepEqual(await overlap(input, input), [
+    { status: 'updated', version: 1 },
+    { status: 'existing', version: 1 },
   ]);
-  assert.deepEqual(
-    mixed.map((r) => r.status).sort(),
-    ['conflict', 'updated'],
-    JSON.stringify(mixed),
-  );
+});
+
+test('ENT-7 a change identity another account’s change is using answers conflict and changes nothing', async () => {
+  const first = change({ userId: user() });
+  const second = change({ userId: user(), changeId: first.changeId });
+  assert.deepEqual(await overlap(first, second), [
+    { status: 'updated', version: 1 },
+    { status: 'conflict' },
+  ]);
   const { rows } = await t.admin.query(
-    'select user_id from entitlement_change where id = $1',
-    [shared],
+    'select 1 from entitlement_feature where user_id = $1',
+    [second.userId],
   );
-  assert.equal(rows.length, 1);
-  const { rows: states } = await t.admin.query<{ n: number }>(
-    'select count(*)::int as n from entitlement_feature f where not exists (select 1 from entitlement_change c where c.user_id = f.user_id and c.feature = f.feature and c.version = f.version)',
-  );
-  assert.equal(
-    must(states[0]).n,
-    0,
-    'every feature state has its change record',
-  );
+  assert.deepEqual(rows, []);
 });
 
 test('ENT-9 a change touches only its own account', async () => {
@@ -178,38 +174,50 @@ test('ENT-10 readFeatures shows each feature with its source, version and last c
     },
   ]);
   await set(change({ userId, reason: 'early access' }));
-  const [live] = featuresOf(await read(userId));
-  const view = must(live, 'the live_writing view');
-  assert.equal(view.source, 'operator');
-  assert.equal(view.held, true);
-  assert.equal(view.version, 1);
-  assert.equal(view.lastChange?.operator, 'operator-1');
-  assert.equal(view.lastChange.reason, 'early access');
-  assert.match(view.lastChange.at, /^\d{4}-\d\d-\d\dT.*Z$/);
+  await set(
+    change({
+      userId,
+      held: false,
+      expectedVersion: 1,
+      operator: 'operator-2',
+      reason: 'access ended',
+    }),
+  );
+  const [view] = featuresOf(await read(userId));
+  assert.ok(view?.lastChange, 'the live_writing view');
+  const { at, ...lastChange } = view.lastChange;
+  assert.deepEqual(
+    { ...view, lastChange },
+    {
+      feature: 'live_writing',
+      kind: 'boolean',
+      held: false,
+      source: 'operator',
+      version: 2,
+      lastChange: { operator: 'operator-2', reason: 'access ended' },
+    },
+  );
+  assert.match(at, /^\d{4}-\d\d-\d\dT.*Z$/);
 });
 
-test('ENT-16 of concurrent changes naming the same version exactly one is recorded', async () => {
+test('ENT-16 of two changes at once that name the same version only the first is recorded', async () => {
   for (const expectedVersion of [null, 1]) {
     const userId = user();
     if (expectedVersion === 1) {
       await set(change({ userId }));
     }
-    const results = await Promise.all(
-      [true, false, true].map((held) =>
-        set(change({ userId, held, expectedVersion })),
+    const version = (expectedVersion ?? 0) + 1;
+    assert.deepEqual(
+      await overlap(
+        change({ userId, held: false, expectedVersion }),
+        change({ userId, held: true, expectedVersion }),
       ),
+      [
+        { status: 'updated', version },
+        { status: 'denied', reason: 'version_mismatch' },
+      ],
     );
-    assert.equal(
-      results.filter((r) => r.status === 'updated').length,
-      1,
-      JSON.stringify(results),
-    );
-    assert.equal(
-      results.filter(
-        (r) => r.status === 'denied' && r.reason === 'version_mismatch',
-      ).length,
-      2,
-    );
-    assert.equal((await changeRows(userId)).length, (expectedVersion ?? 0) + 1);
+    assert.equal((await changeRows(userId)).length, version);
+    assert.equal((await check(userId, 'live_writing')).status, 'denied');
   }
 });
