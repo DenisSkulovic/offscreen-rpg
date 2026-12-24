@@ -42,6 +42,20 @@ test('OBS-3 it reads only the environment it is given', (t) => {
   assert.equal(readTelemetryConfig({}).level, 'info');
 });
 
+test('OBS-4 a refusal carries the invalid variables as a field', () => {
+  assert.throws(
+    () =>
+      readTelemetryConfig({
+        LOG_LEVEL: 'secret-canary',
+        OTEL_EXPORTER_OTLP_ENDPOINT: '',
+      }),
+    {
+      name: 'InvalidTelemetryConfigError',
+      variables: ['LOG_LEVEL', 'OTEL_EXPORTER_OTLP_ENDPOINT'],
+    },
+  );
+});
+
 test('OBS-4 a refusal names the invalid variables and none of their values', () => {
   assert.throws(
     () =>
@@ -54,6 +68,7 @@ test('OBS-4 a refusal names the invalid variables and none of their values', () 
       error.message.includes('LOG_LEVEL') &&
       error.message.includes('OTEL_SDK_DISABLED') &&
       error.message.includes('DEPLOYMENT_ENVIRONMENT') &&
-      !error.message.includes('secret-canary'),
+      !error.message.includes('secret-canary') &&
+      !JSON.stringify(error).includes('secret-canary'),
   );
 });

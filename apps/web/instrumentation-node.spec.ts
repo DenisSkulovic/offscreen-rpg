@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { InvalidTelemetryConfigError } from '@offscreen/observability/config';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { registerNodeServer } from './instrumentation-node';
 
@@ -13,7 +14,8 @@ vi.mock('@offscreen/observability', () => ({
 vi.mock('@offscreen/observability/startup', () => ({
   startTelemetry: (options: unknown) => startTelemetry(options),
 }));
-vi.mock('@offscreen/observability/config', () => ({
+vi.mock('@offscreen/observability/config', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   readTelemetryConfig: () => {
     if (configError) {
       throw configError;
@@ -45,9 +47,10 @@ describe('Node server startup', () => {
 
   it('WEB-7 refuses to start with each invalid setting named and no value', async () => {
     vi.stubEnv('API_INTERNAL_URL', 'http://evil.example:3001');
-    configError = new Error(
-      'Invalid telemetry configuration: OTEL_EXPORTER_OTLP_ENDPOINT, LOG_LEVEL',
-    );
+    configError = new InvalidTelemetryConfigError([
+      'OTEL_EXPORTER_OTLP_ENDPOINT',
+      'LOG_LEVEL',
+    ]);
     const exit = vi.spyOn(process, 'exit').mockImplementation(() => {
       throw new Error('exit');
     });

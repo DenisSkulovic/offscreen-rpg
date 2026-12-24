@@ -9,7 +9,11 @@ const entries = [
     '@offscreen/observability',
     ['createLogger', 'createStdoutDestination'],
   ],
-  ['OBS-37', '@offscreen/observability/config', ['readTelemetryConfig']],
+  [
+    'OBS-37',
+    '@offscreen/observability/config',
+    ['InvalidTelemetryConfigError', 'readTelemetryConfig'],
+  ],
   ['OBS-38', '@offscreen/observability/startup', ['startTelemetry']],
   ['OBS-39', '@offscreen/observability/pool-metrics', ['withPoolMetrics']],
   ['OBS-40', '@offscreen/observability/agent-tracing', ['startAgentTracing']],
