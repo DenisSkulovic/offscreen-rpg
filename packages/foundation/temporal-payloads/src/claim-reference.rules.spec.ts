@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'vitest';
 import { maximumObjectBytes } from '@offscreen/object-storage';
 import { parseClaim } from './claim-reference.rules.js';
 import { decodeError } from '../test/fixtures/decode-error.js';

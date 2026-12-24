@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'vitest';
 import { keyRingSchema } from './key-ring.schema.js';
 
 // Bytes whose base64url form uses both characters that differ from base64.

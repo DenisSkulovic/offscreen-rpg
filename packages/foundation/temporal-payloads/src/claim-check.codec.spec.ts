@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import test from 'node:test';
+import { test } from 'vitest';
 import { z } from 'zod';
 import { ApplicationFailure, type Payload } from '@temporalio/common';
 import {

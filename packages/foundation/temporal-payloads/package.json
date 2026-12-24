@@ -12,7 +12,7 @@
   "scripts": {
     "build": "node node_modules/@offscreen/config/bin/tsc-build.mjs -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
-    "test:unit": "rm -rf build && tsc -p tsconfig.test.json && c8 --reporter=json-summary --reporter=json --reporter=text-summary --report-dir coverage --exclude='test/**' --exclude='**/*.spec.*' node node_modules/@offscreen/config/bin/unit-test.mjs '{build,scripts,test}/**/*.{spec,test}.{js,mjs}'",
+    "test:unit": "node node_modules/@offscreen/config/bin/unit-test-vitest.mjs --coverage.enabled --project=unit",
     "test:integration": "timeout --kill-after=10s 300s unshare --user --map-root-user --net -- sh -c 'ip link set lo up && exec env -i TEMPORAL_CLI=\"$1\" \"$2\" --test test/integration/*.integration.ts' sh \"${TEMPORAL_CLI:?}\" \"$(command -v node)\"",
     "typecheck:native": "tsc -p tsconfig.native-test.json",
     "lint": "eslint . --max-warnings 0",
@@ -32,6 +32,7 @@
     "@temporalio/worker": "1.24.0",
     "@temporalio/workflow": "1.24.0",
     "@types/node": "catalog:",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   }
 }

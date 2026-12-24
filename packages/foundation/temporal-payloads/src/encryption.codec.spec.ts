@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createDecipheriv } from 'node:crypto';
-import test from 'node:test';
+import { test } from 'vitest';
 import type { Payload } from '@temporalio/common';
 import { EncryptionCodec } from './encryption.codec.js';
 import { KeyRing } from './key-ring.rules.js';

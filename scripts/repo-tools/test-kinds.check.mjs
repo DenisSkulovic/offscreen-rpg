@@ -29,8 +29,6 @@ const SERVER = {
 const SCRIPTS = {
   'test:unit': [
     SERVER.unit,
-    `${COVER}${UNIT}'test/**/*.test.{mjs,ts}'`,
-    `${COMPILE}${COVER}${UNIT}'{build,scripts,test}/**/*.test.{js,mjs}'`,
     `${COMPILE}${COVER_SPECS}${UNIT}'{build,scripts,test}/**/*.{spec,test}.{js,mjs}'`,
     VITEST,
     // Own needs: config, verification, the design system and Web.
@@ -42,10 +40,8 @@ const SCRIPTS = {
   'test:integration': [
     SERVER.integration,
     `${INTEGRATION}'test/**/*.integration.{mjs,ts}'`,
-    `${COMPILE}${INTEGRATION}'{build,scripts}/**/*.integration.{js,mjs}'`,
-    // Own needs: verification, Story Play, the API, the design system, Web and Temporal Payloads.
+    // Own needs: verification, the API, the design system, Web and Temporal Payloads.
     "node --test 'runner/**/*.integration.mjs'",
-    `${COMPILE}node --test --test-concurrency=4 '{build,scripts}/**/*.integration.{js,mjs}'`,
     `pnpm -C ../../packages/domain/story-play exec tsc -p tsconfig.test.json && ${INTEGRATION}'test/**/*.integration.{mjs,ts}'`,
     'vitest run --project browser --project stories-light --project stories-dark',
     "node --test 'e2e/support/*.integration.mjs' && playwright test -c test/server/playwright.config.ts",
