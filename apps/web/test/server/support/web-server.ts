@@ -9,7 +9,7 @@ import { portOf } from './ports';
 export const WEB = path.resolve(__dirname, '../../..');
 export const STANDALONE = path.join(WEB, '.next/standalone/apps/web');
 const EGRESS_GUARD = path.join(WEB, 'e2e/support/egress-guard.ts');
-const CRASH_PRELOAD = path.join(__dirname, 'crash-preload.mjs');
+const CRASH_PRELOAD = path.join(__dirname, 'crash-preload.ts');
 
 export interface WebServer {
   readonly origin: string;

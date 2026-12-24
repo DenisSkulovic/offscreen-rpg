@@ -1,6 +1,5 @@
 // Makes the coverage report of a recorded run: records of built files, led back by their source maps to
-// the source files of the applications and packages. No relative imports:
-// `coverage-report.integration.mjs` loads this file with Node's type stripping.
+// the source files of the applications and packages.
 import {
   CoverageReport,
   type V8CoverageEntry,

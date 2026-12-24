@@ -95,7 +95,7 @@ export class ManagedProcess {
   private child: ChildProcess | undefined;
   private forget: (() => void) | undefined;
 
-  // Plain fields: `services.integration.mjs` loads this file with Node's type stripping.
+  // Plain fields: `services.integration.ts` loads this file with Node's type stripping.
   constructor(spec: ProcessSpec, logDir: string) {
     this.spec = spec;
     this.logDir = logDir;

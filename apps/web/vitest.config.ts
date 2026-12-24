@@ -8,17 +8,37 @@ export default defineConfig({
     coverage: {
       include: ['src/**'],
     },
-    // happy-dom keeps Node's fetch so msw/node can intercept; jsdom's fetch bypasses it.
-    environment: 'happy-dom',
-    setupFiles: ['./test/setup.ts'],
-    include: [
-      'src/**/*.spec.{ts,tsx}',
-      'app/**/*.spec.{ts,tsx}',
-      '*.spec.{ts,tsx}',
-      'test/public/**/*.test.ts',
-    ],
     clearMocks: true,
     restoreMocks: true,
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'unit',
+          // happy-dom keeps Node's fetch so msw/node can intercept; jsdom's fetch bypasses it.
+          environment: 'happy-dom',
+          setupFiles: ['./test/setup.ts'],
+          include: [
+            'src/**/*.spec.{ts,tsx}',
+            'app/**/*.spec.{ts,tsx}',
+            '*.spec.{ts,tsx}',
+            'test/public/**/*.test.ts',
+            'e2e/support/*.test.ts',
+          ],
+        },
+      },
+      {
+        // The support of the end-to-end tests. Playwright runs test/server.
+        extends: true,
+        test: {
+          name: 'integration',
+          environment: 'node',
+          include: ['e2e/support/*.integration.ts'],
+          testTimeout: 10_000,
+          hookTimeout: 30_000,
+        },
+      },
+    ],
   },
   resolve: {
     alias: {

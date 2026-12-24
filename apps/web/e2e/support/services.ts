@@ -1,5 +1,5 @@
 // The disposable PostgreSQL, Redis, object storage and Temporal CLI of one end-to-end run, started and
-// removed by the run itself. No relative imports: `services.integration.mjs` loads this file with
+// removed by the run itself. No relative imports: `services.integration.ts` loads this file with
 // Node's type stripping.
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';

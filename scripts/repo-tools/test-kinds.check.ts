@@ -8,7 +8,6 @@ import { test } from 'vitest';
 import { parse } from 'yaml';
 import { z } from 'zod';
 
-const UNIT = 'node node_modules/@offscreen/config/bin/unit-test.ts ';
 const VITEST =
   'node node_modules/@offscreen/config/bin/unit-test-vitest.ts --coverage.enabled --coverage.reporter=json-summary --coverage.reporter=json';
 const INTEGRATION = 'node --test --test-concurrency=1 ';
@@ -28,14 +27,13 @@ const SCRIPTS: Readonly<Record<string, readonly string[]>> = {
     // Own needs: config, the design system and Web.
     "node bin/unit-test.ts 'test/**/*.test.ts'",
     `${VITEST} --project=unit`,
-    `${UNIT}'e2e/support/*.test.mjs' && ${VITEST}`,
   ],
   'test:integration': [
     SERVER.integration,
     `${INTEGRATION}'test/**/*.integration.ts'`,
     // Own needs: the design system and Web.
     'vitest run --project browser --project stories-light --project stories-dark',
-    "node --test 'e2e/support/*.integration.mjs' && playwright test -c test/server/playwright.config.ts",
+    'vitest run --project=integration && playwright test -c test/server/playwright.config.ts',
   ],
   'test:e2e': ['playwright test'],
 };
