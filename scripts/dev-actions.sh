@@ -752,9 +752,12 @@ case "$action" in
         (
           unset DEV_INSPECTORS PREVIEW_SUBSCRIBER_REDIS_URL
           load_role api
-          # Only the database address: the API's other secrets are not the tool's (DEV-28).
-          exec env -i PATH="$PATH" HOME="$HOME" DATABASE_URL="$DATABASE_URL" \
-            node "$ROOT/tools/storyteller-publish/dist/src/cli.js" publish "$ROOT/content/storyteller" --operator local-development
+          # Only the database address: the API's other secrets are not the tool's (DEV-28). Unset here,
+          # because `env -i DATABASE_URL=...` would show the password in the process list.
+          for name in $(compgen -e); do
+            case "$name" in PATH | HOME | DATABASE_URL) ;; *) unset "$name" ;; esac
+          done
+          exec node "$ROOT/tools/storyteller-publish/dist/src/cli.js" publish "$ROOT/content/storyteller" --operator local-development
         ) ;;
       provision-scripted)
         [ "$#" -eq 0 ] || refuse "usage: dev.sh play provision-scripted"
