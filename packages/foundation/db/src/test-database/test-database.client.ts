@@ -99,13 +99,18 @@ export class TestDatabaseClient {
   }
 
   private async release(): Promise<void> {
+    const ending = [
+      ...this.pools.map((pool) => pool.close()),
+      ...this.clients.map((client) => client.end()),
+    ];
     try {
-      await Promise.all(this.pools.map((pool) => pool.close()));
-      await Promise.all(this.clients.map((client) => client.end()));
+      await Promise.allSettled(ending);
       await this.server.dropCopy(this.name);
     } finally {
       await this.server.close();
     }
+    // Only now is the first one that failed to end reported.
+    await Promise.all(ending);
   }
 }
 
