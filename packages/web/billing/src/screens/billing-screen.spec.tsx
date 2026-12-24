@@ -51,6 +51,7 @@ describe('BillingScreen states', () => {
     ).toBeInTheDocument();
     expect(sent).not.toHaveBeenCalled();
     expect(headings()).toEqual(['Membership']);
+    expect(screen.getByText('Test mode: no real money moves.')).toBeVisible();
   });
 
   it('BLW-1 BLW-3 says that it loads, and reads for itself what the server could not', async () => {

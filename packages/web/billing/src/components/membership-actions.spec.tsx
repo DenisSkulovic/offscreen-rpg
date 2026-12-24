@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http } from 'msw';
+import { delay, http } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { refusal } from '../../test/fixtures/api';
 import { scoped } from '../../test/fixtures/scope';
@@ -51,5 +51,18 @@ describe('MembershipActions', () => {
     expect(
       screen.getByRole('button', { name: 'Manage membership' }),
     ).toHaveFocus();
+  });
+
+  it('BLW-4 says that the payment page is being opened', async () => {
+    server.use(
+      http.post('*/api/billing/checkout', async () => {
+        await delay('infinite');
+      }),
+    );
+    show();
+    await userEvent.click(screen.getByRole('button', { name: 'Subscribe' }));
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Opening the payment page…',
+    );
   });
 });

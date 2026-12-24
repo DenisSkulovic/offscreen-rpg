@@ -21,7 +21,7 @@ describe('refusalText', () => {
   it.each([
     [
       'checkout',
-      'We got no clear answer, so we do not know whether a checkout was started. Starting one charges nothing by itself. You can try again.',
+      'We got no clear answer, so we do not know whether a checkout was started. Starting one charges nothing by itself.',
     ],
     [
       'portal',
