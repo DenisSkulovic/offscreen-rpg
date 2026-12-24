@@ -61,7 +61,7 @@ function PageHeader({
         >
           {title}
         </h1>
-        {description !== undefined && (
+        {Boolean(description) && (
           <p
             data-slot="page-header-description"
             className="text-muted-foreground"
@@ -70,7 +70,7 @@ function PageHeader({
           </p>
         )}
       </div>
-      {actions !== undefined && (
+      {Boolean(actions) && (
         <div
           data-slot="page-header-actions"
           className="flex flex-wrap items-center gap-2"

@@ -6,7 +6,7 @@ type LoadingProps = ComponentProps<'div'> & {
   children: ReactNode;
 };
 
-/** A region that is still being read: its label is announced, its skeleton shown (DS-49). */
+/** A region that is still being read: a label for assistive technology around its skeleton (DS-49). */
 function Loading({ label, children, ...props }: LoadingProps) {
   return (
     <div role="status" data-slot="loading" {...props}>
