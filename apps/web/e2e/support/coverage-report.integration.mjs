@@ -92,7 +92,7 @@ test('every source file is reported with what ran of it, one nothing loaded as n
   }
 });
 
-test('what only the browser ran counts, by the source map its script names', async () => {
+test('what only the browser ran counts, by the source map its script names, though the browser no longer had its text', async () => {
   const { writeCoverageReport } = await import(
     new URL('coverage-report.ts', import.meta.url).href
   );
@@ -108,6 +108,7 @@ test('what only the browser ran counts, by the source map its script names', asy
     mkdirSync(join(root, chunks), { recursive: true });
     mkdirSync(join(root, 'apps/web/src'), { recursive: true });
     writeFileSync(join(root, 'apps/web/src/page.ts'), page);
+    writeFileSync(join(root, chunks, 'script.js'), source);
     writeFileSync(
       join(root, chunks, 'other-name.js.map'),
       JSON.stringify({
@@ -121,7 +122,6 @@ test('what only the browser ran counts, by the source map its script names', asy
       JSON.stringify([
         {
           url: 'http://127.0.0.1:1/_next/static/chunks/script.js',
-          source,
           functions: [
             {
               functionName: '',
