@@ -306,6 +306,7 @@ test('WL-10 WL-22 the billing repair runs the command of the API image and is ne
   assert.equal(repairs(docs).length, 1);
   const { spec } = repairs(docs)[0].spec.jobTemplate;
   assert.equal(spec.backoffLimit, 0);
+  assert.equal(repairs(docs)[0].spec.failedJobsHistoryLimit, 3);
   assert.equal(spec.template.spec.restartPolicy, 'Never');
   const [container] = spec.template.spec.containers;
   assert.equal(container.image, pod(docs, 'api').containers[0].image);
@@ -320,10 +321,11 @@ test('WL-10 WL-22 the billing repair runs the command of the API image and is ne
   );
 });
 
-test('WL-23 a repair is stopped before the next is due, and two never overlap', () => {
+test('WL-23 a repair starts on time or is skipped, and is over before the next is due', () => {
   const { spec } = repairs(apps(WITH_BILLING))[0];
   assert.equal(spec.schedule, '*/5 * * * *');
   assert.equal(spec.concurrencyPolicy, 'Forbid');
+  assert.equal(spec.startingDeadlineSeconds, 30);
   assert.equal(spec.jobTemplate.spec.activeDeadlineSeconds, 240);
 });
 

@@ -80,6 +80,31 @@ test('PG-7 the database admits only its consumers and the operator', () => {
   assert.ok(from.every((f) => !f.ipBlock));
 });
 
+test('PG-7 every program of the applications that uses the database is admitted', () => {
+  const docs = render(environment, {
+    'billing.enabled': true,
+    'replicas.worker': 1,
+    'services.temporal.mode': 'external',
+    'services.temporal.external.address': 'temporal.spec.example:7233',
+    'services.objectStorage.mode': 'external',
+  });
+  const users = docs
+    .map((d) => d.spec?.jobTemplate?.spec.template ?? d.spec?.template)
+    .filter((t) =>
+      t?.spec?.containers?.some((c) =>
+        c.env?.some((e) => e.name === 'DATABASE_URL'),
+      ),
+    )
+    .map((t) => t.metadata.labels['app.kubernetes.io/name']);
+  const admitted = ofRelease(docs, 'postgres')
+    .filter((d) => d.kind === 'NetworkPolicy')
+    .flatMap((p) => p.spec.ingress)
+    .flatMap((r) => r.from)
+    .flatMap((f) => f.podSelector?.matchExpressions ?? [])
+    .flatMap((e) => e.values);
+  assert.deepEqual(users.sort(), admitted.sort());
+});
+
 test('PG-15 the server refuses unencrypted connections', () => {
   const rules = cluster().spec.postgresql.pg_hba ?? [];
   for (const network of ['0.0.0.0/0', '::/0']) {
