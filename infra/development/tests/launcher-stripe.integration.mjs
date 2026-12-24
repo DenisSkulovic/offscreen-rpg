@@ -41,7 +41,7 @@ function installCli(issued = SECRET) {
     `echo "stripe $* [$(env | cut -d= -f1 | sort | paste -sd, -)]" >> "${receipts}"
 case " $* " in
   *" --print-secret "*) ${issued === null ? 'echo "refused $STRIPE_API_KEY" >&2; exit 1' : `echo ${issued}`} ;;
-  *) echo "Ready! Your webhook signing secret is ${issued}" >&2 ;;
+  *) echo "Ready! Your webhook signing secret is ${issued}, key $STRIPE_API_KEY" >&2 ;;
 esac`,
   );
 }
@@ -85,7 +85,12 @@ test('DEV-29 without the Stripe CLI dev says so and starts the applications', as
 test('DEV-29 the forwarder sends events to this checkout’s API with the key alone and hides the secret', async () => {
   installCli();
   const result = await withStripe({}, () => run(['stripe-forward']));
-  assert.equal(result.status, 0, result.stderr);
+  // The stand-in ends at once, as a CLI that lost its connection does.
+  assert.notEqual(result.status, 0);
+  assert.match(
+    result.stderr,
+    /^dev: Stripe events are not forwarded any more: .*\n$/,
+  );
   const listen = `stripe listen --all-snapshot --skip-verify --skip-update --color off --forward-to https://127.0.0.1:${ports.api}/api/billing/webhook`;
   // PWD, SHLVL and _ are the shell's own.
   const received = [...keysOf(result.log, listen)].filter(
