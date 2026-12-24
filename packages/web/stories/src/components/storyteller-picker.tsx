@@ -1,3 +1,5 @@
+'use client';
+
 import type { CatalogueProfiles } from '@offscreen/story-play/schemas';
 import { PROFILE_LIMITS } from '@offscreen/storyteller/schemas';
 import {
@@ -20,51 +22,75 @@ import {
   type StorytellerChoice,
   type StorytellerProfile,
 } from '../storyteller-choice';
-import { PickerDialog, type PickerItem } from './picker-dialog';
+import {
+  type CatalogueRead,
+  PickerChoices,
+  type PickerItem,
+} from './picker-choices';
+import { PickerWindow } from './picker-window';
 
-/** The viewed Storyteller's instructions, editable for this story (STW-46). */
-function StorytellerPrompt({
-  draft,
-  onChange,
-}: Readonly<{
-  draft: StorytellerChoice;
-  onChange: (prompt: string) => void;
-}>) {
-  const size = new TextEncoder().encode(draft.prompt).length;
-  const problem = describeProblem(draft.prompt, size);
+interface StorytellerPickerProps {
+  profiles: CatalogueRead<CatalogueProfiles>;
+  /** The chosen profile itself, so the choice outlives a list that drops it. */
+  value: StorytellerChoice | undefined;
+  onChange: (choice: StorytellerChoice) => void;
+}
+
+/** Who will write, and the window that chooses another or edits its prompt (STW-43, STW-46). */
+export function StorytellerPicker(props: StorytellerPickerProps) {
   return (
-    <Field className="p-1" invalid={problem !== undefined}>
-      <div className="flex min-h-8 flex-wrap items-center justify-between gap-2">
-        <FieldLabel>Storyteller prompt</FieldLabel>
-        {isEdited(draft) ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              onChange(draft.profile.instructions);
-            }}
-          >
-            Restore original
-          </Button>
-        ) : null}
-      </div>
-      <Textarea
-        className="max-h-64 min-h-32"
-        value={draft.prompt}
-        onChange={(event) => {
-          onChange(event.target.value);
-        }}
-      />
-      <FieldDescription>
-        {size} / {PROFILE_LIMITS.bodyBytes}
-      </FieldDescription>
-      {problem !== undefined && <FieldError>{problem}</FieldError>}
-    </Field>
+    <div className="space-y-2">
+      <p dir="auto">{describeWriter(props.profiles.data, props.value)}</p>
+      <PickerWindow trigger="Choose a storyteller" title="Storytellers">
+        <StorytellerChoices {...props} />
+      </PickerWindow>
+    </div>
   );
 }
 
-/** One Storyteller of the dialog: what is read about it, and whether Select takes it. */
+const WORDING = {
+  loading: 'Loading the storytellers',
+  failed:
+    'The storytellers could not be loaded. You can begin without choosing one.',
+  stale: 'The storytellers could not be refreshed. These may be out of date.',
+  empty: 'There are no storytellers to choose.',
+};
+
+function StorytellerChoices({
+  profiles,
+  value,
+  onChange,
+}: StorytellerPickerProps) {
+  /** Edits made since the window was opened, by profile. */
+  const [drafts, setDrafts] = useState<Drafts>({});
+  const shown = listShownProfiles(profiles.data?.items ?? [], drafts, value);
+  return (
+    <PickerChoices
+      label="Storytellers"
+      read={profiles}
+      wording={WORDING}
+      items={shown.map((profile) =>
+        toPickerItem(
+          profile,
+          readDraft(drafts, value, profile),
+          value,
+          (draft) => {
+            setDrafts({ ...drafts, [profile.profileId]: draft });
+          },
+        ),
+      )}
+      initialId={value?.profile.profileId ?? profiles.data?.default?.profileId}
+      onSelect={(id) => {
+        const profile = shown.find((p) => p.profileId === id);
+        if (profile) {
+          onChange(readDraft(drafts, value, profile));
+        }
+      }}
+    />
+  );
+}
+
+/** One Storyteller of the window: what is read about it, and whether Select takes it. */
 function toPickerItem(
   profile: StorytellerProfile,
   draft: StorytellerChoice,
@@ -77,7 +103,9 @@ function toPickerItem(
     name: profile.name,
     detail: (
       <>
-        <p className="whitespace-pre-wrap">{profile.description}</p>
+        <p dir="auto" className="whitespace-pre-wrap">
+          {profile.description}
+        </p>
         <StorytellerPrompt
           draft={draft}
           onChange={(prompt) => {
@@ -86,61 +114,49 @@ function toPickerItem(
         />
       </>
     ),
-    note: replaces
-      ? `Select replaces your edited prompt for ${replaces}.`
-      : undefined,
+    note: replaces && `Select replaces your edited prompt for ${replaces}.`,
     selectable,
   };
 }
 
-export function StorytellerPicker({
-  profiles,
-  failed,
-  value,
+/** The viewed Storyteller's instructions, editable for this story (STW-46). */
+function StorytellerPrompt({
+  draft,
   onChange,
-}: Readonly<{
-  profiles: CatalogueProfiles | undefined;
-  failed: boolean;
-  /** The chosen profile itself, so the choice outlives a list that drops it. */
-  value: StorytellerChoice | undefined;
-  onChange: (choice: StorytellerChoice) => void;
-}>) {
-  /** Edits of the open dialog, by profile. */
-  const [drafts, setDrafts] = useState<Drafts>({});
-  const shown = listShownProfiles(profiles?.items ?? [], drafts, value);
+}: {
+  draft: StorytellerChoice;
+  onChange: (prompt: string) => void;
+}) {
+  const size = new TextEncoder().encode(draft.prompt).length;
+  const problem = describeProblem(draft.prompt, size);
   return (
-    <div className="space-y-2">
-      <p>{describeWriter(profiles, failed, value)}</p>
-      <PickerDialog
-        trigger="Choose a storyteller"
-        title="Storytellers"
-        items={shown.map((profile) =>
-          toPickerItem(
-            profile,
-            readDraft(drafts, value, profile),
-            value,
-            (draft) => {
-              setDrafts({ ...drafts, [profile.profileId]: draft });
-            },
-          ),
+    <Field className="p-1" invalid={problem !== undefined}>
+      <div className="flex min-h-8 flex-wrap items-center justify-between gap-2">
+        <FieldLabel>Storyteller prompt</FieldLabel>
+        {isEdited(draft) && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              onChange(draft.profile.instructions);
+            }}
+          >
+            Restore original
+          </Button>
         )}
-        initialId={value?.profile.profileId ?? profiles?.default?.profileId}
-        unavailable={
-          profiles
-            ? 'There are no storytellers to choose.'
-            : describeWriter(profiles, failed, undefined)
-        }
-        failed={failed}
-        onOpen={() => {
-          setDrafts({});
-        }}
-        onSelect={(id) => {
-          const profile = shown.find((p) => p.profileId === id);
-          if (profile) {
-            onChange(readDraft(drafts, value, profile));
-          }
+      </div>
+      <Textarea
+        dir="auto"
+        className="max-h-64 min-h-32"
+        value={draft.prompt}
+        onChange={(event) => {
+          onChange(event.target.value);
         }}
       />
-    </div>
+      <FieldDescription>
+        {size} / {PROFILE_LIMITS.bodyBytes}
+      </FieldDescription>
+      {problem !== undefined && <FieldError>{problem}</FieldError>}
+    </Field>
   );
 }

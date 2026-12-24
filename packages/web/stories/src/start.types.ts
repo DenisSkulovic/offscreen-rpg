@@ -2,6 +2,7 @@ import type {
   PreAdmissionRefusal,
   StartInput,
 } from '@offscreen/story-play/schemas';
+import type { StorytellerChoice } from './storyteller-choice';
 
 /**
  * What the tab keeps of a start it sent: the client key, the maximum sent and the participant's
@@ -15,10 +16,24 @@ export type StoredStart = StartRecord | 'absent' | 'unreadable';
 /** What the participant chose, before the tab gives it a client key. */
 export type StartRequest = Omit<StartInput, 'clientKey'>;
 
+export interface ChosenReference {
+  collectionId: string;
+  title: string;
+}
+
+/** What the New Story form holds. */
+export interface StartDraft {
+  premise: string;
+  chosen: StorytellerChoice | undefined;
+  references: readonly ChosenReference[];
+  scripted: boolean;
+  inspect: boolean;
+}
+
 /**
- * `not_sent`: nothing was recorded or sent. `unknown`: the start may have been admitted and the
- * server's read by client key has not answered. `not_found`: that read found nothing yet, which
- * does not prove the start will not commit (STW-25).
+ * `not_sent`: the session was over, so nothing was recorded or sent. `unknown`: the start may have
+ * been admitted and the server's read by client key has not answered. `not_found`: that read found
+ * nothing yet, which does not prove the start will not commit (STW-25). `arrived`: its client key.
  */
 export type StartOutcome =
   | 'storage_unavailable'
@@ -26,4 +41,12 @@ export type StartOutcome =
   | 'unknown'
   | 'not_found'
   | { refused: PreAdmissionRefusal; maximum?: string }
-  | 'sent';
+  | { arrived: string };
+
+/** The last start this screen sent. */
+export interface LastStart {
+  mode: StartInput['mode'];
+  /** The recorded start, sent again at the participant's request. */
+  resent: boolean;
+  outcome: StartOutcome | 'sending';
+}

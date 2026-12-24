@@ -1,51 +1,72 @@
 import type { CatalogueTemplates } from '@offscreen/story-play/schemas';
-import { PickerDialog } from './picker-dialog';
+import {
+  type CatalogueRead,
+  PickerChoices,
+  type PickerItem,
+} from './picker-choices';
+import { PickerWindow } from './picker-window';
+
+interface StoryPresetPickerProps {
+  presets: CatalogueRead<CatalogueTemplates>;
+  premise: string;
+  onFill: (text: string) => void;
+}
 
 /** Story presets: choosing one only fills the Story Prompt field (STW-42). */
 export function StoryPresetPicker({
   presets,
-  failed,
   premise,
   onFill,
-}: Readonly<{
-  presets: CatalogueTemplates['items'] | undefined;
-  failed: boolean;
-  premise: string;
-  onFill: (text: string) => void;
-}>) {
-  const held = presets?.find((preset) => preset.text === premise);
-  const ownWords = premise.trim() !== '' && !held;
-  const reading = failed
-    ? 'Story presets could not be read. You can write your own.'
-    : 'Loading story presets';
+}: StoryPresetPickerProps) {
+  const listed = presets.data?.items ?? [];
+  const held = listed.find((preset) => preset.text === premise);
+  const isOwnText = premise.trim() !== '' && !held;
   return (
-    <PickerDialog
-      trigger="Pick a story preset"
-      title="Story presets"
-      items={(presets ?? []).map((preset) => {
-        const selectable = preset.text !== undefined && preset.text !== premise;
-        return {
-          id: preset.key,
-          name: preset.title,
-          detail: (
-            <>
-              <p className="text-muted-foreground">{preset.summary}</p>
-              <p className="whitespace-pre-wrap">{preset.text}</p>
-            </>
-          ),
-          note:
-            ownWords && selectable
-              ? 'Select replaces what you have written.'
-              : undefined,
-          selectable,
-        };
-      })}
-      initialId={held?.key}
-      unavailable={presets ? 'There are no story presets yet.' : reading}
-      failed={failed}
-      onSelect={(key) => {
-        onFill(presets?.find((preset) => preset.key === key)?.text ?? premise);
-      }}
-    />
+    <PickerWindow trigger="Pick a story preset" title="Story presets">
+      <PickerChoices
+        label="Story presets"
+        read={presets}
+        wording={WORDING}
+        items={listed.map((preset) => toPickerItem(preset, premise, isOwnText))}
+        initialId={held?.key}
+        onSelect={(key) => {
+          onFill(listed.find((preset) => preset.key === key)?.text ?? premise);
+        }}
+      />
+    </PickerWindow>
   );
+}
+
+const WORDING = {
+  loading: 'Loading the story presets',
+  failed: 'The story presets could not be loaded. You can write your own.',
+  stale: 'The story presets could not be refreshed. These may be out of date.',
+  empty: 'There are no story presets yet.',
+};
+
+function toPickerItem(
+  preset: CatalogueTemplates['items'][number],
+  premise: string,
+  isOwnText: boolean,
+): PickerItem {
+  const isSelectable = preset.text !== undefined && preset.text !== premise;
+  return {
+    id: preset.key,
+    name: preset.title,
+    detail: (
+      <>
+        <p dir="auto" className="text-muted-foreground">
+          {preset.summary}
+        </p>
+        <p dir="auto" className="whitespace-pre-wrap">
+          {preset.text}
+        </p>
+      </>
+    ),
+    note:
+      isOwnText && isSelectable
+        ? 'Select replaces what you have written.'
+        : undefined,
+    selectable: isSelectable,
+  };
 }

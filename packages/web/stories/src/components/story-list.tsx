@@ -1,10 +1,14 @@
+import Link from 'next/link';
+import { Badge, Card, CardContent, TextLink } from '@offscreen/design-system';
 import type { StorySummary } from '@offscreen/story-play/schemas';
-import { StoryRow } from './story-row';
+import { storyHref } from '../address';
 
-export function StoryList({
-  title,
-  stories,
-}: Readonly<{ title: string; stories: StorySummary[] }>) {
+interface StoryListProps {
+  title: string;
+  stories: readonly StorySummary[];
+}
+
+export function StoryList({ title, stories }: StoryListProps) {
   if (stories.length === 0) {
     return null;
   }
@@ -19,5 +23,33 @@ export function StoryList({
         ))}
       </ul>
     </section>
+  );
+}
+
+const STATE_LABEL: Record<StorySummary['state'], string> = {
+  being_started: 'Being started',
+  opening_failed: 'The opening failed; open it to retry',
+  playable: 'Playable',
+};
+
+function StoryRow({ story }: { story: StorySummary }) {
+  return (
+    <Card>
+      <CardContent className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 space-y-1 wrap-anywhere">
+          <h3 dir="auto" className="font-semibold">
+            {story.title}
+          </h3>
+          <p dir="auto">{story.profileName}</p>
+          <Badge variant="secondary">{STATE_LABEL[story.state]}</Badge>
+        </div>
+        <TextLink
+          aria-label={`Open ${story.title}`}
+          render={<Link href={storyHref(story.storyId)} prefetch={false} />}
+        >
+          Open
+        </TextLink>
+      </CardContent>
+    </Card>
   );
 }

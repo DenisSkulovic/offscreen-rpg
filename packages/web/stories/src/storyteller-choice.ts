@@ -18,23 +18,18 @@ export const isEdited = ({ profile, prompt }: StorytellerChoice) =>
 /** Who will write; without a choice, the server's default (STW-43). */
 export function describeWriter(
   profiles: CatalogueProfiles | undefined,
-  failed: boolean,
   value: StorytellerChoice | undefined,
 ): string {
   if (value) {
     const edited = isEdited(value) ? ', prompt edited' : '';
     return `Storyteller: ${value.profile.name}${edited}`;
   }
-  if (!profiles) {
-    return failed
-      ? 'Storytellers could not be read. The default storyteller will write your story.'
-      : 'Loading storytellers';
-  }
-  if (!profiles.default) {
+  if (profiles?.default === null) {
     return 'The default storyteller is unavailable; choose one to continue.';
   }
-  const { profileId } = profiles.default;
-  const fallback = profiles.items.find((p) => p.profileId === profileId);
+  const fallback = profiles?.items.find(
+    ({ profileId }) => profileId === profiles.default?.profileId,
+  );
   return fallback
     ? `Storyteller: ${fallback.name} (default)`
     : 'Storyteller: the default storyteller';

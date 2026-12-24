@@ -1,69 +1,109 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
+import { type SubmitEvent, useRef, useState } from 'react';
+import { Page, PageHeader } from '@offscreen/design-system';
+import { DeveloperOptions } from '../components/developer-options';
 import { PremiseField } from '../components/premise-field';
 import { ReferencePicker } from '../components/reference-picker';
-import { DeveloperOptions } from '../components/developer-options';
 import { StartControl } from '../components/start-control';
 import { StartProblems } from '../components/start-problems';
-import { UnresolvedStart } from '../components/unresolved-start';
 import { StoryPresetPicker } from '../components/story-preset-picker';
 import { StorytellerPicker } from '../components/storyteller-picker';
-import { profilesOptions, templatesOptions } from '../queries';
-import { useStart } from '../use-start';
-import { useStartDraft } from '../use-start-draft';
+import { UnresolvedStart } from '../components/unresolved-start';
+import { useLeaveWarning } from '../hooks/use-leave-warning';
+import { useStart } from '../hooks/use-start';
+import { useStartDraft } from '../hooks/use-start-draft';
+import { premiseProblem } from '../premise';
+import { presetsOptions, profilesOptions } from '../queries';
 
-export function NewStoryScreen({ ownerTag }: Readonly<{ ownerTag: string }>) {
+export function NewStoryScreen({ ownerTag }: { ownerTag: string }) {
+  const presets = useQuery(presetsOptions(ownerTag));
   const profiles = useQuery(profilesOptions(ownerTag));
-  const templates = useQuery(templatesOptions(ownerTag));
-  const start = useStart({ ownerTag });
-  const draft = useStartDraft(ownerTag, start);
-  const { premise, setPremise, request } = draft;
+  const { stored, last, send, sendAgain } = useStart(ownerTag);
+  const form = useStartDraft(ownerTag, last);
+  const { draft, change, request } = form;
+  const [isChecked, setIsChecked] = useState(false);
+  const premiseRef = useRef<HTMLTextAreaElement>(null);
+  const hasArrived =
+    typeof last?.outcome === 'object' && 'arrived' in last.outcome;
+  useLeaveWarning(draft.premise !== '' && !hasArrived);
+
+  // A start that arrived stays pending until its page opens.
+  const status = last?.outcome === 'sending' || hasArrived ? 'pending' : 'idle';
+  const isResending = status === 'pending' && last?.resent === true;
+
+  const handleSubmit = (event: SubmitEvent) => {
+    event.preventDefault();
+    if (premiseProblem(draft.premise) !== null) {
+      setIsChecked(true);
+      premiseRef.current?.focus();
+    } else if (request) {
+      send(request);
+    }
+  };
 
   return (
-    <main className="mx-auto w-full max-w-xl space-y-6 px-4 py-8 sm:px-6 sm:py-12">
-      <h1 className="text-2xl font-semibold">New story</h1>
-      <UnresolvedStart start={start} />
+    <Page width="form">
+      <PageHeader title="New story" />
+      {typeof stored === 'object' && (status === 'idle' || isResending) && (
+        <UnresolvedStart
+          record={stored}
+          status={status}
+          onSendAgain={sendAgain}
+        />
+      )}
       <form
-        aria-labelledby="new-story-title"
+        aria-label="New story"
+        noValidate
         className="space-y-6"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (request) {
-            start.start(request);
-          }
-        }}
+        onSubmit={handleSubmit}
       >
-        <h2 id="new-story-title" className="sr-only">
-          Begin a story
-        </h2>
-        <PremiseField value={premise} onChange={setPremise} />
+        <PremiseField
+          ref={premiseRef}
+          value={draft.premise}
+          checked={isChecked}
+          onChange={(premise) => {
+            change({ premise });
+          }}
+        />
         <StoryPresetPicker
-          presets={templates.data?.items}
-          failed={templates.isError}
-          premise={premise}
-          onFill={setPremise}
+          presets={presets}
+          premise={draft.premise}
+          onFill={(premise) => {
+            change({ premise });
+          }}
         />
         <StorytellerPicker
-          profiles={profiles.data}
-          failed={profiles.isError}
+          profiles={profiles}
           value={draft.chosen}
-          onChange={draft.setChosen}
+          onChange={(chosen) => {
+            change({ chosen });
+          }}
         />
         <ReferencePicker
           ownerTag={ownerTag}
           value={draft.references}
-          onChange={draft.setReferences}
+          onChange={(references) => {
+            change({ references });
+          }}
         />
-        <DeveloperOptions {...draft.developer} />
-        <StartProblems outcome={draft.outcome} unreadable={start.unreadable} />
+        <DeveloperOptions
+          offered={form.offered}
+          draft={draft}
+          onChange={change}
+        />
+        <StartProblems
+          outcome={form.outcome}
+          unreadable={stored === 'unreadable'}
+        />
         <StartControl
-          label="Begin"
-          sending={start.sending}
-          blocked={start.blocked}
-          disabled={!request}
+          status={isResending ? 'idle' : status}
+          blocked={stored !== 'absent'}
+          ready={form.maximum !== null}
+          offer={form.offer}
         />
       </form>
-    </main>
+    </Page>
   );
 }

@@ -1,30 +1,49 @@
-import { Button } from '@offscreen/design-system';
+import type { UseQueryResult } from '@tanstack/react-query';
+import { ActionButton, ReadFailure } from '@offscreen/design-system';
 
-/** The start control; its polite region says when the start is being sent. No amount is shown (STW-34). */
-export function StartControl({
-  label,
-  sending,
-  blocked,
-  disabled,
-}: Readonly<{
-  label: string;
-  sending: boolean;
+interface StartControlProps {
+  status: 'idle' | 'pending';
+  /** An earlier start is unresolved, or its record cannot be read; the form says which. */
   blocked: boolean;
-  disabled: boolean;
-}>) {
-  const text = sending ? 'Starting your story.' : '';
+  /** The most a start would draw is known. */
+  ready: boolean;
+  /** The read that says it. */
+  offer: Pick<UseQueryResult, 'isError' | 'isFetching'> & {
+    refetch: () => Promise<unknown>;
+  };
+}
+
+/** Begin, and why it cannot be pressed yet. No amount is shown (STW-34). */
+export function StartControl({
+  status,
+  blocked,
+  ready,
+  offer,
+}: StartControlProps) {
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      <Button
+    <div className="space-y-4">
+      {!ready &&
+        (offer.isError ? (
+          <ReadFailure
+            title="A story cannot be started right now."
+            onRetry={offer.refetch}
+            retrying={offer.isFetching}
+          />
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            Checking whether a story can be started.
+          </p>
+        ))}
+      <ActionButton
         type="submit"
-        aria-describedby="start-status"
-        disabled={disabled || sending || blocked}
+        status={status}
+        pendingLabel="Starting your story."
+        // Why a start did not go stands above the button (`start-problems.tsx`).
+        failure={null}
+        disabled={blocked || !ready}
       >
-        {label}
-      </Button>
-      <p id="start-status" role="status" className="text-sm">
-        {text}
-      </p>
+        Begin
+      </ActionButton>
     </div>
   );
 }

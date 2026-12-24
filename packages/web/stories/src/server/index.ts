@@ -1,1 +1,1 @@
-export { fetchStoryPage, loadFirstStoryPage } from './story-loader';
+export { loadStories } from './stories-loader';

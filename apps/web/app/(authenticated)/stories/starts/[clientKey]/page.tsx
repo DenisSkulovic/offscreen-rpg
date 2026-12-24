@@ -12,7 +12,7 @@ export default async function StartStatusPage({
   const { ownerTag } = await requireUser();
   return (
     <PageIdentity ownerTag={ownerTag}>
-      <LaunchHost clientKey={clientKey} ownerTag={ownerTag} />
+      <LaunchHost key={clientKey} clientKey={clientKey} ownerTag={ownerTag} />
     </PageIdentity>
   );
 }

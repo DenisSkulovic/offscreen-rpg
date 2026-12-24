@@ -1,3 +1,4 @@
+import type { RefObject } from 'react';
 import {
   Field,
   FieldDescription,
@@ -5,19 +6,32 @@ import {
   FieldLabel,
   Textarea,
 } from '@offscreen/design-system';
-import { PREMISE_LIMIT } from '../premise';
+import { PREMISE_LIMIT, premiseProblem } from '../premise';
+
+interface PremiseFieldProps {
+  ref: RefObject<HTMLTextAreaElement | null>;
+  value: string;
+  /** Begin was pressed: from then on a blank prompt is wrong. */
+  checked: boolean;
+  onChange: (value: string) => void;
+}
 
 /** The counter is in UTF-16 units; typing is never blocked. */
 export function PremiseField({
+  ref,
   value,
+  checked,
   onChange,
-}: Readonly<{ value: string; onChange: (value: string) => void }>) {
-  const over = value.length > PREMISE_LIMIT;
+}: PremiseFieldProps) {
+  const problem = premiseProblem(value);
+  const isShown = problem === 'too_long' || (problem === 'blank' && checked);
   return (
-    <Field invalid={over}>
+    <Field invalid={isShown}>
       <FieldLabel>What is your story about?</FieldLabel>
       <Textarea
+        ref={ref}
         name="premise"
+        dir="auto"
         className="min-h-40"
         value={value}
         onChange={(event) => {
@@ -27,7 +41,13 @@ export function PremiseField({
       <FieldDescription>
         {value.length} / {PREMISE_LIMIT}
       </FieldDescription>
-      {over && <FieldError>This is too long to begin.</FieldError>}
+      {isShown && (
+        <FieldError>
+          {problem === 'blank'
+            ? 'Write what your story is about, then begin.'
+            : 'This is too long to begin.'}
+        </FieldError>
+      )}
     </Field>
   );
 }

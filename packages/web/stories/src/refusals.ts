@@ -8,7 +8,7 @@ import type { StartOutcome } from './start.types';
 type RefusedError = ApiError & { readonly code: PreAdmissionRefusal };
 
 /** Whether this failure proves that the command started nothing. */
-export const isPreAdmissionRefusal = (error: unknown): error is RefusedError =>
+const isPreAdmissionRefusal = (error: unknown): error is RefusedError =>
   error instanceof ApiError && provesNothingStarted(error);
 
 /**
@@ -21,11 +21,57 @@ export const isStartRefusal = (
 ): error is RefusedError =>
   isPreAdmissionRefusal(error) && !(resent && error.code === 'not_found');
 
-/** What a pre-admission refusal tells the participant. */
+/** What a pre-admission refusal of a start leaves to say. */
 export function refusedOutcome(error: RefusedError): StartOutcome {
   const { maximum } = error.problem ?? {};
   return {
     refused: error.code,
     ...(typeof maximum === 'string' && { maximum }),
   };
+}
+
+const REFUSED = 'This could not be started. Nothing was started.';
+
+const REFUSALS: Readonly<Record<PreAdmissionRefusal, string>> = {
+  maximum_changed: 'Something changed, so nothing was started. Begin again.',
+  allowance_used_up:
+    'Your sponsored allowance is not enough for this. Nothing was started.',
+  writing_unavailable:
+    'Writing is unavailable right now. Nothing was started. Try again soon.',
+  writing_paused: 'Writing is paused for now. Nothing was started.',
+  profile_unavailable:
+    'That Storyteller is unavailable. Nothing was started. Choose another.',
+  invalid_request:
+    'Your Story Prompt or choices could not be accepted. Nothing was started.',
+  mode_unavailable: REFUSED,
+  // A start is never refused with these.
+  not_found: REFUSED,
+  inspection_unavailable: REFUSED,
+  already_chosen: REFUSED,
+  out_of_date: REFUSED,
+  not_offered: REFUSED,
+  not_retryable: REFUSED,
+};
+
+/** Why the last start did not go; an unknown one is shown apart, as unresolved. */
+export function startProblem(outcome: StartOutcome | null): string | null {
+  if (outcome === 'storage_unavailable') {
+    return 'This browser cannot keep a record of the start, so nothing was sent. Allow site storage and try again.';
+  }
+  if (outcome === 'not_found') {
+    return 'The server has no record of that start yet. It may still arrive, or it may never have arrived.';
+  }
+  return typeof outcome === 'object' && outcome && 'refused' in outcome
+    ? REFUSALS[outcome.refused]
+    : null;
+}
+
+/** Only a refusal made before admission proves that the retry started nothing (STW-24). */
+export function retryProblem(error: unknown): string {
+  if (!isPreAdmissionRefusal(error)) {
+    return 'It is not yet known whether your retry was received. Retrying again cannot start it twice.';
+  }
+  return error.code === 'maximum_changed'
+    ? 'Something changed, so nothing was started. Retry the opening again.'
+    : 'The retry was refused. Nothing was started.';
 }

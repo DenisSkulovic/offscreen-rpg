@@ -1,19 +1,15 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, type ReactNode } from 'react';
-import { Button } from '@offscreen/design-system';
+import type { ReactNode } from 'react';
+import { Button, ReadFailure } from '@offscreen/design-system';
 import { OfferedActions } from '../components/offered-actions';
 import { StoriesPage } from '../components/stories-page';
+import { useRecordRemoval } from '../hooks/use-record-removal';
 import { offersCheck, toAnnouncement } from '../launch-status';
 import { startStateOptions } from '../queries';
-import { clearStartRecord } from '../start-record';
 
-export function LaunchStatusScreen({
-  clientKey,
-  ownerTag,
-  renderFrame,
-}: Readonly<{
+interface LaunchStatusScreenProps {
   clientKey: string;
   ownerTag: string;
   /**
@@ -21,17 +17,18 @@ export function LaunchStatusScreen({
    * status names the story. Pass it from a client component only.
    */
   renderFrame?: (storyId: string | undefined, screen: ReactNode) => ReactNode;
-}>) {
+}
+
+export function LaunchStatusScreen({
+  clientKey,
+  ownerTag,
+  renderFrame,
+}: LaunchStatusScreenProps) {
   const read = useQuery(startStateOptions(ownerTag, clientKey));
   const state = read.data;
-
-  // Only a read that finds the start resolves this tab's record of it (STW-19, STW-25).
-  const found = state !== undefined && state.state !== 'not_found';
-  useEffect(() => {
-    if (found) {
-      clearStartRecord(ownerTag, clientKey);
-    }
-  }, [found, ownerTag, clientKey]);
+  const storyId =
+    state && state.state !== 'not_found' ? state.storyId : undefined;
+  useRecordRemoval(ownerTag, clientKey, storyId !== undefined);
 
   const screen = (
     <StoriesPage title="Starting your story">
@@ -39,39 +36,37 @@ export function LaunchStatusScreen({
       <p role="status" className="text-lg">
         {toAnnouncement(state, read.isFetching)}
       </p>
-      {state ? (
+      {state && (
         <OfferedActions
           state={state}
           ownerTag={ownerTag}
           clientKey={clientKey}
         />
-      ) : null}
-      {read.isError ? (
-        <div role="alert" className="space-y-2">
-          <p>
-            {state
-              ? 'This status may be out of date.'
-              : 'We do not know yet whether this story started. Do not begin it again.'}
-          </p>
-        </div>
-      ) : null}
-      {offersCheck(state, read.isError) ? (
+      )}
+      {read.isError && (
+        <ReadFailure
+          title="The status of this start could not be read."
+          description={
+            state
+              ? 'What you see may be out of date.'
+              : 'We do not know yet whether this story started. Do not begin it again.'
+          }
+        />
+      )}
+      {/* One button for every check, so it keeps the focus whatever the read answers. */}
+      {offersCheck(state, read.isError) && (
         <Button
-          type="button"
-          disabled={read.isFetching}
+          size="touch"
+          pending={read.isFetching}
           onClick={() => {
+            // The failure shows through the read.
             read.refetch().catch(() => undefined);
           }}
         >
           Check status
         </Button>
-      ) : null}
+      )}
     </StoriesPage>
   );
-  return renderFrame
-    ? renderFrame(
-        state && state.state !== 'not_found' ? state.storyId : undefined,
-        screen,
-      )
-    : screen;
+  return renderFrame ? renderFrame(storyId, screen) : screen;
 }

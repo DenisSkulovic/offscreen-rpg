@@ -73,8 +73,8 @@ export class Go {
     const screen = newStoryScreen(this.page);
     await screen.scripted.check();
     await screen.premise.fill(premise);
-    // Enabled once there is a Story Prompt and the server has said what a start may cost.
-    await expect(screen.begin).toBeEnabled({ enabled: premise !== '' });
+    // Enabled once the server has said what a start may cost.
+    await expect(screen.begin).toBeEnabled();
     return screen;
   }
 

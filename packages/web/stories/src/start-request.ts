@@ -1,15 +1,42 @@
-import { PREMISE_LIMIT } from './premise';
-import type { StartOutcome, StartRequest } from './start.types';
+import { premiseProblem } from './premise';
+import type {
+  LastStart,
+  StartDraft,
+  StartOutcome,
+  StartRequest,
+} from './start.types';
 import { isEdited, type StorytellerChoice } from './storyteller-choice';
 
-/** What the form holds when Begin is pressed. */
-interface Choices {
-  mode: StartRequest['mode'];
-  maximum: string | null;
-  premise: string;
-  chosen: StorytellerChoice | undefined;
-  references: readonly { collectionId: string }[];
-  inspect: boolean;
+export const EMPTY_DRAFT: StartDraft = {
+  premise: '',
+  chosen: undefined,
+  references: [],
+  scripted: false,
+  inspect: false,
+};
+
+export const modeOf = ({ scripted }: StartDraft): StartRequest['mode'] =>
+  scripted ? 'scripted' : 'live';
+
+/** Null while there is nothing to agree to: no prompt within its bound, or no maximum. */
+export function toStartRequest(
+  draft: StartDraft,
+  maximum: string | null,
+): StartRequest | null {
+  const { premise, chosen, references, inspect } = draft;
+  if (premiseProblem(premise) !== null || maximum === null) {
+    return null;
+  }
+  return {
+    mode: modeOf(draft),
+    maximum,
+    prompt: premise,
+    ...(chosen && toWriter(chosen)),
+    ...(references.length > 0 && {
+      references: references.map((r) => r.collectionId),
+    }),
+    ...(inspect && { inspect: true as const }),
+  };
 }
 
 /** The chosen Storyteller, with its text only if edited (STW-47). */
@@ -17,26 +44,7 @@ function toWriter(chosen: StorytellerChoice) {
   const { profileId, headRevision } = chosen.profile;
   return {
     profile: { id: profileId, revision: headRevision },
-    ...(isEdited(chosen) ? { storytellerPrompt: chosen.prompt } : {}),
-  };
-}
-
-/** Null while there is nothing to agree to: no prompt within its bound, or no maximum. */
-export function toStartRequest(choices: Choices): StartRequest | null {
-  const { mode, maximum, premise, chosen, references, inspect } = choices;
-  const fits = premise.trim().length > 0 && premise.length <= PREMISE_LIMIT;
-  if (!fits || maximum === null) {
-    return null;
-  }
-  return {
-    mode,
-    maximum,
-    prompt: premise,
-    ...(chosen ? toWriter(chosen) : {}),
-    ...(references.length > 0
-      ? { references: references.map((r) => r.collectionId) }
-      : {}),
-    ...(inspect ? { inspect: true as const } : {}),
+    ...(isEdited(chosen) && { storytellerPrompt: chosen.prompt }),
   };
 }
 
@@ -45,21 +53,20 @@ export function toStartRequest(choices: Choices): StartRequest | null {
  * that of a start sent again speaks of the earlier start, whatever is chosen. Its maximum is for
  * its own mode only.
  */
-export function lastStart(
-  start: {
-    outcome: StartOutcome | null;
-    sentMode: StartRequest['mode'] | undefined;
-    resent: boolean;
-  },
+export function outcomeInMode(
+  last: LastStart | null,
   mode: StartRequest['mode'],
-) {
-  const { outcome } = start;
-  if (typeof outcome !== 'object' || outcome === null) {
-    return { outcome, maximum: undefined };
+): { outcome: StartOutcome | null; maximum?: string | undefined } {
+  if (last === null || last.outcome === 'sending') {
+    return { outcome: null };
   }
-  const sameMode = start.sentMode === mode;
+  const { outcome, resent } = last;
+  if (typeof outcome !== 'object' || !('refused' in outcome)) {
+    return { outcome };
+  }
+  const isSameMode = last.mode === mode;
   return {
-    outcome: sameMode || start.resent ? outcome : null,
-    maximum: sameMode ? outcome.maximum : undefined,
+    outcome: isSameMode || resent ? outcome : null,
+    maximum: isSameMode ? outcome.maximum : undefined,
   };
 }

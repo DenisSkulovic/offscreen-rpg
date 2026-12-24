@@ -1,29 +1,47 @@
 import Link from 'next/link';
-import { Button } from '@offscreen/design-system';
-import { launchStatusHref } from '../paths';
-import type { useStart } from '../use-start';
-import { TEXT_LINK } from './link.styles';
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  Button,
+  TextLink,
+} from '@offscreen/design-system';
+import { launchStatusHref } from '../address';
+import type { StartRecord } from '../start.types';
 
-/** Check again, or send that same start again: it can start only once (STW-25). */
+interface UnresolvedStartProps {
+  record: StartRecord;
+  /** `pending` while this same start is being sent again. */
+  status: 'idle' | 'pending';
+  onSendAgain: () => void;
+}
+
+/** Check it, or send that same start again: it can start only once (STW-25). */
 export function UnresolvedStart({
-  start,
-}: Readonly<{ start: ReturnType<typeof useStart> }>) {
-  const { record, sendAgain } = start;
-  if (start.sending || !record) {
-    return null;
-  }
+  record,
+  status,
+  onSendAgain,
+}: UnresolvedStartProps) {
   return (
-    <div role="alert" className="space-y-2">
-      <p>
-        We do not know yet whether your last story started. Check it, or send
-        that same start again: it can start only once.
-      </p>
-      <Button type="button" onClick={sendAgain}>
-        Send the same start again
-      </Button>
-      <Link className={TEXT_LINK} href={launchStatusHref(record.clientKey)}>
-        Check status
-      </Link>
-    </div>
+    <Alert role="alert">
+      <AlertTitle>
+        We do not know yet whether your last story started.
+      </AlertTitle>
+      <AlertDescription>
+        Check it, or send that same start again: it can start only once.
+      </AlertDescription>
+      <div className="mt-2 flex flex-wrap items-center gap-3">
+        <Button
+          size="touch"
+          pending={status === 'pending'}
+          onClick={onSendAgain}
+        >
+          Send the same start again
+        </Button>
+        <TextLink render={<Link href={launchStatusHref(record.clientKey)} />}>
+          Check status
+        </TextLink>
+      </div>
+    </Alert>
   );
 }

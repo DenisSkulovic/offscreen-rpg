@@ -1,37 +1,63 @@
-import { DeveloperOption } from './developer-option';
+import { Checkbox, Field, FieldLabel } from '@offscreen/design-system';
+import type { StartDraft } from '../start.types';
 
-/** One offered choice: whether it is ticked, and how to change that. */
-interface Choice {
-  checked: boolean;
-  set: (checked: boolean) => void;
+type Choices = Pick<StartDraft, 'inspect' | 'scripted'>;
+
+interface DeveloperOptionsProps {
+  /** What the server offers a developer. */
+  offered: Choices;
+  draft: Choices;
+  onChange: (patch: Partial<Choices>) => void;
 }
 
 export function DeveloperOptions({
-  inspect,
-  scripted,
-}: Readonly<{ inspect: Choice | null; scripted: Choice | null }>) {
+  offered,
+  draft,
+  onChange,
+}: DeveloperOptionsProps) {
   return (
     <>
-      {inspect ? (
+      {offered.inspect && (
         <DeveloperOption
           label="Inspect (developer)"
-          checked={inspect.checked}
-          onChange={inspect.set}
+          checked={draft.inspect}
+          onChange={(inspect) => {
+            onChange({ inspect });
+          }}
         />
-      ) : null}
-      {scripted ? (
+      )}
+      {offered.scripted && (
         <DeveloperOption
           label="Scripted run (developer)"
-          checked={scripted.checked}
-          onChange={scripted.set}
+          checked={draft.scripted}
+          onChange={(scripted) => {
+            onChange({ scripted });
+          }}
         />
-      ) : null}
-      {scripted?.checked ? (
+      )}
+      {draft.scripted && (
         <p className="text-sm text-muted-foreground">
           Scripted mode (development only): writer steps use the built-in
           scripted model, not a live provider.
         </p>
-      ) : null}
+      )}
     </>
+  );
+}
+
+function DeveloperOption({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <Field orientation="horizontal">
+      <Checkbox checked={checked} onCheckedChange={onChange} />
+      <FieldLabel>{label}</FieldLabel>
+    </Field>
   );
 }

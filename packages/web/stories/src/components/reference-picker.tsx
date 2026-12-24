@@ -1,120 +1,20 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
+'use client';
+
 import { useRef } from 'react';
-import {
-  Button,
-  Checkbox,
-  DialogClose,
-  DialogFooter,
-  Field,
-  FieldLabel,
-} from '@offscreen/design-system';
+import { Button, DialogClose, DialogFooter } from '@offscreen/design-system';
 import { STORY_LIMITS } from '@offscreen/stories/schemas';
-import { referenceCatalogueOptions, type ReferenceScope } from '../queries';
-import { PickerWindow } from './picker-dialog';
+import type { ChosenReference } from '../start.types';
+import { PickerWindow } from './picker-window';
+import { ReferenceCatalogue } from './reference-catalogue';
 
-/** The Stories limit; the server refuses more. */
-const MAX_REFERENCES = STORY_LIMITS.maxReferences;
-
-export interface ChosenReference {
-  collectionId: string;
-  edition: number;
-  title: string;
-}
-
-type Props = Readonly<{
+interface ReferencePickerProps {
   ownerTag: string;
   value: readonly ChosenReference[];
-  onChange: (value: ChosenReference[]) => void;
-}>;
-
-/** One collection, chosen or not; a fifth cannot be chosen. */
-function ReferenceOption({
-  reference,
-  value,
-  onChange,
-}: Readonly<{
-  reference: ChosenReference;
-  value: Props['value'];
-  onChange: Props['onChange'];
-}>) {
-  const { collectionId, edition, title } = reference;
-  const chosen = value.some((r) => r.collectionId === collectionId);
-  return (
-    <Field
-      orientation="horizontal"
-      disabled={!chosen && value.length >= MAX_REFERENCES}
-    >
-      <Checkbox
-        checked={chosen}
-        onCheckedChange={() => {
-          onChange(
-            chosen
-              ? value.filter((r) => r.collectionId !== collectionId)
-              : [...value, { collectionId, edition, title }],
-          );
-        }}
-      />
-      <FieldLabel className="min-h-11 min-w-0 font-normal wrap-break-word">
-        {title}
-      </FieldLabel>
-    </Field>
-  );
-}
-
-function Catalogue({
-  scope,
-  ownerTag,
-  value,
-  onChange,
-}: Props & { scope: ReferenceScope }) {
-  const pages = useInfiniteQuery(referenceCatalogueOptions(ownerTag, scope));
-  // The list is live: a collection may appear on two pages.
-  const items = [
-    ...new Map(
-      pages.data?.pages
-        .flatMap((page) => page.items)
-        .map((item) => [item.collectionId, item]),
-    ).values(),
-  ];
-  return (
-    <fieldset className="space-y-1">
-      <legend className="font-medium">
-        {scope === 'mine' ? 'Your collections' : 'Shared with you'}
-      </legend>
-      {pages.isError ? (
-        <p role="alert">
-          Collections could not be read. You can begin without them.
-        </p>
-      ) : null}
-      {pages.isPending ? <p>Loading collections</p> : null}
-      {pages.isSuccess && items.length === 0 ? (
-        <p className="text-sm">None.</p>
-      ) : null}
-      {items.map((item) => (
-        <ReferenceOption
-          key={item.collectionId}
-          reference={item}
-          value={value}
-          onChange={onChange}
-        />
-      ))}
-      {pages.hasNextPage && (
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => {
-            pages.fetchNextPage().catch(() => undefined);
-          }}
-        >
-          More collections
-        </Button>
-      )}
-    </fieldset>
-  );
+  onChange: (value: readonly ChosenReference[]) => void;
 }
 
 /** The attached collections, and the window that attaches and detaches them (STW-44). */
-export function ReferencePicker(props: Props) {
+export function ReferencePicker(props: ReferencePickerProps) {
   const { value, onChange } = props;
   const triggerRef = useRef<HTMLButtonElement>(null);
   return (
@@ -126,9 +26,10 @@ export function ReferencePicker(props: Props) {
               key={collectionId}
               className="flex items-center justify-between gap-2"
             >
-              <span className="min-w-0 wrap-break-word">{title}</span>
+              <span dir="auto" className="min-w-0 wrap-break-word">
+                {title}
+              </span>
               <Button
-                type="button"
                 variant="ghost"
                 aria-label={`Remove ${title}`}
                 onClick={() => {
@@ -152,13 +53,13 @@ export function ReferencePicker(props: Props) {
         <div className="space-y-4 overflow-y-auto">
           <p className="text-muted-foreground">
             The Storyteller can draw on attached collections. Attach up to{' '}
-            {MAX_REFERENCES}.
+            {STORY_LIMITS.maxReferences}.
           </p>
-          <Catalogue {...props} scope="mine" />
-          <Catalogue {...props} scope="shared" />
+          <ReferenceCatalogue {...props} scope="mine" />
+          <ReferenceCatalogue {...props} scope="shared" />
         </div>
         <DialogFooter>
-          <DialogClose render={<Button type="button" />}>Done</DialogClose>
+          <DialogClose render={<Button />}>Done</DialogClose>
         </DialogFooter>
       </PickerWindow>
     </div>
