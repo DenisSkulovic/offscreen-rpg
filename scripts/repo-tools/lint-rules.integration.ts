@@ -107,3 +107,75 @@ describe('settling an attempt in Model Execution', () => {
     expect(await refusals('model-execution.module.ts', text)).toHaveLength(1);
   });
 });
+
+describe('web conventions', () => {
+  const feature = 'packages/web/billing/src/index.ts';
+  const view = 'packages/web/billing/src/screens/billing-screen.tsx';
+  const syntax = 'offscreen-web/restricted-syntax';
+  const imports = 'no-restricted-imports';
+
+  beforeAll(async () => {
+    await found('', feature, '');
+  });
+
+  test.each([
+    ['a Server Action', syntax, `'use server';\nexport const save = 1;\n`],
+    [
+      'a second owner of a pending command',
+      syntax,
+      `import { useActionState } from 'react';\nexport const use = useActionState;\n`,
+    ],
+    [
+      'a suspense read',
+      syntax,
+      `import { useSuspenseQuery } from '@tanstack/react-query';\nexport const use = useSuspenseQuery;\n`,
+    ],
+    [
+      'an optimized picture',
+      imports,
+      `import Image from 'next/image';\nexport const Picture = Image;\n`,
+    ],
+    [
+      'a second Markdown renderer',
+      imports,
+      `import Markdown from 'react-markdown';\nexport const Text = Markdown;\n`,
+    ],
+    [
+      'server code in a client module of a package',
+      'offscreen-web/no-client-server-reach',
+      `'use client';\nimport 'server-only';\n`,
+    ],
+  ])('%s is refused', async (_, rule, text) => {
+    expect(await found(rule, feature, text)).toHaveLength(1);
+  });
+
+  test('raw HTML is refused', async () => {
+    const text = `export const Raw = () => <p dangerouslySetInnerHTML={{ __html: '' }} />;\n`;
+    expect(await found(syntax, view, text)).toHaveLength(1);
+  });
+
+  test('the document viewer may import its Markdown renderer', async () => {
+    const text = `import Markdown from 'react-markdown';\nexport const Text = Markdown;\n`;
+    expect(
+      await found(imports, 'packages/web/document-viewer/src/index.ts', text),
+    ).toEqual([]);
+  });
+
+  test.each([
+    ['a palette color', 'no-unknown-classes', 'bg-red-500'],
+    ['a misspelled class', 'no-unknown-classes', 'text-mutedforeground'],
+    ['two classes that fight', 'no-conflicting-classes', 'p-2 p-4'],
+  ])('%s is refused', async (_, rule, classes) => {
+    const text = `export const View = () => <p className="${classes}" />;\n`;
+    expect(
+      (await found(`better-tailwindcss/${rule}`, view, text)).length,
+    ).toBeGreaterThan(0);
+  });
+
+  test('semantic classes are accepted', async () => {
+    const text = `export const View = () => <p className="p-2 text-muted-foreground" />;\n`;
+    expect(
+      await found('better-tailwindcss/no-unknown-classes', view, text),
+    ).toEqual([]);
+  });
+});

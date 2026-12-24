@@ -144,6 +144,10 @@ describe('semantic tokens', () => {
     }
   });
 
+  it("DS-1 removes Tailwind's own palette, so only the roles are colors", () => {
+    expect(block(css, '@theme {')).toContain('--color-*: initial;');
+  });
+
   it('DS-2 defines the radius scale and the font family as tokens', () => {
     expect(light.radius).toMatch(/rem$/);
     const inline = block(css, '@theme inline');
