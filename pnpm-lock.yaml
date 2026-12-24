@@ -114,6 +114,9 @@ importers:
       eslint-plugin-n:
         specifier: 18.6.0
         version: 18.6.0(eslint@10.10.0(jiti@2.7.0)(supports-color@9.4.0))(typescript@5.9.3)
+      eslint-plugin-playwright:
+        specifier: 2.12.3
+        version: 2.12.3(eslint@10.10.0(jiti@2.7.0)(supports-color@9.4.0))
       eslint-plugin-react-hooks:
         specifier: 7.1.1
         version: 7.1.1(eslint@10.10.0(jiti@2.7.0)(supports-color@9.4.0))(supports-color@9.4.0)
@@ -6855,6 +6858,12 @@ packages:
         optional: true
       typescript:
         optional: true
+
+  eslint-plugin-playwright@2.12.3:
+    resolution: {integrity: sha512-aMDg5uFL7NMf1Ej4xVI9NdJGcS1dbOpPJ/OgkjAnuJI0IgW0hYjV7o2S/mC1Ob5hBw5Bz7qOz5FoUiz6OF//nA==}
+    engines: {node: '>=16.9.0'}
+    peerDependencies:
+      eslint: '>=8.40.0'
 
   eslint-plugin-react-dom@5.30.8:
     resolution: {integrity: sha512-vkNQc9pttohHz4+xE8VCrD9lYUugq/KL0flXPZ34+6AMbhmwQOOPogWuvFHC3W7BQrluAEVs0eIe5nD/k4ZBgA==}
@@ -14519,6 +14528,11 @@ snapshots:
       semver: 7.8.6
     optionalDependencies:
       typescript: 5.9.3
+
+  eslint-plugin-playwright@2.12.3(eslint@10.10.0(jiti@2.7.0)(supports-color@9.4.0)):
+    dependencies:
+      eslint: 10.10.0(jiti@2.7.0)(supports-color@9.4.0)
+      globals: 17.15.0
 
   eslint-plugin-react-dom@5.30.8(eslint@10.10.0(jiti@2.7.0)(supports-color@9.4.0))(supports-color@9.4.0)(typescript@5.9.3):
     dependencies:

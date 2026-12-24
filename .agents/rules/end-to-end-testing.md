@@ -11,10 +11,11 @@ A case belongs here only when it fails for a reason no smaller test can see: a p
 | The case is about                                                             | It is                                                                      |
 | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | What one screen shows for an answer, an error, a delay or a stale response    | A screen spec, with the network answered by MSW                            |
-| Layout, contrast, focus and keyboard of a component or screen                 | A Storybook story, which runs in a real browser                            |
+| Layout, contrast, focus and keyboard of a component                           | A Storybook story, which runs in a real browser                            |
 | Statuses, headers, refusals and permissions of a route                        | An API integration test                                                    |
 | Whether a process starts or refuses its settings; a launcher; database grants | An integration test of that process, script or grant                       |
 | A process killed or restarted under a request                                 | An integration test of that process, unless a person's screen is the point |
+| A whole page with real data at 320 px, at 200 % zoom and by keyboard          | End-to-end, one case for each page and size                                |
 | Signing in and reaching the page; starting, reading and continuing a story    | End-to-end                                                                 |
 
 ## One behavior for each case
@@ -37,13 +38,13 @@ A case belongs here only when it fails for a reason no smaller test can see: a p
 
 ## The helpers
 
-Helpers are Playwright fixtures in `e2e/fixtures/`, so a case states what it needs and gets it ready. Three layers, each using only the one before it:
+The helpers are in `apps/web/e2e/fixtures/` and `apps/web/e2e/screens/`. The ones a case starts from are Playwright fixtures (`go`, `reader`, `visit`, `people`), so it states what it needs and gets it ready. Three layers, each using only the one before it:
 
-| Layer       | Does                                                       | Example                                                           |
-| ----------- | ---------------------------------------------------------- | ----------------------------------------------------------------- |
-| **Arrange** | Creates state without a browser; answers what it made      | `people.reader({ allowance })`, `stories.opened({ passages: 3 })` |
-| **Go**      | Lands on one place, arranging what the caller did not give | `go.toJournal({ story })`, `go.toAccountSettings()`               |
-| **Screen**  | Finds and operates the parts of one screen                 | `storyScreen.choose(1)`, `storyScreen.passage`                    |
+| Layer       | Does                                                       | Example                                                                                 |
+| ----------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| **Arrange** | Creates state without a browser; answers what it made      | `people.signIn(context, { allowance: false })`, `arrangeStory(reader, { passages: 3 })` |
+| **Go**      | Lands on one place, arranging what the caller did not give | `go.toJournal({ story })`, `go.toAccountSettings()`                                     |
+| **Screen**  | Names the parts of one screen                              | `storyScreen(page).options`, `journalScreen(page).open(1)`                              |
 
 - **Every helper works with no arguments and takes options for what a case cares about.** A case that needs an unusual state passes it to the helper; it does not copy the helper.
 - **A helper returns only when its place is ready to use,** so no case waits after it.
@@ -56,6 +57,7 @@ Helpers are Playwright fixtures in `e2e/fixtures/`, so a case states what it nee
 - **Never wait for time.** `waitForTimeout`, `networkidle` and sleeping loops are refused. Wait for what the person would see, with an assertion that retries. For "nothing happens", control the clock (`page.clock`) or prove it in a unit test.
 - **A case that waits for our own polling** has the wrong arrangement or shows a slow product. Say which.
 - **Find elements as a person does:** role, label, text. No CSS or XPath.
+- **Lint enforces the bans** (`eslint-plugin-playwright` in `eslint.config.mjs`): waiting for time, raw locators, conditions in a case, skipped, focused and empty cases, and assertions that do not retry.
 - **Retries are off.** A case that fails sometimes is a defect in the case or the product, and is fixed or removed the same day.
 - **All cases run in parallel.** One that needs the whole stack to itself is not end-to-end; see the table above.
 

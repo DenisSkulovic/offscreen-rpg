@@ -61,9 +61,7 @@ Which proof a change needs is decided by the [verification rule](../../.agents/r
    pnpm test:e2e --filter=@offscreen/web
    ```
 
-   Two parts of that run need more than it has, so they are skipped, also in CI, and count as **NOT RUN**. Run them by hand when your change can break them:
-   - `e2e/faults/process-faults.spec.ts` (killed processes and a stopped Redis) needs a second disposable PostgreSQL, named by `E2E_FAULT_DB_ADMIN_URL`.
-   - `e2e/workbench/access.spec.ts` (who may open the embedded workbench) needs the workbench stack: `OFFSCREEN_E2E_PROFILE=workbench pnpm test:e2e --filter=@offscreen/web`.
+   While you write a case, let Playwright keep the application running between runs, and pick cases in its window: `pnpm --filter @offscreen/web exec playwright test --ui`. Write cases to the [end-to-end testing standard](../../.agents/rules/end-to-end-testing.md).
 
 8. If you changed starter content, follow [author starter content](content-package-authoring.md).
 

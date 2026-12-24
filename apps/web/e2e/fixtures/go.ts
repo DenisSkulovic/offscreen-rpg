@@ -1,0 +1,90 @@
+// Go: lands on one place, ready to use, as a signed-in reader. What a case does not give is arranged.
+import { expect, type Page } from '@playwright/test';
+import { archiveScreen } from '../screens/archive.screen';
+import { journalScreen } from '../screens/journal.screen';
+import { newStoryScreen } from '../screens/new-story.screen';
+import { storyScreen } from '../screens/story.screen';
+import {
+  arrangeStory,
+  PREMISE,
+  type ArrangedStory,
+  type StoryOptions,
+} from './stories';
+import type { Person } from './people';
+
+export interface ToStory extends StoryOptions {
+  /** A story the case arranged itself. */
+  readonly story?: ArrangedStory;
+}
+
+/** Opens the address and waits until the page answers clicks: React marks an element it has taken over. */
+export async function openPage(page: Page, path: string): Promise<void> {
+  await page.goto(path);
+  await page.waitForFunction(() => {
+    const main = document.querySelector('main');
+    return main && Object.keys(main).some((key) => key.startsWith('__react'));
+  });
+}
+
+export class Go {
+  constructor(
+    private readonly page: Page,
+    private readonly reader: Person,
+  ) {}
+
+  async toHome() {
+    await openPage(this.page, '/home');
+  }
+
+  async toMyStories() {
+    await openPage(this.page, '/stories');
+  }
+
+  async toAccountSettings() {
+    await openPage(this.page, '/account');
+  }
+
+  async toMembership() {
+    await openPage(this.page, '/account/billing');
+  }
+
+  /** The form, filled in so that the story can begin. */
+  async toNewStory({ premise = PREMISE }: { premise?: string } = {}) {
+    await openPage(this.page, '/stories/new');
+    const screen = newStoryScreen(this.page);
+    await screen.scripted.check();
+    await screen.premise.fill(premise);
+    // Enabled once the server has said what a start may cost.
+    await expect(screen.begin).toBeEnabled();
+    return screen;
+  }
+
+  /** The current passage of a story. */
+  async toStory(options: ToStory = {}) {
+    const story = await this.arrange(options);
+    await openPage(this.page, `/stories/${story.storyId}`);
+    const screen = storyScreen(this.page);
+    await expect(screen.passage).toBeVisible();
+    return { ...screen, story };
+  }
+
+  async toJournal(options: ToStory = {}) {
+    const story = await this.arrange(options);
+    await openPage(this.page, `/stories/${story.storyId}/history`);
+    const screen = journalScreen(this.page);
+    await expect(screen.entry(1)).toBeVisible();
+    return { ...screen, story };
+  }
+
+  async toArchive(options: ToStory = {}) {
+    const story = await this.arrange(options);
+    await openPage(this.page, `/stories/${story.storyId}/archive`);
+    const screen = archiveScreen(this.page);
+    await expect(screen.documents.first()).toBeVisible();
+    return { ...screen, story };
+  }
+
+  private async arrange({ story, ...options }: ToStory) {
+    return story ?? (await arrangeStory(this.reader, options));
+  }
+}

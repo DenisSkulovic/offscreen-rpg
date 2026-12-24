@@ -8,44 +8,24 @@ const VARIABLE = 'OFFSCREEN_E2E_STATE';
 
 export type StackState = Pick<
   Stack,
-  | 'profile'
-  | 'inspectors'
-  | 'origin'
-  | 'apiOrigin'
-  | 'fixtureDatabaseUrl'
-  | 'authSecret'
-  | 'egressLog'
-  | 'modelLog'
-  | 'funding'
-  | 'apiEnv'
+  'origin' | 'fixtureDatabaseUrl' | 'authSecret' | 'egressLog' | 'funding'
 >;
 
-const user = z.object({ userId: z.string(), name: z.string() });
 const stackState: z.ZodType<StackState> = z.object({
-  profile: z.enum(['ordinary', 'workbench']),
-  inspectors: z.array(user),
   origin: z.string(),
-  apiOrigin: z.string(),
   fixtureDatabaseUrl: z.string(),
   authSecret: z.string(),
   egressLog: z.string(),
-  modelLog: z.string(),
   funding: z.object({ migratorUrl: z.string() }),
-  apiEnv: z.record(z.string(), z.string()),
 });
 
 export function publishState(stack: Stack): void {
   const state: StackState = {
-    profile: stack.profile,
-    inspectors: stack.inspectors,
     origin: stack.origin,
-    apiOrigin: stack.apiOrigin,
     fixtureDatabaseUrl: stack.fixtureDatabaseUrl,
     authSecret: stack.authSecret,
     egressLog: stack.egressLog,
-    modelLog: stack.modelLog,
     funding: stack.funding,
-    apiEnv: stack.apiEnv,
   };
   const path = join(stack.workDir, 'state.json');
   writeFileSync(path, JSON.stringify(state), { mode: 0o600 });

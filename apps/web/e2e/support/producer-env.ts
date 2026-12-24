@@ -7,18 +7,13 @@ import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import {
-  toWorkbenchEnvs,
-  type ServiceEnvs,
-  type WorkbenchEnvInput,
-} from './workbench-profile';
 import { REPO_ROOT } from './workspace';
 
 export const TASK_QUEUE = 'story-play-e2e';
 export const DEPLOYMENT_NAME = 'story-play-e2e';
 export const BUILD_ID = 'e2e-1';
 
-export interface ObjectStorageTarget {
+interface ObjectStorageTarget {
   readonly endpoint: string;
   readonly bucket: string;
   readonly accessKeyId: string;
@@ -32,17 +27,17 @@ export interface EnvInput {
   readonly databaseUrl: string;
   readonly redisUrl: string;
   readonly objectStorage: ObjectStorageTarget;
-  /** The scripted model appends one line per call. */
-  readonly modelLog: string;
   readonly temporalAddress: string;
   readonly namespace: string;
   readonly workDir: string;
   readonly egressLog: string;
   readonly authSecret: string;
-  /** Extra settled settings for a case, for example DEV_INSPECTORS; `undefined` removes a default. */
-  readonly overrides?: Record<string, string | undefined>;
-  /** Present only for the workbench profile. */
-  readonly workbench?: WorkbenchEnvInput;
+}
+
+export interface ServiceEnvs {
+  readonly api: Record<string, string>;
+  readonly worker: Record<string, string>;
+  readonly web: Record<string, string>;
 }
 
 export function baseEnv(): Record<string, string> {
@@ -114,25 +109,14 @@ export function serviceEnvs(input: EnvInput): ServiceEnvs {
     AWS_ACCESS_KEY_ID: input.objectStorage.accessKeyId,
     AWS_SECRET_ACCESS_KEY: input.objectStorage.secretAccessKey,
   };
-  const merged = (env: Record<string, string>): Record<string, string> => {
-    const result = { ...env };
-    for (const [name, value] of Object.entries(input.overrides ?? {})) {
-      if (value === undefined) {
-        Reflect.deleteProperty(result, name);
-      } else {
-        result[name] = value;
-      }
-    }
-    return result;
-  };
-
-  const api = merged({
+  const api = {
     ...guarded(input.egressLog),
     ...shared,
     REDIS_URL: input.redisUrl,
-    OFFSCREEN_STORY_ARCHIVE: 'unfiltered-poc',
     API_HOST: '127.0.0.1',
     API_PORT: String(input.apiPort),
+    // The gateway.
+    API_TRUSTED_PROXY_HOPS: '1',
     APP_ORIGIN: input.origin,
     BETTER_AUTH_SECRET: input.authSecret,
     // Required by the unchanged AuthN schema; GitHub is never contacted.
@@ -144,8 +128,8 @@ export function serviceEnvs(input: EnvInput): ServiceEnvs {
       previous: [],
     }),
     STARTER_CONTENT_DIR,
-  });
-  const worker = merged({
+  };
+  const worker = {
     ...guarded(input.egressLog),
     ...shared,
     WORKER_ROLE: 'story-play',
@@ -159,17 +143,15 @@ export function serviceEnvs(input: EnvInput): ServiceEnvs {
       REPO_ROOT,
       'infra/development/scripted-model.mjs',
     ),
-    OFFSCREEN_E2E_MODEL_LOG: input.modelLog,
-  });
-  const web = merged({
+  };
+  const web = {
     ...guarded(input.egressLog),
     NODE_ENV: 'production',
     API_INTERNAL_URL: 'http://game-api:3001',
     OFFSCREEN_E2E_HOST_ALIAS: `game-api:3001=127.0.0.1:${String(input.apiPort)}`,
     APP_ORIGIN: input.origin,
-  });
-  const envs = { api, worker, web };
-  return input.workbench ? toWorkbenchEnvs(envs, input.workbench) : envs;
+  };
+  return { api, worker, web };
 }
 
 export const newSecret = () => randomBytes(32).toString('hex');

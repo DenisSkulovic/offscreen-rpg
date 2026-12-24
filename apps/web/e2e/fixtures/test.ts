@@ -1,13 +1,25 @@
-// The `test` every W6-11 spec imports: stack base URL, browser egress guard and session fixture.
-// A spec that opens another context must call `guardContext` on it. A spec's own `page.route` handlers
-// use `route.fallback()` for requests they do not fault, so the guard still sees them.
+// The `test` every case imports: the running stack, its people, and the shortcuts to a place.
 import { readFileSync } from 'node:fs';
-import { test as base, expect, type BrowserContext } from '@playwright/test';
+import {
+  test as base,
+  expect,
+  type BrowserContext,
+  type Page,
+} from '@playwright/test';
 import { isLoopbackUrl } from '../support/preconditions';
 import { readState, type StackState } from '../support/state';
 import { createSessions, type Sessions } from './auth';
+import { Go } from './go';
+import { People, type Person, type PersonOptions } from './people';
 
-export async function guardContext(
+/** Someone with a browser of their own. */
+export interface Visitor {
+  readonly page: Page;
+  readonly person: Person;
+  readonly go: Go;
+}
+
+async function guardContext(
   context: BrowserContext,
   refused: string[],
 ): Promise<void> {
@@ -28,12 +40,25 @@ export async function guardContext(
   );
 }
 
-export const test = base.extend<
-  { egress: string[] },
-  { stack: StackState; sessions: Sessions }
->({
+interface CaseFixtures {
+  /** Requests that left the machine; any fails the case. A case's own routes use `route.fallback()`. */
+  readonly egress: string[];
+  /** A new person with an allowance, signed in to `page`. */
+  readonly reader: Person;
+  /** Shortcuts to a place in `page`, as the reader. */
+  readonly go: Go;
+  /** Another new person, in a second browser. */
+  readonly visit: (options?: PersonOptions) => Promise<Visitor>;
+}
+
+interface WorkerFixtures {
+  readonly stack: StackState;
+  readonly sessions: Sessions;
+  readonly people: People;
+}
+
+export const test = base.extend<CaseFixtures, WorkerFixtures>({
   // Playwright requires the destructuring form even with no dependency.
-  // eslint-disable-next-line no-empty-pattern -- Playwright worker fixture requires empty destructure
   stack: [async ({}, provide) => provide(readState()), { scope: 'worker' }],
   sessions: [
     async ({ stack }, provide) => {
@@ -41,6 +66,11 @@ export const test = base.extend<
       await provide(sessions);
       await sessions.close();
     },
+    { scope: 'worker' },
+  ],
+  people: [
+    async ({ stack, sessions }, provide) =>
+      provide(new People(stack, sessions)),
     { scope: 'worker' },
   ],
   baseURL: async ({ stack }, provide) => provide(stack.origin),
@@ -58,6 +88,24 @@ export const test = base.extend<
     },
     { auto: true },
   ],
+  reader: async ({ context, people }, provide) =>
+    provide(await people.signIn(context)),
+  go: async ({ page, reader }, provide) => provide(new Go(page, reader)),
+  visit: async ({ browser, baseURL, people, egress }, provide) => {
+    const contexts: BrowserContext[] = [];
+    await provide(async (options) => {
+      const context = await browser.newContext({
+        ...(baseURL && { baseURL }),
+        serviceWorkers: 'block',
+      });
+      contexts.push(context);
+      await guardContext(context, egress);
+      const person = await people.signIn(context, options);
+      const page = await context.newPage();
+      return { page, person, go: new Go(page, person) };
+    });
+    await Promise.all(contexts.map((context) => context.close()));
+  },
 });
 
 export { expect };

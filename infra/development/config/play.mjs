@@ -85,7 +85,6 @@ export function playApi(root) {
   const { play, env } = playShared(root);
   return {
     ...env,
-    OFFSCREEN_STORY_ARCHIVE: 'unfiltered-poc',
     STORY_QUOTE_TTL: '600',
     STORY_QUOTE_KEYS: JSON.stringify({
       current: { kid: 'dev', key: play.STORY_QUOTE_KEY },

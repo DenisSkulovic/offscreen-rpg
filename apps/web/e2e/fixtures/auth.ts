@@ -2,7 +2,7 @@
 // secret. The API validates the minted cookie through its unchanged instance.
 // `testUtils` comes from `better-auth/plugins`: 1.7.5 exports no `./plugins/test-utils` subpath.
 import { randomUUID } from 'node:crypto';
-import type { BrowserContext, Page } from '@playwright/test';
+import type { BrowserContext } from '@playwright/test';
 import type { StackState } from '../support/state';
 import { loadFrom, openDatabase } from '../support/workspace';
 
@@ -14,17 +14,14 @@ interface TestHelpers {
   getCookies(options: { userId: string; domain: string }): Promise<Cookie[]>;
 }
 
-export interface TestUser {
+interface TestUser {
   readonly userId: string;
   readonly name: string;
 }
 
 export interface Sessions {
-  createUser(name: string): Promise<TestUser>;
-  /** Puts a new session cookie of an already saved user into the page's context. */
-  signInKnown(page: Page, user: TestUser): Promise<void>;
-  /** Saves a new user and puts its session cookie into the page's context. */
-  signIn(page: Page, options?: { name?: string }): Promise<TestUser>;
+  /** Saves a new user and puts its session cookie into the context. */
+  signIn(context: BrowserContext, name: string): Promise<TestUser>;
   close(): Promise<void>;
 }
 
@@ -60,29 +57,16 @@ export function createSessions(
     plugins: [testUtils()],
   });
 
-  async function createUser(name: string): Promise<TestUser> {
-    const { test } = await auth.$context;
-    const user = await test.saveUser(
-      test.createUser({ name, email: `${randomUUID()}@e2e.invalid` }),
-    );
-    return { userId: user.id, name };
-  }
-  async function signInKnown(page: Page, user: TestUser): Promise<void> {
-    const { test } = await auth.$context;
-    await page
-      .context()
-      .addCookies(
-        await test.getCookies({ userId: user.userId, domain: '127.0.0.1' }),
-      );
-  }
-
   return {
-    createUser,
-    signInKnown,
-    async signIn(page, options = {}) {
-      const user = await createUser(options.name ?? 'E2E Player');
-      await signInKnown(page, user);
-      return user;
+    async signIn(context, name) {
+      const { test } = await auth.$context;
+      const { id: userId } = await test.saveUser(
+        test.createUser({ name, email: `${randomUUID()}@e2e.invalid` }),
+      );
+      await context.addCookies(
+        await test.getCookies({ userId, domain: '127.0.0.1' }),
+      );
+      return { userId, name };
     },
     close: () => database.close(),
   };

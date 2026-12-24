@@ -1,0 +1,92 @@
+// What a person needs from every page: no serious barrier, no sideways scroll, and every control in
+// the Tab order once.
+import AxeBuilder from '@axe-core/playwright';
+import type { Page } from '@playwright/test';
+
+/** The rules a page breaks with a serious or critical effect. */
+export async function readBarriers(page: Page): Promise<string[]> {
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  return violations
+    .filter(({ impact }) => impact === 'serious' || impact === 'critical')
+    .map(({ id, nodes }) => `${id}: ${nodes.map((n) => n.html).join(' ')}`);
+}
+
+/** How far the page is wider than its window, in pixels. */
+export const readOverflow = (page: Page): Promise<number> =>
+  page.evaluate(
+    () =>
+      document.documentElement.scrollWidth -
+      document.documentElement.clientWidth,
+  );
+
+/** Marks each control a person can operate with its index; a radio group is one stop. */
+const markControls = (page: Page): Promise<number> =>
+  page.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+    const groups = new Set<string>();
+    // An open dialog keeps the focus: the page behind it is out of reach.
+    const reachable = document.querySelector('[role="dialog"]') ?? document;
+    const controls = [
+      ...reachable.querySelectorAll<HTMLElement>(
+        'a[href], button, input, select, textarea, [tabindex="0"]',
+      ),
+    ].filter((element) => {
+      // Base UI keeps hidden form inputs with a tabindex of -1 beside its own controls.
+      if (
+        element.matches(':disabled, [tabindex="-1"]') ||
+        !element.checkVisibility()
+      ) {
+        return false;
+      }
+      if (!(element instanceof HTMLInputElement) || element.type !== 'radio') {
+        return true;
+      }
+      const checked = document.querySelector(
+        `input[name="${element.name}"]:checked`,
+      );
+      if ((checked && checked !== element) || groups.has(element.name)) {
+        return false;
+      }
+      groups.add(element.name);
+      return true;
+    });
+    controls.forEach((element, index) => {
+      element.dataset.e2eTab = String(index);
+    });
+    return controls.length;
+  });
+
+/** The marked controls Tab does not reach, and those it reaches more than once. */
+export async function readTabFaults(page: Page): Promise<string[]> {
+  const count = await markControls(page);
+  const reached: string[] = [];
+  // The walk may begin mid-page and pass through the document once when it wraps.
+  for (let step = 0; step < count + 2 && reached.length < count; step += 1) {
+    await page.keyboard.press('Tab');
+    const stop = await page.evaluate(async () => {
+      const read = () =>
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement.dataset.e2eTab
+          : undefined;
+      // A dialog's focus guard is no control: it hands the focus on within a frame or two.
+      for (let frame = 0; frame < 3 && read() === undefined; frame += 1) {
+        await new Promise(requestAnimationFrame);
+      }
+      return read();
+    });
+    if (stop !== undefined) {
+      reached.push(stop);
+    }
+  }
+  const expected = Array.from({ length: count }, (_, index) => String(index));
+  return [
+    ...expected
+      .filter((stop) => !reached.includes(stop))
+      .map((stop) => `control ${stop} is not reached`),
+    ...reached
+      .filter((stop, index) => reached.indexOf(stop) !== index)
+      .map((stop) => `control ${stop} is reached twice`),
+  ];
+}

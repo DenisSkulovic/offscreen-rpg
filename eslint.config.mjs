@@ -12,6 +12,7 @@ import nextPlugin from '@next/eslint-plugin-next';
 import queryPlugin from '@tanstack/eslint-plugin-query';
 import unicorn from 'eslint-plugin-unicorn';
 import importX from 'eslint-plugin-import-x';
+import playwright from 'eslint-plugin-playwright';
 import eslintComments from '@eslint-community/eslint-plugin-eslint-comments/configs';
 
 const TYPESCRIPT = ['**/*.{ts,tsx,mts,cts}'];
@@ -457,6 +458,21 @@ export default ts.config(
           ],
         },
       ],
+    },
+  },
+  // End-to-end cases: the bans of the end-to-end testing standard, checked.
+  {
+    files: ['apps/web/e2e/**/*.ts'],
+    plugins: { playwright },
+    rules: {
+      // The preset only warns about most of them; here each is an error.
+      ...Object.fromEntries(
+        Object.entries(playwright.configs['flat/recommended'].rules).map(
+          ([rule, level]) => [rule, level === 'off' ? level : 'error'],
+        ),
+      ),
+      'playwright/no-raw-locators': 'error',
+      'playwright/no-slowed-test': 'error',
     },
   },
   // Browser code: React and accessibility at their strictest, React's own hooks rules.

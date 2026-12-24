@@ -1,0 +1,21 @@
+// Screen: a story's current passage and what can be done from it (Now).
+import type { Locator, Page } from '@playwright/test';
+
+export function storyScreen(page: Page) {
+  const passage = page.getByRole('article');
+  return {
+    passage,
+    heading: (title: string | RegExp) =>
+      passage.getByRole('heading', { name: title }),
+    options: page
+      .getByRole('list', { name: 'What you can do' })
+      .getByRole('button'),
+    illustrate: page.getByRole('button', { name: 'Illustrate this passage' }),
+    illustration: page.getByRole('img', { name: /^Illustration of passage/ }),
+    updatesLost: page.getByText('Live updates are unavailable.'),
+  };
+}
+
+/** The words of a passage as a person reads them, without its heading (SPW-1). */
+export const passageText = (passage: Locator) =>
+  passage.getByRole('paragraph').first();

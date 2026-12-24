@@ -211,6 +211,8 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - name: Start PostgreSQL, Redis and object storage, and get the Temporal CLI
+        # The Admin journey starts its own, through the launcher.
+        if: ${{ matrix.journeys == 'participant' }}
         shell: bash # with pipefail, so a failed start fails the step
         run: scripts/test-services.sh start | sed 's/^export //' >> "$GITHUB_ENV"
       - name: Install Chromium

@@ -158,7 +158,7 @@ export const storyQueries = {
 
 - **(D)** Component and hook tests with Vitest + Testing Library, querying by role/label/text (`getByRole('button', { name: 'Continue' })`), interacting with `user-event`, mocking HTTP with MSW. No snapshot tests of large trees, no tests of internal state.
 - **(D)** Test query coordination through a `QueryClient` and its observers, never by calling `queryFn` directly.
-- **(D)** Critical journeys (sign-in, create story, play a turn) get Playwright tests with user-facing locators and web-first assertions once a deployed-like stack exists.
+- **(D)** Critical journeys (sign-in, create story, play a turn) are proven end to end, to the [end-to-end testing standard](end-to-end-testing.md).
 
 ## Enforcement notes
 

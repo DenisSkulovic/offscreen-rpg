@@ -4,7 +4,6 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./host-identity": "./host-identity.mjs",
     "./usage-operator": "./usage-operator.mjs"
   },
   "devDependencies": {

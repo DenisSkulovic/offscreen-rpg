@@ -127,8 +127,8 @@ export class ManagedProcess {
     throw new Error(`${this.spec.name} did not become ready; see ${logPath}`);
   }
 
-  /** Signals the process group and, for terminating signals, waits for the exit. */
-  async kill(signal: NodeJS.Signals, graceMs = 30_000): Promise<void> {
+  /** Ends the process group: a request first, by force once the grace has passed. */
+  async stop(graceMs = 30_000): Promise<void> {
     const child = this.child;
     if (!child?.pid || this.exited) {
       return;
@@ -138,10 +138,7 @@ export class ManagedProcess {
         done();
       }),
     );
-    process.kill(-child.pid, signal);
-    if (signal === 'SIGSTOP' || signal === 'SIGCONT') {
-      return;
-    }
+    process.kill(-child.pid, 'SIGTERM');
     const timer = setTimeout(() => {
       if (child.pid && !this.exited) {
         process.kill(-child.pid, 'SIGKILL');

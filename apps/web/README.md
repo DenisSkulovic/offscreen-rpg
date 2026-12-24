@@ -36,7 +36,7 @@ Routes, the screen each one mounts and the product page it realizes:
 - `proxy.ts`: the per-request nonce Content Security Policy on pages.
 - `*.spec.ts(x)`: the unit tests, each beside the file it tests, in `src/`, `app/` and the root; `test/public/` holds the cases about the host as a whole.
 - `test/server/`: the built-server specification suite (Playwright, stub API, the e2e host alias and egress guard).
-- `e2e/`: the Playwright journey suite of the whole local stack (product and system journeys, not this set's specification tests). The header comment of each spec file says whether its cases have been run.
+- `e2e/`: the end-to-end cases of the whole local stack (product and system behavior, not this set's specification tests), written to the [end-to-end testing standard](../../.agents/rules/end-to-end-testing.md): `fixtures/` arranges people and stories and goes to a place, `screens/` names the parts of each screen, `support/` runs the stack.
 
 ## Commands
 

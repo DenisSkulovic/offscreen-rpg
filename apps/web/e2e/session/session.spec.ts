@@ -1,0 +1,39 @@
+import { expect, test } from '../fixtures/test';
+import { newStoryScreen } from '../screens/new-story.screen';
+
+test('an ended session leads to sign-in', async ({ page, go }) => {
+  await go.toHome();
+  await page.context().clearCookies();
+  await page.reload();
+  await expect(page).toHaveURL(/\/sign-in/);
+});
+
+test('a tab of the account before cannot start a story, and shows none of its draft', async ({
+  page,
+  go,
+  people,
+}) => {
+  const form = await go.toNewStory({
+    premise: 'Only the first account wrote this.',
+  });
+  await people.signIn(page.context(), { name: 'Second account' });
+  await form.begin.click();
+  await expect(page.getByRole('main')).toContainText(
+    'Your session needs refreshing. Reload to continue securely.',
+  );
+  await page.getByRole('button', { name: 'Reload' }).click();
+  await expect(form.premise).toHaveValue('');
+});
+
+test('a soft navigation under another session reloads the whole document', async ({
+  page,
+  go,
+  people,
+}) => {
+  await go.toHome();
+  await page.evaluate(() => Object.assign(window, { sameDocument: true }));
+  await people.signIn(page.context(), { name: 'Second account' });
+  await page.getByRole('link', { name: 'Begin' }).click();
+  await expect(newStoryScreen(page).premise).toBeVisible();
+  expect(await page.evaluate(() => 'sameDocument' in window)).toBe(false);
+});
