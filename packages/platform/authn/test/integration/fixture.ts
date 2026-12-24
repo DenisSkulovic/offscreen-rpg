@@ -40,15 +40,29 @@ const realFetch = globalThis.fetch;
 /** The instance with the session service the host asks who is asking. */
 export type Instance = ReturnType<typeof instance>;
 
-/** Makes the deadlines a call asks for pass fifty times sooner; returns those asked for, in ms. */
-export function hurryDeadlines(): number[] {
+/**
+ * Holds the deadlines a call asks for until the case lets one pass, so that a deadline passes when
+ * the stalled request is known to have arrived and never because the machine was slow.
+ */
+export function holdDeadlines() {
+  /** Those asked for, in ms. */
   const asked: number[] = [];
-  const timeout = AbortSignal.timeout.bind(AbortSignal);
+  const held = new Map<AbortSignal, AbortController>();
   vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms: number) => {
     asked.push(ms);
-    return timeout(ms / 50);
+    const controller = new AbortController();
+    held.set(controller.signal, controller);
+    return controller.signal;
   });
-  return asked;
+  return {
+    asked,
+    /** The deadline that gave a request its signal passes now, as the platform's own would. */
+    pass: (signal: AbortSignal | null | undefined): void => {
+      const deadline = signal ? held.get(signal) : undefined;
+      assert.ok(deadline, 'the request carries no deadline');
+      deadline.abort(new DOMException('the deadline passed', 'TimeoutError'));
+    },
+  };
 }
 
 // ---- Requests through the instance's own handler ----------------------------------------------

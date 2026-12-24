@@ -1,11 +1,12 @@
 // The installed, patched GitHub provider against a loopback stand-in for GitHub. The test swaps
 // global fetch for one that sends the same request, with the provider's own signal, to the
-// stand-in; real undici reads the headers and bodies. No request leaves the machine.
+// stand-in; real undici reads the headers and bodies. A deadline passes once the stand-in has the
+// stalled request, and has answered as much as it will. No request leaves the machine.
 import assert from 'node:assert/strict';
 import { createServer, type ServerResponse } from 'node:http';
 import { afterAll, beforeAll, test } from 'vitest';
 import { github } from 'better-auth/social-providers';
-import { hurryDeadlines } from './fixture.js';
+import { holdDeadlines } from './fixture.js';
 
 type Call = 'token' | 'user' | 'emails';
 type Stall = 'headers' | 'success-body' | 'error-body';
@@ -26,6 +27,10 @@ interface Scenario {
   call: Call;
   stall: Stall;
   requests: Record<Call, number>;
+  /** The signal of its latest request. */
+  signal?: AbortSignal | null | undefined;
+  /** Lets the deadline of that request pass. */
+  expire: () => void;
   closed: Promise<void>;
   markClosed: () => void;
 }
@@ -58,9 +63,7 @@ const server = createServer((request, response) => {
     scenario.markClosed();
   });
   if (scenario.stall === 'headers') {
-    response.flushHeaders = () => {
-      void 0;
-    };
+    scenario.expire();
     return;
   }
   response.writeHead(scenario.stall === 'success-body' ? 200 : 500, {
@@ -77,7 +80,7 @@ beforeAll(async () => {
   const address = server.address();
   assert.ok(address !== null && typeof address === 'object', 'not listening');
   base = `http://127.0.0.1:${String(address.port)}`;
-  globalThis.fetch = (input, init) => {
+  globalThis.fetch = async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
     const headers = new Headers(init?.headers);
     // The token exchange carries no bearer; its scenario rides in the code.
@@ -89,7 +92,20 @@ beforeAll(async () => {
     if (code) {
       headers.set('x-scenario', code);
     }
-    return realFetch(`${base}${url.pathname}`, { ...init, headers });
+    const key = headers.get('authorization')?.replace(/^Bearer /i, '') ?? code;
+    const scenario = scenarios.get(key ?? '');
+    if (scenario) {
+      scenario.signal = init?.signal;
+    }
+    const response = await realFetch(`${base}${url.pathname}`, {
+      ...init,
+      headers,
+    });
+    // Its headers have arrived; the caller reads the body when the deadline passes.
+    if (scenario && PATHS[url.pathname] === scenario.call) {
+      setImmediate(scenario.expire);
+    }
+    return response;
   };
 });
 
@@ -107,79 +123,41 @@ afterAll(async () => {
 
 const provider = github({ clientId: 'synthetic', clientSecret: 'synthetic' });
 
-async function run(call: Call, stall: Stall) {
-  const key = `${call}-${stall}`;
-  let markClosed = () => {
-    void 0;
-  };
-  const closed = new Promise<void>((resolve) => (markClosed = resolve));
-  const scenario: Scenario = {
-    call,
-    stall,
-    requests: { token: 0, user: 0, emails: 0 },
-    closed,
-    markClosed,
-  };
-  scenarios.set(key, scenario);
-  const started = performance.now();
-  const outcome =
-    call === 'token'
-      ? provider.validateAuthorizationCode({
-          code: key,
-          codeVerifier: 'v',
-          redirectURI: 'http://127.0.0.1/cb',
-        })
-      : provider.getUserInfo({ accessToken: key });
-  // Finite watchdog: a broken deadline fails the test instead of hanging it.
-  const watchdog = new Promise<'hung'>((resolve) =>
-    setTimeout(() => {
-      resolve('hung');
-    }, 9_000).unref(),
-  );
-  const result = await Promise.race([
-    outcome.then(
-      (value) => ({ value }),
-      (error: unknown) => ({ error }),
-    ),
-    watchdog,
-  ]);
-  const elapsed = performance.now() - started;
-  return { scenario, result, elapsed };
-}
-
-const cases: [Call, Stall][] = (['token', 'user', 'emails'] as const).flatMap(
-  (call) =>
-    (['headers', 'success-body', 'error-body'] as const).map(
-      (stall) => [call, stall] as [Call, Stall],
-    ),
-);
-
-test('AN-49 each GitHub call settles at its deadline, once, with no result', async () => {
-  const deadlines = hurryDeadlines();
-  const runs = await Promise.all(
-    cases.map(([call, stall]) => run(call, stall)),
-  );
-  assert.deepEqual([...new Set(deadlines)], [5_000]);
-  for (const { scenario, result, elapsed } of runs) {
-    const label = `${scenario.call} stalled at ${scenario.stall}`;
-    assert.notEqual(result, 'hung', `${label}: never settled`);
-    assert.ok(
-      elapsed >= 98 && elapsed < 2_500,
-      `${label}: ${String(elapsed)} ms`,
-    );
-    // No token set and no profile: the callback can never reach authenticated success.
-    if (typeof result === 'object' && 'value' in result) {
-      assert.equal(result.value, null, label);
-    }
-    assert.equal(scenario.requests[scenario.call], 1, `${label}: retried`);
-    // The provider's request was actually torn down, not abandoned.
-    await Promise.race([
-      scenario.closed,
-      new Promise((_, reject) =>
-        setTimeout(() => {
-          reject(new Error(`${label}: still open`));
-        }, 2_000).unref(),
-      ),
-    ]);
+for (const call of ['token', 'user', 'emails'] as const) {
+  for (const stall of ['headers', 'success-body', 'error-body'] as const) {
+    test(`AN-49 the ${call} call stalled at its ${stall} settles at its deadline, once, with no result`, async () => {
+      const deadlines = holdDeadlines();
+      const key = `${call}-${stall}`;
+      let expired = false;
+      let markClosed: () => void = () => undefined;
+      const closed = new Promise<void>((resolve) => (markClosed = resolve));
+      const scenario: Scenario = {
+        call,
+        stall,
+        requests: { token: 0, user: 0, emails: 0 },
+        expire: () => {
+          expired = true;
+          deadlines.pass(scenario.signal);
+        },
+        closed,
+        markClosed,
+      };
+      scenarios.set(key, scenario);
+      const outcome =
+        call === 'token'
+          ? provider.validateAuthorizationCode({
+              code: key,
+              codeVerifier: 'v',
+              redirectURI: 'http://127.0.0.1/cb',
+            })
+          : provider.getUserInfo({ accessToken: key });
+      // No token set and no profile: the callback can never reach authenticated success.
+      assert.equal(await outcome.catch(() => null), null);
+      assert.ok(expired, 'the call ended before its deadline');
+      assert.deepEqual([...new Set(deadlines.asked)], [5_000]);
+      assert.equal(scenario.requests[call], 1, 'retried');
+      // The provider's request was actually torn down, not abandoned.
+      await closed;
+    });
   }
-});
+}

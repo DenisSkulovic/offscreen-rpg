@@ -6,7 +6,7 @@ import {
   SESSION_COOKIE,
   client,
   count,
-  hurryDeadlines,
+  holdDeadlines,
   instance,
   sessionCookieSet,
   sessions,
@@ -169,14 +169,19 @@ test('AN-38 concurrent first sign-ins of one GitHub identity leave one user and 
 });
 
 test('AN-49 a GitHub call that stalls settles at its deadline with an error redirect and no session', async () => {
-  const deadlines = hurryDeadlines();
+  const deadlines = holdDeadlines();
   const jar = new Jar();
   const { callbackPath } = await github.authorize(
-    { id: 109, email: 'a109@example.test', fail: 'stall' },
+    {
+      id: 109,
+      email: 'a109@example.test',
+      fail: 'stall',
+      onStalled: deadlines.pass,
+    },
     jar,
   );
   const response = await github.callback(jar, callbackPath);
-  assert.deepEqual(deadlines, [5_000]);
+  assert.deepEqual(deadlines.asked, [5_000]);
   assertErrorRedirect(response);
   assert.equal(await users('a109@example.test'), 0);
 });

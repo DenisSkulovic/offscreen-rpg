@@ -9,6 +9,8 @@ export interface Identity {
   id: number;
   email: string;
   fail?: Failure;
+  /** Told once a request that will never be answered has arrived, with its signal. */
+  onStalled?: (signal: AbortSignal | null | undefined) => void;
 }
 const identities = new Map<string, Identity>(); // authorization code -> identity
 
@@ -52,6 +54,7 @@ export function answerAsGitHub(
           const reason: unknown = init.signal?.reason;
           reject(reason instanceof Error ? reason : new Error(String(reason)));
         });
+        identity.onStalled?.(init?.signal);
       });
     }
     return Promise.resolve(
