@@ -4,7 +4,11 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, it } from 'vitest';
-import { provisionDurable } from '../../fixtures/durable-harness.js';
+import {
+  provisionDurable,
+  startTemporal,
+  type TemporalHost,
+} from '../../fixtures/durable-harness.js';
 import {
   submitting,
   type DurableHarness,
@@ -33,10 +37,18 @@ async function admit(h: DurableHarness, owner: Participant) {
   return { storyId: started.storyId, attemptId };
 }
 
+let temporal: TemporalHost;
+beforeAll(async () => {
+  temporal = await startTemporal();
+});
+afterAll(async () => {
+  await temporal.close();
+});
+
 describe('a start that failed after commit', () => {
   let h: DurableHarness;
   beforeAll(async () => {
-    h = await provisionDurable({ startFails: true });
+    h = await provisionDurable(temporal, { startFails: true });
   });
   afterAll(async () => {
     await h.cleanup();
@@ -65,7 +77,7 @@ describe('a start that failed after commit', () => {
 describe('durable recovery', () => {
   let h: DurableHarness;
   beforeAll(async () => {
-    h = await provisionDurable();
+    h = await provisionDurable(temporal);
   });
   afterAll(async () => {
     await h.cleanup();

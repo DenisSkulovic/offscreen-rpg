@@ -1,12 +1,17 @@
 // The durable harness: the in-process harness plus the real Workflows on the Temporal test
 // server (VERIFICATION.md, Durable). The Temporal CLI path is `TEMPORAL_CLI`.
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { createStoryPlayWorkerServices } from '../../src/story-play-worker.module.js';
 import { sql } from 'drizzle-orm';
 import { Context } from '@temporalio/activity';
 import { WorkflowFailedError } from '@temporalio/client';
 import { TestWorkflowEnvironment } from '@temporalio/testing';
-import { Worker } from '@temporalio/worker';
+import {
+  bundleWorkflowCode,
+  Worker,
+  type WorkflowBundleWithSourceMap,
+} from '@temporalio/worker';
 import {
   attemptWorkflowsPath,
   createAttemptActivities,
@@ -22,10 +27,9 @@ import {
   type ScriptedStoryteller,
 } from './harness.js';
 
-// The Workflow's source beside the constant's compiled file: Temporal bundles it for each Worker,
-// so a case never runs an earlier build.
+// The Workflow's source beside the constant's compiled file: Temporal bundles it for each run of a
+// file, so a case never runs an earlier build.
 const WORKFLOWS = attemptWorkflowsPath.replace(/\.js$/u, '.ts');
-const TASK_QUEUE = 'story-play-spec';
 const RECOVERY_RUN_TIMEOUT_MS = 4_000;
 const END_TIMEOUT_MS = 60_000;
 
@@ -42,13 +46,47 @@ const sleep = (ms: number) =>
     setTimeout(resolve, ms);
   });
 
+/** What the durable cases of one file share, since starting it takes longer than most cases. */
+export interface TemporalHost {
+  readonly env: TestWorkflowEnvironment;
+  readonly workflowBundle: WorkflowBundleWithSourceMap;
+  close(): Promise<void>;
+}
+
+/** Starts a Temporal test server and bundles the Workflows. */
+export async function startTemporal(): Promise<TemporalHost> {
+  const env = await TestWorkflowEnvironment.createLocal({
+    server: {
+      executable: { type: 'existing-path', path: cliPath() },
+      ip: '127.0.0.1',
+      ui: false,
+      // A Worker killed while it holds a Workflow Task is replaced after this time, by default 10 s.
+      extraArgs: [
+        '--dynamic-config-value',
+        'history.defaultWorkflowTaskTimeout="1s"',
+      ],
+    },
+  });
+  const close = () => env.teardown().catch(() => undefined);
+  try {
+    const workflowBundle = await bundleWorkflowCode({
+      workflowsPath: WORKFLOWS,
+    });
+    return { env, workflowBundle, close };
+  } catch (error) {
+    await close();
+    throw error;
+  }
+}
+
+/** A harness of its own database and task queue on the file's Temporal server. */
 export async function provisionDurable(
+  { env, workflowBundle }: TemporalHost,
   options: ProvisionOptions = {},
 ): Promise<DurableHarness> {
+  const taskQueue = `story-play-spec-${randomUUID()}`;
   // A command's start does nothing here (the case starts its attempt with `execute`, or leaves
   // it to recovery); a start made during a recovery pass is the real one.
-  // Checked before anything is provisioned: a failed setup must leave no database or pool open.
-  const cli = cliPath();
   let recovering = false;
   let realStart: (attemptId: string) => Promise<void> = () => Promise.resolve();
   const h = await provision({
@@ -63,24 +101,9 @@ export async function provisionDurable(
         : Promise.resolve();
     },
   });
-  const env = await TestWorkflowEnvironment.createLocal({
-    server: {
-      executable: { type: 'existing-path', path: cli },
-      ip: '127.0.0.1',
-      ui: false,
-      // A Worker killed while it holds a Workflow Task is replaced after this time, by default 10 s.
-      extraArgs: [
-        '--dynamic-config-value',
-        'history.defaultWorkflowTaskTimeout="1s"',
-      ],
-    },
-  }).catch(async (error: unknown) => {
-    await h.cleanup();
-    throw error;
-  });
   const namespace: string = env.namespace ?? 'default';
   const { config } = h.internals;
-  const workflows = new StoryWorkflowClient(env.client, TASK_QUEUE);
+  const workflows = new StoryWorkflowClient(env.client, taskQueue);
   realStart = (attemptId) => workflows.startAttempt(attemptId);
   let lookupsFail = false;
   let stalls = false;
@@ -127,8 +150,8 @@ export async function provisionDurable(
     worker = await Worker.create({
       connection: env.nativeConnection,
       namespace,
-      taskQueue: TASK_QUEUE,
-      workflowsPath: WORKFLOWS,
+      taskQueue,
+      workflowBundle,
       activities,
     });
     running = worker.run();
@@ -169,7 +192,7 @@ export async function provisionDurable(
         if (row?.state === 'fenced') {
           return { state: 'fenced' };
         }
-        await sleep(250);
+        await sleep(50);
       }
       return { state: 'interrupted' };
     },
@@ -212,7 +235,7 @@ export async function provisionDurable(
         if (Date.now() > until) {
           assert.fail('the illustration did not end in time');
         }
-        await sleep(250);
+        await sleep(50);
       }
     },
     async runRecovery() {
@@ -220,7 +243,7 @@ export async function provisionDurable(
       try {
         await env.client.workflow.execute('storyRecoveryWorkflow', {
           workflowId: `story-recovery-${crypto.randomUUID()}`,
-          taskQueue: TASK_QUEUE,
+          taskQueue,
           workflowRunTimeout: RECOVERY_RUN_TIMEOUT_MS,
         });
       } catch (error) {
@@ -243,7 +266,6 @@ export async function provisionDurable(
     recoveryRunTimeoutMs: RECOVERY_RUN_TIMEOUT_MS,
     async cleanup() {
       await stopWorker();
-      await env.teardown().catch(() => undefined);
       await h.cleanup();
     },
   };

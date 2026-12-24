@@ -1,15 +1,28 @@
 // Specification: a story erased around its illustration's job, SP-218 (Durable).
 import assert from 'node:assert/strict';
-import { describe, it } from 'vitest';
+import { afterAll, beforeAll, describe, it } from 'vitest';
+import {
+  startTemporal,
+  type TemporalHost,
+} from '../../fixtures/durable-harness.js';
 import {
   withCase,
   stored,
   awaitDeleted,
 } from '../../fixtures/illustration-cases.js';
 
+let temporal: TemporalHost;
+beforeAll(async () => {
+  temporal = await startTemporal();
+});
+afterAll(async () => {
+  await temporal.close();
+});
+
 describe('SP-218 erasure around an illustration', () => {
   it('SP-204 SP-216 SP-218 a story erased before the job finishes stores nothing, closes its operation failed, leaves no record and queues the provider job for disposal', async () => {
     await withCase(
+      temporal,
       { delayMs: 3000 },
       async ({ h, storyId, illustrationId, storage }) => {
         await h.startIllustration(illustrationId);
@@ -38,6 +51,7 @@ describe('SP-218 erasure around an illustration', () => {
 
   it('SP-218 a story erased after its image is shown queues the image and job; the recovery pass deletes the image and the disposal', async () => {
     await withCase(
+      temporal,
       {},
       async ({ h, generator, storyId, illustrationId, storage }) => {
         await h.startIllustration(illustrationId);

@@ -1,16 +1,29 @@
 // Specification: the illustration workflow through the real Workflows, SP-214 to SP-216 (Durable).
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { describe, it } from 'vitest';
+import { afterAll, beforeAll, describe, it } from 'vitest';
+import {
+  startTemporal,
+  type TemporalHost,
+} from '../../fixtures/durable-harness.js';
 import {
   withCase,
   operationOf,
   stored,
 } from '../../fixtures/illustration-cases.js';
 
+let temporal: TemporalHost;
+beforeAll(async () => {
+  temporal = await startTemporal();
+});
+afterAll(async () => {
+  await temporal.close();
+});
+
 describe('SP-214 to SP-216 the illustration workflow', () => {
   it('SP-214 SP-216 a scripted success is stored, shown, settled as charged and closed delivered', async () => {
     await withCase(
+      temporal,
       {},
       async ({ h, generator, storyId, illustrationId, storage }) => {
         const noticed = h.notices.length;
@@ -45,7 +58,7 @@ describe('SP-214 to SP-216 the illustration workflow', () => {
   });
 
   it('SP-215 a duplicate workflow start and a rerun submit exactly one job', async () => {
-    await withCase({}, async ({ h, generator, illustrationId }) => {
+    await withCase(temporal, {}, async ({ h, generator, illustrationId }) => {
       await Promise.all([
         h.startIllustration(illustrationId),
         h.startIllustration(illustrationId),
@@ -60,7 +73,7 @@ describe('SP-214 to SP-216 the illustration workflow', () => {
   });
 
   it('SP-221 recovery starts a pending illustration whose start was lost, and a running one is left alone', async () => {
-    await withCase({}, async ({ h, generator, illustrationId }) => {
+    await withCase(temporal, {}, async ({ h, generator, illustrationId }) => {
       // The request committed and the host's start was lost: nothing runs the record.
       await h.runRecovery();
       assert.equal((await h.awaitIllustration(illustrationId)).state, 'shown');

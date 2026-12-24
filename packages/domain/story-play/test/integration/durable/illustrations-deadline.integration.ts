@@ -1,7 +1,11 @@
 // Specification: an illustration job that is interrupted or meets its deadline, SP-215 and MEX-39 (Durable).
 import assert from 'node:assert/strict';
-import { describe, it } from 'vitest';
-import { provisionDurable } from '../../fixtures/durable-harness.js';
+import { afterAll, beforeAll, describe, it } from 'vitest';
+import {
+  provisionDurable,
+  startTemporal,
+  type TemporalHost,
+} from '../../fixtures/durable-harness.js';
 import { illustrationGenerator } from '../../fixtures/harness.js';
 import {
   QUOTE,
@@ -14,6 +18,14 @@ import {
   awaitAccepted,
 } from '../../fixtures/illustration-cases.js';
 
+let temporal: TemporalHost;
+beforeAll(async () => {
+  temporal = await startTemporal();
+});
+afterAll(async () => {
+  await temporal.close();
+});
+
 describe('SP-215 MEX-39 an illustration job interrupted or out of time', () => {
   it('SP-215 a job left at sending when the workflow restarts is never sent again: the hold stays and the illustration fails', async () => {
     let attempts = 0;
@@ -25,7 +37,7 @@ describe('SP-215 MEX-39 an illustration job interrupted or out of time', () => {
         return Promise.reject(new Error('the worker was lost while sending'));
       },
     };
-    const h = await provisionDurable({
+    const h = await provisionDurable(temporal, {
       illustrations: { generator: crashing },
     });
     try {
@@ -66,11 +78,12 @@ describe('SP-215 MEX-39 an illustration job interrupted or out of time', () => {
 
   it('MEX-39 a completion later than the deadline settles at the quote and publishes nothing', async () => {
     await withCase(
+      temporal,
       { delayMs: 120_000 },
       async ({ h, generator, illustrationId, storage }) => {
         await h.startIllustration(illustrationId);
         await awaitAccepted(h, illustrationId);
-        await leaveOnly(h, illustrationId, 3_000);
+        await leaveOnly(h, illustrationId, 1_000);
         const done = await h.awaitIllustration(illustrationId);
         assert.equal(done.state, 'failed');
         assert.equal(done.failure, 'deadline');

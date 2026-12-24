@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import type { ObjectStorage } from '@offscreen/object-storage';
 import type { ImageGeneratorConfig } from '@offscreen/images';
-import { provisionDurable } from './durable-harness.js';
+import { provisionDurable, type TemporalHost } from './durable-harness.js';
 import {
   ILLUSTRATION_UNIT_PRICE_MICROUSD,
   illustrationGenerator,
@@ -28,10 +28,11 @@ export function granted<T>(result: Result<T>): T {
 
 /** Runs one case on its own durable harness. */
 export async function withCase(
+  temporal: TemporalHost,
   script: Partial<ScriptedImageScript>,
   body: (c: Awaited<ReturnType<typeof requested>>) => Promise<void>,
 ): Promise<void> {
-  const c = await requested(script);
+  const c = await requested(temporal, script);
   try {
     await body(c);
   } finally {
@@ -40,12 +41,15 @@ export async function withCase(
 }
 
 /** A durable harness with its own scripted generator, a story at passage 1 and its illustration requested. */
-export async function requested(script: Partial<ScriptedImageScript> = {}) {
+export async function requested(
+  temporal: TemporalHost,
+  script: Partial<ScriptedImageScript> = {},
+) {
   const generator = illustrationGenerator({
     delayMs: SCRIPT_DELAY_MS,
     ...script,
   });
-  const h = await provisionDurable({ illustrations: { generator } });
+  const h = await provisionDurable(temporal, { illustrations: { generator } });
   const owner = await h.participant();
   const { storyId } = await h.startedStory(owner, 1);
   const { illustrationId } = granted(
