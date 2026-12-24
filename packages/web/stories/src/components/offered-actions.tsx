@@ -55,16 +55,20 @@ function NotFoundYet({
   clientKey,
 }: Omit<OfferedActionsProps, 'state'>) {
   const stored = useStoredStart(ownerTag);
+  // Only this tab's own record of the start can be sent again (STW-16).
+  const hasRecord =
+    typeof stored === 'object' && stored.clientKey === clientKey;
   return (
     <Alert role="alert">
       <AlertTitle>The server has no record of this start yet.</AlertTitle>
       <AlertDescription>
         It may still arrive, or it may never have arrived. Do not begin a
-        different story: check again, or send this same start again, which can
-        start it only once.
+        different story: check again
+        {hasRecord &&
+          ', or send this same start again, which can start it only once'}
+        .
       </AlertDescription>
-      {/* Only this tab's own record of the start can be sent again (STW-16). */}
-      {typeof stored === 'object' && stored.clientKey === clientKey && (
+      {hasRecord && (
         <TextLink render={<Link href={NEW_STORY_HREF} />}>
           Send the same start again
         </TextLink>

@@ -173,6 +173,10 @@ export const startStateOptions = (ownerTag: string, clientKey: string) =>
     refetchInterval: startPollDelay,
   });
 
+/** Names the sending of a start, so that a page other than New Story finds what became of it. */
+export const startMutationKey = (ownerTag: string) =>
+  ['stories', ownerTag, 'send-start'] as const;
+
 /** The start, sent once by its client key (SP-16); the answer is the start's state. */
 export const postStart = (ownerTag: string, input: StartInput) =>
   requestJson({

@@ -1,11 +1,13 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type UseQueryResult } from '@tanstack/react-query';
+import type { StartState } from '@offscreen/story-play/schemas';
 import type { ReactNode } from 'react';
 import { Button, ReadFailure } from '@offscreen/design-system';
 import { OfferedActions } from '../components/offered-actions';
 import { StoriesPage } from '../components/stories-page';
 import { useRecordRemoval } from '../hooks/use-record-removal';
+import { useLastRefusal } from '../hooks/use-start';
 import { offersCheck, toAnnouncement } from '../launch-status';
 import { startStateOptions } from '../queries';
 
@@ -30,8 +32,31 @@ export function LaunchStatusScreen({
     state && state.state !== 'not_found' ? state.storyId : undefined;
   useRecordRemoval(ownerTag, clientKey, storyId !== undefined);
 
+  // The page itself says why a start was refused; nothing may still arrive then.
+  const isRefused = useLastRefusal(ownerTag)?.clientKey === clientKey;
+
   const screen = (
-    <StoriesPage title="Starting your story">
+    <StoriesPage ownerTag={ownerTag} title="Starting your story">
+      {!isRefused && (
+        <StartProgress read={read} ownerTag={ownerTag} clientKey={clientKey} />
+      )}
+    </StoriesPage>
+  );
+  return renderFrame ? renderFrame(storyId, screen) : screen;
+}
+
+function StartProgress({
+  read,
+  ownerTag,
+  clientKey,
+}: {
+  read: UseQueryResult<StartState>;
+  ownerTag: string;
+  clientKey: string;
+}) {
+  const state = read.data;
+  return (
+    <>
       {/* One polite region whose text changes; an acknowledged start is not announced as started. */}
       <p role="status" className="text-lg">
         {toAnnouncement(state, read.isFetching)}
@@ -66,7 +91,6 @@ export function LaunchStatusScreen({
           Check status
         </Button>
       )}
-    </StoriesPage>
+    </>
   );
-  return renderFrame ? renderFrame(storyId, screen) : screen;
 }

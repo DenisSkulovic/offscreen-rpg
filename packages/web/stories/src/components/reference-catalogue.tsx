@@ -78,7 +78,7 @@ function CatalogueBody({
         <NextPage
           read={pages}
           label="More collections"
-          failure="More collections could not be loaded."
+          failure="More collections could not be loaded. The list above is not complete."
           listRef={listRef}
         />
       </>

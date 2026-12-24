@@ -3,7 +3,7 @@ import {
   provesNothingStarted,
 } from '@offscreen/story-play/schemas';
 import { ApiError } from '@offscreen/web-http';
-import type { StartOutcome } from './start.types';
+import type { RefusedStart, StartOutcome } from './start.types';
 
 type RefusedError = ApiError & { readonly code: PreAdmissionRefusal };
 
@@ -22,7 +22,7 @@ export const isStartRefusal = (
   isPreAdmissionRefusal(error) && !(resent && error.code === 'not_found');
 
 /** What a pre-admission refusal of a start leaves to say. */
-export function refusedOutcome(error: RefusedError): StartOutcome {
+export function refusedOutcome(error: RefusedError): RefusedStart {
   const { maximum } = error.problem ?? {};
   return {
     refused: error.code,

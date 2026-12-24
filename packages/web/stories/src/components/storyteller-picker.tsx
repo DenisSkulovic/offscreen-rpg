@@ -1,8 +1,10 @@
 'use client';
 
-import type { CatalogueProfiles } from '@offscreen/story-play/schemas';
+import { useQuery } from '@tanstack/react-query';
 import { PROFILE_LIMITS } from '@offscreen/storyteller/schemas';
 import {
+  Alert,
+  AlertTitle,
   Button,
   Field,
   FieldDescription,
@@ -22,25 +24,33 @@ import {
   type StorytellerChoice,
   type StorytellerProfile,
 } from '../storyteller-choice';
-import {
-  type CatalogueRead,
-  PickerChoices,
-  type PickerItem,
-} from './picker-choices';
+import { profilesOptions } from '../queries';
+import { PickerChoices, type PickerItem } from './picker-choices';
 import { PickerWindow } from './picker-window';
 
 interface StorytellerPickerProps {
-  profiles: CatalogueRead<CatalogueProfiles>;
+  ownerTag: string;
+  /** Why the Storyteller now chosen cannot write. */
+  problem: string | null;
   /** The chosen profile itself, so the choice outlives a list that drops it. */
   value: StorytellerChoice | undefined;
   onChange: (choice: StorytellerChoice) => void;
 }
 
 /** Who will write, and the window that chooses another or edits its prompt (STW-43, STW-46). */
-export function StorytellerPicker(props: StorytellerPickerProps) {
+export function StorytellerPicker({
+  problem,
+  ...props
+}: StorytellerPickerProps) {
+  const { data } = useQuery(profilesOptions(props.ownerTag));
   return (
     <div className="space-y-2">
-      <p dir="auto">{describeWriter(props.profiles.data, props.value)}</p>
+      <p dir="auto">{describeWriter(data, props.value)}</p>
+      {problem !== null && (
+        <Alert role="alert" variant="destructive">
+          <AlertTitle>{problem}</AlertTitle>
+        </Alert>
+      )}
       <PickerWindow trigger="Choose a storyteller" title="Storytellers">
         <StorytellerChoices {...props} />
       </PickerWindow>
@@ -50,17 +60,17 @@ export function StorytellerPicker(props: StorytellerPickerProps) {
 
 const WORDING = {
   loading: 'Loading the storytellers',
-  failed:
-    'The storytellers could not be loaded. You can begin without choosing one.',
+  failed: 'The storytellers could not be loaded.',
   stale: 'The storytellers could not be refreshed. These may be out of date.',
   empty: 'There are no storytellers to choose.',
 };
 
 function StorytellerChoices({
-  profiles,
+  ownerTag,
   value,
   onChange,
-}: StorytellerPickerProps) {
+}: Omit<StorytellerPickerProps, 'problem'>) {
+  const profiles = useQuery(profilesOptions(ownerTag));
   /** Edits made since the window was opened, by profile. */
   const [drafts, setDrafts] = useState<Drafts>({});
   const shown = listShownProfiles(profiles.data?.items ?? [], drafts, value);

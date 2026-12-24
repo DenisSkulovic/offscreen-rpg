@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { id, profile } from '../test/fixtures/api';
-import { EMPTY_DRAFT, outcomeInMode, toStartRequest } from './start-request';
+import {
+  EMPTY_DRAFT,
+  outcomeInMode,
+  toStartRequest,
+  writerRefusal,
+} from './start-request';
 import type { LastStart } from './start.types';
 
 const draft = { ...EMPTY_DRAFT, premise: '  A lighthouse. ' };
@@ -73,5 +78,31 @@ describe('what the last start says of the chosen mode', () => {
     expect(outcomeInMode(null, 'live')).toEqual({ outcome: null });
     const sending = { ...last, outcome: 'sending' } as const;
     expect(outcomeInMode(sending, 'live')).toEqual({ outcome: null });
+  });
+});
+
+describe('an unavailable Storyteller', () => {
+  const chosen = { profile: profile(1, 'Novelist'), prompt: 'Mine' };
+  const last: LastStart = {
+    mode: 'live',
+    profileId: id(1),
+    resent: false,
+    outcome: { refused: 'profile_unavailable' },
+  };
+
+  it('STW-43 is said at the picker while it is the chosen one, the default included', () => {
+    expect(writerRefusal(last, chosen)).toBe('shown');
+    const other = { ...chosen, profile: profile(2, 'Observer') };
+    expect(writerRefusal(last, other)).toBe('corrected');
+    const byDefault = { ...last, profileId: undefined };
+    expect(writerRefusal(byDefault, undefined)).toBe('shown');
+  });
+
+  it('STW-43 STW-48 is not the picker’s to say of a start sent again, or of another outcome', () => {
+    expect(writerRefusal({ ...last, resent: true }, chosen)).toBe('none');
+    const paused = { refused: 'writing_paused' } as const;
+    expect(writerRefusal({ ...last, outcome: paused }, chosen)).toBe('none');
+    expect(writerRefusal({ ...last, outcome: 'unknown' }, chosen)).toBe('none');
+    expect(writerRefusal(null, chosen)).toBe('none');
   });
 });

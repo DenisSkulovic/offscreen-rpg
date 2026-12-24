@@ -1,23 +1,24 @@
+'use client';
+
+import { useQuery } from '@tanstack/react-query';
 import type { CatalogueTemplates } from '@offscreen/story-play/schemas';
-import {
-  type CatalogueRead,
-  PickerChoices,
-  type PickerItem,
-} from './picker-choices';
+import { presetsOptions } from '../queries';
+import { PickerChoices, type PickerItem } from './picker-choices';
 import { PickerWindow } from './picker-window';
 
 interface StoryPresetPickerProps {
-  presets: CatalogueRead<CatalogueTemplates>;
+  ownerTag: string;
   premise: string;
   onFill: (text: string) => void;
 }
 
 /** Story presets: choosing one only fills the Story Prompt field (STW-42). */
 export function StoryPresetPicker({
-  presets,
+  ownerTag,
   premise,
   onFill,
 }: StoryPresetPickerProps) {
+  const presets = useQuery(presetsOptions(ownerTag));
   const listed = presets.data?.items ?? [];
   const held = listed.find((preset) => preset.text === premise);
   const isOwnText = premise.trim() !== '' && !held;

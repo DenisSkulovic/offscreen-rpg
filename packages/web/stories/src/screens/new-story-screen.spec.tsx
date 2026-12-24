@@ -274,7 +274,7 @@ describe('What the form adds to the start', () => {
   });
 
   it('STW-43 an unavailable Storyteller is refused at its picker, until another is chosen', async () => {
-    onStart(() => refusal(409, 'profile_unavailable'));
+    onStart(() => refusal(422, 'profile_unavailable'));
     const user = await typed();
     const choose = async (name: string) => {
       await user.click(button('Choose a storyteller'));
@@ -396,9 +396,11 @@ describe('A start whose answer comes after the participant left New Story', () =
   ])('STW-21 is refused with its reason on %s', async (_name, next) => {
     const release = await leftFor(next, paused);
     release();
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Writing is paused for now. Nothing was started.',
-    );
+    expect(
+      await screen.findByText(
+        'Writing is paused for now. Nothing was started.',
+      ),
+    ).toBeVisible();
     expect(stored()).toBeNull();
   });
 

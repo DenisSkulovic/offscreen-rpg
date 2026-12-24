@@ -2,19 +2,27 @@
 
 import { isOwnerRefusal } from '@offscreen/web-http';
 import {
+  type MutationState,
   type QueryClient,
   useMutation,
+  useMutationState,
   useQueryClient,
 } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef } from 'react';
 import { launchStatusHref } from '../address';
-import { postStart, startStateOptions, storyListOptions } from '../queries';
+import {
+  postStart,
+  startMutationKey,
+  startStateOptions,
+  storyListOptions,
+} from '../queries';
 import { isStartRefusal, refusedOutcome } from '../refusals';
 import { clearStartRecord, recordToSend, storedStart } from '../start-record';
 import { hasArrived } from '../start-request';
 import type {
   LastStart,
+  RefusedStart,
   StartOutcome,
   StartRecord,
   StartRequest,
@@ -48,6 +56,7 @@ export function useStart(ownerTag: string): Start {
   }, []);
 
   const { mutate, status, data, variables } = useMutation({
+    mutationKey: startMutationKey(ownerTag),
     mutationFn: (sent: StartRequest | StartRecord, { meta }) =>
       sendOnce(client, ownerTag, sent, meta?.scope),
     onSuccess: async (outcome, _sent, _held, { meta }) => {
@@ -59,10 +68,7 @@ export function useStart(ownerTag: string): Start {
       if (screensShown > 0) {
         router.push(launchStatusHref(outcome.arrived));
       }
-      const { queryKey } = storyListOptions(ownerTag);
-      // A read already under way may predate the start, so it is not joined.
-      await client.cancelQueries({ queryKey });
-      await client.invalidateQueries({ queryKey });
+      await readAgain(client, ownerTag, outcome.arrived);
     },
   });
 
@@ -85,6 +91,7 @@ export function useStart(ownerTag: string): Start {
     last: variables
       ? {
           mode: variables.mode,
+          profileId: variables.profile?.id,
           resent: 'clientKey' in variables,
           outcome: status === 'pending' ? 'sending' : (data ?? 'unknown'),
         }
@@ -102,6 +109,34 @@ export function useStart(ownerTag: string): Start {
       }
     },
   };
+}
+
+/** The lists and the state of a start that arrived are read again (STW-49). */
+async function readAgain(
+  client: QueryClient,
+  ownerTag: string,
+  clientKey: string,
+) {
+  await Promise.all(
+    [storyListOptions(ownerTag), startStateOptions(ownerTag, clientKey)].map(
+      async ({ queryKey }) => {
+        // A read already under way may predate the start, so it is not joined.
+        await client.cancelQueries({ queryKey });
+        await client.invalidateQueries({ queryKey });
+      },
+    ),
+  );
+}
+
+/**
+ * The refusal of the last start, for a page that did not send it (STW-21). TanStack keeps it for
+ * five minutes after New Story was left.
+ */
+export function useLastRefusal(ownerTag: string): RefusedStart | null {
+  const outcome = useMutationState<MutationState<StartOutcome>>({
+    filters: { mutationKey: startMutationKey(ownerTag) },
+  }).at(-1)?.data;
+  return typeof outcome === 'object' && 'refused' in outcome ? outcome : null;
 }
 
 /**
@@ -128,7 +163,7 @@ async function sendOnce(
   } catch (error) {
     if (isStartRefusal(error, 'clientKey' in sent)) {
       clearStartRecord(ownerTag, clientKey);
-      return refusedOutcome(error);
+      return { ...refusedOutcome(error), clientKey };
     }
     if (isOwnerRefusal(error)) {
       throw error;

@@ -11,12 +11,6 @@ import {
   Skeleton,
 } from '@offscreen/design-system';
 
-/** What a picker needs of the read its catalogue comes from. */
-export type CatalogueRead<T> = Pick<
-  UseQueryResult<T>,
-  'data' | 'isError' | 'isFetching'
-> & { refetch: () => Promise<unknown> };
-
 export interface PickerItem {
   id: string;
   name: string;
@@ -29,7 +23,10 @@ export interface PickerItem {
 
 interface PickerChoicesProps {
   label: string;
-  read: CatalogueRead<unknown>;
+  /** The read its catalogue comes from. */
+  read: Pick<UseQueryResult, 'data' | 'isError' | 'isFetching'> & {
+    refetch: () => Promise<unknown>;
+  };
   wording: { loading: string; failed: string; stale: string; empty: string };
   items: readonly PickerItem[];
   /** The item viewed on opening; without a match, the first. */

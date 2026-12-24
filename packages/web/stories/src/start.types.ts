@@ -30,6 +30,13 @@ export interface StartDraft {
   inspect: boolean;
 }
 
+export interface RefusedStart {
+  refused: PreAdmissionRefusal;
+  maximum?: string;
+  /** Of the start that was sent. */
+  clientKey?: string;
+}
+
 /**
  * `not_sent`: the session was over, so nothing was recorded or sent. `unknown`: the start may have
  * been admitted and the server's read by client key has not answered. `not_found`: that read found
@@ -40,12 +47,14 @@ export type StartOutcome =
   | 'not_sent'
   | 'unknown'
   | 'not_found'
-  | { refused: PreAdmissionRefusal; maximum?: string }
+  | RefusedStart
   | { arrived: string };
 
 /** The last start this screen sent. */
 export interface LastStart {
   mode: StartInput['mode'];
+  /** The Storyteller chosen for it, if any. */
+  profileId?: string | undefined;
   /** The recorded start, sent again at the participant's request. */
   resent: boolean;
   outcome: StartOutcome | 'sending';

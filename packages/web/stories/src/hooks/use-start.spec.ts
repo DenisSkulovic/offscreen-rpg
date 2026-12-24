@@ -220,7 +220,7 @@ describe('useStart', () => {
     await sendAgain(hook, 2);
     expect(posts[1]).toEqual(posts[0]);
     expect(storedRecord()).toBeNull();
-    expect(lastOf(hook)?.outcome).toEqual({
+    expect(lastOf(hook)?.outcome).toMatchObject({
       refused: 'maximum_changed',
       maximum: '2000000',
     });
@@ -242,7 +242,7 @@ describe('useStart', () => {
   it('STW-21 a first start answered not found started nothing', async () => {
     onPost(() => refusal(404, 'not_found'));
     const hook = await started();
-    expect(lastOf(hook)?.outcome).toEqual({ refused: 'not_found' });
+    expect(lastOf(hook)?.outcome).toMatchObject({ refused: 'not_found' });
     expect(reads).toHaveLength(0);
     expect(storedRecord()).toBeNull();
   });
@@ -250,7 +250,7 @@ describe('useStart', () => {
   it('STW-21 STW-14 a refusal before admission removes the record and another start may be sent', async () => {
     onPost(() => refusal(503, 'writing_paused'));
     const hook = await started();
-    expect(lastOf(hook)?.outcome).toEqual({ refused: 'writing_paused' });
+    expect(lastOf(hook)?.outcome).toMatchObject({ refused: 'writing_paused' });
     expect(storedRecord()).toBeNull();
     expect(isBlocked(hook)).toBe(false);
     act(() => {

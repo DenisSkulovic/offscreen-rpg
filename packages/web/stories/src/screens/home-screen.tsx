@@ -21,7 +21,7 @@ export function HomeScreen({ ownerTag }: { ownerTag: string }) {
   const stored = useStoredStart(ownerTag);
   const hasUnresolvedStart = typeof stored === 'object';
   return (
-    <StoriesPage title="Home">
+    <StoriesPage ownerTag={ownerTag} title="Home">
       {hasUnresolvedStart && (
         <p>
           A story you started in this tab is not confirmed yet.{' '}

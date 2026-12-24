@@ -1,11 +1,13 @@
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { OWNER_TAG } from '../../test/fixtures/api';
+import { renderScoped } from '../../test/fixtures/render';
 import { StoriesPage } from './stories-page';
 
 describe('StoriesPage', () => {
   it('STW-2 heads the page and offers New story around whatever it holds', () => {
-    render(
-      <StoriesPage title="Home">
+    renderScoped(
+      <StoriesPage ownerTag={OWNER_TAG} title="Home">
         <p>Body</p>
       </StoriesPage>,
     );

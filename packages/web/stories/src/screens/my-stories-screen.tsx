@@ -17,7 +17,7 @@ import { storyListOptions } from '../queries';
 
 export function MyStoriesScreen({ ownerTag }: { ownerTag: string }) {
   return (
-    <StoriesPage title="My stories">
+    <StoriesPage ownerTag={ownerTag} title="My stories">
       <Stories ownerTag={ownerTag} />
     </StoriesPage>
   );

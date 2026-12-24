@@ -34,7 +34,7 @@ export function toAnnouncement(
   return `${ANNOUNCEMENT[state.state]}${toActivitySentence(state)}`;
 }
 
-/** A check is offered while the read failed or the state can still change by itself. */
+/** A check is offered until an answer settles the start, so it stays while it is pressed (STW-30). */
 export function offersCheck(state: StartState | undefined, failed: boolean) {
-  return failed || state?.state === 'not_found';
+  return failed || !state || state.state === 'not_found';
 }

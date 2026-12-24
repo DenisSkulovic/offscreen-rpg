@@ -48,6 +48,22 @@ function toWriter(chosen: StorytellerChoice) {
   };
 }
 
+/** The Storyteller of the last Begin was refused: that is said at the picker, while it is still chosen. */
+export function writerRefusal(
+  last: LastStart | null,
+  chosen: StorytellerChoice | undefined,
+): 'none' | 'shown' | 'corrected' {
+  const outcome = last?.outcome;
+  const isUnavailable =
+    typeof outcome === 'object' &&
+    'refused' in outcome &&
+    outcome.refused === 'profile_unavailable';
+  if (!last || last.resent || !isUnavailable) {
+    return 'none';
+  }
+  return last.profileId === chosen?.profile.profileId ? 'shown' : 'corrected';
+}
+
 /** The start is known to exist; its status page is about to open. */
 export const hasArrived = (
   outcome: LastStart['outcome'] | undefined,
