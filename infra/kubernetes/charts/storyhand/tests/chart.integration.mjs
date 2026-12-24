@@ -242,19 +242,30 @@ test('WL-18 the Worker is probed on its startup, liveness and readiness paths', 
   assert.equal(workerEnv().HEALTH_HOST, '0.0.0.0');
 });
 
-test('WL-20 the API receives the starter content directory from one chart value', () => {
-  const docs = apps();
-  const env = pod(docs, 'api').containers[0].env;
-  assert.equal(
-    env.find((e) => e.name === 'STARTER_CONTENT_DIR')?.value,
-    '/app/content/starter',
+const starterDir = (docs, name) =>
+  pod(docs, name).containers[0].env.find(
+    (e) => e.name === 'STARTER_CONTENT_DIR',
+  )?.value;
+
+test('WL-20 the API alone receives the starter content directory an environment names', () => {
+  const docs = apps({ starterContentDir: '/srv/starter' });
+  assert.equal(starterDir(docs, 'api'), '/srv/starter');
+  assert.equal(starterDir(docs, 'worker'), undefined);
+});
+
+test('WL-20 the API accepts the settings that the default environment gives it', async () => {
+  const { readConfig, readStoryConfig } =
+    await import('../../../../../apps/api/dist/src/config/env.rules.js');
+  // A Secret's values are not in the chart; these have the shape the API asks for.
+  const secret = { uri: 'postgres://u:p@db:5432/storyhand' };
+  const env = Object.fromEntries(
+    pod(apps(), 'api').containers[0].env.map(({ name, value, valueFrom }) => [
+      name,
+      value ?? secret[valueFrom.secretKeyRef.key] ?? 'x'.repeat(48),
+    ]),
   );
-  assert.equal(
-    pod(docs, 'worker').containers[0].env.some(
-      (e) => e.name === 'STARTER_CONTENT_DIR',
-    ),
-    false,
-  );
+  assert.ok(readConfig(env));
+  assert.equal(readStoryConfig(env), undefined);
 });
 
 test('WL-19 the API trusts the Gateway as its one proxy hop', () => {
