@@ -6,9 +6,9 @@ The story archive screen: a story's Library documents as of a chosen passage, wi
 
 ## Entry points
 
-| Entry                           | Contents                                                                                              |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `@offscreen/library-web`        | `ArchiveScreen`                                                                                       |
+| Entry                           | Contents                                                                                                                                  |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `@offscreen/library-web`        | `ArchiveScreen`                                                                                                                           |
 | `@offscreen/library-web/server` | `loadArchive`: the first view read on the server, for the page's `HydrationBoundary`, or the address of the latest passage to redirect to |
 
 ## Where to start
@@ -25,4 +25,4 @@ Documents render through [`@offscreen/document-viewer`](../document-viewer/READM
 
 - LW-5: the document read does not return the version's media type, so a path ending in `.md` renders as Markdown and anything else as plain text. Story Play's archive document response (`archiveDocumentSchema`) would need `mediaType`.
 - LW-6: spoiler classification is not in any archive read, and Story Play places spoiler disclosure outside its current scope.
-- LW-17: the document's own text does not follow its direction yet, because the [document viewer](../document-viewer/README.md) sets none; keyboard operation at a 320 CSS pixel viewport needs a browser suite; the heading outline, current markers and polite loading are tested.
+- LW-17: the document's own text does not follow its direction yet, because the [document viewer](../document-viewer/README.md) sets none; keyboard operation at a 320 CSS pixel viewport needs a browser suite; the heading outline and the current markers are tested.
