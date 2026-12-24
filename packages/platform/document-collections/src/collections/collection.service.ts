@@ -9,6 +9,7 @@ import {
   RETIRED,
   type Actor,
   type GrantRole,
+  type InvalidInput,
   type LockedRoot,
   type OperationResultKind,
   type Retired,
@@ -36,7 +37,6 @@ import type {
   CreateCollectionResult,
   GrantKind,
   GrantResult,
-  InvalidInput,
   LastOwner,
   NewRoot,
   OwnerWrite,
@@ -46,7 +46,7 @@ import type {
   RootClaim,
 } from './collection.types.js';
 import { decideRoleChange, GRANT_KINDS, isLastOwner } from './grant.rules.js';
-import { toInvalidInput } from './invalid-input.mapper.js';
+import { toInvalidInput } from '../operations/invalid-input.mapper.js';
 import { decideOwnerReplay } from './owner-write.rules.js';
 import { decideCreationReplay } from './root-claim.rules.js';
 

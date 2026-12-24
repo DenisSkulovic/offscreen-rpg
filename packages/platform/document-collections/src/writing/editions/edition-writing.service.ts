@@ -1,3 +1,4 @@
+import { toInvalidInput } from '../../operations/invalid-input.mapper.js';
 import { randomUUID } from 'node:crypto';
 import type { Db, Tx } from '@offscreen/db';
 import type { CollectionLockRepository } from '../../operations/collection-lock.repository.js';
@@ -78,12 +79,7 @@ export class EditionWritingService {
   ): Promise<EditResult> {
     const parsed = editDocumentSchema.safeParse(input);
     if (!parsed.success) {
-      return {
-        kind: 'invalid-input',
-        issues: parsed.error.issues.map(
-          (i) => `${i.path.join('.')}: ${i.message}`,
-        ),
-      };
+      return toInvalidInput(parsed.error);
     }
     const { collectionId, operationId, documentId, expectedVersionId, body } =
       parsed.data;

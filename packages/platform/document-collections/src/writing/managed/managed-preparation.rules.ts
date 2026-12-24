@@ -1,3 +1,4 @@
+import { toInvalidInput } from '../../operations/invalid-input.mapper.js';
 import { prepareBatch } from '../editions/batch.rules.js';
 import { canonicalDigest } from '../../operations/operation-digest.rules.js';
 import { exactBaseSchema, managerSchema } from './managed.schema.js';
@@ -16,8 +17,8 @@ export function prepareManagedEdition(
   if (!trusted.success) {
     return {
       kind: 'invalid-input',
-      issues: trusted.error.issues.map(
-        (i) => `manager.${i.path.join('.')}: ${i.message}`,
+      issues: toInvalidInput(trusted.error).issues.map(
+        (issue) => `manager.${issue}`,
       ),
     };
   }

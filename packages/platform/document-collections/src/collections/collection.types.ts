@@ -1,16 +1,12 @@
 import type {
   Forbidden,
+  InvalidInput,
   NotAvailable,
   OperationConflict,
   OperationAction,
   OperationResultKind,
   Retired,
 } from '../operations/operation.types.js';
-
-export interface InvalidInput {
-  readonly kind: 'invalid-input';
-  readonly issues: readonly string[];
-}
 
 /** A root to claim; its creator and creation operation id are the creation receipt. */
 export interface NewRoot {

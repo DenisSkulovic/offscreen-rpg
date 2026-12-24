@@ -1,3 +1,4 @@
+import { toInvalidInput } from '../../operations/invalid-input.mapper.js';
 import type { Tx } from '@offscreen/db';
 import type { CollectionService } from '../../collections/collection.service.js';
 import type { EditionWritingService } from '../editions/edition-writing.service.js';
@@ -36,14 +37,10 @@ export class ManagedCollectionService {
     const trusted = managerSchema.safeParse(manager);
     const parsed = createManagedSchema.safeParse(input);
     if (!trusted.success || !parsed.success) {
-      const issues = [
-        ...(trusted.error?.issues ?? []),
-        ...(parsed.error?.issues ?? []),
-      ];
-      return {
-        kind: 'invalid-input',
-        issues: issues.map((i) => `${i.path.join('.')}: ${i.message}`),
-      };
+      const issues = [trusted.error, parsed.error].flatMap((error) =>
+        error === undefined ? [] : toInvalidInput(error).issues,
+      );
+      return { kind: 'invalid-input', issues };
     }
     const { operationId, title } = parsed.data;
     const digest = canonicalDigest(

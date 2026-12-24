@@ -1,3 +1,4 @@
+import { toInvalidInput } from '../../operations/invalid-input.mapper.js';
 import { prepareBody, type PreparedBody } from '../../texts/body.rules.js';
 import { MAX_BODY_BYTES } from '../../db/index.js';
 import {
@@ -28,12 +29,7 @@ export function prepareBatch(
 ): PrepareResult {
   const parsed = batchSchema.safeParse(input);
   if (!parsed.success) {
-    return {
-      kind: 'invalid-input',
-      issues: parsed.error.issues.map(
-        (issue) => `${issue.path.join('.') || '(input)'}: ${issue.message}`,
-      ),
-    };
+    return toInvalidInput(parsed.error);
   }
   const data = parsed.data;
   const issues = countIssues(data.changes.length, options.allowEmpty === true);

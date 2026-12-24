@@ -59,3 +59,8 @@ export interface NewReceipt {
   readonly resultKind: OperationResultKind;
   readonly resultEdition?: number;
 }
+
+export interface InvalidInput {
+  readonly kind: 'invalid-input';
+  readonly issues: readonly string[];
+}

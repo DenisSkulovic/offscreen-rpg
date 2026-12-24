@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import type { InvalidInput } from './collection.types.js';
+import type { InvalidInput } from './operation.types.js';
 
 export function toInvalidInput(error: z.ZodError): InvalidInput {
   return {
