@@ -6,7 +6,7 @@ import {
   passagePageSchema,
 } from '@offscreen/story-play/schemas';
 import {
-  ApiError,
+  isTransientFailure,
   problemSchema,
   requestJson,
   type JsonParser,
@@ -47,13 +47,7 @@ export function browserArchive(
 
 /** At most one retry of a safe GET: a lost connection or deadline unless the server had refused (4xx), or a valid server error. */
 function retryTransientOnce(failureCount: number, error: Error): boolean {
-  if (failureCount >= 1 || !(error instanceof ApiError)) {
-    return false;
-  }
-  const refused = error.status >= 400 && error.status < 500;
-  const lost =
-    (error.code === 'transport' || error.code === 'timeout') && !refused;
-  return lost || (error.status >= 500 && error.code !== 'invalid_problem');
+  return failureCount < 1 && isTransientFailure(error);
 }
 
 function storyPath(
