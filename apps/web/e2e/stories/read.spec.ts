@@ -12,9 +12,13 @@ test('the Journal opens an earlier passage in its published text', async ({
   );
 });
 
-test('the Archive opens a document the story wrote', async ({ go }) => {
+test('the Archive opens a document the story wrote', async ({ page, go }) => {
   const archive = await go.toArchive();
   await archive.documents.first().click();
+  await expect(archive.document).toContainText('Revision');
+  await page.goBack();
+  await expect(archive.document).toHaveCount(0);
+  await page.goForward();
   await expect(archive.document).toContainText('Revision');
 });
 

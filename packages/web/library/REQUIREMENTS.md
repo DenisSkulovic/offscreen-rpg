@@ -20,7 +20,7 @@ Let a participant explore their story's committed supporting documents and their
 **Navigation.** Constrained by the [stack's state table](../../../.agents/rules/stack-web.md#state-and-data): navigable state lives in the URL.
 
 - **LW-7** The selected passage, document and version live in the address, survive a reload and can be shared within the same account.
-- **LW-8** Each new selection is a browser history entry, so Back and Forward move between selections. (unverified: proven only against a stand-in for Next's navigation; a browser case for Back and Forward is not run)
+- **LW-8** Each new selection is a browser history entry, so Back and Forward move between selections.
 - **LW-9** The archive links back to the story's current passage in one step.
 
 **Reading and failure.** Constrained by the [stack's remote-data states](../../../.agents/rules/stack-web.md#components), [story context states](../../../docs/product/experience/story-context.md#states) and [responsiveness](../../../docs/product/policies/responsiveness.md#required-behavior).
