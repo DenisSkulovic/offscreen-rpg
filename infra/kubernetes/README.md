@@ -30,7 +30,7 @@ helmfile --environment <env> --state-values-set ... apply
 helmfile --environment <env> --selector name=postgres test
 ```
 
-`apply` applies only what changed; repeating it changes nothing. Before the first `apply`, apply `--selector name=base` (the namespaces) and create the environment's Secrets: database roles `postgres-game-migrate` and `postgres-game-runtime` (`username`, `password`, and `uri` in the application namespace), and `storyhand-authn` (`BETTER_AUTH_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`). Where `billing.enabled` is true, also `storyhand-billing` (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_MEMBERSHIP_PRICE_ID`; [what they are](../../packages/commerce/billing/README.md)). The Kind environment does this with [`infra/kind/secrets.sh`](../kind/README.md).
+`apply` applies only what changed; repeating it changes nothing. Before the first `apply`, apply `--selector name=base` (the namespaces) and create the environment's Secrets: database roles `postgres-game-migrate` and `postgres-game-runtime` (`username`, `password`, and `uri` in the application namespace), and `storyhand-authn` (`BETTER_AUTH_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`). Where `billing.enabled` is true, also `storyhand-billing` (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_MEMBERSHIP_PRICE_ID`; [what they are](../../packages/commerce/billing/README.md)). The Kind environment creates its Secrets, without billing, with [`infra/kind/secrets.sh`](../kind/README.md).
 
 ## Known gaps
 

@@ -327,6 +327,10 @@ test('WL-23 a repair starts on time or is skipped, and is over before the next i
   assert.equal(spec.concurrencyPolicy, 'Forbid');
   assert.equal(spec.startingDeadlineSeconds, 30);
   assert.equal(spec.jobTemplate.spec.activeDeadlineSeconds, 240);
+  assert.equal(
+    spec.jobTemplate.spec.template.spec.terminationGracePeriodSeconds,
+    10,
+  );
 });
 
 test('WL-5 KUB-22 KUB-23 the billing repair meets the baseline of every workload', () => {

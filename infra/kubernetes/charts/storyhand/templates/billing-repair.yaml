@@ -26,6 +26,7 @@ spec:
           labels: {{ $labels | nindent 12 }}
         spec:
           restartPolicy: Never
+          terminationGracePeriodSeconds: 10
           automountServiceAccountToken: false
           enableServiceLinks: false
           securityContext: {{ include "storyhand.podSecurity" (dict "uid" 1000) | nindent 12 }}
