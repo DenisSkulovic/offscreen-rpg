@@ -1,10 +1,9 @@
-// The built process beside a real Temporal server and database: it serves, it notices a lost
-// database, and it stops on a signal; nothing Temporal's own Core has to say reaches stdout.
-// Needs TEMPORAL_CLI (absolute path) and DB_TEST_ADMIN_URL.
+// The built process beside a real Temporal server and database, and what it does when it loses
+// either. Needs TEMPORAL_CLI (absolute path) and DB_TEST_ADMIN_URL.
 import assert from 'node:assert/strict';
 import { connect, createServer, type Socket } from 'node:net';
 import { once } from 'node:events';
-import { onTestFinished, test } from 'vitest';
+import { beforeEach, onTestFinished, test } from 'vitest';
 import { recordsOf } from '../fixtures/logger.js';
 import {
   becomes,
@@ -12,7 +11,7 @@ import {
   startWorker,
 } from '../fixtures/running-worker.js';
 
-const { TEMPORAL_CLI: cli, DB_TEST_ADMIN_URL: databaseUrl } = process.env;
+const databaseUrl = process.env.DB_TEST_ADMIN_URL ?? '';
 
 /** A port of this machine that reaches `target`, until it is cut. */
 async function relay(target: URL) {
@@ -40,43 +39,48 @@ async function relay(target: URL) {
   };
 }
 
-test(
-  'WRK-14 WRK-22 WRK-35: a started role is ready while its database answers, stops on a signal, and prints only fixed records',
-  { timeout: 90_000 },
-  async () => {
-    assert.ok(
-      cli && databaseUrl,
-      'start the services: scripts/test-services.sh start',
-    );
-    const temporal = await startTemporal();
-    const database = await relay(new URL(databaseUrl));
-    const url = new URL(databaseUrl);
-    url.port = String(database.port);
-    onTestFinished(() => {
-      database.cut();
-    });
-    const worker = await startWorker({
-      TEMPORAL_ADDRESS: temporal.address,
-      DATABASE_URL: url.href,
-    });
+let worker: Awaited<ReturnType<typeof startWorker>>;
+let temporal: Awaited<ReturnType<typeof startTemporal>>;
+let database: Awaited<ReturnType<typeof relay>>;
 
-    await becomes(worker.ready, 200, 40);
+/** A ready Worker for each case, which ends with it. */
+beforeEach(async () => {
+  assert.ok(databaseUrl, 'start the services: scripts/test-services.sh start');
+  database = await relay(new URL(databaseUrl));
+  onTestFinished(() => {
     database.cut();
-    await becomes(worker.ready, 503, 10);
-    // Without its server, Core retries its calls and logs each one that keeps failing.
-    temporal.kill();
-    await becomes(
-      () => Promise.resolve(worker.printed().stderr.includes('Temporal Core')),
-      true,
-      30,
-    );
-    worker.signal('SIGTERM');
-    assert.equal(await worker.exited, 0);
-    const { stdout, stderr } = worker.printed();
+  });
+  const url = new URL(databaseUrl);
+  url.port = String(database.port);
+  temporal = await startTemporal();
+  worker = await startWorker({
+    TEMPORAL_ADDRESS: temporal.address,
+    DATABASE_URL: url.href,
+  });
+  await becomes(worker.ready, 200, 20);
+});
 
-    const records = recordsOf(stdout.trim().split('\n'));
-    assert.ok(records.some(({ msg }) => msg === 'worker starting'));
-    assert.match(stderr, /Temporal Core .*temporalio_client/s);
-    assert.doesNotMatch(stdout + stderr, /Status \{|error=|127\.0\.0\.1/);
-  },
-);
+test('WRK-14: a role is not ready once its database is lost', async () => {
+  database.cut();
+  await becomes(worker.ready, 503, 5);
+});
+
+test('WRK-22 WRK-35: a Worker that lost its Temporal server says so in fixed records only, and still stops on a signal', async () => {
+  temporal.kill();
+  // Core retries its calls and logs each one that keeps failing.
+  await becomes(
+    () => Promise.resolve(worker.printed().stderr.includes('Temporal Core')),
+    true,
+    8,
+  );
+  worker.signal('SIGTERM');
+  assert.equal(await worker.exited, 0);
+  const { stdout, stderr } = worker.printed();
+  const records = recordsOf(stdout.trim().split('\n'));
+  assert.deepEqual(
+    records.map(({ msg }) => msg),
+    ['worker starting', 'worker stopped'],
+  );
+  assert.match(stderr, /Temporal Core .*temporalio_client/s);
+  assert.doesNotMatch(stdout + stderr, /Status \{|error=|127\.0\.0\.1/);
+});

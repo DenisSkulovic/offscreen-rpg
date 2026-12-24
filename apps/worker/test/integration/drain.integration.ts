@@ -1,8 +1,11 @@
 // The built Worker, stopped while a unit is in flight, on a real Temporal server and database.
 import assert from 'node:assert/strict';
 import { Client, Connection } from '@temporalio/client';
-import { onTestFinished, test } from 'vitest';
-import { createTestDatabase } from '@offscreen/db/test-database';
+import { beforeEach, onTestFinished, test } from 'vitest';
+import {
+  createTestDatabase,
+  type TestDatabase,
+} from '@offscreen/db/test-database';
 import { env } from '../fixtures/env.js';
 import {
   becomes,
@@ -22,51 +25,57 @@ async function makeCurrent({ workflowService }: Connection): Promise<boolean> {
   return true;
 }
 
-// Starting two processes takes most of its time.
-test(
-  'WRK-19 WRK-23 a stopped Worker finishes the unit in flight, takes no other, and exits zero',
-  { timeout: 30_000 },
-  async () => {
-    const database = await createTestDatabase();
-    onTestFinished(() => database.close());
-    const { address } = await startTemporal();
-    const worker = await startWorker({
-      TEMPORAL_ADDRESS: address,
-      DATABASE_URL: database.urls.runtime,
+let database: TestDatabase;
+let worker: Awaited<ReturnType<typeof startWorker>>;
+let client: Client;
+
+/** A ready Worker whose build is the current one, and a client of its Temporal server. */
+beforeEach(async () => {
+  database = await createTestDatabase();
+  onTestFinished(() => database.close());
+  const { address } = await startTemporal();
+  worker = await startWorker({
+    TEMPORAL_ADDRESS: address,
+    DATABASE_URL: database.urls.runtime,
+  });
+  await becomes(worker.ready, 200, 20);
+  const connection = await Connection.connect({ address });
+  onTestFinished(() => connection.close());
+  await becomes(() => makeCurrent(connection), true, 10);
+  client = new Client({ connection });
+});
+
+test('WRK-19 WRK-23 a stopped Worker finishes the unit in flight, takes no other, and exits zero', async () => {
+  const start = (workflowId: string) =>
+    client.workflow.start('storyRecoveryWorkflow', {
+      workflowId,
+      taskQueue: queue,
     });
-    await becomes(worker.ready, 200, 20);
-    const connection = await Connection.connect({ address });
-    onTestFinished(() => connection.close());
-    await becomes(() => makeCurrent(connection), true, 10);
-    const { workflow } = new Client({ connection });
-    const start = (workflowId: string) =>
-      workflow.start('storyRecoveryWorkflow', { workflowId, taskQueue: queue });
 
-    // The unit is held at a known point: its first read of the attempts waits for this lock.
-    await database.admin.query('BEGIN; LOCK TABLE story_attempt');
-    const held = await start('held');
-    const hasStarted = async () =>
-      (await held.describe()).raw.pendingActivities?.some((activity) =>
-        Boolean(activity.lastStartedTime),
-      ) === true;
-    await becomes(hasStarted, true, 5);
-    await database.waitUntilBlocked();
+  // The unit is held at a known point: its first read of the attempts waits for this lock.
+  await database.admin.query('BEGIN; LOCK TABLE story_attempt');
+  const held = await start('held');
+  const hasStarted = async () =>
+    (await held.describe()).raw.pendingActivities?.some((activity) =>
+      Boolean(activity.lastStartedTime),
+    ) === true;
+  await becomes(hasStarted, true, 5);
+  await database.waitUntilBlocked();
 
-    worker.signal('SIGTERM');
-    await becomes(worker.ready, 503, 1);
-    const late = await start('late');
-    assert.ok(worker.isRunning());
-    await database.admin.query('COMMIT');
+  worker.signal('SIGTERM');
+  await becomes(worker.ready, 503, 1);
+  const late = await start('late');
+  assert.ok(worker.isRunning());
+  await database.admin.query('COMMIT');
 
-    assert.equal(await worker.exited, 0);
-    const { events } = await held.fetchHistory();
-    const ends = events?.filter(
-      (event) => event.activityTaskCompletedEventAttributes,
-    );
-    assert.equal(ends?.length, 1);
-    const { events: untouched } = await late.fetchHistory();
-    assert.ok(
-      !untouched?.some((event) => event.workflowTaskStartedEventAttributes),
-    );
-  },
-);
+  assert.equal(await worker.exited, 0);
+  const { events } = await held.fetchHistory();
+  const ends = events?.filter(
+    (event) => event.activityTaskCompletedEventAttributes,
+  );
+  assert.equal(ends?.length, 1);
+  const { events: untouched } = await late.fetchHistory();
+  assert.ok(
+    !untouched?.some((event) => event.workflowTaskStartedEventAttributes),
+  );
+});

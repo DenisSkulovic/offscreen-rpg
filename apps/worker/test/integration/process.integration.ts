@@ -1,84 +1,63 @@
-// The built process as an operator starts it: a setting is refused, or its transport is not
-// there, and it reports so and exits nonzero. Needs no service. Each start loads the whole
-// program and the last waits out the Temporal client's own ten seconds, so this is no unit test.
+// The built process as an operator starts it, when it cannot serve: it reports so and exits
+// nonzero. Needs no service.
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
-import { test } from 'vitest';
+import { createServer } from 'node:http2';
+import { once } from 'node:events';
+import { onTestFinished, test } from 'vitest';
+import { database } from '../fixtures/env.js';
 import { recordsOf } from '../fixtures/logger.js';
+import { startWorker } from '../fixtures/running-worker.js';
 
-const main = fileURLToPath(new URL('../../dist/main.js', import.meta.url));
-const script = fileURLToPath(new URL('../fixtures/script.ts', import.meta.url));
+/** Starts the Worker with these settings: what it printed until it exited 1. */
+async function failedStart(settings: Readonly<Record<string, string>>) {
+  const worker = await startWorker({ ...database, ...settings });
+  assert.equal(await worker.exited, 1);
+  const { stdout, stderr } = worker.printed();
+  assert.doesNotMatch(stdout + stderr, /secret-canary/);
+  const records = recordsOf(stdout.split('\n').filter(Boolean));
+  return { messages: records.map(({ msg }) => msg), stderr };
+}
 
-// Its last start waits out the Temporal client's own ten seconds.
-test(
-  'WRK-2 WRK-23 WRK-25 WRK-33 WRK-34: the process reports a refused setting or an unreachable Temporal and exits 1',
-  { timeout: 30_000 },
-  () => {
-    const complete = {
-      WORKER_ROLE: 'story-play',
-      OFFSCREEN_DEPLOYMENT: 'development-poc',
-      TEMPORAL_ADDRESS: '127.0.0.1:1',
-      TEMPORAL_NAMESPACE: 'default',
-      TEMPORAL_TASK_QUEUE: 'story-play',
-      WORKER_DEPLOYMENT_NAME: 'story-play',
-      WORKER_BUILD_ID: 'test',
-      OBJECT_STORAGE_BUCKET: 'bucket',
-      OBJECT_STORAGE_REGION: 'local',
-      PAYLOAD_CODEC_KEYS: JSON.stringify({
-        current: { id: 'k1', key: Buffer.alloc(32).toString('base64url') },
-      }),
-      WRITER_ROUTES: JSON.stringify({
-        scripted: {
-          supplier: 'scripted',
-          providerId: 'p',
-          modelId: 'm',
-          endpoint: 'https://provider.invalid/v1/chat/completions',
-          unitPrices: {
-            inputMicrousdPerMillionTokens: '1',
-            outputMicrousdPerMillionTokens: '1',
-          },
-          maxOutputTokensPerStep: 65536,
-          capMicrousd: { opening: '1', continuation: '1' },
-        },
-      }),
-      MODELS_SCRIPT_MODULE: script,
-      DATABASE_URL: 'postgres://u:secret-canary@127.0.0.1:1/db',
-    };
-    const failed = ['worker starting', 'worker failed'];
-    const starts: readonly (readonly [
-      env: Readonly<Record<string, string>>,
-      stderr: string,
-      messages: readonly string[],
-    ])[] = [
-      [
-        { ...complete, OTEL_SDK_DISABLED: 'secret-canary' },
-        'Invalid telemetry configuration: OTEL_SDK_DISABLED\n',
-        [],
-      ],
-      [
-        { ...complete, WORKER_ROLE: 'secret-canary' },
-        'Invalid Worker configuration: WORKER_ROLE\n',
-        failed,
-      ],
-      [complete, '', failed],
-    ];
-    for (const [env, stderr, messages] of starts) {
-      const result = spawnSync(process.execPath, [main], {
-        encoding: 'utf8',
-        timeout: 30_000,
-        env,
-      });
-      assert.equal(result.signal, null);
-      assert.equal(result.status, 1);
-      assert.equal(result.stderr, stderr);
-      assert.deepEqual(
-        recordsOf(result.stdout.split('\n').filter(Boolean)).map(
-          ({ msg }) => msg,
-        ),
-        messages,
-      );
-      assert.doesNotMatch(result.stdout, /secret-canary/);
-    }
-  },
-);
+/** A Temporal frontend that denies every call. */
+async function denyingTemporal(): Promise<string> {
+  const server = createServer();
+  server.on('stream', (stream) => {
+    stream.respond(
+      {
+        ':status': 200,
+        'content-type': 'application/grpc',
+        'grpc-status': '7',
+      },
+      { endStream: true },
+    );
+  });
+  onTestFinished(() => void server.close());
+  await once(server.listen(0, '127.0.0.1'), 'listening');
+  const address = server.address();
+  assert.ok(address !== null && typeof address === 'object');
+  return `127.0.0.1:${String(address.port)}`;
+}
+
+const failed = ['worker starting', 'worker failed'];
+
+test('WRK-23 WRK-33: a refused telemetry setting is named, and the process exits 1 before it loads the host', async () => {
+  assert.deepEqual(await failedStart({ OTEL_SDK_DISABLED: 'secret-canary' }), {
+    messages: [],
+    stderr: 'Invalid telemetry configuration: OTEL_SDK_DISABLED\n',
+  });
+});
+
+test('WRK-2 WRK-34: a refused setting is named, and the process exits 1', async () => {
+  assert.deepEqual(await failedStart({ WORKER_ROLE: 'secret-canary' }), {
+    messages: failed,
+    stderr: 'Invalid Worker configuration: WORKER_ROLE\n',
+  });
+});
+
+// A denied call fails at once; the SDK tries for ten seconds to reach a server that is not there.
+test('WRK-23 WRK-25 WRK-34: a role that Temporal denies its connection fails, and the process exits 1', async () => {
+  assert.deepEqual(
+    await failedStart({ TEMPORAL_ADDRESS: await denyingTemporal() }),
+    { messages: failed, stderr: '' },
+  );
+});
