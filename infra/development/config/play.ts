@@ -12,11 +12,8 @@ import {
   readPlayProviderKey,
   readPlayWriterRoutes,
 } from './play-files.ts';
-import {
-  readPrivateNamed,
-  serialize,
-  writeExclusive,
-} from './private-files.ts';
+import { readPrivateNamed, serialize } from './key-value-files.ts';
+import { writeExclusive } from './private-files.ts';
 import { OBJECTS_BUCKET, OBJECTS_FILE, OBJECTS_KEYS } from './objects.ts';
 import { validateIdentity } from '../host-identity.ts';
 

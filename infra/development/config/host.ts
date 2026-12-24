@@ -3,14 +3,16 @@ import { join } from 'node:path';
 import { port, secret } from './values.ts';
 import { DATABASE, projectName, uri } from './checkout.ts';
 import { ROLE_FILES } from './role-files.ts';
-import { exists, serialize, writeExclusive } from './private-files.ts';
+import { serialize } from './key-value-files.ts';
+import { exists, writeExclusive } from './private-files.ts';
 import {
   identityAbsent,
   setupIdentity,
   validateIdentity,
-  waitForApi,
 } from '../host-identity.ts';
-import type { IdentityOptions, ProbeOptions } from '../host-identity.ts';
+import type { IdentityOptions } from '../host-identity.ts';
+import { waitForApi } from '../host-readiness.ts';
+import type { ProbeOptions } from '../host-readiness.ts';
 import { readRole } from './role.ts';
 
 const BASE_ROLES = ['compose', 'postgres', 'api', 'migrate', 'web'] as const;

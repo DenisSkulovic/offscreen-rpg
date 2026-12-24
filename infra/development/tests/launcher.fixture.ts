@@ -76,8 +76,9 @@ const COPIED = [
   'compose.phoenix.yaml',
   ...[
     ...['package.json', 'scripted-route.json', 'data-viewer.sql'],
-    ...['admin-setup.ts', 'compose-members.ts', 'config.ts', 'errors.ts'],
-    ...['docker-identity.ts', 'host-identity.ts', 'object-storage-bucket.ts'],
+    ...['admin-setup.ts', 'admin-setup-database.ts', 'compose-members.ts'],
+    ...['config.ts', 'docker-engine.ts', 'docker-identity.ts', 'errors.ts'],
+    ...['host-identity.ts', 'host-readiness.ts', 'object-storage-bucket.ts'],
     'observability-query.ts',
   ].map((name) => join(DEVELOPMENT, name)),
 ];

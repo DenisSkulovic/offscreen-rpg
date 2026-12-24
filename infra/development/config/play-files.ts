@@ -1,9 +1,9 @@
 // Story play's private files and writer routes.
 import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
-import { exists, readPrivateNamed } from './private-files.ts';
+import { readPrivateNamed } from './key-value-files.ts';
+import { exists, readPrivateFile } from './private-files.ts';
 import { port } from './values.ts';
-import { readPrivateFile } from '../host-identity.ts';
 
 /** Local scripted story play. `.env.play` present means the whole story set is supplied. */
 export const PLAY_FILE = '.env.play';

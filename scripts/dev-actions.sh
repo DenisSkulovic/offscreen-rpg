@@ -193,7 +193,7 @@ verify_local_docker_context() {
   host="${ctx_out%|*}"
   skip_tls="${ctx_out##*|}"
   if ! [[ "$host" =~ ^unix:///[^[:space:]]+$ ]]; then
-    node "$ROOT/infra/development/docker-identity.ts" engine "$DOCKER_CONTEXT" "$host" "$skip_tls" >/dev/null 2>&1 \
+    node "$ROOT/infra/development/docker-engine.ts" engine "$DOCKER_CONTEXT" "$host" "$skip_tls" >/dev/null 2>&1 \
       || refuse "Docker context must use a local unix socket"
   fi
 }

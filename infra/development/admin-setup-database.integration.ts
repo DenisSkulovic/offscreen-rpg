@@ -13,8 +13,9 @@ import { afterAll, beforeAll, beforeEach, test } from 'vitest';
 import { parse } from 'yaml';
 import { z } from 'zod';
 import { createMigrationService } from '../../packages/foundation/db/dist/src/migrations/index.js';
-import { localDatabase, setupAdmin } from './admin-setup.ts';
-import type { Psql, SetupDatabase } from './admin-setup.ts';
+import { LocalSetupDatabase } from './admin-setup-database.ts';
+import type { Psql } from './admin-setup-database.ts';
+import { setupAdmin } from './admin-setup.ts';
 import { readAdminProfile } from './config/admin-profile.ts';
 import { setup } from './config/host.ts';
 import { readRole } from './config/role.ts';
@@ -32,7 +33,7 @@ const { image: IMAGE } = z
 
 let root: string;
 let container: string | undefined;
-let database: SetupDatabase;
+let database: LocalSetupDatabase;
 
 const docker = (args: readonly string[], input?: string): string =>
   execFileSync('docker', args, {
@@ -100,7 +101,7 @@ beforeAll(async () => {
     `INSERT INTO "user" (id, name, email) VALUES ('${USER}', 'Operator', '${EMAIL}');`,
   );
   const superuser: Psql = psql;
-  database = localDatabase(root, { psql: superuser });
+  database = new LocalSetupDatabase(root, { psql: superuser });
 }, 60_000);
 
 afterAll(() => {

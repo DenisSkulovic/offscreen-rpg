@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import type { RequestOptions } from 'node:https';
 import { test } from 'vitest';
-import { waitForApi } from './host-identity.ts';
-import type { SendProbe } from './host-identity.ts';
+import { waitForApi } from './host-readiness.ts';
+import type { SendProbe } from './host-readiness.ts';
 
 /** What the API does with one probe: answers, fails, or neither. */
 type Behaviour =

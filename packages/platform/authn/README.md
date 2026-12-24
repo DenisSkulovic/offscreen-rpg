@@ -16,7 +16,7 @@ The specification tests without a database (`test:unit`) are the specs beside th
 | -------------------------- | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
 | `@offscreen/authn`         | `createAuthnServices` (`auth`, `sessions`, `users`), `readAuthConfig`, `SessionService` | API bootstrap and `AuthGuard`                                                     |
 |                            | `OWNER_TAG_HEADER`, `checkOwnerTag`                                                     | API `OwnerTagGuard`                                                               |
-|                            | `createUserDirectory` (`UserDirectoryService`)                                          | `@offscreen/admin`, `infra/development/admin-setup.ts`                           |
+|                            | `createUserDirectory` (`UserDirectoryService`)                                          | `@offscreen/admin`, `infra/development/admin-setup-database.ts`                           |
 |                            | `toNodeHandler`, `parseCookies` from Better Auth                                        | API HTTP host, which imports Better Auth only through this package (one SDK copy) |
 |                            | `authOptions`, `deriveOwnerTag`, `deriveOwnerTagKey`, `APIError`                        | Tests and test fixtures only (API tests, `apps/web/e2e`)                          |
 | `@offscreen/authn/schemas` | `currentUserSchema`, `CurrentUser`                                                      | API, the `apps/web` server session read, `@offscreen/authn-web`                   |

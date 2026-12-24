@@ -19,8 +19,8 @@ import {
   identityPaths,
   setupIdentity,
   validateIdentity,
-  waitForApi,
 } from './host-identity.ts';
+import { waitForApi } from './host-readiness.ts';
 
 const roots: string[] = [];
 function checkout(): string {

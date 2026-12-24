@@ -56,6 +56,25 @@ async function accepts(
   return answer === 401 || answer === 403 ? 'refused' : 'unreachable';
 }
 
+async function reportReady(port: string): Promise<number> {
+  const ok = await ready(port);
+  process.stdout.write(ok ? 'ready\n' : 'not ready\n');
+  return ok ? 0 : 1;
+}
+
+async function reportAccepted(port: string): Promise<number> {
+  const key = process.env.PHOENIX_API_KEY;
+  if (!key) {
+    return usage();
+  }
+  const answer = await accepts(port, key);
+  if (answer === 'accepted') {
+    return 0;
+  }
+  process.stdout.write(`${answer}\n`);
+  return 1;
+}
+
 async function main([
   command,
   port = '',
@@ -65,22 +84,9 @@ async function main([
     return usage();
   }
   if (command === 'ready') {
-    const ok = await ready(port);
-    process.stdout.write(ok ? 'ready\n' : 'not ready\n');
-    return ok ? 0 : 1;
+    return reportReady(port);
   }
-  if (command === 'accepts') {
-    const key = process.env.PHOENIX_API_KEY;
-    if (!key) {
-      return usage();
-    }
-    const answer = await accepts(port, key);
-    if (answer !== 'accepted') {
-      process.stdout.write(`${answer}\n`);
-    }
-    return answer === 'accepted' ? 0 : 1;
-  }
-  return usage();
+  return command === 'accepts' ? reportAccepted(port) : usage();
 }
 
 function usage(): number {

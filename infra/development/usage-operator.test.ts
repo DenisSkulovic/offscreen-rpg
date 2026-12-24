@@ -8,7 +8,7 @@ import type {
   LimitChange,
   OperatorDatabase,
   UsageAdministration,
-} from './usage-operator.ts';
+} from './usage-administration.ts';
 
 const { fundScriptedAccount, parseUsd, provisionLive, provisionScripted } =
   operator;

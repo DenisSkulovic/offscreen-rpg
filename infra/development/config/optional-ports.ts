@@ -1,6 +1,7 @@
 // The ports the optional services already hold.
 import { join } from 'node:path';
-import { exists, readPrivateRole } from './private-files.ts';
+import { readPrivateRole } from './key-value-files.ts';
+import { exists } from './private-files.ts';
 import { FILE_KEYS, ROLE_FILES } from './role-files.ts';
 import { port } from './values.ts';
 

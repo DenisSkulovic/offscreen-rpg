@@ -17,13 +17,8 @@ import { otherOptionalPorts } from './optional-ports.ts';
 import { ROLE_FILES } from './role-files.ts';
 import type { Role, RoleValues } from './role-files.ts';
 import { RUNTIME_DIR } from '../host-identity.ts';
-import {
-  exists,
-  privateDir,
-  serialize,
-  writeExclusive,
-  readPrivateRole,
-} from './private-files.ts';
+import { readPrivateRole, serialize } from './key-value-files.ts';
+import { exists, ownDirectory, writeExclusive } from './private-files.ts';
 import { assertOwnProject, isBasePort } from './checkout.ts';
 import type { Compose } from './checkout.ts';
 
@@ -73,7 +68,7 @@ function createRedisDir(root: string): string {
   if (!exists(runtimeDir)) {
     mkdirSync(runtimeDir, { mode: 0o700 });
   }
-  privateDir(runtimeDir, RUNTIME_DIR);
+  ownDirectory(runtimeDir, RUNTIME_DIR);
   mkdirSync(redisDir, { mode: 0o700 });
   chmodSync(redisDir, 0o700);
   return redisDir;
@@ -172,8 +167,8 @@ function assertAclFile(fd: number): Stats {
 /** Validate the private redis directory and ACL file against the two role passwords; no values in errors. */
 function validateRedisAcl(root: string, expected: string): void {
   const dir = join(root, RUNTIME_DIR, REDIS_DIR);
-  privateDir(join(root, RUNTIME_DIR), RUNTIME_DIR);
-  if ((privateDir(dir, 'redis runtime directory').mode & 0o777) !== 0o700) {
+  ownDirectory(join(root, RUNTIME_DIR), RUNTIME_DIR);
+  if ((ownDirectory(dir, 'redis runtime directory').mode & 0o777) !== 0o700) {
     throw new Error('redis runtime directory must have mode 0700');
   }
   let fd: number;

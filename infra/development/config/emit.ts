@@ -67,6 +67,15 @@ function roleEnvironment(root: string, role: Role): Record<string, string> {
   };
 }
 
+/** What has a name here but no role file of its own. */
+const COMPOSED: Readonly<
+  Record<string, (root: string) => Readonly<Record<string, string>>>
+> = {
+  agentTracingClient: agentTracing,
+  worker: playWorker,
+  admin: adminEnvironment,
+};
+
 /**
  * NUL-delimited KEY=value entries followed by the success sentinel. API and Web additionally receive
  * their derived host-identity entries (paths only, never contents) after the identity validates.
@@ -79,14 +88,9 @@ export function emit(
   if (admit && (role === 'agentTracingClient' || role === 'admin')) {
     throw new Error(`${role} takes no admit action`);
   }
-  if (role === 'agentTracingClient') {
-    return frame(agentTracing(root));
-  }
-  if (role === 'worker') {
-    return frame(playWorker(root));
-  }
-  if (role === 'admin') {
-    return frame(adminEnvironment(root));
+  const composed = Object.hasOwn(COMPOSED, role) ? COMPOSED[role] : undefined;
+  if (composed) {
+    return frame(composed(root));
   }
   if (!isRole(role)) {
     throw new Error(`unknown role ${role}`);

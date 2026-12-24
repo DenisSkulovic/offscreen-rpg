@@ -4,7 +4,8 @@ import { port } from './values.ts';
 import { otherOptionalPorts } from './optional-ports.ts';
 import { ROLE_FILES } from './role-files.ts';
 import type { RoleValues } from './role-files.ts';
-import { exists, serialize, writeExclusive } from './private-files.ts';
+import { serialize } from './key-value-files.ts';
+import { exists, writeExclusive } from './private-files.ts';
 import { assertOwnProject, isBasePort, readCompose } from './checkout.ts';
 import type { Compose } from './checkout.ts';
 

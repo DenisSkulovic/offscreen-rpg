@@ -4,7 +4,7 @@ import process from 'node:process';
 import type {
   OperatorDatabase,
   UsageAdministration,
-} from './usage-operator.ts';
+} from './usage-administration.ts';
 
 /** Opens the database that `DATABASE_URL` names. */
 export async function openUsage(): Promise<{

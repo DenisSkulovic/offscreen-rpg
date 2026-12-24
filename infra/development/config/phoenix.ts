@@ -7,12 +7,8 @@ import { otherOptionalPorts } from './optional-ports.ts';
 import { ROLE_FILES } from './role-files.ts';
 import type { RoleValues } from './role-files.ts';
 import { configuredWorkerHealthPort } from './play-files.ts';
-import {
-  exists,
-  readPrivateNamed,
-  serialize,
-  writeExclusive,
-} from './private-files.ts';
+import { readPrivateNamed, serialize } from './key-value-files.ts';
+import { exists, writeExclusive } from './private-files.ts';
 import { assertOwnProject, isBasePort } from './checkout.ts';
 import type { Compose } from './checkout.ts';
 

@@ -1,5 +1,5 @@
 // This checkout: its project name, database and base `.env.compose` configuration.
-import { readPrivateRole } from './private-files.ts';
+import { readPrivateRole } from './key-value-files.ts';
 import { createHash } from 'node:crypto';
 import { realpathSync } from 'node:fs';
 import type { RoleValues } from './role-files.ts';

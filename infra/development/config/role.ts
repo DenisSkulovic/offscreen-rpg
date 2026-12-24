@@ -1,5 +1,5 @@
 // Reading and checking one role file.
-import { readPrivateRole } from './private-files.ts';
+import { readPrivateRole } from './key-value-files.ts';
 import { ROLE_FILES } from './role-files.ts';
 import type { Role, RoleValues } from './role-files.ts';
 import { playConfigured } from './play-files.ts';

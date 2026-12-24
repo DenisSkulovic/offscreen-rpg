@@ -1,25 +1,33 @@
-// The private files of a checkout: exclusive creation and the literal KEY=value reader.
+// The private files and directories of a checkout: exclusive creation, and reads that refuse what another
+// user could have written or read. Error messages never carry file contents.
 import {
   closeSync,
   constants,
   fchmodSync,
+  fstatSync,
   lstatSync,
   openSync,
+  readSync,
   writeSync,
 } from 'node:fs';
 import type { Stats } from 'node:fs';
 import process from 'node:process';
-import { join } from 'node:path';
-import { exists, readPrivateFile } from '../host-identity.ts';
-import {
-  EMPTY_ALLOWED,
-  FILE_KEYS,
-  OPTIONAL_KEYS,
-  ROLE_FILES,
-} from './role-files.ts';
-import type { FileValues, Role, RoleValues } from './role-files.ts';
+import { codeOf } from '../errors.ts';
 
-export { exists };
+const MAX_PRIVATE_FILE_BYTES = 16384;
+
+/** Whether anything has this name, a broken link included. */
+export function exists(path: string): boolean {
+  try {
+    lstatSync(path);
+    return true;
+  } catch (error) {
+    if (codeOf(error) === 'ENOENT') {
+      return false;
+    }
+    throw error;
+  }
+}
 
 /** Exclusive no-follow create with an exact final mode (independent of umask). */
 export function writeExclusive(path: string, text: string, mode: number): void {
@@ -39,7 +47,13 @@ export function writeExclusive(path: string, text: string, mode: number): void {
   }
 }
 
-export function privateDir(path: string, label: string): Stats {
+/** Whether this user owns it; without user ids, everything counts as theirs. */
+export function owned(stat: Stats): boolean {
+  return typeof process.getuid !== 'function' || stat.uid === process.getuid();
+}
+
+/** Requires a real directory of this user. */
+export function ownDirectory(path: string, label: string): Stats {
   let stat: Stats;
   try {
     stat = lstatSync(path);
@@ -49,101 +63,61 @@ export function privateDir(path: string, label: string): Stats {
   if (!stat.isDirectory() || stat.isSymbolicLink()) {
     throw new Error(`${label} must be a real directory`);
   }
-  if (typeof process.getuid === 'function' && stat.uid !== process.getuid()) {
+  if (!owned(stat)) {
     throw new Error(`${label} must be owned by this user`);
   }
   return stat;
 }
 
-export function serialize(
-  values: Readonly<Record<string, string | number>>,
-): string {
-  return `${Object.entries(values)
-    .map(([key, value]) => `${key}=${String(value)}`)
-    .join('\n')}\n`;
+/** Requires a real directory of this user that nobody else can open. */
+export function privateDirectory(path: string, label: string): void {
+  if ((ownDirectory(path, label).mode & 0o077) !== 0) {
+    throw new Error(`${label} must not be accessible by group or others`);
+  }
 }
 
-/** Literal `KEY=value` lines only; no duplicates, quotes, interpolation, comments, escapes or whitespace. */
-function parseLiteral(text: string, label: string): Record<string, string> {
-  if (text.includes('\0') || text.includes('\r')) {
-    throw new Error(`${label} contains forbidden characters`);
-  }
-  if (!text.endsWith('\n') || text.endsWith('\n\n')) {
-    throw new Error(`${label} must be literal KEY=value lines`);
-  }
-  const values: Record<string, string> = {};
-  for (const line of text.slice(0, -1).split('\n')) {
-    const [, key, value] =
-      /^([A-Z][A-Z0-9_]*)=([^\s"'`$#\\]*)$/.exec(line) ?? [];
-    if (key === undefined || value === undefined) {
-      throw new Error(`${label} must be literal KEY=value lines`);
-    }
-    if (Object.hasOwn(values, key)) {
-      throw new Error(`${label} must not repeat a key`);
-    }
-    values[key] = value;
-  }
-  return values;
-}
-
-/** Every required key, and each group of optional ones whole or not at all; nothing else. */
-function hasExactly<K extends string>(
-  values: Readonly<Record<string, string>>,
-  required: readonly K[],
-  optional: readonly (readonly string[])[],
-): values is FileValues<K> {
-  const groups = optional.filter((group) =>
-    group.every((key) => Object.hasOwn(values, key)),
-  );
-  const allowed = new Set<string>([...required, ...groups.flat()]);
-  return (
-    required.every((key) => Object.hasOwn(values, key)) &&
-    Object.keys(values).every((key) => allowed.has(key))
-  );
-}
-
-export function readPrivateNamed<K extends string>(
-  root: string,
-  name: string,
-  required: readonly K[],
-  optional: readonly (readonly string[])[] = [],
-): FileValues<K> {
-  let rootStat: Stats;
+/**
+ * Read one regular owned private file through a no-follow descriptor. The mode must be exactly
+ * 0600 or 0400; the read is bounded and the descriptor is always closed.
+ */
+export function readPrivateFile(path: string, label: string): string {
+  let fd: number;
   try {
-    rootStat = lstatSync(root);
+    fd = openSync(
+      path,
+      constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
+    );
   } catch {
-    throw new Error('checkout root is unreadable');
+    throw new Error(`${label} must be a readable regular file`);
   }
-  if (!rootStat.isDirectory() || rootStat.isSymbolicLink()) {
-    throw new Error('checkout root must be a real directory');
-  }
-  if (
-    typeof process.getuid === 'function' &&
-    rootStat.uid !== process.getuid()
-  ) {
-    throw new Error('checkout root must be owned by this user');
-  }
-  const values = parseLiteral(readPrivateFile(join(root, name), name), name);
-  if (!hasExactly(values, required, optional)) {
-    throw new Error(`${name} must contain exactly the expected keys`);
-  }
-  for (const [key, value] of Object.entries<string>(values)) {
-    if (value === '' && !EMPTY_ALLOWED.has(key)) {
-      throw new Error(`${name}: ${key} must not be empty`);
+  try {
+    const stat = fstatSync(fd);
+    if (!stat.isFile()) {
+      throw new Error(`${label} must be a regular file`);
     }
+    if (!owned(stat)) {
+      throw new Error(`${label} must be owned by this user`);
+    }
+    if ((stat.mode & 0o077) !== 0) {
+      throw new Error(`${label} must not be readable by group or others`);
+    }
+    if ((stat.mode & 0o777) !== 0o600 && (stat.mode & 0o777) !== 0o400) {
+      throw new Error(`${label} must have mode 0600 or 0400`);
+    }
+    if (stat.size > MAX_PRIVATE_FILE_BYTES) {
+      throw new Error(`${label} is too large`);
+    }
+    const buffer = Buffer.alloc(stat.size);
+    let offset = 0;
+    while (offset < buffer.length) {
+      const count = readSync(fd, buffer, offset, buffer.length - offset, null);
+      if (count === 0) {
+        break;
+      }
+      offset += count;
+    }
+    return buffer.subarray(0, offset).toString('utf8');
+  } finally {
+    closeSync(fd);
   }
-  return values;
-}
-
-/** Descriptor-safe read of one role file from the canonical root, grammar and key set checked. */
-export function readPrivateRole<R extends Role>(
-  root: string,
-  role: R,
-): RoleValues<R> {
-  return readPrivateNamed(
-    root,
-    ROLE_FILES[role],
-    FILE_KEYS[role],
-    OPTIONAL_KEYS[role],
-  );
 }

@@ -1,12 +1,8 @@
 // The local Admin profile.
 import { join } from 'node:path';
 import { linkSync, lstatSync, renameSync, unlinkSync } from 'node:fs';
-import {
-  exists,
-  readPrivateNamed,
-  serialize,
-  writeExclusive,
-} from './private-files.ts';
+import { readPrivateNamed, serialize } from './key-value-files.ts';
+import { exists, writeExclusive } from './private-files.ts';
 import { projectName, readCompose, uri } from './checkout.ts';
 import { SECRET, secret } from './values.ts';
 

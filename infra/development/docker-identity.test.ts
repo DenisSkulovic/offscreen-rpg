@@ -1,110 +1,24 @@
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { test, vi } from 'vitest';
+import { realIo, sameBindSource, verifyBindMounts } from './docker-identity.ts';
 import {
-  acceptEngine,
-  main,
-  realIo,
-  sameBindSource,
-  verifyBindMounts,
-} from './docker-identity.ts';
-import type { Engine, IdentityIo } from './docker-identity.ts';
-
-const P = '/home/u/proj/infra/development/postgres-init.sh';
+  DISTRO,
+  P,
+  entryPath,
+  file,
+  machine,
+  refused,
+  sha,
+  unc,
+} from './tests/docker-machine.fixture.ts';
+import type { FakeMachine } from './tests/docker-machine.fixture.ts';
 
 const P2 = '/home/u/proj/.offscreen-dev-runtime/redis/users.acl';
 
-const DISTRO = 'Ubuntu-24.04';
-
 const OPAQUE = '/run/desktop/mnt/host/wsl/docker-desktop-bind-mounts';
-
-const sha = (text: string) =>
-  createHash('sha256').update(text, 'utf8').digest('hex');
 
 const opaque = (path: string, distro = DISTRO) =>
   `${OPAQUE}/${distro}/${sha(path)}`;
-
-const entryPath = (path: string, distro = DISTRO) =>
-  `/mnt/wsl/docker-desktop-bind-mounts/${distro}/${sha(path)}`;
-
-const unc = (distro: string, path: string) =>
-  `\\\\wsl.localhost\\${distro}${path.replaceAll('/', '\\')}`;
-
-const refused = (code: string) => ({ ok: false, code });
-
-interface FakeNode {
-  readonly kind: 'file' | 'dir' | 'link';
-  readonly dev: bigint;
-  readonly ino: bigint;
-  /** What a link points to. */
-  readonly target?: string;
-}
-
-const file = (ino: bigint, dev = 2096n): FakeNode => ({
-  kind: 'file',
-  dev,
-  ino,
-});
-
-const failure = (code: string) => Object.assign(new Error(code), { code });
-
-/**
- * A machine on which `P` is bound under its opaque name. Every refusal below changes exactly one
- * property of it.
- */
-class FakeMachine implements IdentityIo {
-  readonly nodes = new Map([
-    [P, file(1919765n)],
-    [entryPath(P), file(1919765n)],
-  ]);
-  readonly real = new Map<string, string>();
-  readonly unreadable = new Set<string>();
-  wslRoot = `\\\\wsl.localhost\\${DISTRO}\\`;
-  wslFails = false;
-  desktopMarker = true;
-
-  lstatSync(path: string) {
-    if (this.unreadable.has(path)) {
-      throw failure('EIO');
-    }
-    const node = this.nodes.get(path);
-    if (node === undefined) {
-      throw failure('ENOENT');
-    }
-    return {
-      dev: node.dev,
-      ino: node.ino,
-      isFile: () => node.kind === 'file',
-      isSymbolicLink: () => node.kind === 'link',
-    };
-  }
-
-  statSync(path: string) {
-    return this.lstatSync(this.nodes.get(path)?.target ?? path);
-  }
-
-  realpathSync(path: string) {
-    return this.real.get(path) ?? path;
-  }
-
-  existsSync(path: string) {
-    return path === '/mnt/wsl/docker-desktop' && this.desktopMarker;
-  }
-
-  wslpath(path: string) {
-    if (this.wslFails) {
-      throw new Error('wslpath failed');
-    }
-    return path === '/' ? this.wslRoot : unc(DISTRO, path);
-  }
-}
-
-/** The machine with one change. */
-function machine(change: (io: FakeMachine) => void = () => undefined) {
-  const io = new FakeMachine();
-  change(io);
-  return io;
-}
 
 test.each([
   ['exact', P],
@@ -334,124 +248,10 @@ test.each<[string, string[], string[], string]>([
   },
 );
 
-const PIPE = 'npipe:////./pipe/dockerDesktopLinuxEngine';
-
-const DESKTOP: Engine = {
-  context: 'desktop-linux',
-  host: PIPE,
-  skipTlsVerify: 'false',
-};
-
-const PROBE = 'docker-desktop|linux|Docker Desktop\n';
-
-test('engine: Docker Desktop on its own pipe is accepted', () => {
-  assert.deepEqual(
-    acceptEngine(DESKTOP, () => PROBE, machine()),
-    { ok: true, via: 'desktop-pipe' },
-  );
-});
-
-test.each<[string, Partial<Engine>, string]>([
-  ['wrong context name on the exact pipe', { context: 'x' }, 'engine-context'],
-  ['other pipe', { host: 'npipe:////./pipe/docker_engine' }, 'engine-host'],
-  ['pipe case variant', { host: PIPE.toLowerCase() }, 'engine-host'],
-  ['tcp', { host: 'tcp://127.0.0.1:2375' }, 'engine-host'],
-  ['ssh', { host: 'ssh://u@h' }, 'engine-host'],
-  ['fd', { host: 'fd://' }, 'engine-host'],
-  ['bare unix scheme without path', { host: 'unix:///' }, 'engine-host'],
-  ['SkipTLSVerify true', { skipTlsVerify: 'true' }, 'engine-tls'],
-])(
-  'engine negative, without asking the engine: %s (%o) -> %s',
-  (_, change, code) => {
-    const probe = vi.fn(() => PROBE);
-    assert.deepEqual(
-      acceptEngine({ ...DESKTOP, ...change }, probe, machine()),
-      refused(code),
-    );
-    assert.equal(probe.mock.calls.length, 0);
-  },
-);
-
-test.each([
-  ['OperatingSystem differs', 'docker-desktop|linux|Ubuntu'],
-  ['empty (docker failed)', ''],
-  ['with trailing junk', 'docker-desktop|linux|Docker Desktop \n'],
-])('engine negative: probe %s (%j) -> engine-probe', (_, probe) => {
-  assert.deepEqual(
-    acceptEngine(DESKTOP, () => probe, machine()),
-    refused('engine-probe'),
-  );
-});
-
-test.each<[string, string, (io: FakeMachine) => void]>([
-  [
-    'missing /mnt/wsl/docker-desktop',
-    'engine-absent',
-    (m) => {
-      m.desktopMarker = false;
-    },
-  ],
-  [
-    'distro underivable',
-    'distro-underivable',
-    (m) => {
-      m.wslRoot = 'x';
-    },
-  ],
-  [
-    'wslpath fails',
-    'wslpath-failed',
-    (m) => {
-      m.wslFails = true;
-    },
-  ],
-])('engine negative: %s -> %s', (_, code, change) => {
-  assert.deepEqual(
-    acceptEngine(DESKTOP, () => PROBE, machine(change)),
-    refused(code),
-  );
-});
-
 test('realIo: whole inode and device numbers, on real paths', () => {
   const io = realIo();
   assert.equal(typeof io.statSync('/').ino, 'bigint');
   assert.equal(typeof io.lstatSync('/').dev, 'bigint');
   assert.equal(io.existsSync('/definitely/not/here'), false);
   assert.equal(io.realpathSync('/'), '/');
-});
-
-test.each([
-  [
-    'accepted',
-    ['engine', 'default', 'unix:///run/d.sock', 'false'],
-    { code: 0, out: 'ok unix-socket\n', err: '' },
-  ],
-  [
-    'refused',
-    ['engine', 'x', 'tcp://h:1', 'false'],
-    { code: 1, out: '', err: 'refuse engine-host\n' },
-  ],
-  [
-    'too few arguments',
-    ['engine', 'a'],
-    {
-      code: 2,
-      out: '',
-      err: 'usage: engine <context> <host> <skipTlsVerify>\n',
-    },
-  ],
-  [
-    'another command',
-    ['bogus', 'a', 'b', 'c'],
-    {
-      code: 2,
-      out: '',
-      err: 'usage: engine <context> <host> <skipTlsVerify>\n',
-    },
-  ],
-])('CLI: argv shapes, exit codes: %s', (_, argv, answer) => {
-  assert.deepEqual(
-    main(argv, () => PROBE, machine()),
-    answer,
-  );
 });

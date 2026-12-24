@@ -2,13 +2,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { test, vi } from 'vitest';
-import {
-  disableAdmin,
-  localDatabase,
-  safeMessage,
-  setupAdmin,
-} from '../admin-setup.ts';
-import type { Logins, SetupDatabase } from '../admin-setup.ts';
+import { LocalSetupDatabase } from '../admin-setup-database.ts';
+import type { Logins, SetupDatabase } from '../admin-setup-database.ts';
+import { disableAdmin, safeMessage, setupAdmin } from '../admin-setup.ts';
+
 import { adminDatabaseUrl, readAdminProfile } from '../config/admin-profile.ts';
 import { emit } from '../config/emit.ts';
 import { readRole } from '../config/role.ts';
@@ -40,7 +37,7 @@ const NOW = new Date('2026-12-08T10:00:00.000Z');
 
 const adminCheckout = () => dbOnly('4300', '4301', '15461');
 
-/** Stands in for `localDatabase`: one signed-up user and a role that may or may not exist. */
+/** Stands in for `LocalSetupDatabase`: one signed-up user and a role that may or may not exist. */
 class FakeDatabase implements SetupDatabase {
   readonly calls: string[] = [];
   readonly passwords: string[] = [];
@@ -259,7 +256,7 @@ function fakeLogins({
 
 test('role creation sends the password only on stdin and enables login last', async () => {
   const runs: { args: readonly string[]; input: string }[] = [];
-  await localDatabase(adminCheckout(), {
+  await new LocalSetupDatabase(adminCheckout(), {
     psql: (args, input) => runs.push({ args, input }),
     logins: fakeLogins().logins,
   }).createAdminRole(ADMIN_PASSWORD);
@@ -282,7 +279,7 @@ test('role creation sends the password only on stdin and enables login last', as
 });
 
 const failingPsql = () =>
-  localDatabase(adminCheckout(), {
+  new LocalSetupDatabase(adminCheckout(), {
     psql: () => {
       throw new Error('psql failed');
     },
@@ -311,7 +308,7 @@ test('a grant file the login check cannot read creates nothing', async () => {
     },
   });
   await assert.rejects(
-    localDatabase(adminCheckout(), {
+    new LocalSetupDatabase(adminCheckout(), {
       psql: (args) => runs.push(args),
       logins,
     }).createAdminRole(ADMIN_PASSWORD),
@@ -323,7 +320,7 @@ test('a grant file the login check cannot read creates nothing', async () => {
 test('setup accepts the ordinary API login without problems, and closes it', async () => {
   const dir = adminCheckout();
   const { logins, opened } = fakeLogins();
-  await localDatabase(dir, { logins }).checkMigrated();
+  await new LocalSetupDatabase(dir, { logins }).checkMigrated();
   assert.deepEqual(opened, [
     { url: readRole(dir, 'api').DATABASE_URL, closed: true },
   ]);
@@ -345,7 +342,7 @@ test.each([
   async (_, problems, why) => {
     const { logins, opened } = fakeLogins({ problems });
     await assert.rejects(
-      localDatabase(adminCheckout(), { logins }).checkMigrated(),
+      new LocalSetupDatabase(adminCheckout(), { logins }).checkMigrated(),
       why,
     );
     assert.equal(opened[0]?.closed, true);
