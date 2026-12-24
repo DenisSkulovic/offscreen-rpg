@@ -209,16 +209,18 @@ resource_state() {
   ids_name="$(single_id "$ids_name" "$what")"
   [ "$ids_label" = "$ids_name" ] || refuse "conflicting $what containers for this checkout"
   id="$ids_label"
+  # A here-string, not a pipe: grep -q stops at its match, and with pipefail the writer it cuts off
+  # would read as "not found".
   if [ -n "$volume" ]; then
     listing="$(dk volume ls --format '{{.Name}}' 2>/dev/null)" || refuse "Docker volumes are unreadable"
-    if printf '%s\n' "$listing" | grep -Fxq "${COMPOSE_PROJECT_NAME}_${volume}"; then
+    if grep -Fxq "${COMPOSE_PROJECT_NAME}_${volume}" <<<"$listing"; then
       volume_json="$(dk volume inspect --format '{"name":{{json .Name}},"labels":{{json .Labels}}}' \
         "${COMPOSE_PROJECT_NAME}_${volume}" 2>/dev/null)" || refuse "$what volume is unreadable"
     fi
   fi
   if [ -n "$network" ]; then
     listing="$(dk network ls --format '{{.Name}}' 2>/dev/null)" || refuse "Docker networks are unreadable"
-    if printf '%s\n' "$listing" | grep -Fxq "${COMPOSE_PROJECT_NAME}_${network}"; then
+    if grep -Fxq "${COMPOSE_PROJECT_NAME}_${network}" <<<"$listing"; then
       network_json="$(dk network inspect --format '{"name":{{json .Name}},"labels":{{json .Labels}}}' \
         "${COMPOSE_PROJECT_NAME}_${network}" 2>/dev/null)" || refuse "$what network is unreadable"
     fi
