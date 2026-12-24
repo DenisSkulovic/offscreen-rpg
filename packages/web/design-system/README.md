@@ -8,6 +8,8 @@ The captured hashes of the second set are Checkbox `e6df7b595f25a7ee97c3fb94e0dd
 
 The captured hashes of the third set are Breadcrumb `5e7a33d921824d659494dc90411393cdf795c0ad5c94631da5c2883924623350`, Dropdown Menu `335c59dba30145f434a9cc9ccb0438a3c5e2afe857fc11b029de1ecb415224d7`, Collapsible `74f78cd88a30185243847968977cf1de9ffbf576547f2ec1f14b5ef55505b90d`, Pagination `d2c45af4aaf4a676f420c673f337e8ba89dc7db75bf9fa11143f8a947f3a7f42`, Alert Dialog `974543244faee02eb4ea40264b7e0bbda2b01c3f2c369de965d2ac771c57a8af`, Popover `ba5fe84f353f6c0fd2133a2ab893f5e8861fc60dc4dea548a7ec875acaa37b2c`, Sheet `72b36d92af7fcbc9bd2d1d4ef0cbc65f4fc8178f7bb2bedaf657460f15011cf4`, Tooltip `2f55867faecee2d3616cfd8c6a80b538909a21e62fdfa2788b1ead56093e5395`, and Scroll Area `be6cdcfbf02a2fa091ec92cb2bc34e35b8a4e4b3a2d041973cfcd68396e6da1d`. Pagination links stay real hrefs. An alert-dialog action is not domain authorization.
 
+Button Link, Text Link, Page, Loading, Read Failure and Local Time are written here and have no registry source. Local changes to Button are the `pending` prop, the `touch` size, and disabled styles read from `data-disabled`, because a pending button carries no native `disabled`.
+
 ## Source-owned shared stylesheet
 
 `src/styles/shadcn.css` is a verbatim copy of the `shadcn/tailwind.css` export of `shadcn` 4.24.1 (SHA-256 `4c371f7a1ff5d219ae2f7ff28bd256b4346fd546fe46fbae22092e57db2f0fae`, MIT, see `LICENSE.shadcn`), following upstream's [eject convention](https://ui.shadcn.com/docs/changelog/2026-05-shadcn-eject). The `shadcn` package is not a dependency. `theme.css` imports the file, so hosts import only the theme. It is excluded from Prettier to keep the bytes verifiable. To update it, copy the same export from a deliberately chosen exact version, record the new version and hash here, and compare compiled CSS before and after; do not edit it locally.
@@ -19,6 +21,11 @@ The requirements of every family are in [REQUIREMENTS.md](REQUIREMENTS.md#requir
 | Family | Pattern or native element | Rendering |
 | --- | --- | --- |
 | Button | [Button](https://www.w3.org/WAI/ARIA/apg/patterns/button/) (native `button`) | client |
+| Button Link, Text Link | [Link](https://www.w3.org/WAI/ARIA/apg/patterns/link/) (native `a`) | client |
+| Page | native `main`, and `header` with `h1` | server |
+| Loading | native `status` role | server |
+| Read Failure | native `alert` role | client |
+| Local Time | native `time` | client |
 | Card, Label, Skeleton, Empty | native HTML | server |
 | Separator, Badge | native HTML | client |
 | Table | native `table` | server |
@@ -44,7 +51,7 @@ The requirements of every family are in [REQUIREMENTS.md](REQUIREMENTS.md#requir
 | Scroll Area | native scroll container | client |
 | Resizable | [Window Splitter](https://www.w3.org/WAI/ARIA/apg/patterns/windowsplitter/) | client |
 
-Usage notes: pass `Select` its `items` (value to label) so `SelectValue` shows the label, and `Combobox` its `items` with `itemToStringLabel`. `DropdownMenuLabel` goes inside `DropdownMenuGroup`. `ComboboxInput` styles its group through `groupClassName`.
+Usage notes: pass `Select` its `items` (value to label) so `SelectValue` shows the label, and `Combobox` its `items` with `itemToStringLabel`. `DropdownMenuLabel` goes inside `DropdownMenuGroup`. `ComboboxInput` styles its group through `groupClassName`. `ButtonLink`, `TextLink` and `PaginationLink` take the host's link as `render={<Link href="/stories" />}`.
 
 `@offscreen/design-system/theme.css` is imported once by the host Tailwind entry (`apps/web/app/globals.css`).
 
