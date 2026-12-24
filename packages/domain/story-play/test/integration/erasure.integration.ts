@@ -246,13 +246,16 @@ describe('erasing a story', () => {
     const attemptId = await chooseFirst(owner, storyId);
     const late = marker('late');
     const storyteller = h.storyteller(submitting({ text: late }));
-    const previewed = h.previewed.length;
+    let previewed = 0;
 
     // R1: erasure commits after the result arrived and before settlement begins.
     const end = await h.runAttempt(attemptId, storyteller, {
       at: 'after_answer',
       call: 1,
-      run: () => h.play.eraseStory(storyId),
+      run: async () => {
+        await h.play.eraseStory(storyId);
+        previewed = h.previewed.length;
+      },
     });
 
     assert.deepEqual(end, { state: 'failed', reason: 'cancelled' });
@@ -281,12 +284,15 @@ describe('erasing a story', () => {
     const attemptId = await chooseFirst(owner, storyId);
     const late = marker('late');
     const storyteller = h.storyteller(submitting({ text: late }));
-    const previewed = h.previewed.length;
+    let previewed = 0;
 
     const end = await h.runAttempt(attemptId, storyteller, {
       at: 'after_answer',
       call: 1,
-      run: () => h.eraseWithoutRequest(storyId),
+      run: async () => {
+        await h.eraseWithoutRequest(storyId);
+        previewed = h.previewed.length;
+      },
     });
 
     assert.deepEqual(end, { state: 'failed', reason: 'cancelled' });
