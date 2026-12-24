@@ -22,6 +22,7 @@ const { status } = spawnSync(
     `--execArgv=--import=${own('guard')}`,
     '--maxWorkers=2',
     '--retry=0',
+    '--allowOnly=false',
     `--testTimeout=${LIMIT_MS}`,
     `--hookTimeout=${LIMIT_MS}`,
     '--reporter=default',

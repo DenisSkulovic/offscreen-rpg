@@ -9,6 +9,7 @@ export default {
   test: {
     environment: 'node',
     setupFiles: [fileURLToPath(new URL('setup.mjs', import.meta.url))],
+    allowOnly: false,
     restoreMocks: true,
     unstubGlobals: true,
     unstubEnvs: true,
