@@ -49,7 +49,7 @@ Authentication screens are exactly these files ([what this section is](../../../
 
 | Folder        | Holds                                                     | May import from           |
 | ------------- | --------------------------------------------------------- | ------------------------- |
-| `screens/`    | What the sign-in and account pages mount                  | `components/`             |
+| `screens/`    | What the sign-in and account pages mount                  | `./`, `components/`       |
 | `components/` | The sign-in and sign-out controls and the owner scope     | `./`, `hooks/`            |
 | `hooks/`      | What a component does over time                           | `./`                      |
 | `testing/`    | What only the tests of other packages use                 | `./`                      |
