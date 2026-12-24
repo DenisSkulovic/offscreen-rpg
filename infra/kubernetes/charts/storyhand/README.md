@@ -9,7 +9,7 @@ The Helm chart for Web, API, Worker, the migration Job and the billing repair in
 | Path | Holds |
 | --- | --- |
 | `REQUIREMENTS.md` | What the workloads guarantee (`WL`) |
-| `tests/chart.integration.mjs` | Its specification tests, rendered offline through the release definition |
+| `tests/chart.integration.ts` | Its specification tests, rendered offline through the release definition |
 
 The chart is installed twice: as `storyhand-migration` with `component: migration` (the migration Job of one API image) and as `storyhand` with `component: applications`, after the migration succeeds. `environment.values.yaml.gotmpl` maps an environment's values onto the chart's.
 

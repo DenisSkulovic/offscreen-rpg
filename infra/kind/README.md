@@ -12,7 +12,7 @@ A local Kubernetes cluster on the workstation that meets the cluster requirement
 | `cluster.yaml` | The cluster: name, pinned node image, loopback binding, the Gateway port and the registry mirror |
 | `registry.sh` | Starts the local registry and points the nodes at it |
 | `secrets.sh` | Creates the Secrets the Kind environment of the release definition expects |
-| `tests/cluster.test.mjs` | Its specification tests; they inspect the configuration offline |
+| `tests/cluster.test.ts` | Its specification tests; they inspect the configuration offline |
 
 ## Use
 
@@ -32,5 +32,5 @@ Images are pushed to `localhost:5001/storyhand-<name>` and deployed by digest. T
 ## Development
 
 ```sh
-node --test infra/kind/tests/*.test.mjs
+pnpm exec vitest run --project=unit infra/kind
 ```

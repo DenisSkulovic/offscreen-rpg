@@ -9,7 +9,7 @@ The values and release of the Gateway platform in the [release definition](../..
 | Path | Holds |
 | --- | --- |
 | `REQUIREMENTS.md` | What the service guarantees |
-| `tests/gateway.integration.mjs` | Its specification tests, rendered offline through the release definition |
+| `tests/gateway.integration.ts` | Its specification tests, rendered offline through the release definition |
 
 ## Known gaps
 

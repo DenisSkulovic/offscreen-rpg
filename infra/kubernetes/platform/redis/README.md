@@ -9,7 +9,7 @@ The values and release of Redis in the [release definition](../../README.md).
 | Path | Holds |
 | --- | --- |
 | `REQUIREMENTS.md` | What the service guarantees |
-| `tests/redis.test.mjs` | Its specification tests: one todo for each statement, because the platform is not built |
+| `tests/redis.test.ts` | Its specification tests: one todo for each statement, because the platform is not built |
 
 ## Known gaps
 

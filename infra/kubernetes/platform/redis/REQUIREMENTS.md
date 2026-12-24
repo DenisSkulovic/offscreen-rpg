@@ -8,13 +8,13 @@ Provide Redis to the API and the Worker on any cluster. An environment that uses
 
 ## Required behavior
 
-- **RDS-1** One Redis instance at a pinned version, whose major version equals the development cache's ([environment parity](../../../../docs/system/compatibility-and-delivery.md#environment-parity)).
-- **RDS-2** Every connection authenticates as a named user whose password comes from a Secret; the default user is disabled.
-- **RDS-3** Nothing is persisted: no snapshot, no append-only file and no volume. A restart starts empty.
-- **RDS-4** Memory is bounded by a value, and at the bound Redis evicts the least recently used keys instead of refusing writes.
-- **RDS-5** Redis accepts connections only from inside the cluster, and only from the API and the Worker.
-- **RDS-6** The release's `helm test` authenticates and runs `PING`.
-- **RDS-7** The API's user may run the shared rate-limit count, `MULTI`, `EXEC`, `INCR`, `PEXPIRE` and `PTTL` ([API-29](../../../../apps/api/REQUIREMENTS.md#required-behavior)), and no command its process does not use, as the development `cache` user ([development Redis](../../../development/README.md#optional-redis-service)).
+- **RDS-1** One Redis instance at a pinned version, whose major version equals the development cache's ([environment parity](../../../../docs/system/compatibility-and-delivery.md#environment-parity)). (not built)
+- **RDS-2** Every connection authenticates as a named user whose password comes from a Secret; the default user is disabled. (not built)
+- **RDS-3** Nothing is persisted: no snapshot, no append-only file and no volume. A restart starts empty. (not built)
+- **RDS-4** Memory is bounded by a value, and at the bound Redis evicts the least recently used keys instead of refusing writes. (not built)
+- **RDS-5** Redis accepts connections only from inside the cluster, and only from the API and the Worker. (not built)
+- **RDS-6** The release's `helm test` authenticates and runs `PING`. (not built)
+- **RDS-7** The API's user may run the shared rate-limit count, `MULTI`, `EXEC`, `INCR`, `PEXPIRE` and `PTTL` ([API-29](../../../../apps/api/REQUIREMENTS.md#required-behavior)), and no command its process does not use, as the development `cache` user ([development Redis](../../../development/README.md#optional-redis-service)). (not built)
 
 ## Not required
 

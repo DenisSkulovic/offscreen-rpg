@@ -16,7 +16,7 @@ Give one workstation a disposable Kubernetes cluster that meets every [cluster r
 
 **Images.**
 
-- **KND-4** A local image registry on the workstation serves images to the cluster's nodes, which pull from it like any registry (KUB-9); images are never loaded onto nodes directly.
+- **KND-4** A local image registry on the workstation serves images to the cluster's nodes, which pull from it like any registry (KUB-9); images are never loaded onto nodes directly. (not built)
 
 **Workstation boundary.** Constrained by [local environments](../../docs/system/engineering-environment.md#local-environments).
 

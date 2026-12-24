@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { test } from 'vitest';
+import { z } from 'zod';
 
 const repoRoot = join(import.meta.dirname, '../../..');
 const read = (file: string) => readFileSync(join(repoRoot, file), 'utf8');
@@ -111,9 +112,9 @@ test('IMG-4 IMG-5 the API image has production dependencies only and the migrati
 
 test('IMG-5 the API image keeps the command that the billing repair runs', () => {
   // The CronJob runs the `reconcile` command of Billing's manifest from /app (WL-22).
-  const { scripts } = JSON.parse(
-    read('packages/commerce/billing/package.json'),
-  );
+  const { scripts } = z
+    .object({ scripts: z.object({ reconcile: z.string() }) })
+    .parse(JSON.parse(read('packages/commerce/billing/package.json')));
   const command = scripts.reconcile.replace('node ', '');
   const chartJob = read(
     'infra/kubernetes/charts/storyhand/templates/billing-repair.yaml',

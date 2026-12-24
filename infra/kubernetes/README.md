@@ -18,7 +18,7 @@ The Kubernetes desired state of the release environment, for any conforming clus
 | `platform/<service>/` | One backing service: its requirements, the values of its upstream chart and any local chart |
 | `charts/storyhand/` | The application chart: Web, API, Worker and the migration Job |
 | `vendor/` | The upstream charts, pinned, so rendering works offline |
-| `tests/` | The specification tests of `KUB` and the offline renderer every unit's tests share |
+| `tests/` | The specification tests of `KUB`, and the offline renderer and object shapes that every unit's tests share |
 
 ## Use
 

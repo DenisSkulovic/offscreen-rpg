@@ -9,7 +9,7 @@ The values and release of Temporal in the [release definition](../../README.md).
 | Path | Holds |
 | --- | --- |
 | `REQUIREMENTS.md` | What the service guarantees |
-| `tests/temporal.test.mjs` | Its specification tests: one todo for each statement, because the platform is not built |
+| `tests/temporal.test.ts` | Its specification tests: one todo for each statement, because the platform is not built |
 
 ## Known gaps
 

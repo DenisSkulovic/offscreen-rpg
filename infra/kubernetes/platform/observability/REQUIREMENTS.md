@@ -8,12 +8,12 @@ Collect the logs, metrics and traces of the applications and the cluster in the 
 
 ## Required behavior
 
-- **OBR-1** One OpenTelemetry Collector receives OTLP from every application; the applications' telemetry endpoint (WL-12) points at it.
-- **OBR-2** The Collector also gathers the cluster's own signals: Kubernetes object state, kubelet and container metrics, and container logs.
-- **OBR-3** The Collector exports every signal over OTLP to the endpoint named in the environment's values, with its credential from a Secret; nothing in the release cluster stores telemetry.
-- **OBR-4** Every exported signal carries the environment's name as `deployment.environment.name`, taken from values, so one backend can serve several environments.
-- **OBR-5** If the backend is unreachable, the Collector holds signals in a bounded in-memory queue, then drops and counts what does not fit ([best effort](../../../../docs/system/observability-and-operability.md#best-effort)).
-- **OBR-6** Where reading container logs needs a host path, that collector runs in a namespace listed as an exception to KUB-22 with the reason, and only it does.
+- **OBR-1** One OpenTelemetry Collector receives OTLP from every application; the applications' telemetry endpoint (WL-12) points at it. (not built)
+- **OBR-2** The Collector also gathers the cluster's own signals: Kubernetes object state, kubelet and container metrics, and container logs. (not built)
+- **OBR-3** The Collector exports every signal over OTLP to the endpoint named in the environment's values, with its credential from a Secret; nothing in the release cluster stores telemetry. (not built)
+- **OBR-4** Every exported signal carries the environment's name as `deployment.environment.name`, taken from values, so one backend can serve several environments. (not built)
+- **OBR-5** If the backend is unreachable, the Collector holds signals in a bounded in-memory queue, then drops and counts what does not fit ([best effort](../../../../docs/system/observability-and-operability.md#best-effort)). (not built)
+- **OBR-6** Where reading container logs needs a host path, that collector runs in a namespace listed as an exception to KUB-22 with the reason, and only it does. (not built)
 - **OBR-7** Deleting the cluster leaves every exported signal in the backend. (demonstration)
 
 ## Not required

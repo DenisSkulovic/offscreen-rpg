@@ -9,7 +9,7 @@ The values and release of Release observability in the [release definition](../.
 | Path | Holds |
 | --- | --- |
 | `REQUIREMENTS.md` | What the service guarantees |
-| `tests/observability.test.mjs` | Its specification tests: one todo for each statement, because the platform is not built |
+| `tests/observability.test.ts` | Its specification tests: one todo for each statement, because the platform is not built |
 
 ## Known gaps
 

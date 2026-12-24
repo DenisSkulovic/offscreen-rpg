@@ -1,0 +1,94 @@
+// Specification tests of the Gateway platform: platform/gateway/REQUIREMENTS.md (GW).
+import assert from 'node:assert/strict';
+
+import { test } from 'vitest';
+
+import {
+  CERTIFICATE,
+  DEPLOYMENT,
+  GATEWAY,
+  HTTP_ROUTE,
+  SERVICE,
+} from '../../../tests/objects.ts';
+import { ofKind, ofRelease, render } from '../../../tests/render.ts';
+
+function gatewayOf(values = {}) {
+  const [gateway, ...others] = ofKind(
+    ofRelease(render(values), 'gateway'),
+    GATEWAY,
+  );
+  assert.ok(gateway && others.length === 0);
+  return gateway;
+}
+
+test('GW-1 one Gateway, named in values, for the hostname in values', () => {
+  const { metadata, spec } = gatewayOf({
+    'gateway.name': 'spec-gateway',
+    hostname: 'spec.example',
+  });
+  assert.equal(metadata.name, 'spec-gateway');
+  for (const { name, hostname } of spec.listeners) {
+    assert.equal(hostname, 'spec.example', name);
+  }
+});
+
+test('GW-2 HTTPS terminates TLS; HTTP only redirects', () => {
+  const { listeners } = gatewayOf().spec;
+  const listener = (protocol: string) =>
+    listeners.find((candidate) => candidate.protocol === protocol);
+  assert.equal(listener('HTTPS')?.tls?.mode, 'Terminate');
+  const http = listener('HTTP');
+  assert.ok(http);
+  const rules = ofKind(render(), HTTP_ROUTE)
+    .filter(({ spec }) =>
+      spec.parentRefs.some((parent) => parent.sectionName === http.name),
+    )
+    .flatMap(({ spec }) => spec.rules);
+  assert.ok(rules.length > 0);
+  for (const { filters, backendRefs } of rules) {
+    assert.deepEqual(filters, [
+      { type: 'RequestRedirect', requestRedirect: { scheme: 'https' } },
+    ]);
+    assert.deepEqual(backendRefs, []);
+  }
+});
+
+test('GW-3 cert-manager issues the certificate from the issuer in values', () => {
+  const certificates = ofKind(
+    ofRelease(render({ 'tls.issuer': 'spec-issuer' }), 'gateway'),
+    CERTIFICATE,
+  ).filter(({ spec }) => !spec.isCA);
+  assert.deepEqual(
+    certificates.map(({ spec }) => spec.issuerRef.name),
+    ['spec-issuer'],
+  );
+});
+
+test('GW-3 cert-manager is installed unless the cluster provides it', () => {
+  const installed = (provided: string) =>
+    ofKind(
+      ofRelease(render({ 'certManager.provided': provided }), 'cert-manager'),
+      DEPLOYMENT,
+    ).length > 0;
+  assert.equal(installed('false'), true);
+  assert.equal(installed('true'), false);
+});
+
+test('GW-4 only allowed namespaces attach routes', () => {
+  for (const { name, allowedRoutes } of gatewayOf().spec.listeners) {
+    assert.notEqual(allowedRoutes?.namespaces.from, 'All', name);
+  }
+});
+
+test('GW-5 the dashboard and admin endpoints are not exposed', () => {
+  const objects = ofRelease(render(), 'traefik');
+  const services = ofKind(objects, SERVICE);
+  assert.ok(services.length > 0);
+  assert.ok(
+    !objects.some(({ kind }) => ['IngressRoute', 'HTTPRoute'].includes(kind)),
+  );
+  for (const { metadata, spec } of services) {
+    const ports = spec.ports.map((port) => port.name ?? '').join(' ');
+    assert.doesNotMatch(ports, /dashboard|admin|traefik/, metadata.name);
+  }
+});

@@ -1,0 +1,314 @@
+// Specification tests of the release definition: infra/kubernetes/REQUIREMENTS.md (KUB).
+// They render the definition offline with helmfile and inspect the result; no cluster is contacted.
+import assert from 'node:assert/strict';
+
+import { describe, test } from 'vitest';
+
+import {
+  DATABASE_CLUSTER,
+  DEPLOYMENT,
+  NAMESPACE,
+  NETWORK_POLICY,
+  POD_DISRUPTION_BUDGET,
+  RESOURCE_DEFINITION,
+  SERVICE,
+  STATEFUL_SET,
+  VOLUME_CLAIM,
+  type Container,
+  type KubernetesObject,
+  type PodSpec,
+} from './objects.ts';
+import {
+  applicationOf,
+  containersOf,
+  environments,
+  ofKind,
+  ofRelease,
+  podsOf,
+  render,
+  template,
+  WITH_BACKUP,
+  WITH_BILLING,
+  WITH_WORKER,
+} from './render.ts';
+
+/** Everything the definition can run today. */
+const COMPLETE = {
+  ...WITH_WORKER,
+  ...WITH_BACKUP,
+  ...WITH_BILLING,
+};
+
+/** Whether every label a selector asks for is on the Pod. */
+const selects = (
+  selector: Readonly<Record<string, string>>,
+  labels: Readonly<Record<string, string>>,
+) => Object.entries(selector).every(([key, value]) => labels[key] === value);
+
+const RESTRICTED_VOLUMES = new Set([
+  'configMap',
+  'csi',
+  'downwardAPI',
+  'emptyDir',
+  'ephemeral',
+  'persistentVolumeClaim',
+  'projected',
+  'secret',
+]);
+/** What the restricted Pod Security Standard refuses in a Pod (Kubernetes, Pod Security Standards). */
+function refusedByRestricted(pod: PodSpec): string[] {
+  const ofContainer = ({ name, ports, securityContext: own }: Container) => {
+    const either = { ...pod.securityContext, ...own };
+    return Object.entries({
+      'does not require a nonroot user': either.runAsNonRoot !== true,
+      'runs as root': either.runAsUser === 0,
+      'has no seccomp profile': !['RuntimeDefault', 'Localhost'].includes(
+        either.seccompProfile?.type ?? '',
+      ),
+      'is privileged': own?.privileged === true,
+      'may gain privileges': own?.allowPrivilegeEscalation !== false,
+      'keeps capabilities': !own?.capabilities?.drop.includes('ALL'),
+      'adds capabilities': own?.capabilities?.add.some(
+        (capability) => capability !== 'NET_BIND_SERVICE',
+      ),
+      'uses a host port': ports.some((port) => port.hostPort !== undefined),
+    })
+      .filter(([, refused]) => refused)
+      .map(([reason]) => `${name} ${reason}`);
+  };
+  const volumes = pod.volumes
+    .flatMap((volume) => Object.keys(volume))
+    .filter((key) => key !== 'name' && !RESTRICTED_VOLUMES.has(key))
+    .map((type) => `uses a ${type} volume`);
+  const host =
+    pod.hostNetwork || pod.hostPID || pod.hostIPC
+      ? ['shares a namespace of the host']
+      : [];
+  return [...host, ...volumes, ...containersOf(pod).flatMap(ofContainer)];
+}
+
+test('KUB-3 KUB-4 a platform service that is attached from outside renders no resources', () => {
+  const objectsOf = (mode: string) => {
+    const objects = render({ 'services.postgres.mode': mode });
+    return ['cloudnative-pg', 'postgres'].map(
+      (release) => ofRelease(objects, release).length > 0,
+    );
+  };
+  assert.deepEqual(objectsOf('in-cluster'), [true, true]);
+  assert.deepEqual(objectsOf('external'), [false, false]);
+});
+
+test('KUB-4 the applications receive the same keys for an in-cluster or external store', () => {
+  const keysOf = (objects: readonly KubernetesObject[]) =>
+    [...applicationOf(objects, 'api').env.keys()].sort();
+  assert.deepEqual(
+    keysOf(render({ 'services.postgres.mode': 'external' })),
+    keysOf(render({ 'services.postgres.mode': 'in-cluster' })),
+  );
+});
+
+test.each([
+  ['postgres', {}],
+  ['temporal', WITH_WORKER],
+  ['objectStorage', WITH_WORKER],
+])(
+  'KUB-5 an application without its backing service refuses to render, naming the service: %s',
+  (service, values) => {
+    const { status, stderr } = template('kind', {
+      ...values,
+      [`services.${service}.mode`]: 'disabled',
+    });
+    assert.notEqual(status, 0);
+    assert.match(stderr, new RegExp(`needs ${service}: set services.`));
+  },
+);
+
+test.each([
+  ['spec-test-class', 'spec-test-class'],
+  ['', undefined],
+])(
+  'KUB-7 volumes use the named StorageClass, or the default when none is named: "%s"',
+  (storageClass, requested) => {
+    const objects = render({ storageClass });
+    const classes = [
+      ...ofKind(objects, VOLUME_CLAIM).map(({ spec }) => spec.storageClassName),
+      ...ofKind(objects, STATEFUL_SET).flatMap(({ spec }) =>
+        spec.volumeClaimTemplates.map((claim) => claim.spec.storageClassName),
+      ),
+      ...ofKind(objects, DATABASE_CLUSTER).map(
+        ({ spec }) => spec.storage.storageClass,
+      ),
+    ];
+    assert.ok(classes.length > 0, 'the composition has persistent volumes');
+    assert.deepEqual([...new Set(classes)], [requested]);
+  },
+);
+
+test('KUB-8 Gateway API CRDs are installed unless the cluster provides them', () => {
+  const installed = (provided: string) =>
+    ofKind(
+      render({ 'gatewayApi.provided': provided }),
+      RESOURCE_DEFINITION,
+    ).some(({ spec }) => spec.group === 'gateway.networking.k8s.io');
+  assert.equal(installed('false'), true);
+  assert.equal(installed('true'), false);
+});
+
+test.each(['ClusterIP', 'NodePort', 'LoadBalancer'])(
+  'KUB-10 the Gateway exposure is a value: %s',
+  (type) => {
+    const services = ofKind(
+      ofRelease(render({ 'gateway.service.type': type }), 'traefik'),
+      SERVICE,
+    );
+    assert.deepEqual(
+      services.map(({ spec }) => spec.type),
+      [type],
+    );
+  },
+);
+
+test.todo(
+  'KUB-29 an environment is accepted only on a demonstrated participant journey',
+);
+
+describe.each(environments)('every workload of the %s environment', (name) => {
+  const objects = () => render(COMPLETE, name);
+  const containers = () =>
+    podsOf(objects()).flatMap(({ owner, pod }) =>
+      containersOf(pod).map((container) => ({
+        where: `${owner} ${container.name}`,
+        ...container,
+      })),
+    );
+  const clusters = () => ofKind(objects(), DATABASE_CLUSTER);
+
+  test('KUB-9 every image is referenced by digest and pulled from a registry', () => {
+    const images = [
+      ...containers().map(({ where, image }) => ({ where, image })),
+      ...clusters().map(({ spec }) => ({
+        where: 'the database cluster',
+        image: spec.imageName,
+      })),
+    ];
+    for (const { where, image } of images) {
+      assert.match(image, /^[^/]+\/.+@sha256:[0-9a-f]{64}$/, where);
+    }
+    for (const { where, imagePullPolicy } of containers()) {
+      assert.notEqual(imagePullPolicy, 'Never', where);
+    }
+  });
+
+  test('KUB-20 PG-12 volume claims and database clusters are kept when their release is removed', () => {
+    const durable = [...ofKind(objects(), VOLUME_CLAIM), ...clusters()];
+    assert.ok(durable.length > 0);
+    for (const { metadata } of durable) {
+      assert.equal(
+        metadata.annotations['helm.sh/resource-policy'],
+        'keep',
+        metadata.name,
+      );
+    }
+  });
+
+  test('KUB-22 every namespace enforces the restricted Pod Security Standard', () => {
+    const namespaces = ofKind(objects(), NAMESPACE);
+    assert.ok(namespaces.length > 0, 'the definition renders its namespaces');
+    for (const { metadata } of namespaces) {
+      assert.equal(
+        metadata.labels['pod-security.kubernetes.io/enforce'],
+        'restricted',
+        metadata.name,
+      );
+    }
+  });
+
+  test('KUB-22 every Pod is admitted by the restricted standard', () => {
+    const pods = podsOf(objects());
+    assert.ok(pods.length > 0);
+    for (const { owner, pod } of pods) {
+      assert.deepEqual(refusedByRestricted(pod), [], owner);
+    }
+  });
+
+  test('KUB-23 every container declares CPU and memory requests and a memory limit', () => {
+    const declared = [
+      ...containers(),
+      ...clusters().map(({ spec }) => ({
+        where: 'the database cluster',
+        resources: spec.resources,
+      })),
+    ];
+    for (const { where, resources } of declared) {
+      assert.ok(resources?.requests?.cpu, `${where} cpu request`);
+      assert.ok(resources.requests.memory, `${where} memory request`);
+      assert.ok(resources.limits?.memory, `${where} memory limit`);
+    }
+  });
+
+  test('KUB-24 every container behind a Service has a readiness probe', () => {
+    const services = ofKind(objects(), SERVICE).filter(
+      ({ spec }) => Object.keys(spec.selector).length > 0,
+    );
+    const served = podsOf(objects()).filter(({ namespace, labels }) =>
+      services.some(
+        ({ metadata, spec }) =>
+          (metadata.namespace ?? namespace) === namespace &&
+          selects(spec.selector, labels),
+      ),
+    );
+    assert.ok(served.length > 0);
+    for (const { owner, pod } of served) {
+      for (const { name: container, readinessProbe } of pod.containers) {
+        assert.ok(readinessProbe, `${owner} ${container} readiness probe`);
+      }
+    }
+  });
+
+  test('KUB-25 every namespace denies ingress by default', () => {
+    const closed = ofKind(objects(), NETWORK_POLICY)
+      .filter(
+        ({ spec }) =>
+          Object.keys(spec.podSelector).length === 0 &&
+          spec.policyTypes.includes('Ingress') &&
+          spec.ingress.length === 0,
+      )
+      .map(({ metadata }) => metadata.namespace);
+    for (const { metadata } of ofKind(objects(), NAMESPACE)) {
+      assert.ok(closed.includes(metadata.name), metadata.name);
+    }
+  });
+
+  test('KUB-26 every workload with more than one replica has a PodDisruptionBudget', () => {
+    const twice = render(
+      {
+        ...COMPLETE,
+        'replicas.web': '2',
+        'replicas.api': '2',
+        'replicas.worker': '2',
+      },
+      name,
+    );
+    const budgets = ofKind(twice, POD_DISRUPTION_BUDGET);
+    const replicated = [
+      ...ofKind(twice, DEPLOYMENT),
+      ...ofKind(twice, STATEFUL_SET),
+    ].filter(({ spec }) => spec.replicas > 1);
+    assert.deepEqual(replicated.map(({ metadata }) => metadata.name).sort(), [
+      'api',
+      'web',
+      'worker',
+    ]);
+    for (const { metadata, spec } of replicated) {
+      const covered = budgets.some(
+        (budget) =>
+          budget.metadata.namespace === metadata.namespace &&
+          selects(
+            budget.spec.selector.matchLabels,
+            spec.template.metadata.labels,
+          ),
+      );
+      assert.ok(covered, metadata.name);
+    }
+  });
+});

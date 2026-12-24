@@ -9,7 +9,7 @@ The values and release of the PostgreSQL platform in the [release definition](..
 | Path | Holds |
 | --- | --- |
 | `REQUIREMENTS.md` | What the service guarantees |
-| `tests/postgres.integration.mjs` | Its specification tests, rendered offline through the release definition |
+| `tests/postgres.integration.ts` | Its specification tests, rendered offline through the release definition |
 
 ## Known gaps
 

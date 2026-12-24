@@ -1,0 +1,94 @@
+// Specification tests of the local Kind cluster: infra/kind/REQUIREMENTS.md (KND).
+// They inspect the configuration offline; no cluster is created.
+import assert from 'node:assert/strict';
+import { globSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { test } from 'vitest';
+import { parse } from 'yaml';
+import { z } from 'zod';
+
+const unit = join(import.meta.dirname, '..');
+const kubernetes = join(unit, '../kubernetes');
+const KIND_ENVIRONMENT = 'environments/kind.yaml';
+const readYaml = (...file: string[]): unknown =>
+  parse(readFileSync(join(...file), 'utf8'));
+
+const cluster = z
+  .object({
+    name: z.string().min(1),
+    networking: z.object({ apiServerAddress: z.string() }),
+    nodes: z
+      .array(
+        z.object({
+          image: z.string(),
+          extraPortMappings: z
+            .array(
+              z.object({
+                listenAddress: z.string(),
+                containerPort: z.number(),
+              }),
+            )
+            .default([]),
+        }),
+      )
+      .min(1),
+  })
+  .parse(readYaml(unit, 'cluster.yaml'));
+const published = cluster.nodes.flatMap((node) => node.extraPortMappings);
+
+test('KND-2 the node image is pinned by version and digest, within the supported range', () => {
+  const { kubeVersion } = z
+    .object({ kubeVersion: z.string() })
+    .parse(readYaml(kubernetes, 'charts/storyhand/Chart.yaml'));
+  const min = Number(/>=\s*1\.(\d+)/.exec(kubeVersion)?.[1]);
+  const below = Number(/<\s*1\.(\d+)/.exec(kubeVersion)?.[1]);
+  for (const { image } of cluster.nodes) {
+    const pinned = /^kindest\/node:v1\.(\d+)\.\d+@sha256:[0-9a-f]{64}$/.exec(
+      image,
+    );
+    assert.ok(pinned, `pinned node image: ${image}`);
+    const minor = Number(pinned[1]);
+    assert.ok(
+      minor >= min && minor < below,
+      `1.${String(minor)} within ${kubeVersion}`,
+    );
+  }
+});
+
+test.todo(
+  'KND-4 nodes pull from the local registry; nothing loads images onto nodes',
+);
+
+test('KND-5 the API server and every published port bind to loopback', () => {
+  assert.equal(cluster.networking.apiServerAddress, '127.0.0.1');
+  for (const { listenAddress } of published) {
+    assert.equal(listenAddress, '127.0.0.1');
+  }
+  const registry = readFileSync(join(unit, 'registry.sh'), 'utf8');
+  assert.match(registry, /-p\s+["']?127\.0\.0\.1:/);
+});
+
+test('KND-6 one published port maps to the Gateway NodePort of the Kind environment', () => {
+  const { gateway } = z
+    .object({
+      gateway: z.object({
+        service: z.object({ type: z.string(), nodePort: z.number() }),
+      }),
+    })
+    .parse(readYaml(kubernetes, KIND_ENVIRONMENT));
+  assert.equal(gateway.service.type, 'NodePort');
+  assert.deepEqual(
+    published.map((mapping) => mapping.containerPort),
+    [gateway.service.nodePort],
+  );
+});
+
+test('KND-7 the cluster name appears only in this unit and the Kind environment', () => {
+  const naming = globSync('**/*.*', { cwd: kubernetes })
+    .filter((file) => file !== KIND_ENVIRONMENT)
+    .filter((file) =>
+      readFileSync(join(kubernetes, file), 'utf8').includes(cluster.name),
+    );
+  assert.deepEqual(naming, []);
+});

@@ -1,0 +1,316 @@
+// Specification tests of the application workloads: charts/storyhand/REQUIREMENTS.md (WL).
+import assert from 'node:assert/strict';
+
+import { test } from 'vitest';
+
+import {
+  readConfig,
+  readStoryConfig,
+} from '../../../../../apps/api/src/config/env.rules.ts';
+import {
+  CRON_JOB,
+  DEPLOYMENT,
+  HTTP_ROUTE,
+  JOB,
+  NETWORK_POLICY,
+  type Container,
+} from '../../../tests/objects.ts';
+import {
+  applicationOf,
+  byName,
+  ofKind,
+  ofRelease,
+  podsOf,
+  render,
+  WITH_BILLING,
+  WITH_WORKER,
+} from '../../../tests/render.ts';
+
+const APPLICATIONS = ['web', 'api', 'worker'];
+const apps = (values = {}) =>
+  ofRelease(render({ ...WITH_WORKER, ...values }), 'storyhand');
+const migration = () => ofRelease(render(WITH_WORKER), 'storyhand-migration');
+const application = (name: string) => applicationOf(apps(), name);
+
+/** The migration release has one Job, and its Pod one container. */
+function migrationJob() {
+  const [job, ...others] = ofKind(migration(), JOB);
+  assert.ok(job && others.length === 0);
+  const [container] = job.spec.template.spec.containers;
+  assert.ok(container);
+  return { ...job.spec, container };
+}
+/** Billing's one CronJob, the Job it starts and that Job's one container. */
+function billingRepair() {
+  const [repair, ...others] = ofKind(apps(WITH_BILLING), CRON_JOB);
+  assert.ok(repair && others.length === 0);
+  const { jobTemplate, ...schedule } = repair.spec;
+  const [container] = jobTemplate.spec.template.spec.containers;
+  assert.ok(container);
+  return { ...schedule, job: jobTemplate.spec, container };
+}
+function routeOf(objects = apps()) {
+  const [route, ...others] = ofKind(objects, HTTP_ROUTE);
+  assert.ok(route && others.length === 0);
+  return route.spec;
+}
+
+test('WL-1 WL-2 Web, the API and the Worker run as Deployments with replica counts from values', () => {
+  const objects = apps({
+    'replicas.web': '3',
+    'replicas.api': '2',
+    'replicas.worker': '4',
+  });
+  const replicas = APPLICATIONS.map(
+    (name) => byName(objects, DEPLOYMENT, name).spec.replicas,
+  );
+  assert.deepEqual(replicas, [3, 2, 4]);
+});
+
+test.each(APPLICATIONS)(
+  'WL-3 rollouts never remove a ready replica first: %s',
+  (name) => {
+    const { strategy } = byName(apps(), DEPLOYMENT, name).spec;
+    assert.equal(strategy?.type, 'RollingUpdate');
+    assert.equal(strategy.rollingUpdate?.maxUnavailable, 0);
+  },
+);
+
+test.each(APPLICATIONS)(
+  'WL-4 liveness and readiness are separate probes: %s',
+  (name) => {
+    const { livenessProbe, readinessProbe } = application(name).container;
+    assert.ok(livenessProbe && readinessProbe);
+    assert.notDeepEqual(livenessProbe, readinessProbe);
+  },
+);
+
+test('WL-5 no application Pod mounts a service account token', () => {
+  const pods = podsOf([...apps(WITH_BILLING), ...migration()]);
+  assert.equal(pods.length, 5);
+  for (const { owner, pod } of pods) {
+    assert.equal(pod.automountServiceAccountToken, false, owner);
+  }
+});
+
+test('WL-6 one route sends /api to the API and everything else to Web', () => {
+  const objects = apps({
+    'gateway.name': 'spec-gateway',
+    hostname: 'spec.example',
+  });
+  const route = routeOf(objects);
+  assert.equal(route.parentRefs[0]?.name, 'spec-gateway');
+  assert.deepEqual(route.hostnames, ['spec.example']);
+  const target = (path: string) =>
+    route.rules.find((rule) =>
+      rule.matches.some((match) => match.path.value === path),
+    )?.backendRefs[0]?.name;
+  assert.equal(target('/api'), 'game-api');
+  assert.equal(target('/'), 'web');
+  assert.equal(
+    applicationOf(objects, 'web').env.get('API_INTERNAL_URL'),
+    'http://game-api:3001',
+  );
+  const filters = route.rules.flatMap((rule) => rule.filters);
+  assert.ok(filters.every((filter) => filter.type !== 'URLRewrite'));
+});
+
+test('WL-7 the migration Job is its own release, from the API image', () => {
+  assert.equal(
+    migrationJob().container.image,
+    application('api').container.image,
+  );
+  assert.deepEqual(ofKind(apps(), JOB), []);
+});
+
+test('WL-8 the migration Job is never retried automatically', () => {
+  const { backoffLimit, template } = migrationJob();
+  assert.equal(backoffLimit, 0);
+  assert.equal(template.spec.restartPolicy, 'Never');
+});
+
+test('WL-9 WL-10 WL-11 credentials reach only the workloads that need them', () => {
+  const runtime = 'postgres-game-runtime';
+  const migrate = 'postgres-game-migrate';
+  const secretsOf = ({ env }: Container) =>
+    env.flatMap((entry) => entry.valueFrom?.secretKeyRef?.name ?? []);
+  for (const name of ['api', 'worker']) {
+    const secrets = secretsOf(application(name).container);
+    assert.ok(secrets.includes(runtime), name);
+    assert.ok(!secrets.includes(migrate), name);
+  }
+  assert.doesNotMatch(
+    secretsOf(application('web').container).join(' '),
+    /postgres|redis|temporal|object|rabbit/,
+  );
+  assert.ok(secretsOf(migrationJob().container).includes(migrate));
+});
+
+test.each(APPLICATIONS)(
+  'WL-12 telemetry export follows the environment endpoint: %s',
+  (name) => {
+    const exporter = (endpoint: string) =>
+      applicationOf(apps({ 'telemetry.endpoint': endpoint }), name).env.get(
+        'OTEL_EXPORTER_OTLP_ENDPOINT',
+      );
+    assert.equal(exporter(''), undefined);
+    assert.equal(exporter('http://collector:4318'), 'http://collector:4318');
+  },
+);
+
+test('WL-13 Web and the API admit only the Gateway; the Worker admits nothing', () => {
+  const admitted = ofKind(apps(), NETWORK_POLICY).map(({ spec }) => ({
+    to: spec.podSelector,
+    from: spec.ingress.map((rule) => rule.from),
+  }));
+  const gateway = {
+    namespaceSelector: {
+      matchLabels: { 'kubernetes.io/metadata.name': 'edge' },
+    },
+    podSelector: { matchLabels: { 'app.kubernetes.io/name': 'traefik' } },
+  };
+  // The namespace denies every other ingress (KUB-25), the Worker's included.
+  assert.deepEqual(
+    admitted,
+    ['api', 'web'].map((name) => ({
+      to: { matchLabels: { 'app.kubernetes.io/name': name } },
+      from: [[gateway]],
+    })),
+  );
+});
+
+test('WL-14 the route sends no /healthz path to an application', () => {
+  const covers = (prefix: string) =>
+    ['/', '/healthz'].includes(prefix.replace(/(?<=.)\/$/, ''));
+  const [winner] = routeOf()
+    .rules.flatMap(({ matches, backendRefs }) =>
+      matches.map((match) => ({ prefix: match.path.value, backendRefs })),
+    )
+    .filter(({ prefix }) => covers(prefix))
+    .sort((left, right) => right.prefix.length - left.prefix.length);
+  assert.deepEqual(winner?.backendRefs ?? [], []);
+});
+
+test('WL-15 the route removes inbound trace context headers', () => {
+  const forwarding = routeOf().rules.filter(
+    (rule) => rule.backendRefs.length > 0,
+  );
+  assert.ok(forwarding.length > 0);
+  for (const { filters } of forwarding) {
+    const removed = filters
+      .flatMap((filter) => filter.requestHeaderModifier?.remove ?? [])
+      .map((header) => header.toLowerCase());
+    for (const header of ['traceparent', 'tracestate', 'baggage']) {
+      assert.ok(removed.includes(header), header);
+    }
+  }
+});
+
+test.each(['web', 'api'])(
+  'WL-16 each application leaves routing before SIGTERM, inside its grace period: %s',
+  (name) => {
+    const { pod, container } = application(name);
+    assert.equal(pod.terminationGracePeriodSeconds, 30);
+    assert.equal(container.lifecycle?.preStop.sleep.seconds, 5);
+  },
+);
+
+test('WL-17 the Worker is given longer to stop than its drain, cancellation and cleanup', () => {
+  const { pod, env } = application('worker');
+  const drainMs = Number(env.get('WORKER_SHUTDOWN_GRACE_MS'));
+  const cancelMs = Number(env.get('WORKER_SHUTDOWN_CANCEL_MS'));
+  assert.equal(drainMs, 360_000);
+  assert.equal(cancelMs, 30_000);
+  const graceMs = (pod.terminationGracePeriodSeconds ?? 0) * 1000;
+  assert.ok(graceMs - drainMs - cancelMs >= 30_000);
+});
+
+test('WL-18 the Worker is probed on its startup, liveness and readiness paths', () => {
+  const { container, env } = application('worker');
+  assert.equal(container.startupProbe?.httpGet?.path, '/startupz');
+  assert.equal(container.livenessProbe?.httpGet?.path, '/livez');
+  assert.equal(container.readinessProbe?.httpGet?.path, '/readyz');
+  assert.equal(env.get('HEALTH_HOST'), '0.0.0.0');
+});
+
+test('WL-19 the API trusts the Gateway as its one proxy hop', () => {
+  assert.equal(application('api').env.get('API_TRUSTED_PROXY_HOPS'), '1');
+});
+
+test('WL-20 the API alone receives the starter content directory an environment names', () => {
+  const objects = apps({ starterContentDir: '/srv/starter' });
+  const directories = APPLICATIONS.map((name) =>
+    applicationOf(objects, name).env.get('STARTER_CONTENT_DIR'),
+  );
+  assert.deepEqual(directories, [undefined, '/srv/starter', undefined]);
+});
+
+test('WL-20 the API accepts the settings that the default environment gives it', () => {
+  // A Secret's values are not in the chart; these have the shape the API asks for.
+  const env = Object.fromEntries(
+    application('api').container.env.map(({ name, value, valueFrom }) => [
+      name,
+      value ??
+        (valueFrom?.secretKeyRef?.key === 'uri'
+          ? 'postgres://u:p@db:5432/storyhand'
+          : 'x'.repeat(48)),
+    ]),
+  );
+  assert.ok(readConfig(env));
+  assert.equal(readStoryConfig(env), undefined);
+});
+
+/** The names of Stripe's settings in a container, each with the Secret and key it comes from. */
+const stripeOf = ({ env }: Container) =>
+  env
+    .filter(({ name }) => name.startsWith('STRIPE_'))
+    .map(({ name, valueFrom }) => [name, valueFrom?.secretKeyRef]);
+
+test('WL-21 billing gives Stripe’s settings to the API and the repair, and to nobody else', () => {
+  const objects = apps(WITH_BILLING);
+  const settings = [
+    'STRIPE_SECRET_KEY',
+    'STRIPE_WEBHOOK_SECRET',
+    'STRIPE_MEMBERSHIP_PRICE_ID',
+  ].map((key) => [key, { name: 'storyhand-billing', key }]);
+  const { container: api } = applicationOf(objects, 'api');
+  assert.deepEqual(stripeOf(api), settings);
+  assert.deepEqual(stripeOf(billingRepair().container), settings);
+  for (const name of ['web', 'worker']) {
+    const { container } = applicationOf(objects, name);
+    assert.deepEqual(stripeOf(container), [], name);
+  }
+});
+
+test('WL-21 without billing nobody has Stripe’s settings and there is no repair', () => {
+  assert.deepEqual(ofKind(apps(), CRON_JOB), []);
+  for (const name of APPLICATIONS) {
+    assert.deepEqual(stripeOf(application(name).container), [], name);
+  }
+});
+
+test('WL-10 WL-22 the billing repair runs the command of the API image and is never retried', () => {
+  const { failedJobsHistoryLimit, job, container } = billingRepair();
+  assert.equal(job.backoffLimit, 0);
+  assert.equal(failedJobsHistoryLimit, 3);
+  assert.equal(job.template.spec.restartPolicy, 'Never');
+  assert.equal(container.image, application('api').container.image);
+  assert.deepEqual(container.command, [
+    'node',
+    'packages/commerce/billing/dist/src/reconciling/reconcile.entry.js',
+  ]);
+  const database = container.env.find(({ name }) => name === 'DATABASE_URL');
+  assert.equal(
+    database?.valueFrom?.secretKeyRef?.name,
+    'postgres-game-runtime',
+  );
+});
+
+test('WL-23 a repair starts on time or is skipped, and is over before the next is due', () => {
+  const { job, ...repair } = billingRepair();
+  assert.equal(repair.schedule, '*/5 * * * *');
+  assert.equal(repair.concurrencyPolicy, 'Forbid');
+  assert.equal(repair.startingDeadlineSeconds, 30);
+  assert.equal(job.activeDeadlineSeconds, 240);
+  assert.equal(job.template.spec.terminationGracePeriodSeconds, 10);
+});
