@@ -587,10 +587,10 @@ describe('a rule that reached code later', () => {
     const f = fixture();
     f.write(
       'eslint.quality.config.mjs',
-      "export default [{ files: ['scripts/**/*.mjs'], rules: { 'max-params': ['error', 1] } }];\n",
+      "export default [{ files: ['scripts/**/*.{ts,mjs}'], rules: { 'max-params': ['error', 1] } }];\n",
     );
     f.write('scripts/old.mjs', violation('old'));
-    f.write('scripts/edited.mjs', violation('one'));
+    f.write('scripts/edited.ts', violation('one'));
     f.git('add', '-A');
     f.git('commit', '-qm', 'later rule');
     return f;
@@ -598,7 +598,7 @@ describe('a rule that reached code later', () => {
 
   test('only reports the existing violations, also in an edited file', () => {
     const f = laterRule();
-    f.write('scripts/edited.mjs', `// edited\n${violation('one')}`);
+    f.write('scripts/edited.ts', `// edited\n${violation('one')}`);
     const said = f.gate();
     assert.match(said, /later rules, reported not blocking: 2 /);
     assert.doesNotMatch(said, added);
@@ -606,14 +606,14 @@ describe('a rule that reached code later', () => {
 
   test('refuses an added violation of a later rule', () => {
     const f = laterRule();
-    f.write('scripts/edited.mjs', violation('one') + violation('two'));
-    f.write('scripts/new.mjs', violation('old'));
+    f.write('scripts/edited.ts', violation('one') + violation('two'));
+    f.write('scripts/new.ts', violation('old'));
     // Git quotes this name in its line output.
     f.write('scripts/né.mjs', violation('old'));
     const said = f.gate();
     assert.match(said, added);
-    assert.match(said, /scripts\/edited\.mjs max-params: 1 -> 2/);
-    assert.match(said, /scripts\/new\.mjs max-params: 0 -> 1/);
+    assert.match(said, /scripts\/edited\.ts max-params: 1 -> 2/);
+    assert.match(said, /scripts\/new\.ts max-params: 0 -> 1/);
     assert.match(said, /scripts\/né\.mjs max-params: 0 -> 1/);
     assert.doesNotMatch(said, /scripts\/old\.mjs max-params/);
   });
