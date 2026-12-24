@@ -13,9 +13,15 @@ function Field({
   className,
   orientation = 'vertical',
   ...props
-}: Pick<
+}: Omit<
   FieldPrimitive.Root.Props,
-  'children' | 'className' | 'disabled' | 'invalid'
+  | 'actionsRef'
+  | 'dirty'
+  | 'name'
+  | 'touched'
+  | 'validate'
+  | 'validationDebounceTime'
+  | 'validationMode'
 > & { orientation?: keyof typeof orientations }) {
   return (
     <FieldPrimitive.Root
@@ -45,7 +51,7 @@ function FieldItem({ className, ...props }: FieldPrimitive.Item.Props) {
 }
 
 const labelClassName =
-  'flex w-fit items-center gap-2 text-sm/snug  font-medium select-none data-disabled:opacity-50';
+  'flex w-fit items-center gap-2 text-sm/snug font-medium select-none data-disabled:opacity-50';
 
 function FieldLabel({
   className,
