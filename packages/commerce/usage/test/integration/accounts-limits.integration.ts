@@ -301,7 +301,7 @@ test("USG-7 a failed operation's settled cost counts against the account's limit
   );
 });
 
-test('USG-8 lowering a limit refuses new operations but not the work of an open one', async () => {
+test('USG-8 USG-36 lowering a limit reports a negative remaining and refuses new operations but not the work of an open one', async () => {
   const { accountId } = await fundedAccount(t, { account: 1_000n });
   const op = await openBound(t.db, accountId, { cap: 600n, maxAttempts: 2 });
   await run(t.owner, (tx, fin) =>
@@ -315,6 +315,16 @@ test('USG-8 lowering a limit refuses new operations but not the work of an open 
       operatorId: 'operator',
       reason: 'lower',
     }),
+  );
+  // The open operation's 600 stays counted under the limit of 100.
+  const lowered = must(
+    (await accountLimit(accountId, 'scripted')).limits.find(
+      (l) => l.accountId === accountId,
+    ),
+  );
+  assert.deepEqual(
+    [lowered.limitMicrousd, lowered.remainingMicrousd],
+    [100n, -500n],
   );
   assert.deepEqual(await open(accountId, 1n), {
     status: 'denied',
