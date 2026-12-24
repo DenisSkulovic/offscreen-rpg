@@ -34,7 +34,7 @@ const readRequest = <T>(
   schema: JsonParser<T>,
 ) => ({ path, ownerTag, schema, problemSchema });
 
-const REFUSED = { kind: 'refused' } as const;
+export const REFUSED = { kind: 'refused' } as const;
 type Refused = typeof REFUSED;
 
 export type StorySnapshot =
@@ -58,7 +58,21 @@ export const storyRefusalOptions = (ownerTag: string, storyId: string) =>
   queryOptions<boolean>({
     queryKey: ['story-play', ownerTag, 'refusal', storyId],
     queryFn: skipToken,
+    gcTime: Infinity,
   });
+
+/** Outlives the story's own entry: a page shown again as first rendered may come at any time (SPW-24). */
+function markRefusal(
+  client: QueryClient,
+  ownerTag: string,
+  storyId: string,
+  refused: boolean,
+): void {
+  const { queryKey } = storyRefusalOptions(ownerTag, storyId);
+  // Written data takes its lifetime from the key's defaults, not from the options of a reader.
+  client.setQueryDefaults(queryKey, { gcTime: Infinity });
+  client.setQueryData(queryKey, refused);
+}
 
 /** A refused story leaves nothing of itself. Removing its passages also cancels their reads. */
 function refuseStory(
@@ -66,10 +80,7 @@ function refuseStory(
   ownerTag: string,
   storyId: string,
 ): void {
-  const { queryKey } = storyRefusalOptions(ownerTag, storyId);
-  // Outlives the story's own entry: a page shown again as first rendered may come at any time (SPW-24).
-  client.setQueryDefaults(queryKey, { gcTime: Infinity });
-  client.setQueryData(queryKey, true);
+  markRefusal(client, ownerTag, storyId, true);
   client.setQueryData(storyViewOptions(ownerTag, storyId).queryKey, REFUSED);
   client.removeQueries({ queryKey: passagesKey(ownerTag, storyId) });
 }
@@ -112,8 +123,7 @@ export const storyViewOptions = (ownerTag: string, storyId: string) =>
             signal,
           });
           signal.throwIfAborted();
-          const { queryKey } = storyRefusalOptions(ownerTag, storyId);
-          client.setQueryData(queryKey, false);
+          markRefusal(client, ownerTag, storyId, false);
           return { kind: 'story', view };
         },
         () => {
@@ -121,8 +131,9 @@ export const storyViewOptions = (ownerTag: string, storyId: string) =>
         },
       ),
     // The change stream reads it as soon as it opens, so a rendered view needs no read before that.
+    // A refusal is asked again at each visit, since access may have returned.
     refetchOnMount: ({ state: { data } }) =>
-      !(data?.kind === 'story' && data.rendered),
+      data?.kind === 'refused' ? 'always' : !data?.rendered,
   });
 
 /** Newest first. */

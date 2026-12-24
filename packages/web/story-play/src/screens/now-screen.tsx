@@ -17,6 +17,7 @@ import { useNewPassage } from '../hooks/use-new-passage';
 import { useStoryEvents } from '../hooks/use-story-events';
 import {
   type StorySnapshot,
+  REFUSED,
   storyRefusalOptions,
   storyViewOptions,
 } from '../queries';
@@ -90,8 +91,6 @@ function ReadState({ story, shown }: ReadStateProps) {
     )
   );
 }
-
-const REFUSED = { kind: 'refused' } as const;
 
 function titleOf(story: StorySnapshot | undefined) {
   if (!story) {
