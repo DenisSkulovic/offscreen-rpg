@@ -43,7 +43,7 @@ A reader who knows `packages/web/billing` finds everything in `packages/web/stor
 
 ### Rules that did not fit
 
-None had to be broken. [Web data](../../../../.agents/rules/web-data.md) speaks of one parser for a route's search parameters and says nothing of a path parameter; this package treats both alike.
+"A region that shows long or generated content gets its own boundary" ([stack web](../../../../.agents/rules/stack-web.md)) is not applied to a passage: it is split and shown as plain text, with no parser that could throw, and the shell's error page holds what is left. [Web data](../../../../.agents/rules/web-data.md) speaks of one parser for a route's search parameters and says nothing of a path parameter; this package treats both alike.
 
 ## Specification impact
 
@@ -76,7 +76,9 @@ Documentation excludes this record and the epic. The package's own source went f
 
 ## Progress
 
-Built. An independent review of the built result remains.
+Built, and rebased onto FE-11. An independent review of the built result remains.
+
+The epic's finding on the cursor of a story's document list was looked into and not built: it is a change to the API's contract, in Story Play and `apps/api`.
 
 ## Verification record
 
@@ -87,6 +89,7 @@ Built. An independent review of the built result remains.
 | Unit tests of story-play-web and `apps/web`                                                                                                                                                                                                        | PASS (239, 284)                                                                                                                                                                                                                                                           |
 | Types and lint of both                                                                                                                                                                                                                             | PASS                                                                                                                                                                                                                                                                      |
 | `pnpm lint:deps`, `pnpm check:structure`, `pnpm docs:check`                                                                                                                                                                                        | PASS                                                                                                                                                                                                                                                                      |
-| End-to-end, scripted model: the first story, reading, continuing, usable pages                                                                                                                                                                     | 39 of 40 PASS, every story case among them. FAIL: `Control, an account, is usable at 200 % zoom`. The API answered `GET /api/admin/me` with 503 while other Control reads ran; this branch changes neither Admin nor the API. Not run again; the cause is not established |
+| End-to-end, scripted model, before the rebase onto a3fc795a93: the first story, reading, continuing, usable pages                                                                                                                                  | 39 of 40 PASS, every story case among them. FAIL: `Control, an account, is usable at 200 % zoom`. The API answered `GET /api/admin/me` with 503 while other Control reads ran; this branch changes neither Admin nor the API. Not run again; the cause is not established |
+| End-to-end after that rebase: every story case and the first story                                                                                                                                                                                 | PASS (15)                                                                                                                                                                                                                                                                 |
 | Independent review of the built result                                                                                                                                                                                                             | NOT RUN                                                                                                                                                                                                                                                                   |
 | A person's pass with keyboard and screen reader                                                                                                                                                                                                    | NOT RUN                                                                                                                                                                                                                                                                   |
