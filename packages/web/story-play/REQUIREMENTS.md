@@ -37,7 +37,7 @@ Let a participant read their story and steer it, with every state of continuing 
 - **SPW-22** Offline: a lost connection is shown as such, not as a story outcome.
 - **SPW-23** Out of date: options of a passage the story has moved past are inert, choosing one does nothing, and the current passage is shown.
 - **SPW-40** A response to an older read never replaces what a newer read showed. What a page was rendered with is shown only where the browser has read nothing yet, whatever the clocks of the server and the browser say.
-- **SPW-24** A refused or missing story removes its passages and history from the screen and from the cache, and reads "not available"; a page that is shown again as it was first rendered does not bring them back, however long ago the refusal was: it lasts until the browser reads the story successfully. An outage says what could not be loaded, with a retry, never as empty, and a later read that fails keeps what was read and says that it could not be refreshed.
+- **SPW-24** A refused or missing story removes its passages and history from the screen and from the cache, and reads "not available"; a page that is shown again as it was first rendered does not bring them back, however long ago the refusal was: it lasts until the browser reads the story successfully, which each later visit tries again. An outage says what could not be loaded, with a retry, never as empty, and a later read that fails keeps what was read and says that it could not be refreshed.
 
 **While the Storyteller works.** Constrained by [while the Storyteller works](../../../docs/product/experience/reading-and-choosing.md#while-the-storyteller-works) and [a new passage](../../../docs/product/experience/reading-and-choosing.md#a-new-passage).
 
