@@ -51,24 +51,24 @@ function get<T>(
   });
 }
 
+interface Put<T> {
+  path: string;
+  command: { commandId: string; body: unknown };
+  schema: JsonParser<T>;
+  ownerTag: string;
+  signal: AbortSignal | undefined;
+}
+
 /** Puts one command at its own address, under its ID. */
-function put<T>(
-  path: string,
-  { commandId, body }: { commandId: string; body: unknown },
-  schema: JsonParser<T>,
-  ownerTag: string,
-  signal: AbortSignal | undefined,
-): Promise<T> {
-  return requestJson({
-    path: `${path}/${encodeURIComponent(commandId)}`,
+const put = <T>({ path, command, signal, ...request }: Put<T>): Promise<T> =>
+  requestJson({
+    ...request,
+    path: `${path}/${encodeURIComponent(command.commandId)}`,
     method: 'PUT',
-    body,
-    ownerTag,
-    schema,
+    body: command.body,
     problemSchema: adminProblemSchema,
     ...(signal && { signal }),
   });
-}
 
 const accountPath = (userId: string) =>
   `/api/admin/accounts/${encodeURIComponent(userId)}`;
@@ -189,13 +189,13 @@ export const sendAllowance = (
   command: AllowanceCommand,
   signal?: AbortSignal,
 ) =>
-  put(
-    `${accountPath(userId)}/usage/allowance`,
+  put({
+    path: `${accountPath(userId)}/usage/allowance`,
     command,
-    allowanceReceiptSchema,
+    schema: allowanceReceiptSchema,
     ownerTag,
     signal,
-  );
+  });
 
 /** One intended freeze or unfreeze, of an account or (without one) of the platform. */
 export interface FreezeCommand {
@@ -209,12 +209,13 @@ export const sendFreeze = (
   command: FreezeCommand,
   signal?: AbortSignal,
 ) =>
-  put(
-    userId === null
-      ? '/api/admin/freeze'
-      : `${accountPath(userId)}/usage/freeze`,
+  put({
+    path:
+      userId === null
+        ? '/api/admin/freeze'
+        : `${accountPath(userId)}/usage/freeze`,
     command,
-    freezeReceiptSchema,
+    schema: freezeReceiptSchema,
     ownerTag,
     signal,
-  );
+  });

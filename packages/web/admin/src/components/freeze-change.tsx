@@ -14,7 +14,10 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@offscreen/design-system';
-import { useChangeSave } from '../hooks/use-change-save';
+import {
+  useChangeSave,
+  type ChangeAvailability,
+} from '../hooks/use-change-save';
 import { sendFreeze, type FreezeCommand } from '../queries';
 import { freezeNotSavedReason } from '../refusals';
 import { ChangeOutcome } from './change-outcome';
@@ -52,7 +55,6 @@ export function FreezeChange({
     current,
     notSavedReason: freezeNotSavedReason,
   });
-  const [open, setOpen] = useState(false);
   const action = state?.frozen ? 'Unfreeze' : 'Freeze';
 
   const handleConfirm = (reason: string) => {
@@ -61,7 +63,6 @@ export function FreezeChange({
       expectedVersion: state?.version ?? null,
       reason,
     };
-    setOpen(false);
     send({
       commandId: crypto.randomUUID(),
       body: accountId === null ? body : { accountId, ...body },
@@ -70,28 +71,16 @@ export function FreezeChange({
 
   return (
     <>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogTrigger
-          render={
-            <Button
-              variant="outline"
-              pending={availability === 'sending'}
-              disabled={availability !== 'ready'}
-            />
-          }
-        >
-          {action} spending
-        </DialogTrigger>
-        <DialogContent>
-          <DialogTitle>{action} spending</DialogTitle>
-          <DialogDescription>
-            {state?.frozen
-              ? unfreezeEffect
-              : 'No new provider call is authorized until it is unfrozen; one already authorized may still be sent.'}
-          </DialogDescription>
-          <ReasonForm action={action} onConfirm={handleConfirm} />
-        </DialogContent>
-      </Dialog>
+      <FreezeDialog
+        action={action}
+        effect={
+          state?.frozen
+            ? unfreezeEffect
+            : 'No new provider call is authorized until it is unfrozen; one already authorized may still be sent.'
+        }
+        availability={availability}
+        onConfirm={handleConfirm}
+      />
       {availability === 'stale' && (
         <p className="text-sm text-muted-foreground">
           The freeze can be changed once its state is read again.
@@ -105,6 +94,49 @@ export function FreezeChange({
         onRetry={send}
       />
     </>
+  );
+}
+
+interface FreezeDialogProps {
+  action: 'Freeze' | 'Unfreeze';
+  effect: string;
+  availability: ChangeAvailability;
+  onConfirm: (reason: string) => void;
+}
+
+/** The button and the ordinary dialog that asks for the reason. */
+function FreezeDialog({
+  action,
+  effect,
+  availability,
+  onConfirm,
+}: FreezeDialogProps) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger
+        render={
+          <Button
+            variant="outline"
+            pending={availability === 'sending'}
+            disabled={availability !== 'ready'}
+          />
+        }
+      >
+        {action} spending
+      </DialogTrigger>
+      <DialogContent>
+        <DialogTitle>{action} spending</DialogTitle>
+        <DialogDescription>{effect}</DialogDescription>
+        <ReasonForm
+          action={action}
+          onConfirm={(reason) => {
+            setOpen(false);
+            onConfirm(reason);
+          }}
+        />
+      </DialogContent>
+    </Dialog>
   );
 }
 

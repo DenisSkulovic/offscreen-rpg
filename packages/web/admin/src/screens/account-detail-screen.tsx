@@ -112,17 +112,11 @@ function Figures({
     return (
       <>
         {usage.isError && (
-          <>
-            <ReadFailure
-              title="The figures could not be refreshed."
-              onRetry={usage.refetch}
-              retrying={usage.isFetching}
-            />
-            <p>
-              The figures below were read at{' '}
-              <LocalTime iso={usage.data.observedAt} /> and may be out of date.
-            </p>
-          </>
+          <NotRefreshed
+            observedAt={usage.data.observedAt}
+            onRetry={usage.refetch}
+            retrying={usage.isFetching}
+          />
         )}
         <UsageView
           ownerTag={ownerTag}
@@ -150,5 +144,28 @@ function Figures({
     <Loading label="Loading the figures">
       <Skeleton className="h-40 w-full" />
     </Loading>
+  );
+}
+
+interface NotRefreshedProps {
+  observedAt: string;
+  onRetry: () => Promise<unknown>;
+  retrying: boolean;
+}
+
+/** Labels figures kept after a failed refresh with the time they were read (ADW-10). */
+function NotRefreshed({ observedAt, onRetry, retrying }: NotRefreshedProps) {
+  return (
+    <>
+      <ReadFailure
+        title="The figures could not be refreshed."
+        onRetry={onRetry}
+        retrying={retrying}
+      />
+      <p>
+        The figures below were read at <LocalTime iso={observedAt} /> and may be
+        out of date.
+      </p>
+    </>
   );
 }
