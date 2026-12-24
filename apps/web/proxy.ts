@@ -67,8 +67,8 @@ export const config = {
     // Every forwarded API request, prefetches included (development only, see forwardToApi).
     '/api/:path*',
     {
-      // Pages: not the API, static assets, the image optimizer or the probes.
-      source: '/((?!api/|_next/static|_next/image|healthz/|favicon\\.ico).*)',
+      // Pages: not the API, static assets or the probes.
+      source: '/((?!api/|_next/static|healthz/|favicon\\.ico).*)',
       missing: [
         { type: 'header', key: 'next-router-prefetch' },
         { type: 'header', key: 'purpose', value: 'prefetch' },

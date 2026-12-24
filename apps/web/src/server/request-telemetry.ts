@@ -59,11 +59,11 @@ interface Instruments {
 }
 
 /**
- * Not Web's pages or route handlers (WEB-40): Next's static assets and image optimizer, and the
- * API, which development forwards through this server and which observes itself.
+ * Not Web's pages or route handlers (WEB-40): Next's static assets, and the API, which development
+ * forwards through this server and which observes itself.
  */
 const isUnobserved = (pathname: string) =>
-  /^\/(_next\/(static|image)|api)(\/|$)/.test(pathname);
+  /^\/(_next\/static|api)(\/|$)/.test(pathname);
 
 /** A new trace for the request, never the browser's: Web's server span is its root. */
 function startRequest(
