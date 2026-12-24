@@ -47,7 +47,7 @@ const WORKSPACE_CHANGES = new Set([
 ]);
 
 /** SP-92: the activity the committed tool calls show; nothing is reported that did not happen. */
-export function activityOf(calls: readonly string[]): Activity {
+export function toActivity(calls: readonly string[]): Activity {
   const last = calls.at(-1);
   if (last === undefined) {
     return 'orienting';

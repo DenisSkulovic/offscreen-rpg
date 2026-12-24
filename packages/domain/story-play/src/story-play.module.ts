@@ -31,8 +31,8 @@ import { InspectionService } from './watching/inspection/inspection.service.js';
 import type { NoticeSource } from './watching/progress/notice.rules.js';
 import { ProgressService } from './watching/progress/progress.service.js';
 
-/** The parts both apps build on: other packages' services, who may act and what may be drawn. */
-export interface Parts {
+/** What both apps build on: other packages' services, who may act and what may be drawn. */
+export interface SharedServices {
   readonly stories: ReturnType<typeof createStoryServices>;
   readonly profiles: ReturnType<typeof createStorytellerServices>['pins'];
   readonly content: DocumentCollectionServices;
@@ -44,7 +44,7 @@ export interface Parts {
   readonly illustrationRecords: IllustrationRepository;
 }
 
-export function createParts(config: StoryPlayConfig): Parts {
+export function createSharedServices(config: StoryPlayConfig): SharedServices {
   const { db, usage, clock, illustrations } = config;
   const stories = createStoryServices();
   const content = createDocumentCollectionServices();
@@ -86,13 +86,13 @@ export function createParts(config: StoryPlayConfig): Parts {
  * The one boundary to the app, told of a change after this process's listeners, and what admits
  * and ends attempts and asks for illustrations behind it.
  */
-export function createStoryParts(
+export function createAttemptServices(
   config: StoryPlayConfig,
-  parts: Parts,
+  shared: SharedServices,
   listeners: readonly StoryListener[],
 ) {
   const { db, clock, illustrations: images } = config;
-  const { access, spending, texts } = parts;
+  const { access, spending, texts } = shared;
   const host = new StoryHostClient(
     {
       ...config,
@@ -119,22 +119,22 @@ export function createStoryParts(
   );
   const illustrations = new IllustrationService(
     access,
-    parts.illustrationRecords,
+    shared.illustrationRecords,
     texts,
     spending,
-    parts.modelExecution.imageJobs,
+    shared.modelExecution.imageJobs,
     host,
   );
   return { host, attempts, admission, illustrations };
 }
 
-/** What answers participants, and development inspection, over one set of parts. */
+/** What answers participants, and development inspection, over one set of shared. */
 export type StoryPlay = ReturnType<typeof createStoryPlay>;
 
 /** Creates the services that answer participants and connects them, once per process. */
 export function createStoryPlay(config: StoryPlayConfig) {
-  const parts = createParts(config);
-  const { access, spending, library, stories, profiles, texts } = parts;
+  const shared = createSharedServices(config);
+  const { access, spending, library, stories, profiles, texts } = shared;
   const progress = new ProgressService(access);
   const inspection =
     config.deployment === 'development'
@@ -148,9 +148,9 @@ export function createStoryPlay(config: StoryPlayConfig) {
         )
       : null;
   const inspecting = inspection === null ? [] : [inspection];
-  const { host, attempts, admission, illustrations } = createStoryParts(
+  const { host, attempts, admission, illustrations } = createAttemptServices(
     config,
-    parts,
+    shared,
     [progress, ...inspecting],
   );
   return {

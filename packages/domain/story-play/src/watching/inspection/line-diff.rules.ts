@@ -27,20 +27,23 @@ function commonLengths(a: readonly string[], b: readonly string[]) {
   return at;
 }
 
-function nextKind(at: {
+function nextKind(position: {
   a: readonly string[];
   b: readonly string[];
-  at: (i: number, j: number) => number;
+  commonAfter: (i: number, j: number) => number;
   i: number;
   j: number;
 }): DiffLine['kind'] {
-  const { a, b, i, j } = at;
+  const { a, b, commonAfter, i, j } = position;
   if (i < a.length && j < b.length && a[i] === b[j]) {
     return 'same';
   }
   const canAdd = j < b.length;
   const canRemove = i < a.length;
-  if (canAdd && (!canRemove || at.at(i, j + 1) >= at.at(i + 1, j))) {
+  if (
+    canAdd &&
+    (!canRemove || commonAfter(i, j + 1) >= commonAfter(i + 1, j))
+  ) {
     return 'added';
   }
   return 'removed';
@@ -59,12 +62,12 @@ export function lineDiff(before: string, after: string): DiffLine[] | null {
   if (a.length > DIFF_MAX_LINES || b.length > DIFF_MAX_LINES) {
     return null;
   }
-  const at = commonLengths(a, b);
+  const commonAfter = commonLengths(a, b);
   const out: DiffLine[] = [];
   let i = 0;
   let j = 0;
   while (i < a.length || j < b.length) {
-    const kind = nextKind({ a, b, at, i, j });
+    const kind = nextKind({ a, b, commonAfter, i, j });
     if (kind === 'same') {
       out.push({ kind, line: a[i] ?? '' });
       i += 1;

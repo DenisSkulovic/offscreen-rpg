@@ -1,4 +1,4 @@
-export { activityOf, checkProposal } from './proposal.rules.js';
+export { toActivity, checkProposal } from './proposal.rules.js';
 export type { Proposal } from './proposal.schema.js';
 export { STORY_PLAY_REFUSALS } from './refusals.schema.js';
 export type { RefusalCode } from './refusals.schema.js';
@@ -79,6 +79,6 @@ export {
   inspectionConfigSchema,
   offscreenDeploymentSchema,
 } from './environment.schema.js';
-export { checkTransportSuppliers, usageRouteOf } from './writer-route.rules.js';
+export { checkTransportSuppliers, toUsageRoute } from './writer-route.rules.js';
 export { writerRoutesSchema } from './writer-routes.schema.js';
 export type { WriterRoute, WriterRoutes } from './writer-routes.schema.js';

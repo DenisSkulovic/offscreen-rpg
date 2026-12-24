@@ -424,7 +424,7 @@ interface ProposalEntry {
     | { readonly ok: true; readonly proposal: Proposal }
     | { readonly ok: false; readonly problems: readonly string[] };
   /** SP-92: the activity a sequence of tool calls shows. */
-  readonly activityOf: (calls: readonly StorytellerTool[]) => Activity;
+  readonly toActivity: (calls: readonly StorytellerTool[]) => Activity;
 }
 
 const NOT_BUILT =
@@ -527,7 +527,7 @@ export async function loadStoryPlay(): Promise<RootEntry> {
 /** Loads the proposal rules from the `./schemas` entry. */
 export async function loadProposalRules(): Promise<ProposalEntry> {
   const entry: object = await import('../../src/schemas/index.js');
-  if (!provides<ProposalEntry>(entry, ['checkProposal', 'activityOf'])) {
+  if (!provides<ProposalEntry>(entry, ['checkProposal', 'toActivity'])) {
     throw new Error(NOT_BUILT);
   }
   return entry;

@@ -9,7 +9,12 @@ export const story = (
   n: number,
   title = `Story ${String(n)}`,
   state: 'being_started' | 'opening_failed' | 'playable' = 'playable',
-) => ({ storyId: id(n), title, state });
+) => ({
+  storyId: id(n),
+  title,
+  state,
+  profileName: 'Storyteller',
+});
 
 /** The record the tab writes before it sends a start. */
 export const startRecord = (clientKey: string, prompt = 'Fish') => ({

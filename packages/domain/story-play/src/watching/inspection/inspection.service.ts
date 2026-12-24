@@ -1,5 +1,6 @@
 import type { Tx } from '@offscreen/db';
 import type { TextStoreService } from '@offscreen/text-versioning/store';
+import type { LibraryService } from '../../library/library.service.js';
 import type { SpendingService } from '../../spending/spending.service.js';
 import type { StoryAccessService } from '../../story/story-access.service.js';
 import type { StoryListener } from '../../story/story-host.types.js';
@@ -17,15 +18,6 @@ import type {
 } from './inspection.types.js';
 import { PREVIEW_PATTERN, readPreviewMessage } from './preview.rules.js';
 import { PreviewSubscription } from './preview-subscription.state.js';
-
-/** What inspection asks of the Library: the documents one edition changed, a page at a time. */
-export interface EditionChanges {
-  readChanges(
-    tx: Tx,
-    ref: { readonly collectionId: string; readonly edition: number },
-    cursor?: string,
-  ): Promise<PublishedChanges | undefined>;
-}
 
 /** One request for a passage's changed documents. */
 interface ChangesPage {
@@ -59,7 +51,7 @@ export class InspectionService implements StoryListener {
     >,
     private readonly texts: Pick<TextStoreService, 'readTexts'>,
     private readonly spending: Pick<SpendingService, 'readOperation'>,
-    private readonly library: EditionChanges,
+    private readonly library: Pick<LibraryService, 'readChanges'>,
     /** The developers (user ids) who may inspect. */
     private readonly allowlist: readonly string[],
   ) {}
@@ -240,7 +232,6 @@ export class InspectionService implements StoryListener {
     storyId: string,
     signal: AbortSignal,
   ): AsyncGenerator<InspectionEvent> {
-    yield { type: 'ready', storyId, developerId: developer.userId };
     const open = new ChangeSubscription(storyId);
     this.changeSubscriptions.add(open);
     const leave = (): void => {
@@ -249,6 +240,8 @@ export class InspectionService implements StoryListener {
     };
     signal.addEventListener('abort', leave, { once: true });
     try {
+      // Registered before `ready`, so a commit right after it is not missed.
+      yield { type: 'ready', storyId, developerId: developer.userId };
       while (await open.take(signal)) {
         if (!(await this.disclose(developer, storyId, 'events'))) {
           return;

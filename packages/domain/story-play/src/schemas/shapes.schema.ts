@@ -7,7 +7,7 @@ export const microusdSchema = z.string().regex(/^(0|[1-9]\d{0,17})$/);
 export type Microusd = z.infer<typeof microusdSchema>;
 
 export const MODES = ['live', 'scripted'] as const;
-const modeSchema = z.enum(MODES);
+export const modeSchema = z.enum(MODES);
 const clientKeySchema = z.string().min(1).max(STORY_LIMITS.keyChars);
 
 const referenceSchema = z.uuid();

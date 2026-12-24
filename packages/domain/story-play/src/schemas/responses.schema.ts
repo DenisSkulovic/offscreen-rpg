@@ -72,7 +72,9 @@ export const storySummarySchema = z.strictObject({
   storyId: z.string(),
   title: z.string(),
   state: z.enum(['being_started', 'opening_failed', 'playable']),
-  profileName: z.string().optional(),
+  /** The Storyteller profile that writes the story (SP-97). */
+  profileName: z.string(),
+  /** Present when the opening failed (SP-97). */
   retry: z
     .strictObject({ attemptId: z.string(), maximum: microusdSchema })
     .optional(),
@@ -96,7 +98,7 @@ export const startStateSchema = z.discriminatedUnion('state', [
 ]);
 export type StartState = z.infer<typeof startStateSchema>;
 
-/** What a start would draw at most, and why it would be refused now, if it would (SP-200). */
+/** What a start would draw at most (SP-200). */
 export const startOfferSchema = z.strictObject({
   maximum: microusdSchema,
 });

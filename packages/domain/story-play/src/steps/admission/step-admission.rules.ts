@@ -1,6 +1,5 @@
-import { z } from 'zod';
-import { MODES, type Microusd } from '../../schemas/shapes.schema.js';
-import { usageRouteOf } from '../../schemas/writer-route.rules.js';
+import { MODES } from '../../schemas/shapes.schema.js';
+import { toUsageRoute } from '../../schemas/writer-route.rules.js';
 import { type WriterRoutes } from '../../schemas/writer-routes.schema.js';
 import type {
   ExecutionPolicy,
@@ -20,13 +19,6 @@ const STEP_LIMITS = {
   tokens: 200_000,
   deadlineMs: STEP_DEADLINE_MS,
 } as const;
-
-/** What a start would draw at most (SP-200). */
-export interface StartOffer {
-  readonly maximum: Microusd;
-}
-
-export const modeSchema = z.enum(MODES);
 
 /** What this deployment offers and allows; fixed when the process starts. */
 export interface AdmissionSettings {
@@ -94,7 +86,7 @@ export function toUsageAllocation(
   if (route === undefined) {
     throw new Error(`no ${mode} writer route is configured`);
   }
-  return { ...usageRouteOf(route).usageRoute, maxMicrousd: cap };
+  return { ...toUsageRoute(route).usageRoute, maxMicrousd: cap };
 }
 
 /** Per mode and step kind: the route's cap and the package's work limits. */

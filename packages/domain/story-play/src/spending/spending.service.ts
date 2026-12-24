@@ -20,11 +20,7 @@ import {
 } from '../story/story-play.errors.js';
 import type { Actor, Refusal } from '../story/story-play.types.js';
 import type { StoryAccessService } from '../story/story-access.service.js';
-import {
-  describeRefused,
-  spendingRefusal,
-  type RefusalWording,
-} from './spending.rules.js';
+import { spendingRefusal } from './spending.rules.js';
 
 /** A transaction that may spend: Usage asks for the lock as proof that it was opened for that. */
 export interface FundedTransaction {
@@ -89,7 +85,6 @@ export class SpendingService {
   async lockPayer(
     { tx, financeLock }: FundedTransaction,
     actor: Actor,
-    wording: RefusalWording = 'step',
   ): Promise<string> {
     const payer = await this.usage.accounts.lockPayer(
       tx,
@@ -99,13 +94,9 @@ export class SpendingService {
     if (payer.status !== 'denied') {
       return payer.accountId;
     }
-    // A step meets only a missing payer as a refusal; an illustration meets whatever Usage's words map.
-    const refusal =
-      wording === 'illustration' || payer.reason === 'payer_missing'
-        ? spendingRefusal(payer.reason)
-        : undefined;
+    const refusal = spendingRefusal(payer.reason);
     if (refusal === undefined) {
-      throw new Error(describeRefused(wording, 'payer', payer.reason));
+      throw new Error(`Usage refused the payer: ${payer.reason}`);
     }
     throw new Refused(refusal);
   }
@@ -114,7 +105,6 @@ export class SpendingService {
   async openOperation(
     { tx, financeLock }: FundedTransaction,
     request: OpenInput,
-    wording: RefusalWording = 'step',
   ): Promise<string> {
     const opened = await this.usage.operations.openOperation(
       tx,
@@ -124,7 +114,7 @@ export class SpendingService {
     if (opened.status === 'denied') {
       const refusal = spendingRefusal(opened.reason);
       if (refusal === undefined) {
-        throw new Error(describeRefused(wording, 'operation', opened.reason));
+        throw new Error(`Usage refused the operation: ${opened.reason}`);
       }
       throw new Refused(refusal);
     }

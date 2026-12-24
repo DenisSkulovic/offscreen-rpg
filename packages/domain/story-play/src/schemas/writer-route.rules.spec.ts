@@ -2,7 +2,7 @@
 // supplier differs from its transport's (SP-203).
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import { checkTransportSuppliers, usageRouteOf } from './writer-route.rules.js';
+import { checkTransportSuppliers, toUsageRoute } from './writer-route.rules.js';
 import { writerRoutesSchema } from './writer-routes.schema.js';
 import { route } from '../../test/fixtures/writer-route.js';
 
@@ -11,7 +11,7 @@ it('SP-202: one function derives the Usage route (llm, supplier, model) and the 
     live: route({ supplier: 'openrouter' }),
   });
   assert.ok(live);
-  const derived = usageRouteOf(live);
+  const derived = toUsageRoute(live);
   assert.deepEqual(derived, {
     usageRoute: {
       source: 'llm',

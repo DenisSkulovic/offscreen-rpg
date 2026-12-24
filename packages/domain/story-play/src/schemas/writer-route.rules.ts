@@ -1,7 +1,7 @@
 import type { WriterRoute, WriterRoutes } from './writer-routes.schema.js';
 
 /** The one derivation from a route to its Usage route and its execution host (SP-202). */
-export function usageRouteOf(route: WriterRoute): {
+export function toUsageRoute(route: WriterRoute): {
   readonly usageRoute: {
     readonly source: 'llm';
     readonly provider: string;

@@ -1,5 +1,5 @@
 import { openRouterRouting, quoteMicrousd } from '@offscreen/models/execution';
-import { usageRouteOf } from '../../../schemas/writer-route.rules.js';
+import { toUsageRoute } from '../../../schemas/writer-route.rules.js';
 import {
   type WriterRoute,
   type WriterRoutes,
@@ -45,7 +45,7 @@ function toWriterModel(
 
 /** The route a reservation names: the derived Usage route and its execution host (SP-202). */
 export function toReservationRoute(route: WriterRoute): WriterModel['route'] {
-  const { usageRoute, host } = usageRouteOf(route);
+  const { usageRoute, host } = toUsageRoute(route);
   return { ...usageRoute, host };
 }
 

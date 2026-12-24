@@ -169,12 +169,12 @@ export class AttemptService {
     storyId: string,
     eraseContent: (tx: Tx) => Promise<boolean>,
   ): Promise<void> {
-    const reports = await this.spending.inCommittedTransaction(
+    const ended = await this.spending.inCommittedTransaction(
       (funding) => this.endAllInTransaction(funding, storyId, eraseContent),
       (status) => `the erasure was not recorded: ${status}`,
     );
-    for (const report of reports) {
-      await report();
+    for (const { attemptId, reason } of ended) {
+      await this.reportEnd(attemptId, { outcome: 'failed', reason });
     }
   }
 
@@ -427,38 +427,29 @@ export class AttemptService {
     return { reason: recorded };
   }
 
-  /** Answers what to report of each attempt it ended, once that has committed. */
+  /** SP-131: ends every attempt it may and answers which failed, to report once that has committed. */
   private async endAllInTransaction(
     funding: FundedTransaction,
     storyId: string,
     eraseContent: (tx: Tx) => Promise<boolean>,
-  ): Promise<(() => Promise<void>)[]> {
+  ): Promise<{ attemptId: string; reason: FailureReason }[]> {
     const { tx } = funding;
     if (!(await eraseContent(tx))) {
       return [];
     }
     await this.records.requestCancellation(tx, storyId);
-    const reports = [];
+    const ended = [];
     for (const attempt of await this.records.failNotRunning(tx, storyId)) {
-      reports.push(await this.closeEnded(funding, attempt));
-    }
-    return reports;
-  }
-
-  /** SP-131: settles what an ended attempt left open and closes its operation. */
-  private async closeEnded(
-    funding: FundedTransaction,
-    attempt: FailingAttempt,
-  ): Promise<() => Promise<void>> {
-    const failed = await this.failInTransaction(funding, attempt, 'cancelled');
-    return async () => {
+      const failed = await this.failInTransaction(
+        funding,
+        attempt,
+        'cancelled',
+      );
       if (failed !== 'other') {
-        await this.reportEnd(attempt.attemptId, {
-          outcome: 'failed',
-          reason: failed.reason,
-        });
+        ended.push({ attemptId: attempt.attemptId, reason: failed.reason });
       }
-    };
+    }
+    return ended;
   }
 
   /** The host gets identities and codes, never content (SP-224). */

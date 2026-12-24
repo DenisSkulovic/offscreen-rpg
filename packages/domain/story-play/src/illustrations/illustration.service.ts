@@ -202,11 +202,7 @@ export class IllustrationService {
   ): Promise<IllustrationRequested & { readonly jobId: string }> {
     const { tx } = funding;
     const { storyId, passage } = input;
-    const accountId = await this.spending.lockPayer(
-      funding,
-      actor,
-      'illustration',
-    );
+    const accountId = await this.spending.lockPayer(funding, actor);
     await this.access.lockForPlay(tx, actor, storyId);
     if (
       (await this.texts.isScopeErased(tx, storyId)) ||
@@ -233,24 +229,20 @@ export class IllustrationService {
     const mode = await this.records.readMode(tx, storyId);
     const allocation = this.confirmQuote(mode, input.maximum);
     const illustrationId = randomUUID();
-    const operationId = await this.spending.openOperation(
-      funding,
-      {
-        taskKey: `story-play:illustration:${illustrationId}`,
-        mode,
-        accountId,
-        allocations: [allocation],
-        maxAttempts: 1,
-        // The job's own lifetime (MEX-29).
-        deadline: new Date(
-          this.records.now().getTime() + IMAGE_JOB_LIFETIME_MS,
-        ).toISOString(),
-        actorId: actor.userId,
-        purpose: 'story-illustration',
-        storyId,
-      },
-      'illustration',
-    );
+    const operationId = await this.spending.openOperation(funding, {
+      taskKey: `story-play:illustration:${illustrationId}`,
+      mode,
+      accountId,
+      allocations: [allocation],
+      maxAttempts: 1,
+      // The job's own lifetime (MEX-29).
+      deadline: new Date(
+        this.records.now().getTime() + IMAGE_JOB_LIFETIME_MS,
+      ).toISOString(),
+      actorId: actor.userId,
+      purpose: 'story-illustration',
+      storyId,
+    });
     const jobId = await this.jobs.open(tx, {
       operationId,
       consumer: ILLUSTRATION_CONSUMER,

@@ -1,7 +1,15 @@
 import type { Tx } from '@offscreen/db';
 import type { ProfilePinService } from '@offscreen/storyteller';
 import type { TextStoreService } from '@offscreen/text-versioning/store';
-import type { Illustration } from '../schemas/responses.schema.js';
+import type {
+  Illustration,
+  Passage,
+  PassageSummary,
+  StartOffer,
+  StartState,
+  StorySummary,
+  StoryView,
+} from '../schemas/responses.schema.js';
 import type { StepState } from '../schemas/shapes.schema.js';
 import type { StepAdmissionService } from '../steps/admission/step-admission.service.js';
 import type { StoryAccessService } from '../story/story-access.service.js';
@@ -24,14 +32,6 @@ import {
   type AttemptRow,
   type PassageRow,
 } from './story-view.mapper.js';
-import type {
-  Passage,
-  PassageSummary,
-  StartOffer,
-  StartState,
-  StorySummary,
-  StoryView,
-} from './story-view.types.js';
 
 const PAGE = 20;
 
@@ -133,11 +133,11 @@ export class StoryReadingService {
       if (!(await this.access.mayRead(tx, actor, storyId))) {
         return NOT_FOUND;
       }
-      const limit = before === undefined ? undefined : Number(before);
-      if (limit !== undefined && !Number.isInteger(limit)) {
+      const cursor = before === undefined ? undefined : Number(before);
+      if (cursor !== undefined && !Number.isInteger(cursor)) {
         return { refused: 'invalid_input' as const };
       }
-      return await this.readPassagePage(tx, storyId, limit);
+      return await this.readPassagePage(tx, storyId, cursor);
     });
   }
 

@@ -34,9 +34,9 @@ import type { WriterModels } from './writing/turn/model-step/writer-model.types.
 import { StorytellerTurnService } from './writing/turn/storyteller-turn.service.js';
 import { WritePassageService } from './writing/write-passage.service.js';
 import {
-  createParts,
-  createStoryParts,
-  type Parts,
+  createSharedServices,
+  createAttemptServices,
+  type SharedServices,
 } from './story-play.module.js';
 
 export type StoryPlayWorkerServices = ReturnType<
@@ -49,15 +49,19 @@ export function createStoryPlayWorkerServices(
   models: WriterModels,
 ) {
   const { db, clock } = config;
-  const parts = createParts(config);
-  const { host, attempts, illustrations } = createStoryParts(config, parts, []);
+  const shared = createSharedServices(config);
+  const { host, attempts, illustrations } = createAttemptServices(
+    config,
+    shared,
+    [],
+  );
   const publication = new PublicationService(
     attempts,
     new PublicationRepository(db, clock),
-    parts.texts,
-    parts.library,
-    parts.content.managed,
-    parts.access,
+    shared.texts,
+    shared.library,
+    shared.content.managed,
+    shared.access,
   );
   /** The image job's steps; absent where illustrations are not offered. */
   const imageJobs: ImageJobServices | undefined =
@@ -69,14 +73,14 @@ export function createStoryPlayWorkerServices(
       generators: config.illustrations.generators,
       storage: config.illustrations.storage,
       consumer: new IllustrationAnswerService(
-        parts.access,
-        parts.illustrationRecords,
-        parts.texts,
+        shared.access,
+        shared.illustrationRecords,
+        shared.texts,
         host,
       ),
     });
   return {
-    writePassage: createWritePassage(config, parts, {
+    writePassage: createWritePassage(config, shared, {
       attempts,
       publication,
       host,
@@ -86,7 +90,7 @@ export function createStoryPlayWorkerServices(
       attempts,
       publication,
       host,
-      createUpkeep(config, parts.modelExecution, illustrations),
+      createUpkeep(config, shared.modelExecution, illustrations),
       config.policy,
       clock,
     ),
@@ -104,12 +108,12 @@ interface WritingParts {
 /** One attempt from begin to end: the briefing, the turn with its tools, the publication. */
 function createWritePassage(
   config: StoryPlayConfig,
-  parts: Parts,
+  shared: SharedServices,
   { attempts, publication, host, models }: WritingParts,
 ) {
   const { db, clock } = config;
-  const { access, profiles, library, texts } = parts;
-  const toolCalls = createToolCalls(parts, db, { attempts, publication });
+  const { access, profiles, library, texts } = shared;
+  const toolCalls = createToolCalls(shared, db, { attempts, publication });
   return new WritePassageService(
     attempts,
     new BriefingService(
@@ -123,7 +127,7 @@ function createWritePassage(
     new StorytellerTurnService(
       attempts,
       toolCalls,
-      new ModelStepService(attempts, parts.spending, models, host),
+      new ModelStepService(attempts, shared.spending, models, host),
       (ports) => createTurnService({ ...ports, now: () => clock().getTime() }),
     ),
     publication,
@@ -132,7 +136,7 @@ function createWritePassage(
 
 /** The Storyteller's tools, in the order it is told of them. */
 function createToolCalls(
-  { access, library, profiles, texts }: Parts,
+  { access, library, profiles, texts }: SharedServices,
   db: StoryPlayConfig['db'],
   { attempts, publication }: Pick<WritingParts, 'attempts' | 'publication'>,
 ) {

@@ -2,8 +2,12 @@ import type {
   storyAttempt,
   storyPassage,
 } from '../db/tables/progression.table.js';
-import { activityOf } from '../schemas/proposal.rules.js';
-import type { Illustration } from '../schemas/responses.schema.js';
+import { toActivity } from '../schemas/proposal.rules.js';
+import type {
+  Illustration,
+  Passage,
+  PassageSummary,
+} from '../schemas/responses.schema.js';
 import { FAILURE_REASONS, type StepState } from '../schemas/shapes.schema.js';
 import { captureSchema, optionsSchema } from '../story/stored.schema.js';
 import {
@@ -11,7 +15,6 @@ import {
   readText,
   type TextRead,
 } from '../story/stored-text.rules.js';
-import type { Passage, PassageSummary } from './story-view.types.js';
 
 const PREVIEW_UNITS = 160;
 
@@ -42,7 +45,7 @@ export function toStepState(
         retry: { attemptId: attempt.id, maximum },
       };
     default:
-      return { state: 'writing', activity: activityOf(calls) };
+      return { state: 'writing', activity: toActivity(calls) };
   }
 }
 

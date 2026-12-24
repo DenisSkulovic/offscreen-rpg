@@ -1,7 +1,7 @@
 // Specification: the proposal rules and the derived activity (VERIFICATION.md, Unit).
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { activityOf } from './proposal.rules.js';
+import { toActivity } from './proposal.rules.js';
 import {
   loadProposalRules,
   type Option,
@@ -126,7 +126,7 @@ describe('derived activity', () => {
   ];
   for (const [calls, activity] of cases) {
     it(`SP-92 ${calls.join(', ') || 'no call'} shows ${activity}`, () => {
-      assert.equal(activityOf(calls), activity);
+      assert.equal(toActivity(calls), activity);
     });
   }
 });

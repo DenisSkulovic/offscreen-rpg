@@ -25,12 +25,12 @@ import type {
 import {
   admissionRefusal,
   modeRefusal,
-  modeSchema,
   toUsageAllocation,
   type AdmissionRequest,
   type AdmissionSettings,
-  type StartOffer,
 } from './step-admission.rules.js';
+import { modeSchema } from '../../schemas/shapes.schema.js';
+import type { StartOffer } from '../../schemas/responses.schema.js';
 
 /** The story a start opens, as the participant asked for it. */
 export interface Opening extends StorySetting {
