@@ -1,0 +1,58 @@
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { id, story } from '../../test/fixtures/api';
+import { HomeEntry } from './home-entry';
+
+describe('HomeEntry', () => {
+  it.each([
+    ['Begin without a story', [], false, 'Begin', '/stories/new'],
+    [
+      'Continue into the only story',
+      [story(1)],
+      false,
+      'Continue',
+      `/stories/${id(1)}`,
+    ],
+    [
+      'My stories for several',
+      [story(1), story(2)],
+      false,
+      'My stories',
+      '/stories',
+    ],
+    [
+      'My stories when there are more than were read',
+      [story(1)],
+      true,
+      'My stories',
+      '/stories',
+    ],
+    [
+      'My stories when none was read yet and there are more',
+      [],
+      true,
+      'My stories',
+      '/stories',
+    ],
+  ])(
+    'STW-2 offers %s, and nothing else',
+    (_name, stories, more, name, href) => {
+      render(<HomeEntry stories={stories} hasMore={more} />);
+      const link = screen.getByRole('link');
+      expect(link).toHaveAccessibleName(name);
+      expect(link).toHaveAttribute('href', href);
+    },
+  );
+
+  it('STW-53 shows a title in its own direction', () => {
+    render(<HomeEntry stories={[story(1, 'Tides')]} hasMore={false} />);
+    expect(screen.getByRole('heading', { name: 'Tides' })).toHaveAttribute(
+      'dir',
+      'auto',
+    );
+  });
+
+  it.todo(
+    'STW-36 Home offers Resume the draft with no story and a draft; drafts listed apart',
+  );
+});

@@ -1,87 +1,77 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ComponentProps } from 'react';
+import type { CatalogueTemplates } from '@offscreen/story-play/schemas';
 import { describe, expect, it, vi } from 'vitest';
-import { template, templates } from '../../test/fixtures/api';
-import { closed } from '../../test/fixtures/render';
+import { catalogueRead, template, templates } from '../../test/fixtures/api';
 import { StoryPresetPicker } from './story-preset-picker';
 
-type Props = ComponentProps<typeof StoryPresetPicker>;
-
-async function open(patch: Partial<Props> = {}) {
+async function open(
+  premise = '',
+  presets: CatalogueTemplates | undefined = { items: templates() },
+) {
   const onFill = vi.fn();
-  const props: Props = {
-    presets: templates(),
-    failed: false,
-    premise: '',
-    onFill,
-    ...patch,
-  };
-  const user = userEvent.setup();
-  const view = render(<StoryPresetPicker {...props} />);
-  await user.click(screen.getByRole('button', { name: 'Pick a story preset' }));
-  const dialog = within(
-    await screen.findByRole('dialog', { name: 'Story presets' }),
+  render(
+    <StoryPresetPicker
+      presets={catalogueRead(presets)}
+      premise={premise}
+      onFill={onFill}
+    />,
   );
-  const show = (next: Partial<Props>) => {
-    view.rerender(<StoryPresetPicker {...props} {...next} />);
-  };
-  return { user, onFill, dialog, show };
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Pick a story preset' }),
+  );
+  return onFill;
 }
+const view = (name: string) =>
+  userEvent.click(screen.getByRole('button', { name }));
+const select = () => screen.getByRole('button', { name: 'Select' });
 
 describe('StoryPresetPicker', () => {
-  it('STW-42 views the first preset with its summary and text, and Select fills with the viewed one', async () => {
-    const { user, dialog, onFill } = await open();
-    expect(dialog.getByText('The fish strike.')).toBeVisible();
-    expect(dialog.getByText('About Fish')).toBeVisible();
-    await user.click(dialog.getByRole('button', { name: 'Lighthouse' }));
-    expect(dialog.getByText('A keeper waits.')).toBeVisible();
-    expect(dialog.queryByText('The fish strike.')).not.toBeInTheDocument();
-    await user.click(dialog.getByRole('button', { name: 'Select' }));
-    await closed();
+  it('STW-42 STW-53 views the first preset with its summary and text, in their own direction', async () => {
+    await open();
+    expect(screen.getByRole('dialog', { name: 'Story presets' })).toBeVisible();
+    expect(screen.getByText('About Fish')).toHaveAttribute('dir', 'auto');
+    expect(screen.getByText('The fish strike.')).toHaveAttribute('dir', 'auto');
+  });
+
+  it('STW-42 Select fills with the viewed preset', async () => {
+    const onFill = await open();
+    await view('Lighthouse');
+    expect(screen.queryByText('The fish strike.')).not.toBeInTheDocument();
+    await userEvent.click(select());
     expect(onFill.mock.calls).toEqual([['A keeper waits.']]);
   });
 
   it('STW-42 views the preset whose text the field holds, and disables Select for it and for one without text', async () => {
-    const { user, dialog } = await open({ premise: 'A keeper waits.' });
-    expect(dialog.getByText('A keeper waits.')).toBeVisible();
-    expect(dialog.getByRole('button', { name: 'Select' })).toBeDisabled();
-    expect(dialog.queryByText(/replaces/)).not.toBeInTheDocument();
-    await user.click(dialog.getByRole('button', { name: 'Empty' }));
-    expect(dialog.getByRole('button', { name: 'Select' })).toBeDisabled();
+    await open('A keeper waits.');
+    expect(screen.getByText('A keeper waits.')).toBeVisible();
+    expect(select()).toBeDisabled();
+    expect(screen.queryByText(/replaces/)).not.toBeInTheDocument();
+    await view('Empty');
+    expect(select()).toBeDisabled();
   });
 
-  it('STW-42 STW-45 says when Select would replace own words, as its description; Close fills nothing', async () => {
-    const { user, dialog, onFill } = await open({ premise: 'My own' });
-    expect(dialog.getByText(/replaces what you have written/)).toBeVisible();
-    expect(
-      dialog.getByRole('button', { name: 'Select' }),
-    ).toHaveAccessibleDescription(/replaces what you have written/);
-    await user.click(dialog.getByRole('button', { name: 'Empty' }));
-    expect(dialog.queryByText(/replaces/)).not.toBeInTheDocument();
-    await user.click(dialog.getByRole('button', { name: 'Close' }));
-    await closed();
-    expect(onFill).not.toHaveBeenCalled();
+  it('STW-42 says when Select would replace own words, as its description', async () => {
+    await open('My own');
+    expect(select()).toHaveAccessibleDescription(
+      /replaces what you have written/,
+    );
+    await view('Empty');
+    expect(screen.queryByText(/replaces/)).not.toBeInTheDocument();
   });
 
   it('STW-42 a preset whose text the field already holds is disabled, whichever preset filled it', async () => {
-    const { user, dialog } = await open({
-      presets: [template('a', 'One', 'Same.'), template('b', 'Two', 'Same.')],
-      premise: 'Same.',
-    });
-    await user.click(dialog.getByRole('button', { name: 'Two' }));
-    expect(dialog.getByRole('button', { name: 'Select' })).toBeDisabled();
+    const items = [
+      template('a', 'One', 'Same.'),
+      template('b', 'Two', 'Same.'),
+    ];
+    await open('Same.', { items });
+    await view('Two');
+    expect(select()).toBeDisabled();
   });
 
-  it('STW-42 STW-30 says politely that presets are loading, that there are none, and alerts when unreadable', async () => {
-    const { dialog, show } = await open({ presets: undefined });
-    expect(dialog.getByRole('status')).toHaveTextContent('Loading');
-    show({ presets: [] });
-    expect(dialog.getByRole('status')).toHaveTextContent(/no story presets/);
-    show({ presets: undefined, failed: true });
-    expect(dialog.getByRole('alert')).toHaveTextContent(/could not be read/);
-    expect(
-      dialog.queryByRole('button', { name: 'Select' }),
-    ).not.toBeInTheDocument();
+  it('STW-42 says that there are no presets', async () => {
+    await open('', { items: [] });
+    expect(screen.getByText('There are no story presets yet.')).toBeVisible();
   });
 });

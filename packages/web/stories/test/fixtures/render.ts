@@ -1,9 +1,25 @@
 import { scopedQueryClient } from '@offscreen/authn-web/testing';
-import { QueryClientProvider } from '@tanstack/react-query';
+import {
+  dehydrate,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
+import type { StorySummary } from '@offscreen/story-play/schemas';
 import { render, renderHook, screen, waitFor } from '@testing-library/react';
 import type userEvent from '@testing-library/user-event';
 import { createElement, type ReactElement, type ReactNode } from 'react';
 import { expect } from 'vitest';
+import { storyListOptions } from '../../src/queries';
+
+/** What a page passes to its `HydrationBoundary` once the server read these stories. */
+export function readOnServer(ownerTag: string, items: StorySummary[]) {
+  const client = new QueryClient();
+  client.setQueryData(storyListOptions(ownerTag).queryKey, {
+    pages: [{ items }],
+    pageParams: [undefined],
+  });
+  return dehydrate(client);
+}
 
 function scopedClient(scope?: AbortSignal) {
   const client = scopedQueryClient(scope);
@@ -24,6 +40,13 @@ export function renderScopedHook<T>(
 ) {
   const { client, wrapper } = scopedClient(scope);
   return { client, ...renderHook(hook, { wrapper, reactStrictMode }) };
+}
+
+/** Whether the browser would ask before it leaves the page. */
+export function asksBeforeLeaving() {
+  const leave = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(leave);
+  return leave.defaultPrevented;
 }
 
 export const closed = () =>

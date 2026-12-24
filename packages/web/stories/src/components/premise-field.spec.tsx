@@ -6,16 +6,22 @@ import { PremiseField } from './premise-field';
 
 const field = () =>
   screen.getByRole('textbox', { name: 'What is your story about?' });
-const show = (value: string, onChange = vi.fn()) =>
-  render(<PremiseField value={value} onChange={onChange} />);
+const show = (value: string, checked = false, onChange = vi.fn()) =>
+  render(
+    <PremiseField
+      ref={{ current: null }}
+      value={value}
+      checked={checked}
+      onChange={onChange}
+    />,
+  );
 
 describe('PremiseField', () => {
-  it('STW-11 counts UTF-16 code units and accepts the bound', () => {
-    show('a'.repeat(PREMISE_LIMIT - 2) + '\u{1F600}');
-    expect(field()).toHaveAccessibleDescription(
-      `${String(PREMISE_LIMIT)} / ${String(PREMISE_LIMIT)}`,
-    );
+  it('STW-11 STW-53 states the size against the bound, in the direction of the text', () => {
+    show('Fish \u{1F600}');
+    expect(field()).toHaveAccessibleDescription(`7 / ${String(PREMISE_LIMIT)}`);
     expect(field()).not.toHaveAttribute('aria-invalid');
+    expect(field()).toHaveAttribute('dir', 'auto');
   });
 
   it('STW-11 STW-29 says when the text is over the bound, and keeps it', () => {
@@ -29,9 +35,20 @@ describe('PremiseField', () => {
     expect(field()).toHaveValue(over);
   });
 
+  it('STW-11 calls a blank prompt wrong only once Begin was pressed', () => {
+    const { unmount } = show(' ');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    unmount();
+    show(' ', true);
+    expect(field()).toHaveAccessibleDescription(
+      /Write what your story is about/,
+    );
+    expect(field()).toHaveAttribute('aria-invalid', 'true');
+  });
+
   it('STW-11 reports the text exactly as typed', async () => {
     const onChange = vi.fn();
-    show('', onChange);
+    show('', false, onChange);
     await userEvent.type(field(), ' ');
     expect(onChange).toHaveBeenCalledWith(' ');
   });

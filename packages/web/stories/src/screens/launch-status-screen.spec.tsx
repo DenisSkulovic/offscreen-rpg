@@ -6,7 +6,6 @@ import {
   id,
   OWNER_TAG,
   RECORD_KEY as KEY,
-  refusal,
   startRecord,
 } from '../../test/fixtures/api';
 import { renderScoped } from '../../test/fixtures/render';
@@ -49,8 +48,8 @@ describe('Start status', () => {
     });
   });
 
-  it('STW-24 a failed start says so and retries its opening with the reported maximum', async () => {
-    answer({
+  it('STW-24 a failed start says so, and its retry has the start read again', async () => {
+    const failed = {
       state: 'failed',
       storyId: id(3),
       step: {
@@ -58,16 +57,13 @@ describe('Start status', () => {
         reason: 'deadline',
         retry: { attemptId: id(4), maximum: '1000' },
       },
-    });
-    let sent: unknown;
+    };
+    answer(failed);
     server.use(
-      http.post(
-        '*/api/stories/:storyId/attempts/:attemptId/retry',
-        async ({ request }) => {
-          sent = await request.json();
-          return HttpResponse.json({});
-        },
-      ),
+      http.post('*/api/stories/:storyId/attempts/:attemptId/retry', () => {
+        answer({ state: 'being_started', storyId: id(3) });
+        return HttpResponse.json({});
+      }),
     );
     show();
     expect(
@@ -76,43 +72,8 @@ describe('Start status', () => {
     await userEvent.click(
       screen.getByRole('button', { name: 'Retry the opening' }),
     );
-    await waitFor(() => {
-      expect(sent).toEqual({ maximum: '1000' });
-    });
+    expect(await screen.findByText(/being written/)).toBeVisible();
   });
-
-  it.each([
-    ['maximum_changed', 409, 'Retry the opening again.'],
-    ['not_retryable', 409, 'The retry was refused.'],
-  ])(
-    'STW-24 STW-30 alerts a retry refused as %s, and reads the start again',
-    async (code, status, words) => {
-      let reads = 0;
-      server.use(
-        http.get('*/api/stories/starts/:clientKey', () => {
-          reads += 1;
-          return HttpResponse.json({
-            state: 'failed',
-            storyId: id(3),
-            step: {
-              state: 'failed',
-              reason: 'deadline',
-              retry: { attemptId: id(4), maximum: '1000' },
-            },
-          });
-        }),
-        http.post('*/api/stories/:storyId/attempts/:attemptId/retry', () =>
-          refusal(status, code),
-        ),
-      );
-      show();
-      await userEvent.click(
-        await screen.findByRole('button', { name: 'Retry the opening' }),
-      );
-      expect(await screen.findByRole('alert')).toHaveTextContent(words);
-      expect(reads).toBe(2);
-    },
-  );
 
   it('STW-25 a read that finds nothing shows the start as not found yet, keeps the record and can be checked again', async () => {
     window.sessionStorage.setItem(KEY, JSON.stringify(startRecord(id(9))));
@@ -151,6 +112,24 @@ describe('Start status', () => {
     answer({ state: 'playable', storyId: id(3) });
     await userEvent.click(screen.getByRole('button', { name: 'Check status' }));
     expect(await screen.findByRole('link', { name: 'Open' })).toBeVisible();
+  });
+
+  it('STW-25 STW-30 the check keeps the focus while it reads', async () => {
+    answer({ state: 'not_found' });
+    show();
+    const check = await screen.findByRole('button', { name: 'Check status' });
+    server.use(
+      http.get(
+        '*/api/stories/starts/:clientKey',
+        () => new Promise<never>(() => undefined),
+      ),
+    );
+    check.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => {
+      expect(check).toHaveAttribute('aria-disabled', 'true');
+    });
+    expect(check).toHaveFocus();
   });
 
   it('STW-27 frames the screen with the story once the status names it, without a new read', async () => {

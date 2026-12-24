@@ -1,16 +1,18 @@
-import { screen } from '@testing-library/react';
+import { HydrationBoundary } from '@tanstack/react-query';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
-import { id, OWNER_TAG, story } from '../../test/fixtures/api';
-import { renderScoped } from '../../test/fixtures/render';
+import { id, OWNER_TAG, refusal, story } from '../../test/fixtures/api';
+import { readOnServer, renderScoped } from '../../test/fixtures/render';
 import { server } from '../../test/server';
+import { storyListOptions } from '../queries';
 import { MyStoriesScreen } from './my-stories-screen';
 
 const show = () => renderScoped(<MyStoriesScreen ownerTag={OWNER_TAG} />);
 const loadMore = () => screen.getByRole('button', { name: 'Load more' });
 
-describe('My Stories', () => {
+describe('My stories', () => {
   it('STW-9 lists stories still being started apart from playable ones', async () => {
     server.use(
       http.get('*/api/stories', () =>
@@ -30,14 +32,14 @@ describe('My Stories', () => {
     expect(playable).not.toHaveTextContent('Bells');
   });
 
-  it('STW-6 names the profile that writes a story', async () => {
-    server.use(
-      http.get('*/api/stories', () =>
-        HttpResponse.json({ items: [{ ...story(1), profileName: 'Noir' }] }),
-      ),
+  it('STW-28 renders the stories the server read, without reading again', () => {
+    const { client } = renderScoped(
+      <HydrationBoundary state={readOnServer(OWNER_TAG, [story(1)])}>
+        <MyStoriesScreen ownerTag={OWNER_TAG} />
+      </HydrationBoundary>,
     );
-    show();
-    expect(await screen.findByText('Noir')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Open Story 1' })).toBeVisible();
+    expect(client.isFetching()).toBe(0);
   });
 
   it('STW-7 pages with the server cursor and keeps earlier rows', async () => {
@@ -61,11 +63,11 @@ describe('My Stories', () => {
       await screen.findByRole('link', { name: 'Open Story 2' }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('link', { name: 'Open Story 2' }),
-    ).toBeInTheDocument();
-    expect(
       screen.getByRole('link', { name: 'Open Story 1' }),
     ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByRole('group', { name: 'All stories' })).toHaveFocus();
+    });
     expect(
       screen.queryByRole('button', { name: 'Load more' }),
     ).not.toBeInTheDocument();
@@ -92,7 +94,7 @@ describe('My Stories', () => {
       screen.getByRole('link', { name: 'Open Story 1' }),
     ).toBeInTheDocument();
     fail = false;
-    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await userEvent.click(loadMore());
     expect(
       await screen.findByRole('link', { name: 'Open Story 2' }),
     ).toBeInTheDocument();
@@ -120,4 +122,37 @@ describe('My Stories', () => {
     expect(screen.queryByText('No stories yet')).not.toBeInTheDocument();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
+
+  it.each([
+    [
+      'keeps the stories already read, with a notice',
+      [story(1)],
+      /could not be refreshed/,
+      1,
+    ],
+    [
+      'claims no longer that there are none',
+      [],
+      /does not mean you have none/,
+      0,
+    ],
+  ])(
+    'STW-5 STW-8 after a failed refresh %s',
+    async (_name, items, words, rows) => {
+      server.use(http.get('*/api/stories', () => HttpResponse.json({ items })));
+      const { client } = show();
+      await waitFor(() => {
+        expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      });
+      server.use(http.get('*/api/stories', () => refusal(404, 'not_found')));
+      await client.invalidateQueries({
+        queryKey: storyListOptions(OWNER_TAG).queryKey,
+      });
+      expect(await screen.findByRole('alert')).toHaveTextContent(words);
+      expect(screen.queryAllByRole('link', { name: /^Open/ })).toHaveLength(
+        rows,
+      );
+      expect(screen.queryByText('No stories yet')).not.toBeInTheDocument();
+    },
+  );
 });

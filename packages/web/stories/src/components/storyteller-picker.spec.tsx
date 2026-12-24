@@ -3,24 +3,22 @@ import userEvent from '@testing-library/user-event';
 import type { CatalogueProfiles } from '@offscreen/story-play/schemas';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { catalogue, profile } from '../../test/fixtures/api';
+import { catalogue, catalogueRead, id, profile } from '../../test/fixtures/api';
 import { closed, write } from '../../test/fixtures/render';
 import type { StorytellerChoice } from '../storyteller-choice';
 import { StorytellerPicker } from './storyteller-picker';
 
-type Props = Readonly<{
+interface Props {
   profiles: CatalogueProfiles | undefined;
-  failed?: boolean;
   onChange?: (choice: StorytellerChoice) => void;
-}>;
+}
 
 /** The form's part: it holds the choice. */
-function Holder({ profiles, failed = false, onChange }: Props) {
+function Holder({ profiles, onChange }: Props) {
   const [value, setValue] = useState<StorytellerChoice>();
   return (
     <StorytellerPicker
-      profiles={profiles}
-      failed={failed}
+      profiles={catalogueRead(profiles)}
       value={value}
       onChange={(choice) => {
         onChange?.(choice);
@@ -99,23 +97,53 @@ describe('StorytellerPicker', () => {
     ).toBeInTheDocument();
   });
 
-  it('STW-43 STW-30 says politely that storytellers are loading', async () => {
+  it('STW-43 STW-30 says in the dialog that storytellers are loading, and lists none', async () => {
     const { dialog } = await open({ profiles: undefined });
     expect(dialog.getByRole('status')).toHaveTextContent(
-      'Loading storytellers',
+      'Loading the storytellers',
     );
+    expect(
+      screen.getByText('Storyteller: the default storyteller'),
+    ).toBeInTheDocument();
   });
 
-  it('STW-43 STW-30 alerts when the storytellers cannot be read', async () => {
-    const { dialog } = await open({ profiles: undefined, failed: true });
-    expect(dialog.getByRole('alert')).toHaveTextContent(
-      'The default storyteller will write your story.',
-    );
+  it('STW-43 keeps a chosen profile, with its revision, that a later read no longer lists', async () => {
+    const { user, dialog, relist, onChange } = await open();
+    await view(user, dialog, 'Novelist');
+    await user.click(select(dialog));
+    await closed();
+    relist(withoutNovelist());
+    expect(screen.getByText('Storyteller: Novelist')).toBeVisible();
+    expect(onChange).toHaveBeenCalledWith({
+      profile: profile(1, 'Novelist'),
+      prompt: 'Novelist instructions',
+    });
   });
 
-  it('STW-46 states the size against the bound, refuses a blank or too long text, and restores the own text', async () => {
+  it('STW-29 STW-43 STW-46 a storyteller is chosen and edited by keyboard alone', async () => {
+    const { user, dialog, onChange } = await open();
+    const tabTo = async (target: HTMLElement) => {
+      for (let step = 0; step < 8 && !target.matches(':focus'); step += 1) {
+        await user.tab();
+      }
+      expect(target).toHaveFocus();
+    };
+    await tabTo(dialog.getByRole('button', { name: 'Novelist' }));
+    await user.keyboard('{Enter}');
+    await tabTo(box(dialog));
+    await user.keyboard('{Control>}{End}{/Control}!');
+    await tabTo(select(dialog));
+    await user.keyboard('{Enter}');
+    expect(onChange).toHaveBeenCalledWith({
+      profile: profile(1, 'Novelist'),
+      prompt: 'Novelist instructions!',
+    });
+  });
+
+  it('STW-46 STW-53 states the size against the bound, refuses a blank text and restores the own one', async () => {
     const { user, dialog } = await open();
     const field = box(dialog);
+    expect(field).toHaveAttribute('dir', 'auto');
     expect(field).toHaveAccessibleDescription(/^21 \/ 8192$/);
     expect(
       dialog.queryByRole('button', { name: /restore/i }),
@@ -124,13 +152,19 @@ describe('StorytellerPicker', () => {
     expect(select(dialog)).toBeDisabled();
     expect(field).toHaveAccessibleDescription(/blank/);
     expect(field).toHaveAttribute('aria-invalid', 'true');
+    await user.click(dialog.getByRole('button', { name: /restore/i }));
+    expect(field).toHaveValue('Observer instructions');
+    expect(select(dialog)).toBeEnabled();
+  });
+
+  it('STW-46 refuses a text beyond the bound, counted in bytes', async () => {
+    const { user, dialog } = await open();
+    const field = box(dialog);
+    await user.clear(field);
     await write(user, field, '\u20ac'.repeat(2731));
     expect(select(dialog)).toBeDisabled();
     expect(field).toHaveAccessibleDescription(/8193 \/ 8192 .*too long/);
     expect(dialog.getByRole('alert')).toHaveTextContent(/too long/);
-    await user.click(dialog.getByRole('button', { name: /restore/i }));
-    expect(field).toHaveValue('Observer instructions');
-    expect(select(dialog)).toBeEnabled();
   });
 
   it('STW-46 STW-45 keeps each storyteller’s edits while the dialog is open, and drops them on closing', async () => {
@@ -187,5 +221,28 @@ describe('StorytellerPicker', () => {
     expect(
       screen.getByText('Storyteller: Novelist, prompt edited'),
     ).toBeVisible();
+  });
+
+  it('STW-43 STW-47 an edited text stays with the revision that filled it when the list moves on', async () => {
+    const { user, dialog, reopen, relist, onChange } = await open();
+    await write(user, box(dialog), ' one');
+    await user.click(select(dialog));
+    await closed();
+    expect(onChange).toHaveBeenCalledWith({
+      profile: profile(2, 'Observer'),
+      prompt: 'Observer instructions one',
+    });
+    const newer = {
+      ...profile(2, 'Observer'),
+      headRevisionId: id(60),
+      headRevision: 2,
+      instructions: 'Newer instructions',
+    };
+    relist({ ...catalogue(), items: [newer] });
+    const again = await reopen();
+    expect(box(again)).toHaveValue('Observer instructions one');
+    expect(select(again)).toBeDisabled();
+    await write(user, box(again), '!');
+    expect(select(again)).toBeEnabled();
   });
 });

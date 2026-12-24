@@ -1,8 +1,14 @@
 import { ApiError } from '@offscreen/web-http';
 import { describe, expect, it } from 'vitest';
-import { isPreAdmissionRefusal, refusedOutcome } from './refusals';
+import {
+  isStartRefusal,
+  refusedOutcome,
+  retryProblem,
+  startProblem,
+} from './refusals';
+import type { StartOutcome } from './start.types';
 
-describe('what a failure means', () => {
+describe('which failures prove that nothing was started', () => {
   it.each([
     ['invalid_request', 400],
     ['allowance_used_up', 402],
@@ -18,7 +24,7 @@ describe('what a failure means', () => {
     ['writing_unavailable', 503],
     ['writing_paused', 503],
   ])('STW-21 %s at %i was refused before admission', (code, status) => {
-    expect(isPreAdmissionRefusal(new ApiError(status, code))).toBe(true);
+    expect(isStartRefusal(new ApiError(status, code), false)).toBe(true);
   });
 
   it.each([
@@ -30,13 +36,20 @@ describe('what a failure means', () => {
     ['a server failure', new ApiError(500, 'internal_error')],
     ['a lost answer', new ApiError(0, 'timeout')],
     ['a failure that is no refusal', new Error('x')],
-  ])('STW-21 %s does not prove that nothing was started', (_name, error) => {
-    expect(isPreAdmissionRefusal(error)).toBe(false);
+  ])('STW-21 %s does not prove it', (_name, error) => {
+    expect(isStartRefusal(error, false)).toBe(false);
+  });
+
+  it('STW-21 of a start sent again, not found does not prove it, and another refusal does', () => {
+    expect(isStartRefusal(new ApiError(404, 'not_found'), true)).toBe(false);
+    expect(isStartRefusal(new ApiError(503, 'writing_paused'), true)).toBe(
+      true,
+    );
   });
 
   it('STW-21 STW-34 a refusal carries its code, and a maximum only where the server reports one', () => {
     const outcomeOf = (error: ApiError) =>
-      isPreAdmissionRefusal(error) && refusedOutcome(error);
+      isStartRefusal(error, false) && refusedOutcome(error);
     expect(
       outcomeOf(new ApiError(409, 'maximum_changed', { maximum: '2000000' })),
     ).toEqual({
@@ -46,5 +59,80 @@ describe('what a failure means', () => {
     expect(outcomeOf(new ApiError(503, 'writing_paused'))).toEqual({
       refused: 'writing_paused',
     });
+  });
+});
+
+describe('what a start that did not go says', () => {
+  it.each([
+    [
+      'STW-34 a changed maximum',
+      { refused: 'maximum_changed', maximum: '2000000' },
+      /^Something changed, so nothing was started\. Begin again\.$/,
+    ],
+    [
+      'STW-14 an allowance that is not enough',
+      { refused: 'allowance_used_up' },
+      /allowance is not enough for this\. Nothing was started/,
+    ],
+    [
+      'STW-14 writing that is paused',
+      { refused: 'writing_paused' },
+      /paused for now\. Nothing was started/,
+    ],
+    [
+      'STW-14 a Storyteller that is unavailable',
+      { refused: 'profile_unavailable' },
+      /Storyteller is unavailable\. Nothing was started\. Choose another/,
+    ],
+    [
+      'STW-21 a refusal without its own words',
+      { refused: 'not_offered' },
+      /^This could not be started\. Nothing was started\.$/,
+    ],
+    [
+      'STW-17 a record the browser cannot keep',
+      'storage_unavailable',
+      /cannot keep a record of the start, so nothing was sent/,
+    ],
+    [
+      'STW-25 a start the server has no record of',
+      'not_found',
+      /no record of that start yet/,
+    ],
+  ] as const)('%s', (_name, outcome, words) => {
+    const text = startProblem(outcome);
+    expect(text).toMatch(words);
+    expect(text).not.toMatch(/\$|2000000|never started/);
+  });
+
+  it.each<StartOutcome | null>([null, 'unknown', 'not_sent', { arrived: 'k' }])(
+    'STW-30 nothing for %j',
+    (outcome) => {
+      expect(startProblem(outcome)).toBeNull();
+    },
+  );
+
+  it.todo(
+    'STW-14 each pre-admission refusal reason is named, distinct from failure',
+  );
+});
+
+describe('what a retry that failed says', () => {
+  it.each([
+    ['maximum_changed', /nothing was started\. Retry the opening again/],
+    ['not_retryable', /The retry was refused\. Nothing was started/],
+  ])('STW-24 %s started nothing', (code, words) => {
+    expect(retryProblem(new ApiError(409, code))).toMatch(words);
+  });
+
+  it.each([
+    ['a lost connection', new ApiError(0, 'transport')],
+    ['a timeout', new ApiError(0, 'timeout')],
+    ['a server failure', new ApiError(500, 'internal')],
+    ['an outcome the server does not know', new ApiError(503, 'unknown')],
+  ])('STW-24 after %s it is not known', (_name, error) => {
+    const text = retryProblem(error);
+    expect(text).toMatch(/not yet known whether your retry was received/);
+    expect(text).not.toMatch(/refused|nothing was started/i);
   });
 });

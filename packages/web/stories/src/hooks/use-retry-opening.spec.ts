@@ -3,13 +3,58 @@ import { waitFor } from '@testing-library/react';
 import { act } from 'react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
-import { id, OWNER_TAG } from '../test/fixtures/api';
-import { renderScopedHook } from '../test/fixtures/render';
-import { server } from '../test/server';
-import { startStateKey } from './queries';
+import { id, OWNER_TAG } from '../../test/fixtures/api';
+import { renderScopedHook } from '../../test/fixtures/render';
+import { server } from '../../test/server';
+import { startStateOptions } from '../queries';
 import { useRetryOpening } from './use-retry-opening';
 
 describe('the retry of the opening', () => {
+  const offered = { attemptId: id(4), maximum: '1000' };
+  /** Counts the retries that arrive, each accepted. */
+  function countRetries() {
+    const count = { sent: 0 };
+    server.use(
+      http.post('*/api/stories/:storyId/attempts/:attemptId/retry', () => {
+        count.sent += 1;
+        return HttpResponse.json({});
+      }),
+    );
+    return count;
+  }
+
+  it('STW-24 STW-30 two presses in one turn send one retry', async () => {
+    const count = countRetries();
+    const { client, result } = renderScopedHook(() =>
+      useRetryOpening(OWNER_TAG, id(9), id(3)),
+    );
+    act(() => {
+      result.current.retry(offered);
+      result.current.retry(offered);
+    });
+    await waitFor(() => {
+      expect(count.sent).toBeGreaterThan(0);
+      expect(client.isMutating()).toBe(0);
+    });
+    expect(count.sent).toBe(1);
+  });
+
+  it('STW-24 another retry may be sent once one is answered', async () => {
+    const count = countRetries();
+    const { client, result } = renderScopedHook(() =>
+      useRetryOpening(OWNER_TAG, id(9), id(3)),
+    );
+    for (const sent of [1, 2]) {
+      act(() => {
+        result.current.retry(offered);
+      });
+      await waitFor(() => {
+        expect(count.sent).toBe(sent);
+        expect(client.isMutating()).toBe(0);
+      });
+    }
+  });
+
   it('STW-24 sends once, and has the start read again when no answer comes', async () => {
     const sent: unknown[] = [];
     server.use(
@@ -24,13 +69,13 @@ describe('the retry of the opening', () => {
     const { client, result } = renderScopedHook(() =>
       useRetryOpening(OWNER_TAG, id(9), id(3)),
     );
-    const key = startStateKey(OWNER_TAG, id(9));
-    client.setQueryData(key, 'read before');
+    const key = startStateOptions(OWNER_TAG, id(9)).queryKey;
+    client.setQueryData(key, { state: 'not_found' });
     act(() => {
-      result.current.mutate({ attemptId: id(4), maximum: '1000' });
+      result.current.retry({ attemptId: id(4), maximum: '1000' });
     });
     await waitFor(() => {
-      expect(result.current.isError).toBe(true);
+      expect(result.current.status).toBe('failed');
     });
     expect(client.getQueryState(key)?.isInvalidated).toBe(true);
     expect(sent).toEqual([{ maximum: '1000' }]);
@@ -50,10 +95,10 @@ describe('the retry of the opening', () => {
     onlineManager.setOnline(false);
     try {
       act(() => {
-        result.current.mutate({ attemptId: id(4), maximum: '1000' });
+        result.current.retry({ attemptId: id(4), maximum: '1000' });
       });
       await waitFor(() => {
-        expect(result.current.isError).toBe(true);
+        expect(result.current.status).toBe('failed');
       });
     } finally {
       onlineManager.setOnline(true);
@@ -80,14 +125,14 @@ describe('the retry of the opening', () => {
       scope.signal,
     );
     act(() => {
-      result.current.mutate({ attemptId: id(4), maximum: '1000' });
+      result.current.retry({ attemptId: id(4), maximum: '1000' });
     });
     await waitFor(() => {
       expect(sent).toBe(1);
     });
     scope.abort();
     await waitFor(() => {
-      expect(result.current.isError).toBe(true);
+      expect(result.current.status).toBe('failed');
     });
   });
 });

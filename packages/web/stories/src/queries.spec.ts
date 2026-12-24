@@ -2,13 +2,15 @@ import { http, HttpResponse } from 'msw';
 import { QueryClient } from '@tanstack/react-query';
 import type { StartState } from '@offscreen/story-play/schemas';
 import { describe, expect, it } from 'vitest';
-import { id, OWNER_TAG } from '../test/fixtures/api';
+import { id, OWNER_TAG, recordRequests } from '../test/fixtures/api';
 import { server } from '../test/server';
 import {
   postRetry,
   postStart,
   referenceCatalogueOptions,
+  startOfferOptions,
   startStateOptions,
+  storyListOptions,
 } from './queries';
 
 /** The interval the options choose after `answers` answers of `state`. */
@@ -65,6 +67,44 @@ it('STW-26 begins its intervals again when a failed start is being written once 
     false,
   ]);
   expect([writing, writing].map(intervalOnce)).toEqual([1_000, 2_000]);
+});
+
+describe('the addresses of the reads', () => {
+  it('STW-7 the list goes on with the server cursor, encoded', async () => {
+    const asked = recordRequests();
+    server.use(
+      http.get('*/api/stories', ({ request }) =>
+        HttpResponse.json({
+          items: [],
+          ...(!request.url.includes('cursor') && { next: 'a+b/=' }),
+        }),
+      ),
+    );
+    await new QueryClient().infiniteQuery({
+      ...storyListOptions(OWNER_TAG),
+      pages: 2,
+    });
+    expect(asked).toEqual(['/api/stories', '/api/stories?cursor=a%2Bb%2F%3D']);
+  });
+
+  it('STW-20 STW-48 a client key and a mode stay inside their part of the address', async () => {
+    const asked = recordRequests();
+    server.use(
+      http.get('*/api/stories/starts/*', () =>
+        HttpResponse.json({ state: 'not_found' }),
+      ),
+      http.get('*/api/stories/start-offer', () =>
+        HttpResponse.json({ maximum: '1' }),
+      ),
+    );
+    const queries = new QueryClient();
+    await queries.query(startStateOptions(OWNER_TAG, 'a/b?c'));
+    await queries.query(startOfferOptions(OWNER_TAG, 'scripted'));
+    expect(asked).toEqual([
+      '/api/stories/starts/a%2Fb%3Fc',
+      '/api/stories/start-offer?mode=scripted',
+    ]);
+  });
 });
 
 describe('the commands', () => {

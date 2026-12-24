@@ -1,3 +1,4 @@
+import { HydrationBoundary } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -10,8 +11,9 @@ import {
   startRecord,
   story,
 } from '../../test/fixtures/api';
-import { renderScoped } from '../../test/fixtures/render';
+import { readOnServer, renderScoped } from '../../test/fixtures/render';
 import { server } from '../../test/server';
+import { storyListOptions } from '../queries';
 import { HomeScreen } from './home-screen';
 
 const answer = (body: object) => {
@@ -64,29 +66,14 @@ describe('Home', () => {
     expect(screen.queryByText('No stories yet')).not.toBeInTheDocument();
   });
 
-  it('STW-2 offers Continue into the sole story', async () => {
-    answer({ items: [story(1)] });
-    show();
-    expect(
-      await screen.findByRole('link', { name: 'Continue' }),
-    ).toHaveAttribute('href', `/stories/${id(1)}`);
-    expect(link('My Stories')).not.toBeInTheDocument();
-  });
-
-  it('STW-2 offers My stories for several stories', async () => {
-    answer({ items: [story(1), story(2)] });
-    show();
-    expect(
-      await screen.findByRole('link', { name: 'My Stories' }),
-    ).toHaveAttribute('href', '/stories');
-    expect(link('Continue')).not.toBeInTheDocument();
-  });
-
-  it('STW-28 renders the server-loaded page without reading again', () => {
-    renderScoped(
-      <HomeScreen ownerTag={OWNER_TAG} initialHome={{ items: [story(1)] }} />,
+  it('STW-28 STW-2 renders the stories the server read, without reading again', () => {
+    const { client } = renderScoped(
+      <HydrationBoundary state={readOnServer(OWNER_TAG, [story(1)])}>
+        <HomeScreen ownerTag={OWNER_TAG} />
+      </HydrationBoundary>,
     );
-    expect(link('Continue')).toBeInTheDocument();
+    expect(link('Continue')).toHaveAttribute('href', `/stories/${id(1)}`);
+    expect(client.isFetching()).toBe(0);
   });
 
   it.each([
@@ -116,13 +103,28 @@ describe('Home', () => {
         within(alert).getByRole('button', { name: 'Try again' }),
       );
       expect(
-        await screen.findByRole('link', { name: 'My Stories' }),
+        await screen.findByRole('link', { name: 'My stories' }),
       ).toBeInTheDocument();
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     },
   );
 
-  it.todo(
-    'STW-36 Home offers Resume the draft with no story and a draft; drafts listed apart',
+  it.each([
+    ['keeps the way into the stories', [story(1)], true],
+    ['offers no Begin', [], false],
+  ])(
+    'STW-5 after a failed refresh %s and says so',
+    async (_name, items, isKept) => {
+      answer({ items });
+      const { client } = show();
+      await screen.findByRole('link', { name: isKept ? 'Continue' : 'Begin' });
+      server.use(http.get('*/api/stories', () => refusal(404, 'not_found')));
+      await client.invalidateQueries({
+        queryKey: storyListOptions(OWNER_TAG).queryKey,
+      });
+      expect(await screen.findByRole('alert')).toBeVisible();
+      expect(link('Continue') !== null).toBe(isKept);
+      expect(link('Begin')).not.toBeInTheDocument();
+    },
   );
 });

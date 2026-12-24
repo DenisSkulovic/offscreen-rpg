@@ -10,10 +10,11 @@ import {
   refusal,
   storedRecord,
   story,
-} from '../test/fixtures/api';
-import { renderScopedHook } from '../test/fixtures/render';
-import { server } from '../test/server';
-import { storyListQueryOptions } from './queries';
+} from '../../test/fixtures/api';
+import { renderScopedHook } from '../../test/fixtures/render';
+import { server } from '../../test/server';
+import { storyListOptions } from '../queries';
+import type { StartOutcome } from '../start.types';
 import { useStart } from './use-start';
 
 const push = vi.fn();
@@ -52,21 +53,28 @@ const arrived = () => HttpResponse.json(playable);
 const nothing = () => HttpResponse.json({ state: 'not_found' });
 
 function rendered(scope?: AbortSignal, strict = false) {
-  return renderScopedHook(
-    () => useStart({ ownerTag: OWNER_TAG }),
-    scope,
-    strict,
-  );
+  return renderScopedHook(() => useStart(OWNER_TAG), scope, strict);
 }
 type Hook = ReturnType<typeof rendered>;
+const lastOf = (hook: Hook) => hook.result.current.last;
+const isBlocked = (hook: Hook) => hook.result.current.stored !== 'absent';
+
+/** Waits until the last start is no longer being sent, and answers what became of it. */
+async function settled(hook: Hook): Promise<StartOutcome> {
+  return waitFor(() => {
+    const outcome = lastOf(hook)?.outcome;
+    if (outcome === undefined || outcome === 'sending') {
+      throw new Error('not settled');
+    }
+    return outcome;
+  });
+}
 
 async function started(hook: Hook = rendered()) {
   act(() => {
-    hook.result.current.start(request);
+    hook.result.current.send(request);
   });
-  await waitFor(() => {
-    expect(hook.result.current.outcome).not.toBeNull();
-  });
+  await settled(hook);
   return hook;
 }
 
@@ -76,8 +84,8 @@ async function sendAgain(hook: Hook, count: number) {
   });
   await waitFor(() => {
     expect(posts).toHaveLength(count);
-    expect(hook.result.current.sending).toBe(false);
   });
+  await settled(hook);
 }
 
 /** Long enough for a start that should not happen to be recorded and sent. */
@@ -95,15 +103,13 @@ describe('useStart', () => {
     });
     const hook = rendered();
     act(() => {
-      hook.result.current.start(request);
-      hook.result.current.start(request);
+      hook.result.current.send(request);
+      hook.result.current.send(request);
     });
-    await waitFor(() => {
-      expect(hook.result.current.outcome).toBe('sent');
-    });
+    expect(await settled(hook)).toEqual({ arrived: firstKey() });
     // A sent start stays sent: nothing more leaves before the screen navigates.
     act(() => {
-      hook.result.current.start(request);
+      hook.result.current.send(request);
     });
     await settle();
     expect(posts).toHaveLength(1);
@@ -117,11 +123,11 @@ describe('useStart', () => {
     onPost(lost);
     onRead(lost);
     const hook = await started();
-    expect(hook.result.current.outcome).toBe('unknown');
+    expect(lastOf(hook)?.outcome).toBe('unknown');
     expect([posts.length, reads.length]).toEqual([1, 1]);
     expect(reads[0]).toBe(firstKey());
     expect(storedRecord()).not.toBeNull();
-    expect(hook.result.current.blocked).toBe(true);
+    expect(isBlocked(hook)).toBe(true);
     expect(push).not.toHaveBeenCalled();
   });
 
@@ -129,7 +135,7 @@ describe('useStart', () => {
     onPost(lost);
     onRead(() => refusal(404, 'unknown_route'));
     const hook = await started();
-    expect(hook.result.current.outcome).toBe('unknown');
+    expect(lastOf(hook)?.outcome).toBe('unknown');
     expect(storedRecord()).not.toBeNull();
   });
 
@@ -137,7 +143,7 @@ describe('useStart', () => {
     onPost(lost);
     onRead(() => HttpResponse.json({ state: 'being_started', storyId: id(3) }));
     const hook = await started();
-    expect(hook.result.current.outcome).toBe('sent');
+    expect(lastOf(hook)?.outcome).toEqual({ arrived: firstKey() });
     expect(push).toHaveBeenCalledTimes(1);
     expect(storedRecord()).toBeNull();
   });
@@ -154,14 +160,14 @@ describe('useStart', () => {
       return answer;
     });
     const hook = await started();
-    expect(hook.result.current.outcome).toBe('not_found');
+    expect(lastOf(hook)?.outcome).toBe('not_found');
     expect(committed.size).toBe(1);
     expect(startInputSchema.parse(JSON.parse(String(storedRecord())))).toEqual(
       posts[0],
     );
-    expect(hook.result.current.blocked).toBe(true);
+    expect(isBlocked(hook)).toBe(true);
     act(() => {
-      hook.result.current.start(request);
+      hook.result.current.send(request);
     });
     await settle();
     expect(posts).toHaveLength(1);
@@ -185,7 +191,7 @@ describe('useStart', () => {
     });
     expect(posts).toHaveLength(2);
     expect(posts[1]).toEqual(posts[0]);
-    expect(hook.result.current.resent).toBe(true);
+    expect(lastOf(hook)?.resent).toBe(true);
     expect(push).toHaveBeenCalledWith(`/stories/starts/${firstKey()}`);
     expect(storedRecord()).toBeNull();
   });
@@ -198,8 +204,8 @@ describe('useStart', () => {
     before.unmount();
     const hook = rendered();
     expect(storedRecord()).toBe(kept);
-    expect(hook.result.current.record).toEqual(posts[0]);
-    expect(hook.result.current.blocked).toBe(true);
+    expect(hook.result.current.stored).toEqual(posts[0]);
+    expect(isBlocked(hook)).toBe(true);
     await sendAgain(hook, 2);
     await sendAgain(hook, 3);
     expect(new Set(posts.map((p) => JSON.stringify(p))).size).toBe(1);
@@ -214,11 +220,11 @@ describe('useStart', () => {
     await sendAgain(hook, 2);
     expect(posts[1]).toEqual(posts[0]);
     expect(storedRecord()).toBeNull();
-    expect(hook.result.current.outcome).toEqual({
+    expect(lastOf(hook)?.outcome).toEqual({
       refused: 'maximum_changed',
       maximum: '2000000',
     });
-    expect(hook.result.current.sentMode).toBe('live');
+    expect(lastOf(hook)?.mode).toBe('live');
   });
 
   it('STW-21 a start sent again and answered not found keeps its record and is read by its key', async () => {
@@ -227,16 +233,16 @@ describe('useStart', () => {
     onRead(nothing);
     const hook = await started();
     await sendAgain(hook, 2);
-    expect(hook.result.current.outcome).toBe('not_found');
+    expect(lastOf(hook)?.outcome).toBe('not_found');
     expect(reads).toEqual([firstKey(), firstKey()]);
     expect(storedRecord()).not.toBeNull();
-    expect(hook.result.current.blocked).toBe(true);
+    expect(isBlocked(hook)).toBe(true);
   });
 
   it('STW-21 a first start answered not found started nothing', async () => {
     onPost(() => refusal(404, 'not_found'));
     const hook = await started();
-    expect(hook.result.current.outcome).toEqual({ refused: 'not_found' });
+    expect(lastOf(hook)?.outcome).toEqual({ refused: 'not_found' });
     expect(reads).toHaveLength(0);
     expect(storedRecord()).toBeNull();
   });
@@ -244,11 +250,11 @@ describe('useStart', () => {
   it('STW-21 STW-14 a refusal before admission removes the record and another start may be sent', async () => {
     onPost(() => refusal(503, 'writing_paused'));
     const hook = await started();
-    expect(hook.result.current.outcome).toEqual({ refused: 'writing_paused' });
+    expect(lastOf(hook)?.outcome).toEqual({ refused: 'writing_paused' });
     expect(storedRecord()).toBeNull();
-    expect(hook.result.current.blocked).toBe(false);
+    expect(isBlocked(hook)).toBe(false);
     act(() => {
-      hook.result.current.start(request);
+      hook.result.current.send(request);
     });
     await waitFor(() => {
       expect(posts).toHaveLength(2);
@@ -259,12 +265,10 @@ describe('useStart', () => {
     onPost(arrived);
     const hook = rendered(undefined, true);
     act(() => {
-      hook.result.current.start(request);
-      hook.result.current.start(request);
+      hook.result.current.send(request);
+      hook.result.current.send(request);
     });
-    await waitFor(() => {
-      expect(hook.result.current.outcome).toBe('sent');
-    });
+    expect(await settled(hook)).toEqual({ arrived: firstKey() });
     expect(posts).toHaveLength(1);
     expect(push).toHaveBeenCalledTimes(1);
   });
@@ -278,7 +282,7 @@ describe('useStart', () => {
       });
     const hook = await started();
     spy.mockRestore();
-    expect(hook.result.current.outcome).toBe('storage_unavailable');
+    expect(lastOf(hook)?.outcome).toBe('storage_unavailable');
     expect(posts).toHaveLength(0);
   });
 
@@ -286,10 +290,9 @@ describe('useStart', () => {
     onPost(arrived);
     window.sessionStorage.setItem(RECORD_KEY, '{"nonsense":true}');
     const hook = rendered();
-    expect(hook.result.current.unreadable).toBe(true);
-    expect(hook.result.current.blocked).toBe(true);
+    expect(hook.result.current.stored).toBe('unreadable');
     act(() => {
-      hook.result.current.start(request);
+      hook.result.current.send(request);
       hook.result.current.sendAgain();
     });
     await settle();
@@ -300,10 +303,11 @@ describe('useStart', () => {
   it('STW-16 a session scope that is already over sends and records nothing', async () => {
     const hook = rendered(AbortSignal.abort());
     await act(async () => {
-      hook.result.current.start(request);
+      hook.result.current.send(request);
       await new Promise((resolve) => setTimeout(resolve, 10));
     });
-    expect(hook.result.current.outcome).toBeNull();
+    // Nothing answers a request here: one that left would fail the case.
+    expect(lastOf(hook)?.outcome).toBe('not_sent');
     expect(storedRecord()).toBeNull();
   });
 
@@ -314,7 +318,7 @@ describe('useStart', () => {
       return arrived();
     });
     const hook = await started(rendered(scope.signal));
-    expect(hook.result.current.outcome).toBe('sent');
+    expect(lastOf(hook)?.outcome).toEqual({ arrived: firstKey() });
     expect(storedRecord()).toBeNull();
     expect(push).not.toHaveBeenCalled();
   });
@@ -333,12 +337,12 @@ describe('useStart', () => {
       onRead(read);
       const hook = rendered();
       act(() => {
-        hook.result.current.start(request);
+        hook.result.current.send(request);
       });
       await waitFor(() => {
         expect(posts).toHaveLength(1);
       });
-      const { queryKey } = storyListQueryOptions(OWNER_TAG);
+      const { queryKey } = storyListOptions(OWNER_TAG);
       hook.client.setQueryData(queryKey, { pages: [], pageParams: [] });
       hook.unmount();
       held.resolve(null);
@@ -359,14 +363,14 @@ describe('useStart', () => {
     });
     const left = rendered();
     act(() => {
-      left.result.current.start(request);
+      left.result.current.send(request);
     });
     await waitFor(() => {
       expect(posts).toHaveLength(1);
     });
     left.unmount();
     const back = rendered();
-    expect(back.result.current.blocked).toBe(true);
+    expect(isBlocked(back)).toBe(true);
     held.resolve(null);
     await waitFor(() => {
       expect(push).toHaveBeenCalledTimes(1);
@@ -389,7 +393,7 @@ describe('useStart', () => {
     const hook = rendered();
     const list = new InfiniteQueryObserver(
       hook.client,
-      storyListQueryOptions(OWNER_TAG),
+      storyListOptions(OWNER_TAG),
     );
     const stop = list.subscribe(() => undefined);
     await waitFor(() => {
@@ -411,7 +415,7 @@ describe('useStart', () => {
     });
     onRead(nothing);
     const hook = await started(rendered(scope.signal));
-    expect(hook.result.current.outcome).toBe('unknown');
+    expect(lastOf(hook)?.outcome).toBe('unknown');
     expect(reads).toHaveLength(0);
     expect(storedRecord()).not.toBeNull();
   });
@@ -424,7 +428,7 @@ describe('useStart', () => {
       status: 'error',
       error: { code: 'web_owner_changed' },
     });
-    expect(hook.result.current.outcome).toBe('unknown');
+    expect(lastOf(hook)?.outcome).toBe('unknown');
     expect(storedRecord()).not.toBeNull();
   });
 
@@ -433,7 +437,7 @@ describe('useStart', () => {
     onlineManager.setOnline(false);
     try {
       const hook = await started();
-      expect(hook.result.current.outcome).toBe('sent');
+      expect(lastOf(hook)?.outcome).toEqual({ arrived: firstKey() });
       expect(posts).toHaveLength(1);
     } finally {
       onlineManager.setOnline(true);
@@ -444,7 +448,7 @@ describe('useStart', () => {
     onPost(() => refusal(409, 'web_owner_changed'));
     onRead(nothing);
     const hook = await started();
-    expect(hook.result.current.outcome).toBe('unknown');
+    expect(lastOf(hook)?.outcome).toBe('unknown');
     expect(reads).toHaveLength(0);
     expect(storedRecord()).not.toBeNull();
   });

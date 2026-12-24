@@ -1,4 +1,6 @@
 import { http, HttpResponse } from 'msw';
+import { vi } from 'vitest';
+import { server } from '../server';
 
 export const OWNER_TAG = `v1.player.${'a'.repeat(64)}`;
 export const RECORD_KEY = `offscreen.start.${OWNER_TAG}`;
@@ -25,6 +27,16 @@ export const startRecord = (clientKey: string, prompt = 'Fish') => ({
 });
 
 export const storedRecord = () => window.sessionStorage.getItem(RECORD_KEY);
+
+/** Records the address of every request, as path and query. */
+export function recordRequests() {
+  const sent: string[] = [];
+  server.events.on('request:start', ({ request }) => {
+    const { pathname, search } = new URL(request.url);
+    sent.push(`${pathname}${search}`);
+  });
+  return sent;
+}
 
 /** A refusal's problem document with its status. */
 export const refusal = (status: number, code: string, more = {}) =>
@@ -87,3 +99,21 @@ export const collectionsAnswer = http.get('*/api/collections', ({ request }) =>
         : [11, 12, 13, 14, 15].map(collection),
   }),
 );
+
+/** The start offer of each mode: a maximum, or the refusal of a mode that is not offered. */
+export const offers = (live: string | null, scripted: string | null) =>
+  http.get('*/api/stories/start-offer', ({ request }) => {
+    const mode = new URL(request.url).searchParams.get('mode');
+    const maximum = mode === 'scripted' ? scripted : live;
+    return maximum === null
+      ? refusal(422, 'mode_unavailable')
+      : HttpResponse.json({ maximum });
+  });
+
+/** What a component is given of a read: its answer, or that it failed, and the way to read again. */
+export const catalogueRead = <T>(data: T | undefined, isError = false) => ({
+  data,
+  isError,
+  isFetching: false,
+  refetch: vi.fn(() => Promise.resolve()),
+});

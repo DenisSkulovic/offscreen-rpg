@@ -2,7 +2,14 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
-import { id, OWNER_TAG, refusal } from '../../test/fixtures/api';
+import type { StartState } from '@offscreen/story-play/schemas';
+import {
+  id,
+  OWNER_TAG,
+  RECORD_KEY,
+  refusal,
+  startRecord,
+} from '../../test/fixtures/api';
 import { renderScoped } from '../../test/fixtures/render';
 import { server } from '../../test/server';
 import { OfferedActions } from './offered-actions';
@@ -17,49 +24,103 @@ const failed = {
   },
 } as const;
 
+const show = (state: StartState) =>
+  renderScoped(
+    <OfferedActions state={state} ownerTag={OWNER_TAG} clientKey={id(9)} />,
+  );
+const onRetry = (answer: () => Response | Promise<Response>) => {
+  const sent: unknown[] = [];
+  server.use(
+    http.post(
+      '*/api/stories/:storyId/attempts/:attemptId/retry',
+      async ({ request }) => {
+        sent.push(await request.json());
+        return answer();
+      },
+    ),
+  );
+  return sent;
+};
+const retry = () => screen.getByRole('button', { name: 'Retry the opening' });
+
 describe('the actions offered for a start', () => {
+  it('STW-23 a playable start offers Open, a link to the story', () => {
+    show({ state: 'playable', storyId: id(3) });
+    expect(screen.getByRole('link', { name: 'Open' })).toHaveAttribute(
+      'href',
+      `/stories/${id(3)}`,
+    );
+  });
+
+  it('STW-22 a start being written offers nothing', () => {
+    const { container } = show({ state: 'being_started', storyId: id(3) });
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('STW-22 a failed start offers a retry only where the server does', () => {
+    show({ state: 'failed', storyId: id(3) });
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('STW-25 STW-16 a start not found yet is never called not started, and only its own tab can send it again', () => {
+    const elsewhere = show({ state: 'not_found' });
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'no record of this start yet',
+    );
+    expect(
+      screen.queryByText(/never started|nothing was/),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    elsewhere.unmount();
+    window.sessionStorage.setItem(
+      RECORD_KEY,
+      JSON.stringify(startRecord(id(9))),
+    );
+    show({ state: 'not_found' });
+    expect(screen.getByRole('link', { name: /same start/ })).toHaveAttribute(
+      'href',
+      '/stories/new',
+    );
+  });
+
+  it('STW-24 STW-30 a retry sends the reported maximum, keeps the focus while it waits, and is sent once', async () => {
+    const answer = Promise.withResolvers<Response>();
+    const sent = onRetry(() => answer.promise);
+    show(failed);
+    retry().focus();
+    await userEvent.keyboard('{Enter}');
+    await vi.waitFor(() => {
+      expect(sent).toEqual([{ maximum: '1000' }]);
+    });
+    expect(screen.getByRole('status')).toHaveTextContent('Sending your retry');
+    expect(retry()).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    answer.resolve(HttpResponse.json({}));
+    await vi.waitFor(() => {
+      expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    });
+    expect(sent).toHaveLength(1);
+  });
+
   it.each([
-    ['whose connection is lost', () => HttpResponse.error(), false],
-    ['that times out', () => HttpResponse.json({}), true],
-    ['answered by a server failure', () => refusal(500, 'internal'), false],
     [
-      'whose outcome the server does not know',
-      () => refusal(503, 'outcome_unknown'),
-      false,
+      'lost',
+      () => HttpResponse.error(),
+      'It is not yet known whether your retry was received.',
+    ],
+    [
+      'refused',
+      () => refusal(409, 'not_retryable'),
+      'The retry was refused. Nothing was started.',
     ],
   ])(
-    'STW-24 a retry %s reads as not known, never as nothing started',
-    async (_name, respond, timedOut) => {
-      let sent = 0;
-      server.use(
-        http.post('*/api/stories/:storyId/attempts/:attemptId/retry', () => {
-          sent += 1;
-          return respond();
-        }),
-      );
-      renderScoped(
-        <OfferedActions
-          state={failed}
-          ownerTag={OWNER_TAG}
-          clientKey={id(9)}
-        />,
-      );
-      const retry = await screen.findByRole('button', {
-        name: 'Retry the opening',
-      });
-      if (timedOut) {
-        // The deadline of the next request, the retry, has already passed.
-        vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(
-          AbortSignal.abort(new DOMException('late', 'TimeoutError')),
-        );
-      }
-      await userEvent.click(retry);
-      const alert = await screen.findByRole('alert');
-      expect(alert).toHaveTextContent(
-        'It is not yet known whether your retry was received.',
-      );
-      expect(alert).not.toHaveTextContent(/refused|nothing was started/i);
-      expect(sent).toBe(1);
+    'STW-24 STW-30 a retry that was %s alerts, and can be pressed again',
+    async (_name, answer, words) => {
+      onRetry(answer);
+      show(failed);
+      await userEvent.click(retry());
+      expect(await screen.findByRole('alert')).toHaveTextContent(words);
+      expect(retry()).toBeEnabled();
     },
   );
 });

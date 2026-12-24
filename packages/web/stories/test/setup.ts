@@ -9,6 +9,7 @@ beforeAll(() => {
 afterEach(() => {
   cleanup();
   server.resetHandlers();
+  server.events.removeAllListeners();
   // The server files' specs run without a browser.
   if (typeof window !== 'undefined') {
     window.sessionStorage.clear();
