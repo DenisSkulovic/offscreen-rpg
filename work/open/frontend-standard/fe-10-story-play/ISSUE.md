@@ -1,7 +1,7 @@
 # FE-10 | Story Play follows the web rules, in the shape of billing and authn
 
 **Type:** Improvement
-**State:** In verification
+**State:** Done
 **Blocked:** no
 **Parent:** [Frontend standard](../EPIC.md)
 **Target branch:** `main`
@@ -72,7 +72,7 @@ Requirements and file list, file moves with green tests, failing tests, code.
 | Tests         | not estimated  | not estimated    | 1176         | 987            |
 | Documentation | not estimated  | not estimated    | 66           | 72             |
 
-Documentation excludes this record and the epic. The package's own source went from 2112 to 2133 lines: the conversion left 2065, and the corrections of the review added the rest.
+Documentation excludes this record and the epic. The package's own source went from 2112 to 2143 lines: the conversion left 2065, and the corrections of the review added the rest.
 
 ## Progress
 
@@ -96,4 +96,5 @@ The epic's finding on the cursor of a story's document list was looked into and 
 | Each correction of the cache and of the doubt broken once in the finished code                                                                                                                                                                     | FAIL, each in its own case                                                                                                                                                                                                                                                |
 | `lint-rules.integration.ts`                                                                                                                                                                                                                        | PASS (33)                                                                                                                                                                                                                                                                 |
 | End-to-end after the corrections: every story case, the first story, usable pages                                                                                                                                                                  | PASS (47), the Control case that failed before included; the story cases again on the final code, PASS (15)                                                                                                                                                               |
+| Confirming review at e759f916a3                                                                                                                                                                                                                    | Approved; its two Low findings (the life of a refusal, access that returned) corrected test-first, 2 cases FAIL before, 257 PASS after                                                                                                                                    |
 | A person's pass with keyboard and screen reader                                                                                                                                                                                                    | NOT RUN                                                                                                                                                                                                                                                                   |
