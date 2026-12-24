@@ -1,3 +1,4 @@
+import { onlineManager } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
@@ -59,5 +60,18 @@ describe('useRefreshOnReturn', () => {
     );
     expect(result.current.confirming).toBe(false);
     expect(sent).not.toHaveBeenCalled();
+  });
+
+  it('BLW-4 BLW-5 offline, the confirmation is asked at once and not held to be sent later', async () => {
+    const post = holdPost('refresh', () => HttpResponse.json(active));
+    onlineManager.setOnline(false);
+    renderHook(() => useRefreshOnReturn(OWNER, pending, true), {
+      wrapper: live(),
+    });
+    await waitFor(() => {
+      expect(post.owners).toHaveLength(1);
+    });
+    post.release();
+    onlineManager.setOnline(true);
   });
 });

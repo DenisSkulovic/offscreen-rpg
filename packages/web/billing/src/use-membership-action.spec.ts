@@ -1,3 +1,4 @@
+import { onlineManager } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
@@ -168,5 +169,22 @@ describe('useMembershipAction', () => {
       expect(assign).toHaveBeenCalled();
     });
     expect(post.owners).toHaveLength(1);
+  });
+
+  it('BLW-4 offline, the request is made at once and not held to be sent later', async () => {
+    leaving();
+    const post = holdPost('checkout', () =>
+      HttpResponse.json({ url: CHECKOUT_URL }),
+    );
+    onlineManager.setOnline(false);
+    const result = action();
+    act(() => {
+      result.current.go('checkout');
+    });
+    await waitFor(() => {
+      expect(post.owners).toHaveLength(1);
+    });
+    post.release();
+    onlineManager.setOnline(true);
   });
 });
