@@ -535,15 +535,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.4
-      '@types/pg':
-        specifier: 8.23.1
-        version: 8.23.1
       ai:
         specifier: 7.0.183
         version: 7.0.183(zod@4.6.7)
-      pg:
-        specifier: 8.23.0
-        version: 8.23.0
       typescript:
         specifier: 'catalog:'
         version: 5.9.3
@@ -702,12 +696,6 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.4
-      '@types/pg':
-        specifier: 8.23.1
-        version: 8.23.1
-      pg:
-        specifier: 8.23.0
-        version: 8.23.0
       typescript:
         specifier: 'catalog:'
         version: 5.9.3
