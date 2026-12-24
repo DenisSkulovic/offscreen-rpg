@@ -1,6 +1,7 @@
 {
   "name": "offscreen-rpg",
   "private": true,
+  "type": "module",
   "packageManager": "pnpm@11.19.0",
   "engines": {
     "node": ">=24.19.0 <25"
@@ -24,9 +25,9 @@
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "test:unit": "turbo run test:unit --concurrency=${UNIT_TASKS:-4} --continue=dependencies-successful --output-logs=new-only",
-    "test:unit:root": "node packages/foundation/config/bin/unit-test.ts '{infra,scripts,work/test,.cursor}/**/!(web-artifact-fixture|web-e1-artifact-qualification).test.mjs'",
+    "test:unit:root": "node packages/foundation/config/bin/unit-test-vitest.ts --project=unit && node packages/foundation/config/bin/unit-test.ts '{infra,scripts,work/test,.cursor}/**/!(web-artifact-fixture|web-e1-artifact-qualification).test.mjs'",
     "test:integration": "turbo run test:integration --concurrency=2 --continue=dependencies-successful --output-logs=new-only",
-    "test:integration:root": "turbo run build --filter=@offscreen/api --filter=@offscreen/web^... && node --test --test-concurrency=4 '{infra,scripts,work/test,.cursor}/**/*.integration.mjs' 'infra/environments/release/web-{artifact-fixture,e1-artifact-qualification}.test.mjs'",
+    "test:integration:root": "turbo run build --filter=@offscreen/api --filter=@offscreen/web^... && vitest run --project=integration && node --test --test-concurrency=4 '{infra,scripts,work/test,.cursor}/**/*.integration.mjs' 'infra/environments/release/web-{artifact-fixture,e1-artifact-qualification}.test.mjs'",
     "test:e2e": "turbo run test:e2e --continue=dependencies-successful --output-logs=new-only",
     "test:e2e:ui": "pnpm --filter @offscreen/web exec playwright install chromium && pnpm --filter @offscreen/web exec playwright test --ui",
     "test:e2e:coverage": "E2E_COVERAGE=1 pnpm --filter @offscreen/web test:e2e",
@@ -37,6 +38,7 @@
     "docs:check": "pnpm docs:links && pnpm check:work && node --test docs/test/docs.check.mjs .agents/test/harness.check.mjs work/test/work.check.mjs scripts/repo-tools/task-inputs.check.mjs scripts/repo-tools/test-kinds.check.mjs && pnpm check:trace --target origin/main && pnpm agents:lint",
     "agents:lint": "agnix .",
     "repo:footprint": "node scripts/repo-tools/footprint.mjs",
+    "typecheck:root": "tsc -p tsconfig.json",
     "check:work": "node scripts/repo-tools/check-work.mjs",
     "work:prune": "node scripts/repo-tools/work-prune.mjs",
     "lint": "turbo run lint lint:root --continue=dependencies-successful --concurrency=4",
@@ -91,6 +93,7 @@
     "remark-validate-links": "^13.1.0",
     "turbo": "2.10.13",
     "typescript": "catalog:",
+    "vitest": "catalog:",
     "typescript-eslint": "8.75.0",
     "unified": "^11.0.5",
     "yaml": "2.8.2"

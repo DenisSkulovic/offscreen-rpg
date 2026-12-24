@@ -1,0 +1,13 @@
+{
+  "extends": "./packages/foundation/config/typescript/scripts.json",
+  "include": [
+    "vitest.config.ts",
+    "scripts",
+    "infra",
+    "docs/test",
+    "work/test",
+    ".agents/test",
+    ".cursor"
+  ],
+  "exclude": ["**/node_modules", "infra/**/fixture-app"]
+}

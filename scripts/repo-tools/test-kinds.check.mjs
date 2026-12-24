@@ -47,10 +47,10 @@ const MISNAMED =
 const ROOT = {
   'test:unit': `turbo run test:unit --concurrency=\${UNIT_TASKS:-4} ${TURBO}`,
   'test:unit:root':
-    "node packages/foundation/config/bin/unit-test.ts '{infra,scripts,work/test,.cursor}/**/!(web-artifact-fixture|web-e1-artifact-qualification).test.mjs'",
+    "node packages/foundation/config/bin/unit-test-vitest.ts --project=unit && node packages/foundation/config/bin/unit-test.ts '{infra,scripts,work/test,.cursor}/**/!(web-artifact-fixture|web-e1-artifact-qualification).test.mjs'",
   // Two at a time: every suite makes its own database on the shared server.
   'test:integration': `turbo run test:integration --concurrency=2 ${TURBO}`,
-  'test:integration:root': `turbo run build --filter=@offscreen/api --filter=@offscreen/web^... && node --test --test-concurrency=4 '{infra,scripts,work/test,.cursor}/**/*.integration.mjs' '${MISNAMED}'`,
+  'test:integration:root': `turbo run build --filter=@offscreen/api --filter=@offscreen/web^... && vitest run --project=integration && node --test --test-concurrency=4 '{infra,scripts,work/test,.cursor}/**/*.integration.mjs' '${MISNAMED}'`,
   'test:e2e': `turbo run test:e2e ${TURBO}`,
   'test:e2e:ui':
     'pnpm --filter @offscreen/web exec playwright install chromium && pnpm --filter @offscreen/web exec playwright test --ui',
