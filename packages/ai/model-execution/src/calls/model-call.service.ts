@@ -38,7 +38,7 @@ import {
   type Closed,
   type Settled,
 } from './settlement.rules.js';
-import { toCallInput, toObservation } from './step.mapper.js';
+import { toCallInput, toCallObservation } from './step.mapper.js';
 import type { StepSource } from './step.types.js';
 
 /** A call proven unsent is sent again at most this often within one step (MEX-21). */
@@ -68,7 +68,7 @@ export class ModelCallService {
     private readonly clock: () => Date,
     private readonly texts: Pick<
       TextStoreService,
-      'prepareText' | 'isScopeErased' | 'putTexts'
+      'prepareText' | 'isScopeErased' | 'putTexts' | 'readTexts'
     >,
   ) {}
 
@@ -91,6 +91,33 @@ export class ModelCallService {
       this.observe(invoker, source, request);
   }
 
+  /** A call that may have been sent is never sent again; only a proven release leads to another send. */
+  async recover(
+    input: ModelCallInput,
+    trace: CallTraceState,
+  ): Promise<ModelCallResult> {
+    const row = await this.rows.find(input);
+    if (row === undefined) {
+      return { kind: 'held' };
+    }
+    if (row.state === 'accepted') {
+      return this.readAccepted(input, row, trace);
+    }
+    // A call that may have been sent and has no result is settled first (MEX-17).
+    const state =
+      row.state === 'authorized'
+        ? (await this.budget.settleOpenCall(input, row)).state
+        : row.state;
+    if (state === 'settled') {
+      return { kind: 'failed', reason: 'model_failure' };
+    }
+    if (state === 'released') {
+      return { kind: 'released' };
+    }
+    trace.noteUnresolved('unresolved-record');
+    return { kind: 'held' };
+  }
+
   private async sendOrResolve(
     invoker: StepInvoker,
     input: ModelCallInput,
@@ -106,7 +133,7 @@ export class ModelCallService {
     }
     if (!isSendable(row)) {
       trace.recordPath('replayed');
-      return this.budget.recover(input, trace);
+      return this.recover(input, trace);
     }
     return this.send({ invoker, input, row, trace });
   }
@@ -205,7 +232,7 @@ export class ModelCallService {
    * unsent.
    */
   private async send(call: Call): Promise<ModelCallResult> {
-    if (call.row.state === 'recorded' && this.isPastRow(call)) {
+    if (call.row.state === 'recorded' && isPastCutoff(call.row, this.clock())) {
       return { kind: 'failed', reason: 'deadline' };
     }
     call.trace.recordPath('not_sent');
@@ -227,10 +254,6 @@ export class ModelCallService {
     return this.followAuthorization({ ...call, usageAttemptId, wire }, granted);
   }
 
-  private isPastRow({ row }: Call): boolean {
-    return isPastCutoff(row, this.clock());
-  }
-
   /** A stable wire, or none: the request is serialized twice and must give identical bytes (MEX-4). */
   private async prepareStableWire({
     invoker,
@@ -247,7 +270,7 @@ export class ModelCallService {
     usageAttemptId: string,
   ): Promise<ModelCallResult | undefined> {
     const cancelled = call.input.request.abortSignal.aborted;
-    if (!cancelled && !this.isPastRow(call)) {
+    if (!cancelled && !isPastCutoff(call.row, this.clock())) {
       return undefined;
     }
     return (await this.budget.release(call, usageAttemptId))
@@ -337,7 +360,7 @@ export class ModelCallService {
     settled: Settled,
   ): Promise<ModelCallResult> {
     if (settled === 'changed') {
-      return this.budget.recover(input, trace);
+      return this.recover(input, trace);
     }
     if (settled === 'usage-refused') {
       trace.noteUnresolved(settled);
@@ -415,6 +438,38 @@ export class ModelCallService {
       : { kind: 'changed' };
   }
 
+  /** The committed result of the call, only while its text is present and not erased (MEX-17). */
+  private async readAccepted(
+    input: ModelCallInput,
+    row: Row,
+    trace: CallTraceState,
+  ): Promise<ModelCallResult> {
+    const { resultTextId, resultDigest } = row;
+    const resultText =
+      resultTextId === null
+        ? undefined
+        : await this.readText(input.scope.id, resultTextId);
+    if (resultDigest === null || resultText === undefined) {
+      trace.noteUnresolved('result-unavailable');
+      return { kind: 'held' };
+    }
+    return {
+      kind: 'accepted',
+      callId: row.id,
+      digest: resultDigest,
+      resultText,
+    };
+  }
+
+  /** A stored text of the call's scope; none when it is missing or erased. */
+  private async readText(
+    scopeId: string,
+    textId: string,
+  ): Promise<string | undefined> {
+    const [found] = await this.texts.readTexts(this.db, scopeId, [textId]);
+    return found?.state === 'present' ? found.text : undefined;
+  }
+
   private warnOfSeveralIds({ evidence }: StepOutcome): void {
     const effectIds = evidence?.effectIds ?? [];
     if (effectIds.length > 1) {
@@ -433,15 +488,9 @@ export class ModelCallService {
     for (let sends = 0; sends <= MAX_UNSENT_RETRIES; sends += 1) {
       const result = await this.runModelCall(invoker, input);
       await source.onResult?.(result);
-      switch (result.kind) {
-        case 'accepted':
-          return toObservation(result.resultText);
-        case 'failed':
-          return { kind: 'failed', code: result.reason };
-        case 'held':
-          return { kind: 'unknown', code: 'held' };
-        case 'released':
-          break;
+      const observation = toCallObservation(result);
+      if (observation !== undefined) {
+        return observation;
       }
     }
     await source.onResult?.({ kind: 'failed', reason: 'model_failure' });

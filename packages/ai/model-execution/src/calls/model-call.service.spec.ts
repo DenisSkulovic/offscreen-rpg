@@ -1,5 +1,5 @@
 // Specification: one funded model call and an agent's step through `ModelCallService`, with the
-// database scripted and Usage's fake holding the attempts (MEX-1 to MEX-4, MEX-8 to MEX-16, MEX-21,
+// database scripted and Usage's fake holding the attempts (MEX-1 to MEX-4, MEX-8 to MEX-17, MEX-21,
 // MEX-53). Its repository, its budget and its rules run for real. Provider-free.
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
@@ -34,7 +34,8 @@ import {
   ModelCallUnacknowledged,
   ScopeMismatch,
 } from './record/model-call.errors.js';
-import type { ModelCallInput } from './record/model-call.types.js';
+import { CallTraceState } from './record/call-trace.state.js';
+import type { ModelCallInput, Row } from './record/model-call.types.js';
 import type { StepSource } from './step.types.js';
 
 function callsOf(deps: ModelCallDeps) {
@@ -390,6 +391,144 @@ describe('replay', () => {
     assert.equal(issued(s.statements, 'insert').length, 0);
   });
 });
+const acceptedRow = (over: Partial<Row> = {}) =>
+  callRow({
+    state: 'accepted',
+    usageAttemptId: ATTEMPT,
+    resultTextId: RESULT_TEXT,
+    resultDigest: DIGEST,
+    ...over,
+  });
+const STORED = JSON.stringify({ kind: 'answer', responseMessages: [] });
+
+describe('the answer from the record', () => {
+  const recover = (s: Awaited<ReturnType<typeof scenario>>) =>
+    callsOf(s.deps).recover(s.input, new CallTraceState(s.input));
+
+  it('MEX-17 an accepted call answers its committed result and reserves and charges nothing', async () => {
+    const s = await scenario({
+      world: { row: acceptedRow(), resultText: { text: STORED } },
+    });
+    assert.deepEqual(await recover(s), {
+      kind: 'accepted',
+      callId: CALL_ID,
+      digest: DIGEST,
+      resultText: STORED,
+    });
+    assert.deepEqual(s.usage.calls, []);
+  });
+
+  it('MEX-17 an accepted result is read from the text store, in the scope of the call', async () => {
+    const s = await scenario({ world: { row: acceptedRow() } });
+    const asked: unknown[] = [];
+    const texts: Pick<
+      TextStoreService,
+      'prepareText' | 'isScopeErased' | 'putTexts' | 'readTexts'
+    > = {
+      prepareText: () => assert.fail('a replay stores nothing'),
+      isScopeErased: () => assert.fail('a replay stores nothing'),
+      putTexts: () => assert.fail('a replay stores nothing'),
+      readTexts: (_executor, scopeId, ids) => {
+        asked.push([scopeId, ids]);
+        return Promise.resolve([
+          { id: RESULT_TEXT, state: 'present', text: 'kept', digest: DIGEST },
+        ]);
+      },
+    };
+    const { rows, budget } = callParts(s.deps);
+    const calls = new ModelCallService(
+      s.deps.db,
+      rows,
+      budget,
+      s.deps.clock,
+      texts,
+    );
+
+    const result = await calls.recover(s.input, new CallTraceState(s.input));
+
+    assert.equal(result.kind === 'accepted' && result.resultText, 'kept');
+    assert.deepEqual(asked, [[SCOPE, [RESULT_TEXT]]]);
+  });
+
+  it('MEX-17 an accepted call whose result is erased or missing is held', async () => {
+    const cases = [
+      { row: acceptedRow(), resultText: { text: STORED, erased: true } },
+      { row: acceptedRow(), resultText: undefined },
+      { row: acceptedRow({ resultTextId: null }), resultText: undefined },
+      {
+        row: acceptedRow({ resultDigest: null }),
+        resultText: { text: STORED },
+      },
+    ];
+    for (const world of cases) {
+      const s = await scenario({ world });
+      assert.deepEqual(await recover(s), { kind: 'held' });
+    }
+  });
+
+  it('MEX-17 MEX-27 a call that may have been sent is settled at its reservation and fails; a released one is released', async () => {
+    for (const [state, expected, settled] of [
+      [
+        'authorized',
+        { kind: 'failed', reason: 'model_failure' },
+        [{ costUsd: '0.001000000000', basis: 'estimated', effectId: null }],
+      ],
+      ['released', { kind: 'released' }, []],
+    ] as const) {
+      const s = await scenario({
+        world: {
+          row: callRow({ state: 'authorized', usageAttemptId: ATTEMPT }),
+          attempts: [seededAttempt({ state })],
+        },
+      });
+      assert.deepEqual(await recover(s), expected);
+      assert.deepEqual(
+        s.usage.inputsOf('settleAttempt').map(({ outcome }) => outcome),
+        settled,
+      );
+    }
+  });
+
+  it('MEX-17 MEX-20 a settlement of an open call that is not acknowledged throws ModelCallUnacknowledged', async () => {
+    const s = await scenario({
+      world: {
+        row: callRow({ state: 'authorized', usageAttemptId: ATTEMPT }),
+        failing: new Map([['commit', new Error('lost')]]),
+      },
+    });
+    await assert.rejects(recover(s), ModelCallUnacknowledged);
+  });
+
+  it('MEX-17 a settled call answers failed and a released one released', async () => {
+    const cases = [
+      ['settled', { kind: 'failed', reason: 'model_failure' }],
+      ['released', { kind: 'released' }],
+    ] as const;
+    for (const [state, expected] of cases) {
+      const s = await scenario({
+        world: {
+          row: callRow({ state, usageAttemptId: ATTEMPT }),
+          updateMoves: false,
+        },
+      });
+      assert.deepEqual(await recover(s), expected);
+      assert.deepEqual(s.usage.inputsOf('reserveAttempt'), []);
+    }
+  });
+
+  it('MEX-17 a call with no record, or one not yet sent, is held', async () => {
+    for (const row of [
+      undefined,
+      callRow(),
+      callRow({ state: 'reserved', usageAttemptId: ATTEMPT }),
+    ]) {
+      const s = await scenario({ world: { row } });
+      assert.deepEqual(await recover(s), { kind: 'held' });
+      assert.deepEqual(s.usage.calls, []);
+    }
+  });
+});
+
 describe('what the reply costs', () => {
   const priceList = {
     inputMicrousdPerMillionTokens: Number(PRICES.inputMicrousdPerMillionTokens),

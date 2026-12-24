@@ -1,6 +1,5 @@
 import type { Db, Tx } from '@offscreen/db';
 import type { PreparedWire } from '@offscreen/models/execution';
-import type { TextStoreService } from '@offscreen/text-versioning/store';
 import type {
   FinanceLock,
   FinanceResult,
@@ -13,7 +12,6 @@ import {
   ScopeMismatch,
 } from '../record/model-call.errors.js';
 import type { ModelCallRepository } from '../record/model-call.repository.js';
-import type { CallTraceState } from '../record/call-trace.state.js';
 import type {
   Call,
   ModelCallInput,
@@ -55,8 +53,8 @@ interface AttemptReference {
 }
 
 /**
- * A call's money in Usage: its finance transactions and every step of its attempt, and the answer or
- * closing of a call from its records. Nothing is sent from here.
+ * A call's money in Usage: its finance transactions and every step of its attempt, and the closing of
+ * an open call from Usage's record. Nothing is sent from here.
  */
 export class CallBudgetService {
   constructor(
@@ -67,7 +65,6 @@ export class CallBudgetService {
     >,
     private readonly rows: ModelCallRepository,
     private readonly telemetry: CallTelemetryClient,
-    private readonly texts: Pick<TextStoreService, 'readTexts'>,
   ) {}
 
   /** T1: reserve at the quoted amount, or only verify the stored reservation of a replay (MEX-5). */
@@ -149,33 +146,6 @@ export class CallBudgetService {
     });
   }
 
-  /** A call that may have been sent is never sent again; only a proven release leads to another send. */
-  async recover(
-    input: ModelCallInput,
-    trace: CallTraceState,
-  ): Promise<ModelCallResult> {
-    const row = await this.rows.find(input);
-    if (row === undefined) {
-      return { kind: 'held' };
-    }
-    if (row.state === 'accepted') {
-      return this.readAccepted(input, row, trace);
-    }
-    // A call that may have been sent and has no result is settled first (MEX-17).
-    const state =
-      row.state === 'authorized'
-        ? (await this.settleOpenCall(input, row)).state
-        : row.state;
-    if (state === 'settled') {
-      return { kind: 'failed', reason: 'model_failure' };
-    }
-    if (state === 'released') {
-      return { kind: 'released' };
-    }
-    trace.noteUnresolved('unresolved-record');
-    return { kind: 'held' };
-  }
-
   /** MEX-18: closes each open call of the operation from Usage's record. */
   async settleOpenCalls(input: OpenCallsInput): Promise<void> {
     const calls = this.requireOpen(
@@ -204,6 +174,13 @@ export class CallBudgetService {
     for (const call of calls) {
       await this.closeCall(tx, fin, input, call);
     }
+  }
+
+  /** Closes one open call in a finance transaction of its own. */
+  settleOpenCall(input: OpenCall, call: Row) {
+    return this.commit('the recovery', (tx, fin) =>
+      this.closeCall(tx, fin, input, call),
+    );
   }
 
   /**
@@ -259,45 +236,6 @@ export class CallBudgetService {
       result = await this.transaction(body);
     }
     return this.requireCommitted(result, what);
-  }
-
-  /** The committed result of the call, only while its text is present and not erased (MEX-17). */
-  private async readAccepted(
-    input: ModelCallInput,
-    row: Row,
-    trace: CallTraceState,
-  ): Promise<ModelCallResult> {
-    const { resultTextId, resultDigest } = row;
-    const resultText =
-      resultTextId === null
-        ? undefined
-        : await this.readText(input.scope.id, resultTextId);
-    if (resultDigest === null || resultText === undefined) {
-      trace.noteUnresolved('result-unavailable');
-      return { kind: 'held' };
-    }
-    return {
-      kind: 'accepted',
-      callId: row.id,
-      digest: resultDigest,
-      resultText,
-    };
-  }
-
-  /** A stored text of the call's scope; none when it is missing or erased. */
-  private async readText(
-    scopeId: string,
-    textId: string,
-  ): Promise<string | undefined> {
-    const [found] = await this.texts.readTexts(this.db, scopeId, [textId]);
-    return found?.state === 'present' ? found.text : undefined;
-  }
-
-  /** Closes one open call in a finance transaction of its own. */
-  private settleOpenCall(input: OpenCall, call: Row) {
-    return this.commit('the recovery', (tx, fin) =>
-      this.closeCall(tx, fin, input, call),
-    );
   }
 
   /** The calls still open; all calls of the operation must be of the scope. */

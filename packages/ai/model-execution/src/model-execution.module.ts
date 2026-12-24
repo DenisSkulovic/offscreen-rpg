@@ -56,7 +56,6 @@ export function createModelExecutionServices({
     usage,
     rows,
     new CallTelemetryClient(),
-    texts,
   );
   return {
     calls: new ModelCallService(db, rows, budget, clock, texts),

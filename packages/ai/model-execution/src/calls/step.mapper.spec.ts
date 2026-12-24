@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import type { StepRequest } from '@offscreen/agents/turn';
 import { PRICES, inputOf } from '../../test/fixtures/call-world.js';
-import { toCallInput, toObservation } from './step.mapper.js';
+import { toCallInput, toCallObservation } from './step.mapper.js';
 import type { StepSource } from './step.types.js';
 
 const request: StepRequest = {
@@ -75,12 +75,19 @@ it('MEX-53 the consumer’s identifiers go with the call', () => {
   );
 });
 
+const accepted = (stored: unknown) => ({
+  kind: 'accepted' as const,
+  callId: 'call-1',
+  digest: 'a'.repeat(64),
+  resultText: JSON.stringify(stored),
+});
+
 it('MEX-21 a stored answer or proposals are the observation as stored', () => {
   for (const stored of [
     { kind: 'answer', responseMessages: [] },
     { kind: 'proposals', calls: [], responseMessages: [] },
   ]) {
-    assert.deepEqual(toObservation(JSON.stringify(stored)), stored);
+    assert.deepEqual(toCallObservation(accepted(stored)), stored);
   }
 });
 
@@ -93,7 +100,7 @@ it('MEX-21 a stored result that is not a step observation is a defect, not an ob
     'answer',
   ]) {
     assert.throws(
-      () => toObservation(JSON.stringify(stored)),
+      () => toCallObservation(accepted(stored)),
       /not an observation/,
       JSON.stringify(stored),
     );

@@ -2,7 +2,10 @@ import type {
   StepObservation,
   StepRequest as TurnStepRequest,
 } from '@offscreen/agents/turn';
-import type { ModelCallInput } from './record/model-call.types.js';
+import type {
+  ModelCallInput,
+  ModelCallResult,
+} from './record/model-call.types.js';
 import type { StepSource } from './step.types.js';
 
 function isObservation(
@@ -19,7 +22,7 @@ function isObservation(
 }
 
 /** A stored `answer` or `proposals` step body, as the model call kept it. */
-export function toObservation(json: string): StepObservation {
+function toObservation(json: string): StepObservation {
   const stored: unknown = JSON.parse(json);
   const kind: unknown =
     typeof stored === 'object' && stored !== null
@@ -29,6 +32,22 @@ export function toObservation(json: string): StepObservation {
     throw new Error('a stored step result is not an observation');
   }
   return stored;
+}
+
+/** A call's result as the turn's observation; none for a call proven unsent, which is sent again (MEX-21). */
+export function toCallObservation(
+  result: ModelCallResult,
+): StepObservation | undefined {
+  switch (result.kind) {
+    case 'accepted':
+      return toObservation(result.resultText);
+    case 'failed':
+      return { kind: 'failed', code: result.reason };
+    case 'held':
+      return { kind: 'unknown', code: 'held' };
+    case 'released':
+      return undefined;
+  }
 }
 
 export function toCallInput(
