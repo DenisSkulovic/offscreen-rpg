@@ -287,6 +287,27 @@ describe('one record for each failed request', () => {
     });
   });
 
+  it('WEB-42 WEB-43 records the class and reference when Next keeps only the trace of the request', async () => {
+    const error = Object.assign(new TypeError('secret story'), {
+      digest: '2338947421',
+    });
+    await serve('/home', 500, {
+      listen: () => {
+        const kept = trace.getSpan(context.active());
+        if (!kept) {
+          throw new Error('the request has no span');
+        }
+        context.with(trace.setSpan(ROOT_CONTEXT, kept), () => {
+          recordRequestError(error);
+        });
+      },
+    });
+    expect(records[0]?.fields).toMatchObject({
+      errorClass: 'TypeError',
+      reference: '2338947421',
+    });
+  });
+
   it('WEB-42 ignores an error reported outside any request', async () => {
     recordRequestError(new TypeError('x'));
     await serve('/home');
