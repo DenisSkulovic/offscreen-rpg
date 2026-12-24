@@ -1,12 +1,15 @@
 // The `test` every case imports: the running stack, its people, and the shortcuts to a place.
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import {
   test as base,
   expect,
   type BrowserContext,
   type Page,
 } from '@playwright/test';
+import { recordPage } from '../support/coverage';
 import { isLoopbackUrl } from '../support/preconditions';
+import { readServerLogs } from '../support/server-logs';
 import { readState, type StackState } from '../support/state';
 import { createSessions, type Sessions } from './auth';
 import { Go } from './go';
@@ -43,6 +46,8 @@ async function guardContext(
 interface CaseFixtures {
   /** Requests that left the machine; any fails the case. A case's own routes use `route.fallback()`. */
   readonly egress: string[];
+  /** What the servers logged during a failed case, in its result. */
+  readonly serverLogs: undefined;
   /** A new person with an allowance, signed in to `page`. */
   readonly reader: Person;
   /** Shortcuts to a place in `page`, as the reader. */
@@ -74,6 +79,27 @@ export const test = base.extend<CaseFixtures, WorkerFixtures>({
     { scope: 'worker' },
   ],
   baseURL: async ({ stack }, provide) => provide(stack.origin),
+  page: async ({ page }, provide) => {
+    const keepRecord = await recordPage(page);
+    await provide(page);
+    await keepRecord();
+  },
+  // Before `egress`, so that it ends after it and sees that check fail too.
+  serverLogs: [
+    async ({ stack }, provide, testInfo) => {
+      const since = readServerLogs(dirname(stack.egressLog));
+      await provide(undefined);
+      if (testInfo.status === testInfo.expectedStatus) {
+        return;
+      }
+      for (const { name, text } of since()) {
+        const path = testInfo.outputPath(name);
+        writeFileSync(path, text);
+        await testInfo.attach(name, { path });
+      }
+    },
+    { auto: true },
+  ],
   egress: [
     async ({ context, stack }, provide) => {
       const refused: string[] = [];
@@ -93,6 +119,7 @@ export const test = base.extend<CaseFixtures, WorkerFixtures>({
   go: async ({ page, reader }, provide) => provide(new Go(page, reader)),
   visit: async ({ browser, baseURL, people, egress }, provide) => {
     const contexts: BrowserContext[] = [];
+    const keepRecords: (() => Promise<void>)[] = [];
     await provide(async (options) => {
       const context = await browser.newContext({
         ...(baseURL && { baseURL }),
@@ -102,8 +129,10 @@ export const test = base.extend<CaseFixtures, WorkerFixtures>({
       await guardContext(context, egress);
       const person = await people.signIn(context, options);
       const page = await context.newPage();
+      keepRecords.push(await recordPage(page));
       return { page, person, go: new Go(page, person) };
     });
+    await Promise.all(keepRecords.map((keepRecord) => keepRecord()));
     await Promise.all(contexts.map((context) => context.close()));
   },
 });

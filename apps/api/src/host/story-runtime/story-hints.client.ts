@@ -25,7 +25,10 @@ export class StoryHintsClient {
   publishHint(storyId: string): Promise<void> {
     return this.redis.publish(toNoticeChannel(storyId), '1').then(
       () => undefined,
-      () => undefined,
+      () => {
+        // Readers recover by their next read.
+        this.logger.warn('story notice not sent');
+      },
     );
   }
 

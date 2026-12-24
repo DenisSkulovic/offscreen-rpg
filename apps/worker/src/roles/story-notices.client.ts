@@ -33,6 +33,7 @@ export class StoryNoticesClient {
   async publishHint(storyId: string): Promise<void> {
     await this.cache?.publish(toNoticeChannel(storyId), '1').catch(() => {
       // Readers recover by their next read.
+      this.log('story notice not sent');
     });
   }
 

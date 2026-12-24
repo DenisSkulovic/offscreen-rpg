@@ -7,6 +7,7 @@ import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { serverCoverageEnv } from './coverage';
 import { REPO_ROOT } from './workspace';
 
 export const TASK_QUEUE = 'story-play-e2e';
@@ -43,7 +44,15 @@ export interface ServiceEnvs {
 export function baseEnv(): Record<string, string> {
   const env: Record<string, string> = {};
   // pnpm reads CI and PNPM_HOME: without them it takes the installation for another store's.
-  for (const name of ['PATH', 'HOME', 'LANG', 'TMPDIR', 'CI', 'PNPM_HOME']) {
+  for (const name of [
+    'PATH',
+    'HOME',
+    'LANG',
+    'TMPDIR',
+    'CI',
+    'PNPM_HOME',
+    'E2E_COVERAGE',
+  ]) {
     const value = process.env[name];
     if (value) {
       env[name] = value;
@@ -65,6 +74,7 @@ function guarded(egressLog: string): Record<string, string> {
     ...baseEnv(),
     NODE_OPTIONS: `--import=${preload}`,
     OFFSCREEN_E2E_EGRESS_LOG: egressLog,
+    ...serverCoverageEnv(),
   };
 }
 

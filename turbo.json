@@ -110,7 +110,7 @@
     },
     "@offscreen/web#build": {
       "dependsOn": ["^build"],
-      "env": ["API_INTERNAL_URL", "OFFSCREEN_DEV_WORKBENCH"],
+      "env": ["API_INTERNAL_URL", "E2E_COVERAGE", "OFFSCREEN_DEV_WORKBENCH"],
       "outputs": [
         ".next/**",
         "!.next/cache/**",

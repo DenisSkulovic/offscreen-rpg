@@ -66,6 +66,9 @@ const ROOT = {
   'test:integration': `turbo run test:integration --concurrency=2 ${TURBO}`,
   'test:integration:root': `turbo run build --filter=@offscreen/api --filter=@offscreen/web^... && node --test --test-concurrency=4 '{infra,scripts,work/test,.cursor}/**/*.integration.mjs' '${MISNAMED}'`,
   'test:e2e': `turbo run test:e2e ${TURBO}`,
+  'test:e2e:ui':
+    'pnpm --filter @offscreen/web exec playwright install chromium && pnpm --filter @offscreen/web exec playwright test --ui',
+  'test:e2e:coverage': 'E2E_COVERAGE=1 pnpm --filter @offscreen/web test:e2e',
   'test:e2e:root':
     "turbo run build --filter=@offscreen/api --filter=@offscreen/web^... && node --test --test-force-exit 'infra/**/*.e2e.mjs'",
 };
@@ -83,7 +86,7 @@ const CI = {
     'pnpm --filter @offscreen/design-system test:integration',
   ],
   'End-to-end tests (${{ matrix.journeys }})': [
-    'pnpm --filter @offscreen/web test:e2e',
+    'pnpm test:e2e:coverage',
     'pnpm test:e2e:root',
   ],
 };

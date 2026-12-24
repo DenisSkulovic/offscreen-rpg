@@ -48,7 +48,7 @@ function readAgain(client: QueryClient, ownerTag: string, storyId: string) {
 
 /**
  * The one change stream of a viewed story (SP-100). It carries hints only: every
- * change is read again through the guarded story GET, and polling covers its absence. Call it
+ * change is read again through the guarded story GET, and polling covers its absence and a hint it lost. Call it
  * after the screen's own story query, which holds the server-rendered read.
  */
 export function useStoryEvents({
@@ -67,7 +67,7 @@ export function useStoryEvents({
   }>({ scope, connection: 'connecting' });
   const connection = state.scope === scope ? state.connection : 'connecting';
 
-  const story = useProgressFallback(ownerTag, storyId, connection !== 'live');
+  const story = useProgressFallback(ownerTag, storyId, connection === 'live');
   const denied = story.data?.kind === 'refused' || isOwnerRefusal(story.error);
 
   useEffect(() => {
@@ -91,6 +91,8 @@ export function useStoryEvents({
     const opened = () => {
       lost = false;
       setState({ scope, connection: 'live' });
+      // What changed before the stream was accepted sent no hint here.
+      readAgain(client, ownerTag, storyId);
     };
     const receive = (message: Event) => {
       if (isNoticeFor(Reflect.get(message, 'data'), storyId)) {

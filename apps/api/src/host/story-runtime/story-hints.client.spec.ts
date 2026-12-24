@@ -19,7 +19,7 @@ function logger() {
   };
 }
 
-test('API-74 a hint is content-free and its failure is swallowed', async (t) => {
+test('SP-180 a hint is content-free, and its failure is logged and fails nothing', async (t) => {
   const published: unknown[][] = [];
   const redis = unconnectedRedis();
   t.mock.method(redis, 'publish', (...sent: unknown[]) => {
@@ -29,7 +29,7 @@ test('API-74 a hint is content-free and its failure is swallowed', async (t) => 
   const { lines, logger: log } = logger();
   await new StoryHintsClient(redis, log).publishHint('s1');
   assert.deepEqual(published, [['story:s1:hint', '1']]);
-  assert.deepEqual(lines, []);
+  assert.deepEqual(lines, ['story notice not sent']);
 });
 
 test('API-74 notices are received on their own connection, which close ends', async (t) => {
