@@ -140,7 +140,6 @@ apps/worker/src/
 - **SERVICES-18, not run.** `infra/development/local-admin.e2e.mjs` and the browser suite, which need running applications; four calls or paths in them were renamed.
 - **Billing, `reconcile` command.** Its exit statuses (BIL-25) have no test.
 - **SERVICES-42, decisions for the owner.** Nothing here was changed.
-  - _Live developer preview and erasure._ The local branch `fix/live-preview` (not pushed) makes the preview live (SP-181, MOD-32): today a developer gets the finished result once, after the call. A live preview may show words shortly before the story is erased, and SP-204 allows no preview of work that finishes after the erasure. Either SP-204 counts from the moment of erasure, or the preview stays as it is. Two cases of `erasure.integration.ts` fail on the branch until this is decided.
   - _What a provider's error means._ MOD-18 leaves open whether an HTTP error or a broken stream makes a model step "unknown" or "failed". The code decides by a missing token total. What is charged is the same either way.
   - _Code nothing uses._ seven of Document Collections' exports (the three `MAX_*` limits, the two path cursors, `rankingPrefix`, `windowUtf16`), which DC-95 requires; Stories' request form (STY-4) and `requireCurrentLocked`; several design-system families (DS-42); the export of `fetchStoryPage`; Models' stall-timeout option, which no requirement asks for.
   - _The verification tool_ (`tools/verification`) has no requirement set, and its live-adapter part never runs.
