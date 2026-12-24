@@ -1,7 +1,7 @@
 # FE-17 | The button for a further page, the warning before leaving, the notice of a broken region, and a retry that keeps focus exist once and are used by every package
 
 **Type:** Improvement
-**State:** In progress
+**State:** In verification
 **Blocked:** no
 **Parent:** [Frontend standard](../EPIC.md)
 **Target branch:** `main`
@@ -61,8 +61,8 @@ Requirements, failing tests, code.
 | ------------- | ----------- | --------------------------------------------------------------------------------------------- |
 | Product       | Unchanged   | No capability changes; what a person sees differently is stated in the component requirements |
 | System        | Unchanged   | No guarantee between units changes                                                            |
-| Component     | To change   | The statements and file lists named under Requirements                                        |
-| Related pages | To change   | The design system's README; the sample and sentence in the web data rule                      |
+| Component     | Changed     | The statements and file lists named under Requirements                                        |
+| Related pages | Changed     | The design system's README; the sample and sentence in the web data rule                      |
 
 ## Verification plan
 
@@ -73,12 +73,42 @@ Requirements, failing tests, code.
 
 | Lines        | Expected added | Expected removed | Actual added | Actual removed |
 | ------------ | -------------- | ---------------- | ------------ | -------------- |
-| Product code | 150            | 260              |              |                |
-| Stories      | 60             | 0                |              |                |
-| Tests        | 230            | 330              |              |                |
+| Product code | 150            | 260              | 423          | 497            |
+| Stories      | 60             | 0                | 92           | 0              |
+| Tests        | 230            | 330              | 616          | 412            |
 
-The expected removals count FE-13's `use-error-report.ts` and its spec.
+The actual numbers count every changed line; the failure and loading branches of each read were rewritten. Twelve pictures are new and none changed. Source lines without specs and stories, by unit:
+
+| Unit            | Before | After |
+| --------------- | ------ | ----- |
+| Design system   | 3583   | 3729  |
+| Admin           | 2284   | 2236  |
+| Billing         | 432    | 431   |
+| Library         | 1070   | 989   |
+| Stories         | 2747   | 2682  |
+| Story Play      | 2143   | 2126  |
+| Story Workbench | 1501   | 1480  |
+| `apps/web`      | 1568   | 1582  |
+| Together        | 15328  | 15255 |
 
 ## Progress
 
-The requirements are written; the failing tests follow.
+Built. The independent review of the result is next.
+
+## Verification record
+
+| Check                                                                                                                         | Result                                                                                                                                                                                                   |
+| ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Red run on the unchanged code                                                                                                 | FAIL as intended: four design-system spec files without their module, DS-18 and DS-42; stories 3 cases and `StoriesUnread`; library 1; admin 2; billing 1; story-play 2; story-workbench 3; `apps/web` 3 |
+| Unit tests, types and lint of the design system, admin, billing, library, stories, story-play, story-workbench and `apps/web` | PASS                                                                                                                                                                                                     |
+| Browser tests of the design system                                                                                            | PASS (39); the first run failed DS-53 and showed that the focus was lost when the button went before the answer was handled, which is corrected and has its unit case                                    |
+| Every story, light and dark, compared with its picture in the pinned image                                                    | PASS                                                                                                                                                                                                     |
+| Built-server suite of `apps/web`                                                                                              | PASS (50)                                                                                                                                                                                                |
+| End-to-end: beginning a story with the new case for a link away, the first story, Journal and Archive, Control                | PASS (14)                                                                                                                                                                                                |
+| `pnpm lint:deps`, `pnpm check:structure`, `pnpm docs:check`, `lint-rules.integration.ts`                                      | PASS                                                                                                                                                                                                     |
+| Other end-to-end cases; a screen reader                                                                                       | NOT RUN                                                                                                                                                                                                  |
+
+## Closure
+
+- **Removed:** both `next-page.tsx`, both `use-leave-warning.ts` and both `use-error-report.ts` with their specs; the hand-written buttons of the journal, the files panel and the spending list; the expected failure of SWB-16 and the open cases of STW-30 and STW-52.
+- **Remaining:** the browser's Back within the application does not ask. A link of Control to the very page it stands on still asks, as ADW-23 says of every link.
