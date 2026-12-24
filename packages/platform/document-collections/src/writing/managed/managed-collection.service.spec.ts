@@ -245,3 +245,11 @@ test('DC-34 a stale base conflicts and another scope root is not-available; neit
     { kind: 'not-available' },
   );
 });
+
+test('DC-83 a managed creation input that is not an object names the input as a whole', async () => {
+  const invalid = await inTransaction(scriptedDatabase(), (tx) =>
+    managed.createCollection(tx, manager, 'not a creation'),
+  );
+  assert.ok(invalid.kind === 'invalid-input');
+  assert.match(invalid.issues[0] ?? '', /^\(input\): /);
+});

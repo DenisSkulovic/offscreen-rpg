@@ -568,3 +568,10 @@ test('DC-83 a committed, a conflicting and a refused write log no document text'
   });
   assert.deepEqual(logged, []);
 });
+
+test('DC-83 a single edit that is not an object names the input as a whole', async () => {
+  const fake = scriptedDatabase();
+  const invalid = await writing.editDocument(fake.db, actor, 'not an edit');
+  assert.ok(invalid.kind === 'invalid-input');
+  assert.match(invalid.issues[0] ?? '', /^\(input\): /);
+});
