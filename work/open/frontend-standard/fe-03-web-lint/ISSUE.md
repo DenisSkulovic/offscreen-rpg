@@ -1,7 +1,7 @@
 # FE-03 | Lint and formatting enforce what they can judge of the web rules
 
 **Type:** Improvement
-**State:** In verification
+**State:** Done
 **Blocked:** no
 **Parent:** [Frontend standard](../EPIC.md)
 **Target branch:** `main`
@@ -47,20 +47,21 @@ Refused cases first, then the rules, then the automatic rewrites, each read for 
 
 | Lines         | Expected added | Expected removed | Actual added | Actual removed |
 | ------------- | -------------- | ---------------- | ------------ | -------------- |
-| Product code  | 250            | 100              | 220          | 86             |
-| Tests         | 200            | 100              | 316          | 181            |
-| Documentation | 100            | 5                | 110          | 5              |
+| Product code  | 250            | 100              | 253          | 91             |
+| Tests         | 200            | 100              | 384          | 191            |
+| Documentation | 100            | 5                | 76           | 3              |
 
 Product code includes the lint configuration and the rewritten class names.
 
 ## Progress
 
-Built; independent review of the control change is next.
+Done. The independent review found one High finding, class names in constants, merge calls and styles files that lint did not read. It is corrected and confirmed. The reviewed revision of the controls is `8bd0e13ac2`.
 
 ## Verification record
 
-| Check                                                                 | Result                         |
-| --------------------------------------------------------------------- | ------------------------------ |
-| Lint, typecheck and unit tests of `apps/web` and the ten web packages | PASS                           |
-| `lint-rules` integration cases                                        | PASS (23)                      |
-| Design system screenshots in the pinned browser image, light and dark | PASS (132), no picture changed |
+| Check                                                                 | Result                                                         |
+| --------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Lint, typecheck and unit tests of `apps/web` and the ten web packages | PASS                                                           |
+| `lint-rules` integration cases                                        | PASS (33)                                                      |
+| Design system screenshots in the pinned browser image, light and dark | PASS (162), no picture changed                                 |
+| Independent review of the control change, and its confirmation        | 0 Critical, 1 High, 3 Medium, 4 Low; accepted after correction |
