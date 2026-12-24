@@ -1,23 +1,41 @@
 'use client';
+
 import {
   MutationCache,
   QueryCache,
   QueryClient,
   QueryClientProvider,
 } from '@tanstack/react-query';
-import {
-  createContext,
-  type ReactNode,
-  use,
-  useLayoutEffect,
-  useState,
-} from 'react';
+import { type ReactNode, useState } from 'react';
 import { Button } from '@offscreen/design-system';
 import { isOwnerRefusal } from '@offscreen/web-http';
+import { type Fence, type Scope, ScopeContext } from '../hooks/use-page-scope';
 import { scopeDefaults } from '../scope-defaults';
 
-/** `changed`: a page was rendered for another session. `refused`: the server said no. */
-type Fence = 'changed' | 'refused';
+interface OwnerScopeProps {
+  /** The session incarnation this cache belongs to. Fixed for the life of the scope. */
+  ownerTag: string;
+  children: ReactNode;
+}
+
+/**
+ * The one private query cache of a signed-in session incarnation. It is mounted in a layout,
+ * which Next does not re-render on soft navigation, so each page confirms its own identity
+ * with `PageIdentity`. A fenced scope never recovers: only a new document does.
+ */
+export function OwnerScope({ ownerTag, children }: OwnerScopeProps) {
+  const [ended, setEnded] = useState<Ended | null>(null);
+  const [{ client, scope }] = useState(() =>
+    createOwnerScope(ownerTag, setEnded),
+  );
+  return (
+    <QueryClientProvider client={client}>
+      <ScopeContext value={scope}>
+        {ended === null ? children : <ScopeNotice ended={ended} />}
+      </ScopeContext>
+    </QueryClientProvider>
+  );
+}
 
 /** Why the scope ended, and whether a command was still running, so its outcome is unknown. */
 interface Ended {
@@ -25,16 +43,9 @@ interface Ended {
   commandUnknown: boolean;
 }
 
-interface Scope {
-  ownerTag: string;
-  fence(reason: Fence): void;
-}
-
-const ScopeContext = createContext<Scope | null>(null);
-
-const reloadDocument = () => {
+function reloadDocument() {
   window.location.reload();
-};
+}
 
 function createOwnerScope(ownerTag: string, show: (ended: Ended) => void) {
   const controller = new AbortController();
@@ -65,49 +76,6 @@ function createOwnerScope(ownerTag: string, show: (ended: Ended) => void) {
     defaultOptions: scopeDefaults(controller.signal),
   });
   return { client, scope: { ownerTag, fence } satisfies Scope };
-}
-
-export interface OwnerScopeProps {
-  /** The session incarnation this cache belongs to. Fixed for the life of the scope. */
-  ownerTag: string;
-  children: ReactNode;
-}
-
-/**
- * The one private query cache of a signed-in session incarnation. It is mounted in a layout,
- * which Next does not re-render on soft navigation, so each page confirms its own identity
- * with `PageIdentity`. A fenced scope never recovers: only a new document does.
- */
-export function OwnerScope({ ownerTag, children }: OwnerScopeProps) {
-  const [ended, setEnded] = useState<Ended | null>(null);
-  const [{ client, scope }] = useState(() =>
-    createOwnerScope(ownerTag, setEnded),
-  );
-  return (
-    <QueryClientProvider client={client}>
-      <ScopeContext value={scope}>
-        {ended === null ? children : <ScopeNotice ended={ended} />}
-      </ScopeContext>
-    </QueryClientProvider>
-  );
-}
-
-/**
- * Renders a page's private content only under the scope of the session it was rendered for.
- * Every authenticated page wraps its screen in this.
- */
-export function PageIdentity({ ownerTag, children }: OwnerScopeProps) {
-  const scope = use(ScopeContext);
-  if (!scope) {
-    throw new Error('PageIdentity requires OwnerScope');
-  }
-  const matches = scope.ownerTag === ownerTag;
-  useLayoutEffect(() => {
-    if (!matches) {
-      scope.fence('changed');
-    }
-  }, [matches, scope]);
-  return matches ? children : null;
 }
 
 /** Takes focus when shown, so a keyboard or screen reader user lands on it. */

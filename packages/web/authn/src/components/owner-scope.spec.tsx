@@ -10,7 +10,8 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ApiError } from '@offscreen/web-http';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { OwnerScope, PageIdentity } from './owner-scope';
+import { OwnerScope } from './owner-scope';
+import { PageIdentity } from './page-identity';
 
 const reload = vi.fn();
 // A test document cannot be reloaded; the setup removes the stub.
@@ -85,35 +86,6 @@ describe('OwnerScope', () => {
     expect(client).toBe(first);
     expect(client.getQueryData(['private'])).toBe('secret');
     expect(screen.getByText('two')).toBeInTheDocument();
-  });
-
-  it('AW-16 drops the private interface and reloads once for another session', async () => {
-    const effect = vi.fn();
-    function Private() {
-      effect();
-      return <p>private of b</p>;
-    }
-    const view = render(scope('a', <p>private of a</p>));
-    const first = client;
-    first.setQueryData(['private'], 'secret');
-    view.rerender(
-      // The layout keeps its first tag even if it is handed a new one.
-      scope(
-        'b',
-        <>
-          <p>private of a</p>
-          <PageIdentity ownerTag="b">
-            <Private />
-          </PageIdentity>
-        </>,
-      ),
-    );
-    await waitFor(() => {
-      expect(reload).toHaveBeenCalledTimes(1);
-    });
-    expect(effect).not.toHaveBeenCalled();
-    expect(screen.queryByText('private of a')).not.toBeInTheDocument();
-    expect(first.getQueryData(['private'])).toBeUndefined();
   });
 
   it('AW-17 handles concurrent owner refusals once, without reloading', async () => {

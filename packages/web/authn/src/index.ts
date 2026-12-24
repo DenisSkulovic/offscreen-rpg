@@ -1,4 +1,5 @@
 export { SignInScreen } from './screens/sign-in-screen';
 export { AccountScreen } from './screens/account-screen';
-export { OwnerScope, PageIdentity } from './components/owner-scope';
+export { OwnerScope } from './components/owner-scope';
+export { PageIdentity } from './components/page-identity';
 export { returnDestination } from './return-destination';
