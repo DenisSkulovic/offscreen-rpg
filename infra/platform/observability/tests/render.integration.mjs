@@ -1,62 +1,50 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import {
-  mkdirSync,
+  cpSync,
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import process from 'node:process';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import test from 'node:test';
 import { parse as parseYaml } from 'yaml';
 import { readPlatformProfile } from '../../common/profile.mjs';
 import { runPlatformCommand } from '../../common/commands.mjs';
-import {
+
+const COPIED = ['clusters/kind', 'platform/common', 'platform/observability'];
+const infra = fileURLToPath(new URL('../../../', import.meta.url));
+
+/**
+ * A copy of the group's files and of what they import. These cases tamper with values and locks,
+ * and other suites read the checked-in ones at the same time, so nothing checked in is edited.
+ */
+function copySource() {
+  const root = mkdtempSync(join(tmpdir(), 'obs-render-'));
+  process.on('exit', () => rmSync(root, { recursive: true, force: true }));
+  for (const folder of COPIED)
+    cpSync(join(infra, folder), join(root, 'infra', folder), {
+      recursive: true,
+    });
+  symlinkSync(join(infra, '../node_modules'), join(root, 'node_modules'));
+  return join(root, 'infra/platform/observability');
+}
+
+const observabilityRoot = copySource();
+const {
   helmValuesArgv,
   loadArtifacts,
   loadObservabilityVariants,
   lintObservability,
   OBSERVABILITY_RELEASE_ORDER,
   renderObservabilityDocuments,
-} from '../artifacts.mjs';
+} = await import(pathToFileURL(join(observabilityRoot, 'artifacts.mjs')).href);
 
-// render.integration.mjs tampers with checked-in values files in place, and both files
-// load them. Serialize the two files (separate processes under `node --test`)
-// with a process-lifetime lock so neither observes the other's temporary edits.
-function acquireSourceTreeLock() {
-  const dir = join(tmpdir(), 'offscreen-obs-artifact-tests.lock');
-  const pidFile = join(dir, 'pid');
-  for (;;) {
-    try {
-      mkdirSync(dir);
-      writeFileSync(pidFile, String(process.pid));
-      break;
-    } catch (error) {
-      if (error?.code !== 'EEXIST') throw error;
-      let owner = NaN;
-      try {
-        owner = Number(readFileSync(pidFile, 'utf8'));
-        process.kill(owner, 0);
-      } catch (probe) {
-        if (probe?.code === 'ESRCH' || Number.isNaN(owner)) {
-          // Stale only when the recorded owner is gone (or never wrote a pid
-          // for more than a moment).
-          if (probe?.code === 'ESRCH')
-            rmSync(dir, { recursive: true, force: true });
-        }
-      }
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
-    }
-  }
-  process.on('exit', () => rmSync(dir, { recursive: true, force: true }));
-}
-acquireSourceTreeLock();
-
-const observabilityRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const valuesRoot = join(observabilityRoot, 'values');
 const locksRoot = join(observabilityRoot, 'locks');
 const vendorRoot = join(observabilityRoot, 'vendor');

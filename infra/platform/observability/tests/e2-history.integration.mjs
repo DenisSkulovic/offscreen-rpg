@@ -1,8 +1,4 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import process from 'node:process';
-import { join } from 'node:path';
 import test from 'node:test';
 import { loadOperationalArtifactSet } from '../artifacts.mjs';
 import { ARTIFACT_HISTORY_ROWS } from '../artifact-history.mjs';
@@ -15,31 +11,6 @@ import {
   verifyHistoryRbac,
   verifyHistoryWorkloads,
 } from '../readiness.mjs';
-
-// Rendering tests elsewhere tamper with checked-in values files; serialize
-// with the same process-lifetime lock the artifact tests use.
-function acquireSourceTreeLock() {
-  const dir = join(tmpdir(), 'offscreen-obs-artifact-tests.lock');
-  const pidFile = join(dir, 'pid');
-  for (;;) {
-    try {
-      mkdirSync(dir);
-      writeFileSync(pidFile, String(process.pid));
-      break;
-    } catch (error) {
-      if (error?.code !== 'EEXIST') throw error;
-      try {
-        process.kill(Number(readFileSync(pidFile, 'utf8')), 0);
-      } catch (probe) {
-        if (probe?.code === 'ESRCH')
-          rmSync(dir, { recursive: true, force: true });
-      }
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
-    }
-  }
-  process.on('exit', () => rmSync(dir, { recursive: true, force: true }));
-}
-acquireSourceTreeLock();
 
 const RELEASE_SET = loadOperationalArtifactSet('release', {
   verifyArchive: false,
