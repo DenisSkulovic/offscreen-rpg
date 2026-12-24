@@ -1,3 +1,4 @@
+import { render as show, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   adminAnswers,
@@ -51,16 +52,14 @@ describe('Control layout', () => {
       environment: 'offscreen-0123456789abcdef',
       actions: ['control.enter'],
     });
+    const layout = await render();
     // The area under this session's scope, in the shell of its environment.
-    expect((await render()).props).toMatchObject({
-      ownerTag,
-      children: {
-        props: {
-          environment: 'offscreen-0123456789abcdef',
-          children: 'private',
-        },
-      },
-    });
+    expect(layout.props).toMatchObject({ ownerTag });
+    show(layout);
+    expect(screen.getByRole('banner')).toHaveTextContent(
+      'offscreen-0123456789abcdef',
+    );
+    expect(screen.getByText('private')).toBeInTheDocument();
     expect(requested).toEqual(['/api/me', '/api/admin/me']);
   });
 });

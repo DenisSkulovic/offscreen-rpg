@@ -88,6 +88,17 @@ describe('host surface', () => {
     expect(missing).toEqual([]);
   });
 
+  // Next shows a loading page again only when the part of the address below its folder changes.
+  it('WEB-66 a folder with a page and further pages below it has its own loading page', () => {
+    const folders = privatePages.map((file) => path.dirname(file));
+    const silent = folders
+      .filter((folder) =>
+        folders.some((other) => other.startsWith(`${folder}/`)),
+      )
+      .filter((folder) => !existsSync(path.join(app, folder, 'loading.tsx')));
+    expect(silent).toEqual([]);
+  });
+
   // The layout is not re-rendered on soft navigation; only the page's own check sees a new session.
   it.each(privatePages)('WEB-14 %s confirms its session identity', (file) => {
     expect(readFileSync(path.join(app, file), 'utf8')).toContain(
