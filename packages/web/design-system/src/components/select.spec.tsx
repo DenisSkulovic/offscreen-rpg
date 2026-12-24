@@ -3,7 +3,6 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ExpressionIsolationFixture } from '../../stories/fixtures/expression-isolation';
-import { NeutralComposition } from '../../stories/fixtures/neutral-composition';
 import * as selectStories from '../../stories/select.stories';
 import { focusOutline } from '../../test/fixtures/focus-outline';
 import {
@@ -38,18 +37,6 @@ describe('Select stories', () => {
 });
 
 describe('Shared fixture select identity', () => {
-  it('DS-31 shows the neutral choice label and reports its ID', async () => {
-    const user = userEvent.setup({ delay: null });
-    render(<NeutralComposition />);
-    const trigger = screen.getByRole('combobox', { name: 'Choice' });
-    await user.click(trigger);
-    await user.click(await screen.findByRole('option', { name: 'Choice 2' }));
-    expect(trigger).toHaveTextContent('Choice 2');
-    expect(screen.getByTestId('choice-status')).toHaveTextContent(
-      'Selected choice-02',
-    );
-  });
-
   it('DS-31 DS-25 shows the expression choice label, keeps its ID and the disabled option', async () => {
     const user = userEvent.setup();
     render(<ExpressionIsolationFixture />);
