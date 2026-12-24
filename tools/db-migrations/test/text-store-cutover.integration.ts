@@ -12,7 +12,7 @@ import {
   clone,
   dataCases,
   legacy,
-  messages,
+  databaseMessage,
   migrate,
   provision,
   scalar,
@@ -404,7 +404,7 @@ async function aborts(
   assert.equal(before.counts.ledger, 27, 'history up to 0026 is recorded');
   const folder = historyCopy('cutover-0026');
   await assert.rejects(migrate(target, folder), (error: unknown) => {
-    assert.match(messages(error), expected);
+    assert.match(databaseMessage(error), expected);
     return true;
   });
   assert.deepEqual(
@@ -414,10 +414,8 @@ async function aborts(
   );
 }
 
-// Stop cases of steps 4 and 6, and the assertions 7b, 7c orphans, 7d and 7f: legacy rows only an old
-// defect could have written, which pass every stop check.
 for (const c of dataCases(() => seed)) {
-  test(`abort: ${c.check}`, async () => {
+  test(`0027 stops on ${c.check} and changes nothing`, async () => {
     await aborts(c.name, c.violate, c.expected);
   });
 }

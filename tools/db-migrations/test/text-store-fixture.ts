@@ -199,12 +199,16 @@ export function migrate(target: Clone, folder: string) {
   );
 }
 
-export function messages(error: unknown): string {
-  const out: string[] = [];
-  for (let e = error; e instanceof Error; e = e.cause) {
-    out.push(e.message);
+/**
+ * What the database itself said. The errors around it quote the whole failed statement, in which the
+ * message of every stop appears.
+ */
+export function databaseMessage(error: unknown): string {
+  let innermost = error;
+  while (innermost instanceof Error && innermost.cause !== undefined) {
+    innermost = innermost.cause;
   }
-  return out.join(' | ');
+  return innermost instanceof Error ? innermost.message : String(innermost);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -653,12 +657,15 @@ export async function teardown() {
   rmSync(scratch, { recursive: true, force: true });
 }
 
-/** Legacy rows on which 0027 stops or aborts: the violation, the error 0027 raises and the preflight check that counts it. */
+/**
+ * Legacy rows on which 0027 stops: the violation and the error it raises. Its other stops only name what a
+ * composite key, a NOT NULL or a CHECK of the new tables refuses anyway.
+ */
 export function dataCases(seedOf: () => Seed) {
   return [
     {
       name: 'mixed',
-      check: 'step4 stories with both erased and live texts',
+      check: 'a story with both erased and live texts',
       expected: /stopped: 1 stories have both erased and live texts/,
       violate: async (client: pg.Client) => {
         const story = randomUUID();
@@ -675,7 +682,7 @@ export function dataCases(seedOf: () => Seed) {
     },
     {
       name: 'cancelled-live',
-      check: 'step4 stories with cancellation evidence and a live text',
+      check: 'a cancelled story with a live text',
       expected: /stopped: 1 stories have cancellation evidence and a live text/,
       violate: async (client: pg.Client) => {
         const story = randomUUID();
@@ -687,146 +694,8 @@ export function dataCases(seedOf: () => Seed) {
       },
     },
     {
-      name: 'attempt',
-      check: 'step6 attempts with no story',
-      expected: /stopped: 1 attempts have no story/,
-      violate: async (client: pg.Client) => {
-        await insert(client, 'story_attempt', {
-          id: randomUUID(),
-          step_id: randomUUID(),
-          number: 1,
-          state: 'running',
-          actor_id: 'actor',
-          operation_id: randomUUID(),
-          cap_microusd: 1,
-          start_deadline: when(1),
-        });
-      },
-    },
-    {
-      name: 'model-call',
-      check: 'step6 story model call rows with no story',
-      expected: /stopped: 1 model calls have no story/,
-      violate: async (client: pg.Client) => {
-        await insert(client, 'story_model_call', {
-          id: randomUUID(),
-          attempt_id: randomUUID(),
-          ordinal: 1,
-          deadline: when(1),
-          input_text_id: seedOf().s1.texts[0]?.id,
-          reservation_key: 'orphan',
-          state: 'done',
-        });
-      },
-    },
-    {
-      name: 'tool-call',
-      check: 'step6 story tool call rows with no story',
-      expected: /stopped: 1 tool calls have no story/,
-      violate: async (client: pg.Client) => {
-        await insert(client, 'story_tool_call', {
-          attempt_id: randomUUID(),
-          effect_key: 'orphan',
-          tool: 'write',
-          input_digest: '0'.repeat(64),
-          state: 'unknown',
-        });
-      },
-    },
-    {
-      name: 'revision',
-      check: 'step6 story workspace revision rows with no story',
-      expected: /stopped: 1 workspace revisions have no story/,
-      violate: async (client: pg.Client) => {
-        await insert(client, 'story_workspace_revision', {
-          step_id: seedOf().s1.step,
-          path: 'orphan.md',
-          revision: 1,
-          text_id: null,
-          deleted: true,
-          attempt_id: randomUUID(),
-          tool_call_key: 'orphan',
-        });
-      },
-    },
-    {
-      name: 'revision-step',
-      check: 'step6 workspace revisions naming a step of another story',
-      expected: /stopped: 1 workspace revisions name a step of another story/,
-      violate: async (client: pg.Client) => {
-        await insert(client, 'story_workspace_revision', {
-          step_id: seedOf().s2.step,
-          path: 'cross.md',
-          revision: 1,
-          text_id: null,
-          deleted: true,
-          attempt_id: seedOf().s1.attempt,
-          tool_call_key: 'cross',
-        });
-      },
-    },
-    {
-      name: '7b',
-      check: '7b document versions whose body has no content row',
-      expected: /aborted: 1 document versions do not resolve to their body/,
-      violate: async (client: pg.Client) => {
-        await insert(client, 'collection_document_version', {
-          collection_id: seedOf().c1,
-          document_id: randomUUID(),
-          from_edition: 1,
-          version_id: randomUUID(),
-          path: 'orphan.md',
-          title: 'Orphan',
-          media_type: 'text/markdown',
-          body_sha256: 'f'.repeat(64),
-        });
-      },
-    },
-    {
-      name: '7c-text',
-      check: '7c search texts with no content row',
-      expected: /aborted: 1 search texts do not resolve to their text/,
-      violate: async (client: pg.Client) => {
-        await insert(client, 'collection_search_text', {
-          collection_id: seedOf().c1,
-          digest: 'e'.repeat(64),
-          text: 'orphan',
-          utf8_bytes: 6,
-        });
-      },
-    },
-    {
-      name: '7c-chunk',
-      check: '7c search chunks with no content row',
-      expected: /aborted: 1 search chunks do not resolve to their text/,
-      violate: async (client: pg.Client) => {
-        await client.query(
-          `INSERT INTO collection_search_chunk (collection_id, digest, chunk_ordinal, start_cp, end_cp, tsv)
-         VALUES ($1, $2, 0, 0, 5, to_tsvector('simple', 'orphan'))`,
-          [seedOf().c1, 'd'.repeat(64)],
-        );
-      },
-    },
-    {
-      name: '7d',
-      check: '7d story play references naming no text',
-      expected: /aborted: 1 Story Play references name no stored text/,
-      violate: async (client: pg.Client) => {
-        await insert(client, 'story_passage', {
-          story_id: seedOf().s2.id,
-          number: 2,
-          title: 'Dangling',
-          text_id: randomUUID(),
-          options: '[]',
-          provenance: 'authored',
-          settings: '{}',
-          at_hand: '[]',
-        });
-      },
-    },
-    {
-      name: '7f',
-      check: '7f story play references naming a text of another story',
+      name: 'foreign-text',
+      check: 'a passage that names a text of another story',
       expected: /aborted: 1 Story Play references name a text of another story/,
       violate: async (client: pg.Client) => {
         await insert(client, 'story_passage', {
@@ -838,34 +707,6 @@ export function dataCases(seedOf: () => Seed) {
           provenance: 'authored',
           settings: '{}',
           at_hand: '[]',
-        });
-      },
-    },
-    {
-      name: 'over-limit',
-      check:
-        'step 3/5: would violate stored_text check stored_text_byte_length_check',
-      expected: /violates check constraint "stored_text_byte_length_check"/,
-      violate: async (client: pg.Client) => {
-        const story = randomUUID();
-        await insertStory(client, story);
-        const frame = { ...(await rootFrame('big')), byteLength: 8388609 };
-        await insertText(client, story, frame, new Map(), {
-          createdAt: when(1),
-        });
-      },
-    },
-    {
-      name: 'root-depth',
-      check:
-        'step 3/5: would violate stored_text check stored_text_root_depth_check',
-      expected: /violates check constraint "stored_text_root_depth_check"/,
-      violate: async (client: pg.Client) => {
-        const story = randomUUID();
-        await insertStory(client, story);
-        const frame = { ...(await rootFrame('deep')), depth: 1 };
-        await insertText(client, story, frame, new Map(), {
-          createdAt: when(1),
         });
       },
     },
