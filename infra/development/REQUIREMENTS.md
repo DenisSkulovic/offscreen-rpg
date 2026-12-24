@@ -10,9 +10,9 @@ Let a developer run the whole system from one checkout: the API, Web and Worker 
 
 **Services.**
 
-- **DEV-1** One Compose definition describes every backing service. PostgreSQL starts by default; Redis, the Temporal dev server, object storage, the observability group and Phoenix each start only when their Compose profile is named.
-- **DEV-2** Every service image is pinned by version and digest, and the major versions of PostgreSQL, Redis and Temporal equal those of the release definition ([environment parity](../../docs/system/compatibility-and-delivery.md#environment-parity)).
-- **DEV-3** Every service has a health check, and the start command returns only when every requested service is healthy; if one is not healthy within its bound, the command fails and names it. (demonstration)
+- **DEV-1** One Compose definition describes every backing service. PostgreSQL starts by default; Redis, the Temporal dev server, object storage, the observability group and Phoenix each start only when their Compose profile is named. (not built)
+- **DEV-2** Every service image is pinned by version and digest, and the major versions of PostgreSQL, Redis and Temporal equal those of the release definition ([environment parity](../../docs/system/compatibility-and-delivery.md#environment-parity)). (not built)
+- **DEV-3** Every service has a health check, and the start command returns only when every requested service is healthy; if one is not healthy within its bound, the command fails and names it. (demonstration) (not built)
 - **DEV-4** Every service runs under a memory limit.
 
 **One checkout, one project.** Constrained by [independent checkouts](../../docs/system/engineering-environment.md#local-environments).

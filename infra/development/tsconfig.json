@@ -1,0 +1,5 @@
+{
+  "extends": "../../packages/foundation/config/typescript/scripts.json",
+  "include": ["."],
+  "exclude": ["**/node_modules"]
+}

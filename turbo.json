@@ -106,6 +106,14 @@
       "outputs": []
     },
     "//#lint:root": {
+      "dependsOn": ["@offscreen/api#build"],
+      "outputs": []
+    },
+    "//#typecheck:root": {
+      "dependsOn": ["@offscreen/api#build"],
+      "outputs": []
+    },
+    "@offscreen/infra-development#lint": {
       "dependsOn": [
         "@offscreen/admin#build",
         "@offscreen/authn#build",
@@ -117,7 +125,7 @@
       ],
       "outputs": []
     },
-    "//#typecheck:root": {
+    "@offscreen/infra-development#typecheck": {
       "dependsOn": [
         "@offscreen/admin#build",
         "@offscreen/authn#build",

@@ -42,7 +42,7 @@
     "check:work": "node scripts/repo-tools/check-work.ts",
     "work:prune": "node scripts/repo-tools/work-prune.ts",
     "lint": "turbo run lint lint:root --continue=dependencies-successful --concurrency=4",
-    "lint:root": "eslint . --max-warnings 0 --suppressions-location eslint.code-suppressions.json --ignore-pattern 'apps/**' --ignore-pattern 'packages/**' --ignore-pattern 'tools/**'",
+    "lint:root": "eslint . --max-warnings 0 --suppressions-location eslint.code-suppressions.json --ignore-pattern 'apps/**' --ignore-pattern 'packages/**' --ignore-pattern 'tools/**' --ignore-pattern 'infra/development/**'",
     "lint:deps": "node packages/foundation/config/bin/lint-deps.ts --all",
     "knip": "knip",
     "format": "prettier --write .",

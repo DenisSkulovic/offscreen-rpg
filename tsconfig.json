@@ -9,5 +9,5 @@
     ".agents/test",
     ".cursor/hooks"
   ],
-  "exclude": ["**/node_modules", "infra/**/fixture-app"]
+  "exclude": ["**/node_modules", "infra/**/fixture-app", "infra/development"]
 }
