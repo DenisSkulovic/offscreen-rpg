@@ -54,7 +54,7 @@ describe('past passage', () => {
     expect(
       await screen.findByText('The tide is <b>out</b>.'),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
     expect(screen.getByText('Walk away (Costly)')).toBeInTheDocument();
   });
 
@@ -128,7 +128,7 @@ describe('past passage', () => {
     const button = await screen.findByRole('button', {
       name: 'Illustrate this passage',
     });
-    expect(document.body.textContent).not.toMatch(/\$/);
+    expect(document.body).not.toHaveTextContent(/\$/);
     await waitFor(() => {
       expect(button).toBeEnabled();
     });
@@ -156,7 +156,7 @@ describe('past passage', () => {
       await screen.findByRole('img', { name: 'Illustration of passage 1' }),
     ).toBeInTheDocument();
     await act(() => vi.advanceTimersByTimeAsync(4000));
-    expect(screen.queryByText('Illustration pending')).toBeNull();
+    expect(screen.queryByText('Illustration pending')).not.toBeInTheDocument();
     expect(reads).toBe(2);
   });
 });

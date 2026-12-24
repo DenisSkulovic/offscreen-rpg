@@ -15,7 +15,7 @@ export function JournalEntry({
       <h2 className="font-semibold">
         {passage.title ?? `Passage ${String(passage.number)}`}
       </h2>
-      <p className="break-words whitespace-pre-wrap">{passage.preview}</p>
+      <p className="wrap-break-word whitespace-pre-wrap">{passage.preview}</p>
       <InertOptions options={passage.options} />
       <Link
         href={`/stories/${storyId}/history/${String(passage.number)}`}

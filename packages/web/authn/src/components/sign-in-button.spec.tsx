@@ -126,7 +126,7 @@ describe('SignInButton', () => {
     await waitFor(() => {
       expect(signIn.sent).toHaveLength(3);
     });
-    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('Opening GitHub…');
   });
 
@@ -164,6 +164,7 @@ describe('SignInButton', () => {
     const signIn = authOperation('sign-in/social');
     render(<SignInButton />);
     const button = signInButton();
+    // eslint-disable-next-line testing-library/no-unnecessary-act -- one `act` keeps React from rendering between the two clicks
     act(() => {
       fireEvent.click(button);
       fireEvent.click(button);

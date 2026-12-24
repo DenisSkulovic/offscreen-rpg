@@ -186,10 +186,12 @@ describe('UsageView', () => {
           'Spending is not available for this account.',
         ),
       ).toBeInTheDocument();
-      expect(mode('Live').queryByText(/settled \$1\.00/)).toBeNull();
+      expect(
+        mode('Live').queryByText(/settled \$1\.00/),
+      ).not.toBeInTheDocument();
       expect(
         mode('Live').queryByRole('button', { name: /next page/i }),
-      ).toBeNull();
+      ).not.toBeInTheDocument();
     },
   );
 
@@ -200,7 +202,7 @@ describe('UsageView', () => {
     expect(
       await screen.findByText(/Your session needs refreshing/),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/model-page-one/)).toBeNull();
+    expect(screen.queryByText(/model-page-one/)).not.toBeInTheDocument();
   });
 
   it.each([

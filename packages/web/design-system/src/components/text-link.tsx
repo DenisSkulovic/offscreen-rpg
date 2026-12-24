@@ -15,7 +15,7 @@ function TextLink({
     props: mergeProps<'a'>(
       {
         className: cn(
-          'inline-block min-h-6 rounded-sm text-link underline underline-offset-4 wrap-anywhere hover:decoration-2',
+          'inline-block min-h-6 rounded-sm wrap-anywhere text-link underline underline-offset-4 hover:decoration-2',
           className,
         ),
       },

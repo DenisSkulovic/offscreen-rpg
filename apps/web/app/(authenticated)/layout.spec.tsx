@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { isValidElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -22,7 +22,6 @@ vi.mock('next/navigation', () => ({
 
 describe('layout of the signed-in area', () => {
   afterEach(() => {
-    cleanup();
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
   });

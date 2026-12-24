@@ -68,7 +68,9 @@ describe('Illustration', () => {
   it('SPW-47 shows a pending illustration with nothing to press', () => {
     show({ state: 'pending' });
     expect(screen.getByText('Illustration pending')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /llustrat/ })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /llustrat/ }),
+    ).not.toBeInTheDocument();
   });
 
   it('SPW-47 shows a failed illustration with a way to ask again and no amount', () => {
@@ -77,7 +79,7 @@ describe('Illustration', () => {
     expect(
       screen.getByRole('button', { name: 'Ask for the illustration again' }),
     ).toBeInTheDocument();
-    expect(document.body.textContent).not.toMatch(/\$/);
+    expect(document.body).not.toHaveTextContent(/\$/);
   });
 
   it('SPW-47 offers none while a paid control is blocked', () => {

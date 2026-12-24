@@ -62,7 +62,7 @@ describe('version history region', () => {
     ]);
     expect(
       screen.queryByText('This document has no earlier versions.'),
-    ).toBeNull();
+    ).not.toBeInTheDocument();
   });
 
   it('LW-13 a document with one version has no earlier versions', async () => {

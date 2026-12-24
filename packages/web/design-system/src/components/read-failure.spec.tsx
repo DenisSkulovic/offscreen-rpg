@@ -11,7 +11,7 @@ describe('ReadFailure', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       /^Your stories could not be loaded\.This may be temporary\.$/,
     );
-    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
   it('DS-48 calls onRetry without the press, and handles its rejection', async () => {
@@ -32,7 +32,7 @@ describe('ReadFailure', () => {
     render(<ReadFailure title={title} onRetry={onRetry} retrying />);
     const button = screen.getByRole('button', { name: 'Try again' });
     expect(button).toHaveAttribute('aria-disabled', 'true');
-    expect(button).not.toHaveAttribute('disabled');
+    expect(button).toBeEnabled();
     await userEvent.click(button);
     expect(onRetry).not.toHaveBeenCalled();
   });

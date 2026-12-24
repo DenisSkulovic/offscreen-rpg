@@ -35,7 +35,7 @@ describe('AccountFreeze', () => {
 
   it('ADW-35 says nothing of an account that does not exist', () => {
     show(missingAccount());
-    expect(screen.queryByText(/This account is/)).toBeNull();
+    expect(screen.queryByText(/This account is/)).not.toBeInTheDocument();
     expect(button()).toBeNull();
   });
 });

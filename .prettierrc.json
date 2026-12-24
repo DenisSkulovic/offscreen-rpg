@@ -1,4 +1,7 @@
 {
   "singleQuote": true,
-  "proseWrap": "preserve"
+  "proseWrap": "preserve",
+  "plugins": ["prettier-plugin-tailwindcss"],
+  "tailwindStylesheet": "./apps/web/app/globals.css",
+  "tailwindFunctions": ["cn", "cva", "mergeClassName"]
 }

@@ -5,7 +5,7 @@ function Skeleton({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="skeleton"
-      className={cn('motion-safe:animate-pulse rounded-md bg-muted', className)}
+      className={cn('rounded-md bg-muted motion-safe:animate-pulse', className)}
       {...props}
     />
   );

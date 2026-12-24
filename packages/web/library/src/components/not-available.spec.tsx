@@ -10,12 +10,14 @@ describe('not available', () => {
     expect(
       screen.getByRole('link', { name: 'Go to the latest passage' }),
     ).toHaveAttribute('href', ARCHIVE);
-    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Try again' }),
+    ).not.toBeInTheDocument();
   });
 
   it('LW-14 offers no latest passage when there is none', () => {
     render(<NotAvailable storyId={STORY} offersLatest={false} />);
     expect(screen.getByText(/not available/i)).toBeVisible();
-    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 });

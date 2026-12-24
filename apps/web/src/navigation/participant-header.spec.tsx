@@ -1,5 +1,5 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { render, screen, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import { ParticipantHeader } from './participant-header';
 
 const pathname = vi.hoisted(() => ({ current: '/home' }));
@@ -7,19 +7,17 @@ vi.mock('next/navigation', () => ({ usePathname: () => pathname.current }));
 
 function marks(at: string): Record<string, string | null> {
   pathname.current = at;
-  render(<ParticipantHeader />);
+  const { unmount } = render(<ParticipantHeader />);
   const nav = screen.getByRole('navigation', { name: 'Primary' });
   const result: Record<string, string | null> = {};
   for (const link of within(nav).getAllByRole('link')) {
     result[link.textContent] = link.getAttribute('aria-current');
   }
-  cleanup();
+  unmount();
   return result;
 }
 
 describe('participant header', () => {
-  afterEach(cleanup);
-
   it('WEB-60 a header holds the Primary navigation with the participant places and nothing personal', () => {
     render(<ParticipantHeader />);
     const header = screen.getByRole('banner');

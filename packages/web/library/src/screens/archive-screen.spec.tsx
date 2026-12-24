@@ -93,7 +93,7 @@ describe('archive screen', () => {
       expect(addressQuery().get('passage')).toBe('2');
     });
     expect(await screen.findByText('a.txt')).toBeVisible();
-    expect(screen.queryByText('deleted.txt')).toBeNull();
+    expect(screen.queryByText('deleted.txt')).not.toBeInTheDocument();
     expect(window.history.length).toBe(entries);
   });
 
@@ -145,10 +145,12 @@ describe('archive screen', () => {
     act(() => {
       visit('?passage=2');
     });
-    expect(screen.queryByText(`body of ${KEPT} at ${V2}`)).toBeNull();
+    expect(
+      screen.queryByText(`body of ${KEPT} at ${V2}`),
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByRole('region', { name: 'Version history' }),
-    ).toBeNull();
+    ).not.toBeInTheDocument();
   });
 
   it('LW-15 a late answer for an earlier selection does not replace the current one', async () => {
@@ -182,7 +184,7 @@ describe('archive screen', () => {
     });
     await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
     expect(screen.getByText(`text of ${V2}`)).toBeVisible();
-    expect(screen.queryByText(`text of ${V1}`)).toBeNull();
+    expect(screen.queryByText(`text of ${V1}`)).not.toBeInTheDocument();
   });
 
   it('LW-19 sends only reads', async () => {
@@ -241,7 +243,9 @@ describe('archive screen', () => {
     );
     show();
     expect(await screen.findByText(/not available/i)).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Try again' }),
+    ).not.toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: 'Go to the latest passage' }),
     ).toHaveAttribute('href', ARCHIVE);
@@ -261,7 +265,9 @@ describe('archive screen', () => {
     );
     show();
     expect(await screen.findByText(/not available/i)).toBeVisible();
-    expect(screen.queryByRole('link', { name: /latest/ })).toBeNull();
+    expect(
+      screen.queryByRole('link', { name: /latest/ }),
+    ).not.toBeInTheDocument();
   });
 
   it('LW-10 the first view is read on the server and rendered with the page', async () => {
@@ -320,7 +326,7 @@ describe('archive screen', () => {
     );
     await userEvent.click(link);
     const alert = await screen.findByRole('alert');
-    expect(screen.queryByText('a.txt')).toBeNull();
+    expect(screen.queryByText('a.txt')).not.toBeInTheDocument();
     expect(alert).toHaveTextContent('Your session needs refreshing');
   });
 

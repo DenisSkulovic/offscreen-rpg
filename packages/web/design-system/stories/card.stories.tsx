@@ -14,7 +14,7 @@ export const Default: Story = {
   render: () => (
     <Card className="w-80">
       <CardHeader>
-        <p className="text-base font-medium leading-snug">Coastal survey</p>
+        <p className="text-base/snug font-medium">Coastal survey</p>
         <p className="text-sm text-muted-foreground">
           Notes from a recent walk between the harbor and the lighthouse.
         </p>

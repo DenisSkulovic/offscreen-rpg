@@ -77,10 +77,10 @@ describe('Alert dialog stories', () => {
 
     await user.click(trigger);
     await user.click(screen.getByRole('button', { name: 'Keep editing' }));
-    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     await user.click(trigger);
     await user.keyboard('{Escape}');
-    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(count).toHaveTextContent('Discarded 0');
 
     await user.click(trigger);
@@ -89,7 +89,7 @@ describe('Alert dialog stories', () => {
         name: 'Discard draft',
       }),
     );
-    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(count).toHaveTextContent('Discarded 1');
   });
 });

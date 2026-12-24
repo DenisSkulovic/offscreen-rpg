@@ -77,7 +77,7 @@ describe('fragments and states', () => {
   it('DV-11 loading is announced politely and shows no text', () => {
     view('hidden body', { state: 'loading' });
     expect(screen.getByRole('status')).toHaveTextContent(/loading/i);
-    expect(screen.queryByText('hidden body')).toBeNull();
+    expect(screen.queryByText('hidden body')).not.toBeInTheDocument();
   });
 
   it('DV-12 failure is an alert; empty and unavailable say so', () => {
@@ -104,7 +104,7 @@ describe('fragments and states', () => {
       />,
     );
     expect(screen.getByText('Withheld')).toBeInTheDocument();
-    expect(screen.queryByText(/loading/i)).toBeNull();
+    expect(screen.queryByText(/loading/i)).not.toBeInTheDocument();
   });
 });
 

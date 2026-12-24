@@ -22,7 +22,7 @@ export function Passage({ passage, headingRef, illustration }: PassageProps) {
         {passage.title ?? `Passage ${String(passage.number)}`}
       </h2>
       {passage.content === 'present' && (
-        <p className="leading-relaxed break-words whitespace-pre-wrap">
+        <p className="leading-relaxed wrap-break-word whitespace-pre-wrap">
           {passage.text}
         </p>
       )}

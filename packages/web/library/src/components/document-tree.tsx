@@ -41,7 +41,7 @@ function FolderList({ folder, ...props }: TreeProps & { folder: Folder }) {
     <ul className="space-y-1 pl-3">
       {[...folder.folders].map(([name, child]) => (
         <li key={`folder:${name}`}>
-          <span className="font-medium [overflow-wrap:anywhere]">{name}/</span>
+          <span className="font-medium wrap-anywhere">{name}/</span>
           <FolderList folder={child} {...props} />
         </li>
       ))}

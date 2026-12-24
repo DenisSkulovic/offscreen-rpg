@@ -1,7 +1,7 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   openStoryPage,
   sendBeacon,
@@ -11,8 +11,6 @@ import GlobalError from './global-error';
 
 describe('root layout error page', () => {
   beforeEach(openStoryPage);
-  afterEach(cleanup);
-
   it('WEB-29 a failing root layout still gets an error page with retry', async () => {
     const retry = vi.fn();
     render(<GlobalError error={new Error('x')} retry={retry} />);
@@ -25,7 +23,7 @@ describe('root layout error page', () => {
       digest: '1234567890',
     });
     render(<GlobalError error={error} retry={vi.fn()} />);
-    expect(screen.queryByText(/secret detail/)).toBeNull();
+    expect(screen.queryByText(/secret detail/)).not.toBeInTheDocument();
     expect(screen.getByText('Reference: 1234567890')).toBeInTheDocument();
     expect(sendBeacon).not.toHaveBeenCalled();
   });
@@ -54,6 +52,6 @@ describe('root layout error page', () => {
     expect(
       screen.getByText(`Reference: ${String(reports[0]?.reference)}`),
     ).toBeInTheDocument();
-    expect(document.body.textContent).not.toContain('private detail');
+    expect(document.body).not.toHaveTextContent('private detail');
   });
 });

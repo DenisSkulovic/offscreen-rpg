@@ -50,7 +50,7 @@ describe('read status', () => {
 
   it('LW-16 offers nothing when there is no further page', () => {
     show(page({ hasNextPage: false }));
-    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
   it('LW-11 LW-16 says a further page is loading and takes no second request', () => {

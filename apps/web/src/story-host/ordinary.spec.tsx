@@ -1,6 +1,6 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { useState, type ReactNode } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { LaunchHost, StoryHost } from './ordinary';
 
 vi.mock('@offscreen/story-play-web', () => ({
@@ -37,8 +37,6 @@ const now = { storyId: 'story-1', ownerTag: 'owner' };
 const launch = { clientKey: 'start-1', ownerTag: 'owner' };
 
 describe('ordinary story host', () => {
-  afterEach(cleanup);
-
   it('WEB-21 ordinary shows only the player screens', () => {
     render(
       <>

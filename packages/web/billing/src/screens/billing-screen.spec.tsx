@@ -35,7 +35,7 @@ describe('BillingScreen states', () => {
     expect(screen.getByRole('button', { name: 'Subscribe' })).toBeEnabled();
     expect(
       screen.queryByRole('button', { name: 'Manage membership' }),
-    ).toBeNull();
+    ).not.toBeInTheDocument();
     expect(screen.getByText(/Test mode/)).toBeInTheDocument();
   });
 
@@ -44,7 +44,9 @@ describe('BillingScreen states', () => {
     expect(
       screen.getByRole('button', { name: 'Manage membership' }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Subscribe' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Subscribe' }),
+    ).not.toBeInTheDocument();
   });
 
   it('BLW-2 a failed payment offers Manage membership', () => {
@@ -74,7 +76,7 @@ describe('BillingScreen states', () => {
     ).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Manage membership' }),
-    ).toBeNull();
+    ).not.toBeInTheDocument();
   });
 
   it('BLW-2 a checkout in progress still offers Subscribe', () => {
@@ -148,7 +150,7 @@ describe('BillingScreen journeys', () => {
     const post = holdPost('refresh', () => HttpResponse.json(active));
     show({ status: 'ready', view: view({ checkoutInProgress: true }) }, true);
     expect(screen.getByText('Confirming your membership…')).toBeInTheDocument();
-    expect(screen.queryByText(/active/)).toBeNull();
+    expect(screen.queryByText(/active/)).not.toBeInTheDocument();
     expect(screen.queryAllByRole('button')).toEqual([]);
     await waitFor(() => {
       expect(post.owners).toHaveLength(1);
@@ -166,7 +168,7 @@ describe('BillingScreen journeys', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'We could not confirm your membership yet.',
     );
-    expect(screen.queryByText(/active/)).toBeNull();
+    expect(screen.queryByText(/active/)).not.toBeInTheDocument();
   });
 
   it('BLW-5 a member whose return cannot be confirmed still sees the membership and can manage it', async () => {
@@ -197,7 +199,7 @@ describe('BillingScreen journeys', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent(
         'We could not confirm your membership yet.',
       );
-      expect(screen.queryByText(/Subscribe/)).toBeNull();
+      expect(screen.queryByText(/Subscribe/)).not.toBeInTheDocument();
     },
   );
 
@@ -219,7 +221,7 @@ describe('BillingScreen journeys', () => {
       expect(
         await screen.findByText(/Your session needs refreshing/),
       ).toBeInTheDocument();
-      expect(screen.queryByText(/membership/i)).toBeNull();
+      expect(screen.queryByText(/membership/i)).not.toBeInTheDocument();
     },
   );
 });

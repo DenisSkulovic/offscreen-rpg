@@ -35,6 +35,8 @@ describe('JournalContent', () => {
     expect(
       await screen.findByText('The journal is unavailable right now.'),
     ).toBeVisible();
-    expect(screen.queryByText('There are no passages yet.')).toBeNull();
+    expect(
+      screen.queryByText('There are no passages yet.'),
+    ).not.toBeInTheDocument();
   });
 });

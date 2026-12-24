@@ -74,7 +74,7 @@ describe('ReferencePicker', () => {
     );
     expect(attached.getAllByRole('listitem')).toHaveLength(2);
     await user.click(attached.getByRole('button', { name: 'Remove Lore 11' }));
-    expect(attached.queryByText('Lore 11')).toBeNull();
+    expect(attached.queryByText('Lore 11')).not.toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Add collections' }),
     ).toHaveFocus();
@@ -118,7 +118,7 @@ describe('ReferencePicker', () => {
     expect(await dialog.findByText('None.')).toBeVisible();
     expect(
       dialog.queryByRole('button', { name: 'More collections' }),
-    ).toBeNull();
+    ).not.toBeInTheDocument();
   });
 
   it('STW-44 STW-30 alerts when the collections cannot be read, and Done still closes', async () => {

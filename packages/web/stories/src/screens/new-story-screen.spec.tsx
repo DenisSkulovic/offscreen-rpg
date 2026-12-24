@@ -142,7 +142,7 @@ describe('Beginning a story', () => {
       }),
     );
     const user = await typed();
-    expect(document.body.textContent).not.toMatch(/\$/);
+    expect(document.body).not.toHaveTextContent(/\$/);
     await user.click(begin());
     await waitFor(() => {
       expect(push).toHaveBeenCalled();
@@ -167,7 +167,7 @@ describe('Beginning a story', () => {
         'Something changed, so nothing was started.',
       );
     });
-    expect(document.body.textContent).not.toMatch(/\$/);
+    expect(document.body).not.toHaveTextContent(/\$/);
     expect(push).not.toHaveBeenCalled();
     expect(stored()).toBeNull();
     await user.click(begin());
@@ -208,11 +208,13 @@ describe('Beginning a story', () => {
       ),
     );
     await typed();
-    expect(screen.queryByRole('radio')).toBeNull();
-    expect(screen.queryByText(/Tides/)).toBeNull();
-    expect(screen.queryByText(/customi[sz]e/i)).toBeNull();
-    expect(screen.queryByText(/invention/i)).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Play' })).toBeNull();
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Tides/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/customi[sz]e/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/invention/i)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Play' }),
+    ).not.toBeInTheDocument();
     expect(screen.getAllByRole('textbox')).toHaveLength(1);
     expect(prompt()).toBeVisible();
   });
@@ -435,7 +437,7 @@ describe('Beginning a story', () => {
     });
     expect(
       screen.queryByRole('checkbox', { name: 'Inspect (developer)' }),
-    ).toBeNull();
+    ).not.toBeInTheDocument();
   });
 
   it('STW-12 an Inspect left unticked is not sent', async () => {
@@ -706,7 +708,7 @@ describe('The developer\u2019s scripted run', () => {
       name: 'Scripted run (developer)',
     });
     expect(box).not.toBeChecked();
-    expect(screen.queryByText(/scripted model/)).toBeNull();
+    expect(screen.queryByText(/scripted model/)).not.toBeInTheDocument();
     expect(await sentOnBegin(user)).toMatchObject({
       mode: 'live',
       maximum: '1500000',
@@ -722,7 +724,7 @@ describe('The developer\u2019s scripted run', () => {
     await user.click(box);
     expect(screen.getByText(/scripted model/)).toBeVisible();
     await user.click(box);
-    expect(screen.queryByText(/scripted model/)).toBeNull();
+    expect(screen.queryByText(/scripted model/)).not.toBeInTheDocument();
     await user.click(box);
     expect(await sentOnBegin(user)).toMatchObject({
       mode: 'scripted',
@@ -817,7 +819,7 @@ describe('The developer\u2019s scripted run', () => {
     await user.click(begin());
     expect(await screen.findByText(/something changed/i)).toBeVisible();
     await tick(user);
-    expect(screen.queryByText(/something changed/i)).toBeNull();
+    expect(screen.queryByText(/something changed/i)).not.toBeInTheDocument();
     await tick(user);
     expect(screen.getByText(/something changed/i)).toBeVisible();
   });
@@ -853,7 +855,7 @@ describe('The developer\u2019s scripted run', () => {
     });
     expect(posts).toHaveLength(1);
     expect(posts[0]).toMatchObject({ mode: 'scripted' });
-    expect(screen.queryByText(/something changed/i)).toBeNull();
+    expect(screen.queryByText(/something changed/i)).not.toBeInTheDocument();
   });
 
   it.each([
@@ -888,7 +890,11 @@ describe('The developer\u2019s scripted run', () => {
       );
       expect(await screen.findByText(/something changed/i)).toBeVisible();
       expect(posts).toEqual([record]);
-      expect(box).toHaveAttribute('aria-checked', String(ticked));
+      if (ticked) {
+        expect(box).toBeChecked();
+      } else {
+        expect(box).not.toBeChecked();
+      }
       await waitFor(() => {
         expect(begin()).toBeEnabled();
       });

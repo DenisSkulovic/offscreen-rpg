@@ -10,7 +10,7 @@ describe('SignInScreen', () => {
     expect(
       screen.getByRole('heading', { name: 'Sign in' }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     rerender(<SignInScreen failed />);
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Sign-in was not completed',
@@ -25,7 +25,7 @@ describe('SignInScreen', () => {
       'href',
       '/',
     );
-    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('AW-1 a visitor starts the sign-in with GitHub', async () => {

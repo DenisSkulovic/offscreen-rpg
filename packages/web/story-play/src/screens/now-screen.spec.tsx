@@ -84,7 +84,7 @@ describe('Now: reading', () => {
     expect(
       screen.getAllByRole('button', { name: 'Open the door' }),
     ).toHaveLength(1);
-    expect(document.body.textContent).not.toMatch(/\$/);
+    expect(document.body).not.toHaveTextContent(/\$/);
     expect(announced()).toBeEmptyDOMElement();
   });
 
@@ -115,7 +115,7 @@ describe('Now: reading', () => {
     const client = queryClient();
     client.setQueryData(storyKeys.refusal(OWNER, STORY), true);
     renderNow(view(first), client);
-    expect(screen.queryByText(TEXT)).toBeNull();
+    expect(screen.queryByText(TEXT)).not.toBeInTheDocument();
   });
 
   it('SPW-14 states no limit that the server did not send, nor the maximum it did', async () => {
@@ -193,7 +193,9 @@ describe('Now: reading', () => {
     ).toBeInTheDocument();
     expect(screen.getByText(TEXT)).toBeInTheDocument();
     FakeEventSource.opened[0]?.open();
-    expect(screen.queryByText(/Live updates are unavailable/)).toBeNull();
+    expect(
+      screen.queryByText(/Live updates are unavailable/),
+    ).not.toBeInTheDocument();
     onlineManager.setOnline(false);
     expect(await screen.findByText(/You are offline/)).toBeInTheDocument();
   });
@@ -235,7 +237,7 @@ describe('Now: reading', () => {
     expect(heading).toHaveFocus();
     expect(
       screen.queryByRole('button', { name: 'Read new passage' }),
-    ).toBeNull();
+    ).not.toBeInTheDocument();
   });
 });
 
@@ -283,7 +285,7 @@ describe('Now: choosing', () => {
         /Something changed, so nothing was started/,
       ),
     ).toBeInTheDocument();
-    expect(document.body.textContent).not.toMatch(/\$/);
+    expect(document.body).not.toHaveTextContent(/\$/);
     expect(stored()).toBeNull();
   });
 
@@ -374,7 +376,7 @@ describe('Now: choosing', () => {
     expect(screen.getAllByText(/Sending your request/)).toHaveLength(2);
     expect(
       screen.queryByRole('region', { name: 'Unconfirmed request' }),
-    ).toBeNull();
+    ).not.toBeInTheDocument();
     expect(option()).toBeDisabled();
     answer.release();
     await waitFor(() => {
@@ -451,8 +453,8 @@ describe('Now: illustrations', () => {
     serve();
     renderNow();
     await screen.findByText(TEXT);
-    expect(screen.queryByText(/llustrat/)).toBeNull();
-    expect(screen.queryByRole('img')).toBeNull();
+    expect(screen.queryByText(/llustrat/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
   });
 
   it('SPW-45 SPW-46 shows the image below the text, and hides one that cannot load without disturbing the passage', async () => {
@@ -467,7 +469,7 @@ describe('Now: illustrations', () => {
     ).toBeTruthy();
     image.dispatchEvent(new Event('error'));
     await waitFor(() => {
-      expect(screen.queryByRole('img')).toBeNull();
+      expect(screen.queryByRole('img')).not.toBeInTheDocument();
     });
     expect(screen.getByText(TEXT)).toBeInTheDocument();
     expect(option()).toBeInTheDocument();
@@ -478,7 +480,9 @@ describe('Now: illustrations', () => {
     renderNow();
     const pending = await screen.findByText('Illustration pending');
     expect(pending.closest('[role="alert"], [aria-live]')).toBeNull();
-    expect(screen.queryByRole('button', { name: /llustrat/ })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /llustrat/ }),
+    ).not.toBeInTheDocument();
     expect(screen.getByText(TEXT)).toBeVisible();
     await waitFor(() => {
       expect(option()).toBeEnabled();
@@ -498,7 +502,7 @@ describe('Now: illustrations', () => {
     expect(
       await screen.findByRole('img', { name: 'Illustration of passage 1' }),
     ).toBeInTheDocument();
-    expect(screen.queryByText('Illustration pending')).toBeNull();
+    expect(screen.queryByText('Illustration pending')).not.toBeInTheDocument();
     expect(screen.getByText(TEXT)).toBeInTheDocument();
   });
 
@@ -514,7 +518,7 @@ describe('Now: illustrations', () => {
     });
     renderNow();
     await screen.findByRole('button', { name: 'Illustrate this passage' });
-    expect(document.body.textContent).not.toMatch(/\$/);
+    expect(document.body).not.toHaveTextContent(/\$/);
     await press('Illustrate this passage');
     expect(await screen.findByText('Illustration pending')).toBeVisible();
     expect(sent.map((call) => call.body)).toEqual([{ maximum: '40000' }]);

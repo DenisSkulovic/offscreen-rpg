@@ -112,7 +112,7 @@ export function NeutralComposition() {
   return (
     <div
       data-testid="neutral-composition"
-      className="flex w-[40rem] max-w-full flex-col gap-6"
+      className="flex w-160 max-w-full flex-col gap-6"
     >
       <Tabs defaultValue="form">
         <TabsList>
@@ -364,7 +364,7 @@ export function NeutralComposition() {
           <ScrollArea className="h-24 w-full rounded-md border">
             <p
               data-testid="inert-text"
-              className="p-2 text-xs break-words text-muted-foreground"
+              className="p-2 text-xs wrap-break-word text-muted-foreground"
             >
               {inertText}
             </p>

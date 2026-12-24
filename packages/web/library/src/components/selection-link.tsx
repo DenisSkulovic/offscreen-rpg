@@ -26,7 +26,7 @@ export function SelectionLink({
     <a
       href={href}
       aria-current={isCurrent ? 'true' : undefined}
-      className={`${TEXT_LINK} aria-[current=true]:font-semibold`}
+      className={`${TEXT_LINK} aria-current:font-semibold`}
       onClick={(event) => {
         if (isPlainClick(event)) {
           event.preventDefault();

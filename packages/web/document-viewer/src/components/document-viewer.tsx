@@ -62,7 +62,7 @@ function TextLine({ lineNumber, text }: { lineNumber: number; text: string }) {
     <span>
       <span
         aria-hidden
-        className="mr-3 inline-block w-8 select-none text-right text-muted-foreground"
+        className="mr-3 inline-block w-8 text-right text-muted-foreground select-none"
       >
         {lineNumber}
       </span>
@@ -114,7 +114,7 @@ export function DocumentViewer({
     <section
       aria-label={label}
       aria-busy={state === 'loading'}
-      className="min-w-0 space-y-4 text-foreground [overflow-wrap:anywhere]"
+      className="min-w-0 space-y-4 wrap-anywhere text-foreground"
       data-testid="document-viewer"
     >
       {!isReady ? (

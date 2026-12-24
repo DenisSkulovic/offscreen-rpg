@@ -94,7 +94,9 @@ describe('Combobox stories', () => {
     render(<Comboboxes.Default />);
     const input = screen.getByRole('combobox', { name: 'Color' });
     await user.type(input, 'Blu');
-    expect(screen.queryByRole('option', { name: 'Red' })).toBeNull();
+    expect(
+      screen.queryByRole('option', { name: 'Red' }),
+    ).not.toBeInTheDocument();
     await user.click(await screen.findByRole('option', { name: 'Blue' }));
     expect(input).toHaveValue('Blue');
     const selected = screen.getByTestId('combobox-selected-id');

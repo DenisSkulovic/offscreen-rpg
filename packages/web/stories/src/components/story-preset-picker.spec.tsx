@@ -36,7 +36,7 @@ describe('StoryPresetPicker', () => {
     expect(dialog.getByText('About Fish')).toBeVisible();
     await user.click(dialog.getByRole('button', { name: 'Lighthouse' }));
     expect(dialog.getByText('A keeper waits.')).toBeVisible();
-    expect(dialog.queryByText('The fish strike.')).toBeNull();
+    expect(dialog.queryByText('The fish strike.')).not.toBeInTheDocument();
     await user.click(dialog.getByRole('button', { name: 'Select' }));
     await closed();
     expect(onFill.mock.calls).toEqual([['A keeper waits.']]);
@@ -46,7 +46,7 @@ describe('StoryPresetPicker', () => {
     const { user, dialog } = await open({ premise: 'A keeper waits.' });
     expect(dialog.getByText('A keeper waits.')).toBeVisible();
     expect(dialog.getByRole('button', { name: 'Select' })).toBeDisabled();
-    expect(dialog.queryByText(/replaces/)).toBeNull();
+    expect(dialog.queryByText(/replaces/)).not.toBeInTheDocument();
     await user.click(dialog.getByRole('button', { name: 'Empty' }));
     expect(dialog.getByRole('button', { name: 'Select' })).toBeDisabled();
   });
@@ -58,7 +58,7 @@ describe('StoryPresetPicker', () => {
       dialog.getByRole('button', { name: 'Select' }),
     ).toHaveAccessibleDescription(/replaces what you have written/);
     await user.click(dialog.getByRole('button', { name: 'Empty' }));
-    expect(dialog.queryByText(/replaces/)).toBeNull();
+    expect(dialog.queryByText(/replaces/)).not.toBeInTheDocument();
     await user.click(dialog.getByRole('button', { name: 'Close' }));
     await closed();
     expect(onFill).not.toHaveBeenCalled();
@@ -80,6 +80,8 @@ describe('StoryPresetPicker', () => {
     expect(dialog.getByRole('status')).toHaveTextContent(/no story presets/);
     show({ presets: undefined, failed: true });
     expect(dialog.getByRole('alert')).toHaveTextContent(/could not be read/);
-    expect(dialog.queryByRole('button', { name: 'Select' })).toBeNull();
+    expect(
+      dialog.queryByRole('button', { name: 'Select' }),
+    ).not.toBeInTheDocument();
   });
 });

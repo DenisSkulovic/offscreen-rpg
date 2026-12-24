@@ -126,7 +126,14 @@ Choose by who owns the state:
 
 ## Enforcement
 
-`eslint.config.mjs` applies the strict React, React Hooks, accessibility and TanStack Query rules to `apps/web` and every `packages/web/*` package, and the Next rules to `apps/web`. It refuses a direct import of server code from a `'use client'` file in `apps/web`, and dependency-cruiser (`pnpm lint:deps`) does so for the packages; neither is a guarantee about the bundle. The rest is judged in review, against the packages' source and not a green run.
+`eslint.config.mjs` applies to `apps/web` and every `packages/web/*` package:
+
+- the strict React, React Hooks, accessibility, TanStack Query and Next rules;
+- in specs, the Testing Library and jest-dom rules;
+- the refusal of a Server Action, `dangerouslySetInnerHTML`, `next/image`, `useActionState`, `useFormStatus`, `useOptimistic`, a suspense query, and `react-markdown` outside `document-viewer`;
+- the refusal of a class name the theme does not know (every palette color included), two classes that conflict, and a deprecated or needlessly long spelling.
+
+Prettier orders the class names. ESLint refuses a direct import of server code from a `'use client'` file, and so does dependency-cruiser (`pnpm lint:deps`) for the packages; neither is a guarantee about the bundle. The rest is judged in review, against the packages' source and not a green run.
 
 ## Anti-patterns (review triggers)
 

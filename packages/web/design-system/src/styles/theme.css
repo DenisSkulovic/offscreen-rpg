@@ -104,6 +104,8 @@
 }
 
 @theme {
+  /* Only the roles below are colors (DS-1). */
+  --color-*: initial;
   --font-sans:
     ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',
     sans-serif;

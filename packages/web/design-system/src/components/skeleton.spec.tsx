@@ -8,6 +8,6 @@ describe('Skeleton semantics', () => {
     const node = container.querySelector('[data-slot="skeleton"]');
     expect(node).not.toHaveAttribute('role');
     expect(node).not.toHaveAttribute('aria-label');
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 });

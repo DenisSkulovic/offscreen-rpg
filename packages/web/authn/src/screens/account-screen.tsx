@@ -11,7 +11,7 @@ export function AccountScreen({ user }: Readonly<{ user: CurrentUser }>) {
           <h1 className="text-2xl font-semibold">Account</h1>
         </CardHeader>
         <CardContent className="space-y-4">
-          <p className="min-w-0 [overflow-wrap:anywhere]">
+          <p className="min-w-0 wrap-anywhere">
             Signed in as <strong>{user.name}</strong> ({user.email}).
           </p>
           <p>

@@ -1,6 +1,6 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { useState, type ReactNode } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import * as dev from './dev';
 import type * as ordinary from './ordinary';
 
@@ -56,8 +56,6 @@ const now = { storyId: 'story-1', ownerTag: 'owner' };
 const launch = { clientKey: 'start-1', ownerTag: 'owner' };
 
 describe('developer story host', () => {
-  afterEach(cleanup);
-
   it('WEB-21 dev puts the panels around the same screens', () => {
     render(
       <>

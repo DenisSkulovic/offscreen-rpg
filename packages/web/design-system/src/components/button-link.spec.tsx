@@ -36,6 +36,6 @@ describe('ButtonLink', () => {
     expect(link).toHaveAttribute('data-router');
     expect(link).toHaveAttribute('href', '/stories/new');
     expect(link).toHaveClass('bg-primary');
-    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 });

@@ -61,7 +61,9 @@ describe('documents region', () => {
     expect(
       await screen.findByRole('status', { name: 'Loading the documents' }),
     ).toBeVisible();
-    expect(screen.queryByText(/There are no documents/)).toBeNull();
+    expect(
+      screen.queryByText(/There are no documents/),
+    ).not.toBeInTheDocument();
     answer.open();
     await screen.findByText(/There are no documents/);
   });
@@ -103,7 +105,7 @@ describe('documents region', () => {
     );
     show();
     await screen.findByText('a.txt');
-    expect(screen.queryByText('more.txt')).toBeNull();
+    expect(screen.queryByText('more.txt')).not.toBeInTheDocument();
     await userEvent.click(
       screen.getByRole('button', { name: 'More documents' }),
     );

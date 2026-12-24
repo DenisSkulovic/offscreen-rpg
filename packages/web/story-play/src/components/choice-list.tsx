@@ -45,7 +45,7 @@ export function ChoiceList({ view, command }: ChoiceListProps) {
             </Button>
           )}
           {option.risk && (
-            <span className="text-muted-foreground block text-xs">
+            <span className="block text-xs text-muted-foreground">
               {option.risk}
             </span>
           )}

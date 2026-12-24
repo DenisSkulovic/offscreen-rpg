@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   outage,
@@ -19,7 +19,6 @@ vi.mock('next/navigation', () => ({
 
 describe('sign-in page', () => {
   afterEach(() => {
-    cleanup();
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
   });
@@ -48,30 +47,32 @@ describe('sign-in page', () => {
   it('WEB-58 the sign-in page renders the sign-in screen when signed out or when the session cannot be read', async () => {
     for (const answer of [signedOut, outage]) {
       session(answer);
-      render(await SignInPage({ searchParams: Promise.resolve({}) }));
+      const { unmount } = render(
+        await SignInPage({ searchParams: Promise.resolve({}) }),
+      );
       expect(
         screen.getByRole('heading', { name: 'Sign in' }),
       ).toBeInTheDocument();
-      cleanup();
+      unmount();
     }
   });
 
   it('WEB-15 mounts the sign-in screen and flags only the exact error value', async () => {
     session(signedOut);
-    render(await SignInPage({ searchParams: Promise.resolve({}) }));
+    const { rerender } = render(
+      await SignInPage({ searchParams: Promise.resolve({}) }),
+    );
     expect(
       screen.getByRole('heading', { name: 'Sign in' }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('alert')).toBeNull();
-    cleanup();
-    render(
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    rerender(
       await SignInPage({ searchParams: Promise.resolve({ error: 'signin' }) }),
     );
     expect(screen.getByRole('alert')).toBeInTheDocument();
-    cleanup();
-    render(
+    rerender(
       await SignInPage({ searchParams: Promise.resolve({ error: 'other' }) }),
     );
-    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

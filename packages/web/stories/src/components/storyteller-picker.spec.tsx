@@ -117,7 +117,9 @@ describe('StorytellerPicker', () => {
     const { user, dialog } = await open();
     const field = box(dialog);
     expect(field).toHaveAccessibleDescription(/^21 \/ 8192$/);
-    expect(dialog.queryByRole('button', { name: /restore/i })).toBeNull();
+    expect(
+      dialog.queryByRole('button', { name: /restore/i }),
+    ).not.toBeInTheDocument();
     await user.clear(field);
     expect(select(dialog)).toBeDisabled();
     expect(field).toHaveAccessibleDescription(/blank/);
@@ -149,7 +151,7 @@ describe('StorytellerPicker', () => {
     await user.click(select(dialog));
     await closed();
     const again = await reopen();
-    expect(again.queryByText(/replaces/)).toBeNull();
+    expect(again.queryByText(/replaces/)).not.toBeInTheDocument();
     await view(user, again, 'Novelist');
     expect(select(again)).toHaveAccessibleDescription(
       /replaces your edited prompt for Observer/,

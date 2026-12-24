@@ -89,7 +89,7 @@ function AttemptSelect({
       <Label htmlFor="workbench-attempt">Attempt</Label>
       <select
         id="workbench-attempt"
-        className="w-full rounded border bg-background p-1"
+        className="w-full rounded-sm border bg-background p-1"
         value={value}
         onChange={(event) => {
           onPick(event.target.value);
@@ -106,7 +106,7 @@ function AttemptSelect({
       ) : (
         <button
           type="button"
-          className="text-link text-sm underline underline-offset-4"
+          className="text-sm text-link underline underline-offset-4"
           onClick={() => {
             onPick(undefined);
           }}
@@ -204,7 +204,7 @@ function Configuration({ step }: Readonly<{ step: Step }>) {
         Configured, not proof of model input or tool use
       </p>
       <p>Configuration revision {configuration.revision}</p>
-      <p className="[overflow-wrap:anywhere]">
+      <p className="wrap-anywhere">
         {configuration.profile === null
           ? 'Profile: not recorded'
           : `Profile ${configuration.profile.id} revision ${String(configuration.profile.revision)}`}

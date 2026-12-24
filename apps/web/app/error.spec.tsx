@@ -1,6 +1,6 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   openStoryPage,
   sendBeacon,
@@ -10,8 +10,6 @@ import RootError from './error';
 
 describe('root error page', () => {
   beforeEach(openStoryPage);
-  afterEach(cleanup);
-
   it('WEB-30 retries from the root error page with one retry call', async () => {
     const retry = vi.fn();
     render(<RootError error={new Error('test')} retry={retry} />);
@@ -24,7 +22,7 @@ describe('root error page', () => {
       digest: '1234567890',
     });
     render(<RootError error={error} retry={vi.fn()} />);
-    expect(screen.queryByText(/secret detail/)).toBeNull();
+    expect(screen.queryByText(/secret detail/)).not.toBeInTheDocument();
     expect(screen.getByText('Reference: 1234567890')).toBeInTheDocument();
     expect(sendBeacon).not.toHaveBeenCalled();
   });
@@ -45,6 +43,6 @@ describe('root error page', () => {
     expect(
       screen.getByText(`Reference: ${String(reports[0]?.reference)}`),
     ).toBeInTheDocument();
-    expect(document.body.textContent).not.toContain('private detail');
+    expect(document.body).not.toHaveTextContent('private detail');
   });
 });

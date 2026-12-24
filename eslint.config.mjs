@@ -13,6 +13,10 @@ import queryPlugin from '@tanstack/eslint-plugin-query';
 import unicorn from 'eslint-plugin-unicorn';
 import importX from 'eslint-plugin-import-x';
 import playwright from 'eslint-plugin-playwright';
+import tailwind from 'eslint-plugin-better-tailwindcss';
+import testingLibrary from 'eslint-plugin-testing-library';
+import jestDom from 'eslint-plugin-jest-dom';
+import { builtinRules } from 'eslint/use-at-your-own-risk';
 import eslintComments from '@eslint-community/eslint-plugin-eslint-comments/configs';
 
 const TYPESCRIPT = ['**/*.{ts,tsx,mts,cts}'];
@@ -97,6 +101,39 @@ const NO_COMPUTED_IMPORT = [
       'Computed require() is refused here; use a literal specifier (monorepo design section 4.4).',
   },
 ];
+// Web conventions decided by syntax. They run as `offscreen-web/restricted-syntax`, a second instance
+// of the core rule: a later `no-restricted-syntax` replaces an earlier one, and the blocks above set it.
+const NO_SERVER_ACTION = {
+  selector: "ExpressionStatement[directive='use server']",
+  message:
+    'Web has no Server Actions: the browser sends a command to the API (stack web: route files).',
+};
+const NO_RAW_HTML = {
+  selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
+  message:
+    'Render text as text, or Markdown through @offscreen/document-viewer (web interface: untrusted content).',
+};
+const NO_SECOND_COMMAND_STATE = {
+  selector:
+    'ImportSpecifier[imported.name=/^use(ActionState|FormStatus|Optimistic)$/]',
+  message:
+    'A command goes to the API through useMutation, which owns pending and error (stack web: state).',
+};
+const NO_SUSPENSE_QUERY = {
+  selector: 'ImportSpecifier[imported.name=/^useSuspense.*Quer(y|ies)$/]',
+  message: 'Client reads use useQuery with explicit states (stack web: state).',
+};
+const NO_NEXT_IMAGE = {
+  name: 'next/image',
+  message:
+    'Web serves no image optimizer: use img with width and height (WEB-64).',
+};
+const NO_MARKDOWN_RENDERER = {
+  name: 'react-markdown',
+  message:
+    '@offscreen/document-viewer is the only Markdown renderer (web interface: untrusted content).',
+};
+
 // Package entry points: the source files each workspace's `exports` names (`dist/` maps back to `src/`).
 function exportTargets(value) {
   if (typeof value === 'string') return [value];
@@ -336,6 +373,7 @@ const webProductionIgnores = [
 /** Local AST guard: client-directive reachability (direct static imports only). */
 export const offscreenWebPlugin = {
   rules: {
+    'restricted-syntax': builtinRules.get('no-restricted-syntax'),
     'no-client-server-reach': {
       meta: {
         type: 'problem',
@@ -490,6 +528,17 @@ export default ts.config(
     ignores: WEB_NODE,
   },
   { files: BROWSER, rules: DUPLICATE_RULES },
+  {
+    // Rules the React presets leave off.
+    files: BROWSER,
+    ignores: WEB_NODE,
+    rules: {
+      'react-hooks/no-deriving-state-in-effects': 'error',
+      '@eslint-react/no-duplicate-key': 'error',
+      '@eslint-react/no-implicit-key': 'error',
+      '@eslint-react/no-implicit-ref': 'error',
+    },
+  },
   // Inline exceptions name their rule and reason, and are reported when they suppress nothing.
   eslintComments.recommended,
   {
@@ -686,7 +735,7 @@ export default ts.config(
     ignores: WEB_NODE,
   },
   {
-    files: ['apps/web/**/*.{ts,tsx}'],
+    files: BROWSER,
     plugins: {
       '@next/next': nextPlugin,
     },
@@ -698,19 +747,93 @@ export default ts.config(
     rules: {
       ...nextPlugin.configs.recommended.rules,
       ...nextPlugin.configs['core-web-vitals'].rules,
+      // It recommends next/image, which Web does not use (WEB-64).
+      '@next/next/no-img-element': 'off',
     },
   },
   {
-    files: ['apps/web/**/*.{ts,tsx}'],
+    files: BROWSER,
     ignores: [
-      '**/*.test.{ts,tsx}',
+      '**/*.{test,spec}.{ts,tsx}',
       '**/*.stories.{ts,tsx}',
       'apps/web/src/test/**',
       'apps/web/src/server/**',
+      'packages/web/*/src/server/**',
     ],
     plugins: { 'offscreen-web': offscreenWebPlugin },
     rules: {
       'offscreen-web/no-client-server-reach': 'error',
+    },
+  },
+  {
+    name: 'offscreen/web-conventions',
+    files: BROWSER,
+    plugins: { 'offscreen-web': offscreenWebPlugin },
+    rules: {
+      'offscreen-web/restricted-syntax': [
+        'error',
+        NO_SERVER_ACTION,
+        NO_RAW_HTML,
+        NO_SECOND_COMMAND_STATE,
+        NO_SUSPENSE_QUERY,
+      ],
+      'no-restricted-imports': [
+        'error',
+        { paths: [NO_NEXT_IMAGE, NO_MARKDOWN_RENDERER] },
+      ],
+    },
+  },
+  {
+    files: ['packages/web/document-viewer/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', { paths: [NO_NEXT_IMAGE] }],
+    },
+  },
+  {
+    // Class names, judged against the host's real theme. Prettier owns their order and wrapping.
+    name: 'offscreen/tailwind',
+    files: ['apps/web/**/*.tsx', 'packages/web/*/**/*.tsx'],
+    ignores: ['**/*.spec.tsx'],
+    plugins: { 'better-tailwindcss': tailwind },
+    settings: {
+      'better-tailwindcss': {
+        // Tailwind and the theme are dependencies of the host, wherever lint is started.
+        cwd: path.join(import.meta.dirname, 'apps/web'),
+        entryPoint: path.join(import.meta.dirname, 'apps/web/app/globals.css'),
+      },
+    },
+    rules: {
+      'better-tailwindcss/no-conflicting-classes': 'error',
+      'better-tailwindcss/no-duplicate-classes': 'error',
+      'better-tailwindcss/no-deprecated-classes': 'error',
+      'better-tailwindcss/enforce-canonical-classes': 'error',
+      // `cn-*` marks an element for the shared stylesheet and has no utility of its own.
+      'better-tailwindcss/no-unknown-classes': ['error', { ignore: ['^cn-'] }],
+    },
+  },
+  {
+    // Component tests: the mistakes that make a case pass without proving anything.
+    name: 'offscreen/component-tests',
+    files: [
+      'apps/web/{app,src}/**/*.spec.{ts,tsx}',
+      'packages/web/*/src/**/*.spec.{ts,tsx}',
+    ],
+    plugins: { 'testing-library': testingLibrary, 'jest-dom': jestDom },
+    rules: {
+      ...testingLibrary.configs['flat/react'].rules,
+      ...jestDom.configs['flat/recommended'].rules,
+      // It takes the queries of a `within(...)` region, which our specs name, for those of `render`.
+      'testing-library/prefer-screen-queries': 'off',
+      // Its fix accepts part of a text and ignores spacing where the case asked for the exact text.
+      'jest-dom/prefer-to-have-text-content': 'off',
+      // It asks for `toHaveValue` on a separator, which has none.
+      'jest-dom/prefer-to-have-value': 'off',
+      // Naming only.
+      'testing-library/render-result-naming-convention': 'off',
+      // Most of what they refuse here checks what no role or text expresses: a slot, an attribute
+      // of a parent, the order of parts. Review judges the rest.
+      'testing-library/no-container': 'off',
+      'testing-library/no-node-access': 'off',
     },
   },
   {

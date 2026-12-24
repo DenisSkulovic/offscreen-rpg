@@ -31,7 +31,7 @@ describe('Pagination', () => {
     expect(screen.getByRole('link', { name: '1' })).not.toHaveAttribute(
       'aria-current',
     );
-    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
   it('DS-30 and DS-45 keep the current mark on the link element of the caller', () => {

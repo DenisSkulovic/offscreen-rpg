@@ -46,7 +46,9 @@ describe('Journal', () => {
     expect(await screen.findByText('The tide returns.')).toBeInTheDocument();
     expect(screen.getByText('Wade in (Cold)')).toBeInTheDocument();
     expect(screen.getByText('Wait')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Wait' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Wait' }),
+    ).not.toBeInTheDocument();
     expect(
       screen
         .getAllByRole('heading', { level: 2 })
@@ -90,7 +92,9 @@ describe('Journal', () => {
     await userEvent.click(button('Try again'));
     expect(await screen.findByText('Older.')).toBeInTheDocument();
     expect(asked).toEqual([null, 'c1', 'c1']);
-    expect(screen.queryByRole('button', { name: 'Load older' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Load older' }),
+    ).not.toBeInTheDocument();
   });
 
   it('SPW-28 cannot be asked for older passages twice while they are read', async () => {
@@ -108,7 +112,9 @@ describe('Journal', () => {
     expect(button('Load older')).toBeDisabled();
     older.release();
     await waitFor(() => {
-      expect(screen.queryByRole('button', { name: 'Load older' })).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: 'Load older' }),
+      ).not.toBeInTheDocument();
     });
   });
 
@@ -118,7 +124,9 @@ describe('Journal', () => {
     expect(
       screen.getByRole('status', { name: 'Loading the journal' }),
     ).toBeInTheDocument();
-    expect(screen.queryByText('There are no passages yet.')).toBeNull();
+    expect(
+      screen.queryByText('There are no passages yet.'),
+    ).not.toBeInTheDocument();
     expect(
       await screen.findByText('There are no passages yet.'),
     ).toBeInTheDocument();
@@ -131,7 +139,9 @@ describe('Journal', () => {
     expect(
       await screen.findByText(/unavailable right now/),
     ).toBeInTheDocument();
-    expect(screen.queryByText('There are no passages yet.')).toBeNull();
+    expect(
+      screen.queryByText('There are no passages yet.'),
+    ).not.toBeInTheDocument();
     answer = () => HttpResponse.json({ items: [entry(1, 'Back.')] });
     await userEvent.click(button('Try again'));
     expect(await screen.findByText('Back.')).toBeInTheDocument();
@@ -153,6 +163,6 @@ describe('Journal', () => {
     expect(
       screen.getByText('This story is not available.'),
     ).toBeInTheDocument();
-    expect(screen.queryByText('Secret.')).toBeNull();
+    expect(screen.queryByText('Secret.')).not.toBeInTheDocument();
   });
 });

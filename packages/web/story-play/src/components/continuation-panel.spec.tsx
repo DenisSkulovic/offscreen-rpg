@@ -24,7 +24,7 @@ describe('ContinuationPanel', () => {
     expect(
       within(panel()).getByText('The Storyteller is reading.'),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
   it('SPW-17 offers to try a failed step again, naming the attempt', async () => {

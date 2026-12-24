@@ -1,5 +1,5 @@
-import { cleanup, render } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { render } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   openStoryPage,
   sendBeacon,
@@ -26,9 +26,6 @@ beforeEach(async () => {
   vi.resetModules();
   ({ BrowserReports } = await import('./browser-reports'));
   openStoryPage();
-});
-afterEach(() => {
-  cleanup();
 });
 
 describe('WEB-51 each page reports its Core Web Vitals and unhandled errors', () => {

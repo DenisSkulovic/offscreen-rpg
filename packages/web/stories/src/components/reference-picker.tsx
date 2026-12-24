@@ -54,7 +54,10 @@ function ReferenceOption({
           );
         }}
       />
-      <Label htmlFor={id} className="min-h-11 flex-1 font-normal break-words">
+      <Label
+        htmlFor={id}
+        className="min-h-11 flex-1 font-normal wrap-break-word"
+      >
         {title}
       </Label>
     </div>
@@ -127,7 +130,7 @@ export function ReferencePicker(props: Props) {
               key={collectionId}
               className="flex items-center justify-between gap-2"
             >
-              <span className="min-w-0 break-words">{title}</span>
+              <span className="min-w-0 wrap-break-word">{title}</span>
               <Button
                 type="button"
                 variant="ghost"

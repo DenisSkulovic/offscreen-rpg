@@ -49,6 +49,6 @@ describe('StoryProgress', () => {
       />,
     );
     expect(screen.getByText('Sending your request…')).toBeInTheDocument();
-    expect(screen.queryByRole('region')).toBeNull();
+    expect(screen.queryByRole('region')).not.toBeInTheDocument();
   });
 });

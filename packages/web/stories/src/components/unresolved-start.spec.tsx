@@ -44,7 +44,7 @@ describe('UnresolvedStart', () => {
     'STW-20 says nothing while %j',
     (patch) => {
       show(patch);
-      expect(screen.queryByRole('alert')).toBeNull();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     },
   );
 });

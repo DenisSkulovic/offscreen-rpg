@@ -38,7 +38,7 @@ describe('untrusted content', () => {
     view(body);
     expectNothingLoaded();
     expect(screen.getByText(text)).toBeInTheDocument();
-    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 });
 
@@ -49,8 +49,8 @@ describe('reading', () => {
     expect(link.tagName).toBe('A');
     expect(link).toHaveAttribute('href', 'https://example.com/doc');
     expect(link).toHaveAttribute('target', '_blank');
-    expect(link.getAttribute('rel')).toMatch(/noopener/);
-    expect(link.getAttribute('rel')).toMatch(/noreferrer/);
+    expect(link).toHaveAttribute('rel', expect.stringMatching(/noopener/));
+    expect(link).toHaveAttribute('rel', expect.stringMatching(/noreferrer/));
     expectNothingLoaded();
   });
 
@@ -87,9 +87,10 @@ describe('reading', () => {
       'href',
       `#${heading.id}`,
     );
-    expect(
-      screen.getByRole('link', { name: 'Bad' }).getAttribute('href'),
-    ).toMatch(/^#/);
+    expect(screen.getByRole('link', { name: 'Bad' })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/^#/),
+    );
   });
 
   it('DV-5 a focused link keeps focus when the body re-renders', () => {
@@ -100,7 +101,7 @@ describe('reading', () => {
       <MarkdownBody body="[safe](https://example.com/doc)" headingLevel={1} />,
     );
     expect(screen.getByRole('link', { name: 'safe' })).toBe(link);
-    expect(document.activeElement).toBe(link);
+    expect(link).toHaveFocus();
   });
 
   it('DV-8 a code block scrolls in its own keyboard-reachable region', () => {

@@ -33,7 +33,7 @@ export function FreezeSummary({
   return (
     <div>
       <p>{`${subject} is ${state?.frozen ? 'frozen' : 'not frozen'}.`}</p>
-      <p className="text-sm break-words text-muted-foreground">
+      <p className="text-sm wrap-break-word text-muted-foreground">
         {state ? (
           <>
             Last change: {state.frozen ? 'frozen' : 'unfrozen'} by{' '}

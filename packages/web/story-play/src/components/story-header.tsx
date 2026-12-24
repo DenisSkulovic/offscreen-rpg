@@ -13,7 +13,7 @@ export function StoryHeader({
 }) {
   return (
     <header className="space-y-2">
-      <h1 className="text-xl font-semibold break-words">{view.title}</h1>
+      <h1 className="text-xl font-semibold wrap-break-word">{view.title}</h1>
       <nav aria-label="Story" className="flex gap-4">
         <Link href={`/stories/${storyId}/history`} className="underline">
           Journal

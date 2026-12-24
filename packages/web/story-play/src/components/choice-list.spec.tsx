@@ -48,6 +48,6 @@ describe('ChoiceList', () => {
 
   it('SPW-44 offers nothing before the first passage', () => {
     render(<ChoiceList view={view(null)} command={commandState()} />);
-    expect(screen.queryByRole('list')).toBeNull();
+    expect(screen.queryByRole('list')).not.toBeInTheDocument();
   });
 });

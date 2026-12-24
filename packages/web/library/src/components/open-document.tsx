@@ -31,10 +31,7 @@ export function OpenDocument({
   const { path, text, content } = document.data;
   return (
     <section aria-labelledby="archive-document-title" className="space-y-4">
-      <h2
-        id="archive-document-title"
-        className="font-semibold [overflow-wrap:anywhere]"
-      >
+      <h2 id="archive-document-title" className="font-semibold wrap-anywhere">
         {path}
       </h2>
       {content === 'present' ? (

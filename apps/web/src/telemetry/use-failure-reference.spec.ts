@@ -1,6 +1,6 @@
-import { cleanup, renderHook } from '@testing-library/react';
+import { renderHook } from '@testing-library/react';
 import { StrictMode } from 'react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import {
   openStoryPage,
   sendBeacon,
@@ -10,9 +10,6 @@ import { useFailureReference } from './use-failure-reference';
 
 beforeEach(() => {
   openStoryPage();
-});
-afterEach(() => {
-  cleanup();
 });
 
 describe('WEB-28 WEB-43 the reference an error page shows', () => {

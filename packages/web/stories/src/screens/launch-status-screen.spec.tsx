@@ -121,7 +121,9 @@ describe('Start status', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'no record of this start yet',
     );
-    expect(screen.queryByText(/never started|nothing was started/)).toBeNull();
+    expect(
+      screen.queryByText(/never started|nothing was started/),
+    ).not.toBeInTheDocument();
     expect(window.sessionStorage.getItem(KEY)).not.toBeNull();
     expect(screen.getByRole('link', { name: /same start/ })).toHaveAttribute(
       'href',

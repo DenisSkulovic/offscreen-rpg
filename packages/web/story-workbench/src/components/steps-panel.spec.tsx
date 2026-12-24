@@ -200,7 +200,7 @@ describe('StepsPanel', () => {
     ).toBeVisible();
     expect(screen.getByText(/Configuration revision 2/)).toBeVisible();
     // SP-146: no setting beside the profile is captured, so none is shown.
-    expect(screen.queryByText(/[{}]/)).toBeNull();
+    expect(screen.queryByText(/[{}]/)).not.toBeInTheDocument();
   });
 
   it('SWB-12 names a profile that was not recorded', () => {
@@ -221,7 +221,9 @@ describe('StepsPanel', () => {
   it('SWB-26 SP-146 says nothing of a storyteller prompt the story does not have', () => {
     show();
     expect(screen.getByText(/revision 3$/)).toBeVisible();
-    expect(screen.queryByText(/own storyteller prompt/)).toBeNull();
+    expect(
+      screen.queryByText(/own storyteller prompt/),
+    ).not.toBeInTheDocument();
   });
 
   it('SWB-26 SP-146 says beside the profile that the story has its own storyteller prompt', () => {

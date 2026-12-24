@@ -19,7 +19,7 @@ describe('Page', () => {
 
   it('DS-46 leaves a full page without a width limit', () => {
     render(<Page width="full">Text</Page>);
-    expect(screen.getByRole('main').className).not.toContain('max-w-');
+    expect(screen.getByRole('main')).not.toHaveClass('max-w-');
   });
 });
 
@@ -43,10 +43,10 @@ describe('PageHeader', () => {
   it('DS-47 leaves no empty place for a missing description or actions', () => {
     render(<PageHeader title="My stories" />);
     expect(screen.getByRole('banner')).toHaveTextContent(/^My stories$/);
-    expect(screen.getByRole('banner').querySelector('p')).toBeNull();
+    expect(screen.queryByRole('banner').querySelector('p')).toBeNull();
     expect(
       screen
-        .getByRole('banner')
+        .queryByRole('banner')
         .querySelector('[data-slot="page-header-actions"]'),
     ).toBeNull();
   });

@@ -29,7 +29,7 @@ describe('StartControl', () => {
     await user.keyboard('{Enter}');
     expect(onSubmit).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('status')).toBeEmptyDOMElement();
-    expect(document.body.textContent).not.toMatch(/\$/);
+    expect(document.body).not.toHaveTextContent(/\$/);
   });
 
   it.each(['sending', 'blocked', 'disabled'] as const)(

@@ -37,13 +37,15 @@ describe('PassageContent', () => {
     expect(
       screen.getByText('This passage is not available.'),
     ).toBeInTheDocument();
-    expect(screen.queryByText('Old words.')).toBeNull();
+    expect(screen.queryByText('Old words.')).not.toBeInTheDocument();
   });
 
   it('SPW-29 keeps a passage already read through a failed reread', () => {
     show({ data: read, isError: true });
     expect(screen.getByText('Old words.')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Try again' }),
+    ).not.toBeInTheDocument();
   });
 
   it('SPW-24 an outage reads as unavailable with a retry', async () => {

@@ -53,7 +53,7 @@ export function FilesPanel({
         <ul className="space-y-2">
           {chosen.step.workspace.map((file) => (
             <li key={`${file.path}:${String(file.revision)}`}>
-              <p className="[overflow-wrap:anywhere]">
+              <p className="wrap-anywhere">
                 {file.path} (revision {file.revision})
               </p>
               <Revision file={file} />
@@ -121,7 +121,7 @@ function ChangesBody({ changes }: Readonly<{ changes: Changes }>) {
       {items.length === 0 ? <p>No Library document changed.</p> : null}
       <ul>
         {items.map((c) => (
-          <li key={c.documentId} className="[overflow-wrap:anywhere]">
+          <li key={c.documentId} className="wrap-anywhere">
             {c.kind}: {c.after ?? c.before}
             {c.before !== null && c.after !== null && c.before !== c.after
               ? ` (was ${c.before})`
@@ -155,7 +155,7 @@ function Published({ attempt }: Readonly<{ attempt: Attempt }>) {
       ) : (
         <ul>
           {attempt.published.map((p) => (
-            <li key={p.path} className="[overflow-wrap:anywhere]">
+            <li key={p.path} className="wrap-anywhere">
               {p.path} (version {p.version})
             </li>
           ))}

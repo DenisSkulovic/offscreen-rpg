@@ -47,7 +47,7 @@ describe('Button', () => {
 
   it('DS-34 lets a string className override conflicting dimension classes', () => {
     render(
-      <Button className="h-auto min-h-11 w-full whitespace-normal border-input py-2">
+      <Button className="h-auto min-h-11 w-full border-input py-2 whitespace-normal">
         Wide
       </Button>,
     );
@@ -73,7 +73,7 @@ describe('Button', () => {
       state.disabled ? 'state-disabled' : 'state-enabled',
     );
     const { rerender } = render(<Button className={className}>State</Button>);
-    expect(screen.getByRole('button', { name: 'State' }).className).toContain(
+    expect(screen.getByRole('button', { name: 'State' })).toHaveClass(
       'state-enabled',
     );
     rerender(
@@ -82,9 +82,9 @@ describe('Button', () => {
       </Button>,
     );
     const button = screen.getByRole('button', { name: 'State' });
-    expect(button.className).toContain('state-disabled');
-    expect(button.className).not.toContain('state-enabled');
-    expect(button.className).toContain('inline-flex');
+    expect(button).toHaveClass('state-disabled');
+    expect(button).not.toHaveClass('state-enabled');
+    expect(button).toHaveClass('inline-flex');
   });
 
   it('DS-43 pending shows a spinner and its state without changing the name', () => {
@@ -93,7 +93,7 @@ describe('Button', () => {
     rerender(<Button pending>Subscribe</Button>);
     const button = screen.getByRole('button', { name: 'Subscribe' });
     expect(button).toHaveAttribute('aria-disabled', 'true');
-    expect(button).not.toHaveAttribute('disabled');
+    expect(button).toBeEnabled();
     expect(button.firstElementChild).toHaveAttribute('data-slot', 'spinner');
   });
 

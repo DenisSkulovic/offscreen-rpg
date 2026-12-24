@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   outage,
@@ -14,7 +14,6 @@ vi.mock('next/headers', () => ({
 
 describe('landing page', () => {
   afterEach(() => {
-    cleanup();
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
   });
@@ -22,7 +21,7 @@ describe('landing page', () => {
   it('WEB-59 the landing page offers sign-in to a visitor who is not signed in, even when the session cannot be read', async () => {
     for (const answer of [signedOut, outage]) {
       session(answer);
-      render(await HomePage());
+      const { unmount } = render(await HomePage());
       expect(
         screen.getByRole('heading', { name: 'Storyhand' }),
       ).toBeInTheDocument();
@@ -30,8 +29,10 @@ describe('landing page', () => {
         'href',
         '/sign-in',
       );
-      expect(screen.queryByRole('link', { name: 'Your stories' })).toBeNull();
-      cleanup();
+      expect(
+        screen.queryByRole('link', { name: 'Your stories' }),
+      ).not.toBeInTheDocument();
+      unmount();
     }
   });
 
@@ -46,6 +47,8 @@ describe('landing page', () => {
       'href',
       '/home',
     );
-    expect(screen.queryByRole('link', { name: 'Sign in' })).toBeNull();
+    expect(
+      screen.queryByRole('link', { name: 'Sign in' }),
+    ).not.toBeInTheDocument();
   });
 });

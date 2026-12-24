@@ -68,7 +68,7 @@ export function Illustration({
   }
   if (illustration?.state === 'pending') {
     return (
-      <p className="text-muted-foreground text-sm">Illustration pending</p>
+      <p className="text-sm text-muted-foreground">Illustration pending</p>
     );
   }
   return illustration ? (
@@ -116,7 +116,7 @@ function Offer({
   return (
     <div className="space-y-2">
       {failed && (
-        <p className="text-muted-foreground text-sm">
+        <p className="text-sm text-muted-foreground">
           Illustration unavailable
         </p>
       )}

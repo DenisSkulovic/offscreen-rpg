@@ -50,7 +50,7 @@ function BreadcrumbLink({
     props: mergeProps<'a'>(
       {
         className: cn(
-          'motion-safe:transition-colors hover:text-foreground',
+          'hover:text-foreground motion-safe:transition-colors',
           className,
         ),
       },

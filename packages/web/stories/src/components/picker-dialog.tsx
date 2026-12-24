@@ -98,7 +98,7 @@ function ItemDetails({ item }: Readonly<{ item: PickerItem }>) {
       aria-label={item.name}
       // eslint-disable-next-line jsx-a11y-x/no-noninteractive-tabindex -- a long description must scroll from the keyboard, and Safari focuses no scroll area by itself
       tabIndex={0}
-      className="space-y-3 overflow-y-auto break-words"
+      className="space-y-3 overflow-y-auto wrap-break-word"
     >
       <h3 className="text-lg font-semibold">{item.name}</h3>
       {item.detail}

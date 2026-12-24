@@ -36,7 +36,7 @@ export function SignInButton() {
       <Button
         ref={buttonRef}
         type="button"
-        className="h-auto min-h-11 w-full whitespace-normal py-2"
+        className="h-auto min-h-11 w-full py-2 whitespace-normal"
         disabled={pending}
         onClick={start}
       >

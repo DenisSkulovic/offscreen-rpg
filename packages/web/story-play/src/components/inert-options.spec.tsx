@@ -11,6 +11,6 @@ describe('InertOptions', () => {
     );
     expect(screen.getByText('Wait (cold)')).toBeInTheDocument();
     expect(screen.getByText('Go')).toBeInTheDocument();
-    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 });

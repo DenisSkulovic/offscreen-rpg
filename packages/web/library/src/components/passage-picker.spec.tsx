@@ -65,7 +65,7 @@ describe('passages region', () => {
     await waitFor(() => {
       expect(
         screen.queryByRole('status', { name: 'Loading the passages' }),
-      ).toBeNull();
+      ).not.toBeInTheDocument();
     });
     await user.click(combobox());
     const options = await screen.findAllByRole('option');

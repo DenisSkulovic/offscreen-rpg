@@ -27,7 +27,7 @@ function HomeEntry({
   const [only] = stories;
   if (only && stories.length === 1 && !more) {
     return (
-      <section className="space-y-2 [overflow-wrap:anywhere]">
+      <section className="space-y-2 wrap-anywhere">
         <h2 className="text-lg font-semibold">{only.title}</h2>
         <Link className={PRIMARY_LINK} href={`/stories/${only.storyId}`}>
           Continue

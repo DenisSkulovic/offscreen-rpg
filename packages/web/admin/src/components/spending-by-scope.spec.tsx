@@ -24,7 +24,9 @@ describe('SpendingByScope', () => {
         'kind of usage language-model: settled $2.00, held $0.00',
       ),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /next page/i })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /next page/i }),
+    ).not.toBeInTheDocument();
   });
 
   it.each([

@@ -20,7 +20,7 @@ export function SignOutButton() {
         ref={buttonRef}
         type="button"
         variant="outline"
-        className="h-auto min-h-11 w-full whitespace-normal py-2 border-input"
+        className="h-auto min-h-11 w-full border-input py-2 whitespace-normal"
         disabled={pending}
         onClick={start}
       >

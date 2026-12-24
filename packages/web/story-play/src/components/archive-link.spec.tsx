@@ -15,7 +15,7 @@ describe('archive link', () => {
     await waitFor(() => {
       expect(client.isFetching()).toBe(0);
     });
-    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
   it('SPW-4 the archive link appears where the archive answers', async () => {

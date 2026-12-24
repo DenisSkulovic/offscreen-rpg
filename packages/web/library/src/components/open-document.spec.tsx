@@ -63,7 +63,9 @@ describe('open document region', () => {
     answers('notes/a.txt', '# Not a heading');
     renderWithClient(<Region />);
     expect(await screen.findByText('# Not a heading')).toBeVisible();
-    expect(screen.queryByRole('heading', { name: 'Not a heading' })).toBeNull();
+    expect(
+      screen.queryByRole('heading', { name: 'Not a heading' }),
+    ).not.toBeInTheDocument();
   });
 
   it.each([

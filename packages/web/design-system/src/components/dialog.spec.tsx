@@ -40,12 +40,16 @@ describe('modal focus', () => {
     expect(inner.contains(document.activeElement)).toBe(true);
 
     await user.keyboard('{Escape}');
-    expect(screen.queryByRole('dialog', { name: 'Inner' })).toBeNull();
+    expect(
+      screen.queryByRole('dialog', { name: 'Inner' }),
+    ).not.toBeInTheDocument();
     expect(screen.getByRole('dialog', { name: 'Outer' })).toBeInTheDocument();
-    expect(document.activeElement).toBe(innerTrigger);
+    expect(innerTrigger).toHaveFocus();
 
     await user.keyboard('{Escape}');
-    expect(screen.queryByRole('dialog', { name: 'Outer' })).toBeNull();
-    expect(document.activeElement).toBe(outerTrigger);
+    expect(
+      screen.queryByRole('dialog', { name: 'Outer' }),
+    ).not.toBeInTheDocument();
+    expect(outerTrigger).toHaveFocus();
   });
 });
