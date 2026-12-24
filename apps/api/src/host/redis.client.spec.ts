@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test, vi } from 'vitest';
 import type { RedisClient } from '@offscreen/cache';
 import type { Logger } from '@offscreen/observability';
 import {
@@ -16,23 +16,23 @@ test('API-29 without REDIS_URL there is no client', () => {
   );
 });
 
-test('API-29 API-74 the client connects in the background and reports a failure with fixed text', async (t) => {
+test('API-29 API-74 the client connects in the background and reports a failure with fixed text', async () => {
   let fail: (error: Error) => void = () => undefined;
-  const connect = t.mock.method(
-    redisPrototype('connect'),
-    'connect',
-    () =>
-      new Promise<RedisClient>((_resolve, reject) => {
-        fail = reject;
-      }),
-  );
+  const connect = vi
+    .spyOn(redisPrototype('connect'), 'connect')
+    .mockImplementation(
+      () =>
+        new Promise<RedisClient>((_resolve, reject) => {
+          fail = reject;
+        }),
+    );
   const warnings: unknown[][] = [];
   const logger = stub<Logger>({
     warn: (...record: unknown[]) => void warnings.push(record),
   });
   const redis = new ProcessRedisClient().open('redis://127.0.0.1:1', logger);
   assert.ok(redis);
-  assert.equal(connect.mock.callCount(), 1);
+  assert.equal(connect.mock.calls.length, 1);
   redis.emit('error', new Error('SECRET-CANARY'));
   fail(new Error('SECRET-CANARY'));
   await new Promise((resolve) => setImmediate(resolve));
@@ -42,14 +42,16 @@ test('API-29 API-74 the client connects in the background and reports a failure 
   ]);
 });
 
-test('API-59 closing destroys an open client only, also from the app shutdown', (t) => {
+test('API-59 closing destroys an open client only, also from the app shutdown', () => {
   for (const isOpen of [true, false]) {
     const redis = unconnectedRedis();
-    t.mock.getter(redis, 'isOpen', () => isOpen);
-    const destroy = t.mock.method(redis, 'destroy', () => undefined);
+    vi.spyOn(redis, 'isOpen', 'get').mockImplementation(() => isOpen);
+    const destroy = vi
+      .spyOn(redis, 'destroy')
+      .mockImplementation(() => undefined);
     new ProcessRedisClient().close(redis);
     new ProcessRedisLifecycle(redis).onApplicationShutdown();
-    assert.equal(destroy.mock.callCount(), isOpen ? 2 : 0);
+    assert.equal(destroy.mock.calls.length, isOpen ? 2 : 0);
   }
   new ProcessRedisClient().close(undefined);
 });

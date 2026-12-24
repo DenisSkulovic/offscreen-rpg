@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import { z } from 'zod';
 import { VALIDATE, uuidParam } from './validation.pipe.js';

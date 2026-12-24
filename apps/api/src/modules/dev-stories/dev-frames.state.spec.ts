@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test, vi } from 'vitest';
 import type { InspectionFrame } from '@offscreen/story-play/schemas';
-import { mockedTime } from '../../../test/fixtures/controller-time.js';
+import { mockTimeouts } from '../../../test/fixtures/mocked-time.js';
 import { DevFrames } from './dev-frames.state.js';
 
 const turn = () => new Promise((resolve) => setImmediate(resolve));
@@ -47,18 +47,18 @@ test('SP-149 each preview batch names its attempt', async () => {
   ]);
 });
 
-test('API-40 an open stream beats every fifteen seconds and stops with its signal', async (t) => {
-  mockedTime(t);
+test('API-40 an open stream beats every fifteen seconds and stops with its signal', async () => {
+  mockTimeouts();
   const abort = new AbortController();
   const beats = new DevFrames('owner-1', abort.signal).heartbeats();
   let first: unknown;
   const beat = beats.next().then((result) => {
     first = result.done === true ? undefined : result.value;
   });
-  t.mock.timers.tick(14_999);
+  vi.advanceTimersByTime(14_999);
   await turn();
   assert.equal(first, undefined);
-  t.mock.timers.tick(1);
+  vi.advanceTimersByTime(1);
   await beat;
   assert.deepEqual(first, { type: 'heartbeat' });
   const next = beats.next();

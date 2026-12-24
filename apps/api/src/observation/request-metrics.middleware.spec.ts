@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { onTestFinished, test, vi } from 'vitest';
 import {
   metrics,
   trace,
@@ -140,9 +140,9 @@ for (const { name, method, serve, expected } of cases) {
   });
 }
 
-test('API-49 the duration is in seconds, in the standard buckets', async (t) => {
+test('API-49 the duration is in seconds, in the standard buckets', async () => {
   let now = 0;
-  t.mock.method(performance, 'now', () => now);
+  vi.spyOn(performance, 'now').mockImplementation(() => now);
   const [metric] = await observe(({ complete }) => {
     now += 120;
     return complete();
@@ -229,7 +229,7 @@ const tracerFaults: [string, Tracer['startSpan']][] = [
   ],
 ];
 for (const [name, startSpan] of tracerFaults) {
-  test(`API-63 a tracer that ${name} leaves the response and the metric alone`, async (t) => {
+  test(`API-63 a tracer that ${name} leaves the response and the metric alone`, async () => {
     const collect = recording();
     trace.disable();
     trace.setGlobalTracerProvider(
@@ -237,7 +237,7 @@ for (const [name, startSpan] of tracerFaults) {
         getTracer: () => stub<Tracer>({ startSpan }),
       }),
     );
-    t.after(() => {
+    onTestFinished(() => {
       trace.disable();
     });
     const served = exchange();

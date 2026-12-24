@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import type { OpenAPIObject } from '@nestjs/swagger';
 import { completeDocument } from './openapi-document.mapper.js';
 

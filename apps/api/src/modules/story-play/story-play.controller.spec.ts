@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { ExecutionContextHost } from '@nestjs/core/helpers/execution-context-host.js';
 import type { StoryPlay } from '@offscreen/story-play';
 import type { StartInput } from '@offscreen/story-play/schemas';

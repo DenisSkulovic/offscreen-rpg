@@ -19,7 +19,7 @@
     "serve": "bash ../../scripts/dev.sh api-watch",
     "start": "bash ../../scripts/dev.sh api-start",
     "typecheck": "tsc --noEmit",
-    "test:unit": "rm -rf build && tsc -p tsconfig.test.json && c8 --reporter=json-summary --reporter=json --reporter=text-summary --report-dir coverage --exclude='test/**' --exclude='**/*.spec.*' node node_modules/@offscreen/config/bin/unit-test.mjs '{build,scripts,test}/**/*.{spec,test}.{js,mjs}'",
+    "test:unit": "node node_modules/@offscreen/config/bin/unit-test-vitest.mjs --coverage.enabled --project=unit",
     "test:integration": "pnpm -C ../../packages/domain/story-play exec tsc -p tsconfig.test.json && node --test --test-concurrency=1 'test/**/*.integration.{mjs,ts}'",
     "openapi": "UPDATE_OPENAPI=1 pnpm test:unit && prettier --write openapi.json",
     "lint": "eslint . --max-warnings 0",
@@ -60,6 +60,7 @@
     "@opentelemetry/sdk-metrics": "2.12.1",
     "@types/express": "5.0.6",
     "@types/node": "catalog:",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   }
 }

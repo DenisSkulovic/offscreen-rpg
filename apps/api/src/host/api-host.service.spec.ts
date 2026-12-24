@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { IncomingMessage, ServerResponse } from 'node:http';
 import { Server as HttpsServer } from 'node:https';
 import { Server, Socket } from 'node:net';
-import { test, type TestContext } from 'node:test';
+import { test, vi } from 'vitest';
 import type { INestApplication } from '@nestjs/common';
 import { NestApplicationContext } from '@nestjs/core';
 import { createAdminServices } from '@offscreen/admin';
@@ -15,6 +15,7 @@ import { createLogger } from '@offscreen/observability';
 import type { Express } from 'express';
 import { recordPoolLimits } from '../../test/fixtures/host-pool-metrics.js';
 import { unconnectedRedis } from '../../test/fixtures/host-redis.js';
+import { mockTimeouts } from '../../test/fixtures/mocked-time.js';
 import { stub } from '../../test/fixtures/stub.js';
 import type {
   HostTlsClient,
@@ -74,28 +75,27 @@ type Scenario = Readonly<{
 }>;
 
 /** The listener answers at once, or as a taken port reports it. */
-function listener(t: TestContext, events: string[], fails: boolean) {
+function listener(events: string[], fails: boolean) {
   const servers: Server[] = [];
-  t.mock.method(
-    Server.prototype,
-    'listen',
-    function listen(this: Server, ...args: unknown[]) {
-      servers.push(this);
-      events.push(`listen ${String(args[0])} ${String(args[1])}`);
-      queueMicrotask(() => {
-        const done = args.at(-1);
-        if (fails) {
-          this.emit('error', new Error('EADDRINUSE'));
-        } else {
-          assert.ok(typeof done === 'function');
-          Reflect.apply(done, this, []);
-        }
-      });
-      return this;
-    },
-  );
+  vi.spyOn(Server.prototype, 'listen').mockImplementation(function listen(
+    this: Server,
+    ...args: unknown[]
+  ) {
+    servers.push(this);
+    events.push(`listen ${String(args[0])} ${String(args[1])}`);
+    queueMicrotask(() => {
+      const done = args.at(-1);
+      if (fails) {
+        this.emit('error', new Error('EADDRINUSE'));
+      } else {
+        assert.ok(typeof done === 'function');
+        Reflect.apply(done, this, []);
+      }
+    });
+    return this;
+  });
   // Nest reports listening only for a server that has an address.
-  t.mock.method(Server.prototype, 'address', () => ({
+  vi.spyOn(Server.prototype, 'address').mockImplementation(() => ({
     address: '127.0.0.1',
     family: 'IPv4',
     port: 3001,
@@ -104,7 +104,7 @@ function listener(t: TestContext, events: string[], fails: boolean) {
 }
 
 /** One startup over recorded stand-ins; `events` holds what was opened and closed, in order. */
-async function start(t: TestContext, scenario: Scenario = {}) {
+async function start(scenario: Scenario = {}) {
   const { env = ENV, fault, closing } = scenario;
   const events: string[] = [];
   const records: LogRecord[] = [];
@@ -152,7 +152,7 @@ async function start(t: TestContext, scenario: Scenario = {}) {
     grants: [],
     reportFailure: broken,
   });
-  t.mock.method(operations, 'stopAdmission', () => {
+  vi.spyOn(operations, 'stopAdmission').mockImplementation(() => {
     events.push('admin admission stopped');
   });
   const admin: LocalAdmin = {
@@ -196,7 +196,7 @@ async function start(t: TestContext, scenario: Scenario = {}) {
     hostTls,
     flush,
   );
-  const servers = listener(t, events, fault === 'listen');
+  const servers = listener(events, fault === 'listen');
   await host.start(env, local);
   const exitCode = process.exitCode ?? 0;
   process.exitCode = 0;
@@ -228,8 +228,8 @@ const OPENING = [
   'listen 3001 127.0.0.1',
 ];
 
-test('API-5 API-59 a startup opens in one order, listens where configured and then watches the stop signals', async (t) => {
-  const started = await start(t);
+test('API-5 API-59 a startup opens in one order, listens where configured and then watches the stop signals', async () => {
+  const started = await start();
   assert.deepEqual(started.events, [...OPENING, 'stop signals watched']);
   assert.deepEqual(
     started.records.map(({ msg, port }) => [msg, port]),
@@ -247,8 +247,8 @@ test('API-5 API-59 a startup opens in one order, listens where configured and th
   await started.seen.stop?.();
 });
 
-test('API-58 a stop signal drains, closes what was opened, flushes telemetry last and exits zero', async (t) => {
-  const started = await start(t);
+test('API-58 a stop signal drains, closes what was opened, flushes telemetry last and exits zero', async () => {
+  const started = await start();
   started.events.length = 0;
   await started.seen.stop?.();
   const { events } = started;
@@ -262,22 +262,22 @@ test('API-58 a stop signal drains, closes what was opened, flushes telemetry las
   assert.deepEqual(await started.limits(), []);
 });
 
-test('API-60 API-65 a shutdown still running at the deadline is forced: logged, flushed and exits nonzero', async (t) => {
+test('API-60 API-65 a shutdown still running at the deadline is forced: logged, flushed and exits nonzero', async () => {
   for (const flushFails of [false, true]) {
     let flushes = 0;
-    const started = await start(t, {
+    const started = await start({
       adminClose: () => new Promise(() => undefined),
       flush: () => {
         flushes += 1;
         return flushFails ? refused() : Promise.resolve();
       },
     });
-    t.mock.timers.enable({ apis: ['setTimeout'] });
+    mockTimeouts();
     const stopped = started.seen.stop?.();
     await new Promise((resolve) => setImmediate(resolve));
-    t.mock.timers.tick(DRAIN_DEADLINE_MS);
+    vi.advanceTimersByTime(DRAIN_DEADLINE_MS);
     await stopped;
-    t.mock.timers.reset();
+    vi.useRealTimers();
     assert.deepEqual(messages(started.records), [
       'api listening',
       'api shutdown forced',
@@ -287,9 +287,11 @@ test('API-60 API-65 a shutdown still running at the deadline is forced: logged, 
   }
 });
 
-test('API-60 a close that rejects is a forced shutdown too', async (t) => {
-  const started = await start(t);
-  t.mock.method(NestApplicationContext.prototype, 'close', refused);
+test('API-60 a close that rejects is a forced shutdown too', async () => {
+  const started = await start();
+  vi.spyOn(NestApplicationContext.prototype, 'close').mockImplementation(
+    refused,
+  );
   await started.seen.stop?.();
   assert.deepEqual(messages(started.records), [
     'api listening',
@@ -317,9 +319,9 @@ const FAILURES: readonly [string, Scenario, readonly string[]][] = [
   ['stop signals', { fault: 'signals' }, ['admin', 'story', 'redis']],
 ];
 
-test('API-59 a start that fails at any step closes what was opened, flushes and exits nonzero', async (t) => {
+test('API-59 a start that fails at any step closes what was opened, flushes and exits nonzero', async () => {
   for (const [step, scenario, closed] of FAILURES) {
-    const failed = await start(t, scenario);
+    const failed = await start(scenario);
     const closes = failed.events.filter((event) => event.endsWith(' closed'));
     const byTheApplication = ['listener', 'stop signals'].includes(step);
     assert.deepEqual(
@@ -345,14 +347,14 @@ test('API-59 a start that fails at any step closes what was opened, flushes and 
   }
 });
 
-test('API-59 a close that fails does not stop the others', async (t) => {
-  const failed = await start(t, { fault: 'admin', closing: 'rejects' });
+test('API-59 a close that fails does not stop the others', async () => {
+  const failed = await start({ fault: 'admin', closing: 'rejects' });
   assert.deepEqual(failed.events.slice(-3), [
     'story closed',
     'redis closed',
     'telemetry flushed',
   ]);
-  const listening = await start(t, { fault: 'listen', closing: 'rejects' });
+  const listening = await start({ fault: 'listen', closing: 'rejects' });
   assert.equal(listening.events.at(-1), 'telemetry flushed');
   assert.equal(listening.exitCode, 1);
 });
@@ -381,8 +383,8 @@ async function answer(app: Express, url: string): Promise<number> {
   return response.statusCode;
 }
 
-test('API-9 API-29 API-72 API-75 the application is given the TLS pair, the trusted hops, the billing settings, the logger and the Redis client', async (t) => {
-  const started = await start(t, {
+test('API-9 API-29 API-72 API-75 the application is given the TLS pair, the trusted hops, the billing settings, the logger and the Redis client', async () => {
+  const started = await start({
     env: {
       ...ENV,
       API_TRUSTED_PROXY_HOPS: '2',
@@ -404,8 +406,8 @@ test('API-9 API-29 API-72 API-75 the application is given the TLS pair, the trus
     1,
   );
   // The client was never connected: the application's shutdown sees it as open here.
-  t.mock.getter(started.redis, 'isOpen', () => true);
-  t.mock.method(started.redis, 'destroy', () => {
+  vi.spyOn(started.redis, 'isOpen', 'get').mockImplementation(() => true);
+  vi.spyOn(started.redis, 'destroy').mockImplementation(() => {
     started.events.push('redis destroyed by the application');
   });
   await started.seen.stop?.();
@@ -426,8 +428,8 @@ const unused = () =>
     () => Promise.resolve(),
   );
 
-test('API-65 a drain that ends in time is drained; work still running at the deadline is forced', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
+test('API-65 a drain that ends in time is drained; work still running at the deadline is forced', async () => {
+  mockTimeouts();
   assert.equal(
     await unused().shutDownGracefully(closing(() => Promise.resolve())),
     'drained',
@@ -436,10 +438,10 @@ test('API-65 a drain that ends in time is drained; work still running at the dea
   const shutdown = unused()
     .shutDownGracefully(closing(() => new Promise(() => undefined)))
     .then((outcome) => void (result = outcome));
-  t.mock.timers.tick(DRAIN_DEADLINE_MS - 1);
+  vi.advanceTimersByTime(DRAIN_DEADLINE_MS - 1);
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(result, undefined);
-  t.mock.timers.tick(1);
+  vi.advanceTimersByTime(1);
   await shutdown;
   assert.equal(result, 'forced');
 });

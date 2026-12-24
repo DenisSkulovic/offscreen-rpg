@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { stub } from '../../../test/fixtures/stub.js';
 import { IdentityController } from './identity.controller.js';
 import type { AuthenticatedRequest } from './session-check.service.js';
@@ -16,6 +16,6 @@ test("API-20 API-22 the answer is the verified session's user, whatever the requ
   assert.equal(new IdentityController().me(request), user);
 });
 
-await test.todo(
+test.todo(
   'API-68 the session user changes their own display settings; an unknown one is 400',
 );

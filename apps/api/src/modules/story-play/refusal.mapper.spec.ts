@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import type { StoryPlay } from '@offscreen/story-play';
 import { stub } from '../../../test/fixtures/stub.js';
 import { requireStoryPlay, served } from './refusal.mapper.js';

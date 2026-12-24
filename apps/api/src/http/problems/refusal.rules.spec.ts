@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { isRefusalCode } from './refusal.rules.js';
 
 test('API-41 only a code of the closed table is a refusal code', () => {

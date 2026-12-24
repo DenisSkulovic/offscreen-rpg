@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test, type TestContext } from 'node:test';
+import { test, vi } from 'vitest';
 import { Logger as NestCommonLogger } from '@nestjs/common';
 import { createLogger } from '@offscreen/observability';
 import {
@@ -208,18 +208,13 @@ test('API-43 a refusal below 500 writes no record', () => {
   assert.deepEqual(lines, []);
 });
 
-test('API-43 without a logger only an unclassified failure is reported, as fixed text', (t: TestContext) => {
-  const reported = t.mock.method(
-    NestCommonLogger.prototype,
-    'error',
-    () => undefined,
-  );
+test('API-43 without a logger only an unclassified failure is reported, as fixed text', () => {
+  const reported = vi
+    .spyOn(NestCommonLogger.prototype, 'error')
+    .mockImplementation(() => undefined);
   sent(new RefusalError('unavailable'));
   sent(new Error('secret-canary'));
-  assert.deepEqual(
-    reported.mock.calls.map((call) => call.arguments),
-    [['unhandled request error']],
-  );
+  assert.deepEqual(reported.mock.calls, [['unhandled request error']]);
 });
 
 test('API-44 a failure after the response started ends it with no diagnostic payload', () => {

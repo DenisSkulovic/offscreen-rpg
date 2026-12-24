@@ -1,7 +1,7 @@
 // The staff startup over a checkout whose files are answered here instead of read.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { expectedAllowanceRights } from '@offscreen/admin';
 import { createDatabase, type Database } from '@offscreen/db';
 import { scriptedDatabase } from '@offscreen/db/testing';

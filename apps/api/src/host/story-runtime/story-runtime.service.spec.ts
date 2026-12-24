@@ -1,7 +1,7 @@
 // The story connections with each dependency answered at its edge: the starter release is not
 // read, Temporal and the Redis connections are stood in, and Story Play itself is the real one.
 import assert from 'node:assert/strict';
-import { test, type TestContext } from 'node:test';
+import { test, vi } from 'vitest';
 import {
   createContentPackageServices,
   type StarterRelease,
@@ -15,6 +15,7 @@ import type { Logger } from '@offscreen/observability';
 import { StoryWorkflowClient } from '@offscreen/story-play/worker';
 import { Connection, type Client } from '@temporalio/client';
 import {
+  answerDuplicate,
   redisPrototype,
   redisWithSubscriber,
 } from '../../../test/fixtures/host-redis.js';
@@ -41,18 +42,18 @@ function recordingLogger() {
 }
 
 /** Stands in what an open reaches, and records what was done with it. */
-function dependencies(t: TestContext, { temporal = 'answers' } = {}) {
-  const wire = redisWithSubscriber(t);
+function dependencies({ temporal = 'answers' } = {}) {
+  const wire = redisWithSubscriber();
   const { connection, done } = wire;
-  t.mock.getter(connection, 'isReady', () => true);
+  vi.spyOn(connection, 'isReady', 'get').mockImplementation(() => true);
   for (const method of ['subscribe', 'pSubscribe'] as const) {
-    t.mock.method(connection, method, () => {
+    vi.spyOn(connection, method).mockImplementation(() => {
       done.push('subscribed');
       return Promise.resolve();
     });
   }
   for (const method of ['unsubscribe', 'pUnsubscribe'] as const) {
-    t.mock.method(connection, method, () => {
+    vi.spyOn(connection, method).mockImplementation(() => {
       done.push('unsubscribed');
       return Promise.resolve();
     });
@@ -63,12 +64,14 @@ function dependencies(t: TestContext, { temporal = 'answers' } = {}) {
   const isReader = (value: unknown): value is typeof releases =>
     typeof value === 'object' && value !== null;
   assert.ok(isReader(reader));
-  const read = t.mock.method(reader, 'read', () => Promise.resolve(release));
+  const read = vi
+    .spyOn(reader, 'read')
+    .mockImplementation(() => Promise.resolve(release));
   const storage = createObjectStorage(readObjectStorageConfig(STORY_ENV));
-  t.mock.method(Object.getPrototypeOf(storage), 'destroy', () => {
+  vi.spyOn(Object.getPrototypeOf(storage), 'destroy').mockImplementation(() => {
     done.push('object storage closed');
   });
-  const connect = t.mock.method(Connection, 'connect', () => {
+  const connect = vi.spyOn(Connection, 'connect').mockImplementation(() => {
     if (temporal !== 'answers') {
       return Promise.reject(new Error('temporal unreachable'));
     }
@@ -97,8 +100,8 @@ test('API-3 API-4 a refused inspection setting stops the open, with or without s
   );
 });
 
-test('API-5 a refused preview setting stops the open before any story connection, with or without story settings', async (t) => {
-  const { done, redis, read, connect } = dependencies(t);
+test('API-5 a refused preview setting stops the open before any story connection, with or without story settings', async () => {
+  const { done, redis, read, connect } = dependencies();
   const story = new StoryRuntimeService(stub<Logger>({}));
   for (const env of [ENV, { OFFSCREEN_DEPLOYMENT: 'development-poc' }]) {
     await assert.rejects(
@@ -110,21 +113,21 @@ test('API-5 a refused preview setting stops the open before any story connection
       { message: 'Invalid API configuration: PREVIEW_SUBSCRIBER_REDIS_URL' },
     );
   }
-  assert.equal(read.mock.callCount() + connect.mock.callCount(), 0);
+  assert.equal(read.mock.calls.length + connect.mock.calls.length, 0);
   assert.deepEqual(done, []);
 });
 
-test('API-29 story settings without the process Redis client refuse before anything is read', async (t) => {
-  const { read, connect } = dependencies(t);
+test('API-29 story settings without the process Redis client refuse before anything is read', async () => {
+  const { read, connect } = dependencies();
   await assert.rejects(
     new StoryRuntimeService(stub<Logger>({})).open(ENV, undefined, db),
     { message: 'story settings need the process Redis client' },
   );
-  assert.equal(read.mock.callCount() + connect.mock.callCount(), 0);
+  assert.equal(read.mock.calls.length + connect.mock.calls.length, 0);
 });
 
-test('API-59 an unreachable Temporal fails the open before any Redis connection is made', async (t) => {
-  const { done, redis } = dependencies(t, { temporal: 'refuses' });
+test('API-59 an unreachable Temporal fails the open before any Redis connection is made', async () => {
+  const { done, redis } = dependencies({ temporal: 'refuses' });
   await assert.rejects(
     new StoryRuntimeService(stub<Logger>({})).open(ENV, redis, db),
     { message: 'temporal unreachable' },
@@ -132,22 +135,16 @@ test('API-59 an unreachable Temporal fails the open before any Redis connection 
   assert.deepEqual(done, []);
 });
 
-test('API-4 API-59 an open serves the starter release and Story Play, and closes its connections once, in order', async (t) => {
-  const { done, redis, release, read, connect } = dependencies(t);
+test('API-4 API-59 an open serves the starter release and Story Play, and closes its connections once, in order', async () => {
+  const { done, redis, release, read, connect } = dependencies();
   const { lines, logger } = recordingLogger();
   const opened = await new StoryRuntimeService(logger).open(ENV, redis, db);
   assert.equal(opened.release, release);
   assert.ok(opened.storyPlay);
   assert.equal(opened.dev?.inspection, opened.storyPlay.inspection);
   assert.deepEqual(opened.dev.inspectors, ['user-1']);
-  assert.deepEqual(
-    read.mock.calls.map((call) => call.arguments),
-    [['/srv/starter']],
-  );
-  assert.deepEqual(
-    connect.mock.calls.map((call) => call.arguments),
-    [[{ address: '127.0.0.1:7233' }]],
-  );
+  assert.deepEqual(read.mock.calls, [['/srv/starter']]);
+  assert.deepEqual(connect.mock.calls, [[{ address: '127.0.0.1:7233' }]]);
   await Promise.all([opened.close?.(), opened.close?.()]);
   await opened.close?.();
   assert.deepEqual(
@@ -183,19 +180,15 @@ const isHost = (found: unknown): found is Host =>
 const isClient = (found: unknown): found is Client =>
   typeof found === 'object' && found !== null;
 
-test('API-33 SP-221 a start the engine refuses is swallowed and logged as its fixed text', async (t) => {
-  const { redis } = dependencies(t);
+test('API-33 SP-221 a start the engine refuses is swallowed and logged as its fixed text', async () => {
+  const { redis } = dependencies();
   const refuse = () => Promise.reject(new Error('SECRET-CANARY'));
-  const attempt = t.mock.method(
-    StoryWorkflowClient.prototype,
-    'startAttempt',
-    refuse,
-  );
-  const illustration = t.mock.method(
-    StoryWorkflowClient.prototype,
-    'startIllustration',
-    refuse,
-  );
+  const attempt = vi
+    .spyOn(StoryWorkflowClient.prototype, 'startAttempt')
+    .mockImplementation(refuse);
+  const illustration = vi
+    .spyOn(StoryWorkflowClient.prototype, 'startIllustration')
+    .mockImplementation(refuse);
   const { lines, logger } = recordingLogger();
   const opened = await new StoryRuntimeService(logger).open(ENV, redis, db);
   assert.ok(opened.storyPlay);
@@ -203,7 +196,7 @@ test('API-33 SP-221 a start the engine refuses is swallowed and logged as its fi
   await host.startAttempt('attempt-1');
   await host.startIllustration({ illustrationId: 'i-1', jobId: 'j-1' });
   assert.deepEqual(
-    [attempt, illustration].map((start) => start.mock.calls[0]?.arguments),
+    [attempt, illustration].map((start) => start.mock.calls[0]),
     [['attempt-1'], [{ illustrationId: 'i-1', jobId: 'j-1' }]],
   );
   assert.deepEqual(lines, [
@@ -213,9 +206,11 @@ test('API-33 SP-221 a start the engine refuses is swallowed and logged as its fi
   await opened.close?.();
 });
 
-test('SP-180 a story notice is published as its content-free hint on the process client', async (t) => {
-  const { redis } = dependencies(t);
-  const publish = t.mock.method(redis, 'publish', () => Promise.resolve(1));
+test('SP-180 a story notice is published as its content-free hint on the process client', async () => {
+  const { redis } = dependencies();
+  const publish = vi
+    .spyOn(redis, 'publish')
+    .mockImplementation(() => Promise.resolve(1));
   const opened = await new StoryRuntimeService(stub<Logger>({})).open(
     ENV,
     redis,
@@ -223,15 +218,12 @@ test('SP-180 a story notice is published as its content-free hint on the process
   );
   assert.ok(opened.storyPlay);
   await member(opened.storyPlay.illustrations, 'host', isHost).announce('s-1');
-  assert.deepEqual(
-    publish.mock.calls.map((call) => call.arguments),
-    [['story:s-1:hint', '1']],
-  );
+  assert.deepEqual(publish.mock.calls, [['story:s-1:hint', '1']]);
   await opened.close?.();
 });
 
-test('SP-140 a deployment that is not the development one opens no inspection', async (t) => {
-  const { redis } = dependencies(t);
+test('SP-140 a deployment that is not the development one opens no inspection', async () => {
+  const { redis } = dependencies();
   const opened = await new StoryRuntimeService(stub<Logger>({})).open(
     { ...STORY_ENV, WRITER_ROUTES: JSON.stringify({ live: scriptedRoute }) },
     redis,
@@ -242,12 +234,10 @@ test('SP-140 a deployment that is not the development one opens no inspection', 
   await opened.close?.();
 });
 
-test('API-69 the Client that starts executions carries the trace and claim-checks under the configured namespace', async (t) => {
-  const { redis } = dependencies(t);
+test('API-69 the Client that starts executions carries the trace and claim-checks under the configured namespace', async () => {
+  const { redis } = dependencies();
   const clients: Client[] = [];
-  t.mock.method(
-    StoryWorkflowClient.prototype,
-    'startAttempt',
+  vi.spyOn(StoryWorkflowClient.prototype, 'startAttempt').mockImplementation(
     function started(this: StoryWorkflowClient) {
       clients.push(member(this, 'temporal', isClient));
       return Promise.resolve();
@@ -260,14 +250,14 @@ test('API-69 the Client that starts executions carries the trace and claim-check
     redis,
     db,
   );
-  t.mock.method(
-    Object.getPrototypeOf(storage),
-    'putIfAbsent',
-    (key: string) => {
-      stored.push(key);
-      return Promise.resolve();
-    },
-  );
+  const everyStorage: unknown = Object.getPrototypeOf(storage);
+  const isStorage = (value: unknown): value is typeof storage =>
+    typeof value === 'object' && value !== null;
+  assert.ok(isStorage(everyStorage));
+  vi.spyOn(everyStorage, 'putIfAbsent').mockImplementation((key) => {
+    stored.push(key);
+    return Promise.resolve('written');
+  });
   assert.ok(opened.storyPlay);
   await member(opened.storyPlay.illustrations, 'host', isHost).startAttempt(
     'a',
@@ -288,10 +278,10 @@ test('API-69 the Client that starts executions carries the trace and claim-check
   await opened.close?.();
 });
 
-test('API-74 with its own Redis user the previews are received too, and ended before the story notices', async (t) => {
-  const { done, redis, connection } = dependencies(t);
-  t.mock.method(redisPrototype('duplicate'), 'duplicate', () => connection);
-  t.mock.method(redisPrototype('destroy'), 'destroy', () => {
+test('API-74 with its own Redis user the previews are received too, and ended before the story notices', async () => {
+  const { done, redis, connection } = dependencies();
+  answerDuplicate(redisPrototype('duplicate'), connection);
+  vi.spyOn(redisPrototype('destroy'), 'destroy').mockImplementation(() => {
     done.push('preview client destroyed');
   });
   const opened = await new StoryRuntimeService(stub<Logger>({})).open(
@@ -314,9 +304,9 @@ test('API-74 with its own Redis user the previews are received too, and ended be
   );
 });
 
-test('API-74 an unavailable Redis subscriber never stops the open or the close', async (t) => {
-  const { done } = dependencies(t);
-  const { redis } = redisWithSubscriber(t, {
+test('API-74 an unavailable Redis subscriber never stops the open or the close', async () => {
+  const { done } = dependencies();
+  const { redis } = redisWithSubscriber({
     connect: () => Promise.reject(new Error('SECRET-CANARY')),
   });
   const { lines, logger } = recordingLogger();

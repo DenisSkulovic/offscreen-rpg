@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import type { StarterRelease } from '@offscreen/content-packages';
 import type { Database } from '@offscreen/db';
 import type { StorytellerServices } from '@offscreen/storyteller';

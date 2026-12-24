@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { after, test } from 'node:test';
+import { afterAll, test } from 'vitest';
 import { Logger, Module, ServiceUnavailableException } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import {
@@ -17,7 +17,7 @@ import { HealthController } from './health.controller.js';
 class Probes {}
 Logger.overrideLogger(false);
 const app = await NestFactory.createApplicationContext(Probes);
-after(() => app.close());
+afterAll(() => app.close());
 
 function controllerFor(checkConnection: Database['checkConnection']) {
   const operations = new AuthOperations();

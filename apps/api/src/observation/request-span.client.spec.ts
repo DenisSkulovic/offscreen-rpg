@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test, vi } from 'vitest';
 import {
   context,
   propagation,
@@ -145,17 +145,17 @@ test('API-63 a tracer that cannot start a span leaves the request without one', 
   assert.equal(broken.start('GET', {}), undefined);
 });
 
-test('API-63 a response that cannot be bound to its context is still served', (t) => {
+test('API-63 a response that cannot be bound to its context is still served', () => {
   const traced = started();
-  t.mock.method(context, 'bind', boom);
+  vi.spyOn(context, 'bind').mockImplementation(boom);
   assert.doesNotThrow(() => {
     client().bind(traced, exchange().response);
   });
 });
 
-test('API-63 the request continues once when its context cannot be entered', (t) => {
+test('API-63 the request continues once when its context cannot be entered', () => {
   const traced = started();
-  t.mock.method(context, 'with', boom);
+  vi.spyOn(context, 'with').mockImplementation(boom);
   let calls = 0;
   client().continueWithin(traced, () => {
     calls += 1;

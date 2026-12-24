@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test, vi } from 'vitest';
 import type { RedisSubscriber } from '@offscreen/cache';
 import type { Logger } from '@offscreen/observability';
 import {
+  answerDuplicate,
   redisPrototype,
   redisWithSubscriber,
   unconnectedRedis,
@@ -19,10 +20,10 @@ function logger() {
   };
 }
 
-test('SP-180 a hint is content-free, and its failure is logged and fails nothing', async (t) => {
+test('SP-180 a hint is content-free, and its failure is logged and fails nothing', async () => {
   const published: unknown[][] = [];
   const redis = unconnectedRedis();
-  t.mock.method(redis, 'publish', (...sent: unknown[]) => {
+  vi.spyOn(redis, 'publish').mockImplementation((...sent: unknown[]) => {
     published.push(sent);
     return Promise.reject(new Error('redis is down'));
   });
@@ -32,8 +33,8 @@ test('SP-180 a hint is content-free, and its failure is logged and fails nothing
   assert.deepEqual(lines, ['story notice not sent']);
 });
 
-test('API-74 notices are received on their own connection, which close ends', async (t) => {
-  const { redis, done } = redisWithSubscriber(t);
+test('API-74 notices are received on their own connection, which close ends', async () => {
+  const { redis, done } = redisWithSubscriber();
   const { lines, logger: log } = logger();
   const subscriber = new StoryHintsClient(redis, log).openSubscriber();
   const stop = () => Promise.resolve();
@@ -48,11 +49,10 @@ test('API-74 notices are received on their own connection, which close ends', as
   assert.deepEqual(lines, []);
 });
 
-test('API-74 a subscriber that cannot connect or receive is reported and never rejects', async (t) => {
+test('API-74 a subscriber that cannot connect or receive is reported and never rejects', async () => {
   for (const failing of ['connect', 'receive']) {
     const fail = () => Promise.reject(new Error('SECRET-CANARY'));
     const { redis, connection } = redisWithSubscriber(
-      t,
       failing === 'connect' ? { connect: fail } : {},
     );
     const { lines, logger: log } = logger();
@@ -77,24 +77,17 @@ test('API-74 a subscriber that cannot connect or receive is reported and never r
 });
 
 /** The preview client is made inside: its subscriber connection and its end are answered here. */
-function previewWire(
-  t: Parameters<typeof redisWithSubscriber>[0],
-  connect?: () => Promise<void>,
-) {
-  const wire = redisWithSubscriber(t, connect ? { connect } : {});
-  t.mock.method(
-    redisPrototype('duplicate'),
-    'duplicate',
-    () => wire.connection,
-  );
-  t.mock.method(redisPrototype('destroy'), 'destroy', () => {
+function previewWire(connect?: () => Promise<void>) {
+  const wire = redisWithSubscriber(connect ? { connect } : {});
+  answerDuplicate(redisPrototype('duplicate'), wire.connection);
+  vi.spyOn(redisPrototype('destroy'), 'destroy').mockImplementation(() => {
     wire.done.push('client destroyed');
   });
   return wire;
 }
 
-test('API-74 previews are received on a client of their own, ended after what receives them', async (t) => {
-  const { done, connection } = previewWire(t);
+test('API-74 previews are received on a client of their own, ended after what receives them', async () => {
+  const { done, connection } = previewWire();
   const { lines, logger: log } = logger();
   const stop = await new StoryHintsClient(
     unconnectedRedis(),
@@ -116,8 +109,8 @@ test('API-74 previews are received on a client of their own, ended after what re
   assert.deepEqual(lines, ['preview connection error']);
 });
 
-test('API-74 a failing preview connection is reported, ended and never rejects', async (t) => {
-  const { done } = previewWire(t, () =>
+test('API-74 a failing preview connection is reported, ended and never rejects', async () => {
+  const { done } = previewWire(() =>
     Promise.reject(new Error('SECRET-CANARY')),
   );
   const { lines, logger: log } = logger();

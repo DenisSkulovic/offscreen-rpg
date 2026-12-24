@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { AUTH_PATHS } from './auth-routes.schema.js';
 
 test('API-17 API-80 the described authentication operations are the three that are mounted, all public', () => {

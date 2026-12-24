@@ -1,14 +1,14 @@
 import 'reflect-metadata';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { before, test } from 'node:test';
+import { beforeAll, test } from 'vitest';
 import type { OpenAPIObject } from '@nestjs/swagger';
 import { everyRoute } from '../../test/fixtures/every-route.js';
 import { REFUSAL_STATUS } from '../http/problems/refusal.rules.js';
 import { OpenApiDocumentClient } from './openapi-document.client.js';
 
 let document: OpenAPIObject;
-before(async () => {
+beforeAll(async () => {
   document = new OpenApiDocumentClient().describe(await everyRoute());
 });
 

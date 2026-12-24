@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { buffer } from 'node:stream/consumers';
 import { StreamableFile } from '@nestjs/common';
 import type { StoryPlay } from '@offscreen/story-play';

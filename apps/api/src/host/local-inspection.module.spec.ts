@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import type { Database } from '@offscreen/db';
 import { stub } from '../../test/fixtures/stub.js';
 import { DevStoriesModule } from '../modules/dev-stories/dev-stories.module.js';

@@ -1,8 +1,0 @@
-{
-  "extends": "./tsconfig.json",
-  "compilerOptions": {
-    "outDir": "build",
-    "incremental": false
-  },
-  "exclude": ["build", "dist", "node_modules", "test/integration"]
-}

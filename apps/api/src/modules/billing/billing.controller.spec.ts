@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import type { BillingServices } from '@offscreen/billing';
 import { declared } from '../../../test/fixtures/controller-route.js';
 import { operations } from '../../../test/fixtures/controller-replies.js';

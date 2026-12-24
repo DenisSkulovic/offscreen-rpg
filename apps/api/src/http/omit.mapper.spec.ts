@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { omit } from './omit.mapper.js';
 
 test('API-34 the copy lacks the one member and the original keeps it', () => {

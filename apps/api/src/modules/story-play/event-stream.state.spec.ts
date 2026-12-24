@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import type { MessageEvent } from '@nestjs/common';
 import type { Response } from 'express';
 import { aborted } from '../../../test/fixtures/stream-abort.js';

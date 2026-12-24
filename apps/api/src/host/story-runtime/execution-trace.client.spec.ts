@@ -1,7 +1,7 @@
 // What the interceptor itself decides, with the active context and the propagator stood in.
 // test/integration/request-trace proves it against a real request span and the W3C propagator.
 import assert from 'node:assert/strict';
-import { test, type TestContext } from 'node:test';
+import { test, vi } from 'vitest';
 import {
   context,
   propagation,
@@ -36,25 +36,18 @@ const carried = (headers: Start[0]['headers']) => {
 };
 
 /** The active span, and a propagator that writes what the case says. */
-function active(
-  t: TestContext,
-  recording: boolean,
-  fields: Record<string, string>,
-) {
+function active(recording: boolean, fields: Record<string, string>) {
   const span = stub<Span>({ isRecording: () => recording });
   const traced = trace.setSpan(ROOT_CONTEXT, span);
-  t.mock.method(context, 'active', () => traced);
-  t.mock.method(
-    propagation,
-    'inject',
-    (_context: unknown, carrier: Record<string, string>) => {
-      Object.assign(carrier, fields);
-    },
-  );
+  vi.spyOn(context, 'active').mockImplementation(() => traced);
+  vi.spyOn(propagation, 'inject').mockImplementation((_context, carrier) => {
+    assert.ok(typeof carrier === 'object' && carrier !== null);
+    Object.assign(carrier, fields);
+  });
 }
 
-test('API-69 a start in a recorded span carries its traceparent and nothing else', async (t) => {
-  active(t, true, {
+test('API-69 a start in a recorded span carries its traceparent and nothing else', async () => {
+  active(true, {
     traceparent: TRACEPARENT,
     tracestate: 'vendor=SECRET',
     baggage: 'user=SECRET',
@@ -64,14 +57,14 @@ test('API-69 a start in a recorded span carries its traceparent and nothing else
   });
 });
 
-test('API-69 a start outside a recorded span carries no trace context', async (t) => {
+test('API-69 a start outside a recorded span carries no trace context', async () => {
   assert.equal(carried(await startedHeaders()), undefined);
   // Outside development the API records no span; a caller's context alone is not carried.
-  active(t, false, { traceparent: TRACEPARENT });
+  active(false, { traceparent: TRACEPARENT });
   assert.equal(carried(await startedHeaders()), undefined);
 });
 
-test('API-69 a recorded span that the propagator writes nothing for carries nothing', async (t) => {
-  active(t, true, {});
+test('API-69 a recorded span that the propagator writes nothing for carries nothing', async () => {
+  active(true, {});
   assert.deepEqual(await startedHeaders(), {});
 });

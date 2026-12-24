@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { IncomingMessage, ServerResponse } from 'node:http';
 import { Socket } from 'node:net';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { assignRequestId } from './request-id.middleware.js';
 
 function passed(headers: Record<string, string> = {}) {

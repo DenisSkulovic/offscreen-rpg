@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test, vi } from 'vitest';
 import type { MessageEvent } from '@nestjs/common';
 import type { Response } from 'express';
 import { aborted } from '../../../test/fixtures/stream-abort.js';
@@ -11,7 +11,7 @@ import {
   USER,
   sessionCheck,
 } from '../../../test/fixtures/controller-session.js';
-import { mockedTime } from '../../../test/fixtures/controller-time.js';
+import { mockTimeouts } from '../../../test/fixtures/mocked-time.js';
 import { stub } from '../../../test/fixtures/stub.js';
 import { RefusalError } from '../../http/problems/refusal.errors.js';
 import type { AuthenticatedRequest } from '../auth/auth.guard.js';
@@ -144,8 +144,8 @@ test('API-74 a refused preview is one preview-unavailable frame, not a refused s
   );
 });
 
-test('API-25 a developer stream sends nothing and ends by its next heartbeat once its session no longer stands', async (t) => {
-  mockedTime(t);
+test('API-25 a developer stream sends nothing and ends by its next heartbeat once its session no longer stands', async () => {
+  mockTimeouts();
   const { open, session, signals } = developer();
   session.now = { status: 'unauthenticated' };
   const sent: MessageEvent['data'][] = [];
@@ -155,15 +155,15 @@ test('API-25 a developer stream sends nothing and ends by its next heartbeat onc
     complete: () => (ended.complete = true),
   });
   await turn();
-  t.mock.timers.tick(15_000);
+  vi.advanceTimersByTime(15_000);
   await turn();
   assert.deepEqual(sent, []);
   assert.equal(ended.complete, true);
   assert.equal(signals[0]?.aborted, true);
 });
 
-test('API-25 a developer stream whose session ends while its source waits ends at the next heartbeat', async (t) => {
-  mockedTime(t);
+test('API-25 a developer stream whose session ends while its source waits ends at the next heartbeat', async () => {
+  mockTimeouts();
   const { open, session, signals } = developer();
   const sent: MessageEvent['data'][] = [];
   const ended = { complete: false };
@@ -176,7 +176,7 @@ test('API-25 a developer stream whose session ends while its source waits ends a
   session.now = { status: 'unauthenticated' };
   // Bounded: a stream that does not end fails here instead of waiting for ever.
   for (let heartbeat = 0; heartbeat < 3; heartbeat += 1) {
-    t.mock.timers.tick(15_000);
+    vi.advanceTimersByTime(15_000);
     await turn();
   }
   assert.equal(sent.length, 2);

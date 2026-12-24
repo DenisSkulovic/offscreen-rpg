@@ -1,6 +1,6 @@
 // The refusals decided before a file is read; test/host reads real pairs and serves HTTPS.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { HostTlsClient } from './host-tls.client.js';
 
 const CERT = '/private/cert.pem';

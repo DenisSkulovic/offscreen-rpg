@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import type { RedisClient } from '@offscreen/cache';
 import { stub } from '../../../test/fixtures/stub.js';
 import { SharedRateLimitStorage } from './rate-limit-storage.client.js';

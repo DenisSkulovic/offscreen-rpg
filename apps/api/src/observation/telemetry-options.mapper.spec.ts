@@ -1,8 +1,8 @@
-// Where the API turns tracing and query metrics on. Own process (node --test runs each file
-// separately): telemetry is process-global.
+// Where the API turns tracing and query metrics on. Own process (Vitest starts one for each file):
+// telemetry is process-global.
 import assert from 'node:assert/strict';
 import { Socket } from 'node:net';
-import { test } from 'node:test';
+import { test, vi } from 'vitest';
 import { trace } from '@opentelemetry/api';
 import { readTelemetryConfig } from '@offscreen/observability/config';
 import { startTelemetry } from '@offscreen/observability/startup';
@@ -43,9 +43,11 @@ test("API-62 the settings pass through and only the API's own spans are admitted
   assert.equal(chosen.admitSpan, isApiSpan);
 });
 
-test('API-51 an enabled non-development API makes no trace identity', async (t) => {
+test('API-51 an enabled non-development API makes no trace identity', async () => {
   // The last export finds nobody listening.
-  t.mock.method(Socket.prototype, 'connect', function refused(this: Socket) {
+  vi.spyOn(Socket.prototype, 'connect').mockImplementation(function refused(
+    this: Socket,
+  ) {
     return this.destroy(new Error('no network'));
   });
   const telemetry = startTelemetry(options('production'));

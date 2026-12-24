@@ -1,6 +1,6 @@
 // Real Redis clients that never open a socket: what would go out is answered here.
 import assert from 'node:assert/strict';
-import type { TestContext } from 'node:test';
+import { vi } from 'vitest';
 import { createRedisClient, type RedisClient } from '@offscreen/cache';
 
 export const unreported = (): undefined => undefined;
@@ -25,29 +25,38 @@ export function redisPrototype(method: keyof RedisClient): RedisClient {
   return owner;
 }
 
+/** Gives `connection` whenever `owner` is asked for a second connection. */
+export function answerDuplicate(
+  owner: RedisClient,
+  connection: RedisClient,
+): void {
+  // The SDK types its answer with the modules of a client made by default, which ours are not.
+  const duplicating: { duplicate(): unknown } = owner;
+  vi.spyOn(duplicating, 'duplicate').mockImplementation(() => connection);
+}
+
 /**
  * A client whose subscriber connection is a second client with its network calls answered,
  * and what was done with that connection, in order.
  */
-export function redisWithSubscriber(
-  t: TestContext,
-  { connect = (): Promise<void> => Promise.resolve() } = {},
-): Readonly<{
+export function redisWithSubscriber({
+  connect = (): Promise<void> => Promise.resolve(),
+} = {}): Readonly<{
   redis: RedisClient;
   connection: RedisClient;
   done: string[];
 }> {
   const done: string[] = [];
   const connection = unconnectedRedis();
-  t.mock.method(connection, 'connect', async () => {
+  vi.spyOn(connection, 'connect').mockImplementation(async () => {
     await connect();
     done.push('connected');
     return connection;
   });
-  t.mock.method(connection, 'destroy', () => {
+  vi.spyOn(connection, 'destroy').mockImplementation(() => {
     done.push('destroyed');
   });
   const redis = unconnectedRedis();
-  t.mock.method(redis, 'duplicate', () => connection);
+  answerDuplicate(redis, connection);
   return { redis, connection, done };
 }
