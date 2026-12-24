@@ -1,12 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import * as errors from './api-error';
-import { ApiError, isOwnerRefusal } from './api-error';
-
-// Typed as optional while the export does not exist yet.
-const rules: {
-  isOwnerRefusal: typeof isOwnerRefusal;
-  isTransientFailure?: (error: unknown) => boolean;
-} = errors;
+import { ApiError, isOwnerRefusal, isTransientFailure } from './api-error';
 
 describe('the error of a call', () => {
   it('WH-20 has a fixed message and only the status, code and problem it was given', () => {
@@ -49,6 +42,6 @@ describe('transient failure', () => {
     ['a malformed server answer', new ApiError(502, 'invalid_problem'), false],
     ['an error that is not an answer', new Error('bug'), false],
   ])('WH-27 %s is transient: %s', (_name, error, transient) => {
-    expect(rules.isTransientFailure?.(error)).toBe(transient);
+    expect(isTransientFailure(error)).toBe(transient);
   });
 });

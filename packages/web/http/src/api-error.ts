@@ -1,4 +1,4 @@
-/** How a failed call is reported, and which failures end the session scope. */
+/** How a failed call is reported, which failures end the session scope and which are transient. */
 
 /**
  * A failed HTTP call: `status` is 0 when no response arrived. `problem` is the refusal's problem
@@ -35,4 +35,19 @@ export function isOwnerRefusal(error: unknown): boolean {
   }
   const { status, code } = error as { status?: unknown; code?: unknown };
   return status === 401 || (status === 409 && code === 'web_owner_changed');
+}
+
+/**
+ * Whether a failed call may succeed on another try: a lost connection or deadline, unless the
+ * server had already refused (4xx), or a valid server error.
+ */
+export function isTransientFailure(error: unknown): boolean {
+  if (!(error instanceof ApiError)) {
+    return false;
+  }
+  const refused = error.status >= 400 && error.status < 500;
+  const lost =
+    (error.code === 'transport' || error.code === 'timeout') && !refused;
+  const serverFailure = error.status >= 500 && error.code !== 'invalid_problem';
+  return lost || serverFailure;
 }
