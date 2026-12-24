@@ -40,6 +40,8 @@ Test files and their helpers are `.ts`, checked by the unit's `typecheck`, and r
 - **The title names the behavior and its statement ID,** as `BIL-12 a repeated event changes nothing`. History, ticket and task names do not belong in it.
 - **Arrange, act once, assert.** Consider each outcome the statement promises: the answer, the new state, the calls sent out, the messages queued, the record left for operators. Assert those, and no others.
 - **Act and assert through the public service or route.** Read a table directly only when the stored form is the promise: constraints, grants, erasure, a package's owned data.
+- **An ID in the title proves nothing by itself.** Break the behavior once and see the case fail; one that stays green is not a proof.
+- **Replay, recovery and repeated requests act more than once,** because the repetition is the behavior.
 - **A refusal asserts both the refusal and that nothing was written.**
 - **A case never needs another case.** It passes alone, in any order and beside any other.
 
@@ -47,7 +49,7 @@ Test files and their helpers are `.ts`, checked by the unit's `typecheck`, and r
 
 - **The same version as production, never a substitute:** no SQLite, no in-memory imitation of PostgreSQL, no Redis stand-in.
 - **`scripts/test-services.sh` starts the services,** one disposable set for each checkout, kept in memory with durability off. A test never starts a container itself and never skips because a service is missing: it fails and names the command to run.
-- **Each test file gets a database of its own, cloned from one migrated template.** The migrations run once for each version of the history. A clone costs about 20 ms where a full migration costs about 450 ms (measured 2026-12-24), so files run side by side. Redis and object storage give each file its own key prefix or bucket, Temporal its own task queue.
+- **Each test file gets a database of its own, cloned from one migrated template.** The migrations run once for each version of the history. A clone costs about 10 to 25 ms where a full migration costs about 450 ms (measured 2026-12-24), so files run side by side. Redis and object storage give each file its own key prefix or bucket, Temporal one server for each file and a task queue for each case.
 - **Inside a file, each case makes its own account and records with unique values.** Nothing is cleaned between cases. A case gets a clone of its own when it touches what accounts share: platform limits and freezes, sweeps and queues, table locks, the schema, or a count of everything.
 - **Do not wrap a case in a transaction that is rolled back.** Our commands open and commit their own transactions, so the wrapper either leaks or changes the code under test, and it hides commit-time failures and races.
 - **Roles belong to the server, databases to the test.** The service setup creates the roles; a test file never creates, alters or drops one. The few cases that prove roles themselves run on a server of their own.
@@ -63,14 +65,14 @@ Test files and their helpers are `.ts`, checked by the unit's `typecheck`, and r
 
 - **One helper for each dependency in the repository.** A second one that creates a database is a High finding.
 - **Every helper works with no arguments and takes options for what a case cares about.** The case shows the values its assertion depends on, and nothing else.
-- **State is arranged through public services.** SQL into a product table is allowed only for what no service can create: rows of an earlier version, or damage the code must survive.
+- **State is arranged through public services,** or through a bulk builder its owner exports when a case needs volume. Our own SQL is allowed only in a helper, for what no service can create: rows of an earlier version, damage, a lost commit, a dead process, a held lock.
 - **Helpers do not assert product behavior.** Small functions such as `must` have one shared copy.
 
 ## Time and waiting
 
 - **A case takes under 1 second** and fails at 10. A case that restarts a process or a container, or must sit out a limit of the product itself, may take 30, and says why. A file takes under 15 seconds.
-- **Never wait for time.** Wait for the event, or for a condition with a deadline, through the one shared helper. Move the injected clock, or let Temporal's test server skip time, instead of sleeping through a deadline. Where the database's own clock decides, a named helper ages the row.
-- **A race is arranged, not hoped for:** hold the first transaction at a known point, start the second, see that it waits, then release.
+- **Never wait for time.** Wait for the event, or for a condition with a deadline, through the one shared helper. Move the injected clock, let Temporal's test server skip time, or inject short intervals, instead of sleeping through a deadline. Where the database's own clock decides, a named helper ages the row.
+- **A race is arranged, not hoped for:** hold the first transaction at a known point, start the second, see in the database that it waits, then release. Many calls at once are enough only where a constraint fixes the result whatever the order.
 - **No retries, no skipped, focused or empty cases.** A case that fails sometimes is a defect, provoked and fixed the same day.
 
 ## Seeing what is covered
