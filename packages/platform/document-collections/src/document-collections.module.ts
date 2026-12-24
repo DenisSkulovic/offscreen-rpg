@@ -33,6 +33,28 @@ import { EditionRepository } from './versions/edition.repository.js';
 /** The cap on grep workers is one per process, whoever creates the services. */
 const matchWorkers = new MatchWorkerClient();
 
+/** Ranked and exact search over one edition. */
+function createSearchServices(
+  editions: EditionRepository,
+  texts: DocumentTextService,
+  snapshots: SnapshotService,
+) {
+  return {
+    search: new SearchService(
+      editions,
+      new SearchRepository(),
+      texts,
+      snapshots,
+    ),
+    grep: new GrepService(
+      editions,
+      new GrepPageRepository(),
+      texts,
+      matchWorkers,
+    ),
+  };
+}
+
 /**
  * Creates the services. None holds a database: an operation that opens a transaction takes it
  * first, every other one runs in the transaction its caller holds.
@@ -82,25 +104,14 @@ export function createDocumentCollectionServices() {
       versions,
       texts,
     ),
-    search: new SearchService(
-      editions,
-      new SearchRepository(),
-      texts,
-      snapshots,
-    ),
-    grep: new GrepService(
-      editions,
-      new GrepPageRepository(),
-      texts,
-      matchWorkers,
-    ),
+    ...createSearchServices(editions, texts, snapshots),
     texts,
     /** A read-only Mastra view of one edition, for the consumer whose authorization it runs. */
     mountEdition: (
       db: Db,
       mount: EditionFilesystemOptions,
     ): WorkspaceFilesystem =>
-      new EditionFilesystem(db, snapshots, files, editions, mount),
+      new EditionFilesystem(db, snapshots, files, mount),
   };
 }
 

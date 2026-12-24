@@ -49,17 +49,11 @@ const mount = (
   options: Partial<EditionFilesystemOptions> = {},
 ) => {
   const fake = scriptedDatabase(reads);
-  const fs = new EditionFilesystem(
-    fake.db,
-    new SnapshotService(),
-    files,
-    editions,
-    {
-      edition: ref,
-      authorize: () => Promise.resolve(),
-      ...options,
-    },
-  );
+  const fs = new EditionFilesystem(fake.db, new SnapshotService(), files, {
+    edition: ref,
+    authorize: () => Promise.resolve(),
+    ...options,
+  });
   return { fake, fs };
 };
 

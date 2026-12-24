@@ -31,13 +31,23 @@ export interface ReadFile {
  */
 export class EditionFileService {
   constructor(
-    private readonly editions: Pick<EditionRepository, 'findCreatedAt'>,
+    private readonly editions: Pick<
+      EditionRepository,
+      'exists' | 'findCreatedAt'
+    >,
     private readonly versions: Pick<
       DocumentVersionRepository,
       'findFile' | 'listUnder' | 'hasUnder'
     >,
     private readonly texts: Pick<DocumentTextService, 'readBody'>,
   ) {}
+
+  /** A view of an edition that does not exist has no root (DC-39). */
+  async requireEdition(tx: Tx, ref: EditionRef): Promise<void> {
+    if (!(await this.editions.exists(tx, ref))) {
+      throw new FileNotFoundError('/');
+    }
+  }
 
   async readFile(tx: Tx, ref: EditionRef, path: string): Promise<ReadFile> {
     const logical = toLogicalPath(path);

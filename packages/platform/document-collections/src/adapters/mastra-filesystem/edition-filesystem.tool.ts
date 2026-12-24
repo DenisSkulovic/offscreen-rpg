@@ -1,5 +1,4 @@
 import {
-  FileNotFoundError,
   PermissionError,
   type FileEntry,
   type FileStat,
@@ -8,7 +7,6 @@ import {
   type WorkspaceFilesystem,
 } from '@mastra/core/workspace';
 import type { Db, Tx } from '@offscreen/db';
-import type { EditionRepository } from '../../versions/edition.repository.js';
 import type {
   EditionRef,
   ExactAuthorize,
@@ -53,9 +51,12 @@ export class EditionFilesystem implements WorkspaceFilesystem {
     private readonly snapshots: Pick<SnapshotService, 'readSnapshot'>,
     private readonly files: Pick<
       EditionFileService,
-      'readFile' | 'fileExists' | 'statFile' | 'readDirectory'
+      | 'requireEdition'
+      | 'readFile'
+      | 'fileExists'
+      | 'statFile'
+      | 'readDirectory'
     >,
-    private readonly editions: Pick<EditionRepository, 'exists'>,
     private readonly mount: EditionFilesystemOptions,
   ) {
     const { collectionId, edition } = mount.edition;
@@ -134,9 +135,7 @@ export class EditionFilesystem implements WorkspaceFilesystem {
   private inReadTransaction<T>(read: (tx: Tx) => Promise<T> | T): Promise<T> {
     return this.snapshots.readSnapshot(this.db, async (tx) => {
       await this.mount.authorize(tx);
-      if (!(await this.editions.exists(tx, this.mount.edition))) {
-        throw new FileNotFoundError('/');
-      }
+      await this.files.requireEdition(tx, this.mount.edition);
       return read(tx);
     });
   }
