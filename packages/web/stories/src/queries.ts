@@ -204,12 +204,13 @@ export const startOfferOptions = (ownerTag: string, mode: StartInput['mode']) =>
 export function postRetry(
   ownerTag: string,
   storyId: string,
-  attemptId: string,
-  maximum: string,
+  { attemptId, maximum }: Readonly<{ attemptId: string; maximum: string }>,
+  /** The session scope's, so an ended scope cancels the request (AW-19). */
+  signal?: AbortSignal,
 ) {
   return call(
     `/api/stories/${encodeURIComponent(storyId)}/attempts/${encodeURIComponent(attemptId)}/retry`,
     acknowledgementSchema,
-    { ownerTag, method: 'POST', body: { maximum } },
+    { ownerTag, method: 'POST', body: { maximum }, ...(signal && { signal }) },
   );
 }

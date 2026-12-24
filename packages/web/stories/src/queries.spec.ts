@@ -76,7 +76,7 @@ describe('the commands', () => {
         return HttpResponse.json({});
       }),
     );
-    await postRetry(OWNER_TAG, id(3), id(4), '1000');
+    await postRetry(OWNER_TAG, id(3), { attemptId: id(4), maximum: '1000' });
     expect(seen).toMatchObject([{ s: id(3), a: id(4) }, { maximum: '1000' }]);
   });
 
