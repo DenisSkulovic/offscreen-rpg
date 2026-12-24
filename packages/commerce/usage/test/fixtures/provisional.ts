@@ -1,7 +1,5 @@
-// Helpers of the specification tests of the metering statements marked `(not built)` (USG-D02).
-// Operations are looked up by name and called with loosely typed input, so the tests compile
-// before the operations and shapes exist. Every name and shape here that the package does not
-// export today is PROVISIONAL; construction adjusts it and keeps the asserted outcomes.
+// Helpers of the specification tests of the metering statements (USG-D02). Operations are looked up
+// by name and called with loosely typed input.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { Client } from 'pg';

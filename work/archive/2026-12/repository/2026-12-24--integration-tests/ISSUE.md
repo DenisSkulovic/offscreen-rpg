@@ -1,7 +1,7 @@
 # TEST-01 | Integration tests that each catch something, on the conventional tools
 
 **Type:** Improvement
-**State:** In progress
+**State:** Done
 **Blocked:** no
 **Parent:** none
 **Target branch:** `main`
@@ -47,8 +47,8 @@ Every integration case names a failure that only a real dependency can show. Ser
 1. Audit and cut, area by area. Built.
 2. The shared test database. Built; `@offscreen/db` covers 92% of its lines in unit tests.
 3. The shared Vitest configuration, with `billing` as the example. Built.
-4. The other server units: built. Then the API, the Worker and the tools.
-5. The cases to rewrite and the missing proofs the audit found.
+4. The other server units, the API, the Worker and the database tools. Built.
+5. The cases to rewrite and the missing proofs the audit found. Built, except about 70 cases that are only untidy.
 6. The third approved change. Built.
 
 ## Verification plan
@@ -62,9 +62,11 @@ Test files, fixtures, test scripts and `vitest.config.ts` of every server unit; 
 
 ## Progress
 
-- **Built:** the cut, the shared test database, the Vitest configuration, every server package, the API, the Worker and the two database tools. Integration files fell from about 79,000 to about 44,600 lines.
+- **Built:** the cut, the shared test database, the Vitest configuration, every server package, the API, the Worker and the two database tools, then the missing proofs and the rewrites. Integration files fell from 226 with about 79,000 lines to 181 with about 45,400.
+- **Proofs added:** rival webhook processors, freezes against a waiting authorization, the runtime login's denied list, rival first sign-ins, two runs of one image job, a grant that expires inside a change, a lost Worker, late workspace writes, the spoiler bound, a publication racing an adoption, the shared rate limit on Redis, and the API's stop and crash. No product defect was found.
+- **Two timeouts on GitHub** (run 51625629991): the API's process case and the 8 MiB body took over 10 s. Both were redesigned; the limit stands.
 - **Staying on Node's runner:** `@offscreen/config`'s own tests, which test that runner, and the `.mjs` tests of `infra/` and `scripts/`, whose subjects are `.mjs` scripts themselves.
 - **Python:** the monitor's 246 cases run with `pnpm test:integration:root`; before, no CI job ran them.
 - **Independent review** of the foundation and a sample of the deletions, 2026-12-24, at `5933b2bb1e`: one High finding, the only proof that the runtime role cannot change a built-in release had been deleted. It is back, with the autumn clock change of USG-5, the story race of two different requests, two refusals of the structure gate and the branches of the coverage check. A focused case now fails the run (CFG-23).
 - **Checks on the merged tree:** `pnpm test:integration` 47 tasks PASS; `pnpm test:integration:root` PASS, with one case repeated alone after a Docker command timed out; Web and design system integration PASS; browser journeys 35 of 35; `pnpm test:e2e:root` PASS; `infra:verify` source suite PASS.
-- **Leads:** `test-kinds.check.mjs` does not read a unit's `vitest.config.ts`, so an overridden `include` would go unseen; the cases to rewrite and the missing proofs of the audit (Plan, step 5).
+- **Leads:** kept in the [repository health epic](https://github.com/DenisSkulovic/offscreen-rpg/blob/main/work/open/repository-health/EPIC.md).

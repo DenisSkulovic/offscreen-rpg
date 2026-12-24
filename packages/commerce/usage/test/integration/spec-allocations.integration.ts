@@ -1,9 +1,7 @@
-// Specification tests of the metering statements about route allocations, marked `(not built)` in
-// REQUIREMENTS.md (USG-D02): opening with allocations (USG-9, USG-11, USG-12, USG-66), reserving
+// Specification tests of the metering statements about route allocations
+// (USG-D02): opening with allocations (USG-9, USG-11, USG-12, USG-66), reserving
 // within an allocation (USG-16, USG-17), settling (USG-22, USG-25), the meters (USG-38) and
-// concurrency (USG-43). The `allocations` input of openOperation and checkHeadroom, `host` on
-// reserveAttempt and the usage_allocation, usage_meter, usage_meter_day and usage_limit_window
-// tables are PROVISIONAL; construction adjusts names and shapes and keeps the asserted outcomes.
+// concurrency (USG-43).
 // Needs DB_TEST_ADMIN_URL (a disposable PostgreSQL only).
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
