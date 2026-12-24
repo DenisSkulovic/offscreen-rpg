@@ -72,7 +72,7 @@ describe('what a start that did not go says', () => {
     [
       'STW-14 an allowance that is not enough',
       { refused: 'allowance_used_up' },
-      /allowance is not enough for this\. Nothing was started/,
+      /^Your allowance is not enough for this\. Nothing was started/,
     ],
     [
       'STW-14 writing that is paused',

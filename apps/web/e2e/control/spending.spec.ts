@@ -21,7 +21,7 @@ test('a person is held to the limit an operator sets', async ({
   const form = await go.toNewStory();
   await form.begin.click();
   await expect(
-    page.getByText('Your sponsored allowance is not enough for this.'),
+    page.getByText('Your allowance is not enough for this.'),
   ).toBeVisible();
 });
 

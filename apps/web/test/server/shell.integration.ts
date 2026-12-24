@@ -224,7 +224,7 @@ test('WEB-67 after a click on text, Tab goes to the next control after that text
 }) => {
   // The stub has no stories: the notice stands between "New story" and "Try again".
   await open(page, '/stories');
-  await page.getByText('Your stories are unavailable').click();
+  await page.getByText('Your stories could not be loaded.').click();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: 'Try again' })).toBeFocused();
 });

@@ -47,7 +47,7 @@ test('a used-up allowance begins no story', async ({ visit }) => {
   const form = await go.toNewStory();
   await form.begin.click();
   await expect(
-    page.getByText('Your sponsored allowance is not enough for this.'),
+    page.getByText('Your allowance is not enough for this.'),
   ).toBeVisible();
   await go.toHome();
   await expect(page.getByText('No stories yet')).toBeVisible();
