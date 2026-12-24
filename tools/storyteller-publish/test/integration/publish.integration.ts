@@ -5,7 +5,6 @@ import {
   cpSync,
   mkdirSync,
   mkdtempSync,
-  readFileSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -109,60 +108,6 @@ test('PUB-2 a tree whose skill folder matches its manifest is accepted', async (
     assert.equal((await tree.read(base)).ok, true);
   } finally {
     rmSync(base, { recursive: true, force: true });
-  }
-});
-
-test('PUB-2 a skill folder that does not match its manifest is refused', async () => {
-  const freshFixture = () => treeWithSkill();
-
-  const renameBase = await freshFixture();
-  try {
-    cpSync(
-      join(renameBase, 'skills/fixture-craft'),
-      join(renameBase, 'skills/renamed-craft'),
-      { recursive: true },
-    );
-    rmSync(join(renameBase, 'skills/fixture-craft'), { recursive: true });
-    const rename = await tree.read(renameBase);
-    assert.equal(rename.ok, false);
-  } finally {
-    rmSync(renameBase, { recursive: true, force: true });
-  }
-
-  const nulBase = await freshFixture();
-  try {
-    const skillMd = join(nulBase, 'skills/fixture-craft/SKILL.md');
-    const text = readFileSync(skillMd, 'utf8');
-    writeFileSync(skillMd, text.replace('\n# ', '\n\0# '), 'utf8');
-    const nul = await tree.read(nulBase);
-    assert.equal(nul.ok, false);
-    assert.match(nul.error.message, /NUL/i);
-  } finally {
-    rmSync(nulBase, { recursive: true, force: true });
-  }
-
-  const digestBase = await freshFixture();
-  try {
-    const manifestPath = join(digestBase, 'profiles/novelist/profile.json');
-    const manifest = readManifest(manifestPath);
-    manifest.skills = manifest.skills.map((skill) =>
-      skill.name === 'fixture-craft'
-        ? {
-            ...skill,
-            treeDigest: 'f'.repeat(64),
-          }
-        : skill,
-    );
-    writeFileSync(
-      manifestPath,
-      JSON.stringify(manifest, null, 2) + '\n',
-      'utf8',
-    );
-    const digestMismatch = await tree.read(digestBase);
-    assert.equal(digestMismatch.ok, false);
-    assert.match(digestMismatch.error.message, /treeDigest|digest/i);
-  } finally {
-    rmSync(digestBase, { recursive: true, force: true });
   }
 });
 

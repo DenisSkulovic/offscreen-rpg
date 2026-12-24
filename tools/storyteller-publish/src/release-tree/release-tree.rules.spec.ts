@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { decodeUtf8Fatal } from './release-tree.rules.js';
+import {
+  addSkill,
+  declaredSkill,
+  decodeUtf8Fatal,
+} from './release-tree.rules.js';
 
 test('PUB-4 a body keeps a leading byte order mark and a manifest drops it', () => {
   const bytes = Buffer.from('\ufeffa', 'utf8');
@@ -16,3 +20,68 @@ test('PUB-4 a NUL byte and invalid UTF-8 are refused', () => {
     code: 'invalid-utf8',
   });
 });
+
+const DAY = new Date(0);
+
+/** What `prepare` answers for the folder of one skill. */
+function prepared(name: string, content = '# Craft') {
+  const skill = {
+    name,
+    digest: 'a'.repeat(64),
+    tree: { entries: {} },
+    blobs: [
+      { hash: 'b'.repeat(64), content, size: content.length, createdAt: DAY },
+    ],
+  };
+  return { status: 'prepared' as const, skill };
+}
+
+/** The skills of a tree whose folders were prepared so. */
+function skillsOf(...folders: [string, Parameters<typeof addSkill>[2]][]) {
+  const byName: Parameters<typeof addSkill>[0] = new Map();
+  for (const [folder, result] of folders) {
+    addSkill(byName, folder, result);
+  }
+  return byName;
+}
+
+test('PUB-2 a skill whose name and digest are the declared ones is the one published', () => {
+  const craft = prepared('craft');
+  const entry = {
+    name: 'craft',
+    sourceVersion: '1',
+    treeDigest: craft.skill.digest,
+  };
+  assert.equal(
+    declaredSkill('novelist', entry, skillsOf(['craft', craft])),
+    craft.skill,
+  );
+});
+
+test('PUB-2 a skill that differs from the digest its manifest declares is refused', () => {
+  const entry = {
+    name: 'craft',
+    sourceVersion: '1',
+    treeDigest: 'f'.repeat(64),
+  };
+  assert.throws(
+    () =>
+      declaredSkill('novelist', entry, skillsOf(['craft', prepared('craft')])),
+    { code: 'tree-digest-mismatch' },
+  );
+});
+
+test.each([
+  [
+    'that the Storyteller refuses',
+    'skill-refused',
+    ['craft', { status: 'refused', code: 'missing-skill-md' }],
+  ],
+  ['under another name', 'skill-name-mismatch', ['renamed', prepared('craft')]],
+  ['with a NUL byte', 'nul-byte', ['craft', prepared('craft', 'a\0b')]],
+] satisfies [string, string, Parameters<typeof skillsOf>[0]][])(
+  'PUB-2 a skill folder %s is refused as %s',
+  (_name, code, folder) => {
+    assert.throws(() => skillsOf(folder), { code });
+  },
+);
