@@ -33,7 +33,7 @@ export interface WireCapture {
 export interface SendContext {
   /** Synchronous permit port: called with the exact request bytes; `false` means send nothing. */
   readonly consume: (bytes: Uint8Array) => boolean;
-  /** Fire-and-forget; never awaited by the consumer path. */
+  /** Never awaited, and must not throw: it is called on the consumer path. */
   readonly onEffectId: (id: string) => void | Promise<void>;
   readonly signal: AbortSignal;
   readonly guard?: { recordRawBytes(bytes: number): void };

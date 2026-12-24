@@ -1,8 +1,7 @@
 // The closed transport of one provider exchange. `fetchFor(ctx)` returns a `fetch` for the AI SDK provider: before any
 // I/O it pins the URL and method, bounds the request, offers the exact bytes to the caller's synchronous permit port and
-// sends nothing when refused. It never follows a redirect, bounds the response and reports the provider effect id off
-// the consumer path.
-import { EffectIdPort } from './effect-id.state.js';
+// sends nothing when refused. It never follows a redirect, bounds the response and reports the provider effect id of the
+// response headers.
 import { TransportRefused, WireCaptured } from './transport.errors.js';
 import {
   findEffectId,
@@ -94,7 +93,7 @@ export class GuardedTransportClient {
   private reportEffectId(ctx: SendContext, response: Response): void {
     const id = findEffectId(response.headers, this.bounds.effectIdHeaders);
     if (id !== undefined) {
-      new EffectIdPort(ctx.onEffectId).report(id);
+      Promise.resolve(ctx.onEffectId(id)).catch(() => undefined);
     }
   }
 

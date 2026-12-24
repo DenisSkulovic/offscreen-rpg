@@ -3,11 +3,10 @@
 // lifecycle (reserve, authorize, settle) around it.
 import { createHash } from 'node:crypto';
 import type { ModelMessage } from 'ai';
-import { EffectIdPort } from '../transport/effect-id.state.js';
-import { Exchange } from './exchange.state.js';
 import { toNativeResult } from './native-result.mapper.js';
 import { PreviewHandoff } from './preview-handoff.state.js';
 import type { ProviderModelClient } from './provider-model.client.js';
+import { SendRecordState } from './send-record.state.js';
 import { StepCutoff } from './step-cutoff.state.js';
 import {
   describeUnsent,
@@ -24,7 +23,6 @@ import { StepStream } from './step-stream.state.js';
 import type {
   InvokeContext,
   PreparedWire,
-  StepContext,
   StepOutcome,
   StepRequest,
   StepTimeout,
@@ -69,13 +67,13 @@ export class StepInvocationService {
       return toUnsentOutcome(early);
     }
     const cutoff = new StepCutoff(request.abortSignal, ctx.deadlineAt);
-    const exchange = new Exchange(ctx);
-    const sent = await this.sendOnce(request, ctx, cutoff, exchange);
+    const record = new SendRecordState(ctx);
+    const sent = await this.sendOnce(request, ctx, cutoff, record);
     const cause = cutoff.causeNow();
-    if (!exchange.asked || exchange.refused) {
-      return toUnsentOutcome(describeUnsent(cause, exchange.asked));
+    if (!record.asked || record.refused) {
+      return toUnsentOutcome(describeUnsent(cause, record.asked));
     }
-    const { effectIds } = exchange;
+    const { effectIds } = record;
     return toSentOutcome(request, { sent, effectIds, cause });
   }
 
@@ -83,7 +81,7 @@ export class StepInvocationService {
     request: StepRequest,
     ctx: InvokeContext,
     cutoff: StepCutoff,
-    exchange: Exchange,
+    record: SendRecordState,
   ): Promise<Sent<ModelMessage, unknown> | 'hung'> {
     const preview =
       ctx.preview &&
@@ -92,11 +90,8 @@ export class StepInvocationService {
       return await cutoff.waitFor(
         this.invokeNative(
           { ...request, abortSignal: cutoff.stop },
-          {
-            consume: exchange.consume,
-            onEffectId: exchange.onEffectId,
-            ...(preview && { preview }),
-          },
+          record,
+          preview,
         ),
         this.cleanupMs,
       );
@@ -112,15 +107,13 @@ export class StepInvocationService {
    */
   private async invokeNative(
     request: StepRequest,
-    ctx: StepContext,
+    record: SendRecordState,
+    preview: PreviewHandoff<string> | undefined,
   ): Promise<LaneNativeResult<ModelMessage, unknown>> {
-    const effectIds = new EffectIdPort(ctx.onEffectId);
-    const guard = new StreamGuard(this.caps, (part) => {
-      effectIds.reportFromStream(part);
-    });
+    const guard = new StreamGuard(this.caps, record.readStreamPart);
     let step: CompletedStep | undefined;
     const errors: unknown[] = [];
-    const reader = this.provider.openStream(request, ctx, guard, {
+    const reader = this.provider.openStream(request, record, guard, {
       ...(this.timeout && { timeout: this.timeout }),
       onStepEnd: (event) => {
         step = event;
@@ -128,7 +121,7 @@ export class StepInvocationService {
       onError: (error) => void errors.push(error),
     });
     const stream = new StepStream(reader, guard);
-    const streamError = await stream.readAll(request.abortSignal, ctx.preview);
+    const streamError = await stream.readAll(request.abortSignal, preview);
     const cleanup = await stream.confirmCancellation(this.cleanupMs);
     const failure = streamError ?? errors[0];
     return toNativeResult(request, { step, failure, cleanup });

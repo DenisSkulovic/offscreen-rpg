@@ -1,6 +1,5 @@
 // What one step is asked, what its ports are and what it answers (CONTRACT, Wire and Invocation).
 import type { ModelMessage, OutputInterface, ToolSet } from 'ai';
-import type { PreviewHandoff } from './preview-handoff.state.js';
 import type { LaneStepObservation } from './step-result.types.js';
 
 export interface StepRequest {
@@ -36,11 +35,8 @@ export interface InvokeContext {
 export interface StepContext {
   /** Synchronous permit port: the exact request bytes; `false` sends nothing. */
   readonly consume: (bytes: Uint8Array) => boolean;
-  /** Fire-and-forget effect id sink for the header or `response-metadata` id. */
-  /** May be called more than once (header id, then response-metadata id), possibly with the same id: the port must be idempotent. */
+  /** Effect id sink for the header id; may be called with an id already seen. Never awaited, must not throw. */
   readonly onEffectId: (id: string) => void | Promise<void>;
-  /** Optional best-effort preview handoff; never affects the step. */
-  readonly preview?: Pick<PreviewHandoff<string>, 'offer'>;
 }
 
 export interface StepTokens {
