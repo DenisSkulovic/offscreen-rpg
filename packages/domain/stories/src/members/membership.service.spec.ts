@@ -24,8 +24,8 @@ const service = new MembershipService(
 
 test('STY-24 STY-25 STY-44 Participation: read and play each need their own capability, and an absent member is refused like one without it', async () => {
   for (const check of [
+    service.requireCurrentLocked.bind(service),
     service.requireCurrent.bind(service),
-    service.readCurrent.bind(service),
   ]) {
     for (const [can, capability, granted] of [
       [[false, true, false], 'read', true],
@@ -45,8 +45,11 @@ test('STY-24 STY-25 STY-44 Participation: read and play each need their own capa
 
 test('STY-41 STY-42 the current check share-locks the member row, and the snapshot read locks nothing', async () => {
   for (const [check, select] of [
-    [service.requireCurrent.bind(service), 'select story_member for share'],
-    [service.readCurrent.bind(service), 'select story_member'],
+    [
+      service.requireCurrentLocked.bind(service),
+      'select story_member for share',
+    ],
+    [service.requireCurrent.bind(service), 'select story_member'],
   ] as const) {
     const { db, statements } = scriptedDatabase([
       member('bob', [false, true, false]),
@@ -62,8 +65,8 @@ test('STY-25 the current check validates its input before any query', async () =
   const { db, statements } = scriptedDatabase();
   await db.transaction(async (tx) => {
     for (const check of [
+      service.requireCurrentLocked.bind(service),
       service.requireCurrent.bind(service),
-      service.readCurrent.bind(service),
     ]) {
       await assert.rejects(() =>
         check(tx, { storyId: 'nope', userId: 'u', capability: 'read' }),

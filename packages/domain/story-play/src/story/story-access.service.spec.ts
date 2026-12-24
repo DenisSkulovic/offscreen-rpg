@@ -48,7 +48,7 @@ it('SP-99 the play capability without the read capability plays nothing', async 
     db,
     stories,
     {
-      readCurrent: (_tx: unknown, { capability }: { capability: string }) =>
+      requireCurrent: (_tx: unknown, { capability }: { capability: string }) =>
         capability === 'read'
           ? Promise.reject(new AuthorityDenied())
           : Promise.resolve(Object.create(null)),

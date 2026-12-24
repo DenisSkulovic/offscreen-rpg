@@ -29,8 +29,8 @@ const readCaptureForAdmission = (
   ...args: Parameters<typeof storyServices.captures.readForAdmission>
 ) => storyServices.captures.readForAdmission(...args);
 const requireCurrentParticipant = (
-  ...args: Parameters<typeof storyServices.members.requireCurrent>
-) => storyServices.members.requireCurrent(...args);
+  ...args: Parameters<typeof storyServices.members.requireCurrentLocked>
+) => storyServices.members.requireCurrentLocked(...args);
 const createStory = (db: Db, actor: Actor, input: unknown) =>
   createStoryServices().creation.create(db, actor, input);
 const removeMember = (db: Db, actor: Actor, input: unknown) =>
