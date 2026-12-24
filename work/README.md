@@ -45,7 +45,7 @@ Standing is summarized here; each record owns the detail.
 
 | Item | Standing |
 | --- | --- |
-| [Frontend standard](open/frontend-standard/EPIC.md) (epic) | Selected by the owner 2026-12-24; FE-01 to FE-17 done; FE-18 is in verification |
+| [Frontend standard](open/frontend-standard/EPIC.md) (epic) | Selected by the owner 2026-12-24; FE-01 to FE-18 done |
 | [Service structure](open/service-structure/EPIC.md) (epic) | Selected by the owner 2026-12-23; the rule is written; Story Play's two main operations are converted next, then read by the owner |
 | [COST-01 cost recorded at once](open/late-charge/ISSUE.md) | All four steps are on `main`; one real estimated price corrected by the supplier's record is still to be seen |
 | [FREEZE-01 admin freeze](open/admin-freeze/ISSUE.md) | Selected by the owner 2026-12-22; built on COST-01, awaiting review of the built result |
@@ -57,6 +57,7 @@ Standing is summarized here; each record owns the detail.
 | [Component requirements](open/component-requirements/EPIC.md) (epic) | Skill, template, worked example and stubs in place; one issue per unit, not selected |
 | [Strict enforcement](open/strict-enforcement/EPIC.md) (epic) | Baseline approved 2026-12-11 (MONO-REQ-02); MONO-05 Done; [MONO-04A](open/strict-enforcement/mono-04a-restricted-disables/ISSUE.md) Done; [fix inventory](open/strict-enforcement/mono-fix-inventory/ISSUE.md) recorded; MONO-06 next remaining tooling |
 | [Repository health](open/repository-health/EPIC.md) (epic) | In progress; selected 2026-12-19 with D1–D5 approved; HEALTH-01, 02, 06 and 07 done; 03 and 04 next |
+| [TEL-01 telemetry import hook](open/telemetry-import-hook/ISSUE.md) | Proposed 2026-12-25; a started process wraps only the modules that telemetry instruments |
 | [GRAF-D01 operational observability](open/grafana-observability/PROPOSAL.md) | D1 baseline approved; [epic](open/grafana-observability/implementation/EPIC.md): issue 04 open, joint G1–G4 not passed |
 
 ## Elsewhere

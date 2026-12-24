@@ -37,6 +37,8 @@ The 2026-12-19 audit at `e6c836bb8` ([evidence](evidence/)) found the rules most
 | [HEALTH-15](health-15-kind-manager-tests/ISSUE.md)      | **Done.** The Kind manager and release tests run in `release:check`, and the stale foreign-context test is corrected                                                                    | HEALTH-14                                     |
 | [HEALTH-17](health-17-gate-structure/ISSUE.md)          | **Done.** The structure gate script has no nested ternary; its max-lines finding stays because the gate runs as one file over stdin                                                     | HEALTH-15                                     |
 | [HEALTH-18](health-18-dependency-advisories/ISSUE.md)   | Known advisories in production dependencies are fixed (28 on 2026-12-25, 2 of them critical), and new ones are reported                                                                 | none                                          |
+| [HEALTH-20](health-20-workflow-replay/ISSUE.md)         | A change that breaks a running Story Play workflow fails a test; six recorded histories are ready                                                                                       | none                                          |
+| [HEALTH-19](health-19-process-test-failures/ISSUE.md)   | Two tests of started processes, SIGHUP in the end-to-end run and WRK-22, no longer fail now and then                                                                                    | none                                          |
 
 Order: 06 first, because every landing now waits for CI (owner, 2026-12-19); done. Next 03 and 04. HEALTH-05 (local hooks) was absorbed into 06, which builds the hooks on the shared cache.
 
