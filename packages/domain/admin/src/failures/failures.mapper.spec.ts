@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { StepFailed } from './failures.errors.js';
 import { inStep } from './failures.mapper.js';
 

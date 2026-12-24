@@ -13,11 +13,11 @@ import type { TestDatabase } from '@offscreen/db/test-database';
 
 const PASSWORD = 'disposable';
 
-// build/test/fixtures -> the repository root.
+// test/fixtures -> the repository root.
 export const GRANTS = readFileSync(
   resolve(
     dirname(fileURLToPath(import.meta.url)),
-    '../../../../../../infra/development/admin-allowance-grants.sql',
+    '../../../../../infra/development/admin-allowance-grants.sql',
   ),
   'utf8',
 );

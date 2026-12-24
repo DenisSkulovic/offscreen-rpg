@@ -2,7 +2,7 @@
 // ledger. Needs DB_TEST_ADMIN_URL.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { after, before, test } from 'node:test';
+import { afterAll, beforeAll, test } from 'vitest';
 import type { Database } from '@offscreen/db';
 import {
   createTestDatabase,
@@ -91,7 +91,7 @@ const limitChanges = async () =>
     )
   ).rows;
 
-before(async () => {
+beforeAll(async () => {
   testDb = await createTestDatabase();
   allowance = await openAllowanceLogin(testDb);
   await testDb.admin.query(
@@ -124,7 +124,7 @@ before(async () => {
   assert.equal(platform.status, 'committed');
 });
 
-after(async () => {
+afterAll(async () => {
   await allowance.close();
   await testDb.close();
 });

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { auditRowsOf } from '../../test/fixtures/audit-rows.js';
 import { ENVIRONMENT, ID, LATER } from '../../test/fixtures/operator.js';

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import * as api1 from '@offscreen/admin';
 import { createAdminLoginServices } from '@offscreen/admin';
 import * as api2 from '@offscreen/admin/schemas';
