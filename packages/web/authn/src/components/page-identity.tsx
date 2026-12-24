@@ -1,7 +1,16 @@
 'use client';
 
-import type { ReactNode } from 'react';
-import { usePageScope } from '../hooks/use-page-scope';
+import { createContext, type ReactNode, use, useLayoutEffect } from 'react';
+
+/** `changed`: a page was rendered for another session. `refused`: the server said no. */
+export type Fence = 'changed' | 'refused';
+
+export interface Scope {
+  ownerTag: string;
+  fence(reason: Fence): void;
+}
+
+export const ScopeContext = createContext<Scope | null>(null);
 
 interface PageIdentityProps {
   /** The session incarnation the page was rendered for. */
@@ -10,10 +19,19 @@ interface PageIdentityProps {
 }
 
 /**
- * Renders a page's private content only under the scope of the session it was rendered for.
- * Every authenticated page wraps its screen in this.
+ * Renders a page's private content only under the scope of the session it was rendered for; a page
+ * of another session ends the scope. Every authenticated page wraps its screen in this.
  */
 export function PageIdentity({ ownerTag, children }: PageIdentityProps) {
-  const isCurrent = usePageScope(ownerTag);
+  const scope = use(ScopeContext);
+  if (!scope) {
+    throw new Error('PageIdentity requires OwnerScope');
+  }
+  const isCurrent = scope.ownerTag === ownerTag;
+  useLayoutEffect(() => {
+    if (!isCurrent) {
+      scope.fence('changed');
+    }
+  }, [isCurrent, scope]);
   return isCurrent ? children : null;
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { failedSignInAddress } from '../address';
 import { authClient } from '../auth-client';
 
@@ -20,19 +20,6 @@ export function useSignIn(destination: string): SignInCommand {
   const sentRef = useRef(false);
   const [status, setStatus] = useState<SignInStatus>('idle');
 
-  useEffect(() => {
-    const handlePageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) {
-        sentRef.current = false;
-        setStatus('idle');
-      }
-    };
-    window.addEventListener('pageshow', handlePageShow);
-    return () => {
-      window.removeEventListener('pageshow', handlePageShow);
-    };
-  }, []);
-
   async function send() {
     const { error } = await authClient.signIn.social({
       provider: 'github',
@@ -42,6 +29,12 @@ export function useSignIn(destination: string): SignInCommand {
     if (error) {
       throw new Error('Sign-in did not start');
     }
+    // The browser is leaving. If it brings this page back, the server says what it is now.
+    window.addEventListener('pageshow', (event) => {
+      if (event.persisted) {
+        window.location.reload();
+      }
+    });
   }
 
   return {

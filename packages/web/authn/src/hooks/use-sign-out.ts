@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation } from '@tanstack/react-query';
-import { useEffect, useEffectEvent, useRef } from 'react';
+import { useRef } from 'react';
 import { ApiError } from '@offscreen/web-http';
 import { authClient } from '../auth-client';
 
@@ -25,27 +25,18 @@ export function useSignOut(): SignOutCommand {
     },
     // Not a callback of `mutate`: the session is gone, also if this control no longer is on the page.
     onSuccess: () => {
+      // On the document, not the control: the browser may bring back any page of the ended session.
+      window.addEventListener('pageshow', (event) => {
+        if (event.persisted) {
+          window.location.reload();
+        }
+      });
       window.location.assign('/sign-in');
     },
     onError: () => {
       sentRef.current = false;
     },
   });
-
-  const handlePageShow = useEffectEvent((event: PageTransitionEvent) => {
-    if (event.persisted && request.isSuccess) {
-      window.location.reload();
-    }
-  });
-  useEffect(() => {
-    const listener = (event: PageTransitionEvent) => {
-      handlePageShow(event);
-    };
-    window.addEventListener('pageshow', listener);
-    return () => {
-      window.removeEventListener('pageshow', listener);
-    };
-  }, []);
 
   return {
     status: STATUS[request.status],
