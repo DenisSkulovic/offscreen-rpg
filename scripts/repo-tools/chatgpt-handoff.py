@@ -26,7 +26,7 @@ PAYLOAD = None  # PACK_PAYLOAD_V1
 
 ORIGINS = {'https://github.com/DenisSkulovic/offscreen-rpg', 'https://github.com/DenisSkulovic/offscreen-rpg.git',
            'git@github.com:DenisSkulovic/offscreen-rpg.git', 'ssh://git@github.com/DenisSkulovic/offscreen-rpg.git'}
-VALIDATOR = 'scripts/repo-tools/check-commit-message.mjs'
+VALIDATOR = 'scripts/repo-tools/check-commit-message.ts'
 LEGACY_IGNORED = ('ancestors', 'base_blobs', 'strict')
 
 

@@ -37,7 +37,7 @@
     "docs:links": "remark . --frail --quiet --no-stdout",
     "docs:check": "pnpm docs:links && pnpm check:work && node --test docs/test/docs.check.mjs .agents/test/harness.check.mjs work/test/work.check.mjs scripts/repo-tools/task-inputs.check.mjs scripts/repo-tools/test-kinds.check.mjs && pnpm check:trace --target origin/main && pnpm agents:lint",
     "agents:lint": "agnix .",
-    "repo:footprint": "node scripts/repo-tools/footprint.mjs",
+    "repo:footprint": "node scripts/repo-tools/footprint.ts",
     "typecheck:root": "tsc -p tsconfig.json",
     "check:work": "node scripts/repo-tools/check-work.mjs",
     "work:prune": "node scripts/repo-tools/work-prune.mjs",
@@ -62,7 +62,7 @@
     "check:trace": "node scripts/repo-tools/check-trace.mjs",
     "check:structure": "node scripts/repo-tools/check-structure.mjs",
     "repo:hooks:install": "git config core.hooksPath .githooks",
-    "repo:commit:check": "node scripts/repo-tools/check-commit-message.mjs"
+    "repo:commit:check": "node scripts/repo-tools/check-commit-message.ts"
   },
   "devDependencies": {
     "@eslint-community/eslint-plugin-eslint-comments": "4.8.1",
@@ -93,9 +93,10 @@
     "remark-validate-links": "^13.1.0",
     "turbo": "2.10.13",
     "typescript": "catalog:",
-    "vitest": "catalog:",
     "typescript-eslint": "8.75.0",
     "unified": "^11.0.5",
-    "yaml": "2.8.2"
+    "vitest": "catalog:",
+    "yaml": "2.8.2",
+    "zod": "4.6.7"
   }
 }

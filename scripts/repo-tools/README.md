@@ -6,11 +6,11 @@ A script lives here only when Git, pnpm, Turborepo, dependency-cruiser or anothe
 | --- | --- |
 | `check-structure.mjs` | The structure gate, `pnpm check:structure` ([code quality](../../.agents/rules/code-quality.md#structure-gate)) |
 | `test-kinds.check.mjs` | Every permitted test script and CI test command; refuses any other ([testing](../../.agents/rules/testing.md)) |
-| `footprint.mjs` | Lines added and removed by kind of file |
+| `footprint.ts` | Lines added and removed by kind of file |
 | `work-prune.mjs` | `pnpm work:prune`: deletes archived work items two days after they close and writes their ledger rows; specified and tested by the [work records requirements](../../work/REQUIREMENTS.md) |
-| `check-commit-message.mjs` | The `commit-msg` hook (`pnpm repo:hooks:install`) |
+| `check-commit-message.ts` | The `commit-msg` hook (`pnpm repo:hooks:install`) |
 | `chatgpt-handoff.py` | Applies and publishes text edits from a ChatGPT session |
-| `stack*.mjs`, `offscreen.mjs`, `headlamp-kubeconfig.mjs`, `repair-docker-desktop.ps1` | Operator commands for the release cluster and the retired release stack |
+| `stack*.mjs`, `offscreen.mjs`, `headlamp-kubeconfig.ts`, `repair-docker-desktop.ps1` | Operator commands for the release cluster and the retired release stack |
 
 ## ChatGPT handoff
 

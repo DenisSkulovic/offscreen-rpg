@@ -74,7 +74,7 @@ Evidence: sampled history reviewed; local hook acceptance and rejection tested.
 
 ## Enforcement and its limits
 
-1. Check a proposed message with `node scripts/repo-tools/check-commit-message.mjs <message-file>`.
+1. Check a proposed message with `node scripts/repo-tools/check-commit-message.ts <message-file>`.
 2. `pnpm repo:hooks:install` sets the local `core.hooksPath=.githooks`.
    - This installs the `commit-msg` hook, which runs on Node with no third-party dependencies.
    - It keeps an existing custom hooks path unless `--force` is given.

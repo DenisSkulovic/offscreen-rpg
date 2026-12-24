@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import process from 'node:process';
 
-const git = (...args) =>
+const git = (...args: string[]): string =>
   execFileSync('git', args, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
 
 const baseFlag = process.argv.indexOf('--base');
@@ -15,36 +15,54 @@ if (!base) {
 }
 process.chdir(git('rev-parse', '--show-toplevel').trim());
 
-function kindOf(path) {
+function kindOf(path: string): string {
   if (
     /(^|\/)pnpm-lock\.yaml$|^eslint-suppressions\.json$|\/drizzle\/meta\/|\.snap$/.test(
       path,
     )
-  )
+  ) {
     return 'generated';
-  if (path.startsWith('work/')) return 'work records';
-  if (path.endsWith('.md')) return 'docs';
-  if (/\.(test|spec)\.|(^|\/)(test|tests|__tests__|fixtures|e2e)\//.test(path))
+  }
+  if (path.startsWith('work/')) {
+    return 'work records';
+  }
+  if (path.endsWith('.md')) {
+    return 'docs';
+  }
+  if (
+    /\.(test|spec)\.|(^|\/)(test|tests|__tests__|fixtures|e2e)\//.test(path)
+  ) {
     return 'tests';
+  }
   return 'code and config';
 }
 
 // Per package, so growth in one subsystem is visible even when the repository total looks flat.
-const packageOf = (path) =>
+const packageOf = (path: string): string | undefined =>
   /^(apps\/[^/]+|packages\/[^/]+\/[^/]+|tools\/[^/]+)\//.exec(path)?.[1];
 
-const totals = new Map();
-const packages = new Map();
-function add(map, key, added, removed) {
+interface Lines {
+  added: number;
+  removed: number;
+}
+const totals = new Map<string, Lines>();
+const packages = new Map<string, Lines>();
+function add(
+  map: Map<string, Lines>,
+  key: string,
+  { added, removed }: Lines,
+): void {
   const total = map.get(key) ?? { added: 0, removed: 0 };
   total.added += added;
   total.removed += removed;
   map.set(key, total);
 }
-function count(path, added, removed) {
-  add(totals, kindOf(path), added, removed);
+function count(path: string, lines: Lines): void {
+  add(totals, kindOf(path), lines);
   const pkg = packageOf(path);
-  if (pkg) add(packages, `${pkg} (${kindOf(path)})`, added, removed);
+  if (pkg) {
+    add(packages, `${pkg} (${kindOf(path)})`, lines);
+  }
 }
 
 // Compare from where this branch left the base, so other people's commits on the base are not counted.
@@ -57,19 +75,26 @@ const fields = git(
   git('merge-base', base, 'HEAD').trim(),
 ).split('\0');
 for (let i = 0; i < fields.length - 1; i += 1) {
-  const [added, removed, path] = fields[i].split('\t');
-  const newPath = path || fields[(i += 2)];
-  if (added !== '-') count(newPath, Number(added), Number(removed)); // '-' marks a binary file
+  const [added, removed, path = ''] = (fields[i] ?? '').split('\t');
+  const newPath = path === '' ? fields[(i += 2)] : path;
+  // '-' marks a binary file
+  if (added !== '-' && newPath !== undefined) {
+    count(newPath, { added: Number(added), removed: Number(removed) });
+  }
 }
 for (const path of git('ls-files', '--others', '--exclude-standard', '-z')
   .split('\0')
   .filter(Boolean)) {
   const text = readFileSync(path, 'utf8');
-  if (!text.includes('\0'))
-    count(path, text.split('\n').length - (text.endsWith('\n') ? 1 : 0), 0);
+  if (!text.includes('\0')) {
+    count(path, {
+      added: text.split('\n').length - (text.endsWith('\n') ? 1 : 0),
+      removed: 0,
+    });
+  }
 }
 
-const rows = (map) =>
+const rows = (map: ReadonlyMap<string, Lines>) =>
   [...map].map(([kind, { added, removed }]) => ({
     kind,
     added,
@@ -77,4 +102,6 @@ const rows = (map) =>
     net: added - removed,
   }));
 console.table(rows(totals).sort((a, b) => a.kind.localeCompare(b.kind)));
-if (packages.size) console.table(rows(packages).sort((a, b) => b.net - a.net));
+if (packages.size > 0) {
+  console.table(rows(packages).sort((a, b) => b.net - a.net));
+}

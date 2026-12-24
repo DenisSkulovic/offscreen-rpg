@@ -47,7 +47,7 @@ Use `dependencies` (path → blob SHA) only when the edit would become wrong if 
 - **Remove obsolete text with replacement anchors.** Never append a correction. Anchor safety is no excuse for leaving a contradictory specification or adding a companion file. If a real overlap prevents a safe edit, re-read and reconcile the affected file.
 - **Session entries go in new files.** Use a new independent file for a session entry.
 
-The commit message must pass `scripts/repo-tools/check-commit-message.mjs` ([commit policy](.agents/rules/git-commits.md)). Show the full message in the response; the helper also prints it before publishing.
+The commit message must pass `scripts/repo-tools/check-commit-message.ts` ([commit policy](.agents/rules/git-commits.md)). Show the full message in the response; the helper also prints it before publishing.
 
 **Two commands, both run from the primary checkout on `main`.**
 
