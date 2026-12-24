@@ -1,0 +1,301 @@
+// Ranked and metadata search over PostgreSQL's own text search. Requires DB_TEST_ADMIN_URL.
+import assert from 'node:assert/strict';
+import { beforeAll, describe, test } from 'vitest';
+import { sql } from 'drizzle-orm';
+import type { EditionRef, SearchItem } from '../../src/index.js';
+import type { SearchInput } from '../../src/reading/search/search.types.js';
+import { CHUNK_MAX_CP } from '../../src/texts/body.rules.js';
+import {
+  allow,
+  change,
+  commit,
+  create,
+  newCollection,
+  refOf,
+  services,
+  useDatabase,
+} from '../fixtures/collections.js';
+import { runGrep } from '../fixtures/grep.js';
+import { must } from '../fixtures/must.js';
+
+const store = useDatabase();
+
+async function search(
+  ref: EditionRef,
+  query: string,
+  extra: Partial<SearchInput> = {},
+) {
+  const result = await services.search.searchDocuments(store.db, ref, {
+    query,
+    mode: 'content',
+    limit: 100,
+    authorize: allow,
+    ...extra,
+  });
+  assert.ok(result.kind === 'ok', JSON.stringify(result));
+  assert.equal(result.incomplete, undefined);
+  return result;
+}
+const pathsOf = (items: readonly SearchItem[]) => items.map((i) => i.path);
+const found = async (...args: Parameters<typeof search>) =>
+  pathsOf((await search(...args)).items);
+
+/** The paths of every page of a search, one page after the other. */
+async function allPages(
+  ref: EditionRef,
+  query: string,
+  extra: Partial<SearchInput>,
+) {
+  const seen: string[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await search(ref, query, { ...extra, cursor });
+    seen.push(...pathsOf(page.items));
+    cursor = page.nextCursor;
+  } while (cursor !== undefined && seen.length < 100);
+  return seen;
+}
+
+/** The first edition of a new collection that holds these bodies. */
+async function editionOf(bodies: Record<string, string>) {
+  const id = await newCollection(store.db);
+  const made = await commit(
+    store.db,
+    id,
+    Object.entries(bodies).map(([path, body]) => create(path, body)),
+  );
+  return { id, ref: refOf(id, 1), made };
+}
+
+describe('content search', () => {
+  test('DC-50 a query finds all its words, any of them, a phrase, or none of an excluded word', async () => {
+    const { ref } = await editionOf({
+      '1.md': 'alpha beta gamma',
+      '2.md': 'alpha delta',
+      '3.md': 'beta epsilon alpha',
+      '4.md': 'gamma only',
+      '5.md': 'a red apple pie',
+      '6.md': 'apple red pie',
+    });
+    for (const [query, paths] of [
+      ['alpha beta', ['1.md', '3.md']],
+      ['alpha OR gamma', ['1.md', '2.md', '3.md', '4.md']],
+      ['"red apple"', ['5.md']],
+      ['alpha -beta', ['2.md']],
+    ] as const) {
+      assert.deepEqual((await found(ref, query)).sort(), paths, query);
+    }
+  });
+
+  test('DC-39 DC-50 a better match in another collection is not returned and does not change the ranking', async () => {
+    const { ref } = await editionOf({
+      'one.md': 'Mara saw the lighthouse',
+      'two.md': 'lighthouse Mara lighthouse Mara',
+    });
+    const before = await search(ref, 'Mara lighthouse');
+    assert.deepEqual(pathsOf(before.items), ['two.md', 'one.md']);
+    await editionOf({ 'other.md': 'Mara lighthouse '.repeat(20) });
+    assert.deepEqual(await search(ref, 'Mara lighthouse'), before);
+  });
+
+  test('DC-50 pages through documents of equal score lose and repeat none', async () => {
+    // In the byte order of the cursor, which is not the order of any language.
+    const tied = ['A.md', 'B.md', 'Z/x.md', '_u.md', 'a.md', 'ab.md', 'é.md'];
+    const { ref } = await editionOf({
+      ...Object.fromEntries(
+        [...tied].reverse().map((path) => [path, 'beacon light']),
+      ),
+      'zz-best.md': 'beacon beacon beacon light',
+    });
+    assert.deepEqual(await allPages(ref, 'beacon', { limit: 2 }), [
+      'zz-best.md',
+      ...tied,
+    ]);
+  });
+
+  test('DC-58 an excluded document takes no place in the ranking', async () => {
+    const { ref, made } = await editionOf({
+      'a.md': 'beacon beacon beacon',
+      'b.md': 'beacon light',
+      'c.md': 'beacon light',
+    });
+    assert.deepEqual(
+      await found(ref, 'beacon', {
+        limit: 2,
+        maskedDocumentIds: new Set([made.at('a.md').documentId]),
+      }),
+      ['b.md', 'c.md'],
+    );
+  });
+
+  /** One passage exactly as long as a ranked unit, from its first word to its last. */
+  const passage = (first: string, last: string) =>
+    `${first} ${'filler '
+      .repeat(CHUNK_MAX_CP / 7)
+      .slice(0, CHUNK_MAX_CP - first.length - last.length - 3)} ${last} `;
+
+  test('DC-50 DC-91 words rank only within one passage of a long body, while grep finds a phrase across two', async () => {
+    const { ref } = await editionOf({
+      'long.md': passage('dragon', 'frosted') + passage('harbors', 'castle'),
+      'short.md': 'frosted harbors in one passage',
+    });
+    for (const [query, paths] of [
+      ['dragon frosted', ['long.md']],
+      ['harbors castle', ['long.md']],
+      ['dragon castle', []],
+      ['dragon -castle', ['long.md']],
+      ['"frosted harbors"', ['short.md']],
+    ] as const) {
+      assert.deepEqual(await found(ref, query), paths, query);
+    }
+    const grep = await runGrep(store.db, ref, { pattern: 'frosted harbors' });
+    assert.deepEqual(
+      grep.results.map((r) => r.path),
+      ['long.md', 'short.md'],
+    );
+  });
+
+  test('DC-50 the line of a hit is counted from the start of the document, not of its passage', async () => {
+    const paragraph = 'filler 🚀 line of the text\r\n'.repeat(120);
+    const body = [paragraph, paragraph, 'the needle is here', paragraph].join(
+      '\r\n\r\n',
+    );
+    const { ref } = await editionOf({ 'a.md': body });
+    const { items } = await search(ref, 'needle');
+    assert.equal(
+      must(items[0]).line,
+      body.split('\n').findIndex((line) => line.includes('needle')) + 1,
+    );
+  });
+
+  test('DC-50 every word of a body too large for one search vector is found', async () => {
+    // PostgreSQL refuses a vector over 1 MiB; these 200,000 distinct words need more.
+    const words = Array.from({ length: 200_000 }, (_, i) => `w${String(i)}x`);
+    const { id, ref } = await editionOf({ 'big.md': words.join(' ') });
+    const [indexed] = await store.rows<{ n: number }>(sql`
+      select count(distinct word)::int n from collection_search_chunk c, unnest(tsvector_to_array(c.tsv)) word
+      where collection_id = ${id}`);
+    assert.equal(must(indexed).n, words.length);
+    assert.deepEqual(await found(ref, must(words.at(-1))), ['big.md']);
+  });
+
+  test('DC-52 an old edition whose text is no longer indexed is still searched and grepped', async () => {
+    const { id, ref, made } = await editionOf({
+      'a.md': 'the old lantern',
+      'b.md': 'a lamp',
+    });
+    await commit(store.db, id, [
+      change(made.at('a.md'), { body: 'the new lamp' }),
+    ]);
+    assert.equal(
+      await store.count(
+        sql`collection_search_text where collection_id = ${id} and text like '%lantern'`,
+      ),
+      0,
+    );
+    assert.deepEqual(await found(ref, 'lantern'), ['a.md']);
+    const grep = await runGrep(store.db, ref, { pattern: 'lantern' });
+    assert.deepEqual(
+      grep.results.map((r) => r.path),
+      ['a.md'],
+    );
+  });
+
+  test('DC-59 a working text scores exactly as its committed copy', async () => {
+    const bodies = {
+      '1.md': 'lanterns beta gamma',
+      '2.md': 'lanterns delta lanterns',
+      '3.md': `lanterns ${'filler '.repeat(700)}lanterns`,
+    };
+    const { ref } = await editionOf(bodies);
+    const texts = Object.entries(bodies).map(([id, text]) => ({ id, text }));
+    const working = await store.db.transaction((tx) =>
+      services.search.rankWorkingBodies(tx, texts, 'lanterns'),
+    );
+    assert.ok(working.kind === 'ok');
+    assert.equal(working.ranked.length, 3);
+    const stored = await search(ref, 'lanterns');
+    assert.deepEqual(
+      new Map(working.ranked.map((r) => [r.id, r.score])),
+      new Map(stored.items.map((i) => [i.path, i.score])),
+    );
+  });
+});
+
+describe('metadata search', () => {
+  let ref: EditionRef;
+  beforeAll(async () => {
+    const id = await newCollection(store.db);
+    await commit(store.db, id, [
+      create('notes/a_b.md', 'x', { title: 'Plain' }),
+      create('notes/axb.md', 'x', { title: 'Other' }),
+      create('notes/c.md', 'x', { title: '100% done' }),
+      create('notes/d.md', 'x', { title: 'Back\\slash' }),
+      create('notes/e.md', 'x', { title: 'Zed', labels: ['50%_off', 'Alpha'] }),
+      create('notes/f.md', 'beacon in the body only', { title: 'ABC' }),
+      create('notes/Abc.md', 'x', { title: 'abc' }),
+      create('notes/Z.md', 'x', { title: 'Last of the capitals' }),
+    ]);
+    ref = refOf(id, 1);
+  });
+  const meta = (query: string) => found(ref, query, { mode: 'metadata' });
+
+  test.each([
+    ['a_b', ['notes/a_b.md']],
+    ['_', ['notes/a_b.md', 'notes/e.md']],
+    ['%', ['notes/c.md', 'notes/e.md']],
+    ['50%_off', ['notes/e.md']],
+    ['\\', ['notes/d.md']],
+  ])(
+    'DC-51 the LIKE metacharacters of %s are literal',
+    async (query, paths) => {
+      assert.deepEqual(await meta(query), paths);
+    },
+  );
+
+  test.each([
+    ['a title', 'Plain', ['notes/a_b.md']],
+    ['a label', 'Alpha', ['notes/e.md']],
+    ['a path', 'notes/axb', ['notes/axb.md']],
+    ['a title in its own case', 'ABC', ['notes/f.md']],
+    ['no body', 'beacon', []],
+  ])('DC-51 metadata search matches %s', async (_, query, paths) => {
+    assert.deepEqual(await meta(query), paths);
+  });
+
+  test('DC-51 pages of metadata hits are in path order by bytes and lose none', async () => {
+    assert.deepEqual(
+      await allPages(ref, 'notes/', { mode: 'metadata', limit: 2 }),
+      [
+        'notes/Abc.md',
+        'notes/Z.md',
+        'notes/a_b.md',
+        'notes/axb.md',
+        'notes/c.md',
+        'notes/d.md',
+        'notes/e.md',
+        'notes/f.md',
+      ],
+    );
+  });
+});
+
+test.each(['content', 'metadata'] as const)(
+  'DC-45 DC-50 DC-51 a %s hit carries the document and version ids live at the searched edition',
+  async (mode) => {
+    const { id, made } = await editionOf({ 'dragon.md': 'the dragon sleeps' });
+    const old = made.at('dragon.md');
+    const { at } = await commit(store.db, id, [
+      change(old, { body: 'the dragon flies' }),
+    ]);
+    for (const [edition, live] of [old, at('dragon.md')].entries()) {
+      const { items } = await search(refOf(id, edition + 1), 'dragon', {
+        mode,
+      });
+      assert.deepEqual(
+        items.map((i) => [i.documentId, i.versionId]),
+        [[live.documentId, live.versionId]],
+      );
+    }
+  },
+);

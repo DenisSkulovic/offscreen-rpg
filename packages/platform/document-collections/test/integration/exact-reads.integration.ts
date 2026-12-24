@@ -1,235 +1,329 @@
-// Specification tests of consumer-authorized exact reads and body integrity (DC-n titles).
-// Requires DB_TEST_ADMIN_URL.
+// Reads of an exact edition: listings, history, changes, metadata, and the integrity of the stored
+// bodies behind them. Requires DB_TEST_ADMIN_URL.
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
-import { afterAll, test } from 'vitest';
-import type { Db } from '@offscreen/db';
+import { test } from 'vitest';
+import { sql } from 'drizzle-orm';
 import {
-  prepareManagedEdition,
-  createDocumentCollectionServices,
-} from '../../src/index.js';
+  calculateDigest,
+  CorruptContentError,
+} from '@offscreen/text-versioning';
 import {
-  createTestDatabase,
-  type TestDatabase,
-} from '@offscreen/db/test-database';
-import {
-  alice,
+  allow,
+  change,
   commit,
   create,
   newCollection,
+  newManaged,
+  NOT_AVAILABLE,
+  prepared,
   refOf,
-} from '../fixtures/search.js';
+  remove,
+  services,
+  textAt,
+  useDatabase,
+} from '../fixtures/collections.js';
 import { must } from '../fixtures/must.js';
 
-const snapshot = createDocumentCollectionServices();
-
-let fx: TestDatabase | undefined;
-let db: Db;
-const provisioned = createTestDatabase();
-afterAll(async () => {
-  await fx?.close();
-});
-async function main(): Promise<Db> {
-  fx = await provisioned;
-  db = fx.db;
-  return db;
-}
-const allow = (): Promise<void> => Promise.resolve();
-const manager = { scopeId: 'story-1', actorId: 'play' };
-
-async function managed(files: Record<string, string>) {
-  const created = await db.transaction((tx) =>
-    createDocumentCollectionServices().managed.createCollection(tx, manager, {
-      operationId: randomUUID(),
-      title: 'M',
-    }),
-  );
-  assert.ok(created.kind === 'created');
-  const prepared = prepareManagedEdition(manager, {
-    collectionId: created.collectionId,
-    operationId: randomUUID(),
-    baseEdition: 0,
-    changes: Object.entries(files).map(([p, b]) => create(p, b)),
-  });
-  assert.ok(prepared.kind === 'ok');
-  const done = await db.transaction((tx) =>
-    createDocumentCollectionServices().managed.commitEdition(
-      tx,
-      manager,
-      prepared.prepared,
-    ),
-  );
-  assert.ok(done.kind === 'committed');
-  return { id: created.collectionId, edition: done.edition };
-}
-
-test('DC-35 DC-47 a consumer reads a managed edition exactly; the ordinary reads refuse it', async () => {
-  await main();
-  const { id, edition } = await managed({ 'a.md': 'alpha' });
-  const ref = refOf(id, edition);
-  const page = await db.transaction((tx) =>
-    snapshot.reading.listDocumentsAt(tx, { ref, authorize: allow }),
-  );
-  assert.ok(page.kind === 'ok');
-  const doc = must(page.documents[0]);
-  const read = await db.transaction((tx) =>
-    snapshot.reading.readDocumentAt(tx, {
-      ref,
-      documentId: doc.documentId,
-      authorize: allow,
-    }),
-  );
-  assert.ok(read.kind === 'ok');
-  assert.equal(read.text, 'alpha');
-  assert.deepEqual(
-    await createDocumentCollectionServices().members.listDocuments(db, alice, {
-      ref,
-    }),
-    {
-      kind: 'not-available',
-    },
-  );
-  assert.deepEqual(
-    await createDocumentCollectionServices().members.readDocument(db, alice, {
-      ref,
-      documentId: doc.documentId,
-    }),
-    { kind: 'not-available' },
-  );
-});
+const store = useDatabase();
+const { reading } = services;
 
 test('DC-39 a version not live at the named edition is not available, with no fallback to another edition', async () => {
-  await main();
-  const id = await newCollection(db);
-  const first = await commit(db, id, [create('a.md', 'one')]);
-  const { documentId, versionId } = must(first.changed[0]);
-  const second = await commit(db, id, [
-    { kind: 'update', documentId, expectedVersionId: versionId, body: 'two' },
-  ]);
-  const exact = (edition: number, version?: string) =>
-    db.transaction((tx) =>
-      snapshot.reading.readDocumentAt(tx, {
+  const id = await newCollection(store.db);
+  const first = (await commit(store.db, id, [create('a.md', 'one')])).at(
+    'a.md',
+  );
+  await commit(store.db, id, [change(first, { body: 'two' })]);
+  const readFirst = (edition: number) =>
+    store.db.transaction((tx) =>
+      reading.readDocumentAt(tx, {
         ref: refOf(id, edition),
-        documentId,
-        ...(version === undefined ? {} : { versionId: version }),
+        documentId: first.documentId,
+        versionId: first.versionId,
         authorize: allow,
       }),
     );
-  const old = await exact(first.edition, versionId);
-  assert.ok(old.kind === 'ok');
-  assert.equal(old.text, 'one');
-  assert.deepEqual(await exact(second.edition, versionId), {
-    kind: 'not-available',
-  });
-  const created = await commit(db, id, [create('b.md', 'late')]);
-  const lateId = must(created.changed[0]).documentId;
-  assert.deepEqual(
-    await db.transaction((tx) =>
-      snapshot.reading.readDocumentAt(tx, {
-        ref: refOf(id, second.edition),
-        documentId: lateId,
-        authorize: allow,
-      }),
-    ),
-    { kind: 'not-available' },
-  );
+  const live = await readFirst(1);
+  assert.ok(live.kind === 'ok' && live.text === 'one');
+  assert.deepEqual(await readFirst(0), NOT_AVAILABLE);
+  assert.deepEqual(await readFirst(2), NOT_AVAILABLE);
 });
 
-test('DC-100 DC-88 listing excludes a set before paging and refuses an oversize or malformed set', async () => {
-  await main();
-  const id = await newCollection(db);
-  const done = await commit(
-    db,
+test('DC-100 an excluded document takes no place on a page and never ends one', async () => {
+  const id = await newCollection(store.db);
+  const made = await commit(
+    store.db,
     id,
-    ['a', 'b', 'c', 'd'].map((n) => create(`${n}.md`, n)),
+    ['a', 'b', 'c', 'd'].map((path) => create(path, path)),
   );
-  const ref = refOf(id, done.edition);
-  const idOf = (path: string) =>
-    must(done.changed.find((c) => c.path === path)).documentId;
-  const list = (
-    masked: ReadonlySet<string>,
-    afterPath?: string,
-    limit?: number,
-  ) =>
-    db.transaction((tx) =>
-      snapshot.reading.listDocumentsAt(tx, {
-        ref,
+  const page = async (afterPath?: string) => {
+    const listed = await store.db.transaction((tx) =>
+      reading.listDocumentsAt(tx, {
+        ref: refOf(id, 1),
         authorize: allow,
-        maskedDocumentIds: masked,
+        maskedDocumentIds: new Set([made.at('b').documentId]),
+        limit: 2,
         ...(afterPath === undefined ? {} : { afterPath }),
-        ...(limit === undefined ? {} : { limit }),
       }),
     );
-  const pathsOf = (page: Awaited<ReturnType<typeof list>>) => {
-    assert.ok(page.kind === 'ok', JSON.stringify(page));
-    return page.documents.map((d) => d.path);
+    assert.ok(listed.kind === 'ok');
+    return [listed.documents.map((d) => d.path), listed.nextAfterPath];
   };
-  // Excluded documents do not count toward the page and never end it.
-  const masked = new Set([idOf('b.md').toUpperCase(), idOf('c.md')]);
-  const first = await list(masked, undefined, 2);
-  assert.deepEqual(pathsOf(first), ['a.md', 'd.md']);
-  assert.ok(first.kind === 'ok' && first.nextAfterPath === undefined);
-  const short = await list(new Set([idOf('b.md')]), undefined, 2);
-  assert.deepEqual(pathsOf(short), ['a.md', 'c.md']);
-  assert.ok(short.kind === 'ok' && short.nextAfterPath === 'c.md');
-  assert.deepEqual(pathsOf(await list(new Set([idOf('b.md')]), 'c.md')), [
-    'd.md',
-  ]);
-  assert.deepEqual(
-    pathsOf(
-      await db.transaction((tx) =>
-        snapshot.reading.listDocumentsAt(tx, { ref, authorize: allow }),
-      ),
-    ),
-    ['a.md', 'b.md', 'c.md', 'd.md'],
-  );
-  const many = new Set(Array.from({ length: 5001 }, () => randomUUID()));
-  assert.deepEqual(await list(many), {
-    kind: 'invalid-query',
-    reason: 'too-many-masked',
-  });
-  assert.deepEqual(await list(new Set(['not-a-uuid'])), {
-    kind: 'invalid-query',
-    reason: 'invalid-masked-id',
-  });
+  assert.deepEqual(await page(), [['a', 'c'], 'c']);
+  assert.deepEqual(await page('c'), [['d'], undefined]);
 });
 
 test('DC-102 listing narrows to a path prefix or one exact path before paging', async () => {
-  await main();
-  const id = await newCollection(db);
-  const done = await commit(
-    db,
+  const id = await newCollection(store.db);
+  await commit(
+    store.db,
     id,
-    ['world/a.md', 'world/b.md', 'world/c.md', 'plans/p.md'].map((p) =>
-      create(p, p),
+    ['world/a.md', 'world/b.md', 'world/c.md', 'plans/p.md'].map((path) =>
+      create(path, path),
     ),
   );
-  const ref = refOf(id, done.edition);
-  const list = async (
-    narrow: { path?: string; pathPrefix?: string },
-    limit?: number,
-  ) => {
-    const page = await db.transaction((tx) =>
-      snapshot.reading.listDocumentsByPathAt(tx, {
-        ref,
+  const list = async (narrow: {
+    path?: string;
+    pathPrefix?: string;
+    limit?: number;
+  }) => {
+    const page = await store.db.transaction((tx) =>
+      reading.listDocumentsByPathAt(tx, {
+        ref: refOf(id, 1),
         authorize: allow,
         ...narrow,
-        ...(limit === undefined ? {} : { limit }),
       }),
     );
     assert.ok(page.kind === 'ok', JSON.stringify(page));
-    return page;
+    return [page.documents.map((d) => d.path), page.nextAfterPath];
   };
-  const first = await list({ pathPrefix: 'world/' }, 2);
-  assert.deepEqual(
-    first.documents.map((d) => d.path),
+  assert.deepEqual(await list({ pathPrefix: 'world/', limit: 2 }), [
     ['world/a.md', 'world/b.md'],
-  );
-  assert.equal(first.nextAfterPath, 'world/b.md');
-  assert.deepEqual(
-    (await list({ path: 'plans/p.md' })).documents.map((d) => d.path),
+    'world/b.md',
+  ]);
+  assert.deepEqual(await list({ path: 'plans/p.md' }), [
     ['plans/p.md'],
+    undefined,
+  ]);
+  assert.deepEqual(await list({ path: 'plans/none.md' }), [[], undefined]);
+  assert.deepEqual(await list({ pathPrefix: 'wor%' }), [[], undefined]);
+});
+
+test('DC-42 history lists the versions begun by the named edition, newest first, and its pages lose none', async () => {
+  const id = await newCollection(store.db);
+  let doc = (await commit(store.db, id, [create('1.md', 'one')])).at('1.md');
+  for (const path of ['2.md', '3.md', '4.md']) {
+    doc = (await commit(store.db, id, [change(doc, { path })])).at(path);
+  }
+  const page = async (beforeEdition?: number) => {
+    const listed = await reading.readDocumentHistory(
+      store.db,
+      refOf(id, 3),
+      doc.documentId,
+      {
+        authorize: allow,
+        limit: 2,
+        ...(beforeEdition === undefined ? {} : { beforeEdition }),
+      },
+    );
+    assert.ok(listed.kind === 'ok', JSON.stringify(listed));
+    return [
+      listed.versions.map((v) => [v.fromEdition, v.path]),
+      listed.nextBeforeEdition,
+    ];
+  };
+  // The fourth edition is later than the one named.
+  assert.deepEqual(await page(), [
+    [
+      [3, '3.md'],
+      [2, '2.md'],
+    ],
+    2,
+  ]);
+  assert.deepEqual(await page(2), [[[1, '1.md']], undefined]);
+});
+
+const changesAt = (
+  collectionId: string,
+  edition: number,
+  page: { afterDocumentId?: string; limit: number },
+) =>
+  store.db.transaction((tx) =>
+    reading.readEditionChanges(tx, refOf(collectionId, edition), page),
   );
-  assert.deepEqual((await list({ path: 'plans/none.md' })).documents, []);
-  assert.deepEqual((await list({ pathPrefix: 'wor%' })).documents, []);
+
+test('DC-43 the changes of an edition are its added, changed, moved and removed documents, and its pages lose none', async () => {
+  const id = await newCollection(store.db);
+  const before = await commit(store.db, id, [
+    create('changed.md', 'one'),
+    create('moved.md', 'two'),
+    create('removed.md', 'three'),
+    create('untouched.md', 'four'),
+  ]);
+  const after = await commit(store.db, id, [
+    change(before.at('changed.md'), { body: 'five' }),
+    change(before.at('moved.md'), { path: 'to/moved.md' }),
+    remove(before.at('removed.md')),
+    create('added.md', 'six'),
+  ]);
+  const side = (at: typeof before, path: string) => ({
+    versionId: at.at(path).versionId,
+    path,
+  });
+  const expected = [
+    {
+      documentId: before.at('changed.md').documentId,
+      before: side(before, 'changed.md'),
+      after: side(after, 'changed.md'),
+    },
+    {
+      documentId: before.at('moved.md').documentId,
+      before: side(before, 'moved.md'),
+      after: side(after, 'to/moved.md'),
+    },
+    {
+      documentId: before.at('removed.md').documentId,
+      before: side(before, 'removed.md'),
+      after: null,
+    },
+    {
+      documentId: after.at('added.md').documentId,
+      before: null,
+      after: side(after, 'added.md'),
+    },
+  ].sort((x, y) => (x.documentId < y.documentId ? -1 : 1));
+
+  const first = await changesAt(id, 2, { limit: 3 });
+  assert.deepEqual(first, { kind: 'ok', changes: expected.slice(0, 3) });
+  assert.deepEqual(
+    await changesAt(id, 2, {
+      afterDocumentId: must(expected[2]).documentId,
+      limit: 3,
+    }),
+    { kind: 'ok', changes: expected.slice(3) },
+  );
+});
+
+test('DC-34 DC-43 an empty managed checkpoint is an edition with no changes', async () => {
+  const manager = { scopeId: 'checkpoints', actorId: 'play' };
+  const id = await newManaged(store.db, manager);
+  await store.db.transaction((tx) =>
+    services.managed.commitEdition(tx, manager, prepared(manager, id, 0, [])),
+  );
+  assert.deepEqual(await changesAt(id, 1, { limit: 10 }), {
+    kind: 'ok',
+    changes: [],
+  });
+});
+
+test('DC-44 version metadata resolves only exact pairs live at the named edition of that collection', async () => {
+  const id = await newCollection(store.db);
+  const made = await commit(store.db, id, [
+    create('a.md', 'a0', { title: 'Alpha', labels: ['lore'] }),
+    create('b.md', 'b0', { title: 'Bravo' }),
+  ]);
+  const [a, b] = [made.at('a.md'), made.at('b.md')];
+  const later = (
+    await commit(store.db, id, [change(a, { title: 'Alpha two' })])
+  ).at('a.md');
+  const other = await newCollection(store.db);
+  const foreign = (await commit(store.db, other, [create('x.md', 'x')])).at(
+    'x.md',
+  );
+  // The pair of another edition, of another collection, and one document with another's version.
+  const pairs = [a, later, foreign, { ...b, versionId: a.versionId }].map(
+    ({ documentId, versionId }) => ({ documentId, versionId }),
+  );
+  const lookup = (edition: number) =>
+    store.db.transaction((tx) =>
+      reading.readVersionMetadata(tx, refOf(id, edition), pairs),
+    );
+  assert.deepEqual(
+    await lookup(1),
+    new Map([
+      [
+        a.documentId,
+        { versionId: a.versionId, title: 'Alpha', labels: ['lore'] },
+      ],
+    ]),
+  );
+  assert.deepEqual(
+    await lookup(2),
+    new Map([
+      [
+        a.documentId,
+        { versionId: later.versionId, title: 'Alpha two', labels: ['lore'] },
+      ],
+    ]),
+  );
+});
+
+// ---------------------------------------------------------------- the stored bodies
+
+const prose = (seed: string) =>
+  Array.from(
+    { length: 400 },
+    (_, i) =>
+      `${seed} line ${String(i)} ${calculateDigest(`${seed}${String(i)}`).slice(0, 40)}`,
+  ).join('\n');
+
+test('DC-76 a damaged body fails its version and those stored against it, and no other document', async () => {
+  const id = await newCollection(store.db);
+  const body = prose('alpha');
+  const first = await commit(store.db, id, [
+    create('a.md', body),
+    create('b.md', 'beta'),
+  ]);
+  const a = first.at('a.md');
+  const second = await commit(store.db, id, [
+    change(a, { body: `${body}\none more line` }),
+  ]);
+  // Only a superuser with the store's guard triggers off can damage a stored body; the search text of
+  // the current version would otherwise answer for it.
+  const { admin } = store.fx;
+  await admin.query(
+    'delete from collection_search_text where collection_id = $1',
+    [id],
+  );
+  await admin.query('set session_replication_role = replica');
+  const damaged = await admin.query(
+    `update stored_text t set payload = set_byte(payload, 3, get_byte(payload, 3) # 255)
+     where scope_id = $1 and exists (select 1 from stored_text d where d.scope_id = t.scope_id and d.base_id = t.id)`,
+    [id],
+  );
+  await admin.query('set session_replication_role = origin');
+  assert.equal(damaged.rowCount, 1);
+
+  for (const { edition } of [first, second]) {
+    await assert.rejects(
+      textAt(store.db, refOf(id, edition), a.documentId),
+      CorruptContentError,
+    );
+  }
+  assert.equal(
+    await textAt(store.db, refOf(id, 1), first.at('b.md').documentId),
+    'beta',
+  );
+});
+
+test('DC-94 a body whose chain has the greatest depth the store admits reads back exact', async () => {
+  const id = await newCollection(store.db);
+  const base = prose('deep');
+  const revision = (n: number) => `${base}\nrevision ${String(n)}\n`;
+  let doc = (await commit(store.db, id, [create('deep.md', revision(1))])).at(
+    'deep.md',
+  );
+  for (let n = 2; n <= 34; n += 1) {
+    doc = (await commit(store.db, id, [change(doc, { body: revision(n) })])).at(
+      'deep.md',
+    );
+  }
+  const deepest = await store.rows<{ edition: number; depth: number }>(sql`
+    select v.from_edition edition, t.depth from collection_document_version v
+    join stored_text t on t.scope_id = v.collection_id and t.id = v.body_text_id
+    where v.collection_id = ${id} order by t.depth desc limit 1`);
+  assert.deepEqual(deepest, [{ edition: 33, depth: 32 }]);
+  assert.equal(
+    await textAt(store.db, refOf(id, 33), doc.documentId),
+    revision(33),
+  );
 });

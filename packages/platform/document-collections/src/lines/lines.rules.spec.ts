@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { Workspace, type WorkspaceFilesystem } from '@mastra/core/workspace';
+import {
+  createWorkspaceTools,
+  Workspace,
+  WORKSPACE_TOOLS,
+  type WorkspaceFilesystem,
+} from '@mastra/core/workspace';
 import { must } from '../../test/fixtures/must.js';
-import { mastraGrepTool } from '../../test/fixtures/search.js';
 import { extractLines } from './lines.rules.js';
 
 const CORPUS = [
@@ -47,6 +51,26 @@ function oneFile(body: string): WorkspaceFilesystem {
     moveFile: unused,
     mkdir: unused,
     rmdir: unused,
+  };
+}
+
+type GrepToolRunner = (
+  input: Record<string, unknown>,
+  context: { workspace: Workspace },
+) => Promise<string>;
+
+/** The real Mastra workspace grep tool as a typed runner (the tool registry is untyped). */
+async function mastraGrepTool(workspace: Workspace): Promise<GrepToolRunner> {
+  const tools = await createWorkspaceTools(workspace);
+  const tool: unknown = tools[WORKSPACE_TOOLS.FILESYSTEM.GREP];
+  assert(typeof tool === 'object' && tool !== null);
+  const execute: unknown = Reflect.get(tool, 'execute');
+  assert(typeof execute === 'function');
+  return async (input, context) => {
+    // The Mastra tool contract is execute(input, context) => result; the registry does not type it.
+    const out: unknown = await Reflect.apply(execute, tool, [input, context]);
+    assert.ok(typeof out === 'string');
+    return out;
   };
 }
 
