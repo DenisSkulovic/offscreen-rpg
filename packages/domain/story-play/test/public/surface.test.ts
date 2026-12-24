@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { it } from 'vitest';
 import { z } from 'zod';
-import { STORY_PLAY_REFUSALS } from '../../src/index.js';
+import { STORY_PLAY_REFUSAL_STATUS } from '../../src/schemas/index.js';
 import { STORY_PLAY_REFUSAL_CODES } from '../fixtures/target.js';
 
 // test/public -> package root.
@@ -12,7 +12,7 @@ const PACKAGE = resolve(__dirname, '../..');
 
 it('SP-39 exports exactly the closed refusal set', () => {
   assert.deepEqual(
-    [...STORY_PLAY_REFUSALS].sort(),
+    Object.keys(STORY_PLAY_REFUSAL_STATUS).sort(),
     [...STORY_PLAY_REFUSAL_CODES].sort(),
   );
 });
@@ -43,7 +43,6 @@ it('SP-150 the root entry exports the commands, their errors, the configuration 
       .filter((k) => !interop.has(k))
       .sort(),
     [
-      'STORY_PLAY_REFUSALS',
       'StoryPlayOutcomeUnknown',
       'StoryPlayUnavailable',
       'SubscriptionLimitReached',

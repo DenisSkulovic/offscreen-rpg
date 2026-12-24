@@ -408,7 +408,6 @@ interface RootEntry {
   readonly createInspecting: (
     config: StoryPlayConfig,
   ) => (Inspection & PreviewIntake) | null;
-  readonly STORY_PLAY_REFUSALS: readonly RefusalCode[];
 }
 
 interface ProposalEntry {
@@ -471,7 +470,6 @@ export interface Built {
 
 interface PackageEntry {
   readonly createStoryPlay: (config: StoryPlayConfig) => Built;
-  readonly STORY_PLAY_REFUSALS: readonly RefusalCode[];
 }
 
 /** Only the user id of an actor is used, as a host passes it on. */

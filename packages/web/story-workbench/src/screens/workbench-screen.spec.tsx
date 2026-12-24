@@ -7,6 +7,7 @@ import { Component, type ReactNode, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { inspectionApi, pagedChanges, refusal } from '../../test/fixtures/api';
 import {
+  FakeEventSource,
   installEventSource,
   piece,
   ready,
@@ -357,6 +358,42 @@ describe('WorkbenchScreen', () => {
     await client.invalidateQueries();
     expect(await text('not found')).toBeInTheDocument();
     expect(screen.queryByText('one-latest')).not.toBeInTheDocument();
+  });
+
+  it('SWB-28 reads once for each refused stream, and opens none after a read answers 404', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+    const stepsReads = () =>
+      api.requests.filter((request) => request.endsWith('/steps'));
+    openFull();
+    await text('one-latest');
+    act(() => {
+      stream().emit(ready);
+    });
+    await waitFor(() => {
+      expect(stepsReads()).toHaveLength(2);
+    });
+    act(() => {
+      stream().refuse();
+    });
+    await waitFor(() => {
+      expect(stepsReads()).toHaveLength(3);
+    });
+    await pass(2_000);
+    expect(FakeEventSource.opened).toHaveLength(2);
+    // The stream was already lost, so only the read before the next opening is left to ask.
+    api.answer(refusal(404, 'not_found'));
+    act(() => {
+      stream().refuse();
+    });
+    await waitFor(() => {
+      expect(stepsReads()).toHaveLength(4);
+    });
+    expect(await text('not found')).toBeInTheDocument();
+    await pass(120_000);
+    expect(FakeEventSource.opened).toHaveLength(2);
+    expect(stepsReads()).toHaveLength(4);
   });
 
   it('SWB-19 keeps one heading outline', async () => {

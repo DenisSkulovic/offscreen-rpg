@@ -221,6 +221,26 @@ describe('useStart', () => {
     expect(hook.result.current.sentMode).toBe('live');
   });
 
+  it('STW-21 a start sent again and answered not found keeps its record and is read by its key', async () => {
+    const missing = () => refusal(404, 'not_found');
+    onPost(lost, missing);
+    onRead(nothing);
+    const hook = await started();
+    await sendAgain(hook, 2);
+    expect(hook.result.current.outcome).toBe('not_found');
+    expect(reads).toEqual([firstKey(), firstKey()]);
+    expect(storedRecord()).not.toBeNull();
+    expect(hook.result.current.blocked).toBe(true);
+  });
+
+  it('STW-21 a first start answered not found started nothing', async () => {
+    onPost(() => refusal(404, 'not_found'));
+    const hook = await started();
+    expect(hook.result.current.outcome).toEqual({ refused: 'not_found' });
+    expect(reads).toHaveLength(0);
+    expect(storedRecord()).toBeNull();
+  });
+
   it('STW-21 STW-14 a refusal before admission removes the record and another start may be sent', async () => {
     onPost(() => refusal(503, 'writing_paused'));
     const hook = await started();
