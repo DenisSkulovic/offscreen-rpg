@@ -1,7 +1,7 @@
 // Specification of WorkspaceToolService: binding a workspace's file and skill tools (AGT-58 to
 // AGT-60).
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { z } from 'zod';
 import {
   byName,

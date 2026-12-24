@@ -1,6 +1,6 @@
 // Specification of the strict reading of untrusted message data (AGT-22 to AGT-24, AGT-74).
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { ContextRejectedError } from './context.errors.js';
 import { isPlain, jsonCopy, record, rejectionOf } from './json-copy.rules.js';
 import { CONTEXT_CAPS } from './model-context.rules.js';

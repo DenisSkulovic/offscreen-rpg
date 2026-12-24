@@ -1,6 +1,6 @@
 // Specification of what one Mastra call did to its provider (AGT-63 to AGT-65).
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import {
   createMemoryFilesystem,
   createWorkspace,

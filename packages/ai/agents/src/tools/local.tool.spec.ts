@@ -1,7 +1,7 @@
 // Specification of a host-owned tool: construction and exact input validation (AGT-47, AGT-48) and
 // what its operation receives and returns (AGT-49, AGT-52).
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { z } from 'zod';
 import { applied, ctx } from '../../test/fixtures/invocation.js';
 import type { InvocationContext, ObserveEffect } from './invocation.types.js';

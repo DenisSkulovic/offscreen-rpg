@@ -1,6 +1,6 @@
 // Specification of which of Mastra's own errors are refusals (AGT-64).
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { mastraRefusal } from './mastra-refusal.rules.js';
 
 const named = (name: string) => Object.assign(new Error('x'), { name });

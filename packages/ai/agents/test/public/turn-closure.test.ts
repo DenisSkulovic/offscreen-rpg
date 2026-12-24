@@ -2,13 +2,13 @@
 // runtime module of ai, Zod, Mastra or Temporal. Node's own resolve hook records every module the
 // import graph loads; nothing else in this process imports while it is registered.
 import assert from 'node:assert/strict';
-import { registerHooks } from 'node:module';
-import test from 'node:test';
+import { createRequire, registerHooks } from 'node:module';
+import { test } from 'vitest';
 
-const entry = new URL('../../dist/turn/index.js', import.meta.url).href;
+const load = createRequire(import.meta.url);
 
-test('AGT-69 the ./turn entry loads no Node built-in and no runtime code of ai, Zod, Mastra or Temporal', async () => {
-  const loaded = [];
+test('AGT-69 the ./turn entry loads no Node built-in and no runtime code of ai, Zod, Mastra or Temporal', () => {
+  const loaded: string[] = [];
   const hooks = registerHooks({
     resolve(specifier, context, next) {
       const result = next(specifier, context);
@@ -17,7 +17,8 @@ test('AGT-69 the ./turn entry loads no Node built-in and no runtime code of ai, 
     },
   });
   try {
-    await import(entry);
+    // Node's own loader, which the hook sees; `import` here would go through Vite's.
+    load('../../dist/turn/index.js');
   } finally {
     hooks.deregister();
   }

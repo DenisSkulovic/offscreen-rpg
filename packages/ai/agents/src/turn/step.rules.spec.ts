@@ -2,7 +2,7 @@
 // AGT-13, AGT-82), what an answer means (AGT-26 to AGT-30) and the code of an unsuccessful step
 // (AGT-7, AGT-22, AGT-24).
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { call, read } from '../../test/fixtures/turn.js';
 import {
   answerMeaning,

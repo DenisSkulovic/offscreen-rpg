@@ -1,7 +1,7 @@
 // Specification of one Mastra tool call: its input and custody (AGT-61, AGT-62), its effect
 // (AGT-63) and what its failures become (AGT-64, AGT-65).
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test, vi } from 'vitest';
 import {
   FileNotFoundError,
   DirectoryNotEmptyError,
@@ -519,17 +519,19 @@ test('AGT-64 a failed edit or search that Mastra reports in text is a refusal ho
   assert.match(String(search.outcome.detail), /Invalid regex/);
 });
 
-test('AGT-1 a tool call writes no input or file text to the console', async (t) => {
+test('AGT-1 a tool call writes no input or file text to the console', async () => {
   const written = (
     ['debug', 'error', 'info', 'log', 'trace', 'warn'] as const
-  ).map((level) => t.mock.method(console, level, () => undefined));
+  ).map((level) =>
+    vi.spyOn(console, level).mockImplementation(() => undefined),
+  );
   const { by, fs } = await harness({ files: { 'a.txt': 'secret text' } });
   await by('read_file').invoke({ path: 'a.txt' }, context());
   await by('write_file').invoke({ path: 'n.txt', content: 's' }, context());
   fs.readFile = () => Promise.reject(new Error('secret provider text'));
   await by('read_file').invoke({ path: 'a.txt' }, context());
   assert.equal(
-    written.reduce((n, method) => n + method.mock.callCount(), 0),
+    written.reduce((n, method) => n + method.mock.calls.length, 0),
     0,
   );
 });

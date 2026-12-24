@@ -1,6 +1,6 @@
 // Specification of the pinned Workspace tool configuration (AGT-58, AGT-60).
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import {
   createMemoryFilesystem,
   createWorkspace,

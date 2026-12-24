@@ -1,7 +1,7 @@
 // Specification of a binding's descriptor and digest (AGT-40).
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { z } from 'zod';
 import type { LocalToolBinding } from '../tools/invocation.types.js';
 import { toToolDescriptor } from './tool-descriptor.mapper.js';

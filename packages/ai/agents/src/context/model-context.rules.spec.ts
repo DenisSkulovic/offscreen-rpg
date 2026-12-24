@@ -1,6 +1,6 @@
 // Specification of the context caps and the initial context (AGT-21, AGT-25, AGT-74).
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { jsonBytes } from '../canonical-json.mapper.js';
 import type { ModelContextInput } from './context.types.js';
 import {

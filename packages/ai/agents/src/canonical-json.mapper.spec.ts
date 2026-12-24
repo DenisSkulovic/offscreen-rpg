@@ -1,6 +1,6 @@
 // Specification of canonical JSON, which call comparisons and digests rest on (AGT-22, AGT-62).
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import {
   canonicalJson,
   jsonBytes,

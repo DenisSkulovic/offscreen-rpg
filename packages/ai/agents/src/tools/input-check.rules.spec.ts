@@ -1,6 +1,6 @@
 // Specification of the refusals before an operation (AGT-48).
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { issuesDetail, prevalidateRaw } from './input-check.rules.js';
 import { jsonBytes } from '../canonical-json.mapper.js';
 
