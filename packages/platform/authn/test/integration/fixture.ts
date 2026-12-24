@@ -1,9 +1,7 @@
 // The real Better Auth instance over real PostgreSQL, called through its own handler (no API host).
 // Needs DB_TEST_ADMIN_URL. GitHub is a stand-in on global fetch; no request leaves the machine.
 import assert from 'node:assert/strict';
-import { Console } from 'node:console';
-import { randomBytes } from 'node:crypto';
-import { afterAll, beforeAll, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest';
 import { z } from 'zod';
 import type { Database } from '@offscreen/db';
 import {
@@ -11,6 +9,11 @@ import {
   type TestDatabase,
 } from '@offscreen/db/test-database';
 import { createAuthnServices, type AuthConfig } from '../../src/index.js';
+import {
+  answerAsGitHub,
+  authorizationCode,
+  type Identity,
+} from '../fixtures/github.js';
 
 /** The value, or a descriptive failure when a test premise does not hold. */
 export function must<T>(value: T | null | undefined, what = 'value'): T {
@@ -23,8 +26,6 @@ export function must<T>(value: T | null | undefined, what = 'value'): T {
 export const ORIGIN = 'http://localhost:3000';
 export const SECRET = 'native-auth-placeholder-secret-1234567890';
 export const SESSION_COOKIE = 'better-auth.session_token';
-/** Text that GitHub or the store produces in a failure; it must never come out. */
-export const SENTINEL = 'sentinel-c4e1-do-not-print';
 export const CONFIG: AuthConfig = {
   origin: ORIGIN,
   secret: SECRET,
@@ -32,85 +33,12 @@ export const CONFIG: AuthConfig = {
   githubClientSecret: 'synthetic-secret',
 };
 
-/** The instance with the session service the host asks who is asking. */
-export type Instance = ReturnType<typeof instance>;
-
-// ---- GitHub stand-in --------------------------------------------------------------------------
-
-export type Failure = 'stall' | 'token-error' | 'user-invalid' | 'user-500';
-export interface Identity {
-  id: number;
-  email: string;
-  fail?: Failure;
-}
-const identities = new Map<string, Identity>(); // authorization code -> identity
-/** Every call the stand-in received. */
-export const providerCalls: { path: string; code: string; at: number }[] = [];
 /** Anything that was neither GitHub nor loopback; refused. */
-export const foreignCalls: string[] = [];
+const foreignCalls: string[] = [];
 const realFetch = globalThis.fetch;
 
-const json = (value: unknown, status = 200) =>
-  new Response(JSON.stringify(value), {
-    status,
-    headers: { 'content-type': 'application/json' },
-  });
-
-function github(url: URL, init: RequestInit | undefined): Promise<Response> {
-  const tokenCall = url.pathname === '/login/oauth/access_token';
-  const code = tokenCall
-    ? (new URLSearchParams(
-        init?.body instanceof URLSearchParams || typeof init?.body === 'string'
-          ? init.body
-          : '',
-      ).get('code') ?? '')
-    : String(new Headers(init?.headers).get('authorization')).replace(
-        /^Bearer token-/,
-        '',
-      );
-  providerCalls.push({ path: url.pathname, code, at: performance.now() });
-  const identity = identities.get(code);
-  if (!identity) {
-    return Promise.resolve(new Response(null, { status: 401 }));
-  }
-  if (tokenCall) {
-    if (identity.fail === 'stall') {
-      // Never answers; only the provider's own deadline can settle it.
-      return new Promise((_, reject) => {
-        init?.signal?.addEventListener('abort', () => {
-          const reason: unknown = init.signal?.reason;
-          reject(reason instanceof Error ? reason : new Error(String(reason)));
-        });
-      });
-    }
-    return Promise.resolve(
-      identity.fail === 'token-error'
-        ? json({ error: 'bad_verification_code', error_description: SENTINEL })
-        : json({ access_token: `token-${code}`, token_type: 'bearer' }),
-    );
-  }
-  if (identity.fail === 'user-invalid') {
-    return Promise.resolve(
-      new Response(`{"id": ${SENTINEL}`, {
-        headers: { 'content-type': 'application/json' },
-      }),
-    );
-  }
-  if (identity.fail === 'user-500') {
-    return Promise.resolve(json({ message: SENTINEL }, 500));
-  }
-  return Promise.resolve(
-    url.pathname === '/user'
-      ? json({
-          id: identity.id,
-          login: `u${String(identity.id)}`,
-          name: `User ${String(identity.id)}`,
-          email: identity.email,
-          avatar_url: null,
-        })
-      : json([{ email: identity.email, primary: true, verified: true }]),
-  );
-}
+/** The instance with the session service the host asks who is asking. */
+export type Instance = ReturnType<typeof instance>;
 
 /** Makes the deadlines a call asks for pass fifty times sooner; returns those asked for, in ms. */
 export function hurryDeadlines(): number[] {
@@ -198,8 +126,7 @@ export function client(
 
   /** Starts a sign-in for `identity`; returns the callback path GitHub would redirect to. */
   async function authorize(identity: Identity, jar: Jar) {
-    const code = randomBytes(6).toString('hex');
-    identities.set(code, identity);
+    const code = authorizationCode(identity);
     const start = await startSignIn(jar);
     assert.equal(start.status, 200);
     const url = await urlOf(start);
@@ -282,41 +209,24 @@ export function instanceOver(db: Database['db'], config: AuthConfig) {
   return Object.assign(auth, { sessions });
 }
 
-/** Everything written to stdout and stderr while `run` executes; the writes still go out. */
-export async function captureOutput<T>(run: () => Promise<T>) {
-  const written: string[] = [];
-  const streams = [process.stdout, process.stderr];
-  const originals = streams.map((stream) => ({
-    stream,
-    write: stream.write.bind(stream),
-  }));
-  originals.forEach(({ stream, write }) => {
-    stream.write = (chunk: string | Uint8Array, ...rest: never[]) => {
-      written.push(String(chunk));
-      return write(chunk, ...rest);
-    };
-  });
-  // Vitest's own console bypasses the streams; this one writes to them, as in an application.
-  const runnerConsole = globalThis.console;
-  globalThis.console = new Console(process.stdout, process.stderr);
-  try {
-    return { result: await run(), output: written.join('') };
-  } finally {
-    globalThis.console = runnerConsole;
-    originals.forEach(({ stream, write }) => (stream.write = write));
-  }
-}
-
-/** Registers provisioning and cleanup for the calling test file; `ready` runs once the store is up. */
-export function useNativeStore(ready: () => void) {
-  beforeAll(async () => {
+/**
+ * Registers provisioning and cleanup for the calling test file; `ready` runs once the store is up.
+ * A file whose cases change the schema takes a store for each case.
+ */
+export function useNativeStore(
+  ready: () => void,
+  { forEach = 'file' }: { forEach?: 'file' | 'case' } = {},
+) {
+  const [open, close] =
+    forEach === 'case' ? [beforeEach, afterEach] : [beforeAll, afterAll];
+  open(async () => {
     database = await createTestDatabase();
     inspect = database.openDatabase('admin').db;
 
     globalThis.fetch = (input, init) => {
       const url = new URL(input instanceof Request ? input.url : String(input));
       if (url.hostname === 'github.com' || url.hostname === 'api.github.com') {
-        return github(url, init);
+        return answerAsGitHub(url, init);
       }
       if (!['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)) {
         foreignCalls.push(url.href);
@@ -327,7 +237,7 @@ export function useNativeStore(ready: () => void) {
     ready();
   });
 
-  afterAll(async () => {
+  close(async () => {
     globalThis.fetch = realFetch;
     assert.deepEqual(foreignCalls, [], 'a request left for a foreign host');
     await database?.close();

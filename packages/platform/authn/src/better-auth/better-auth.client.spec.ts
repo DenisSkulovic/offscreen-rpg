@@ -1,7 +1,23 @@
 import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
+import { z } from 'zod';
 import { scriptedDatabase, storedRows } from '@offscreen/db/testing';
-import { config, refusal, unread } from '../../test/fixtures/instance.js';
+import { captureOutput } from '../../test/fixtures/captured-output.js';
+import {
+  answerAsGitHub,
+  authorizationCode,
+  SENTINEL,
+  type Failure,
+} from '../../test/fixtures/github.js';
+import {
+  config,
+  keptState,
+  noState,
+  refusal,
+  requests,
+  signedCookie,
+  unread,
+} from '../../test/fixtures/instance.js';
 import { deriveOwnerTagKey } from '../session/owner-tag.rules.js';
 import { BetterAuthClient } from './better-auth.client.js';
 
@@ -123,6 +139,126 @@ test('AN-9 a callback URL that cannot be sent as a Location header is refused wi
     assert.equal(error.statusCode, 400);
     assert.equal(error.body?.code, 'INVALID_REDIRECT_URL');
   }
+});
+
+test('AN-9 a redirect URL outside the trusted origin is refused with 403, in each of the three fields, and no state is stored', async () => {
+  const { asked, post } = requests();
+  for (const field of [
+    'callbackURL',
+    'newUserCallbackURL',
+    'errorCallbackURL',
+  ]) {
+    const response = await post('/sign-in/social', {
+      provider: 'github',
+      [field]: 'https://evil.example/',
+    });
+    assert.equal(response.status, 403, field);
+  }
+  assert.deepEqual(asked(), []);
+});
+
+test('AN-6 a request to sign in or up with an email, anonymously or with another provider is refused without a cookie', async () => {
+  const { asked, post } = requests();
+  const person = {
+    email: 'nobody@example.test',
+    password: 'a-password-value-1234',
+    name: 'n',
+  };
+  for (const [path, body, status] of [
+    ['/sign-up/email', person, 400],
+    ['/sign-in/email', person, 400],
+    ['/sign-in/anonymous', {}, 404],
+    ['/sign-in/social', { provider: 'google', callbackURL: '/library' }, 404],
+  ] as const) {
+    const response = await post(path, body);
+    assert.equal(response.status, status, path);
+    assert.deepEqual(response.headers.getSetCookie(), [], path);
+  }
+  assert.deepEqual(asked(), []);
+});
+
+test('AN-13 a callback whose state is missing or unknown redirects with an error and no cookie', async () => {
+  const { get } = requests(noState('unknown'));
+  for (const query of ['code=x', 'code=x&state=unknown']) {
+    const response = await get(`/callback/github?${query}`);
+    assert.equal(response.status, 302, query);
+    assert.match(response.headers.get('location') ?? '', /[?&]error=/, query);
+    assert.deepEqual(response.headers.getSetCookie(), [], query);
+  }
+});
+
+/** What the callback comes to when GitHub fails this way, and what was printed meanwhile. */
+function callBack(fail: Failure) {
+  vi.stubGlobal('fetch', (input: string | URL, init?: RequestInit) =>
+    answerAsGitHub(new URL(input), init),
+  );
+  return captureOutput(async () => {
+    const { get, post } = requests(keptState());
+    const start = await post('/sign-in/social', {
+      provider: 'github',
+      callbackURL: '/library',
+    });
+    const { url } = z.object({ url: z.string() }).parse(await start.json());
+    const code = authorizationCode({ id: 1, email: 'a@example.test', fail });
+    const state = new URL(url).searchParams.get('state') ?? '';
+    const cookie = start.headers
+      .getSetCookie()
+      .map((line) => line.split(';')[0])
+      .join('; ');
+    return get(
+      `/callback/github?code=${code}&state=${encodeURIComponent(state)}`,
+      { cookie },
+    ).catch((error: unknown) => ({ rejected: error }));
+  });
+}
+
+test('AN-13 AN-44 a GitHub error at the profile redirects with an error code, without its text and without a session', async () => {
+  const { result, output } = await callBack('user-500');
+  assert.ok(result instanceof Response);
+  assert.equal(result.status, 302);
+  const location = result.headers.get('location') ?? '';
+  assert.match(location, /[?&]error=/);
+  assert.ok(!`${location}${await result.text()}`.includes(SENTINEL));
+  assert.equal(output, '');
+  assert.ok(
+    !result.headers.getSetCookie().some((line) => /session_token=./.test(line)),
+  );
+});
+
+test('AN-16 AN-44 a GitHub profile that cannot be parsed rejects, and nothing is printed', async () => {
+  const { result, output } = await callBack('user-invalid');
+  assert.ok('rejected' in result);
+  assert.equal(output, '');
+});
+
+test('AN-16 AN-44 a store failure at the start of a sign-in rejects, and nothing is printed', async () => {
+  const { post } = requests([
+    { statement: 'insert into "verification"', answer: new Error(SENTINEL) },
+  ]);
+  const { output } = await captureOutput(() =>
+    assert.rejects(
+      post('/sign-in/social', {
+        provider: 'github',
+        callbackURL: '/library',
+      }),
+    ),
+  );
+  assert.equal(output, '');
+});
+
+test('AN-30 a sign-out with a cookie from an untrusted origin, or from none, is refused with 403 before the store is asked', async () => {
+  const { asked, post } = requests();
+  const cookie = signedCookie();
+  for (const headers of [
+    { cookie, origin: 'https://evil.example' },
+    { cookie, origin: 'null' },
+    { cookie },
+  ]) {
+    const response = await post('/sign-out', {}, headers);
+    assert.equal(response.status, 403);
+    assert.deepEqual(response.headers.getSetCookie(), []);
+  }
+  assert.deepEqual(asked(), []);
 });
 
 test('AN-26 a sign-out asks for the current session to be revoked, with the request headers', async () => {

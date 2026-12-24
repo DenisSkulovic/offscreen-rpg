@@ -1,0 +1,90 @@
+// What a sign-in or a sign-out leaves behind when PostgreSQL refuses one of its writes. Each case puts
+// a trigger on the store, so each has a store of its own.
+import assert from 'node:assert/strict';
+import { test } from 'vitest';
+import { captureOutput } from '../fixtures/captured-output.js';
+import { SENTINEL } from '../fixtures/github.js';
+import {
+  client,
+  codeOf,
+  count,
+  instance,
+  Jar,
+  sessions,
+  sql,
+  tokenOf,
+  useNativeStore,
+  users,
+  type Client,
+  type Instance,
+} from './fixture.js';
+
+let auth: Instance;
+let github: Client;
+useNativeStore(
+  () => {
+    auth = instance();
+    github = client(auth);
+  },
+  { forEach: 'case' },
+);
+
+/** Runs `effect` before every `write`, until the returned function takes it away. */
+async function onEach(
+  write: 'INSERT ON account' | 'INSERT ON session' | 'DELETE ON session',
+  effect: string,
+) {
+  await sql(
+    `CREATE FUNCTION fault() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN ${effect}; END $$`,
+  );
+  await sql(
+    `CREATE TRIGGER fault BEFORE ${write} FOR EACH ROW EXECUTE FUNCTION fault()`,
+  );
+  return () => sql('DROP FUNCTION fault() CASCADE');
+}
+const RAISE = `RAISE EXCEPTION '${SENTINEL}'`;
+const person = { id: 110, email: 'a110@example.test' };
+const statusOf = async (jar: Jar) =>
+  (await auth.sessions.resolveSession(new Headers({ cookie: jar.header() })))
+    .status;
+
+test('AN-14 AN-44 when the association cannot be stored, neither it nor the user is, and nothing is printed', async () => {
+  await onEach('INSERT ON account', RAISE);
+  const {
+    result: { response },
+    output,
+  } = await captureOutput(() => github.signIn(person));
+  assert.equal(output, '');
+  assert.match(response.headers.get('location') ?? '', /[?&]error=/);
+  assert.equal(await users(person.email), 0);
+  assert.equal(await count('SELECT count(*)::int n FROM session'), 0);
+});
+
+test('AN-15 AN-16 AN-44 when the session cannot be stored the callback rejects in silence, and the next sign-in reaches the user it made', async () => {
+  const repair = await onEach('INSERT ON session', RAISE);
+  const jar = new Jar();
+  const { callbackPath } = await github.authorize(person, jar);
+  const { output } = await captureOutput(() =>
+    assert.rejects(github.callback(jar, callbackPath)),
+  );
+  assert.equal(output, '');
+  assert.equal(await users(person.email), 1);
+  await repair();
+  const later = await github.signIn(person);
+  assert.equal(await statusOf(later.jar), 'authenticated');
+  assert.equal(await users(person.email), 1);
+});
+
+test('AN-28 a sign-out whose session is still there answers 503 and keeps the cookie, and a retry succeeds', async () => {
+  const { jar } = await github.signIn(person);
+  // PostgreSQL reports success and deletes nothing.
+  const repair = await onEach('DELETE ON session', 'RETURN NULL');
+  const refused = await github.signOut(jar);
+  assert.equal(refused.status, 503);
+  assert.equal(await codeOf(refused), 'SIGN_OUT_UNAVAILABLE');
+  assert.deepEqual(refused.headers.getSetCookie(), []);
+  assert.equal(await statusOf(jar), 'authenticated');
+  await repair();
+  assert.equal((await github.signOut(jar)).status, 200);
+  assert.equal(await sessions(tokenOf(jar)), 0);
+});
