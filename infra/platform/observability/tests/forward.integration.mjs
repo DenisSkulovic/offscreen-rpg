@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import {
   closeSync,
   constants,
+  existsSync,
   fstatSync,
   lstatSync,
   mkdtempSync,
@@ -154,16 +155,24 @@ test('ignored TERM is killed, cancel of exit 0 is not success, and overflow stop
   await ignored.closed;
 
   const exitPath = join(root, 'exit.mjs');
+  // The child says when it handles the signal: how long it takes to get there is the machine's matter.
+  const ready = join(root, 'ready');
   writeFileSync(
     exitPath,
-    "process.on('SIGTERM', () => process.exit(0));\nsetTimeout(() => { void 0; }, 60_000);\n",
+    `import { writeFileSync } from 'node:fs';
+process.on('SIGTERM', () => process.exit(0));
+writeFileSync(${JSON.stringify(ready)}, '');
+setTimeout(() => { void 0; }, 60_000);
+`,
   );
   const cancellable = startOwnedChild(process.execPath, [exitPath], {
     deadline: performance.now() + 10_000,
     now: () => performance.now(),
     killGraceMs: 1_000,
   });
-  await delay(150);
+  while (!existsSync(ready)) {
+    await delay(10);
+  }
   const cancelled = await cancellable.stop();
   assert.equal(cancelled.ok, false);
   assert.equal(cancelled.cancelled, true);
