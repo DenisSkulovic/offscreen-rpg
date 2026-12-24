@@ -163,7 +163,7 @@ function findHolder(
  * Each publish entry that names a missing workspace file, or copies a document the Library keeps
  * to another path. A document's own unchanged text changes nothing and is accepted.
  */
-export function publishedAgain(
+function publishEntryProblems(
   library: Library,
   proposal: Proposal,
   texts: {
@@ -233,7 +233,7 @@ export function editionProblems(
   const { live } = state;
   const found = [
     ...changeProblems(proposal, live),
-    ...publishedAgain(live, proposal, texts),
+    ...publishEntryProblems(live, proposal, texts),
   ];
   // The edition's own rules need changes that are otherwise sound.
   if (found.length > 0) {
@@ -254,9 +254,9 @@ export function editionProblems(
 /**
  * The part of the proposal whose files the workspace holds, so the other checks still run, and
  * the passage file it does not. A missing published file is named with what the Library holds
- * (publishedAgain).
+ * (publishEntryProblems).
  */
-export function heldFiles(
+export function omitMissingFiles(
   proposal: Proposal,
   paths: readonly string[],
 ): { readonly readable: Proposal; readonly missing: string[] } {

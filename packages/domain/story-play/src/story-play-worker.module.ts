@@ -27,6 +27,7 @@ import { WorkspaceRepository } from './writing/turn/workspace/workspace.reposito
 import { WorkspaceService } from './writing/turn/workspace/workspace.service.js';
 import { PublicationRepository } from './writing/publication/publication.repository.js';
 import { PublicationService } from './writing/publication/publication.service.js';
+import { SubmissionCheckService } from './writing/publication/submission-check.service.js';
 import { RecoveryService } from './writing/recovery/recovery.service.js';
 import type { UpkeepTask } from './writing/recovery/recovery.types.js';
 import { ModelStepService } from './writing/turn/model-step/model-step.service.js';
@@ -55,13 +56,10 @@ export function createStoryPlayWorkerServices(
     shared,
     [],
   );
-  const publication = new PublicationService(
+  const { workspace, submission, publication } = createPublication(
+    config,
+    shared,
     attempts,
-    new PublicationRepository(db, clock),
-    shared.texts,
-    shared.library,
-    shared.content.managed,
-    shared.access,
   );
   /** The image job's steps; absent where illustrations are not offered. */
   const imageJobs: ImageJobServices | undefined =
@@ -83,6 +81,8 @@ export function createStoryPlayWorkerServices(
     writePassage: createWritePassage(config, shared, {
       attempts,
       publication,
+      submission,
+      workspace,
       host,
       models,
     }),
@@ -98,9 +98,42 @@ export function createStoryPlayWorkerServices(
   };
 }
 
+/** A step's files, the check of a submission over them and its publication. */
+function createPublication(
+  { db, clock }: StoryPlayConfig,
+  { texts, library, content, access }: SharedServices,
+  attempts: AttemptService,
+) {
+  const records = new PublicationRepository(db, clock);
+  const workspace = new WorkspaceService(
+    new WorkspaceRepository(db),
+    texts,
+    access,
+  );
+  const submission = new SubmissionCheckService(
+    records,
+    texts,
+    workspace,
+    library,
+    content.managed,
+    access,
+  );
+  const publication = new PublicationService(
+    attempts,
+    records,
+    texts,
+    submission,
+    content.managed,
+    access,
+  );
+  return { workspace, submission, publication };
+}
+
 interface WritingParts {
   readonly attempts: AttemptService;
   readonly publication: PublicationService;
+  readonly submission: SubmissionCheckService;
+  readonly workspace: WorkspaceService;
   readonly host: StoryHostClient;
   readonly models: WriterModels;
 }
@@ -109,11 +142,12 @@ interface WritingParts {
 function createWritePassage(
   config: StoryPlayConfig,
   shared: SharedServices,
-  { attempts, publication, host, models }: WritingParts,
+  writing: WritingParts,
 ) {
+  const { attempts, publication, host, models } = writing;
   const { db, clock } = config;
   const { access, profiles, library, texts } = shared;
-  const toolCalls = createToolCalls(shared, db, { attempts, publication });
+  const toolCalls = createToolCalls(shared, db, writing);
   return new WritePassageService(
     attempts,
     new BriefingService(
@@ -138,13 +172,8 @@ function createWritePassage(
 function createToolCalls(
   { access, library, profiles, texts }: SharedServices,
   db: StoryPlayConfig['db'],
-  { attempts, publication }: Pick<WritingParts, 'attempts' | 'publication'>,
+  { attempts, publication, submission, workspace }: WritingParts,
 ) {
-  const workspace = new WorkspaceService(
-    new WorkspaceRepository(db),
-    texts,
-    access,
-  );
   return new ToolCallService(
     [
       new LibraryListTool(library),
@@ -153,7 +182,7 @@ function createToolCalls(
       new LibraryHistoryTool(library),
       new PassageReadTool(publication),
       new FileTool(workspace, profiles, db),
-      new SubmitTool(publication, attempts, workspace),
+      new SubmitTool(submission, attempts),
     ],
     new ToolCallRepository(db),
     texts,

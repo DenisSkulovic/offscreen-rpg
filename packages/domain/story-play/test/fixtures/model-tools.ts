@@ -89,11 +89,7 @@ export async function bindTools(
     new LibraryHistoryTool(reading),
     new PassageReadTool({ readPublished: unasked }),
     files,
-    new SubmitTool(
-      { check: unasked },
-      { seal: unasked },
-      { listLive: unasked },
-    ),
+    new SubmitTool({ check: unasked }, { seal: unasked }),
   ];
   const scope = {
     attempt: {

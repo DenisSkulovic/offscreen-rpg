@@ -10,9 +10,8 @@ import {
   changeProblems,
   editionProblems,
   unstorableText,
-  publishedAgain,
   everyProblem,
-  heldFiles,
+  omitMissingFiles,
 } from './proposal-problem.rules.js';
 import { calculateDigest } from '@offscreen/text-versioning';
 import { checkProposal } from '../../schemas/proposal.rules.js';
@@ -149,7 +148,11 @@ it('SP-62 names the file whose text the Library itself refuses, and why', () => 
 const copiedInto = new Map([
   [
     'world/a.md',
-    { documentId: 'd', versionId: 'v', digest: calculateDigest('123456789') },
+    {
+      documentId: '00000000-0000-4000-8000-0000000000d1',
+      versionId: '00000000-0000-4000-8000-0000000000d2',
+      digest: calculateDigest('123456789'),
+    },
   ],
 ]);
 
@@ -159,9 +162,14 @@ const copyFiles = new Map([
   ['same.md', '123456789'],
 ]);
 
+/** The edition's problems over the one document `copiedInto`. */
+const overCopy = (
+  proposal: Proposal,
+  texts: Parameters<typeof editionProblems>[2],
+) => editionProblems({ ...state, live: copiedInto }, proposal, texts);
+
 const check = (file: string, path: string, remove: string[] = []) =>
-  publishedAgain(
-    copiedInto,
+  overCopy(
     {
       passage: { text: 'Fog.' },
       options: [],
@@ -195,8 +203,7 @@ it('SP-62: a changed text, a moved and a rolled over document are published', ()
   assert.deepEqual(check('longer.md', 'world/a.md'), []);
   assert.deepEqual(check('other.md', 'world/a.md'), []);
   assert.deepEqual(check('same.md', 'other/a.md', ['world/a.md']), []);
-  const rollover = publishedAgain(
-    copiedInto,
+  const rollover = overCopy(
     {
       passage: { text: 'Fog.' },
       options: [],
@@ -213,8 +220,7 @@ it('SP-62: a changed text, a moved and a rolled over document are published', ()
 });
 
 it('SP-62: the passage is not published as a Library document', () => {
-  const problems = publishedAgain(
-    copiedInto,
+  const problems = overCopy(
     {
       passage: { file: 'passage.md' },
       options: [],
@@ -368,7 +374,7 @@ describe('the files a proposal names', () => {
       passage: { file: '/passage.md' },
       publish: [{ file: './n.md', path: 'n.md', spoiler: false }],
     });
-    assert.deepEqual(heldFiles(proposal, ['passage.md', 'n.md']), {
+    assert.deepEqual(omitMissingFiles(proposal, ['passage.md', 'n.md']), {
       readable: proposal,
       missing: [],
     });
@@ -376,7 +382,7 @@ describe('the files a proposal names', () => {
 
   it('SP-62 a missing passage file is named, and what is held is still read and checked', () => {
     const held = { file: 'n.md', path: 'n.md', spoiler: false };
-    const checked = heldFiles(
+    const checked = omitMissingFiles(
       of({
         passage: { file: 'gone.md' },
         publish: [{ ...held, file: 'none.md' }, held],

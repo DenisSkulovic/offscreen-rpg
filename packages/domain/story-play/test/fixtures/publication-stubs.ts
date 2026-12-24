@@ -1,0 +1,212 @@
+// Stubs of what judging and publishing a proposal read and write, shared by their specifications.
+import { scriptedDatabase } from '@offscreen/db/testing';
+import { createTextStore } from '@offscreen/text-versioning/store';
+import type { StepRow } from '../../src/attempts/attempt.types.js';
+import type { LibraryService } from '../../src/library/library.service.js';
+import type { LiveDocument } from '../../src/library/library.types.js';
+import { PASSAGE_UNITS } from '../../src/schemas/proposal.schema.js';
+import type { PublicationRepository } from '../../src/writing/publication/publication.repository.js';
+import type { PublicationService } from '../../src/writing/publication/publication.service.js';
+import type { SubmissionCheckService } from '../../src/writing/publication/submission-check.service.js';
+import {
+  ATTEMPT,
+  NOW,
+  OPERATION,
+  STORY,
+  USER,
+} from './illustration-fixtures.js';
+import type { WorkspaceService } from '../../src/writing/turn/workspace/workspace.service.js';
+
+const texts = createTextStore();
+export const LIBRARY = '00000000-0000-4000-8000-0000000000a4';
+
+export const proposal = {
+  title: 'Night',
+  passage: { text: 'The tide turns.' },
+  options: [{ label: 'Wait' }, { label: 'Go' }],
+  publish: [],
+  remove: [],
+  atHand: [],
+};
+
+export const sealedRow = (over: Partial<StepRow['attempt']> = {}): StepRow => ({
+  attempt: {
+    id: ATTEMPT,
+    storyId: STORY,
+    stepId: 'step',
+    number: 1,
+    state: 'sealed',
+    actorId: USER,
+    operationId: OPERATION,
+    executionRef: 'run-1',
+    capMicrousd: 500,
+    startDeadline: NOW.toISOString(),
+    startedAt: NOW.toISOString(),
+    cancelRequestedAt: null,
+    failureReason: null,
+    proposal,
+    recoveryExaminedAt: NOW.toISOString(),
+    createdAt: NOW.toISOString(),
+    updatedAt: NOW.toISOString(),
+    ...over,
+  },
+  step: {
+    id: 'step',
+    storyId: STORY,
+    base: 0,
+    kind: 'opening',
+    configurationRevision: 1,
+    capture: {
+      libraryId: LIBRARY,
+      profile: {
+        profileId: 'profile',
+        revision: 4,
+        instructions: 'Narrate.',
+        skillVersionIds: [],
+      },
+      direction: 'A lighthouse.',
+      references: [],
+    },
+    publishedPassage: null,
+    createdAt: NOW.toISOString(),
+  },
+});
+
+export type Managed = ConstructorParameters<typeof SubmissionCheckService>[4] &
+  ConstructorParameters<typeof PublicationService>[4];
+type Access = ConstructorParameters<typeof SubmissionCheckService>[5];
+
+export interface Case {
+  /** The paths the step's workspace holds. */
+  readonly held?: readonly string[];
+  readonly row?: StepRow;
+  readonly locked?: StepRow;
+  readonly erased?: boolean;
+  readonly spoilers?: number;
+  readonly files?: Error;
+  readonly fileState?: 'erased' | 'missing' | 'corrupt' | 'present';
+  readonly noRevision?: boolean;
+  readonly publishedGone?: boolean;
+  readonly live?: Map<string, LiveDocument>;
+  readonly commit?: Awaited<ReturnType<Managed['commitEdition']>>;
+  readonly undeliverable?: Error;
+  readonly libraryText?: string;
+}
+
+/** What the check and the publication are given. */
+export function stubbed(given: Case = {}) {
+  const saved: unknown[] = [];
+  const classed: unknown[] = [];
+  const committed: unknown[] = [];
+  const row = given.row ?? sealedRow();
+  const { db } = scriptedDatabase();
+  const records: Pick<PublicationRepository, keyof PublicationRepository> = {
+    findSealed: () => Promise.resolve(row),
+    savePassage: (_tx, passage) => {
+      saved.push(passage);
+      return Promise.resolve();
+    },
+    findPassage: (_tx: unknown, _storyId: string, number: number) =>
+      Promise.resolve(
+        number === 1
+          ? { number: 1, title: 'Night', textId: 'published' }
+          : undefined,
+      ),
+    countSpoilers: () => Promise.resolve(given.spoilers ?? 0),
+    saveDocumentClasses: (_tx, classes) =>
+      Promise.resolve(void classed.push(...classes)),
+  };
+  const store: ConstructorParameters<typeof PublicationService>[2] = {
+    prepareText: (content: string) => texts.prepareText(content),
+    isScopeErased: () => Promise.resolve(given.erased ?? false),
+    putTexts: () => Promise.resolve({ erased: false, ids: ['passage-text'] }),
+    readTexts: (_tx: unknown, _storyId: string, ids: readonly string[]) => {
+      if (ids[0] === 'published') {
+        return Promise.resolve(
+          ids.map((id) =>
+            given.publishedGone
+              ? { id, state: 'erased' }
+              : { id, state: 'present', text: 'Fog.' },
+          ),
+        );
+      }
+      if (given.files !== undefined) {
+        return Promise.reject(given.files);
+      }
+      const state = given.fileState ?? 'present';
+      return Promise.resolve(
+        ids.map((id) => ({
+          id,
+          state,
+          ...(state === 'present' && {
+            text: 'x'.repeat(PASSAGE_UNITS + 1),
+          }),
+        })),
+      );
+    },
+  };
+  const workspace: Pick<WorkspaceService, 'listLive'> = {
+    listLive: () =>
+      Promise.resolve(
+        given.noRevision
+          ? []
+          : (given.held ?? ['p.md']).map((path) => ({
+              path,
+              revision: 1,
+              textId: `file ${path}`,
+              byteLength: 1,
+              createdAt: NOW,
+            })),
+      ),
+  };
+  const managed: Managed = {
+    getEdition: () =>
+      Promise.resolve({
+        kind: 'ok',
+        edition: 3,
+        title: 'Library',
+        createdAt: NOW.toISOString(),
+      }),
+    commitEdition: (_tx, manager, prepared) => {
+      committed.push([manager, prepared]);
+      return Promise.resolve(
+        given.commit ?? { kind: 'no-op', edition: 3, replayed: false },
+      );
+    },
+  };
+  const access: Access = {
+    inTransaction: (work) => db.transaction(work),
+    readConfiguration: () =>
+      Promise.resolve({
+        storyId: STORY,
+        configurationRevision: 1,
+        storytellerPrompt: 'Narrate.',
+        profile: {
+          profileId: 'profile',
+          revision: 4,
+          revisionId: 'revision',
+          skillVersionIds: [],
+        },
+        libraryId: LIBRARY,
+        direction: 'A lighthouse.',
+        references: [],
+      }),
+  };
+  const library: Pick<LibraryService, 'listLive' | 'readText'> = {
+    listLive: () => Promise.resolve(given.live ?? new Map()),
+    readText: () => Promise.resolve(given.libraryText ?? ''),
+  };
+  return {
+    saved,
+    classed,
+    committed,
+    row,
+    db,
+    records,
+    store,
+    managed,
+    access,
+    workspace,
+    library,
+  };
+}

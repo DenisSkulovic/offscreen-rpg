@@ -14,6 +14,7 @@ import { StoryAccessService } from '../../src/story/story-access.service.js';
 import { StoryHostClient } from '../../src/story/story-host.client.js';
 import { PublicationRepository } from '../../src/writing/publication/publication.repository.js';
 import { PublicationService } from '../../src/writing/publication/publication.service.js';
+import { SubmissionCheckService } from '../../src/writing/publication/submission-check.service.js';
 import { ToolCallRepository } from '../../src/writing/turn/tool-calls/tool-call.repository.js';
 import { WorkspaceRepository } from '../../src/writing/turn/workspace/workspace.repository.js';
 import { WorkspaceService } from '../../src/writing/turn/workspace/workspace.service.js';
@@ -42,14 +43,27 @@ export function partsOf(config: StoryPlayConfig) {
     access,
     new StoryHostClient(config, []),
   );
+  const records = new PublicationRepository(db, clock);
+  const workspace = new WorkspaceService(
+    new WorkspaceRepository(db),
+    texts,
+    access,
+  );
   const publication = new PublicationService(
     attempts,
-    new PublicationRepository(db, clock),
+    records,
     texts,
-    new LibraryService(
-      content.reading,
-      content.search,
-      new LibraryRepository(),
+    new SubmissionCheckService(
+      records,
+      texts,
+      workspace,
+      new LibraryService(
+        content.reading,
+        content.search,
+        new LibraryRepository(),
+        access,
+      ),
+      content.managed,
       access,
     ),
     content.managed,
@@ -61,6 +75,6 @@ export function partsOf(config: StoryPlayConfig) {
     attempts,
     publication,
     calls: new ToolCallRepository(db),
-    workspace: new WorkspaceService(new WorkspaceRepository(db), texts, access),
+    workspace,
   };
 }

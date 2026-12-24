@@ -8,9 +8,9 @@ import type { RunningAttempt } from '../../story/running-attempt.types.js';
 import { StoryErased } from '../../story/story-play.errors.js';
 import type { ToolScope } from '../../tools/story-tool.types.js';
 import {
-  PublicationService,
+  SubmissionCheckService,
   type CheckedSubmission,
-} from './publication.service.js';
+} from './submission-check.service.js';
 import { SubmitTool } from './submit.tool.js';
 import {
   type Schema,
@@ -54,25 +54,13 @@ const untouched = (name: string) => () => {
   throw new Error(`${name} was asked`);
 };
 
-/** Publication as built, over dependencies that fail when read. */
-const publication = new PublicationService(
-  { publishSealed: untouched('attempts') },
-  {
-    findSealed: untouched('records'),
-    findFileTextId: untouched('records'),
-    savePassage: untouched('records'),
-    findPassage: untouched('records'),
-    countSpoilers: untouched('records'),
-    saveDocumentClasses: untouched('records'),
-  },
-  {
-    prepareText: untouched('texts'),
-    isScopeErased: untouched('texts'),
-    putTexts: untouched('texts'),
-    readTexts: untouched('texts'),
-  },
+/** The check as built, over dependencies that fail when read. */
+const submissionCheck = new SubmissionCheckService(
+  { countSpoilers: untouched('records') },
+  { readTexts: untouched('texts') },
+  { listLive: untouched('workspace') },
   { listLive: untouched('library'), readText: untouched('library') },
-  { getEdition: untouched('managed'), commitEdition: untouched('managed') },
+  { getEdition: untouched('managed') },
   {
     inTransaction: untouched('access'),
     readConfiguration: untouched('access'),
@@ -89,7 +77,7 @@ async function submit(input: object, given: Case = {}) {
   const { checked } = given;
   const tool = new SubmitTool(
     checked === undefined
-      ? publication
+      ? submissionCheck
       : {
           check: () =>
             checked instanceof Error
@@ -102,7 +90,6 @@ async function submit(input: object, given: Case = {}) {
         return Promise.resolve(given.sealed ?? true);
       },
     },
-    { listLive: untouched('workspace') },
   );
   const [binding] = await tool.bind(scope);
   assert.ok(binding);

@@ -11,18 +11,16 @@ import { CALL_INPUT_BYTES } from '../../story/story-limits.types.js';
 import { StoryErased } from '../../story/story-play.errors.js';
 import type { StoryTool, ToolScope } from '../../tools/story-tool.types.js';
 import { withStatedBound } from '../../tools/tool-refusal.rules.js';
-import type { WorkspaceService } from '../turn/workspace/workspace.service.js';
 import type {
   CheckedSubmission,
-  PublicationService,
-} from './publication.service.js';
+  SubmissionCheckService,
+} from './submission-check.service.js';
 
 /** The Storyteller's `submit` (SP-61, SP-62): every problem is correctable before the seal. */
 export class SubmitTool implements StoryTool {
   constructor(
-    private readonly publication: Pick<PublicationService, 'check'>,
+    private readonly submission: Pick<SubmissionCheckService, 'check'>,
     private readonly attempts: Pick<AttemptService, 'seal'>,
-    private readonly workspace: Pick<WorkspaceService, 'listLive'>,
   ) {}
 
   bind(scope: ToolScope): Promise<LocalToolBinding[]> {
@@ -76,10 +74,8 @@ export class SubmitTool implements StoryTool {
     { attempt, nextPolicy }: ToolScope,
     input: unknown,
   ): Promise<CheckedSubmission> {
-    const paths = async () =>
-      (await this.workspace.listLive(attempt.stepId)).map((f) => f.path);
     try {
-      return await this.publication.check(attempt, nextPolicy, paths, input);
+      return await this.submission.check(attempt, nextPolicy, input);
     } catch (error) {
       if (error instanceof StoryErased) {
         throw new LocalToolRefusal('failed', 'attempt-ended');

@@ -1,15 +1,11 @@
-import { and, count, desc, eq } from 'drizzle-orm';
+import { and, count, eq } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
 import {
   storyAttempt,
   storyPassage,
   storyStep,
 } from '../../db/tables/progression.table.js';
-import {
-  storyDocumentClass,
-  storyWorkspaceRevision,
-} from '../../db/tables/record.table.js';
-import { normalize } from '../turn/workspace/workspace.rules.js';
+import { storyDocumentClass } from '../../db/tables/record.table.js';
 
 /** A published passage's row: the id of its text, not the words. */
 export interface PassageRecord {
@@ -18,7 +14,7 @@ export interface PassageRecord {
   readonly textId: string;
 }
 
-/** What publishing reads and writes: the sealed attempt, its files, passages and document classes. */
+/** What publishing reads and writes: the sealed attempt, passages and document classes. */
 export class PublicationRepository {
   constructor(
     private readonly db: Db,
@@ -33,25 +29,6 @@ export class PublicationRepository {
       .innerJoin(storyStep, eq(storyStep.id, storyAttempt.stepId))
       .where(eq(storyAttempt.id, attemptId));
     return row;
-  }
-
-  /** The text id of the newest revision at a path of the step's workspace; none for a deletion. */
-  async findFileTextId(
-    stepId: string,
-    path: string,
-  ): Promise<string | undefined> {
-    const [rev] = await this.db
-      .select({ textId: storyWorkspaceRevision.textId })
-      .from(storyWorkspaceRevision)
-      .where(
-        and(
-          eq(storyWorkspaceRevision.stepId, stepId),
-          eq(storyWorkspaceRevision.path, normalize(path)),
-        ),
-      )
-      .orderBy(desc(storyWorkspaceRevision.revision))
-      .limit(1);
-    return rev?.textId ?? undefined;
   }
 
   /** The passage, and its number on the step that wrote it. */
