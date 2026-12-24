@@ -16,7 +16,6 @@ import type {
   SessionCheck,
 } from '../../src/access/admin-result.types.js';
 import { createAdminServices } from '../../src/admin.module.js';
-import { toDrizzle } from '../../src/db/drizzle.mapper.js';
 import type { AdminAction, AdminGrant } from '../../src/schemas/index.js';
 import { openAllowanceLogin } from '../fixtures/allowance-login.js';
 
@@ -318,7 +317,7 @@ test('AD-29 a grant that expires while the change is open has expired for its la
   await allowance.db.transaction(async (tx) => {
     // An instant after the transaction began and before the check: only a clock that keeps
     // running inside the transaction sees that it has passed.
-    const { rows } = await toDrizzle(tx).execute<{ passed: string }>(
+    const { rows } = await tx.execute<{ passed: string }>(
       sql`select clock_timestamp()::text as passed`,
     );
     assert.ok(rows[0]);

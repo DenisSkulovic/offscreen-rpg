@@ -1,6 +1,6 @@
+import type { Db } from '@offscreen/db';
 import { eq, inArray } from 'drizzle-orm';
 import { user } from '../db/auth.table.js';
-import { toDrizzle, type AuthDatabase } from '../db/drizzle.mapper.js';
 
 const accountColumns = {
   id: user.id,
@@ -9,17 +9,17 @@ const accountColumns = {
 };
 
 export class UserRepository {
-  constructor(private readonly db: AuthDatabase) {}
+  constructor(private readonly db: Db) {}
 
   findByIds(userIds: readonly string[]) {
-    return toDrizzle(this.db)
+    return this.db
       .select(accountColumns)
       .from(user)
       .where(inArray(user.id, [...userIds]));
   }
 
   async findById(userId: string) {
-    const [row] = await toDrizzle(this.db)
+    const [row] = await this.db
       .select(accountColumns)
       .from(user)
       .where(eq(user.id, userId));
@@ -28,7 +28,7 @@ export class UserRepository {
 
   /** At most two: enough to tell one from several. */
   findIdsByEmail(email: string) {
-    return toDrizzle(this.db)
+    return this.db
       .select({ id: user.id })
       .from(user)
       .where(eq(user.email, email))

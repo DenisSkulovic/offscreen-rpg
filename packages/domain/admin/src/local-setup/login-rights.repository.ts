@@ -1,6 +1,6 @@
 import type { Executor } from '@offscreen/db';
 import { sql, type SQL } from 'drizzle-orm';
-import { toDrizzle, toSqlArray } from '../db/drizzle.mapper.js';
+import { toSqlArray } from '../db/drizzle.mapper.js';
 import { ALLOWANCE_ROLE, DATABASE, RUNTIME_ROLE } from './login.types.js';
 
 /*
@@ -172,7 +172,7 @@ export class LoginRightsRepository {
     query: SQL,
     name: string,
   ): Promise<string[]> {
-    const { rows } = await toDrizzle(db).execute(query);
+    const { rows } = await db.execute(query);
     return rows.map((row) => String(row[name]));
   }
 }

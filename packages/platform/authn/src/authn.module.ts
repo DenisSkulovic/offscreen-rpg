@@ -1,6 +1,6 @@
+import type { Db } from '@offscreen/db';
 import { BetterAuthClient } from './better-auth/better-auth.client.js';
 import type { AuthConfig } from './config/auth-config.rules.js';
-import type { AuthDatabase } from './db/drizzle.mapper.js';
 import { SessionRepository } from './session/session.repository.js';
 import { SessionService } from './session/session.service.js';
 import { UserDirectoryService } from './users/user-directory.service.js';
@@ -13,15 +13,12 @@ export type AuthnServices = Readonly<{
 }>;
 
 /** For callers with no sign-in configuration: Admin and local setup. */
-export function createUserDirectory(db: AuthDatabase): UserDirectoryService {
+export function createUserDirectory(db: Db): UserDirectoryService {
   return new UserDirectoryService(new UserRepository(db));
 }
 
 /** For the host that signs users in. */
-export function createAuthnServices(
-  db: AuthDatabase,
-  config: AuthConfig,
-): AuthnServices {
+export function createAuthnServices(db: Db, config: AuthConfig): AuthnServices {
   const sessions: SessionService = new SessionService(
     () => auth,
     new SessionRepository(db),
@@ -31,7 +28,7 @@ export function createAuthnServices(
 }
 
 /** The fixed options, for schema generation and test fixtures that build their own instance. */
-export function authOptions(db: AuthDatabase, config: AuthConfig) {
+export function authOptions(db: Db, config: AuthConfig) {
   const sessions = new SessionService(() => {
     // Only the request hook reads the instance, and options() carries none.
     throw new Error('authOptions has no instance');

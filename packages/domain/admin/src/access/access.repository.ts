@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import type { Db, Executor } from '@offscreen/db';
 import { sql } from 'drizzle-orm';
 import { accessAudit } from '../db/access-audit.table.js';
-import { toDrizzle } from '../db/drizzle.mapper.js';
 import { inStep } from '../failures/failures.mapper.js';
 import type { AuditEntry } from './audit.types.js';
 
@@ -26,16 +25,14 @@ export class AccessRepository {
     await inStep(
       'audit',
       Promise.resolve(
-        toDrizzle(this.db)
-          .insert(accessAudit)
-          .values(
-            entries.map((entry) => ({
-              ...entry,
-              id: entry.id ?? randomUUID(),
-              environment: this.environment,
-              purpose: 'local-development-administration' as const,
-            })),
-          ),
+        this.db.insert(accessAudit).values(
+          entries.map((entry) => ({
+            ...entry,
+            id: entry.id ?? randomUUID(),
+            environment: this.environment,
+            purpose: 'local-development-administration' as const,
+          })),
+        ),
       ),
     );
   }
@@ -52,7 +49,7 @@ export class AccessRepository {
     const ahead = expiries.map(
       (expiry) => sql`clock_timestamp() < ${expiry}::timestamptz`,
     );
-    const { rows } = await toDrizzle(executor).execute<{ current: boolean }>(
+    const { rows } = await executor.execute<{ current: boolean }>(
       sql`select ${sql.join(ahead, sql` and `)} as current`,
     );
     return rows[0]?.current === true;

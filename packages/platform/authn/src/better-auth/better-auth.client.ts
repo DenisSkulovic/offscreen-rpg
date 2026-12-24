@@ -2,9 +2,9 @@ import { betterAuth } from 'better-auth';
 import type { BetterAuthOptions } from 'better-auth';
 import { createAuthMiddleware } from 'better-auth/api';
 import { drizzleAdapter } from '@better-auth/drizzle-adapter';
+import type { Db } from '@offscreen/db';
 import type { AuthConfig } from '../config/auth-config.rules.js';
 import * as schema from '../db/auth.table.js';
-import type { AuthDatabase } from '../db/drizzle.mapper.js';
 import { deriveOwnerTagKey } from '../session/owner-tag.rules.js';
 import type { SessionService } from '../session/session.service.js';
 import { refuseSignInInput } from './sign-in.rules.js';
@@ -21,7 +21,7 @@ const NO_TOKENS = {
 /** The one native Better Auth instance: GitHub sign-in over database-backed cookie sessions. */
 export class BetterAuthClient {
   constructor(
-    private readonly db: AuthDatabase,
+    private readonly db: Db,
     private readonly config: AuthConfig,
     /** The hooks run only when a request or a write arrives. */
     private readonly sessions: Pick<

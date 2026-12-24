@@ -28,13 +28,13 @@
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "1.7.30",
+    "@offscreen/db": "workspace:*",
     "better-auth": "catalog:",
     "drizzle-orm": "catalog:",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@offscreen/config": "workspace:*",
-    "@offscreen/db": "workspace:*",
     "@types/node": "catalog:",
     "auth": "1.7.30",
     "typescript": "catalog:",

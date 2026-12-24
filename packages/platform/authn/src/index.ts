@@ -5,7 +5,6 @@ export {
 } from './authn.module.js';
 export type { AuthnServices } from './authn.module.js';
 export type { Auth } from './better-auth/better-auth.client.js';
-export type { AuthDatabase } from './db/drizzle.mapper.js';
 export { readAuthConfig } from './config/auth-config.rules.js';
 export type { AuthConfig } from './config/auth-config.rules.js';
 export { SessionService } from './session/session.service.js';

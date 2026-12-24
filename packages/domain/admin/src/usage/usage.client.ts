@@ -5,7 +5,6 @@ import type {
   Mode,
 } from '@offscreen/usage/administration';
 import { sql } from 'drizzle-orm';
-import { toDrizzle } from '../db/drizzle.mapper.js';
 
 type Scope = Parameters<
   AdministrationServices['reports']['readAccountSpending']
@@ -27,7 +26,7 @@ export class UsageClient {
     return this.usage.finance.financeTransaction(
       this.usageDb,
       async (tx, fin) => {
-        await toDrizzle(tx).execute(sql`set local transaction_timeout = '5s'`);
+        await tx.execute(sql`set local transaction_timeout = '5s'`);
         return body(tx, fin);
       },
     );
