@@ -181,7 +181,10 @@ test('DEV-9 first start creates separate migration and runtime roles; the bootst
   assert.match(init, /the three passwords must be distinct/);
   for (const role of ['.env.api', '.env.web', '.env.migrate']) {
     assert.doesNotMatch(
-      readFileSync(join(root, 'infra/development/config.mjs'), 'utf8')
+      readFileSync(
+        join(root, 'infra/development/config/role-files.mjs'),
+        'utf8',
+      )
         .split(role)[1]
         ?.slice(0, 400) ?? '',
       /POSTGRES_PASSWORD=/,

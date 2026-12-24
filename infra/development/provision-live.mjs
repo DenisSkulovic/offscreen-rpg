@@ -1,7 +1,7 @@
 // `pnpm dev:play provision-live <email> [usd]`: creates the signed-up user's Usage account when
 // absent, and with an amount sets its live allowance, which is all that live spending needs.
 // Migrator login only.
-import { assertLivePlayProvisioning } from './config.mjs';
+import { assertLivePlayProvisioning } from './config/play.mjs';
 import { openUsage, parseUsd, provisionLive } from './usage-operator.mjs';
 
 const root = process.cwd();

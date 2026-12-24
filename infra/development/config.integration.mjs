@@ -27,19 +27,16 @@ import {
 import {
   adminDatabaseUrl,
   createAdminProfile,
-  emit,
   findAdminProfile,
   readAdminProfile,
-  initializeHostIdentity,
-  projectName,
-  readPlayProviderKey,
-  readRole,
-  SENTINEL,
-  setup,
-  setupHost,
-  setupPlay,
-  setupService,
-} from './config.mjs';
+} from './config/admin-profile.mjs';
+import { emit, SENTINEL } from './config/emit.mjs';
+import { initializeHostIdentity, setup, setupHost } from './config/host.mjs';
+import { projectName } from './config/checkout.mjs';
+import { readPlayProviderKey } from './config/play-files.mjs';
+import { readRole } from './config/role.mjs';
+import { setupPlay } from './config/play.mjs';
+import { setupService } from './config/services.mjs';
 import { identityPaths } from './host-identity.mjs';
 
 const ROLES = ['compose', 'postgres', 'api', 'migrate', 'web'];

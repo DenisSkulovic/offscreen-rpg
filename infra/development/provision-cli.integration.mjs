@@ -12,12 +12,10 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import {
-  setupHost,
-  setupPlay,
-  setupService,
-  validateLivePlayRoute,
-} from './config.mjs';
+import { setupHost } from './config/host.mjs';
+import { setupPlay } from './config/play.mjs';
+import { setupService } from './config/services.mjs';
+import { validateLivePlayRoute } from './config/play-files.mjs';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const STORY_PLAY_SCHEMAS = join(

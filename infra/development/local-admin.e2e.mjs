@@ -26,7 +26,9 @@ import { after, before, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import tls from 'node:tls';
 import { fileURLToPath } from 'node:url';
-import { emit, projectName, readRole } from './config.mjs';
+import { emit } from './config/emit.mjs';
+import { projectName } from './config/checkout.mjs';
+import { readRole } from './config/role.mjs';
 import { RUNTIME_DIR } from './host-identity.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url)).replace(

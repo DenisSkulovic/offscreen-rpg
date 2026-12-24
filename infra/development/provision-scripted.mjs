@@ -1,6 +1,6 @@
 // `pnpm dev:play provision-scripted`: the simulated limits scripted stories need. Safe to
 // repeat; never touches live limits. Migrator login only.
-import { playConfigured } from './config.mjs';
+import { playConfigured } from './config/play-files.mjs';
 import { openUsage, provisionScripted } from './usage-operator.mjs';
 
 const root = process.cwd();

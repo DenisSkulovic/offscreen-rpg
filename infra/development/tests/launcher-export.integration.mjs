@@ -12,7 +12,8 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { setupPlay, setupService } from '../config.mjs';
+import { setupPlay } from '../config/play.mjs';
+import { setupService } from '../config/services.mjs';
 import {
   PHX,
   all,

@@ -11,16 +11,16 @@ import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   ADMIN_DATABASE_ROLE,
-  DATABASE,
   adminDatabaseUrl,
   assertAdminUserId,
   createAdminProfile,
   findAdminProfile,
   moveAdminProfile,
   readAdminProfile,
-  readRole,
   replaceAdminProfile,
-} from './config.mjs';
+} from './config/admin-profile.mjs';
+import { DATABASE } from './config/checkout.mjs';
+import { readRole } from './config/role.mjs';
 
 const LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
 const ROLE = ADMIN_DATABASE_ROLE;

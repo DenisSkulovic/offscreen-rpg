@@ -1,5 +1,5 @@
 // Parses SeaweedFS `weed shell` output for `s3.bucket.list` (same check as compose.objects.yaml health).
-import { OBJECTS_BUCKET } from './config.mjs';
+import { OBJECTS_BUCKET } from './config/objects.mjs';
 
 export { OBJECTS_BUCKET };
 

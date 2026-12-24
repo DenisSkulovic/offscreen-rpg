@@ -10,7 +10,10 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { adminDatabaseUrl, createAdminProfile } from '../config.mjs';
+import {
+  adminDatabaseUrl,
+  createAdminProfile,
+} from '../config/admin-profile.mjs';
 import { identityPaths } from '../host-identity.mjs';
 import {
   AMBIENT,

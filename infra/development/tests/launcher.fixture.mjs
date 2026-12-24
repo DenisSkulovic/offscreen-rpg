@@ -22,7 +22,8 @@ import { dirname, join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { after, before } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { setupHost, setupService } from '../config.mjs';
+import { setupHost } from '../config/host.mjs';
+import { setupService } from '../config/services.mjs';
 import { identityPaths } from '../host-identity.mjs';
 
 export const repo = join(dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -85,7 +86,7 @@ before(async () => {
   composeEnv = join(bin, 'compose-env.log');
   mkdirSync(bin);
   mkdirSync(join(tree, 'scripts'));
-  mkdirSync(join(tree, 'infra/development'), { recursive: true });
+  mkdirSync(join(tree, 'infra/development/config'), { recursive: true });
   mkdirSync(join(tree, 'apps/api/dist/src'), { recursive: true });
   mkdirSync(join(tree, 'apps/web'), { recursive: true });
   mkdirSync(join(tree, 'packages/foundation/db/dist/src/migrations'), {
@@ -96,6 +97,9 @@ before(async () => {
     'scripts/dev-actions.sh',
     'infra/development/admin-setup.mjs',
     'infra/development/config.mjs',
+    ...readdirSync(join(repo, 'infra/development/config')).map(
+      (name) => `infra/development/config/${name}`,
+    ),
     'infra/development/scripted-route.json',
     'infra/development/observability-query.mjs',
     'infra/development/data-viewer.sql',

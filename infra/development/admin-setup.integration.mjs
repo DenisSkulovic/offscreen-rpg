@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import { setupAdmin } from './admin-setup.mjs';
-import { setup } from './config.mjs';
+import { setup } from './config/host.mjs';
 
 test('DEV-20 a second setup applies the grant file to the existing login before checking it', async () => {
   const root = mkdtempSync(join(tmpdir(), 'admin-setup-'));

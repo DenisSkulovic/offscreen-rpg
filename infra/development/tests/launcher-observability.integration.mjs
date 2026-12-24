@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { setupService } from '../config.mjs';
+import { setupService } from '../config/services.mjs';
 import {
   all,
   bin,
