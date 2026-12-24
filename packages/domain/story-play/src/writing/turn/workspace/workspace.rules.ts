@@ -18,9 +18,7 @@ const WHAT_TO_DO = {
 } as const;
 
 /** The host's refusals of this filesystem, for `bindFileTools`' `refusalOf`. */
-export function workspaceRefusalOf(
-  error: unknown,
-): LocalToolRefusal | undefined {
+export function toToolRefusal(error: unknown): LocalToolRefusal | undefined {
   if (!(error instanceof WorkspaceRefusal)) {
     return undefined;
   }

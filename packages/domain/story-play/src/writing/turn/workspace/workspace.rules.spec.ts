@@ -9,7 +9,7 @@ import {
   listEntries,
   normalize,
   rejectUnsupported,
-  workspaceRefusalOf,
+  toToolRefusal,
 } from './workspace.rules.js';
 
 const words = (refusal: unknown) => {
@@ -31,21 +31,21 @@ it('SP-57: a workspace refusal says what to do', () => {
     'file-too-large',
     'unsupported',
   ] as const) {
-    const refusal = workspaceRefusalOf(new WorkspaceRefusal(code));
+    const refusal = toToolRefusal(new WorkspaceRefusal(code));
     assert.ok(words(refusal).length > 20, code);
   }
 });
 
 it('SP-57: a workspace with no such operation names tools that exist', () => {
-  const text = words(workspaceRefusalOf(new WorkspaceRefusal('unsupported')));
+  const text = words(toToolRefusal(new WorkspaceRefusal('unsupported')));
   assert.match(text, /move_file/);
   assert.match(text, /delete takes one file/);
 });
 
 it('SP-57: a closed workspace ends the work, and another error is not a refusal', () => {
-  const closed = workspaceRefusalOf(new WorkspaceRefusal('workspace-closed'));
+  const closed = toToolRefusal(new WorkspaceRefusal('workspace-closed'));
   assert.equal(closed?.refusal, 'failed');
-  assert.equal(workspaceRefusalOf(new Error('other')), undefined);
+  assert.equal(toToolRefusal(new Error('other')), undefined);
 });
 
 it('SP-70 paths are relative, folders are implied by files and listed once', () => {

@@ -28,7 +28,7 @@ import {
   listEntries,
   normalize,
   rejectUnsupported,
-  workspaceRefusalOf,
+  toToolRefusal,
 } from './workspace.rules.js';
 import type { WorkspaceService } from './workspace.service.js';
 import type { Change, WriteCall } from './workspace.types.js';
@@ -75,7 +75,7 @@ export class FileTool implements StoryTool {
     const { workspaceTools } = createToolServices();
     const files = await workspaceTools.bindFileTools(base, {
       readTracker: new FileReadState(),
-      refusalOf: workspaceRefusalOf,
+      refusalOf: toToolRefusal,
       resolveWorkspace: workspaceFor,
       tools: {
         write_file: { maxInputBytes: CALL_INPUT_BYTES },
