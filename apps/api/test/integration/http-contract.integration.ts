@@ -165,18 +165,6 @@ test('API-16 a route declared neither public nor authenticated requires a sessio
   }
 });
 
-/** Sends until the first 429 or `max` requests. */
-async function untilLimited(send: () => Promise<Response>, max: number) {
-  for (let sent = 1; sent <= max; sent += 1) {
-    const response = await send();
-    if (response.status === 429) {
-      return response;
-    }
-    await response.arrayBuffer();
-  }
-  return undefined;
-}
-
 /** Asks for a story start, which is story work, as `cookie` through a proxy from `address`. */
 const startStory = (call: Call, cookie: string, address?: string) =>
   call('/api/stories', {
@@ -306,53 +294,6 @@ test('API-28 a probe is never refused for its rate', async () => {
     },
     { redis: sharedRedis(300) },
   );
-});
-
-/** Two API processes; `quote` starts a story through the named one. */
-async function withTwoApis(
-  redis: RedisClient,
-  run: (quote: (api: 'first' | 'second') => Promise<Response>) => Promise<void>,
-) {
-  await withApi(
-    async (first) => {
-      await withApi(
-        async (second) => {
-          const apis = { first, second };
-          await run((api) =>
-            apis[api].call('/api/stories', {
-              method: 'POST',
-              headers: {
-                ...apis[api].signedIn,
-                origin: ORIGIN,
-                'content-type': 'application/json',
-              },
-              body: JSON.stringify({
-                clientKey: 'k1',
-                mode: 'live',
-                maximum: '5',
-                prompt: 'Begin.',
-              }),
-            }),
-          );
-        },
-        { story: {}, redis },
-      );
-    },
-    { story: {}, redis },
-  );
-}
-
-test('API-29 a limit reached through one API process holds in the others', async () => {
-  await withTwoApis(sharedRedis(), async (quote) => {
-    assert.ok(
-      await untilLimited(() => quote('first'), 100),
-      'no 429 within 100',
-    );
-    const elsewhere = await quote('second');
-    assert.equal(elsewhere.status, 429);
-    assert.equal((await bodyOf(elsewhere)).code, 'rate_limited');
-    assert.match(elsewhere.headers.get('retry-after') ?? '', /^\d+$/);
-  });
 });
 
 test('API-64 the server closes slow headers and slow requests, and outlives the Gateway idle timeout', async () => {

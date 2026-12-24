@@ -21,9 +21,11 @@ const starting = (
     }),
   });
 
-test('API-15 API-78 API-79 an illustration is requested with its maximum and read as bytes, by a session only', async () => {
-  const seen: unknown[] = [];
-  const illustrating = stub<StoryPlay>({
+const PICTURE = `stories/${ID}/passages/1/illustration`;
+
+/** A Story Play with a picture of passage 1 only. */
+const illustrating = (seen: unknown[] = []) =>
+  stub<StoryPlay>({
     illustrations: stub<StoryPlay['illustrations']>({
       request: (_actor, input) => {
         seen.push(input);
@@ -31,16 +33,19 @@ test('API-15 API-78 API-79 an illustration is requested with its maximum and rea
       },
       readImage: (_actor, at) =>
         Promise.resolve(
-          isDeepStrictEqual(at, { storyId: ID, passage: 2 })
-            ? { refused: 'not_found' }
-            : { bytes: new Uint8Array([1, 2, 3]), contentType: 'image/png' },
+          isDeepStrictEqual(at, { storyId: ID, passage: 1 })
+            ? { bytes: new Uint8Array([1, 2, 3]), contentType: 'image/png' }
+            : { refused: 'not_found' },
         ),
     }),
   });
+
+test('API-78 an illustration is requested with the maximum the participant was shown', async () => {
+  const seen: unknown[] = [];
   await withApp(
-    { story: { storyPlay: illustrating } },
-    async ({ owner, raw, fetch, url }) => {
-      const asked = await raw(`stories/${ID}/passages/1/illustration`, {
+    { story: { storyPlay: illustrating(seen) } },
+    async ({ raw }) => {
+      const asked = await raw(PICTURE, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ maximum: '31457' }),
@@ -51,10 +56,15 @@ test('API-15 API-78 API-79 an illustration is requested with its maximum and rea
         replayed: false,
       });
       assert.deepEqual(seen, [{ maximum: '31457', storyId: ID, passage: 1 }]);
+    },
+  );
+});
 
-      const image = await raw(
-        `stories/${ID}/passages/1/illustration?owner=${owner}`,
-      );
+test('API-79 a picture is sent as its bytes, never stored; a missing one is not found', async () => {
+  await withApp(
+    { story: { storyPlay: illustrating() } },
+    async ({ owner, raw }) => {
+      const image = await raw(`${PICTURE}?owner=${owner}`);
       assert.equal(image.status, 200);
       assert.equal(image.headers.get('content-type'), 'image/png');
       assert.equal(image.headers.get('cache-control'), 'private, no-store');
@@ -64,17 +74,21 @@ test('API-15 API-78 API-79 an illustration is requested with its maximum and rea
         [1, 2, 3],
       );
 
-      // The address carries the owner tag, so only the session cookie is missing.
-      const anonymous = await fetch(
-        `${url}/api/stories/${ID}/passages/1/illustration?owner=${owner}`,
-      );
-      assert.equal(anonymous.status, 401);
-
       const missing = await raw(
         `stories/${ID}/passages/2/illustration?owner=${owner}`,
       );
       assert.equal(missing.status, 404);
       assert.equal((await bodyOf(missing)).code, 'not_found');
+    },
+  );
+});
+
+test('API-15 API-79 the address of a picture opens nothing without the session cookie', async () => {
+  await withApp(
+    { story: { storyPlay: illustrating() } },
+    async ({ owner, fetch, url }) => {
+      const anonymous = await fetch(`${url}/api/${PICTURE}?owner=${owner}`);
+      assert.equal(anonymous.status, 401);
     },
   );
 });

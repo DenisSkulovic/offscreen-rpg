@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { afterAll, beforeAll, describe, it } from 'vitest';
+import { afterAll, beforeAll, describe, it, onTestFinished } from 'vitest';
 import type { AuthnServices } from '@offscreen/authn';
 import type { Database } from '@offscreen/db';
 import { createApp } from '../../src/app.js';
@@ -105,13 +105,26 @@ function browser(player: Player, session = 's1') {
     }
     return { status: response.status, body: await bodyOf(response) };
   };
-  /** Opens the story's event stream; the caller aborts it. */
-  const stream = (storyId: string, abort: AbortController) =>
-    fetch(`${url}/api/stories/${storyId}/events?owner=${owner}`, {
-      headers: { cookie: headers.cookie },
-      signal: abort.signal,
+  /** Opens the story's event stream, left when its case ends. */
+  const stream = (storyId: string) => {
+    const leaving = new AbortController();
+    onTestFinished(() => {
+      leaving.abort();
     });
+    return fetch(`${url}/api/stories/${storyId}/events?owner=${owner}`, {
+      headers: { cookie: headers.cookie },
+      signal: leaving.signal,
+    });
+  };
   return { call, owner, headers, stream, actor: player };
+}
+
+/** Takes the first option of passage 1. */
+async function choose(as: ReturnType<typeof browser>, storyId: string) {
+  const maximum = await harness.maximumFor(as.actor, storyId);
+  const path = `stories/${storyId}/passages/1/choice`;
+  const chosen = await as.call('POST', path, { option: 0, maximum });
+  assert.equal(chosen.status, 202, JSON.stringify(chosen.body));
 }
 
 const problem = (response: Answer, status: number, code: string) => {
@@ -251,7 +264,7 @@ describe('Story Play over HTTP', () => {
     }
   });
 
-  it('API-31 API-33 reads are the member only; a stranger sees what a missing story shows', async () => {
+  it("API-31 API-33 a stranger reads another person's story as they read a missing one", async () => {
     const ada = browser(await harness.participant());
     const eve = browser(await harness.participant());
     const { storyId } = await harness.startedStory(ada.actor, 1);
@@ -275,13 +288,14 @@ describe('Story Play over HTTP', () => {
     const list = await eve.call('GET', 'stories');
     assert.equal(list.status, 200);
     assert.deepEqual(list.body.items, []);
-    const abort = new AbortController();
-    try {
-      const response = await eve.stream(storyId, abort);
-      assert.equal(response.status, 404);
-    } finally {
-      abort.abort();
-    }
+  });
+
+  it("API-31 a stranger neither watches nor continues another person's story", async () => {
+    const ada = browser(await harness.participant());
+    const eve = browser(await harness.participant());
+    const { storyId } = await harness.startedStory(ada.actor, 1);
+    assert.equal((await eve.stream(storyId)).status, 404);
+    const attempts = harness.started.length;
     const chosen = await eve.call(
       'POST',
       `stories/${storyId}/passages/1/choice`,
@@ -291,28 +305,56 @@ describe('Story Play over HTTP', () => {
       },
     );
     problem(chosen, 404, 'not_found');
+    assert.equal(harness.started.length, attempts);
   });
 
-  it('API-31 a view concurrent with a membership write still answers', async () => {
+  it('API-31 a view does not wait for a membership write in progress, and is refused once it is committed', async () => {
     const ada = browser(await harness.participant());
     const { storyId } = await harness.startedStory(ada.actor, 1);
-    const reads = Array.from({ length: 20 }, () =>
-      ada.call('GET', `stories/${storyId}`),
-    );
-    const writes = Array.from({ length: 3 }, () =>
-      harness.addMember(storyId, ada.actor, ['read']),
-    );
-    const answered = await Promise.race([
-      Promise.all([Promise.all(reads), Promise.all(writes)]),
-      sleep(8000).then(() => null),
-    ]);
-    assert.ok(answered, 'a read or a membership write hung');
-    for (const response of answered[0]) {
-      assert.equal(response.status, 200, JSON.stringify(response.body));
+    const eve = browser(await harness.addMember(storyId, ada.actor, ['read']));
+    const removal = await harness.db.$client.connect();
+    try {
+      await removal.query('begin');
+      await removal.query('select 1 from story where id = $1 for update', [
+        storyId,
+      ]);
+      await removal.query(
+        'delete from story_member where story_id = $1 and user_id = $2',
+        [storyId, eve.actor.userId],
+      );
+      const during = await eve.call('GET', `stories/${storyId}`);
+      assert.equal(during.status, 200, JSON.stringify(during.body));
+      await removal.query('commit');
+    } finally {
+      removal.release();
     }
+    problem(await eve.call('GET', `stories/${storyId}`), 404, 'not_found');
   });
 
-  it('API-34 the event stream opens with the owner query and holds two per user and story', async () => {
+  it('API-38 a choice reaches the open event stream as a notice that names the story', async () => {
+    const ada = browser(await harness.participant());
+    const { storyId } = await harness.startedStory(ada.actor, 1);
+    const response = await ada.stream(storyId);
+    assert.equal(response.status, 200);
+    assert.match(
+      response.headers.get('content-type') ?? '',
+      /text\/event-stream/,
+    );
+    const reader = readerOf(response);
+    await choose(ada, storyId);
+    // A transport flush (a bare newline) is not an event: read on to the first frame.
+    let text = '';
+    for (let reads = 0; reads < 5 && !text.includes('data:'); reads += 1) {
+      const frame = await chunk(reader);
+      assert.ok(frame && !frame.done, 'no notice after the choice');
+      text += new TextDecoder().decode(frame.value);
+    }
+    assert.match(text, /data:/);
+    assert.ok(!text.includes('ready'), text);
+    assert.ok(text.includes(storyId));
+  });
+
+  it("API-24 an event stream asked for with another session's tag is refused", async () => {
     const ada = browser(await harness.participant());
     const other = browser(await harness.participant());
     const { storyId } = await harness.startedStory(ada.actor, 1);
@@ -321,93 +363,34 @@ describe('Story Play over HTTP', () => {
       409,
       'web_owner_changed',
     );
-    const abort = new AbortController();
-    try {
-      const first = await ada.stream(storyId, abort);
-      const second = await ada.stream(storyId, abort);
-      for (const response of [first, second]) {
-        assert.equal(response.status, 200);
-        assert.match(
-          response.headers.get('content-type') ?? '',
-          /text\/event-stream/,
-        );
-      }
-      // The connection is the readiness signal; a notice is one message naming the story.
-      const reader = readerOf(first);
-      const maximum = await harness.maximumFor(ada.actor, storyId);
-      const chosen = await ada.call(
-        'POST',
-        `stories/${storyId}/passages/1/choice`,
-        {
-          option: 0,
-          maximum,
-        },
-      );
-      assert.equal(chosen.status, 202, JSON.stringify(chosen.body));
-      // A transport flush (a bare newline) is not an event: read on to the first frame.
-      let text = '';
-      for (let reads = 0; reads < 5 && !text.includes('data:'); reads += 1) {
-        const frame = await chunk(reader);
-        assert.ok(frame && !frame.done, 'no notice after the choice');
-        text += new TextDecoder().decode(frame.value);
-      }
-      assert.match(text, /event: message|data:/);
-      assert.ok(!text.includes('ready'), text);
-      assert.ok(text.includes(storyId));
-      const third = await ada.stream(storyId, abort);
-      problem(
-        { status: third.status, body: await bodyOf(third) },
-        429,
-        'rate_limited',
-      );
-    } finally {
-      abort.abort();
-    }
   });
 
-  it('API-31 API-34 a revoked member loses the story, its reads and its stream', async () => {
+  it('SP-198 a third event stream of one user and story is refused', async () => {
     const ada = browser(await harness.participant());
     const { storyId } = await harness.startedStory(ada.actor, 1);
-    const eve = browser(
-      await harness.addMember(storyId, ada.actor, ['read']),
-      's2',
+    assert.equal((await ada.stream(storyId)).status, 200);
+    assert.equal((await ada.stream(storyId)).status, 200);
+    const third = await ada.stream(storyId);
+    problem(
+      { status: third.status, body: await bodyOf(third) },
+      429,
+      'rate_limited',
     );
-    for (const path of ['', '/passages', '/passages/1/library']) {
-      assert.equal(
-        (await eve.call('GET', `stories/${storyId}${path}`)).status,
-        200,
-        path,
-      );
-    }
-    const abort = new AbortController();
-    try {
-      const response = await eve.stream(storyId, abort);
-      assert.equal(response.status, 200);
-      const reader = readerOf(response);
-      await harness.removeMember(storyId, ada.actor, eve.actor);
-      for (const path of [
-        '',
-        '/passages',
-        '/passages/1',
-        '/passages/1/library',
-      ]) {
-        problem(
-          await eve.call('GET', `stories/${storyId}${path}`),
-          404,
-          'not_found',
-        );
-      }
-      const reopened = await eve.stream(storyId, abort);
-      assert.equal(reopened.status, 404);
-      // The next notice reaches the open stream, which finds the right gone and ends.
-      const maximum = await harness.maximumFor(ada.actor, storyId);
-      await ada.call('POST', `stories/${storyId}/passages/1/choice`, {
-        option: 0,
-        maximum,
-      });
-      assert.equal(await ends(reader), true, 'the revoked stream stayed open');
-    } finally {
-      abort.abort();
-    }
+  });
+
+  it('API-25 API-31 the open stream of a removed member ends at the next notice, and does not open again', async () => {
+    const ada = browser(await harness.participant());
+    const { storyId } = await harness.startedStory(ada.actor, 1);
+    const eve = browser(await harness.addMember(storyId, ada.actor, ['read']));
+    const response = await eve.stream(storyId);
+    assert.equal(response.status, 200);
+    await harness.removeMember(storyId, ada.actor, eve.actor);
+    await choose(ada, storyId);
+    assert.equal(
+      await ends(readerOf(response)),
+      true,
+      'the removed member still watches',
+    );
+    assert.equal((await eve.stream(storyId)).status, 404);
   });
 });

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { ended } from '../fixtures/observation-telemetry.js';
 import { defaultPayloadConverter } from '@temporalio/client';
 import express from 'express';
-import { test } from 'vitest';
+import { beforeAll, describe, test } from 'vitest';
 import type { ReadableSpan } from '@offscreen/observability/startup';
 import { ExecutionTraceClient } from '../../src/host/story-runtime/execution-trace.client.js';
 import { createLocalInspection } from '../../src/host/local-inspection.module.js';
@@ -144,103 +144,108 @@ const leaving =
     await assert.rejects(response, { name: 'AbortError' });
   };
 
-test('API-49 API-51 API-52 each request is one new server span, one observation and correlated logs', async () => {
-  const collect = recordRequests();
+describe('one request of each outcome', () => {
   const { lines, logger } = capturedLog();
-  const { reached, events } = abandonedStreams();
+  let spans: ReadableSpan[] = [];
+  let observations = 0;
+
   const terminal = () =>
     lines.filter(({ msg }) =>
       /^request (completed|failed|aborted)$/.test(String(msg)),
     );
   const recorded = (count: number) =>
     until(() => terminal().length === count && requestSpans().length === count);
-  const statuses: number[] = [];
-  await withApp(
-    {
-      lookup,
-      over: database({ checkConnection: () => Promise.resolve() }),
-      logger,
-      localInspection: createLocalInspection(),
-      story: {
-        dev: { inspectors: [], inspection: stub<Inspection>({ events }) },
-      },
-    },
-    async ({ owner, ...client }) => {
-      statuses.push(...(await sendEach(client)));
-      const leave = leaving(client, owner);
-      await leave(FIRST, () => reached);
-      // The client sees its abort before the server records it; the spans are compared in order.
-      await recorded(9);
-      await leave(SECOND, async (request) => {
-        await request;
-      });
-      await recorded(10);
-    },
-  );
-
-  assert.deepEqual(statuses.slice(0, 5), [200, 500, 404, 403, 400]);
-  const spans = requestSpans();
-  assert.deepEqual(
-    spans.map((span) => [
-      span.name,
-      span.attributes['http.response.status_code'],
-      span.attributes['offscreen.http.outcome'],
-      span.status.code,
-    ]),
-    [
-      ['GET /api/me', 200, 'completed', 0],
-      ['GET /api/me', 500, 'completed', 2],
-      ['GET', 404, 'completed', 0],
-      ['POST', 403, 'completed', 0],
-      ['POST', 400, 'completed', 0],
-      // Sign-out fails on the stub database.
-      ['POST /api/auth/sign-out', 500, 'completed', 2],
-      [
-        'GET /api/stories/:storyId/passages/:number',
-        statuses[6],
-        'completed',
-        0,
-      ],
-      ['POST /api/stories', 500, 'completed', 2],
-      ['GET /api/dev/stories/:storyId/events', undefined, 'aborted', 0],
-      ['GET /api/dev/stories/:storyId/events', 200, 'aborted', 0],
-    ],
-  );
-
-  // A span of its own for every request.
-  const spanIds = spans.map((span) => span.spanContext().spanId);
-  assert.equal(new Set(spanIds).size, spans.length);
-
-  const observations = (await collect()).reduce(
-    (sum, { count }) => sum + count,
-    0,
-  );
-  assert.equal(observations, spans.length);
-
-  // Every record carries the IDs of its own request's span, the two abandoned ones (the
-  // last two requests) included.
   const ids = (span: ReadableSpan) =>
     `${span.spanContext().traceId} ${span.spanContext().spanId}`;
   const logged = ({ trace_id, span_id }: Record<string, unknown>) =>
     `${String(trace_id)} ${String(span_id)}`;
-  assert.deepEqual(terminal().map(logged), spans.map(ids));
-  assert.deepEqual(
-    lines.filter((line) => line.msg === 'request exception').map(logged),
-    [1, 5, 7].map((index) => spans.map(ids)[index]),
-  );
 
-  const admitted = JSON.stringify(
-    spans.map((span) => [
-      span.name,
-      span.attributes,
-      span.events,
-      span.links,
-      span.status,
-    ]),
-  );
-  assert.ok(!admitted.includes('SECRET'), admitted);
-  assert.ok(!admitted.includes(FIRST) && !admitted.includes(SECOND));
-  assert.ok(!JSON.stringify(lines).includes('SECRET'));
+  beforeAll(async () => {
+    const collect = recordRequests();
+    const { reached, events } = abandonedStreams();
+    await withApp(
+      {
+        lookup,
+        over: database({ checkConnection: () => Promise.resolve() }),
+        logger,
+        localInspection: createLocalInspection(),
+        story: {
+          dev: { inspectors: [], inspection: stub<Inspection>({ events }) },
+        },
+      },
+      async ({ owner, ...client }) => {
+        await sendEach(client);
+        const leave = leaving(client, owner);
+        await leave(FIRST, () => reached);
+        // The client sees its abort before the server records it; the spans are compared in order.
+        await recorded(9);
+        await leave(SECOND, async (request) => {
+          await request;
+        });
+        await recorded(10);
+      },
+    );
+    spans = requestSpans();
+    observations = (await collect()).reduce((sum, { count }) => sum + count, 0);
+  });
+
+  test('API-51 each request is one server span with its route, status and outcome', () => {
+    assert.deepEqual(
+      spans.map((span) => [
+        span.name,
+        span.attributes['http.response.status_code'],
+        span.attributes['offscreen.http.outcome'],
+        span.status.code,
+      ]),
+      [
+        ['GET /api/me', 200, 'completed', 0],
+        ['GET /api/me', 500, 'completed', 2],
+        ['GET', 404, 'completed', 0],
+        ['POST', 403, 'completed', 0],
+        ['POST', 400, 'completed', 0],
+        // Sign-out fails on the stub database.
+        ['POST /api/auth/sign-out', 500, 'completed', 2],
+        ['GET /api/stories/:storyId/passages/:number', 428, 'completed', 0],
+        ['POST /api/stories', 500, 'completed', 2],
+        ['GET /api/dev/stories/:storyId/events', undefined, 'aborted', 0],
+        ['GET /api/dev/stories/:storyId/events', 200, 'aborted', 0],
+      ],
+    );
+    assert.equal(new Set(spans.map(ids)).size, spans.length);
+  });
+
+  test('API-49 each request is one duration observation, an abandoned one included', () => {
+    assert.equal(observations, 10);
+  });
+
+  test("API-52 every log record carries the ids of its own request's span", () => {
+    assert.equal(terminal().length, 10);
+    assert.deepEqual(terminal().map(logged), spans.map(ids));
+    assert.deepEqual(
+      lines.filter((line) => line.msg === 'request exception').map(logged),
+      [1, 5, 7].map((index) => spans.map(ids)[index]),
+    );
+  });
+
+  test('API-51 a span holds nothing that a caller sent but the trace it belongs to', () => {
+    assert.equal(spans.length, 10);
+    const held = JSON.stringify(
+      spans.map(({ name, attributes, events, links, status }) => [
+        name,
+        attributes,
+        events,
+        links,
+        status,
+      ]),
+    );
+    assert.ok(!held.includes('SECRET'), held);
+    assert.ok(!held.includes(FIRST) && !held.includes(SECOND), held);
+  });
+
+  test('API-48 no log record holds what a caller sent or what an error said', () => {
+    assert.notEqual(lines.length, 0);
+    assert.ok(!JSON.stringify(lines).includes('SECRET'));
+  });
 });
 
 /** What the interceptor hands on: the start's headers, as decoded by the Worker. */

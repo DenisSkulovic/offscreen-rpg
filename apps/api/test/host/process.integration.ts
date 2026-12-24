@@ -1,10 +1,13 @@
 // The built API as a process: what its entry reports and how it exits.
 import assert from 'node:assert/strict';
-import { spawn, spawnSync } from 'node:child_process';
-import { once } from 'node:events';
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { createHmac } from 'node:crypto';
+import { EventEmitter, once } from 'node:events';
 import { createServer } from 'node:net';
+import { setImmediate } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { test } from 'vitest';
+import { onTestFinished, test } from 'vitest';
+import { createTestDatabase } from '@offscreen/db/test-database';
 
 const MAIN = fileURLToPath(new URL('../../dist/src/main.js', import.meta.url));
 
@@ -56,41 +59,128 @@ async function freePort(): Promise<number> {
   return address.port;
 }
 
-test('API-3 API-58 the ordinary entry has no admin routes whatever the environment says, and stops on a signal', async () => {
+type Started = Readonly<{
+  url: string;
+  child: ChildProcess;
+  /** Resolves with the exit code and signal, once all output was read. */
+  ended: Promise<unknown[]>;
+  output: () => string;
+}>;
+
+/** The release entry as a process that listens, killed when its case ends. */
+async function startProcess(
+  env: Record<string, string> = {},
+  { node = [], args = [] }: { node?: string[]; args?: string[] } = {},
+): Promise<Started> {
   const port = String(await freePort());
-  const child = spawn(
-    process.execPath,
-    [
-      MAIN,
-      '--environment',
-      'offscreen-0123456789abcdef',
-      '--profile',
-      '/.env.admin',
-    ],
+  const child = spawn(process.execPath, [...node, MAIN, ...args], {
+    env: { ...API_ENV, API_PORT: port, OTEL_SDK_DISABLED: 'true', ...env },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  onTestFinished(() => {
+    child.kill('SIGKILL');
+  });
+  const ended = once(child, 'close');
+  let output = '';
+  const written = new EventEmitter();
+  for (const stream of [child.stdout, child.stderr]) {
+    stream.setEncoding('utf8').on('data', (chunk: string) => {
+      output += chunk;
+      written.emit('more');
+    });
+  }
+  const wrote = async (text: string) => {
+    while (!output.includes(text)) {
+      const more = await Promise.race([
+        once(written, 'more').then(() => true),
+        ended.then(() => false),
+      ]);
+      assert.ok(more, `ended without "${text}": ${output}`);
+    }
+  };
+  await wrote('api listening');
+  return {
+    url: `http://127.0.0.1:${port}`,
+    child,
+    ended,
+    output: () => output,
+  };
+}
+
+test('API-3 the ordinary entry has no admin routes whatever the environment says', async () => {
+  const { url } = await startProcess(
+    { NODE_ENV: 'production', ADMIN_DATABASE_URL: adminUrl },
     {
-      env: {
-        ...API_ENV,
-        API_PORT: port,
-        NODE_ENV: 'production',
-        ADMIN_DATABASE_URL: adminUrl,
-        OTEL_SDK_DISABLED: 'true',
-      },
-      stdio: 'ignore',
+      args: [
+        '--environment',
+        'offscreen-0123456789abcdef',
+        '--profile',
+        '/.env.admin',
+      ],
     },
   );
+  assert.equal((await fetch(`${url}/api/admin/me`)).status, 404);
+});
+
+/** A session cookie this API signed, of a session that does not exist. */
+const signedCookie = () => {
+  const token = 'unknown-session-token';
+  const signature = createHmac('sha256', API_ENV.BETTER_AUTH_SECRET)
+    .update(token)
+    .digest('base64');
+  return `better-auth.session_token=${encodeURIComponent(`${token}.${signature}`)}`;
+};
+
+test('API-58 a signal lets a request that waits in the database finish, and then the process exits zero', async () => {
+  const fx = await createTestDatabase();
   try {
-    let response: Response | undefined;
-    for (let attempt = 0; attempt < 100 && !response; attempt += 1) {
-      await new Promise((resolve) => setTimeout(resolve, 100));
-      response = await fetch(`http://127.0.0.1:${port}/api/admin/me`).catch(
-        () => undefined,
-      );
-    }
-    assert.equal(response?.status, 404);
-    const exited = once(child, 'exit');
+    const { url, child, ended, output } = await startProcess({
+      DATABASE_URL: fx.urls.runtime,
+    });
+    const holder = await fx.openClient('owner');
+    await holder.query('begin');
+    await holder.query('lock table session in access exclusive mode');
+    const waiting = fetch(`${url}/api/me`, {
+      headers: { cookie: signedCookie() },
+    });
+    await fx.waitUntilBlocked();
     child.kill('SIGTERM');
-    assert.deepEqual(await exited, [0, null]);
+    // The listener is gone while the admitted request still waits.
+    while (
+      await fetch(`${url}/healthz/live`).then(
+        () => true,
+        () => false,
+      )
+    ) {
+      await setImmediate();
+    }
+    assert.equal(child.exitCode, null);
+    await holder.query('commit');
+    assert.equal((await waiting).status, 401);
+    assert.deepEqual(await ended, [0, null], output());
   } finally {
-    child.kill('SIGKILL');
+    await fx.close();
   }
 });
+
+for (const [name, fail] of [
+  ['unhandled rejection', 'void Promise.reject(new Error("SECRET-FATAL"))'],
+  ['uncaught exception', 'throw new Error("SECRET-FATAL")'],
+] as const) {
+  test(`API-60 an ${name} ends the process nonzero, with one fixed record and nothing of the error`, async () => {
+    const onSignal = `process.on('SIGUSR2', () => { ${fail}; });`;
+    const { child, ended, output } = await startProcess(
+      {},
+      {
+        node: [
+          '--import',
+          `data:text/javascript,${encodeURIComponent(onSignal)}`,
+        ],
+      },
+    );
+    child.kill('SIGUSR2');
+    assert.deepEqual(await ended, [1, null]);
+    assert.equal(output().split('api fatal error').length, 2, output());
+    assert.ok(!output().includes('SECRET-FATAL'), output());
+  });
+}
