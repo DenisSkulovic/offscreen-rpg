@@ -46,7 +46,7 @@ export function BillingScreen({
       <p className="text-sm text-muted-foreground">
         Test mode: no real money moves.
       </p>
-      {!refresh.isPaying && (
+      {!refresh.message && (
         <p aria-live="polite">
           {refresh.confirming
             ? 'Confirming your membership…'
@@ -54,7 +54,7 @@ export function BillingScreen({
         </p>
       )}
       {message && <p role="alert">{message}</p>}
-      {!refresh.confirming && !refresh.isPaying && (
+      {!refresh.confirming && !refresh.message && (
         <Actions view={refresh.view} busy={action.busy} go={action.go} />
       )}
     </Page>

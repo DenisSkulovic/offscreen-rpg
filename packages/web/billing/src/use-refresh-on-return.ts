@@ -42,15 +42,13 @@ export function useRefreshOnReturn(
 
   const view = data ?? initial;
   const confirming = due && !isSuccess && !isError;
-  // Still in progress after the answer: the participant may have paid all the same.
-  const isPaying = due && !confirming && view?.checkoutInProgress === true;
+  // Unanswered, or still in progress after the answer: the participant may have paid all the same.
+  const isUnconfirmed = isError || (isSuccess && data.checkoutInProgress);
   return {
     view,
     confirming,
-    isPaying,
-    message:
-      isError || isPaying
-        ? 'We could not confirm your membership yet. Reload the page in a moment.'
-        : null,
+    message: isUnconfirmed
+      ? 'We could not confirm your membership yet. Reload the page in a moment.'
+      : null,
   };
 }
