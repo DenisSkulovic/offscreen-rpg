@@ -6,6 +6,9 @@
   "exports": {
     "./usage-operator": "./usage-operator.mjs"
   },
+  "scripts": {
+    "serve": "bash ../../scripts/dev.sh stripe-forward"
+  },
   "devDependencies": {
     "yaml": "2.8.2"
   }

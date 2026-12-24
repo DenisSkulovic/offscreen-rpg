@@ -48,6 +48,15 @@ load_role() {
   for entry in "${entries[@]}"; do export "${entry%%=*}=${entry#*=}"; done
 }
 
+# Drop every exported variable but the named ones. Done here and not by `env -i NAME=...`, which would
+# show the values in the process list.
+keep_only() {
+  local name
+  for name in $(compgen -e); do
+    case " $* " in *" $name "*) ;; *) unset "$name" ;; esac
+  done
+}
+
 dk() { docker --context "$DOCKER_CONTEXT" "$@"; }
 
 compose() {
@@ -588,7 +597,7 @@ admit() { ( load_role "$1" ) || exit 1; }
 
 action="${1:-}"
 [ "$#" -gt 0 ] && shift
-arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | api-dev | api-start | api-watch | check-db | web | play <prepare|provision-scripted|provision-live|worker> | admin <setup|disable> | data <query|map|connect> | up [grafana] | stop-all | status | service <redis|temporal|objects|observability|phoenix> <setup|up|ps|logs|stop|restart> | service observability query <kind> <expression>"; }
+arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | stripe-forward | api-dev | api-start | api-watch | check-db | web | play <prepare|provision-scripted|provision-live|worker> | admin <setup|disable> | data <query|map|connect> | up [grafana] | stop-all | status | service <redis|temporal|objects|observability|phoenix> <setup|up|ps|logs|stop|restart> | service observability query <kind> <expression>"; }
 
 check_play_services() {
   local service state
@@ -608,11 +617,37 @@ watch_apps() {
   TURBO_CACHE=local:,remote: exec "$ROOT/node_modules/.bin/turbo" watch serve --continue=always "$@"
 }
 
+NOT_FORWARDED="Stripe events are not forwarded"
+
+# Stripe cannot reach a workstation, so its CLI fetches the test account's events and posts them to the
+# API. The CLI prints the webhook secret when it starts; it is masked here.
+forward_stripe_events() {
+  local issued
+  load_role api
+  export STRIPE_API_KEY="$STRIPE_SECRET_KEY"
+  local expected="$STRIPE_WEBHOOK_SECRET" port="$API_PORT"
+  keep_only PATH HOME STRIPE_API_KEY
+  issued="$(stripe listen --print-secret --skip-update 2>/dev/null)" \
+    || refuse "$NOT_FORWARDED: the account did not answer the Stripe CLI; check the key in .env.api and the network, then restart pnpm dev"
+  [ "$issued" = "$expected" ] \
+    || refuse "$NOT_FORWARDED: STRIPE_WEBHOOK_SECRET in .env.api is not the secret of this key; see packages/commerce/billing/README.md"
+  # --skip-verify: the API has this checkout's own certificate (DEV-13).
+  stripe listen --all-snapshot --skip-verify --skip-update --color off \
+    --forward-to "https://127.0.0.1:$port/api/billing/webhook" 2>&1 | sed -u 's/whsec_[A-Za-z0-9_]*/whsec_…/g'
+}
+
 run_dev_apps() {
   local apps=(--filter=@offscreen/api --filter=@offscreen/web)
   if [ -e "$ROOT/.env.play" ]; then
     check_play_services
     apps+=(--filter=@offscreen/worker)
+  fi
+  if ( load_role api; [[ "${STRIPE_SECRET_KEY:-}" == [sr]k_test_* ]] ); then
+    if command -v stripe >/dev/null; then
+      apps+=(--filter=@offscreen/infra-development)
+    else
+      echo "dev: $NOT_FORWARDED: the Stripe CLI is not installed" >&2
+    fi
   fi
   watch_apps "${apps[@]}"
 }
@@ -752,11 +787,8 @@ case "$action" in
         (
           unset DEV_INSPECTORS PREVIEW_SUBSCRIBER_REDIS_URL
           load_role api
-          # Only the database address: the API's other secrets are not the tool's (DEV-28). Unset here,
-          # because `env -i DATABASE_URL=...` would show the password in the process list.
-          for name in $(compgen -e); do
-            case "$name" in PATH | HOME | DATABASE_URL) ;; *) unset "$name" ;; esac
-          done
+          # Only the database address: the API's other secrets are not the tool's (DEV-28).
+          keep_only PATH HOME DATABASE_URL
           exec node "$ROOT/tools/storyteller-publish/dist/src/cli.js" publish "$ROOT/content/storyteller" --operator local-development
         ) ;;
       provision-scripted)
@@ -832,6 +864,9 @@ case "$action" in
     cd "$ROOT/apps/api"
     observability_export
     exec node "${entry[@]}" ;;
+  stripe-forward)
+    arity 0 "$@"
+    forward_stripe_events ;;
   api-dev)
     # The API alone, with its workspace dependencies rebuilt on edit.
     arity 0 "$@"
@@ -855,5 +890,5 @@ case "$action" in
     observability_export
     exec pnpm exec next dev --hostname 127.0.0.1 --port "$PORT" ;;
   *)
-    refuse "usage: dev.sh setup|host-identity|db|stop|migrate|dev|api-dev|api-start|api-watch|check-db|web|service|play|admin|data|up|stop-all|status" ;;
+    refuse "usage: dev.sh setup|host-identity|db|stop|migrate|dev|stripe-forward|api-dev|api-start|api-watch|check-db|web|service|play|admin|data|up|stop-all|status" ;;
 esac

@@ -7,7 +7,8 @@
 #   db | stop       start / stop this checkout's PostgreSQL (data is kept)
 #   up [grafana] | stop-all | status   start, stop or show every backing service set up in this checkout
 #   migrate         apply database migrations explicitly (never automatic)
-#   dev   watch the workspace and run the API and Web (and story Worker when configured)
+#   dev   watch the workspace and run the API and Web (and story Worker and Stripe forwarding when configured)
+#   stripe-forward   forward Stripe test events to the API, started by `dev` when a test key is set
 #   api-dev          watch and run the API alone
 #   api-start        one API process, no watching
 #   api-watch | web  one application process, started by `dev`

@@ -75,7 +75,7 @@ How to use it: [guide](../../docs/guides/story-play.md#inspection-panels-optiona
 
 ## Stripe test settings
 
-`.env.api` may also carry `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `STRIPE_MEMBERSHIP_PRICE_ID`: all three lines or none, each possibly empty. Where the values come from: [Billing sandbox guide](../../packages/commerce/billing/README.md#sandbox-guide-stripe-cli).
+`.env.api` may also carry `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `STRIPE_MEMBERSHIP_PRICE_ID`: all three lines or none, each possibly empty. With a test key and the Stripe CLI installed, `pnpm dev` also forwards Stripe's events to the API (`dev.sh stripe-forward`, DEV-29). Where the values come from: [Billing sandbox guide](../../packages/commerce/billing/README.md#sandbox-guide-stripe-cli).
 
 ## Optional Redis service
 
