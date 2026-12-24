@@ -30,6 +30,7 @@ test('BIL-16 it keeps the subscription as Stripe says it is, with the offer only
   const subscription = {
     status: 'canceled',
     cancel_at_period_end: true,
+    cancel_at: null,
     ended_at: 1_800_000_000,
     latest_invoice: 'in_1',
     items: {
@@ -52,12 +53,38 @@ test('BIL-16 it keeps the subscription as Stripe says it is, with the offer only
   });
 });
 
+test('BIL-16 a cancel date no later than the period’s end means it ends with the period', () => {
+  const periodEnd = 1_900_000_000;
+  for (const [cancelAt, ends] of [
+    [periodEnd, true],
+    [periodEnd - 1, true],
+    [periodEnd + 1, false],
+    [null, false],
+  ] as const) {
+    const facts = subscriptionFacts(
+      {
+        status: 'active',
+        cancel_at_period_end: false,
+        cancel_at: cancelAt,
+        ended_at: null,
+        latest_invoice: null,
+        items: {
+          data: [{ price: { id: 'price_1' }, current_period_end: periodEnd }],
+        },
+      },
+      'price_1',
+    );
+    assert.equal(facts.cancelAtPeriodEnd, ends, String(cancelAt));
+  }
+});
+
 test('BIL-16 what a subscription does not have is kept as none', () => {
   assert.deepEqual(
     subscriptionFacts(
       {
         status: 'incomplete',
         cancel_at_period_end: false,
+        cancel_at: null,
         ended_at: null,
         latest_invoice: null,
         items: { data: [] },

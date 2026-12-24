@@ -23,6 +23,7 @@ export interface FakeSubscription extends Json {
   status: string;
   livemode: boolean;
   cancel_at_period_end: boolean;
+  cancel_at: number | null;
   ended_at: number | null;
   metadata: Record<string, string>;
   latest_invoice: string | null;
@@ -159,6 +160,7 @@ export class FakeStripe {
       status: input.status,
       livemode: input.livemode ?? false,
       cancel_at_period_end: false,
+      cancel_at: null,
       ended_at: null,
       metadata: input.metadata ?? {},
       latest_invoice: invoice,
