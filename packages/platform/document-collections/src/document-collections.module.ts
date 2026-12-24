@@ -105,7 +105,6 @@ export function createDocumentCollectionServices() {
       texts,
     ),
     ...createSearchServices(editions, texts, snapshots),
-    texts,
     /** A read-only Mastra view of one edition, for the consumer whose authorization it runs. */
     mountEdition: (
       db: Db,
