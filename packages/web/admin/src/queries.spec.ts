@@ -1,4 +1,5 @@
 import {
+  InfiniteQueryObserver,
   QueryClient,
   QueryObserver,
   focusManager,
@@ -25,9 +26,9 @@ import {
   accountOptions,
   accountUsageOptions,
   platformFreezeOptions,
-  readSpendingPage,
   sendAllowance,
   sendFreeze,
+  spendingPageOptions,
   usageAccountsOptions,
 } from './queries';
 
@@ -128,7 +129,17 @@ describe('reads', () => {
   it("ADW-6 asks a mode's next spending after the scope the page before named", async () => {
     const asked = onReads();
     const after = { source: 'llm', provider: 'openrouter', item: null };
-    await readSpendingPage(OWNER_TAG, 'u1', 'live', after);
+    const spending = { scopes: [], next: after };
+    await new InfiniteQueryObserver(
+      new QueryClient(),
+      spendingPageOptions({
+        ownerTag: OWNER_TAG,
+        targetUserId: 'u1',
+        mode: 'live',
+        observedAt: OBSERVED,
+        usage: { ...usage().modes.live, spending },
+      }),
+    ).fetchNextPage();
     const url = new URL(asked[0] ?? '', 'http://localhost');
     expect(url.pathname).toBe('/api/admin/accounts/u1/usage/spending');
     expect(url.searchParams.get('mode')).toBe('live');

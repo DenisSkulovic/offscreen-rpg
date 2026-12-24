@@ -123,21 +123,18 @@ export function sendFreeze(
 }
 
 /** The page of one mode's spending after the scope the previous page named as `next`. */
-export function readSpendingPage(
+function readSpendingPage(
+  path: string,
+  query: URLSearchParams,
   ownerTag: string,
-  userId: string,
-  mode: Mode,
-  after: UsageScope,
-  signal?: AbortSignal,
+  signal: AbortSignal,
 ) {
-  const query = new URLSearchParams({ mode, cursor: JSON.stringify(after) });
-  return requestJson({
-    path: `${accountPath(userId)}/usage/spending?${query.toString()}`,
+  return get(
+    `${path}/usage/spending?${query.toString()}`,
+    spendingPageSchema,
     ownerTag,
-    ...(signal && { signal }),
-    schema: spendingPageSchema,
-    problemSchema: adminProblemSchema,
-  });
+    signal,
+  );
 }
 
 /** A mode's spending pages: the first came with the figures, the others are read on request. */
@@ -171,11 +168,11 @@ export function spendingPageOptions({
       if (pageParam === null) {
         return first;
       }
+      const cursor = JSON.stringify(pageParam);
       const page = await readSpendingPage(
+        accountPath(targetUserId),
+        new URLSearchParams({ mode, cursor }),
         ownerTag,
-        targetUserId,
-        mode,
-        pageParam,
         signal,
       );
       if (page.status !== 'page') {
