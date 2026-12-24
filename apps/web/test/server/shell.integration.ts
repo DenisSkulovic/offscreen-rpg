@@ -3,6 +3,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { startOtlpReceiver } from './support/otlp-receiver';
 import { startStubApi, type StubApi } from './support/stub-api';
 import {
   STANDALONE,
@@ -134,6 +135,58 @@ test('WEB-68 WEB-30 a page that fails keeps the participant header, and recovers
   await expect(heading(page, 'My stories')).toBeVisible();
 });
 
+test('WEB-68 WEB-28 WEB-30 WEB-42 WEB-43 a page that fails after its header was sent keeps it, shows the recorded reference and recovers', async ({
+  page,
+}) => {
+  const receiver = await startOtlpReceiver();
+  const losing = await startWebServer(api.port, {
+    OFFSCREEN_TEST_LOSE_API: '1',
+    OTEL_SDK_DISABLED: 'false',
+    OTEL_EXPORTER_OTLP_ENDPOINT: receiver.endpoint,
+    DEPLOYMENT_ENVIRONMENT: 'development',
+  });
+  const changes = () => losing.output().split('API address changed').length;
+  const toggleAddress = async () => {
+    const earlier = changes();
+    losing.process.kill('SIGUSR2');
+    await expect.poll(changes).toBeGreaterThan(earlier);
+  };
+  try {
+    // The layout has asked for the session when the address goes; the page's own read then fails.
+    const release = api.holdMe();
+    const earlier = api.traceparents.length;
+    const answered = page.goto(`${losing.origin}/stories`);
+    await expect.poll(() => api.traceparents.length).toBeGreaterThan(earlier);
+    await toggleAddress();
+    release();
+    const response = await answered;
+    expect(response?.status()).toBe(200);
+    await expect(heading(page, 'Something went wrong')).toBeVisible();
+    await expect(primary(page)).toBeVisible();
+    expect(await response?.text()).not.toContain('Identity service');
+
+    const shown = await page.getByText(/^Reference: /).textContent();
+    const records = () =>
+      losing
+        .output()
+        .split('\n')
+        .filter((line) => line.includes('request failed'));
+    await expect.poll(records).toHaveLength(1);
+    expect(JSON.parse(records()[0] ?? '{}')).toMatchObject({
+      route: '/stories',
+      errorClass: 'SessionBackendError',
+      reference: shown?.replace('Reference: ', ''),
+    });
+
+    await toggleAddress();
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(heading(page, 'My stories')).toBeVisible();
+  } finally {
+    await losing.stop();
+    await receiver.close();
+  }
+});
+
 test('WEB-68 a page that fails keeps the operator header', async ({ page }) => {
   api.adminStatus = 200;
   await open(page, '/control/u2');
@@ -165,6 +218,16 @@ for (const [area, address] of [
     await expect(page.getByRole('main').locator(':focus')).toHaveCount(1);
   });
 }
+
+test('WEB-67 after a click on text, Tab goes to the next control after that text', async ({
+  page,
+}) => {
+  // The stub has no stories: the notice stands between "New story" and "Try again".
+  await open(page, '/stories');
+  await page.getByText('Your stories are unavailable').click();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeFocused();
+});
 
 test('WEB-70 private pages ask not to be indexed, public ones do not', async ({
   request,
@@ -220,7 +283,7 @@ test('WEB-69 a tab opened before a release loads its next page as a document of 
       document.documentElement.dataset.opened = 'before';
     });
     await before.stop();
-    writeFileSync(buildId, 'another-release');
+    writeFileSync(buildId, `${current}-next`);
     after = await startWebServer(api.port, {
       PORT: new URL(before.origin).port,
     });

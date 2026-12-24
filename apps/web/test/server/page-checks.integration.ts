@@ -11,7 +11,7 @@ test('a page with one main region and its headings in order has no barrier', asy
   await tab.setContent(
     page('<main><h1>Page</h1><h2>Part</h2><p>Text</p></main>'),
   );
-  expect(await readBarriers(tab, [])).toEqual([]);
+  expect(await readBarriers(tab)).toEqual([]);
 });
 
 for (const [rule, body] of [
@@ -22,16 +22,6 @@ for (const [rule, body] of [
 ] as const) {
   test(`a page that breaks ${rule} has that barrier`, async ({ page: tab }) => {
     await tab.setContent(page(body));
-    expect((await readBarriers(tab, [])).join()).toContain(`${rule}: `);
+    expect((await readBarriers(tab)).join()).toContain(`${rule}: `);
   });
 }
-
-test('an owed rule is left out until the page keeps it', async ({
-  page: tab,
-}) => {
-  const owed = ['page-has-heading-one'];
-  await tab.setContent(page('<main><h2>Part</h2></main>'));
-  expect(await readBarriers(tab, owed)).toEqual([]);
-  await tab.setContent(page('<main><h1>Page</h1></main>'));
-  expect(await readBarriers(tab, owed)).toHaveLength(1);
-});

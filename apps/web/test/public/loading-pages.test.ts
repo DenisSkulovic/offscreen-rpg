@@ -6,10 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 const app = path.resolve(__dirname, '../../app');
-// The operator area's loading page belongs to admin-web (README, known gaps).
 const files = readdirSync(app, { recursive: true, encoding: 'utf8' }).filter(
-  (file) =>
-    /\/loading(\.dev)?\.tsx$/.test(file) && !file.startsWith('(control)'),
+  (file) => /\/loading(\.dev)?\.tsx$/.test(file),
 );
 const loadingPage = z.object({
   default: z.custom<ComponentType>((value) => typeof value === 'function'),
@@ -23,7 +21,7 @@ const pages = await Promise.all(
   }),
 );
 
-describe('loading pages of the signed-in area', () => {
+describe('loading pages under a header', () => {
   it.each(pages)(
     'WEB-66 %s has one main region and one level-one heading',
     (_file, page) => {

@@ -3,24 +3,12 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 
-/**
- * The rules a page breaks, whatever their impact: axe calls a missing heading or landmark moderate.
- * A rule in `owed` is known; it is a fault here once the page no longer breaks it.
- */
-export async function readBarriers(
-  page: Page,
-  owed: readonly string[],
-): Promise<string[]> {
+/** The rules a page breaks, whatever their impact: axe calls a missing heading or landmark moderate. */
+export async function readBarriers(page: Page): Promise<string[]> {
   const { violations } = await new AxeBuilder({ page }).analyze();
-  const broken = violations.map(({ id }) => id);
-  return [
-    ...violations
-      .filter(({ id }) => !owed.includes(id))
-      .map(({ id, nodes }) => `${id}: ${nodes.map((n) => n.html).join(' ')}`),
-    ...owed
-      .filter((id) => !broken.includes(id))
-      .map((id) => `${id} is no longer broken: remove it from the list`),
-  ];
+  return violations.map(
+    ({ id, nodes }) => `${id}: ${nodes.map((n) => n.html).join(' ')}`,
+  );
 }
 
 /** How far the page, or an open dialog, is wider than its window, in pixels. */

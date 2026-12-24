@@ -87,12 +87,6 @@ const PAGES: Record<string, (go: Go, page: Page) => Promise<unknown>> = {
   },
 };
 
-/** The rules a page still breaks, each with the package that must correct its screen. */
-const OWED: Record<string, readonly string[]> = {
-  // design-system: a Table wider than its place scrolls, and no key reaches that place.
-  'an account': ['scrollable-region-focusable'],
-};
-
 const CONTROL_PAGES: Record<
   string,
   (control: Control, reader: Person) => Promise<unknown>
@@ -102,9 +96,9 @@ const CONTROL_PAGES: Record<
 };
 
 /** Everything that keeps a person from using the page as it is now. */
-const readFaults = async (page: Page, name: string) => ({
+const readFaults = async (page: Page) => ({
   sidewaysScroll: await readOverflow(page),
-  barriers: await readBarriers(page, OWED[name] ?? []),
+  barriers: await readBarriers(page),
   tabFaults: await readTabFaults(page),
 });
 const NONE = { sidewaysScroll: 0, barriers: [], tabFaults: [] };
@@ -114,7 +108,7 @@ for (const [name, open] of Object.entries(PAGES)) {
     test(`${name} is usable at ${size}`, async ({ page, go }) => {
       await page.setViewportSize(viewport);
       await open(go, page);
-      expect(await readFaults(page, name)).toEqual(NONE);
+      expect(await readFaults(page)).toEqual(NONE);
     });
   }
 }
@@ -130,7 +124,7 @@ for (const [name, open] of Object.entries(CONTROL_PAGES)) {
       await sessions.signInOperator(context);
       await page.setViewportSize(viewport);
       await open(new Control(page), reader);
-      expect(await readFaults(page, name)).toEqual(NONE);
+      expect(await readFaults(page)).toEqual(NONE);
     });
   }
 }
