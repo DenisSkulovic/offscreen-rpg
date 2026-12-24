@@ -279,13 +279,17 @@ describe('one record for each failed request', () => {
   });
 
   it('WEB-42 gives a failure only to its own request when two are served at once', async () => {
-    const waiting = arrive('/stories');
+    let during: Context = ROOT_CONTEXT;
     const failing = arrive('/home', {
       listen: () => {
-        recordRequestError(new TypeError('x'));
+        during = context.active();
       },
     });
-    await answer(waiting.response);
+    const other = arrive('/stories');
+    context.with(during, () => {
+      recordRequestError(new TypeError('x'));
+    });
+    await answer(other.response);
     await answer(failing.response, 500);
     expect(records.map(({ fields }) => fields)).toEqual([
       { method: 'GET', route: '/home', status: 500, errorClass: 'TypeError' },
