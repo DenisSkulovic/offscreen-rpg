@@ -1,5 +1,5 @@
 'use client';
-import { isOwnerRefusal } from '@offscreen/web-http';
+import { isOwnerRefusal, keepStreamOpen } from '@offscreen/web-http';
 
 import {
   onlineManager,
@@ -46,6 +46,18 @@ function readAgain(client: QueryClient, ownerTag: string, storyId: string) {
     .catch(() => undefined);
 }
 
+/** The read before a refused stream is opened again; it joins a read already in flight. */
+function readBeforeReopening(
+  client: QueryClient,
+  ownerTag: string,
+  storyId: string,
+) {
+  return client.invalidateQueries(
+    { queryKey: storyKeys.story(ownerTag, storyId) },
+    { cancelRefetch: false },
+  );
+}
+
 /**
  * The one change stream of a viewed story (SP-100). It carries hints only: every
  * change is read again through the guarded story GET, and polling covers its absence and a hint it lost. Call it
@@ -74,12 +86,9 @@ export function useStoryEvents({
     if (denied) {
       return;
     }
-    const source = new EventSource(
-      `/api/stories/${encodeURIComponent(storyId)}/events?owner=${encodeURIComponent(ownerTag)}`,
-    );
     let lost = false;
 
-    /** One revalidation per loss, however often the browser retries. */
+    /** One read per loss, however often the browser retries. */
     const lose = () => {
       if (lost) {
         return;
@@ -101,14 +110,22 @@ export function useStoryEvents({
     };
 
     const listening = new AbortController();
-    const options = { signal: listening.signal };
-    source.addEventListener('open', opened, options);
-    source.addEventListener('message', receive, options);
-    // A transport error says nothing about the session or the story.
-    source.addEventListener('error', lose, options);
+    const { signal } = listening;
+    keepStreamOpen({
+      path: `/api/stories/${encodeURIComponent(storyId)}/events`,
+      ownerTag,
+      signal,
+      listen: (source) => {
+        source.addEventListener('open', opened, { signal });
+        source.addEventListener('message', receive, { signal });
+        // A transport error says nothing about the session or the story.
+        source.addEventListener('error', lose, { signal });
+      },
+      // A read that refuses the story or the session ends this effect (`denied`).
+      readAgain: () => readBeforeReopening(client, ownerTag, storyId),
+    });
     return () => {
       listening.abort();
-      source.close();
     };
   }, [client, denied, ownerTag, storyId, scope]);
 

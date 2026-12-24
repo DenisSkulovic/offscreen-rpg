@@ -1,3 +1,4 @@
+import { keepStreamOpen } from '@offscreen/web-http';
 import type { QueryClient } from '@tanstack/react-query';
 import { isReadyFor, nextPreview, parseFrame, type Preview } from './frames';
 import { devKeys } from './queries';
@@ -31,12 +32,12 @@ export interface DevStreamListener {
 }
 
 /**
- * One connection to the stream of one story, open from construction to `close`. Frames are
+ * The stream of one story, kept open from construction to `close`. Frames are
  * hints, and rows are read again through the audited reads. Nothing is accepted before `ready`
  * names this owner and this story (SWB-7).
  */
 export class DevStream {
-  private readonly source: EventSource;
+  private readonly listening = new AbortController();
   private accepted = false;
   private lost = false;
   private silence: ReturnType<typeof setTimeout> | undefined;
@@ -47,23 +48,26 @@ export class DevStream {
     private readonly listener: DevStreamListener,
   ) {
     const { storyId, ownerTag } = subject;
-    this.source = new EventSource(
-      `/api/dev/stories/${encodeURIComponent(storyId)}/events?owner=${encodeURIComponent(ownerTag)}`,
-    );
-    for (const name of FRAMES) {
-      this.source.addEventListener(name, this.receive);
-    }
-    this.source.addEventListener('error', this.disconnect);
+    const { signal } = this.listening;
+    keepStreamOpen({
+      path: `/api/dev/stories/${encodeURIComponent(storyId)}/events`,
+      ownerTag,
+      signal,
+      listen: (source) => {
+        for (const name of FRAMES) {
+          source.addEventListener(name, this.receive, { signal });
+        }
+        source.addEventListener('error', this.disconnect, { signal });
+      },
+      // A read that is refused closes the panels, and they close this stream (SWB-2, SWB-27).
+      readAgain: () => this.reread(),
+    });
     this.awaitNextFrame();
   }
 
   close(): void {
-    for (const name of FRAMES) {
-      this.source.removeEventListener(name, this.receive);
-    }
-    this.source.removeEventListener('error', this.disconnect);
+    this.listening.abort();
     clearTimeout(this.silence);
-    this.source.close();
     this.listener.setPreview(() => undefined);
   }
 
@@ -77,7 +81,7 @@ export class DevStream {
       return;
     }
     if (!frame || frame.type === 'ready' || !this.accepted) {
-      this.source.close();
+      this.listening.abort();
       this.disconnect();
       return;
     }
@@ -91,7 +95,7 @@ export class DevStream {
       this.listener.setPreviewUnavailable(true);
     } else {
       // A heartbeat reads too: a hint can be lost, and a row can change in place (SWB-9).
-      this.reread();
+      startRead(() => this.reread())();
     }
   };
 
@@ -114,16 +118,14 @@ export class DevStream {
   private recover(): void {
     this.lost = false;
     this.listener.setConnection('live');
-    this.reread();
+    startRead(() => this.reread())();
   }
 
-  private reread(): void {
-    startRead(() =>
-      this.client.invalidateQueries(
-        { queryKey: this.queryKey() },
-        { cancelRefetch: false },
-      ),
-    )();
+  private reread(): Promise<void> {
+    return this.client.invalidateQueries(
+      { queryKey: this.queryKey() },
+      { cancelRefetch: false },
+    );
   }
 
   private queryKey() {

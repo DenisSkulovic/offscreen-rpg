@@ -2,7 +2,7 @@
 
 Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
 
-Shared native Fetch transport for web features. Its source files are listed in [Files](REQUIREMENTS.md#files). It is a lower-level dependency, not a feature package.
+Shared native Fetch transport and event stream for web features. Its source files are listed in [Files](REQUIREMENTS.md#files). It is a lower-level dependency, not a feature package.
 
 ## Browser
 
@@ -28,6 +28,8 @@ const home = await requestJson({
 The call resolves only when the HTTP status is exactly the expected status and the response parser accepts the body. GET waits 10 seconds and POST/PUT wait 15 seconds, including response-body consumption; a body over 4 MiB is not decoded (`response_too_large`). Caller cancellation stays cancellation. A deadline becomes `ApiError` with code `timeout`. Invalid caller input (a path outside `/api/`, a bad header value, an unserializable body, a bad origin) throws a `TypeError` before anything is sent.
 
 `ApiError` carries `status` (0 when no response arrived; the response status once headers arrived, even if the body then failed), `code`, the refusal's `problem` document as the caller's schema validated it, and a fixed message. It does not include response text, cookies, tokens or URLs.
+
+`keepStreamOpen` keeps one `EventSource` open until the caller's signal aborts, opening it again after a refused answer ([WH-29 to WH-31](REQUIREMENTS.md#required-behavior)). The caller listens to its events and reads the resource again.
 
 ## Server
 
