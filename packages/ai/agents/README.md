@@ -4,10 +4,10 @@
 
 `@offscreen/agents` runs one admitted agent task over injected ports and returns a closed outcome. It has no root export.
 
-| Subpath | Safe in | Public surface |
-| --- | --- | --- |
-| `./turn` | Temporal Workflow and Node | `createTurnService` (`TurnService.takeTurn`) and its definition, admission, limit, port and outcome types; `assembleModelContext`, `CONTEXT_CAPS` and the context types; the execution definition types |
-| `./composition` | Node only | `composeAgent` and its input, result and binding types; `bindLocalTool`, `createToolServices` (`workspaceTools`), `LocalToolRefusal` and the invocation types; `WORKSPACE_TOOLS_CONFIG`, `MASTRA_TOOL_VERSION` |
+| Subpath         | Safe in                    | Public surface                                                                                                                                                                                                                         |
+| --------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `./turn`        | Temporal Workflow and Node | `createTurnService` (`TurnService.takeTurn`) and its definition, admission, limit, port and outcome types; `assembleModelContext`, `CONTEXT_CAPS` and the context types; the execution definition types                                |
+| `./composition` | Node only                  | `composeAgent` and its input, result and binding types; `bindLocalTool`, `createToolServices` (`workspaceTools`, `invocationSettlement`), `LocalToolRefusal` and the invocation types; `WORKSPACE_TOOLS_CONFIG`, `MASTRA_TOOL_VERSION` |
 
 Tool invocation takes structured JSON input only: the generation port delivers parsed `JSONValue` arguments, and there is no raw-text entry point.
 
@@ -25,8 +25,8 @@ The files and the services are specified in [REQUIREMENTS.md](REQUIREMENTS.md#fi
 
 ## Consumers
 
-| Consumer | Kind | Uses |
-| --- | --- | --- |
+| Consumer                                               | Kind                        | Uses                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ------------------------------------------------------ | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [Story Play](../../domain/story-play/README.md) writer | Production source and tests | `createTurnService` in `src/writing-a-passage/storyteller-turn.service.ts`; `composeAgent` in `turn-preparation.service.ts`; `bindLocalTool`, `createToolServices` and `LocalToolRefusal` with its `refusalOf` in `src/workspace/` and `src/attempt/`; `assembleModelContext` and `CONTEXT_CAPS` for the next step's input. Tool terminal `submit` only. From the turn outcome it reads `code`; each step reports its token usage. |
 
 No API, Web or Worker source imports Agents directly; the Worker reaches it through Story Play.
