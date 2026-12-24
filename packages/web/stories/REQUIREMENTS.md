@@ -144,7 +144,7 @@ Stories Web is exactly these files ([what this section is](../../../.agents/rule
 
 ## Bounds
 
-- **Policy:** after the n-th answer, the start state is read again in 2 s × 2ⁿ, at most 15 s: `START_POLL_MS` and `START_POLL_MAX_MS` in [`src/queries.ts`](src/queries.ts). Every other read follows the session scope's policy ([AW-20](../authn/REQUIREMENTS.md)); the start state is always read afresh and never retried by itself (STW-26).
+- **Policy:** after the n-th answer, the start state is read again in 2 s × 2ⁿ, at most 15 s: `START_POLL_MS` and `START_POLL_MAX_MS` in [`src/queries.ts`](src/queries.ts). Every other read follows the session scope's policy ([AW-20](../authn/REQUIREMENTS.md)); the start state is always read afresh and never retried by itself (STW-26), and the developer capabilities are never retried, because without an answer the developer controls only stay away.
 
 > **Needs clarification:** how long a start may take before it is shown as taking longer than expected ([responsiveness](../../../docs/product/policies/responsiveness.md#required-behavior)).
 

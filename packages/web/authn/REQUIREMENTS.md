@@ -51,6 +51,7 @@ Authentication screens are exactly these files ([what this section is](../../../
 | ------------- | --------------------------------------------------------- | ------------------------- |
 | `screens/`    | What the sign-in and account pages mount                  | `components/`             |
 | `components/` | The sign-in and sign-out controls and the owner scope     | `./`                      |
+| `testing/`    | What only the tests of other packages use                 | `./`                      |
 | `./`          | The public entry, the vendor client and the plain modules | `components/`, `screens/` |
 
 | File                               | Its job                                                                                                                                                      | Must not hold                                                                                                       |
@@ -65,13 +66,15 @@ Authentication screens are exactly these files ([what this section is](../../../
 | `components/use-account-action.ts` | One sign-in or sign-out attempt at a time: pending, failed, retry and the return of focus to the control (AW-2, AW-3, AW-7, AW-8, AW-14).                    | The request or the wording (`components/sign-in-button.tsx`, `components/sign-out-button.tsx`)                      |
 | `screens/account-screen.tsx`       | The account page: the person's name and email, the membership link and the sign-out control (AW-9).                                                          | The sign-out request (`components/sign-out-button.tsx`)                                                             |
 | `screens/sign-in-screen.tsx`       | The sign-in page: the failure notice, the provider control and the way home (AW-1, AW-4, AW-14).                                                             | Reading the query for the notice (`apps/web`, WEB-15)                                                               |
+| `testing/index.ts`                 | The `./testing` entry: the query client of a feature package's tests (AW-27, AW-28).                                                                         | A policy of its own (`scope-defaults.ts`)                                                                           |
 
 ## Invariants
 
 - **AW-23** This package writes nothing to browser storage and never reads, renders or sends the session credential; the credential stays in its HTTP-only cookie.
 - **AW-24** Browser code imports only the browser-safe schemas of [Authn](../../platform/authn/REQUIREMENTS.md) and no server module. (inspection)
 - **AW-25** Controls are the design system's primitives in their own variants and sizes, without local restyling. (inspection) (not built: the sign-in and sign-out buttons keep a local height until the design system offers a 44 px size, AW-14)
-- **AW-27** `@offscreen/authn-web` exports exactly `AccountScreen`, `OwnerScope`, `PageIdentity`, `SignInScreen` and `returnDestination` (AW-5: the accepted destination, or `undefined`) at runtime, and nothing else.
+- **AW-27** `@offscreen/authn-web` exports exactly `AccountScreen`, `OwnerScope`, `PageIdentity`, `SignInScreen` and `returnDestination` (AW-5: the accepted destination, or `undefined`) at runtime, and nothing else. `@offscreen/authn-web/testing` exports exactly `scopedQueryClient` (AW-28).
+- **AW-28** `scopedQueryClient` gives the tests of feature packages a query client with the scope's own policy and command signal (AW-19, AW-20); the signal is the test's when it passes one. Only the wait before a retry is shorter.
 
 ## Not required
 

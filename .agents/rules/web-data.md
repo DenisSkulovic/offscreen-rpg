@@ -12,7 +12,7 @@ The browser and the API share one repository, so they share one definition of ea
 
 ## Policy lives on the client
 
-- **(B)** Freshness, retry and network behavior are set once, in the `QueryClient` defaults of the session scope: a read is fresh for 30 seconds and is retried once after a transient failure; a command runs once, now, or fails (`networkMode: 'always'`, `retry: false`). Transient is what `isTransientFailure` says, never a 4xx or a malformed answer. `retry: false` alone would let Query hold a command while offline and send it later.
+- **(B)** Freshness, retry and network behavior are set once, in the `QueryClient` defaults of the session scope: a read is fresh for 30 seconds and is retried once after a transient failure; a command runs once, now, or fails (`networkMode: 'always'`, `retry: false`). Transient is what `retryTransientOnce` of `@offscreen/web-http` accepts, never a 4xx or a malformed answer. `retry: false` alone would let Query hold a command while offline and send it later.
 - **(B)** A query or mutation states only its exception to the defaults, with the reason beside it. Repeating a default is a defect. A mutation with its own `meta` keeps `scope`: options are not merged deeply.
 - **(D)** The shape of `meta` is declared once, through TanStack Query's `Register` interface. No call site checks its type again.
 
