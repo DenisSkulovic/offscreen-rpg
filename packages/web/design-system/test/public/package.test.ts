@@ -69,7 +69,6 @@ describe('public surface', () => {
   it('DS-19 families without interaction state are not client modules', () => {
     for (const family of [
       'card',
-      'table',
       'alert',
       'skeleton',
       'empty',

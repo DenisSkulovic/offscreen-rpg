@@ -47,3 +47,27 @@ export const StaticLedger: Story = {
     </Table>
   ),
 };
+
+/** Wider than its place: a named region with a stop for Tab, which the arrow keys scroll. */
+export const WiderThanItsPlace: Story = {
+  // The browser measures the table once it is drawn.
+  play: async ({ canvas }) => {
+    await canvas.findByRole('region', { name: 'Guild supply ledger (sample)' });
+  },
+  render: () => (
+    <div className="w-48">
+      <Table>
+        <TableCaption>Guild supply ledger (sample)</TableCaption>
+        <TableBody>
+          {supplies.map((row) => (
+            <TableRow key={row.item}>
+              <TableCell>{row.item}</TableCell>
+              <TableCell>{row.qty}</TableCell>
+              <TableCell>{row.location} warehouse, by the north pier</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  ),
+};
