@@ -55,13 +55,18 @@ Which proof a change needs is decided by the [verification rule](../../.agents/r
    pnpm test:e2e:root
    ```
 
-7. If you changed a participant journey, the API, the Worker or Web, run the browser journeys in [`apps/web/e2e`](../../apps/web/e2e) against the services of step 4, freshly started. The global setup starts the whole application with a scripted model, and stops with `NOT RUN` naming what is missing or that a provider credential is in the environment:
+7. If you changed a participant journey, the API, the Worker or Web, run the browser tests in [`apps/web/e2e`](../../apps/web/e2e). They need Docker running and nothing else: each command starts its own database, services, browser and the whole application with a scripted model, and removes them when it ends or you press Ctrl-C.
 
-   ```sh
-   pnpm test:e2e --filter=@offscreen/web
-   ```
+   | You want to | Run |
+   | --- | --- |
+   | Run all of them | `pnpm test:e2e` |
+   | Open them in a window: run all or one, watch each step, rerun after an edit | `pnpm test:e2e:ui` |
+   | Run some of them | `pnpm --filter @offscreen/web test:e2e -g "Journal"` |
+   | See why one failed | `pnpm --filter @offscreen/web exec playwright show-trace <the trace.zip the failure names>` |
 
-   While you write a case, let Playwright keep the application running between runs, and pick cases in its window: `pnpm --filter @offscreen/web exec playwright test --ui`. Write cases to the [end-to-end testing standard](../../.agents/rules/end-to-end-testing.md).
+   The window's list of tests stays empty for about half a minute, while the application starts (longer when something must be built); the terminal says when it is up. After that the application stays up. **An edited test is picked up at once; for an edited application, close the window and open it again.** Without a desktop, add `--ui-host 127.0.0.1` and open the address it prints. On Linux a fresh machine needs the browser's system libraries once: `pnpm --filter @offscreen/web exec playwright install-deps chromium`.
+
+   All of them are expected to pass every time. Retries are off, so a test that fails sometimes is a defect: fix it, do not run it again. Write tests to the [end-to-end testing standard](../../.agents/rules/end-to-end-testing.md).
 
 8. If you changed starter content, follow [author starter content](content-package-authoring.md).
 

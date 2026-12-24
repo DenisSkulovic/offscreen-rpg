@@ -3,6 +3,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { closeSync, openSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
+import { onExit } from 'signal-exit';
 
 export interface ProcessSpec {
   readonly name: string;
@@ -89,12 +90,20 @@ export function run(
 }
 
 export class ManagedProcess {
+  private readonly spec: ProcessSpec;
+  private readonly logDir: string;
   private child: ChildProcess | undefined;
+  private forget: (() => void) | undefined;
 
-  constructor(
-    private readonly spec: ProcessSpec,
-    private readonly logDir: string,
-  ) {}
+  // Plain fields: `services.integration.mjs` loads this file with Node's type stripping.
+  constructor(spec: ProcessSpec, logDir: string) {
+    this.spec = spec;
+    this.logDir = logDir;
+  }
+
+  get pid(): number | undefined {
+    return this.child?.pid;
+  }
 
   private get exited(): boolean {
     return this.child?.exitCode !== null || this.child.signalCode !== null;
@@ -110,6 +119,8 @@ export class ManagedProcess {
       stdio: ['ignore', log, log],
     });
     closeSync(log);
+    // A run that ends without its teardown (Ctrl-C, an error) takes the process with it.
+    this.forget = onExit(this.end);
     let spawnError: Error | undefined;
     this.child.on('error', (error) => {
       spawnError = error;
@@ -127,6 +138,12 @@ export class ManagedProcess {
     throw new Error(`${this.spec.name} did not become ready; see ${logPath}`);
   }
 
+  private readonly end = (): void => {
+    if (this.child?.pid && !this.exited) {
+      process.kill(-this.child.pid, 'SIGKILL');
+    }
+  };
+
   /** Ends the process group: a request first, by force once the grace has passed. */
   async stop(graceMs = 30_000): Promise<void> {
     const child = this.child;
@@ -139,12 +156,9 @@ export class ManagedProcess {
       }),
     );
     process.kill(-child.pid, 'SIGTERM');
-    const timer = setTimeout(() => {
-      if (child.pid && !this.exited) {
-        process.kill(-child.pid, 'SIGKILL');
-      }
-    }, graceMs);
+    const timer = setTimeout(this.end, graceMs);
     await closed;
     clearTimeout(timer);
+    this.forget?.();
   }
 }

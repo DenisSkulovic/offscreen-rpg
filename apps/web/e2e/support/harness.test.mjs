@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import { fileURLToPath, URL } from 'node:url';
 import { isLoopbackHost, parseAlias } from './egress-guard.ts';
 import {
+  checkNoProviderKey,
   checkPreconditions,
   isLoopbackUrl,
   TEMPORAL_CLI_SHA256,
@@ -62,7 +63,7 @@ test('missing variables, provider keys and remote targets are NOT RUN', () => {
     /NOT RUN: unset TEMPORAL_CLI/,
   );
   assert.throws(
-    () => checkPreconditions({ ...env, OPENROUTER_API_KEY: 'k' }),
+    () => checkNoProviderKey({ ...env, OPENROUTER_API_KEY: 'k' }),
     /OPENROUTER_API_KEY/,
   );
   assert.throws(

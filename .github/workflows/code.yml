@@ -210,14 +210,10 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - name: Start PostgreSQL, Redis and object storage, and get the Temporal CLI
-        # The Admin journey starts its own, through the launcher.
-        if: ${{ matrix.journeys == 'participant' }}
-        shell: bash # with pipefail, so a failed start fails the step
-        run: scripts/test-services.sh start | sed 's/^export //' >> "$GITHUB_ENV"
       - name: Install Chromium
         run: pnpm --filter @offscreen/web exec playwright install --with-deps chromium
-      # The global setup starts the whole application with a scripted model; no provider is called.
+      # Each journey starts its own services and the whole application with a scripted model; no
+      # provider is called.
       - name: Participant journeys
         if: ${{ matrix.journeys == 'participant' }}
         run: pnpm --filter @offscreen/web test:e2e

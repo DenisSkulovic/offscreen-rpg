@@ -2,6 +2,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
+import type { TestServices } from './services';
 import type { Stack } from './stack';
 
 const VARIABLE = 'OFFSCREEN_E2E_STATE';
@@ -40,5 +41,5 @@ export function readState(): StackState {
   return stackState.parse(JSON.parse(readFileSync(path, 'utf8')));
 }
 
-/** The runner-process stack, held for the teardown. */
-export const running: { stack?: Stack } = {};
+/** The runner process's own services and stack, held for the teardown. */
+export const running: { services?: TestServices; stack?: Stack } = {};

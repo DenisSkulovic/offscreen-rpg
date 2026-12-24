@@ -8,6 +8,7 @@ export default async function globalTeardown(): Promise<void> {
   }
   const refused = readFileSync(stack.egressLog, 'utf8');
   await stack.stop();
+  running.services?.stop();
   delete running.stack;
   if (refused !== '') {
     throw new Error(

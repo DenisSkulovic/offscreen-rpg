@@ -48,19 +48,26 @@ export function isLoopbackUrl(value: string): boolean {
 }
 
 /** Throws with variable names only; values may carry credentials. */
+export function checkNoProviderKey(
+  env: Record<string, string | undefined>,
+): void {
+  const keys = Object.keys(env).filter(
+    (name) => PROVIDER_KEY.test(name) && env[name],
+  );
+  if (keys.length > 0) {
+    throw new NotRunError(
+      `provider credentials present: ${keys.join(', ')}. Run it without them: env ${keys.map((key) => `-u ${key}`).join(' ')} pnpm test:e2e`,
+    );
+  }
+}
+
+/** Where the run's own services are, checked before anything uses them. */
 export function checkPreconditions(
   env: Record<string, string | undefined>,
 ): Preconditions {
   const missing = REQUIRED_ENV.filter((name) => !env[name]);
   if (missing.length > 0) {
     throw new NotRunError(`unset ${missing.join(', ')}`);
-  }
-
-  const keys = Object.keys(env).filter(
-    (name) => PROVIDER_KEY.test(name) && env[name],
-  );
-  if (keys.length > 0) {
-    throw new NotRunError(`provider credentials present: ${keys.join(', ')}`);
   }
 
   const required = (name: (typeof REQUIRED_ENV)[number]) => env[name] ?? '';

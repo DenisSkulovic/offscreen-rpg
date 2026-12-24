@@ -4,8 +4,11 @@
 #
 #   eval "$(scripts/test-services.sh start)"   # replaces an earlier set and prints its variables
 #   scripts/test-services.sh stop
+#
+# A name after the command (`start e2e`) is a set of its own beside the unnamed one: the end-to-end
+# tests start and stop theirs themselves.
 set -eu
-name=storyhand-test-$(cd "$(dirname "$0")/.." && pwd | sha1sum | cut -c1-8)
+name=storyhand-test-$(cd "$(dirname "$0")/.." && pwd | sha1sum | cut -c1-8)${2:+-$2}
 stop() { docker rm -fv "$name-postgres" "$name-redis" "$name-objects" >/dev/null 2>&1 || true; }
 port() { docker port "$1" "$2" | head -1 | sed 's/.*://'; }
 ready() {
@@ -19,7 +22,7 @@ ready() {
 case ${1:-} in
 stop) stop; exit 0 ;;
 start) ;;
-*) echo 'usage: scripts/test-services.sh start|stop' >&2; exit 2 ;;
+*) echo 'usage: scripts/test-services.sh start|stop [name]' >&2; exit 2 ;;
 esac
 
 stop
@@ -58,6 +61,7 @@ ready docker exec "$name-objects" sh -c 'echo s3.bucket.create -name e2e | weed 
 redis=$(port "$name-redis" 6379)
 objects=http://127.0.0.1:$(port "$name-objects" 8333)
 cat <<END
+export TEST_CONTAINERS=$name-postgres,$name-redis,$name-objects
 export DB_TEST_ADMIN_URL=postgres://postgres:local-test-only@127.0.0.1:$(port "$name-postgres" 5432)/postgres
 export CACHE_TEST_ADMIN_URL=redis://127.0.0.1:$redis
 export CACHE_TEST_REDIS_URL=redis://e2e:local-test-only@127.0.0.1:$redis

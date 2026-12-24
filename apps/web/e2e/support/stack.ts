@@ -9,6 +9,7 @@ import {
 import type { Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { onExit } from 'signal-exit';
 import { createStackDatabase, type StackDatabase } from './database';
 import { provisionScriptedLimits, type FundingState } from './funding';
 import { startGateway } from './gateway';
@@ -46,7 +47,7 @@ const BUILD_FILTERS = [
   'document-collections',
 ].map((name) => `--filter=@offscreen/${name}...`);
 
-async function buildWorkspace(): Promise<void> {
+export async function buildWorkspace(): Promise<void> {
   const env = baseEnv();
   await run({
     command: 'pnpm',
@@ -91,9 +92,12 @@ async function retried(
 }
 
 export async function startStack(pre: Preconditions): Promise<Stack> {
-  await buildWorkspace();
-
   const workDir = mkdtempSync(join(tmpdir(), 'offscreen-e2e-'));
+  const removeWorkDir = () => {
+    rmSync(workDir, { recursive: true, force: true });
+  };
+  // An interrupted run keeps no log: nobody is looking for its failure.
+  const keepWorkDir = onExit(removeWorkDir);
   const egressLog = join(workDir, 'egress.log');
   writeFileSync(egressLog, '', { mode: 0o600 });
 
@@ -123,6 +127,7 @@ export async function startStack(pre: Preconditions): Promise<Stack> {
       await processes.get(name)?.stop();
     }
     await database?.drop();
+    keepWorkDir();
     // Logs are kept after a failed start or a refused connection.
     if (
       started &&
@@ -130,7 +135,7 @@ export async function startStack(pre: Preconditions): Promise<Stack> {
       existsSync(egressLog) &&
       readFileSync(egressLog, 'utf8') === ''
     ) {
-      rmSync(workDir, { recursive: true, force: true });
+      removeWorkDir();
     }
   };
 
