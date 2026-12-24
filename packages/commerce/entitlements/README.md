@@ -22,10 +22,10 @@ From this package directory, with workspace dependencies built:
 ```bash
 pnpm run build
 pnpm run typecheck
-DB_TEST_ADMIN_URL=postgres://postgres:…@127.0.0.1:…/postgres pnpm test:integration
+pnpm run test:integration
 ```
 
-The integration suite needs one disposable PostgreSQL superuser URL. It creates a fresh database from the real migration history and removes it afterwards.
+The integration suite needs PostgreSQL ([check and test a change](../../../docs/guides/testing.md)).
 
 ## Known gaps
 

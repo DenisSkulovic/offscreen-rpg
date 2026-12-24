@@ -6,7 +6,10 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
-import { createTestDatabase, type TestDatabase } from '../fixtures/database.js';
+import {
+  createTestDatabase,
+  type TestDatabase,
+} from '@offscreen/db/test-database';
 
 const BEFORE = '0023_story_play_legacy_drop';
 
@@ -58,7 +61,7 @@ async function grant(t: TestDatabase, userId: string): Promise<void> {
 }
 
 test('ENT-11 ENT-12 upgrading keeps every live_writing state and change record unchanged', async () => {
-  const t = await createTestDatabase(BEFORE);
+  const t = await createTestDatabase({ upTo: BEFORE });
   try {
     await grant(t, 'reader-1');
     await grant(t, 'reader-2');
@@ -71,7 +74,7 @@ test('ENT-11 ENT-12 upgrading keeps every live_writing state and change record u
 });
 
 test('ENT-12 a database still holding a daily-step record is refused and left unchanged', async () => {
-  const t = await createTestDatabase(BEFORE);
+  const t = await createTestDatabase({ upTo: BEFORE });
   try {
     await grant(t, 'reader-1');
     await t.admin.query(
