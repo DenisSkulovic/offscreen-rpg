@@ -31,12 +31,15 @@ const page = Object.assign(new EventTarget(), { visibilityState: 'visible' });
 const browser = { onLine: true };
 let browserWindow: EventTarget;
 
-function keep(readAgain: () => Promise<unknown> = () => Promise.resolve()) {
+function keep(
+  readAgain: () => Promise<unknown> = () => Promise.resolve(),
+  path = '/api/stories/1/events',
+) {
   const leaving = new AbortController();
   const given: EventSource[] = [];
   const reads = vi.fn(readAgain);
   keepStreamOpen({
-    path: '/api/stories/1/events',
+    path,
     ownerTag: 'owner 1',
     signal: leaving.signal,
     listen: (source) => given.push(source),
@@ -80,6 +83,13 @@ describe('keepStreamOpen', () => {
       '/api/stories/1/events?owner=owner%201',
     ]);
     expect(given).toEqual(opened());
+  });
+
+  it('WH-29 adds the owner tag to the parameters a path already has', () => {
+    keep(undefined, '/api/stories/1/events?attempt=2');
+    expect(latest().url).toBe(
+      '/api/stories/1/events?attempt=2&owner=owner%201',
+    );
   });
 
   it('WH-29 WH-1 refuses a path outside the API', () => {
