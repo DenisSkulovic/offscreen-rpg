@@ -6,7 +6,7 @@
 **Parent:** none
 **Target branch:** `main`
 **Branch:** `change/SP-CURSOR-01-document-list-cursor`
-**Selected by:** routed from the [frontend standard](../frontend-standard/EPIC.md), 2026-12-25
+**Selected by:** routed from the [frontend standard](../../../../open/frontend-standard/EPIC.md), 2026-12-25
 
 ## Outcome
 
@@ -21,7 +21,7 @@ The finding also said that a long path would not fit the API's cursor of at most
 ## Requirements
 
 - **Kind of change:** requirements change. SP-96 said the cursor is Document Collections' own.
-- **Requirements built to:** [SP-96](../../../packages/domain/story-play/REQUIREMENTS.md).
+- **Requirements built to:** [SP-96](../../../../../packages/domain/story-play/REQUIREMENTS.md).
 - **Unchanged and judging:** SP-97 (an invalid cursor answers `invalid_request`), SP-99, API-14, DC-40, DC-100. The order and the page size stay.
 
 ## Scope
@@ -29,7 +29,7 @@ The finding also said that a long path would not fit the API's cursor of at most
 - **In scope:** `LibraryService.listForParticipant` of Story Play.
 - **Out of scope:** the Storyteller's own `library_list` tool, which hands the path to the model and not into an address.
 - **Checked, nothing to do:** the development inspection's `readChanges` already pages by document id. The browser (`packages/web/library/src/queries.ts`) passes `next` on as it came, and its schema takes any text. The API's shared cursor query holds an id.
-- **Found and recorded:** Document Collections' preview and catalogue cursors hold a path and a title in base64, [known limitations](../../../packages/platform/document-collections/README.md#known-limitations-and-deferred-proof).
+- **Found and recorded:** Document Collections' preview and catalogue cursors hold a path and a title in base64, [known limitations](../../../../../packages/platform/document-collections/README.md#known-limitations-and-deferred-proof).
 
 ## Choices
 
@@ -80,4 +80,4 @@ Local worktree, 2026-12-25, disposable PostgreSQL, Redis and object storage.
 
 ## Found on the way
 
-The list shows a document with no class, while SP-96 withholds it and a read by id refuses it. Publication classes every document it creates, so none is known to exist. Recorded in Story Play's [known gaps](../../../packages/domain/story-play/README.md#known-gaps).
+The list shows a document with no class, while SP-96 withholds it and a read by id refuses it. Publication classes every document it creates, so none is known to exist. Recorded in Story Play's [known gaps](../../../../../packages/domain/story-play/README.md#known-gaps).
