@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import test from 'node:test';
-import { createContentPackageServices } from '../../dist/index.js';
+import { test } from 'vitest';
+import { createContentPackageServices } from '../../src/index.js';
 
 const { starterReleases } = createContentPackageServices();
-const readStarterRelease = (dir) => starterReleases.read(dir);
+const readStarterRelease = (dir: string) => starterReleases.read(dir);
 
 const here = dirname(fileURLToPath(import.meta.url));
 const starterRoot = join(

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'vitest';
 import { parseJson } from './release-document.mapper.js';
 
 test('CPK-2 a descriptor is read as UTF-8 JSON', () => {

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'vitest';
 import { inventoryIdentity } from './inventory-identity.rules.js';
 
 test('CPK-10 an identity is the kind, key and version', () => {
