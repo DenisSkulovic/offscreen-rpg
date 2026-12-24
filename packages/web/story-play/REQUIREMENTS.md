@@ -42,7 +42,7 @@ Let a participant read their story and steer it, with every state of continuing 
 **While the Storyteller works.** Constrained by [while the Storyteller works](../../../docs/product/experience/reading-and-choosing.md#while-the-storyteller-works) and [a new passage](../../../docs/product/experience/reading-and-choosing.md#a-new-passage).
 
 - **SPW-25** The last published passage stays readable, and the screen shows only the phase the server reports, never invented progress and never a bare spinner.
-- **SPW-26** Progress hints only prompt an authorized read of the story; while no stream is accepted the screen says progress may be out of date and reads the story at bounded, backing-off intervals until it settles. An accepted stream can lose a single hint without a sign, so the story is also read when a stream opens, and at least every 11 seconds while its work is unsettled.
+- **SPW-26** Progress hints only prompt an authorized read of the story; while no stream is accepted the screen says progress may be out of date and reads the story at bounded, backing-off intervals until it settles. An accepted stream can lose a single hint without a sign, so the story is also read when a stream opens, and in a visible tab at least every 11 seconds while a passage is being written (a pending illustration: SPW-48).
 - **SPW-27** A new passage and its options replace the old ones together. When the participant is reading elsewhere on the page, a discreet **Read new passage** notice appears instead of moving the page; it never takes focus or scrolls by itself. (unverified: where the reader is is measured against a stubbed layout, not in a browser)
 
 **The journal.** Constrained by [the journal](../../../docs/product/experience/journal-and-return.md#the-journal).

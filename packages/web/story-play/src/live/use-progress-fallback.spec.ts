@@ -58,13 +58,30 @@ describe('useProgressFallback', () => {
     expect(story.reads).toBe(3);
   });
 
-  it('SPW-26 SPW-48 a live stream leaves at least 10 s between two reads', async () => {
+  it('SPW-26 a live stream leaves at least 10 s between two reads', async () => {
     const story = serveStory(() => writing);
     await fallback(true);
     await pass(9500);
     expect(story.reads).toBe(1);
     await pass(1500);
     await readTimes(story, 2);
+  });
+
+  it('SPW-48 with a live stream a pending illustration is read again after 10, 10, 10 and then 30 s', async () => {
+    const story = serveStory(() =>
+      view({ ...passage(1, 'x'), illustration: { state: 'pending' } }),
+    );
+    const { answered } = await fallback(true);
+    for (const reads of [2, 3, 4]) {
+      await pass(11_000);
+      await readTimes(story, reads);
+      await answered();
+    }
+    // The waits so far took 30 to 33 s of the 33 that passed, each with its jitter.
+    await pass(26_000);
+    expect(story.reads).toBe(4);
+    await pass(8000);
+    await readTimes(story, 5);
   });
 
   it('SPW-26 stops reading when it unmounts', async () => {

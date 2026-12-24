@@ -84,20 +84,7 @@ export const test = base.extend<CaseFixtures, WorkerFixtures>({
     await provide(page);
     await keepRecord();
   },
-  egress: [
-    async ({ context, stack }, provide) => {
-      const refused: string[] = [];
-      const serverBefore = readFileSync(stack.egressLog, 'utf8').length;
-      await guardContext(context, refused);
-      await provide(refused);
-      expect(refused, 'non-loopback browser requests').toEqual([]);
-      expect(
-        readFileSync(stack.egressLog, 'utf8').slice(serverBefore),
-        'non-loopback server connections',
-      ).toBe('');
-    },
-    { auto: true },
-  ],
+  // Before `egress`, so that it ends after it and sees that check fail too.
   serverLogs: [
     async ({ stack }, provide, testInfo) => {
       const since = readServerLogs(dirname(stack.egressLog));
@@ -110,6 +97,20 @@ export const test = base.extend<CaseFixtures, WorkerFixtures>({
         writeFileSync(path, text);
         await testInfo.attach(name, { path });
       }
+    },
+    { auto: true },
+  ],
+  egress: [
+    async ({ context, stack }, provide) => {
+      const refused: string[] = [];
+      const serverBefore = readFileSync(stack.egressLog, 'utf8').length;
+      await guardContext(context, refused);
+      await provide(refused);
+      expect(refused, 'non-loopback browser requests').toEqual([]);
+      expect(
+        readFileSync(stack.egressLog, 'utf8').slice(serverBefore),
+        'non-loopback server connections',
+      ).toBe('');
     },
     { auto: true },
   ],
