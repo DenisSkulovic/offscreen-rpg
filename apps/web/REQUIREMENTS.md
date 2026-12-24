@@ -50,6 +50,7 @@ Serve the participant and operator interfaces to the browser: a conventional Nex
 
 - **WEB-19** Developer inspection routes and panels exist only under the development server with the inspection opt-in set to exactly `1`. With any other value, and in every build, they are absent.
 - **WEB-20** A release build contains neither the inspection route nor the panel code. (inspection)
+- **WEB-62** The workbench page under `/dev/stories` answers not found, before it mounts its screen or anything reads inspection data, unless the server capability check grants inspection ([SWB-1](../../packages/web/story-workbench/REQUIREMENTS.md)).
 - **WEB-21** With the panels on, the story and launch pages show the same player screens as without them, with the panels around them.
 - **WEB-22** Under the development server only, Web forwards `/api` and every path below it, and no other path, to the configured loopback API. In every other phase it forwards nothing.
 - **WEB-23** The development forwarding verifies the API's certificate against the checkout's own API certificate, trusting no other authority and disabling no check, before it sends a cookie or a body; a foreign listener on the API's address, including after the API is replaced, receives no cookie. (demonstration)
