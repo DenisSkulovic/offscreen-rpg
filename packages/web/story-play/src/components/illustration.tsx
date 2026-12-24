@@ -129,7 +129,7 @@ function Offer({
         </Button>
       </div>
       {request.isError && (
-        <Alert>
+        <Alert role="alert">
           <AlertDescription>{refusalText(request.error)}</AlertDescription>
         </Alert>
       )}
