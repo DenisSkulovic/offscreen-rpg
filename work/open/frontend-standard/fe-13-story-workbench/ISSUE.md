@@ -15,12 +15,12 @@ A reader who knows `packages/web/billing` finds everything in `packages/web/stor
 ## Requirements
 
 - **Kind of change:** requirements change.
-- **Requirements built to:** [SWB-4, SWB-10, SWB-14, SWB-16, SWB-20 and SWB-21](../../../../packages/web/story-workbench/REQUIREMENTS.md#required-behavior), the file list, and [WH-29](../../../../packages/web/http/REQUIREMENTS.md#required-behavior). New and not built: SWB-29, what the removed tabs showed and nothing shows now. Unchanged, and proven again: the other statements on access, currency and evidence.
-- **Open questions:** when the inspection API discloses token counts, bookings, the allowance, skills, references and the story context again, so that SWB-29 can be built. The owner decides; Story Play and this package build it.
+- **Requirements built to:** [SWB-4, SWB-10, SWB-14, SWB-16, SWB-20 and SWB-21](../../../../packages/web/story-workbench/REQUIREMENTS.md#required-behavior), the file list, [WH-29](../../../../packages/web/http/REQUIREMENTS.md#required-behavior), and [API-40](../../../../apps/api/REQUIREMENTS.md), which now says that `ready` comes first. New and not built: SWB-29, what the removed tabs showed and nothing shows now. Unchanged, and proven again: the other statements on access, currency and evidence.
+- **Open questions:** when the inspection API discloses again what SWB-29 names, so that SWB-29 can be built. The owner decides; Story Play and this package build it.
 
 ## Scope
 
-- **In scope:** the package, and in `web-http` the address of an event stream.
+- **In scope:** the package, in `web-http` the address of an event stream, and in the API the order of the development stream.
 - **Out of scope:** other packages, `apps/web`, the focus that is lost when "More Library changes" or "Try again" disappears (FE-17).
 - **Investigated source:** the package with its tests, its two mounts in `apps/web`, the design system, `keepStreamOpen`, and the development stream of the API.
 - **Removed or replaced:** `dev-stream.ts`, `read-state.tsx`, `side-panel.tsx`, `panel-toggles.tsx`, the listeners for named events, which the API never sends, and the exported props types, which nothing imported.
@@ -71,15 +71,15 @@ Requirements and file list, failing tests, code.
 
 | Lines         | Expected added | Expected removed | Actual added | Actual removed |
 | ------------- | -------------- | ---------------- | ------------ | -------------- |
-| Product code  | not estimated  | not estimated    | 687          | 636            |
-| Tests         | not estimated  | not estimated    | 523          | 436            |
-| Documentation | not estimated  | not estimated    | 49           | 47             |
+| Product code  | not estimated  | not estimated    | 729          | 650            |
+| Tests         | not estimated  | not estimated    | 579          | 445            |
+| Documentation | not estimated  | not estimated    | 50           | 48             |
 
-Documentation excludes this record and the epic. Without its tests, the package's source went from 1438 to 1484 lines: the conversion left 1415, and the preview and the boundary added the rest.
+Documentation excludes this record and the epic. Without its tests, the package's source was 1438 lines; the conversion left 1415, and the preview and the boundary added the rest.
 
 ## Progress
 
-Built, reviewed and corrected. The corrections were not reviewed.
+Built, reviewed and corrected. The review confirmed the corrections and approved the result. Four small corrections it asked for came after the approval and were not reviewed: `ready` comes first, a preview says when its start is missing, SWB-29 names more facts, and an attempt chosen again waits for its stream.
 
 ## Verification record
 
@@ -88,7 +88,7 @@ Built, reviewed and corrected. The corrections were not reviewed.
 | Red run of the first test commit on the unchanged code                                                                                                              | FAIL, 52 of 106 cases, and three spec files because a file did not exist. Most fail because props, results or keys changed shape                                                     |
 | The new behaviors taken out of the finished code, one at a time: direction, busy button, standing status                                                            | FAIL, each in its own case                                                                                                                                                           |
 | Guarantees taken out one at a time: the end of the silence timer, no changes read for a closed panel, no evidence beside a failure, no polling beside a live stream | FAIL, each in its own case; the last two only after a case was added for them                                                                                                        |
-| Unit tests of story-workbench-web and `apps/web`                                                                                                                    | PASS (136 and three expected failures, SWB-16, SWB-19 and SWB-29; 284)                                                                                                               |
+| Unit tests of story-workbench-web and `apps/web`                                                                                                                    | PASS (138 and three expected failures, SWB-16, SWB-19 and SWB-29; 284, `apps/web` before the last corrections)                                                                       |
 | Types and lint of both                                                                                                                                              | PASS                                                                                                                                                                                 |
 | `pnpm lint:deps`, `pnpm check:structure`, `lint-rules.integration.ts`                                                                                               | PASS                                                                                                                                                                                 |
 | `pnpm docs:check`                                                                                                                                                   | PASS                                                                                                                                                                                 |
@@ -96,5 +96,7 @@ Built, reviewed and corrected. The corrections were not reviewed.
 | Red run of the corrections                                                                                                                                          | FAIL: WH-29, 1 of 71 cases of web-http; 7 of 136 cases of the workbench, SWB-4, SWB-7 and SWB-10, and the spec of `use-error-report` because its file did not exist                  |
 | The stream's attempt let go on a loss, in the finished code                                                                                                         | FAIL, in its own case                                                                                                                                                                |
 | Unit tests, types and lint of web-http; unit tests of story-play-web                                                                                                | PASS (71; 257)                                                                                                                                                                       |
+| Red run of the last corrections                                                                                                                                     | FAIL: API-40, 2 of 6 cases; SWB-10 and SWB-7, 6 of 141 cases                                                                                                                         |
+| Unit tests, types and lint of the API; its integration tests of the development stream and of traced requests                                                       | PASS (311; 9)                                                                                                                                                                        |
 | The live preview in the running application                                                                                                                         | NOT RUN: the end-to-end stack runs the release build, which has no workbench                                                                                                         |
 | The workbench in a real browser, by keyboard or with a screen reader                                                                                                | NOT RUN                                                                                                                                                                              |
