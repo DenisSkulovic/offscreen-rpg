@@ -2,7 +2,9 @@ import Link from 'next/link';
 import type { ComponentProps } from 'react';
 
 /** A link of the header: a 44 px touch target, marked when it is current (WEB-60, WEB-61). */
-export function HeaderLink(props: ComponentProps<typeof Link>) {
+export function HeaderLink(
+  props: Omit<ComponentProps<typeof Link>, 'className'>,
+) {
   return (
     <Link
       {...props}

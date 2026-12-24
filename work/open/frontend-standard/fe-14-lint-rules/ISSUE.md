@@ -1,7 +1,7 @@
 # FE-14 | The remaining lint rules are on, since every package meets them
 
 **Type:** Improvement
-**State:** In verification
+**State:** Done
 **Blocked:** no
 **Parent:** [Frontend standard](../EPIC.md)
 **Target branch:** `main`
@@ -99,7 +99,7 @@ The sentences and their measured violations first, then the refused cases, then 
 
 ## Progress
 
-Built; an independent review of the control change is next. Three files of quality control changed: `eslint.config.mjs`, `.dependency-cruiser.cjs` and `scripts/repo-tools/check-trace-specs.ts` (the gate lists the first two). No rule was weakened: the only lines removed from them served `*.styles.ts`. A tip commit carries `Quality-controls: declared`.
+Built. An independent review approved `bb907bfa3d1c1463e51b81139b8329fc28c0dcd7`: the resolved rules of 21 files lost no restriction. Its two Medium findings were sentences of the rules and are corrected; the control files are as approved. Three files of quality control changed: `eslint.config.mjs`, `.dependency-cruiser.cjs` and `scripts/repo-tools/check-trace-specs.ts` (the gate lists the first two). No rule was weakened: the only lines removed from them served `*.styles.ts`. A tip commit carries `Quality-controls: declared`.
 
 Two exceptions stand in the code with their reason. `apps/web/src/server/session.ts` calls `fetch` and sends the cookie itself, because the transport requires the owner tag that this read is there to learn; the sentence of web data that names the transport as the only place cookies travel does not say so. `use-dev-events.ts` asks whether the browser has `EventSource` (SWB-9).
 
