@@ -1,7 +1,7 @@
 // Specification: one bounded recovery pass: what it does with each unfinished attempt, and the other
 // left work it runs beside them (SP-110 to SP-116, SP-199, SP-221).
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import type { AttemptRow } from '../../attempts/attempt.types.js';
 import type { ExecutionAnswer } from '../../story/story-host.types.js';

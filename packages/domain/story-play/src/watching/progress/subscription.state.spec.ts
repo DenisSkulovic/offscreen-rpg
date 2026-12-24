@@ -1,7 +1,7 @@
 // Specification: one change subscription (SP-180). Lost rights, abort and the periodic recheck are
 // proved in progress.service.spec.
 import assert from 'node:assert/strict';
-import { it, mock } from 'node:test';
+import { it, vi } from 'vitest';
 import { Subscription } from './subscription.state.js';
 
 const turn = () => new Promise((resolve) => setImmediate(resolve));
@@ -64,16 +64,16 @@ it('SP-180 SP-198 a subscription is released once, and a notice after it checks 
 });
 
 it('SP-180 a notice waiting on a periodic check is not lost to the next periodic check', async () => {
-  mock.timers.enable({ apis: ['setInterval'] });
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
   try {
     const { subscription, answer } = subscribed();
-    mock.timers.tick(60_000);
+    vi.advanceTimersByTime(60_000);
     subscription.deliver();
-    mock.timers.tick(60_000);
+    vi.advanceTimersByTime(60_000);
     await answer();
     await subscription.return();
     assert.equal((await subscription.next()).done, false);
   } finally {
-    mock.timers.reset();
+    vi.useRealTimers();
   }
 });

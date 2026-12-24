@@ -2,7 +2,7 @@
 // settles and writes (what it does with an attempt is decided in recovery-decision.test), in process through
 // `h.recover(...)` (VERIFICATION.md, Integration). The real workflows are proved in the durable suite.
 import assert from 'node:assert/strict';
-import { after, before, describe, it } from 'node:test';
+import { afterAll, beforeAll, describe, it } from 'vitest';
 import {
   provision,
   submitting,
@@ -44,10 +44,10 @@ async function viewOf(
 
 describe('the recovery pass', () => {
   let h: Harness;
-  before(async () => {
+  beforeAll(async () => {
     h = await provision();
   });
-  after(async () => {
+  afterAll(async () => {
     await h.cleanup();
   });
 

@@ -1,6 +1,6 @@
 // Specification: erasing a story closes the attempts it ends (SP-131).
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import { createStoryPlay } from '../../src/story-play.module.js';
 import { storyAttempt } from '../../src/db/tables/progression.table.js';
 import { configOver } from '../fixtures/illustration-config.js';

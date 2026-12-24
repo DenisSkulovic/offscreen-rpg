@@ -4,7 +4,7 @@
 // Specification: what the composition of the apps' settings decides: provider prices are capped on
 // live routes only (SP-206), and the host's change stream and end reports are used (SP-148, SP-224).
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import type { WriterRoute } from '../../../schemas/writer-routes.schema.js';
 import {
   requireWriterModel,

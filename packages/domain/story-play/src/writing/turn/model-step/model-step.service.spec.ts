@@ -2,7 +2,7 @@
 // the calls of an unused answer (SP-69) and the permission it is sent under (SP-207). Attempts,
 // Spending and the host are stubs.
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import type { StepObservation, StepRequest } from '@offscreen/agents/turn';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import type { StepSource } from '@offscreen/model-execution';

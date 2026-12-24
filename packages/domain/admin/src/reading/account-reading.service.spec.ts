@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import {
   adminStack,
   type StackFacts,
@@ -44,9 +44,9 @@ const meters = (count: number) =>
     meterRow(`source-${String(i + 10)}`, '5'),
   );
 
-test('AD-18 features of a granted account are read and changed under a grant', {
-  todo: 'not built',
-});
+test.todo(
+  'AD-18 features of a granted account are read and changed under a grant',
+);
 
 test('AD-7 me lists the caller actions and refuses anyone without Control', async () => {
   const staff = setup();

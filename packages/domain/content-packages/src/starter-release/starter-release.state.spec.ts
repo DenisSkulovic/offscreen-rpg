@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'vitest';
 import { ListedStarterRelease } from './starter-release.state.js';
 
 const template = (key: string) => ({

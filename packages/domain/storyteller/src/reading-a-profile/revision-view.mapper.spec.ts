@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { toRevisionView } from './revision-view.mapper.js';
 
 test('STL-13 STL-40 a revision view carries no provenance, digest or profile id', () => {

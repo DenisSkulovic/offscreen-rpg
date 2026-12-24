@@ -1,7 +1,7 @@
 // Specification: how preview pieces are queued, batched and read off their channel (SP-149,
 // SP-181).
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import { appendBounded, readPreviewMessage } from './preview.rules.js';
 import type { PreviewBatch } from './inspection.types.js';
 

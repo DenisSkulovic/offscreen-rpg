@@ -2,7 +2,7 @@
 // skill tools of the captured profile (SP-54, SP-57, SP-72, SP-73, SP-230). The workspace is a stub;
 // the tools are Agents' own.
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { createTextStore } from '@offscreen/text-versioning/store';
 import { StoryErased } from '../../../story/story-play.errors.js';

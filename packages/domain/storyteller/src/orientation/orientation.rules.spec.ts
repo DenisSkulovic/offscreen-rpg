@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test, vi } from 'vitest';
 import {
   composeOrientation,
   type ProfileForOrientation,
@@ -183,9 +183,9 @@ test('STL-6 STL-7 a continuation is exactly the premise, last passage, chosen in
   assert.deepEqual(Object.keys(composed), ['instructions', 'userInput']);
 });
 
-test('STL-45 composing writes nothing to the console, and a refusal names no story text', (t) => {
+test('STL-45 composing writes nothing to the console, and a refusal names no story text', () => {
   const written = (['log', 'info', 'warn', 'error', 'debug'] as const).map(
-    (name) => t.mock.method(console, name, () => undefined),
+    (name) => vi.spyOn(console, name).mockImplementation(() => undefined),
   );
   composeOrientation(profile, continuation);
   assert.throws(

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { parseManifest } from '../../test/fixtures/manifest.js';
 import type { ProfileRoot } from '../profiles/profile.types.js';
 import type { PreparedSkill } from '../skills/skill.types.js';

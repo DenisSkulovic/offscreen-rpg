@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { parseManifest } from '../../test/fixtures/manifest.js';
 import { canonicalDigest, canonicalJson } from '../canonical.rules.js';
 import {

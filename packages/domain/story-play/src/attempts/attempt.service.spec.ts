@@ -3,7 +3,7 @@
 // Usage is its fake and the rows are scripted; that the locks hold is proved in the integration suites.
 import { StorySettingRepository } from '../story/story-setting.repository.js';
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import {
   storedRows,
   type ExpectedStatement,
@@ -679,6 +679,6 @@ it('SP-115 a model call Usage has no attempt for is an error', async () => {
   );
 });
 
-it('SP-228 a publication that committed unacknowledged is reported as well', {
-  todo: 'not built',
-});
+it.todo(
+  'SP-228 a publication that committed unacknowledged is reported as well',
+);

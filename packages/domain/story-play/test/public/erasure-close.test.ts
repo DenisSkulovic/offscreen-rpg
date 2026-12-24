@@ -1,7 +1,7 @@
 // Specification: erasure closes what it ends (SP-130, SP-131). The attempts it fails directly have
 // their open calls settled (SP-115) and their operations closed; a running one is asked to cancel.
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import { createStoryPlay } from '../../src/story-play.module.js';
 import { modelCall } from '@offscreen/model-execution/db';
 import type { FakeUsage } from '@offscreen/usage/testing';

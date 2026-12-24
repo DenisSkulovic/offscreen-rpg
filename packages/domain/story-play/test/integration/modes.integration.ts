@@ -1,7 +1,7 @@
 // Specification: execution modes, SP-120 to SP-122 (VERIFICATION.md, Integration).
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { after, before, describe, it } from 'node:test';
+import { afterAll, beforeAll, describe, it } from 'vitest';
 import {
   provision,
   type Harness,
@@ -20,10 +20,10 @@ function startPrompt(h: Harness, owner: Participant, mode: Mode) {
 
 describe('the release deployment', () => {
   let h: Harness;
-  before(async () => {
+  beforeAll(async () => {
     h = await provision({ deployment: 'release', modes: ['live', 'scripted'] });
   });
-  after(async () => {
+  afterAll(async () => {
     await h.cleanup();
   });
 

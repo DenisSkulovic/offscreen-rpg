@@ -2,13 +2,14 @@ import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import test from 'node:test';
-import { SourceFileClient } from '../../dist/source-files/source-file.client.js';
+import { test } from 'vitest';
+import { SourceFileClient } from '../../src/source-files/source-file.client.js';
 
 const sourceFiles = new SourceFileClient();
-const readSourceFile = (...args) => sourceFiles.readFile(...args);
+const readSourceFile = (root: string, path: string, maxBytes: number) =>
+  sourceFiles.readFile(root, path, maxBytes);
 
-async function withTempDir(run) {
+async function withTempDir(run: (root: string) => Promise<void>) {
   const root = await mkdtemp(join(tmpdir(), 'offscreen-content-packages-'));
   try {
     await run(root);

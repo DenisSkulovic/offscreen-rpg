@@ -2,7 +2,7 @@
 // Content is traced through a unique marker per text: after erasure no stored row holds it.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { after, before, describe, it } from 'node:test';
+import { afterAll, beforeAll, describe, it } from 'vitest';
 import {
   call,
   provision,
@@ -16,10 +16,10 @@ import { isRefusal, type Result } from '../fixtures/target.js';
 import { tablesContaining } from '../fixtures/stored-data.js';
 
 let h: Harness;
-before(async () => {
+beforeAll(async () => {
   h = await provision();
 });
-after(async () => {
+afterAll(async () => {
   await h.cleanup();
 });
 

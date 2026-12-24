@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { refused, succeeded } from './admin-result.mapper.js';
 
 test('AD-15 a success carries its value and a refusal only its code', () => {

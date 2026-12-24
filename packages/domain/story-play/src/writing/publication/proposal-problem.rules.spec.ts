@@ -5,7 +5,7 @@
 // Specification: every reason a submission is returned for correction, in the words the Storyteller
 // reads (SP-61, SP-62, SP-194, SP-96), decided from the workspace and the Library as read.
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import {
   editionProblems,
   unstorableText,

@@ -1,7 +1,7 @@
 // Specification: what an inspected step shows of its records (SP-140). Calls, expense, coverage
 // and lost texts are proved in inspection.service.spec.
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import { listTextIds, toInspectionSteps } from './inspection-step.mapper.js';
 import type { Records } from './inspection.types.js';
 

@@ -1,7 +1,7 @@
 // Specification: the response shapes a browser parses the Library reads and the development
 // inspection with (SP-96, SP-140, SP-147 to SP-149).
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import {
   inspectionFrameSchema,
   libraryDocumentSchema,

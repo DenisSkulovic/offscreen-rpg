@@ -1,7 +1,7 @@
 // Native proof of the pre-release cutover migrations: what 0035 and 0036 refuse and remove and what 0037 adds. Requires DB_TEST_ADMIN_URL.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import type { Client } from 'pg';
 import { createDocumentCollectionServices } from '@offscreen/document-collections';
 import {

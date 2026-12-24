@@ -1,6 +1,6 @@
 // Specification: SP-140 (differences), SP-148 (change stream), SP-149 (preview batches).
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import { lineDiff } from './line-diff.rules.js';
 
 describe('workspace differences', () => {

@@ -3,7 +3,7 @@
 // and the ratified generation-step design. Each test makes its own participants and stories.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { after, before, describe, it } from 'node:test';
+import { afterAll, beforeAll, describe, it } from 'vitest';
 import {
   provision,
   submitting,
@@ -53,10 +53,10 @@ async function operation(h: Harness, attemptId: string) {
 
 describe('the guarded model call', () => {
   let h: Harness;
-  before(async () => {
+  beforeAll(async () => {
     h = await provision({ deployment: 'development' });
   });
-  after(async () => {
+  afterAll(async () => {
     await h.cleanup();
   });
 

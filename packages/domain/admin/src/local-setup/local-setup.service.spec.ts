@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { expected, file } from '../../test/fixtures/profile.js';
 import { expectedAllowanceRights } from './grant-file.rules.js';

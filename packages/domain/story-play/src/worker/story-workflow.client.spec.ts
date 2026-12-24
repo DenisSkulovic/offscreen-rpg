@@ -1,13 +1,17 @@
 // Specification: what Story Play asks of Temporal (SP-50, SP-111, SP-215) and its recovery schedule (SP-110).
 import assert from 'node:assert/strict';
-import { it, mock } from 'node:test';
+import { it, vi } from 'vitest';
 import {
   Client,
   Connection,
   ScheduleAlreadyRunning,
   WorkflowExecutionAlreadyStartedError,
   WorkflowNotFoundError,
+  type ScheduleDescription,
+  type WorkflowExecutionDescription,
 } from '@temporalio/client';
+import { TypedSearchAttributes } from '@temporalio/common';
+import { temporal } from '@temporalio/proto';
 import { z } from 'zod';
 import { StoryWorkflowClient } from './story-workflow.client.js';
 
@@ -19,43 +23,106 @@ const startOptions = z.object({
   workflowRunTimeout: z.number().positive(),
 });
 const scheduleOptions = z.object({
-  state: z.string().optional(),
+  state: z.object({ note: z.string() }).optional(),
   spec: z.unknown(),
   policies: z.unknown(),
 });
 
+const { WorkflowExecutionStatus } = temporal.api.enums.v1;
+const STATUS = {
+  RUNNING: WorkflowExecutionStatus.WORKFLOW_EXECUTION_STATUS_RUNNING,
+  COMPLETED: WorkflowExecutionStatus.WORKFLOW_EXECUTION_STATUS_COMPLETED,
+  TIMED_OUT: WorkflowExecutionStatus.WORKFLOW_EXECUTION_STATUS_TIMED_OUT,
+} as const;
+type Status = keyof typeof STATUS;
+const ATTRIBUTES = {
+  searchAttributes: {},
+  typedSearchAttributes: new TypedSearchAttributes(),
+};
+
+/** What Temporal tells of an execution in this state. */
+const described = (name: Status): WorkflowExecutionDescription => ({
+  ...ATTRIBUTES,
+  type: 'storyAttemptWorkflow',
+  workflowId: 'w',
+  runId: 'r',
+  taskQueue: 'queue',
+  status: { code: STATUS[name], name },
+  historyLength: 1,
+  startTime: new Date(0),
+  raw: {},
+  staticDetails: () => Promise.resolve(undefined),
+  staticSummary: () => Promise.resolve(undefined),
+});
+
+/** The recovery schedule as an earlier release left it, with an operator's note. */
+const EXISTING: ScheduleDescription = {
+  ...ATTRIBUTES,
+  scheduleId: 'story-play-recovery',
+  spec: { intervals: [{ every: 1, offset: 0 }] },
+  action: {
+    type: 'startWorkflow',
+    workflowType: 'storyRecoveryWorkflow',
+    workflowId: 'story-play-recovery',
+    taskQueue: 'queue',
+    args: [],
+  },
+  policies: { overlap: 'SKIP', catchupWindow: 1, pauseOnFailure: false },
+  state: { paused: false, note: 'kept' },
+  info: {
+    recentActions: [],
+    nextActionTimes: [],
+    numActionsTaken: 0,
+    numActionsMissedCatchupWindow: 0,
+    numActionsSkippedOverlap: 0,
+    createdAt: new Date(0),
+    lastUpdatedAt: undefined,
+    runningActions: [],
+  },
+  raw: {},
+};
+
 /** The service over a Temporal client that never connects; what it is asked is recorded. */
 function clientOver(
-  given: { start?: Error; describe?: Error | string; create?: Error } = {},
+  given: { start?: Error; describe?: Error | Status; create?: Error } = {},
 ) {
   const calls: unknown[][] = [];
   const answer = (error: Error | undefined) =>
     error === undefined ? Promise.resolve() : Promise.reject(error);
-  const temporal = new Client({ connection: Connection.lazy() });
-  mock.method(temporal.workflow, 'start', (type: string, options: unknown) => {
+  const client = new Client({ connection: Connection.lazy() });
+  const { workflow, schedule } = client;
+  const handleOf = workflow.getHandle.bind(workflow);
+  const scheduleOf = schedule.getHandle.bind(schedule);
+  vi.spyOn(workflow, 'start').mockImplementation((type, options) => {
     calls.push(['start', type, options]);
-    return answer(given.start);
+    return answer(given.start).then(() => ({
+      ...handleOf(options.workflowId),
+      firstExecutionRunId: 'run-1',
+      eagerlyStarted: false,
+    }));
   });
-  mock.method(temporal.workflow, 'getHandle', (id: string, run?: string) => {
+  vi.spyOn(workflow, 'getHandle').mockImplementation((id, run) => {
     calls.push(['lookup', id, run]);
     return {
+      ...handleOf(id, run),
       describe: () =>
         given.describe instanceof Error
           ? Promise.reject(given.describe)
-          : Promise.resolve({ status: { name: given.describe } }),
+          : Promise.resolve(described(given.describe ?? 'RUNNING')),
     };
   });
-  mock.method(temporal.schedule, 'create', (options: unknown) => {
+  vi.spyOn(schedule, 'create').mockImplementation((options) => {
     calls.push(['create', options]);
-    return answer(given.create);
+    return answer(given.create).then(() => scheduleOf(options.scheduleId));
   });
-  mock.method(temporal.schedule, 'getHandle', (id: string) => ({
-    update: (change: (previous: object) => object) => {
-      calls.push(['update', id, change({ state: 'kept' })]);
+  vi.spyOn(schedule, 'getHandle').mockImplementation((id) => ({
+    ...scheduleOf(id),
+    update: (change) => {
+      calls.push(['update', id, change(EXISTING)]);
       return Promise.resolve();
     },
   }));
-  return { calls, client: new StoryWorkflowClient(temporal, 'queue') };
+  return { calls, client: new StoryWorkflowClient(client, 'queue') };
 }
 
 const started = () =>
@@ -143,7 +210,7 @@ it('SP-110 the recovery schedule is created, or an existing one brought to the w
   const [, id, wanted] = exists.calls[1] ?? [];
   assert.equal(id, 'story-play-recovery');
   const { state, spec, policies } = scheduleOptions.parse(wanted);
-  assert.equal(state, 'kept');
+  assert.equal(state?.note, 'kept');
   assert.deepEqual(spec, { intervals: [{ every: 5 }] });
   assert.deepEqual(policies, { overlap: 'SKIP' });
   const down = clientOver({ create: new Error('down') }).client;

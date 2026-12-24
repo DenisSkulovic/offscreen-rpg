@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { COMMAND_ID, enter, grant, ID } from '../../test/fixtures/operator.js';
 import {
   toChangeEntry,

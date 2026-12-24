@@ -2,7 +2,7 @@
 // SP-181 and SP-182 (VERIFICATION.md, Integration).
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { after, before, describe, it } from 'node:test';
+import { afterAll, beforeAll, describe, it } from 'vitest';
 import { sql } from 'drizzle-orm';
 import {
   call,
@@ -64,10 +64,10 @@ async function inspectedOpening(
 
 describe('development inspection', () => {
   let h: Harness;
-  before(async () => {
+  beforeAll(async () => {
     h = await provision({ deployment: 'development' });
   });
-  after(async () => {
+  afterAll(async () => {
     await h.cleanup();
   });
 
@@ -242,10 +242,10 @@ describe('development inspection', () => {
 // Recovery looks at every unfinished attempt of the deployment, so this one runs alone.
 describe('a developer who inspects', () => {
   let h: Harness;
-  before(async () => {
+  beforeAll(async () => {
     h = await provision({ deployment: 'development' });
   });
-  after(async () => {
+  afterAll(async () => {
     await h.cleanup();
   });
 
@@ -289,10 +289,10 @@ describe('a developer who inspects', () => {
 
 describe('the preview of model output', () => {
   let h: Harness;
-  before(async () => {
+  beforeAll(async () => {
     h = await provision({ deployment: 'development' });
   });
-  after(async () => {
+  afterAll(async () => {
     await h.cleanup();
   });
 

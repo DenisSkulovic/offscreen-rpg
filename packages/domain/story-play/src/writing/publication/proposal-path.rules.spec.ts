@@ -1,7 +1,7 @@
 // Specification: the paths of a proposal the story's Library would refuse, all named at once
 // (SP-62). Provider- and database-free.
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import { changeProblems } from './proposal-path.rules.js';
 
 const library = new Map(

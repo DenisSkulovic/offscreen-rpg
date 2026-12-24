@@ -1,7 +1,7 @@
 // Specification: development inspection is configured only in the development deployment (SP-140,
 // SP-141).
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import {
   inspectionConfigSchema,
   offscreenDeploymentSchema,

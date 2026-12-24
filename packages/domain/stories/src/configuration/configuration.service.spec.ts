@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { scriptedDatabase, type ScriptedAnswer } from '@offscreen/db/testing';
 import { createDocumentCollectionServices } from '@offscreen/document-collections';
 import { createStorytellerServices } from '@offscreen/storyteller';
@@ -328,9 +328,5 @@ test('STY-13 STY-16 STY-21 a first configuration is revision 1: default is the c
 });
 
 // Selected intent without an implementation; each becomes a test when it is built.
-test('STY-22 a participant edits the configuration of a started story', {
-  todo: true,
-});
-test('STY-49 authorized erasure reaches every copy Stories holds', {
-  todo: true,
-});
+test.todo('STY-22 a participant edits the configuration of a started story');
+test.todo('STY-49 authorized erasure reaches every copy Stories holds');

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { PostgresBlobStore } from './skill-blob-store.repository.js';
 import { SkillRepository } from './skill.repository.js';

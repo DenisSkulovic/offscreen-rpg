@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { constants } from 'node:fs';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { SourceFileClient, type FileSystem } from './source-file.client.js';
 
 type Facts = Awaited<ReturnType<FileSystem['lstat']>>;

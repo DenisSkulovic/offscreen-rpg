@@ -2,7 +2,7 @@
 // published passage, what a delivered or failed job means for the passage, and the notice to
 // readers (SP-214, SP-216, SP-218).
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import type { Tx } from '@offscreen/db';
 import { createTextStore } from '@offscreen/text-versioning/store';
 import { storyIllustration } from '../db/tables/illustration.table.js';

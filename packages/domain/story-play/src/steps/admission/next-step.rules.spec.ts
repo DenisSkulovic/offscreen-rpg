@@ -1,6 +1,6 @@
 // Specification: what a choice and a retry are, from what is on record (SP-21 to SP-23, SP-40, SP-41).
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import {
   choiceRefusal,
   findRepeatedStep,

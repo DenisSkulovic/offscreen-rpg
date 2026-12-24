@@ -1,7 +1,7 @@
 // Specification: which Library a call reads, which version of a document, what a search match shows
 // and where a version is placed (SP-55, SP-56, SP-96, SP-147).
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import {
   allowRead,
   chooseLibrary,

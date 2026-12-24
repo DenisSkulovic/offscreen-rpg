@@ -4,7 +4,7 @@
 import { sql } from 'drizzle-orm';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { after, before, describe, it } from 'node:test';
+import { afterAll, beforeAll, describe, it } from 'vitest';
 import {
   call,
   provision,
@@ -133,10 +133,10 @@ async function libraryPaths(
 
 describe('publication', () => {
   let h: Harness;
-  before(async () => {
+  beforeAll(async () => {
     h = await provision({ deployment: 'development' });
   });
-  after(async () => {
+  afterAll(async () => {
     await h.cleanup();
   });
 
@@ -376,10 +376,10 @@ async function storyWithLibrary(h: Harness, owner: Participant) {
 
 describe("the Storyteller's own Library", () => {
   let h: Harness;
-  before(async () => {
+  beforeAll(async () => {
     h = await provision({ deployment: 'development' });
   });
-  after(async () => {
+  afterAll(async () => {
     await h.cleanup();
   });
 
@@ -435,10 +435,10 @@ describe("the Storyteller's own Library", () => {
 
 describe("the size of the Storyteller's work", () => {
   let h: Harness;
-  before(async () => {
+  beforeAll(async () => {
     h = await provision({ deployment: 'development' });
   });
-  after(async () => {
+  afterAll(async () => {
     await h.cleanup();
   });
 
@@ -464,10 +464,10 @@ describe("the size of the Storyteller's work", () => {
 
 describe('documents already in the Library are not published again', () => {
   let h: Harness;
-  before(async () => {
+  beforeAll(async () => {
     h = await provision({ deployment: 'development' });
   });
-  after(async () => {
+  afterAll(async () => {
     await h.cleanup();
   });
 

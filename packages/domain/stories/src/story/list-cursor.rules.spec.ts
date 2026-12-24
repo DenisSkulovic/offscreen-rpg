@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { decodeStoryCursor, encodeStoryCursor } from './list-cursor.rules.js';
 
 const storyId = '00000000-0000-4000-8000-000000000001';

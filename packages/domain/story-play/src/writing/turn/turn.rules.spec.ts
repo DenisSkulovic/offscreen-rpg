@@ -1,7 +1,7 @@
 // Specification: how a turn's end becomes the attempt's outcome and reason (SP-46, SP-60). That the
 // turn tells it whether its last work was a refused submission is proved in retrying.integration.
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import type { TurnCode } from '@offscreen/agents/turn';
 import { calculateTurnLimits, decideTurnEnd } from './turn.rules.js';
 

@@ -9,14 +9,14 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { after, test } from 'node:test';
+import { afterAll, test } from 'vitest';
 import { createAdminLoginServices } from '../../src/admin.module.js';
 import { expected, file } from '../fixtures/profile.js';
 
 const { localSetup } = createAdminLoginServices();
 
 const folder = mkdtempSync(join(tmpdir(), 'admin-profile-'));
-after(() => {
+afterAll(() => {
   rmSync(folder, { recursive: true, force: true });
 });
 

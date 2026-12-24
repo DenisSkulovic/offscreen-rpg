@@ -2,7 +2,7 @@
 // illustrations and the discarding of a story's records (SP-208 to SP-213, SP-217, SP-218, SP-221).
 import { getTableConfig } from 'drizzle-orm/pg-core';
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import { storyIllustration } from '../../src/db/tables/illustration.table.js';
 
 it('SP-210, SP-212: the illustration table allows one live record per passage and one record per job, and ties both to what they name', () => {

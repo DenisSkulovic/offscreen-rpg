@@ -1,6 +1,6 @@
 // Specification: a write needs the file read since its last change (SP-54).
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import { FileReadState } from './file-read.state.js';
 
 const READ = new Date(1000);

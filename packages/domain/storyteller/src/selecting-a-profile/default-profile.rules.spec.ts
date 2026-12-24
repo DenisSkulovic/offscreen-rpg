@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { body, id, profileId } from '../../test/fixtures/scripted-profiles.js';
 import { bodySha256 } from '../profiles/profile-identity.rules.js';
 import {

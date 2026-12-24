@@ -2,7 +2,7 @@
 // its story who may still read it (SP-180), and their number is bounded (SP-198).
 import { StorySettingRepository } from '../../story/story-setting.repository.js';
 import assert from 'node:assert/strict';
-import { it, mock } from 'node:test';
+import { it, vi } from 'vitest';
 import { storedRows } from '@offscreen/db/testing';
 import { createStoryServices } from '@offscreen/stories';
 import { StoryAccessService } from '../../story/story-access.service.js';
@@ -99,17 +99,17 @@ it('SP-101 SP-180 a subscriber that lost the right to read, or whose right canno
 });
 
 it('SP-180 the periodic recheck of rights tells a subscriber nothing', async () => {
-  mock.timers.enable({ apis: ['setInterval'] });
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
   try {
     const { rights, open } = await composed();
     const notices = await open();
-    mock.timers.tick(15_000);
+    vi.advanceTimersByTime(15_000);
     await new Promise((resolve) => setImmediate(resolve));
     rights.of = 'none';
-    mock.timers.tick(15_000);
+    vi.advanceTimersByTime(15_000);
     assert.deepEqual(await notices.next(), ENDED);
   } finally {
-    mock.timers.reset();
+    vi.useRealTimers();
   }
 });
 
@@ -163,8 +163,12 @@ function told() {
   );
   const announced: string[] = [];
   const all = { count: 0 };
-  mock.method(progress, 'announce', (id: string) => announced.push(id));
-  mock.method(progress, 'announceAll', () => (all.count += 1));
+  vi.spyOn(progress, 'announce').mockImplementation(
+    (id) => void announced.push(id),
+  );
+  vi.spyOn(progress, 'announceAll').mockImplementation(
+    () => void (all.count += 1),
+  );
   return { progress, announced, all };
 }
 

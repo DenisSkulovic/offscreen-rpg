@@ -1,7 +1,7 @@
 // Specification: what is kept of a tool call, what a recorded call answers and its digest (SP-57,
 // SP-204).
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import {
   decideErasedAnswer,
   decideRecordedAnswer,

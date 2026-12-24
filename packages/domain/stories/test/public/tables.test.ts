@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { test } from 'node:test';
-import tables from '@offscreen/stories/db';
-import { getTableConfig } from 'drizzle-orm/pg-core';
+import { test } from 'vitest';
+import * as tables from '@offscreen/stories/db';
+import { getTableConfig, type PgTable } from 'drizzle-orm/pg-core';
 
 // The built table declarations, through the package's own export map.
 
-const cfg = (table) => getTableConfig(table);
+const cfg = (table: PgTable) => getTableConfig(table);
 
 test('STY-12 five relations', () => {
   const names = [
@@ -27,7 +27,7 @@ test('STY-12 five relations', () => {
 });
 
 test('STY-13 named constraints are present', () => {
-  const expected = [
+  const expected: [PgTable, string[]][] = [
     [
       tables.story,
       [
@@ -141,8 +141,8 @@ test('STY-40 story has no foreign key from current_configuration_revision', () =
 
 test('STY-2 no deep import of another package src', () => {
   const root = join(process.cwd(), 'src');
-  const files = [];
-  const walk = (dir) => {
+  const files: string[] = [];
+  const walk = (dir: string) => {
     for (const entry of readdirSync(dir)) {
       const path = join(dir, entry);
       if (statSync(path).isDirectory()) {

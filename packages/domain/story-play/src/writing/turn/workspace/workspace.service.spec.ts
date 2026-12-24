@@ -1,7 +1,7 @@
 // Specification: a write is committed with its call under the story's lock, or refused whole (SP-72,
 // SP-73, SP-196, SP-204). The repository and the story are stubs; the SQL is proved in integration.
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import type { Tx } from '@offscreen/db';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { createTextStore } from '@offscreen/text-versioning/store';

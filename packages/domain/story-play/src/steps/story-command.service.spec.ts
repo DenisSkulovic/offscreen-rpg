@@ -4,7 +4,7 @@
 import { StorySettingRepository } from '../story/story-setting.repository.js';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import type { Db } from '@offscreen/db';
 import { scriptedDatabase, storedRows } from '@offscreen/db/testing';
 import { createStoryServices } from '@offscreen/stories';

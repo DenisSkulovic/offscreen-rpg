@@ -1,6 +1,6 @@
 // Specification: a story erased around its illustration's job, SP-218 (Durable).
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import {
   withCase,
   stored,

@@ -3,7 +3,7 @@
 // server, in infra/development/admin-setup-database.integration.mjs. Needs DB_TEST_ADMIN_URL.
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { after, before, test } from 'node:test';
+import { afterAll, beforeAll, test } from 'vitest';
 import type { Database } from '@offscreen/db';
 import {
   createTestDatabase,
@@ -20,12 +20,12 @@ const { localSetup } = createAdminLoginServices();
 let testDb: TestDatabase;
 let allowance: Database;
 
-before(async () => {
+beforeAll(async () => {
   testDb = await createTestDatabase();
   allowance = await openAllowanceLogin(testDb);
 });
 
-after(async () => {
+afterAll(async () => {
   await allowance.close();
   await testDb.close();
 });

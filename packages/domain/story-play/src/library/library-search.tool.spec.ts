@@ -1,6 +1,6 @@
 // Specification: `library_search` (SP-54, SP-56).
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import { LibrarySearchTool } from './library-search.tool.js';
 import { bound, toolScope } from '../../test/fixtures/bound-tool.js';
 

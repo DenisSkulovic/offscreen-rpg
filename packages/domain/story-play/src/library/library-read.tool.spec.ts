@@ -1,7 +1,7 @@
 // Specification: `library_read` (SP-54, SP-55, SP-232). Where a page is cut is proved in
 // paged-text.rules.spec.
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import { LibraryReadTool } from './library-read.tool.js';
 import { bound, toolScope } from '../../test/fixtures/bound-tool.js';
 

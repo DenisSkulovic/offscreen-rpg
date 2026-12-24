@@ -1,6 +1,6 @@
 // Specification: what the filesystem of one tool call does not serve (SP-57).
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import { StepFilesystem } from './step-filesystem.state.js';
 import { WorkspaceRefusal } from './workspace.errors.js';
 import type { WorkspaceService } from './workspace.service.js';

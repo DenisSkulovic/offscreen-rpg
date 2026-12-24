@@ -1,7 +1,7 @@
 // Specification: `passage_read` reads a published passage of its own story, a page at a time
 // (SP-54, SP-57).
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import type { ToolScope } from '../../tools/story-tool.types.js';
 import { PassageReadTool } from './passage-read.tool.js';
 import type { PublishedPassage } from './publication.service.js';

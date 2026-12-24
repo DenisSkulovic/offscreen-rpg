@@ -2,7 +2,7 @@
 // is, is decided in retry-step-rules.test, and why an attempt failed in turn-end.test.
 // VERIFICATION.md, Integration. Each test makes its own participants and stories.
 import assert from 'node:assert/strict';
-import { after, before, describe, it } from 'node:test';
+import { afterAll, beforeAll, describe, it } from 'vitest';
 import {
   MODEL_FAILURE,
   provision,
@@ -56,10 +56,10 @@ async function retryOffered(h: Harness, owner: Participant, storyId: string) {
 
 describe('retrying a step', () => {
   let h: Harness;
-  before(async () => {
+  beforeAll(async () => {
     h = await provision();
   });
-  after(async () => {
+  afterAll(async () => {
     await h.cleanup();
   });
 

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { createDocumentCollectionServices } from '@offscreen/document-collections';
 import { createStorytellerServices } from '@offscreen/storyteller';
@@ -330,17 +330,11 @@ test('STY-47 a creation by a malformed actor is invalid input before any query',
 });
 
 // Selected intent without an implementation; each becomes a test when it is built.
-test('STY-33 an account saves, reads, replaces and deletes a draft', {
-  todo: true,
-});
-test('STY-34 a draft keeps its text exactly and refuses one above the bound', {
-  todo: true,
-});
-test('STY-35 an account lists only its own drafts', { todo: true });
-test('STY-36 a repeated save replays and a stale one is refused', {
-  todo: true,
-});
-test('STY-37 starting from a draft removes it in the same transaction', {
-  todo: true,
-});
-test('STY-38 a draft is personal data', { todo: true });
+test.todo('STY-33 an account saves, reads, replaces and deletes a draft');
+test.todo(
+  'STY-34 a draft keeps its text exactly and refuses one above the bound',
+);
+test.todo('STY-35 an account lists only its own drafts');
+test.todo('STY-36 a repeated save replays and a stale one is refused');
+test.todo('STY-37 starting from a draft removes it in the same transaction');
+test.todo('STY-38 a draft is personal data');

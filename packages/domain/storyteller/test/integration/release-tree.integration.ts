@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { loadBuiltinContent } from '../fixtures/builtin-content.js';
 
-// build/test/integration -> repository root.
-const CONTENT = resolve(__dirname, '../../../../../../content/storyteller');
+// test/integration -> repository root.
+const CONTENT = resolve(__dirname, '../../../../../content/storyteller');
 
 // STL-4: the checked-in built-in release tree is internally true. Regenerate a
 // stale value from the actual figure in the failure message.

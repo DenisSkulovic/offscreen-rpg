@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { id } from '../../test/fixtures/scripted.js';
 import {
   capabilitiesSchema,

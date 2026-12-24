@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { createAdministrationServices } from '@offscreen/usage/administration';
 import { COMMAND_ID, ID } from '../../test/fixtures/operator.js';
 import {

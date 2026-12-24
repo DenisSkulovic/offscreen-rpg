@@ -2,7 +2,7 @@
 // SP-32, SP-36, SP-40, SP-41, SP-44, SP-120, SP-122, SP-142, SP-200, SP-202). The queries, locks and
 // writes are proved in the integration suites.
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import {
   admissionRefusal,
   deriveModes,

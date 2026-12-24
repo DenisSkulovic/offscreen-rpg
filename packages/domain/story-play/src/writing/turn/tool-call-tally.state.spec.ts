@@ -1,7 +1,7 @@
 // Specification: what the tool calls of a turn count for, and whether its last submission was refused
 // on its content (SP-46, SP-226).
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import { ToolCallTally } from './tool-call-tally.state.js';
 
 it('SP-226 every call is counted, and as refused when its answer is recoverable or denied', () => {

@@ -1,6 +1,6 @@
 // Specification: what a step's stored capture keeps of the two prompts (SP-222, SP-146).
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import { stepContext } from './step-context.mapper.js';
 import { capture } from '../../test/fixtures/step-capture.js';
 

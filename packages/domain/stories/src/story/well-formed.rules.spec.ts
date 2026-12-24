@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { wellFormed, wellFormedScalar } from './well-formed.rules.js';
 
 test('STY-46: a lone surrogate is never well formed, and NUL only as a scalar', () => {

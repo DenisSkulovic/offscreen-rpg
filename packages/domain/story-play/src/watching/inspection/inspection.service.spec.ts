@@ -4,7 +4,7 @@
 // inspection.integration.
 import { StorySettingRepository } from '../../story/story-setting.repository.js';
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import { createStoryServices } from '@offscreen/stories';
 import { createTextStore } from '@offscreen/text-versioning/store';
 import { StoryAccessService } from '../../story/story-access.service.js';

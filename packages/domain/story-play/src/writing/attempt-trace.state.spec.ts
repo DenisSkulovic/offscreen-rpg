@@ -2,7 +2,7 @@
 // OpenTelemetry SDK provider collects them. Whole attempts are proved in attempt-telemetry.integration;
 // the report of an attempt's end in attempt.service and story-host.client.
 import assert from 'node:assert/strict';
-import { beforeEach, describe, it } from 'node:test';
+import { beforeEach, describe, it } from 'vitest';
 import { SpanStatusCode } from '@opentelemetry/api';
 import { AttemptTraceState } from './attempt-trace.state.js';
 import {

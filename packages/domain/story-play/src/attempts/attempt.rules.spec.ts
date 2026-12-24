@@ -1,7 +1,7 @@
 // Specification: whether an attempt can fail and with which reason (SP-46, SP-82, SP-131), and what a
 // publication does with a sealed attempt, from the locked rows and Usage's answers (SP-80, SP-82).
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import {
   canFail,
   decideAfterClose,

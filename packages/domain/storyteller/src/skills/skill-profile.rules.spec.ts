@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { findFileSetRefusal, readFrontmatter } from './skill-profile.rules.js';
 
 const file = (size = 1) => ({ blobHash: 'h', size });

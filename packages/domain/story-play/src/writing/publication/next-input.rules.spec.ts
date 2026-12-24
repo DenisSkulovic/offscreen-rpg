@@ -1,6 +1,6 @@
 // Specification: whether the next step could carry a passage and the documents at hand (SP-231).
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import type { Proposal } from '../../schemas/proposal.schema.js';
 import { nextStepProblems } from './next-input.rules.js';
 

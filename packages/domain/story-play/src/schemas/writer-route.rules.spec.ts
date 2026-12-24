@@ -1,7 +1,7 @@
 // Specification: a writer route names its billing supplier (SP-202), and the Worker refuses a mode whose route
 // supplier differs from its transport's (SP-203).
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import { checkTransportSuppliers, toUsageRoute } from './writer-route.rules.js';
 import { writerRoutesSchema } from './writer-routes.schema.js';
 import { route } from '../../test/fixtures/writer-route.js';

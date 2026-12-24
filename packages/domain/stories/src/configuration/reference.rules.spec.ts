@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { assignAliases, splitReferences } from './reference.rules.js';
 
 const carried = new Map([

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test, vi } from 'vitest';
 import {
   scriptedDatabase,
   storedRow,
@@ -525,9 +525,9 @@ test('STL-15 visibility: enabling names the expected head and disabling names no
   }
 });
 
-test('STL-45 a save writes nothing to the console', async (t) => {
+test('STL-45 a save writes nothing to the console', async () => {
   const written = (['log', 'info', 'warn', 'error', 'debug'] as const).map(
-    (name) => t.mock.method(console, name, () => undefined),
+    (name) => vi.spyOn(console, name).mockImplementation(() => undefined),
   );
   const { db } = scriptedDatabase([
     root(),

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import {
   scriptedDatabase,
   type ExpectedStatement,
@@ -229,4 +229,4 @@ test('STY-26 STY-47 Participation: a member change by a malformed actor or for a
   assert.equal(statements.length, 0);
 });
 
-test('STY-27 a participant changes or removes a member', { todo: true });
+test.todo('STY-27 a participant changes or removes a member');

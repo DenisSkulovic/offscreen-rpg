@@ -2,7 +2,7 @@
 // `h.recover(...)` with a small row limit. Each case provisions its own database so the
 // attempts it makes are the only non-final ones.
 import assert from 'node:assert/strict';
-import { afterEach, describe, it } from 'node:test';
+import { afterEach, describe, it } from 'vitest';
 import { createTestDatabase } from '@offscreen/db/test-database';
 import { provision, submitting, type Harness } from '../fixtures/harness.js';
 import { isRefusal, type Result } from '../fixtures/target.js';

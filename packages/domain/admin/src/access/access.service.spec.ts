@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { adminStack } from '../../test/fixtures/admin-stack.js';
 import {
   allOn,

@@ -2,13 +2,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import { z } from 'zod';
 import { STORY_PLAY_REFUSALS } from '../../src/index.js';
 import { STORY_PLAY_REFUSAL_CODES } from '../fixtures/target.js';
 
-// build/test/public -> package root.
-const PACKAGE = resolve(__dirname, '../../..');
+// test/public -> package root.
+const PACKAGE = resolve(__dirname, '../..');
 
 it('SP-39 exports exactly the closed refusal set', () => {
   assert.deepEqual(

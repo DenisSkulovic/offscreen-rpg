@@ -1,7 +1,7 @@
 // Specification: the workspace's path form, the directories its paths imply, its limits and the words
 // of each refusal (SP-57, SP-196).
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import { WorkspaceRefusal } from './workspace.errors.js';
 import {
   countAfter,

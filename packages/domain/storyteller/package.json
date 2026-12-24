@@ -19,8 +19,8 @@
   "scripts": {
     "build": "node node_modules/@offscreen/config/bin/tsc-build.mjs -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
-    "test:unit": "rm -rf build && tsc -p tsconfig.test.json && c8 --reporter=json-summary --reporter=json --reporter=text-summary --report-dir coverage --exclude='test/**' --exclude='**/*.spec.*' node node_modules/@offscreen/config/bin/unit-test.mjs '{build,scripts,test}/**/*.{spec,test}.{js,mjs}'",
-    "test:integration": "rm -rf build && tsc -p tsconfig.test.json && node --test --test-concurrency=4 '{build,scripts}/**/*.integration.{js,mjs}'",
+    "test:unit": "node node_modules/@offscreen/config/bin/unit-test-vitest.mjs --coverage.enabled --project=unit",
+    "test:integration": "vitest run --project=integration --coverage.enabled --coverage.reportsDirectory=coverage-integration",
     "lint": "eslint . --max-warnings 0",
     "lint:deps": "node node_modules/@offscreen/config/bin/lint-deps.mjs"
   },
@@ -35,6 +35,7 @@
     "@types/node": "catalog:",
     "@types/pg": "8.23.1",
     "pg": "8.23.0",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   }
 }

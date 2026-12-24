@@ -2,7 +2,7 @@
 // unpublished step reads as writing or failed, and how lost text reads, are proved in
 // story-reading.service.spec.
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import {
   isWriting,
   type PassageRow,
