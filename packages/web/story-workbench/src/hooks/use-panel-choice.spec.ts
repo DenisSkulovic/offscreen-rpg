@@ -11,28 +11,28 @@ const choice = (standalone: boolean) =>
 
 describe('usePanelChoice', () => {
   it('SWB-4 embedded panels start closed', () => {
-    expect(choice(false).current[0]).toEqual(ALL_CLOSED);
+    expect(choice(false).current.open).toEqual(ALL_CLOSED);
   });
 
   it('SWB-22 embedded panels keep only which are open, and follow it next time', () => {
     const result = choice(false);
     act(() => {
-      result.current[1](agentOnly);
+      result.current.choose(agentOnly);
     });
-    expect(result.current[0]).toEqual(agentOnly);
+    expect(result.current.open).toEqual(agentOnly);
     expect(window.localStorage.getItem(KEY)).toBe(JSON.stringify(agentOnly));
     expect(window.localStorage.length).toBe(1);
-    expect(choice(false).current[0]).toEqual(agentOnly);
+    expect(choice(false).current.open).toEqual(agentOnly);
   });
 
   it('SWB-22 the full screen starts with both open and saves nothing', () => {
     window.localStorage.setItem(KEY, JSON.stringify(ALL_CLOSED));
     const result = choice(true);
-    expect(result.current[0]).toEqual(ALL_OPEN);
+    expect(result.current.open).toEqual(ALL_OPEN);
     act(() => {
-      result.current[1](agentOnly);
+      result.current.choose(agentOnly);
     });
-    expect(result.current[0]).toEqual(agentOnly);
+    expect(result.current.open).toEqual(agentOnly);
     expect(window.localStorage.getItem(KEY)).toBe(JSON.stringify(ALL_CLOSED));
   });
 
@@ -43,10 +43,10 @@ describe('usePanelChoice', () => {
     vi.spyOn(window.localStorage, 'getItem').mockImplementation(blocked);
     vi.spyOn(window.localStorage, 'setItem').mockImplementation(blocked);
     const result = choice(false);
-    expect(result.current[0]).toEqual(ALL_CLOSED);
+    expect(result.current.open).toEqual(ALL_CLOSED);
     act(() => {
-      result.current[1](agentOnly);
+      result.current.choose(agentOnly);
     });
-    expect(result.current[0]).toEqual(agentOnly);
+    expect(result.current.open).toEqual(agentOnly);
   });
 });

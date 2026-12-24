@@ -1,4 +1,5 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { scopedQueryClient } from '@offscreen/authn-web/testing';
+import { type QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createElement, type ReactElement, type ReactNode } from 'react';
@@ -10,7 +11,7 @@ export const providing = (client: QueryClient) =>
 
 export function renderWithClient(
   element: ReactElement,
-  client = new QueryClient(),
+  client = scopedQueryClient(),
 ) {
   return { client, ...render(element, { wrapper: providing(client) }) };
 }
@@ -25,6 +26,12 @@ export const pickOlder = async () => {
     await screen.findByRole('option', { name: 'Attempt 1: failed' }),
   );
 };
+
+/** A line whose words stand in several elements, by its whole text. */
+export const line = (value: string) =>
+  screen.findByText((_, element) => element?.textContent === value, {
+    selector: 'li, p',
+  });
 
 export const text = (value: string | RegExp) => screen.findByText(value);
 

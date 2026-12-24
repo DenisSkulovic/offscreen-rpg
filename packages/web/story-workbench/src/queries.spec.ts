@@ -1,9 +1,9 @@
-import { QueryClient } from '@tanstack/react-query';
+import { InfiniteQueryObserver, QueryClient } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { id, OWNER_TAG, steps, STORY } from '../test/fixtures/evidence';
 import { server } from '../test/server';
-import { changesOptions, devKeys, stepsOptions } from './queries';
+import { changesOptions, evidenceKey, stepsOptions } from './queries';
 
 function record(answer: () => Response) {
   const asked: { method: string; path: string; headers: string[] }[] = [];
@@ -22,9 +22,9 @@ function record(answer: () => Response) {
 }
 
 describe('inspection reads', () => {
-  it('SWB-5 keys every read under the owner, the dev tier and the story', () => {
-    const base = [OWNER_TAG, 'dev', STORY];
-    expect(devKeys.story(OWNER_TAG, STORY)).toEqual(base);
+  it('SWB-5 keys every read under the feature, the owner and the story', () => {
+    const base = ['story-workbench', OWNER_TAG, 'evidence', STORY];
+    expect(evidenceKey(OWNER_TAG, STORY)).toEqual(base);
     expect(stepsOptions(OWNER_TAG, STORY).queryKey).toEqual([...base, 'steps']);
     expect(changesOptions(OWNER_TAG, STORY, 2).queryKey).toEqual([
       ...base,
@@ -64,6 +64,18 @@ describe('inspection reads', () => {
       `/api/dev/stories/${STORY}/passages/2/changes?cursor=after+1`,
     ]);
     expect(asked[0]?.headers).toContain(OWNER_TAG);
+  });
+
+  it('SWB-23 reads nothing while there is no passage', () => {
+    const asked = record(() => HttpResponse.json({ items: [] }));
+    const watching = new InfiniteQueryObserver(
+      new QueryClient(),
+      changesOptions(OWNER_TAG, STORY, null),
+    );
+    const stop = watching.subscribe(() => undefined);
+    expect(watching.getCurrentResult().fetchStatus).toBe('idle');
+    expect(asked).toEqual([]);
+    stop();
   });
 
   it('SWB-23 keeps nothing once a read is no longer watched', async () => {

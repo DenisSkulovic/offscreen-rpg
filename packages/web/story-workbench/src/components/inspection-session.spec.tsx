@@ -1,6 +1,5 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
-import { type ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   holdSteps,
@@ -11,17 +10,10 @@ import {
 } from '../../test/fixtures/api';
 import {
   installEventSource,
-  piece,
   ready,
   stream,
 } from '../../test/fixtures/event-source';
-import {
-  LATEST,
-  OLDER,
-  OWNER_TAG,
-  steps,
-  STORY,
-} from '../../test/fixtures/evidence';
+import { OLDER, OWNER_TAG, steps, STORY } from '../../test/fixtures/evidence';
 import { click, renderWithClient, text } from '../../test/fixtures/render';
 import { server } from '../../test/server';
 import { InspectionSession } from './inspection-session';
@@ -43,9 +35,7 @@ function panel(name: string) {
 
 function open(
   panels: { documents?: boolean; agent?: boolean } = { agent: true },
-  more: Partial<ComponentProps<typeof InspectionSession>> = {},
 ) {
-  const onPickAttempt = vi.fn();
   const onConcealed = vi.fn();
   const view = renderWithClient(
     <InspectionSession
@@ -53,13 +43,10 @@ function open(
       ownerTag={OWNER_TAG}
       documentsElement={panels.documents ? panel('Documents') : null}
       agentElement={panels.agent ? panel('Agent execution') : null}
-      attempt={undefined}
-      onPickAttempt={onPickAttempt}
       onConcealed={onConcealed}
-      {...more}
     />,
   );
-  return { ...view, onPickAttempt, onConcealed };
+  return { ...view, onConcealed };
 }
 
 const emit = (...frames: object[]) => {
@@ -100,58 +87,56 @@ describe('InspectionSession', () => {
     ]);
   });
 
-  it('SWB-6 reports a pick and shows the attempt it is given', async () => {
-    const { onPickAttempt } = open({ agent: true }, { attempt: OLDER });
+  it('SWB-6 shows the attempt the address names, and follows the latest again', async () => {
+    window.history.replaceState(null, '', `/?attempt=${OLDER}`);
+    open();
     expect(await text('one-older')).toBeVisible();
     await click('Follow the latest');
-    expect(onPickAttempt).toHaveBeenCalledWith(undefined);
-  });
-
-  it('SWB-16 says it is loading until the read answers', async () => {
-    const release = holdSteps('one');
-    open();
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      'Loading the steps',
-    );
-    release();
     expect(await text('one-latest')).toBeVisible();
+    expect(window.location.search).toBe('');
   });
 
-  it('SWB-16 a failed read is an alert with a retry', async () => {
-    api.answer(() => HttpResponse.json({ code: 'x' }, { status: 503 }));
+  it.each([
+    ['Documents', { documents: true }, 'files', 'one-draft'],
+    ['Agent execution', { agent: true }, 'steps', 'one-latest'],
+  ])(
+    'SWB-16 SWB-20 the %s panel shows that it is loading, then the failure with a retry, then what was read',
+    async (name, panels, what, evidence) => {
+      const release = holdSteps(refusal(503, 'unavailable'));
+      open(panels);
+      const inside = within(screen.getByRole('complementary', { name }));
+      const loading = await inside.findByText(`Loading the ${what}`);
+      expect(loading.parentElement).toHaveRole('status');
+      release();
+      expect(await inside.findByRole('alert')).toHaveTextContent(
+        new RegExp(`${what} could not be read.`, 'i'),
+      );
+      expect(inside.queryByRole('status')).not.toBeInTheDocument();
+      server.use(http.get(STEPS_PATH, () => HttpResponse.json(steps('one'))));
+      await click('Try again');
+      expect(await text(evidence)).toBeVisible();
+      expect(inside.queryByRole('alert')).not.toBeInTheDocument();
+    },
+  );
+
+  it('SWB-16 a re-read that fails hides the earlier rows until one succeeds', async () => {
     open();
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Steps could not be read.',
-    );
+    await text('one-latest');
+    emit(ready);
+    api.answer(refusal(503, 'unavailable'));
+    emit({ type: 'changed' });
+    expect(await screen.findByRole('alert')).toBeVisible();
+    expect(screen.queryByText('one-latest')).not.toBeInTheDocument();
     api.answer(() => HttpResponse.json(steps('two')));
     await click('Try again');
     expect(await text('two-latest')).toBeVisible();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-  });
-
-  it('SWB-10 shows provisional preview text, and a gap interrupts it', async () => {
-    open();
-    expect(await text('The preview is unavailable.')).toBeVisible();
-    emit(ready);
-    await text(/Live preview \(provisional\)/);
-    emit(piece(LATEST, 1, 2, 'Once '), piece(LATEST, 3, 3, 'upon'));
-    expect(await text('Once upon')).toBeVisible();
-    emit(piece(LATEST, 7, 7, 'lost'));
-    expect(await text('The preview was interrupted.')).toBeVisible();
-  });
-
-  it('SWB-10 says the preview is unavailable where the stream carries none', async () => {
-    open();
-    await text('one-latest');
-    emit(ready, { type: 'preview-unavailable' });
-    expect(await text('The preview is unavailable.')).toBeVisible();
   });
 
   it('SWB-8 hides the evidence after a lost stream until a read succeeds again', async () => {
     open();
     expect(await text('one-latest')).toBeVisible();
     emit(ready);
-    const release = holdSteps('back');
+    const release = holdSteps(() => HttpResponse.json(steps('back')));
     act(() => {
       stream().fail();
     });
@@ -160,20 +145,6 @@ describe('InspectionSession', () => {
     });
     release();
     expect(await text('back-latest')).toBeVisible();
-  });
-
-  it('SWB-8 treats a silent stream as lost', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    open();
-    await text('one-latest');
-    emit(ready);
-    expect(
-      screen.queryByText('The preview is unavailable.'),
-    ).not.toBeInTheDocument();
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(31_000);
-    });
-    expect(await text('The preview is unavailable.')).toBeVisible();
   });
 
   it('SWB-9 reads again when the stream says something changed', async () => {

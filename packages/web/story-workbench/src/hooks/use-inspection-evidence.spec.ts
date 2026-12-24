@@ -1,6 +1,6 @@
 import { onlineManager, QueryClient } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { inspectionApi, refusal } from '../../test/fixtures/api';
 import {
   installEventSource,
@@ -26,6 +26,7 @@ function openPanel() {
         ownerTag: OWNER_TAG,
         attempt: undefined,
         withChanges: false,
+        onConcealed: vi.fn(),
       }),
     { wrapper: providing(new QueryClient()) },
   );
@@ -51,12 +52,36 @@ describe('useInspectionEvidence', () => {
           ownerTag: OWNER_TAG,
           attempt: undefined,
           withChanges: false,
+          onConcealed: vi.fn(),
         }),
       { wrapper: providing(new QueryClient()) },
     );
     await waitFor(() => {
-      expect(result.current.read.chosen?.attempt.attemptId).toBe(LATEST);
+      expect(result.current.chosen?.attempt.attemptId).toBe(LATEST);
     });
+  });
+
+  it('SWB-2 reports a refused read once, and nothing is left of it', async () => {
+    inspectionApi().answer(refusal(404, 'not_found'));
+    const onConcealed = vi.fn();
+    const { result } = renderHook(
+      () =>
+        useInspectionEvidence({
+          storyId: STORY,
+          ownerTag: OWNER_TAG,
+          attempt: undefined,
+          withChanges: true,
+          onConcealed: () => {
+            onConcealed();
+          },
+        }),
+      { wrapper: providing(new QueryClient()) },
+    );
+    await waitFor(() => {
+      expect(result.current.concealed).toBe(true);
+    });
+    expect(onConcealed).toHaveBeenCalledOnce();
+    expect(result.current.attempts).toEqual([]);
   });
 
   it('SWB-23 a failed read is not sent again when the browser reconnects', async () => {
@@ -64,7 +89,7 @@ describe('useInspectionEvidence', () => {
     api.answer(refusal(503, 'unavailable'));
     const evidence = openPanel();
     await waitFor(() => {
-      expect(evidence.current.read.failed).toBe(true);
+      expect(evidence.current.steps.isError).toBe(true);
     });
     const sent = api.requests.length;
     act(() => {
@@ -78,14 +103,14 @@ describe('useInspectionEvidence', () => {
     const api = inspectionApi();
     const evidence = openPanel();
     await waitFor(() => {
-      expect(evidence.current.read.attempts).toBeDefined();
+      expect(evidence.current.steps.isSuccess).toBe(true);
     });
     const sent = api.requests.length;
     act(() => {
       onlineManager.setOnline(false);
     });
     await act(async () => {
-      await evidence.current.read.onRetry();
+      await evidence.current.steps.refetch();
     });
     expect(api.requests).toHaveLength(sent + 1);
     await reconnect();

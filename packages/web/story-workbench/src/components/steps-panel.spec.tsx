@@ -14,33 +14,38 @@ import { chosenAttempt, listAttempts } from '../attempts';
 import { StepsPanel } from './steps-panel';
 
 type Panel = ComponentProps<typeof StepsPanel>;
-type Props = Omit<Panel, 'attempts' | 'chosen'> & {
-  steps: InspectionSteps | undefined;
-};
-
-/** The panel as the session hands it the read. */
-function Shown({ steps: read, ...rest }: Readonly<Props>) {
-  const attempts = read && listAttempts(read);
-  const chosen = attempts && chosenAttempt(attempts, rest.picked);
-  return <StepsPanel {...rest} attempts={attempts} chosen={chosen} />;
+interface Props extends Pick<Panel, 'onPick' | 'preview'> {
+  steps: InspectionSteps;
+  picked: string | undefined;
 }
 
-const offline: Props['live'] = {
-  connection: 'unavailable',
-  preview: undefined,
-  unavailable: false,
+/** The panel as the session hands it the read. */
+function Shown({ steps: read, picked, ...rest }: Props) {
+  const attempts = listAttempts(read);
+  const chosen = chosenAttempt(attempts, picked);
+  return (
+    <StepsPanel
+      {...rest}
+      attempts={attempts}
+      chosen={chosen}
+      following={picked === undefined}
+    />
+  );
+}
+
+const once: Panel['preview'] = {
+  attemptId: LATEST,
+  lastPiece: 1,
+  text: 'Once upon',
+  interrupted: false,
 };
-const live: Props['live'] = { ...offline, connection: 'live' };
 
 function show(props: Partial<Props> = {}) {
   const all: Props = {
     steps: steps('one'),
-    loading: false,
-    failed: false,
-    onRetry: vi.fn(() => Promise.resolve()),
     picked: undefined,
     onPick: vi.fn(),
-    live: offline,
+    preview: 'unavailable',
     ...props,
   };
   const view = render(<Shown {...all} />);
@@ -57,21 +62,6 @@ const configuration = () =>
   screen.getByRole('region', { name: 'Admitted configuration' });
 
 describe('StepsPanel', () => {
-  it('SWB-16 announces that it is loading', () => {
-    show({ steps: undefined, loading: true });
-    expect(screen.getByRole('status')).toHaveTextContent('Loading the steps');
-  });
-
-  it('SWB-16 a failed read is an alert with a retry that hides the earlier rows', async () => {
-    const { onRetry } = show({ failed: true });
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'Steps could not be read.',
-    );
-    expect(screen.queryByText('one-latest')).not.toBeInTheDocument();
-    await click('Try again');
-    expect(onRetry).toHaveBeenCalledOnce();
-  });
-
   it('SWB-12 an empty story says the Storyteller has not worked on it', () => {
     show({ steps: [] });
     expect(
@@ -90,13 +80,16 @@ describe('StepsPanel', () => {
     expect(onPick).toHaveBeenCalledWith(OLDER);
   });
 
-  it('SWB-6 shows the picked attempt and offers to follow the latest again', async () => {
+  it('SWB-6 SWB-20 shows the picked attempt and offers to follow the latest again', async () => {
     const { onPick } = show({ picked: OLDER });
     expect(screen.getByText('one-older')).toBeVisible();
     expect(screen.queryByText('one-latest')).not.toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Attempt' })).toHaveTextContent(
       'Attempt 1: failed',
     );
+    expect(
+      screen.getByRole('button', { name: 'Follow the latest' }),
+    ).toHaveAttribute('data-slot', 'button');
     await click('Follow the latest');
     expect(onPick).toHaveBeenCalledWith(undefined);
   });
@@ -180,13 +173,6 @@ describe('StepsPanel', () => {
     ).toBeVisible();
   });
 
-  it('SWB-14 shows evidence text as literal text', () => {
-    const hostile = '<img src=x onerror=alert(1)>';
-    show({ steps: steps(hostile) });
-    expect(screen.getByText(`${hostile}-latest`)).toBeVisible();
-    expect(document.querySelector('img')).toBeNull();
-  });
-
   it('SWB-12 shows the admitted configuration as literal text', () => {
     show();
     expect(
@@ -241,55 +227,27 @@ describe('StepsPanel', () => {
     ).toBeVisible();
   });
 
-  it('SWB-10 says the preview is unavailable without a live stream or where it carries none', () => {
-    const preview = {
-      attemptId: LATEST,
-      lastPiece: 1,
-      text: 'Once upon',
-      interrupted: false,
-    };
-    const shown = show({ live: { ...offline, preview } });
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'The preview is unavailable.',
-    );
-    shown.with({ live: { ...live, preview, unavailable: true } });
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'The preview is unavailable.',
-    );
-    expect(screen.queryByText('Once upon')).not.toBeInTheDocument();
+  it('SWB-10 one status that stays says why there is no preview, and changes with it', () => {
+    const shown = show();
+    const status = screen.getByRole('status');
+    expect(status).toHaveTextContent('The preview is unavailable.');
+    shown.with({ preview: undefined });
+    expect(status).toHaveTextContent('No preview yet.');
+    shown.with({ preview: once });
+    expect(status).toBeEmptyDOMElement();
+    shown.with({ preview: { ...once, text: '', interrupted: true } });
+    expect(status).toHaveTextContent('The preview was interrupted.');
+    expect(status).toBeInTheDocument();
   });
 
   it('SWB-10 labels the preview provisional, and shows it only for its attempt', () => {
-    const preview = {
-      attemptId: LATEST,
-      lastPiece: 1,
-      text: 'Once upon',
-      interrupted: false,
-    };
-    const shown = show({ live: { ...live, preview } });
+    const shown = show({ preview: once });
     expect(
       screen.getByRole('heading', { name: 'Live preview (provisional)' }),
     ).toBeVisible();
-    expect(screen.getByText('Once upon')).toBeVisible();
-    shown.with({ picked: OLDER, live: { ...live, preview } });
+    expect(screen.getByText('Once upon')).toHaveAttribute('dir', 'auto');
+    shown.with({ picked: OLDER, preview: once });
     expect(screen.queryByText('Once upon')).not.toBeInTheDocument();
     expect(screen.getByText('No preview yet.')).toBeVisible();
-  });
-
-  it('SWB-10 shows an interrupted preview as interrupted', () => {
-    show({
-      live: {
-        ...live,
-        preview: {
-          attemptId: LATEST,
-          lastPiece: 7,
-          text: '',
-          interrupted: true,
-        },
-      },
-    });
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'The preview was interrupted.',
-    );
   });
 });

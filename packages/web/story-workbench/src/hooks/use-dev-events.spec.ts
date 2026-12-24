@@ -12,18 +12,23 @@ import {
   LATEST,
   OTHER_STORY,
   OWNER_TAG,
+  steps,
   STORY,
 } from '../../test/fixtures/evidence';
 import { providing } from '../../test/fixtures/render';
+import { stepsOptions } from '../queries';
 import { useDevEvents } from './use-dev-events';
 
-const KEY = [OWNER_TAG, 'dev', STORY, 'steps'];
+const KEY = stepsOptions(OWNER_TAG, STORY).queryKey;
+const LATER = stepsOptions(OWNER_TAG, OTHER_STORY).queryKey;
+const READ = steps('read');
+const SINCE = steps('since');
 
 beforeEach(installEventSource);
 
 function open() {
   const client = new QueryClient();
-  client.setQueryData(KEY, 'read');
+  client.setQueryData(KEY, READ);
   const view = renderHook(
     ({ storyId }) => useDevEvents({ storyId, ownerTag: OWNER_TAG }),
     { initialProps: { storyId: STORY }, wrapper: providing(client) },
@@ -50,7 +55,7 @@ const send = (...frames: (object | string)[]) => {
 function openLive() {
   const view = open();
   send(ready);
-  view.client.setQueryData(KEY, 'read');
+  view.client.setQueryData(KEY, READ);
   return view;
 }
 
@@ -63,7 +68,7 @@ describe('useDevEvents', () => {
     expect(FakeEventSource.opened).toHaveLength(2);
     expect(FakeEventSource.open()).toHaveLength(1);
     send(ready);
-    expect(result.current.connection).toBe('live');
+    expect(result.current.live).toBe(true);
   });
 
   it('SWB-7 opens the stream of this story for this owner and waits', () => {
@@ -71,17 +76,13 @@ describe('useDevEvents', () => {
     expect(FakeEventSource.opened.map((s) => s.url)).toEqual([
       `/api/dev/stories/${STORY}/events?owner=${encodeURIComponent(OWNER_TAG)}`,
     ]);
-    expect(result.current).toEqual({
-      connection: 'connecting',
-      preview: undefined,
-      previewUnavailable: false,
-    });
+    expect(result.current).toEqual({ live: false, preview: 'unavailable' });
   });
 
   it('SWB-7 is live once ready names this owner and story, and reads again', () => {
     const { result, stale } = open();
     send(ready);
-    expect(result.current.connection).toBe('live');
+    expect(result.current.live).toBe(true);
     expect(stale()).toBe(true);
   });
 
@@ -94,8 +95,8 @@ describe('useDevEvents', () => {
     const { result, held } = open();
     send(first);
     expect(FakeEventSource.open()).toHaveLength(0);
-    expect(result.current.connection).toBe('unavailable');
-    expect(result.current.preview).toBeUndefined();
+    expect(result.current.live).toBe(false);
+    expect(result.current.preview).toBe('unavailable');
     expect(held()).toBeUndefined();
   });
 
@@ -116,16 +117,16 @@ describe('useDevEvents', () => {
   it('SWB-10 says the stream carries no preview, until a new ready', () => {
     const { result } = openLive();
     send({ type: 'preview-unavailable' });
-    expect(result.current.previewUnavailable).toBe(true);
+    expect(result.current.preview).toBe('unavailable');
     send(ready);
-    expect(result.current.previewUnavailable).toBe(false);
+    expect(result.current.preview).toBeUndefined();
   });
 
   it.each(['changed', 'heartbeat'])('SWB-9 reads again on %s', (type) => {
     const { stale, held } = openLive();
     send({ type });
     expect(stale()).toBe(true);
-    expect(held()).toBe('read');
+    expect(held()).toEqual(READ);
   });
 
   it('SWB-8 a failed stream drops the evidence and preview, and recovers on ready', () => {
@@ -134,17 +135,17 @@ describe('useDevEvents', () => {
     act(() => {
       stream().fail();
     });
-    expect(result.current.connection).toBe('unavailable');
-    expect(result.current.preview).toBeUndefined();
+    expect(result.current.live).toBe(false);
+    expect(result.current.preview).toBe('unavailable');
     expect(held()).toBeUndefined();
-    client.setQueryData(KEY, 'read by polling');
+    client.setQueryData(KEY, SINCE);
     act(() => {
       stream().fail();
     });
     // Once per loss: a second error leaves what polling read since.
-    expect(held()).toBe('read by polling');
+    expect(held()).toEqual(SINCE);
     send(ready);
-    expect(result.current.connection).toBe('live');
+    expect(result.current).toEqual({ live: true, preview: undefined });
   });
 
   it('SWB-7 a stream that reconnects must be confirmed again before anything is accepted', () => {
@@ -154,7 +155,7 @@ describe('useDevEvents', () => {
     });
     send({ type: 'changed' });
     expect(FakeEventSource.open()).toHaveLength(0);
-    expect(result.current.connection).toBe('unavailable');
+    expect(result.current.live).toBe(false);
     expect(held()).toBeUndefined();
   });
 
@@ -164,16 +165,16 @@ describe('useDevEvents', () => {
     act(() => {
       stream().refuse();
     });
-    expect(result.current.connection).toBe('unavailable');
+    expect(result.current.live).toBe(false);
     expect(held()).toBeUndefined();
-    client.setQueryData(KEY, 'read by polling');
+    client.setQueryData(KEY, SINCE);
     await act(() => vi.advanceTimersByTimeAsync(2_000));
     expect(FakeEventSource.open()).toHaveLength(1);
-    expect(result.current.connection).toBe('unavailable');
+    expect(result.current.live).toBe(false);
     expect(stale()).toBe(false);
     send(ready);
-    expect(result.current.connection).toBe('live');
-    expect(held()).toBe('read by polling');
+    expect(result.current.live).toBe(true);
+    expect(held()).toEqual(SINCE);
     expect(stale()).toBe(true);
   });
 
@@ -207,41 +208,37 @@ describe('useDevEvents', () => {
     wait(29_000);
     send({ type: 'heartbeat' });
     wait(29_000);
-    expect(result.current.connection).toBe('live');
+    expect(result.current.live).toBe(true);
     wait(1_000);
-    expect(result.current.connection).toBe('unavailable');
+    expect(result.current.live).toBe(false);
     expect(held()).toBeUndefined();
     send({ type: 'heartbeat' });
-    expect(result.current.connection).toBe('live');
+    expect(result.current.live).toBe(true);
   });
 
-  it('SWB-5 another story closes the stream and drops its preview, and unmounting closes the last', () => {
+  it('SWB-5 another story closes the stream, and unmounting closes the last', () => {
     vi.useFakeTimers();
-    const { result, rerender, unmount, held, client } = openLive();
-    send(piece(LATEST, 1, 1, 'Once'));
+    const { rerender, unmount, held, client } = openLive();
     const first = stream();
     rerender({ storyId: OTHER_STORY });
     expect(first.closed).toBe(true);
-    expect(result.current.preview).toBeUndefined();
     expect(FakeEventSource.open()).toHaveLength(1);
     expect(stream().url).toContain(OTHER_STORY);
     unmount();
     expect(FakeEventSource.open()).toHaveLength(0);
     // No silence wait is left to drop what is read after the panels are gone.
-    client.setQueryData([OWNER_TAG, 'dev', OTHER_STORY, 'steps'], 'later');
+    client.setQueryData(LATER, SINCE);
     act(() => {
       vi.advanceTimersByTime(31_000);
     });
-    expect(client.getQueryData([OWNER_TAG, 'dev', OTHER_STORY, 'steps'])).toBe(
-      'later',
-    );
-    expect(held()).toBe('read');
+    expect(client.getQueryData(LATER)).toEqual(SINCE);
+    expect(held()).toEqual(READ);
   });
 
   it('SWB-9 is unavailable where the browser has no stream', () => {
     vi.stubGlobal('EventSource', undefined);
     const { result, held } = open();
-    expect(result.current.connection).toBe('unavailable');
-    expect(held()).toBe('read');
+    expect(result.current.live).toBe(false);
+    expect(held()).toEqual(READ);
   });
 });

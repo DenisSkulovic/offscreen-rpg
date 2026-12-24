@@ -40,8 +40,8 @@ export function inspectionApi() {
   };
 }
 
-/** Holds the next steps reads until `release` is called, then answers the marked steps. */
-export function holdSteps(marker: string) {
+/** Holds the next steps reads until `release` is called, then answers. */
+export function holdSteps(answer: () => Response) {
   let release: () => void = () => undefined;
   const gate = new Promise<void>((resolve) => {
     release = resolve;
@@ -50,7 +50,7 @@ export function holdSteps(marker: string) {
     http.get(STEPS_PATH, async () => {
       await gate;
       await delay(0);
-      return HttpResponse.json(steps(marker));
+      return answer();
     }),
   );
   return () => {

@@ -1,5 +1,4 @@
 import { OwnerScope } from '@offscreen/authn-web';
-import { QueryClient } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse } from 'msw';
@@ -25,12 +24,14 @@ import {
 import {
   cached,
   click,
+  line,
   pickOlder,
   renderWithClient,
   text,
 } from '../../test/fixtures/render';
 import { setWidth } from '../../test/fixtures/viewport';
-import { EmbeddedWorkbench, WorkbenchScreen } from './workbench-screen';
+import { EmbeddedWorkbench } from '../components/embedded-workbench';
+import { WorkbenchScreen } from './workbench-screen';
 
 let api: ReturnType<typeof inspectionApi>;
 
@@ -87,7 +88,6 @@ const openFull = () =>
     <Boundary>
       <WorkbenchScreen storyId={STORY} ownerTag={OWNER_TAG} />
     </Boundary>,
-    new QueryClient(),
   ).client;
 
 const onlyReads = () => api.requests.every((one) => one.startsWith('GET '));
@@ -157,13 +157,13 @@ describe('EmbeddedWorkbench', () => {
     window.history.replaceState(null, '', `/?attempt=${OLDER}`);
     open(STORY);
     await click('Documents');
-    expect(await text('older.md (version 1)')).toBeVisible();
-    expect(await text('added: a.md')).toBeVisible();
+    expect(await line('older.md (version 1)')).toBeVisible();
+    expect(await line('added: a.md')).toBeVisible();
     expect(api.requests).toContain(
       `GET /api/dev/stories/${STORY}/passages/0/changes`,
     );
     await click('More Library changes');
-    expect(await text('removed: b.md')).toBeVisible();
+    expect(await line('removed: b.md')).toBeVisible();
     expect(onlyReads()).toBe(true);
   });
 
@@ -180,24 +180,6 @@ describe('EmbeddedWorkbench', () => {
       stream().emit({ type: 'preview-unavailable' });
     });
     expect(await text('The preview is unavailable.')).toBeVisible();
-  });
-
-  it('SWB-16 a failed read is retried from the panel', async () => {
-    api.answer(() => HttpResponse.json({ code: 'x' }, { status: 503 }));
-    open(STORY);
-    await click('Documents');
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Files could not be read.',
-    );
-    await click('Documents');
-    await click('Agent execution');
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Steps could not be read.',
-    );
-    api.answer(() => HttpResponse.json(steps('two')));
-    await click('Try again');
-    expect(await text('two-latest')).toBeVisible();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('SWB-2 removes the panels and data on a refusal and leaves the center alone', async () => {
@@ -409,9 +391,13 @@ describe('WorkbenchScreen', () => {
     });
   });
 
-  it('SWB-20 links back to the story with the link token', async () => {
+  it('SWB-20 frames the page and links back to the story as every page does', async () => {
     openFull();
     expect(await text('one-latest')).toBeInTheDocument();
+    expect(screen.getByRole('main')).toHaveAttribute('data-slot', 'page');
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Story workbench' }),
+    ).toHaveAttribute('data-slot', 'page-header-title');
     const link = within(
       screen.getByRole('navigation', { name: 'Story' }),
     ).getByRole('link', { name: 'Go to Now' });

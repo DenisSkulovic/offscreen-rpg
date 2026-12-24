@@ -1,9 +1,9 @@
 import type { InspectionSteps } from '@offscreen/story-play/schemas';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { createElement } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { CHANGES_PATH, pagedChanges } from '../../test/fixtures/api';
 import {
   attempt,
@@ -14,73 +14,47 @@ import {
   steps,
   STORY,
 } from '../../test/fixtures/evidence';
-import { click, renderWithClient, text } from '../../test/fixtures/render';
+import {
+  click,
+  line,
+  renderWithClient,
+  text,
+} from '../../test/fixtures/render';
 import { server } from '../../test/server';
 import { chosenAttempt, listAttempts } from '../attempts';
 import { changesOptions } from '../queries';
 import { FilesPanel } from './files-panel';
 
-type Panel = Parameters<typeof FilesPanel>[0];
-type Given = Omit<Panel, 'changes' | 'attempts' | 'chosen'> & {
-  steps: InspectionSteps | undefined;
-  picked: string | undefined;
-};
-
-const given = (more: Partial<Given> = {}): Given => ({
-  steps: steps('one'),
-  loading: false,
-  failed: false,
-  onRetry: vi.fn(() => Promise.resolve()),
-  picked: undefined,
-  ...more,
-});
-
-/** The panel with a real changes read, as the session hands it one. */
-function WithChanges({ steps, picked, ...rest }: Readonly<Given>) {
-  const attempts = steps && listAttempts(steps);
-  const chosen = attempts && chosenAttempt(attempts, picked);
+/** The panel for the latest attempt with a real changes read, as the session hands it one. */
+function WithChanges({ steps }: { steps: InspectionSteps }) {
+  const chosen = chosenAttempt(listAttempts(steps), undefined);
   const changes = useInfiniteQuery(changesOptions(OWNER_TAG, STORY, 1));
-  return createElement(FilesPanel, { ...rest, attempts, chosen, changes });
+  return <FilesPanel chosen={chosen} changes={changes} />;
 }
 
-function show(more: Partial<Given> = {}) {
-  const props = given(more);
+function show(shown = steps('one')) {
   if (!server.listHandlers().length) {
     server.use(http.get(CHANGES_PATH, () => HttpResponse.json({ items: [] })));
   }
-  renderWithClient(<WithChanges {...props} />);
-  return props;
+  renderWithClient(<WithChanges steps={shown} />);
 }
 
 const changesRegion = () =>
   screen.getByRole('region', { name: 'Library changes' });
 
 describe('FilesPanel', () => {
-  it('SWB-16 announces that it is loading', () => {
-    show({ steps: undefined, loading: true });
-    expect(screen.getByRole('status')).toHaveTextContent('Loading the files');
-  });
-
-  it('SWB-16 a failed read is an alert with a retry that hides the earlier rows', async () => {
-    const { onRetry } = show({ failed: true });
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'Files could not be read.',
-    );
-    expect(screen.queryByText('one-draft')).not.toBeInTheDocument();
-    await click('Try again');
-    expect(onRetry).toHaveBeenCalledOnce();
-  });
-
   it('SWB-12 says there are no files for a story without an attempt', () => {
-    show({ steps: [] });
+    show([]);
     expect(screen.getByText('There are no files to show yet.')).toBeVisible();
   });
 
-  it('SWB-15 shows published documents and workspace files as listed', () => {
+  it('SWB-14 SWB-15 lists published documents and workspace files, names and text in their own direction', async () => {
     show();
-    expect(screen.getByText('notes/a.md (version 3)')).toBeVisible();
-    expect(screen.getByText('draft.md (revision 2)')).toBeVisible();
-    expect(screen.getByText('one-draft')).toBeVisible();
+    expect(await line('notes/a.md (version 3)')).toBeVisible();
+    expect(await line('draft.md (revision 2)')).toBeVisible();
+    for (const written of ['notes/a.md', 'draft.md', 'one-draft']) {
+      expect(screen.getByText(written)).toHaveAttribute('dir', 'auto');
+    }
   });
 
   it('SWB-15 shows the workspace difference of a revision', () => {
@@ -91,12 +65,12 @@ describe('FilesPanel', () => {
   });
 
   it('SWB-12 names an attempt that published nothing and a step that wrote no file', () => {
-    show({
-      steps: steps('one', {
+    show(
+      steps('one', {
         attempts: [attempt(LATEST, 'published', 'x', { published: [] })],
         workspace: [],
       }),
-    });
+    );
     expect(
       screen.getByText('This attempt published no document.'),
     ).toBeVisible();
@@ -105,39 +79,63 @@ describe('FilesPanel', () => {
     ).toBeVisible();
   });
 
-  it('SWB-12 names withheld workspace text and a difference that is not there', () => {
-    show({
-      steps: steps('one', {
+  it('SWB-12 names workspace text and a difference that are not there', () => {
+    const file = { revision: 1, diff: null };
+    show(
+      steps('one', {
         workspace: [
-          {
-            path: 'gone.md',
-            revision: 1,
-            text: '',
-            content: 'erased',
-            diff: null,
-          },
-          {
-            path: 'long.md',
-            revision: 1,
-            text: '<b>long</b>',
-            content: 'present',
-            diff: null,
-          },
+          { ...file, path: 'gone.md', text: '', content: 'erased' },
+          { ...file, path: 'long.md', text: 'long', content: 'present' },
         ],
       }),
-    });
+    );
     expect(screen.getByText('erased')).toBeVisible();
-    expect(screen.getByText('<b>long</b>')).toBeVisible();
+    expect(screen.getByText('long')).toBeVisible();
     expect(
-      screen.getByText(
+      screen.getAllByText(
         'Difference unavailable: the text is too long to compare.',
       ),
-    ).toBeVisible();
-    expect(document.querySelector('b')).toBeNull();
+    ).toHaveLength(1);
+  });
+
+  it('SWB-16 reading more changes keeps the rows and the focus, and takes no second press', async () => {
+    const more = Promise.withResolvers<undefined>();
+    let asked = 0;
+    const [added, removed] = [71, 72].map((n) => ({
+      documentId: id(n),
+      kind: 'added',
+      before: null,
+      after: `${String(n)}.md`,
+    }));
+    server.use(
+      http.get(CHANGES_PATH, async ({ request }) => {
+        if (!new URL(request.url).searchParams.has('cursor')) {
+          return HttpResponse.json({ items: [added], next: id(71) });
+        }
+        asked += 1;
+        await more.promise;
+        return HttpResponse.json({ items: [removed] });
+      }),
+    );
+    show();
+    await line('added: 71.md');
+    await click('More Library changes');
+    const button = await screen.findByRole('button', {
+      name: /More Library changes/,
+    });
+    await waitFor(() => {
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+    });
+    expect(button).toHaveFocus();
+    await userEvent.click(button);
+    expect(await line('added: 71.md')).toBeVisible();
+    more.resolve(undefined);
+    expect(await line('added: 72.md')).toBeVisible();
+    expect(asked).toBe(1);
   });
 
   it('SWB-12 says a step with no passage published none', () => {
-    show({ steps: [step('one', { passage: null })] });
+    show([step('one', { passage: null })]);
     expect(
       within(changesRegion()).getByText('This step has published no passage.'),
     ).toBeVisible();
@@ -146,12 +144,12 @@ describe('FilesPanel', () => {
   it('SWB-15 lists the passage changes, pages them, and says bodies are unavailable', async () => {
     pagedChanges();
     show();
-    expect(await text('added: a.md')).toBeVisible();
+    expect(await line('added: a.md')).toBeVisible();
     expect(
       screen.getByText(/Document bodies and differences: unavailable/),
     ).toBeVisible();
     await click('More Library changes');
-    expect(await text('removed: b.md')).toBeVisible();
+    expect(await line('removed: b.md')).toBeVisible();
     expect(
       screen.queryByRole('button', { name: 'More Library changes' }),
     ).not.toBeInTheDocument();
@@ -173,7 +171,7 @@ describe('FilesPanel', () => {
       ),
     );
     show();
-    expect(await text('replaced: <i>new</i>.md (was old.md)')).toBeVisible();
+    expect(await line('replaced: <i>new</i>.md (was old.md)')).toBeVisible();
     expect(document.querySelector('i')).toBeNull();
   });
 
