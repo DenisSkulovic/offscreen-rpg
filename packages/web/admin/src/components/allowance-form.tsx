@@ -1,6 +1,5 @@
 'use client';
 
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import {
   modeSchema,
@@ -22,8 +21,8 @@ import {
 import { notSavedReason } from '../refusals';
 import { AllowanceDraft, type ChangeTarget } from './allowance-draft';
 import { accountLifetimeLimit, MODE_MEANING, MODE_NAME } from '../modes';
-import { useLeaveWarning } from '../use-leave-warning';
-import { ChangeOutcome, type ChangeSave } from './change-outcome';
+import { ChangeOutcome } from './change-outcome';
+import { useChangeSave } from './use-change-save';
 
 export interface AllowanceFormProps {
   ownerTag: string;
@@ -32,28 +31,6 @@ export interface AllowanceFormProps {
   usage: AccountUsage;
   /** False while a read is running or has failed: no new change may start then. */
   figuresAreCurrent: boolean;
-}
-
-/** Sends one command and reads the figures again once nothing is in doubt. */
-function useAllowanceSave(
-  ownerTag: string,
-  targetUserId: string,
-): ChangeSave<AllowanceCommand> {
-  const queryClient = useQueryClient();
-  const readAgain = () =>
-    queryClient.invalidateQueries({
-      queryKey: accountUsageOptions(ownerTag, targetUserId).queryKey,
-    });
-  // `variables` is the one frozen command; a retry sends it unchanged.
-  return useMutation({
-    mutationFn: (command: AllowanceCommand) =>
-      sendAllowance(ownerTag, targetUserId, command),
-    // Never queued while offline and sent later by itself.
-    networkMode: 'always',
-    retry: false,
-    onSuccess: readAgain,
-    onError: (error) => (notSavedReason(error) ? readAgain() : undefined),
-  });
 }
 
 /** What a change of this mode would replace: the account, or none, and its limit's version. */
@@ -80,14 +57,14 @@ export function AllowanceForm({
   usage,
   figuresAreCurrent,
 }: AllowanceFormProps) {
-  const save = useAllowanceSave(ownerTag, targetUserId);
+  const { save, refusal, locked } = useChangeSave(
+    (command: AllowanceCommand) =>
+      sendAllowance(ownerTag, targetUserId, command),
+    accountUsageOptions(ownerTag, targetUserId).queryKey,
+    notSavedReason,
+  );
   const [mode, setMode] = useState<Mode>('scripted');
-  const refusal = save.isError ? notSavedReason(save.error) : undefined;
-  const unconfirmed = save.isError && !refusal;
-  const locked = save.isPending || unconfirmed;
   const { target, countedMicrousd } = changeTarget(usage, mode);
-
-  useLeaveWarning(locked);
 
   return (
     <section aria-labelledby="allowance-heading" className="space-y-3">

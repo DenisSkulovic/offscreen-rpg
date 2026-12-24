@@ -8,6 +8,7 @@ import {
   type UsageAccounts as UsageAccountsPage,
 } from '@offscreen/admin/schemas';
 import { Button } from '@offscreen/design-system';
+import { accountHref } from '../account-href';
 import { MODE_NAME } from '../modes';
 import { formatUsd } from '../money';
 import { usageAccountsOptions } from '../queries';
@@ -102,10 +103,7 @@ function AccountRow({
   return (
     <li>
       <p className="break-all">
-        <Link
-          href={`/control/${encodeURIComponent(account.userId)}`}
-          className="underline"
-        >
+        <Link href={accountHref(account.userId)} className="underline">
           {account.userId}
         </Link>
         {isOwn && ' (you)'}

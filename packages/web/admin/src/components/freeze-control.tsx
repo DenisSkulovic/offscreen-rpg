@@ -1,10 +1,6 @@
 'use client';
 
-import {
-  useMutation,
-  useQueryClient,
-  type QueryKey,
-} from '@tanstack/react-query';
+import type { QueryKey } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
 import {
   setPlatformFreezeSchema,
@@ -22,9 +18,9 @@ import {
 } from '@offscreen/design-system';
 import { sendFreeze, type FreezeCommand } from '../queries';
 import { freezeNotSavedReason } from '../refusals';
-import { useLeaveWarning } from '../use-leave-warning';
 import { ChangeOutcome } from './change-outcome';
 import { LocalTime } from './local-time';
+import { useChangeSave } from './use-change-save';
 
 /** Whether spending is frozen, and the last change that said so. */
 export function FreezeSummary({
@@ -68,25 +64,6 @@ export interface FreezeChangeProps {
   stateIsCurrent: boolean;
 }
 
-/** Sends one command and reads the state again once nothing is in doubt. */
-function useFreezeSave(
-  ownerTag: string,
-  userId: string | null,
-  readKey: QueryKey,
-) {
-  const queryClient = useQueryClient();
-  const readAgain = () => queryClient.invalidateQueries({ queryKey: readKey });
-  return useMutation({
-    mutationFn: (command: FreezeCommand) =>
-      sendFreeze(ownerTag, userId, command),
-    // Never queued while offline and sent later by itself.
-    networkMode: 'always',
-    retry: false,
-    onSuccess: readAgain,
-    onError: (error) => (freezeNotSavedReason(error) ? readAgain() : undefined),
-  });
-}
-
 /** The one button, its dialog and what became of the change. */
 export function FreezeChange({
   ownerTag,
@@ -97,11 +74,12 @@ export function FreezeChange({
   readKey,
   stateIsCurrent,
 }: FreezeChangeProps) {
-  const save = useFreezeSave(ownerTag, userId, readKey);
+  const { save, refusal, locked } = useChangeSave(
+    (command: FreezeCommand) => sendFreeze(ownerTag, userId, command),
+    readKey,
+    freezeNotSavedReason,
+  );
   const [open, setOpen] = useState(false);
-  const refusal = save.isError ? freezeNotSavedReason(save.error) : undefined;
-  const locked = save.isPending || (save.isError && !refusal);
-  useLeaveWarning(locked);
   const action = state?.frozen ? 'Unfreeze' : 'Freeze';
 
   const confirm = (reason: string) => {

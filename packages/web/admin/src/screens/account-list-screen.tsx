@@ -6,6 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import type { AdminAccounts } from '@offscreen/admin/schemas';
 import { Input, Label } from '@offscreen/design-system';
+import { accountHref } from '../account-href';
 import { PlatformFreeze } from '../components/platform-freeze';
 import { Loading, ReadFailure } from '../components/read-states';
 import { UsageAccounts } from '../components/usage-accounts';
@@ -19,8 +20,6 @@ export interface AccountListScreenProps {
   /** The operator holds the platform freeze grant; the server checks it. */
   canFreezePlatform: boolean;
 }
-
-const detailHref = (userId: string) => `/control/${encodeURIComponent(userId)}`;
 
 /**
  * Keeps the filter in the address without a history entry per keystroke. Next keeps
@@ -94,7 +93,7 @@ function GrantedAccounts({
     <>
       {accounts.some((account) => account.userId === userId) && (
         <p>
-          <Link href={detailHref(userId)} className="underline">
+          <Link href={accountHref(userId)} className="underline">
             My account
           </Link>
         </p>
@@ -106,7 +105,7 @@ function GrantedAccounts({
         <ul className="space-y-2">
           {shown.map((account) => (
             <li key={account.userId}>
-              <Link href={detailHref(account.userId)} className="underline">
+              <Link href={accountHref(account.userId)} className="underline">
                 {account.name || 'Unnamed account'}
               </Link>
               <span className="ml-2 text-sm break-all text-muted-foreground">
