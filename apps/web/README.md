@@ -60,5 +60,4 @@ Host development refuses app-local `.env*` files in `apps/web`, which Next would
 Against the [requirement set](REQUIREMENTS.md), the statements marked `(not built)` and, beyond them:
 
 - **Release routing.** The release chart still routes `/healthz` publicly and has no pre-stop delay ([workloads WL-14, WL-16](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#required-behavior)).
-- **The operator area's loading page has no level-one heading** (WEB-66): `ControlLoading` is admin-web's and is corrected there.
 - **Knip leads:** `zod` is declared but unused; `page.dev.tsx` and `@offscreen/story-workbench-web` are reported unused because Knip does not read the development page extension.

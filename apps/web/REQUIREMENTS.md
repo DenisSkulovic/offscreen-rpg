@@ -41,7 +41,7 @@ Serve the participant and operator interfaces to the browser: a conventional Nex
 - **WEB-60** Every page under the signed-in participant area renders, before its screen's main region, one `header` holding a `nav` named Primary with the links Storyhand and Home to `/home`, My stories to `/stories`, New story to `/stories/new` and Account to `/account`. It holds no personal data, because a layout outlives a change of session (WEB-14), and no link to the operator area (WEB-17). Its links wrap rather than hide at 320 CSS pixels and have a touch target of at least 44 by 44 CSS pixels.
 - **WEB-61** The header marks its link for the current page with `aria-current="page"`, and the link of the section the page lies in with `aria-current="true"`: My stories for `/stories` and every page below it except `/stories/new`, Account for `/account` and every page below it. No other link is marked.
 - **WEB-66** A client-side navigation to a page under a layout with a header shows a loading page below that header at once, until the server answers. The loading page has one main region and one level-one heading, and holds nothing private.
-- **WEB-67** The first control of every layout with a header is a "Skip to content" link, shown when it has the focus. It moves the focus past the header to the page's main region, in every state of the page.
+- **WEB-67** The first control of every layout with a header is a "Skip to content" link, shown when it has the focus. After it, Tab goes to the first control of the page's main region, in every state of the page. Nothing around a page takes the focus from a click: Tab after a click on text goes to the next control after that text.
 
 **Operator area.** Constrained by [operator and developer access](../../docs/system/identity-and-access.md#operator-and-developer-access) and [authority comes from grants](../../docs/product/policies/operator-authority.md#authority-comes-from-grants).
 
@@ -73,7 +73,7 @@ Serve the participant and operator interfaces to the browser: a conventional Nex
 - **WEB-28** When a page fails with an unexpected error, the person sees the error page with a retry action and nothing from the error's message, stack or input. For a failure while rendering on the server, the page shows the error's reference; for a failure in the browser, the reference its browser report records (WEB-54).
 - **WEB-29** When the root layout itself fails, the person still sees an error page with a retry action.
 - **WEB-30** The retry action reads the failed segment from the server again and renders the new answer, once per activation, so the page recovers when the failed read does.
-- **WEB-68** When a page under a layout with a header fails, that header stays and the error page takes the place of the page only.
+- **WEB-68** When a page under a layout with a header fails, that header stays and the error page takes the place of the page only, also in the answer to a document request whose header was already sent. That answer keeps its status `200`; WEB-30, WEB-42 and WEB-43 hold for it.
 - **WEB-69** A tab opened before a release loads the next page it navigates to as a whole document of the new release, instead of combining two builds.
 
 **Document.** Constrained by [personal settings](../../docs/product/experience/settings.md#required-behavior), [accessibility](../../docs/product/policies/accessibility.md#required-behavior) (WCAG 2.2 AA) and [what Storyhand is](../../docs/product/foundations/vision.md#what-storyhand-is).
