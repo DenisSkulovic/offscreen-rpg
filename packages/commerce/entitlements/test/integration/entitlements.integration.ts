@@ -7,9 +7,9 @@ import {
 } from '../../src/index.js';
 import {
   createTestDatabase,
-  must,
   type TestDatabase,
-} from '../fixtures/database.js';
+} from '@offscreen/db/test-database';
+import { must } from '../fixtures/must.js';
 
 const { features } = createEntitlementServices();
 

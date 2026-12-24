@@ -1,34 +1,53 @@
-// The two startup login checks against the real catalogs: every excess or missing right
-// is named, and an untouched login reports nothing. Needs DB_TEST_ADMIN_URL.
+// The two startup login checks against the real catalogs: every excess or missing right is named.
+// That an untouched login of a checkout's own server reports nothing at all is proven on such a
+// server, in infra/development/admin-setup-database.integration.mjs. Needs DB_TEST_ADMIN_URL.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { randomBytes } from 'node:crypto';
 import { after, before, test } from 'node:test';
-import { fileURLToPath } from 'node:url';
+import type { Database } from '@offscreen/db';
+import {
+  createTestDatabase,
+  type TestDatabase,
+} from '@offscreen/db/test-database';
 import { createAdminLoginServices } from '../../src/admin.module.js';
-import { createTestDatabase, type TestDatabase } from '../fixtures/database.js';
+import {
+  GRANTS,
+  openAllowanceLogin,
+  openAs,
+} from '../fixtures/allowance-login.js';
 
-const GRANTS = readFileSync(
-  resolve(
-    dirname(fileURLToPath(import.meta.url)),
-    '../../../../../../infra/development/admin-allowance-grants.sql',
-  ),
-  'utf8',
-);
 const { localSetup } = createAdminLoginServices();
 let testDb: TestDatabase;
+let allowance: Database;
 
 before(async () => {
-  testDb = await createTestDatabase({ local: true });
+  testDb = await createTestDatabase();
+  allowance = await openAllowanceLogin(testDb);
 });
 
 after(async () => {
+  await allowance.close();
   await testDb.close();
 });
 
-const checkAllowance = () =>
-  localSetup.checkAllowanceDatabaseRole(testDb.usageDb, GRANTS);
-const checkRuntime = () => localSetup.checkRuntimeDatabaseRole(testDb.db);
+/** What differs on a shared test server: the database's name, its neighbors, the connection limit. */
+const OF_THE_SERVER = /^(?:connected as |superuser=f |database )/;
+const withoutServer = (lines: readonly string[]) =>
+  lines.filter((line) => !OF_THE_SERVER.test(line));
+async function checkAllowance() {
+  const { unexpected, missing } = await localSetup.checkAllowanceDatabaseRole(
+    allowance.db,
+    GRANTS,
+  );
+  return {
+    unexpected: withoutServer(unexpected),
+    missing: withoutServer(missing),
+  };
+}
+/** The one line every login of a test database gets. */
+const ELSEWHERE = 'not connected as game_runtime to game';
+const checkRuntime = async (db = testDb.db) =>
+  (await localSetup.checkRuntimeDatabaseRole(db)).sort();
 
 const ALLOWANCE_CASES: {
   grant: string;
@@ -95,11 +114,6 @@ const RUNTIME_CASES: { grant: string; undo: string; problems: string[] }[] = [
     problems: [LIMIT_CHANGE_WRITTEN],
   },
   {
-    grant: 'grant game_migrate to game_runtime with inherit false',
-    undo: 'revoke game_migrate from game_runtime',
-    problems: ['the login is a member of another role'],
-  },
-  {
     grant: 'grant trigger on usage_limit to game_runtime',
     undo: 'revoke trigger on usage_limit from game_runtime',
     problems: ['public.usage_limit can be written'],
@@ -142,14 +156,39 @@ const RUNTIME_CASES: { grant: string; undo: string; problems: string[] }[] = [
 ];
 
 test('AD-32 every way the ordinary login can exceed its two boundaries is reported', async () => {
-  assert.deepEqual(await checkRuntime(), []);
+  assert.deepEqual(await checkRuntime(), [ELSEWHERE]);
   for (const { grant, undo, problems } of RUNTIME_CASES) {
     await testDb.admin.query(grant);
     try {
-      assert.deepEqual((await checkRuntime()).sort(), problems.sort(), grant);
+      assert.deepEqual(
+        await checkRuntime(),
+        [ELSEWHERE, ...problems].sort(),
+        grant,
+      );
     } finally {
       await testDb.admin.query(undo);
     }
-    assert.deepEqual(await checkRuntime(), [], undo);
+    assert.deepEqual(await checkRuntime(), [ELSEWHERE], undo);
+  }
+});
+
+test('AD-32 a login that is a member of another role is reported', async () => {
+  // A role of this case's own: the shared logins keep their memberships.
+  const member = `admin_member_${randomBytes(4).toString('hex')}`;
+  await testDb.admin.query(`
+    create role ${member} login password 'disposable';
+    grant connect on database ${new URL(testDb.urls.admin).pathname.slice(1)} to ${member};
+    grant game_migrate to ${member} with inherit false;
+    grant usage on schema admin to ${member};`);
+  const login = openAs(testDb, member);
+  try {
+    assert.ok(
+      (await checkRuntime(login.db)).includes(
+        'the login is a member of another role',
+      ),
+    );
+  } finally {
+    await login.close();
+    await testDb.admin.query(`drop owned by ${member}; drop role ${member}`);
   }
 });

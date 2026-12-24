@@ -1,8 +1,13 @@
 // Admin's Usage read and allowance change against a real database and the real Usage
-// ledger. Needs DB_TEST_ADMIN_URL (see test/fixtures/database.ts).
+// ledger. Needs DB_TEST_ADMIN_URL.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
+import type { Database } from '@offscreen/db';
+import {
+  createTestDatabase,
+  type TestDatabase,
+} from '@offscreen/db/test-database';
 import { createAdministrationServices } from '@offscreen/usage/administration';
 import type {
   AdminCaller,
@@ -13,7 +18,7 @@ import {
   createAdminServices,
 } from '../../src/admin.module.js';
 import type { AdminAction, AdminGrant } from '../../src/schemas/index.js';
-import { createTestDatabase, type TestDatabase } from '../fixtures/database.js';
+import { openAllowanceLogin } from '../fixtures/allowance-login.js';
 
 const ENVIRONMENT = 'offscreen-0123456789abcdef';
 const DESIGNATION = '3f0c6a52-8d1e-4b7a-9c53-1a2b3c4d5e6f';
@@ -22,6 +27,7 @@ const FAR = '2999-01-01T00:00:00.000Z';
 const usage = createAdministrationServices();
 const { localSetup } = createAdminLoginServices();
 let testDb: TestDatabase;
+let allowance: Database;
 let accountId: string;
 
 const grant = (
@@ -51,7 +57,7 @@ function operations({
 } = {}) {
   return createAdminServices({
     db: testDb.db,
-    usageDb: testDb.usageDb,
+    usageDb: allowance.db,
     environment: ENVIRONMENT,
     grants,
     now,
@@ -87,6 +93,7 @@ const limitChanges = async () =>
 
 before(async () => {
   testDb = await createTestDatabase();
+  allowance = await openAllowanceLogin(testDb);
   await testDb.admin.query(
     `insert into "user" (id, name, email) values
        ('player', 'Player', 'player@example.test'),
@@ -118,6 +125,7 @@ before(async () => {
 });
 
 after(async () => {
+  await allowance.close();
   await testDb.close();
 });
 
@@ -564,16 +572,7 @@ test('AD-15 AD-30 a change in flight at shutdown is saved and answers outcome_un
     await testDb.admin.query('lock table usage_limit_change in share mode');
     // The session cannot be looked up again once shutdown has begun.
     write = ops.setAllowance(callerWith(['current', 'unavailable']), command);
-    // Bounded, so that a change which never reaches the lock fails instead of hanging.
-    for (let waiting = 0, tries = 0; waiting === 0; tries += 1) {
-      assert.ok(tries < 300, 'the change never reached the held table');
-      await new Promise((resolve) => setTimeout(resolve, 10));
-      const locks = await testDb.admin.query(
-        `select 1 from pg_locks
-          where not granted and relation = 'usage_limit_change'::regclass`,
-      );
-      waiting = locks.rowCount ?? 0;
-    }
+    await testDb.waitUntilBlocked();
     ops.stopAdmission();
     drain = ops.settled().then(() => {
       drained = true;

@@ -4,14 +4,9 @@
 // Until then every helper fails its test with the same not-built reason.
 import { createHash, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
-import { Client } from 'pg';
 import { LocalSkillSource } from '@mastra/core/workspace';
-import {
-  createDatabase,
-  readDatabaseConfig,
-  type Db,
-  type Tx,
-} from '@offscreen/db';
+import type { Db, Tx } from '@offscreen/db';
+import { createTestDatabase } from '@offscreen/db/test-database';
 import { createDocumentCollectionServices } from '@offscreen/document-collections';
 import {
   createImageGenerator,
@@ -30,7 +25,6 @@ import {
   createUsageServices,
   type FinanceLock,
 } from '@offscreen/usage/composition';
-import { provision as provisionDatabase } from './postgres.js';
 import { REPO_ROOT } from './repo-root.js';
 import { createDriver } from './attempt-driver.js';
 import { seedLibrary, type SeededDocument } from './seed-library.js';
@@ -279,6 +273,8 @@ export interface Harness {
   readonly attemptEnds: readonly AttemptEndReport[];
   /** Keeps Usage's clearance of the attempt pending until released (SP-80, SP-82). */
   holdClearance(attemptId: string): Promise<{ release(): Promise<void> }>;
+  /** Resolves once a session of this harness's database waits for a lock. */
+  waitUntilBlocked(): Promise<void>;
   cleanup(): Promise<void>;
 }
 
@@ -624,16 +620,7 @@ export async function provision(
 ): Promise<Harness> {
   // Fails first, without a database, until the package provides `createStoryPlay`.
   const { createStoryPlay, createInspecting } = await loadStoryPlay();
-  const fixture = await provisionDatabase();
-  const admin = new Client({ connectionString: fixture.migratorUrl });
-  const ownerDatabase = createDatabase(
-    readDatabaseConfig({
-      DATABASE_URL: fixture.migratorUrl,
-      DB_POOL_MAX: '2',
-    }),
-    () => undefined,
-  );
-  let adminConnected = false;
+  const fixture = await createTestDatabase();
   const saved = {
     log: console.log,
     info: console.info,
@@ -643,15 +630,12 @@ export async function provision(
   };
   const cleanup = async () => {
     Object.assign(console, saved);
-    await ownerDatabase.close().catch(() => undefined);
-    if (adminConnected) {
-      await admin.end().catch(() => undefined);
-    }
-    await fixture.cleanup();
+    await fixture.close();
   };
   try {
-    await admin.connect();
-    adminConnected = true;
+    const admin = await fixture.openClient('owner');
+    const reader = await fixture.openClient('owner');
+    await reader.query('set default_transaction_read_only = on');
     const sql = async <
       T extends Record<string, unknown> = Record<string, unknown>,
     >(
@@ -659,8 +643,8 @@ export async function provision(
       params: readonly unknown[] = [],
     ): Promise<readonly T[]> => (await admin.query<T>(text, [...params])).rows;
     const money: Money = {
-      runtime: fixture.runtime,
-      owner: ownerDatabase.db,
+      runtime: fixture.db,
+      owner: fixture.owner,
       sql,
     };
 
@@ -688,7 +672,7 @@ export async function provision(
         await setUsageLimit(money, mode, window, null, PLATFORM_LIMIT);
       }
     }
-    await publishNovelist(fixture.runtime);
+    await publishNovelist(fixture.db);
 
     // Faults are injected in the disposable database.
     if (options.failAt !== undefined) {
@@ -703,7 +687,7 @@ export async function provision(
 
     const routes = harnessRoutes(policy);
     const config: Parameters<typeof createStoryPlay>[0] = {
-      db: fixture.runtime,
+      db: fixture.db,
       usage,
       policy,
       routes,
@@ -759,7 +743,7 @@ export async function provision(
     };
     const customProfile = async (actor: Actor, body: string) => {
       const created = await createStorytellerServices().creation.create(
-        fixture.runtime,
+        fixture.db,
         {
           actorId: actor.userId,
           requestKey: randomUUID(),
@@ -797,7 +781,7 @@ export async function provision(
     const previewCounts = new Map<string, number>();
     const previewed: string[] = [];
     const driver = createDriver({
-      db: fixture.runtime,
+      db: fixture.db,
       config,
       workerRoutes: {
         live: workerRouteOf(routes.live, options.workerRoute),
@@ -841,7 +825,7 @@ export async function provision(
       },
       services,
       play,
-      db: fixture.runtime,
+      db: fixture.db,
       started,
       illustrationsStarted,
       notices,
@@ -874,7 +858,7 @@ export async function provision(
       },
       async removeMember(storyId, owner, member) {
         const result = await createStoryServices().members.remove(
-          fixture.runtime,
+          fixture.db,
           { userId: owner.userId },
           {
             storyId,
@@ -892,16 +876,7 @@ export async function provision(
         text: string,
         params: readonly unknown[] = [],
       ) {
-        const reader = new Client({ connectionString: fixture.migratorUrl });
-        await reader.connect();
-        try {
-          await reader.query('begin read only');
-          const result = await reader.query<T>(text, [...params]);
-          await reader.query('rollback');
-          return result.rows;
-        } finally {
-          await reader.end();
-        }
+        return (await reader.query<T>(text, [...params])).rows;
       },
       async maximumFor(actor, storyId) {
         const view = await play.readStory(actor, storyId);
@@ -920,7 +895,7 @@ export async function provision(
         const row =
           link === undefined
             ? undefined
-            : await usage.reports.readOperation(fixture.runtime, {
+            : await usage.reports.readOperation(fixture.db, {
                 operationId: link.operation_id,
               });
         if (row === undefined) {
@@ -941,7 +916,7 @@ export async function provision(
         };
       },
       async reviseNovelist() {
-        await publishNovelist(fixture.runtime, true);
+        await publishNovelist(fixture.db, true);
       },
       async novelist() {
         const [row] = await sql<{ profile_id: string; id: string }>(
@@ -958,7 +933,7 @@ export async function provision(
       async referenceLibrary(actor) {
         const created =
           await createDocumentCollectionServices().collections.create(
-            fixture.runtime,
+            fixture.db,
             { userId: actor.userId },
             { operationId: randomUUID(), title: 'Reference' },
           );
@@ -972,7 +947,7 @@ export async function provision(
           async publish(path, text) {
             const result =
               await createDocumentCollectionServices().writing.applyBatch(
-                fixture.runtime,
+                fixture.db,
                 { userId: actor.userId },
                 {
                   collectionId,
@@ -997,7 +972,7 @@ export async function provision(
         };
       },
       seedLibrary: (owner, storyId, documents) =>
-        seedLibrary(fixture.runtime, owner, storyId, documents),
+        seedLibrary(fixture.db, owner, storyId, documents),
       setCap(kind, mode, cap) {
         (policy[kind][mode] as { cap: Microusd }).cap = cap;
       },
@@ -1021,6 +996,7 @@ export async function provision(
           [storyId],
         );
       },
+      waitUntilBlocked: () => fixture.waitUntilBlocked(),
       cleanup,
       storyteller: (steps) => driver.storyteller(steps),
       runAttempt: (attemptId, storyteller, fault, runOptions) =>

@@ -4,7 +4,10 @@ import { after, afterEach, before, test } from 'node:test';
 import { createAccount, setLimit } from '../fixtures/administration.js';
 import { financeTransaction, openOperation } from '../fixtures/funded.js';
 import { assertReconciled } from '../fixtures/reconcile.js';
-import { createTestDatabase, type TestDatabase } from '../fixtures/database.js';
+import {
+  createTestDatabase,
+  type TestDatabase,
+} from '@offscreen/db/test-database';
 import { defaultAllocations, run, tomorrow } from '../fixtures/usage.js';
 
 // A database of its own: it has no platform limit until a test sets one.

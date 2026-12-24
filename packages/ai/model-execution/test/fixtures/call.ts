@@ -9,7 +9,8 @@ import type {
 } from '../../src/calls/record/model-call.types.js';
 import type { ModelCallDeps } from './services.js';
 import type { Funded } from './funded.js';
-import type { Fixture } from './postgres.js';
+import type { TestDatabase } from '@offscreen/db/test-database';
+import { rowsOf } from './rows.js';
 
 export type Invoker = Pick<StepInvocationService, 'prepareWire' | 'invoke'>;
 
@@ -26,8 +27,8 @@ export function newScope(): CallScope {
   };
 }
 
-export const deps = (fx: Fixture, invoker: Invoker): ModelCallDeps => ({
-  db: fx.runtime,
+export const deps = (fx: TestDatabase, invoker: Invoker): ModelCallDeps => ({
+  db: fx.db,
   invoker,
   clock: () => new Date(),
 });
@@ -82,10 +83,11 @@ export interface UsageView {
 }
 
 export async function attemptsOf(
-  fx: Fixture,
+  fx: TestDatabase,
   operationId: string,
 ): Promise<UsageView[]> {
-  const rows = await fx.sql(
+  const rows = await rowsOf(
+    fx,
     `select state, attempt_key, authorized_at is not null as authorized, effect_id
        from usage_attempt where operation_id = $1 order by created_at`,
     [operationId],
@@ -100,10 +102,11 @@ export async function attemptsOf(
 
 /** The basis of each cost in the ledger of the operation's attempts, in order. */
 export async function ledgerOf(
-  fx: Fixture,
+  fx: TestDatabase,
   operationId: string,
 ): Promise<string[]> {
-  const rows = await fx.sql(
+  const rows = await rowsOf(
+    fx,
     `select s.basis from usage_settlement s join usage_attempt a on a.id = s.attempt_id
       where a.operation_id = $1 order by s.recorded_at, s.id`,
     [operationId],
@@ -111,8 +114,13 @@ export async function ledgerOf(
   return rows.map((row) => String(row.basis));
 }
 
-export async function rowOf(fx: Fixture, operationId: string, ordinal = 1) {
-  const [row] = await fx.sql(
+export async function rowOf(
+  fx: TestDatabase,
+  operationId: string,
+  ordinal = 1,
+) {
+  const [row] = await rowsOf(
+    fx,
     'select *, (extract(epoch from deadline) * 1000)::bigint as deadline_ms from model_call where operation_id = $1 and ordinal = $2',
     [operationId, ordinal],
   );

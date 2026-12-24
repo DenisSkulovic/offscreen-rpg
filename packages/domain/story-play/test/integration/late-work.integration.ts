@@ -120,22 +120,6 @@ function holdingRoot(storyId: string) {
   };
 }
 
-/** Resolves once another connection waits for a lock. */
-async function lockWaiting(): Promise<void> {
-  for (let i = 0; i < 500; i += 1) {
-    const [row] = await h.rows<{ n: string }>(
-      // Only this case's database: other test files wait for locks on the same server.
-      `select count(*)::text as n from pg_locks l join pg_stat_activity a on a.pid = l.pid
-        where not l.granted and a.datname = current_database()`,
-    );
-    if (Number(row?.n) > 0) {
-      return;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 20));
-  }
-  assert.fail('no connection waited for the story lock');
-}
-
 async function liveTexts(storyId: string): Promise<number> {
   const [row] = await h.rows<{ n: string }>(
     'select count(*)::text as n from stored_text where scope_id = $1 and erased_at is null',
@@ -161,7 +145,7 @@ describe('late work after erasure', () => {
         },
       },
     );
-    await lockWaiting();
+    await h.waitUntilBlocked();
     assert.ok(held !== undefined);
     await held.finish((tx) => eraseInline(tx, storyId));
 
@@ -189,7 +173,7 @@ describe('late work after erasure', () => {
     const held = holdingRoot(storyId);
     await held.ready;
     const run = h.runAttempt(attemptId, sealed);
-    await lockWaiting();
+    await h.waitUntilBlocked();
     await held.finish((tx) => eraseInline(tx, storyId, false));
     const end = await run;
     assert.deepEqual(end, { state: 'interrupted' });
@@ -242,7 +226,7 @@ describe('late work after erasure', () => {
       [{ path: 'a.md', text: await prepareText('late revision') }],
     );
     const refused = assert.rejects(commit, StoryErased);
-    await lockWaiting();
+    await h.waitUntilBlocked();
     await held.finish((tx) => eraseInline(tx, storyId));
     await refused;
     const [revisions] = await h.rows<{ n: string }>(
@@ -301,7 +285,7 @@ describe('late work after erasure', () => {
     const held = holdingRoot(storyId);
     await held.ready;
     const run = h.runAttempt(attemptId, storyteller);
-    await lockWaiting();
+    await h.waitUntilBlocked();
     await held.finish((tx) => eraseInline(tx, storyId, false));
     const end = await run;
     assert.deepEqual(end, { state: 'failed', reason: 'cancelled' });

@@ -8,7 +8,10 @@
 // Needs DB_TEST_ADMIN_URL (a disposable PostgreSQL only).
 import assert from 'node:assert/strict';
 import { after, afterEach, before, test } from 'node:test';
-import { createTestDatabase, type TestDatabase } from '../fixtures/database.js';
+import {
+  createTestDatabase,
+  type TestDatabase,
+} from '@offscreen/db/test-database';
 import { must } from '../fixtures/must.js';
 import {
   ROUTE_A,

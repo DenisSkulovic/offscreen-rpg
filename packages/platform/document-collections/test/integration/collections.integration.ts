@@ -1,6 +1,6 @@
 // Specification tests of REQUIREMENTS.md (DC-n titles) for collections, membership, edits, managed
 // publication, adoption and exact reads, plus implementation tests of chunk storage (no ID).
-// Requires DB_TEST_ADMIN_URL (disposable PostgreSQL only).
+// Requires DB_TEST_ADMIN_URL.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
@@ -14,25 +14,25 @@ import {
 
 import { must } from '../fixtures/must.js';
 import {
-  provision,
-  sqlErrorCode,
-  type CollectionsFixture,
-} from '../fixtures/postgres.js';
+  createTestDatabase,
+  type TestDatabase,
+} from '@offscreen/db/test-database';
+import { sqlErrorCode } from '../fixtures/sql-error.js';
 import { chunkBounds } from '../../src/texts/body.rules.js';
 
 const { adoption } = createDocumentCollectionServices();
 
 const snapshot = createDocumentCollectionServices();
 
-let fx: CollectionsFixture | undefined;
+let fx: TestDatabase | undefined;
 let db: Db;
 before(async () => {
-  const provisioned = await provision();
+  const provisioned = await createTestDatabase();
   fx = provisioned;
-  db = provisioned.runtime;
+  db = provisioned.db;
 });
 after(async () => {
-  await fx?.cleanup();
+  await fx?.close();
 });
 
 const alice = { userId: 'alice' };

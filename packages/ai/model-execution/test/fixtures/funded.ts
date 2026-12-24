@@ -7,7 +7,8 @@ import {
   type FinanceLock,
 } from '@offscreen/usage/composition';
 import { createSeedingServices } from '@offscreen/usage/testing';
-import type { Fixture } from './postgres.js';
+import type { TestDatabase } from '@offscreen/db/test-database';
+import { rowsOf } from './rows.js';
 
 const usage = createUsageServices();
 const seeding = createSeedingServices();
@@ -24,12 +25,13 @@ async function run<T>(
 }
 
 async function limit(
-  fx: Fixture,
+  fx: TestDatabase,
   window: 'lifetime' | 'day',
   accountId: string | null,
   amount: bigint,
 ) {
-  const rows = await fx.sql(
+  const rows = await rowsOf(
+    fx,
     accountId === null
       ? `select version from usage_limit where mode = 'scripted' and account_id is null and "window" = $1`
       : `select version from usage_limit where mode = 'scripted' and account_id = $2 and "window" = $1`,
@@ -57,10 +59,10 @@ export interface Funded {
 
 /** An open scripted operation bound to a fresh execution. */
 export async function funded(
-  fx: Fixture,
+  fx: TestDatabase,
   options: { readonly cap?: bigint; readonly maxAttempts?: number } = {},
 ): Promise<Funded> {
-  const account = await run(fx.runtime, (tx, fin) =>
+  const account = await run(fx.db, (tx, fin) =>
     seeding.accounts.createAccount(tx, fin, `user-${randomUUID()}`),
   );
   if (account.status !== 'account') {
@@ -70,7 +72,7 @@ export async function funded(
   await limit(fx, 'lifetime', null, 1_000_000_000n);
   await limit(fx, 'day', null, 1_000_000_000n);
   await limit(fx, 'lifetime', accountId, 1_000_000_000n);
-  const opened = await run(fx.runtime, (tx, fin) =>
+  const opened = await run(fx.db, (tx, fin) =>
     usage.operations.openOperation(tx, fin, {
       taskKey: `task/${randomUUID()}`,
       mode: 'scripted',
@@ -95,7 +97,7 @@ export async function funded(
   }
   const { operationId } = opened;
   const execution = `exec-${randomUUID()}`;
-  await run(fx.runtime, (tx, fin) =>
+  await run(fx.db, (tx, fin) =>
     usage.operations.bindExecution(tx, fin, { operationId, execution }),
   );
   return { operationId, execution };
@@ -103,10 +105,11 @@ export async function funded(
 
 /** Freezes the platform's spending, inside no transaction of the code under test (USG-70). */
 export async function setPlatformFrozen(
-  fx: Fixture,
+  fx: TestDatabase,
   frozen: boolean,
 ): Promise<void> {
-  await fx.sql(
+  await rowsOf(
+    fx,
     `insert into usage_freeze_change (change_id, account_id, version, frozen, operator_id, reason)
      select $1, null, coalesce(max(version), 0) + 1, $2, 'test', 'test'
        from usage_freeze_change where account_id is null`,

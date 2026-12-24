@@ -1,10 +1,10 @@
 import type { Actor } from '@offscreen/document-collections';
-// WVW-04 T03 native suite. Requires DB_TEST_ADMIN_URL (disposable PostgreSQL only); serial.
+// Stories' commands against PostgreSQL. Requires DB_TEST_ADMIN_URL.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { Client } from 'pg';
+import type { Client } from 'pg';
 import { createDocumentCollectionServices } from '@offscreen/document-collections';
 import {
   type SkillPublishingService,
@@ -13,11 +13,14 @@ import {
 } from '@offscreen/storyteller';
 import type { Db } from '@offscreen/db';
 import {
+  createTestDatabase,
+  type TestDatabase,
+} from '@offscreen/db/test-database';
+import {
   AuthorityDenied,
   StoryCreationRefused,
   createStoryServices,
 } from '../../src/index.js';
-import { provision, type StoriesFixture } from '../fixtures/postgres.js';
 import { must } from '../fixtures/must.js';
 
 const storyServices = createStoryServices();
@@ -39,7 +42,7 @@ const saveConfiguration = (db: Db, actor: Actor, input: unknown) =>
 const setCapabilities = (db: Db, actor: Actor, input: unknown) =>
   createStoryServices().members.setCapabilities(db, actor, input);
 
-let fx: StoriesFixture;
+let fx: TestDatabase;
 let db: Db;
 let admin: Client;
 let n = 0;
@@ -48,16 +51,14 @@ const key = () =>
 const alice = { userId: 'alice' };
 
 before(async () => {
-  fx = await provision();
-  db = fx.runtime;
-  admin = new Client({ connectionString: fx.migratorUrl });
-  await admin.connect();
+  fx = await createTestDatabase();
+  db = fx.db;
+  admin = await fx.openClient('owner');
 });
 after(async () => {
-  // `before` may have failed part-way: whatever it did not assign is not there to close.
-  const made: { admin?: Client; fx?: StoriesFixture } = { admin, fx };
-  await made.admin?.end().catch(() => undefined);
-  await made.fx?.cleanup();
+  // `before` may have failed: then there is nothing to close.
+  const made: { fx?: TestDatabase } = { fx };
+  await made.fx?.close();
 });
 
 const countOf = async (table: string) =>
@@ -248,20 +249,6 @@ test('4 adoption racing a source retire and revoke resolves cleanly without dead
   }
 });
 
-/** Polls until `n` lock requests in this database wait ungranted. */
-async function waitForWaiters(n: number): Promise<void> {
-  for (let k = 0; k < 200; k++) {
-    const waiting = await rows(
-      `select 1 from pg_locks where not granted and (database is null or database = (select oid from pg_database where datname = current_database()))`,
-    );
-    if (waiting.length >= n) {
-      return;
-    }
-    await sleep(25);
-  }
-  throw new Error(`expected ${String(n)} waiting lock requests`);
-}
-
 /** Revision, pointer and reference count of one story. */
 const storyState = async (storyId: string) =>
   (
@@ -282,8 +269,7 @@ test('4 concurrent saves of one actor and key on two stories: one saved, one ope
   const sharedKey = key();
   // Both saves adopt the same new source. Holding its root lock parks each one after its
   // receipt lookup and before its receipt insert, so the two receipt inserts truly overlap.
-  const gate = new Client({ connectionString: fx.migratorUrl });
-  await gate.connect();
+  const gate = await fx.openClient('owner');
   try {
     await gate.query('begin');
     await gate.query(
@@ -302,7 +288,7 @@ test('4 concurrent saves of one actor and key on two stories: one saved, one ope
         references: [src],
       }),
     ]);
-    await waitForWaiters(2);
+    await fx.waitUntilBlocked(2);
     await gate.query('commit');
     const results = await bounded(saves);
     assert.deepEqual(results.map((r) => r.kind).sort(), [
@@ -375,24 +361,9 @@ test('STY-25 STY-42 STY-43 7 a share-locked participant check blocks removeMembe
     removed = true;
     return r;
   });
-  let waiting = false;
-  for (let k = 0; k < 100 && !waiting; k++) {
-    waiting =
-      (
-        await rows(
-          `select 1 from pg_locks where not granted and (database is null or database = (select oid from pg_database where datname = current_database()))`,
-        )
-      ).length > 0;
-    if (!waiting) {
-      await sleep(50);
-    }
-  }
+  await fx.waitUntilBlocked();
   const wasRemoved = removed;
   release();
-  assert.ok(
-    waiting,
-    'removeMember should wait on a lock held by the participant check',
-  );
   assert.equal(wasRemoved, false);
   await bounded(checker);
   assert.equal((await bounded(removal)).kind, 'removed');

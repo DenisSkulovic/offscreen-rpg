@@ -1,10 +1,13 @@
-// The lock-order case of USG-63 and USG-64 in real time: an opening that began before another
+// The lock-order case of USG-63 and USG-64 on the database's clock: an opening that began before another
 // committed, and waited for the finance lock, is admitted no earlier than that commit, joins the
 // elapsed window the other opened, and its settlement lands in that window.
 // Needs DB_TEST_ADMIN_URL (a disposable PostgreSQL only).
 import assert from 'node:assert/strict';
 import { after, afterEach, before, test } from 'node:test';
-import { createTestDatabase, type TestDatabase } from '../fixtures/database.js';
+import {
+  createTestDatabase,
+  type TestDatabase,
+} from '@offscreen/db/test-database';
 import { must } from '../fixtures/must.js';
 import {
   ROUTE_A,
@@ -33,7 +36,6 @@ after(async () => {
 afterEach(() => assertReconciled(t.admin));
 
 const openOperation = operation(entries.composition, 'openOperation');
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 test('USG-63 an opening that began first and waited for the lock joins the window the lock holder opened, and settles into it', async () => {
   const { accountId } = await fundedAccount(t, { account: 100_000n });
@@ -48,28 +50,27 @@ test('USG-63 an opening that began first and waited for the lock joins the windo
     ).status,
     'set',
   );
-  let commitA: () => void = () => undefined;
-  const holdA = new Promise<void>((resolve) => {
-    commitA = resolve;
+  let aHolds: () => void = () => undefined;
+  const holding = new Promise<void>((resolve) => {
+    aHolds = resolve;
   });
-  // A takes the finance lock, waits so that B begins, opens a window, and keeps the lock until told.
+  let allowOpening: () => void = () => undefined;
+  const bWaits = new Promise<void>((resolve) => {
+    allowOpening = resolve;
+  });
+  // A takes the finance lock, opens a window only once B has begun and waits, and then commits.
   const a = run(t.db, async (tx, fin) => {
-    await sleep(400);
-    const opened = await openOperation(
-      tx,
-      fin,
-      opening(accountId, [alloc(ROUTE_A, 100n)]),
-    );
-    await holdA;
-    return opened;
+    aHolds();
+    await bWaits;
+    return openOperation(tx, fin, opening(accountId, [alloc(ROUTE_A, 100n)]));
   });
-  await sleep(100);
+  await holding;
   // B begins now, before A's window exists, and waits for the lock.
   const b = run(t.db, (tx, fin) =>
     openOperation(tx, fin, opening(accountId, [alloc(ROUTE_A, 100n)])),
   );
-  await sleep(700);
-  commitA();
+  await t.waitUntilBlocked();
+  allowOpening();
   const [first, second] = await Promise.all([a, b]);
   const idA = operationIdOf(first);
   const idB = operationIdOf(second);

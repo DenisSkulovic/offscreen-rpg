@@ -1,7 +1,7 @@
 // STO-Q1 and STO-Q2 native suite. Requires DB_TEST_ADMIN_URL (disposable PostgreSQL only).
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { Client } from 'pg';
+import type { Client } from 'pg';
 import { eq, sql } from 'drizzle-orm';
 import {
   builtinReleaseDigest,
@@ -29,32 +29,25 @@ import {
   recordStatements,
   rollBackAtCommit,
 } from '../fixtures/lost-commit-ack.js';
-import { provision, type StorytellerFixture } from '../fixtures/postgres.js';
+import {
+  createTestDatabase,
+  type TestDatabase,
+} from '@offscreen/db/test-database';
 import { memorySource, skillMd } from '../fixtures/skills/memory-source.js';
 
-let fx: StorytellerFixture;
-let db: StorytellerFixture['runtime'];
-let adminDbUrl: string;
+let fx: TestDatabase;
+let db: TestDatabase['db'];
 let counter = 0;
 const key = () => `k-${String(++counter)}`;
 
-function adminUrlForMigrator(migratorUrl: string): string {
-  const admin = new URL(
-    must(process.env.DB_TEST_ADMIN_URL, 'DB_TEST_ADMIN_URL'),
-  );
-  admin.pathname = new URL(migratorUrl).pathname;
-  return admin.toString();
-}
-
 before(async () => {
-  fx = await provision();
-  db = fx.runtime;
-  adminDbUrl = adminUrlForMigrator(fx.migratorUrl);
+  fx = await createTestDatabase();
+  db = fx.db;
 });
 after(async () => {
   // before() may fail part-way, leaving fx unassigned.
-  const made: { fx?: StorytellerFixture } = { fx };
-  await made.fx?.cleanup();
+  const made: { fx?: TestDatabase } = { fx };
+  await made.fx?.close();
 });
 
 const content = (
@@ -879,8 +872,7 @@ test('history skills: one link read per page groups exact sorted ids, empty for 
 const operator = { operator: 'op-g02', sourceRef: null };
 
 async function asAdmin<T>(work: (admin: Client) => Promise<T>): Promise<T> {
-  const admin = new Client({ connectionString: adminDbUrl });
-  await admin.connect();
+  const admin = await fx.openClient('admin');
   try {
     return await work(admin);
   } finally {
@@ -960,12 +952,12 @@ test('STL-24 G02 concurrent publishers: one root, revision and release; a change
   const novelist = await builtin('novelist');
   const results = await Promise.all([
     createStorytellerServices().builtins.publish(
-      fx.connectRuntime(),
+      fx.openDatabase('runtime').db,
       operator,
       novelist,
     ),
     createStorytellerServices().builtins.publish(
-      fx.connectRuntime(),
+      fx.openDatabase('runtime').db,
       operator,
       novelist,
     ),
@@ -994,7 +986,7 @@ test('STL-24 G02 concurrent publishers: one root, revision and release; a change
 test('STL-27 G02 unknown acknowledgement: a connection killed after COMMIT resolves by readRelease, with no second revision', async () => {
   await emptyStoryteller();
   const novelist = await builtin('novelist');
-  const publisher = fx.connectRuntime();
+  const publisher = fx.openDatabase('runtime').db;
   const hook = loseCommitAcknowledgement(
     publisher,
     'insert into "storyteller_builtin_release"',
@@ -1046,7 +1038,7 @@ test('STL-27 G02 unknown acknowledgement: a connection killed after COMMIT resol
 test('publication outcome: a COMMIT answered by ROLLBACK is definitive nonpublication', async () => {
   await emptyStoryteller();
   const novelist = await builtin('novelist');
-  const publisher = fx.connectRuntime();
+  const publisher = fx.openDatabase('runtime').db;
   rollBackAtCommit(publisher, 'insert into "storyteller_builtin_release"');
   assert.deepEqual(
     await createStorytellerServices().builtins.publish(

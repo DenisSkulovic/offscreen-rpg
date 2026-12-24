@@ -32,7 +32,7 @@ pnpm --filter @offscreen/billing build
 pnpm test:unit --filter=@offscreen/billing     # unit and public surface, with coverage
 ```
 
-The integration suite runs against a throwaway PostgreSQL 18.7 that [Testcontainers](https://node.testcontainers.org/modules/postgresql/) starts and removes, so `test:integration` needs Docker. To use a server you already run instead, set `DB_TEST_ADMIN_URL` to a disposable superuser URL; the suite creates and drops its own database there. Stripe is replaced by `test/fixtures/fake-stripe.ts`, an in-process HTTP server that the real SDK talks to (with Stripe's idempotency replay, saved server errors and injectable lost responses), so no test contacts Stripe.
+The integration suite needs PostgreSQL ([check and test a change](../../../docs/guides/testing.md)). Stripe is replaced by `test/fixtures/fake-stripe.ts`, an in-process HTTP server that the real SDK talks to (with Stripe's idempotency replay, saved server errors and injectable lost responses), so no test contacts Stripe.
 
 ## Sandbox guide (Stripe CLI)
 
@@ -52,6 +52,7 @@ Needs a Stripe account in test mode and the [Stripe CLI](https://docs.stripe.com
    ```
 
    A restricted `rk_test_…` key works too. The file takes no comments, quotes or spaces. Restart `pnpm dev` after a change. The billing routes exist only with all three set, and a live key refuses startup.
+
 5. **Subscribe.** Open `/account/billing`, choose **Subscribe**, pay with `4242 4242 4242 4242`. Back on the page it shows "Confirming…", then active. `stripe listen` shows `checkout.session.completed`, `customer.subscription.created` and `invoice.paid` answered `200`.
 6. **Failure cases.**
    - A card that attaches and then declines, `4000 0000 0000 0341`: the subscription is `incomplete` and the page says it needs attention.

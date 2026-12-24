@@ -1,6 +1,6 @@
 // WVW-02 native gate RET-Q1: the direct grep route (`grepEdition`, bounded worker matcher, one
 // deadline) against Mastra's real local grep.
-// Requires DB_TEST_ADMIN_URL (disposable PostgreSQL only).
+// Requires DB_TEST_ADMIN_URL.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { sql } from 'drizzle-orm';
@@ -8,7 +8,10 @@ import { UnsupportedGrepPatternError } from '@mastra/core/workspace';
 import type { Db } from '@offscreen/db';
 import type { EditionRef } from '../../src/index.js';
 
-import { provision, type CollectionsFixture } from '../fixtures/postgres.js';
+import {
+  createTestDatabase,
+  type TestDatabase,
+} from '@offscreen/db/test-database';
 import {
   assertSameView,
   commit,
@@ -31,11 +34,11 @@ import { extractLines } from '../../src/lines/lines.rules.js';
 let ids: Map<string, string>;
 let collectionId: string;
 let edition: number;
-let fx: CollectionsFixture | undefined;
+let fx: TestDatabase | undefined;
 let db: Db;
 before(async () => {
-  fx = await provision();
-  db = fx.runtime;
+  fx = await createTestDatabase();
+  db = fx.db;
   collectionId = await newCollection(db, 'q1-corpus');
   const result = await commit(
     db,
@@ -46,7 +49,7 @@ before(async () => {
   ids = new Map(result.changed.map((c) => [c.path, c.documentId]));
 });
 after(async () => {
-  await fx?.cleanup();
+  await fx?.close();
 });
 
 /** The direct route's matching documents, keyed by logical path. */

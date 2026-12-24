@@ -1,24 +1,16 @@
-// Native fixture: the real Better Auth instance over real PostgreSQL, called through its own
-// handler (no API host). Needs ONE disposable PostgreSQL superuser URL on loopback in
-// DB_TEST_ADMIN_URL. It refuses an instance that already has the exact game_migrate/game_runtime
-// roles (migration 0000 grants to those names), creates them and one uniquely named database,
-// applies the real migration history and drops only what it created. GitHub is a stand-in on
-// global fetch; no request leaves the machine. Serial use only.
+// The real Better Auth instance over real PostgreSQL, called through its own handler (no API host).
+// Needs DB_TEST_ADMIN_URL. GitHub is a stand-in on global fetch; no request leaves the machine.
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { after, before, type TestContext } from 'node:test';
 import { z } from 'zod';
-import { createDatabase, readDatabaseConfig } from '@offscreen/db';
-import { createMigrationService } from '@offscreen/db/migrate';
+import type { Database } from '@offscreen/db';
+import {
+  createTestDatabase,
+  type TestDatabase,
+} from '@offscreen/db/test-database';
 import { createAuthnServices, type AuthConfig } from '../../src/index.js';
 
-// build/test/integration -> repository root.
-const MIGRATIONS = resolve(
-  dirname(fileURLToPath(import.meta.url)),
-  '../../../../../../packages/foundation/db/migrations',
-);
 /** The value, or a descriptive failure when a test premise does not hold. */
 export function must<T>(value: T | null | undefined, what = 'value'): T {
   if (value === null || value === undefined) {
@@ -39,14 +31,8 @@ export const CONFIG: AuthConfig = {
   githubClientSecret: 'synthetic-secret',
 };
 
-type Store = ReturnType<typeof createDatabase>;
 /** The instance with the session service the host asks who is asking. */
 export type Instance = ReturnType<typeof instance>;
-
-const connect = (url: string) =>
-  createDatabase(readDatabaseConfig({ DATABASE_URL: url }), () => {
-    void 0;
-  });
 
 // ---- GitHub stand-in --------------------------------------------------------------------------
 
@@ -241,13 +227,12 @@ export function client(
 
 // ---- Store access for setup, faults and assertions -------------------------------------------
 
-let inspect: Store | undefined; // superuser on the test database
-const opened: Store[] = [];
-let runtimeUrl = '';
+let database: TestDatabase | undefined;
+let inspect: Database['db'] | undefined; // superuser on the test database
 
 export async function sql(query: string) {
   assert.ok(inspect, 'the fixture is not provisioned');
-  return (await inspect.db.execute(query)).rows;
+  return (await inspect.execute(query)).rows;
 }
 /** Runs `query` and parses every row with `row`, so a column of the wrong shape fails here. */
 export async function rowsOf<S extends z.ZodType>(query: string, row: S) {
@@ -279,10 +264,8 @@ export const sessionCookieSet = (response: Response, name = SESSION_COOKIE) =>
   response.headers.getSetCookie().some((line) => line.startsWith(`${name}=`));
 
 /** A runtime-role store, as an application process holds it. Closed by the fixture. */
-export function runtimeStore(url = runtimeUrl): Store {
-  const store = connect(url);
-  opened.push(store);
-  return store;
+export function runtimeStore(): Database {
+  return must(database, 'the test database').openDatabase('runtime');
 }
 
 /** A further instance over its own pool of the same database, as another replica. */
@@ -290,7 +273,7 @@ export function instance(config: Partial<AuthConfig> = {}) {
   return instanceOver(runtimeStore().db, { ...CONFIG, ...config });
 }
 
-export function instanceOver(db: Store['db'], config: AuthConfig) {
+export function instanceOver(db: Database['db'], config: AuthConfig) {
   const { auth, sessions } = createAuthnServices(db, config);
   return Object.assign(auth, { sessions });
 }
@@ -318,71 +301,9 @@ export async function captureOutput<T>(run: () => Promise<T>) {
 
 /** Registers provisioning and cleanup for the calling test file; `ready` runs once the store is up. */
 export function useNativeStore(ready: () => void) {
-  const raw = process.env.DB_TEST_ADMIN_URL;
-  const created = { roles: [] as string[], database: '' };
-  let admin: Store | undefined;
-
   before(async () => {
-    assert.ok(raw, 'DB_TEST_ADMIN_URL is required (disposable instance only)');
-    const adminUrl = new URL(raw);
-    assert.ok(
-      ['127.0.0.1', 'localhost', '[::1]'].includes(adminUrl.hostname),
-      'the admin URL must be loopback',
-    );
-    admin = connect(raw);
-    const taken = (
-      await admin.db.execute(
-        `SELECT rolname FROM pg_roles WHERE rolname IN ('game_migrate','game_runtime')`,
-      )
-    ).rows;
-    assert.equal(
-      taken.length,
-      0,
-      'refusing preexisting game_migrate/game_runtime',
-    );
-    const password = randomBytes(12).toString('hex');
-    const ordinary =
-      'LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS';
-    for (const role of ['game_migrate', 'game_runtime']) {
-      await admin.db.execute(
-        `CREATE ROLE ${role} ${ordinary} PASSWORD '${password}'`,
-      );
-      created.roles.push(role);
-    }
-    const name = `authn_${randomBytes(4).toString('hex')}`;
-    await admin.db.execute(`CREATE DATABASE ${name}`);
-    created.database = name;
-    const urlFor = (user: string, secret: string) => {
-      const url = new URL(raw);
-      url.username = user;
-      url.password = secret;
-      url.pathname = `/${name}`;
-      return url.toString();
-    };
-    inspect = connect(
-      urlFor(adminUrl.username, decodeURIComponent(adminUrl.password)),
-    );
-    for (const statement of [
-      `REVOKE CONNECT, TEMPORARY ON DATABASE ${name} FROM PUBLIC`,
-      `GRANT CONNECT, CREATE ON DATABASE ${name} TO game_migrate`,
-      `GRANT CONNECT ON DATABASE ${name} TO game_runtime`,
-      'REVOKE CREATE ON SCHEMA public FROM PUBLIC',
-      'ALTER SCHEMA public OWNER TO game_migrate',
-      'GRANT USAGE ON SCHEMA public TO game_runtime',
-      'ALTER DEFAULT PRIVILEGES FOR ROLE game_migrate IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO game_runtime',
-      'ALTER DEFAULT PRIVILEGES FOR ROLE game_migrate IN SCHEMA public GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO game_runtime',
-    ]) {
-      await sql(statement);
-    }
-    await createMigrationService().applyMigrations(
-      {
-        connectionString: urlFor('game_migrate', password),
-        expectedDatabase: name,
-        expectedRole: 'game_migrate',
-      },
-      MIGRATIONS,
-    );
-    runtimeUrl = urlFor('game_runtime', password);
+    database = await createTestDatabase();
+    inspect = database.openDatabase('admin').db;
 
     globalThis.fetch = (input, init) => {
       const url = new URL(input instanceof Request ? input.url : String(input));
@@ -401,19 +322,6 @@ export function useNativeStore(ready: () => void) {
   after(async () => {
     globalThis.fetch = realFetch;
     assert.deepEqual(foreignCalls, [], 'a request left for a foreign host');
-    for (const store of opened.splice(0)) {
-      await store.close();
-    }
-    await inspect?.close();
-    inspect = undefined;
-    if (created.database) {
-      await admin?.db.execute(
-        `DROP DATABASE IF EXISTS ${created.database} WITH (FORCE)`,
-      );
-    }
-    for (const role of created.roles.reverse()) {
-      await admin?.db.execute(`DROP ROLE IF EXISTS ${role}`);
-    }
-    await admin?.close();
+    await database?.close();
   });
 }

@@ -3,8 +3,7 @@
 // attempts it makes are the only non-final ones.
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
-import { Client } from 'pg';
-import { provision as provisionDatabase } from '../fixtures/postgres.js';
+import { createTestDatabase } from '@offscreen/db/test-database';
 import { provision, submitting, type Harness } from '../fixtures/harness.js';
 import { isRefusal, type Result } from '../fixtures/target.js';
 import { snapshot } from '../fixtures/stored-data.js';
@@ -98,9 +97,8 @@ describe('the order recovery examines attempts in', () => {
   });
 
   it('SP-165 SP-116 the recovery query is served by its partial index, in order, without a sort', async () => {
-    const fx = await provisionDatabase();
-    const admin = new Client({ connectionString: fx.migratorUrl });
-    await admin.connect();
+    const fx = await createTestDatabase();
+    const { admin } = fx;
     try {
       // The pass's own query; the planner may not fall back to a scan or a sort.
       await admin.query('begin');
@@ -123,8 +121,7 @@ describe('the order recovery examines attempts in', () => {
         /\(recovery_examined_at, id\) WHERE \(state = ANY \(ARRAY\['admitted'::text, 'running'::text, 'sealed'::text\]\)\)$/,
       );
     } finally {
-      await admin.end();
-      await fx.cleanup();
+      await fx.close();
     }
   });
 });

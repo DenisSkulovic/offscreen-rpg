@@ -12,6 +12,7 @@ The files under `src/`, and what each is for, are listed in [Files](REQUIREMENTS
 | --- | --- | --- |
 | `@offscreen/db` | `dist/src/index.js` | `createDatabase`, `readDatabaseConfig` and the types `Database`, `Db`, `Tx`, `Executor`, `DatabaseConfig` |
 | `@offscreen/db/migrate` | `dist/src/migrations/index.js` | `createMigrationService`, `MigrationService`, `MigrationTarget` and the two migration errors |
+| `@offscreen/db/test-database` | `dist/src/test-database/index.js` | `createTestDatabase`: the private database of an integration test, and the type `TestDatabase` |
 | `pnpm --filter @offscreen/db migrate` | `dist/src/migrations/migrate.entry.js` | The `migrate` command; the release migration Job runs the same file |
 
 ## How it works
@@ -19,6 +20,8 @@ The files under `src/`, and what each is for, are listed in [Files](REQUIREMENTS
 `createDatabase` passes the configuration to `new Pool()` and wraps it with `drizzle(pool, { logger: false })`. Statement and idle-in-transaction timeouts are startup parameters of every connection. node-postgres's client-side `query_timeout`, the statement timeout plus a margin, rejects a query on a connection that stopped answering, and the pool then discards that connection. `checkConnection` is `SELECT 1` with a shorter per-query `query_timeout`. Each host passes its name to `readDatabaseConfig` as the connections' `application_name`, and pg-pool's `maxLifetimeSeconds` recycles connections after 30 minutes, closing a busy one only when it is released. Transactions are Drizzle's own `db.transaction`, corrected by the patch below. Hosts report the pool from outside through `db.$client` ([pool metrics](../observability/README.md)).
 
 `MigrationService.applyMigrations` checks the URL and reads the history before connecting, then on one dedicated `pg` Client verifies `session_user`, `current_user`, `current_database()` and `pg_is_in_recovery()`, refuses a privileged role, sets `search_path` to `public`, takes `pg_try_advisory_lock(683291351)` (a session lock, released when the client ends), refuses foreign-owned or invalid objects, compares the ledger `drizzle.__drizzle_migrations` with the history, refuses an occupied database without a ledger, then calls Drizzle's public `migrate()`. Drizzle applies every pending entry in one transaction and decides what is pending by comparing timestamps, which is why the history's timestamps must strictly increase. Afterwards the ledger must equal the history.
+
+`createTestDatabase()` copies a migrated template on the server of `scripts/test-services.sh`, in tens of milliseconds. The first call on a server creates the two roles and, for each content of the history, the template, under one advisory lock. A finished template accepts no connections, which is also its mark. Templates and roles stay until the server goes: never drop them from a test.
 
 ## Drizzle transaction patch
 
@@ -35,7 +38,7 @@ The files under `src/`, and what each is for, are listed in [Files](REQUIREMENTS
 ## Development
 
 - `pnpm test:unit --filter=@offscreen/db` runs the offline unit suites. They need no PostgreSQL.
-- `pnpm test:integration --filter=@offscreen/db` runs the integration suite against one disposable PostgreSQL named by `DB_TEST_ADMIN_URL` ([check and test a change](../../../docs/guides/testing.md)). It creates and drops only its own randomly named databases and roles.
+- `pnpm test:integration --filter=@offscreen/db` runs the integration suite against one disposable PostgreSQL named by `DB_TEST_ADMIN_URL` ([check and test a change](../../../docs/guides/testing.md)). Its migration cases create and drop only their own randomly named databases and roles; the rest use `createTestDatabase`.
 - `build` and `typecheck` need no database. `migrate` changes the database it is pointed at; read the [verification policy](../../../.agents/rules/verification.md) before running it.
 
 ## Known gaps

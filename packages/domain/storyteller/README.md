@@ -21,11 +21,11 @@ Storyteller profiles: reusable creative instructions a story is written with, an
 
 ## Public entrypoints and consumers
 
-| Export | Content | Callers in production code |
-| --- | --- | --- |
-| `@offscreen/storyteller` | Profile operations and reads, selection, built-in publication, skills | `apps/api` stories catalogue (`reading.listSelectable`, `pins.findDefault`); Stories story creation and configuration save (`pins.requireSelectable`, `pins.readRevision`); Story Play quotes, story list and writer context (`builtins.resolveRelease`, `pins.readRevision`, `pins.openSkills`); `tools/storyteller-publish` |
-| `@offscreen/storyteller/db` | Drizzle tables | `tools/db-migrations`; read-only joins below |
-| `@offscreen/storyteller/schemas` | Browser-safe schema: `profilePinSchema` | Stories and Story Play schemas |
+| Export                           | Content                                                               | Callers in production code                                                                                                                                                                                                                                                                                                    |
+| -------------------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@offscreen/storyteller`         | Profile operations and reads, selection, built-in publication, skills | `apps/api` stories catalogue (`reading.listSelectable`, `pins.findDefault`); Stories story creation and configuration save (`pins.requireSelectable`, `pins.readRevision`); Story Play quotes, story list and writer context (`builtins.resolveRelease`, `pins.readRevision`, `pins.openSkills`); `tools/storyteller-publish` |
+| `@offscreen/storyteller/db`      | Drizzle tables                                                        | `tools/db-migrations`; read-only joins below                                                                                                                                                                                                                                                                                  |
+| `@offscreen/storyteller/schemas` | Browser-safe schema: `profilePinSchema`                               | Stories and Story Play schemas                                                                                                                                                                                                                                                                                                |
 
 The custom profile lifecycle (create, save, restore, copy, members, archive, visibility, profile reads and history) has no caller in production code yet; only tests use it. `builtins.setArchived` is called by `storyteller-publish archive` and `restore`.
 
@@ -77,4 +77,4 @@ pnpm turbo run build typecheck --filter=@offscreen/storyteller
 pnpm test:unit --filter=@offscreen/storyteller
 ```
 
-`pnpm test:integration --filter=@offscreen/storyteller` needs `DB_TEST_ADMIN_URL`: a loopback URL for the `postgres` superuser of a disposable PostgreSQL. It creates and drops its own database and roles. Never point it at a shared instance.
+`pnpm test:integration --filter=@offscreen/storyteller` needs PostgreSQL ([check and test a change](../../../docs/guides/testing.md)).
