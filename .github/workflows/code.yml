@@ -122,10 +122,12 @@ jobs:
             filters: --filter=@offscreen/document-collections --filter=@offscreen/usage --filter=@offscreen/billing --filter=@offscreen/entitlements --filter=@offscreen/model-execution
           - units: stories and applications
             filters: --filter=@offscreen/story-play --filter=@offscreen/stories --filter=@offscreen/storyteller --filter=@offscreen/db-migrations --filter=@offscreen/api --filter=@offscreen/worker
+          - units: Web server
+            browser: true
+            filters: --filter=@offscreen/web
           # Everything else, so a new unit is never left out; the design system has its own job.
           - units: all other units
-            browser: true
-            filters: --filter=!@offscreen/design-system --filter=!@offscreen/document-collections --filter=!@offscreen/usage --filter=!@offscreen/billing --filter=!@offscreen/entitlements --filter=!@offscreen/model-execution --filter=!@offscreen/story-play --filter=!@offscreen/stories --filter=!@offscreen/storyteller --filter=!@offscreen/db-migrations --filter=!@offscreen/api --filter=!@offscreen/worker
+            filters: --filter=!@offscreen/web --filter=!@offscreen/design-system --filter=!@offscreen/document-collections --filter=!@offscreen/usage --filter=!@offscreen/billing --filter=!@offscreen/entitlements --filter=!@offscreen/model-execution --filter=!@offscreen/story-play --filter=!@offscreen/stories --filter=!@offscreen/storyteller --filter=!@offscreen/db-migrations --filter=!@offscreen/api --filter=!@offscreen/worker
     steps:
       - uses: actions/checkout@v4
         with:
@@ -135,13 +137,18 @@ jobs:
         shell: bash # with pipefail, so a failed start fails the step
         run: scripts/test-services.sh start | sed 's/^export //' >> "$GITHUB_ENV"
       # The Temporal Payloads suite runs in a network namespace of its own, which Ubuntu refuses an
-      # ordinary user, and the Web server suite opens a browser.
-      - name: Allow user namespaces and install Chromium
+      # ordinary user.
+      - name: Allow user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Install Chromium
         if: ${{ matrix.browser }}
-        run: |
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          pnpm --filter @offscreen/web exec playwright install --with-deps chromium
+        run: pnpm --filter @offscreen/web exec playwright install --with-deps chromium
+      # Side by side; the suites after it run one at a time, and find every build in the cache.
+      - name: Build the units and what they need
+        run: pnpm exec turbo run build ${{ matrix.filters }} --concurrency=4 --continue=dependencies-successful --output-logs=errors-only
+      # Also after a failed build: the units it does not reach are still tested, and the job stays red.
       - name: Integration tests
+        if: ${{ !cancelled() }}
         run: pnpm test:integration ${{ matrix.filters }}
   integration-infrastructure:
     name: Integration tests (infrastructure and tools)
