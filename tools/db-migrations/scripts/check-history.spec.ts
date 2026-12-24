@@ -4,8 +4,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'vitest';
 import { editFiles } from '@offscreen/config/edited-files';
-import { migrationsDir, validateHistory } from './check-history.mjs';
-import { checkSchema } from './check-schema.mjs';
+import { migrationsDir, validateHistory } from './check-history.ts';
+import { checkSchema } from './check-schema.ts';
 
 /** The content of each file changed for a case; `null` is a file that is not there. */
 type Edits = Readonly<Record<string, string | null>>;

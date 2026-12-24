@@ -1,30 +1,26 @@
-/**
- * @typedef {{
- *   lockingTableRewrite: boolean,
- *   existingData: boolean,
- *   compatibility: boolean,
- *   recovery: boolean,
- *   transactionCompatibility: boolean,
- *   expectedVerification: boolean,
- * }} ManualChecklist
- */
+/** What a person checks in a new migration, and whether its SQL raises the question. */
+interface ManualChecklist {
+  readonly lockingTableRewrite: boolean;
+  readonly existingData: boolean;
+  readonly compatibility: boolean;
+  readonly recovery: boolean;
+  readonly transactionCompatibility: boolean;
+  readonly expectedVerification: boolean;
+}
 
-/**
- * @typedef {{
- *   idx: number,
- *   tag: string,
- *   sqlSha256: string,
- *   hintCategories: string[],
- *   manualChecklist: ManualChecklist,
- *   lexicalRiskNote: string,
- * }} NewMigrationReview
- */
+export interface NewMigrationReview {
+  readonly idx: number;
+  readonly tag: string;
+  readonly sqlSha256: string;
+  readonly hintCategories: readonly string[];
+  readonly manualChecklist: ManualChecklist;
+  readonly lexicalRiskNote: string;
+}
 
 export const LEXICAL_HEURISTIC_NOTICE =
   'Lexical hints are heuristic only: they may match comments and miss dynamic SQL. Absence of hints does not classify a migration as safe.';
 
-/** @type {{ category: string, pattern: RegExp }[]} */
-export const LEXICAL_HINT_RULES = [
+const LEXICAL_HINT_RULES = [
   { category: 'DROP', pattern: /\bDROP\b/i },
   { category: 'TRUNCATE', pattern: /\bTRUNCATE\b/i },
   { category: 'ALTER TYPE', pattern: /\bALTER\s+TYPE\b/i },
@@ -36,18 +32,10 @@ export const LEXICAL_HINT_RULES = [
   { category: 'ALTER TABLE', pattern: /\bALTER\s+TABLE\b/i },
 ];
 
-/**
- * @param {string} sqlText
- */
-export function collectLexicalHintCategories(sqlText) {
-  /** @type {string[]} */
-  const found = [];
-  for (const rule of LEXICAL_HINT_RULES) {
-    if (rule.pattern.test(sqlText)) {
-      found.push(rule.category);
-    }
-  }
-  return found;
+export function collectLexicalHintCategories(sqlText: string): string[] {
+  return LEXICAL_HINT_RULES.filter(({ pattern }) => pattern.test(sqlText)).map(
+    ({ category }) => category,
+  );
 }
 
 /** The hint categories that raise each manual checklist item. */
@@ -84,13 +72,12 @@ const CHECKLIST_TRIGGERS = {
   ],
 };
 
-/**
- * @param {string[]} hintCategories
- * @returns {ManualChecklist}
- */
-export function buildManualChecklist(hintCategories) {
+export function buildManualChecklist(
+  hintCategories: readonly string[],
+): ManualChecklist {
   const hints = new Set(hintCategories);
-  const raised = (triggers) => triggers.some((hint) => hints.has(hint));
+  const raised = (triggers: readonly string[]) =>
+    triggers.some((hint) => hints.has(hint));
   return {
     lockingTableRewrite: raised(CHECKLIST_TRIGGERS.lockingTableRewrite),
     existingData: raised(CHECKLIST_TRIGGERS.existingData),
@@ -105,14 +92,12 @@ export function buildManualChecklist(hintCategories) {
   };
 }
 
-/**
- * @param {string} sqlText
- * @param {number} idx
- * @param {string} tag
- * @param {string} sqlSha256
- * @returns {NewMigrationReview}
- */
-export function reviewNewMigrationSql(sqlText, idx, tag, sqlSha256) {
+export function reviewNewMigrationSql(
+  sqlText: string,
+  idx: number,
+  tag: string,
+  sqlSha256: string,
+): NewMigrationReview {
   const hintCategories = collectLexicalHintCategories(sqlText);
   return {
     idx,

@@ -6,8 +6,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'vitest';
 
-import { defaultRunGit } from '../scripts/git-history.mjs';
-import { reviewMigrationChange } from '../scripts/review-change.mjs';
+import { defaultRunGit } from '../scripts/git-history.ts';
+import { reviewMigrationChange } from '../scripts/review-change.ts';
 
 const TAG = '0000_tiny_pandemic';
 

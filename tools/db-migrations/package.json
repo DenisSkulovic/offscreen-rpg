@@ -2,15 +2,16 @@
   "name": "@offscreen/db-migrations",
   "version": "0.0.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "build": "node node_modules/@offscreen/config/bin/tsc-build.ts -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test:unit": "node node_modules/@offscreen/config/bin/unit-test-vitest.ts --coverage.enabled --project=unit",
     "test:integration": "vitest run --project=integration --coverage.enabled --coverage.reportsDirectory=coverage-integration",
-    "check:schema": "pnpm -w exec turbo run build --filter=@offscreen/db-migrations... && node scripts/check-schema.mjs",
-    "check:history": "node scripts/check-history.mjs",
-    "review:change": "node scripts/review-change.mjs",
-    "generate": "node scripts/check-history.mjs && drizzle-kit generate",
+    "check:schema": "pnpm -w exec turbo run build --filter=@offscreen/db-migrations... && node scripts/check-schema.ts",
+    "check:history": "node scripts/check-history.ts",
+    "review:change": "node scripts/review-change.ts",
+    "generate": "node scripts/check-history.ts && drizzle-kit generate",
     "lint": "eslint . --max-warnings 0",
     "lint:deps": "node node_modules/@offscreen/config/bin/lint-deps.ts"
   },
@@ -28,7 +29,8 @@
     "@offscreen/text-versioning": "workspace:*",
     "@offscreen/usage": "workspace:*",
     "drizzle-orm": "catalog:",
-    "pg": "8.23.0"
+    "pg": "8.23.0",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@offscreen/config": "workspace:*",

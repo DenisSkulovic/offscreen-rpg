@@ -9,7 +9,7 @@ import {
   accountRelations as registryAccountRelations,
   sessionRelations as registrySessionRelations,
   userRelations as registryUserRelations,
-} from '../../src/index.js';
+} from '../../src/index.ts';
 import * as admin from '@offscreen/admin/db';
 import * as usage from '@offscreen/usage/db';
 import * as entitlements from '@offscreen/entitlements/db';
@@ -21,13 +21,13 @@ import * as stories from '@offscreen/stories/db';
 import * as textVersioning from '@offscreen/text-versioning/db';
 import * as modelExecution from '@offscreen/model-execution/db';
 import * as auth from '@offscreen/authn/db';
-import * as registry from '../../src/index.js';
+import * as registry from '../../src/index.ts';
 import {
   accountRelations as sourceAccountRelations,
   sessionRelations as sourceSessionRelations,
   userRelations as sourceUserRelations,
 } from '@offscreen/authn/db';
-import { canonicalSnapshotDigest } from '../../src/canonical-snapshot.rules.js';
+import { canonicalSnapshotDigest } from '../../src/canonical-snapshot.rules.ts';
 
 const AUTH_TABLE_EXPORTS = [
   'user',

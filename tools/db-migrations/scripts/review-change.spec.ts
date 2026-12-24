@@ -6,11 +6,11 @@ import {
   buildManualChecklist,
   collectLexicalHintCategories,
   reviewNewMigrationSql,
-} from './migration-hints.mjs';
-import type { GitResult } from './git-history.mjs';
-import { printReviewResult } from './review-output.mjs';
-import { reviewMigrationChange, runCli } from './review-change.mjs';
-import { must } from '../test/fixtures/must.js';
+} from './migration-hints.ts';
+import type { GitResult } from './git-history.ts';
+import { printReviewResult } from './review-output.ts';
+import { reviewMigrationChange, runCli } from './review-change.ts';
+import { must } from '../test/fixtures/must.ts';
 
 interface FakeGit {
   readonly refs?: Readonly<Record<string, string>>;
@@ -482,5 +482,9 @@ describe('review output contract', () => {
 describe('review-change CLI', () => {
   it('returns usage exit when --base is missing', () => {
     assert.equal(runCli([]), 2);
+  });
+
+  it('returns usage exit when --head has no ref', () => {
+    assert.equal(runCli(['--base', 'main', '--head']), 2);
   });
 });

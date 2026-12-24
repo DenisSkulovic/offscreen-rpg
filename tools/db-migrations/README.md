@@ -31,7 +31,7 @@ No service: the tool is commands in `scripts/` over drizzle-kit and one list of 
 | File                          | Its job                                                                                                     | Must not hold                                                  |
 | ----------------------------- | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
 | `index.ts`                    | The registry: every table and relation of each owning package, by name, from which migrations are generated | A table declaration, which belongs to the package that owns it |
-| `canonical-snapshot.rules.ts` | The digest under which two schema snapshots are the same schema                                             | Reading or generating a snapshot (`scripts/check-schema.mjs`)  |
+| `canonical-snapshot.rules.ts` | The digest under which two schema snapshots are the same schema                                             | Reading or generating a snapshot (`scripts/check-schema.ts`)   |
 
 ### Invariants
 

@@ -9,7 +9,7 @@ import { afterAll, beforeAll, test } from 'vitest';
 import { is } from 'drizzle-orm';
 import { PgTable, getTableConfig } from 'drizzle-orm/pg-core';
 import type pg from 'pg';
-import * as registry from '../src/index';
+import * as registry from '../src/index.ts';
 import {
   HISTORY,
   clone,
@@ -22,7 +22,7 @@ import {
   withClient,
   type Clone,
   type Row,
-} from './text-store-fixture';
+} from './text-store-fixture.ts';
 
 const STATES = [
   'recorded',

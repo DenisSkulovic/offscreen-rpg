@@ -20,7 +20,7 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import pg from 'pg';
-import { must } from './fixtures/must';
+import { must } from './fixtures/must.ts';
 import { createMigrationService } from '@offscreen/db/migrate';
 import {
   createTestDatabase,

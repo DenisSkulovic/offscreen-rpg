@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { onTestFinished, test } from 'vitest';
-import { migrationsDir, toolRoot } from '../scripts/check-history.mjs';
-import { checkSchema, inventory } from '../scripts/check-schema.mjs';
+import { migrationsDir, toolRoot } from '../scripts/check-history.ts';
+import { checkSchema, inventory } from '../scripts/check-schema.ts';
 
 test('the declared tables are the ones the migration history leaves', async () => {
   await checkSchema();

@@ -22,8 +22,8 @@ import {
   type Clone,
   type Row,
   type Seed,
-} from './text-store-fixture';
-import { must } from './fixtures/must';
+} from './text-store-fixture.ts';
+import { must } from './fixtures/must.ts';
 
 const textStore = createTextStore();
 
