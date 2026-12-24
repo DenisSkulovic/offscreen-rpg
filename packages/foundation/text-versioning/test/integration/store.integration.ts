@@ -119,7 +119,7 @@ describe('stored texts', () => {
     );
   });
 
-  test('TV-29 a delta against a base of another scope, or an erased base, is stored as a full frame', async () => {
+  test('TV-29 a delta against a base of another scope is stored as a full frame', async () => {
     const first = must(versions(1)[0]);
     const other = await put([first]);
     const prepared = await textStore.prepareText(`${first} and more`, {
