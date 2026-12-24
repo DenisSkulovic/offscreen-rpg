@@ -3,16 +3,20 @@ import type { CheckoutService } from '../checkout/checkout.service.js';
 import type { StripeEventService } from '../events/stripe-event.service.js';
 import type { ProjectionService } from '../projection/projection.service.js';
 import { currentSubscription } from '../projection/projection.rules.js';
+import { errorCode } from '../stripe/stripe-error.rules.js';
 import type { BillingView } from '../schemas/billing-view.schema.js';
 import { accountView, isRecentlySynced } from './membership-view.rules.js';
-import { readSweepLimit } from './sweep.rules.js';
+import {
+  failureCode,
+  readSweepLimit,
+  type ItemAnswer,
+  type PhaseCount,
+} from './sweep.rules.js';
 
-interface ReconcileCounts {
-  readonly operations: number;
-  readonly events: number;
-  readonly checkouts: number;
-  readonly customers: number;
-}
+/** One sweep's phases (BIL-24). */
+export type SweepReport = Readonly<
+  Record<'operations' | 'events' | 'checkouts' | 'customers', PhaseCount>
+>;
 
 /*
  * What the account sees (BIL-21, BIL-22) and the recovery of lost responses and missed
@@ -60,7 +64,7 @@ export class MembershipService {
   }
 
   /** One bounded sweep: each phase takes at most `limit` rows, oldest first (BIL-24). */
-  async reconcileBilling(limit = 25): Promise<ReconcileCounts> {
+  async reconcileBilling(limit = 25): Promise<SweepReport> {
     const most = readSweepLimit(limit);
     const operations = await this.recoverOperations(most);
     const events = await this.processEvents(most);
@@ -80,12 +84,12 @@ export class MembershipService {
       if (operation) {
         await this.checkout.settleCheckout(operation);
       }
-    } catch {
-      return;
+    } catch (error) {
+      console.error(`billing: refresh from Stripe failed: ${errorCode(error)}`);
     }
   }
 
-  private async recoverOperations(limit: number): Promise<number> {
+  private async recoverOperations(limit: number): Promise<PhaseCount> {
     return this.workThrough(
       await this.records.listPending(limit),
       (operation) =>
@@ -95,39 +99,42 @@ export class MembershipService {
     );
   }
 
-  private async processEvents(limit: number): Promise<number> {
+  private async processEvents(limit: number): Promise<PhaseCount> {
     return this.workThrough(
       await this.stripeEvents.listUnprocessed(limit),
       ({ id }) => this.stripeEvents.processEvent(id),
     );
   }
 
-  private async resolveExpiredCheckouts(limit: number): Promise<number> {
+  private async resolveExpiredCheckouts(limit: number): Promise<PhaseCount> {
     return this.workThrough(
       await this.records.listExpiredCheckouts(limit),
       (operation) => this.checkout.resolveSession(operation),
     );
   }
 
-  private async syncCustomers(limit: number): Promise<number> {
+  private async syncCustomers(limit: number): Promise<PhaseCount> {
     return this.workThrough(
       await this.projection.listLeastRecentlySynced(limit),
-      ({ id }) => this.projection.syncCustomer(id),
+      async ({ id }) => {
+        await this.projection.syncCustomer(id);
+        return undefined;
+      },
     );
   }
 
-  /** Works through the items in turn; one item's failure never stops the sweep, the next sweep retries it. */
+  /** Works through the items in turn; one that fails is counted and left for the next sweep. */
   private async workThrough<T>(
     items: readonly T[],
-    work: (item: T) => Promise<unknown>,
-  ): Promise<number> {
+    work: (item: T) => Promise<ItemAnswer>,
+  ): Promise<PhaseCount> {
+    const failures = [];
     for (const item of items) {
-      try {
-        await work(item);
-      } catch {
-        // Left for the next sweep.
+      const code = await work(item).then(failureCode, errorCode);
+      if (code !== null) {
+        failures.push(code);
       }
     }
-    return items.length;
+    return { taken: items.length, failures };
   }
 }

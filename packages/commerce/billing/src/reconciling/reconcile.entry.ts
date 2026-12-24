@@ -20,8 +20,11 @@ async function main(): Promise<number> {
       stripe: createStripeClient(config),
       config,
     });
-    console.log(JSON.stringify(await membership.reconcileBilling()));
-    return 0;
+    const report = await membership.reconcileBilling();
+    console.log(JSON.stringify(report));
+    return Object.values(report).some(({ failures }) => failures.length > 0)
+      ? 1
+      : 0;
   } catch (error) {
     console.error(`reconcile failed: ${errorCode(error)}`);
     return 1;
