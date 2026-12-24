@@ -32,7 +32,7 @@
     "test:e2e:ui": "pnpm --filter @offscreen/web exec playwright install chromium && pnpm --filter @offscreen/web exec playwright test --ui",
     "test:e2e:coverage": "E2E_COVERAGE=1 pnpm --filter @offscreen/web test:e2e",
     "test:e2e:root": "turbo run build --filter=@offscreen/api --filter=@offscreen/web^... && node --test --test-force-exit 'infra/**/*.e2e.mjs'",
-    "coverage": "pnpm -s test:unit && pnpm -s test:unit:root && node scripts/repo-tools/check-coverage.mjs",
+    "coverage": "pnpm -s test:unit && pnpm -s test:unit:root && node scripts/repo-tools/check-coverage.ts",
     "repo:snapshot": "mkdir -p out && git archive --format=zip -o out/offscreen-snapshot.zip HEAD . \":(exclude)work/archive\" \":(exclude)work/sessions\"",
     "docs:links": "remark . --frail --quiet --no-stdout",
     "docs:check": "pnpm docs:links && pnpm check:work && vitest run --project=check && pnpm check:trace --target origin/main && pnpm agents:lint",

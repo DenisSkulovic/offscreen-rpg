@@ -62,9 +62,9 @@ numbers=$(git rev-parse --git-common-dir)/offscreen-coverage
 mkdir -p "$numbers"
 target=$numbers/$(git rev-parse origin/main).json
 if [ "$to_main" = 1 ]; then
-  node scripts/repo-tools/check-coverage.mjs --target-file "$target" --write "$numbers/$head.json"
+  node scripts/repo-tools/check-coverage.ts --target-file "$target" --write "$numbers/$head.json"
 else
-  node scripts/repo-tools/check-coverage.mjs --target-file "$target"
+  node scripts/repo-tools/check-coverage.ts --target-file "$target"
 fi
 if [ -n "$(git status --porcelain)" ]; then
   echo 'pre-push: a check changed the checkout:' >&2

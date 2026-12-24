@@ -80,7 +80,7 @@ jobs:
       - name: Unit tests of infra/, scripts/, work/ and .cursor/
         run: pnpm test:unit:root
       # Each unit's unit tests wrote coverage/coverage-summary.json (replayed from the cache on a hit).
-      # The floors and the refusals live in check-coverage.mjs; the target is main's last numbers.
+      # The floors and the refusals live in check-coverage.ts; the target is main's last numbers.
       - name: Coverage floors
         uses: actions/cache/restore@v4
         with:
@@ -92,7 +92,7 @@ jobs:
           [ -f coverage-main.json ] || echo "::warning::no main coverage numbers; reporting only"
           write=
           if [ "$GITHUB_REF" = refs/heads/main ] && [ "$GITHUB_EVENT_NAME" = push ]; then write="--write coverage-main.json"; fi
-          node scripts/repo-tools/check-coverage.mjs --target-file coverage-main.json $write
+          node scripts/repo-tools/check-coverage.ts --target-file coverage-main.json $write
       - if: ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' }}
         uses: actions/cache/save@v4
         with:
