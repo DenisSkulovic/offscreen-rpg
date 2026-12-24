@@ -222,7 +222,7 @@ describe('Illustration', () => {
       />,
       queryClient(scope.signal),
     );
-    await userEvent.click(ask());
+    await ask();
     await waitFor(() => {
       expect(sent).toBe(1);
     });
