@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { PageHeader } from '@offscreen/design-system';
 import { Loading } from './read-states';
 
 export interface ControlShellProps {
@@ -36,7 +37,8 @@ export function ControlUnavailable() {
 /** Shown while a Control page asks the API whether it may open. */
 export function ControlLoading() {
   return (
-    <main className="mx-auto w-full max-w-4xl p-4">
+    <main className="mx-auto w-full max-w-4xl space-y-4 p-4">
+      <PageHeader title="Offscreen Control" />
       <Loading what="Control" className="h-24 w-full" />
     </main>
   );

@@ -51,12 +51,12 @@ function LimitRow({ limit }: { limit: LimitUsage }) {
   );
 }
 
-function LimitsTable({ mode }: { mode: ModeUsage }) {
+function LimitsTable({ name, mode }: { name: string; mode: ModeUsage }) {
   if (mode.limits.length === 0) {
     return <p>No limits are set in this mode.</p>;
   }
   return (
-    <Table>
+    <Table aria-label={`${name} limits`}>
       <TableHeader>
         <TableRow>
           <TableHead>Limit</TableHead>
@@ -102,7 +102,7 @@ function ModeFigures(figures: SpendingProps) {
       <h3 id={headingId} className="font-semibold">
         {MODE_NAME[mode]} mode ({MODE_MEANING[mode]})
       </h3>
-      <LimitsTable mode={usage} />
+      <LimitsTable name={MODE_NAME[mode]} mode={usage} />
       <SpendingByScope {...figures} />
     </section>
   );
