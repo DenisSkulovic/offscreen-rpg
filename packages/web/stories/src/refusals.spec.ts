@@ -8,6 +8,7 @@ describe('what a failure means', () => {
     ['allowance_used_up', 402],
     ['not_found', 404],
     ['maximum_changed', 409],
+    ['not_retryable', 409],
     ['profile_unavailable', 422],
     ['mode_unavailable', 422],
     ['inspection_unavailable', 422],
