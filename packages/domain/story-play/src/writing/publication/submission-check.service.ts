@@ -96,11 +96,18 @@ export class SubmissionCheckService {
     step: { readonly id: string; readonly storyId: string },
     proposal: Proposal,
   ): Promise<ProposalTexts> {
-    const held = new Map(
-      (await this.workspace.listLive(step.id)).map((f) => [f.path, f]),
-    );
+    const listed = await this.workspace.listLive(step.id);
+    return await this.readListedTexts(step.storyId, listed, proposal);
+  }
+
+  private async readListedTexts(
+    storyId: string,
+    listed: readonly CurrentFile[],
+    proposal: Proposal,
+  ): Promise<ProposalTexts> {
+    const held = new Map(listed.map((f) => [f.path, f]));
     const read = (path: string) =>
-      this.readFile(step.storyId, path, held.get(normalize(path)));
+      this.readFile(storyId, path, held.get(normalize(path)));
     const files = new Map<string, string>();
     for (const p of proposal.publish) {
       files.set(p.file, await read(p.file));
@@ -161,12 +168,12 @@ export class SubmissionCheckService {
     if (unstorable.length > 0) {
       return unstorable;
     }
-    const step = { id: attempt.stepId, storyId: attempt.storyId };
+    const listed = await this.workspace.listLive(attempt.stepId);
     const { readable, missing } = omitMissingFiles(
       proposal,
-      (await this.workspace.listLive(step.id)).map((f) => f.path),
+      listed.map((f) => f.path),
     );
-    const texts = await this.readProposalTexts(step, readable);
+    const texts = await this.readListedTexts(attempt.storyId, listed, readable);
     return [
       ...missing,
       ...passageProblems(texts.passage),
