@@ -32,6 +32,7 @@ Routes, the screen each one mounts and the product page it realizes:
 - `app/globals.css`, `postcss.config.mjs`: the single Tailwind entry. It imports `@offscreen/design-system/theme.css` and registers each activated app directory and workspace package with an explicit `@source`. `next.config.ts` `transpilePackages` and the `apps/web` dependencies name those same packages: JIT workspace source, no build step, no second compiler.
 - `next.config.ts`: the security headers on every non-`/api` path, and under `next dev` only the `/api/:path*` rewrite to the loopback HTTPS API.
 - `instrumentation.ts`, `instrumentation-node.ts`: process startup (the Node-only part in its own module): refuses invalid configuration, exits on an unhandled failure, bounds shutdown, enrolls in telemetry as `game-web`, with Next's spans reduced to an attribute allowlist and the proxy's span left out.
+- `instrumentation-client.ts`: reports unhandled errors of the browser, from before the page is interactive.
 - `app/browser-reports/route.ts`: the report endpoint, which records one observation or one `browser error` record for each accepted report.
 - `proxy.ts`: the per-request nonce Content Security Policy on pages.
 - `*.spec.ts(x)`: the unit tests, each beside the file it tests, in `src/`, `app/` and the root; `test/public/` holds the cases about the host as a whole.
