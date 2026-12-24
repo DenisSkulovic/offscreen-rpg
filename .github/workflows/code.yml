@@ -143,7 +143,7 @@ jobs:
       - name: Install Chromium
         if: ${{ matrix.browser }}
         run: pnpm --filter @offscreen/web exec playwright install --with-deps chromium
-      # Side by side; the suites after it run two at a time, and find every build in the cache.
+      # Side by side; the suites after it run one at a time, and find every build in the cache.
       - name: Build the units and what they need
         run: pnpm exec turbo run build ${{ matrix.filters }} --concurrency=4 --continue=dependencies-successful --output-logs=errors-only
       # Also after a failed build: the units it does not reach are still tested, and the job stays red.
