@@ -28,8 +28,14 @@ function scopedClient(scope?: AbortSignal) {
   return { client, wrapper };
 }
 
-export function renderScoped(ui: ReactElement, scope?: AbortSignal) {
+/** `seed` fills the cache before the first render, as if it had been read. */
+export function renderScoped(
+  ui: ReactElement,
+  scope?: AbortSignal,
+  seed?: (client: QueryClient) => void,
+) {
   const { client, wrapper } = scopedClient(scope);
+  seed?.(client);
   return { client, ...render(ui, { wrapper }) };
 }
 

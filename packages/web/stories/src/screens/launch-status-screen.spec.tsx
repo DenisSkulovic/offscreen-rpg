@@ -114,23 +114,35 @@ describe('Start status', () => {
     expect(await screen.findByRole('link', { name: 'Open' })).toBeVisible();
   });
 
-  it('STW-25 STW-30 the check keeps the focus while it reads', async () => {
-    answer({ state: 'not_found' });
-    show();
-    const check = await screen.findByRole('button', { name: 'Check status' });
-    server.use(
-      http.get(
-        '*/api/stories/starts/:clientKey',
-        () => new Promise<never>(() => undefined),
-      ),
-    );
-    check.focus();
-    await userEvent.keyboard('{Enter}');
-    await waitFor(() => {
-      expect(check).toHaveAttribute('aria-disabled', 'true');
-    });
-    expect(check).toHaveFocus();
-  });
+  it.each([
+    ['found nothing', () => HttpResponse.json({ state: 'not_found' })],
+    ['failed', () => HttpResponse.error()],
+  ])(
+    'STW-25 STW-30 after a read that %s, the check keeps the focus while it reads again',
+    async (_name, first) => {
+      server.use(http.get('*/api/stories/starts/:clientKey', first));
+      show();
+      await screen.findByRole('alert');
+      server.use(
+        http.get(
+          '*/api/stories/starts/:clientKey',
+          () => new Promise<never>(() => undefined),
+        ),
+      );
+      const check = screen.getByRole('button', { name: 'Check status' });
+      check.focus();
+      await userEvent.keyboard('{Enter}');
+      await waitFor(() => {
+        expect(screen.getByRole('status')).toHaveTextContent(/./);
+        expect(check).toHaveAttribute('aria-disabled', 'true');
+      });
+      expect(check).toHaveFocus();
+    },
+  );
+
+  it.todo(
+    'STW-30 Try again after a failed read keeps the focus while it reads',
+  );
 
   it('STW-27 frames the screen with the story once the status names it, without a new read', async () => {
     let reads = 0;

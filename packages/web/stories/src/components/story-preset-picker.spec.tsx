@@ -1,21 +1,27 @@
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { CatalogueTemplates } from '@offscreen/story-play/schemas';
 import { describe, expect, it, vi } from 'vitest';
-import { catalogueRead, template, templates } from '../../test/fixtures/api';
+import { OWNER_TAG, template, templates } from '../../test/fixtures/api';
+import { renderScoped } from '../../test/fixtures/render';
+import { presetsOptions } from '../queries';
 import { StoryPresetPicker } from './story-preset-picker';
 
 async function open(
   premise = '',
-  presets: CatalogueTemplates | undefined = { items: templates() },
+  presets: CatalogueTemplates = { items: templates() },
 ) {
   const onFill = vi.fn();
-  render(
+  renderScoped(
     <StoryPresetPicker
-      presets={catalogueRead(presets)}
+      ownerTag={OWNER_TAG}
       premise={premise}
       onFill={onFill}
     />,
+    undefined,
+    (cache) => {
+      cache.setQueryData(presetsOptions(OWNER_TAG).queryKey, presets);
+    },
   );
   await userEvent.click(
     screen.getByRole('button', { name: 'Pick a story preset' }),

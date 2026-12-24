@@ -1,27 +1,34 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { CatalogueProfiles } from '@offscreen/story-play/schemas';
+import { http } from 'msw';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { catalogue, catalogueRead, id, profile } from '../../test/fixtures/api';
-import { closed, write } from '../../test/fixtures/render';
+import {
+  catalogue,
+  id,
+  OWNER_TAG,
+  profile,
+  refusal,
+} from '../../test/fixtures/api';
+import { closed, renderScoped, write } from '../../test/fixtures/render';
+import { server } from '../../test/server';
+import { profilesOptions } from '../queries';
 import type { StorytellerChoice } from '../storyteller-choice';
 import { StorytellerPicker } from './storyteller-picker';
 
-interface Props {
-  profiles: CatalogueProfiles | undefined;
-  onChange?: (choice: StorytellerChoice) => void;
-}
+type OnChange = (choice: StorytellerChoice) => void;
 
 /** The form's part: it holds the choice. */
-function Holder({ profiles, onChange }: Props) {
+function Holder({ onChange }: { onChange: OnChange }) {
   const [value, setValue] = useState<StorytellerChoice>();
   return (
     <StorytellerPicker
-      profiles={catalogueRead(profiles)}
+      ownerTag={OWNER_TAG}
+      problem={null}
       value={value}
       onChange={(choice) => {
-        onChange?.(choice);
+        onChange(choice);
         setValue(choice);
       }}
     />
@@ -30,11 +37,20 @@ function Holder({ profiles, onChange }: Props) {
 
 type Shown = Awaited<ReturnType<typeof open>>['dialog'];
 
-async function open(props: Partial<Props> = {}) {
+/** Opens the dialog over the profiles already read, or while they are read for the first time. */
+async function open(read: CatalogueProfiles | null = catalogue()) {
   const onChange = vi.fn();
-  const all = { profiles: catalogue(), onChange, ...props };
+  const { queryKey } = profilesOptions(OWNER_TAG);
   const user = userEvent.setup();
-  const view = render(<Holder {...all} />);
+  const { client } = renderScoped(
+    <Holder onChange={onChange} />,
+    undefined,
+    (cache) => {
+      if (read) {
+        cache.setQueryData(queryKey, read);
+      }
+    },
+  );
   const reopen = async () => {
     await user.click(
       screen.getByRole('button', { name: 'Choose a storyteller' }),
@@ -44,7 +60,9 @@ async function open(props: Partial<Props> = {}) {
   const dialog = await reopen();
   /** A later read of the catalogue. */
   const relist = (profiles: CatalogueProfiles) => {
-    view.rerender(<Holder {...all} profiles={profiles} />);
+    act(() => {
+      client.setQueryData(queryKey, profiles);
+    });
   };
   return { user, dialog, reopen, relist, onChange };
 }
@@ -90,7 +108,7 @@ describe('StorytellerPicker', () => {
   });
 
   it('STW-43 with no default it says one must be chosen', async () => {
-    const { dialog } = await open({ profiles: catalogue(null) });
+    const { dialog } = await open(catalogue(null));
     expect(dialog.getByText('How Novelist writes')).toBeVisible();
     expect(
       screen.getByText(/default storyteller is unavailable; choose one/),
@@ -98,7 +116,13 @@ describe('StorytellerPicker', () => {
   });
 
   it('STW-43 STW-30 says in the dialog that storytellers are loading, and lists none', async () => {
-    const { dialog } = await open({ profiles: undefined });
+    server.use(
+      http.get(
+        '*/api/storyteller/profiles',
+        () => new Promise<never>(() => undefined),
+      ),
+    );
+    const { dialog } = await open(null);
     expect(dialog.getByRole('status')).toHaveTextContent(
       'Loading the storytellers',
     );
@@ -244,5 +268,15 @@ describe('StorytellerPicker', () => {
     expect(select(again)).toBeDisabled();
     await write(user, box(again), '!');
     expect(select(again)).toBeEnabled();
+  });
+
+  it('STW-43 when none can be read the dialog promises nothing about beginning without one', async () => {
+    server.use(
+      http.get('*/api/storyteller/profiles', () => refusal(404, 'not_found')),
+    );
+    const { dialog } = await open(null);
+    expect(await dialog.findByRole('alert')).toHaveTextContent(
+      /^The storytellers could not be loaded\.Try again$/,
+    );
   });
 });

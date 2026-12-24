@@ -24,8 +24,10 @@ describe('what the status screen says', () => {
     expect(toAnnouncement(undefined, false)).toBe('');
   });
 
-  it('STW-25 offers a check after a failed read or while the start is not found', () => {
+  it('STW-25 STW-30 offers a check until an answer settles the start, also while the first read is under way', () => {
     expect(offersCheck(undefined, true)).toBe(true);
+    expect(offersCheck(undefined, false)).toBe(true);
+    expect(offersCheck(writing, true)).toBe(true);
     expect(offersCheck({ state: 'not_found' }, false)).toBe(true);
     expect(offersCheck(writing, false)).toBe(false);
   });

@@ -71,6 +71,7 @@ describe('the actions offered for a start', () => {
       screen.queryByText(/never started|nothing was/),
     ).not.toBeInTheDocument();
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    expect(screen.queryByText(/send this same start/)).not.toBeInTheDocument();
     elsewhere.unmount();
     window.sessionStorage.setItem(
       RECORD_KEY,

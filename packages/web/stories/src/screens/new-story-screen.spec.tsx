@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
+import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { startInputSchema } from '@offscreen/story-play/schemas';
 import {
@@ -22,6 +23,8 @@ import {
   write,
 } from '../../test/fixtures/render';
 import { server } from '../../test/server';
+import { HomeScreen } from './home-screen';
+import { LaunchStatusScreen } from './launch-status-screen';
 import { NewStoryScreen } from './new-story-screen';
 
 const push = vi.fn();
@@ -63,9 +66,9 @@ const sent = (count = 1) =>
   });
 
 /** The form with a Story Prompt, once a story can be started. */
-async function typed(text = 'Fish') {
+async function typed(text = 'Fish', render: () => unknown = show) {
   const user = userEvent.setup();
-  show();
+  render();
   await waitFor(() => {
     expect(begin()).toBeEnabled();
   });
@@ -236,6 +239,8 @@ describe('Beginning a story', () => {
     });
   });
 
+  it.todo('STW-52 asks before a link leads away from an unfinished prompt');
+
   it.todo('STW-50 a collection can be looked into before it is attached');
 
   it.todo(
@@ -266,6 +271,28 @@ describe('What the form adds to the start', () => {
     await user.click(begin());
     await sent();
     expect(posts[0]).toMatchObject({ profile: { id: id(1), revision: 1 } });
+  });
+
+  it('STW-43 an unavailable Storyteller is refused at its picker, until another is chosen', async () => {
+    onStart(() => refusal(409, 'profile_unavailable'));
+    const user = await typed();
+    const choose = async (name: string) => {
+      await user.click(button('Choose a storyteller'));
+      await user.click(screen.getByText(name));
+      await user.click(screen.getByText('Select'));
+      await closed();
+    };
+    await choose('Novelist');
+    await user.click(begin());
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/unavailable.*Nothing was started/);
+    // It stands before the field that follows the picker.
+    expect(
+      alert.compareDocumentPosition(button('Add collections')) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    await choose('Observer');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('STW-44 the start carries the attached collections', async () => {
@@ -326,4 +353,75 @@ describe('What the form adds to the start', () => {
       expect(box.matches('[aria-checked="true"]')).toBe(ticked);
     },
   );
+});
+
+describe('A start whose answer comes after the participant left New Story', () => {
+  /** Begins, leaves for the page `next` makes for that start, and lets `answer` come. */
+  async function leftFor(
+    next: (clientKey: string) => ReactElement,
+    answer: () => Response,
+  ) {
+    const held = Promise.withResolvers<null>();
+    server.use(
+      http.get('*/api/stories', () => HttpResponse.json({ items: [] })),
+      http.post('*/api/stories', async ({ request }) => {
+        posts.push(await request.json());
+        await held.promise;
+        return answer();
+      }),
+    );
+    let rerender: (ui: ReactElement) => void = () => undefined;
+    const user = await typed('Fish', () => {
+      ({ rerender } = show());
+    });
+    await user.click(begin());
+    await sent();
+    rerender(next(startInputSchema.parse(posts[0]).clientKey));
+    return () => {
+      held.resolve(null);
+    };
+  }
+  const paused = () => refusal(503, 'writing_paused');
+  const nothingYet = () =>
+    http.get('*/api/stories/starts/:clientKey', () =>
+      HttpResponse.json({ state: 'not_found' }),
+    );
+  const status = (clientKey: string) => (
+    <LaunchStatusScreen clientKey={clientKey} ownerTag={OWNER_TAG} />
+  );
+
+  it.each([
+    ['Home', () => <HomeScreen ownerTag={OWNER_TAG} />],
+    ['New Story', () => <NewStoryScreen key="again" ownerTag={OWNER_TAG} />],
+  ])('STW-21 is refused with its reason on %s', async (_name, next) => {
+    const release = await leftFor(next, paused);
+    release();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Writing is paused for now. Nothing was started.',
+    );
+    expect(stored()).toBeNull();
+  });
+
+  it('STW-21 is refused on its status screen, which no longer says that it may arrive', async () => {
+    server.use(nothingYet());
+    const release = await leftFor(status, paused);
+    expect(await screen.findByText(/may still arrive/)).toBeVisible();
+    release();
+    expect(await screen.findByText(/Writing is paused/)).toBeVisible();
+    expect(
+      screen.queryByText(/may still arrive|not found/),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Check status' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('STW-49 is read again on its status screen when it arrived', async () => {
+    server.use(nothingYet());
+    const release = await leftFor(status, arrived);
+    await screen.findByText(/may still arrive/);
+    server.use(http.get('*/api/stories/starts/:clientKey', arrived));
+    release();
+    expect(await screen.findByText('Your story is ready.')).toBeVisible();
+  });
 });

@@ -102,6 +102,24 @@ describe('ReferenceCatalogue', () => {
     expect(await box(11)).toBeEnabled();
   });
 
+  it('STW-44 STW-7 says that the list is not complete when more cannot be read', async () => {
+    server.use(
+      http.get('*/api/collections', ({ request }) =>
+        request.url.includes('cursor')
+          ? refusal(404, 'not_found')
+          : HttpResponse.json({ items: [collection(11)], nextCursor: 'n' }),
+      ),
+    );
+    show();
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'More collections' }),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The list above is not complete.',
+    );
+    expect(await box(11)).toBeEnabled();
+  });
+
   it('STW-44 keeps what was read when a refresh fails, with a notice', async () => {
     server.use(collectionsAnswer);
     const { client } = show();
