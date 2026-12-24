@@ -264,9 +264,12 @@ export const tokenOf = (jar: Jar, name = SESSION_COOKIE) =>
 export const sessionCookieSet = (response: Response, name = SESSION_COOKIE) =>
   response.headers.getSetCookie().some((line) => line.startsWith(`${name}=`));
 
+/** The test database itself, for a race. */
+export const testStore = () => must(database, 'the test database');
+
 /** A runtime-role store, as an application process holds it. Closed by the fixture. */
 export function runtimeStore(): Database {
-  return must(database, 'the test database').openDatabase('runtime');
+  return testStore().openDatabase('runtime');
 }
 
 /** A further instance over its own pool of the same database, as another replica. */

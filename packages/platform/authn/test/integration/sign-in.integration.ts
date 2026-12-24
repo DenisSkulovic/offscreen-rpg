@@ -16,6 +16,7 @@ import {
   codeOf,
   rowsOf,
   sql,
+  testStore,
   tokenOf,
   useNativeStore,
   users,
@@ -295,16 +296,21 @@ test('AN-16 AN-44 an unparseable GitHub profile or a store failure at the start 
 });
 
 test('AN-38 concurrent first sign-ins of one GitHub identity leave one user and one association', async () => {
+  // Each under another email, so that only the identity itself can refuse the second user.
   const flows = [];
   for (let i = 0; i < 4; i += 1) {
     const jar = new Jar();
     const { callbackPath } = await github.authorize(
-      { id: 103, email: 'a103@example.test' },
+      { id: 103, email: `a103-${String(i)}@example.test` },
       jar,
     );
     flows.push({ jar, callbackPath });
   }
-  await Promise.all(
+  // Every callback has looked for the person and found nobody before any of them is stored.
+  const store = testStore();
+  await store.admin.query('BEGIN');
+  await store.admin.query('LOCK TABLE "user" IN SHARE MODE');
+  const callbacks = Promise.all(
     flows.map(({ jar, callbackPath }) =>
       github.callback(jar, callbackPath).then(
         (response) => jar.take(response),
@@ -312,7 +318,16 @@ test('AN-38 concurrent first sign-ins of one GitHub identity leave one user and 
       ),
     ),
   );
-  assert.equal(await users('a103@example.test'), 1);
+  try {
+    await store.waitUntilBlocked(flows.length);
+  } finally {
+    await store.admin.query('COMMIT');
+  }
+  await callbacks;
+  assert.equal(
+    await count(`SELECT count(*)::int n FROM "user" WHERE email LIKE 'a103-%'`),
+    1,
+  );
   assert.equal(await accounts(103), 1);
   const ids = new Set<string>();
   for (const { jar } of flows) {
