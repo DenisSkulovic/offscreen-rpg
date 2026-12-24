@@ -18,7 +18,7 @@ Get a signed-in participant back into the right story, or into a new one, with o
 
 **My stories.** Constrained by [my stories](../../../docs/product/experience/stories-home.md#my-stories).
 
-- **STW-6** My stories lists each story by title, with the name of the Storyteller profile that writes it where it has one, and an explicit Open.
+- **STW-6** My stories lists each story by title, with the name of the Storyteller profile that writes it, and an explicit Open.
 - **STW-7** The list pages with the server's cursor; when a later page fails, the rows already shown stay and the failure offers a retry.
 - **STW-8** The list claims to be empty only after a complete, successful read.
 - **STW-9** Stories still being started are listed apart from playable ones.
