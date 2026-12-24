@@ -5,7 +5,10 @@ import { randomUUID } from 'node:crypto';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { readMembershipOffer } from '@offscreen/pricing';
 import { createBillingParts } from '../../src/billing.module.js';
-import { createTestDatabase, type TestDatabase } from '../fixtures/database.js';
+import {
+  createTestDatabase,
+  type TestDatabase,
+} from '@offscreen/db/test-database';
 import { must } from '../fixtures/must.js';
 import { FakeStripe, ownerOf } from '../fixtures/fake-stripe.js';
 

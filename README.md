@@ -87,7 +87,7 @@ flowchart LR
 | AI | Mastra agents, Vercel AI SDK, OpenRouter model routing, fal image generation |
 | Data | PostgreSQL with Drizzle ORM and 35 SQL migrations, Redis, S3-compatible storage |
 | Operations | Docker Compose for development; Kubernetes with Helm (11 charts) on Kind for release; OpenTelemetry, Grafana, Phoenix |
-| Tooling | pnpm workspaces, Turborepo, Vitest, Testcontainers, dependency-cruiser, Knip, GitHub Actions |
+| Tooling | pnpm workspaces, Turborepo, Vitest, dependency-cruiser, Knip, GitHub Actions |
 
 Why each was chosen: [decision records](docs/decisions/README.md). How the parts fit together: [architecture](docs/architecture/README.md).
 

@@ -40,9 +40,6 @@ allowBuilds:
   '@swc/core': true
   protobufjs: true
   msw: true
-  # Optional native speed-ups of ssh2 (Testcontainers' Docker client); it runs without them.
-  cpu-features: false
-  ssh2: false
   # Reports installs of Swagger UI to a third party; nothing needs it.
   '@scarf/scarf': false
 patchedDependencies:

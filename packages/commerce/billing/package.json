@@ -37,10 +37,7 @@
   },
   "devDependencies": {
     "@offscreen/config": "workspace:*",
-    "@testcontainers/postgresql": "12.2.2",
     "@types/node": "catalog:",
-    "@types/pg": "8.23.1",
-    "pg": "8.23.0",
     "typescript": "catalog:"
   }
 }
