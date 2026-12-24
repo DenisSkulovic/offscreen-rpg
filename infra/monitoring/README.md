@@ -13,12 +13,12 @@ The Python companion modules in this directory are installed to `/usr/local/lib/
 | `kube.py` | Read-only kubelet summary, Pod identity and events, cgroup collector |
 | `cgroup_probe.sh` | Read-only cgroup v2 peak and events probe (64-hex CRI IDs on stdin) |
 | `report.py`, `export.py` | `pnpm infra:monitor:status`, `infra:monitor:report` and `infra:monitor:export` |
-| `operation-event.mjs` | `operation` records for instrumented entrypoints |
+| `operation-event.ts`, `operation-entrypoint.ts` | `operation` records for instrumented entrypoints; not installed |
 | `install.sh`, `config/`, `systemd/` | Guarded plan and apply: Netdata configuration (dbengine tiers, loopback bind, telemetry and cloud off) and the companion unit `offscreen-monitor@.service` |
 
 Supplemental records use `schemaVersion=1`. The kinds are listed in `records.py::RECORD_KINDS`, and their meaning is in [measurement semantics](REQUIREMENTS.md#measurement-semantics).
 
-The tests are the Python suite under `tests/`. It includes a staged `install.sh --apply --confirm` under `OFFSCREEN_MONITOR_FIXTURE=1` temporary roots, which runs the installed `collector.py --config`. `pnpm test:integration:root` and `pnpm infra:verify --suite diagnostic` run it.
+The tests are the Python suite under `tests/`. It includes a staged `install.sh --apply --confirm` under `OFFSCREEN_MONITOR_FIXTURE=1` temporary roots, which runs the installed `collector.py --config`. `pnpm test:integration:root` and `pnpm infra:verify --suite diagnostic` run it. The operation records have Vitest cases beside it.
 
 ## Operating
 

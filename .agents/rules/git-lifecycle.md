@@ -8,7 +8,7 @@ The model is trunk-based development with short-lived branches.
 
 - **`main` is the trunk.** Design proposals, reviews and issue records are normally prepared on `main`. A review stays bound to its exact revision; a change to reviewed content invalidates the affected evidence.
 - **Epic branches.** Selecting an epic authorizes creating its integration branch from the verified `main` revision that holds the approved design and plan. Existing epic branches are named `implementation/<slug>`; do not rename or recreate an existing one. Record the branch, base revision, scope and dependency schedule in the epic plan. An epic's issues merge only into its epic branch.
-- **Issue branches** are named `change/<id>-<slug>`, one per issue, never one per subtask. `infra/monitoring/operation-event.mjs` reads the issue ID from that prefix.
+- **Issue branches** are named `change/<id>-<slug>`, one per issue, never one per subtask. `infra/monitoring/operation-event.ts` reads the issue ID from that prefix.
 - An initiative is not a branch.
 - Preserve in-flight work. Do not force-push or delete a branch with unmerged or unpushed work before a verified migration. A merged, abandoned or superseded issue's branch is deleted at once ([lifetime](#worktree-and-branch-lifetime)).
 

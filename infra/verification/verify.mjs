@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import process from 'node:process';
 import { runDiagnostic } from './diagnostic.mjs';
 import { assertHelmAvailable as defaultAssertHelmAvailable } from '../platform/common/helm-version.mjs';
-import { runTrackedEntrypoint } from '../monitoring/operation-entrypoint.mjs';
+import { runTrackedEntrypoint } from '../monitoring/operation-entrypoint.ts';
 
 export const REPO_ROOT = resolve(
   dirname(fileURLToPath(import.meta.url)),
@@ -185,11 +185,11 @@ export const MON_FIXTURE_EVIDENCE = Object.freeze({
   }),
   'MON-07': Object.freeze({
     diagnosticChecks: Object.freeze([
-      'source:infra/monitoring/tests/operation-event.integration.mjs',
+      'source:infra/monitoring/tests/operation-event.test.ts',
       'source:monitoring-python',
     ]),
     modules: Object.freeze([
-      'infra/monitoring/tests/operation-event.integration.mjs',
+      'infra/monitoring/tests/operation-event.test.ts',
       'infra/monitoring/tests/test_report.py',
     ]),
   }),
@@ -220,8 +220,9 @@ export const DIAGNOSTIC_CHECK_CAPABILITY_LINKS = Object.freeze({
     'MON-08',
     'MON-09',
   ]),
-  'source:infra/monitoring/tests/operation-event.integration.mjs':
-    Object.freeze(['MON-07']),
+  'source:infra/monitoring/tests/operation-event.test.ts': Object.freeze([
+    'MON-07',
+  ]),
 });
 
 const NOT_IMPLEMENTED_SUITES = new Set(['smoke', 'full']);

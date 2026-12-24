@@ -274,10 +274,14 @@ export function buildDiagnosticChecks({
     'infra/platform/common/tests/commands.test.mjs',
   ])
     addNodeTest(file);
-  addNodeTest(
-    'infra/monitoring/tests/operation-event.integration.mjs',
-    [],
-    'MON-07',
+  const operationTest = 'infra/monitoring/tests/operation-event.test.ts';
+  add(
+    'source:' + operationTest,
+    'SOURCE',
+    node,
+    // Vitest exits with an error when a case fails or there is none.
+    ['node_modules/vitest/vitest.mjs', 'run', '--project=unit', operationTest],
+    { capability: 'MON-07', timeoutMs: 120000 },
   );
   for (const { file, requiresHelm } of ADDITIONAL_PLATFORM_TESTS) {
     if (sourceSuiteFiles.has(file)) {

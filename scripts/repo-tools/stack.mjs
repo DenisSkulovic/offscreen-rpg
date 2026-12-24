@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import process from 'node:process';
-import { runTrackedEntrypoint } from '../../infra/monitoring/operation-entrypoint.mjs';
+import { runTrackedEntrypoint } from '../../infra/monitoring/operation-entrypoint.ts';
 import { collectDefaultProbes } from './stack-probes.mjs';
 import { buildStackPlan } from './stack-lifecycle.mjs';
 import { assessStackHealth, EXPECTED_IMPORT_ROOTS } from './stack-health.mjs';
