@@ -22,6 +22,7 @@ The files and the job of each are listed in [REQUIREMENTS.md](REQUIREMENTS.md#fi
 ## Known gaps
 
 - SWB-19 is not built for the embedded layout: the documents panel precedes the player's `h1` in DOM order (expected-failure test).
-- The live preview never arrives (SWB-10): the API sends it only on a stream opened with the `attempt` parameter ([SP-149](../../domain/story-play/REQUIREMENTS.md#development-inspection)), which the workbench does not send and `keepStreamOpen` of `web-http` cannot carry. The panel then says "No preview yet."
+- The live preview was not watched in the running application (SWB-10): the end-to-end stack runs the release build, which has no workbench.
+- Token counts, bookings, the allowance, skills, references and the story context of an attempt are not shown (SWB-29); the inspection API does not disclose them.
 - Loading is a status that appears together with its label, so a screen reader may not announce it (SWB-16); none was run.
 - SWB-21 is unverified in a real browser: no journey picks an attempt and goes back.

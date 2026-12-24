@@ -45,7 +45,7 @@ One small, native Fetch transport, so that no web package writes its own request
 
 **An event stream.** A browser reconnects a dropped `EventSource` itself, but gives up for good when the server answers with anything but a stream, and never reveals that answer ([live changes](../../../.agents/rules/web-data.md#live-changes)).
 
-- **WH-29** `keepStreamOpen` opens one `EventSource` on a path that WH-1 allows, with the owner tag in its `owner` parameter, and gives each connection to the caller for its listeners. While the browser reconnects by itself, it does nothing.
+- **WH-29** `keepStreamOpen` opens one `EventSource` on a path that WH-1 allows, with the owner tag added to the path's own parameters as `owner`, and gives each connection to the caller for its listeners. While the browser reconnects by itself, it does nothing.
 - **WH-30** When the browser gives a connection up, the caller's read of the same resource runs first, because only a read can tell that the resource or the session is refused. Once that read has settled, a new connection is opened after a randomized wait that doubles with each connection given up in a row, up to its limit, and starts again from the first wait once a stream was accepted. It is not opened while the page is hidden or the browser offline, but as soon as neither holds.
 - **WH-31** Once the caller's signal aborts, the connection is closed and none is opened again. A caller aborts when it leaves, when its session ends, and when its read is refused.
 
