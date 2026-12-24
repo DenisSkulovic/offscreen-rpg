@@ -1,7 +1,7 @@
 # SP-CURSOR-01 | the cursor of a story's document list holds nothing anyone wrote
 
 **Type:** Fix
-**State:** In progress
+**State:** In verification
 **Blocked:** no
 **Parent:** none
 **Target branch:** `main`
@@ -39,15 +39,45 @@ The finding also said that a long path would not fit the API's cursor of at most
 
 ## Specification impact
 
-| Specification | Disposition | Evidence or decision                                                                    |
-| ------------- | ----------- | --------------------------------------------------------------------------------------- |
-| Product       | Unchanged   | What a participant sees and its order stay                                              |
-| System        | Unchanged   | No guarantee across packages changes                                                    |
-| Component     | Changed     | Story Play SP-96 and the file row of `library/library.rules.ts`                         |
-| API           | Unchanged   | API-14 names `invalid_request` for a query; `openapi.json` does not describe the cursor |
+| Specification | Disposition | Evidence or decision                                                                                                   |
+| ------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Product       | Unchanged   | What a participant sees and its order stay                                                                             |
+| System        | Unchanged   | No guarantee across packages changes                                                                                   |
+| Component     | Changed     | Story Play SP-96 and the file row of `library/library.rules.ts`                                                        |
+| API           | Unchanged   | API-14 names `invalid_request` for a query; `openapi.json` gives the cursor as text of 1 to 512 characters, still true |
+
+## Plan
+
+Requirement, failing tests, code, in three commits; then the checks and an independent review.
 
 ## Verification plan
 
 - Unit, over documents in memory: the cursor is the last document's id, the next page follows it, another passage continues, and every refused cursor has the same answer.
 - Integration, over PostgreSQL: three pages, a withheld document at a page's edge and the longest path there; a malformed cursor and one of another story refused alike.
 - Archive end-to-end case.
+
+## Footprint
+
+Product code 44 lines added and 8 removed, in `library.service.ts` and `library.rules.ts`. Tests and fixtures 94 added and 9 removed. No file added or moved.
+
+## Progress
+
+Built. Next: independent review, then landing on `main`.
+
+## Verification record
+
+Local worktree, 2026-12-25, disposable PostgreSQL, Redis and object storage.
+
+| Check                                                             | Result                                                    |
+| ----------------------------------------------------------------- | --------------------------------------------------------- |
+| Red run: new and changed cases against the unchanged code         | 3 unit and 2 integration cases FAIL, `next` is the path   |
+| Story Play: unit, types, lint; `reading.integration.ts`           | PASS, 507 and 15 cases                                    |
+| API and web library: unit, types, lint                            | PASS; `openapi.json` unchanged                            |
+| API integration: `route-validation`, `story-play-http`, `openapi` | PASS, 15 cases                                            |
+| End to end: `e2e/stories/read.spec.ts`, the Archive case included | PASS, 3 cases; its list has one page                      |
+| A second page asked for in a browser                              | NOT RUN: no end-to-end story holds more than 50 documents |
+| `check:structure`, `docs:check`                                   | PASS                                                      |
+
+## Found on the way
+
+The list shows a document with no class, while SP-96 withholds it and a read by id refuses it. Publication classes every document it creates, so none is known to exist. Recorded in Story Play's [known gaps](../../../packages/domain/story-play/README.md#known-gaps).

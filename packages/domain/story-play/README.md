@@ -24,6 +24,7 @@ Playing a story: accept what the participant asked for, run the Storyteller's st
 
 ## Known gaps
 
+- A participant's document list masks only spoiler-sensitive documents, so a document with no class would be listed, although SP-96 withholds it. Publication classes every document it creates.
 - A reservation refused `route_mismatch` ends the step `failed` with the general reason `model_failure`; the configuration fault SP-203 names is only a log line. A distinct persisted reason would be a new contract value.
 - A writer route file without `supplier` fails validation with a message that does not name the field.
 
