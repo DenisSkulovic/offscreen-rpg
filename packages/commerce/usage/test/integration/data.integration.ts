@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, afterEach, before, test } from 'node:test';
 import { readOperation, settleAttempt } from '../fixtures/funded.js';
-import { createTestDatabase, type TestDatabase } from '../fixtures/database.js';
+import {
+  createTestDatabase,
+  type TestDatabase,
+} from '@offscreen/db/test-database';
 import { assertReconciled } from '../fixtures/reconcile.js';
 import { must } from '../fixtures/must.js';
 import {
@@ -173,7 +176,7 @@ test('USG-40 a settlement record holds only the effect identity, cost, basis, mo
 });
 
 test('USG-39 migration 0019 archives every old record and carries accounts, limits and money forward', async () => {
-  const old = await createTestDatabase('0018_usage_policy_lane');
+  const old = await createTestDatabase({ upTo: '0018_usage_policy_lane' });
   try {
     const db = old.admin;
     // The old tables' CHECKs describe digests and evidence this test does not need.

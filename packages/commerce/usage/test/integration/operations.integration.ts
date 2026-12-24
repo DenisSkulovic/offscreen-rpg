@@ -1,15 +1,16 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, afterEach, before, test } from 'node:test';
-import { Client } from 'pg';
 import {
   financeTransaction,
   openOperation,
   type OpenInput,
 } from '../fixtures/funded.js';
-import { createTestDatabase, type TestDatabase } from '../fixtures/database.js';
+import {
+  createTestDatabase,
+  type TestDatabase,
+} from '@offscreen/db/test-database';
 import { assertReconciled } from '../fixtures/reconcile.js';
-import { must } from '../fixtures/must.js';
 import {
   defaultAllocations,
   fundedAccount,
@@ -71,13 +72,7 @@ test('USG-43 concurrent openings never exceed a limit', async () => {
 });
 
 test('USG-44 USG-48 a caller waiting longer than the lock wait is refused with busy', async () => {
-  const blocker = new Client({
-    connectionString: must(
-      process.env.DB_TEST_ADMIN_URL,
-      'DB_TEST_ADMIN_URL',
-    ).replace(/\/[^/]*$/, `/${must(t.admin.database, 'database name')}`),
-  });
-  await blocker.connect();
+  const blocker = await t.openClient('admin');
   try {
     await blocker.query('begin');
     await blocker.query('select pg_advisory_xact_lock(714092631)');
@@ -87,7 +82,6 @@ test('USG-44 USG-48 a caller waiting longer than the lock wait is refused with b
     assert.ok(Date.now() - started >= 900);
   } finally {
     await blocker.query('rollback');
-    await blocker.end();
   }
   assert.deepEqual(
     await financeTransaction(t.db, () => Promise.resolve('ran')),

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { closeOperation } from '../fixtures/funded.js';
-import { createTestDatabase } from '../fixtures/database.js';
+import { createTestDatabase } from '@offscreen/db/test-database';
 import {
   seedAccount,
   seedLimits,
@@ -59,7 +59,7 @@ async function refuses(
   ) => Promise<void>,
   expected: RegExp,
 ): Promise<void> {
-  const old = await createTestDatabase(BEFORE);
+  const old = await createTestDatabase({ upTo: BEFORE });
   try {
     await seed(old.admin);
     await assert.rejects(old.migrate(), (error: unknown) => {
@@ -111,7 +111,7 @@ test('USG-66 the migration refuses an operation with attempts on more than one r
 });
 
 test('USG-66 the migration lists the unmapped attempt ids in its error', async () => {
-  const old = await createTestDatabase(BEFORE);
+  const old = await createTestDatabase({ upTo: BEFORE });
   try {
     const accountId = await seedAccount(old.admin);
     const odd = await seedOperation(old.admin, {
@@ -131,7 +131,7 @@ test('USG-66 the migration lists the unmapped attempt ids in its error', async (
 });
 
 test('USG-38 USG-39 USG-66 a clean database keeps costs, settlements and limit history, maps provider and host, and gets meters equal to the old totals', async () => {
-  const old = await createTestDatabase(BEFORE);
+  const old = await createTestDatabase({ upTo: BEFORE });
   try {
     const db = old.admin;
     const accountId = await seedAccount(db);
@@ -351,7 +351,7 @@ test('USG-38 USG-39 USG-66 a clean database keeps costs, settlements and limit h
 });
 
 test('USG-38 USG-40 MEX-27 migration 0044 settles at its reservation the call a final story attempt left open, and leaves a live one to recovery', async () => {
-  const old = await createTestDatabase('0043_cost_correction');
+  const old = await createTestDatabase({ upTo: '0043_cost_correction' });
   try {
     const { accountId } = await fundedAccount(old);
     const calls = [];
