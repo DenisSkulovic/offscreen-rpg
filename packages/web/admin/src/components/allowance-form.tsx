@@ -48,22 +48,24 @@ export function AllowanceForm({
   usage,
   current,
 }: AllowanceFormProps) {
-  const { change, availability, send } = useChangeSave<AllowanceCommand>({
-    request: (command, signal) =>
-      sendAllowance(ownerTag, targetUserId, command, signal),
-    readKey: accountUsageOptions(ownerTag, targetUserId).queryKey,
-    current,
-    notSavedReason,
-  });
+  const { change, availability, isLocked, send } =
+    useChangeSave<AllowanceCommand>({
+      request: (command, signal) =>
+        sendAllowance(ownerTag, targetUserId, command, signal),
+      readKey: accountUsageOptions(ownerTag, targetUserId).queryKey,
+      current,
+      notSavedReason,
+    });
   const [mode, setMode] = useState<Mode>('scripted');
   const { target, countedMicrousd } = changeTarget(usage, mode);
 
   return (
     <ControlSection title="Set the account's lifetime limit" level={3}>
-      <ModeChoice
-        mode={mode}
-        disabled={availability === 'sending' || availability === 'unconfirmed'}
-        onChange={setMode}
+      <ModeChoice mode={mode} disabled={isLocked} onChange={setMode} />
+      <ChangeOutcome
+        change={change}
+        target={(command) => `the ${command.body.mode} mode`}
+        onRetry={send}
       />
       {/* Another account, mode or version of its limit starts an empty draft. */}
       <AllowanceDraft
@@ -71,12 +73,8 @@ export function AllowanceForm({
         target={target}
         countedMicrousd={countedMicrousd}
         availability={availability}
+        isLocked={isLocked}
         onSubmit={send}
-      />
-      <ChangeOutcome
-        change={change}
-        target={(command) => `the ${command.body.mode} mode`}
-        onRetry={send}
       />
     </ControlSection>
   );

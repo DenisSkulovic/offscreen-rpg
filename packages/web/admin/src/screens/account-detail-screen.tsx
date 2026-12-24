@@ -1,7 +1,6 @@
 'use client';
 
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
-import Link from 'next/link';
 import { Fragment } from 'react';
 import type { AccountUsage } from '@offscreen/admin/schemas';
 import {
@@ -17,6 +16,7 @@ import {
 import { AccountFreeze } from '../components/account-freeze';
 import { AccountSummary } from '../components/account-summary';
 import { AllowanceForm } from '../components/allowance-form';
+import { ControlLink } from '../components/control-link';
 import { ControlSection } from '../components/control-section';
 import { UsageView } from '../components/usage-view';
 import { useAccountGeneration } from '../hooks/use-account-generation';
@@ -42,7 +42,9 @@ export function AccountDetailScreen({
   return (
     <Page width="wide">
       <nav aria-label="Control">
-        <TextLink render={<Link href="/control" />}>All accounts</TextLink>
+        <TextLink render={<ControlLink href="/control" />}>
+          All accounts
+        </TextLink>
       </nav>
       <PageHeader
         title="Account"

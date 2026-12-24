@@ -1,7 +1,6 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import type { AdminAccounts } from '@offscreen/admin/schemas';
@@ -17,6 +16,7 @@ import {
 import { accountHref, readFilter, withFilter } from '../address';
 import { accountListOptions } from '../queries';
 import { isNotAvailable } from '../refusals';
+import { ControlLink } from './control-link';
 
 interface GrantedAccountsProps {
   ownerTag: string;
@@ -71,7 +71,7 @@ function FilteredAccounts({
     <div className="space-y-4">
       {accounts.some((account) => account.userId === userId) && (
         <p>
-          <TextLink render={<Link href={accountHref(userId)} />}>
+          <TextLink render={<ControlLink href={accountHref(userId)} />}>
             My account
           </TextLink>
         </p>
@@ -86,7 +86,10 @@ function FilteredAccounts({
             <TextLink
               dir="auto"
               render={
-                <Link href={accountHref(account.userId)} prefetch={false} />
+                <ControlLink
+                  href={accountHref(account.userId)}
+                  prefetch={false}
+                />
               }
             >
               {account.name || 'Unnamed account'}

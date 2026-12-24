@@ -24,10 +24,11 @@ export function ChangeOutcome<Command>({
   target,
   onRetry,
 }: ChangeOutcomeProps<Command>) {
+  const isRetrying = change.status === 'unconfirmed' && change.isRetrying;
   return (
     <>
       <div role="status">
-        {change.status === 'sending' && <p>Saving…</p>}
+        {(change.status === 'sending' || isRetrying) && <p>Saving…</p>}
         {change.status === 'saved' && (
           <p tabIndex={-1} ref={focusOnArrival}>
             {change.receipt.status === 'applied' ? 'Saved' : 'Already saved'} to{' '}
@@ -44,17 +45,22 @@ export function ChangeOutcome<Command>({
           </Alert>
         )}
         {change.status === 'unconfirmed' && (
-          <Alert variant="destructive" tabIndex={-1} ref={focusOnArrival}>
+          <Alert
+            variant="destructive"
+            tabIndex={-1}
+            // Set again when a retry ends unclear, which takes the focus again.
+            ref={isRetrying ? null : focusOnArrival}
+          >
             <AlertTitle>
               Not confirmed: the change to {target(change.command)} may or may
               not have been saved.
             </AlertTitle>
             <AlertDescription>
-              Leaving or reloading this page drops this retry. Read the figures
-              again before making another change.
+              Leaving or reloading this page drops this retry.
             </AlertDescription>
             <Button
               variant="outline"
+              pending={isRetrying}
               className="mt-2 justify-self-start text-foreground"
               onClick={() => {
                 onRetry(change.command);
@@ -69,7 +75,7 @@ export function ChangeOutcome<Command>({
   );
 }
 
-/** An outcome mounts only when it arrives, after the pending state; focus moves to it there. */
+/** An outcome is drawn when it arrives; focus moves to it there. */
 function focusOnArrival(node: HTMLElement | null) {
   node?.focus();
 }

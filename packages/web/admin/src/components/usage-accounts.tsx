@@ -1,7 +1,6 @@
 'use client';
 
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
-import Link from 'next/link';
 import { useState } from 'react';
 import {
   modeSchema,
@@ -20,6 +19,7 @@ import { MODE_NAME } from '../modes';
 import { formatUsd } from '../money';
 import { usageAccountsOptions } from '../queries';
 import { isNotAvailable } from '../refusals';
+import { ControlLink } from './control-link';
 import { ControlSection } from './control-section';
 
 interface UsageAccountsProps {
@@ -36,29 +36,32 @@ export function UsageAccounts({ ownerTag, userId }: UsageAccountsProps) {
   return (
     <ControlSection title="Usage accounts" level={2}>
       <AccountRows list={list} userId={userId} />
-      <div className="flex gap-2">
-        {after !== null && (
+      {/* Both stay while one leads nowhere, so that the one just pressed keeps the focus. */}
+      {(after !== null || next !== null || list.isPlaceholderData) && (
+        <div className="flex gap-2">
           <Button
             variant="outline"
+            disabled={after === null}
+            focusableWhenDisabled
             onClick={() => {
               setAfter(null);
             }}
           >
             First page
           </Button>
-        )}
-        {next !== null && (
           <Button
             variant="outline"
             pending={list.isPlaceholderData}
+            disabled={next === null}
+            focusableWhenDisabled
             onClick={() => {
               setAfter(next);
             }}
           >
             Next page
           </Button>
-        )}
-      </div>
+        </div>
+      )}
     </ControlSection>
   );
 }
@@ -118,7 +121,9 @@ function AccountRow({
     <li>
       <p className="break-all">
         <TextLink
-          render={<Link href={accountHref(account.userId)} prefetch={false} />}
+          render={
+            <ControlLink href={accountHref(account.userId)} prefetch={false} />
+          }
         >
           {account.userId}
         </TextLink>

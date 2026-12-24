@@ -16,6 +16,7 @@ const draft = (props: Partial<AllowanceDraftProps> = {}) => (
     target={{ mode: 'live', accountId: ACCOUNT_ID, expectedVersion: '7' }}
     countedMicrousd="2500000"
     availability="ready"
+    isLocked={false}
     onSubmit={vi.fn()}
     {...props}
   />
@@ -28,7 +29,7 @@ function show(props: Partial<AllowanceDraftProps> = {}) {
     onSubmit,
     user: userEvent.setup(),
     become: (availability: AllowanceDraftProps['availability']) => {
-      rerender(draft({ onSubmit, availability }));
+      rerender(draft({ onSubmit, availability, isLocked: true }));
     },
   };
 }

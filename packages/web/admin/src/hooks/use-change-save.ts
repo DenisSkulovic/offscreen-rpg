@@ -6,7 +6,7 @@ import {
   useQueryClient,
   type QueryKey,
 } from '@tanstack/react-query';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { useLeaveWarning } from './use-leave-warning';
 
 interface ChangeReceipt {
@@ -19,7 +19,7 @@ export type ChangeState<Command> =
   | { status: 'idle' | 'sending' }
   | { status: 'saved'; command: Command; receipt: ChangeReceipt }
   | { status: 'refused'; command: Command; why: string }
-  | { status: 'unconfirmed'; command: Command };
+  | { status: 'unconfirmed'; command: Command; isRetrying: boolean };
 
 /** Whether a new change may start: not while one is in doubt, nor from a state that is `stale`. */
 export type ChangeAvailability = 'ready' | 'stale' | 'sending' | 'unconfirmed';
@@ -27,6 +27,8 @@ export type ChangeAvailability = 'ready' | 'stale' | 'sending' | 'unconfirmed';
 export interface ChangeSave<Command> {
   change: ChangeState<Command>;
   availability: ChangeAvailability;
+  /** The change is in doubt: what it was made from cannot be edited. */
+  isLocked: boolean;
   send: (command: Command) => void;
 }
 
@@ -53,6 +55,7 @@ export function useChangeSave<Command>({
 }: ChangeSaveOptions<Command>): ChangeSave<Command> {
   const client = useQueryClient();
   const sentRef = useRef(false);
+  const [isRetry, setIsRetry] = useState(false);
   const save = useMutation({
     mutationFn: (command: Command, { meta }) => request(command, meta?.scope),
     // Also without a clear answer: the change may have been saved.
@@ -61,16 +64,22 @@ export function useChangeSave<Command>({
       sentRef.current = false;
     },
   });
-  const change = changeState(save, notSavedReason);
+  const change: ChangeState<Command> =
+    save.isPending && isRetry
+      ? { status: 'unconfirmed', command: save.variables, isRetrying: true }
+      : changeState(save, notSavedReason);
   const availability = availabilityAfter(change, current);
-  useLeaveWarning(availability === 'sending' || availability === 'unconfirmed');
+  const isLocked = availability === 'sending' || availability === 'unconfirmed';
+  useLeaveWarning(isLocked);
   return {
     change,
     availability,
+    isLocked,
     send: (command) => {
       // The state alone lets a second press in the same turn through.
       if (!sentRef.current) {
         sentRef.current = true;
+        setIsRetry(change.status === 'unconfirmed');
         save.mutate(command);
       }
     },
@@ -91,7 +100,7 @@ function changeState<Command>(
     const command = save.variables;
     const why = notSavedReason(save.error);
     return why === undefined
-      ? { status: 'unconfirmed', command }
+      ? { status: 'unconfirmed', command, isRetrying: false }
       : { status: 'refused', command, why };
   }
   return { status: 'idle' };

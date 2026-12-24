@@ -20,15 +20,15 @@ type Refusals = Partial<Record<string, Refusal>>;
 const NOT_SAVED: Refusals = {
   allowance_revision_mismatch: {
     status: 409,
-    why: 'the limit changed after you read it. Check the refreshed figures and submit again.',
+    why: 'the limit changed after you read it. Check the figures before you submit again.',
   },
   allowance_command_conflict: {
     status: 409,
-    why: 'this change ID already belongs to a different change. Check the refreshed figures and submit again.',
+    why: 'this change ID already belongs to a different change. Check the figures before you submit again.',
   },
   allowance_unavailable: {
     status: 409,
-    why: "the limit cannot be changed as submitted (the Usage account is not this user's). Check the refreshed figures and submit again.",
+    why: "the limit cannot be changed as submitted (the Usage account is not this user's). Check the figures before you submit again.",
   },
   invalid_request: {
     status: 400,
@@ -36,22 +36,22 @@ const NOT_SAVED: Refusals = {
   },
   not_available: {
     status: 404,
-    why: 'this account cannot be changed under your current grants. Check the refreshed figures.',
+    why: 'this account cannot be changed under your current grants.',
   },
   unavailable: {
     status: 503,
-    why: 'the limit could not be changed right now. Check the refreshed figures and submit again.',
+    why: 'the limit could not be changed right now. Check the figures before you submit again.',
   },
 } satisfies Definite<`freeze_${string}`>;
 
 const FREEZE_NOT_SAVED: Refusals = {
   freeze_revision_mismatch: {
     status: 409,
-    why: 'the freeze changed after you read it. Check the refreshed state and submit again.',
+    why: 'the freeze changed after you read it. Check the state before you submit again.',
   },
   freeze_command_conflict: {
     status: 409,
-    why: 'this change ID already belongs to a different change. Check the refreshed state and submit again.',
+    why: 'this change ID already belongs to a different change. Check the state before you submit again.',
   },
   invalid_request: {
     status: 400,
@@ -59,11 +59,11 @@ const FREEZE_NOT_SAVED: Refusals = {
   },
   not_available: {
     status: 404,
-    why: 'this cannot be changed under your current grants. Check the refreshed state.',
+    why: 'this cannot be changed under your current grants.',
   },
   unavailable: {
     status: 503,
-    why: 'it could not be changed right now. Check the refreshed state and submit again.',
+    why: 'it could not be changed right now. Check the state before you submit again.',
   },
 } satisfies Definite<`allowance_${string}`>;
 

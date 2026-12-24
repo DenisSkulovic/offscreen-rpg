@@ -62,7 +62,11 @@ describe('SpendingByScope', () => {
     const { spending } = usage().modes.live;
     server.use(
       http.get('*/api/admin/accounts/:userId/usage/spending', () =>
-        HttpResponse.json({ status: 'page', ...spending }),
+        HttpResponse.json({
+          status: 'page',
+          observedAt: OBSERVED,
+          ...spending,
+        }),
       ),
     );
     renderWithClient(

@@ -1,7 +1,7 @@
 'use client';
 
 import type { QueryKey } from '@tanstack/react-query';
-import { useRef, useState, type SubmitEvent } from 'react';
+import { useState, type SubmitEvent } from 'react';
 import {
   setPlatformFreezeSchema,
   type FreezeState,
@@ -21,7 +21,7 @@ import {
 import { sendFreeze, type FreezeCommand } from '../queries';
 import { freezeNotSavedReason } from '../refusals';
 import { ChangeOutcome } from './change-outcome';
-import { ReasonField } from './reason-field';
+import { focusField, REASON, TextField } from './text-field';
 
 export interface FreezeChangeProps {
   ownerTag: string;
@@ -55,7 +55,6 @@ export function FreezeChange({
     current,
     notSavedReason: freezeNotSavedReason,
   });
-  const action = state?.frozen ? 'Unfreeze' : 'Freeze';
 
   const handleConfirm = (reason: string) => {
     const body = {
@@ -72,19 +71,13 @@ export function FreezeChange({
   return (
     <>
       <FreezeDialog
-        action={action}
-        effect={
-          state?.frozen
-            ? unfreezeEffect
-            : 'No new provider call is authorized until it is unfrozen; one already authorized may still be sent.'
-        }
+        state={state}
+        unfreezeEffect={unfreezeEffect}
         availability={availability}
         onConfirm={handleConfirm}
       />
       {availability === 'stale' && (
-        <p className="text-sm text-muted-foreground">
-          The freeze can be changed once its state is read again.
-        </p>
+        <p className="text-sm text-muted-foreground">{NOT_CURRENT}</p>
       )}
       <ChangeOutcome
         change={change}
@@ -97,20 +90,21 @@ export function FreezeChange({
   );
 }
 
+const NOT_CURRENT = 'The freeze can be changed once its state is read again.';
+
+const actionOn = (state: FreezeState | null) =>
+  state?.frozen ? 'Unfreeze' : 'Freeze';
+
 interface FreezeDialogProps {
-  action: 'Freeze' | 'Unfreeze';
-  effect: string;
+  /** The state just read. */
+  state: FreezeState | null;
+  unfreezeEffect: string;
   availability: ChangeAvailability;
   onConfirm: (reason: string) => void;
 }
 
 /** The button and the ordinary dialog that asks for the reason. */
-function FreezeDialog({
-  action,
-  effect,
-  availability,
-  onConfirm,
-}: FreezeDialogProps) {
+function FreezeDialog({ onConfirm, ...props }: FreezeDialogProps) {
   const [open, setOpen] = useState(false);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -118,18 +112,16 @@ function FreezeDialog({
         render={
           <Button
             variant="outline"
-            pending={availability === 'sending'}
-            disabled={availability !== 'ready'}
+            pending={props.availability === 'sending'}
+            disabled={props.availability !== 'ready'}
           />
         }
       >
-        {action} spending
+        {actionOn(props.state)} spending
       </DialogTrigger>
       <DialogContent>
-        <DialogTitle>{action} spending</DialogTitle>
-        <DialogDescription>{effect}</DialogDescription>
-        <ReasonForm
-          action={action}
+        <FreezeQuestion
+          {...props}
           onConfirm={(reason) => {
             setOpen(false);
             onConfirm(reason);
@@ -140,39 +132,63 @@ function FreezeDialog({
   );
 }
 
-interface ReasonFormProps {
-  action: 'Freeze' | 'Unfreeze';
-  onConfirm: (reason: string) => void;
-}
-
-/** Mounted with the dialog, so every opening starts with an empty reason. */
-function ReasonForm({ action, onConfirm }: ReasonFormProps) {
+/**
+ * Mounted with the dialog, so every opening starts with an empty reason and speaks of the state
+ * read then. Once that is no longer the state, it sends nothing and says why (ADW-36).
+ */
+function FreezeQuestion({
+  state,
+  unfreezeEffect,
+  availability,
+  onConfirm,
+}: FreezeDialogProps) {
+  const [openedOn] = useState(state);
   const [reason, setReason] = useState('');
   const [isPressed, setIsPressed] = useState(false);
-  const reasonRef = useRef<HTMLInputElement>(null);
   const isValid =
     setPlatformFreezeSchema.shape.reason.safeParse(reason).success;
+  const action = actionOn(openedOn);
+  const isChanged = state?.version !== openedOn?.version;
 
   const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (isChanged || availability !== 'ready') {
+      return;
+    }
     if (isValid) {
       onConfirm(reason);
       return;
     }
     setIsPressed(true);
-    reasonRef.current?.focus();
+    focusField(event.currentTarget, 'reason');
   };
 
   return (
-    <form noValidate onSubmit={handleSubmit} className="space-y-3">
-      <ReasonField
-        ref={reasonRef}
-        value={reason}
-        invalid={isPressed && !isValid}
-        disabled={false}
-        onChange={setReason}
-      />
-      <Button type="submit">{action}</Button>
-    </form>
+    <>
+      <DialogTitle>{action} spending</DialogTitle>
+      <DialogDescription>
+        {openedOn?.frozen
+          ? unfreezeEffect
+          : 'No new provider call is authorized until it is unfrozen; one already authorized may still be sent.'}
+      </DialogDescription>
+      <form noValidate onSubmit={handleSubmit} className="space-y-3">
+        <TextField
+          {...REASON}
+          value={reason}
+          invalid={isPressed && !isValid}
+          onChange={setReason}
+        />
+        <div role="status">
+          {isChanged && (
+            <p>
+              The freeze was changed after this was opened. Close this and look
+              at its state.
+            </p>
+          )}
+          {!isChanged && availability === 'stale' && <p>{NOT_CURRENT}</p>}
+        </div>
+        <Button type="submit">{action}</Button>
+      </form>
+    </>
   );
 }

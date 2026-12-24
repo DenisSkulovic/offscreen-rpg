@@ -9,15 +9,13 @@ import {
   Button,
   Checkbox,
   Field,
-  FieldDescription,
   FieldError,
   FieldLabel,
-  Input,
 } from '@offscreen/design-system';
 import type { ChangeAvailability } from '../hooks/use-change-save';
 import { formatUsd, usdToMicrousd } from '../money';
 import type { AllowanceCommand } from '../queries';
-import { ReasonField } from './reason-field';
+import { AMOUNT, focusField, REASON, TextField } from './text-field';
 
 /** The limit a new change sets: exactly the account, mode and version just read. */
 export type ChangeTarget = Pick<
@@ -30,6 +28,8 @@ export interface AllowanceDraftProps {
   /** What the chosen limit already counts; undefined while the limit is not set. */
   countedMicrousd: string | undefined;
   availability: ChangeAvailability;
+  /** A change is in doubt: nothing here can be edited. */
+  isLocked: boolean;
   onSubmit: (command: AllowanceCommand) => void;
 }
 
@@ -38,6 +38,7 @@ export function AllowanceDraft({
   target,
   countedMicrousd,
   availability,
+  isLocked,
   onSubmit,
 }: AllowanceDraftProps) {
   const [amount, setAmount] = useState('');
@@ -46,8 +47,7 @@ export function AllowanceDraft({
   const [confirmedLimit, setConfirmedLimit] = useState<string | null>(null);
   const [isPressed, setIsPressed] = useState(false);
   const draft = readDraft(amount, reason, countedMicrousd, confirmedLimit);
-  const problems = isPressed ? draft.problems : NO_PROBLEMS;
-  const isLocked = availability === 'sending' || availability === 'unconfirmed';
+  const problems = isPressed ? draft.problems : [];
 
   const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -59,7 +59,7 @@ export function AllowanceDraft({
       onSubmit({ commandId: crypto.randomUUID(), body });
     } else {
       setIsPressed(true);
-      focusFirstProblem(event.currentTarget, draft.problems);
+      focusField(event.currentTarget, draft.problems[0]);
     }
   };
 
@@ -70,21 +70,23 @@ export function AllowanceDraft({
       onSubmit={handleSubmit}
       className="max-w-sm space-y-3"
     >
-      <AmountField
+      <TextField
+        {...AMOUNT}
         value={amount}
-        invalid={problems.amount}
+        invalid={problems.includes('amount')}
         disabled={isLocked}
         onChange={setAmount}
       />
-      <ReasonField
+      <TextField
+        {...REASON}
         value={reason}
-        invalid={problems.reason}
+        invalid={problems.includes('reason')}
         disabled={isLocked}
         onChange={setReason}
       />
       <Headroom
         draft={draft}
-        invalid={problems.confirmation}
+        invalid={problems.includes('confirmation')}
         disabled={isLocked}
         onConfirm={setConfirmedLimit}
       />
@@ -93,21 +95,10 @@ export function AllowanceDraft({
   );
 }
 
-type Problems = ReturnType<typeof readDraft>['problems'];
-
-const NO_PROBLEMS: Problems = {
-  amount: false,
-  reason: false,
-  confirmation: false,
-};
-
-/** Takes the operator to the first field that needs something, in the order of the form. */
-function focusFirstProblem(form: HTMLFormElement, problems: Problems) {
-  const later = problems.reason ? '[name="reason"]' : '[role="checkbox"]';
-  form
-    .querySelector<HTMLElement>(problems.amount ? '[name="amount"]' : later)
-    ?.focus();
-}
+const remainingAfter = (limit?: string, countedMicrousd?: string) =>
+  limit === undefined || countedMicrousd === undefined
+    ? undefined
+    : BigInt(limit) - BigInt(countedMicrousd);
 
 /** What is typed as the command takes it, what is still wrong with it, and what it would leave (ADW-16). */
 function readDraft(
@@ -119,58 +110,24 @@ function readDraft(
   const { limitMicrousd, reason } = setAllowanceSchema.shape;
   const limit = limitMicrousd.safeParse(usdToMicrousd(amount)).data;
   const valid = reason.safeParse(typedReason).data;
-  const remaining =
-    limit === undefined || countedMicrousd === undefined
-      ? undefined
-      : BigInt(limit) - BigInt(countedMicrousd);
+  const remaining = remainingAfter(limit, countedMicrousd);
   const isBelowCounted = remaining !== undefined && remaining < 0n;
-  const problems = {
-    amount: limit === undefined,
-    reason: valid === undefined,
-    confirmation: isBelowCounted && confirmedLimit !== limit,
-  };
+  const isConfirmed = !isBelowCounted || confirmedLimit === limit;
   return {
     limit,
     remaining,
-    problems,
+    isConfirmed,
+    /** The fields that keep it from being sent, in the order of the form. */
+    problems: [
+      limit === undefined && 'amount',
+      valid === undefined && 'reason',
+      !isConfirmed && 'confirmation',
+    ].filter((name) => name !== false),
     values:
-      limit === undefined || valid === undefined || problems.confirmation
+      limit === undefined || valid === undefined || !isConfirmed
         ? undefined
         : { limitMicrousd: limit, reason: valid },
   };
-}
-
-interface AmountFieldProps {
-  value: string;
-  invalid: boolean;
-  disabled: boolean;
-  onChange: (value: string) => void;
-}
-
-function AmountField({ value, invalid, disabled, onChange }: AmountFieldProps) {
-  return (
-    <Field invalid={invalid} disabled={disabled}>
-      <FieldLabel>New lifetime limit (USD)</FieldLabel>
-      <Input
-        name="amount"
-        inputMode="decimal"
-        autoComplete="off"
-        required
-        value={value}
-        onChange={(event) => {
-          onChange(event.target.value);
-        }}
-      />
-      <FieldDescription>
-        The whole lifetime limit, not an amount to add.
-      </FieldDescription>
-      {invalid && (
-        <FieldError>
-          Enter a plain amount with at most 6 decimal places.
-        </FieldError>
-      )}
-    </Field>
-  );
 }
 
 interface HeadroomProps {
@@ -182,7 +139,7 @@ interface HeadroomProps {
 
 /** The preview of what remains, and the confirmation a limit below the counted amount needs (ADW-15). */
 function Headroom({
-  draft: { limit, remaining, problems },
+  draft: { limit, remaining, isConfirmed },
   invalid,
   disabled,
   onConfirm,
@@ -200,7 +157,8 @@ function Headroom({
         <Field invalid={invalid} disabled={disabled}>
           <div className="flex items-center gap-2">
             <Checkbox
-              checked={!problems.confirmation}
+              data-field="confirmation"
+              checked={isConfirmed}
               onCheckedChange={(checked) => {
                 onConfirm(checked && limit ? limit : null);
               }}

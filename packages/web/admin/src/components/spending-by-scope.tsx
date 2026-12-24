@@ -48,10 +48,13 @@ export function SpendingByScope(figures: SpendingProps) {
       {pages.isError && !pages.isFetching && (
         <ReadFailure title="The next page could not be loaded." />
       )}
-      {pages.hasNextPage && (
+      {/* Stays after the last page, so that it keeps the focus. */}
+      {(pages.hasNextPage || pages.data.pages.length > 1) && (
         <Button
           variant="outline"
           pending={pages.isFetching}
+          disabled={!pages.hasNextPage}
+          focusableWhenDisabled
           onClick={() => {
             pages.fetchNextPage().catch(() => undefined);
           }}
