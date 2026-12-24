@@ -8,19 +8,22 @@ An integration case runs our real code against one real dependency: PostgreSQL, 
 
 Name the way the **dependency** could prove us wrong. If there is none, the case is a unit test.
 
-| Boundary                                | Prove here                                                                                                              | Prove in a unit test                |
-| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| **Repository, on PostgreSQL**           | The right rows are read, written, filtered and ordered; constraints, grants, locks and races; a rollback leaves nothing | What is decided from the rows       |
-| **Package service, on PostgreSQL**      | For each command one accepted case, one refused case that writes nothing, and each race or lost commit it must survive  | Every other variant of the decision |
-| **Migration**                           | Upgrading rows that existed before it; the resulting grants                                                             |                                     |
-| **Route, on the assembled API**         | Routing, validation, session, guards and error answers working together: status, headers, body                          | What the controller passes on       |
-| **Workflow, on a Temporal test server** | Order, retries, timers, cancellation; a recorded history still replays after a change                                   | What an activity decides            |
-| **Cache, storage, provider client**     | The contract cases its fake also passes; a timeout, a refusal and a lost connection                                     | Mapping of answers                  |
-| **Process or command**                  | It starts, refuses a bad setting, reports readiness, stops on a signal                                                  | Parsing and wording                 |
+| Boundary                                             | Prove here                                                                                                                                                       | Prove in a unit test                          |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| **Repository, on PostgreSQL**                        | The right rows are read, written, filtered and ordered; constraints, grants, locks and races; a rollback leaves nothing                                          | What is decided from the rows                 |
+| **Package service, on PostgreSQL**                   | For each command one accepted case, one refused case that writes nothing, and each race or lost commit it must survive                                           | Every other variant of the decision           |
+| **Migration**                                        | Upgrading rows that existed before it; the resulting grants                                                                                                      |                                               |
+| **Route, on the assembled API**                      | One case for each concern of the pipeline: routing, validation, session, guard, error answer, with status, headers and body. Never one for each route or refusal | What a controller passes on, and each refusal |
+| **Release definition, on Helm**                      | What the rendered objects guarantee: ports, rights, secrets by reference, limits                                                                                 |                                               |
+| **Layout and focus, in a browser**                   | What only a real browser computes                                                                                                                                | What a component shows                        |
+| **A control that enforces a rule, on its real tool** | It refuses one violation and accepts one clean tree                                                                                                              |                                               |
+| **Workflow, on a Temporal test server**              | Order, retries, timers, cancellation; a recorded history still replays after a change                                                                            | What an activity decides                      |
+| **Cache, storage, provider client**                  | The contract cases its fake also passes; a timeout, a refusal and a lost connection                                                                              | Mapping of answers                            |
+| **Process or command**                               | It starts, refuses a bad setting, reports readiness, stops on a signal                                                                                           | Parsing and wording                           |
 
-- **Reading a file, rendering a template or calling a fake program is not a real dependency.** Such a case is a unit test or a static check. What the operating system itself decides (file modes, symbolic links, locks, signals) is one.
+- **Reading a file, rendering our own text templates or calling a fake program is not a real dependency.** Such a case is a unit test or a static check. What the operating system itself decides (file modes, symbolic links, locks, signals) is one.
 - **A neighbor's real service replaces its fake** only where the database ties the two together, such as a foreign key into its rows or one shared transaction.
-- **One dependency for each case.** A case needs a second real one only when the behavior is between the two, such as a workflow that commits to the database; its title says so.
+- **One dependency for each case.** A built process gets all it needs to start. Otherwise a case needs a second real one only when the behavior is between the two, such as a workflow that commits to the database; its title says so.
 - **An outside service we do not run (a model provider, Stripe) is never called.** Its fake answers at the network edge.
 
 ## Every case earns its place
@@ -73,6 +76,9 @@ Test files and their helpers are `.ts`, checked by the unit's `typecheck`, and r
 - **A case takes under 1 second** and fails at 10. A case that restarts a process or a container, or must sit out a limit of the product itself, may take 30, and says why. A file takes under 15 seconds.
 - **Never wait for time.** Wait for the event, or for a condition with a deadline, through the one shared helper. Move the injected clock, let Temporal's test server skip time, or inject short intervals, instead of sleeping through a deadline. Where the database's own clock decides, a named helper ages the row.
 - **A race is arranged, not hoped for:** hold the first transaction at a known point, start the second, see in the database that it waits, then release. Many calls at once are enough only where a constraint fixes the result whatever the order.
+- **Deadlines and intervals of a process are settings,** so its tests set short ones instead of sitting them out.
+- **A statement not built yet is one line,** `test.todo('ID …')`, in the unit spec of its owner. No body, no invented call.
+- **A test never targets a real shared environment.** One that would act on it if the guard under test failed is unsafe: inject the target.
 - **No retries, no skipped, focused or empty cases.** A case that fails sometimes is a defect, provoked and fixed the same day.
 
 ## Seeing what is covered
