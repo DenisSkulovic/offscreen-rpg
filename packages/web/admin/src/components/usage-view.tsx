@@ -1,13 +1,9 @@
-import { useState } from 'react';
 import type {
   AccountUsage,
   LimitUsage,
-  Mode,
   ModeUsage,
-  UsageScope,
 } from '@offscreen/admin/schemas';
 import {
-  Button,
   Table,
   TableBody,
   TableCell,
@@ -17,21 +13,12 @@ import {
 } from '@offscreen/design-system';
 import { accountLifetimeLimit, MODE_MEANING, MODE_NAME } from '../modes';
 import { formatUsd } from '../money';
-import { readSpendingPage } from '../queries';
 import { LocalTime } from './local-time';
-
-/** What a scope covers: all spending, a kind of usage, a supplier or a model. */
-function describeScope({ source, provider, item }: UsageScope): string {
-  if (item !== null) {
-    return `model ${item} (${source ?? ''} via ${provider ?? ''})`;
-  }
-  if (provider !== null) {
-    return source === null
-      ? `supplier ${provider}`
-      : `supplier ${provider} for ${source}`;
-  }
-  return source === null ? 'all spending' : `kind of usage ${source}`;
-}
+import {
+  describeScope,
+  SpendingByScope,
+  type SpendingProps,
+} from './spending-by-scope';
 
 const describeWindow = (limit: LimitUsage): string =>
   limit.window === 'elapsed'
@@ -107,93 +94,7 @@ function LimitsTable({ mode }: { mode: ModeUsage }) {
   );
 }
 
-interface FiguresProps {
-  ownerTag: string;
-  targetUserId: string;
-  mode: Mode;
-  usage: ModeUsage;
-}
-
-/** The pages of spending read so far, and the read of the next one. */
-function useSpendingPages({
-  ownerTag,
-  targetUserId,
-  mode,
-  usage,
-}: FiguresProps) {
-  const [pages, setPages] = useState([usage.spending]);
-  const [failed, setFailed] = useState(false);
-  const [reading, setReading] = useState(false);
-  const readNext = async (after: UsageScope) => {
-    setReading(true);
-    setFailed(false);
-    try {
-      const page = await readSpendingPage(ownerTag, targetUserId, mode, after);
-      if (page.status === 'page') {
-        setPages((read) => [...read, page]);
-      } else {
-        setFailed(true);
-      }
-    } catch {
-      setFailed(true);
-    } finally {
-      setReading(false);
-    }
-  };
-  return {
-    scopes: pages.flatMap((page) => page.scopes),
-    next: pages.at(-1)?.next ?? null,
-    failed,
-    reading,
-    readNext,
-  };
-}
-
-/** The spending by scope, one page at a time; the pages read so far stay until the figures are read again. */
-function Spending(figures: FiguresProps) {
-  const { scopes, next, failed, reading, readNext } = useSpendingPages(figures);
-  const { provisionalMicrousd } = figures.usage;
-  return (
-    <div>
-      <h4 className="font-semibold">Spending by scope</h4>
-      {scopes.length === 0 ? (
-        <p>No spending is recorded.</p>
-      ) : (
-        <ul className="list-disc pl-5">
-          {scopes.map(({ scope, settledMicrousd, heldMicrousd }) => (
-            <li key={JSON.stringify(scope)}>
-              {describeScope(scope)}: settled {formatUsd(settledMicrousd)}, held{' '}
-              {formatUsd(heldMicrousd)}
-            </li>
-          ))}
-        </ul>
-      )}
-      {provisionalMicrousd !== '0' && (
-        <p>
-          {`${formatUsd(provisionalMicrousd)} of the spending is an estimate and may still change.`}
-        </p>
-      )}
-      {failed && <p role="alert">The next page could not be read right now.</p>}
-      {next !== null && (
-        <Button
-          type="button"
-          variant="outline"
-          disabled={reading}
-          onClick={() => {
-            readNext(next).catch(() => undefined);
-          }}
-        >
-          Next page
-        </Button>
-      )}
-      <p className="text-sm text-muted-foreground">
-        Recorded Usage expenditure. Not a supplier invoice.
-      </p>
-    </div>
-  );
-}
-
-function ModeFigures(figures: FiguresProps) {
+function ModeFigures(figures: SpendingProps) {
   const { mode, usage } = figures;
   const headingId = `usage-mode-${mode}`;
   return (
@@ -202,7 +103,7 @@ function ModeFigures(figures: FiguresProps) {
         {MODE_NAME[mode]} mode ({MODE_MEANING[mode]})
       </h3>
       <LimitsTable mode={usage} />
-      <Spending {...figures} />
+      <SpendingByScope {...figures} />
     </section>
   );
 }
@@ -235,6 +136,7 @@ export function UsageView({
           key={mode}
           mode={mode}
           usage={usage.modes[mode]}
+          observedAt={usage.observedAt}
           ownerTag={ownerTag}
           targetUserId={targetUserId}
         />

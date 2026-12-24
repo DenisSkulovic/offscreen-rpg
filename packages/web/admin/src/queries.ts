@@ -1,4 +1,4 @@
-import { queryOptions } from '@tanstack/react-query';
+import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import {
   accountUsageSchema,
   adminAccountSchema,
@@ -10,6 +10,7 @@ import {
   spendingPageSchema,
   usageAccountsSchema,
   type Mode,
+  type ModeUsage,
   type SetAllowance,
   type SetFreeze,
   type SetPlatformFreeze,
@@ -127,13 +128,65 @@ export function readSpendingPage(
   userId: string,
   mode: Mode,
   after: UsageScope,
+  signal?: AbortSignal,
 ) {
   const query = new URLSearchParams({ mode, cursor: JSON.stringify(after) });
   return requestJson({
     path: `${accountPath(userId)}/usage/spending?${query.toString()}`,
     ownerTag,
+    ...(signal && { signal }),
     schema: spendingPageSchema,
     problemSchema: adminProblemSchema,
+  });
+}
+
+/** A mode's spending pages: the first came with the figures, the others are read on request. */
+export function spendingPageOptions({
+  ownerTag,
+  targetUserId,
+  mode,
+  usage,
+  observedAt,
+}: {
+  ownerTag: string;
+  targetUserId: string;
+  mode: Mode;
+  usage: ModeUsage;
+  /** Of the figures: pages of another read never join these. */
+  observedAt: string;
+}) {
+  const first = usage.spending;
+  return infiniteQueryOptions({
+    // Not under the account's key: reading the figures again starts its own pages.
+    queryKey: [
+      'admin',
+      ownerTag,
+      'spending',
+      targetUserId,
+      mode,
+      observedAt,
+      first,
+    ],
+    queryFn: async ({ pageParam, signal }) => {
+      if (pageParam === null) {
+        return first;
+      }
+      const page = await readSpendingPage(
+        ownerTag,
+        targetUserId,
+        mode,
+        pageParam,
+        signal,
+      );
+      if (page.status !== 'page') {
+        throw new Error('spending page not read');
+      }
+      return page;
+    },
+    initialPageParam: null as UsageScope | null,
+    initialData: { pages: [first], pageParams: [null] },
+    getNextPageParam: (page) => page.next,
+    ...ON_REQUEST_ONLY,
   });
 }
 
