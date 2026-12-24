@@ -1,7 +1,7 @@
 # FE-14 | The remaining lint rules are on, since every package meets them
 
 **Type:** Improvement
-**State:** In progress
+**State:** In verification
 **Blocked:** no
 **Parent:** [Frontend standard](../EPIC.md)
 **Target branch:** `main`
@@ -30,25 +30,25 @@ Violations are counted on the base `f0e81ecbca`, in production code unless a spe
 
 ### Taken
 
-| Sentence                                                                               | Check                                                                          | Violations            | False alarms                                                             |
-| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | --------------------- | ------------------------------------------------------------------------ |
-| Every request goes through `web-http`; a stream carries hints                          | `no-restricted-globals`, which knows a local variable from the browser's       | 1, a stated exception | None: a global is a global                                               |
-| Warn before leaving in one way; never `unload`                                         | The same rule for `confirm`, `alert`, `prompt`; the event names by syntax      | 0                     | None found                                                               |
-| A control comes from the design system                                                 | Syntax: the raw element                                                        | 0                     | None                                                                     |
-| A form has `noValidate`; a link is never a `Button`                                    | Syntax                                                                         | 0                     | None found                                                               |
-| An instant is shown only through the shared component                                  | Syntax: `toLocale…String`, `Intl.DateTimeFormat`                               | 0                     | A number formatted with an explicit language; use `Intl.NumberFormat`    |
-| Decide by `code`, never by `title` or `detail`                                         | Syntax, on an object named `problem`                                           | 0                     | None found; another name escapes it                                      |
-| Do not memoize by hand                                                                 | Syntax: the import                                                             | 0                     | The three allowed cases, which state their reason on the line            |
-| Function declarations; props without `Readonly`                                        | Syntax                                                                         | 0 and 4               | None found                                                               |
-| No `z-index` in features; brackets only for grids and viewport sizes; logical sides    | `better-tailwindcss/no-restricted-classes`                                     | 0, 0 and 3            | `left-*` and `right-*` are left out: centering uses them                 |
-| An effect, a command and a hook stand in `hooks/`                                      | Syntax, in the feature packages                                                | 1                     | The design system is left out: it keeps the shape of its registry source |
-| A topic file uses neither React nor Next; `index.ts` holds only exports; `server-only` | Syntax, by the file's place                                                    | 0                     | None                                                                     |
-| `PageProps`; host imports through `@/`; `error.tsx` recovers with `retry()`            | Syntax, by the file's place                                                    | 0, 5 and 0            | A `.dev` page, for which Next generates no type, is left out by its name |
-| No file imports its own package's entry, and no second barrel                          | dependency-cruiser                                                             | 0                     | None                                                                     |
-| `testing/` is only for tests                                                           | dependency-cruiser: `testing-subpath-test-only` also reads an export of source | 0                     | None                                                                     |
-| Never disable the dependency rule                                                      | `no-restricted-disable`                                                        | 0                     | None                                                                     |
-| Act with `user-event`; test reads through a client, never `queryFn`                    | `testing-library/prefer-user-event`; syntax in specs                           | 1 and 0               | None found                                                               |
-| Fonts through `next/font/local`                                                        | `no-restricted-imports`                                                        | 0                     | None                                                                     |
+| Sentence                                                                               | Check                                                                                                  | Violations                | False alarms                                                             |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------- | ------------------------------------------------------------------------ |
+| Every request goes through `web-http`; a stream carries hints                          | `no-restricted-globals` and `no-restricted-properties`, which know a local variable from the browser's | 2, both stated exceptions | None: a global is a global                                               |
+| Warn before leaving in one way; never `unload`                                         | The same rule for `confirm`, `alert`, `prompt`; the event names by syntax                              | 0                         | None found                                                               |
+| A control comes from the design system                                                 | Syntax: the raw element                                                                                | 0                         | None                                                                     |
+| A form has `noValidate`; a link is never a `Button`                                    | Syntax                                                                                                 | 0                         | None found                                                               |
+| An instant is shown only through the shared component                                  | Syntax: `toLocale…String`, `Intl.DateTimeFormat`                                                       | 0                         | A number formatted with an explicit language; use `Intl.NumberFormat`    |
+| Decide by `code`, never by `title` or `detail`                                         | Syntax, on an object named `problem`                                                                   | 0                         | None found; another name escapes it                                      |
+| Do not memoize by hand                                                                 | Syntax: the import                                                                                     | 0                         | The three allowed cases, which state their reason on the line            |
+| Function declarations; props without `Readonly`                                        | Syntax                                                                                                 | 0 and 4                   | None found                                                               |
+| No `z-index` in features; brackets only for grids and viewport sizes; logical sides    | `better-tailwindcss/no-restricted-classes`                                                             | 0, 0 and 3                | `left-*` and `right-*` are left out: centering uses them                 |
+| An effect, a command and a hook stand in `hooks/`                                      | Syntax, in the feature packages                                                                        | 1                         | The design system is left out: it keeps the shape of its registry source |
+| A topic file uses neither React nor Next; `index.ts` holds only exports; `server-only` | Syntax, by the file's place                                                                            | 0                         | None                                                                     |
+| `PageProps`; host imports through `@/`; `error.tsx` recovers with `retry()`            | Syntax, by the file's place                                                                            | 0, 5 and 0                | A `.dev` page, for which Next generates no type, is left out by its name |
+| No file imports its own package's entry, and no second barrel                          | dependency-cruiser                                                                                     | 0                         | None                                                                     |
+| `testing/` is only for tests                                                           | dependency-cruiser: `testing-subpath-test-only` also reads an export of source                         | 0                         | None                                                                     |
+| Never disable the dependency rule                                                      | `no-restricted-disable`                                                                                | 0                         | None                                                                     |
+| Act with `user-event`; test reads through a client, never `queryFn`                    | `testing-library/prefer-user-event`; syntax in specs                                                   | 1 and 0                   | None found                                                               |
+| Fonts through `next/font/local`                                                        | `no-restricted-imports`                                                                                | 0                         | None                                                                     |
 
 Already checked before this issue: a query key typed again and an inline query (`prefer-query-options`), `use(Context)`, `ref` as a prop and `<Context value>` (the React preset), default exports, nested ternaries, and deep imports, which do not resolve past a package's `exports`.
 
@@ -84,3 +84,33 @@ Already checked before this issue: a query key typed again and an inline query (
 
 - **Acceptance criteria:** each new refusal has a refused case, seen to fail first; the place that owns the mechanism is accepted; no allowance is added and no rule is weakened.
 - **Checks and verification points:** the `lint-rules` and `check-trace-specs` integration tests; lint and types of `apps/web` and every web package, unit tests of the two changed ones and the others touched; `pnpm lint:deps`, `pnpm check:structure` with the control change declared, `pnpm docs:check`; the time of lint before and after.
+
+## Footprint
+
+| Lines                     | Expected added | Expected removed | Actual added | Actual removed |
+| ------------------------- | -------------- | ---------------- | ------------ | -------------- |
+| Product code              | 60             | 60               | 68           | 52             |
+| Lint and dependency rules | 250            | 20               | 269          | 16             |
+| Tests                     | 350            | 30               | 410          | 38             |
+
+## Progress
+
+Built; an independent review of the control change is next. Three files of quality control changed: `eslint.config.mjs`, `.dependency-cruiser.cjs` and `scripts/repo-tools/check-trace-specs.ts` (the gate lists the first two). No rule was weakened: the only lines removed from them served `*.styles.ts`. A tip commit carries `Quality-controls: declared`.
+
+Two exceptions stand in the code with their reason. `apps/web/src/server/session.ts` calls `fetch` and sends the cookie itself, because the transport requires the owner tag that this read is there to learn; the sentence of web data that names the transport as the only place cookies travel does not say so. `use-dev-events.ts` asks whether the browser has `EventSource` (SWB-9).
+
+The rules for hooks, effects and commands do not cover the design system, whose components keep the shape of their registry source (`table.tsx` and `defect-notice.tsx` hold their own), nor `apps/web`, which has no `hooks/`.
+
+## Verification record
+
+| Check                                                                         | Result                                                                                                                                                    |
+| ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Red run on the unchanged configuration                                        | FAIL as intended: 39 refused cases, the dependency case, the styles file without a spec, and the specs of the two new files; the 14 accepted cases passed |
+| `lint-rules` and `check-trace-specs` integration tests                        | PASS (95)                                                                                                                                                 |
+| Lint of `apps/web` and the ten web packages                                   | 15 violations before the fixes, PASS after                                                                                                                |
+| Types of `apps/web` and the ten web packages                                  | PASS                                                                                                                                                      |
+| Unit tests of `apps/web`, authn, library, document-viewer and story-workbench | PASS (288, 85, 106, 23, 140)                                                                                                                              |
+| Time of lint, median of three runs in turn, base then new                     | `apps/web` 8.4 s and 8.5 s; library 5.0 s and 5.1 s; the same memory                                                                                      |
+| `pnpm lint:deps`, `pnpm lint:root`, `pnpm typecheck:root`                     | PASS                                                                                                                                                      |
+| `pnpm check:structure` with the control change allowed, `pnpm docs:check`     | @GATE                                                                                                                                                     |
+| End-to-end and browser tests                                                  | NOT RUN: no behavior changed, and CI runs them after landing                                                                                              |
