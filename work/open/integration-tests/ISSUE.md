@@ -14,7 +14,7 @@ Every integration case names a failure that only a real dependency can show. Ser
 
 ## Requirements
 
-- **Kind of change:** maintenance (perfective); a requirements change in `@offscreen/config` (CFG-17 to CFG-22) and `@offscreen/db` (DB-52 to DB-60).
+- **Kind of change:** maintenance (perfective); a requirements change in `@offscreen/config` (CFG-17 to CFG-23) and `@offscreen/db` (DB-52 to DB-60).
 - **Requirements built to:** the [integration testing standard](../../../.agents/rules/integration-testing.md) and the unchanged statements of every unit whose tests move.
 
 ## Owner decisions
@@ -37,7 +37,7 @@ Every integration case names a failure that only a real dependency can show. Ser
 | ------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | Product       | Unchanged   | No behavior of the product changes; only its tests and their tools do                                                               |
 | System        | Changed     | [Engineering environment](../../../docs/system/engineering-environment.md): how the kinds of test run, when the last unit has moved |
-| Component     | Changed     | `@offscreen/config` CFG-17 to CFG-22; `@offscreen/db` DB-52 to DB-60                                                                |
+| Component     | Changed     | `@offscreen/config` CFG-17 to CFG-23; `@offscreen/db` DB-52 to DB-60                                                                |
 | Related pages | Changed     | The integration testing standard, `docs/guides/testing.md`, the README of each moved unit                                           |
 
 ## Plan
@@ -60,9 +60,8 @@ Test files, fixtures, test scripts and `vitest.config.ts` of every server unit; 
 
 ## Progress
 
-- The cut is built: integration files fell from about 79,000 to about 44,600 lines, and no line of code lost its only test.
-- Twelve PostgreSQL suites pass on one shared server, three at a time.
-- `billing` runs on Vitest. The stubs' last checks did not run there at first; `atCaseEnd` (CFG-21, CFG-22) corrects that.
-- Every server package and the two database tools run on Vitest, each with a planted failure seen. The API, the Worker, `temporal-payloads` and `tools/verification` are still on Node's runner.
-- The root `test:integration` command runs two packages at once on one server: 47 tasks PASS in 2 min 20 s, without Web and the design system.
-- NOT RUN: the browser journeys, `infra:verify` and the container tests of the local observability tools.
+- **Built:** the cut, the shared test database, the Vitest configuration, every server package and the two database tools. Integration files fell from about 79,000 to about 44,600 lines.
+- **Not moved yet:** the API, the Worker, `temporal-payloads`, `tools/verification`, `@offscreen/config`'s own tests, and the `.mjs` tests of `infra/` and `scripts/`.
+- **Independent review** of the foundation and a sample of the deletions, 2026-12-24, at `5933b2bb1e`: one High finding, the only proof that the runtime role cannot change a built-in release had been deleted. It is back, with the autumn clock change of USG-5, the story race of two different requests, two refusals of the structure gate and the branches of the coverage check. A focused case now fails the run (CFG-23).
+- **Checks on the merged tree:** `pnpm test:integration` 47 tasks PASS; `pnpm test:integration:root` PASS, with one case repeated alone after a Docker command timed out; Web and design system integration PASS; browser journeys 35 of 35; `pnpm test:e2e:root` PASS; `infra:verify` source suite PASS.
+- **Leads:** `test-kinds.check.mjs` does not read a unit's `vitest.config.ts`, so an overridden `include` would go unseen; the cases to rewrite and the missing proofs of the audit (Plan, step 5).
