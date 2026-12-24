@@ -25,7 +25,7 @@ jobs:
       # Every task, selected by its input hash rather than by Turbo's affected graph: the hash also
       # covers the root files a task declares, and replays an unchanged task from the cache.
       - name: Build, typecheck and lint
-        run: pnpm exec turbo run build typecheck lint lint:root --continue=dependencies-successful --concurrency=4
+        run: pnpm exec turbo run build typecheck typecheck:root lint lint:root --continue=dependencies-successful --concurrency=4
       - name: Build the design system workshop
         if: ${{ !cancelled() }}
         run: pnpm --filter @offscreen/design-system storybook:build

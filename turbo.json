@@ -108,6 +108,10 @@
     "//#lint:root": {
       "outputs": []
     },
+    "//#typecheck:root": {
+      "dependsOn": ["^build"],
+      "outputs": []
+    },
     "@offscreen/web#build": {
       "dependsOn": ["^build"],
       "env": ["API_INTERNAL_URL", "E2E_COVERAGE", "OFFSCREEN_DEV_WORKBENCH"],

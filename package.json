@@ -21,7 +21,7 @@
     "dev:up:grafana": "bash scripts/dev.sh up grafana",
     "dev:status": "bash scripts/dev.sh status",
     "dev:stop": "bash scripts/dev.sh stop-all",
-    "check": "turbo run build typecheck lint lint:root --continue=dependencies-successful --concurrency=4 && pnpm -s test:unit && pnpm -s test:unit:root",
+    "check": "turbo run build typecheck typecheck:root lint lint:root --continue=dependencies-successful --concurrency=4 && pnpm -s test:unit && pnpm -s test:unit:root",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "test:unit": "turbo run test:unit --concurrency=${UNIT_TASKS:-4} --continue=dependencies-successful --output-logs=new-only",

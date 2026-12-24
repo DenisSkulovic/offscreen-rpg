@@ -12,8 +12,8 @@ export default [
       'apps/*/{src,app}/**/*.{ts,tsx}',
       'packages/*/*/src/**/*.{ts,tsx}',
       'tools/**/*.{ts,mts,mjs}',
-      'scripts/**/*.mjs',
-      'infra/**/*.mjs',
+      'scripts/**/*.{ts,mjs}',
+      'infra/**/*.{ts,mjs}',
     ],
     ignores: [
       '**/{node_modules,dist}/**',

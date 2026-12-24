@@ -37,8 +37,8 @@ const SOURCE_GLOBS = [
 // and a candidate may not add one: they are compared with the target's own count, never baselined.
 const LATER_GLOBS = [
   'tools/**/*.{ts,mts,mjs}',
-  'scripts/**/*.mjs',
-  'infra/**/*.mjs',
+  'scripts/**/*.{ts,mjs}',
+  'infra/**/*.{ts,mjs}',
 ];
 const LATER_RULE = 'sonarjs/cognitive-complexity';
 const LATER_FILES = /^(tools|scripts|infra)\//;
@@ -52,7 +52,7 @@ const CONTROL_FILES = [
   'eslint.code-suppressions.json',
   'knip.json',
   'scripts/repo-tools/check-structure.mjs',
-  'scripts/repo-tools/check-coverage.mjs',
+  'scripts/repo-tools/check-coverage.ts',
   '.githooks/pre-push',
   '.github/workflows/structure.yml',
   '.github/workflows/code.yml',
@@ -137,6 +137,7 @@ const PROTECTED_SCRIPTS = [
   'lint:deps',
   'format:check',
   'typecheck',
+  'typecheck:root',
   'test:unit',
   'test:integration',
   'test:e2e',
