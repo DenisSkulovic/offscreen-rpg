@@ -20,7 +20,7 @@
     "start": "bash ../../scripts/dev.sh api-start",
     "typecheck": "tsc --noEmit",
     "test:unit": "node node_modules/@offscreen/config/bin/unit-test-vitest.mjs --coverage.enabled --project=unit",
-    "test:integration": "pnpm -C ../../packages/domain/story-play exec tsc -p tsconfig.test.json && node --test --test-concurrency=1 'test/**/*.integration.{mjs,ts}'",
+    "test:integration": "vitest run --project=integration --coverage.enabled --coverage.reportsDirectory=coverage-integration",
     "openapi": "UPDATE_OPENAPI=1 pnpm test:unit && prettier --write openapi.json",
     "lint": "eslint . --max-warnings 0",
     "lint:deps": "node node_modules/@offscreen/config/bin/lint-deps.mjs"

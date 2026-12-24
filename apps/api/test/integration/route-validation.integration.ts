@@ -1,135 +1,162 @@
 // Every validated path parameter, query and body of every controller, through the assembled
 // application: a controller spec calls its method directly, so no pipe runs there.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
-import { createAuthnServices, deriveOwnerTag } from '@offscreen/authn';
-import { createApp } from '../../dist/src/app.js';
-import { createLocalInspection } from '../../dist/src/host/local-inspection.module.js';
-import { inMemory } from '../fixtures/in-memory.mjs';
+import { test } from 'vitest';
+import type { StoryPlay } from '@offscreen/story-play';
+import { createLocalInspection } from '../../src/host/local-inspection.module.js';
+import type { LocalAdmin } from '../../src/modules/admin/admin.module.js';
+import type { CollectionOperations } from '../../src/modules/collections/collections.providers.js';
+import type { DevInspection } from '../../src/modules/story-play/story-play.providers.js';
+import {
+  COOKIE,
+  database,
+  ORIGIN,
+  signedIn as lookup,
+  withApp as serve,
+} from '../fixtures/api-app.js';
+import { bodyOf } from '../fixtures/in-memory.js';
+import { stub } from '../fixtures/stub.js';
 
-const ORIGIN = 'http://localhost:3000';
 const ID = '11111111-1111-4111-8111-111111111111';
 
 const START = { clientKey: 'k1', mode: 'live', maximum: '5', prompt: 'Begin.' };
 
-/** An object whose `members` record their names in `calls` and give that answer. */
-const recording = (calls, answer, members) =>
-  Object.fromEntries(
-    members.split(' ').map((member) => [
-      member,
-      async () => {
-        calls.push(member);
-        return answer;
-      },
-    ]),
-  );
+type Send = (
+  method: string,
+  path: string,
+  body?: object,
+) => Promise<{ status: number; code: unknown; calls: string[] }>;
 
 /** The whole application with every validated route registered and every operation recorded. */
-async function withApp(run) {
-  const calls = [];
-  const database = {
-    close: async () => {
-      void 0;
+async function withApp(run: (send: Send) => Promise<void>): Promise<void> {
+  const calls: string[] = [];
+  /** A `T` of which `members` record their names in `calls` and give that answer. */
+  const recording = <T extends object>(
+    answer: object,
+    members: readonly (keyof T & string)[],
+    more: Partial<T> = {},
+  ): T => {
+    const operations = members.map(
+      (member) =>
+        [
+          member,
+          () => {
+            calls.push(member);
+            return Promise.resolve(answer);
+          },
+        ] as const,
+    );
+    return stub<T>(Object.assign(more, Object.fromEntries(operations)));
+  };
+  const notFound = <T extends object>(...members: (keyof T & string)[]): T =>
+    recording<T>({ refused: 'not_found' }, members);
+  // The catalogue's operations are the real Storyteller's: a touched database is its call.
+  const db = new Proxy(database().db, {
+    get: (_target, member) => {
+      if (member !== 'then') {
+        calls.push(`database.${String(member)}`);
+      }
+      return undefined;
     },
-    // The catalogue's operations are the real Storyteller's: a touched database is its call.
-    db: new Proxy(
-      {},
-      {
-        get: (_target, member) => {
-          if (member !== 'then') calls.push(`database.${String(member)}`);
-          return undefined;
+  });
+  await serve(
+    {
+      lookup,
+      over: database({ db }),
+      admin: {
+        operations: recording<LocalAdmin['operations']>(
+          { ok: false, code: 'forbidden' },
+          [
+            'me',
+            'listAccounts',
+            'readAccount',
+            'readUsage',
+            'readSpending',
+            'setAllowance',
+            'listUsageAccounts',
+            'readPlatformFreeze',
+            'setPlatformFreeze',
+            'setFreeze',
+          ],
+          {
+            stopAdmission: () => undefined,
+            settled: () => Promise.resolve(),
+          },
+        ),
+        close: () => Promise.resolve(),
+      },
+      collectionOperations: recording<CollectionOperations>(
+        { kind: 'not-available' },
+        ['listCollections', 'previewDocuments', 'previewDocument'],
+      ),
+      localInspection: createLocalInspection(),
+      story: {
+        storyPlay: stub<StoryPlay>({
+          commands: notFound('start', 'choose', 'retry'),
+          reading: notFound(
+            'readStart',
+            'readStartOffer',
+            'readStory',
+            'readPassage',
+            'listStories',
+            'listPassages',
+          ),
+          library: notFound(
+            'listForParticipant',
+            'readForParticipant',
+            'readHistory',
+          ),
+          illustrations: notFound('request', 'readImage'),
+          progress: notFound('subscribe'),
+        }),
+        dev: {
+          inspectors: ['user-1'],
+          inspection: notFound<DevInspection['inspection']>(
+            'listSteps',
+            'listChanges',
+            'events',
+            'preview',
+          ),
         },
       },
-    ),
-  };
-  const { auth, sessions } = createAuthnServices(
-    {},
-    {
-      origin: ORIGIN,
-      secret: 'route-validation-placeholder-secret-1234',
-      githubClientId: 'test',
-      githubClientSecret: 'test',
     },
+    ({ fetch, url, owner }) =>
+      /** The status, refusal code and operations reached by one request. */
+      run(async (method, path, body) => {
+        calls.length = 0;
+        const response = await fetch(
+          `${url}/api/${path.replace('OWNER', owner)}`,
+          {
+            method,
+            headers: {
+              cookie: COOKIE,
+              origin: ORIGIN,
+              'x-offscreen-owner': owner,
+              ...(body && { 'content-type': 'application/json' }),
+            },
+            body: body ? JSON.stringify(body) : null,
+          },
+        );
+        const { code } = await bodyOf(response);
+        return { status: response.status, code, calls: [...calls] };
+      }),
   );
-  auth.api.getSession = async () => ({
-    user: { id: 'user-1', name: 'Ada', email: 'ada@example.com' },
-    session: { id: 's-1' },
-  });
-  const notFound = (members) =>
-    recording(calls, { refused: 'not_found' }, members);
-  const app = await createApp(database, { auth, sessions }, ORIGIN, {
-    admin: {
-      operations: {
-        ...recording(
-          calls,
-          { ok: false, code: 'forbidden' },
-          'me listAccounts readAccount readUsage readSpending setAllowance ' +
-            'listUsageAccounts readPlatformFreeze setPlatformFreeze setFreeze',
-        ),
-        stopAdmission: () => undefined,
-        settled: async () => undefined,
-      },
-      close: async () => {
-        void 0;
-      },
-    },
-    collectionOperations: recording(
-      calls,
-      { kind: 'not-available' },
-      'listCollections previewDocuments previewDocument',
-    ),
-    localInspection: createLocalInspection(),
-    story: {
-      storyPlay: {
-        commands: notFound('start choose retry'),
-        reading: notFound(
-          'readStart readStartOffer readStory readPassage listStories listPassages',
-        ),
-        library: notFound('listForParticipant readForParticipant readHistory'),
-        illustrations: notFound('request readImage'),
-        progress: notFound('subscribe'),
-      },
-      dev: {
-        inspectors: ['user-1'],
-        inspection: notFound('listSteps listChanges events preview'),
-      },
-    },
-  });
-  const { fetch, url } = await inMemory(app);
-  const owner = deriveOwnerTag(auth.ownerTagKey, 'user-1', 's-1');
-  /** The status, refusal code and operations reached by one request. */
-  const send = async (method, path, body) => {
-    calls.length = 0;
-    const response = await fetch(`${url}/api/${path.replace('OWNER', owner)}`, {
-      method,
-      headers: {
-        cookie: 'x.session_token=1',
-        origin: ORIGIN,
-        'x-offscreen-owner': owner,
-        ...(body && { 'content-type': 'application/json' }),
-      },
-      ...(body && { body: JSON.stringify(body) }),
-    });
-    const answer = await response.json();
-    return {
-      status: response.status,
-      code: answer.code,
-      calls: [...calls],
-    };
-  };
-  try {
-    await run(send);
-  } finally {
-    await app.close();
-  }
 }
 
 /** A route that `path` and `body` build from its values, and one bad value for each. */
-const route = (method, path, valid, malformed, body) => ({
+const route = <V extends Record<string, string>>(
+  method: string,
+  path: (values: V) => string,
+  valid: V,
+  malformed: V,
+  body?: readonly [good: object, bad: object],
+) => ({
   method,
-  path,
-  valid,
-  malformed,
+  valid: path(valid),
+  /** Each value's name, and the path in which it alone is malformed. */
+  malformed: Object.entries(malformed).map(
+    ([name, value]) => [name, path({ ...valid, [name]: value })] as const,
+  ),
   body,
 });
 
@@ -146,7 +173,7 @@ const badStory = { storyId: 'x' };
 const badPassage = { storyId: 'x', number: '0' };
 const badLocator = { ...badPassage, documentId: 'x' };
 const badEdition = { collectionId: 'x', edition: '0' };
-const query = (text) => ({ query: text });
+const query = (text: string) => ({ query: text });
 const freeze = { frozen: true, expectedVersion: null, reason: 'r' };
 const allowance = {
   mode: 'live',
@@ -159,9 +186,10 @@ const allowance = {
 const after = encodeURIComponent(
   JSON.stringify({ source: 's', provider: null, item: null }),
 );
-const account = ({ userId }) => `admin/accounts/${userId}`;
-const library = (at) => `stories/${at.storyId}/passages/${at.number}/library`;
-const documents = (at) =>
+const account = ({ userId }: typeof user) => `admin/accounts/${userId}`;
+const library = (at: typeof passage) =>
+  `stories/${at.storyId}/passages/${at.number}/library`;
+const documents = (at: typeof edition) =>
   `collections/${at.collectionId}/editions/${at.edition}/documents`;
 
 const ROUTES = [
@@ -327,18 +355,14 @@ const ROUTES = [
 
 test('API-14 a malformed path parameter, query or body is refused before any operation', async () => {
   await withApp(async (send) => {
-    for (const { method, path, valid, malformed, body } of ROUTES) {
+    for (const { method, valid, malformed, body } of ROUTES) {
       const [good, bad] = body ?? [];
       // The control: the well-formed request gets past validation to an operation.
-      const reached = await send(method, path(valid), good);
-      assert.notDeepEqual(reached.calls, [], `${method} ${path(valid)}`);
+      const reached = await send(method, valid, good);
+      assert.notDeepEqual(reached.calls, [], `${method} ${valid}`);
       const refused = [
-        ...Object.entries(malformed).map(([name, value]) => [
-          name,
-          path({ ...valid, [name]: value }),
-          good,
-        ]),
-        ...(body ? [['body', path(valid), bad]] : []),
+        ...malformed.map(([name, url]) => [name, url, good] as const),
+        ...(body ? [['body', valid, bad] as const] : []),
       ];
       for (const [name, url, sent] of refused) {
         assert.deepEqual(

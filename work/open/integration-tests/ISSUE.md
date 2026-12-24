@@ -61,8 +61,8 @@ Test files, fixtures, test scripts and `vitest.config.ts` of every server unit; 
 
 ## Progress
 
-- **Built:** the cut, the shared test database, the Vitest configuration, every server package, the Worker and the two database tools. Integration files fell from about 79,000 to about 44,600 lines.
-- **Not moved yet:** the API, `tools/verification`, `@offscreen/config`'s own tests, and the `.mjs` tests of `infra/` and `scripts/`.
+- **Built:** the cut, the shared test database, the Vitest configuration, every server package, the API, the Worker and the two database tools. Integration files fell from about 79,000 to about 44,600 lines.
+- **Not moved yet:** `tools/verification`, `@offscreen/config`'s own tests, and the `.mjs` tests of `infra/` and `scripts/`.
 - **Independent review** of the foundation and a sample of the deletions, 2026-12-24, at `5933b2bb1e`: one High finding, the only proof that the runtime role cannot change a built-in release had been deleted. It is back, with the autumn clock change of USG-5, the story race of two different requests, two refusals of the structure gate and the branches of the coverage check. A focused case now fails the run (CFG-23).
 - **Checks on the merged tree:** `pnpm test:integration` 47 tasks PASS; `pnpm test:integration:root` PASS, with one case repeated alone after a Docker command timed out; Web and design system integration PASS; browser journeys 35 of 35; `pnpm test:e2e:root` PASS; `infra:verify` source suite PASS.
 - **Leads:** `test-kinds.check.mjs` does not read a unit's `vitest.config.ts`, so an overridden `include` would go unseen; the cases to rewrite and the missing proofs of the audit (Plan, step 5).

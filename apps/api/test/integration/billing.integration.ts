@@ -1,15 +1,17 @@
 // The billing routes over the built application, without a database: every case here is
 // decided before Billing touches storage (signature, mode, session, owner tag, registration).
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
-import { createAuthnServices, deriveOwnerTag } from '@offscreen/authn';
-import { createStripeClient } from '@offscreen/billing';
-import { createApp } from '../../dist/src/app.js';
-import { inMemory } from '../fixtures/in-memory.mjs';
+import { test } from 'vitest';
+import { createStripeClient, type BillingConfig } from '@offscreen/billing';
+import {
+  ORIGIN,
+  signedIn as lookup,
+  withApp as serve,
+} from '../fixtures/api-app.js';
+import { bodyOf, type Client } from '../fixtures/in-memory.js';
 
-const ORIGIN = 'http://localhost:3000';
 const SECRET = 'whsec_api_test';
-const CONFIG = {
+const CONFIG: BillingConfig = {
   secretKey: 'sk_test_api',
   webhookSecret: 'whsec_api_test',
   offer: {
@@ -21,35 +23,20 @@ const CONFIG = {
 };
 // Only to sign test deliveries; no request leaves the process.
 const stripe = createStripeClient(CONFIG);
-const user = { id: 'user-1', name: 'Ada', email: 'ada@example.com' };
 
-async function withApp(run, { billing = true, signedIn = false } = {}) {
-  const database = {
-    close: async () => undefined,
-    db: {},
-    checkConnection: async () => undefined,
-  };
-  const { auth, sessions } = createAuthnServices(database.db, {
-    origin: ORIGIN,
-    secret: 'billing-route-placeholder-secret-12345',
-    githubClientId: 'test',
-    githubClientSecret: 'test',
-  });
-  if (signedIn) {
-    auth.api.getSession = async () => ({ user, session: { id: 's-1' } });
-  }
-  const app = await createApp(database, { auth, sessions }, ORIGIN, {
-    billing: billing ? CONFIG : undefined,
-  });
-  const { fetch, url } = await inMemory(app);
-  try {
-    await run({ fetch, url }, deriveOwnerTag(auth.ownerTagKey, user.id, 's-1'));
-  } finally {
-    await app.close();
-  }
-}
+const withApp = (
+  run: (client: Client, owner: string) => Promise<void>,
+  { billing = true, signedIn = false } = {},
+) =>
+  serve(
+    {
+      billing: billing ? CONFIG : undefined,
+      ...(signedIn && { lookup }),
+    },
+    ({ owner, ...client }) => run(client, owner),
+  );
 
-const event = (livemode) =>
+const event = (livemode: boolean) =>
   JSON.stringify({
     id: 'evt_1',
     object: 'event',
@@ -59,7 +46,11 @@ const event = (livemode) =>
     data: { object: { id: 'in_1' } },
   });
 
-async function webhook({ fetch, url }, body, signature) {
+async function webhook(
+  { fetch, url }: Client,
+  body: string,
+  signature?: string,
+) {
   const response = await fetch(`${url}/api/billing/webhook`, {
     method: 'POST',
     headers: {
@@ -68,7 +59,7 @@ async function webhook({ fetch, url }, body, signature) {
     },
     body,
   });
-  return { status: response.status, body: await response.json() };
+  return { status: response.status, body: await bodyOf(response) };
 }
 
 // The database here is an empty object: any write would fail, so a 400 proves nothing was recorded.
@@ -87,7 +78,7 @@ test('API-70 API-77 the webhook needs no session or Origin and verifies the exac
     const wrong = await webhook(client, body, signature);
     assert.equal(wrong.status, 400);
     assert.equal(wrong.body.code, 'invalid_signature');
-    const missing = await webhook(client, body, undefined);
+    const missing = await webhook(client, body);
     assert.equal(missing.body.code, 'invalid_signature');
   });
 });
@@ -122,7 +113,7 @@ test('API-75 without billing settings the billing routes do not exist', async ()
         ['GET', '/api/billing'],
         ['POST', '/api/billing/checkout'],
         ['POST', '/api/billing/webhook'],
-      ]) {
+      ] as const) {
         const response = await fetch(`${url}${path}`, {
           method,
           headers: {
@@ -130,7 +121,7 @@ test('API-75 without billing settings the billing routes do not exist', async ()
             'x-offscreen-owner': owner,
             'content-type': 'application/json',
           },
-          body: method === 'POST' ? '{}' : undefined,
+          body: method === 'POST' ? '{}' : null,
         });
         assert.equal(response.status, 404, `${method} ${path}`);
       }

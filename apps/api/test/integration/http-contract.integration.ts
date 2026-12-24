@@ -1,63 +1,65 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
-import 'reflect-metadata';
-import { Controller, Get, Module } from '@nestjs/common';
+import { test, vi } from 'vitest';
+import {
+  Controller,
+  Get,
+  Module,
+  type NestApplicationOptions,
+} from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import { createAuthnServices, deriveOwnerTag } from '@offscreen/authn';
-import { createApp } from '../../dist/src/app.js';
-import { DRAIN_DEADLINE_MS } from '../../dist/src/host/api-host.service.js';
-import { apiHost } from '../fixtures/api-host.mjs';
-import { buildAppModule } from '../../dist/src/app.module.js';
-import { inMemory, settle } from '../fixtures/in-memory.mjs';
+import type { RedisClient } from '@offscreen/cache';
+import { buildAppModule } from '../../src/app.module.js';
+import { createApp, type CreateAppOptions } from '../../src/app.js';
+import { DRAIN_DEADLINE_MS } from '../../src/host/api-host.service.js';
+import { apiHost } from '../fixtures/api-host.js';
+import {
+  authnOver,
+  COOKIE,
+  database,
+  ORIGIN,
+  SIGNED_IN,
+  withApp,
+  type Found,
+  type Lookup,
+} from '../fixtures/api-app.js';
+import { bodyOf, inMemory, settle } from '../fixtures/in-memory.js';
+import { mockTimeouts } from '../fixtures/mocked-time.js';
+import { stub } from '../fixtures/stub.js';
 
-const ORIGIN = 'http://localhost:3000';
-const COOKIE = 'x.session_token=1';
-const OTHER_COOKIE = 'x.session_token=2';
-const MORE_COOKIES = ['x.session_token=3', 'x.session_token=4'];
-const USER = { id: 'user-1', name: 'Ada', email: 'ada@example.com' };
+const COOKIES = [
+  COOKIE,
+  ...[2, 3, 4].map((n) => `x.session_token=${String(n)}`),
+];
+const [, OTHER_COOKIE = ''] = COOKIES;
 
-/** A session exists only when the request carries the test cookie. */
-function testAuth() {
-  const database = {
-    close: async () => {
-      void 0;
-    },
-    db: {},
+/** A session exists only when the request carries one of the test cookies. */
+const lookup: Lookup = (headers) => {
+  const index = COOKIES.indexOf(headers.get('cookie') ?? '');
+  const account = String(index + 1);
+  const found: Found = {
+    user: { ...SIGNED_IN.user, id: `user-${account}` },
+    session: { id: `s-${account}` },
   };
-  const { auth, sessions } = createAuthnServices(database.db, {
-    origin: ORIGIN,
-    secret: 'http-contract-only-placeholder-secret-12',
-    githubClientId: 'test',
-    githubClientSecret: 'test',
-  });
-  const accounts = new Map(
-    [COOKIE, OTHER_COOKIE, ...MORE_COOKIES].map((cookie, index) => [
-      cookie,
-      {
-        user: { ...USER, id: `user-${index + 1}` },
-        session: { id: `s-${index + 1}` },
-      },
-    ]),
-  );
-  auth.api.getSession = async ({ headers }) =>
-    accounts.get(headers.get('cookie')) ?? null;
-  return { database, auth, sessions };
-}
+  return Promise.resolve(index < 0 ? null : found);
+};
+
+type Call = (path: string, init?: RequestInit) => Promise<Response>;
+type Api = Readonly<{
+  call: Call;
+  signedIn: Readonly<{ cookie: string; 'x-offscreen-owner': string }>;
+}>;
 
 /** The real app, answered in memory; `call` adds nothing the caller did not ask for. */
-async function withApi(run, options = {}) {
-  const { database, auth, sessions } = testAuth();
-  const app = await createApp(database, { auth, sessions }, ORIGIN, options);
-  const { fetch, url } = await inMemory(app);
-  const owner = deriveOwnerTag(auth.ownerTagKey, USER.id, 's-1');
-  const call = (path, init = {}) => fetch(`${url}${path}`, init);
-  const signedIn = { cookie: COOKIE, 'x-offscreen-owner': owner };
-  try {
-    await run({ app, call, signedIn });
-  } finally {
-    await app.close();
-  }
-}
+const withApi = (
+  run: (api: Api) => Promise<void>,
+  options: CreateAppOptions = {},
+) =>
+  withApp({ ...options, lookup }, ({ fetch, url, owner }) =>
+    run({
+      call: (path, init) => fetch(`${url}${path}`, init),
+      signedIn: { cookie: COOKIE, 'x-offscreen-owner': owner },
+    }),
+  );
 
 test('API-10 no trailing-slash, letter-case or HEAD alias of a route exists', async () => {
   await withApi(async ({ call, signedIn }) => {
@@ -65,7 +67,7 @@ test('API-10 no trailing-slash, letter-case or HEAD alias of a route exists', as
     for (const path of ['/api/me/', '/api/ME', '/api/Me']) {
       const response = await call(path, { headers: signedIn });
       assert.equal(response.status, 404, path);
-      assert.equal((await response.json()).code, 'not_available', path);
+      assert.equal((await bodyOf(response)).code, 'not_available', path);
     }
     const head = await call('/api/me', { method: 'HEAD', headers: signedIn });
     assert.equal(head.status, 404);
@@ -78,18 +80,18 @@ test('API-15 an anonymous request is refused for its session before its paramete
       '/api/collections/not-a-uuid/editions/x/documents',
     );
     assert.equal(response.status, 401);
-    assert.equal((await response.json()).code, 'unauthenticated');
+    assert.equal((await bodyOf(response)).code, 'unauthenticated');
   });
 });
 
 test('API-35 API-36 an /api response is not stored and carries the security headers', async () => {
   await withApi(async ({ call, signedIn }) => {
     const response = await call('/api/me', { headers: signedIn });
-    assert.match(response.headers.get('cache-control'), /no-store/);
+    assert.match(response.headers.get('cache-control') ?? '', /no-store/);
     assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
     assert.equal(response.headers.get('x-powered-by'), null);
     assert.match(
-      response.headers.get('content-security-policy'),
+      response.headers.get('content-security-policy') ?? '',
       /frame-ancestors 'self'/,
     );
   });
@@ -124,42 +126,36 @@ test('API-11 API-41 an untrusted Origin on a mutation is a Problem Details 403',
     });
     assert.equal(response.status, 403);
     assert.match(
-      response.headers.get('content-type'),
+      response.headers.get('content-type') ?? '',
       /^application\/problem\+json/,
     );
-    const body = await response.json();
+    const body = await bodyOf(response);
     assert.equal(body.code, 'invalid_origin');
     assert.equal(body.status, 403);
   });
 });
 
 test('API-16 a route declared neither public nor authenticated requires a session', async () => {
+  @Controller('undeclared')
   class UndeclaredController {
+    @Get()
     open() {
       return { reached: true };
     }
   }
-  Reflect.decorate(
-    [Get()],
-    UndeclaredController.prototype,
-    'open',
-    Reflect.getOwnPropertyDescriptor(UndeclaredController.prototype, 'open'),
-  );
-  Reflect.decorate([Controller('undeclared')], UndeclaredController);
-  const { database, sessions } = testAuth();
-  function Root() {
-    void 0;
-  }
-  Reflect.decorate(
-    [
-      Module({
-        imports: [buildAppModule({ database, sessions })],
-        controllers: [UndeclaredController],
+  const over = database();
+  @Module({
+    imports: [
+      buildAppModule({
+        database: over,
+        sessions: authnOver(over.db, lookup).sessions,
       }),
     ],
-    Root,
-  );
-  const app = await NestFactory.create(Root, { logger: false });
+    controllers: [UndeclaredController],
+  })
+  class Root {}
+  const quiet: Pick<NestApplicationOptions, 'logger'> = { logger: false };
+  const app = await NestFactory.create(Root, quiet);
   const { fetch, url } = await inMemory(app);
   try {
     const response = await fetch(`${url}/undeclared`);
@@ -170,7 +166,7 @@ test('API-16 a route declared neither public nor authenticated requires a sessio
 });
 
 /** Sends until the first 429 or `max` requests. */
-async function untilLimited(send, max) {
+async function untilLimited(send: () => Promise<Response>, max: number) {
   for (let sent = 1; sent <= max; sent += 1) {
     const response = await send();
     if (response.status === 429) {
@@ -182,7 +178,7 @@ async function untilLimited(send, max) {
 }
 
 /** Asks for a story start, which is story work, as `cookie` through a proxy from `address`. */
-const startStory = (call, cookie, address) =>
+const startStory = (call: Call, cookie: string, address?: string) =>
   call('/api/stories', {
     method: 'POST',
     headers: {
@@ -195,8 +191,11 @@ const startStory = (call, cookie, address) =>
   });
 
 /** The statuses of `count` requests, sent one after another. */
-async function statusesOf(count, send) {
-  const statuses = [];
+async function statusesOf(
+  count: number,
+  send: (index: number) => Promise<Response>,
+) {
+  const statuses: number[] = [];
   for (let index = 0; index < count; index += 1) {
     const response = await send(index);
     await response.arrayBuffer();
@@ -209,7 +208,7 @@ test('API-27 the 21st story work of one account is refused, from whatever addres
   await withApi(
     async ({ call }) => {
       const statuses = await statusesOf(21, (index) =>
-        startStory(call, COOKIE, `203.0.113.${index + 1}`),
+        startStory(call, COOKIE, `203.0.113.${String(index + 1)}`),
       );
       assert.ok(!statuses.slice(0, 20).includes(429), String(statuses));
       assert.equal(statuses[20], 429);
@@ -221,10 +220,9 @@ test('API-27 the 21st story work of one account is refused, from whatever addres
 test('API-27 the 61st story work from one address is refused, whatever the account', async () => {
   await withApi(
     async ({ call }) => {
-      const cookies = [COOKIE, OTHER_COOKIE, ...MORE_COOKIES];
       // 20 each of the first three accounts, then the first request of the fourth.
       const statuses = await statusesOf(61, (index) =>
-        startStory(call, cookies[Math.floor(index / 20)]),
+        startStory(call, COOKIES[Math.floor(index / 20)] ?? ''),
       );
       assert.ok(!statuses.slice(0, 60).includes(429), String(statuses));
       assert.equal(statuses[60], 429);
@@ -233,49 +231,59 @@ test('API-27 the 61st story work from one address is refused, whatever the accou
   );
 });
 
+/** The part of a Redis transaction the count uses. */
+interface Transaction {
+  incr(key: string): Transaction;
+  pExpire(key: string, ms: number, mode: string): Transaction;
+  pTTL(key: string): Transaction;
+  exec(): Promise<number[]>;
+}
+
 /** A Redis client double holding one set of counts, each starting at `hits`, as a shared Redis would. */
-function sharedRedis(hits = 0) {
-  const keys = new Map();
-  return {
-    isReady: true,
-    multi() {
-      const steps = [];
-      const chain = {
-        incr: (key) => {
-          steps.push(() => {
-            const entry = keys.get(key) ?? { hits, ttl: -1 };
-            entry.hits += 1;
-            keys.set(key, entry);
-            return entry.hits;
-          });
-          return chain;
-        },
-        pExpire: (key, ms, mode) => {
-          assert.equal(mode, 'NX');
-          steps.push(() => {
-            const entry = keys.get(key);
-            if (entry.ttl >= 0) return 0;
-            entry.ttl = ms;
-            return 1;
-          });
-          return chain;
-        },
-        pTTL: (key) => {
-          steps.push(() => keys.get(key).ttl);
-          return chain;
-        },
-        exec: () => Promise.resolve(steps.map((step) => step())),
-      };
-      return chain;
-    },
+function sharedRedis(hits = 0): RedisClient {
+  const keys = new Map<string, { hits: number; ttl: number }>();
+  const entryOf = (key: string) => {
+    const entry = keys.get(key) ?? { hits, ttl: -1 };
+    keys.set(key, entry);
+    return entry;
   };
+  const multi = () => {
+    const steps: (() => number)[] = [];
+    const chain: Transaction = {
+      incr: (key) => {
+        steps.push(() => (entryOf(key).hits += 1));
+        return chain;
+      },
+      pExpire: (key, ms, mode) => {
+        assert.equal(mode, 'NX');
+        steps.push(() => {
+          const entry = entryOf(key);
+          if (entry.ttl >= 0) {
+            return 0;
+          }
+          entry.ttl = ms;
+          return 1;
+        });
+        return chain;
+      },
+      pTTL: (key) => {
+        steps.push(() => entryOf(key).ttl);
+        return chain;
+      },
+      exec: () => Promise.resolve(steps.map((step) => step())),
+    };
+    return chain;
+  };
+  const parts: Partial<RedisClient> = { isReady: true, isOpen: false };
+  // The client's own `multi` type is a class; only the four members above are used of it.
+  return stub<RedisClient>(Object.assign(parts, { multi }));
 }
 
 test('API-28 an ordinary authenticated route is limited per account', async () => {
   // The count store answers as if 299 of the 300 requests of the window were already made.
   await withApi(
     async ({ call, signedIn }) => {
-      const read = async (headers) => {
+      const read = async (headers: Record<string, string>) => {
         const response = await call('/api/me', { headers });
         await response.arrayBuffer();
         return response.status;
@@ -300,18 +308,21 @@ test('API-28 a probe is never refused for its rate', async () => {
   );
 });
 
-/** Two API processes; `quote` starts a story through the one at `index`. */
-async function withTwoApis(redis, run) {
+/** Two API processes; `quote` starts a story through the named one. */
+async function withTwoApis(
+  redis: RedisClient,
+  run: (quote: (api: 'first' | 'second') => Promise<Response>) => Promise<void>,
+) {
   await withApi(
     async (first) => {
       await withApi(
         async (second) => {
-          const apis = [first, second];
-          const quote = (index) =>
-            apis[index].call('/api/stories', {
+          const apis = { first, second };
+          await run((api) =>
+            apis[api].call('/api/stories', {
               method: 'POST',
               headers: {
-                ...apis[index].signedIn,
+                ...apis[api].signedIn,
                 origin: ORIGIN,
                 'content-type': 'application/json',
               },
@@ -321,8 +332,8 @@ async function withTwoApis(redis, run) {
                 maximum: '5',
                 prompt: 'Begin.',
               }),
-            });
-          await run(quote);
+            }),
+          );
         },
         { story: {}, redis },
       );
@@ -333,26 +344,34 @@ async function withTwoApis(redis, run) {
 
 test('API-29 a limit reached through one API process holds in the others', async () => {
   await withTwoApis(sharedRedis(), async (quote) => {
-    assert.ok(await untilLimited(() => quote(0), 100), 'no 429 within 100');
-    const elsewhere = await quote(1);
+    assert.ok(
+      await untilLimited(() => quote('first'), 100),
+      'no 429 within 100',
+    );
+    const elsewhere = await quote('second');
     assert.equal(elsewhere.status, 429);
-    assert.equal((await elsewhere.json()).code, 'rate_limited');
+    assert.equal((await bodyOf(elsewhere)).code, 'rate_limited');
     assert.match(elsewhere.headers.get('retry-after') ?? '', /^\d+$/);
   });
 });
 
 test('API-64 the server closes slow headers and slow requests, and outlives the Gateway idle timeout', async () => {
-  await withApi(async ({ app }) => {
+  await withApp({}, ({ app }) => {
     const server = app.getHttpServer();
     assert.equal(server.headersTimeout, 10_000);
     assert.equal(server.requestTimeout, 30_000);
     assert.equal(server.keepAliveTimeout, 65_000);
+    return Promise.resolve();
   });
 });
 
 /** Sends `count` sign-outs, each from the given forwarded address; returns the statuses. */
-async function signOuts(call, forwardedFor, count) {
-  const statuses = [];
+async function signOuts(
+  call: Call,
+  forwardedFor: (sent: number) => string,
+  count: number,
+) {
+  const statuses: number[] = [];
   for (let sent = 0; sent < count; sent += 1) {
     const response = await call('/api/auth/sign-out', {
       method: 'POST',
@@ -371,7 +390,7 @@ async function signOuts(call, forwardedFor, count) {
 
 test('API-30 without a trusted hop every request counts under the address of its connection', async () => {
   await withApi(async ({ call }) => {
-    const statuses = await signOuts(call, (n) => `198.51.100.${n}`, 31);
+    const statuses = await signOuts(call, (n) => `198.51.100.${String(n)}`, 31);
     assert.ok(!statuses.slice(0, 30).includes(429));
     assert.equal(statuses.at(-1), 429);
   });
@@ -380,7 +399,11 @@ test('API-30 without a trusted hop every request counts under the address of its
 test('API-30 with one trusted hop each forwarded address is its own caller', async () => {
   await withApi(
     async ({ call }) => {
-      const distinct = await signOuts(call, (n) => `198.51.100.${n}`, 31);
+      const distinct = await signOuts(
+        call,
+        (n) => `198.51.100.${String(n)}`,
+        31,
+      );
       assert.ok(!distinct.includes(429));
       const same = await signOuts(call, () => '203.0.113.7', 31);
       assert.equal(same.at(-1), 429);
@@ -389,33 +412,33 @@ test('API-30 with one trusted hop each forwarded address is its own caller', asy
   );
 });
 
-test('API-65 work still running at the drain deadline is abandoned and reported as forced', async (t) => {
-  const { database, auth, sessions } = testAuth();
-  let reached;
-  const held = new Promise((resolve) => (reached = resolve));
-  auth.api.getSession = () => {
-    reached();
+test('API-65 work still running at the drain deadline is abandoned and reported as forced', async () => {
+  let reach: () => void = () => undefined;
+  const reached = new Promise<void>((resolve) => (reach = resolve));
+  const over = database();
+  const authn = authnOver(over.db, () => {
+    reach();
     // A session lookup that never settles.
     return new Promise(() => undefined);
-  };
-  const app = await createApp(database, { auth, sessions }, ORIGIN);
+  });
+  const app = await createApp(over, authn, ORIGIN);
   const { fetch, url } = await inMemory(app);
   const client = new AbortController();
   const pending = fetch(`${url}/api/me`, {
     headers: { cookie: COOKIE },
     signal: client.signal,
   }).catch(() => undefined);
-  await held;
-  t.mock.timers.enable({ apis: ['setTimeout'] });
-  let result;
+  await reached;
+  mockTimeouts();
+  let result: string | undefined;
   const shutdown = apiHost()
     .shutDownGracefully(app)
     .then((how) => (result = how));
   await settle();
-  t.mock.timers.tick(DRAIN_DEADLINE_MS - 1);
+  vi.advanceTimersByTime(DRAIN_DEADLINE_MS - 1);
   await settle();
   assert.equal(result, undefined);
-  t.mock.timers.tick(1);
+  vi.advanceTimersByTime(1);
   await shutdown;
   assert.equal(result, 'forced');
   // The process would exit here; the test releases what the abandoned work still holds.

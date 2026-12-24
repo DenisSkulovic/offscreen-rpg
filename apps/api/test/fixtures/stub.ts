@@ -22,4 +22,15 @@ export function stub<T extends object>(parts: Partial<T>): T {
   return strict;
 }
 
-const PROBES = new Set(['then', 'toJSON', 'constructor', 'inspect']);
+// Nest looks for its shutdown and startup hooks on every provider it is given.
+const PROBES = new Set([
+  'then',
+  'toJSON',
+  'constructor',
+  'inspect',
+  'onModuleInit',
+  'onApplicationBootstrap',
+  'onModuleDestroy',
+  'beforeApplicationShutdown',
+  'onApplicationShutdown',
+]);

@@ -13,16 +13,21 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { afterAll, test } from 'vitest';
 import { expectedAllowanceRights } from '@offscreen/admin';
+import type { createDatabase } from '@offscreen/db';
 import { scriptedDatabase } from '@offscreen/db/testing';
-import { CheckoutFilesClient } from '../../dist/src/host/local-admin/checkout-files.client.js';
-import { LocalAdminService } from '../../dist/src/host/local-admin/local-admin.service.js';
+import { CheckoutFilesClient } from '../../src/host/local-admin/checkout-files.client.js';
+import { LocalAdminService } from '../../src/host/local-admin/local-admin.service.js';
+import { database } from '../fixtures/api-app.js';
+import { capturedLog } from '../fixtures/observation-log.js';
 
 const GRANT_FILE = 'infra/development/admin-allowance-grants.sql';
 const checkout = realpathSync(mkdtempSync(join(tmpdir(), 'admin-checkout-')));
-after(() => rmSync(checkout, { recursive: true, force: true }));
+afterAll(() => {
+  rmSync(checkout, { recursive: true, force: true });
+});
 mkdirSync(join(checkout, 'infra/development'), { recursive: true });
 copyFileSync(
   fileURLToPath(new URL(`../../../../${GRANT_FILE}`, import.meta.url)),
@@ -64,49 +69,52 @@ const RIGHTS = expectedAllowanceRights(
 const ALLOWANCE_CHECK = 'user_schemas AS (';
 const RUNTIME_CHECK = 'audit AS (';
 
+type OpenDatabase = typeof createDatabase;
+
 /** Opens with a stand-in pool that answers the login check. */
 async function open() {
-  const pool = { configs: [], logs: [] };
-  const openDatabase = (config) => {
-    pool.configs.push(config);
-    return {
+  const configs: Parameters<OpenDatabase>[0][] = [];
+  const { lines, logger } = capturedLog();
+  const openDatabase: OpenDatabase = (config) => {
+    configs.push(config);
+    return database({
       db: scriptedDatabase([
         {
           statement: ALLOWANCE_CHECK,
-          optional: true,
           answer: RIGHTS.map((line) => ({ line })),
         },
       ]).db,
-      close: async () => undefined,
-    };
-  };
-  const log = (message) => pool.logs.push(message);
-  try {
-    pool.admin = await new LocalAdminService(
-      new CheckoutFilesClient(checkout),
-      openDatabase,
-    ).open(ARGV, {
-      env: ENV,
-      runtimeDb: scriptedDatabase([
-        { statement: RUNTIME_CHECK, optional: true, answer: [] },
-      ]).db,
-      cookiePrefix: project,
-      logger: { error: log, warn: log },
     });
-  } catch (error) {
-    pool.error = error;
-  }
-  return pool;
+  };
+  const opening = new LocalAdminService(
+    new CheckoutFilesClient(checkout),
+    openDatabase,
+  ).open(ARGV, {
+    env: ENV,
+    runtimeDb: scriptedDatabase([
+      { statement: RUNTIME_CHECK, optional: true, answer: [] },
+    ]).db,
+    cookiePrefix: project,
+    logger,
+  });
+  const admin = await opening.catch((error: unknown) => {
+    assert.ok(error instanceof Error);
+    return error;
+  });
+  return { admin, configs, lines };
 }
 
 test('API-67 a profile only its owner can read opens local Admin; one others can read is refused before a pool exists', async () => {
   const opened = await open();
-  assert.ifError(opened.error);
+  if (opened.admin instanceof Error) {
+    throw opened.admin;
+  }
   assert.equal(opened.configs.length, 1);
   await opened.admin.close();
   writeProfile(0o644);
   const readable = await open();
-  assert.match(readable.error.message, /mode 0600/);
+  assert.ok(readable.admin instanceof Error);
+  assert.match(readable.admin.message, /mode 0600/);
   assert.deepEqual(readable.configs, []);
-  assert.ok(!readable.logs.join().includes('postgresql:'));
+  assert.ok(!JSON.stringify(readable.lines).includes('postgresql:'));
 });

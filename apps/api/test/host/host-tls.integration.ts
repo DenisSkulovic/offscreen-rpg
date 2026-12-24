@@ -10,20 +10,22 @@ import {
 import { request } from 'node:https';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { after, test } from 'node:test';
-import { createAuthnServices } from '@offscreen/authn';
-import { createApp } from '../../dist/src/app.js';
-import { HostTlsClient } from '../../dist/src/config/host-tls.client.js';
-import { tlsPair } from '../fixtures/tls-pair.mjs';
+import { afterAll, test } from 'vitest';
+import { createApp } from '../../src/app.js';
+import { HostTlsClient } from '../../src/config/host-tls.client.js';
+import { authnOver, database, ORIGIN } from '../fixtures/api-app.js';
+import { tlsPair, type TlsPair } from '../fixtures/tls-pair.js';
 
 const dir = mkdtempSync(join(tmpdir(), 'api-host-tls-'));
-after(() => rmSync(dir, { recursive: true, force: true }));
+afterAll(() => {
+  rmSync(dir, { recursive: true, force: true });
+});
 
-const pair = (name) => tlsPair(dir, name);
+const pair = (name: string) => tlsPair(dir, name);
 
 const a = pair('a');
 const b = pair('b');
-const env = (p) => ({
+const env = (p: TlsPair) => ({
   DEV_API_TLS_CERT_FILE: p.cert,
   DEV_API_TLS_KEY_FILE: p.key,
 });
@@ -50,7 +52,9 @@ test('API-6 API-9 unsafe, missing or mismatched files fail without echoing paths
     assert.throws(
       () => new HostTlsClient().read(input),
       (error) =>
-        !error.message.includes(dir) && !error.message.includes('secret-junk'),
+        error instanceof Error &&
+        !error.message.includes(dir) &&
+        !error.message.includes('secret-junk'),
     );
   }
 });
@@ -72,31 +76,19 @@ test('API-9 a PEM file over the size limit is refused', () => {
 });
 
 test('API-9 createApp serves native HTTPS on loopback without a database query', async () => {
-  const database = {
-    close: async () => {
-      void 0;
-    },
-    db: {},
-    checkConnection: async () => {
-      throw new Error('unexpected database query');
-    },
-  };
-  const origin = 'http://localhost:3000';
-  const { auth, sessions } = createAuthnServices(database.db, {
-    origin,
-    secret: 'host-tls-only-placeholder-secret-123',
-    githubClientId: 'test',
-    githubClientSecret: 'test',
+  const over = database({
+    checkConnection: () =>
+      Promise.reject(new Error('unexpected database query')),
   });
-  const app = await createApp(database, { auth, sessions }, origin, {
+  const app = await createApp(over, authnOver(over.db), ORIGIN, {
     httpsOptions: new HostTlsClient().read(env(a)),
   });
   try {
     await app.listen(0, '127.0.0.1');
     const url = new URL(await app.getUrl());
     assert.equal(url.protocol, 'https:');
-    const status = (ca) =>
-      new Promise((resolve, reject) => {
+    const status = (ca?: Buffer) =>
+      new Promise<number | undefined>((resolve, reject) => {
         const req = request(
           { host: '127.0.0.1', port: url.port, path: '/healthz/live', ca },
           (res) => {
@@ -108,7 +100,7 @@ test('API-9 createApp serves native HTTPS on loopback without a database query',
         req.end();
       });
     assert.equal(await status(readFileSync(a.cert)), 200);
-    await assert.rejects(status(undefined));
+    await assert.rejects(status());
   } finally {
     await app.close();
   }

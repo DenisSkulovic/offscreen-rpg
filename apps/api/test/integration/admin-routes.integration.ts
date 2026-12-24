@@ -1,12 +1,21 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { createAdminServices } from '@offscreen/admin';
-import { createAuthnServices, deriveOwnerTag } from '@offscreen/authn';
+import { APIError } from '@offscreen/authn';
 import { scriptedDatabase } from '@offscreen/db/testing';
-import { createApp } from '../../dist/src/app.js';
-import { inMemory, settle } from '../fixtures/in-memory.mjs';
+import type { LocalAdmin } from '../../src/modules/admin/admin.module.js';
+import {
+  COOKIE,
+  database,
+  ORIGIN,
+  SIGNED_IN,
+  withApp as serve,
+  type Found,
+} from '../fixtures/api-app.js';
+import { bodyOf, settle } from '../fixtures/in-memory.js';
+import { stub } from '../fixtures/stub.js';
 
-const ORIGIN = 'http://localhost:3000';
 const ENVIRONMENT = 'offscreen-0123456789abcdef';
 const ID = '11111111-1111-4111-8111-111111111111';
 const COMMAND = '22222222-2222-4222-8222-222222222222';
@@ -27,9 +36,13 @@ const ROUTES = [
   ['GET', 'accounts/user-1/usage'],
   ['GET', SPENDING],
   ['PUT', ALLOWANCE],
-];
+] as const;
 
-const grant = (action, resourceUserId) => ({
+type Grants = Parameters<typeof createAdminServices>[0]['grants'];
+const grant = (
+  action: Grants[number]['action'],
+  resourceUserId: string | null,
+): Grants[number] => ({
   designationId: ID,
   actorUserId: 'user-1',
   action,
@@ -45,80 +58,84 @@ const GRANTS = [
   grant('account.allowance.set', 'user-1'),
 ];
 
+type Call = (
+  method: string,
+  path: string,
+  headers?: Record<string, string>,
+) => Promise<{ status: number; body: Record<string, unknown> }>;
+type Running = Readonly<{
+  app: NestExpressApplication;
+  call: Call;
+  /** What the next session lookups find; after them, the signed-in session. */
+  sessions: (Found | Error | null)[];
+}>;
+
 /** The real app and guards; `sessions` replaces the signed-in session lookup by lookup. */
-async function withApp({ admin, events = [] }, run) {
-  const database = {
-    db: scriptedDatabase().db,
-    close: async () => void events.push('runtime pool closed'),
-  };
-  const { auth, sessions: identity } = createAuthnServices(database.db, {
-    origin: ORIGIN,
-    secret: 'admin-routes-only-placeholder-secret-12',
-    githubClientId: 'test',
-    githubClientSecret: 'test',
-  });
-  const sessions = [];
-  const signedIn = {
-    user: { id: 'user-1', name: 'Ada', email: 'ada@example.com' },
-    session: { id: 's-1' },
-  };
-  auth.api.getSession = async () => {
-    const next = sessions.length > 0 ? sessions.shift() : signedIn;
-    if (next instanceof Error) throw next;
-    return next;
-  };
-  const app = await createApp(database, { auth, sessions: identity }, ORIGIN, {
-    admin,
-  });
-  const { fetch, url } = await inMemory(app);
-  const owner = deriveOwnerTag(auth.ownerTagKey, 'user-1', 's-1');
-  const call = async (method, path, { body, headers } = {}) => {
-    const response = await fetch(`${url}/api/admin/${path}`, {
-      method,
-      headers: {
-        cookie: 'x.session_token=1',
-        origin: ORIGIN,
-        'x-offscreen-owner': owner,
-        'content-type': 'application/json',
-        ...headers,
+async function withApp(
+  { admin, events = [] }: { admin?: LocalAdmin; events?: string[] },
+  run: (running: Running) => Promise<void>,
+): Promise<void> {
+  const sessions: Running['sessions'] = [];
+  await serve(
+    {
+      admin,
+      over: database({
+        db: scriptedDatabase().db,
+        close: () => {
+          events.push('runtime pool closed');
+          return Promise.resolve();
+        },
+      }),
+      lookup: () => {
+        const [next = SIGNED_IN] = sessions.splice(0, 1);
+        return next instanceof Error
+          ? Promise.reject(next)
+          : Promise.resolve(next);
       },
-      ...(method === 'PUT' && { body: JSON.stringify(body ?? BODY) }),
-    });
-    return {
-      status: response.status,
-      cache: response.headers.get('cache-control'),
-      requestId: response.headers.get('x-request-id'),
-      body: await response.json(),
-    };
-  };
-  try {
-    await run({ app, call, sessions, signedIn });
-  } finally {
-    await app.close();
-  }
+    },
+    async ({ app, fetch, url, owner }) => {
+      const call: Call = async (method, path, headers) => {
+        const response = await fetch(`${url}/api/admin/${path}`, {
+          method,
+          headers: {
+            cookie: COOKIE,
+            origin: ORIGIN,
+            'x-offscreen-owner': owner,
+            'content-type': 'application/json',
+            ...headers,
+          },
+          body: method === 'PUT' ? JSON.stringify(BODY) : null,
+        });
+        return { status: response.status, body: await bodyOf(response) };
+      };
+      await run({ app, call, sessions });
+    },
+  );
 }
 
-const fakeAdmin = (operations) => ({
-  operations: {
-    stopAdmission: () => {
-      void 0;
-    },
-    settled: async () => {
-      void 0;
-    },
-    ...operations,
-  },
-  close: async () => {
-    void 0;
-  },
+/** Staff operations that no case may reach. */
+const unreachedAdmin = (): LocalAdmin => ({
+  operations: stub<LocalAdmin['operations']>({
+    stopAdmission: () => undefined,
+    settled: () => Promise.resolve(),
+  }),
+  close: () => Promise.resolve(),
 });
 
 /**
- * The real staff operations over fake storage. Usage is not reachable: any use of
- * its login fails, so these tests stop before a change could be saved. Answers after
- * Usage wrote are proven in packages/domain/admin/test/integration.
+ * The real staff operations over fake storage. Usage expects no statement: any use of its login
+ * fails the case, so these tests stop before a change could be saved. Answers after Usage wrote
+ * are proven in packages/domain/admin/test/integration.
  */
-function realAdmin({ events = [], auditFails = false, lookup } = {}) {
+function realAdmin({
+  events = [],
+  auditFails = false,
+  lookup,
+}: {
+  events?: string[];
+  auditFails?: boolean;
+  lookup?: Promise<void>;
+} = {}): LocalAdmin {
   const { db } = scriptedDatabase([
     {
       statement: 'from "user"',
@@ -133,29 +150,25 @@ function realAdmin({ events = [], auditFails = false, lookup } = {}) {
       statement: 'insert into "admin"."access_audit"',
       optional: !auditFails,
       answer: () => {
-        if (auditFails) return new Error('postgres://leaked');
+        if (auditFails) {
+          return new Error('postgres://leaked');
+        }
         events.push('audit saved');
         return [];
       },
     },
   ]);
-  const usageDb = new Proxy(
-    {},
-    {
-      get: () => async () => {
-        events.push('usage');
-        throw Object.assign(new Error('postgres://leaked'), { code: '08006' });
-      },
-    },
-  );
   return {
     operations: createAdminServices({
       db,
-      usageDb,
+      usageDb: scriptedDatabase().db,
       environment: ENVIRONMENT,
       grants: GRANTS,
     }),
-    close: async () => void events.push('admin pool closed'),
+    close: () => {
+      events.push('admin pool closed');
+      return Promise.resolve();
+    },
   };
 }
 
@@ -173,22 +186,21 @@ test('API-3 without the local admin registration no admin route exists', async (
 });
 
 test('API-11 API-18 API-23 every route needs a session and the owner tag; the write needs the origin', async () => {
-  const admin = fakeAdmin({});
-  await withApp({ admin }, async ({ call, sessions }) => {
+  await withApp({ admin: unreachedAdmin() }, async ({ call, sessions }) => {
     for (const [method, path] of ROUTES) {
       sessions.push(null);
       assert.equal((await call(method, path)).status, 401, path);
       const stale = await call(method, path, {
-        headers: { 'x-offscreen-owner': 'A'.repeat(43) },
+        'x-offscreen-owner': 'A'.repeat(43),
       });
       assert.ok([400, 409].includes(stale.status), path);
       const missing = await call(method, path, {
-        headers: { 'x-offscreen-owner': '' },
+        'x-offscreen-owner': '',
       });
       assert.ok([400, 428].includes(missing.status), path);
     }
     const foreign = await call('PUT', ALLOWANCE, {
-      headers: { origin: 'http://evil.example' },
+      origin: 'http://evil.example',
     });
     assert.deepEqual(
       [foreign.status, foreign.body.code],
@@ -198,41 +210,36 @@ test('API-11 API-18 API-23 every route needs a session and the owner tag; the wr
 });
 
 test('API-25 the session is looked up again before a response is released', async () => {
-  const { APIError } = await import('@offscreen/authn');
   const storageFailure = APIError.from('INTERNAL_SERVER_ERROR', {
     code: 'FAILED_TO_GET_SESSION',
     message: 'postgres://leaked',
   });
-  await withApp(
-    { admin: realAdmin() },
-    async ({ call, sessions, signedIn }) => {
-      assert.deepEqual((await call('GET', 'me')).body.environment, ENVIRONMENT);
-      for (const [second, status, code] of [
-        [{ ...signedIn, session: { id: 's-2' } }, 409, 'web_owner_changed'],
-        [null, 401, 'unauthenticated'],
-        [storageFailure, 503, 'unavailable'],
-      ]) {
-        sessions.push(signedIn, second);
-        const response = await call('GET', 'me');
-        assert.deepEqual([response.status, response.body.code], [status, code]);
-      }
-    },
-  );
+  await withApp({ admin: realAdmin() }, async ({ call, sessions }) => {
+    assert.deepEqual((await call('GET', 'me')).body.environment, ENVIRONMENT);
+    for (const [second, status, code] of [
+      [{ ...SIGNED_IN, session: { id: 's-2' } }, 409, 'web_owner_changed'],
+      [null, 401, 'unauthenticated'],
+      [storageFailure, 503, 'unavailable'],
+    ] as const) {
+      sessions.push(SIGNED_IN, second);
+      const response = await call('GET', 'me');
+      assert.deepEqual([response.status, response.body.code], [status, code]);
+    }
+  });
 });
 
 test('API-25 API-26 allowance: audit first, and a lost session stops the change before Usage', async () => {
-  const events = [];
+  const events: string[] = [];
   const admin = realAdmin({ events });
-  await withApp({ admin }, async ({ call, sessions, signedIn }) => {
+  await withApp({ admin }, async ({ call, sessions }) => {
     // Lookups are: the guard, then before the change.
-    sessions.push(signedIn, null);
+    sessions.push(SIGNED_IN, null);
     assert.equal((await call('PUT', ALLOWANCE)).status, 401);
     assert.deepEqual(events, ['audit saved']);
   });
 
-  const unaudited = [];
   await withApp(
-    { admin: realAdmin({ events: unaudited, auditFails: true }) },
+    { admin: realAdmin({ auditFails: true }) },
     async ({ call }) => {
       const response = await call('PUT', ALLOWANCE);
       assert.deepEqual(
@@ -241,13 +248,12 @@ test('API-25 API-26 allowance: audit first, and a lost session stops the change 
       );
     },
   );
-  assert.ok(!unaudited.includes('usage'));
 });
 
 test('API-58 shutdown waits for admitted staff work, then closes both pools', async () => {
-  const events = [];
-  let release;
-  const lookup = new Promise((resolve) => (release = resolve));
+  const events: string[] = [];
+  let release: () => void = () => undefined;
+  const lookup = new Promise<void>((resolve) => (release = resolve));
   const admin = realAdmin({ events, lookup });
   await withApp({ admin, events }, async ({ app, call }) => {
     const response = call('GET', 'accounts/user-1');
@@ -266,7 +272,7 @@ test('API-58 shutdown waits for admitted staff work, then closes both pools', as
     ]);
     const after = await admin.operations.me({
       actorId: 'user-1',
-      recheckSession: async () => 'current',
+      recheckSession: () => Promise.resolve('current'),
     });
     assert.deepEqual(after, { ok: false, code: 'unavailable' });
   });

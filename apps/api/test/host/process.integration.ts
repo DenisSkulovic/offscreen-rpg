@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { createServer } from 'node:net';
-import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { test } from 'vitest';
 
 const MAIN = fileURLToPath(new URL('../../dist/src/main.js', import.meta.url));
 
@@ -44,16 +44,20 @@ const API_ENV = {
   GITHUB_CLIENT_SECRET: 'test',
 };
 
-async function listenOnFreePort() {
+/** A port nothing listens on, as a moment ago. */
+async function freePort(): Promise<number> {
   const server = createServer();
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  return server;
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const address = server.address();
+  assert.ok(typeof address === 'object' && address !== null);
+  server.close();
+  await once(server, 'close');
+  return address.port;
 }
 
 test('API-3 API-58 the ordinary entry has no admin routes whatever the environment says, and stops on a signal', async () => {
-  const free = await listenOnFreePort();
-  const { port } = free.address();
-  await new Promise((resolve) => free.close(resolve));
+  const port = String(await freePort());
   const child = spawn(
     process.execPath,
     [
@@ -66,7 +70,7 @@ test('API-3 API-58 the ordinary entry has no admin routes whatever the environme
     {
       env: {
         ...API_ENV,
-        API_PORT: String(port),
+        API_PORT: port,
         NODE_ENV: 'production',
         ADMIN_DATABASE_URL: adminUrl,
         OTEL_SDK_DISABLED: 'true',
@@ -75,7 +79,7 @@ test('API-3 API-58 the ordinary entry has no admin routes whatever the environme
     },
   );
   try {
-    let response;
+    let response: Response | undefined;
     for (let attempt = 0; attempt < 100 && !response; attempt += 1) {
       await new Promise((resolve) => setTimeout(resolve, 100));
       response = await fetch(`http://127.0.0.1:${port}/api/admin/me`).catch(

@@ -1,122 +1,130 @@
 // The API's HTTP surface of Story Play over a disposable PostgreSQL 18, scripted mode: the real
-// Nest app on the real Story Play package. Provider-free. Needs DB_TEST_ADMIN_URL (a disposable
-// superuser URL) and the Story Play specification harness built:
-//   pnpm --filter @offscreen/story-play exec tsc -p tsconfig.test.json
+// Nest app on the real Story Play package. Provider-free.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import process from 'node:process';
-import { after, before, describe, it } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { fileURLToPath, pathToFileURL, URL } from 'node:url';
-import { createAuthnServices, deriveOwnerTag } from '@offscreen/authn';
-import { createApp } from '../../dist/src/app.js';
-import { ProcessRedisClient } from '../../dist/src/host/redis.client.js';
+import { afterAll, beforeAll, describe, it } from 'vitest';
+import type { AuthnServices } from '@offscreen/authn';
+import type { Database } from '@offscreen/db';
+import { createApp } from '../../src/app.js';
+import { ProcessRedisClient } from '../../src/host/redis.client.js';
+import {
+  authnOver,
+  database,
+  ORIGIN,
+  ownerTag,
+  type Found,
+  type Lookup,
+} from '../fixtures/api-app.js';
+import { bodyOf } from '../fixtures/in-memory.js';
+import { capturedLog } from '../fixtures/observation-log.js';
+import {
+  provisionStoryPlay,
+  type Player,
+  type StoryPlayHarness,
+} from '../fixtures/story-play-harness.js';
 
-const { fetch, AbortController, TextDecoder } = globalThis;
-const ORIGIN = 'http://localhost:3000';
-const HARNESS = pathToFileURL(
-  fileURLToPath(
-    new URL(
-      '../../../../packages/domain/story-play/build/test/fixtures/harness.js',
-      import.meta.url,
-    ),
-  ),
-).href;
+let harness: StoryPlayHarness;
+let over: Database;
+let authn: AuthnServices;
+let url: string;
+/** What was opened, closed last first; a failed start closes what it had opened. */
+const opened: (() => Promise<void>)[] = [];
 
-let harness, kit, app, url, auth, database, authn;
+const found = (id: string, session: string): Found => ({
+  user: { id, name: 'Ada', email: 'ada@example.com' },
+  session: { id: session },
+});
 
-before(async () => {
-  assert.ok(
-    process.env.DB_TEST_ADMIN_URL,
-    'start the services: scripts/test-services.sh start',
-  );
-  kit = await import(HARNESS);
-  harness = await kit.provision();
-  database = {
+/** Fixture sessions: the cookie names the user and the session. */
+const lookup: Lookup = (headers) => {
+  const [, id, session] =
+    /session_token=([^|;]+)\|([^;]+)/.exec(headers.get('cookie') ?? '') ?? [];
+  return Promise.resolve(id && session ? found(id, session) : null);
+};
+
+beforeAll(async () => {
+  harness = await provisionStoryPlay();
+  opened.push(() => harness.cleanup());
+  over = database({
     db: harness.db,
-    close: async () => {
-      void 0;
-    },
-    checkConnection: async () => {
-      void 0;
-    },
-  };
-  authn = createAuthnServices(harness.db, {
-    origin: ORIGIN,
-    secret: 'story-play-http-placeholder-secret-123',
-    githubClientId: 'test',
-    githubClientSecret: 'test',
+    checkConnection: () => Promise.resolve(),
   });
-  auth = authn.auth;
-  // Fixture sessions: the cookie names the user and the session.
-  auth.api.getSession = async ({ headers }) => {
-    const cookie = headers.get?.('cookie') ?? headers.cookie;
-    const [, id, session] =
-      /session_token=([^|;]+)\|([^;]+)/.exec(cookie) ?? [];
-    return id
-      ? {
-          user: { id, name: 'Ada', email: 'ada@example.com' },
-          session: { id: session },
-        }
-      : null;
-  };
-  app = await createApp(database, authn, ORIGIN, {
+  authn = authnOver(harness.db, lookup);
+  const app = await createApp(over, authn, ORIGIN, {
     story: { storyPlay: harness.services },
   });
+  opened.push(() => app.close());
   await app.listen(0, '127.0.0.1');
   url = await app.getUrl();
+}, 60_000);
+
+afterAll(async () => {
+  for (const close of opened.reverse()) {
+    await close();
+  }
 });
 
-after(async () => {
-  await app?.close();
-  await harness?.cleanup();
-});
+type Answer = Readonly<{ status: number; body: Record<string, unknown> }>;
+type Reader = ReadableStreamDefaultReader<Uint8Array>;
+
+const readerOf = (response: Response): Reader => {
+  assert.ok(response.body);
+  return response.body.getReader();
+};
 
 /** A signed-in browser of one fixture player. */
-function browser(player, session = 's1') {
+function browser(player: Player, session = 's1') {
   const id = player.userId;
-  const owner = deriveOwnerTag(auth.ownerTagKey, id, session);
+  const owner = ownerTag(authn, found(id, session));
   const headers = {
     cookie: `x.session_token=${id}|${session}`,
     origin: ORIGIN,
     'x-offscreen-owner': owner,
   };
-  const call = async (method, path, body, extra = {}) => {
-    const merged = Object.fromEntries(
-      Object.entries({
-        ...headers,
-        ...(body !== undefined && { 'content-type': 'application/json' }),
-        ...extra,
-      }).filter(([, value]) => value !== undefined),
-    );
+  const call = async (
+    method: string,
+    path: string,
+    body?: object,
+    /** An owner tag other than the player's own; null sends none. */
+    tag: string | null = owner,
+  ): Promise<Answer> => {
+    const { cookie, origin } = headers;
     const response = await fetch(`${url}/api/${path}`, {
       method,
-      headers: merged,
-      ...(body !== undefined && { body: JSON.stringify(body) }),
+      headers: {
+        cookie,
+        origin,
+        ...(tag !== null && { 'x-offscreen-owner': tag }),
+        ...(body && { 'content-type': 'application/json' }),
+      },
+      body: body ? JSON.stringify(body) : null,
     });
     if (method === 'GET') {
       assert.equal(response.headers.get('cache-control'), 'no-store', path);
     }
-    return { status: response.status, body: await response.json() };
+    return { status: response.status, body: await bodyOf(response) };
   };
   /** Opens the story's event stream; the caller aborts it. */
-  const stream = (storyId, abort, ownerTag = owner) =>
-    fetch(`${url}/api/stories/${storyId}/events?owner=${ownerTag}`, {
+  const stream = (storyId: string, abort: AbortController) =>
+    fetch(`${url}/api/stories/${storyId}/events?owner=${owner}`, {
       headers: { cookie: headers.cookie },
       signal: abort.signal,
     });
   return { call, owner, headers, stream, actor: player };
 }
 
-const problem = (response, status, code) => {
+const problem = (response: Answer, status: number, code: string) => {
   assert.deepEqual(
     [response.status, response.body.code],
     [status, code],
     JSON.stringify(response.body),
   );
-  return response.body;
 };
-const withoutRequestId = ({ requestId: _ignored, ...rest }) => rest;
+const withoutRequestId = (body: Answer['body']) => ({
+  ...body,
+  requestId: undefined,
+});
 
 const startBody = (prompt = 'A bell under the tide.') => ({
   clientKey: randomUUID(),
@@ -126,15 +134,12 @@ const startBody = (prompt = 'A bell under the tide.') => ({
 });
 
 /** Reads one chunk, or `null` when nothing arrives in time. */
-async function chunk(reader, ms = 1500) {
-  const read = reader.read();
-  const none = Symbol('none');
-  const first = await Promise.race([read, sleep(ms).then(() => none)]);
-  return first === none ? null : first;
+async function chunk(reader: Reader, ms = 1500) {
+  return Promise.race([reader.read(), sleep(ms).then(() => null)]);
 }
 
 /** True when the stream ends within the time while the reader drains what was queued. */
-async function ends(reader, ms = 5000) {
+async function ends(reader: Reader, ms = 5000) {
   const deadline = Date.now() + ms;
   while (Date.now() < deadline) {
     const next = await chunk(reader, deadline - Date.now());
@@ -146,7 +151,7 @@ async function ends(reader, ms = 5000) {
 }
 
 const storyRows = async () =>
-  (await harness.rows('select count(*)::int as n from story'))[0].n;
+  (await harness.rows('select count(*)::int as n from story'))[0]?.n;
 
 describe('Story Play over HTTP', () => {
   it('API-31 API-32 an owner-tag refusal admits nothing', async () => {
@@ -154,24 +159,18 @@ describe('Story Play over HTTP', () => {
     const before = [await storyRows(), harness.started.length];
     const body = startBody();
     problem(
-      await ada.call('POST', 'stories', body, {
-        'x-offscreen-owner': undefined,
-      }),
+      await ada.call('POST', 'stories', body, null),
       428,
       'web_owner_required',
     );
     problem(
-      await ada.call('POST', 'stories', body, {
-        'x-offscreen-owner': 'not-a-tag',
-      }),
+      await ada.call('POST', 'stories', body, 'not-a-tag'),
       400,
       'web_owner_malformed',
     );
     const other = browser(await harness.participant());
     problem(
-      await ada.call('POST', 'stories', body, {
-        'x-offscreen-owner': other.owner,
-      }),
+      await ada.call('POST', 'stories', body, other.owner),
       409,
       'web_owner_changed',
     );
@@ -229,10 +228,11 @@ describe('Story Play over HTTP', () => {
     const ada = browser(await harness.participant());
     const { storyId } = await harness.startedStory(ada.actor, 1);
     // Nothing listens on port 1.
-    const redis = new ProcessRedisClient().open('redis://127.0.0.1:1', {
-      warn: () => undefined,
-    });
-    const alone = await createApp(database, authn, ORIGIN, {
+    const redis = new ProcessRedisClient().open(
+      'redis://127.0.0.1:1',
+      capturedLog().logger,
+    );
+    const alone = await createApp(over, authn, ORIGIN, {
       story: { storyPlay: harness.services },
       redis,
     });
@@ -243,7 +243,9 @@ describe('Story Play over HTTP', () => {
         { headers: ada.headers },
       );
       assert.equal(response.status, 200);
-      assert.equal((await response.json()).passage.number, 1);
+      assert.partialDeepStrictEqual(await response.json(), {
+        passage: { number: 1 },
+      });
     } finally {
       await alone.close();
     }
@@ -294,22 +296,18 @@ describe('Story Play over HTTP', () => {
   it('API-31 a view concurrent with a membership write still answers', async () => {
     const ada = browser(await harness.participant());
     const { storyId } = await harness.startedStory(ada.actor, 1);
-    const guests = [];
-    for (let i = 0; i < 3; i += 1) {
-      guests.push(await harness.participant());
-    }
     const reads = Array.from({ length: 20 }, () =>
       ada.call('GET', `stories/${storyId}`),
     );
-    const writes = guests.map((guest) =>
-      harness.addMember(storyId, ada.actor, ['read']).then(() => guest),
+    const writes = Array.from({ length: 3 }, () =>
+      harness.addMember(storyId, ada.actor, ['read']),
     );
     const answered = await Promise.race([
-      Promise.all([...reads, ...writes]),
-      sleep(15000).then(() => null),
+      Promise.all([Promise.all(reads), Promise.all(writes)]),
+      sleep(8000).then(() => null),
     ]);
-    assert.notEqual(answered, null, 'a read or a membership write hung');
-    for (const response of answered.slice(0, reads.length)) {
+    assert.ok(answered, 'a read or a membership write hung');
+    for (const response of answered[0]) {
       assert.equal(response.status, 200, JSON.stringify(response.body));
     }
   });
@@ -325,19 +323,17 @@ describe('Story Play over HTTP', () => {
     );
     const abort = new AbortController();
     try {
-      const open = [
-        await ada.stream(storyId, abort),
-        await ada.stream(storyId, abort),
-      ];
-      for (const response of open) {
+      const first = await ada.stream(storyId, abort);
+      const second = await ada.stream(storyId, abort);
+      for (const response of [first, second]) {
         assert.equal(response.status, 200);
         assert.match(
-          response.headers.get('content-type'),
+          response.headers.get('content-type') ?? '',
           /text\/event-stream/,
         );
       }
       // The connection is the readiness signal; a notice is one message naming the story.
-      const reader = open[0].body.getReader();
+      const reader = readerOf(first);
       const maximum = await harness.maximumFor(ada.actor, storyId);
       const chosen = await ada.call(
         'POST',
@@ -350,17 +346,17 @@ describe('Story Play over HTTP', () => {
       assert.equal(chosen.status, 202, JSON.stringify(chosen.body));
       // A transport flush (a bare newline) is not an event: read on to the first frame.
       let text = '';
-      for (let reads = 0; reads < 5 && !/data:/.test(text); reads += 1) {
+      for (let reads = 0; reads < 5 && !text.includes('data:'); reads += 1) {
         const frame = await chunk(reader);
         assert.ok(frame && !frame.done, 'no notice after the choice');
         text += new TextDecoder().decode(frame.value);
       }
       assert.match(text, /event: message|data:/);
-      assert.ok(!/ready/.test(text), text);
+      assert.ok(!text.includes('ready'), text);
       assert.ok(text.includes(storyId));
       const third = await ada.stream(storyId, abort);
       problem(
-        { status: third.status, body: await third.json() },
+        { status: third.status, body: await bodyOf(third) },
         429,
         'rate_limited',
       );
@@ -387,7 +383,7 @@ describe('Story Play over HTTP', () => {
     try {
       const response = await eve.stream(storyId, abort);
       assert.equal(response.status, 200);
-      const reader = response.body.getReader();
+      const reader = readerOf(response);
       await harness.removeMember(storyId, ada.actor, eve.actor);
       for (const path of [
         '',

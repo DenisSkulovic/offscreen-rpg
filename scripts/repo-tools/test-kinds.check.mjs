@@ -40,9 +40,7 @@ const SCRIPTS = {
   'test:integration': [
     SERVER.integration,
     `${INTEGRATION}'test/**/*.integration.{mjs,ts}'`,
-    // Own needs: verification, the API, the design system and Web.
-    "node --test 'runner/**/*.integration.mjs'",
-    `pnpm -C ../../packages/domain/story-play exec tsc -p tsconfig.test.json && ${INTEGRATION}'test/**/*.integration.{mjs,ts}'`,
+    // Own needs: the design system and Web.
     'vitest run --project browser --project stories-light --project stories-dark',
     "node --test 'e2e/support/*.integration.mjs' && playwright test -c test/server/playwright.config.ts",
   ],

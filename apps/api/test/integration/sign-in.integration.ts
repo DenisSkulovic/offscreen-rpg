@@ -3,15 +3,16 @@
 // authn instance itself guarantees is tested in packages/platform/authn. GitHub is a stand-in on the
 // global fetch.
 import assert from 'node:assert/strict';
+import { Console } from 'node:console';
 import { randomBytes } from 'node:crypto';
-import { after, before, test } from 'node:test';
-import { createApp } from '@offscreen/api/app';
+import { afterAll, beforeAll, test, vi } from 'vitest';
 import { createAuthnServices } from '@offscreen/authn';
 import { createDatabase, readDatabaseConfig } from '@offscreen/db';
 import {
   createTestDatabase,
   type TestDatabase,
 } from '@offscreen/db/test-database';
+import { createApp } from '../../src/app.js';
 
 const ORIGIN = 'http://localhost:3000';
 const SECRET = 'native-auth-placeholder-secret-1234567890';
@@ -196,7 +197,10 @@ const sessionCookieSet = (response: Response) =>
   response.headers
     .getSetCookie()
     .some((line) => line.startsWith(`${SESSION_COOKIE}=`));
-/** Records everything written to stdout/stderr while `run` executes; the writes still go out. */
+/**
+ * Records everything written to stdout/stderr while `run` executes; the writes still go out.
+ * Vitest's own console goes past the process's streams, so a plain one stands in meanwhile.
+ */
 async function captureOutput<T>(run: () => Promise<T>) {
   const written: string[] = [];
   const streams = [process.stdout, process.stderr].map((stream) => ({
@@ -209,9 +213,12 @@ async function captureOutput<T>(run: () => Promise<T>) {
       return original(chunk, ...rest);
     };
   });
+  const runnerConsole = globalThis.console;
+  globalThis.console = new Console(process.stdout, process.stderr);
   try {
     return { result: await run(), output: written.join('') };
   } finally {
+    globalThis.console = runnerConsole;
     streams.forEach(({ stream, original }) => (stream.write = original));
   }
 }
@@ -237,7 +244,7 @@ async function replica() {
 
 // ---- Lifecycle -------------------------------------------------------------------------------
 
-before(async () => {
+beforeAll(async () => {
   store = await createTestDatabase();
   inspect = store.openDatabase('admin');
   globalThis.fetch = (input, init) => {
@@ -262,7 +269,7 @@ before(async () => {
   base = await app.getUrl();
 });
 
-after(async () => {
+afterAll(async () => {
   globalThis.fetch = realFetch;
   await app?.close();
   // before() may fail part-way: `store` may still be unassigned.
@@ -363,10 +370,12 @@ test('API-41 API-42 an unexpected SDK failure on the raw mount is a sanitized Pr
   }
 });
 
-test('AN-46 API-58 close waits for a callback GitHub leaves unanswered, also of a client that left, and gives no session', async (t) => {
+test('AN-46 API-58 close waits for a callback GitHub leaves unanswered, also of a client that left, and gives no session', async () => {
   // The provider's own deadline, fifty times sooner.
   const timeout = AbortSignal.timeout.bind(AbortSignal);
-  t.mock.method(AbortSignal, 'timeout', (ms: number) => timeout(ms / 50));
+  vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms: number) =>
+    timeout(ms / 50),
+  );
   const second = await replica();
   const kept = new Jar();
   const dropped = new Jar();

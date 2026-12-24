@@ -3,7 +3,9 @@ import { execFileSync } from 'node:child_process';
 import { chmodSync } from 'node:fs';
 import { join } from 'node:path';
 
-export function tlsPair(dir, name) {
+export type TlsPair = Readonly<{ key: string; cert: string }>;
+
+export function tlsPair(dir: string, name: string): TlsPair {
   const key = join(dir, `${name}-key.pem`);
   const cert = join(dir, `${name}-cert.pem`);
   execFileSync(

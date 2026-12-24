@@ -1,34 +1,45 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { isDeepStrictEqual } from 'node:util';
 import { gzipSync } from 'node:zlib';
-import { ID, withApp } from '../fixtures/library-app.mjs';
+import { test } from 'vitest';
+import type { StoryPlay } from '@offscreen/story-play';
+import { bodyOf } from '../fixtures/in-memory.js';
+import { ID, withApp } from '../fixtures/library-app.js';
+import { stub } from '../fixtures/stub.js';
 
-const storyPlay = {
-  commands: {
-    start: async () => ({ storyId: ID, stepId: null, replayed: false }),
-  },
-  reading: {
-    readStart: async () => ({ state: 'being_started', storyId: ID }),
-  },
-};
+type Start = StoryPlay['commands']['start'];
+
+/** A Story Play that only takes starts. */
+const starting = (
+  start: Start = () =>
+    Promise.resolve({ storyId: ID, stepId: null, replayed: false }),
+) =>
+  stub<StoryPlay>({
+    commands: stub<StoryPlay['commands']>({ start }),
+    reading: stub<StoryPlay['reading']>({
+      readStart: () => Promise.resolve({ state: 'being_started', storyId: ID }),
+    }),
+  });
 
 test('API-15 API-78 API-79 an illustration is requested with its maximum and read as bytes, by a session only', async () => {
-  const seen = [];
-  const illustrating = {
-    illustrations: {
-      request: async (_actor, input) => {
+  const seen: unknown[] = [];
+  const illustrating = stub<StoryPlay>({
+    illustrations: stub<StoryPlay['illustrations']>({
+      request: (_actor, input) => {
         seen.push(input);
-        return { illustrationId: ID, replayed: false };
+        return Promise.resolve({ illustrationId: ID, replayed: false });
       },
-      readImage: async (_actor, at) =>
-        at.passage === 2
-          ? { refused: 'not_found' }
-          : { bytes: new Uint8Array([1, 2, 3]), contentType: 'image/png' },
-    },
-  };
+      readImage: (_actor, at) =>
+        Promise.resolve(
+          isDeepStrictEqual(at, { storyId: ID, passage: 2 })
+            ? { refused: 'not_found' }
+            : { bytes: new Uint8Array([1, 2, 3]), contentType: 'image/png' },
+        ),
+    }),
+  });
   await withApp(
     { story: { storyPlay: illustrating } },
-    async (_get, owner, raw, { fetch, url }) => {
+    async ({ owner, raw, fetch, url }) => {
       const asked = await raw(`stories/${ID}/passages/1/illustration`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -63,7 +74,7 @@ test('API-15 API-78 API-79 an illustration is requested with its maximum and rea
         `stories/${ID}/passages/2/illustration?owner=${owner}`,
       );
       assert.equal(missing.status, 404);
-      assert.equal((await missing.json()).code, 'not_found');
+      assert.equal((await bodyOf(missing)).code, 'not_found');
     },
   );
 });
@@ -78,24 +89,19 @@ const longestStart = () =>
     profile: { id: ID, revision: 1 },
     storytellerPrompt: '\u20ac'.repeat(2730),
   });
-const post = (body, headers = {}) => ({
+const post = (body: string, headers: Record<string, string> = {}) => ({
   method: 'POST',
   headers: { 'content-type': 'application/json', ...headers },
   body,
 });
 
 test('API-12 the story start takes the longest prompts whole, and refuses a body over its limit', async () => {
-  const received = [];
-  const taking = {
-    ...storyPlay,
-    commands: {
-      start: async (_actor, body) => {
-        received.push(body);
-        return { storyId: ID, stepId: null, replayed: false };
-      },
-    },
-  };
-  await withApp({ story: { storyPlay: taking } }, async (_get, _owner, raw) => {
+  const received: unknown[] = [];
+  const taking = starting((_actor, body) => {
+    received.push(body);
+    return Promise.resolve({ storyId: ID, stepId: null, replayed: false });
+  });
+  await withApp({ story: { storyPlay: taking } }, async ({ raw }) => {
     const body = longestStart();
     assert.ok(Buffer.byteLength(body) > 64 * 1024);
     const accepted = await raw('stories', post(body));
@@ -107,13 +113,13 @@ test('API-12 the story start takes the longest prompts whole, and refuses a body
       post(JSON.stringify({ prompt: 'x'.repeat(256 * 1024) })),
     );
     assert.equal(over.status, 413);
-    assert.equal((await over.json()).code, 'body_too_large');
+    assert.equal((await bodyOf(over)).code, 'body_too_large');
     assert.equal(received.length, 1);
   });
 });
 
 test('API-12 every other route keeps the 64 KiB limit', async () => {
-  await withApp({ story: { storyPlay } }, async (_get, _owner, raw) => {
+  await withApp({ story: { storyPlay: starting() } }, async ({ raw }) => {
     const response = await raw(
       `stories/${ID}/passages/1/illustration`,
       post(JSON.stringify({ maximum: 'x'.repeat(65 * 1024) })),
@@ -124,8 +130,8 @@ test('API-12 every other route keeps the 64 KiB limit', async () => {
 
 test('API-13 a story start without a session cookie is refused before its body is read', async () => {
   await withApp(
-    { story: { storyPlay } },
-    async (_get, owner, _raw, { fetch, url }) => {
+    { story: { storyPlay: starting() } },
+    async ({ owner, fetch, url }) => {
       // Over the limit: a body that were read would be refused as too large instead.
       const anonymous = await fetch(
         `${url}/api/stories`,
@@ -141,34 +147,24 @@ test('API-13 a story start without a session cookie is refused before its body i
 
 test('API-12 a JSON route refuses a body that is not application/json or is content-encoded', async () => {
   let started = 0;
-  const counting = {
-    ...storyPlay,
-    commands: {
-      start: async () => {
-        started += 1;
-        return { storyId: ID, stepId: null, replayed: false };
-      },
-    },
-  };
-  await withApp({ story: { storyPlay: counting } }, async (_get, _o, raw) => {
+  const counting = starting(() => {
+    started += 1;
+    return Promise.resolve({ storyId: ID, stepId: null, replayed: false });
+  });
+  await withApp({ story: { storyPlay: counting } }, async ({ raw }) => {
     for (const path of ['stories', `stories/${ID}/passages/1/illustration`]) {
-      for (const headers of [
-        { 'content-type': 'text/plain' },
-        { 'content-type': 'application/x-www-form-urlencoded' },
-        { 'content-encoding': 'gzip' },
-      ]) {
-        const response = await raw(path, {
-          ...post('{}', headers),
-          ...(headers['content-encoding'] && {
-            body: gzipSync('{"clientKey":"k"}'),
-          }),
-        });
+      for (const [headers, body] of [
+        [{ 'content-type': 'text/plain' }, '{}'],
+        [{ 'content-type': 'application/x-www-form-urlencoded' }, '{}'],
+        [{ 'content-encoding': 'gzip' }, gzipSync('{"clientKey":"k"}')],
+      ] as const) {
+        const response = await raw(path, { ...post('{}', headers), body });
         assert.equal(
           response.status,
           415,
           `${path} ${JSON.stringify(headers)}`,
         );
-        assert.equal((await response.json()).code, 'unsupported_media_type');
+        assert.equal((await bodyOf(response)).code, 'unsupported_media_type');
       }
     }
     assert.equal(started, 0);
