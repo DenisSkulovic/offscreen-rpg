@@ -16,6 +16,7 @@ import type { LibraryRepository } from './library.repository.js';
 import {
   allowRead,
   chooseVersion,
+  isLiveAt,
   placeVersions,
   toPublishedChanges,
 } from './library.rules.js';
@@ -248,17 +249,25 @@ export class LibraryService {
 
   private async listUnmasked(
     tx: Tx,
-    library: PassageLibrary,
+    { libraryId, edition, atHand }: PassageLibrary,
     cursor: string | undefined,
   ): Promise<Page<LibraryEntry> | Refusal> {
+    const ref = { collectionId: libraryId, edition };
     // Every spoiler-sensitive document the Library has had is masked, at every edition (SP-96,
     // DC-100); a publication keeps their count within the bound DC-100 accepts.
-    const masked = await this.records.listSpoilers(tx, library.libraryId);
+    const masked = new Set(await this.records.listSpoilers(tx, libraryId));
+    const afterPath =
+      cursor === undefined
+        ? undefined
+        : await this.findUnmaskedPath(tx, ref, cursor, masked);
+    if (cursor !== undefined && afterPath === undefined) {
+      return { refused: 'invalid_request' };
+    }
     const page = await this.reading.listDocumentsAt(tx, {
-      ref: { collectionId: library.libraryId, edition: library.edition },
-      ...(cursor === undefined ? {} : { afterPath: cursor }),
+      ref,
+      ...(afterPath === undefined ? {} : { afterPath }),
       limit: PAGE,
-      maskedDocumentIds: new Set(masked),
+      maskedDocumentIds: masked,
       authorize: allowRead,
     });
     if (page.kind !== 'ok') {
@@ -268,11 +277,30 @@ export class LibraryService {
       documentId: d.documentId,
       path: d.path,
       versionId: d.versionId,
-      atHand: library.atHand.includes(d.path),
+      atHand: atHand.includes(d.path),
     }));
-    return page.nextAfterPath === undefined
+    const last = items.at(-1);
+    return page.nextAfterPath === undefined || last === undefined
       ? { items }
-      : { items, next: page.nextAfterPath };
+      : { items, next: last.documentId };
+  }
+
+  /** Where the document stands in the list; none for any id the list does not show (SP-96). */
+  private async findUnmaskedPath(
+    tx: Tx,
+    ref: EditionRef,
+    documentId: string,
+    masked: ReadonlySet<string>,
+  ): Promise<string | undefined> {
+    const read = await this.reading.readDocumentHistory(tx, ref, documentId, {
+      authorize: allowRead,
+      limit: 1,
+      maskedDocumentIds: masked,
+    });
+    const newest = read.kind === 'ok' ? read.versions[0] : undefined;
+    return newest !== undefined && isLiveAt(newest, ref.edition)
+      ? newest.path
+      : undefined;
   }
 
   /**

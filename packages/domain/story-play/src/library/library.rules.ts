@@ -34,6 +34,14 @@ export function chooseVersion<V extends { readonly versionId: string }>(
     : versions.find((v) => v.versionId === versionId);
 }
 
+/** Whether a version that began at or before the edition had not ended by it. */
+export function isLiveAt(
+  version: { readonly toEdition: number | null },
+  edition: number,
+): boolean {
+  return version.toEdition === null || version.toEdition > edition;
+}
+
 /** The matching line (or the first line of a lead) of a document, bounded. */
 export function cutExcerpt(text: string, line: number | null): string {
   const lines = text.split('\n');
