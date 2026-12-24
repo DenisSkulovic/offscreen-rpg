@@ -15,7 +15,6 @@ import {
 import {
   storytellerProfile,
   storytellerProfileRevision,
-  storytellerProfileRevisionSkill,
   skillVersion,
 } from '../../src/db/tables/index.js';
 import { must } from '../fixtures/must.js';
@@ -101,6 +100,33 @@ const share = async (
     }),
   );
 
+/**
+ * Runs both at once with `first` ahead of `second` in line for the profile's root lock: a session of
+ * the test holds it, and lets go once both are seen waiting.
+ */
+async function inLine<A, B>(
+  profileId: string,
+  first: () => Promise<A>,
+  second: () => Promise<B>,
+): Promise<[A, B]> {
+  const holder = await fx.openClient('owner');
+  try {
+    await holder.query('begin');
+    await holder.query(
+      'select 1 from storyteller_profile where id = $1 for update',
+      [profileId],
+    );
+    const ahead = first();
+    await fx.waitUntilBlocked(1);
+    const behind = second();
+    await fx.waitUntilBlocked(2);
+    await holder.query('commit');
+    return await Promise.all([ahead, behind]);
+  } finally {
+    await holder.end();
+  }
+}
+
 test('STL-10 create: root, first owner and revision 1; a same-key retry replays, a different body conflicts', async () => {
   const k = key();
   const first = applied(
@@ -144,24 +170,20 @@ test('STL-10 create: root, first owner and revision 1; a same-key retry replays,
 
 test('STL-11 STL-34 two competing saves from one expected revision: exactly one wins, the head is revision 2', async () => {
   const p = await newProfile('u-cas');
-  const [a, b] = await Promise.all([
+  const save = (body: string) => () =>
     createStorytellerServices().changes.save(db, {
       actorId: 'u-cas',
       profileId: p.profileId,
       requestKey: key(),
       expectedRevisionId: p.revisionId,
-      content: content('Edit A.'),
-    }),
-    createStorytellerServices().changes.save(db, {
-      actorId: 'u-cas',
-      profileId: p.profileId,
-      requestKey: key(),
-      expectedRevisionId: p.revisionId,
-      content: content('Edit B.'),
-    }),
-  ]);
-  const statuses = [a.status, b.status].sort();
-  assert.deepEqual(statuses, ['applied', 'stale-revision']);
+      content: content(body),
+    });
+  const [a, b] = await inLine(p.profileId, save('Edit A.'), save('Edit B.'));
+  const { revisionId } = applied(a);
+  assert.deepEqual(b, {
+    status: 'stale-revision',
+    headRevisionId: revisionId,
+  });
   const rows = await db
     .select()
     .from(storytellerProfileRevision)
@@ -169,7 +191,7 @@ test('STL-11 STL-34 two competing saves from one expected revision: exactly one 
   assert.deepEqual(rows.map((r) => r.revision).sort(), [1, 2]);
 });
 
-test('STL-14 STL-38 last owner: a sole owner cannot demote or leave; a concurrent mutual removal leaves one owner', async () => {
+test('STL-14 a sole owner cannot demote themselves or leave', async () => {
   const p = await newProfile('u-last');
   const demote = await createStorytellerServices().changes.setMember(db, {
     actorId: 'u-last',
@@ -186,22 +208,24 @@ test('STL-14 STL-38 last owner: a sole owner cannot demote or leave; a concurren
     targetUserId: 'u-last',
   });
   assert.equal(leave.status, 'last-owner');
-  await share('u-last', p.profileId, 'o2-last', 'OWNER');
-  const [a, b] = await Promise.all([
+});
+
+test('STL-14 STL-38 of two owners removing each other at once one stays', async () => {
+  const p = await newProfile('o1-last');
+  await share('o1-last', p.profileId, 'o2-last', 'OWNER');
+  const remove = (actorId: string, targetUserId: string) => () =>
     createStorytellerServices().changes.removeMember(db, {
-      actorId: 'u-last',
+      actorId,
       profileId: p.profileId,
       requestKey: key(),
-      targetUserId: 'o2-last',
-    }),
-    createStorytellerServices().changes.removeMember(db, {
-      actorId: 'o2-last',
-      profileId: p.profileId,
-      requestKey: key(),
-      targetUserId: 'u-last',
-    }),
-  ]);
-  assert.deepEqual([a.status, b.status].sort(), ['applied', 'not-available']);
+      targetUserId,
+    });
+  const [a, b] = await inLine(
+    p.profileId,
+    remove('o1-last', 'o2-last'),
+    remove('o2-last', 'o1-last'),
+  );
+  assert.deepEqual([a.status, b.status], ['applied', 'not-available']);
   const owners = await db.execute<{ n: number }>(
     sql`select count(*)::int as n from storyteller_profile_member where profile_id = ${p.profileId} and role = 'OWNER'`,
   );
@@ -217,10 +241,8 @@ test('STL-36 concurrent clone with one key creates exactly one copy', async () =
     sourceProfileId: src.profileId,
     sourceRevisionId: src.revisionId,
   };
-  const [a, b] = await Promise.all([
-    createStorytellerServices().creation.clone(db, input),
-    createStorytellerServices().creation.clone(db, input),
-  ]);
+  const clone = () => createStorytellerServices().creation.clone(db, input);
+  const [a, b] = await inLine(src.profileId, clone, clone);
   assert.equal(applied(a).profileId, applied(b).profileId);
   const owned = await db.execute<{ n: number }>(
     sql`select count(*)::int as n from storyteller_profile_member where user_id = 'u-cc' and role = 'OWNER'`,
@@ -479,25 +501,7 @@ test('STL-30 STO-Q1: same digest gives the same tree and bytes through PostgresB
     sql`select count(*)::int as n from skill_blob where hash = ${must(Object.values(prepared.skill.tree.entries)[0]).blobHash}`,
   );
   assert.equal(blobs.rows[0]?.n, 1);
-  // Revision skill rows use only versions that exist.
-  const links = await db.select().from(storytellerProfileRevisionSkill);
-  assert.ok(Array.isArray(links));
 });
-
-/** Whether a promise is still unsettled after 400 ms (blocked on a lock). */
-const pending = async (promise: Promise<unknown>) => {
-  const none = Symbol('pending');
-  return (
-    (await Promise.race([
-      promise.then(() => 'done'),
-      new Promise((resolve) => {
-        setTimeout(() => {
-          resolve(none);
-        }, 400);
-      }),
-    ])) === none
-  );
-};
 
 /** The promise's value, or a rejection once `ms` passes, so a lock holder can still release. */
 const within = <T>(promise: Promise<T>, ms: number) =>
@@ -552,7 +556,7 @@ test('STL-35 STL-39 R01 a membership removal in flight serializes with single-pr
         p.revisionId,
       ),
     );
-    assert.deepEqual(await Promise.all(reads.map(pending)), [true, true, true]);
+    await fx.waitUntilBlocked(3);
     // Catalogue snapshot: the uncommitted removal neither delays the page nor
     // hides the entry authorized by the last committed state. Bounded, so a
     // regression that blocks the page fails here instead of holding the lock.
@@ -626,7 +630,7 @@ test('visibility: enabling serializes with a concurrent save and never exposes a
       expectedRevisionId: p.revisionId,
       content: content('Unseen.'),
     });
-    assert.equal(await pending(save), true);
+    await fx.waitUntilBlocked(1);
     visibility = createStorytellerServices().changes.setVisibility(db, {
       actorId: 'u-vser',
       profileId: p.profileId,
@@ -634,7 +638,7 @@ test('visibility: enabling serializes with a concurrent save and never exposes a
       isPublic: true,
       expectedRevisionId: p.revisionId,
     });
-    assert.equal(await pending(visibility), true);
+    await fx.waitUntilBlocked(2);
   } finally {
     release();
     await hold;
