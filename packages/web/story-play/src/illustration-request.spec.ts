@@ -7,6 +7,8 @@ import {
   postIllustration,
 } from './illustration-request';
 
+const target = { ownerTag: OWNER, storyId: STORY, passage: 1 };
+
 describe('illustration request', () => {
   it('SPW-45 reads the image with the owner tag in its address', () => {
     expect(illustrationImagePath('a b&c', 's/1', 2)).toBe(
@@ -26,14 +28,12 @@ describe('illustration request', () => {
         return HttpResponse.json({}, { status });
       }),
     );
-    await expect(postIllustration(OWNER, STORY, 1, '40000')).resolves.toEqual(
-      {},
-    );
+    await expect(postIllustration(target, '40000')).resolves.toEqual({});
     expect(sent).toEqual([[OWNER, { maximum: '40000' }]]);
     status = 200;
-    await expect(
-      postIllustration(OWNER, STORY, 1, '40000'),
-    ).rejects.toMatchObject({ status: 200 });
+    await expect(postIllustration(target, '40000')).rejects.toMatchObject({
+      status: 200,
+    });
   });
 
   it('SPW-47 keeps the code of a refusal', async () => {
@@ -42,9 +42,7 @@ describe('illustration request', () => {
         problem(409, 'maximum_changed', { maximum: '50000' }),
       ),
     );
-    await expect(
-      postIllustration(OWNER, STORY, 1, '40000'),
-    ).rejects.toMatchObject({
+    await expect(postIllustration(target, '40000')).rejects.toMatchObject({
       code: 'maximum_changed',
     });
   });

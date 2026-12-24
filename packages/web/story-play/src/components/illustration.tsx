@@ -9,6 +9,7 @@ import {
   illustrationImagePath,
   postIllustration,
 } from '../illustration-request';
+import { readAbortSignal } from '../abort-signal';
 import { storyKeys } from '../story-keys';
 import { noticeText } from '../story-text';
 import { isDefinitive, refusalNotice } from '../refusals';
@@ -93,9 +94,13 @@ function Offer({
   const request = useMutation({
     networkMode: 'always',
     retry: false,
-    mutationFn: async () => {
+    mutationFn: async (_: null, { meta }) => {
       try {
-        await postIllustration(ownerTag, storyId, passage, maximum);
+        await postIllustration(
+          { ownerTag, storyId, passage },
+          maximum,
+          readAbortSignal(meta?.scope),
+        );
       } finally {
         await Promise.all([
           client.invalidateQueries({
@@ -120,7 +125,7 @@ function Offer({
           variant="outline"
           disabled={disabled || request.isPending}
           onClick={() => {
-            request.mutate();
+            request.mutate(null);
           }}
         >
           {failed

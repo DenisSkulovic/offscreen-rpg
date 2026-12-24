@@ -13,12 +13,17 @@ export const illustrationImagePath = (
 
 /** Asks for the illustration of a passage with the maximum shown; asking again returns the live one. */
 export function postIllustration(
-  ownerTag: string,
-  storyId: string,
-  passage: number,
+  {
+    ownerTag,
+    storyId,
+    passage,
+  }: Readonly<{ ownerTag: string; storyId: string; passage: number }>,
   maximum: string,
+  /** The session scope's, so an ended scope cancels the request (SPW-8). */
+  signal?: AbortSignal,
 ) {
   return requestJson({
+    ...(signal && { signal }),
     path: path(storyId, passage),
     ownerTag,
     schema: acknowledgementSchema,
