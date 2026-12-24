@@ -3,7 +3,6 @@ import type { Actor } from '@offscreen/document-collections';
 import assert from 'node:assert/strict';
 import { afterAll, beforeAll, test } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import { setTimeout as sleep } from 'node:timers/promises';
 import type { Client } from 'pg';
 import { createDocumentCollectionServices } from '@offscreen/document-collections';
 import {
@@ -175,21 +174,44 @@ const addMember = (
     'insert into story_member (id, story_id, user_id, can_admin, can_read, can_play) values (gen_random_uuid(), $1, $2, $3, $4, $5)',
     [storyId, userId, ...caps],
   );
-async function bounded<T>(p: Promise<T>, ms = 15000): Promise<T> {
-  return Promise.race([
-    p,
-    sleep(ms, undefined, { ref: false }).then(() => {
-      throw new Error(`timed out after ${String(ms)} ms (deadlock?)`);
-    }),
-  ]);
+type Locked = 'story' | 'document_collection';
+
+/**
+ * Runs both at once with `first` ahead of `second` in line for one row's lock: a session of the
+ * test holds it, and lets go once both are seen waiting.
+ */
+async function inLine<A, B>(
+  table: Locked,
+  id: string,
+  first: () => Promise<A>,
+  second: () => Promise<B>,
+): Promise<[A, B]> {
+  const holder = await fx.openClient('owner');
+  try {
+    await holder.query('begin');
+    await holder.query(`select 1 from ${table} where id = $1 for update`, [id]);
+    const ahead = first();
+    await fx.waitUntilBlocked(1);
+    const behind = second();
+    await fx.waitUntilBlocked(2);
+    await holder.query('commit');
+    return await Promise.all([ahead, behind]);
+  } finally {
+    await holder.end();
+  }
 }
 
-test('STY-32 2 two concurrent identical creations converge on one story', async () => {
-  const pin = await newProfile('alice');
-  const i = input(pin);
+test('STY-32 two identical creations at once converge on one story', async () => {
+  const src = await newSource();
+  const i = input(await newProfile('alice'), { references: [src] });
   const before = await counts();
-  const [a, b] = await bounded(
-    Promise.all([createStory(db, alice, i), createStory(db, alice, i)]),
+  // Neither finds a receipt: the first waits for its source, the second for the first one's Library.
+  const create = () => createStory(db, alice, i);
+  const [a, b] = await inLine(
+    'document_collection',
+    src.collectionId,
+    create,
+    create,
   );
   assert.ok(
     a.kind === 'created' && b.kind === 'created',
@@ -197,72 +219,97 @@ test('STY-32 2 two concurrent identical creations converge on one story', async 
   );
   assert.equal(a.storyId, b.storyId);
   assert.deepEqual([a.replayed, b.replayed].sort(), [false, true]);
-  const after = await counts();
-  assert.equal(after.story, before.story + 1);
-  assert.equal(after.document_collection, before.document_collection + 1);
-  assert.equal(after.story_member, before.story_member + 1);
-  assert.equal(after.story_configuration, before.story_configuration + 1);
-  assert.equal(after.story_receipt, before.story_receipt + 1);
+  assert.deepEqual(await counts(), {
+    document_collection: before.document_collection + 1,
+    story: before.story + 1,
+    story_member: before.story_member + 1,
+    story_configuration: before.story_configuration + 1,
+    story_configuration_reference: before.story_configuration_reference + 1,
+    story_receipt: before.story_receipt + 1,
+  });
 });
 
-test('2 a conflicting digest under the same actor and key is operation-conflict when concurrent, with no orphan collection', async () => {
-  const pin = await newProfile('alice');
-  const j = input(pin);
+test('STY-32 of two different creations at once under one key one is an operation-conflict, and no collection is left over', async () => {
+  const src = await newSource();
+  const j = input(await newProfile('alice'), { references: [src] });
   const mid = await counts();
-  const [x, y] = await bounded(
-    Promise.all([
-      createStory(db, alice, j),
-      createStory(db, alice, { ...j, direction: 'Different.' }),
-    ]),
+  const results = await inLine(
+    'document_collection',
+    src.collectionId,
+    () => createStory(db, alice, j),
+    () => createStory(db, alice, { ...j, direction: 'Different.' }),
   );
-  assert.deepEqual([x.kind, y.kind].sort(), ['created', 'operation-conflict']);
+  assert.deepEqual(results.map((r) => r.kind).sort(), [
+    'created',
+    'operation-conflict',
+  ]);
   const after = await counts();
   assert.equal(after.document_collection, mid.document_collection + 1);
   assert.equal(after.story, mid.story + 1);
 });
 
-test('STY-32 STY-41 4 saveConfiguration CAS race: one winner, one stale-revision', async () => {
-  const pin = await newProfile('alice');
-  const s = await made(alice, input(pin));
-  const [a, b] = await bounded(
-    Promise.all([
-      save(alice, s.storyId, 1, { direction: 'A' }),
-      save(alice, s.storyId, 1, { direction: 'B' }),
-    ]),
+test('STY-32 STY-41 of two saves at once from one revision the first is saved and the second is stale', async () => {
+  const s = await made(alice, input(await newProfile('alice')));
+  const [a, b] = await inLine(
+    'story',
+    s.storyId,
+    () => save(alice, s.storyId, 1, { direction: 'A' }),
+    () => save(alice, s.storyId, 1, { direction: 'B' }),
   );
-  assert.deepEqual([a.kind, b.kind].sort(), ['saved', 'stale-revision']);
-  const stale = [a, b].find((r) => r.kind === 'stale-revision');
-  assert.deepEqual(stale, { kind: 'stale-revision', currentRevision: 2 });
+  assert.equal(a.kind, 'saved');
+  assert.deepEqual(b, { kind: 'stale-revision', currentRevision: 2 });
+  assert.equal((await captured(s.storyId)).direction, 'A');
 });
 
-test('4 adoption racing a source retire and revoke resolves cleanly without deadlock', async () => {
+test('STY-19 a source whose reader is removed at the same time is adopted before the removal, or not at all', async () => {
+  const bob = { userId: 'bob' };
   const pin = await newProfile('alice');
-  for (let round = 0; round < 4; round++) {
-    const s = await made(alice, input(pin));
-    const src = await newSource(alice, `Racy ${String(round)}`);
-    const racer =
-      round % 2 === 0
-        ? retire(src.collectionId).then(() => 'retired')
-        : createDocumentCollectionServices()
-            .collections.revoke(db, alice, {
-              collectionId: src.collectionId,
-              operationId: randomUUID(),
-              userId: 'alice',
-            })
-            .then((r) => r.kind);
-    const [saved] = await bounded(
-      Promise.all([save(alice, s.storyId, 1, { references: [src] }), racer]),
-    );
-    assert.ok(
-      saved.kind === 'saved' || saved.kind === 'not-available',
-      JSON.stringify(saved),
-    );
-    const refs = await rows(
-      'select 1 from story_configuration_reference where story_id = $1 and collection_id = $2',
-      [s.storyId, src.collectionId],
-    );
-    assert.equal(refs.length, saved.kind === 'saved' ? 1 : 0);
-  }
+  /** Alice's story, and Bob's collection that she may still read. */
+  const readable = async () => {
+    const story = await made(alice, input(pin));
+    const src = await newSource(bob);
+    const { collections } = createDocumentCollectionServices();
+    const member = {
+      collectionId: src.collectionId,
+      userId: alice.userId,
+    };
+    const added = await collections.setRole(db, bob, {
+      ...member,
+      operationId: randomUUID(),
+      role: 'reader',
+    });
+    assert.equal(added.kind, 'grant-added');
+    return {
+      ...story,
+      ...src,
+      adopt: () => save(alice, story.storyId, 1, { references: [src] }),
+      remove: () =>
+        collections.revoke(db, bob, { ...member, operationId: randomUUID() }),
+    };
+  };
+
+  const kept = await readable();
+  const [saved, removedAfter] = await inLine(
+    'document_collection',
+    kept.collectionId,
+    kept.adopt,
+    kept.remove,
+  );
+  assert.deepEqual([saved.kind, removedAfter.kind], ['saved', 'grant-revoked']);
+  assert.equal((await storyState(kept.storyId))?.refs, 1);
+
+  const lost = await readable();
+  const [removedBefore, refused] = await inLine(
+    'document_collection',
+    lost.collectionId,
+    lost.remove,
+    lost.adopt,
+  );
+  assert.deepEqual(
+    [removedBefore.kind, refused.kind],
+    ['grant-revoked', 'not-available'],
+  );
+  assert.equal((await storyState(lost.storyId))?.refs, 0);
 });
 
 /** Revision, pointer and reference count of one story. */
@@ -306,7 +353,7 @@ test('4 concurrent saves of one actor and key on two stories: one saved, one ope
     ]);
     await fx.waitUntilBlocked(2);
     await gate.query('commit');
-    const results = await bounded(saves);
+    const results = await saves;
     assert.deepEqual(results.map((r) => r.kind).sort(), [
       'operation-conflict',
       'saved',
@@ -381,8 +428,8 @@ test('STY-25 STY-42 STY-43 7 a share-locked participant check blocks removeMembe
   const wasRemoved = removed;
   release();
   assert.equal(wasRemoved, false);
-  await bounded(checker);
-  assert.equal((await bounded(removal)).kind, 'removed');
+  await checker;
+  assert.equal((await removal).kind, 'removed');
   await assert.rejects(
     db.transaction((tx) =>
       requireCurrentParticipant(tx, {
