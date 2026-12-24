@@ -49,4 +49,11 @@ describe('PageIdentity', () => {
     expect(screen.queryByText('private of a')).not.toBeInTheDocument();
     expect(first?.getQueryData(['private'])).toBeUndefined();
   });
+
+  it('AW-16 a page outside a scope is a defect', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect(() =>
+      render(<PageIdentity ownerTag="a">private</PageIdentity>),
+    ).toThrow('PageIdentity requires OwnerScope');
+  });
 });

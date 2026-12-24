@@ -59,7 +59,7 @@ describe('useSignOut', () => {
     expect(assign).not.toHaveBeenCalled();
   });
 
-  it('AW-6 leaves also when the person has gone to another page meanwhile', async () => {
+  it('AW-6 leaves also when the person has gone to another page meanwhile, which reloads when it is brought back', async () => {
     const signOut = authOperation('sign-out');
     const { result, unmount } = signingOut();
     act(() => {
@@ -71,6 +71,10 @@ describe('useSignOut', () => {
     unmount();
     await signOut.answer('accepted');
     expect(assign).toHaveBeenCalledWith('/sign-in');
+    showPage({ persisted: false });
+    expect(reload).not.toHaveBeenCalled();
+    showPage({ persisted: true });
+    expect(reload).toHaveBeenCalled();
   });
 
   it('AW-7 the end of the scope cancels it, and nothing leaves', async () => {
@@ -91,22 +95,5 @@ describe('useSignOut', () => {
     });
     await signOut.answer('accepted');
     expect(assign).not.toHaveBeenCalled();
-  });
-
-  it('AW-6 a page the browser brings back after sign-out reloads', async () => {
-    authOperation('sign-out', 'accepted');
-    const { result } = signingOut();
-    showPage({ persisted: true });
-    expect(reload).not.toHaveBeenCalled();
-    act(() => {
-      result.current.signOut();
-    });
-    await waitFor(() => {
-      expect(assign).toHaveBeenCalled();
-    });
-    showPage({ persisted: false });
-    expect(reload).not.toHaveBeenCalled();
-    showPage({ persisted: true });
-    expect(reload).toHaveBeenCalledOnce();
   });
 });

@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { authOperation } from '../../test/fixtures/auth-api';
 import { showPage } from '../../test/fixtures/page-show';
 import { useSignIn } from './use-sign-in';
@@ -41,8 +41,11 @@ describe('useSignIn', () => {
     }
   });
 
-  it('AW-2 offers sign-in again when the browser brings the page back as it was left', async () => {
-    const signIn = authOperation('sign-in/social', 'accepted', 'accepted');
+  it('AW-2 the page reloads when the browser brings it back as it was left', async () => {
+    const reload = vi
+      .spyOn(window.location, 'reload')
+      .mockImplementation(() => undefined);
+    const signIn = authOperation('sign-in/social');
     const result = signingIn();
     act(() => {
       result.current.signIn();
@@ -50,15 +53,10 @@ describe('useSignIn', () => {
     await waitFor(() => {
       expect(signIn.sent).toHaveLength(1);
     });
+    await act(() => signIn.answer('accepted'));
     showPage({ persisted: false });
-    expect(result.current.status).toBe('pending');
+    expect(reload).not.toHaveBeenCalled();
     showPage({ persisted: true });
-    expect(result.current.status).toBe('idle');
-    act(() => {
-      result.current.signIn();
-    });
-    await waitFor(() => {
-      expect(signIn.sent).toHaveLength(2);
-    });
+    expect(reload).toHaveBeenCalled();
   });
 });
