@@ -13,8 +13,8 @@ trap 'rm -rf "$stage"' EXIT
 (cd "$REPO_ROOT" && pnpm exec turbo prune @offscreen/content-packages --docker --out-dir "$stage/prune")
 context="$stage/prune"
 mkdir -p "$context/infra/images/common" "$context/infra/images/release"
-cp "$REPO_ROOT/infra/images/common/"{docker.npmrc,workspace-graph.mjs} "$context/infra/images/common/"
-cp "$REPO_ROOT/infra/images/release/"{prepare-runtime-tree.sh,production-workspace-closure.mjs,release-process-env-shim.mjs} "$context/infra/images/release/"
+cp "$REPO_ROOT/infra/images/common/"{docker.npmrc,workspace-graph.ts} "$context/infra/images/common/"
+cp "$REPO_ROOT/infra/images/release/"{prepare-runtime-tree.sh,production-workspace-closure.ts} "$context/infra/images/release/"
 docker build -f "$BOOT_DIR/Dockerfile" \
   --build-arg "NODE_IMAGE=${NODE_IMAGE}@${NODE_DIGEST}" \
   --build-arg "PNPM_VERSION=${PNPM_VERSION}" \

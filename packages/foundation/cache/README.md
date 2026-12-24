@@ -52,4 +52,3 @@ CACHE_TEST_ADMIN_URL=redis://127.0.0.1:<port> pnpm test:integration --filter=@of
 
 - The API validates its own `REDIS_URL` with a plain URL check ([`apps/api/src/config/env.schema.ts`](../../../apps/api/src/config/env.schema.ts)), not with `readRedisConfig`, so it accepts a URL without a user or password that the Worker refuses. Owner: the API.
 - The [Redis platform](../../../infra/kubernetes/platform/redis/REQUIREMENTS.md) instance has no authentication, and this package refuses a URL without a user and password, so no application can use that instance until it gets authentication.
-- [`infra/images/release/release-process-env-shim.mjs`](../../../infra/images/release/release-process-env-shim.mjs) describes this package as parsing `process.env` strictly and lists `REDIS_*` variables it no longer reads.

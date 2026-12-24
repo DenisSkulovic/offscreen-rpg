@@ -12,7 +12,7 @@ APP_PATH="$1"
 OUTPUT="$2"
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 APP_ROOT="$ROOT/$APP_PATH"
-CLOSURE_TOOL="$ROOT/infra/images/release/production-workspace-closure.mjs"
+CLOSURE_TOOL="$ROOT/infra/images/release/production-workspace-closure.ts"
 
 if [[ ! -d "$APP_ROOT/dist" ]]; then
   echo "missing dist for $APP_PATH" >&2
@@ -36,8 +36,6 @@ rm -rf "$OUTPUT"
 mkdir -p "$OUTPUT"
 
 cp "$ROOT/package.json" "$ROOT/pnpm-workspace.yaml" "$OUTPUT/"
-cp "$ROOT/infra/images/release/release-process-env-shim.mjs" \
-  "$OUTPUT/release-process-env-shim.mjs"
 cp -a "$ROOT/node_modules" "$OUTPUT/node_modules"
 
 for rel in "${CLOSURE[@]}"; do

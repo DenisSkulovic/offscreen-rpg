@@ -12,7 +12,7 @@ COPY json/ ./
 RUN --mount=type=cache,id=offscreen-pnpm-store,target=/pnpm/store pnpm fetch --frozen-lockfile
 RUN --mount=type=cache,id=offscreen-pnpm-store,target=/pnpm/store pnpm install --frozen-lockfile --offline
 COPY full/ ./
-COPY infra/images/common/workspace-graph.mjs infra/images/common/
+COPY infra/images/common/workspace-graph.ts infra/images/common/
 COPY infra/images/release/ infra/images/release/
 RUN pnpm --filter @offscreen/content-packages... build
 RUN bash infra/images/release/prepare-runtime-tree.sh packages/domain/content-packages /runtime
