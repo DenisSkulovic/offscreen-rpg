@@ -51,14 +51,14 @@ export function useCommand({
   });
   const check = useCheckCommand({ storyId, ownerTag });
 
-  const isUnknown =
-    submit.data?.notice === 'stillUnknown' ||
-    check.data === 'stillUnknown' ||
-    check.isError;
-  const refusal =
-    submit.data?.position === positionOf(story) ? submit.data?.notice : null;
-  // Any read of the story may resolve the record, and with it the doubt.
-  const doubt = typeof stored === 'object' ? 'stillUnknown' : null;
+  const notice = check.isError
+    ? 'stillUnknown'
+    : (submit.data?.notice ?? check.data ?? null);
+  // Any read of the story may have settled the doubt, or changed what a refusal was about.
+  const isStillTrue =
+    notice === 'stillUnknown'
+      ? typeof stored === 'object'
+      : submit.data?.position === positionOf(story);
 
   return {
     status: commandStatus({
@@ -67,7 +67,7 @@ export function useCommand({
       isChecking: check.isPending,
     }),
     pressed: submit.variables ?? null,
-    notice: isUnknown ? doubt : (refusal ?? null),
+    notice: isStillTrue ? notice : null,
     send: (command) => {
       // Synchronous guards: pending state alone lets a double click through.
       if (inFlightRef.current || readRawCommandRecord(key) !== null) {

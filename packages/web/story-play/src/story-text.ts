@@ -1,4 +1,4 @@
-import type { StepState } from '@offscreen/story-play/schemas';
+import type { StepState, StoryView } from '@offscreen/story-play/schemas';
 import type { CommandStatus } from './command-record';
 import type { CommandBody, StorySnapshot } from './queries';
 import { isDefinitive, type NoticeCode, refusalNotice } from './refusals';
@@ -86,13 +86,14 @@ export function announcement(
   if (status === 'unconfirmed' || status === 'checking') {
     return 'Your last request is not confirmed yet.';
   }
-  const { passage, continuation } = story.view;
-  if (continuation?.state === 'writing') {
-    const isChoice =
-      pressed?.kind === 'choose' &&
-      pressed.passage === passage?.number &&
-      pressed.option === passage.chosen;
-    return `${isChoice ? 'Your choice was received. ' : ''}The next passage is being written.`;
+  if (story.view.continuation?.state === 'writing') {
+    return `${isOwnChoice(story.view, pressed) ? 'Your choice was received. ' : ''}The next passage is being written.`;
   }
   return isSettled ? 'A new passage is ready.' : '';
 }
+
+/** Whether what is being written follows from the option pressed on this screen (SPW-15). */
+const isOwnChoice = ({ passage }: StoryView, pressed: CommandBody | null) =>
+  pressed?.kind === 'choose' &&
+  pressed.passage === passage?.number &&
+  pressed.option === passage.chosen;

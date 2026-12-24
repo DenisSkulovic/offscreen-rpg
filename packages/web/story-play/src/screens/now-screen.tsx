@@ -8,7 +8,7 @@ import {
   Skeleton,
   TextLink,
 } from '@offscreen/design-system';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRef } from 'react';
 import { CurrentStory } from '../components/current-story';
@@ -44,9 +44,6 @@ export function NowScreen({ storyId, ownerTag }: NowScreenProps) {
         {announcement(shown, command, reading.settled)}
       </p>
       <PageHeader title={titleOf(shown)} />
-      {shown?.kind === 'refused' && (
-        <TextLink render={<Link href="/stories" />}>My stories</TextLink>
-      )}
       {view && (
         <CurrentStory
           ownerTag={ownerTag}
@@ -57,23 +54,40 @@ export function NowScreen({ storyId, ownerTag }: NowScreenProps) {
           reading={reading}
         />
       )}
-      {!shown && story.isPending && (
-        <Loading label="Loading the story">
-          <Skeleton className="h-48 w-full" />
-        </Loading>
-      )}
-      {shown?.kind !== 'refused' && story.isError && (
-        <ReadFailure
-          title={
-            view
-              ? 'The story could not be refreshed.'
-              : 'The story could not be loaded.'
-          }
-          onRetry={story.refetch}
-          retrying={story.isFetching}
-        />
-      )}
+      <ReadState story={story} shown={shown} />
     </Page>
+  );
+}
+
+interface ReadStateProps {
+  story: UseQueryResult<StorySnapshot>;
+  shown: StorySnapshot | undefined;
+}
+
+/** What the read of the story leaves to say beside the story itself. */
+function ReadState({ story, shown }: ReadStateProps) {
+  if (shown?.kind === 'refused') {
+    return <TextLink render={<Link href="/stories" />}>My stories</TextLink>;
+  }
+  if (story.isError) {
+    return (
+      <ReadFailure
+        title={
+          shown
+            ? 'The story could not be refreshed.'
+            : 'The story could not be loaded.'
+        }
+        onRetry={story.refetch}
+        retrying={story.isFetching}
+      />
+    );
+  }
+  return (
+    story.isPending && (
+      <Loading label="Loading the story">
+        <Skeleton className="h-48 w-full" />
+      </Loading>
+    )
   );
 }
 
