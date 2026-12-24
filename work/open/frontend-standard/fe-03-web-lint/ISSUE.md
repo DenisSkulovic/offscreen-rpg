@@ -43,6 +43,24 @@ Refused cases first, then the rules, then the automatic rewrites, each read for 
 - **Checks and verification points:** lint, typecheck and unit tests of every web package; `lint-rules` and `check-structure` integration tests; the design system's screenshots; `pnpm check:structure` with the control change declared.
 - **Not assigned here:** rules that wait for the conversions (FE-14).
 
+## Footprint
+
+| Lines         | Expected added | Expected removed | Actual added | Actual removed |
+| ------------- | -------------- | ---------------- | ------------ | -------------- |
+| Product code  | 250            | 100              | 220          | 86             |
+| Tests         | 200            | 100              | 316          | 181            |
+| Documentation | 100            | 5                | 110          | 5              |
+
+Product code includes the lint configuration and the rewritten class names.
+
 ## Progress
 
 Built; independent review of the control change is next.
+
+## Verification record
+
+| Check                                                                 | Result                         |
+| --------------------------------------------------------------------- | ------------------------------ |
+| Lint, typecheck and unit tests of `apps/web` and the ten web packages | PASS                           |
+| `lint-rules` integration cases                                        | PASS (23)                      |
+| Design system screenshots in the pinned browser image, light and dark | PASS (132), no picture changed |
