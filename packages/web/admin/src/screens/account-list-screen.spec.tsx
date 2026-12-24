@@ -5,10 +5,16 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { changeFreeze } from '../../test/fixtures/actions';
 import {
   onWrite,
+  problem,
   saved,
   PLATFORM_FREEZE_WRITES,
 } from '../../test/fixtures/answers';
 import { renderWithClient } from '../../test/fixtures/render';
+import {
+  navigate,
+  onLeaveQuestion,
+  WithRouter,
+} from '../../test/fixtures/router';
 import {
   OBSERVED,
   OWNER_TAG,
@@ -38,11 +44,13 @@ beforeEach(() => {
 
 function show(canFreezePlatform: boolean) {
   renderWithClient(
-    <AccountListScreen
-      ownerTag={OWNER_TAG}
-      userId="me"
-      canFreezePlatform={canFreezePlatform}
-    />,
+    <WithRouter>
+      <AccountListScreen
+        ownerTag={OWNER_TAG}
+        userId="me"
+        canFreezePlatform={canFreezePlatform}
+      />
+    </WithRouter>,
   );
   return userEvent.setup();
 }
@@ -73,5 +81,26 @@ describe('AccountListScreen', () => {
     expect(writes.map((write) => write.body)).toEqual([
       { frozen: true, expectedVersion: null, reason: 'Stop all' },
     ]);
+  });
+
+  it('ADW-23 every link asks before it leaves an unconfirmed freeze', async () => {
+    const question = onLeaveQuestion(false);
+    server.use(
+      http.get('*/api/admin/freeze', () =>
+        HttpResponse.json({ freeze: null, observedAt: OBSERVED }),
+      ),
+    );
+    onWrite(PLATFORM_FREEZE_WRITES, () => problem(503, 'outcome_unknown'));
+    const user = show(true);
+    await screen.findByRole('link', { name: 'me' });
+    await changeFreeze(user, 'Freeze', 'Stop all');
+    await screen.findByText(/may or may not have been saved/);
+    const links = screen.getAllByRole('link');
+    expect(links).toHaveLength(3);
+    for (const link of links) {
+      await user.click(link);
+    }
+    expect(question).toHaveBeenCalledTimes(3);
+    expect(navigate).not.toHaveBeenCalled();
   });
 });

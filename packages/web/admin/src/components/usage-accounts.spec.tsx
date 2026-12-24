@@ -55,6 +55,9 @@ describe('UsageAccounts', () => {
     await list.findByRole('link', { name: 'third' });
     await user.click(list.getByRole('button', { name: 'First page' }));
     await list.findByRole('link', { name: 'me' });
+    const first = list.getByRole('button', { name: 'First page' });
+    expect(first).toHaveFocus();
+    expect(first).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('ADW-27 ADW-34 keeps the page, dimmed, and the focus of its button while the next one is read', async () => {
@@ -84,6 +87,9 @@ describe('UsageAccounts', () => {
     answer.resolve(null);
     expect(await screen.findByRole('link', { name: 'second' })).toBeVisible();
     expect(screen.getByRole('list')).not.toHaveAttribute('aria-busy', 'true');
+    // The last page leads nowhere, and its button still holds the focus.
+    expect(next).toHaveFocus();
+    expect(next).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('ADW-9 offers to ask again for a list that could not be loaded', async () => {

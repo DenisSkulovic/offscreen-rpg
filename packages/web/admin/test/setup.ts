@@ -10,6 +10,7 @@ beforeAll(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   server.resetHandlers();
   // The server files' specs run without a browser.
   if (typeof window !== 'undefined') {

@@ -16,7 +16,11 @@ const refused: ChangeState<string> = {
   command,
   why: 'the limit changed.',
 };
-const unconfirmed: ChangeState<string> = { status: 'unconfirmed', command };
+const unconfirmed: ChangeState<string> = {
+  status: 'unconfirmed',
+  command,
+  isRetrying: false,
+};
 
 /** Shows a change that is sent, and then what became of it. */
 function show(change: ChangeState<string>) {
@@ -34,7 +38,14 @@ function show(change: ChangeState<string>) {
     alert: screen.getByRole('alert'),
   };
   rerender(outcome(change));
-  return { onRetry, regions, user: userEvent.setup() };
+  return {
+    onRetry,
+    regions,
+    user: userEvent.setup(),
+    become: (state: ChangeState<string>) => {
+      rerender(outcome(state));
+    },
+  };
 }
 
 describe('ChangeOutcome', () => {
@@ -79,5 +90,27 @@ describe('ChangeOutcome', () => {
     expect(retryButton()).toHaveFocus();
     await user.keyboard('{Enter}');
     expect(onRetry.mock.calls).toEqual([[command]]);
+  });
+
+  it('ADW-21 ADW-24 ADW-27 while the retry is sent keeps the message and the focus of its button, and focuses the message when it is unclear again', async () => {
+    const { regions, user, become } = show(unconfirmed);
+    await user.click(retryButton());
+    become({ ...unconfirmed, isRetrying: true });
+    expect(retryButton()).toHaveFocus();
+    expect(retryButton()).toHaveAttribute('aria-disabled', 'true');
+    expect(regions.status).toHaveTextContent('Saving…');
+    become(unconfirmed);
+    expect(
+      screen.getByText(/may or may not/).closest('[tabindex="-1"]'),
+    ).toHaveFocus();
+    expect(regions.status).toBeEmptyDOMElement();
+  });
+
+  it('ADW-21 says what leaving loses and nothing about making another change', () => {
+    const { regions } = show(unconfirmed);
+    expect(regions.alert).toHaveTextContent(
+      'Leaving or reloading this page drops this retry.',
+    );
+    expect(regions.alert).not.toHaveTextContent('another change');
   });
 });

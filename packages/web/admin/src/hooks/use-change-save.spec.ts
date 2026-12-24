@@ -100,13 +100,44 @@ describe('useChangeSave', () => {
     await waitFor(() => {
       expect(result.current).toMatchObject({
         availability: 'unconfirmed',
-        change: { status: 'unconfirmed', command: 'one change' },
+        change: {
+          status: 'unconfirmed',
+          command: 'one change',
+          isRetrying: false,
+        },
       });
     });
     expect(isReadAgain()).toBe(true);
     const leave = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(leave);
     expect(leave.defaultPrevented).toBe(true);
+  });
+
+  it('ADW-21 stays in doubt, with its command, while the retry is sent', async () => {
+    const answer = Promise.withResolvers<typeof RECEIPT>();
+    const request = vi
+      .fn<Request>(() => answer.promise)
+      .mockRejectedValueOnce(new Error('lost'));
+    const { result, send } = setup(request);
+    send();
+    await waitFor(() => {
+      expect(result.current.change.status).toBe('unconfirmed');
+    });
+    send();
+    await waitFor(() => {
+      expect(result.current).toMatchObject({
+        availability: 'unconfirmed',
+        change: {
+          status: 'unconfirmed',
+          command: 'one change',
+          isRetrying: true,
+        },
+      });
+    });
+    answer.resolve(RECEIPT);
+    await waitFor(() => {
+      expect(result.current.change.status).toBe('saved');
+    });
   });
 
   it('ADW-28 pressed again before the screen shows it, sends one change, and the next only after its answer', async () => {

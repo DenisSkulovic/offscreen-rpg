@@ -6,6 +6,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   amountField,
   changeFreeze,
+  findDialog,
+  freezeButton,
   paste,
   queryRetryButton,
   reasonField,
@@ -20,6 +22,11 @@ import {
   ACCOUNT_FREEZE_WRITES,
   ALLOWANCE_WRITES,
 } from '../../test/fixtures/answers';
+import {
+  navigate,
+  onLeaveQuestion,
+  WithRouter,
+} from '../../test/fixtures/router';
 import {
   ACCOUNT_ID,
   OBSERVED,
@@ -59,6 +66,7 @@ function show(canSetAllowance = true) {
         canReadSummary
       />
     </OwnerScope>,
+    { wrapper: WithRouter },
   );
   return userEvent.setup();
 }
@@ -123,6 +131,21 @@ describe('reading an account', () => {
     expect(
       await screen.findByText('The figures could not be loaded.'),
     ).toBeInTheDocument();
+    expect(form()).not.toBeInTheDocument();
+  });
+
+  it('ADW-5 figures read before are gone once a later read is refused', async () => {
+    const user = await open();
+    server.use(
+      http.get('*/api/admin/accounts/:userId/usage', () =>
+        problem(403, 'forbidden'),
+      ),
+    );
+    await user.click(screen.getByRole('button', { name: 'Refresh figures' }));
+    expect(
+      await screen.findByText('Usage is not available for this account.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Usage account/)).not.toBeInTheDocument();
     expect(form()).not.toBeInTheDocument();
   });
 
@@ -229,6 +252,18 @@ describe('setting a lifetime limit', () => {
     expect(writes[1]).toEqual(writes[0]);
   });
 
+  it('ADW-23 the link back asks before it leaves an unconfirmed change', async () => {
+    const question = onLeaveQuestion(false);
+    onWrite(ALLOWANCE_WRITES, unknown);
+    const user = await open();
+    await submitDraft(user, '12');
+    await screen.findByText(/may or may not have been saved/);
+    await user.click(screen.getByRole('link', { name: 'All accounts' }));
+    expect(question).toHaveBeenCalledTimes(1);
+    expect(navigate).not.toHaveBeenCalled();
+    expect(retryButton()).toBeInTheDocument();
+  });
+
   it('ADW-22 a refresh that shows another account starts an empty draft and writes nothing', async () => {
     const writes = onWrite(ALLOWANCE_WRITES, saved);
     const user = await open();
@@ -292,5 +327,30 @@ describe('freezing an account', () => {
     await waitFor(() => {
       expect(usageReads).toBe(2);
     });
+  });
+
+  it('ADW-17 ADW-36 a dialog opened while a limit change was sent sends nothing once the read after it failed', async () => {
+    const answer = Promise.withResolvers<null>();
+    const writes = onWrite(ACCOUNT_FREEZE_WRITES, saved);
+    server.use(
+      http.put(ALLOWANCE_WRITES, async () => {
+        await answer.promise;
+        return saved();
+      }),
+    );
+    const user = await open();
+    await submitDraft(user, '12');
+    await user.click(freezeButton('Freeze'));
+    const dialog = within(await findDialog('Freeze'));
+    await paste(user, dialog.getByRole('textbox', { name: 'Reason' }), 'Stop');
+    failNextReads();
+    answer.resolve(null);
+    await screen.findByText(/may be out of date/);
+    await user.click(dialog.getByRole('button', { name: 'Freeze' }));
+    expect(await findDialog('Freeze')).toBeInTheDocument();
+    expect(dialog.getByRole('status')).toHaveTextContent(
+      'The freeze can be changed once its state is read again.',
+    );
+    expect(writes).toHaveLength(0);
   });
 });

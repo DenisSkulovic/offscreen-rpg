@@ -163,6 +163,11 @@ describe('AllowanceForm', () => {
       ).toBeInTheDocument();
       expect(amountField()).toBeDisabled();
       expect(submitButton()).toBeDisabled();
+      // What went wrong stands before the fields and their button.
+      expect(
+        retryButton().compareDocumentPosition(amountField()) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
       expect(writes).toHaveLength(1);
       // The change may have been saved, so the figures are read again.
       expect(figures).toHaveBeenCalledTimes(2);

@@ -34,7 +34,7 @@ function show(props: Partial<FreezeChangeProps> = {}) {
     queryFn: state,
     staleTime: Infinity,
   }).subscribe(() => undefined);
-  renderWithClient(
+  const freeze = (next: Partial<FreezeChangeProps>) => (
     <FreezeChange
       ownerTag={OWNER_TAG}
       userId="u1"
@@ -44,10 +44,17 @@ function show(props: Partial<FreezeChangeProps> = {}) {
       readKey={['state']}
       current
       {...props}
-    />,
-    client,
+      {...next}
+    />
   );
-  return { state, user: userEvent.setup() };
+  const { rerender } = renderWithClient(freeze({}), client);
+  return {
+    state,
+    user: userEvent.setup(),
+    reread: (next: Partial<FreezeChangeProps>) => {
+      rerender(freeze(next));
+    },
+  };
 }
 
 describe('FreezeChange', () => {
@@ -159,4 +166,36 @@ describe('FreezeChange', () => {
     answer.resolve(null);
     await screen.findByText(/Saved to this account’s freeze/);
   });
+
+  it.each([
+    [
+      'was changed by another operator',
+      { state: change(true, '4') },
+      'The freeze was changed after this was opened. Close this and look at its state.',
+    ],
+    [
+      'is being read or could not be read',
+      { current: false },
+      'The freeze can be changed once its state is read again.',
+    ],
+  ])(
+    'ADW-17 ADW-36 a dialog opened before the state %s says what it said, sends nothing and says why',
+    async (name, next, why) => {
+      const writes = onWrite(ACCOUNT_FREEZE_WRITES, applied('5'));
+      const { user, reread } = show();
+      await user.click(freezeButton('Freeze'));
+      const dialog = within(await findDialog('Freeze'));
+      await paste(
+        user,
+        dialog.getByRole('textbox', { name: 'Reason' }),
+        'Runaway spending',
+      );
+      reread(next);
+      expect(dialog.getByText('Freeze spending')).toBeInTheDocument();
+      expect(dialog.getByRole('status')).toHaveTextContent(why);
+      await user.click(dialog.getByRole('button', { name: 'Freeze' }));
+      expect(await findDialog('Freeze')).toBeInTheDocument();
+      expect(writes).toHaveLength(0);
+    },
+  );
 });

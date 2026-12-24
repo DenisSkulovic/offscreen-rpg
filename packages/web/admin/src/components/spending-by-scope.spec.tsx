@@ -57,4 +57,33 @@ describe('SpendingByScope', () => {
     );
     onlineManager.setOnline(true);
   });
+
+  it('ADW-6 ADW-27 adds the last page, and its button keeps the focus', async () => {
+    const { spending } = usage().modes.live;
+    server.use(
+      http.get('*/api/admin/accounts/:userId/usage/spending', () =>
+        HttpResponse.json({ status: 'page', ...spending }),
+      ),
+    );
+    renderWithClient(
+      <SpendingByScope
+        ownerTag={OWNER_TAG}
+        targetUserId="u1"
+        mode="live"
+        usage={{
+          ...usage().modes.live,
+          spending: {
+            scopes: [],
+            next: { source: 'llm', provider: null, item: null },
+          },
+        }}
+        observedAt={OBSERVED}
+      />,
+    );
+    const next = screen.getByRole('button', { name: /next page/i });
+    await userEvent.click(next);
+    expect(await screen.findByText(/settled \$2\.00/)).toBeInTheDocument();
+    expect(next).toHaveFocus();
+    expect(next).toHaveAttribute('aria-disabled', 'true');
+  });
 });
