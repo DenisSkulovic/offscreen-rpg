@@ -28,6 +28,7 @@ export {
   type AllowanceReceipt,
   adminProblemSchema,
   type AdminProblem,
+  type AdminRefusalCode,
 } from './admin.schema.js';
 export {
   freezeReceiptSchema,

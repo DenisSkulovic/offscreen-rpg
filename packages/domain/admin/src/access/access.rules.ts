@@ -3,8 +3,9 @@ import {
   environmentSchema,
   type AdminAction,
   type AdminGrant,
+  type AdminRefusalCode,
 } from '../schemas/index.js';
-import type { AdminRefusalCode, SessionCheck } from './admin-result.types.js';
+import type { SessionCheck } from './admin-result.types.js';
 
 /* Which grant covers what, and what a lapsed one or an ended session answers. */
 

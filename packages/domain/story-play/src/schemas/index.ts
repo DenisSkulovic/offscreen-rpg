@@ -1,7 +1,10 @@
 export { toActivity, checkProposal } from './proposal.rules.js';
 export type { Proposal } from './proposal.schema.js';
-export { STORY_PLAY_REFUSALS } from './refusals.schema.js';
-export type { RefusalCode } from './refusals.schema.js';
+export {
+  preAdmissionRefusalSchema,
+  STORY_PLAY_REFUSALS,
+} from './refusals.schema.js';
+export type { PreAdmissionRefusal, RefusalCode } from './refusals.schema.js';
 export {
   ACTIVITIES,
   FAILURE_REASONS,

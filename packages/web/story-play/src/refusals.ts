@@ -1,25 +1,36 @@
+import {
+  type PreAdmissionRefusal,
+  preAdmissionRefusalSchema,
+} from '@offscreen/story-play/schemas';
 import { ApiError } from '@offscreen/web-http';
 
-/**
- * Refusals the API publishes as made before any admission, each with its canonical status
- * (the HTTP contract).
- */
-const PRE_ADMISSION_STATUS: ReadonlyMap<string, number> = new Map([
-  ['invalid_request', 400],
-  ['allowance_used_up', 402],
-  ['not_found', 404],
-  ['already_chosen', 409],
-  ['out_of_date', 409],
-  ['maximum_changed', 409],
-  ['not_retryable', 409],
-  ['not_offered', 422],
-  ['writing_unavailable', 503],
-  ['writing_paused', 503],
-]);
+/** The HTTP status of each refusal that proves the command started nothing (API-41). */
+const PRE_ADMISSION_STATUS: Readonly<Record<PreAdmissionRefusal, number>> = {
+  invalid_request: 400,
+  allowance_used_up: 402,
+  not_found: 404,
+  already_chosen: 409,
+  out_of_date: 409,
+  maximum_changed: 409,
+  not_retryable: 409,
+  profile_unavailable: 422,
+  mode_unavailable: 422,
+  inspection_unavailable: 422,
+  not_offered: 422,
+  writing_unavailable: 503,
+  writing_paused: 503,
+};
 
-export const isDefinitive = (error: unknown): error is ApiError =>
-  error instanceof ApiError &&
-  PRE_ADMISSION_STATUS.get(error.code) === error.status;
+type RefusedError = ApiError & { readonly code: PreAdmissionRefusal };
+
+/** Whether this failure proves that the command started nothing: a published code at its status. */
+export function isDefinitive(error: unknown): error is RefusedError {
+  if (!(error instanceof ApiError)) {
+    return false;
+  }
+  const code = preAdmissionRefusalSchema.safeParse(error.code);
+  return code.success && PRE_ADMISSION_STATUS[code.data] === error.status;
+}
 
 export type NoticeCode =
   | 'maximumChanged'
@@ -31,7 +42,7 @@ export type NoticeCode =
   | 'storageUnavailable'
   | 'stillUnknown';
 
-const NOTICE_OF_CODE: Record<string, NoticeCode> = {
+const NOTICE_OF_CODE: Readonly<Record<PreAdmissionRefusal, NoticeCode>> = {
   maximum_changed: 'maximumChanged',
   allowance_used_up: 'allowanceUsedUp',
   writing_unavailable: 'writerUnavailable',
@@ -40,11 +51,15 @@ const NOTICE_OF_CODE: Record<string, NoticeCode> = {
   out_of_date: 'movedOn',
   not_retryable: 'movedOn',
   not_found: 'movedOn',
+  invalid_request: 'refused',
+  not_offered: 'refused',
+  mode_unavailable: 'refused',
+  profile_unavailable: 'refused',
+  inspection_unavailable: 'refused',
 };
 
-export function refusalNotice({ code }: ApiError): NoticeCode {
-  return NOTICE_OF_CODE[code] ?? 'refused';
-}
+export const refusalNotice = ({ code }: RefusedError): NoticeCode =>
+  NOTICE_OF_CODE[code];
 
 /** The story, or a passage of it, is refused or missing. */
 export const isStoryRefusal = (error: unknown) =>

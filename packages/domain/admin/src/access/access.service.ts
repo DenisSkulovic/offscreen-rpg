@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { UserDirectoryService } from '@offscreen/authn';
 import type { Executor } from '@offscreen/db';
-import type { AdminGrant } from '../schemas/index.js';
+import type { AdminGrant, AdminRefusalCode } from '../schemas/index.js';
 import type { FailureLog } from '../failures/failure-log.client.js';
 import { inStep } from '../failures/failures.mapper.js';
 import type { AccessRepository } from './access.repository.js';
@@ -21,7 +21,6 @@ import { refused, succeeded } from './admin-result.mapper.js';
 import type {
   AdminCaller,
   AdminRefusal,
-  AdminRefusalCode,
   AdminResult,
   SessionCheck,
 } from './admin-result.types.js';

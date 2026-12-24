@@ -12,7 +12,7 @@ export function declinedCreationRefusal(kind: string): Refusal {
     case 'copy-first':
       return { refused: 'not_found' };
     default:
-      return { refused: 'invalid_input' };
+      return { refused: 'invalid_request' };
   }
 }
 

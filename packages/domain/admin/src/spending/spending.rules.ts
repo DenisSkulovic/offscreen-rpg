@@ -3,12 +3,10 @@ import {
   setAllowanceSchema,
   setFreezeSchema,
   setPlatformFreezeSchema,
+  type AdminRefusalCode,
 } from '../schemas/index.js';
 import { refused, succeeded } from '../access/admin-result.mapper.js';
-import type {
-  AdminRefusalCode,
-  AdminResult,
-} from '../access/admin-result.types.js';
+import type { AdminResult } from '../access/admin-result.types.js';
 import type {
   ChangeRefusals,
   FreezeChange,

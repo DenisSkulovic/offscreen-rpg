@@ -4,12 +4,12 @@ import type {
   FinanceResult,
 } from '@offscreen/usage/administration';
 import type {
+  AdminRefusalCode,
   SetAllowance,
   SetFreeze,
   SetPlatformFreeze,
 } from '../schemas/index.js';
 import type { GrantedAction } from '../access/access.rules.js';
-import type { AdminRefusalCode } from '../access/admin-result.types.js';
 
 export type SetAllowanceCommand = SetAllowance &
   Readonly<{ targetUserId: string; commandId: string }>;

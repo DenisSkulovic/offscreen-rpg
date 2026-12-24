@@ -78,7 +78,7 @@ export class IllustrationService {
   ): Promise<Result<IllustrationRequested>> {
     const parsed = requestIllustrationInputSchema.safeParse(raw);
     if (!parsed.success) {
-      return { refused: 'invalid_input' };
+      return { refused: 'invalid_request' };
     }
     const input = parsed.data;
     const outcome = await this.spending.inTransaction((funding) =>

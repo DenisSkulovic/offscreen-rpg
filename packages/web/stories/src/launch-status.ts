@@ -1,6 +1,6 @@
-import type { StartState } from '@offscreen/story-play/schemas';
+import type { Activity, StartState } from '@offscreen/story-play/schemas';
 
-const ACTIVITY_LABEL: Record<string, string> = {
+const ACTIVITY_LABEL: Record<Activity, string> = {
   orienting: 'getting oriented',
   researching: 'researching',
   reading: 'reading',
@@ -19,7 +19,7 @@ const ANNOUNCEMENT: Record<StartState['state'], string> = {
 /** The Storyteller's activity, only while the server reports the start as being written. */
 function toActivitySentence(state: StartState): string {
   return state.state === 'being_started' && state.step?.state === 'writing'
-    ? ` The Storyteller is ${ACTIVITY_LABEL[state.step.activity] ?? 'working'}.`
+    ? ` The Storyteller is ${ACTIVITY_LABEL[state.step.activity]}.`
     : '';
 }
 

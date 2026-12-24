@@ -1,4 +1,7 @@
-import type { StartInput } from '@offscreen/story-play/schemas';
+import type {
+  PreAdmissionRefusal,
+  StartInput,
+} from '@offscreen/story-play/schemas';
 
 /**
  * What the tab keeps of a start it sent: the client key, the maximum sent and the participant's
@@ -22,5 +25,5 @@ export type StartOutcome =
   | 'not_sent'
   | 'unknown'
   | 'not_found'
-  | { refused: string; maximum?: string }
+  | { refused: PreAdmissionRefusal; maximum?: string }
   | 'sent';

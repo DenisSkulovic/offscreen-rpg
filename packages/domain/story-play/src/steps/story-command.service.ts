@@ -72,7 +72,7 @@ export class StoryCommandService {
   async start(actor: Actor, request: unknown): Promise<Result<StartedStory>> {
     const parsed = startInputSchema.safeParse(request);
     if (!parsed.success) {
-      return { refused: 'invalid_input' };
+      return { refused: 'invalid_request' };
     }
     const input = parsed.data;
 
@@ -100,7 +100,7 @@ export class StoryCommandService {
   async choose(actor: Actor, request: unknown): Promise<Result<ChosenOption>> {
     const parsed = chooseInputSchema.safeParse(request);
     if (!parsed.success) {
-      return { refused: 'invalid_input' };
+      return { refused: 'invalid_request' };
     }
     const choice = parsed.data;
 
@@ -121,7 +121,7 @@ export class StoryCommandService {
   async retry(actor: Actor, request: unknown): Promise<Result<NextAttempt>> {
     const parsed = retryInputSchema.safeParse(request);
     if (!parsed.success) {
-      return { refused: 'invalid_input' };
+      return { refused: 'invalid_request' };
     }
     const failed = parsed.data;
 

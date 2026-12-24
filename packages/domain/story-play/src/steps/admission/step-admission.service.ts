@@ -196,7 +196,7 @@ export class StepAdmissionService {
   readStartOffer(requested: unknown): Result<StartOffer> {
     const parsed = modeSchema.safeParse(requested);
     if (!parsed.success) {
-      return { refused: 'invalid_input' };
+      return { refused: 'invalid_request' };
     }
     const mode = parsed.data;
     const refusal = modeRefusal(this.settings, mode);

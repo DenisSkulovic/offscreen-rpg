@@ -113,7 +113,7 @@ export class StoryReadingService {
     return await this.access.inTransaction(async (tx) => {
       const page = await this.access.listForMember(tx, actor, { cursor });
       if (page.kind === 'invalid-cursor') {
-        return { refused: 'invalid_input' as const };
+        return { refused: 'invalid_request' as const };
       }
       const items: StorySummary[] = [];
       for (const row of page.items) {
@@ -136,7 +136,7 @@ export class StoryReadingService {
       }
       const cursor = before === undefined ? undefined : Number(before);
       if (cursor !== undefined && !Number.isInteger(cursor)) {
-        return { refused: 'invalid_input' as const };
+        return { refused: 'invalid_request' as const };
       }
       return await this.readPassagePage(tx, storyId, cursor);
     });
