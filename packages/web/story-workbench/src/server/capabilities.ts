@@ -1,4 +1,5 @@
 import 'server-only';
+import { z } from 'zod';
 import { problemSchema } from '@offscreen/web-http';
 import { ApiError, requestJson } from '@offscreen/web-http/server';
 
@@ -11,17 +12,7 @@ export interface LoadCanInspectInput {
 }
 
 /** The body of `GET /api/dev/capabilities`; only the inspection grant is read here. */
-const capabilitiesSchema = {
-  safeParse: (value: unknown) => {
-    const inspect =
-      typeof value === 'object' && value !== null && 'inspect' in value
-        ? value.inspect
-        : undefined;
-    return typeof inspect === 'boolean'
-      ? { success: true as const, data: inspect }
-      : { success: false as const };
-  },
-};
+const capabilitiesSchema = z.object({ inspect: z.boolean() });
 
 /**
  * Whether the workbench exists for this user. A 404 means the deployment has no dev routes.
@@ -33,7 +24,7 @@ export async function loadCanInspect({
   ownerTag,
 }: LoadCanInspectInput): Promise<boolean> {
   try {
-    return await requestJson({
+    const { inspect } = await requestJson({
       origin: apiOrigin,
       cookie,
       ownerTag,
@@ -41,6 +32,7 @@ export async function loadCanInspect({
       schema: capabilitiesSchema,
       problemSchema,
     });
+    return inspect;
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) {
       return false;

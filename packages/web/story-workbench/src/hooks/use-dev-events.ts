@@ -9,7 +9,6 @@ import {
   type LivePreview,
   nextPreview,
   parseFrame,
-  type Preview,
 } from '../frames';
 import { evidenceKey } from '../queries';
 
@@ -22,6 +21,12 @@ export interface DevEvents {
   preview: LivePreview;
 }
 
+/** A confirmed stream: the attempt it was opened with, and what it brought of its preview. */
+interface OpenStream {
+  attempt: string | undefined;
+  preview: LivePreview;
+}
+
 /**
  * The development stream of one story, for the open panels. Frames are hints, and rows are read
  * again through the audited reads. Nothing is accepted before `ready` names this owner and this
@@ -30,14 +35,15 @@ export interface DevEvents {
 export function useDevEvents({
   storyId,
   ownerTag,
+  attempt,
 }: {
   storyId: string;
   ownerTag: string;
+  /** The running attempt whose preview the stream carries; another one opens it anew (SWB-10). */
+  attempt: string | undefined;
 }): DevEvents {
   const client = useQueryClient();
-  const [isLive, setIsLive] = useState(false);
-  const [preview, setPreview] = useState<Preview>();
-  const [carriesPreview, setCarriesPreview] = useState(true);
+  const [opened, setOpened] = useState<OpenStream>();
 
   useEffect(() => {
     if (typeof EventSource === 'undefined') {
@@ -47,28 +53,31 @@ export function useDevEvents({
     const readAgain = () =>
       client.invalidateQueries(evidence, { cancelRefetch: false });
     const listening = new AbortController();
+    let empty = emptyPreview(attempt);
     followStream({
+      path: eventsPath(storyId, attempt),
       storyId,
       ownerTag,
       listening,
       readAgain,
       onLive: () => {
-        setIsLive(true);
+        setOpened({ attempt, preview: empty });
         readAgain().catch(() => undefined);
       },
       // What is on screen may be stale: drop it and read it again.
       onLost: () => {
-        setIsLive(false);
-        setPreview(undefined);
+        setOpened(undefined);
         client.resetQueries(evidence).catch(() => undefined);
       },
       onFrame: (frame) => {
         if (frame.type === 'preview') {
-          setPreview((current) => nextPreview(current, frame));
+          setOpened((current) => withPiece(current, frame));
         } else if (frame.type === 'ready') {
-          setCarriesPreview(true);
+          empty = emptyPreview(attempt);
+          setOpened({ attempt, preview: empty });
         } else if (frame.type === 'preview-unavailable') {
-          setCarriesPreview(false);
+          empty = 'unavailable';
+          setOpened({ attempt, preview: empty });
         } else {
           // A heartbeat reads too: a hint can be lost, and a row can change in place (SWB-9).
           readAgain().catch(() => undefined);
@@ -78,15 +87,39 @@ export function useDevEvents({
     return () => {
       listening.abort();
     };
-  }, [client, ownerTag, storyId]);
+  }, [attempt, client, ownerTag, storyId]);
 
+  const current = opened?.attempt === attempt ? opened : undefined;
   return {
-    live: isLive,
-    preview: isLive && carriesPreview ? preview : 'unavailable',
+    live: current !== undefined,
+    preview: current ? current.preview : 'unavailable',
   };
 }
 
+const eventsPath = (storyId: string, attempt: string | undefined) =>
+  `/api/dev/stories/${encodeURIComponent(storyId)}/events${attempt === undefined ? '' : `?${new URLSearchParams({ attempt })}`}`;
+
+/** Before the first piece. A stream opened without an attempt carries no preview. */
+const emptyPreview = (attempt: string | undefined): LivePreview =>
+  attempt === undefined ? 'unavailable' : undefined;
+
+/** A piece of another attempt, or on a stream that carries no preview, changes nothing. */
+function withPiece(
+  current: OpenStream | undefined,
+  piece: Extract<InspectionFrame, { type: 'preview' }>,
+): OpenStream | undefined {
+  if (
+    !current ||
+    current.preview === 'unavailable' ||
+    piece.attemptId !== current.attempt
+  ) {
+    return current;
+  }
+  return { ...current, preview: nextPreview(current.preview, piece) };
+}
+
 interface FollowedStream {
+  path: string;
   storyId: string;
   ownerTag: string;
   /** Aborted by the caller, or here when the stream does not confirm the owner and the story. */
@@ -100,6 +133,7 @@ interface FollowedStream {
 
 /** One stream and whether it can be relied on: confirmed, lost or silent, and back (SWB-7, SWB-8). */
 function followStream({
+  path,
   storyId,
   ownerTag,
   listening,
@@ -141,7 +175,7 @@ function followStream({
   };
 
   keepStreamOpen({
-    path: `/api/dev/stories/${encodeURIComponent(storyId)}/events`,
+    path,
     ownerTag,
     signal,
     listen: (source) => {

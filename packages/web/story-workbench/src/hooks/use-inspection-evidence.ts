@@ -1,8 +1,8 @@
 'use client';
 
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { useEffectEvent, useLayoutEffect } from 'react';
-import { chosenAttempt, listAttempts } from '../attempts';
+import { useEffectEvent, useLayoutEffect, useState } from 'react';
+import { chosenAttempt, isSettled, listAttempts } from '../attempts';
 import { pollInterval } from '../poll-interval';
 import { changesOptions, stepsOptions } from '../queries';
 import { isConcealed } from '../refusals';
@@ -30,7 +30,12 @@ export function useInspectionEvidence({
   /** A read was refused: nothing read under this access may stay (SWB-2). */
   onConcealed: () => void;
 }) {
-  const { live, preview } = useDevEvents({ storyId, ownerTag });
+  const [running, setRunning] = useState<string>();
+  const { live, preview } = useDevEvents({
+    storyId,
+    ownerTag,
+    attempt: running,
+  });
   const steps = useQuery({
     ...stepsOptions(ownerTag, storyId),
     refetchInterval: ({ state }) =>
@@ -39,6 +44,13 @@ export function useInspectionEvidence({
   // A failed re-read may mean the grant changed: show nothing until one succeeds.
   const attempts = steps.isSuccess ? listAttempts(steps.data) : [];
   const chosen = chosenAttempt(attempts, attempt);
+  // While the steps are not read, the stream keeps the attempt it has: opening it anew on each loss
+  // would pass by the waits between two openings (SWB-28).
+  const next =
+    chosen && !isSettled(chosen.attempt) ? chosen.attempt.attemptId : undefined;
+  if (steps.isSuccess && next !== running) {
+    setRunning(next);
+  }
   const changes = useInfiniteQuery(
     changesOptions(
       ownerTag,

@@ -36,6 +36,7 @@ interface StepsPanelProps {
   /** Whether the latest attempt is shown because none was picked. */
   following: boolean;
   onPick: (attemptId: string | undefined) => void;
+  /** Of the chosen attempt. */
   preview: LivePreview;
 }
 
@@ -61,7 +62,7 @@ export function StepsPanel({
       />
       <AttemptView step={step} attempt={attempt} />
       <Configuration configuration={step.configuration} />
-      <PreviewPane preview={preview} attemptId={attempt.attemptId} />
+      <PreviewPane preview={preview} />
     </div>
   );
 }
@@ -199,21 +200,16 @@ function Configuration({ configuration }: Pick<Step, 'configuration'>) {
   );
 }
 
-interface PreviewPaneProps {
-  preview: LivePreview;
-  attemptId: string;
-}
-
 /** The status stays, so that a screen reader hears it change (SWB-10). */
-function PreviewPane({ preview, attemptId }: PreviewPaneProps) {
-  const isHere = preview === 'unavailable' || preview?.attemptId === attemptId;
-  const shown = isHere ? preview : undefined;
+function PreviewPane({ preview }: Pick<StepsPanelProps, 'preview'>) {
   const text =
-    shown !== 'unavailable' && !shown?.interrupted ? shown?.text : undefined;
+    preview !== 'unavailable' && !preview?.interrupted
+      ? preview?.text
+      : undefined;
   return (
     <section className="space-y-2">
       <h3 className="font-semibold">Live preview (provisional)</h3>
-      <p role="status">{text === undefined && previewNote(shown)}</p>
+      <p role="status">{text === undefined && previewNote(preview)}</p>
       {text !== undefined && <EvidenceText text={text} content="present" />}
     </section>
   );

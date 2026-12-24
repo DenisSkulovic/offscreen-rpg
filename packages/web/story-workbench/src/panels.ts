@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 export type PanelName = 'documents' | 'agent';
 
 export const PANEL_TITLES: Readonly<Record<PanelName, string>> = {
@@ -10,15 +12,15 @@ export type OpenPanels = Record<PanelName, boolean>;
 const ALL_CLOSED: OpenPanels = { documents: false, agent: false };
 export const ALL_OPEN: OpenPanels = { documents: true, agent: true };
 
+const savedPanelsSchema = z.object({
+  documents: z.boolean(),
+  agent: z.boolean(),
+});
+
 /** The saved choice; anything that is not a saved choice leaves the panels closed. */
 export function parsePanels(saved: string | null): OpenPanels {
   try {
-    const parsed: unknown = JSON.parse(saved ?? 'null');
-    const isOpen = (name: PanelName) =>
-      typeof parsed === 'object' &&
-      parsed !== null &&
-      Reflect.get(parsed, name) === true;
-    return { documents: isOpen('documents'), agent: isOpen('agent') };
+    return savedPanelsSchema.parse(JSON.parse(saved ?? 'null'));
   } catch {
     return ALL_CLOSED;
   }
