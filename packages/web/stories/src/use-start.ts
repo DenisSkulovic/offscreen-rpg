@@ -14,11 +14,6 @@ import { clearStartRecord, recordToSend, storedStart } from './start-record';
 import type { StartOutcome, StartRecord, StartRequest } from './start.types';
 import { useStoredStart } from './use-start-record';
 
-function readScope(meta: Record<string, unknown> | undefined) {
-  const scope = meta?.scope;
-  return scope instanceof AbortSignal ? scope : undefined;
-}
-
 /** After a lost or unacknowledged answer: one read by the same client key, never a resend. */
 async function readByClientKey(
   queryClient: QueryClient,
@@ -48,56 +43,54 @@ function useStartMutation(
   onSent: (clientKey: string) => void,
 ) {
   const queryClient = useQueryClient();
-  return useMutation({
-    // Never paused and replayed later: no offline queue (STW-16).
-    networkMode: 'always',
-    retry: false,
-    mutationFn: async (
-      sent: StartRequest | StartRecord,
-      { meta },
-    ): Promise<StartOutcome> => {
-      // Aborted once the session scope is known to be over.
-      const scope = readScope(meta);
-      if (scope?.aborted) {
-        return 'not_sent';
+  const sendOnce = async (
+    sent: StartRequest | StartRecord,
+    /** Aborted once the session scope is known to be over. */
+    scope: AbortSignal | undefined,
+  ): Promise<StartOutcome> => {
+    if (scope?.aborted) {
+      return 'not_sent';
+    }
+    const record = recordToSend(ownerTag, sent);
+    if (!record) {
+      return 'storage_unavailable';
+    }
+    const { clientKey } = record;
+    const arrived = (): StartOutcome => {
+      clearStartRecord(ownerTag, clientKey);
+      // The answer resolves the record; a dead scope reads nothing and moves nobody.
+      if (!scope?.aborted) {
+        const { queryKey } = storyListQueryOptions(ownerTag);
+        // A read already under way may predate the start, so it is not joined.
+        queryClient
+          .cancelQueries({ queryKey })
+          .then(() => queryClient.invalidateQueries({ queryKey }))
+          .catch(() => undefined);
+        onSent(clientKey);
       }
-      const record = recordToSend(ownerTag, sent);
-      if (!record) {
-        return 'storage_unavailable';
-      }
-      const { clientKey } = record;
-      const arrived = (): StartOutcome => {
+      return 'sent';
+    };
+    try {
+      await postStart(ownerTag, record);
+      return arrived();
+    } catch (error) {
+      if (isPreAdmissionRefusal(error)) {
         clearStartRecord(ownerTag, clientKey);
-        // The answer resolves the record; a dead scope reads nothing and moves nobody.
-        if (!scope?.aborted) {
-          const { queryKey } = storyListQueryOptions(ownerTag);
-          // A read already under way may predate the start, so it is not joined.
-          queryClient
-            .cancelQueries({ queryKey })
-            .then(() => queryClient.invalidateQueries({ queryKey }))
-            .catch(() => undefined);
-          onSent(clientKey);
-        }
-        return 'sent';
-      };
-      try {
-        await postStart(ownerTag, record);
-        return arrived();
-      } catch (error) {
-        if (isPreAdmissionRefusal(error)) {
-          clearStartRecord(ownerTag, clientKey);
-          return refusedOutcome(error);
-        }
-        if (isOwnerRefusal(error)) {
-          throw error;
-        }
+        return refusedOutcome(error);
       }
-      if (scope?.aborted) {
-        return 'unknown';
+      if (isOwnerRefusal(error)) {
+        throw error;
       }
-      const found = await readByClientKey(queryClient, ownerTag, clientKey);
-      return found === 'found' ? arrived() : found;
-    },
+    }
+    if (scope?.aborted) {
+      return 'unknown';
+    }
+    const found = await readByClientKey(queryClient, ownerTag, clientKey);
+    return found === 'found' ? arrived() : found;
+  };
+  return useMutation({
+    mutationFn: (sent: StartRequest | StartRecord, { meta }) =>
+      sendOnce(sent, meta?.scope),
   });
 }
 
@@ -128,7 +121,7 @@ export function useStart({ ownerTag }: Readonly<{ ownerTag: string }>) {
   const send = (sent: StartRequest | StartRecord) => {
     // Synchronous guards: pending state alone lets a double click through, and a scope
     // already over sends nothing. A new start never overwrites an unresolved record.
-    const scope = readScope(queryClient.getDefaultOptions().mutations?.meta);
+    const scope = queryClient.getDefaultOptions().mutations?.meta?.scope;
     if (sentRef.current || scope?.aborted) {
       return;
     }

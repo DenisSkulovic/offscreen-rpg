@@ -16,9 +16,6 @@ export function useCheckCommand({
 }) {
   const client = useQueryClient();
   return useMutation({
-    // A check is the player's click, never a reconnect replay.
-    networkMode: 'always',
-    retry: false,
     mutationFn: async (pending: CommandRecord): Promise<NoticeCode | null> => {
       const options = storyViewOptions(ownerTag, storyId);
       // A story read issued now, never one already under way.

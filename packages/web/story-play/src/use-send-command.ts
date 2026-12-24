@@ -8,7 +8,6 @@ import {
 import { type CommandBody, postCommand, type StorySnapshot } from './queries';
 import { isStoryRefused } from './story-refusal';
 import { storyKeys } from './story-keys';
-import { readAbortSignal } from './abort-signal';
 import {
   clearCommandRecord,
   readRawCommandRecord,
@@ -103,15 +102,12 @@ export function useSendCommand({
 }) {
   const client = useQueryClient();
   return useMutation({
-    // Never paused and replayed later: no offline queue. `retry` alone does not stop that.
-    networkMode: 'always',
-    retry: false,
     mutationFn: (command: CommandBody, { meta }) =>
       sendOnce(
         { client, storyId, ownerTag, key: recordKey },
         command,
         // Aborted once the session scope is known to be over.
-        readAbortSignal(meta?.scope),
+        meta?.scope,
       ),
     onSettled,
   });

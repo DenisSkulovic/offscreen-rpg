@@ -9,19 +9,12 @@ export function useRetryOpening(
 ) {
   const client = useQueryClient();
   return useMutation({
-    networkMode: 'always',
-    retry: false,
     mutationFn: async (
       offered: { attemptId: string; maximum: string },
       { meta },
     ) => {
       try {
-        await postRetry(
-          ownerTag,
-          storyId,
-          offered,
-          meta?.scope instanceof AbortSignal ? meta.scope : undefined,
-        );
+        await postRetry(ownerTag, storyId, offered, meta?.scope);
       } finally {
         // A retry may have committed: the start is read again, never resent.
         await client.invalidateQueries({

@@ -19,9 +19,6 @@ export function useChangeSave<Command>(
   const readAgain = () => queryClient.invalidateQueries({ queryKey: readKey });
   const save = useMutation({
     mutationFn: send,
-    // Never queued while offline and sent later by itself.
-    networkMode: 'always',
-    retry: false,
     onSuccess: readAgain,
     onError: (error) => (notSavedReason(error) ? readAgain() : undefined),
   });

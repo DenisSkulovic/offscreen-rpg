@@ -22,9 +22,6 @@ export function useRefreshOnReturn(
   const due = returned && initial !== null;
   const sentRef = useRef(false);
   const { mutate, data, isError, isSuccess } = useMutation({
-    // Never paused and sent later.
-    networkMode: 'always',
-    retry: false,
     mutationFn: (_: null, { meta }) =>
       requestJson({
         path: `${BILLING_PATH}/refresh`,
@@ -33,7 +30,7 @@ export function useRefreshOnReturn(
         schema: billingViewSchema,
         problemSchema,
         // Cancelled once the session scope is known to be over.
-        ...(meta?.scope instanceof AbortSignal && { signal: meta.scope }),
+        ...(meta && { signal: meta.scope }),
       }),
   });
 

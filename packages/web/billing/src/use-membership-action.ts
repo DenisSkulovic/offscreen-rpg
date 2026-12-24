@@ -12,9 +12,6 @@ type Action = 'checkout' | 'portal';
 export function useMembershipAction(ownerTag: string) {
   const sentRef = useRef(false);
   const request = useMutation({
-    // Never paused and sent later (BLW-4).
-    networkMode: 'always',
-    retry: false,
     mutationFn: (action: Action, { meta }) =>
       requestJson({
         path: `${BILLING_PATH}/${action}`,
@@ -23,7 +20,7 @@ export function useMembershipAction(ownerTag: string) {
         schema: redirectSchema,
         problemSchema,
         // Cancelled once the session scope is known to be over.
-        ...(meta?.scope instanceof AbortSignal && { signal: meta.scope }),
+        ...(meta && { signal: meta.scope }),
       }),
     onError: () => {
       sentRef.current = false;

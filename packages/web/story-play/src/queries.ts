@@ -12,7 +12,6 @@ import {
   type StoryView,
   storyViewSchema,
 } from '@offscreen/story-play/schemas';
-import { retryTransient } from './read-retry';
 import { isStoryRefusal } from './refusals';
 import { storyKeys } from './story-keys';
 import {
@@ -88,8 +87,6 @@ export function storyViewOptions(
     ...(initial && {
       initialData: { kind: 'story', view: initial },
     }),
-    staleTime: 30_000,
-    retry: retryTransient,
   });
 }
 
@@ -121,8 +118,6 @@ export function passagePagesOptions(ownerTag: string, storyId: string) {
       ),
     initialPageParam: '',
     getNextPageParam: (last) => (last.kind === 'page' ? last.next : undefined),
-    staleTime: 30_000,
-    retry: retryTransient,
   });
 }
 
@@ -144,8 +139,6 @@ export function passageOptions(
           { ownerTag, signal },
         ),
       })),
-    staleTime: 30_000,
-    retry: retryTransient,
   });
 }
 
@@ -196,6 +189,7 @@ export function archiveAvailableOptions(
       return true;
     },
     enabled: passage !== null,
+    // One question for each passage; without an answer the link stays away (SPW-4).
     retry: false,
     staleTime: Infinity,
   });

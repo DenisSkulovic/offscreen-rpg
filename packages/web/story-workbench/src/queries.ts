@@ -11,6 +11,17 @@ export const devKeys = {
     [ownerTag, 'dev', storyId] as const,
 };
 
+/*
+ * Every read is audited by the server, so one is sent only when the screen or its stream asks,
+ * is not repeated by itself, and leaves nothing behind (SWB-23).
+ */
+const ON_REQUEST_ONLY = {
+  retry: false,
+  staleTime: Infinity,
+  gcTime: 0,
+  refetchOnWindowFocus: false,
+} as const;
+
 /** Every step of the story with what its attempts did, as inspection discloses it (SP-140). */
 export function stepsOptions(ownerTag: string, storyId: string) {
   return queryOptions({
@@ -23,10 +34,7 @@ export function stepsOptions(ownerTag: string, storyId: string) {
         schema: inspectionStepsSchema,
         problemSchema,
       }),
-    retry: false,
-    staleTime: Infinity,
-    gcTime: 0,
-    refetchOnWindowFocus: false,
+    ...ON_REQUEST_ONLY,
   });
 }
 
@@ -48,9 +56,6 @@ export function changesOptions(
       }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.next,
-    retry: false,
-    staleTime: Infinity,
-    gcTime: 0,
-    refetchOnWindowFocus: false,
+    ...ON_REQUEST_ONLY,
   });
 }

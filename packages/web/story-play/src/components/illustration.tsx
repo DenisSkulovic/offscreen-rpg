@@ -8,7 +8,6 @@ import {
   illustrationImagePath,
   postIllustration,
 } from '../illustration-request';
-import { readAbortSignal } from '../abort-signal';
 import { storyKeys } from '../story-keys';
 import { noticeText } from '../story-text';
 import { isDefinitive, refusalNotice } from '../refusals';
@@ -92,14 +91,12 @@ function Offer({
 }: Where & { failed: boolean; maximum: string; disabled: boolean }) {
   const client = useQueryClient();
   const request = useMutation({
-    networkMode: 'always',
-    retry: false,
     mutationFn: async (_: null, { meta }) => {
       try {
         await postIllustration(
           { ownerTag, storyId, passage },
           maximum,
-          readAbortSignal(meta?.scope),
+          meta?.scope,
         );
       } finally {
         await Promise.all([

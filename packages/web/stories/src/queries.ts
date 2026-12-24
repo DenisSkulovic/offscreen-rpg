@@ -23,7 +23,6 @@ import {
   startPath,
   storyListPath,
 } from './paths';
-import { retryTransientOnce } from './read-retry';
 import {
   acknowledgementSchema,
   devCapabilitiesSchema,
@@ -62,6 +61,7 @@ export const devCapabilitiesOptions = (ownerTag: string) =>
         ownerTag,
         signal,
       }),
+    // An extra for developers: without an answer it stays away, and nobody waits for it.
     retry: false,
   });
 
@@ -76,8 +76,6 @@ export function fetchStoryPage(
   });
 }
 
-const STALE_TIME_MS = 30_000;
-
 export function storyListQueryOptions(ownerTag: string) {
   return infiniteQueryOptions({
     queryKey: ['stories', ownerTag, 'list'],
@@ -85,8 +83,6 @@ export function storyListQueryOptions(ownerTag: string) {
       fetchStoryPage(pageParam, ownerTag, signal),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (lastPage) => lastPage.next,
-    staleTime: STALE_TIME_MS,
-    retry: retryTransientOnce,
   });
 }
 
@@ -99,8 +95,6 @@ function catalogueOptions<T>(
   return queryOptions({
     queryKey: ['stories', ownerTag, 'catalogue', path],
     queryFn: ({ signal }) => call(path, schema, { ownerTag, signal }),
-    staleTime: STALE_TIME_MS,
-    retry: retryTransientOnce,
   });
 }
 
@@ -139,8 +133,6 @@ export function referenceCatalogueOptions(
     },
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (lastPage) => lastPage.nextCursor,
-    staleTime: STALE_TIME_MS,
-    retry: retryTransientOnce,
   });
 }
 
@@ -200,6 +192,7 @@ export function startStateOptions(ownerTag: string, clientKey: string) {
   return queryOptions({
     queryKey: startStateKey(ownerTag, clientKey),
     queryFn: ({ signal }) => readStart(ownerTag, clientKey, signal),
+    // A start moves while it is watched, and a failed read ends the watching (STW-26).
     staleTime: 0,
     retry: false,
     refetchIntervalInBackground: false,
@@ -213,8 +206,6 @@ export const startOfferOptions = (ownerTag: string, mode: StartInput['mode']) =>
     queryKey: ['stories', ownerTag, 'start-offer', mode],
     queryFn: ({ signal }) =>
       call(startOfferPath(mode), startOfferSchema, { ownerTag, signal }),
-    staleTime: STALE_TIME_MS,
-    retry: retryTransientOnce,
   });
 
 /** The retry of a failed opening, with the maximum the participant was shown (SP-40). */

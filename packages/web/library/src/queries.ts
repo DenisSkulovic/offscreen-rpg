@@ -6,7 +6,6 @@ import {
   passagePageSchema,
 } from '@offscreen/story-play/schemas';
 import {
-  isTransientFailure,
   problemSchema,
   requestJson,
   type JsonParser,
@@ -45,11 +44,6 @@ export function browserArchive(
   };
 }
 
-/** At most one retry of a safe GET: a lost connection or deadline unless the server had refused (4xx), or a valid server error. */
-function retryTransientOnce(failureCount: number, error: Error): boolean {
-  return failureCount < 1 && isTransientFailure(error);
-}
-
 function storyPath(
   archive: StoryArchive,
   rest: string,
@@ -71,9 +65,9 @@ const archiveKey = (archive: StoryArchive) =>
 
 /*
  * What a concrete passage shows never changes, so those reads stay fresh for the visit.
- * The passage list grows as the story goes on, so it uses the ordinary 30 s.
+ * The passage list grows as the story goes on, so it keeps the ordinary freshness.
  */
-const FIXED = { staleTime: Infinity, retry: retryTransientOnce } as const;
+const FIXED = { staleTime: Infinity } as const;
 
 const passagePath = (passage: number) => `passages/${String(passage)}/library`;
 
@@ -106,8 +100,6 @@ export function passagesOptions(archive: StoryArchive) {
       ),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.next,
-    staleTime: 30_000,
-    retry: retryTransientOnce,
   });
 }
 
