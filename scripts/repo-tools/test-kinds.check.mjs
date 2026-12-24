@@ -56,7 +56,7 @@ const ROOT = {
   // One at a time: database suites create server-wide roles, and the observability tests edit
   // checked-in values in place and start containers.
   'test:integration': `turbo run test:integration --concurrency=1 ${TURBO}`,
-  'test:integration:root': `turbo run build --filter=@offscreen/api --filter=@offscreen/web^... && node --test --test-concurrency=4 '{infra/!(platform),infra/platform/!(observability),scripts,work/test,.cursor}/**/*.integration.mjs' '${MISNAMED}' && node --test --test-concurrency=1 'infra/platform/observability/**/*.integration.mjs'`,
+  'test:integration:root': `turbo run build --filter=@offscreen/api --filter=@offscreen/web^... && node --test --test-concurrency=4 '{infra,scripts,work/test,.cursor}/**/*.integration.mjs' '${MISNAMED}'`,
   'test:e2e': `turbo run test:e2e ${TURBO}`,
   'test:e2e:root':
     "turbo run build --filter=@offscreen/api --filter=@offscreen/web^... && node --test --test-force-exit 'infra/**/*.e2e.mjs'",

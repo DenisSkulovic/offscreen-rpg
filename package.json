@@ -26,7 +26,7 @@
     "test:unit": "turbo run test:unit --concurrency=${UNIT_TASKS:-4} --continue=dependencies-successful --output-logs=new-only",
     "test:unit:root": "node packages/foundation/config/bin/unit-test.mjs '{infra,scripts,work/test,.cursor}/**/!(web-artifact-fixture|web-e1-artifact-qualification).test.mjs'",
     "test:integration": "turbo run test:integration --concurrency=1 --continue=dependencies-successful --output-logs=new-only",
-    "test:integration:root": "turbo run build --filter=@offscreen/api --filter=@offscreen/web^... && node --test --test-concurrency=4 '{infra/!(platform),infra/platform/!(observability),scripts,work/test,.cursor}/**/*.integration.mjs' 'infra/environments/release/web-{artifact-fixture,e1-artifact-qualification}.test.mjs' && node --test --test-concurrency=1 'infra/platform/observability/**/*.integration.mjs'",
+    "test:integration:root": "turbo run build --filter=@offscreen/api --filter=@offscreen/web^... && node --test --test-concurrency=4 '{infra,scripts,work/test,.cursor}/**/*.integration.mjs' 'infra/environments/release/web-{artifact-fixture,e1-artifact-qualification}.test.mjs'",
     "test:e2e": "turbo run test:e2e --continue=dependencies-successful --output-logs=new-only",
     "test:e2e:root": "turbo run build --filter=@offscreen/api --filter=@offscreen/web^... && node --test --test-force-exit 'infra/**/*.e2e.mjs'",
     "coverage": "pnpm -s test:unit && pnpm -s test:unit:root && node scripts/repo-tools/check-coverage.mjs",

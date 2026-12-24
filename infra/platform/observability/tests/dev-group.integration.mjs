@@ -2,7 +2,7 @@
 // Starts a disposable copy of the group (its own Compose project, ports and volumes, from a copy of
 // the group's files), sends signals through the real observability package and reads them back
 // through Grafana. Needs Docker with the pinned images and a built @offscreen/observability. It
-// removes only its own project. Run alone: it starts five containers.
+// removes only its own project.
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
