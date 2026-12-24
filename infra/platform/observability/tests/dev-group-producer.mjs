@@ -9,7 +9,7 @@ const PACKAGE = fileURLToPath(
   new URL('../../../../packages/foundation/observability/', import.meta.url),
 );
 const { startTelemetry } = await import(
-  `${PACKAGE}dist/telemetry/telemetry.module.js`
+  `${PACKAGE}dist/src/telemetry/telemetry.module.js`
 );
 const options = JSON.parse(process.argv[2]);
 const markers = options.markers;
@@ -21,7 +21,7 @@ const telemetry = startTelemetry({
   deployment: options.deployment,
   traces: true,
 });
-const { createLogger } = await import(`${PACKAGE}dist/index.js`);
+const { createLogger } = await import(`${PACKAGE}dist/src/index.js`);
 // Resolved from the SDK's own dependency tree, so the API and log modules are the instances the SDK registered.
 const fromSdk = createRequire(
   createRequire(`${PACKAGE}package.json`).resolve('@opentelemetry/sdk-node'),
