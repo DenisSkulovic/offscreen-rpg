@@ -2,7 +2,7 @@ import type { InspectionSteps } from '@offscreen/story-play/schemas';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { CHANGES_PATH, pagedChanges } from '../../test/fixtures/api';
 import {
@@ -134,18 +134,45 @@ describe('FilesPanel', () => {
     expect(asked).toBe(1);
   });
 
-  // Not built: FE-17 decides where the focus goes, for every package.
-  it.fails(
-    'SWB-16 the focus is kept when the last page removes the button',
-    async () => {
-      pagedChanges();
-      show();
-      await line('added: a.md');
-      await click('More Library changes');
-      await line('removed: b.md');
-      expect(document.body).not.toHaveFocus();
-    },
-  );
+  it('SWB-16 when the last page removes the button, the focus goes to the heading', async () => {
+    pagedChanges();
+    show();
+    await line('added: a.md');
+    await click('More Library changes');
+    await line('removed: b.md');
+    await waitFor(() => {
+      expect(
+        screen.getByRole('heading', { name: 'Library changes' }),
+      ).toHaveFocus();
+    });
+  });
+
+  it('SWB-16 a further page that fails keeps the earlier rows and says so', async () => {
+    server.use(
+      http.get(CHANGES_PATH, ({ request }) =>
+        new URL(request.url).searchParams.has('cursor')
+          ? HttpResponse.json({ code: 'x' }, { status: 503 })
+          : HttpResponse.json({
+              items: [
+                {
+                  documentId: id(71),
+                  kind: 'added',
+                  before: null,
+                  after: 'a.md',
+                },
+              ],
+              next: id(71),
+            }),
+      ),
+    );
+    show();
+    await line('added: a.md');
+    await click('More Library changes');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'More Library changes could not be read.',
+    );
+    expect(await line('added: a.md')).toBeVisible();
+  });
 
   it('SWB-12 says a step with no passage published none', () => {
     show([step('one', { passage: null })]);
@@ -196,21 +223,22 @@ describe('FilesPanel', () => {
     expect(await text('No Library document changed.')).toBeVisible();
   });
 
-  it('SWB-16 a failed changes read is an alert with a retry', async () => {
-    let fail = true;
+  it('SWB-16 a failed changes read is an alert with a retry, which keeps the focus while it reads', async () => {
     server.use(
       http.get(CHANGES_PATH, () =>
-        fail
-          ? HttpResponse.json({ code: 'x' }, { status: 503 })
-          : HttpResponse.json({ items: [] }),
+        HttpResponse.json({ code: 'x' }, { status: 503 }),
       ),
     );
     show();
     expect(await within(changesRegion()).findByRole('alert')).toHaveTextContent(
       'Library changes could not be read.',
     );
-    fail = false;
+    server.use(http.get(CHANGES_PATH, () => delay('infinite')));
+    const again = screen.getByRole('button', { name: 'Try again' });
     await click('Try again');
-    expect(await text('No Library document changed.')).toBeVisible();
+    await waitFor(() => {
+      expect(again).toHaveAttribute('aria-disabled', 'true');
+    });
+    expect(again).toHaveFocus();
   });
 });

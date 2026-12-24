@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as root from '@offscreen/design-system';
 
-const components = [
+const exported = [
   'ActionButton',
   'Alert',
   'AlertAction',
@@ -53,6 +53,7 @@ const components = [
   'ComboboxSeparator',
   'ComboboxTrigger',
   'ComboboxValue',
+  'DefectNotice',
   'Dialog',
   'DialogClose',
   'DialogContent',
@@ -90,6 +91,7 @@ const components = [
   'FieldItem',
   'FieldLabel',
   'FieldTitle',
+  'FirstRead',
   'Input',
   'InputGroup',
   'InputGroupAddon',
@@ -99,6 +101,7 @@ const components = [
   'InputGroupTextarea',
   'Loading',
   'LocalTime',
+  'NextPage',
   'Page',
   'PageHeader',
   'Pagination',
@@ -167,11 +170,13 @@ const components = [
   'TooltipContent',
   'TooltipProvider',
   'TooltipTrigger',
+  'askBeforeLeaving',
+  'useLeaveWarning',
 ];
 
 describe('public surface', () => {
-  it('DS-42 the root exports exactly the listed components and the theme is a stylesheet', () => {
-    expect(Object.keys(root).sort()).toEqual([...components].sort());
+  it('DS-42 the root exports exactly the listed names and the theme is a stylesheet', () => {
+    expect(Object.keys(root).sort()).toEqual([...exported].sort());
     const css = new URL(
       import.meta.resolve('@offscreen/design-system/theme.css'),
     );

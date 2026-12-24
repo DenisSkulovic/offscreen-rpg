@@ -1,6 +1,6 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { problem } from '../../test/fixtures/answers';
 import { renderWithClient } from '../../test/fixtures/render';
@@ -56,15 +56,22 @@ describe('AccountSummary', () => {
     },
   );
 
-  it('ADW-9 a failed read says so and offers a retry', async () => {
+  it('ADW-9 a failed read says so and offers a retry, which keeps the focus while it reads', async () => {
     const asked = show(() => problem(503, 'unavailable'));
     const retry = await screen.findByRole('button', { name: 'Try again' });
     expect(screen.getByRole('alert')).toHaveTextContent(
       'The account summary could not be loaded.',
     );
+    server.use(
+      http.get('*/api/admin/accounts/:userId', () => {
+        asked.times += 1;
+        return delay('infinite');
+      }),
+    );
     await userEvent.setup().click(retry);
     await waitFor(() => {
       expect(asked.times).toBe(2);
     });
+    expect(retry).toHaveFocus();
   });
 });

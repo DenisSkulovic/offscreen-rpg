@@ -13,6 +13,7 @@ A row belongs here when the behavior needs the browser, Web, API, Worker and dat
 | Choose who writes the story | [Story creation](../../../docs/product/experience/story-creation.md) | `a story begins with the chosen storyteller` |
 | Try again when the opening failed | [Story creation](../../../docs/product/experience/story-creation.md) | `an opening that failed is written when tried again` |
 | Lose the connection while starting, and still have one story | [Story creation](../../../docs/product/experience/story-creation.md) | `a start whose answer is lost begins one story` |
+| Leave an unfinished Story Prompt, and be asked first | [Story creation](../../../docs/product/experience/story-creation.md) | `a link away from an unfinished prompt asks first` |
 | Continue the story by an option | [Reading and choosing](../../../docs/product/experience/reading-and-choosing.md) | `a chosen option is answered with the next passage` |
 | See a passage written meanwhile without reloading | [Reading and choosing](../../../docs/product/experience/reading-and-choosing.md) | `a passage published elsewhere appears without a reload` |
 | Try again when a step failed | [Reading and choosing](../../../docs/product/experience/reading-and-choosing.md) | `a step that failed is written when tried again` |

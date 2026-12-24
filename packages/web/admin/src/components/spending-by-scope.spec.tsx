@@ -58,7 +58,7 @@ describe('SpendingByScope', () => {
     onlineManager.setOnline(true);
   });
 
-  it('ADW-6 ADW-27 adds the last page, and its button keeps the focus', async () => {
+  it('ADW-6 ADW-27 adds the last page, whose button gives the focus to the heading', async () => {
     const { spending } = usage().modes.live;
     server.use(
       http.get('*/api/admin/accounts/:userId/usage/spending', () =>
@@ -87,7 +87,9 @@ describe('SpendingByScope', () => {
     const next = screen.getByRole('button', { name: /next page/i });
     await userEvent.click(next);
     expect(await screen.findByText(/settled \$2\.00/)).toBeInTheDocument();
-    expect(next).toHaveFocus();
-    expect(next).toHaveAttribute('aria-disabled', 'true');
+    expect(next).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Spending by scope' }),
+    ).toHaveFocus();
   });
 });

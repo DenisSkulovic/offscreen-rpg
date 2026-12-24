@@ -102,7 +102,7 @@ describe('Journal', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('SPW-28 SPW-51 cannot be asked for older passages twice while they are read, and keeps the focus', async () => {
+  it('SPW-28 SPW-51 cannot be asked for older passages twice while they are read, keeps the focus, and gives it to the list at the end', async () => {
     const older = held(() => HttpResponse.json({ items: [] }));
     let asked = 0;
     server.use(
@@ -126,6 +126,7 @@ describe('Journal', () => {
       ).not.toBeInTheDocument();
     });
     expect(asked).toBe(1);
+    expect(screen.getByRole('list', { name: 'Passages' })).toHaveFocus();
   });
 
   it('SPW-24 keeps the passages when a later read fails, and says so', async () => {
@@ -161,8 +162,7 @@ describe('Journal', () => {
   });
 
   it('SPW-31 SPW-52 a failed journal is never shown as empty, and Try again reads it', async () => {
-    let answer = () => problem(400, 'invalid_request') as Response;
-    serve(() => answer());
+    serve(() => problem(400, 'invalid_request'));
     render();
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'The journal could not be loaded.',
@@ -171,8 +171,12 @@ describe('Journal', () => {
     expect(
       screen.queryByText('There are no passages yet.'),
     ).not.toBeInTheDocument();
-    answer = () => HttpResponse.json({ items: [entry(1, 'Back.')] });
-    await userEvent.click(button('Try again'));
+    const read = held(() => HttpResponse.json({ items: [entry(1, 'Back.')] }));
+    server.use(http.get(`${API}/passages`, read.respond));
+    const again = button('Try again');
+    await userEvent.click(again);
+    expect(again).toHaveFocus();
+    read.release();
     expect(await screen.findByText('Back.')).toBeInTheDocument();
   });
 

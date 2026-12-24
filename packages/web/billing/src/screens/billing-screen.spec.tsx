@@ -80,8 +80,11 @@ describe('BillingScreen states', () => {
       'The membership could not be loaded.',
     );
     expect(headings()).toEqual(['Membership']);
-    server.use(http.get('*/api/billing', () => HttpResponse.json(view())));
-    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    const again = screen.getByRole('button', { name: 'Try again' });
+    const read = holdRead(() => HttpResponse.json(view()));
+    await userEvent.click(again);
+    expect(again).toHaveFocus();
+    read.release();
     expect(
       await screen.findByText('You are not a member.'),
     ).toBeInTheDocument();

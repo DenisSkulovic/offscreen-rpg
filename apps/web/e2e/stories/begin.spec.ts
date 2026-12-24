@@ -52,3 +52,28 @@ test('a used-up allowance begins no story', async ({ visit }) => {
   await go.toHome();
   await expect(page.getByText('No stories yet')).toBeVisible();
 });
+
+test('a link away from an unfinished prompt asks first', async ({
+  page,
+  go,
+}) => {
+  const form = await go.toNewStory({ premise: 'A tide that never turns.' });
+  const link = (name: string) =>
+    page.getByRole('banner').getByRole('link', { name, exact: true });
+  const questions: string[] = [];
+  page.on('dialog', async (question) => {
+    questions.push(question.message());
+    await (questions.length === 1 ? question.dismiss() : question.accept());
+  });
+  await link('New story').click();
+  await link('Home').click();
+  await expect(form.premise).toHaveValue('A tide that never turns.');
+  expect(questions).toEqual([
+    'Your Story Prompt is not saved. Leaving this page drops it. Leave anyway?',
+  ]);
+  await link('Storyhand').click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Home' }),
+  ).toBeVisible();
+  expect(questions).toHaveLength(2);
+});

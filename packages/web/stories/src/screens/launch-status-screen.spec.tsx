@@ -140,10 +140,6 @@ describe('Start status', () => {
     },
   );
 
-  it.todo(
-    'STW-30 Try again after a failed read keeps the focus while it reads',
-  );
-
   it('STW-27 frames the screen with the story once the status names it, without a new read', async () => {
     let reads = 0;
     server.use(

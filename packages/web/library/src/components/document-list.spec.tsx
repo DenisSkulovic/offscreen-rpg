@@ -1,7 +1,7 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   entry,
@@ -91,6 +91,24 @@ describe('documents region', () => {
       within(alert).getByRole('button', { name: 'Try again' }),
     );
     expect(await screen.findByText('a.txt')).toBeVisible();
+  });
+
+  it('LW-12 Try again keeps the focus while the documents are read again, and another passage starts at loading', async () => {
+    libraryAnswers(() => refusal(409, 'writing_unavailable'));
+    const view = show();
+    const again = await screen.findByRole('button', { name: 'Try again' });
+    libraryAnswers(async () => {
+      await delay('infinite');
+      return HttpResponse.error();
+    });
+    await userEvent.click(again);
+    await waitFor(() => {
+      expect(again).toHaveAttribute('aria-disabled', 'true');
+    });
+    expect(again).toHaveFocus();
+    view.rerender(<Region passage={1} />);
+    expect(screen.getByText('Loading the documents')).toBeVisible();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('LW-16 documents are read in pages the reader extends, and after the last one the focus is on their heading', async () => {

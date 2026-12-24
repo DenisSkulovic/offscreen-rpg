@@ -1,7 +1,7 @@
 import { HydrationBoundary } from '@tanstack/react-query';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { id, OWNER_TAG, refusal, story } from '../../test/fixtures/api';
 import { readOnServer, renderScoped } from '../../test/fixtures/render';
@@ -121,6 +121,18 @@ describe('My stories', () => {
     );
     expect(screen.queryByText('No stories yet')).not.toBeInTheDocument();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('STW-30 Try again keeps the focus while the stories are read again', async () => {
+    server.use(http.get('*/api/stories', () => refusal(404, 'not_found')));
+    show();
+    const again = await screen.findByRole('button', { name: 'Try again' });
+    server.use(http.get('*/api/stories', () => delay('infinite')));
+    await userEvent.click(again);
+    await waitFor(() => {
+      expect(again).toHaveAttribute('aria-disabled', 'true');
+    });
+    expect(again).toHaveFocus();
   });
 
   it.each([

@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import type { ReactElement } from 'react';
+import { type ComponentProps, createElement, type ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { startInputSchema } from '@offscreen/story-play/schemas';
 import {
@@ -29,6 +29,23 @@ import { NewStoryScreen } from './new-story-screen';
 
 const push = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
+const stay = vi.fn();
+// Outside Next's build, the real one needs a router above it.
+vi.mock('next/link', () => ({
+  default: ({
+    onNavigate,
+    ...props
+  }: ComponentProps<'a'> & {
+    onNavigate?: (event: Pick<Event, 'preventDefault'>) => void;
+  }) =>
+    createElement('a', {
+      ...props,
+      onClick: (event) => {
+        event.preventDefault();
+        onNavigate?.({ preventDefault: stay });
+      },
+    }),
+}));
 
 let posts: unknown[] = [];
 beforeEach(() => {
@@ -239,7 +256,29 @@ describe('Beginning a story', () => {
     });
   });
 
-  it.todo('STW-52 asks before a link leads away from an unfinished prompt');
+  it('STW-52 asks before a link leads away from an unfinished prompt', async () => {
+    window.sessionStorage.setItem(
+      RECORD_KEY,
+      JSON.stringify({
+        clientKey: id(9),
+        mode: 'live',
+        maximum: '600000',
+        prompt: 'Fish',
+      }),
+    );
+    const user = userEvent.setup();
+    show();
+    await write(user, prompt(), 'Fish');
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal('confirm', confirm);
+    await user.click(screen.getByRole('link', { name: 'Check status' }));
+    expect(confirm.mock.calls).toEqual([
+      [
+        'Your Story Prompt is not saved. Leaving this page drops it. Leave anyway?',
+      ],
+    ]);
+    expect(stay).toHaveBeenCalledTimes(1);
+  });
 
   it.todo('STW-50 a collection can be looked into before it is attached');
 
