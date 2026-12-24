@@ -75,6 +75,17 @@ describe('story queries', () => {
     });
   });
 
+  it('SPW-24 a story read before and refused later stays refused just as long', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    serveStory(() => first);
+    const client = scopedQueryClient();
+    await client.query(options());
+    serveStory(() => problem(404, 'not_found'));
+    await client.query({ ...options(), staleTime: 0 });
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    expect(client.getQueryData(refusalKey)).toBe(true);
+  });
+
   it('SPW-24 a story left for long is not kept', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     serveStory(() => first);

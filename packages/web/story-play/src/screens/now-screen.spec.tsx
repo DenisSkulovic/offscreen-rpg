@@ -195,6 +195,17 @@ describe('Now: reading', () => {
     },
   );
 
+  it('SPW-24 a visit after a refusal asks again at once, so access that returned shows the story', async () => {
+    let answer: Response | undefined = problem(404, 'not_found');
+    serve(() => answer ?? view(first));
+    const { client, unmount } = renderNow();
+    await screen.findByRole('heading', { name: 'This story is not available' });
+    unmount();
+    answer = undefined;
+    renderNow({ client });
+    expect(await screen.findByText(TEXT)).toBeInTheDocument();
+  });
+
   it('SPW-26 SPW-40 a newer page is read again as soon as the stream opens, whatever the clocks say', async () => {
     const client = scopedQueryClient();
     serve();
