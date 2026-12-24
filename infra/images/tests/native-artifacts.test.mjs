@@ -116,6 +116,19 @@ test('IMG-4 IMG-5 the API image has production dependencies only and the migrati
   assert.match(chartJob, /workingDir: \/app/);
 });
 
+test('IMG-5 the API image keeps the command that the billing repair runs', () => {
+  // The CronJob runs the `reconcile` command of Billing's manifest from /app (WL-22).
+  const { scripts } = JSON.parse(
+    read('packages/commerce/billing/package.json'),
+  );
+  const command = scripts.reconcile.replace('node ', '');
+  const chartJob = read(
+    'infra/kubernetes/charts/storyhand/templates/billing-repair.yaml',
+  );
+  assert.ok(chartJob.includes(`packages/commerce/billing/${command}`));
+  assert.match(chartJob, /workingDir: \/app/);
+});
+
 test('IMG-6 the Web image is the standalone output with no baked API origin', () => {
   assert.match(DOCKERFILES.web, /\.next\/standalone/);
   assert.match(DOCKERFILES.web, /\.next\/static/);

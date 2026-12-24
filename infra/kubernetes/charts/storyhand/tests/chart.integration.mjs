@@ -264,3 +264,75 @@ test('WL-19 the API trusts the Gateway as its one proxy hop', () => {
     '1',
   );
 });
+
+const WITH_BILLING = { 'billing.enabled': true };
+const repairs = (docs) => docs.filter((d) => d.kind === 'CronJob');
+const repairPod = (docs) =>
+  repairs(docs)[0].spec.jobTemplate.spec.template.spec;
+const STRIPE = [
+  'STRIPE_MEMBERSHIP_PRICE_ID',
+  'STRIPE_SECRET_KEY',
+  'STRIPE_WEBHOOK_SECRET',
+];
+const stripeEnv = (spec) =>
+  spec.containers
+    .flatMap((c) => c.env ?? [])
+    .filter((e) => e.name.startsWith('STRIPE_'));
+
+test('WL-21 billing gives Stripe’s settings to the API and the repair, and to nobody else', () => {
+  const docs = apps(WITH_BILLING);
+  for (const spec of [pod(docs, 'api'), repairPod(docs)]) {
+    const settings = stripeEnv(spec);
+    assert.deepEqual(settings.map((e) => e.name).sort(), STRIPE);
+    for (const { name, valueFrom } of settings)
+      assert.deepEqual(valueFrom.secretKeyRef, {
+        name: 'storyhand-billing',
+        key: name,
+      });
+  }
+  for (const name of ['web', 'worker'])
+    assert.deepEqual(stripeEnv(pod(docs, name)), [], name);
+});
+
+test('WL-21 without billing nobody has Stripe’s settings and there is no repair', () => {
+  const docs = apps();
+  assert.deepEqual(repairs(docs), []);
+  for (const name of ['web', 'api', 'worker'])
+    assert.deepEqual(stripeEnv(pod(docs, name)), [], name);
+});
+
+test('WL-10 WL-22 the billing repair runs the command of the API image and is never retried', () => {
+  const docs = apps(WITH_BILLING);
+  assert.equal(repairs(docs).length, 1);
+  const { spec } = repairs(docs)[0].spec.jobTemplate;
+  assert.equal(spec.backoffLimit, 0);
+  assert.equal(spec.template.spec.restartPolicy, 'Never');
+  const [container] = spec.template.spec.containers;
+  assert.equal(container.image, pod(docs, 'api').containers[0].image);
+  assert.deepEqual(container.command, [
+    'node',
+    'packages/commerce/billing/dist/src/reconciling/reconcile.entry.js',
+  ]);
+  assert.equal(
+    container.env.find((e) => e.name === 'DATABASE_URL').valueFrom.secretKeyRef
+      .name,
+    'postgres-game-runtime',
+  );
+});
+
+test('WL-23 a repair is stopped before the next is due, and two never overlap', () => {
+  const { spec } = repairs(apps(WITH_BILLING))[0];
+  assert.equal(spec.schedule, '*/5 * * * *');
+  assert.equal(spec.concurrencyPolicy, 'Forbid');
+  assert.equal(spec.jobTemplate.spec.activeDeadlineSeconds, 240);
+});
+
+test('WL-5 KUB-22 KUB-23 the billing repair meets the baseline of every workload', () => {
+  const spec = repairPod(apps(WITH_BILLING));
+  assert.equal(spec.automountServiceAccountToken, false);
+  assert.equal(spec.securityContext.runAsNonRoot, true);
+  const [{ resources, securityContext }] = spec.containers;
+  assert.ok(resources.requests.cpu && resources.requests.memory);
+  assert.ok(resources.limits.memory);
+  assert.equal(securityContext.allowPrivilegeEscalation, false);
+});
