@@ -94,7 +94,7 @@ Story Workbench is exactly these files ([what this section is](../../../.agents/
 ## Invariants
 
 - **SWB-22** No evidence is written to browser storage; only which panels are open may persist.
-- **SWB-23** Evidence is read only while a panel that shows it is open, and nothing read is kept once that panel closes, because every inspection read is audited ([Story Play development inspection](../../domain/story-play/REQUIREMENTS.md#development-inspection)).
+- **SWB-23** Evidence is read only while a panel that shows it is open, and nothing read is kept once that panel closes. A read is sent when a panel opens, when the participant asks, and by the stream and the intervals of SWB-8, SWB-9 and SWB-28; it is never retried, nor sent again on focus or when the browser reconnects, and offline it fails at once instead of waiting to be sent, because every inspection read is audited ([Story Play development inspection](../../domain/story-play/REQUIREMENTS.md#development-inspection)).
 - **SWB-27** When an inspection read is refused because the session changed, everything read leaves the screen and the cache at once, with the page's owner scope ([AW-17](../authn/REQUIREMENTS.md)).
 
 ## Bounds
