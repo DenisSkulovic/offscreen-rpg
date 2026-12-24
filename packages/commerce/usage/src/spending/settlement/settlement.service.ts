@@ -35,6 +35,7 @@ import {
   type CorrectInput,
   type EffectInput,
   type PostponeInput,
+  type Outcome,
   type SettleInput,
 } from './settlement.schema.js';
 
@@ -178,13 +179,14 @@ export class SettlementService {
     if (decided.kind !== 'corrected') {
       return decided.kind === 'conflict' ? conflict : { status: 'existing' };
     }
-    const { costUsd, costMicrousd, deltaMicrousd } = decided;
+    const { costMicrousd, deltaMicrousd } = decided;
     const { effectId } = attempt;
-    await this.writeCorrection(tx, attempt, {
-      ...decided,
-      effectId,
-      outcome: { costUsd, effectId, measurements },
-    });
+    await this.writeCorrection(
+      tx,
+      attempt,
+      { ...decided, effectId, measurements },
+      { effectId },
+    );
     return { status: 'corrected', costMicrousd, deltaMicrousd };
   }
 
@@ -225,7 +227,13 @@ export class SettlementService {
     if (decided.kind === 'booked') {
       await this.writeBooked(tx, attempt, decided);
     } else if (decided.kind === 'corrected') {
-      await this.writeCorrection(tx, attempt, decided);
+      const { measurements, effectId, priceList } = decided.outcome;
+      await this.writeCorrection(
+        tx,
+        attempt,
+        { ...decided, measurements },
+        { effectId, priceList },
+      );
     } else if (decided.learnedEffectId !== null) {
       await this.settlements.learnEffectId(
         tx,
@@ -255,9 +263,14 @@ export class SettlementService {
       settledMicrousd: allocation.settledMicrousd + costMicrousd,
       reservedMicrousd: allocation.reservedMicrousd - attempt.amountMicrousd,
     });
-    await this.settlements.appendEntry(tx, attempt.id, outcome, {
+    await this.settlements.appendEntry(tx, attempt.id, {
       seq: 1,
       deltaMicrousd: costMicrousd,
+      effectId: outcome.effectId,
+      costUsd: booked.costUsd,
+      basis: booked.costBasis,
+      measurements: outcome.measurements,
+      priceList: outcome.priceList,
     });
   }
 
@@ -270,8 +283,10 @@ export class SettlementService {
     tx: Tx,
     attempt: AttemptRow,
     corrected: Corrected,
+    /** What the record says was named with the cost. */
+    named: Pick<Outcome, 'effectId' | 'priceList'>,
   ): Promise<void> {
-    const { outcome, deltaMicrousd } = corrected;
+    const { costUsd, deltaMicrousd, measurements } = corrected;
     const op = await this.operations.lockOperation(tx, attempt.operationId);
     const allocation = await this.operations.lockAllocation(
       tx,
@@ -286,9 +301,14 @@ export class SettlementService {
       settledMicrousd: allocation.settledMicrousd + deltaMicrousd,
     });
     // A reported cost never changes, so an attempt has one correction, after its charge.
-    await this.settlements.appendEntry(tx, attempt.id, outcome, {
+    await this.settlements.appendEntry(tx, attempt.id, {
       seq: 2,
       deltaMicrousd,
+      effectId: named.effectId,
+      costUsd,
+      basis: 'reported',
+      measurements,
+      priceList: named.priceList,
     });
   }
 }

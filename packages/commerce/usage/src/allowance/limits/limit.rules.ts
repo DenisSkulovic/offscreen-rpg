@@ -155,7 +155,7 @@ export interface CountedLimit {
 }
 
 /** Everything the counts of one admission time are read from. */
-export interface Basis {
+export interface CountFacts {
   readonly meters: Map<string, MeterMoney>;
   readonly calendar: Calendar | undefined;
   readonly sums: Map<string, Record<'day' | 'week' | 'month', bigint>>;
@@ -183,14 +183,14 @@ function countElapsedWindow(newest: CountedLimit['newestWindow']): WindowCount {
 function countCalendarWindow(
   window: 'day' | 'week' | 'month',
   meter: MeterMoney | undefined,
-  basis: Basis,
+  facts: CountFacts,
 ): WindowCount {
-  const { calendar } = basis;
+  const { calendar } = facts;
   if (calendar === undefined) {
     throw new Error('the calendar was not read');
   }
   return {
-    settled: (meter && basis.sums.get(meter.id)?.[window]) ?? 0n,
+    settled: (meter && facts.sums.get(meter.id)?.[window]) ?? 0n,
     period: calendar.periods[window],
   };
 }
@@ -198,24 +198,24 @@ function countCalendarWindow(
 function countWindow(
   limit: Limit,
   meter: MeterMoney | undefined,
-  basis: Basis,
+  facts: CountFacts,
 ): WindowCount {
   if (limit.window === 'lifetime') {
     return { settled: meter?.settled ?? 0n, period: null };
   }
   if (limit.window === 'elapsed') {
-    return countElapsedWindow(basis.windows.get(limit.id) ?? null);
+    return countElapsedWindow(facts.windows.get(limit.id) ?? null);
   }
-  return countCalendarWindow(limit.window, meter, basis);
+  return countCalendarWindow(limit.window, meter, facts);
 }
 
 /** What one limit counts: what its window settled, plus everything its scope still holds. */
-export function countOne(limit: Limit, basis: Basis): CountedLimit {
-  const meter = basis.meters.get(
+export function countLimit(limit: Limit, facts: CountFacts): CountedLimit {
+  const meter = facts.meters.get(
     buildMeterKey(limit.accountId, buildScopeKey(limit)),
   );
   const held = meter?.held ?? 0n;
-  const { settled, period } = countWindow(limit, meter, basis);
+  const { settled, period } = countWindow(limit, meter, facts);
   return {
     limit,
     settledMicrousd: settled,
@@ -224,7 +224,7 @@ export function countOne(limit: Limit, basis: Basis): CountedLimit {
     remainingMicrousd: limit.amountMicrousd - settled - held,
     periodStart: period?.start ?? null,
     periodEnd: period?.end ?? null,
-    newestWindow: basis.windows.get(limit.id) ?? null,
+    newestWindow: facts.windows.get(limit.id) ?? null,
   };
 }
 

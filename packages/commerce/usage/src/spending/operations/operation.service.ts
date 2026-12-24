@@ -1,5 +1,6 @@
 import type { Tx } from '@offscreen/db';
 import type { AccountService } from '../../allowance/accounts/account.service.js';
+import type { ClosingOutcome } from '../../db/tables/column.table.js';
 import type { DatabaseClockRepository } from '../../db/database-clock.repository.js';
 import type { FinanceLock } from '../../transaction/finance-lock.state.js';
 import {
@@ -178,7 +179,7 @@ export class OperationService {
   private async releaseAndClose(
     tx: Tx,
     operationId: string,
-    outcome: 'delivered' | 'failed',
+    outcome: ClosingOutcome,
   ): Promise<void> {
     const released = await this.operations.releaseReserved(tx, operationId);
     const allocations = await this.operations.lockAllocations(tx, operationId);

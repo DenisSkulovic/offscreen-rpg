@@ -17,6 +17,7 @@ import {
 import { usageAccount } from './account.table.js';
 import {
   bytes,
+  CLOSING_OUTCOMES,
   COST_BASES,
   ATTEMPT_STATES,
   micro,
@@ -45,7 +46,7 @@ export const usageOperation = pgTable(
     openedAt: ts('opened_at').notNull(),
     openedDay: date('opened_day', { mode: 'string' }).notNull(),
     closedAt: ts('closed_at'),
-    outcome: text('outcome', { enum: ['delivered', 'failed'] }),
+    outcome: text('outcome', { enum: CLOSING_OUTCOMES }),
     attemptCount: integer('attempt_count').notNull(),
   },
   (t) => [
@@ -72,7 +73,7 @@ export const usageOperation = pgTable(
     ),
     check(
       'usage_operation_close_check',
-      sql`(${t.closedAt} is null) = (${t.outcome} is null) and (${t.outcome} is null or ${oneOf('outcome', ['delivered', 'failed'])})`,
+      sql`(${t.closedAt} is null) = (${t.outcome} is null) and (${t.outcome} is null or ${oneOf('outcome', CLOSING_OUTCOMES)})`,
     ),
   ],
 );

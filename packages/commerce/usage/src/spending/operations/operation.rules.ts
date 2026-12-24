@@ -1,4 +1,7 @@
-import type { ATTEMPT_STATES } from '../../db/tables/index.js';
+import type {
+  AttemptState,
+  ClosingOutcome,
+} from '../../db/tables/column.table.js';
 import {
   conflict,
   denied,
@@ -24,8 +27,6 @@ export interface Decided<Answer> {
   readonly answer: Answer;
   readonly write: boolean;
 }
-
-export type AttemptState = (typeof ATTEMPT_STATES)[number];
 
 export type Opening = ReturnType<typeof openInput.parse>;
 
@@ -110,7 +111,7 @@ export function windowsToJoin(
 export interface OperationFacts {
   readonly execution: string | null;
   readonly closedAt: string | null;
-  readonly outcome: 'delivered' | 'failed' | null;
+  readonly outcome: ClosingOutcome | null;
 }
 
 const answerWithoutWriting = <Answer>(answer: Answer): Decided<Answer> => ({

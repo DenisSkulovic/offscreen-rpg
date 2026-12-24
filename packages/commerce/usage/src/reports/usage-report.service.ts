@@ -11,7 +11,12 @@ import type {
   OperationSelector,
   UsageReportRepository,
 } from './usage-report.repository.js';
-import { sortByRoute, totalAllocations } from './usage-report.rules.js';
+import {
+  sortByRoute,
+  toModeTotals,
+  toProvisional,
+  totalAllocations,
+} from './usage-report.rules.js';
 import { spendingInput, type SpendingInput } from './usage-report.schema.js';
 import type {
   AccountSpending,
@@ -19,7 +24,6 @@ import type {
   AttemptView,
   LimitUsage,
   ListedAccount,
-  ModeTotals,
   OperationView,
 } from './usage-report.types.js';
 
@@ -156,7 +160,7 @@ export class UsageReportService {
     size: number,
   ): Promise<ListedAccount[]> {
     const accounts = await this.accounts.readPage(db, after, size);
-    const totals = await this.readTotals(
+    const rows = await this.readTotalRows(
       db,
       accounts.map((a) => a.id),
     );
@@ -168,27 +172,20 @@ export class UsageReportService {
         createdAt: account.createdAt,
         frozen: freeze?.frozen ?? false,
         modes: {
-          scripted: totals(account.id, 'scripted'),
-          live: totals(account.id, 'live'),
+          scripted: toModeTotals(rows, account.id, 'scripted'),
+          live: toModeTotals(rows, account.id, 'live'),
         },
       });
     }
     return listed;
   }
 
-  private async readTotals(db: Executor, ids: readonly string[]) {
-    const allowances = await this.reports.readAllowances(db, ids);
-    const spent = await this.reports.readSpent(db, ids);
-    const provisional = await this.reports.readProvisional(db, ids);
-    return (accountId: string, mode: Mode): ModeTotals => ({
-      allowanceMicrousd:
-        allowances.find((l) => l.accountId === accountId && l.mode === mode)
-          ?.amountMicrousd ?? null,
-      spentMicrousd:
-        spent.find((m) => m.accountId === accountId && m.mode === mode)
-          ?.settledMicrousd ?? 0n,
-      provisionalMicrousd: provisional(accountId, mode),
-    });
+  private async readTotalRows(db: Executor, ids: readonly string[]) {
+    return {
+      allowances: await this.reports.readAllowances(db, ids),
+      spent: await this.reports.readSpent(db, ids),
+      provisional: await this.reports.readProvisional(db, ids),
+    };
   }
 
   private async readUsage(
@@ -206,7 +203,7 @@ export class UsageReportService {
       accountId: account.id,
       freeze: await this.accounts.findLatestFreeze(db, account.id),
       mode,
-      provisionalMicrousd: provisional(account.id, mode),
+      provisionalMicrousd: toProvisional(provisional, account.id, mode),
       limits,
     };
   }

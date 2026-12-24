@@ -19,10 +19,10 @@ import type { LimitRepository } from './limit.repository.js';
 import {
   admissionRefusal,
   applicableLimits,
-  countOne,
+  countLimit,
   limitChangeRefusal,
   replayedLimitChange,
-  type Basis,
+  type CountFacts,
   type CountAt,
   type CountedLimit,
   type Limit,
@@ -212,15 +212,15 @@ export class LimitService {
     if (limits.length === 0) {
       return [];
     }
-    const basis = await this.readBasis(db, count, limits);
-    return limits.map((limit) => countOne(limit, basis));
+    const facts = await this.readCountFacts(db, count, limits);
+    return limits.map((limit) => countLimit(limit, facts));
   }
 
-  private async readBasis(
+  private async readCountFacts(
     db: Executor,
     { mode, accountId, at }: CountAt,
     limits: readonly Limit[],
-  ): Promise<Basis> {
+  ): Promise<CountFacts> {
     const meters = await this.meters.readMeters(db, mode, accountId, limits);
     const calendar = limits.some((l) =>
       ['day', 'week', 'month'].includes(l.window),
@@ -241,7 +241,7 @@ export class LimitService {
     calendar: Calendar | undefined,
     meters: ReadonlyMap<string, MeterMoney>,
     limits: readonly Limit[],
-  ): Promise<Basis['sums']> {
+  ): Promise<CountFacts['sums']> {
     if (calendar === undefined) {
       return new Map();
     }

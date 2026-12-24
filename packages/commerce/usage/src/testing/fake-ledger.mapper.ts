@@ -51,7 +51,7 @@ export type HeldOperation = Writable<OperationFacts> & {
 export type SeededAttempt = Pick<AttemptView, 'attemptId' | 'attemptKey'> &
   Partial<Omit<HeldAttempt, 'costBasis'>> & {
     /** Of its cost: `reported` when a settled attempt does not say. */
-    readonly basis?: 'reported' | 'estimated';
+    readonly basis?: NonNullable<AttemptView['costBasis']>;
   };
 
 /** An operation a case starts with; without allocations it has those of its attempts. */

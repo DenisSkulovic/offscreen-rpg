@@ -13,9 +13,9 @@ import {
 import {
   spendingRefusal,
   type Decided,
-  type AttemptState,
   type SpendingOperation,
 } from '../operations/operation.rules.js';
+import type { AttemptState } from '../../db/tables/column.table.js';
 
 /*
  * What may be done with one provider call, decided from what was read (USG-16 to USG-21, USG-57),

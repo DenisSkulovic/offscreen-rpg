@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, getTableColumns, sql } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
+import type { ClosingOutcome } from '../../db/tables/column.table.js';
 import {
   usageAllocation,
   usageAttempt,
@@ -179,11 +180,7 @@ export class OperationRepository {
       });
   }
 
-  async markClosed(
-    tx: Tx,
-    operationId: string,
-    outcome: 'delivered' | 'failed',
-  ) {
+  async markClosed(tx: Tx, operationId: string, outcome: ClosingOutcome) {
     const [closed] = await tx
       .update(usageOperation)
       .set({ closedAt: sql`now()`, outcome })

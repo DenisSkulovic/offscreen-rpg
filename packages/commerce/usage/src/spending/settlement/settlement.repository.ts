@@ -4,13 +4,9 @@ import type { Tx } from '@offscreen/db';
 import type { AttemptRow } from '../attempts/attempt.repository.js';
 import { iso } from '../../db/instant-text.mapper.js';
 import { usageAttempt, usageSettlement } from '../../db/tables/index.js';
-import {
-  toCostBasis,
-  toCostUsd,
-  type Corrected,
-  type SettlementDecision,
-} from './settlement.rules.js';
+import { type Corrected, type SettlementDecision } from './settlement.rules.js';
 import type { Outcome } from './settlement.schema.js';
+import type { CostBasis } from '../../db/tables/column.table.js';
 
 /** An estimated attempt whose provider record is to be read. */
 export interface DueReconciliation {
@@ -22,6 +18,17 @@ export interface DueReconciliation {
   readonly host: string | null;
   readonly amountMicrousd: bigint;
   readonly endedAt: string;
+}
+
+/** One line of an attempt's settlement record: the cost and what it moved. */
+interface Entry {
+  readonly seq: number;
+  readonly deltaMicrousd: bigint;
+  readonly effectId: string | null;
+  readonly costUsd: string;
+  readonly basis: CostBasis;
+  readonly measurements?: Outcome['measurements'];
+  readonly priceList?: Outcome['priceList'];
 }
 
 /**
@@ -49,22 +56,14 @@ export class SettlementRepository {
   }
 
   /** Appends what moved an attempt's money to its settlement record (USG-39, USG-40). */
-  async appendEntry(
-    tx: Tx,
-    attemptId: string,
-    outcome: Outcome,
-    entry: { readonly seq: number; readonly deltaMicrousd: bigint },
-  ): Promise<void> {
+  async appendEntry(tx: Tx, attemptId: string, entry: Entry): Promise<void> {
     await tx.insert(usageSettlement).values({
       id: randomUUID(),
       attemptId,
       reporter: 'runtime',
       ...entry,
-      effectId: outcome.effectId,
-      costUsd: toCostUsd(outcome),
-      basis: toCostBasis(outcome),
-      measurements: outcome.measurements ?? null,
-      priceList: outcome.priceList ?? null,
+      measurements: entry.measurements ?? null,
+      priceList: entry.priceList ?? null,
     });
   }
 
@@ -94,7 +93,7 @@ export class SettlementRepository {
     attemptId: string,
     corrected: Corrected,
   ): Promise<void> {
-    const { outcome, effectId, costUsd, costMicrousd } = corrected;
+    const { effectId, costUsd, costMicrousd, measurements } = corrected;
     await tx
       .update(usageAttempt)
       .set({
@@ -103,7 +102,7 @@ export class SettlementRepository {
         costMicrousd,
         costBasis: 'reported',
         reconcileAfter: null,
-        ...(outcome.measurements && { measurements: outcome.measurements }),
+        ...(measurements && { measurements }),
       })
       .where(eq(usageAttempt.id, attemptId));
   }

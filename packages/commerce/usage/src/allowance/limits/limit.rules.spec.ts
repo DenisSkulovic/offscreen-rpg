@@ -11,10 +11,10 @@ import { buildScopeKey } from '../meters/meter.rules.js';
 import {
   admissionRefusal,
   applicableLimits,
-  countOne,
+  countLimit,
   limitChangeRefusal,
   replayedLimitChange,
-  type Basis,
+  type CountFacts,
   type CountedLimit,
   type Limit,
   type LimitChange,
@@ -34,7 +34,7 @@ const PERIODS = {
 };
 
 /** 300 settled for ever, 50 held now; 10, 20 and 30 settled this day, week and month. */
-const basis = (values: Partial<Basis> = {}): Basis => ({
+const countFacts = (values: Partial<CountFacts> = {}): CountFacts => ({
   meters: new Map([
     [`${ACCOUNT}|${everything}`, { id: METER, settled: 300n, held: 50n }],
   ]),
@@ -49,8 +49,8 @@ const basis = (values: Partial<Basis> = {}): Basis => ({
   ...values,
 });
 
-const figures = (row: Limit, read: Basis) => {
-  const counted = countOne(row, read);
+const figures = (row: Limit, read: CountFacts) => {
+  const counted = countLimit(row, read);
   return {
     settled: counted.settledMicrousd,
     held: counted.heldMicrousd,
@@ -61,7 +61,7 @@ const figures = (row: Limit, read: Basis) => {
 };
 
 test('USG-6 a lifetime limit counts everything settled and held, and never resets', () => {
-  assert.deepEqual(figures(limit(), basis()), {
+  assert.deepEqual(figures(limit(), countFacts()), {
     settled: 300n,
     held: 50n,
     counted: 350n,
@@ -76,7 +76,7 @@ for (const [window, settled] of [
   ['month', 30n],
 ] as const) {
   test(`USG-5 USG-6 a ${window} limit counts what this ${window} settled, plus everything held`, () => {
-    assert.deepEqual(figures(limit({ window }), basis()), {
+    assert.deepEqual(figures(limit({ window }), countFacts()), {
       settled,
       held: 50n,
       counted: settled + 50n,
@@ -90,7 +90,7 @@ test('USG-6 an elapsed limit counts its newest window only while that is current
   const elapsed = limit({ window: 'elapsed', durationMinutes: 60 });
   const newest = { startsAt: 's', endsAt: 'e', settledMicrousd: 70n };
   const within = (current: boolean) =>
-    basis({ windows: new Map([[LIMIT, { ...newest, current }]]) });
+    countFacts({ windows: new Map([[LIMIT, { ...newest, current }]]) });
   assert.deepEqual(figures(elapsed, within(true)), {
     settled: 70n,
     held: 50n,
@@ -107,11 +107,11 @@ test('USG-6 an elapsed limit counts its newest window only while that is current
   };
   assert.deepEqual(figures(elapsed, within(false)), none);
   assert.deepEqual(
-    figures(elapsed, basis()),
+    figures(elapsed, countFacts()),
     none,
     'no window was ever opened',
   );
-  assert.deepEqual(countOne(elapsed, within(false)).newestWindow, {
+  assert.deepEqual(countLimit(elapsed, within(false)).newestWindow, {
     ...newest,
     current: false,
   });
@@ -123,27 +123,28 @@ test('USG-6 a scope or payer that spent nothing leaves the whole amount', () => 
     limit({ source: 'openrouter' }),
     limit({ accountId: null }),
   ]) {
-    assert.deepEqual(figures(other, basis()), {
+    assert.deepEqual(figures(other, countFacts()), {
       ...untouched,
       period: [null, null],
     });
   }
   assert.deepEqual(
-    figures(limit({ window: 'day' }), basis({ meters: new Map() })),
+    figures(limit({ window: 'day' }), countFacts({ meters: new Map() })),
     { ...untouched, period: ['day-start', 'day-end'] },
   );
 });
 
 test('USG-6 more held than the amount leaves a negative remainder, never a clamped one', () => {
   assert.equal(
-    figures(limit({ amountMicrousd: 100n }), basis()).remaining,
+    figures(limit({ amountMicrousd: 100n }), countFacts()).remaining,
     -250n,
   );
 });
 
 test('USG-5 a calendar limit is never counted without the calendar', () => {
   assert.throws(
-    () => countOne(limit({ window: 'day' }), basis({ calendar: undefined })),
+    () =>
+      countLimit(limit({ window: 'day' }), countFacts({ calendar: undefined })),
     /the calendar was not read/,
   );
 });

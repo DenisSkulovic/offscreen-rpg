@@ -10,7 +10,8 @@ import {
   type DenyReason,
   type Refusal,
 } from '../../transaction/refusal.rules.js';
-import type { AttemptState, Decided } from '../operations/operation.rules.js';
+import type { Decided } from '../operations/operation.rules.js';
+import type { AttemptState, CostBasis } from '../../db/tables/column.table.js';
 
 /*
  * What one report about a provider call does to its attempt (USG-22 to USG-28, USG-68, USG-74),
@@ -23,13 +24,13 @@ export interface SettlingAttempt {
   readonly effectId: string | null;
   readonly costUsd: string | null;
   readonly costMicrousd: bigint | null;
-  readonly costBasis: 'reported' | 'estimated' | null;
+  readonly costBasis: CostBasis | null;
 }
 
-export const toCostUsd = (outcome: Outcome): string =>
+const toCostUsd = (outcome: Outcome): string =>
   canonicalDecimal(parseDecimal(outcome.costUsd));
 
-export const toCostBasis = (outcome: Outcome) => outcome.basis ?? 'reported';
+const toCostBasis = (outcome: Outcome) => outcome.basis ?? 'reported';
 
 /**
  * USG-24: whether an attempt takes the identity its provider named before the cost is known.
@@ -116,7 +117,7 @@ export type SettlementDecision =
       readonly effectId: string | null;
       readonly costUsd: string;
       readonly costMicrousd: bigint;
-      readonly costBasis: 'reported' | 'estimated';
+      readonly costBasis: CostBasis;
       /** USG-68: whether the provider's record is read again. */
       readonly readAgain: boolean;
     })
@@ -135,9 +136,14 @@ export type SettlementDecision =
 
 /** The reported cost that replaces an estimate, and what the totals move by. */
 export type Corrected = Omit<
-  Extract<SettlementDecision, { kind: 'corrected' }>,
-  'kind' | 'warnings'
->;
+  Extract<CorrectionDecision, { kind: 'corrected' }>,
+  'kind'
+> & {
+  /** The attempt's effect identity from now on. */
+  readonly effectId: string | null;
+  /** Without them the attempt keeps its own. */
+  readonly measurements?: Outcome['measurements'];
+};
 
 /** USG-25: a cost above the reservation is booked in full. */
 const listOverrunWarnings = (

@@ -24,3 +24,8 @@ export const ATTEMPT_STATES = [
   'released',
 ] as const;
 export const COST_BASES = ['reported', 'estimated'] as const;
+export const CLOSING_OUTCOMES = ['delivered', 'failed'] as const;
+
+export type AttemptState = (typeof ATTEMPT_STATES)[number];
+export type CostBasis = (typeof COST_BASES)[number];
+export type ClosingOutcome = (typeof CLOSING_OUTCOMES)[number];

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CLOSING_OUTCOMES } from '../../db/tables/column.table.js';
 import { text } from '../../input/input-value.rules.js';
 import { mode, uuid } from '../../input/input-value.schema.js';
 import { micro } from '../../money/money.schema.js';
@@ -63,7 +64,7 @@ export type BindInput = z.input<typeof bindInput>;
 export const closeInput = z.strictObject({
   operationId: uuid,
   execution: text().nullable(),
-  outcome: z.enum(['delivered', 'failed']),
+  outcome: z.enum(CLOSING_OUTCOMES),
 });
 export type CloseInput = z.input<typeof closeInput>;
 

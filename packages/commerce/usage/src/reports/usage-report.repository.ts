@@ -136,12 +136,9 @@ export class UsageReportRepository {
    * Only an estimate with a read due has a next read, for at most 24 hours (USG-68, USG-75), so the
    * index of the reads due holds all of them however long the history is.
    */
-  async readProvisional(
-    db: Executor,
-    accountIds: readonly string[],
-  ): Promise<(accountId: string, mode: Mode) => bigint> {
+  readProvisional(db: Executor, accountIds: readonly string[]) {
     const { accountId, mode } = usageOperation;
-    const sums = await db
+    return db
       .select({
         accountId,
         mode,
@@ -159,10 +156,5 @@ export class UsageReportRepository {
         ),
       )
       .groupBy(accountId, mode);
-    return (account, inMode) =>
-      BigInt(
-        sums.find((s) => s.accountId === account && s.mode === inMode)
-          ?.microusd ?? 0,
-      );
   }
 }

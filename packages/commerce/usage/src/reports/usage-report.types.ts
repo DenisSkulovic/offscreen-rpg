@@ -1,4 +1,9 @@
 import type { FreezeState } from '../allowance/accounts/account.rules.js';
+import type {
+  AttemptState,
+  ClosingOutcome,
+  CostBasis,
+} from '../db/tables/column.table.js';
 import type { WINDOWS } from '../db/tables/index.js';
 import type { Refusal } from '../transaction/refusal.rules.js';
 import type { Mode } from '../input/input-value.schema.js';
@@ -76,14 +81,14 @@ export interface AttemptView {
   readonly item: string;
   /** The upstream execution host, when it was known before dispatch. */
   readonly host: string | null;
-  readonly state: 'reserved' | 'authorized' | 'settled' | 'released';
+  readonly state: AttemptState;
   readonly amountMicrousd: bigint;
   readonly effectId: string | null;
   /** The provider's exact USD cost, once settled. */
   readonly costUsd: string | null;
   readonly costMicrousd: bigint | null;
   /** Whether the provider stated the cost or the caller estimated it, once settled. */
-  readonly costBasis: 'reported' | 'estimated' | null;
+  readonly costBasis: CostBasis | null;
   readonly measurements: Readonly<Record<string, number>> | null;
   /** Who booked the cost: `runtime`, or the operator who resolved it in an earlier version. */
   readonly settledBy: string | null;
@@ -112,7 +117,7 @@ export interface OperationView {
   readonly deadline: string;
   readonly openedAt: string;
   readonly closedAt: string | null;
-  readonly outcome: 'delivered' | 'failed' | null;
+  readonly outcome: ClosingOutcome | null;
   /** The exact sum of the settled costs, plain decimal USD. */
   readonly settledUsd: string;
   /** Sums over the operation's allocations. */
