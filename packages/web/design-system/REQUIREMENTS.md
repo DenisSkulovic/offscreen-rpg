@@ -76,11 +76,11 @@ One visual and interaction foundation for the Storyhand web product, so that eve
 
 Design System is exactly these files ([what this section is](../../../.agents/rules/service-structure.md#the-file-list), [the kinds of a web package](../../../.agents/rules/stack-web.md#web-package-shape)). Which pattern or native element each family is, and whether it renders on the server, is in the [family table](README.md#public-contract).
 
-| Folder        | Holds                                             | May import from |
-| ------------- | ------------------------------------------------- | --------------- |
-| `./`          | The public entry and the class merge they share   | `components/`   |
-| `components/` | The primitives, one family a file or two          | `./`            |
-| `styles/`     | The two stylesheets: `theme.css` and `shadcn.css` | none            |
+| Folder        | Holds                                                                        | May import from |
+| ------------- | ---------------------------------------------------------------------------- | --------------- |
+| `./`          | The public entry, which no component imports, and the class merge they share | `components/`   |
+| `components/` | The primitives, one family a file or two                                     | `./`            |
+| `styles/`     | The two stylesheets: `theme.css` and `shadcn.css`                            | none            |
 
 Every component file is bound by DS-3, DS-9, DS-11 and DS-34 to DS-37, and one a person operates also by DS-20 and DS-22 to DS-25; where a file does not meet one of them yet is in the [known gaps](README.md#known-gaps). The rows name what is particular to a family. No component file holds product wording, data, requests or state beyond its own interaction (DS-41).
 

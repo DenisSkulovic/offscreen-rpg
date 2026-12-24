@@ -38,9 +38,6 @@ export {
 } from './components/collapsible';
 export {
   Combobox,
-  ComboboxChip,
-  ComboboxChips,
-  ComboboxChipsInput,
   ComboboxCollection,
   ComboboxContent,
   ComboboxEmpty,
@@ -53,6 +50,11 @@ export {
   ComboboxTrigger,
   ComboboxValue,
 } from './components/combobox';
+export {
+  ComboboxChip,
+  ComboboxChips,
+  ComboboxChipsInput,
+} from './components/combobox-chips';
 export {
   Dialog,
   DialogClose,

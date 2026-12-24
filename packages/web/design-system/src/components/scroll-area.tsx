@@ -1,7 +1,7 @@
 'use client';
 
 import { ScrollArea as ScrollAreaPrimitive } from '@base-ui/react/scroll-area';
-import { cn } from 'cn';
+import { mergeClassName } from '../class-name';
 
 function ScrollArea({
   className,
@@ -11,11 +11,7 @@ function ScrollArea({
   return (
     <ScrollAreaPrimitive.Root
       data-slot="scroll-area"
-      className={
-        typeof className === 'function'
-          ? (state) => cn('relative', className(state))
-          : cn('relative', className)
-      }
+      className={mergeClassName('relative', className)}
       {...props}
     >
       <ScrollAreaPrimitive.Viewport
@@ -40,18 +36,10 @@ function ScrollBar({
       data-slot="scroll-area-scrollbar"
       data-orientation={orientation}
       orientation={orientation}
-      className={
-        typeof className === 'function'
-          ? (state) =>
-              cn(
-                'flex touch-none p-px motion-safe:transition-colors select-none data-horizontal:h-2.5 data-horizontal:flex-col data-horizontal:border-t data-horizontal:border-t-transparent data-vertical:h-full data-vertical:w-2.5 data-vertical:border-l data-vertical:border-l-transparent',
-                className(state),
-              )
-          : cn(
-              'flex touch-none p-px motion-safe:transition-colors select-none data-horizontal:h-2.5 data-horizontal:flex-col data-horizontal:border-t data-horizontal:border-t-transparent data-vertical:h-full data-vertical:w-2.5 data-vertical:border-l data-vertical:border-l-transparent',
-              className,
-            )
-      }
+      className={mergeClassName(
+        'flex touch-none p-px motion-safe:transition-colors select-none data-horizontal:h-2.5 data-horizontal:flex-col data-horizontal:border-t data-horizontal:border-t-transparent data-vertical:h-full data-vertical:w-2.5 data-vertical:border-l data-vertical:border-l-transparent',
+        className,
+      )}
       {...props}
     >
       <ScrollAreaPrimitive.Thumb

@@ -2,13 +2,13 @@
 
 import { Radio as RadioPrimitive } from '@base-ui/react/radio';
 import { RadioGroup as RadioGroupPrimitive } from '@base-ui/react/radio-group';
-import { cn } from 'cn';
+import { mergeClassName } from '../class-name';
 
 function RadioGroup({ className, ...props }: RadioGroupPrimitive.Props) {
   return (
     <RadioGroupPrimitive
       data-slot="radio-group"
-      className={cn('grid w-full gap-2', className)}
+      className={mergeClassName('grid w-full gap-2', className)}
       {...props}
     />
   );
@@ -21,11 +21,7 @@ function RadioGroupItem({ className, ...props }: RadioPrimitive.Root.Props) {
   return (
     <RadioPrimitive.Root
       data-slot="radio-group-item"
-      className={
-        typeof className === 'function'
-          ? (state) => cn(radioGroupItemClassName, className(state))
-          : cn(radioGroupItemClassName, className)
-      }
+      className={mergeClassName(radioGroupItemClassName, className)}
       {...props}
     >
       <RadioPrimitive.Indicator

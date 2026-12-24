@@ -7,6 +7,7 @@ import { cn } from 'cn';
 import { Button } from './button';
 import { Input } from './input';
 import { Textarea } from './textarea';
+import { mergeClassName } from '../class-name';
 
 function InputGroup({ className, ...props }: React.ComponentProps<'div'>) {
   return (
@@ -98,11 +99,7 @@ function InputGroupButton({
       type={type}
       data-size={size}
       variant={variant}
-      className={
-        typeof className === 'function'
-          ? (state) => cn(inputGroupButtonVariants({ size }), className(state))
-          : cn(inputGroupButtonVariants({ size }), className)
-      }
+      className={mergeClassName(inputGroupButtonVariants({ size }), className)}
       {...props}
     />
   );

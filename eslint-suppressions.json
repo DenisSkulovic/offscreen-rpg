@@ -1,12 +1,1 @@
-{
-  "packages/web/design-system/src/components/combobox.tsx": {
-    "max-lines": {
-      "count": 1
-    }
-  },
-  "packages/web/design-system/src/components/dropdown-menu.tsx": {
-    "max-lines": {
-      "count": 1
-    }
-  }
-}
+{}

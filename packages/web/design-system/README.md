@@ -88,7 +88,6 @@ Storyhand is one stable reading and choosing surface whose atmosphere may change
 ## Known gaps
 
 - The host does not store or render the display settings yet (DS-8): [AN-54](../../platform/authn/REQUIREMENTS.md) and [WEB-50](../../../apps/web/REQUIREMENTS.md).
-- A function `className` is dropped without a warning (DS-34) by Radio Group, by Progress and its parts, by the scroll buttons of Select and by the submenu content of Dropdown Menu.
 - The keyboard focus of the Resizable handle and of the Scroll Area viewport is a ring of another width, not the 2 px outline (DS-22), and the handle's pointer target is 4 px wide (DS-23).
 - Checkbox, Radio Group, Switch, Input and Textarea have no hover state (DS-24).
 - The close control of Dialog and Sheet is always named "Close" instead of taking its name from the caller (DS-27).
