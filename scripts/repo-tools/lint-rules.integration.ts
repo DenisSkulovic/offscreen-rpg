@@ -270,6 +270,7 @@ describe('what each kind of web file may hold', () => {
   const syntax = 'offscreen-web/feature-syntax';
   const kind = 'offscreen-web/file-kind-syntax';
   const globals = 'no-restricted-globals';
+  const properties = 'no-restricted-properties';
   const classes = 'better-tailwindcss/no-restricted-classes';
 
   beforeAll(async () => {
@@ -286,7 +287,7 @@ describe('what each kind of web file may hold', () => {
     ['a raw request', globals, 'hook', `export const a = fetch('/api');\n`],
     [
       'a raw request through window',
-      globals,
+      properties,
       'screen',
       `export const a = window.fetch('/api');\n`,
     ],
@@ -298,7 +299,7 @@ describe('what each kind of web file may hold', () => {
     ],
     [
       'a question of the browser',
-      globals,
+      properties,
       'hook',
       `export const a = window.confirm('Leave?');\n`,
     ],
@@ -469,7 +470,7 @@ describe('what each kind of web file may hold', () => {
     ],
     [
       'the leave warning may ask',
-      globals,
+      properties,
       'leaveWarning',
       `export const a = window.confirm('Leave?');\n`,
     ],
