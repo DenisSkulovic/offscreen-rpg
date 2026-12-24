@@ -15,6 +15,9 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { migrationsDir, toolRoot, validateHistory } from './check-history.mjs';
 
+/** Started directly: `pnpm exec` takes as long to start as the Kit itself. */
+const KIT = path.join(toolRoot, 'node_modules/drizzle-kit/bin.cjs');
+
 export function inventory(folder) {
   const out = {};
   function visit(dir, prefix) {
@@ -40,13 +43,13 @@ export function inventory(folder) {
 
 // Config paths relative to the tool cwd: the installed 0.31.10 specimen proved
 // this layout. No env file or database connection is used by check/generate.
-export function runKit(command, config, args = []) {
+function runKit(command, config, args = []) {
   const env = { ...process.env };
   delete env.DATABASE_URL;
   delete env.DATABASE_TEST_URL;
   const r = spawnSync(
-    'pnpm',
-    ['exec', 'drizzle-kit', command, `--config=${config}`, ...args],
+    process.execPath,
+    [KIT, command, `--config=${config}`, ...args],
     {
       cwd: toolRoot,
       env,
@@ -63,7 +66,7 @@ export function runKit(command, config, args = []) {
     );
 }
 
-export function writeConfig(file, out, schema) {
+function writeConfig(file, out, schema) {
   const rel = (p) => './' + path.relative(toolRoot, p);
   writeFileSync(
     file,

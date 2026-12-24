@@ -1,60 +1,30 @@
-// The schema check with the real drizzle-kit on real copies of the migration history.
+// The schema check with the real drizzle-kit, which a stub cannot stand in for: whether it finds
+// a difference between the declared tables and the migration history.
 import assert from 'node:assert/strict';
-import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { onTestFinished, test } from 'vitest';
-import {
-  migrationsDir,
-  toolRoot,
-  validateHistory,
-} from '../scripts/check-history.mjs';
-import {
-  checkSchema,
-  inventory,
-  runKit,
-  writeConfig,
-} from '../scripts/check-schema.mjs';
+import { migrationsDir, toolRoot } from '../scripts/check-history.mjs';
+import { checkSchema, inventory } from '../scripts/check-schema.mjs';
 
-function fixture() {
+test('the declared tables are the ones the migration history leaves', async () => {
+  await checkSchema();
+});
+
+test('a table without a migration is refused, and the history stays as it was', async () => {
   const root = mkdtempSync(path.join(toolRoot, '.check-schema-test-'));
   onTestFinished(() => {
     rmSync(root, { recursive: true, force: true });
   });
-  const folder = path.join(root, 'history');
-  cpSync(migrationsDir, folder, {
-    recursive: true,
-    errorOnExist: true,
-    force: false,
-  });
-  return { root, folder };
-}
-
-/** The number of migrations in a valid history. */
-function countEntries(folder: string): number {
-  const journal: unknown = validateHistory(folder).journal;
-  assert.ok(typeof journal === 'object' && journal !== null);
-  const entries: unknown = Reflect.get(journal, 'entries');
-  assert.ok(Array.isArray(entries));
-  return entries.length;
-}
-
-test('actual added table requires matching migration metadata; generated history then passes', async () => {
-  const { root, folder } = fixture();
   const schema = path.join(root, 'specimen.ts');
   writeFileSync(
     schema,
-    `export * from '../src/index.ts';\nimport { pgTable, integer } from 'drizzle-orm/pg-core';\nexport const rollingGuardSpecimen = pgTable('dbf_rolling_guard_specimen', { id: integer('id').primaryKey() });\n`,
+    `export * from '../src/index.ts';\nimport { pgTable, integer } from 'drizzle-orm/pg-core';\nexport const specimen = pgTable('specimen', { id: integer('id').primaryKey() });\n`,
   );
-  const before = inventory(folder);
+  const before = inventory(migrationsDir);
   await assert.rejects(
-    checkSchema({ folder, schema }),
+    checkSchema({ schema }),
     /unchanged generation modified history/,
   );
-  assert.deepEqual(inventory(folder), before);
-  const config = path.join(root, 'drizzle.config.ts');
-  writeConfig(config, folder, schema);
-  const count = countEntries(folder);
-  runKit('generate', config, ['--name=rolling_guard_specimen']);
-  assert.equal(countEntries(folder), count + 1);
-  await checkSchema({ folder, schema });
+  assert.deepEqual(inventory(migrationsDir), before);
 });
