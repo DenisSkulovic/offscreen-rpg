@@ -7,10 +7,10 @@ import './globals.css';
 /** Replaces the root layout when the layout itself fails, so it renders its own document. */
 export default function GlobalError({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
   const reference = useFailureReference(error);
   return (
@@ -25,7 +25,7 @@ export default function GlobalError({
           <Button
             type="button"
             onClick={() => {
-              reset();
+              retry();
             }}
           >
             Try again

@@ -4,7 +4,6 @@ import { EventEmitter } from 'node:events';
 import { IncomingMessage, ServerResponse } from 'node:http';
 import {
   context,
-  createContextKey,
   metrics,
   ROOT_CONTEXT,
   SpanKind,
@@ -37,7 +36,12 @@ class Failure {
   errorClass?: string;
   reference?: string;
 }
-const FAILURE = createContextKey('offscreen.web.request-failure');
+
+/**
+ * The failure of each request being served, by its trace ID: the trace is all that Next keeps of
+ * the request's context when it calls `onRequestError`.
+ */
+const failures = new Map<string, Failure>();
 
 interface ObservedRequest {
   readonly started: number;
@@ -88,12 +92,13 @@ function startRequest(
     ROOT_CONTEXT,
   );
   const failure = new Failure();
+  failures.set(span.spanContext().traceId, failure);
   return {
     started: performance.now(),
     method,
     route,
     span,
-    context: trace.setSpan(ROOT_CONTEXT, span).setValue(FAILURE, failure),
+    context: trace.setSpan(ROOT_CONTEXT, span),
     failure,
   };
 }
@@ -108,6 +113,7 @@ function endRequest(
   const aborted = !response.writableFinished;
   const outcome = aborted ? 'aborted' : 'completed';
   const { method, route, span, failure } = request;
+  failures.delete(span.spanContext().traceId);
   duration.record((performance.now() - request.started) / 1000, {
     'http.request.method': method,
     ...(status !== undefined && { 'http.response.status_code': status }),
@@ -237,8 +243,9 @@ export function observeRequests(logger: Logger): void {
  * error's message or stack.
  */
 export function recordRequestError(error: unknown): void {
-  const failure = context.active().getValue(FAILURE);
-  if (!(failure instanceof Failure)) {
+  const traceId = trace.getSpanContext(context.active())?.traceId;
+  const failure = traceId === undefined ? undefined : failures.get(traceId);
+  if (!failure) {
     return;
   }
   failure.errorClass = error instanceof Error ? error.name : typeof error;

@@ -35,6 +35,8 @@ export default function nextConfig(phase: string): NextConfig {
     typescript: { tsconfigPath: 'tsconfig.build.json' },
     outputFileTracingRoot: repoRoot,
     poweredByHeader: false,
+    // No page uses `next/image`, so the optimizer is not served (WEB-64).
+    images: { unoptimized: true },
     // Only to measure the end-to-end tests' coverage: a released build publishes no source.
     productionBrowserSourceMaps: process.env.E2E_COVERAGE === '1',
     transpilePackages: [

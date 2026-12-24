@@ -5,10 +5,10 @@ import { useFailureReference } from '../src/telemetry/use-failure-reference';
 
 export default function RootError({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
   const reference = useFailureReference(error);
   return (
@@ -21,7 +21,7 @@ export default function RootError({
       <Button
         type="button"
         onClick={() => {
-          reset();
+          retry();
         }}
       >
         Try again
