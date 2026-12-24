@@ -60,4 +60,5 @@ Host development refuses app-local `.env*` files in `apps/web`, which Next would
 Against the [requirement set](REQUIREMENTS.md), the statements marked `(not built)` and, beyond them:
 
 - **Release routing.** The release chart still routes `/healthz` publicly and has no pre-stop delay ([workloads WL-14, WL-16](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#required-behavior)).
+- **A page that fails after its header was sent leaves no record while telemetry export is off** (WEB-42, WEB-43): the failure is joined to its request by the trace identifier, which is not made then, and the status is 200. With export on, the record is written.
 - **Knip leads:** `zod` is declared but unused; `page.dev.tsx` and `@offscreen/story-workbench-web` are reported unused because Knip does not read the development page extension.
