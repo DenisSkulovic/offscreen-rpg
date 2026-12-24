@@ -34,11 +34,25 @@ export function projectionOwner(
 const toDate = (seconds: number | null | undefined) =>
   seconds === null || seconds === undefined ? null : new Date(seconds * 1000);
 
+/** Under flexible billing Stripe records a cancellation as `cancel_at` alone (BIL-16). */
+const endsWithPeriod = (
+  subscription: Pick<Stripe.Subscription, 'cancel_at_period_end' | 'cancel_at'>,
+  periodEnd: number | undefined,
+) =>
+  subscription.cancel_at_period_end ||
+  (subscription.cancel_at !== null &&
+    periodEnd !== undefined &&
+    subscription.cancel_at <= periodEnd);
+
 /** What Billing keeps of a subscription; only the offer's own Price is the offer (BIL-16). */
 export function subscriptionFacts(
   subscription: Pick<
     Stripe.Subscription,
-    'status' | 'cancel_at_period_end' | 'ended_at' | 'latest_invoice'
+    | 'status'
+    | 'cancel_at_period_end'
+    | 'cancel_at'
+    | 'ended_at'
+    | 'latest_invoice'
   > & {
     readonly items: {
       readonly data: readonly {
@@ -65,7 +79,7 @@ export function subscriptionFacts(
     offerId: priceId === offerPriceId ? MEMBERSHIP_OFFER_ID : null,
     status: subscription.status,
     currentPeriodEnd: toDate(item?.current_period_end),
-    cancelAtPeriodEnd: subscription.cancel_at_period_end,
+    cancelAtPeriodEnd: endsWithPeriod(subscription, item?.current_period_end),
     endedAt: toDate(subscription.ended_at),
     latestInvoiceId: idOf(subscription.latest_invoice),
   };
