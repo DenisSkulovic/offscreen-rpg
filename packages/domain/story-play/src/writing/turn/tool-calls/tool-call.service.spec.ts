@@ -149,6 +149,10 @@ function serviceOver(given: Case = {}) {
         return Promise.resolve(undefined);
       },
     },
+    {
+      announceSilently: (storyId: string) =>
+        Promise.resolve(void done.push(`announce ${storyId}`)),
+    },
   );
   return { service, saved, unrun, done, ran: () => ran };
 }
@@ -175,6 +179,14 @@ it('SP-57 a call runs, and its result is kept with its row', async () => {
   assert.deepEqual([...bound.names], ['echo']);
   assert.equal(record.state, 'applied');
   assert.equal(record.resultTextId, 'result-text');
+});
+
+it('SP-180 SP-92 a call that ran is announced once it is recorded, and one that did not run is not', async () => {
+  const ran = await invoke({});
+  assert.equal(ran.done.at(-1), 'announce story');
+  assert.equal(ran.done.filter((step) => step === 'announce story').length, 1);
+  const unknown = await invoke({}, 'no-such-tool');
+  assert.ok(!unknown.done.includes('announce story'));
 });
 
 it('SP-57: a call with no stored result is answered by its state alone, and never runs again', async () => {
@@ -256,9 +268,15 @@ it('SP-57 SP-204 the result is stored with its row under the story’s lock, aft
     'text',
     'row',
     'attach result-text',
+    'announce story',
   ]);
   const erased = await invoke({ erased: true });
-  assert.deepEqual(erased.done, ['lock story', 'erased?', 'row']);
+  assert.deepEqual(erased.done, [
+    'lock story',
+    'erased?',
+    'row',
+    'announce story',
+  ]);
 });
 
 it('SP-57 a call whose acknowledgement was lost and that left no row is recorded unknown', async () => {
@@ -271,12 +289,13 @@ it('SP-57 a call whose acknowledgement was lost and that left no row is recorded
   );
 });
 
-it('SP-57 a write that left its row although its acknowledgement was lost answers a success', async () => {
-  const { outcome, saved } = await invoke({
+it('SP-57 SP-180 a write that left its row although its acknowledgement was lost answers a success and is announced', async () => {
+  const { outcome, saved, done } = await invoke({
     lost: true,
     rows: [undefined, row('applied')],
   });
   assert.deepEqual(outcome, { kind: 'ok', output: 'done' });
+  assert.deepEqual(done, ['announce story']);
   assert.deepEqual(saved, []);
 });
 

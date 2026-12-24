@@ -111,12 +111,9 @@ class StripeStandIn {
     return `${form('Pay')}${link(this.stripe.sessions.get(id)?.cancel_url)}`;
   }
 
-  /** Paying completes the checkout and sends the person back, as Stripe's page does. */
-  private async pay(id: string): Promise<string> {
-    const subscription = this.stripe.completeCheckout(id, {
-      priceId: MEMBERSHIP_PRICE,
-    });
-    await this.notify('customer.subscription.created', subscription);
+  /** Paying completes the checkout and sends the person back, who is there before any notice is. */
+  private pay(id: string): string {
+    this.stripe.completeCheckout(id, { priceId: MEMBERSHIP_PRICE });
     const back = String(this.stripe.sessions.get(id)?.success_url);
     return `<meta http-equiv="refresh" content="0;url=${back}">`;
   }
@@ -155,7 +152,7 @@ class StripeStandIn {
 
   private async notify(type: string, object: StripeObject): Promise<void> {
     const { body, signature } = this.stripe.event(type, object, WEBHOOK_SECRET);
-    await fetch(this.webhook, {
+    const answer = await fetch(this.webhook, {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
@@ -163,6 +160,9 @@ class StripeStandIn {
       },
       body,
     });
+    if (!answer.ok) {
+      throw new Error(`the notice was refused: ${String(answer.status)}`);
+    }
   }
 }
 

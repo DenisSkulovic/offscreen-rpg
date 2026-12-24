@@ -517,7 +517,7 @@ it('SP-82 SP-224 a sealed, ended or missing attempt is neither failed nor report
   }
 });
 
-it('SP-46 SP-224 a failure that was not recorded throws and reports nothing', async () => {
+it('SP-46 SP-180 SP-224 a failure that was not recorded throws, and tells nobody', async () => {
   const refused = serviceOver({ state: 'admitted', boundTo: 'other' });
   await assert.rejects(
     refused.service.fail(unbound, 'deadline'),
@@ -533,7 +533,7 @@ it('SP-46 SP-224 a failure that was not recorded throws and reports nothing', as
     busy.service.fail(unbound, 'deadline'),
     /the failure was not recorded: denied/,
   );
-  assert.deepEqual([...refused.reports, ...busy.reports], []);
+  assert.deepEqual([...refused.done, ...busy.done], []);
 });
 
 const ended = {

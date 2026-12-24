@@ -34,7 +34,10 @@ export async function arrangeMembership(
   expect(checkout.status(), await checkout.text()).toBeLessThan(300);
   const { url } = checkoutSchema.parse(await checkout.json());
   await fetch(new URL(new URL(url).pathname, stripeOrigin), { method: 'POST' });
-  await untilStatus(person, 'active');
+  // What the membership page asks when the person comes back.
+  const refreshed = await person.api.post('/api/billing/refresh', {});
+  expect(refreshed.status(), await refreshed.text()).toBeLessThan(300);
+  expect((await readSubscription(person))?.status).toBe('active');
 }
 
 /** The member's next payment fails, which Stripe tells the application. */

@@ -169,6 +169,18 @@ describe('BillingScreen journeys', () => {
     expect(screen.queryByText(/active/)).toBeNull();
   });
 
+  it('BLW-5 a member whose return cannot be confirmed still sees the membership and can manage it', async () => {
+    server.use(http.post('*/api/billing/refresh', () => HttpResponse.error()));
+    show({ status: 'ready', view: active }, true);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'We could not confirm your membership yet.',
+    );
+    expect(screen.getByText(/Your membership is active/)).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Manage membership' }),
+    ).toBeEnabled();
+  });
+
   it.each([
     [
       'is still a checkout in progress',

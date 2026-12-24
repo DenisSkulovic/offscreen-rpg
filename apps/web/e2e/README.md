@@ -9,14 +9,14 @@ A row belongs here when the behavior needs the browser, Web, API, Worker and dat
 | A person can | Product page | Proven by |
 | --- | --- | --- |
 | Begin a story from one word, read it, continue it and find it again | [One-word story](../../../docs/product/scenarios/one-word-story.md) | `a one-word prompt begins a story that is read, continued and found again` |
-| Begin from a ready-made prompt | [Story creation](../../../docs/product/experience/story-creation.md) | `a story preset fills the Story Prompt` |
-| Choose who writes the story | [Story creation](../../../docs/product/experience/story-creation.md) | `a story is written by the chosen storyteller` |
+| Begin from a ready-made prompt | [Story creation](../../../docs/product/experience/story-creation.md) | `a story begins from a ready-made prompt` |
+| Choose who writes the story | [Story creation](../../../docs/product/experience/story-creation.md) | `a story begins with the chosen storyteller` |
 | Try again when the opening failed | [Story creation](../../../docs/product/experience/story-creation.md) | `an opening that failed is written when tried again` |
 | Lose the connection while starting, and still have one story | [Story creation](../../../docs/product/experience/story-creation.md) | `a start whose answer is lost begins one story` |
 | Continue the story by an option | [Reading and choosing](../../../docs/product/experience/reading-and-choosing.md) | `a chosen option is answered with the next passage` |
 | See a passage written meanwhile without reloading | [Reading and choosing](../../../docs/product/experience/reading-and-choosing.md) | `a passage published elsewhere appears without a reload` |
-| Try again when a step failed, with the story unchanged | [Reading and choosing](../../../docs/product/experience/reading-and-choosing.md) | `a step that failed leaves the story as it was and is written when tried again` |
-| Lose the connection while choosing, and still get one passage | [Reading and choosing](../../../docs/product/experience/reading-and-choosing.md) | `a choice whose answer is lost is answered with one passage` |
+| Try again when a step failed, with the story unchanged | [Reading and choosing](../../../docs/product/experience/reading-and-choosing.md) | `a step that failed is written when tried again` |
+| Lose the connection while choosing, and still get one passage | [Reading and choosing](../../../docs/product/experience/reading-and-choosing.md) | `a choice whose answer is lost is answered with the next passage` |
 | Know when live updates are lost | [Reading and choosing](../../../docs/product/experience/reading-and-choosing.md) | `a lost live stream is stated until the browser has it back` |
 | Have a passage illustrated | [Reading and choosing](../../../docs/product/experience/reading-and-choosing.md) | `a passage is illustrated on request` |
 | Reread an earlier passage | [Journal and return](../../../docs/product/experience/journal-and-return.md) | `the Journal opens an earlier passage in its published text` |

@@ -59,7 +59,8 @@ async function boundTools(
   attempt: { storyId: string; attemptId: string; stepId: string },
 ) {
   const { calls, texts, access } = partsOf(h.internals.config);
-  return await new ToolCallService(tools, calls, texts, access).bind({
+  const host = { announceSilently: () => Promise.resolve() };
+  return await new ToolCallService(tools, calls, texts, access, host).bind({
     attempt: {
       ...attempt,
       kind: 'continuation',
