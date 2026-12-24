@@ -27,5 +27,5 @@ The Now screen has two persistent live regions: a polite `role="status"` for rec
 - A choice or retry whose request never reached the server is never resolved by the story view (SPW-12), so that tab's paid controls stay blocked until the tab is closed. Unlike a start (STW-16, STW-25), the participant cannot explicitly send the same command again under its identity, although its replay would be safe ([SP-22](../../domain/story-play/REQUIREMENTS.md#continuing-a-story)). Changing this is a requirements change to this set, recorded separately by the owner on 2026-12-20.
 - Option buttons wrap long labels with local classes because the design system has no wrapping button variant (SPW-38).
 - The table of pre-admission refusal codes is copied here and in stories-web. Owner refusal is `isOwnerRefusal` from `@offscreen/web-http` (AW-22, WH-23).
-- The command hook of `use-command.ts`, `readHistory` in `queries.ts` and two screens are still over the structure limits.
+- `readHistory` in `queries.ts` and the journal screen are still over the structure limits.
 - Some tests assert the private storage key and the refusal marker in the cache.
