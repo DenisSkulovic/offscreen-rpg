@@ -29,10 +29,6 @@ export function toToolRefusal(error: unknown): LocalToolRefusal | undefined {
   );
 }
 
-/** Every filesystem operation the workspace does not serve. */
-export const rejectUnsupported = (): Promise<never> =>
-  Promise.reject(new WorkspaceRefusal('unsupported'));
-
 /** A path in the workspace's own form: no leading or trailing slash, and `.` (the root) is empty. */
 export const normalize = (path: string): string =>
   path

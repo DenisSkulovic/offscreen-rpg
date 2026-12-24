@@ -8,7 +8,6 @@ import {
   hasDirectory,
   listEntries,
   normalize,
-  rejectUnsupported,
   toToolRefusal,
 } from './workspace.rules.js';
 
@@ -67,13 +66,5 @@ it('SP-196 the files after a change are counted once each', () => {
   assert.equal(
     countAfter(files, [{ path: 'a.md' }, { path: 'notes/b.md' }]),
     0,
-  );
-});
-
-it('SP-57: an operation the workspace does not serve is refused as unsupported', async () => {
-  await assert.rejects(
-    rejectUnsupported(),
-    (error) =>
-      error instanceof WorkspaceRefusal && error.code === 'unsupported',
   );
 });
