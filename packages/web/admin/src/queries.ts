@@ -184,6 +184,8 @@ export function spendingPageOptions({
     initialData: { pages: [first], pageParams: [null] },
     getNextPageParam: (page) => page.next,
     ...ON_REQUEST_ONLY,
+    // Offline it fails at once: a paused read would be sent at the reconnect (ADW-29).
+    networkMode: 'always',
   });
 }
 
