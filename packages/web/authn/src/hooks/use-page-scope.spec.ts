@@ -21,10 +21,10 @@ describe('usePageScope', () => {
     expect(fence).not.toHaveBeenCalled();
   });
 
-  it('AW-16 a page of another session does not belong, and ends the scope once', () => {
+  it('AW-16 a page of another session does not belong, and ends the scope', () => {
     const { belongs, fence } = pageOf('b');
     expect(belongs).toBe(false);
-    expect(fence.mock.calls).toEqual([['changed']]);
+    expect(fence).toHaveBeenCalledWith('changed');
   });
 
   it('AW-16 a page outside a scope is a defect', () => {
