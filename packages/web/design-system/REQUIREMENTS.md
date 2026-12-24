@@ -10,7 +10,7 @@ One visual and interaction foundation for the Storyhand web product, so that eve
 
 **Semantic tokens.** Constrained by [one styling system](../../../.agents/rules/web-interface.md#styling).
 
-- **DS-1** `@offscreen/design-system/theme.css` defines every color as a semantic role: the surfaces `background`, `card`, `popover`, `primary`, `secondary`, `muted`, `accent`, `destructive`, `success`, `warning` and `info`, each paired with a `-foreground` role meant to be read on it, and the single roles `border`, `input`, `ring`, `link` and `scrim` (the backdrop behind a modal). Each role is available as a Tailwind color utility (`bg-card`, `text-muted-foreground`). No other color utility exists: a class of Tailwind's own palette (`bg-red-500`, `bg-white`) produces no style.
+- **DS-1** `@offscreen/design-system/theme.css` defines every color as a semantic role: the surfaces `background`, `card`, `popover`, `primary`, `secondary`, `muted`, `accent`, `destructive`, `success`, `warning` and `info`, each paired with a `-foreground` role meant to be read on it, and the single roles `border`, `input`, `ring`, `link` and `scrim` (the backdrop behind a modal). Each role is available as a Tailwind color utility (`bg-card`, `text-muted-foreground`). Beside them only the host's ambience colors and CSS's own `transparent`, `current` and `inherit` exist: a class of Tailwind's own palette (`bg-red-500`, `bg-white`) produces no style.
 - **DS-2** The theme defines the radius scale and the font families as tokens. Spacing, font sizes and breakpoints are Tailwind's default scales, in `rem`.
 - **DS-3** No component in this package uses a color, radius or font that is not a theme token, except the system colors forced-colors mode requires (DS-14).
 
