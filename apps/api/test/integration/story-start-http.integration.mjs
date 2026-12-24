@@ -69,7 +69,7 @@ test('API-32 a start answers the start state under its client key', async () => 
   });
 });
 
-test('API-78 API-79 an illustration is requested with its maximum and read as bytes', async () => {
+test('API-15 API-78 API-79 an illustration is requested with its maximum and read as bytes, by a session only', async () => {
   const seen = [];
   const illustrating = {
     illustrations: {
@@ -85,7 +85,7 @@ test('API-78 API-79 an illustration is requested with its maximum and read as by
   };
   await withApp(
     { story: { storyPlay: illustrating } },
-    async (_get, owner, raw) => {
+    async (_get, owner, raw, { fetch, url }) => {
       const asked = await raw(`stories/${ID}/passages/1/illustration`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -109,6 +109,12 @@ test('API-78 API-79 an illustration is requested with its maximum and read as by
         [...new Uint8Array(await image.arrayBuffer())],
         [1, 2, 3],
       );
+
+      // The address carries the owner tag, so only the session cookie is missing.
+      const anonymous = await fetch(
+        `${url}/api/stories/${ID}/passages/1/illustration?owner=${owner}`,
+      );
+      assert.equal(anonymous.status, 401);
 
       const missing = await raw(
         `stories/${ID}/passages/2/illustration?owner=${owner}`,

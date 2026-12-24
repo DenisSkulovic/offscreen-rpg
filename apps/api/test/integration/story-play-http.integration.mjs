@@ -10,6 +10,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath, pathToFileURL, URL } from 'node:url';
 import { createAuthnServices, deriveOwnerTag } from '@offscreen/authn';
 import { createApp } from '../../dist/src/app.js';
+import { ProcessRedisClient } from '../../dist/src/host/redis.client.js';
 
 const { fetch, AbortController, TextDecoder } = globalThis;
 const ORIGIN = 'http://localhost:3000';
@@ -22,7 +23,7 @@ const HARNESS = pathToFileURL(
   ),
 ).href;
 
-let harness, kit, app, url, auth;
+let harness, kit, app, url, auth, database, authn;
 
 before(async () => {
   if (process.env.DB_TEST_ADMIN_URL === undefined) {
@@ -30,7 +31,7 @@ before(async () => {
   }
   kit = await import(HARNESS);
   harness = await kit.provision();
-  const database = {
+  database = {
     db: harness.db,
     close: async () => {
       void 0;
@@ -39,7 +40,7 @@ before(async () => {
       void 0;
     },
   };
-  const authn = createAuthnServices(harness.db, {
+  authn = createAuthnServices(harness.db, {
     origin: ORIGIN,
     secret: 'story-play-http-placeholder-secret-123',
     githubClientId: 'test',
@@ -224,6 +225,30 @@ describe(
         409,
         'already_chosen',
       );
+    });
+
+    it('API-29 a story is still read while Redis is unreachable', async () => {
+      const ada = browser(await harness.participant());
+      const { storyId } = await harness.startedStory(ada.actor, 1);
+      // Nothing listens on port 1.
+      const redis = new ProcessRedisClient().open('redis://127.0.0.1:1', {
+        warn: () => undefined,
+      });
+      const alone = await createApp(database, authn, ORIGIN, {
+        story: { storyPlay: harness.services },
+        redis,
+      });
+      try {
+        await alone.listen(0, '127.0.0.1');
+        const response = await fetch(
+          `${await alone.getUrl()}/api/stories/${storyId}`,
+          { headers: ada.headers },
+        );
+        assert.equal(response.status, 200);
+        assert.equal((await response.json()).passage.number, 1);
+      } finally {
+        await alone.close();
+      }
     });
 
     it('API-31 API-33 reads are the member only; a stranger sees what a missing story shows', async () => {

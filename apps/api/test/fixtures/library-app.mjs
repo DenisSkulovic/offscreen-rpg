@@ -19,10 +19,14 @@ export async function withApp(options, run) {
     githubClientId: 'test',
     githubClientSecret: 'test',
   });
-  auth.api.getSession = async () => ({
-    user: { id: 'user-1', name: 'Ada', email: 'ada@example.com' },
-    session: { id: 's-1' },
-  });
+  // As the real one: a request without the session cookie has no session.
+  auth.api.getSession = async ({ headers }) =>
+    (headers.get?.('cookie') ?? headers.cookie)
+      ? {
+          user: { id: 'user-1', name: 'Ada', email: 'ada@example.com' },
+          session: { id: 's-1' },
+        }
+      : null;
   const app = await createApp(database, { auth, sessions }, ORIGIN, options);
   const { fetch, url } = await inMemory(app);
   const owner = deriveOwnerTag(auth.ownerTagKey, 'user-1', 's-1');
