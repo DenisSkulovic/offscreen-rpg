@@ -72,7 +72,7 @@ export class RequestReceiptService {
     tx: Tx,
     actor: Actor,
     key: string,
-    request: CreationRequest,
+    request: ReceiptIntent,
   ): Promise<CreateStoryResult | undefined> {
     const receipt = await this.receipts.find(tx, actor, 'create-story', key);
     if (!receipt) {
@@ -88,7 +88,7 @@ export class RequestReceiptService {
     if (!(await this.lockMembership(tx, receipt.storyId, actor))) {
       return NOT_AVAILABLE;
     }
-    if (!agrees(request, receipt.intent)) {
+    if (!sameIntent(receipt, request)) {
       return OPERATION_CONFLICT;
     }
     return {

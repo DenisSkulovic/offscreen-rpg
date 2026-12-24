@@ -156,7 +156,10 @@ const creationIntent = requestIntent('create-story', alice, creation);
 const replayOfCreation = async (facts: ExpectedStatement[]) => {
   const { db, statements } = scriptedDatabase(facts);
   const result = await db.transaction((tx) =>
-    service.replayCreation(tx, alice, 'k', creation),
+    service.replayCreation(tx, alice, 'k', {
+      intent: creationIntent,
+      digest: intentDigest(creationIntent),
+    }),
   );
   return { result, statements };
 };

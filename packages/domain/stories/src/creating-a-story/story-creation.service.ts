@@ -125,8 +125,8 @@ export class StoryCreationService {
     };
   }
 
-  private replayEarlier(tx: Tx, actor: Actor, { input }: Creation) {
-    return this.receipts.replayCreation(tx, actor, input.operationId, input);
+  private replayEarlier(tx: Tx, actor: Actor, { input, request }: Creation) {
+    return this.receipts.replayCreation(tx, actor, input.operationId, request);
   }
 
   private async writeStory(
