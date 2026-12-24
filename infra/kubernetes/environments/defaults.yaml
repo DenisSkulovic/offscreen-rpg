@@ -39,7 +39,7 @@ replicas:
 # On: the environment holds the Secret storyhand-billing with Stripe's three settings (WL-21).
 billing:
   enabled: false
-# The directory of the starter content release in the API's file system; the image does not carry it.
+# The starter content release in the API's file system. Alone it stops the API: name it only with the other story settings (WL-20).
 starterContentDir: ''
 # Each backing service: in-cluster, external or disabled (KUB-3, KUB-4).
 services:
