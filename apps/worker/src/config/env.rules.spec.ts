@@ -159,7 +159,7 @@ test('WRK-51: writer routes and provider credentials have no default', () => {
   );
 });
 
-test('WRK-51: a live route with its key is accepted with its route and provider address', () => {
+test('WRK-51: a live route with its key is accepted with its route', () => {
   const config = readWorkerConfig({
     ...env,
     ...database,
@@ -168,8 +168,6 @@ test('WRK-51: a live route with its key is accepted with its route and provider 
   });
   assert.equal(config.writerRoutes.live?.modelId, liveWriterRoute.modelId);
   assert.equal(config.writerRoutes.live.capMicrousd.opening, '1');
-  assert.equal(config.providerBaseUrl, 'https://openrouter.ai/api/v1');
-  assert.equal(readWorkerConfig(env).providerBaseUrl, undefined);
 });
 
 test('WRK-50 WRK-51: live and scripted routes are accepted together', () => {

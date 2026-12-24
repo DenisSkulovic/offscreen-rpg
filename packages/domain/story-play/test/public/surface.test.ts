@@ -34,7 +34,7 @@ it('SP-150 the export map names exactly the target entries', () => {
   ]);
 });
 
-it('SP-150 the root entry exports the commands, their errors and the configuration composer', async () => {
+it('SP-150 the root entry exports the commands, their errors, the configuration composer and the notice channel', async () => {
   const root = await import('../../src/index.js');
   // Importing a CommonJS build adds these names to the namespace; they are not exports.
   const interop = new Set(['__esModule', 'default', 'module.exports']);
@@ -49,6 +49,7 @@ it('SP-150 the root entry exports the commands, their errors and the configurati
       'SubscriptionLimitReached',
       'composeStoryPlayConfig',
       'createStoryPlay',
+      'toNoticeChannel',
     ],
   );
 });

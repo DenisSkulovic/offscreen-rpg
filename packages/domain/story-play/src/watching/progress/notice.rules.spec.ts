@@ -1,7 +1,7 @@
 // Specification: which story a committed change's channel names (SP-180).
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import { readNoticeStory } from './notice.rules.js';
+import { readNoticeStory, toNoticeChannel } from './notice.rules.js';
 
 it('SP-180 only a story hint channel, whole, names a story', () => {
   assert.equal(readNoticeStory('story:abc:hint'), 'abc');
@@ -15,4 +15,8 @@ it('SP-180 only a story hint channel, whole, names a story', () => {
   ]) {
     assert.equal(readNoticeStory(channel), undefined);
   }
+});
+
+it('SP-180 the channel a notice is published on names its story to the reader', () => {
+  assert.equal(readNoticeStory(toNoticeChannel('story-1')), 'story-1');
 });

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { served } from './refusal.mapper.js';
+import type { StoryPlay } from '@offscreen/story-play';
+import { stub } from '../../../test/fixtures/stub.js';
+import { requireStoryPlay, served } from './refusal.mapper.js';
 
 test('API-21 a Story Play refusal is thrown and a value is returned', () => {
   assert.deepEqual(served({ ok: 1 }), { ok: 1 });
@@ -25,4 +27,13 @@ test('API-34 a value that only looks empty is served as it is', () => {
   for (const value of [null, undefined, 'refused', [], 0]) {
     assert.equal(served(value), value);
   }
+});
+
+test('API-4 without Story Play a story route refuses unavailable; with it the route gets it', () => {
+  assert.throws(() => requireStoryPlay(undefined), {
+    name: 'RefusalError',
+    code: 'unavailable',
+  });
+  const storyPlay = stub<StoryPlay>({});
+  assert.equal(requireStoryPlay(storyPlay), storyPlay);
 });
