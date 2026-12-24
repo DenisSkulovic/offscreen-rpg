@@ -1,7 +1,9 @@
 // Each page as the host composes it with real data: usable at 320 px and at 200 % zoom, by keyboard,
-// without a serious barrier. A single component is checked in its Storybook.
+// without a barrier, its headings and landmarks included. A single component is checked in its Storybook.
 import type { Page } from '@playwright/test';
+import { Control } from '../fixtures/control';
 import { type Go, openPage } from '../fixtures/go';
+import type { Person } from '../fixtures/people';
 import { expect, test } from '../fixtures/test';
 import {
   readBarriers,
@@ -65,6 +67,11 @@ const PAGES: Record<string, (go: Go, page: Page) => Promise<unknown>> = {
   Journal: (go) => go.toJournal({ passages: 2 }),
   'The Journal while it is read': openLoadingJournal,
   'The Journal when it cannot be read': openFailedJournal,
+  'A past passage': async (go, page) => {
+    const { story } = await go.toStory();
+    await openPage(page, `/stories/${story.storyId}/history/1`);
+    await expect(page.getByRole('article')).toBeVisible();
+  },
   'Archive document': async (go, page) => {
     const archive = await go.toArchive();
     await archive.documents.first().click();
@@ -74,16 +81,56 @@ const PAGES: Record<string, (go: Go, page: Page) => Promise<unknown>> = {
   },
   Account: (go) => go.toAccountSettings(),
   Membership: (go) => go.toMembership(),
+  'Sign in': async (_go, page) => {
+    await page.context().clearCookies();
+    await openPage(page, '/sign-in');
+  },
 };
+
+/** The rules a page still breaks, each with the package that must correct its screen. */
+const OWED: Record<string, readonly string[]> = {
+  // design-system: a Table wider than its place scrolls, and no key reaches that place.
+  'an account': ['scrollable-region-focusable'],
+};
+
+const CONTROL_PAGES: Record<
+  string,
+  (control: Control, reader: Person) => Promise<unknown>
+> = {
+  'the list of accounts': (control) => control.toAccounts(),
+  'an account': (control, reader) => control.toAccount(reader),
+};
+
+/** Everything that keeps a person from using the page as it is now. */
+const readFaults = async (page: Page, name: string) => ({
+  sidewaysScroll: await readOverflow(page),
+  barriers: await readBarriers(page, OWED[name] ?? []),
+  tabFaults: await readTabFaults(page),
+});
+const NONE = { sidewaysScroll: 0, barriers: [], tabFaults: [] };
 
 for (const [name, open] of Object.entries(PAGES)) {
   for (const [size, viewport] of Object.entries(WINDOWS)) {
     test(`${name} is usable at ${size}`, async ({ page, go }) => {
       await page.setViewportSize(viewport);
       await open(go, page);
-      expect.soft(await readOverflow(page), 'sideways scroll').toBe(0);
-      expect.soft(await readBarriers(page)).toEqual([]);
-      expect.soft(await readTabFaults(page)).toEqual([]);
+      expect(await readFaults(page, name)).toEqual(NONE);
+    });
+  }
+}
+
+for (const [name, open] of Object.entries(CONTROL_PAGES)) {
+  for (const [size, viewport] of Object.entries(WINDOWS)) {
+    test(`Control, ${name}, is usable at ${size}`, async ({
+      openBrowser,
+      sessions,
+      reader,
+    }) => {
+      const { context, page } = await openBrowser();
+      await sessions.signInOperator(context);
+      await page.setViewportSize(viewport);
+      await open(new Control(page), reader);
+      expect(await readFaults(page, name)).toEqual(NONE);
     });
   }
 }

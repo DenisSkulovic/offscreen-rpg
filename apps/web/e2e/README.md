@@ -30,7 +30,7 @@ A row belongs here when the behavior needs the browser, Web, API, Worker and dat
 | Sign out | [Getting around](../../../docs/product/experience/getting-around.md) | `signing out ends the session` |
 | Be led to sign in when the session ended | [First contact](../../../docs/product/experience/first-contact.md) | `an ended session leads to sign-in` |
 | Share a browser with someone else without mixing the two | [Privacy and data](../../../docs/product/policies/privacy-and-data.md) | `a tab of the account before cannot start a story, and shows none of its draft`, `a soft navigation under another session reloads the whole document` |
-| Use the pages of a signed-in person at 320 px, at 200 % zoom and by keyboard | [Accessibility](../../../docs/product/policies/accessibility.md) | `${name} is usable at ${size}`, one case for each page and size |
+| Use sign-in and the pages of a signed-in person at 320 px, at 200 % zoom and by keyboard | [Accessibility](../../../docs/product/policies/accessibility.md) | `${name} is usable at ${size}`, one case for each page and size |
 
 ## Operator
 
@@ -39,6 +39,7 @@ A row belongs here when the behavior needs the browser, Web, API, Worker and dat
 | Find an account they were granted in Control | [Accounts and spending](../../../docs/product/experience/operator-accounts-and-spending.md) | `an operator opens an account from Control` |
 | Set what a person may spend, which then holds | [Accounts and spending](../../../docs/product/experience/operator-accounts-and-spending.md) | `a person is held to the limit an operator sets` |
 | Freeze a person's spending, who is told that writing is paused | [Accounts and spending](../../../docs/product/experience/operator-accounts-and-spending.md) | `a person whose spending is frozen cannot begin a story` |
+| Use the pages of Control at 320 px, at 200 % zoom and by keyboard | [Accessibility](../../../docs/product/policies/accessibility.md) | `Control, ${name}, is usable at ${size}`, one case for each page and size |
 | Be the only one with Control | [Operator authority](../../../docs/product/policies/operator-authority.md) | `a person who is no operator has no Control` |
 
 These run against an Admin opened by the tests. That a developer's own setup opens it is proven by the launcher's test, [`local-admin.e2e.ts`](../../../infra/development/local-admin.e2e.ts).
@@ -47,7 +48,6 @@ These run against an Admin opened by the tests. That a developer's own setup ope
 
 - Attaching a library collection to a new story, and reading it in the Archive.
 - An operator freezing the whole platform: it would stop the cases that run beside it. The page and the refusal are each proven in their own unit.
-- The sign-in page, a single earlier passage and the pages of Control at 320 px, at 200 % zoom and by keyboard.
 - That coming back from managing a membership asks for its state: here Stripe's notice may bring it first. Its unit tests prove it.
 - Coming back to an unfinished Story Prompt.
 - Signing in through GitHub: a test cannot call the provider.

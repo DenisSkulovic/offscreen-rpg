@@ -1,14 +1,26 @@
-// What a person needs from every page: no serious barrier, no sideways scroll, and every control in
+// What a person needs from every page: no barrier, no sideways scroll, and every control in
 // the Tab order once.
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 
-/** The rules a page breaks with a serious or critical effect. */
-export async function readBarriers(page: Page): Promise<string[]> {
+/**
+ * The rules a page breaks, whatever their impact: axe calls a missing heading or landmark moderate.
+ * A rule in `owed` is known; it is a fault here once the page no longer breaks it.
+ */
+export async function readBarriers(
+  page: Page,
+  owed: readonly string[],
+): Promise<string[]> {
   const { violations } = await new AxeBuilder({ page }).analyze();
-  return violations
-    .filter(({ impact }) => impact === 'serious' || impact === 'critical')
-    .map(({ id, nodes }) => `${id}: ${nodes.map((n) => n.html).join(' ')}`);
+  const broken = violations.map(({ id }) => id);
+  return [
+    ...violations
+      .filter(({ id }) => !owed.includes(id))
+      .map(({ id, nodes }) => `${id}: ${nodes.map((n) => n.html).join(' ')}`),
+    ...owed
+      .filter((id) => !broken.includes(id))
+      .map((id) => `${id} is no longer broken: remove it from the list`),
+  ];
 }
 
 /** How far the page, or an open dialog, is wider than its window, in pixels. */
