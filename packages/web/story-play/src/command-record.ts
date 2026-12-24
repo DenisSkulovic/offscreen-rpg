@@ -51,9 +51,11 @@ export function readRawCommandRecord(key: string): string | null | undefined {
 }
 
 /** `unreadable` is not absence: the record is kept and nothing new may be sent. */
-type Stored = CommandRecord | 'absent' | 'unreadable';
+export type StoredCommand = CommandRecord | 'absent' | 'unreadable';
 
-export function parseCommandRecord(raw: string | null | undefined): Stored {
+export function parseCommandRecord(
+  raw: string | null | undefined,
+): StoredCommand {
   if (raw === null) {
     return 'absent';
   }
@@ -62,6 +64,32 @@ export function parseCommandRecord(raw: string | null | undefined): Stored {
   } catch {
     return 'unreadable';
   }
+}
+
+/** Only `idle` leaves the paid controls free: nothing is being sent and nothing is unresolved. */
+export type CommandStatus =
+  'idle' | 'sending' | 'unconfirmed' | 'checking' | 'unreadable';
+
+export function commandStatus({
+  stored,
+  isSending,
+  isChecking,
+}: {
+  stored: StoredCommand;
+  isSending: boolean;
+  isChecking: boolean;
+}): CommandStatus {
+  // An accepted command has no record any more, but its story is still to be read again.
+  if (isSending) {
+    return 'sending';
+  }
+  if (stored === 'absent') {
+    return 'idle';
+  }
+  if (stored === 'unreadable') {
+    return 'unreadable';
+  }
+  return isChecking ? 'checking' : 'unconfirmed';
 }
 
 /** False when it cannot be kept: the command must then not be sent. */

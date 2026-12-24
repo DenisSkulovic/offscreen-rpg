@@ -1,18 +1,22 @@
 'use client';
+
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { storyViewOptions } from '../queries';
-import { clearCommandRecord, type CommandRecord } from '../command-record';
+import {
+  clearCommandRecord,
+  type CommandRecord,
+  commandRecordKey,
+} from '../command-record';
 import { resolvedBy } from '../command-resolution';
 import type { NoticeCode } from '../refusals';
 
+/** The participant's check of an unconfirmed command: one new story read, never a resend (SPW-12). */
 export function useCheckCommand({
   storyId,
   ownerTag,
-  recordKey,
 }: {
   storyId: string;
   ownerTag: string;
-  recordKey: string;
 }) {
   const client = useQueryClient();
   return useMutation({
@@ -22,7 +26,7 @@ export function useCheckCommand({
       await client.cancelQueries({ queryKey: options.queryKey });
       const read = await client.query({ ...options, staleTime: 0 });
       if (resolvedBy(read, pending)) {
-        clearCommandRecord(recordKey);
+        clearCommandRecord(commandRecordKey(ownerTag, storyId));
         return null;
       }
       return 'stillUnknown';

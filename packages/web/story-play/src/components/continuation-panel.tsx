@@ -1,11 +1,11 @@
 'use client';
 
-import { stepText } from '../story-text';
-import type { Command } from '../hooks/use-command';
+import { Button } from '@offscreen/design-system';
 import type { StepState } from '@offscreen/story-play/schemas';
-import { PaidButton } from './paid-button';
+import type { Command } from '../hooks/use-command';
+import { stepText } from '../story-text';
 
-export interface ContinuationPanelProps {
+interface ContinuationPanelProps {
   step: StepState;
   command: Command;
 }
@@ -16,17 +16,21 @@ export function ContinuationPanel({ step, command }: ContinuationPanelProps) {
     <section aria-label="The next passage" className="space-y-2">
       <p>{stepText(step)}</p>
       {step.state === 'failed' && (
-        <PaidButton
-          label="Try this step again"
-          disabled={command.blocked}
-          onSend={() => {
+        <Button
+          variant="outline"
+          size="choice"
+          pending={command.sent?.kind === 'retry'}
+          disabled={command.status !== 'idle'}
+          onClick={() => {
             command.send({
               kind: 'retry',
               attemptId: step.retry.attemptId,
               maximum: step.retry.maximum,
             });
           }}
-        />
+        >
+          Try this step again
+        </Button>
       )}
     </section>
   );

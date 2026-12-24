@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { HydrationBoundary } from '@tanstack/react-query';
 import { PageIdentity } from '@offscreen/authn-web';
 import { loadStoryView } from '@offscreen/story-play-web/server';
 import { StoryHost } from '@story-host';
@@ -12,14 +13,16 @@ export default async function NowPage({
 }: PageProps<'/stories/[storyId]'>) {
   const { storyId } = await params;
   const { ownerTag } = await requireUser();
-  const initial = await loadStoryView({
+  const state = await loadStoryView({
     ...(await apiRequest()),
     ownerTag,
     storyId,
   });
   return (
     <PageIdentity ownerTag={ownerTag}>
-      <StoryHost storyId={storyId} ownerTag={ownerTag} initial={initial} />
+      <HydrationBoundary state={state}>
+        <StoryHost storyId={storyId} ownerTag={ownerTag} />
+      </HydrationBoundary>
     </PageIdentity>
   );
 }

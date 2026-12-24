@@ -1,76 +1,46 @@
 'use client';
 
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef } from 'react';
-import { Skeleton } from '@offscreen/design-system';
+import {
+  Loading,
+  Page,
+  PageHeader,
+  ReadFailure,
+  Skeleton,
+  TextLink,
+} from '@offscreen/design-system';
+import { useQuery } from '@tanstack/react-query';
+import Link from 'next/link';
+import { useRef } from 'react';
 import { CurrentStory } from '../components/current-story';
-import { StoryAlerts } from '../components/story-alerts';
-import { StoryHeader } from '../components/story-header';
-import { StoryRefused } from '../components/story-refused';
-import { useStoryEvents } from '../hooks/use-story-events';
-import { forgetOtherSessions } from '../command-record';
-import { storyViewOptions } from '../queries';
-import { isStoryRefused } from '../story-refusal';
-import { announcement } from '../story-text';
 import { useCommand } from '../hooks/use-command';
-import type { StoryView } from '@offscreen/story-play/schemas';
 import { useNewPassage } from '../hooks/use-new-passage';
+import { useStoryEvents } from '../hooks/use-story-events';
+import { type StorySnapshot, storyViewOptions } from '../queries';
+import { announcement } from '../story-text';
 
 export interface NowScreenProps {
   storyId: string;
   ownerTag: string;
-  /** The server-rendered read of the same story. */
-  initial?: StoryView | undefined;
 }
 
-export function NowScreen({ storyId, ownerTag, initial }: NowScreenProps) {
-  const client = useQueryClient();
-  // A page restored by the router carries the snapshot it was first rendered with.
-  const snapshot = isStoryRefused(client, ownerTag, storyId)
-    ? undefined
-    : initial;
-  const story = useQuery(storyViewOptions(ownerTag, storyId, snapshot));
+/** The current passage's page. */
+export function NowScreen({ storyId, ownerTag }: NowScreenProps) {
+  const story = useQuery(storyViewOptions(ownerTag, storyId));
   const connection = useStoryEvents({ storyId, ownerTag });
   const view = story.data?.kind === 'story' ? story.data.view : undefined;
   const command = useCommand({ storyId, ownerTag, view });
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const passage = useNewPassage(view, headingRef);
-  // A "Try again" during a read joins it instead of restarting it.
-  const retry = () => {
-    story.refetch({ cancelRefetch: false }).catch(() => undefined);
-  };
-
-  useEffect(() => {
-    forgetOtherSessions(ownerTag);
-  }, [ownerTag]);
-
-  const refused = story.data?.kind === 'refused';
-  const polite = announcement(
-    { pending: story.isPending, refused, view },
-    command,
-    passage.settled,
-  );
+  const reading = useNewPassage(view, headingRef);
 
   return (
-    <main className="mx-auto max-w-prose space-y-6 p-4">
+    <Page width="prose">
       <p role="status" className="sr-only">
-        {polite}
+        {announcement(story.data, command.status, reading.settled)}
       </p>
-      {view && (
-        <StoryHeader storyId={storyId} ownerTag={ownerTag} view={view} />
+      <PageHeader title={titleOf(story.data)} />
+      {story.data?.kind === 'refused' && (
+        <TextLink render={<Link href="/stories" />}>My stories</TextLink>
       )}
-      {/* One persistent region: alerts are announced when its content changes. */}
-      <div role="alert" className="space-y-2 empty:hidden">
-        {!refused && (
-          <StoryAlerts
-            view={view}
-            command={command}
-            failed={story.isError}
-            onRetry={retry}
-          />
-        )}
-      </div>
-      {refused && <StoryRefused />}
       {view && (
         <CurrentStory
           ownerTag={ownerTag}
@@ -78,10 +48,36 @@ export function NowScreen({ storyId, ownerTag, initial }: NowScreenProps) {
           command={command}
           headingRef={headingRef}
           connection={connection}
-          reading={passage}
+          reading={reading}
         />
       )}
-      {story.isPending && <Skeleton aria-hidden className="h-40 w-full" />}
-    </main>
+      {story.isPending && (
+        <Loading label="Loading the story">
+          <Skeleton className="h-48 w-full" />
+        </Loading>
+      )}
+      {story.isError && (
+        <ReadFailure
+          title={
+            view
+              ? 'The story could not be refreshed.'
+              : 'The story could not be loaded.'
+          }
+          onRetry={story.refetch}
+          retrying={story.isFetching}
+        />
+      )}
+    </Page>
+  );
+}
+
+function titleOf(story: StorySnapshot | undefined) {
+  if (!story) {
+    return 'Story';
+  }
+  return story.kind === 'refused' ? (
+    'This story is not available'
+  ) : (
+    <span dir="auto">{story.view.title}</span>
   );
 }

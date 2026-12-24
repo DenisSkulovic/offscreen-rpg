@@ -1,6 +1,7 @@
-import type { NoticeCode } from './refusals';
-import type { Command } from './hooks/use-command';
-import type { StepState, StoryView } from '@offscreen/story-play/schemas';
+import type { StepState } from '@offscreen/story-play/schemas';
+import type { CommandStatus } from './command-record';
+import type { StorySnapshot } from './queries';
+import { isDefinitive, type NoticeCode, refusalNotice } from './refusals';
 
 const ACTIVITY_TEXT = {
   orienting: 'The Storyteller is getting oriented.',
@@ -53,36 +54,41 @@ export function noticeText(code: NoticeCode, again = 'Choose again'): string {
   return NOTICE_TEXT[code];
 }
 
-/** Received, pending and settled, each in its own words; the text changes only on a transition. */
-function politeText(
-  view: StoryView,
-  command: Command,
-  settled: boolean,
-): string {
-  if (command.sending) {
-    return 'Sending your request.';
+/** A refusal in the wording of a refused choice; any other answer proves nothing (SPW-47). */
+export function illustrationFailureText(error: unknown): string {
+  // web-http refuses a malformed request before it sends one.
+  if (error instanceof TypeError) {
+    return 'The request could not be sent. Nothing was started.';
   }
-  if (command.record) {
-    return 'Your last request is not confirmed yet.';
+  if (!isDefinitive(error)) {
+    return 'It is not yet known whether your request was received. Asking again cannot illustrate the passage twice.';
   }
-  const step = view.continuation;
-  if (step?.state === 'writing') {
-    return 'Your choice was received. The next passage is being written.';
-  }
-  return settled ? 'A new passage is ready.' : '';
+  return noticeText(refusalNotice(error), 'Ask again');
 }
 
-/** What the screen's one live region says: the read's state first, then the story's. */
+/**
+ * What the screen's live region says: a refused story; received, pending and settled, each in its
+ * own words. It changes only on a transition.
+ */
 export function announcement(
-  read: { pending: boolean; refused: boolean; view: StoryView | undefined },
-  command: Command,
-  settled: boolean,
+  story: StorySnapshot | undefined,
+  command: CommandStatus,
+  isSettled: boolean,
 ): string {
-  if (read.refused) {
+  if (!story) {
+    return '';
+  }
+  if (story.kind === 'refused') {
     return 'This story is not available.';
   }
-  if (read.view) {
-    return politeText(read.view, command, settled);
+  if (command === 'sending') {
+    return 'Sending your request.';
   }
-  return read.pending ? 'Loading the story.' : '';
+  if (command === 'unconfirmed' || command === 'checking') {
+    return 'Your last request is not confirmed yet.';
+  }
+  if (story.view.continuation?.state === 'writing') {
+    return 'Your choice was received. The next passage is being written.';
+  }
+  return isSettled ? 'A new passage is ready.' : '';
 }

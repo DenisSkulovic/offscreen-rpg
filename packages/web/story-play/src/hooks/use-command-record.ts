@@ -1,35 +1,45 @@
 'use client';
-import { useEffect, useMemo, useSyncExternalStore } from 'react';
+
+import type { StoryView } from '@offscreen/story-play/schemas';
+import { useEffect, useSyncExternalStore } from 'react';
 import {
   clearCommandRecord,
+  commandRecordKey,
+  forgetOtherSessions,
   parseCommandRecord,
   readRawCommandRecord,
+  type StoredCommand,
   subscribeCommandRecord,
 } from '../command-record';
 import { isResolved } from '../command-resolution';
-import type { StoryView } from '@offscreen/story-play/schemas';
 
-/** The tab's record under this key; cleared once the view shows it resolved. */
-export function useCommandRecord(key: string, view: StoryView | undefined) {
+/** The tab's record of this story's command; cleared once the view shows it resolved. */
+export function useCommandRecord(
+  ownerTag: string,
+  storyId: string,
+  view: StoryView | undefined,
+): StoredCommand {
+  const key = commandRecordKey(ownerTag, storyId);
   const raw = useSyncExternalStore(
     subscribeCommandRecord,
     () => readRawCommandRecord(key),
     () => null,
   );
-  const stored = useMemo(() => parseCommandRecord(raw), [raw]);
-  const record = typeof stored === 'string' ? null : stored;
+  const stored = parseCommandRecord(raw);
 
-  const resolvedNow = record && view ? isResolved(view, record) : false;
+  const hasOutcome =
+    typeof stored === 'object' &&
+    view !== undefined &&
+    isResolved(view, stored);
   useEffect(() => {
-    if (resolvedNow) {
+    if (hasOutcome) {
       clearCommandRecord(key);
     }
-  }, [resolvedNow, key]);
+  }, [hasOutcome, key]);
 
-  return {
-    record,
-    unreadable: stored === 'unreadable',
-    /** A record is kept, readable or not. */
-    kept: stored !== 'absent',
-  };
+  useEffect(() => {
+    forgetOtherSessions(ownerTag);
+  }, [ownerTag]);
+
+  return stored;
 }

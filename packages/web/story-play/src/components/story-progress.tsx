@@ -1,18 +1,43 @@
 'use client';
 
-import { Button } from '@offscreen/design-system';
-import type { StreamConnection } from '../hooks/use-story-events';
+import { Alert, AlertTitle, Button } from '@offscreen/design-system';
 import type { Command } from '../hooks/use-command';
+import type { StreamConnection } from '../hooks/use-story-events';
+import { noticeText } from '../story-text';
 
-export interface StoryProgressProps {
+interface StoryProgressProps {
   command: Command;
   connection: StreamConnection;
 }
 
-/** The connection and the state of the participant's own request. */
+/** The connection, and what became of the participant's own request. */
 export function StoryProgress({ command, connection }: StoryProgressProps) {
+  const { status, notice, checkStatus } = command;
   return (
     <>
+      {notice && (
+        <Alert role="alert">
+          <AlertTitle>{noticeText(notice)}</AlertTitle>
+        </Alert>
+      )}
+      {status === 'unreadable' && (
+        <Alert role="alert">
+          <AlertTitle>
+            This tab cannot read its record of an earlier request, so nothing
+            can be sent from it. Allow site storage, or close this tab and open
+            the story in a new one.
+          </AlertTitle>
+        </Alert>
+      )}
+      {status === 'sending' && <p>Sending your request…</p>}
+      {(status === 'unconfirmed' || status === 'checking') && (
+        <section aria-label="Unconfirmed request" className="space-y-2">
+          <p>Your last request is not confirmed yet.</p>
+          <Button pending={status === 'checking'} onClick={checkStatus}>
+            Check status
+          </Button>
+        </section>
+      )}
       {connection === 'offline' && (
         <p>
           You are offline. Nothing in the story changed because of this; the
@@ -22,15 +47,6 @@ export function StoryProgress({ command, connection }: StoryProgressProps) {
       {connection === 'unavailable' && (
         <p>Live updates are unavailable. Progress may be out of date.</p>
       )}
-      {command.record && !command.sending && (
-        <section aria-label="Unconfirmed request" className="space-y-2">
-          <p>Your last request is not confirmed yet.</p>
-          <Button disabled={command.checking} onClick={command.checkStatus}>
-            Check status
-          </Button>
-        </section>
-      )}
-      {command.sending && <p>Sending your request…</p>}
     </>
   );
 }

@@ -1,51 +1,55 @@
 'use client';
 
 import { Button } from '@offscreen/design-system';
-import type { Command } from '../hooks/use-command';
 import type { StoryView } from '@offscreen/story-play/schemas';
-import { PaidButton } from './paid-button';
+import type { Command } from '../hooks/use-command';
 
-export interface ChoiceListProps {
+interface ChoiceListProps {
   view: StoryView;
   command: Command;
 }
 
-/** Only an option of the current passage the story view offers a step for can be chosen. */
+/**
+ * Only an option of the current passage the story view offers a step for can be chosen. The click
+ * is the participant's agreement; no amount is shown (SPW-5).
+ */
 export function ChoiceList({ view, command }: ChoiceListProps) {
-  const { passage, next } = view;
+  const { passage, continuation } = view;
   if (!passage) {
     return null;
   }
-  const open =
-    next !== null && view.continuation === null && passage.chosen === undefined;
+  const next =
+    continuation === null && passage.chosen === undefined ? view.next : null;
+  const { sent } = command;
   return (
     <ul aria-label="What you can do" className="space-y-3">
       {passage.options.map((option, index) => (
         <li key={`${String(passage.number)}:${String(index)}`}>
-          {open ? (
-            <PaidButton
-              label={option.label}
-              disabled={command.blocked}
-              onSend={() => {
+          <Button
+            variant="outline"
+            size="choice"
+            dir="auto"
+            pending={
+              sent?.kind === 'choose' &&
+              sent.passage === passage.number &&
+              sent.option === index
+            }
+            disabled={next === null || command.status !== 'idle'}
+            onClick={() => {
+              if (next) {
                 command.send({
                   kind: 'choose',
                   passage: passage.number,
                   option: index,
                   maximum: next.maximum,
                 });
-              }}
-            />
-          ) : (
-            <Button
-              variant="outline"
-              className="h-auto min-h-8 py-1 text-left whitespace-normal"
-              disabled
-            >
-              {option.label}
-            </Button>
-          )}
+              }
+            }}
+          >
+            {option.label}
+          </Button>
           {option.risk && (
-            <span className="block text-xs text-muted-foreground">
+            <span dir="auto" className="block text-xs text-muted-foreground">
               {option.risk}
             </span>
           )}

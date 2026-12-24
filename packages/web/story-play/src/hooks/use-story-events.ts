@@ -1,6 +1,6 @@
 'use client';
-import { isOwnerRefusal, keepStreamOpen } from '@offscreen/web-http';
 
+import { isOwnerRefusal, keepStreamOpen } from '@offscreen/web-http';
 import {
   onlineManager,
   type QueryClient,
@@ -8,7 +8,7 @@ import {
 } from '@tanstack/react-query';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { changeNoticeSchema } from '../wire';
-import { storyKeys } from '../story-keys';
+import { storyViewOptions } from '../queries';
 import { useProgressFallback } from './use-progress-fallback';
 
 /** `unavailable` means progress shown may be stale. The last passage stays either way. */
@@ -42,7 +42,9 @@ function isNoticeFor(data: unknown, storyId: string): boolean {
 /** Hints carry no content: the story is read again through its guarded GET. */
 function readAgain(client: QueryClient, ownerTag: string, storyId: string) {
   client
-    .invalidateQueries({ queryKey: storyKeys.story(ownerTag, storyId) })
+    .invalidateQueries({
+      queryKey: storyViewOptions(ownerTag, storyId).queryKey,
+    })
     .catch(() => undefined);
 }
 
@@ -53,7 +55,7 @@ function readBeforeReopening(
   storyId: string,
 ) {
   return client.invalidateQueries(
-    { queryKey: storyKeys.story(ownerTag, storyId) },
+    { queryKey: storyViewOptions(ownerTag, storyId).queryKey },
     { cancelRefetch: false },
   );
 }

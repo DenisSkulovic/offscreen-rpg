@@ -1,16 +1,19 @@
 'use client';
 
+import { Button, TextLink } from '@offscreen/design-system';
+import type { StoryView } from '@offscreen/story-play/schemas';
+import Link from 'next/link';
 import type { RefObject } from 'react';
-import { Button } from '@offscreen/design-system';
+import type { Command } from '../hooks/use-command';
+import type { NewPassage } from '../hooks/use-new-passage';
+import type { StreamConnection } from '../hooks/use-story-events';
+import { ArchiveLink } from './archive-link';
 import { ChoiceList } from './choice-list';
 import { ContinuationPanel } from './continuation-panel';
 import { Illustration } from './illustration';
 import { Passage } from './passage';
+import { StoryNav } from './story-nav';
 import { StoryProgress } from './story-progress';
-import type { StreamConnection } from '../hooks/use-story-events';
-import type { Command } from '../hooks/use-command';
-import type { useNewPassage } from '../hooks/use-new-passage';
-import type { StoryView } from '@offscreen/story-play/schemas';
 
 interface CurrentStoryProps {
   ownerTag: string;
@@ -18,9 +21,10 @@ interface CurrentStoryProps {
   command: Command;
   headingRef: RefObject<HTMLHeadingElement | null>;
   connection: StreamConnection;
-  reading: ReturnType<typeof useNewPassage>;
+  reading: NewPassage;
 }
 
+/** The story as it stands. Whatever arrives stands below the options, so it moves neither them nor the text. */
 export function CurrentStory({
   ownerTag,
   view,
@@ -29,29 +33,35 @@ export function CurrentStory({
   connection,
   reading,
 }: CurrentStoryProps) {
-  const { passage, continuation } = view;
+  const { storyId, passage, continuation } = view;
   return (
     <>
-      {passage && (
-        <Passage
-          passage={passage}
-          headingRef={headingRef}
-          illustration={
-            <Illustration
-              storyId={view.storyId}
-              ownerTag={ownerTag}
-              passage={passage.number}
-              illustration={passage.illustration}
-              disabled={command.blocked}
-            />
-          }
+      <StoryNav>
+        <TextLink render={<Link href={`/stories/${storyId}/history`} />}>
+          Journal
+        </TextLink>
+        <ArchiveLink
+          storyId={storyId}
+          ownerTag={ownerTag}
+          passage={passage?.number ?? null}
         />
-      )}
+      </StoryNav>
+      {passage && <Passage passage={passage} headingRef={headingRef} />}
+      <ChoiceList view={view} command={command} />
       <StoryProgress command={command} connection={connection} />
       {continuation && (
         <ContinuationPanel step={continuation} command={command} />
       )}
-      <ChoiceList view={view} command={command} />
+      {passage && (
+        <Illustration
+          key={passage.number}
+          storyId={storyId}
+          ownerTag={ownerTag}
+          passage={passage.number}
+          illustration={passage.illustration}
+          disabled={command.status !== 'idle'}
+        />
+      )}
       {reading.offered && (
         <div className="sticky bottom-4">
           <Button

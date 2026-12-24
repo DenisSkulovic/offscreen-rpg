@@ -1,15 +1,15 @@
 'use client';
+
 import { isOwnerRefusal } from '@offscreen/web-http';
 import {
   type QueryClient,
   useMutation,
   useQueryClient,
 } from '@tanstack/react-query';
-import { type CommandBody, postCommand, type StorySnapshot } from '../queries';
-import { isStoryRefused } from '../story-refusal';
-import { storyKeys } from '../story-keys';
+import { type CommandBody, postCommand, storyViewOptions } from '../queries';
 import {
   clearCommandRecord,
+  commandRecordKey,
   readRawCommandRecord,
   saveCommandRecord,
 } from '../command-record';
@@ -20,13 +20,20 @@ interface Target {
   client: QueryClient;
   storyId: string;
   ownerTag: string;
-  /** Where this tab records the command. */
-  key: string;
 }
+
+const keyOf = ({ ownerTag, storyId }: Target) =>
+  commandRecordKey(ownerTag, storyId);
+
+/** The story as this session last read it. */
+const readSnapshot = ({ client, ownerTag, storyId }: Target) =>
+  client.getQueryData(storyViewOptions(ownerTag, storyId).queryKey);
 
 /** Awaited by every caller, so the controls stay disabled until the story is read again. */
 const refresh = ({ client, ownerTag, storyId }: Target) =>
-  client.invalidateQueries({ queryKey: storyKeys.story(ownerTag, storyId) });
+  client.invalidateQueries({
+    queryKey: storyViewOptions(ownerTag, storyId).queryKey,
+  });
 
 /** What a failed request leaves: a refusal's notice, or an outcome that is not known. */
 async function afterFailure(
@@ -35,7 +42,7 @@ async function afterFailure(
   error: unknown,
   scope: AbortSignal | undefined,
 ): Promise<NoticeCode | null> {
-  const { client, ownerTag, storyId, key } = target;
+  const key = keyOf(target);
   if (isDefinitive(error)) {
     clearCommandRecord(key);
     await refresh(target);
@@ -50,10 +57,7 @@ async function afterFailure(
   }
   // The command may have committed: one story read, never a resend.
   await refresh(target).catch(() => undefined);
-  const snapshot = client.getQueryData<StorySnapshot>(
-    storyKeys.story(ownerTag, storyId),
-  );
-  if (resolvedBy(snapshot, { storyId, command })) {
+  if (resolvedBy(readSnapshot(target), { storyId: target.storyId, command })) {
     clearCommandRecord(key);
     return null;
   }
@@ -65,11 +69,12 @@ async function sendOnce(
   command: CommandBody,
   scope: AbortSignal | undefined,
 ): Promise<NoticeCode | null> {
-  const { client, ownerTag, storyId, key } = target;
+  const { ownerTag, storyId } = target;
+  const key = keyOf(target);
   if (scope?.aborted) {
     return null;
   }
-  if (isStoryRefused(client, ownerTag, storyId)) {
+  if (readSnapshot(target)?.kind === 'refused') {
     return 'refused';
   }
   // Another screen of this tab may have sent a command meanwhile.
@@ -89,22 +94,21 @@ async function sendOnce(
   return null;
 }
 
+/** Sends one command, at once or not at all; its result is the notice it leaves, if any. */
 export function useSendCommand({
   storyId,
   ownerTag,
-  recordKey,
   onSettled,
 }: {
   storyId: string;
   ownerTag: string;
-  recordKey: string;
   onSettled: () => void;
 }) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (command: CommandBody, { meta }) =>
       sendOnce(
-        { client, storyId, ownerTag, key: recordKey },
+        { client, storyId, ownerTag },
         command,
         // Aborted once the session scope is known to be over.
         meta?.scope,

@@ -1,9 +1,14 @@
-import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
+import {
+  infiniteQueryOptions,
+  type QueryClient,
+  queryOptions,
+  skipToken,
+} from '@tanstack/react-query';
 import { z } from 'zod';
 import {
+  type JsonParser,
   problemSchema,
   requestJson,
-  type JsonParser,
 } from '@offscreen/web-http';
 import {
   type Passage,
@@ -12,135 +17,176 @@ import {
   type StoryView,
   storyViewSchema,
 } from '@offscreen/story-play/schemas';
+import { passagePollDelay } from './poll-delay';
 import { isStoryRefusal } from './refusals';
-import { storyKeys } from './story-keys';
-import {
-  cancelAndRefuseStory,
-  readHistory,
-  REFUSED,
-  type Refused,
-  refuseStory,
-} from './story-refusal';
 import { acknowledgementSchema } from './wire';
 
-interface CallOptions {
-  ownerTag: string;
-  method?: 'GET' | 'POST';
-  body?: unknown;
-  signal?: AbortSignal | undefined;
-  expectedStatus?: number;
-}
+const storyPath = (storyId: string) =>
+  `/api/stories/${encodeURIComponent(storyId)}`;
 
-function call<T>(
+const passagePath = (storyId: string, passage: number) =>
+  `${storyPath(storyId)}/passages/${String(passage)}`;
+
+/** One read, for whoever sends it: the browser, or the server with the participant's cookie. */
+const readRequest = <T>(
+  ownerTag: string,
   path: string,
   schema: JsonParser<T>,
-  { ownerTag, method, body, signal, expectedStatus }: CallOptions,
-): Promise<T> {
-  return requestJson({
-    path: `/api/stories/${path}`,
-    ownerTag,
-    schema,
-    problemSchema,
-    ...(method ? { method } : {}),
-    ...(body !== undefined ? { body } : {}),
-    ...(signal ? { signal } : {}),
-    ...(expectedStatus !== undefined ? { expectedStatus } : {}),
-  });
-}
+) => ({ path, ownerTag, schema, problemSchema });
 
-const segment = encodeURIComponent;
+const REFUSED = { kind: 'refused' } as const;
+type Refused = typeof REFUSED;
 
 export type StorySnapshot = { kind: 'story'; view: StoryView } | Refused;
+export type PassageRead = { kind: 'passage'; passage: Passage } | Refused;
+export type PassagePage =
+  ({ kind: 'page' } & z.infer<typeof passagePageSchema>) | Refused;
 
-/*
- * Ordering is Query's own: a newer read cancels the older one, and a cancelled `queryFn`
- * has no side effect, even if the transport answered anyway.
- */
-export function storyViewOptions(
+/** What the passages read of a story, the pages and the single ones, have in common. */
+export const passagesKey = (ownerTag: string, storyId: string) =>
+  ['story-play', ownerTag, 'passages', storyId] as const;
+
+/** A refused story leaves nothing of itself. Removing its passages also cancels their reads. */
+function refuseStory(
+  client: QueryClient,
   ownerTag: string,
   storyId: string,
-  initial?: StoryView,
-) {
-  return queryOptions({
-    queryKey: storyKeys.story(ownerTag, storyId),
-    queryFn: async ({ client, signal }): Promise<StorySnapshot> => {
-      let view: StoryView;
-      try {
-        view = await call(segment(storyId), storyViewSchema, {
-          ownerTag,
-          signal,
-        });
-      } catch (error) {
-        signal.throwIfAborted();
-        if (!isStoryRefusal(error)) {
-          throw error;
-        }
-        refuseStory(client, ownerTag, storyId);
-        return REFUSED;
-      }
-      signal.throwIfAborted();
-      client.removeQueries({
-        queryKey: storyKeys.refusal(ownerTag, storyId),
-      });
-      return { kind: 'story', view };
-    },
-    ...(initial && {
-      initialData: { kind: 'story', view: initial },
-    }),
-  });
+): void {
+  client.setQueryData(storyViewOptions(ownerTag, storyId).queryKey, REFUSED);
+  client.removeQueries({ queryKey: passagesKey(ownerTag, storyId) });
 }
 
-export type PassagePage =
-  | {
-      kind: 'page';
-      items: z.infer<typeof passagePageSchema>['items'];
-      next?: string | undefined;
+/**
+ * Answers a read, or that it was refused. Ordering is Query's own: a newer read cancels the older
+ * one, and a cancelled read has no side effect, even if the transport answered anyway.
+ */
+async function readOrRefused<T>(
+  signal: AbortSignal,
+  read: () => Promise<T>,
+  onRefusal: () => void | Promise<void> = () => undefined,
+): Promise<T | Refused> {
+  try {
+    const result = await read();
+    signal.throwIfAborted();
+    return result;
+  } catch (error) {
+    signal.throwIfAborted();
+    if (!isStoryRefusal(error)) {
+      throw error;
     }
-  | Refused;
+    await onRefusal();
+    return REFUSED;
+  }
+}
+
+export const storyViewRequest = (ownerTag: string, storyId: string) =>
+  readRequest(ownerTag, storyPath(storyId), storyViewSchema);
+
+export const storyViewOptions = (ownerTag: string, storyId: string) =>
+  queryOptions({
+    queryKey: ['story-play', ownerTag, 'view', storyId],
+    queryFn: ({ client, signal }): Promise<StorySnapshot> =>
+      readOrRefused(
+        signal,
+        async () => ({
+          kind: 'story',
+          view: await requestJson({
+            ...storyViewRequest(ownerTag, storyId),
+            signal,
+          }),
+        }),
+        () => {
+          refuseStory(client, ownerTag, storyId);
+        },
+      ),
+    // A forgotten refusal would let a page restored as first rendered show the story again (SPW-24).
+    gcTime: Infinity,
+  });
 
 /** Newest first. */
-export function passagePagesOptions(ownerTag: string, storyId: string) {
-  return infiniteQueryOptions({
-    queryKey: storyKeys.passages(ownerTag, storyId),
+export const passagePagesOptions = (ownerTag: string, storyId: string) =>
+  infiniteQueryOptions({
+    queryKey: passagesKey(ownerTag, storyId),
     queryFn: ({ client, signal, pageParam }): Promise<PassagePage> =>
-      readHistory(
+      readOrRefused(
         signal,
         async () => {
-          const query = pageParam ? `?cursor=${segment(pageParam)}` : '';
-          const page = await call(
-            `${segment(storyId)}/passages${query}`,
-            passagePageSchema,
-            { ownerTag, signal },
-          );
-          return { kind: 'page' as const, ...page };
+          const query = pageParam
+            ? `?cursor=${encodeURIComponent(pageParam)}`
+            : '';
+          const path = `${storyPath(storyId)}/passages${query}`;
+          const page = await requestJson({
+            ...readRequest(ownerTag, path, passagePageSchema),
+            signal,
+          });
+          return { kind: 'page', ...page };
         },
-        () => cancelAndRefuseStory(client, ownerTag, storyId),
+        async () => {
+          // A story read already under way predates this refusal.
+          const { queryKey } = storyViewOptions(ownerTag, storyId);
+          await client.cancelQueries({ queryKey });
+          refuseStory(client, ownerTag, storyId);
+        },
       ),
     initialPageParam: '',
     getNextPageParam: (last) => (last.kind === 'page' ? last.next : undefined),
   });
-}
 
-export type PassageRead = { kind: 'passage'; passage: Passage } | Refused;
-
-export function passageOptions(
+/** One passage; without a number nothing is read. A missing one says nothing about the story. */
+export const passageOptions = (
   ownerTag: string,
   storyId: string,
-  number: number,
-) {
-  return queryOptions({
-    queryKey: [...storyKeys.passages(ownerTag, storyId), number],
-    queryFn: ({ signal }) =>
-      readHistory(signal, async () => ({
-        kind: 'passage' as const,
-        passage: await call(
-          `${segment(storyId)}/passages/${String(number)}`,
-          passageSchema,
-          { ownerTag, signal },
-        ),
-      })),
+  number: number | null,
+) =>
+  queryOptions({
+    queryKey: [...passagesKey(ownerTag, storyId), number],
+    queryFn:
+      number === null
+        ? skipToken
+        : ({ signal }): Promise<PassageRead> =>
+            readOrRefused(signal, async () => ({
+              kind: 'passage',
+              passage: await requestJson({
+                ...readRequest(
+                  ownerTag,
+                  passagePath(storyId, number),
+                  passageSchema,
+                ),
+                signal,
+              }),
+            })),
+    refetchInterval: passagePollDelay,
   });
-}
+
+/**
+ * Whether this deployment serves the story's archive at this passage. Any refusal, including
+ * the 404 of a deployment without the routes, means no link. Asked again after a new passage.
+ */
+export const archiveAvailableOptions = (
+  ownerTag: string,
+  storyId: string,
+  passage: number | null,
+) =>
+  queryOptions({
+    queryKey: ['story-play', ownerTag, 'archive', storyId, passage],
+    queryFn:
+      passage === null
+        ? skipToken
+        : async ({ signal }) => {
+            await requestJson({
+              ...readRequest(
+                ownerTag,
+                `${passagePath(storyId, passage)}/library`,
+                z.unknown() as JsonParser<unknown>,
+              ),
+              signal,
+            });
+            return true;
+          },
+    // One question for each passage; without an answer the link stays away (SPW-4).
+    retry: false,
+    staleTime: Infinity,
+  });
 
 /** The body of a command: the passage and option it names, or the attempt, and the maximum. */
 export type CommandBody =
@@ -148,49 +194,61 @@ export type CommandBody =
   | { kind: 'retry'; attemptId: string; maximum: string };
 
 /** A command is sent once; its 202 body is only an acknowledgement. */
+const sendRequest = (ownerTag: string, path: string, body: object) => ({
+  ...readRequest(ownerTag, path, acknowledgementSchema),
+  method: 'POST' as const,
+  body,
+  expectedStatus: 202,
+});
+
 export function postCommand(
   ownerTag: string,
   storyId: string,
   command: CommandBody,
 ) {
-  const path =
+  const { maximum } = command;
+  return requestJson(
     command.kind === 'choose'
-      ? `${segment(storyId)}/passages/${String(command.passage)}/choice`
-      : `${segment(storyId)}/attempts/${segment(command.attemptId)}/retry`;
-  const body =
-    command.kind === 'choose'
-      ? { option: command.option, maximum: command.maximum }
-      : { maximum: command.maximum };
-  return call(path, acknowledgementSchema, {
-    ownerTag,
-    method: 'POST',
-    body,
-    expectedStatus: 202,
-  });
+      ? sendRequest(
+          ownerTag,
+          `${passagePath(storyId, command.passage)}/choice`,
+          { option: command.option, maximum },
+        )
+      : sendRequest(
+          ownerTag,
+          `${storyPath(storyId)}/attempts/${encodeURIComponent(command.attemptId)}/retry`,
+          { maximum },
+        ),
+  );
 }
 
-/**
- * Whether this deployment serves the story's archive at this passage. Any refusal, including
- * the 404 of a deployment without the routes, means no link. Asked again after a new passage.
- */
-export function archiveAvailableOptions(
+const illustrationPath = (storyId: string, passage: number) =>
+  `${passagePath(storyId, passage)}/illustration`;
+
+/** Where the stored image is read (SPW-45); an `<img>` sends no header, so the owner tag is `?owner=`. */
+export const illustrationImagePath = (
   ownerTag: string,
   storyId: string,
-  passage: number | null,
-) {
-  return queryOptions({
-    queryKey: [ownerTag, 'story', storyId, 'archive', passage],
-    queryFn: async ({ signal }) => {
-      await call(
-        `${segment(storyId)}/passages/${String(passage)}/library`,
-        z.unknown() as JsonParser<unknown>,
-        { ownerTag, signal },
-      );
-      return true;
-    },
-    enabled: passage !== null,
-    // One question for each passage; without an answer the link stays away (SPW-4).
-    retry: false,
-    staleTime: Infinity,
+  passage: number,
+) =>
+  `${illustrationPath(storyId, passage)}?owner=${encodeURIComponent(ownerTag)}`;
+
+/** Asks for the illustration of a passage with the maximum reported; asking again returns the live one. */
+export const postIllustration = ({
+  ownerTag,
+  storyId,
+  passage,
+  maximum,
+  signal,
+}: {
+  ownerTag: string;
+  storyId: string;
+  passage: number;
+  maximum: string;
+  /** Aborted when the session scope ends. */
+  signal?: AbortSignal | undefined;
+}) =>
+  requestJson({
+    ...sendRequest(ownerTag, illustrationPath(storyId, passage), { maximum }),
+    ...(signal && { signal }),
   });
-}

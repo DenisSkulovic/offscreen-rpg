@@ -1,17 +1,21 @@
 'use client';
 
+import {
+  Loading,
+  Page,
+  PageHeader,
+  ReadFailure,
+  Skeleton,
+  TextLink,
+} from '@offscreen/design-system';
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
-import { z } from 'zod';
-import { PassageContent } from '../components/passage-content';
-import { passagePollDelay } from '../poll-delay';
+import { journalEntryId, readPassageNumber } from '../address';
+import { Illustration } from '../components/illustration';
+import { InertOptions } from '../components/inert-options';
+import { Passage } from '../components/passage';
+import { StoryNav } from '../components/story-nav';
 import { passageOptions, storyViewOptions } from '../queries';
-
-/** The journal entry a passage was opened from, so the journal keeps its place. */
-const entryHash = (number: number | undefined) =>
-  number === undefined ? '' : `#entry-${String(number)}`;
-
-const numberSchema = z.coerce.number().int().min(1);
 
 export interface PublicationScreenProps {
   storyId: string;
@@ -20,50 +24,88 @@ export interface PublicationScreenProps {
   ownerTag: string;
 }
 
+/** One past passage, as it was published. */
 export function PublicationScreen({
   storyId,
   sequence,
   ownerTag,
 }: PublicationScreenProps) {
-  const parsed = numberSchema.safeParse(sequence);
-  const read = useQuery({
-    ...passageOptions(ownerTag, storyId, parsed.data ?? 0),
-    enabled: parsed.success,
-    refetchInterval: passagePollDelay,
-  });
+  const number = readPassageNumber(sequence);
+  // The journal keeps its place at the entry this page was opened from.
+  const entry = number === null ? '' : `#${journalEntryId(number)}`;
+  return (
+    <Page width="prose">
+      <PageHeader title="Past passage" />
+      <StoryNav>
+        <TextLink
+          render={<Link href={`/stories/${storyId}/history${entry}`} />}
+        >
+          Journal
+        </TextLink>
+        <TextLink render={<Link href={`/stories/${storyId}`} />}>
+          Back to the current passage
+        </TextLink>
+      </StoryNav>
+      <PastPassage storyId={storyId} ownerTag={ownerTag} number={number} />
+    </Page>
+  );
+}
+
+interface PastPassageProps {
+  storyId: string;
+  ownerTag: string;
+  number: number | null;
+}
+
+function PastPassage({ storyId, ownerTag, number }: PastPassageProps) {
+  const read = useQuery(passageOptions(ownerTag, storyId, number));
+  // Observes a refusal already recorded for the whole story; it never reads.
   const story = useQuery({
     ...storyViewOptions(ownerTag, storyId),
     enabled: false,
   });
-  const refused =
-    !parsed.success ||
+  if (
+    number === null ||
     story.data?.kind === 'refused' ||
-    read.data?.kind === 'refused';
-
-  return (
-    <main className="mx-auto max-w-prose space-y-6 p-4">
-      <h1 className="text-xl font-semibold">Past passage</h1>
-      <nav aria-label="Story" className="flex gap-4">
-        <Link
-          href={`/stories/${storyId}/history${entryHash(parsed.data)}`}
-          className="underline"
-        >
-          Journal
-        </Link>
-        <Link href={`/stories/${storyId}`} className="underline">
-          Back to the current passage
-        </Link>
-      </nav>
-      <PassageContent
-        storyId={storyId}
-        ownerTag={ownerTag}
-        refused={refused}
-        data={read.data}
-        isError={read.isError}
-        onRetry={() => {
-          read.refetch({ cancelRefetch: false }).catch(() => undefined);
-        }}
+    read.data?.kind === 'refused'
+  ) {
+    return <p>This passage is not available.</p>;
+  }
+  if (read.data) {
+    const { passage } = read.data;
+    return (
+      <>
+        <Passage passage={passage} />
+        <InertOptions options={passage.options} />
+        <Illustration
+          storyId={storyId}
+          ownerTag={ownerTag}
+          passage={passage.number}
+          illustration={passage.illustration}
+          disabled={false}
+        />
+        {read.isError && (
+          <ReadFailure
+            title="The passage could not be refreshed."
+            onRetry={read.refetch}
+            retrying={read.isFetching}
+          />
+        )}
+      </>
+    );
+  }
+  if (read.isError) {
+    return (
+      <ReadFailure
+        title="The passage could not be loaded."
+        onRetry={read.refetch}
+        retrying={read.isFetching}
       />
-    </main>
+    );
+  }
+  return (
+    <Loading label="Loading the passage">
+      <Skeleton className="h-48 w-full" />
+    </Loading>
   );
 }

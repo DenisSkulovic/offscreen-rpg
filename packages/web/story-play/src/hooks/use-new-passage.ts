@@ -1,3 +1,5 @@
+'use client';
+
 import { type RefObject, useLayoutEffect, useRef, useState } from 'react';
 import type { StoryView } from '@offscreen/story-play/schemas';
 
@@ -10,6 +12,14 @@ function inView(element: HTMLElement | null): boolean {
   return top >= 0 && top < window.innerHeight;
 }
 
+export interface NewPassage {
+  /** The passage on the screen is newer than the one it opened on. */
+  settled: boolean;
+  /** A newer passage waits for a reader who is elsewhere on the page. */
+  offered: boolean;
+  dismiss: () => void;
+}
+
 /**
  * The passage the screen opened on, and a newer one offered to a reader elsewhere on the
  * page. Nothing here moves focus or scrolls.
@@ -17,7 +27,7 @@ function inView(element: HTMLElement | null): boolean {
 export function useNewPassage(
   view: StoryView | undefined,
   headingRef: RefObject<HTMLHeadingElement | null>,
-) {
+): NewPassage {
   const publicationId = view ? (view.passage?.number ?? null) : undefined;
   const [openedId, setOpenedId] = useState<number | null>();
   if (publicationId !== undefined && openedId === undefined) {

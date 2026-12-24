@@ -1,1 +1,1 @@
-export { loadStoryView, type LoadStoryViewInput } from './load-story-view';
+export { loadStoryView } from './load-story-view';

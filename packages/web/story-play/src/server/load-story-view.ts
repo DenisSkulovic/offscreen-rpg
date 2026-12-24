@@ -1,10 +1,14 @@
 import 'server-only';
 
-import { problemSchema } from '@offscreen/web-http';
+import {
+  dehydrate,
+  type DehydratedState,
+  QueryClient,
+} from '@tanstack/react-query';
 import { requestJson } from '@offscreen/web-http/server';
-import { type StoryView, storyViewSchema } from '@offscreen/story-play/schemas';
+import { storyViewOptions, storyViewRequest } from '../queries';
 
-export interface LoadStoryViewInput {
+interface LoadStoryViewInput {
   /** The internal API origin, resolved by the host. */
   apiOrigin: string;
   /** The incoming cookie header. */
@@ -14,25 +18,28 @@ export interface LoadStoryViewInput {
 }
 
 /**
- * The first render's story read. Anything but a valid 200 is `undefined`: the screen then
- * reads for itself and tells a refusal from an outage.
+ * The first render's story read, for the page's `HydrationBoundary` (SPW-35). A failed read is
+ * left out: the screen then reads in the browser, where a refusal and an outage are told apart.
  */
 export async function loadStoryView({
   apiOrigin,
   cookie,
   ownerTag,
   storyId,
-}: LoadStoryViewInput): Promise<StoryView | undefined> {
-  try {
-    return await requestJson({
-      origin: apiOrigin,
-      cookie,
-      path: `/api/stories/${encodeURIComponent(storyId)}`,
-      ownerTag,
-      schema: storyViewSchema,
-      problemSchema,
-    });
-  } catch {
-    return undefined;
-  }
+}: LoadStoryViewInput): Promise<DehydratedState> {
+  const client = new QueryClient();
+  await client
+    .query({
+      ...storyViewOptions(ownerTag, storyId),
+      queryFn: async () => ({
+        kind: 'story' as const,
+        view: await requestJson({
+          ...storyViewRequest(ownerTag, storyId),
+          origin: apiOrigin,
+          cookie,
+        }),
+      }),
+    })
+    .catch(() => undefined);
+  return dehydrate(client);
 }
