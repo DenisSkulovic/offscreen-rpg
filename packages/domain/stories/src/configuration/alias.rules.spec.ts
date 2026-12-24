@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { deriveAlias, slugify } from './alias.rules.js';
 
 test('STY-21 Each reference has a server-chosen, path-safe alias, unique within its revision: a taken alias gets a numeric suffix inside the length limit', () => {

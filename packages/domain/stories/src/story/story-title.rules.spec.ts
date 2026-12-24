@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { shownTitle } from './story-title.rules.js';
 
 test('STY-6 STY-28 a blank title reads as Untitled story and any other as itself', () => {

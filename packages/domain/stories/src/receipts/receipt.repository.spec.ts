@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { alice, storyId } from '../../test/fixtures/scripted.js';
 import { ReceiptRepository } from './receipt.repository.js';

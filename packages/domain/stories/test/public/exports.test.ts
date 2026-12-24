@@ -1,14 +1,19 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
-import root from '@offscreen/stories';
-import db from '@offscreen/stories/db';
-import schemas from '@offscreen/stories/schemas';
+import { test } from 'vitest';
+import * as root from '@offscreen/stories';
+import * as db from '@offscreen/stories/db';
+import * as schemas from '@offscreen/stories/schemas';
+import { creation } from '../fixtures/scripted.js';
 
-// Post-build check of the public surface through the package's own export map. The package
-// is CommonJS, so each default import is the whole module.
+// Post-build check of the public surface through the package's own export map.
+/** The names an entry exports; Node adds the last two to a CommonJS module it imports. */
+const exportsOf = (entry: object) =>
+  Object.keys(entry)
+    .filter((name) => name !== 'default' && name !== 'module.exports')
+    .sort();
 
 test('STY-1 the root exposes exactly the factory and the two markers', () => {
-  assert.deepEqual(Object.keys(root).sort(), [
+  assert.deepEqual(exportsOf(root), [
     'AuthorityDenied',
     'StoryCreationRefused',
     'createStoryServices',
@@ -16,11 +21,12 @@ test('STY-1 the root exposes exactly the factory and the two markers', () => {
 });
 
 test('STY-1 the factory holds exactly the operations', () => {
-  const operations = Object.entries(root.createStoryServices()).flatMap(
-    ([name, service]) =>
-      Object.getOwnPropertyNames(Object.getPrototypeOf(service))
-        .filter((method) => method !== 'constructor')
-        .map((method) => `${name}.${method}`),
+  const operations = Object.entries<object>({
+    ...root.createStoryServices(),
+  }).flatMap(([name, service]) =>
+    Object.getOwnPropertyNames(Reflect.getPrototypeOf(service))
+      .filter((method) => method !== 'constructor')
+      .map((method) => `${name}.${method}`),
   );
   const published = [
     'captures.readForAdmission',
@@ -44,34 +50,36 @@ test('STY-1 the factory holds exactly the operations', () => {
 });
 
 test('STY-1 an operation with its own transaction opens it on the database it is given', async () => {
-  const opened = { kind: 'opened' };
-  const db = { transaction: async () => opened };
+  const opened = new Error('opened');
+  const db = { transaction: () => Promise.reject(opened) };
   const actor = { userId: 'a' };
   const id = '00000000-0000-4000-8000-000000000001';
   const target = { storyId: id, userId: 'b' };
   const services = root.createStoryServices();
-  const results = [
-    await services.configurations.save(db, actor, {
+  const calls = [
+    services.configurations.save(db, actor, {
       storyId: id,
       expectedRevision: 1,
       key: 'k',
       direction: 'd',
       references: [],
     }),
-    await services.members.remove(db, actor, target),
-    await services.members.setCapabilities(db, actor, {
+    services.members.remove(db, actor, target),
+    services.members.setCapabilities(db, actor, {
       ...target,
       canAdmin: false,
       canRead: true,
       canPlay: true,
     }),
-    await services.creation.create(db, actor, {}),
+    services.creation.create(db, actor, creation),
   ];
-  assert.deepEqual(results, [opened, opened, opened, opened]);
+  for (const call of calls) {
+    await assert.rejects(call, opened);
+  }
 });
 
 test('STY-2 ./db exposes exactly the five tables and four constants', () => {
-  assert.deepEqual(Object.keys(db).sort(), [
+  assert.deepEqual(exportsOf(db), [
     'MAX_DIRECTION_UNITS',
     'MAX_ENCODED_DIRECTION_CHARS',
     'RECEIPT_ACTIONS',
@@ -85,7 +93,7 @@ test('STY-2 ./db exposes exactly the five tables and four constants', () => {
 });
 
 test('STY-3 ./schemas exposes exactly the browser-safe definitions', () => {
-  assert.deepEqual(Object.keys(schemas).sort(), [
+  assert.deepEqual(exportsOf(schemas), [
     'STORY_LIMITS',
     'STORY_LIST_LIMITS',
     'UNTITLED_STORY_TITLE',
@@ -99,5 +107,8 @@ test('STY-25 AuthorityDenied is an error that carries the marker Agents reads', 
   const error = new root.AuthorityDenied();
   assert.equal(error.name, 'AuthorityDenied');
   assert.ok(error instanceof Error);
-  assert.equal(error[Symbol.for('offscreen.authority-denied')], true);
+  assert.equal(
+    Reflect.get(error, Symbol.for('offscreen.authority-denied')),
+    true,
+  );
 });

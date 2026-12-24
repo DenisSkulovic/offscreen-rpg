@@ -1,7 +1,7 @@
 import type { Actor } from '@offscreen/document-collections';
 // Stories' commands against PostgreSQL. Requires DB_TEST_ADMIN_URL.
 import assert from 'node:assert/strict';
-import { after, before, test } from 'node:test';
+import { afterAll, beforeAll, test } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { Client } from 'pg';
@@ -50,12 +50,12 @@ const key = () =>
   `key-${String(++n)}-${Math.random().toString(16).slice(2, 8)}`;
 const alice = { userId: 'alice' };
 
-before(async () => {
+beforeAll(async () => {
   fx = await createTestDatabase();
   db = fx.db;
   admin = await fx.openClient('owner');
 });
-after(async () => {
+afterAll(async () => {
   // `before` may have failed: then there is nothing to close.
   const made: { fx?: TestDatabase } = { fx };
   await made.fx?.close();
