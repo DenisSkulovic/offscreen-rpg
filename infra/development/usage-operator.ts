@@ -13,7 +13,10 @@ import type {
   UsageAdministration,
 } from './usage-administration.ts';
 
-export type { OperatorDatabase } from './usage-administration.ts';
+export type {
+  OperatorDatabase,
+  UsageAdministration,
+} from './usage-administration.ts';
 
 const USD = 1_000_000n;
 

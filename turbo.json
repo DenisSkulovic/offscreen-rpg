@@ -123,6 +123,16 @@
         "@offscreen/storyteller#build",
         "@offscreen/usage#build"
       ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/eslint.config.mjs",
+        "$TURBO_ROOT$/eslint.quality.config.mjs",
+        "$TURBO_ROOT$/eslint.code-suppressions.json",
+        "$TURBO_ROOT$/apps/*/package.json",
+        "$TURBO_ROOT$/packages/*/*/package.json",
+        "$TURBO_ROOT$/tools/*/package.json",
+        "!*.md"
+      ],
       "outputs": []
     },
     "@offscreen/infra-development#typecheck": {
@@ -135,6 +145,7 @@
         "@offscreen/storyteller#build",
         "@offscreen/usage#build"
       ],
+      "inputs": ["$TURBO_DEFAULT$", "!*.md"],
       "outputs": []
     },
     "@offscreen/web#build": {
