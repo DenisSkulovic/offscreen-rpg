@@ -1,6 +1,8 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { register } from './instrumentation';
+// Loaded here, so that no case's time includes loading it.
+import './instrumentation-node';
 
 const startTelemetry = vi.fn<(options: unknown) => unknown>();
 const fatal = vi.fn();
