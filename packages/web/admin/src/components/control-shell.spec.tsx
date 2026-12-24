@@ -33,5 +33,8 @@ describe('Control shell screens', () => {
   it('ADW-9 ADW-27 the admission check announces that Control is loading', () => {
     render(<ControlLoading />);
     expect(screen.getByRole('status')).toHaveTextContent('Loading Control');
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Offscreen Control' }),
+    ).toBeVisible();
   });
 });

@@ -126,6 +126,15 @@ describe('UsageView', () => {
     expect(scripted.getByText(/Not a supplier invoice/)).toBeInTheDocument();
   });
 
+  it('ADW-27 names the limits of each mode', () => {
+    render(view(usage()));
+    for (const name of ['Scripted', 'Live'] as const) {
+      expect(
+        mode(name).getByRole('table', { name: `${name} limits` }),
+      ).toBeVisible();
+    }
+  });
+
   it('ADW-6 shows every active limit with scope, window, period end and amounts, and what of the spending may still change', () => {
     render(view(paged()));
     const live = mode('Live');
