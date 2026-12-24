@@ -29,7 +29,7 @@ const SPAN_ATTRIBUTES = [
  * makes an unhandled failure end the process, and bounds shutdown.
  */
 export async function registerNodeServer() {
-  const { readTelemetryConfig } =
+  const { InvalidTelemetryConfigError, readTelemetryConfig } =
     await import('@offscreen/observability/config');
   const { resolveApiInternalUrl } =
     await import('./src/config/api-internal-url');
@@ -43,10 +43,11 @@ export async function registerNodeServer() {
   try {
     telemetry = readTelemetryConfig(process.env);
   } catch (error) {
-    // The message lists the invalid setting names after a colon, never their values.
-    const names =
-      error instanceof Error ? error.message.split(': ')[1] : undefined;
-    invalid.push(...(names ? names.split(', ') : ['telemetry settings']));
+    invalid.push(
+      ...(error instanceof InvalidTelemetryConfigError
+        ? error.variables
+        : ['telemetry settings']),
+    );
   }
   if (!telemetry || invalid.length > 0) {
     const { createLogger } = await import('@offscreen/observability');
