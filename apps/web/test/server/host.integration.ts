@@ -52,6 +52,16 @@ test.describe('a running server', () => {
     expect(await response.text()).toContain('Page not found');
   });
 
+  test('WEB-19 WEB-20 the built application has no inspection page', async ({
+    request,
+  }) => {
+    const response = await request.get(
+      `${web.origin}/dev/stories/00000000-0000-4000-8000-000000000001`,
+    );
+    expect(response.status()).toBe(404);
+    expect(await response.text()).toContain('Page not found');
+  });
+
   test('WEB-24 WEB-26 WEB-27 a page carries the security headers and no X-Powered-By', async ({
     request,
   }) => {
