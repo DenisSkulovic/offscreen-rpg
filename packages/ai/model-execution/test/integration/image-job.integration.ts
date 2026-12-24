@@ -11,16 +11,20 @@ import {
 import { ImageJobRepository } from '../../src/images/image-job.repository.js';
 import { servicesOf } from '../fixtures/services.js';
 import { funded } from '../fixtures/funded.js';
-import { provision, type Fixture } from '../fixtures/postgres.js';
+import {
+  createTestDatabase,
+  type TestDatabase,
+} from '@offscreen/db/test-database';
+import { rowsOf } from '../fixtures/rows.js';
 
-let fx: Fixture;
+let fx: TestDatabase;
 let records: ReturnType<typeof servicesOf>['imageJobs'];
 before(async () => {
-  fx = await provision();
-  records = servicesOf({ db: fx.runtime }).imageJobs;
+  fx = await createTestDatabase();
+  records = servicesOf({ db: fx.db }).imageJobs;
 });
 after(async () => {
-  await fx.cleanup();
+  await fx.close();
 });
 
 /** The scripted generator with its disposal replaced; every other step is delegated to it. */
@@ -53,7 +57,7 @@ const generator = (dispose: ImageGenerator['dispose']): ImageGenerator => {
 
 async function job(subject: string, requestId: string | null) {
   const { operationId } = await funded(fx);
-  const id = await fx.runtime.transaction((tx) =>
+  const id = await fx.db.transaction((tx) =>
     records.open(tx, {
       operationId,
       consumer: 'tests',
@@ -63,10 +67,11 @@ async function job(subject: string, requestId: string | null) {
     }),
   );
   if (requestId !== null) {
-    await fx.sql(`update model_image_job set request_id = $2 where id = $1`, [
-      id,
-      requestId,
-    ]);
+    await rowsOf(
+      fx,
+      `update model_image_job set request_id = $2 where id = $1`,
+      [id, requestId],
+    );
   }
   return { id, operationId };
 }
@@ -74,7 +79,7 @@ async function job(subject: string, requestId: string | null) {
 const limits = { rows: 10, budgetMs: DISPOSAL_BUDGET_MS };
 const run = (dispose: ImageGenerator['dispose']) =>
   createStoredImageServices({
-    db: fx.runtime,
+    db: fx.db,
     generators: { scripted: generator(dispose) },
     storage: new MemoryObjectStorage(),
   }).images.drain(limits, new AbortController().signal);
@@ -82,7 +87,8 @@ const run = (dispose: ImageGenerator['dispose']) =>
 describe('MEX-28, MEX-50, MEX-51 the job record', () => {
   it('a job is pending with its route and deadline, listed for recovery, and one per operation', async () => {
     const { id, operationId } = await job('subject-a', null);
-    const [row] = await fx.sql(
+    const [row] = await rowsOf(
+      fx,
       `select state, submission, route, subject from model_image_job where id = $1`,
       [id],
     );
@@ -98,7 +104,7 @@ describe('MEX-28, MEX-50, MEX-51 the job record', () => {
       ),
     );
     await assert.rejects(
-      fx.runtime.transaction((tx) =>
+      fx.db.transaction((tx) =>
         records.open(tx, {
           operationId,
           consumer: 'tests',
@@ -108,9 +114,11 @@ describe('MEX-28, MEX-50, MEX-51 the job record', () => {
         }),
       ),
     );
-    await fx.sql(`update model_image_job set state = 'failed' where id = $1`, [
-      id,
-    ]);
+    await rowsOf(
+      fx,
+      `update model_image_job set state = 'failed' where id = $1`,
+      [id],
+    );
     assert.ok(
       !(await records.listPending('tests', 100)).some((p) => p.jobId === id),
     );
@@ -121,17 +129,19 @@ describe('MEX-47 to MEX-49, MEX-52 the disposal queue', () => {
   it('queues only the jobs that reached the provider, holding no subject', async () => {
     const reached = await job('subject-b', 'req-b');
     const unsent = await job('subject-c', null);
-    await fx.runtime.transaction((tx) =>
+    await fx.db.transaction((tx) =>
       records.queueDisposals(tx, [reached.id, unsent.id]),
     );
-    const queued = await fx.sql(
+    const queued = await rowsOf(
+      fx,
       `select id, request_id, route from model_image_job_disposal where id in ($1, $2)`,
       [reached.id, unsent.id],
     );
     assert.deepEqual(queued, [
       { id: reached.id, request_id: 'req-b', route: 'scripted' },
     ]);
-    const columns = await fx.sql(
+    const columns = await rowsOf(
+      fx,
       `select column_name from information_schema.columns
         where table_name = 'model_image_job_disposal' order by column_name`,
     );
@@ -141,20 +151,23 @@ describe('MEX-47 to MEX-49, MEX-52 the disposal queue', () => {
     );
     await run(() => Promise.resolve({ kind: 'disposed' }));
     assert.deepEqual(
-      await fx.sql(`select id from model_image_job_disposal where id = $1`, [
-        reached.id,
-      ]),
+      await rowsOf(
+        fx,
+        `select id from model_image_job_disposal where id = $1`,
+        [reached.id],
+      ),
       [],
     );
   });
 
   it('MEX-48 a disposal that keeps failing never holds back a newer one', async () => {
-    await fx.sql('delete from model_image_job_disposal');
+    await rowsOf(fx, 'delete from model_image_job_disposal');
     const ids: string[] = [];
     for (const n of [0, 1, 2]) {
       const { id } = await job(`order-${String(n)}`, `req-${String(n)}`);
       ids.push(id);
-      await fx.sql(
+      await rowsOf(
+        fx,
         `insert into model_image_job_disposal (id, request_id, route, created_at)
          values ($1, $2, 'scripted', now() - make_interval(secs => $3::int))`,
         [id, `req-${String(n)}`, 100 - n],
@@ -172,7 +185,7 @@ describe('MEX-47 to MEX-49, MEX-52 the disposal queue', () => {
     };
     const pass = () =>
       createStoredImageServices({
-        db: fx.runtime,
+        db: fx.db,
         generators: { scripted: generator(dispose) },
         storage: new MemoryObjectStorage(),
       }).images.drain(
@@ -189,7 +202,8 @@ describe('MEX-47 to MEX-49, MEX-52 the disposal queue', () => {
       console.error = log;
     }
     assert.deepEqual(disposed.slice(2), ['req-2', 'req-0']);
-    const left = await fx.sql(
+    const left = await rowsOf(
+      fx,
       'select id from model_image_job_disposal where id = any($1) order by request_id',
       [ids],
     );
@@ -200,31 +214,30 @@ describe('MEX-47 to MEX-49, MEX-52 the disposal queue', () => {
   });
 
   it('MEX-49 an entry re-armed during a drain in flight is kept for the next drain', async () => {
-    await fx.sql('delete from model_image_job_disposal');
+    await rowsOf(fx, 'delete from model_image_job_disposal');
     const { id } = await job('late', 'req-late');
-    await fx.runtime.transaction((tx) => records.queueDisposals(tx, [id]));
+    await fx.db.transaction((tx) => records.queueDisposals(tx, [id]));
     let first = true;
     await run(async () => {
       if (first) {
         first = false;
-        await new ImageJobRepository(
-          fx.runtime,
-          () => new Date(),
-        ).rearmDisposal(id);
+        await new ImageJobRepository(fx.db, () => new Date()).rearmDisposal(id);
       }
       return { kind: 'disposed' };
     });
     assert.equal(
       (
-        await fx.sql(`select 1 from model_image_job_disposal where id = $1`, [
-          id,
-        ])
+        await rowsOf(
+          fx,
+          `select 1 from model_image_job_disposal where id = $1`,
+          [id],
+        )
       ).length,
       1,
     );
     await run(() => Promise.resolve({ kind: 'disposed' }));
     assert.deepEqual(
-      await fx.sql(`select 1 from model_image_job_disposal where id = $1`, [
+      await rowsOf(fx, `select 1 from model_image_job_disposal where id = $1`, [
         id,
       ]),
       [],
