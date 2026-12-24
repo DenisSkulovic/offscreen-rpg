@@ -16,6 +16,8 @@ const HISTORY = resolve(__dirname, '../../migrations');
 const EARLIER = '0028_usage_metering';
 /** An end of the history no other case uses, so that its template may be broken here. */
 const INTERRUPTED = '0003_document_collections';
+/** Another, whose template no run finds ready. */
+const UNPREPARED = '0002_storyteller_profiles_and_skills';
 
 let shared: TestDatabase;
 /** Outside every test database, to see what the server holds. */
@@ -112,14 +114,18 @@ test('DB-53 what one database holds is not in another', async () => {
   assert.equal(await valueOf(other.admin, count), 0);
 });
 
-test('DB-53 ten databases created at once are all complete and distinct', async () => {
+test('DB-53 ten databases created at once are all complete and distinct, the first on the server too', async () => {
+  const template = nameTemplate(
+    new MigrationHistoryClient(HISTORY).read(UNPREPARED),
+  );
+  await server.query(`DROP DATABASE IF EXISTS ${template}`);
   const made = await Promise.all(
-    Array.from({ length: 10 }, () => ownDatabase()),
+    Array.from({ length: 10 }, () => ownDatabase(UNPREPARED)),
   );
   assert.equal(new Set(made.map(nameOf)).size, 10);
   assert.deepEqual(
     await Promise.all(made.map(ledgerLength)),
-    made.map(() => historyLength),
+    made.map(() => 3),
   );
 });
 

@@ -45,7 +45,7 @@ Starting symbols: `financeTransaction`, `openOperation`, `authorizeAttempt`, `se
 | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | `build` / `typecheck` | `tsc` / `tsc --noEmit`                                                                                                                   |
 | `test:unit`           | The unit specs beside their files in `src/`, and the export check in `test/public`, which reads the built `dist`; never needs a database |
-| `test:integration`    | The specification tests in `build/test/integration`, four files at a time                                                                |
+| `test:integration`    | The specification tests in `test/integration`, on a real PostgreSQL                                                                |
 
 ## Specification tests
 

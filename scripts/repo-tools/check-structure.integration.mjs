@@ -543,3 +543,40 @@ test("a service's constructor may have six parameters and every other function f
       assert.equal(await refusals(file, code), 1, `${file}: ${code}`);
   }
 });
+
+test('refuses changes to the ordinary lint suppression file and commands', () => {
+  const f = fixture();
+  f.write('eslint.code-suppressions.json', '{"a.ts":{}}\n');
+  const before = f.read('eslint-suppressions.json');
+  assert.match(
+    f.gate('--prune'),
+    /changed without an authorized tooling issue[\s\S]*eslint\.code-suppressions\.json/,
+  );
+  assert.equal(f.read('eslint-suppressions.json'), before);
+  for (const name of ['lint', 'lint:root']) {
+    const g = fixture();
+    setScripts(g, { ...SCRIPTS, [name]: `${SCRIPTS[name]} --quiet` });
+    assert.match(g.gate(), new RegExp(`script ${name}\\n`));
+  }
+});
+
+test('admits a Knip allowance only from the exact reviewed migration', () => {
+  const f = fixture({ migrated: false });
+  inherit(f, ['pkg/a']);
+  const before = f.read('eslint-suppressions.json');
+  assert.match(f.gate('--prune'), /may only shrink; not allowed: pkg\/a/);
+  assert.equal(f.read('eslint-suppressions.json'), before);
+  const g = fixture({ migrated: false });
+  const reviewed = squashMerge(g, () => inherit(g, ['pkg/a', 'pkg/b']));
+  assert.match(g.gate('--allow-control-change', reviewed), PAST_CONTROLS);
+  inherit(g, ['pkg/a', 'pkg/b', 'pkg/c']);
+  assert.match(
+    g.gate('--allow-control-change', reviewed),
+    /not allowed: pkg\/c/,
+  );
+  const h = fixture({ migrated: false });
+  assert.match(
+    h.gate('--allow-control-change', squashMerge(h)),
+    /missing or malformed at the reviewed revision[\s\S]*knip-inherited.json is missing; an empty allowance is \[\]/,
+  );
+});

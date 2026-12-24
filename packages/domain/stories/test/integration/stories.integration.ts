@@ -205,6 +205,22 @@ test('STY-32 2 two concurrent identical creations converge on one story', async 
   assert.equal(after.story_receipt, before.story_receipt + 1);
 });
 
+test('2 a conflicting digest under the same actor and key is operation-conflict when concurrent, with no orphan collection', async () => {
+  const pin = await newProfile('alice');
+  const j = input(pin);
+  const mid = await counts();
+  const [x, y] = await bounded(
+    Promise.all([
+      createStory(db, alice, j),
+      createStory(db, alice, { ...j, direction: 'Different.' }),
+    ]),
+  );
+  assert.deepEqual([x.kind, y.kind].sort(), ['created', 'operation-conflict']);
+  const after = await counts();
+  assert.equal(after.document_collection, mid.document_collection + 1);
+  assert.equal(after.story, mid.story + 1);
+});
+
 test('STY-32 STY-41 4 saveConfiguration CAS race: one winner, one stale-revision', async () => {
   const pin = await newProfile('alice');
   const s = await made(alice, input(pin));

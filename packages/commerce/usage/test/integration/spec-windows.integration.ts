@@ -114,6 +114,49 @@ test('USG-5 a day, week or month is the calendar period of the admission time in
   );
 });
 
+test('USG-5 the autumn clock change day has 25 hours, and the weeks around both clock changes stay Monday to Sunday in Vilnius', async () => {
+  // Vilnius midnight is 21:00Z until 2026-10-25 03:00 local (UTC+3) and 22:00Z after (UTC+2).
+  await probePeriod(
+    { window: 'day' },
+    '2026-10-25T10:00:00Z',
+    '2026-10-25T21:59:59.999Z',
+    '2026-10-25T22:00:00.000Z',
+  );
+  await probePeriod(
+    { window: 'day' },
+    '2026-10-24T21:00:00Z',
+    '2026-10-25T21:59:59.999Z',
+    '2026-10-25T22:00:00.000Z',
+  );
+  // The week of Monday 2026-03-23 ends at Vilnius midnight of Monday 2026-03-30 (21:00Z the day before).
+  await probePeriod(
+    { window: 'week' },
+    '2026-03-23T10:00:00Z',
+    '2026-03-29T20:59:59.999Z',
+    '2026-03-29T21:00:00.000Z',
+  );
+  // The week of Monday 2026-10-19 ends at Vilnius midnight of Monday 2026-10-26 (22:00Z the day before).
+  await probePeriod(
+    { window: 'week' },
+    '2026-10-19T10:00:00Z',
+    '2026-10-25T21:59:59.999Z',
+    '2026-10-25T22:00:00.000Z',
+  );
+  // A month ends at the Vilnius midnight of its first day: February to March, and December to January.
+  await probePeriod(
+    { window: 'month' },
+    '2026-02-10T10:00:00Z',
+    '2026-02-28T21:59:59.999Z',
+    '2026-02-28T22:00:00.000Z',
+  );
+  await probePeriod(
+    { window: 'month' },
+    '2026-12-10T10:00:00Z',
+    '2026-12-31T21:59:59.999Z',
+    '2026-12-31T22:00:00.000Z',
+  );
+});
+
 interface WindowRow {
   readonly starts_at: Date;
   readonly ends_at: Date;

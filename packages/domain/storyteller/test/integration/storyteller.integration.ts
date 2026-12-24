@@ -393,6 +393,10 @@ test('STL-32 revision-skill rows and revisions are immutable to the runtime role
   await denied(sql`delete from storyteller_profile_revision`);
   await denied(sql`update skill_version set name = 'tampered'`);
   await denied(sql`delete from skill_blob`);
+  await denied(
+    sql`update storyteller_builtin_release set operator = 'tampered'`,
+  );
+  await denied(sql`delete from storyteller_builtin_release`);
 
   // An unknown skill version id is refused, with nothing written.
   const unknown = await createStorytellerServices().changes.save(db, {

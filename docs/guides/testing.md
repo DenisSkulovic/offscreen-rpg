@@ -17,7 +17,7 @@ Which proof a change needs is decided by the [verification rule](../../.agents/r
    pnpm test:unit --filter=<package>
    ```
 
-   Without a filter the command runs every unit, and `pnpm test:unit:root` runs the tests of `infra/`, `scripts/`, `work/` and `.cursor/`. For one file of a built package whose tests are not compiled, run `node node_modules/@offscreen/config/bin/unit-test.mjs <file>` in the package. For Web, `pnpm --filter @offscreen/web typecheck` type-checks without a production build, and `pnpm --filter <package> exec vitest` reruns a web package's tests on save.
+   Without a filter the command runs every unit, and `pnpm test:unit:root` runs the tests of `infra/`, `scripts/`, `work/` and `.cursor/`. For one file of a server package, run `pnpm exec vitest run --project unit <file>` in the package, or `--project integration` for an integration test; `apps/api`, `apps/worker` and `@offscreen/temporal-payloads` still use `node node_modules/@offscreen/config/bin/unit-test.mjs <file>`. For Web, `pnpm --filter @offscreen/web typecheck` type-checks without a production build, and `pnpm --filter <package> exec vitest` reruns a web package's tests on save.
 
 2. Run the structure gate while you work and before you hand off:
 
@@ -41,7 +41,7 @@ Which proof a change needs is decided by the [verification rule](../../.agents/r
    scripts/test-services.sh stop
    ```
 
-   `pnpm test:integration:root` runs the infrastructure and repository tools' tests, which need Helm and Helmfile, and `pnpm test:integration` runs every unit's, one unit after another. Start a new set after an interrupted run: it leaves its roles behind and the next one refuses them.
+   `pnpm test:integration:root` runs the infrastructure and repository tools' tests, which need Helm and Helmfile, and `pnpm test:integration` runs every unit's, two units at a time. An interrupted run needs no new set.
 
 5. If you changed the design system, its component tests need Chromium once (`pnpm --filter @offscreen/design-system exec playwright install chromium`):
 
@@ -81,4 +81,4 @@ Each command exits 0 and its summary shows no failed test. A skipped or not-run 
 | --- | --- | --- |
 | A test passes on stale output | It consumed a build from before your edit | Rebuild the package, or run the test through `pnpm test:unit`, which builds first |
 | `pnpm check:structure` blocks | Your change added a structural violation, or unused code | Fix the code; the gate's configuration is not changed in a product change ([code quality](../../.agents/rules/code-quality.md#structure-gate)) |
-| An integration test refuses the server, or skips | Its variable is unset, or an earlier run left roles behind | `eval "$(scripts/test-services.sh start)"` |
+| An integration test refuses the server, or skips | Its variable is unset | `eval "$(scripts/test-services.sh start)"` |

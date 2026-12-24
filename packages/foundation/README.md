@@ -25,9 +25,8 @@ Only populated directories exist in a given package; omit empty buckets.
 
 ## Test runner conventions
 
-- **Node built-in test runner** remains the default (`node --test`).
-- **TypeScript** is the default for new ordinary unit/integration tests in compiled packages (for example `@offscreen/db`, `@offscreen/cache`).
-- **Retain `.mjs` suites** that exercise the built package. Do not blanket-convert existing `.mjs` files and do not introduce tsx, Vitest, or Jest for these foundations without an explicit decision.
+- **Vitest in TypeScript** runs the unit and integration tests, with the shared configuration of `@offscreen/config/vitest/server` ([integration testing](../../.agents/rules/integration-testing.md)). `@offscreen/temporal-payloads` and `@offscreen/config`'s own tests still use Node's runner.
+- **Tests of a package's public surface** (`test/public/*.test.mjs`) stay on Node's runner: they import the built package as a consumer does.
 - **Public compiled output paths** stay as they are today (including `@offscreen/db` publishing under `dist/src/`).
 
 ## Packages
