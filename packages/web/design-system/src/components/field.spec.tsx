@@ -36,7 +36,7 @@ describe('Field', () => {
     expect(code()).toBe(screen.getByLabelText('Code'));
     expect(code()).toHaveAccessibleDescription('Printed on the card.');
     expect(code()).toBeValid();
-    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('DS-33 adds an error after the help as an alert, without moving the focus', async () => {

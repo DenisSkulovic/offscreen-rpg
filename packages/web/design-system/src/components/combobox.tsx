@@ -102,7 +102,13 @@ function ComboboxInput({
           <InputGroupButton
             size="icon-xs"
             variant="ghost"
-            render={<ComboboxTrigger aria-label={triggerLabel} />}
+            // Its own name, not the label of the Field around it (DS-27).
+            render={
+              <ComboboxTrigger
+                aria-label={triggerLabel}
+                aria-labelledby={undefined}
+              />
+            }
             data-slot="input-group-button"
             className="group-has-data-[slot=combobox-clear]/input-group:hidden data-pressed:bg-transparent"
             disabled={disabled}

@@ -14,7 +14,6 @@ export function DeveloperOptions({
     <>
       {inspect ? (
         <DeveloperOption
-          id="inspect"
           label="Inspect (developer)"
           checked={inspect.checked}
           onChange={inspect.set}
@@ -22,7 +21,6 @@ export function DeveloperOptions({
       ) : null}
       {scripted ? (
         <DeveloperOption
-          id="scripted"
           label="Scripted run (developer)"
           checked={scripted.checked}
           onChange={scripted.set}

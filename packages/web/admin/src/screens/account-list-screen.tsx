@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import type { AdminAccounts } from '@offscreen/admin/schemas';
-import { Input, Label } from '@offscreen/design-system';
+import { Field, FieldLabel, Input } from '@offscreen/design-system';
 import { accountHref } from '../account-href';
 import { PlatformFreeze } from '../components/platform-freeze';
 import { Loading, ReadFailure } from '../components/read-states';
@@ -128,10 +128,9 @@ function AccountFilter({ filter }: { filter: string }) {
     setTyped(filter);
   }
   return (
-    <div className="max-w-sm space-y-1">
-      <Label htmlFor="account-filter">Filter by name or exact reference</Label>
+    <Field className="max-w-sm">
+      <FieldLabel>Filter by name or exact reference</FieldLabel>
       <Input
-        id="account-filter"
         type="search"
         value={typed}
         onChange={(event) => {
@@ -139,6 +138,6 @@ function AccountFilter({ filter }: { filter: string }) {
           showFilter(event.target.value);
         }}
       />
-    </div>
+    </Field>
   );
 }

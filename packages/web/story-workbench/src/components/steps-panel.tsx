@@ -1,6 +1,16 @@
 import type { ReactNode } from 'react';
 import type { InspectionSteps } from '@offscreen/story-play/schemas';
-import { Badge, Label } from '@offscreen/design-system';
+import {
+  Badge,
+  Field,
+  FieldDescription,
+  FieldLabel,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@offscreen/design-system';
 import type { Attempt, ListedAttempt } from '../attempts';
 import type { Preview } from '../frames';
 import type { DevConnection } from '../dev-stream';
@@ -84,29 +94,37 @@ function AttemptSelect({
   following: boolean;
   onPick: (attemptId: string | undefined) => void;
 }>) {
+  const items = all.map(({ attempt }, index) => ({
+    value: attempt.attemptId,
+    label: `Attempt ${String(index + 1)}: ${attempt.state}`,
+  }));
   return (
-    <div className="space-y-1">
-      <Label htmlFor="workbench-attempt">Attempt</Label>
-      <select
-        id="workbench-attempt"
-        className="w-full rounded-sm border bg-background p-1"
-        value={value}
-        onChange={(event) => {
-          onPick(event.target.value);
+    <Field>
+      <FieldLabel>Attempt</FieldLabel>
+      <Select
+        items={items}
+        value={value ?? null}
+        onValueChange={(attemptId) => {
+          onPick(attemptId ?? undefined);
         }}
       >
-        {all.map(({ attempt }, index) => (
-          <option key={attempt.attemptId} value={attempt.attemptId}>
-            {`Attempt ${String(index + 1)}: ${attempt.state}`}
-          </option>
-        ))}
-      </select>
+        <SelectTrigger>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {items.map((item) => (
+            <SelectItem key={item.value} value={item.value}>
+              {item.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
       {following ? (
-        <p className="text-sm text-muted-foreground">Following the latest.</p>
+        <FieldDescription>Following the latest.</FieldDescription>
       ) : (
         <button
           type="button"
-          className="text-sm text-link underline underline-offset-4"
+          className="w-fit text-left text-sm text-link underline underline-offset-4"
           onClick={() => {
             onPick(undefined);
           }}
@@ -114,7 +132,7 @@ function AttemptSelect({
           Follow the latest
         </button>
       )}
-    </div>
+    </Field>
   );
 }
 

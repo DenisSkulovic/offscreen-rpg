@@ -101,7 +101,6 @@ export function AllowanceDraft({
       className="max-w-sm space-y-3"
     >
       <DraftField
-        id="allowance-usd"
         label="New lifetime limit (USD)"
         description="The whole lifetime limit, not an amount to add."
         error="Enter a plain amount with at most 6 decimal places."
@@ -112,7 +111,6 @@ export function AllowanceDraft({
         onChange={setAmount}
       />
       <DraftField
-        id="allowance-reason"
         label="Reason"
         description="Recorded with the change."
         error="Enter a reason."
@@ -135,7 +133,6 @@ export function AllowanceDraft({
 
 /** A required text field of the draft; it says why its value cannot be sent. */
 function DraftField({
-  id,
   label,
   description,
   error,
@@ -145,7 +142,6 @@ function DraftField({
   locked,
   onChange,
 }: {
-  id: string;
   label: string;
   description: string;
   /** Shown while the value is invalid. */
@@ -157,16 +153,13 @@ function DraftField({
   onChange: (value: string) => void;
 }) {
   return (
-    <Field data-invalid={invalid}>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+    <Field invalid={invalid} disabled={locked}>
+      <FieldLabel>{label}</FieldLabel>
       <Input
-        id={id}
         inputMode={decimal ? 'decimal' : undefined}
         autoComplete="off"
         required
         value={value}
-        disabled={locked}
-        aria-invalid={invalid}
         onChange={(event) => {
           onChange(event.target.value);
         }}
@@ -198,16 +191,14 @@ function HeadroomPreview({
         figures above, not a reservation.
       </p>
       {remaining < 0n && (
-        <Field orientation="horizontal">
+        <Field orientation="horizontal" disabled={locked}>
           <Checkbox
-            id="allowance-below-counted"
             checked={confirmed}
-            disabled={locked}
             onCheckedChange={(checked) => {
               onConfirm(checked ? (limit ?? null) : null);
             }}
           />
-          <FieldLabel htmlFor="allowance-below-counted" className="font-normal">
+          <FieldLabel className="font-normal">
             This is below what the limit already counts (settled and held).
             Those amounts remain owed.
           </FieldLabel>

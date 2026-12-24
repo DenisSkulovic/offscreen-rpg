@@ -1,7 +1,14 @@
 import type { CatalogueProfiles } from '@offscreen/story-play/schemas';
 import { PROFILE_LIMITS } from '@offscreen/storyteller/schemas';
-import { Button, Label, Textarea } from '@offscreen/design-system';
-import { useId, useState } from 'react';
+import {
+  Button,
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+  Textarea,
+} from '@offscreen/design-system';
+import { useState } from 'react';
 import {
   describeProblem,
   describeWriter,
@@ -23,13 +30,12 @@ function StorytellerPrompt({
   draft: StorytellerChoice;
   onChange: (prompt: string) => void;
 }>) {
-  const id = useId();
   const size = new TextEncoder().encode(draft.prompt).length;
   const problem = describeProblem(draft.prompt, size);
   return (
-    <div className="space-y-1 p-1">
+    <Field className="p-1" invalid={problem !== undefined}>
       <div className="flex min-h-8 flex-wrap items-center justify-between gap-2">
-        <Label htmlFor={id}>Storyteller prompt</Label>
+        <FieldLabel>Storyteller prompt</FieldLabel>
         {isEdited(draft) ? (
           <Button
             type="button"
@@ -44,20 +50,17 @@ function StorytellerPrompt({
         ) : null}
       </div>
       <Textarea
-        id={id}
         className="max-h-64 min-h-32"
-        aria-describedby={`${id}-size`}
-        aria-invalid={problem !== ''}
         value={draft.prompt}
         onChange={(event) => {
           onChange(event.target.value);
         }}
       />
-      <p id={`${id}-size`} className="text-sm">
+      <FieldDescription>
         {size} / {PROFILE_LIMITS.bodyBytes}
-        {problem}
-      </p>
-    </div>
+      </FieldDescription>
+      {problem !== undefined && <FieldError>{problem}</FieldError>}
+    </Field>
   );
 }
 

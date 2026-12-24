@@ -3,9 +3,9 @@ import type {
   UseInfiniteQueryResult,
 } from '@tanstack/react-query';
 import Link from 'next/link';
-import { useId } from 'react';
 import {
-  Label,
+  Field,
+  FieldLabel,
   Select,
   SelectContent,
   SelectItem,
@@ -70,7 +70,6 @@ function PassageSelect({
   passage: number;
   listed: readonly Passage[] | undefined;
 }>) {
-  const id = useId();
   const items = [
     // A passage the loaded list does not hold stays selected as itself.
     ...(listed?.some((item) => item.number === passage)
@@ -82,8 +81,8 @@ function PassageSelect({
     })),
   ];
   return (
-    <>
-      <Label htmlFor={id}>Passage</Label>
+    <Field orientation="horizontal" className="w-auto max-w-full">
+      <FieldLabel>Passage</FieldLabel>
       <Select
         items={items}
         value={String(passage)}
@@ -93,7 +92,7 @@ function PassageSelect({
           }
         }}
       >
-        <SelectTrigger id={id} className="max-w-full">
+        <SelectTrigger className="max-w-full">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -104,6 +103,6 @@ function PassageSelect({
           ))}
         </SelectContent>
       </Select>
-    </>
+    </Field>
   );
 }

@@ -95,14 +95,10 @@ export {
 } from './components/empty';
 export {
   Field,
-  FieldContent,
   FieldDescription,
   FieldError,
-  FieldGroup,
+  FieldItem,
   FieldLabel,
-  FieldLegend,
-  FieldSeparator,
-  FieldSet,
   FieldTitle,
 } from './components/field';
 export { Input } from './components/input';
@@ -114,7 +110,6 @@ export {
   InputGroupText,
   InputGroupTextarea,
 } from './components/input-group';
-export { Label } from './components/label';
 export { Loading } from './components/loading';
 export { LocalTime } from './components/local-time';
 export { Page, PageHeader } from './components/page';

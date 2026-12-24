@@ -8,6 +8,8 @@ import {
 } from '@offscreen/admin/schemas';
 import {
   Field,
+  FieldDescription,
+  FieldItem,
   FieldLabel,
   FieldTitle,
   RadioGroup,
@@ -103,26 +105,22 @@ function ModeChoice({
   onChange: (mode: Mode) => void;
 }) {
   return (
-    <>
-      <FieldTitle id="allowance-mode">Mode</FieldTitle>
+    <Field disabled={locked}>
+      <FieldTitle>Mode</FieldTitle>
       <RadioGroup
-        aria-labelledby="allowance-mode"
         value={mode}
-        disabled={locked}
         onValueChange={(value) => {
           onChange(modeSchema.parse(value));
         }}
       >
         {modeSchema.options.map((option) => (
-          <Field key={option} orientation="horizontal">
-            <RadioGroupItem id={`allowance-mode-${option}`} value={option} />
-            <FieldLabel htmlFor={`allowance-mode-${option}`}>
-              {MODE_NAME[option]}
-            </FieldLabel>
-          </Field>
+          <FieldItem key={option}>
+            <RadioGroupItem value={option} />
+            <FieldLabel>{MODE_NAME[option]}</FieldLabel>
+          </FieldItem>
         ))}
       </RadioGroup>
-      <p>{`Sets the ${mode} mode's account lifetime limit (${MODE_MEANING[mode]}).`}</p>
-    </>
+      <FieldDescription>{`Sets the ${mode} mode's account lifetime limit (${MODE_MEANING[mode]}).`}</FieldDescription>
+    </Field>
   );
 }

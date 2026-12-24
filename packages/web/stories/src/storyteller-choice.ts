@@ -40,15 +40,20 @@ export function describeWriter(
     : 'Storyteller: the default storyteller';
 }
 
-/** What is wrong with a text beyond Storyteller's bound, after its size (STW-46). */
-export function describeProblem(text: string, size: number): string {
+/** What is wrong with a text beyond Storyteller's bound, if anything (STW-46). */
+export function describeProblem(
+  text: string,
+  size: number,
+): string | undefined {
   if (profileBodySchema.safeParse(text).success) {
-    return '';
+    return undefined;
   }
   if (text.trim() === '') {
-    return ' - blank';
+    return 'The prompt is blank.';
   }
-  return size > PROFILE_LIMITS.bodyBytes ? ' - too long' : ' - cannot be used';
+  return size > PROFILE_LIMITS.bodyBytes
+    ? 'The prompt is too long.'
+    : 'The prompt cannot be used.';
 }
 
 export type Drafts = Readonly<Record<string, StorytellerChoice>>;

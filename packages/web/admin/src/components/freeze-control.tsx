@@ -13,8 +13,9 @@ import {
   DialogDescription,
   DialogTitle,
   DialogTrigger,
+  Field,
+  FieldLabel,
   Input,
-  Label,
 } from '@offscreen/design-system';
 import { sendFreeze, type FreezeCommand } from '../queries';
 import { freezeNotSavedReason } from '../refusals';
@@ -170,10 +171,9 @@ function ReasonForm({
   };
   return (
     <form onSubmit={submit} className="space-y-3">
-      <div className="space-y-1">
-        <Label htmlFor="freeze-reason">Reason</Label>
+      <Field>
+        <FieldLabel>Reason</FieldLabel>
         <Input
-          id="freeze-reason"
           autoComplete="off"
           required
           value={reason}
@@ -181,7 +181,7 @@ function ReasonForm({
             setReason(event.target.value);
           }}
         />
-      </div>
+      </Field>
       <Button type="submit" disabled={!ready}>
         {action}
       </Button>

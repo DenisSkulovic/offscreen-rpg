@@ -5,7 +5,8 @@ import {
   Checkbox,
   DialogClose,
   DialogFooter,
-  Label,
+  Field,
+  FieldLabel,
 } from '@offscreen/design-system';
 import { STORY_LIMITS } from '@offscreen/stories/schemas';
 import { referenceCatalogueOptions, type ReferenceScope } from '../queries';
@@ -28,12 +29,10 @@ type Props = Readonly<{
 
 /** One collection, chosen or not; a fifth cannot be chosen. */
 function ReferenceOption({
-  id,
   reference,
   value,
   onChange,
 }: Readonly<{
-  id: string;
   reference: ChosenReference;
   value: Props['value'];
   onChange: Props['onChange'];
@@ -41,11 +40,12 @@ function ReferenceOption({
   const { collectionId, edition, title } = reference;
   const chosen = value.some((r) => r.collectionId === collectionId);
   return (
-    <div className="flex items-center gap-2">
+    <Field
+      orientation="horizontal"
+      disabled={!chosen && value.length >= MAX_REFERENCES}
+    >
       <Checkbox
-        id={id}
         checked={chosen}
-        disabled={!chosen && value.length >= MAX_REFERENCES}
         onCheckedChange={() => {
           onChange(
             chosen
@@ -54,13 +54,10 @@ function ReferenceOption({
           );
         }}
       />
-      <Label
-        htmlFor={id}
-        className="min-h-11 flex-1 font-normal wrap-break-word"
-      >
+      <FieldLabel className="min-h-11 min-w-0 font-normal wrap-break-word">
         {title}
-      </Label>
-    </div>
+      </FieldLabel>
+    </Field>
   );
 }
 
@@ -96,7 +93,6 @@ function Catalogue({
       {items.map((item) => (
         <ReferenceOption
           key={item.collectionId}
-          id={`reference-${scope}-${item.collectionId}`}
           reference={item}
           value={value}
           onChange={onChange}
