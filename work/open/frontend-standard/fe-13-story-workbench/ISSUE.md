@@ -1,7 +1,7 @@
 # FE-13 | Story Workbench follows the web rules, in the shape of billing and authn
 
 **Type:** Improvement
-**State:** In verification
+**State:** Done
 **Blocked:** no
 **Parent:** [Frontend standard](../EPIC.md)
 **Target branch:** `main`
@@ -10,18 +10,18 @@
 
 ## Outcome
 
-A reader who knows `packages/web/billing` finds everything in `packages/web/story-workbench` where they expect it. The panels show loading, failure and controls with the design system's parts, and what the workbench reads, hides and keeps is unchanged.
+A reader who knows `packages/web/billing` finds everything in `packages/web/story-workbench` where they expect it. The panels show loading, failure and controls with the design system's parts, and the live preview of a running attempt arrives. What else the workbench reads, hides and keeps is unchanged.
 
 ## Requirements
 
 - **Kind of change:** requirements change.
-- **Requirements built to:** [SWB-10, SWB-14, SWB-16 and SWB-20](../../../../packages/web/story-workbench/REQUIREMENTS.md#required-behavior) and the file list. SWB-21 no longer names a tab: the Story Play renewal removed the tabs. Unchanged, and proven again: the other statements on access, currency and evidence.
-- **Open questions:** none.
+- **Requirements built to:** [SWB-4, SWB-10, SWB-14, SWB-16, SWB-20 and SWB-21](../../../../packages/web/story-workbench/REQUIREMENTS.md#required-behavior), the file list, and [WH-29](../../../../packages/web/http/REQUIREMENTS.md#required-behavior). New and not built: SWB-29, what the removed tabs showed and nothing shows now. Unchanged, and proven again: the other statements on access, currency and evidence.
+- **Open questions:** when the inspection API discloses token counts, bookings, the allowance, skills, references and the story context again, so that SWB-29 can be built. The owner decides; Story Play and this package build it.
 
 ## Scope
 
-- **In scope:** the package.
-- **Out of scope:** other packages, `apps/web`, the live preview that never arrives (below).
+- **In scope:** the package, and in `web-http` the address of an event stream.
+- **Out of scope:** other packages, `apps/web`, the focus that is lost when "More Library changes" or "Try again" disappears (FE-17).
 - **Investigated source:** the package with its tests, its two mounts in `apps/web`, the design system, `keepStreamOpen`, and the development stream of the API.
 - **Removed or replaced:** `dev-stream.ts`, `read-state.tsx`, `side-panel.tsx`, `panel-toggles.tsx`, the listeners for named events, which the API never sends, and the exported props types, which nothing imported.
 
@@ -39,13 +39,13 @@ A reader who knows `packages/web/billing` finds everything in `packages/web/stor
 | A status is on the page before its message               | The preview's status appeared with its text                                         | One status that stays                                                     |
 | A pressed control keeps focus and shows it is busy       | "More Library changes" showed nothing                                               | `pending`                                                                 |
 | A model's text carries `dir="auto"`                      | None                                                                                | On recorded texts, previews, differences and document paths               |
+| Generated content has a boundary; it reports the defect  | None: a defect in a panel took the player's page                                    | `catchError` around the session, with a notice below the player           |
+| Browser storage and answers are parsed by a schema       | Hand-written parsers                                                                | Zod schemas                                                               |
 | Props are an interface, without `Readonly`               | `Readonly<{…}>`                                                                     | Interfaces                                                                |
 
 ### Rules that did not fit
 
 - "`data` before `error`": the panels refuse first on purpose, because a failed read may mean that access was withdrawn (SWB-16).
-- "Parsed by a schema": the saved panel choice and the capability answer are checked by hand-written parsers. The package does not depend on Zod, and this issue adds no dependency.
-- "A region that shows generated content gets its own boundary": not applied, as in FE-10, since the text is shown plain and nothing parses it. A defect in a panel would still take the player's page with it, in development only.
 - "Loading" announces its label unreliably, by the rule's own words, while SWB-16 asks for a polite announcement. The README names the gap.
 
 ## Specification impact
@@ -71,25 +71,30 @@ Requirements and file list, failing tests, code.
 
 | Lines         | Expected added | Expected removed | Actual added | Actual removed |
 | ------------- | -------------- | ---------------- | ------------ | -------------- |
-| Product code  | not estimated  | not estimated    | 585          | 608            |
-| Tests         | not estimated  | not estimated    | 328          | 416            |
-| Documentation | not estimated  | not estimated    | 44           | 45             |
+| Product code  | not estimated  | not estimated    | 687          | 636            |
+| Tests         | not estimated  | not estimated    | 487          | 439            |
+| Documentation | not estimated  | not estimated    | 49           | 47             |
 
-Documentation excludes this record and the epic. Without its tests, the package's source went from 1438 to 1415 lines.
+Documentation excludes this record and the epic. Without its tests, the package's source went from 1438 to 1484 lines: the conversion left 1415, and the preview and the boundary added the rest.
 
 ## Progress
 
-Built. Next: independent review.
+Built, reviewed and corrected. The corrections were not reviewed.
 
 ## Verification record
 
-| Check                                                                                                                                                               | Result                                                                                                                                                                       |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Red run of the first test commit on the unchanged code                                                                                                              | FAIL, 52 of 106 cases, and three spec files because a file did not exist. Most fail because props, results or keys changed shape                                             |
-| The new behaviors taken out of the finished code, one at a time: direction, busy button, standing status                                                            | FAIL, each in its own case                                                                                                                                                   |
-| Guarantees taken out one at a time: the end of the silence timer, no changes read for a closed panel, no evidence beside a failure, no polling beside a live stream | FAIL, each in its own case; the last two only after a case was added for them                                                                                                |
-| Unit tests of story-workbench-web and `apps/web`                                                                                                                    | PASS (130 and one expected failure, SWB-19; 284)                                                                                                                             |
-| Types and lint of both                                                                                                                                              | PASS                                                                                                                                                                         |
-| `pnpm lint:deps`, `pnpm check:structure`, `lint-rules.integration.ts`                                                                                               | PASS                                                                                                                                                                         |
-| `pnpm docs:check`                                                                                                                                                   | FAIL, one case that this branch does not touch: WK-7, an archived item older than two days waits for `pnpm work:prune` since the date changed to 2026-12-25. The others PASS |
-| The workbench in a real browser, by keyboard or with a screen reader                                                                                                | NOT RUN                                                                                                                                                                      |
+| Check                                                                                                                                                               | Result                                                                                                                                                                               |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Red run of the first test commit on the unchanged code                                                                                                              | FAIL, 52 of 106 cases, and three spec files because a file did not exist. Most fail because props, results or keys changed shape                                                     |
+| The new behaviors taken out of the finished code, one at a time: direction, busy button, standing status                                                            | FAIL, each in its own case                                                                                                                                                           |
+| Guarantees taken out one at a time: the end of the silence timer, no changes read for a closed panel, no evidence beside a failure, no polling beside a live stream | FAIL, each in its own case; the last two only after a case was added for them                                                                                                        |
+| Unit tests of story-workbench-web and `apps/web`                                                                                                                    | PASS (136 and one expected failure, SWB-19; 284)                                                                                                                                     |
+| Types and lint of both                                                                                                                                              | PASS                                                                                                                                                                                 |
+| `pnpm lint:deps`, `pnpm check:structure`, `lint-rules.integration.ts`                                                                                               | PASS                                                                                                                                                                                 |
+| `pnpm docs:check`                                                                                                                                                   | PASS                                                                                                                                                                                 |
+| Independent review of the built result                                                                                                                              | One High finding: the live preview never arrived. Two Medium: SWB-21 lost what the tabs showed; a defect in a panel took the player's page. All corrected; the lost focus is FE-17's |
+| Red run of the corrections                                                                                                                                          | FAIL: WH-29, 1 of 71 cases of web-http; 7 of 136 cases of the workbench, SWB-4, SWB-7 and SWB-10, and the spec of `use-error-report` because its file did not exist                  |
+| The stream's attempt let go on a loss, in the finished code                                                                                                         | FAIL, in its own case                                                                                                                                                                |
+| Unit tests, types and lint of web-http; unit tests of story-play-web                                                                                                | PASS (71; 257)                                                                                                                                                                       |
+| The live preview in the running application                                                                                                                         | NOT RUN: the end-to-end stack runs the release build, which has no workbench                                                                                                         |
+| The workbench in a real browser, by keyboard or with a screen reader                                                                                                | NOT RUN                                                                                                                                                                              |
