@@ -1,9 +1,9 @@
+import { scopedQueryClient } from '@offscreen/authn-web/testing';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render, renderHook, screen, waitFor } from '@testing-library/react';
 import type userEvent from '@testing-library/user-event';
 import { createElement, type ReactElement, type ReactNode } from 'react';
 import { expect } from 'vitest';
-import { scopedQueryClient } from './scoped-query-client';
 
 function scopedClient(scope?: AbortSignal) {
   const client = scopedQueryClient(scope);

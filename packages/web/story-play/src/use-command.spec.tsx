@@ -1,3 +1,4 @@
+import { scopedQueryClient } from '@offscreen/authn-web/testing';
 import {
   onlineManager,
   type QueryClient,
@@ -8,7 +9,6 @@ import { http, HttpResponse } from 'msw';
 import { StrictMode } from 'react';
 import { describe, expect, it } from 'vitest';
 import { held, servePost, serveStory } from '../test/fixtures/api';
-import { scopedQueryClient } from '../test/fixtures/scoped-query-client';
 import { queryWrapper } from '../test/fixtures/render';
 import {
   accepted,

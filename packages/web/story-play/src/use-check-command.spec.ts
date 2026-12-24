@@ -1,7 +1,7 @@
+import { scopedQueryClient } from '@offscreen/authn-web/testing';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { serveStory } from '../test/fixtures/api';
-import { scopedQueryClient } from '../test/fixtures/scoped-query-client';
 import { queryWrapper } from '../test/fixtures/render';
 import { OWNER, passage, RECORD, STORY, view } from '../test/fixtures/story';
 import { useCheckCommand } from './use-check-command';

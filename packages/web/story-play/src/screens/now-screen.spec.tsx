@@ -1,3 +1,4 @@
+import { scopedQueryClient } from '@offscreen/authn-web/testing';
 import type { Passage, StoryView } from '@offscreen/story-play/schemas';
 import { onlineManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
@@ -5,7 +6,6 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { held, servePost, serveStory } from '../../test/fixtures/api';
-import { scopedQueryClient } from '../../test/fixtures/scoped-query-client';
 import {
   FakeEventSource,
   stubEventSource,

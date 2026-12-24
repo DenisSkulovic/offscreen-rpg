@@ -1,9 +1,9 @@
+import { scopedQueryClient } from '@offscreen/authn-web/testing';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { http } from 'msw';
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { serveStory } from '../../test/fixtures/api';
-import { scopedQueryClient } from '../../test/fixtures/scoped-query-client';
 import {
   FakeEventSource,
   stubEventSource,

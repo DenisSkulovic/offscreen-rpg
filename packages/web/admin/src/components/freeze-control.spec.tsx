@@ -1,3 +1,4 @@
+import { scopedQueryClient } from '@offscreen/authn-web/testing';
 import { QueryObserver } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -9,7 +10,6 @@ import {
   paste,
   retryButton,
 } from '../../test/fixtures/actions';
-import { scopedQueryClient } from '../../test/fixtures/scoped-query-client';
 import {
   onWrite,
   problem,

@@ -1,10 +1,10 @@
+import { scopedQueryClient } from '@offscreen/authn-web/testing';
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Passage } from '@offscreen/story-play/schemas';
 import { servePost } from '../../test/fixtures/api';
-import { scopedQueryClient } from '../../test/fixtures/scoped-query-client';
 import { renderWithQuery } from '../../test/fixtures/render';
 import {
   API,

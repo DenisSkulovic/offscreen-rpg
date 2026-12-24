@@ -1,3 +1,4 @@
+import { scopedQueryClient } from '@offscreen/authn-web/testing';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import {
   onlineManager,
@@ -6,7 +7,6 @@ import {
 } from '@tanstack/react-query';
 import { createElement, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { scopedQueryClient } from '../../test/fixtures/scoped-query-client';
 import { useChangeSave } from './use-change-save';
 
 const KEY: QueryKey = ['figures'];

@@ -1,8 +1,8 @@
+import { scopedQueryClient } from '@offscreen/authn-web/testing';
 import { QueryObserver } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { held, servePost, serveStory } from '../test/fixtures/api';
-import { scopedQueryClient } from '../test/fixtures/scoped-query-client';
 import {
   accepted,
   API,

@@ -1,6 +1,6 @@
+import { scopedQueryClient } from '@offscreen/authn-web/testing';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createElement, type ReactNode, StrictMode } from 'react';
-import { scopedQueryClient } from './scoped-query-client';
 
 /** A query client with the session scope's defaults: commands are handed its abort signal. */
 export function scoped(signal: AbortSignal) {

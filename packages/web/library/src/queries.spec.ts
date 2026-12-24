@@ -1,3 +1,4 @@
+import { scopedQueryClient } from '@offscreen/authn-web/testing';
 import { ApiError } from '@offscreen/web-http';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -10,7 +11,6 @@ import {
   STORY,
   V1,
 } from '../test/fixtures/archive';
-import { scopedQueryClient } from '../test/fixtures/scoped-query-client';
 import { server } from '../test/server';
 import {
   browserArchive,
