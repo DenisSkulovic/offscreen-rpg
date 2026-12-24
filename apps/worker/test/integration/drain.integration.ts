@@ -45,6 +45,11 @@ test(
     // The unit is held at a known point: its first read of the attempts waits for this lock.
     await database.admin.query('BEGIN; LOCK TABLE story_attempt');
     const held = await start('held');
+    const hasStarted = async () =>
+      (await held.describe()).raw.pendingActivities?.some((activity) =>
+        Boolean(activity.lastStartedTime),
+      ) === true;
+    await becomes(hasStarted, true, 5);
     await database.waitUntilBlocked();
 
     worker.signal('SIGTERM');
