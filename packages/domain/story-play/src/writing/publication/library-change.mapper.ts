@@ -49,25 +49,3 @@ export function toLibraryChanges(
   }
   return changes;
 }
-
-/** What to do about each refusal of a published file's text. */
-const BODY_WORDS: ReadonlyMap<string, string> = new Map([
-  ['nul', 'holds a NUL character; write the file again without it'],
-  ['ill-formed', 'holds a broken character; write the file again'],
-  ['too-large', 'is too large for one document; split it into several'],
-]);
-
-/** A refusal of the edition's own rules, named by the proposal field it came from. */
-export const toProposalIssue = (issue: string): string =>
-  issue.replace(
-    /^changes\.(\d+)\.(title|body|path)(?:: (nul|ill-formed|too-large)$)?/,
-    (_, index: string, part: string, reason?: string) => {
-      if (part === 'body') {
-        const words = BODY_WORDS.get(reason ?? '');
-        return `publish.${index}.file${words === undefined ? '' : `: ${words}`}`;
-      }
-      return part === 'title'
-        ? `publish.${index}.path: the title, the last part of the path`
-        : `publish.${index}.path`;
-    },
-  );

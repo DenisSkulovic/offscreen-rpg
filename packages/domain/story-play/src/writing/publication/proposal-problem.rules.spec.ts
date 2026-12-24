@@ -7,7 +7,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  changeProblems,
   editionProblems,
   unstorableText,
   everyProblem,
@@ -21,85 +20,6 @@ import {
   type Proposal,
 } from '../../schemas/proposal.schema.js';
 import { passageProblems, spoilerProblems } from './publication.rules.js';
-
-const library = new Map(
-  ['characters/keeper.md', 'places'].map((path) => [path, undefined]),
-);
-
-/** The problems of a proposal that publishes, removes and keeps at hand these paths. */
-const problems = (
-  publish: readonly string[],
-  remove: string[] = [],
-  atHand: string[] = [],
-) =>
-  changeProblems(
-    {
-      publish: publish.map((path) => ({
-        file: 'draft.md',
-        path,
-        spoiler: true,
-      })),
-      remove,
-      atHand,
-    },
-    library,
-  );
-
-describe('the changes of a proposal', () => {
-  it('SP-62 accepts a new document, a revision, a removal and documents that will be there', () => {
-    assert.deepEqual(
-      problems(
-        ['characters/keeper.md', 'history/flood.md'],
-        ['places'],
-        ['history/flood.md', 'characters/keeper.md'],
-      ),
-      [],
-    );
-  });
-
-  for (const [path, words] of [
-    ['/keeper.md', /must not start or end with "\/"/],
-    ['a//b.md', /contain an empty part/],
-    ['a/../b.md', /must not contain a "\." or "\.\." part/],
-    ['a:b.md', /control character, a backslash or a colon/],
-    ['e\u0301.md', /composed \(NFC\) characters/],
-    ['x'.repeat(400), /too long: at most 320 characters/],
-    [Array(17).fill('p').join('/'), /too many parts: at most 16/],
-  ] as const) {
-    it(`SP-62 names the field, the path and the rule for ${JSON.stringify(path.slice(0, 20))}`, () => {
-      const [first, ...rest] = problems([path]);
-      assert.deepEqual(rest, []);
-      assert.ok(first !== undefined, 'no problem named');
-      assert.ok(first.startsWith(`publish.0.path "${path}": `), first);
-      assert.match(first, words);
-    });
-  }
-
-  it('SP-62 names every problem at once, in remove and atHand too', () => {
-    assert.deepEqual(
-      problems(
-        ['new.md', 'new.md', 'characters/keeper.md'],
-        ['places', 'places', 'characters/keeper.md', 'gone.md'],
-        ['places', 'nowhere.md'],
-      ),
-      [
-        'publish.1.path: new.md is published twice',
-        'remove.1: places is removed twice',
-        'remove.2: characters/keeper.md is also published',
-        'remove.3: there is no document at gone.md',
-        'atHand.0: there will be no document at places after this publication',
-        'atHand.1: there will be no document at nowhere.md after this publication',
-      ],
-    );
-  });
-
-  it('SP-62 refuses a document that would also be a folder, unless the document goes', () => {
-    assert.deepEqual(problems(['places/quay.md']), [
-      'publish: places is a document, so it cannot also be the folder of places/quay.md',
-    ]);
-    assert.deepEqual(problems(['places/quay.md'], ['places']), []);
-  });
-});
 
 it('SP-62 names each text that holds a NUL character, however deep', () => {
   assert.deepEqual(
