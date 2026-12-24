@@ -58,9 +58,11 @@
   "devDependencies": {
     "@offscreen/config": "workspace:*",
     "@opentelemetry/sdk-metrics": "2.12.1",
+    "@swc/core": "1.16.2",
     "@types/express": "5.0.6",
     "@types/node": "catalog:",
     "typescript": "catalog:",
+    "unplugin-swc": "2.0.0",
     "vitest": "catalog:"
   }
 }

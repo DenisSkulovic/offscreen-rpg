@@ -1,35 +1,11 @@
 import server from '@offscreen/config/vitest/server';
-import ts from 'typescript';
-import { mergeConfig, type Plugin } from 'vitest/config';
-
-/**
- * NestJS injects by the constructor types that `emitDecoratorMetadata` writes into the code, and
- * the transformer of this Vite writes none. The compiler that builds the API compiles its tests too.
- */
-const compiled: Plugin = {
-  name: 'offscreen:typescript-metadata',
-  enforce: 'pre',
-  transform(code, id) {
-    if (!id.endsWith('.ts') || id.includes('/node_modules/')) {
-      return null;
-    }
-    const { outputText, sourceMapText } = ts.transpileModule(code, {
-      fileName: id,
-      compilerOptions: {
-        target: ts.ScriptTarget.ES2023,
-        module: ts.ModuleKind.ESNext,
-        experimentalDecorators: true,
-        emitDecoratorMetadata: true,
-        sourceMap: true,
-      },
-    });
-    return { code: outputText, map: sourceMapText ?? null };
-  },
-};
+import swc from 'unplugin-swc';
+import { mergeConfig } from 'vitest/config';
 
 export default mergeConfig(server, {
-  plugins: [compiled],
-  esbuild: false,
+  // NestJS injects by the constructor types that `emitDecoratorMetadata` writes into the code, and
+  // Vitest's own transformer writes none. This is the plugin the NestJS documentation names.
+  plugins: [swc.vite({ module: { type: 'es6' } })],
   test: {
     // Built code is loaded by Node itself, as where the application runs: the hook that puts trace
     // ids into log records does not see a module that Vite has resolved.

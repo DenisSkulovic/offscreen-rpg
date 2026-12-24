@@ -8,11 +8,6 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { parse } from 'yaml';
 
-const COMPILE = 'rm -rf build && tsc -p tsconfig.test.json && ';
-const COVER =
-  'c8 --reporter=json-summary --reporter=json --reporter=text-summary --report-dir coverage ';
-// c8 leaves out *.test.* files by itself, not *.spec.*; naming one exclusion drops its own list.
-const COVER_SPECS = `${COVER}--exclude='test/**' --exclude='**/*.spec.*' `;
 const UNIT = 'node node_modules/@offscreen/config/bin/unit-test.mjs ';
 const VITEST =
   'node node_modules/@offscreen/config/bin/unit-test-vitest.mjs --coverage.enabled --coverage.reporter=json-summary --coverage.reporter=json';
@@ -29,7 +24,6 @@ const SERVER = {
 const SCRIPTS = {
   'test:unit': [
     SERVER.unit,
-    `${COMPILE}${COVER_SPECS}${UNIT}'{build,scripts,test}/**/*.{spec,test}.{js,mjs}'`,
     VITEST,
     // Own needs: config, verification, the design system and Web.
     "node bin/unit-test.mjs 'test/**/*.test.mjs'",
