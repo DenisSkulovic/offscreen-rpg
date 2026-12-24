@@ -196,7 +196,7 @@ describe('useCommand: sending', () => {
       expect(sent).toHaveLength(1);
     });
     expect(other.result.current.blocked).toBe(true);
-    expect(other.result.current.pointer).toEqual(JSON.parse(record));
+    expect(other.result.current.record).toEqual(JSON.parse(record));
     answer.release();
     await settled(result);
     expect(sent).toHaveLength(1);
@@ -210,7 +210,7 @@ describe('useCommand: sending', () => {
     serveStory(() => first);
     const sent = servePost(CHOICE, accepted);
     const { result } = await commandOnScreen();
-    expect(result.current.command.pointer).toEqual(JSON.parse(record));
+    expect(result.current.command.record).toEqual(JSON.parse(record));
     expect(result.current.command.blocked).toBe(true);
     send(result);
     expect(result.current.command.sending).toBe(false);
@@ -250,7 +250,7 @@ describe('useCommand: sending', () => {
     const { result, client } = await commandOnScreen();
     expect(result.current.command.unreadable).toBe(true);
     expect(result.current.command.blocked).toBe(true);
-    expect(result.current.command.pointer).toBeNull();
+    expect(result.current.command.record).toBeNull();
     send(result);
     check(result);
     expect(client.getMutationCache().getAll()).toHaveLength(0);

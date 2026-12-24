@@ -9,7 +9,11 @@ import { type CommandBody, postCommand, type StorySnapshot } from './queries';
 import { isStoryRefused } from './story-refusal';
 import { storyKeys } from './story-keys';
 import { readAbortSignal } from './abort-signal';
-import { clearPointer, readRaw, savePointer } from './command-record';
+import {
+  clearCommandRecord,
+  readRawCommandRecord,
+  saveCommandRecord,
+} from './command-record';
 import { resolvedBy } from './command-resolution';
 import { isDefinitive, type NoticeCode, refusalNotice } from './refusals';
 
@@ -34,7 +38,7 @@ async function afterFailure(
 ): Promise<NoticeCode | null> {
   const { client, ownerTag, storyId, key } = target;
   if (isDefinitive(error)) {
-    clearPointer(key);
+    clearCommandRecord(key);
     await refresh(target);
     return refusalNotice(error);
   }
@@ -51,7 +55,7 @@ async function afterFailure(
     storyKeys.story(ownerTag, storyId),
   );
   if (resolvedBy(snapshot, { storyId, command })) {
-    clearPointer(key);
+    clearCommandRecord(key);
     return null;
   }
   return 'stillUnknown';
@@ -70,10 +74,10 @@ async function sendOnce(
     return 'refused';
   }
   // Another screen of this tab may have sent a command meanwhile.
-  if (readRaw(key) !== null) {
+  if (readRawCommandRecord(key) !== null) {
     return null;
   }
-  if (!savePointer(key, { storyId, command })) {
+  if (!saveCommandRecord(key, { storyId, command })) {
     return 'storageUnavailable';
   }
   try {
@@ -81,7 +85,7 @@ async function sendOnce(
   } catch (error) {
     return afterFailure(target, command, error, scope);
   }
-  clearPointer(key);
+  clearCommandRecord(key);
   await refresh(target);
   return null;
 }

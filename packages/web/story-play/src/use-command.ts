@@ -1,7 +1,11 @@
 'use client';
 import { useCallback, useRef } from 'react';
 import type { CommandBody } from './queries';
-import { parseStored, pointerKey, readRaw } from './command-record';
+import {
+  parseCommandRecord,
+  commandRecordKey,
+  readRawCommandRecord,
+} from './command-record';
 import { useCheckCommand } from './use-check-command';
 import { useCommandRecord } from './use-command-record';
 import { useSendCommand } from './use-send-command';
@@ -15,8 +19,8 @@ export interface UseCommandOptions {
 }
 
 export function useCommand({ storyId, ownerTag, view }: UseCommandOptions) {
-  const key = pointerKey(ownerTag, storyId);
-  const record = useCommandRecord(key, view);
+  const key = commandRecordKey(ownerTag, storyId);
+  const followed = useCommandRecord(key, view);
   const inFlightRef = useRef(false);
 
   const target = { storyId, ownerTag, recordKey: key };
@@ -34,7 +38,7 @@ export function useCommand({ storyId, ownerTag, view }: UseCommandOptions) {
   const send = useCallback(
     (command: CommandBody) => {
       // Synchronous guards: pending state alone lets a double click through.
-      if (inFlightRef.current || readRaw(key) !== null) {
+      if (inFlightRef.current || readRawCommandRecord(key) !== null) {
         return;
       }
       inFlightRef.current = true;
@@ -45,7 +49,7 @@ export function useCommand({ storyId, ownerTag, view }: UseCommandOptions) {
   );
 
   const checkStatus = useCallback(() => {
-    const pending = parseStored(readRaw(key));
+    const pending = parseCommandRecord(readRawCommandRecord(key));
     if (typeof pending === 'string') {
       return;
     }
@@ -56,12 +60,12 @@ export function useCommand({ storyId, ownerTag, view }: UseCommandOptions) {
   return {
     send,
     checkStatus,
-    pointer: record.pointer,
-    unreadable: record.unreadable,
+    record: followed.record,
+    unreadable: followed.unreadable,
     sending: submit.isPending,
     checking: check.isPending,
     /** No paid control is enabled while a command is being sent or is unresolved. */
-    blocked: submit.isPending || record.kept,
+    blocked: submit.isPending || followed.kept,
     notice:
       submit.data ??
       check.data ??

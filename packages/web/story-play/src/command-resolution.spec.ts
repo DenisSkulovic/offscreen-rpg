@@ -1,14 +1,14 @@
 import type { StoryView } from '@offscreen/story-play/schemas';
 import { describe, expect, it } from 'vitest';
 import { passage, STORY, view } from '../test/fixtures/story';
-import type { CommandPointer } from './command-record';
+import type { CommandRecord } from './command-record';
 import { isResolved, resolvedBy } from './command-resolution';
 
-const chose: CommandPointer = {
+const chose: CommandRecord = {
   storyId: STORY,
   command: { kind: 'choose', passage: 2, option: 0, maximum: '1' },
 };
-const retried: CommandPointer = {
+const retried: CommandRecord = {
   storyId: STORY,
   command: { kind: 'retry', attemptId: 'a', maximum: '1' },
 };
@@ -20,7 +20,7 @@ const failed = (attemptId: string) =>
     retry: { attemptId, maximum: '1' },
   }) as const;
 
-const cases: [string, CommandPointer, StoryView, boolean][] = [
+const cases: [string, CommandRecord, StoryView, boolean][] = [
   ['no passage', chose, view(null, { continuation: writing }), false],
   [
     'an older passage',
@@ -66,8 +66,8 @@ const cases: [string, CommandPointer, StoryView, boolean][] = [
 describe('command resolution', () => {
   it.each(cases)(
     'SPW-12 a view showing %s resolves the command as such',
-    (_name, pointer, shown, resolved) => {
-      expect(isResolved(shown, pointer)).toBe(resolved);
+    (_name, record, shown, resolved) => {
+      expect(isResolved(shown, record)).toBe(resolved);
     },
   );
 

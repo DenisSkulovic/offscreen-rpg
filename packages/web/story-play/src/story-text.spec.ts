@@ -60,7 +60,7 @@ describe('story text', () => {
       'an unconfirmed request',
       still,
       {
-        pointer: {
+        record: {
           storyId: 's',
           command: { kind: 'retry', attemptId: 'a', maximum: '1' },
         },

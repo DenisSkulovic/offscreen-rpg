@@ -5,7 +5,7 @@ import type { Command } from '../../src/use-command';
 export const commandState = (over: Partial<Command> = {}): Command => ({
   send: vi.fn(),
   checkStatus: vi.fn(),
-  pointer: null,
+  record: null,
   unreadable: false,
   sending: false,
   checking: false,

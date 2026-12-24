@@ -22,7 +22,7 @@ export function StoryProgress({ command, connection }: StoryProgressProps) {
       {connection === 'unavailable' && (
         <p>Live updates are unavailable. Progress may be out of date.</p>
       )}
-      {command.pointer && !command.sending && (
+      {command.record && !command.sending && (
         <section aria-label="Unconfirmed request" className="space-y-2">
           <p>Your last request is not confirmed yet.</p>
           <Button disabled={command.checking} onClick={command.checkStatus}>

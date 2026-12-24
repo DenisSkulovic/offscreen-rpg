@@ -5,7 +5,7 @@ import { z } from 'zod';
  * A sent command whose outcome is not known yet: its kind, story, the passage and option it
  * names (a retry, the failed attempt) and the maximum sent. No token of the session.
  */
-const pointerSchema = z.strictObject({
+const commandRecordSchema = z.strictObject({
   storyId: z.string().min(1),
   command: z.discriminatedUnion('kind', [
     z.strictObject({
@@ -22,7 +22,7 @@ const pointerSchema = z.strictObject({
   ]),
 });
 
-export type CommandPointer = z.infer<typeof pointerSchema>;
+export type CommandRecord = z.infer<typeof commandRecordSchema>;
 
 /*
  * `sessionStorage` is the store: a remount, a reload or a second screen of this tab sees the
@@ -34,7 +34,7 @@ const emit = () => {
     listener();
   });
 };
-export function subscribe(listener: () => void) {
+export function subscribeCommandRecord(listener: () => void) {
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
@@ -42,7 +42,7 @@ export function subscribe(listener: () => void) {
 }
 
 /** `undefined`: storage could not be read, which says nothing about what it holds. */
-export function readRaw(key: string): string | null | undefined {
+export function readRawCommandRecord(key: string): string | null | undefined {
   try {
     return window.sessionStorage.getItem(key);
   } catch {
@@ -51,23 +51,23 @@ export function readRaw(key: string): string | null | undefined {
 }
 
 /** `unreadable` is not absence: the record is kept and nothing new may be sent. */
-type Stored = CommandPointer | 'absent' | 'unreadable';
+type Stored = CommandRecord | 'absent' | 'unreadable';
 
-export function parseStored(raw: string | null | undefined): Stored {
+export function parseCommandRecord(raw: string | null | undefined): Stored {
   if (raw === null) {
     return 'absent';
   }
   try {
-    return pointerSchema.parse(JSON.parse(raw ?? ''));
+    return commandRecordSchema.parse(JSON.parse(raw ?? ''));
   } catch {
     return 'unreadable';
   }
 }
 
 /** False when it cannot be kept: the command must then not be sent. */
-export function savePointer(key: string, pointer: CommandPointer): boolean {
+export function saveCommandRecord(key: string, record: CommandRecord): boolean {
   try {
-    window.sessionStorage.setItem(key, JSON.stringify(pointer));
+    window.sessionStorage.setItem(key, JSON.stringify(record));
   } catch {
     return false;
   }
@@ -75,8 +75,8 @@ export function savePointer(key: string, pointer: CommandPointer): boolean {
   return true;
 }
 
-/** If the removal fails the pointer stays, and controls stay disabled. */
-export function clearPointer(key: string) {
+/** If the removal fails the record stays, and controls stay disabled. */
+export function clearCommandRecord(key: string) {
   try {
     window.sessionStorage.removeItem(key);
   } catch {
@@ -88,7 +88,7 @@ export function clearPointer(key: string) {
 const PREFIX = 'offscreen.command.';
 
 /** A record belongs to the session incarnation (owner tag) that wrote it. */
-export const pointerKey = (ownerTag: string, storyId: string) =>
+export const commandRecordKey = (ownerTag: string, storyId: string) =>
   `${PREFIX}${ownerTag}.${storyId}`;
 
 /**

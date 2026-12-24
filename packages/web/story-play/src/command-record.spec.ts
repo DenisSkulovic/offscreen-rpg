@@ -2,60 +2,60 @@ import { describe, expect, it, vi } from 'vitest';
 import { breakStorage } from '../test/fixtures/storage';
 import { OWNER, RECORD, STORY } from '../test/fixtures/story';
 import {
-  clearPointer,
-  type CommandPointer,
+  clearCommandRecord,
+  type CommandRecord,
   forgetOtherSessions,
-  parseStored,
-  pointerKey,
-  readRaw,
-  savePointer,
-  subscribe,
+  parseCommandRecord,
+  commandRecordKey,
+  readRawCommandRecord,
+  saveCommandRecord,
+  subscribeCommandRecord,
 } from './command-record';
 
-const record: CommandPointer = {
+const record: CommandRecord = {
   storyId: STORY,
   command: { kind: 'choose', passage: 1, option: 0, maximum: '12000' },
 };
 
 function watch() {
   const heard = vi.fn();
-  return { heard, stop: subscribe(heard) };
+  return { heard, stop: subscribeCommandRecord(heard) };
 }
 
 describe('command record', () => {
   it('SPW-9 SPW-11 keeps a record under the session that wrote it, and tells every screen of the tab', () => {
     const { heard, stop } = watch();
-    expect(pointerKey(OWNER, STORY)).toBe(RECORD);
-    expect(savePointer(RECORD, record)).toBe(true);
-    expect(parseStored(readRaw(RECORD))).toEqual(record);
-    clearPointer(RECORD);
-    expect(readRaw(RECORD)).toBeNull();
+    expect(commandRecordKey(OWNER, STORY)).toBe(RECORD);
+    expect(saveCommandRecord(RECORD, record)).toBe(true);
+    expect(parseCommandRecord(readRawCommandRecord(RECORD))).toEqual(record);
+    clearCommandRecord(RECORD);
+    expect(readRawCommandRecord(RECORD)).toBeNull();
     expect(heard).toHaveBeenCalledTimes(2);
     stop();
-    savePointer(RECORD, record);
+    saveCommandRecord(RECORD, record);
     expect(heard).toHaveBeenCalledTimes(2);
   });
 
   it('SPW-9 says so when the record cannot be written', () => {
     const { heard, stop } = watch();
     breakStorage('setItem');
-    expect(savePointer(RECORD, record)).toBe(false);
+    expect(saveCommandRecord(RECORD, record)).toBe(false);
     expect(heard).not.toHaveBeenCalled();
     stop();
   });
 
   it('SPW-12 keeps a record that cannot be removed', () => {
-    savePointer(RECORD, record);
+    saveCommandRecord(RECORD, record);
     breakStorage('removeItem');
-    clearPointer(RECORD);
-    expect(parseStored(readRaw(RECORD))).toEqual(record);
+    clearCommandRecord(RECORD);
+    expect(parseCommandRecord(readRawCommandRecord(RECORD))).toEqual(record);
   });
 
   it('SPW-10 storage that cannot be read is not absence', () => {
     breakStorage('getItem');
-    expect(readRaw(RECORD)).toBeUndefined();
-    expect(parseStored(readRaw(RECORD))).toBe('unreadable');
-    expect(parseStored(null)).toBe('absent');
+    expect(readRawCommandRecord(RECORD)).toBeUndefined();
+    expect(parseCommandRecord(readRawCommandRecord(RECORD))).toBe('unreadable');
+    expect(parseCommandRecord(null)).toBe('absent');
   });
 
   it.each([
@@ -65,7 +65,7 @@ describe('command record', () => {
       JSON.stringify({ ...record, token: 'secret' }),
     ],
   ])('SPW-10 reads %s as unreadable', (_name, raw) => {
-    expect(parseStored(raw)).toBe('unreadable');
+    expect(parseCommandRecord(raw)).toBe('unreadable');
   });
 
   it('SPW-11 forgets the records of other sessions, and nothing else', () => {

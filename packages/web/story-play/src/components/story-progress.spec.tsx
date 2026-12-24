@@ -1,12 +1,12 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import type { CommandPointer } from '../command-record';
+import type { CommandRecord } from '../command-record';
 import { commandState } from '../../test/fixtures/command';
 import { STORY } from '../../test/fixtures/story';
 import { StoryProgress } from './story-progress';
 
-const pointer: CommandPointer = {
+const record: CommandRecord = {
   storyId: STORY,
   command: { kind: 'retry', attemptId: 'a', maximum: '1' },
 };
@@ -23,7 +23,7 @@ describe('StoryProgress', () => {
   });
 
   it('SPW-12 offers to check an unconfirmed request', async () => {
-    const command = commandState({ pointer });
+    const command = commandState({ record });
     render(<StoryProgress command={command} connection="live" />);
     await userEvent.click(
       within(unconfirmed()).getByRole('button', { name: 'Check status' }),
@@ -34,7 +34,7 @@ describe('StoryProgress', () => {
   it('SPW-12 cannot be asked twice while checking', () => {
     render(
       <StoryProgress
-        command={commandState({ pointer, checking: true })}
+        command={commandState({ record, checking: true })}
         connection="live"
       />,
     );
@@ -44,7 +44,7 @@ describe('StoryProgress', () => {
   it('SPW-6 SPW-15 a request being sent is not yet unconfirmed', () => {
     render(
       <StoryProgress
-        command={commandState({ pointer, sending: true })}
+        command={commandState({ record, sending: true })}
         connection="connecting"
       />,
     );

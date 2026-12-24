@@ -62,7 +62,7 @@ function politeText(
   if (command.sending) {
     return 'Sending your request.';
   }
-  if (command.pointer) {
+  if (command.record) {
     return 'Your last request is not confirmed yet.';
   }
   const step = view.continuation;

@@ -13,7 +13,7 @@ describe('useCommandRecord', () => {
     window.sessionStorage.setItem(RECORD, 'not a record');
     const { result } = renderHook(() => useCommandRecord(RECORD, undefined));
     expect(result.current).toEqual({
-      pointer: null,
+      record: null,
       unreadable: true,
       kept: true,
     });
