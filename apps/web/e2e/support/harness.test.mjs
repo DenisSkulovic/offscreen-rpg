@@ -2,7 +2,6 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import process from 'node:process';
 import { test } from 'node:test';
 import { fileURLToPath, URL } from 'node:url';
 import { isLoopbackHost, parseAlias } from './egress-guard.ts';
@@ -76,7 +75,11 @@ test('missing variables, provider keys and remote targets are NOT RUN', () => {
   );
   assert.throws(() => checkPreconditions(env), /existing absolute path/);
   assert.throws(
-    () => checkPreconditions({ ...env, TEMPORAL_CLI: process.execPath }),
+    () =>
+      checkPreconditions({
+        ...env,
+        TEMPORAL_CLI: fileURLToPath(import.meta.url),
+      }),
     /digest/,
   );
 });
