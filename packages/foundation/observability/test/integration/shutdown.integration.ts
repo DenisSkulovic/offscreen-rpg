@@ -1,27 +1,17 @@
 import assert from 'node:assert/strict';
 import net from 'node:net';
-import { createRequire } from 'node:module';
-import { test } from 'node:test';
-import { startTelemetry } from '../../dist/telemetry/telemetry.module.js';
-
-// The API instance the SDK registers its global providers in.
-const sdkRequire = createRequire(
-  createRequire(import.meta.url).resolve('@opentelemetry/sdk-node'),
-);
-const api = sdkRequire('@opentelemetry/api');
+import { trace } from '@opentelemetry/api';
+import { test } from 'vitest';
+import { startTelemetry } from '../../src/telemetry/telemetry.module.js';
+import { close, listen } from '../otlp-receivers.js';
 
 // Accepts connections and never answers: every export hangs until its own timeout.
 async function silentEndpoint() {
-  const sockets = new Set();
+  const sockets = new Set<net.Socket>();
   const server = net.createServer((socket) => sockets.add(socket));
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   return {
-    endpoint: `http://127.0.0.1:${server.address().port}`,
-    close: () =>
-      new Promise((resolve) => {
-        for (const socket of sockets) socket.destroy();
-        server.close(resolve);
-      }),
+    endpoint: await listen(server),
+    close: () => close(server, sockets),
   };
 }
 
@@ -39,7 +29,10 @@ test(
         deployment: 'development',
       });
       for (let i = 0; i < 50; i++) {
-        api.trace.getTracer('probe').startSpan(`span-${i}`).end();
+        trace
+          .getTracer('probe')
+          .startSpan(`span-${String(i)}`)
+          .end();
       }
       const started = performance.now();
       const first = telemetry.shutdown();

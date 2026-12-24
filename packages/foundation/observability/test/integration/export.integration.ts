@@ -1,22 +1,33 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { hostname } from 'node:os';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { z } from 'zod';
+import { grpcReceiver } from '../otlp-receivers.js';
 
-const CHILD = fileURLToPath(new URL('../export-child.mjs', import.meta.url));
+const CHILD = fileURLToPath(new URL('../export-child.ts', import.meta.url));
 const UUID =
   /[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/g;
 
-/** Runs one application process with these telemetry options; returns what it exported. */
-async function exportOnce(options) {
+const answer = z.object({ recording: z.boolean() });
+
+/** Runs one application process with this deployment; returns what it exported. */
+async function exportOnce(options: { deployment?: string }) {
+  const receiver = await grpcReceiver();
   const { stdout } = await promisify(execFile)(
     process.execPath,
-    [CHILD, JSON.stringify(options)],
+    [CHILD, JSON.stringify({ endpoint: receiver.endpoint, ...options })],
     { timeout: 20_000, env: { PATH: process.env.PATH } },
   );
-  return JSON.parse(stdout);
+  await receiver.close();
+  return {
+    ...answer.parse(JSON.parse(stdout)),
+    logs: receiver.bodies('logs'),
+    metrics: receiver.bodies('metrics'),
+    traces: receiver.bodies('traces'),
+  };
 }
 
 test('OBS-8 OBS-10 enabled export sends logs and runtime metrics, and no spans without traces', async () => {

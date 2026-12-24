@@ -1,12 +1,16 @@
 // Needs ONE disposable PostgreSQL in DB_TEST_ADMIN_URL. Writes only a temporary table.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { test } from 'node:test';
-import { startTelemetry } from '../../dist/telemetry/telemetry.module.js';
-import { grpcReceiver } from '../otlp-receivers.mjs';
+import type Pg from 'pg';
+import { test } from 'vitest';
+import { startTelemetry } from '../../src/telemetry/telemetry.module.js';
+import { grpcReceiver } from '../otlp-receivers.js';
 
-const url = process.env.DB_TEST_ADMIN_URL;
+const url = process.env.DB_TEST_ADMIN_URL ?? '';
 assert.ok(url, 'DB_TEST_ADMIN_URL is required (disposable instance only)');
+
+const isPg = (value: unknown): value is typeof Pg =>
+  typeof value === 'object' && value !== null && 'Pool' in value;
 
 // Starts telemetry with `postgres: true` and traces on, runs statements that succeed and
 // fail, and returns what was exported. Own process: telemetry is process-global.
@@ -20,7 +24,8 @@ async function exportStatements() {
     postgres: true,
   });
   // Required after the start, which patches the module as it loads.
-  const pg = createRequire(import.meta.url)('pg');
+  const pg: unknown = createRequire(import.meta.url)('pg');
+  assert.ok(isPg(pg));
   const pool = new pg.Pool({ connectionString: url, max: 1 });
   const client = await pool.connect();
   await client.query('BEGIN');

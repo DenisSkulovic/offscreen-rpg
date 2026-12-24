@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { decideTelemetry } from './telemetry-options.rules.js';
 
 const ENDPOINT = 'http://collector.test:4317';

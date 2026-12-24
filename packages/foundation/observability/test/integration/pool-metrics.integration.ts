@@ -1,8 +1,8 @@
 // Needs ONE disposable PostgreSQL in DB_TEST_ADMIN_URL. Runs only `SELECT 1`.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
-import { withPoolMetrics } from '../../dist/pool-metrics/pool-metrics.module.js';
-import { database, recording } from '../pool-metrics-support.mjs';
+import { test } from 'vitest';
+import { withPoolMetrics } from '../../src/pool-metrics/pool-metrics.module.js';
+import { database, recording } from '../pool-metrics-support.js';
 
 const URL_VARIABLE = process.env.DB_TEST_ADMIN_URL;
 assert.ok(
@@ -17,7 +17,7 @@ test('OBS-18 acquired, saturated, waiting and released connections are reported 
     'runtime',
   );
   const pool = runtime.db.$client;
-  const expect = async (idle, used, waiting) => {
+  const expect = async (idle: number, used: number, waiting: number) => {
     const { points, errors } = await collect();
     assert.deepEqual(errors, []);
     assert.deepEqual(points, {
@@ -41,7 +41,7 @@ test('OBS-18 acquired, saturated, waiting and released connections are reported 
   first.release();
   const waited = await third;
   await expect(0, 2, 0);
-  assert.equal((await waited.query('SELECT 1 AS one')).rows[0].one, 1);
+  assert.equal((await waited.query('SELECT 1 AS one')).rows[0]?.one, 1);
   waited.release();
   second.release();
   await expect(2, 0, 0);

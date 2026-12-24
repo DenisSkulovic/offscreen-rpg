@@ -1,35 +1,22 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
-import {
-  createLogger,
-  createStdoutDestination,
-} from '@offscreen/observability';
-import { Writable } from 'node:stream';
+import { test, vi } from 'vitest';
+import { createLogger, createStdoutDestination } from '../../src/index.js';
+import { z } from 'zod';
+import { fakeStdout } from '../fixtures/stdout.js';
 
-// The factories are wiring, so they have no spec beside them: they are proven through the built
-// package.
-
-function fakeStdout() {
-  const writes = [];
-  const stream = new Writable({ write: (_c, _e, cb) => cb() });
-  stream.write = (line) => {
-    writes.push(line);
-    return true;
-  };
-  return { stream, writes };
-}
+// The factories are wiring, so they have no spec beside them: they are proven here.
 
 /** What the logger wrote, as the parsed JSON lines. */
-function lines(writes) {
+function lines(writes: readonly string[]) {
   return writes.map((line) => {
     assert.ok(line.endsWith('\n') && line.indexOf('\n') === line.length - 1);
-    return JSON.parse(line);
+    return z.record(z.string(), z.unknown()).parse(JSON.parse(line));
   });
 }
-function capture(t) {
-  const writes = [];
-  t.mock.method(process.stdout, 'write', (line) => {
-    writes.push(line);
+function capture() {
+  const writes: string[] = [];
+  vi.spyOn(process.stdout, 'write').mockImplementation((line) => {
+    writes.push(String(line));
     return true;
   });
   return writes;
@@ -97,20 +84,20 @@ test('OBS-1 a record at the configured level is written, and without a level the
     ['at', 'at default'],
   );
 });
-test('OBS-1 without a destination the lines go to stdout', (t) => {
-  const writes = capture(t);
+test('OBS-1 without a destination the lines go to stdout', () => {
+  const writes = capture();
   createLogger({
     serviceName: 's',
   }).info('to stdout');
-  t.mock.restoreAll();
+  vi.restoreAllMocks();
   assert.deepEqual(
     lines(writes).map((record) => record.msg),
     ['to stdout'],
   );
 });
-test('OBS-1 a destination made without a stream writes to stdout', (t) => {
-  const writes = capture(t);
+test('OBS-1 a destination made without a stream writes to stdout', () => {
+  const writes = capture();
   createStdoutDestination().write('line\n');
-  t.mock.restoreAll();
+  vi.restoreAllMocks();
   assert.deepEqual(writes, ['line\n']);
 });

@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { onTestFinished, test } from 'vitest';
 import { trace } from '@opentelemetry/api';
-import { start, step } from '../agent-tracing-support.mjs';
-import { stubExporters } from '../stub-exporters.mjs';
+import { start } from '../agent-tracing-support.js';
+import { step } from '../fixtures/agent-tracing.js';
+import { stubExporters } from '../fixtures/stub-exporters.js';
 
-// The factory is wiring, so it has no spec beside it: what it connects is proven through the built
-// package. What a real endpoint receives, or never answers, is in
-// test/integration/agent-tracing.integration.mjs.
+// The factory is wiring, so it has no spec beside it: what it connects is proven here. What a
+// real endpoint receives, or never answers, is in test/integration/agent-tracing.integration.ts.
 const ENDPOINT = 'http://127.0.0.1:6006/v1/traces';
 
 test('OBS-22 without an endpoint and a key, tracing stays off without a diagnostic', () => {
@@ -141,9 +141,9 @@ test('OBS-27 a throwing diagnostic callback changes nothing', async () => {
   });
   assert.equal(refused.tracing, undefined);
 });
-test('OBS-24 OBS-25 every record is sampled, also when the environment turns process sampling off', async (t) => {
+test('OBS-24 OBS-25 every record is sampled, also when the environment turns process sampling off', async () => {
   process.env.OTEL_TRACES_SAMPLER = 'always_off';
-  t.after(() => {
+  onTestFinished(() => {
     delete process.env.OTEL_TRACES_SAMPLER;
   });
   const { spans } = stubExporters();

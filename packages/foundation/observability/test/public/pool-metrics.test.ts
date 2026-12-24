@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test, vi } from 'vitest';
 import { metrics } from '@opentelemetry/api';
-import { database, recording } from '../pool-metrics-support.mjs';
-import { withPoolMetrics } from '@offscreen/observability/pool-metrics';
-// The factory is wiring, so it has no spec beside it: what it connects is proven through the built
-// package. A real, never connected pg Pool: no server is needed. Behaviour with connections is in
-// test/integration/pool-metrics.integration.mjs.
+import { database, recording } from '../pool-metrics-support.js';
+import { withPoolMetrics } from '../../src/pool-metrics/pool-metrics.module.js';
+// The factory is wiring, so it has no spec beside it: what it connects is proven here. A real,
+// never connected pg Pool: no server is needed. Behaviour with connections is in
+// test/integration/pool-metrics.integration.ts.
 const unused = {
   totalCount: 0,
   idleCount: 0,
@@ -34,20 +34,20 @@ test('OBS-20 close stops reading the pool, then closes it as the original close 
   await collect();
   assert.equal(reads, 1, 'the pool is not read after close');
 });
-test('OBS-20 the pool reporting is stopped before the pool is closed, and close answers as the original does', (t) => {
+test('OBS-20 the pool reporting is stopped before the pool is closed, and close answers as the original does', () => {
   recording();
   const meter = metrics.getMeter('probe');
-  const removal = t.mock.method(meter, 'removeBatchObservableCallback');
-  t.mock.method(metrics, 'getMeter', () => meter);
+  const removal = vi.spyOn(meter, 'removeBatchObservableCallback');
+  vi.spyOn(metrics, 'getMeter').mockImplementation(() => meter);
   const closed = Promise.resolve();
-  let removedAtClose;
+  let removedAtClose: number | undefined;
   const observed = withPoolMetrics(
     {
       db: {
         $client: unused,
       },
       close: () => {
-        removedAtClose = removal.mock.callCount();
+        removedAtClose = removal.mock.calls.length;
         return closed;
       },
     },
@@ -98,11 +98,11 @@ test('OBS-21 with telemetry off, a telemetry fault or an unreadable pool, the da
   assert.deepEqual((await collect()).points, {});
   await unreadable.close();
 });
-test('OBS-21 a fault while stopping the pool metrics does not stop the pool from closing', async (t) => {
+test('OBS-21 a fault while stopping the pool metrics does not stop the pool from closing', async () => {
   recording();
   const meter = metrics.getMeter('probe');
-  t.mock.method(meter, 'removeBatchObservableCallback', broken);
-  t.mock.method(metrics, 'getMeter', () => meter);
+  vi.spyOn(meter, 'removeBatchObservableCallback').mockImplementation(broken);
+  vi.spyOn(metrics, 'getMeter').mockImplementation(() => meter);
   let closed = 0;
   const observed = withPoolMetrics(
     {

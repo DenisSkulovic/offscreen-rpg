@@ -17,7 +17,7 @@ The files under `src/`, and what each is for, are listed in [Files](REQUIREMENTS
 
 ## Tests
 
-- `pnpm test:unit --filter=@offscreen/observability`: the specification tests, offline: a spec beside each file in `src/`, and `test/public/` over `dist/`. Each file runs in its own process because telemetry is process-global; the exporters are stubbed (`test/fixtures/stub-exporters.ts`).
+- `pnpm test:unit --filter=@offscreen/observability`: the specification tests, offline: a spec beside each file in `src/`, and `test/public/` for the factories and the built package's exports. Each file runs in its own process because telemetry is process-global; the exporters are stubbed (`test/fixtures/stub-exporters.ts`).
 - `pnpm test:integration --filter=@offscreen/observability`: needs one disposable PostgreSQL in `DB_TEST_ADMIN_URL`.
 
 ## Known gaps

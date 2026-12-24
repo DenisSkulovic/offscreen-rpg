@@ -6,11 +6,11 @@ import pg from 'pg';
 export const SECRET = 'SECRET-CANARY';
 
 class CollectingReader extends MetricReader {
-  async onForceFlush() {
-    void 0;
+  protected async onForceFlush(): Promise<void> {
+    await Promise.resolve();
   }
-  async onShutdown() {
-    void 0;
+  protected async onShutdown(): Promise<void> {
+    await Promise.resolve();
   }
 }
 
@@ -25,7 +25,7 @@ export function recording() {
       ({ scope, metrics: list }) =>
         list.map((metric) => ({ scope: scope.name, ...metric })),
     );
-    const points = {};
+    const points: Record<string, unknown> = {};
     for (const { descriptor, dataPoints } of exported) {
       for (const { attributes, value } of dataPoints) {
         const {
@@ -44,11 +44,13 @@ export function recording() {
 }
 
 /** What `createDatabase` gives the pool metrics: the pool as `db.$client`, and `close`. */
-export function database(options) {
+export function database(
+  options: { readonly connectionString?: string; readonly max?: number } = {},
+) {
   const pool = new pg.Pool({
     connectionString: `postgresql://${SECRET}:${SECRET}@127.0.0.1:1/${SECRET}`,
     ...options,
   });
-  let closing;
+  let closing: Promise<void> | undefined;
   return { db: { $client: pool }, close: () => (closing ??= pool.end()) };
 }

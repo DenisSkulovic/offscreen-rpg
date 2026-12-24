@@ -1,14 +1,13 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { trace } from '@opentelemetry/api';
-import { stubExporters } from '../stub-exporters.mjs';
-import { createLogger } from '@offscreen/observability';
-import { startTelemetry } from '@offscreen/observability/startup';
+import { stubExporters } from '../fixtures/stub-exporters.js';
+import { createLogger } from '../../src/index.js';
+import { startTelemetry } from '../../src/telemetry/telemetry.module.js';
 const ENDPOINT = 'http://collector.test:4317';
 const recording = () => trace.getTracer('probe').startSpan('x').isRecording();
-// The factory is wiring, so it has no spec beside it: what it connects is proven through the built
-// package. The first case runs first in this file's own process: nothing global is registered
-// before it.
+// The factory is wiring, so it has no spec beside it: what it connects is proven here. The
+// first case runs first in this file's own process: nothing global is registered before it.
 test('OBS-6 telemetry that is not enabled starts nothing and sends nothing', async () => {
   const exported = stubExporters();
   for (const options of [
@@ -73,7 +72,7 @@ test('OBS-7 enabled but invalid configuration throws naming the fault and no val
       },
       /sample ratio/,
     ],
-  ];
+  ] as const;
   for (const [options, fault] of cases) {
     assert.throws(
       () =>
@@ -83,7 +82,7 @@ test('OBS-7 enabled but invalid configuration throws naming the fault and no val
           traces: true,
           ...options,
         }),
-      (error) =>
+      (error: Error) =>
         fault.test(error.message) && !error.message.includes('hunter2'),
     );
   }

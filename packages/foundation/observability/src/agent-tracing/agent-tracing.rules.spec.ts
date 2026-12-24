@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { decideAgentTracing } from './agent-tracing.rules.js';
 
 const ENDPOINT = 'http://127.0.0.1:6006/v1/traces';

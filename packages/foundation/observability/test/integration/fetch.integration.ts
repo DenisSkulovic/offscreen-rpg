@@ -1,23 +1,19 @@
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { createRequire } from 'node:module';
-import { test } from 'node:test';
-import { startTelemetry } from '../../dist/telemetry/telemetry.module.js';
-import { grpcReceiver } from '../otlp-receivers.mjs';
+import { context, trace } from '@opentelemetry/api';
+import { test } from 'vitest';
+import { startTelemetry } from '../../src/telemetry/telemetry.module.js';
+import { close, grpcReceiver, listen } from '../otlp-receivers.js';
 
-// Own process (node --test runs each file separately): telemetry is process-global.
-const sdkRequire = createRequire(
-  createRequire(import.meta.url).resolve('@opentelemetry/sdk-node'),
-);
-const { context, trace } = sdkRequire('@opentelemetry/api');
+// Own process (Vitest starts one for each file): telemetry is process-global.
 
 test('OBS-35 a fetch is a client span under the active span, and the request carries its trace context', async () => {
-  const seen = [];
+  const seen: unknown[] = [];
   const server = http.createServer((request, response) => {
     seen.push(request.headers.traceparent);
     response.end('ok');
   });
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const origin = await listen(server);
   const receiver = await grpcReceiver();
   const telemetry = startTelemetry({
     serviceName: 'probe',
@@ -29,17 +25,15 @@ test('OBS-35 a fetch is a client span under the active span, and the request car
 
   const parent = trace.getTracer('probe').startSpan('parent-span');
   await context.with(trace.setSpan(context.active(), parent), async () => {
-    const response = await fetch(
-      `http://127.0.0.1:${server.address().port}/probe-path`,
-    );
+    const response = await fetch(`${origin}/probe-path`);
     await response.text();
   });
   parent.end();
   await telemetry.shutdown();
   await receiver.close();
-  await new Promise((resolve) => server.close(resolve));
+  await close(server);
 
-  const [, traceId, spanId] = seen[0]?.split('-') ?? [];
+  const [, traceId, spanId = ''] = String(seen[0]).split('-');
   assert.equal(traceId, parent.spanContext().traceId);
   assert.notEqual(spanId, parent.spanContext().spanId);
   // No client metric: its attributes name the peer.
