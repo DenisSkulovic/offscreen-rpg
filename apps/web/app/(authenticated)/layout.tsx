@@ -17,9 +17,7 @@ export default async function AuthenticatedLayout({
     <OwnerScope ownerTag={ownerTag}>
       <SkipLink />
       <ParticipantHeader />
-      <div id="content" tabIndex={-1} className="outline-none">
-        {children}
-      </div>
+      <div id="content">{children}</div>
     </OwnerScope>
   );
 }

@@ -21,9 +21,7 @@ export default async function ControlLayout({
     <OwnerScope ownerTag={ownerTag}>
       <SkipLink />
       <ControlShell environment={me.environment}>
-        <div id="content" tabIndex={-1} className="outline-none">
-          {children}
-        </div>
+        <div id="content">{children}</div>
       </ControlShell>
     </OwnerScope>
   );
