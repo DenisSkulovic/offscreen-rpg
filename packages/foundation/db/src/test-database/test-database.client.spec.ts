@@ -75,6 +75,16 @@ test('DB-60 close is one promise, which ends what was opened, then drops the dat
   await assert.rejects(pool.db.$client.connect(), /after calling end/);
 });
 
+test('DB-60 a pool that fails to close is reported after the rest is ended and the database dropped', async () => {
+  const { database, log } = testDatabase();
+  await database.open();
+  const failure = new Error('no end');
+  vi.spyOn(database.openDatabase('owner'), 'close').mockRejectedValue(failure);
+  log.length = 0;
+  await assert.rejects(database.close(), failure);
+  assert.deepEqual(log, ['session ended', 'drop', 'close']);
+});
+
 test('DB-59 the wait looks until enough sessions are blocked', async () => {
   const { database, blocked } = testDatabase();
   blocked.mockResolvedValueOnce(0).mockResolvedValueOnce(1);
