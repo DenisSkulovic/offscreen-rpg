@@ -1,24 +1,18 @@
 // The API's own handling of authentication, over real Better Auth and PostgreSQL: its mount, the 503
 // for an unavailable store, the sanitized 500 of the raw mount and the drain of a callback. What the
-// authn instance itself guarantees is tested in packages/platform/authn. Needs DB_TEST_ADMIN_URL, one
-// disposable superuser: the suite creates the two exact roles and one database, refuses a server that
-// already has the roles, and drops only what it made. GitHub is a stand-in on the global fetch.
+// authn instance itself guarantees is tested in packages/platform/authn. GitHub is a stand-in on the
+// global fetch.
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { after, before, test } from 'node:test';
 import { createApp } from '@offscreen/api/app';
 import { createAuthnServices } from '@offscreen/authn';
 import { createDatabase, readDatabaseConfig } from '@offscreen/db';
-import { createMigrationService } from '@offscreen/db/migrate';
+import {
+  createTestDatabase,
+  type TestDatabase,
+} from '@offscreen/db/test-database';
 
-const ADMIN_URL = process.env.DB_TEST_ADMIN_URL;
-assert.ok(ADMIN_URL, 'start the services: scripts/test-services.sh start');
-const MIGRATIONS = resolve(
-  dirname(fileURLToPath(import.meta.url)),
-  '../../../../packages/foundation/db/migrations',
-);
 const ORIGIN = 'http://localhost:3000';
 const SECRET = 'native-auth-placeholder-secret-1234567890';
 const SESSION_COOKIE = 'better-auth.session_token';
@@ -32,19 +26,7 @@ const connect = (url: string) =>
 const rows = async (db: Sql, query: string) =>
   (await db.db.execute(query)).rows;
 
-const dbName = `authn_${randomBytes(4).toString('hex')}`;
-const password = randomBytes(12).toString('hex');
-const urlFor = (user: string) => {
-  const url = new URL(ADMIN_URL);
-  url.username = user;
-  url.password = user === 'postgres' ? new URL(ADMIN_URL).password : password;
-  url.pathname = `/${dbName}`;
-  return url.toString();
-};
-
-/** Only what this run created; cleanup never touches anything else. */
-const created = { roles: [] as string[], database: false };
-let admin: Sql | undefined; // superuser, on the server's maintenance database
+let store: TestDatabase;
 let inspect: Sql; // superuser, on the test database: faults and assertions
 let app: Awaited<ReturnType<typeof createApp>> | undefined;
 let base = '';
@@ -236,7 +218,7 @@ async function captureOutput<T>(run: () => Promise<T>) {
 
 /** Another API replica over the same database, with its own pool. */
 async function replica() {
-  const database = connect(urlFor('game_runtime'));
+  const database = connect(store.urls.runtime);
   const close = database.close.bind(database);
   database.close = async () => {
     endings.push('db.close');
@@ -256,45 +238,8 @@ async function replica() {
 // ---- Lifecycle -------------------------------------------------------------------------------
 
 before(async () => {
-  admin = connect(ADMIN_URL);
-  const taken = await rows(
-    admin,
-    `SELECT rolname FROM pg_roles WHERE rolname IN ('game_migrate','game_runtime')`,
-  );
-  assert.equal(
-    taken.length,
-    0,
-    'refusing an instance that already has the exact roles',
-  );
-  const ordinary =
-    'LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS';
-  for (const role of ['game_migrate', 'game_runtime']) {
-    await rows(admin, `CREATE ROLE ${role} ${ordinary} PASSWORD '${password}'`);
-    created.roles.push(role);
-  }
-  await rows(admin, `CREATE DATABASE ${dbName}`);
-  created.database = true;
-  inspect = connect(urlFor('postgres'));
-  for (const statement of [
-    `REVOKE CONNECT, TEMPORARY ON DATABASE ${dbName} FROM PUBLIC`,
-    `GRANT CONNECT, CREATE ON DATABASE ${dbName} TO game_migrate`,
-    `GRANT CONNECT ON DATABASE ${dbName} TO game_runtime`,
-    'REVOKE CREATE ON SCHEMA public FROM PUBLIC',
-    'ALTER SCHEMA public OWNER TO game_migrate',
-    'GRANT USAGE ON SCHEMA public TO game_runtime',
-    'ALTER DEFAULT PRIVILEGES FOR ROLE game_migrate IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO game_runtime',
-    'ALTER DEFAULT PRIVILEGES FOR ROLE game_migrate IN SCHEMA public GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO game_runtime',
-  ]) {
-    await rows(inspect, statement);
-  }
-  await createMigrationService().applyMigrations(
-    {
-      connectionString: urlFor('game_migrate'),
-      expectedDatabase: dbName,
-      expectedRole: 'game_migrate',
-    },
-    MIGRATIONS,
-  );
+  store = await createTestDatabase();
+  inspect = store.openDatabase('admin');
   globalThis.fetch = (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
     if (url.hostname === 'github.com' || url.hostname === 'api.github.com') {
@@ -305,7 +250,7 @@ before(async () => {
     }
     return realFetch(input, init);
   };
-  const database = connect(urlFor('game_runtime'));
+  const database = connect(store.urls.runtime);
   const authn = createAuthnServices(database.db, {
     origin: ORIGIN,
     secret: SECRET,
@@ -320,18 +265,9 @@ before(async () => {
 after(async () => {
   globalThis.fetch = realFetch;
   await app?.close();
-  // before() may fail part-way: `inspect` may still be unassigned.
-  const made: { inspect?: Sql } = { inspect };
-  await made.inspect?.close();
-  if (admin) {
-    if (created.database) {
-      await rows(admin, `DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
-    }
-    for (const role of created.roles.reverse()) {
-      await rows(admin, `DROP ROLE IF EXISTS ${role}`);
-    }
-  }
-  await admin?.close();
+  // before() may fail part-way: `store` may still be unassigned.
+  const made: { store?: TestDatabase } = { store };
+  await made.store?.close();
 });
 
 test('API-10 API-18 API-22 through the API mount, sign-in gives /api/me the session user, and sign-out ends it', async () => {

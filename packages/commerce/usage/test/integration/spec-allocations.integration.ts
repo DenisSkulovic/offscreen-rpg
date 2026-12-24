@@ -16,7 +16,10 @@ import {
   financeTransaction,
   settleAttempt,
 } from '../fixtures/funded.js';
-import { createTestDatabase, type TestDatabase } from '../fixtures/database.js';
+import {
+  createTestDatabase,
+  type TestDatabase,
+} from '@offscreen/db/test-database';
 import {
   ROUTE_A,
   ROUTE_B,

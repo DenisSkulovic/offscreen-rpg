@@ -16,6 +16,7 @@ import { readDatabaseConfig } from '../../src/connection/database-config.rules';
 import { must } from '../fixtures/must';
 import { readJournal } from '../fixtures/journal';
 import { createMigrationService } from '../../src/migrations/migration.module';
+import { createTestDatabase } from '../../src/test-database/test-database.module';
 import {
   MigrationRefusedError,
   MigrationUnconfirmedError,
@@ -52,16 +53,12 @@ interface Fixture {
   runtimeUrl: string;
 }
 
-/**
- * A database owned by a fresh migration role, with a runtime role allowed to connect.
- * `production` uses the exact role names the real history checks for, and no default
- * grants; creating them fails if they already exist.
- */
-async function provision(production = false): Promise<Fixture> {
+/** A database owned by a fresh migration role, with a runtime role allowed to connect. */
+async function provision(): Promise<Fixture> {
   const id = randomBytes(4).toString('hex');
   const db = `t_${id}`;
-  const migrator = production ? 'game_migrate' : `m_${id}`;
-  const runtime = production ? 'game_runtime' : `r_${id}`;
+  const migrator = `m_${id}`;
+  const runtime = `r_${id}`;
   const pw = randomBytes(8).toString('hex');
   await admin.query(
     `CREATE ROLE ${migrator} LOGIN PASSWORD '${pw}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`,
@@ -80,11 +77,9 @@ async function provision(production = false): Promise<Fixture> {
   await owner.connect();
   await owner.query('REVOKE ALL ON SCHEMA public FROM PUBLIC');
   await owner.query(`GRANT USAGE ON SCHEMA public TO ${runtime}`);
-  if (!production) {
-    await owner.query(
-      `ALTER DEFAULT PRIVILEGES FOR ROLE ${migrator} IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ${runtime}`,
-    );
-  }
+  await owner.query(
+    `ALTER DEFAULT PRIVILEGES FOR ROLE ${migrator} IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ${runtime}`,
+  );
   await owner.end();
   return {
     db,
@@ -377,13 +372,17 @@ test('DB-20 DB-28 a foreign-owned schema or relation and an invalid index are re
   assert.equal(await ledgerCount(index.target.connectionString), 1);
 });
 
-test("DB-31 the migrate command applies this package's history, exits 0, and exits 0 again with nothing pending", async () => {
-  const f = await provision(true);
+test("DB-31 the migrate command applies this package's history, exits 0, and exits 0 again with nothing pending", async (t) => {
+  // The real history needs the real role names, and a deployment's database has them.
+  const database = await createTestDatabase({ upTo: '0000_initial' });
+  t.after(() => database.close());
   const env = {
     PATH: process.env.PATH,
-    DATABASE_URL: f.target.connectionString,
-    DB_MIGRATE_EXPECTED_DATABASE: f.target.expectedDatabase,
-    DB_MIGRATE_EXPECTED_ROLE: f.target.expectedRole,
+    DATABASE_URL: database.urls.owner,
+    DB_MIGRATE_EXPECTED_DATABASE: new URL(database.urls.owner).pathname.slice(
+      1,
+    ),
+    DB_MIGRATE_EXPECTED_ROLE: 'game_migrate',
   };
   const history = readJournal(
     resolve(__dirname, '../../../migrations/meta/_journal.json'),
@@ -395,7 +394,7 @@ test("DB-31 the migrate command applies this package's history, exits 0, and exi
       timeout: 60_000,
     });
     assert.equal(result.status, 0, result.stderr);
-    assert.equal(await ledgerCount(f.target.connectionString), history);
+    assert.equal(await ledgerCount(database.urls.owner), history);
   }
 });
 

@@ -8,7 +8,10 @@ import {
   settleAttempt,
   type Outcome,
 } from '../fixtures/funded.js';
-import { createTestDatabase, type TestDatabase } from '../fixtures/database.js';
+import {
+  createTestDatabase,
+  type TestDatabase,
+} from '@offscreen/db/test-database';
 import { assertReconciled } from '../fixtures/reconcile.js';
 import { must } from '../fixtures/must.js';
 import {

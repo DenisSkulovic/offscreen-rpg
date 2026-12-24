@@ -1,5 +1,5 @@
 // Specification tests of consumer-authorized exact reads and body integrity (DC-n titles).
-// Requires DB_TEST_ADMIN_URL (disposable PostgreSQL only).
+// Requires DB_TEST_ADMIN_URL.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, test } from 'node:test';
@@ -8,7 +8,10 @@ import {
   prepareManagedEdition,
   createDocumentCollectionServices,
 } from '../../src/index.js';
-import { provision, type CollectionsFixture } from '../fixtures/postgres.js';
+import {
+  createTestDatabase,
+  type TestDatabase,
+} from '@offscreen/db/test-database';
 import {
   alice,
   commit,
@@ -20,15 +23,15 @@ import { must } from '../fixtures/must.js';
 
 const snapshot = createDocumentCollectionServices();
 
-let fx: CollectionsFixture | undefined;
+let fx: TestDatabase | undefined;
 let db: Db;
-const provisioned = provision();
+const provisioned = createTestDatabase();
 after(async () => {
-  await fx?.cleanup();
+  await fx?.close();
 });
 async function main(): Promise<Db> {
   fx = await provisioned;
-  db = fx.runtime;
+  db = fx.db;
   return db;
 }
 const allow = (): Promise<void> => Promise.resolve();

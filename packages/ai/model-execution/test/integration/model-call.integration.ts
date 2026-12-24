@@ -17,17 +17,21 @@ import {
   wrapped,
 } from '../fixtures/call.js';
 import { funded } from '../fixtures/funded.js';
-import { provision, type Fixture } from '../fixtures/postgres.js';
+import {
+  createTestDatabase,
+  type TestDatabase,
+} from '@offscreen/db/test-database';
+import { rowsOf } from '../fixtures/rows.js';
 import { scripted, type Step } from '../fixtures/scripted.js';
 
 const textStore = createTextStore();
 
-let fx: Fixture;
+let fx: TestDatabase;
 before(async () => {
-  fx = await provision();
+  fx = await createTestDatabase();
 });
 after(async () => {
-  await fx.cleanup();
+  await fx.close();
 });
 
 const ANSWER: Step = { kind: 'answer' };
@@ -41,7 +45,8 @@ async function setup(steps: readonly Step[] = [ANSWER, ANSWER]) {
 }
 
 const costOf = async (operationId: string) => {
-  const [row] = await fx.sql(
+  const [row] = await rowsOf(
+    fx,
     'select cost_basis as basis, cost_microusd::text as cost from usage_attempt where operation_id = $1',
     [operationId],
   );
@@ -81,7 +86,7 @@ describe('the call and its record', () => {
     await runModelCall(deps(fx, provider.invoker), input);
     const row = await rowOf(fx, f.operationId);
     const inputTextId = String(row?.input_text_id);
-    const read = await textStore.readTexts(fx.runtime, scope.id, [inputTextId]);
+    const read = await textStore.readTexts(fx.db, scope.id, [inputTextId]);
     assert.deepEqual(read[0], {
       id: inputTextId,
       state: 'present',
@@ -99,7 +104,7 @@ describe('the call and its record', () => {
 
   it('MEX-2 a call whose input cannot be stored is not sent: an erased scope cancels it', async () => {
     const { f, scope, provider } = await setup();
-    await fx.runtime.transaction(async (tx) => {
+    await fx.db.transaction(async (tx) => {
       await scope.lock(tx);
       await textStore.eraseScope(tx, scope.id);
     });
@@ -121,7 +126,8 @@ describe('scope binding and settlement under the lock', () => {
         runModelCall(deps(fx, provider.invoker), callInput(f, scope)),
       ),
     );
-    const rows = await fx.sql(
+    const rows = await rowsOf(
+      fx,
       'select scope_id from model_call where operation_id = $1',
       [f.operationId],
     );
@@ -167,7 +173,8 @@ describe('dispatch', () => {
     let open = -1;
     const invoker = wrapped(provider.invoker, {
       invoke: async (request, ctx) => {
-        const [row] = await fx.sql(
+        const [row] = await rowsOf(
+          fx,
           `select count(*)::int as n from pg_stat_activity
             where datname = current_database() and pid <> pg_backend_pid()
               and state like 'idle in transaction%'`,
@@ -216,7 +223,8 @@ describe('provider identity and settlement', () => {
     });
     // Neither id is kept, the early one included, so no record is ever read (MEX-14).
     assert.deepEqual(
-      await fx.sql(
+      await rowsOf(
+        fx,
         'select effect_id, reconcile_after from usage_attempt where operation_id = $1',
         [f.operationId],
       ),
@@ -233,7 +241,7 @@ describe('provider identity and settlement', () => {
     const invoker = wrapped(provider.invoker, {
       invoke: async (request, ctx) => {
         const outcome = await provider.invoker.invoke(request, ctx);
-        await fx.runtime.transaction(async (tx) => {
+        await fx.db.transaction(async (tx) => {
           await scope.lock(tx);
           await textStore.eraseScope(tx, scope.id);
         });
@@ -268,7 +276,7 @@ describe('provider identity and settlement', () => {
       (await runModelCall(deps(fx, provider.invoker), input)).kind,
       'accepted',
     );
-    await fx.runtime.transaction(async (tx) => {
+    await fx.db.transaction(async (tx) => {
       await scope.lock(tx);
       await textStore.eraseScope(tx, scope.id);
     });
@@ -296,7 +304,7 @@ describe('recovery', () => {
     );
     assert.equal((await rowOf(fx, f.operationId))?.state, 'authorized');
     const open = { operationId: f.operationId, execution: f.execution, scope };
-    await settleOpenCalls(fx.runtime, open);
+    await settleOpenCalls(fx.db, open);
     assert.equal((await rowOf(fx, f.operationId))?.state, 'settled');
     assert.deepEqual(await costOf(f.operationId), {
       basis: 'estimated',
@@ -311,7 +319,8 @@ describe('owned data', () => {
     await runModelCall(deps(fx, provider.invoker), callInput(f, scope));
     const row = await rowOf(fx, f.operationId);
     const copy = (over: Record<string, unknown>) =>
-      fx.sql(
+      rowsOf(
+        fx,
         `insert into model_call (id, operation_id, ordinal, scope_id, deadline, input_text_id, reservation_key, state)
          values ($1, $2, $3, $4, now(), $5, $6, $7)`,
         [
@@ -330,7 +339,7 @@ describe('owned data', () => {
     });
     await assert.rejects(copy({ state: 'pending' }), { code: '23514' });
     const stranger = randomUUID();
-    await fx.sql('insert into text_scope (id) values ($1)', [stranger]);
+    await rowsOf(fx, 'insert into text_scope (id) values ($1)', [stranger]);
     await assert.rejects(copy({ scope: stranger }), { code: '23503' });
     await assert.rejects(copy({ ordinal: 0 }), { code: '23514' });
   });

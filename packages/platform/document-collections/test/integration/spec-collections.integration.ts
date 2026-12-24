@@ -1,11 +1,10 @@
 // Specification tests of REQUIREMENTS.md (DC-n titles) for built statements that had no test:
 // creation and batch refusals, member reads, retirement effects, identities, the catalogue,
-// frozen adoption and page bounds. Requires DB_TEST_ADMIN_URL (disposable PostgreSQL only).
+// frozen adoption and page bounds. Requires DB_TEST_ADMIN_URL.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import { sql } from 'drizzle-orm';
-import { Client } from 'pg';
 import type { Db } from '@offscreen/db';
 import {
   type EditResult,
@@ -14,21 +13,24 @@ import {
 } from '../../src/index.js';
 import type { GrantResult } from '../../src/collections/collection.types.js';
 import { must } from '../fixtures/must.js';
-import { provision, type CollectionsFixture } from '../fixtures/postgres.js';
+import {
+  createTestDatabase,
+  type TestDatabase,
+} from '@offscreen/db/test-database';
 
 const { adoption } = createDocumentCollectionServices();
 
 const snapshot = createDocumentCollectionServices();
 
-let fx: CollectionsFixture | undefined;
+let fx: TestDatabase | undefined;
 let db: Db;
 before(async () => {
-  const provisioned = await provision();
+  const provisioned = await createTestDatabase();
   fx = provisioned;
-  db = provisioned.runtime;
+  db = provisioned.db;
 });
 after(async () => {
-  await fx?.cleanup();
+  await fx?.close();
 });
 
 interface Actor {
@@ -517,8 +519,7 @@ async function refusedAcrossCollections(
   patch: Record<string, unknown>,
   constraint: RegExp,
 ): Promise<void> {
-  const client = new Client({ connectionString: must(fx).superUrl });
-  await client.connect();
+  const client = await must(fx).openClient('admin');
   try {
     const found = await client.query(`SELECT 1 FROM ${table} WHERE ${where}`);
     assert.ok(found.rowCount, `no ${table} row to copy`);

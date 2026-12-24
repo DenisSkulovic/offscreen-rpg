@@ -1,10 +1,10 @@
 // The delta-chain content store: implementation tests of storage size and chain integrity (no ID),
 // and specification tests of body integrity, replay and concurrency (DC-n titles).
-// Requires DB_TEST_ADMIN_URL (disposable PostgreSQL only).
+// Requires DB_TEST_ADMIN_URL.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
-import { Client } from 'pg';
+import type { Client } from 'pg';
 import { CorruptContentError } from '@offscreen/text-versioning';
 import type { Db } from '@offscreen/db';
 import {
@@ -12,22 +12,23 @@ import {
   createDocumentCollectionServices,
 } from '../../src/index.js';
 import { must } from '../fixtures/must.js';
-import { provision, type CollectionsFixture } from '../fixtures/postgres.js';
+import {
+  createTestDatabase,
+  type TestDatabase,
+} from '@offscreen/db/test-database';
 
-let fx: CollectionsFixture | undefined;
+let fx: TestDatabase | undefined;
 let db: Db;
 let admin: Client;
 before(async () => {
-  const provisioned = await provision();
+  const provisioned = await createTestDatabase();
   fx = provisioned;
-  db = provisioned.runtime;
-  admin = new Client({ connectionString: provisioned.superUrl });
-  await admin.connect();
+  db = provisioned.db;
+  admin = provisioned.admin;
 });
 after(async () => {
   if (fx) {
-    await admin.end().catch(() => undefined);
-    await fx.cleanup();
+    await fx.close();
   }
 });
 

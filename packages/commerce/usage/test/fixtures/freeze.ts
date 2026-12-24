@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { setFreeze } from './administration.js';
 import { run } from './usage.js';
-import type { TestDatabase } from './database.js';
+import type { TestDatabase } from '@offscreen/db/test-database';
 
 /** Freezes or unfreezes an account, or the platform (null), as an operator login does. */
 export async function freeze(

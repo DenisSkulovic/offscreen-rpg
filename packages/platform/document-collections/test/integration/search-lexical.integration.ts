@@ -2,14 +2,17 @@
 // retrieval/specimens/postgres-search.py, run through the product operations, plus websearch
 // semantics on small and 8 MiB multi-chunk bodies, passage-level cases, ranking, metadata,
 // masking, authorize-first, edition checks, history, working-body ranking and `line`.
-// Requires DB_TEST_ADMIN_URL (disposable PostgreSQL only).
+// Requires DB_TEST_ADMIN_URL.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { sql } from 'drizzle-orm';
 import type { Db } from '@offscreen/db';
 import { type EditionRef, type SearchItem } from '../../src/index.js';
-import { provision, type CollectionsFixture } from '../fixtures/postgres.js';
+import {
+  createTestDatabase,
+  type TestDatabase,
+} from '@offscreen/db/test-database';
 import {
   alice,
   byPathC,
@@ -26,15 +29,15 @@ import { createDocumentCollectionServices } from '../../src/document-collections
 
 const snapshot = createDocumentCollectionServices();
 
-let fx: CollectionsFixture | undefined;
+let fx: TestDatabase | undefined;
 let db: Db;
 before(async () => {
-  fx = await provision();
-  db = fx.runtime;
+  fx = await createTestDatabase();
+  db = fx.db;
   await setupLexical();
 });
 after(async () => {
-  await fx?.cleanup();
+  await fx?.close();
 });
 
 const ok = () => Promise.resolve();

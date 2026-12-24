@@ -12,15 +12,15 @@ The specification tests without a database (`test:unit`) are the specs beside th
 
 ## Entries
 
-| Entry                      | Exports                                                          | Consumers                                                                                         |
-| -------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `@offscreen/authn`         | `createAuthnServices` (`auth`, `sessions`, `users`), `readAuthConfig`, `SessionService`                 | API bootstrap and `AuthGuard`                                                                     |
-|                            | `OWNER_TAG_HEADER`, `checkOwnerTag`                              | API `OwnerTagGuard`                                                                               |
-|                            | `createUserDirectory` (`UserDirectoryService`)                                  | `@offscreen/admin`, `infra/development/admin-setup.mjs`                                                                                |
-|                            | `toNodeHandler`, `parseCookies` from Better Auth                 | API HTTP host, which imports Better Auth only through this package (one SDK copy)                 |
-|                            | `authOptions`, `deriveOwnerTag`, `deriveOwnerTagKey`, `APIError` | Tests and test fixtures only (API tests, `apps/web/e2e`) |
-| `@offscreen/authn/schemas` | `currentUserSchema`, `CurrentUser`                               | API, the `apps/web` server session read, `@offscreen/authn-web`                                   |
-| `@offscreen/authn/db`      | The five tables and relations                                    | `tools/db-migrations`                                                                             |
+| Entry                      | Exports                                                                                 | Consumers                                                                         |
+| -------------------------- | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `@offscreen/authn`         | `createAuthnServices` (`auth`, `sessions`, `users`), `readAuthConfig`, `SessionService` | API bootstrap and `AuthGuard`                                                     |
+|                            | `OWNER_TAG_HEADER`, `checkOwnerTag`                                                     | API `OwnerTagGuard`                                                               |
+|                            | `createUserDirectory` (`UserDirectoryService`)                                          | `@offscreen/admin`, `infra/development/admin-setup.mjs`                           |
+|                            | `toNodeHandler`, `parseCookies` from Better Auth                                        | API HTTP host, which imports Better Auth only through this package (one SDK copy) |
+|                            | `authOptions`, `deriveOwnerTag`, `deriveOwnerTagKey`, `APIError`                        | Tests and test fixtures only (API tests, `apps/web/e2e`)                          |
+| `@offscreen/authn/schemas` | `currentUserSchema`, `CurrentUser`                                                      | API, the `apps/web` server session read, `@offscreen/authn-web`                   |
+| `@offscreen/authn/db`      | The five tables and relations                                                           | `tools/db-migrations`                                                             |
 
 The API mounts exactly three native operations: `POST /api/auth/sign-in/social`, `GET /api/auth/callback/github` and `POST /api/auth/sign-out`. The browser client in `@offscreen/authn-web` is a separate runtime and keeps its own `better-auth` dependency.
 
@@ -46,11 +46,11 @@ Better Auth, its Drizzle adapter and CLI at 1.7.30:
 ```bash
 pnpm --filter @offscreen/authn build
 pnpm test:unit --filter=@offscreen/authn
-# native: one disposable PostgreSQL superuser URL on loopback only
-DB_TEST_ADMIN_URL=... pnpm test:integration --filter=@offscreen/authn
+# needs the test services: docs/guides/testing.md
+pnpm test:integration --filter=@offscreen/authn
 ```
 
-`test:integration` creates the `game_migrate` and `game_runtime` roles and one uniquely named database, refuses an instance that already has those roles, and drops only what it created. The API's own handling (mount, 503, sanitized 500, draining) is tested in [`apps/api`](../../../apps/api/test/integration/sign-in.integration.ts).
+The API's own handling (mount, 503, sanitized 500, draining) is tested in [`apps/api`](../../../apps/api/test/integration/sign-in.integration.ts).
 
 ## Known gaps
 

@@ -1,10 +1,13 @@
 // Search and grep specification: provenance of hits (DC-45) and digest verification of the
-// indexed text they read (DC-76). Requires DB_TEST_ADMIN_URL (disposable PostgreSQL only).
+// indexed text they read (DC-76). Requires DB_TEST_ADMIN_URL.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import type { Db } from '@offscreen/db';
 
-import { provision, type CollectionsFixture } from '../fixtures/postgres.js';
+import {
+  createTestDatabase,
+  type TestDatabase,
+} from '@offscreen/db/test-database';
 import {
   alice,
   commit,
@@ -16,14 +19,14 @@ import {
 import { must } from '../fixtures/must.js';
 import { createDocumentCollectionServices } from '../../src/document-collections.module.js';
 
-let fx: CollectionsFixture | undefined;
+let fx: TestDatabase | undefined;
 let db: Db;
 before(async () => {
-  fx = await provision();
-  db = fx.runtime;
+  fx = await createTestDatabase();
+  db = fx.db;
 });
 after(async () => {
-  await fx?.cleanup();
+  await fx?.close();
 });
 
 const allow = (): Promise<void> => Promise.resolve();

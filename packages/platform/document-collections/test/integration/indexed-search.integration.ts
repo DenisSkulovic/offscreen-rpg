@@ -1,10 +1,9 @@
 // WVW-10 native gate G02: the 0005 migration, indexed text and on-demand search (PROOF G02 "Migration",
-// "Indexed text", "On-demand search"). Requires DB_TEST_ADMIN_URL (disposable PostgreSQL only).
+// "Indexed text", "On-demand search"). Requires DB_TEST_ADMIN_URL.
 import assert from 'node:assert/strict';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { after, test } from 'node:test';
 import { sql } from 'drizzle-orm';
-import { Client } from 'pg';
 import {
   createTextEncoding,
   CodecBusyError,
@@ -16,10 +15,10 @@ import {
   createDocumentCollectionServices,
 } from '../../src/index.js';
 import {
-  provision,
-  sqlErrorCode,
-  type CollectionsFixture,
-} from '../fixtures/postgres.js';
+  createTestDatabase,
+  type TestDatabase,
+} from '@offscreen/db/test-database';
+import { sqlErrorCode } from '../fixtures/sql-error.js';
 import {
   alice,
   commit,
@@ -34,18 +33,18 @@ const textEncoding = createTextEncoding();
 
 const { adoption } = createDocumentCollectionServices();
 
-let fx: CollectionsFixture | undefined;
+let fx: TestDatabase | undefined;
 let db: Db;
-let provisioned: Promise<CollectionsFixture> | undefined;
-/** The shared fixture is provisioned lazily: the migration case needs the instance's roles first. */
+let provisioned: Promise<TestDatabase> | undefined;
+/** Made for the first case that asks. */
 async function main(): Promise<Db> {
-  provisioned ??= provision();
+  provisioned ??= createTestDatabase();
   fx = await provisioned;
-  db = fx.runtime;
+  db = fx.db;
   return db;
 }
 after(async () => {
-  await fx?.cleanup();
+  await fx?.close();
 });
 
 const allow = (): Promise<void> => Promise.resolve();
@@ -105,8 +104,8 @@ const update = (versionId: string, documentId: string, body: string) => ({
 // ---------------------------------------------------------------- Migration
 
 test('migration 0005 migrates bodies, pins, shared bodies and chunks of a populated 0004 database', async () => {
-  const old = await provision({ stopAfter: '0004_stories' });
-  const seed = new Client({ connectionString: old.superUrl });
+  const old = await createTestDatabase({ upTo: '0004_stories' });
+  const seed = await old.openClient('admin');
   try {
     const alphaCollectionId = randomUUID();
     const charlieCollectionId = randomUUID();
@@ -132,7 +131,6 @@ test('migration 0005 migrates bodies, pins, shared bodies and chunks of a popula
       a4v1: randomUUID(),
       c1v1: randomUUID(),
     };
-    await seed.connect();
     await seed.query("set session_replication_role = 'replica'");
     for (const [id, name] of [
       [alphaCollectionId, 'A'],
@@ -255,8 +253,8 @@ test('migration 0005 migrates bodies, pins, shared bodies and chunks of a popula
     );
     await seed.end();
 
-    await old.applyRemaining();
-    db = old.runtime;
+    await old.migrate();
+    db = old.db;
 
     assert.deepEqual(
       await rowsOf(
@@ -345,7 +343,7 @@ test('migration 0005 migrates bodies, pins, shared bodies and chunks of a popula
     assert.deepEqual(paths(shared.items), ['shared.md']);
   } finally {
     await seed.end().catch(() => undefined);
-    await old.cleanup();
+    await old.close();
   }
 });
 

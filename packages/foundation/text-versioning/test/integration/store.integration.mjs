@@ -3,19 +3,19 @@
 // PostgreSQL itself enforces (TV-36 to TV-38) with raw SQL.
 // The operation shapes used here (`putTexts` returning `{ erased, ids }`, `readTexts` returning
 // one `{ id, state, text? }` per id in input order) are the design's; TP-02 may adjust a shape
-// and keeps the asserted outcome. Requires DB_TEST_ADMIN_URL (disposable PostgreSQL only).
+// and keeps the asserted outcome. Requires DB_TEST_ADMIN_URL.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
-import pg from 'pg';
-import { asRole, provision, sqlState, waitsForLock } from './postgres.mjs';
+import { createTestDatabase } from '@offscreen/db/test-database';
+import { asRole, sqlState } from './role-statement.mjs';
 
 let fx;
 before(async () => {
-  fx = await provision();
+  fx = await createTestDatabase();
 });
 after(async () => {
-  await fx?.cleanup();
+  await fx?.close();
 });
 
 const store = async () =>
@@ -24,7 +24,7 @@ const store = async () =>
 /** Stores the texts in one transaction of a fresh or given scope, each a delta of the one before when `chained`. */
 async function put(texts, { scope = randomUUID(), chained = false } = {}) {
   const textStore = await store();
-  return fx.runtime.transaction(async (tx) => {
+  return fx.db.transaction(async (tx) => {
     const ids = [];
     let erased = false;
     let base;
@@ -44,18 +44,18 @@ async function put(texts, { scope = randomUUID(), chained = false } = {}) {
 
 async function read(scope, ids) {
   const textStore = await store();
-  return textStore.readTexts(fx.runtime, scope, ids);
+  return textStore.readTexts(fx.db, scope, ids);
 }
 
 async function erase(scope) {
   const textStore = await store();
-  await fx.runtime.transaction((tx) => textStore.eraseScope(tx, scope));
+  await fx.db.transaction((tx) => textStore.eraseScope(tx, scope));
 }
 
 async function rows(scope) {
   return (
     await asRole(
-      fx.migratorUrl,
+      fx.urls.owner,
       'SELECT id, encoding, base_id, depth, payload, erased_at FROM stored_text WHERE scope_id = $1 ORDER BY created_at, id',
       [scope],
     )
@@ -105,7 +105,7 @@ describe('stored texts', () => {
       id: other.ids[0],
     });
     const scope = randomUUID();
-    const { ids } = await fx.runtime.transaction((tx) =>
+    const { ids } = await fx.db.transaction((tx) =>
       textStore.putTexts(tx, scope, [prepared]),
     );
     const [row] = await rows(scope);
@@ -125,7 +125,7 @@ describe('stored texts', () => {
       text: first,
       id: ids[0],
     });
-    const written = await fx.runtime.transaction((tx) =>
+    const written = await fx.db.transaction((tx) =>
       textStore.putTexts(tx, scope, [onErased]),
     );
     const row = (await rows(scope)).find((r) => r.id === written.ids[0]);
@@ -151,7 +151,7 @@ describe('stored texts', () => {
     );
     const ids = [];
     for (const part of [edits.slice(0, 16), edits.slice(16)]) {
-      const written = await fx.runtime.transaction((tx) =>
+      const written = await fx.db.transaction((tx) =>
         textStore.putTexts(tx, base.scope, part),
       );
       ids.push(...written.ids);
@@ -169,9 +169,9 @@ describe('stored texts', () => {
   test('TV-30 TV-34 a write into an erased scope stores the texts already erased and reports the scope erased', async () => {
     const textStore = await store();
     const scope = randomUUID();
-    assert.equal(await textStore.isScopeErased(fx.runtime, scope), false);
+    assert.equal(await textStore.isScopeErased(fx.db, scope), false);
     await erase(scope);
-    assert.equal(await textStore.isScopeErased(fx.runtime, scope), true);
+    assert.equal(await textStore.isScopeErased(fx.db, scope), true);
     const { ids, erased } = await put(['late output'], { scope });
     assert.equal(erased, true);
     assert.deepEqual(
@@ -209,7 +209,7 @@ describe('stored texts', () => {
     });
     const topId = randomUUID();
     await asRole(
-      fx.runtimeUrl,
+      fx.urls.runtime,
       `INSERT INTO stored_text (id, scope_id, digest, byte_length, encoding, base_id, depth, chain_bytes, payload)
        VALUES ($1, $2, $3, $4, 'zstd-delta', $5, 32, 0, $6)`,
       [
@@ -237,7 +237,7 @@ describe('stored texts', () => {
     const textStore = await store();
     const { calculateDigest } = await import('@offscreen/text-versioning');
     const { scope, ids } = await put(['same', 'same', 'other']);
-    const found = await textStore.findLiveTextsByDigest(fx.runtime, scope, [
+    const found = await textStore.findLiveTextsByDigest(fx.db, scope, [
       calculateDigest('same'),
       calculateDigest('absent'),
     ]);
@@ -246,7 +246,7 @@ describe('stored texts', () => {
     await erase(scope);
     assert.equal(
       (
-        await textStore.findLiveTextsByDigest(fx.runtime, scope, [
+        await textStore.findLiveTextsByDigest(fx.db, scope, [
           calculateDigest('same'),
         ])
       ).size,
@@ -322,7 +322,7 @@ describe('erasure', () => {
 // These seed rows with raw SQL, not through the store, so they show what PostgreSQL itself enforces.
 const DIGEST = 'a'.repeat(64);
 
-async function scopeRow(url = fx.runtimeUrl) {
+async function scopeRow(url = fx.urls.runtime) {
   const id = randomUUID();
   await asRole(url, 'INSERT INTO text_scope (id) VALUES ($1)', [id]);
   return id;
@@ -330,7 +330,7 @@ async function scopeRow(url = fx.runtimeUrl) {
 
 async function liveRow(
   scope,
-  { base = null, depth = base ? 1 : 0, url = fx.runtimeUrl } = {},
+  { base = null, depth = base ? 1 : 0, url = fx.urls.runtime } = {},
 ) {
   const id = randomUUID();
   await asRole(
@@ -342,7 +342,7 @@ async function liveRow(
   return id;
 }
 
-async function eraseRow(id, url = fx.runtimeUrl) {
+async function eraseRow(id, url = fx.urls.runtime) {
   await asRole(
     url,
     'UPDATE stored_text SET payload = NULL, base_id = NULL, erased_at = now() WHERE id = $1',
@@ -374,13 +374,13 @@ describe('owned data, enforced by PostgreSQL', () => {
     const other = await scopeRow();
     const base = await liveRow(scope);
     const text = await liveRow(scope, { base });
-    for (const url of [fx.runtimeUrl, fx.migratorUrl]) {
+    for (const url of [fx.urls.runtime, fx.urls.owner]) {
       // The runtime has no UPDATE on identity columns, so its grant refuses first (42501).
       await refused(
         url,
         `UPDATE stored_text SET digest = repeat('0', 64) WHERE id = $1`,
         [text],
-        url === fx.runtimeUrl ? '42501' : 'P0001',
+        url === fx.urls.runtime ? '42501' : 'P0001',
       );
       await refused(
         url,
@@ -396,7 +396,7 @@ describe('owned data, enforced by PostgreSQL', () => {
       );
     }
     await eraseRow(text);
-    for (const url of [fx.runtimeUrl, fx.migratorUrl]) {
+    for (const url of [fx.urls.runtime, fx.urls.owner]) {
       await refused(
         url,
         `UPDATE stored_text SET erased_at = NULL, payload = '\\x78' WHERE id = $1`,
@@ -417,7 +417,7 @@ describe('owned data, enforced by PostgreSQL', () => {
     const base = await liveRow(scope);
     const text = await liveRow(scope, { base });
     const erasing = 'payload = NULL, base_id = NULL, erased_at = now()';
-    for (const url of [fx.runtimeUrl, fx.migratorUrl]) {
+    for (const url of [fx.urls.runtime, fx.urls.owner]) {
       for (const change of [
         `encoding = 'raw'`,
         'depth = 0',
@@ -432,7 +432,7 @@ describe('owned data, enforced by PostgreSQL', () => {
       }
     }
     await refused(
-      fx.migratorUrl,
+      fx.urls.owner,
       `UPDATE stored_text SET ${erasing}, byte_length = 0 WHERE id = $1`,
       [text],
       'P0001',
@@ -442,11 +442,11 @@ describe('owned data, enforced by PostgreSQL', () => {
   test('TV-37 a scope erased mark is never cleared, and a live text is never inserted into an erased scope', async () => {
     const scope = await scopeRow();
     await asRole(
-      fx.runtimeUrl,
+      fx.urls.runtime,
       'UPDATE text_scope SET erased_at = now() WHERE id = $1',
       [scope],
     );
-    for (const url of [fx.runtimeUrl, fx.migratorUrl]) {
+    for (const url of [fx.urls.runtime, fx.urls.owner]) {
       await refused(
         url,
         'UPDATE text_scope SET erased_at = NULL WHERE id = $1',
@@ -462,8 +462,7 @@ describe('owned data, enforced by PostgreSQL', () => {
 
   test('TV-37 a live insert racing an erasure of its scope, by a writer holding no lock, is refused once the erasure commits', async () => {
     const scope = await scopeRow();
-    const eraser = new pg.Client({ connectionString: fx.runtimeUrl });
-    await eraser.connect();
+    const eraser = await fx.openClient('runtime');
     try {
       await eraser.query('BEGIN');
       await eraser.query(
@@ -471,7 +470,7 @@ describe('owned data, enforced by PostgreSQL', () => {
         [scope],
       );
       const insert = liveRow(scope); // waits on the scope row
-      await waitsForLock(fx.superUrl);
+      await fx.waitUntilBlocked();
       await eraser.query('COMMIT');
       await assert.rejects(insert, (error) => sqlState(error) === 'P0001');
     } finally {
@@ -481,8 +480,7 @@ describe('owned data, enforced by PostgreSQL', () => {
 
   test('TV-37 a live insert that holds the scope first makes the erasure wait, and the erasure then erases that text', async () => {
     const scope = await scopeRow();
-    const writer = new pg.Client({ connectionString: fx.runtimeUrl });
-    await writer.connect();
+    const writer = await fx.openClient('runtime');
     try {
       await writer.query('BEGIN');
       const id = randomUUID();
@@ -493,23 +491,23 @@ describe('owned data, enforced by PostgreSQL', () => {
       );
       let erased = false;
       const erasure = asRole(
-        fx.runtimeUrl,
+        fx.urls.runtime,
         'UPDATE text_scope SET erased_at = now() WHERE id = $1',
         [scope],
       ).then(() => {
         erased = true;
       });
-      await waitsForLock(fx.superUrl);
+      await fx.waitUntilBlocked();
       assert.equal(erased, false, 'the erasure waits for the writer');
       await writer.query('COMMIT');
       await erasure;
       await asRole(
-        fx.runtimeUrl,
+        fx.urls.runtime,
         'UPDATE stored_text SET payload = NULL, base_id = NULL, erased_at = now() WHERE scope_id = $1 AND erased_at IS NULL',
         [scope],
       );
       const left = await asRole(
-        fx.migratorUrl,
+        fx.urls.owner,
         'SELECT count(*)::int AS live FROM stored_text WHERE scope_id = $1 AND erased_at IS NULL',
         [scope],
       );
@@ -523,18 +521,18 @@ describe('owned data, enforced by PostgreSQL', () => {
     const scope = await scopeRow();
     await liveRow(scope);
     await refused(
-      fx.runtimeUrl,
+      fx.urls.runtime,
       'DELETE FROM stored_text WHERE scope_id = $1',
       [scope],
       '42501',
     );
     await refused(
-      fx.runtimeUrl,
+      fx.urls.runtime,
       'DELETE FROM text_scope WHERE id = $1',
       [scope],
       '42501',
     );
-    await refused(fx.runtimeUrl, 'TRUNCATE stored_text', [], '42501');
-    await refused(fx.runtimeUrl, 'TRUNCATE text_scope', [], '42501');
+    await refused(fx.urls.runtime, 'TRUNCATE stored_text', [], '42501');
+    await refused(fx.urls.runtime, 'TRUNCATE text_scope', [], '42501');
   });
 });
