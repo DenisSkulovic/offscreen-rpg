@@ -39,7 +39,7 @@ describe('Select stories', () => {
 
 describe('Shared fixture select identity', () => {
   it('DS-31 shows the neutral choice label and reports its ID', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     render(<NeutralComposition />);
     const trigger = screen.getByRole('combobox', { name: 'Choice' });
     await user.click(trigger);
