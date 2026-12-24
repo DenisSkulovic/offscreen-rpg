@@ -1,9 +1,10 @@
+import { STORY_PLAY_REFUSAL_STATUS } from '@offscreen/story-play/schemas';
+
 /**
  * The one closed table of public refusal codes and their HTTP status (API-41).
  * A new refusal is added there, then here; `RefusalError` accepts nothing else.
  */
 export const REFUSAL_STATUS = {
-  invalid_request: 400,
   web_owner_malformed: 400,
   unauthenticated: 401,
   forbidden: 403,
@@ -21,20 +22,8 @@ export const REFUSAL_STATUS = {
   allowance_unavailable: 409,
   freeze_revision_mismatch: 409,
   freeze_command_conflict: 409,
-  // Story Play's refusals (E1 HTTP contract); `not_found` is the story's one concealed absence.
-  allowance_used_up: 402,
-  not_found: 404,
-  start_conflict: 409,
-  already_chosen: 409,
-  out_of_date: 409,
-  maximum_changed: 409,
-  not_retryable: 409,
-  profile_unavailable: 422,
-  mode_unavailable: 422,
-  inspection_unavailable: 422,
-  not_offered: 422,
-  writing_unavailable: 503,
-  writing_paused: 503,
+  // Story Play publishes its own (SP-39), `invalid_request` among them; `not_found` is the story's one concealed absence.
+  ...STORY_PLAY_REFUSAL_STATUS,
   web_owner_changed: 409,
   body_too_large: 413,
   unsupported_media_type: 415,

@@ -9,7 +9,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef } from 'react';
 import { launchStatusHref } from './paths';
 import { postStart, startStateOptions, storyListQueryOptions } from './queries';
-import { isPreAdmissionRefusal, refusedOutcome } from './refusals';
+import { isStartRefusal, refusedOutcome } from './refusals';
 import { clearStartRecord, recordToSend, storedStart } from './start-record';
 import type { StartOutcome, StartRecord, StartRequest } from './start.types';
 import { useStoredStart } from './use-start-record';
@@ -74,7 +74,7 @@ function useStartMutation(
       await postStart(ownerTag, record);
       return arrived();
     } catch (error) {
-      if (isPreAdmissionRefusal(error)) {
+      if (isStartRefusal(error, 'clientKey' in sent)) {
         clearStartRecord(ownerTag, clientKey);
         return refusedOutcome(error);
       }

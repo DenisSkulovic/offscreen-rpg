@@ -35,11 +35,11 @@ Playing a story: accept what the participant asked for, run the Storyteller's st
 
 | Import         | Used by               | Contents                                                                                                           |
 | -------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `.`            | API, Worker           | `createStoryPlay`, `STORY_PLAY_REFUSALS`, `composeStoryPlayConfig`, the three error classes                        |
+| `.`            | API, Worker           | `createStoryPlay`, `composeStoryPlayConfig`, the three error classes                        |
 | `./worker`     | Worker                | Activities, recovery schedule, start, lookup, `createStoryPlayWorkerServices`, `toWriterModels`, `providerRouting` |
 | `./workflows`  | Worker                | the registered workflows (resolved with `import.meta.resolve`)                                                     |
 | `./inspection` | API, Worker           | `InspectionService`'s type and shapes, `PreviewPublisherClient`                                                    |
-| `./schemas`    | anyone (browser safe) | request and response shapes, Zod only                                                                              |
+| `./schemas`    | anyone (browser safe) | request and response shapes and the refusal codes, Zod only                                                                              |
 | `./db`         | migrations            | Drizzle tables, declared in `db/tables/`                                                                           |
 
 Everything else is internal and tests reach it by relative import. Cross-package foreign keys use only the public `./db` exports of the owning packages. Only the file named in the ESLint guard may import `settleAttempt` from Usage (`eslint.config.mjs`). Story Play reads Usage facts only through `@offscreen/usage/composition`, never by querying Usage tables.

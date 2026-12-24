@@ -1,9 +1,7 @@
 export { toActivity, checkProposal } from './proposal.rules.js';
 export type { Proposal } from './proposal.schema.js';
-export {
-  preAdmissionRefusalSchema,
-  STORY_PLAY_REFUSALS,
-} from './refusals.schema.js';
+export { provesNothingStarted } from './refusals.rules.js';
+export { STORY_PLAY_REFUSAL_STATUS } from './refusals.schema.js';
 export type { PreAdmissionRefusal, RefusalCode } from './refusals.schema.js';
 export {
   ACTIVITIES,

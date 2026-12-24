@@ -1,29 +1,29 @@
-import { z } from 'zod';
+/** The refusals that prove the refused command started nothing (SP-39), each with its HTTP status. */
+export const PROVING_STATUS = {
+  invalid_request: 400,
+  allowance_used_up: 402,
+  // Only for a command sent for the first time: a start sent again may have been admitted before.
+  not_found: 404,
+  already_chosen: 409,
+  out_of_date: 409,
+  maximum_changed: 409,
+  not_retryable: 409,
+  profile_unavailable: 422,
+  mode_unavailable: 422,
+  inspection_unavailable: 422,
+  not_offered: 422,
+  writing_unavailable: 503,
+  writing_paused: 503,
+} as const;
+
+/** The refusals that do not prove it: the client key may already belong to a start. */
+const UNPROVING_STATUS = { start_conflict: 409 } as const;
 
 /** The closed set of refusal codes a Story Play command answers with (SP-39). */
-export const STORY_PLAY_REFUSALS = [
-  'invalid_request',
-  'not_found',
-  'profile_unavailable',
-  'start_conflict',
-  'mode_unavailable',
-  'inspection_unavailable',
-  'already_chosen',
-  'out_of_date',
-  'not_offered',
-  'maximum_changed',
-  'allowance_used_up',
-  'writing_unavailable',
-  'writing_paused',
-  'not_retryable',
-] as const;
-export type RefusalCode = (typeof STORY_PLAY_REFUSALS)[number];
+export const STORY_PLAY_REFUSAL_STATUS = {
+  ...PROVING_STATUS,
+  ...UNPROVING_STATUS,
+} as const;
 
-/**
- * The refusals that prove the refused command started nothing (SP-39). `start_conflict` does not:
- * its client key may already belong to a start.
- */
-export const preAdmissionRefusalSchema = z
-  .enum(STORY_PLAY_REFUSALS)
-  .exclude(['start_conflict']);
-export type PreAdmissionRefusal = z.infer<typeof preAdmissionRefusalSchema>;
+export type RefusalCode = keyof typeof STORY_PLAY_REFUSAL_STATUS;
+export type PreAdmissionRefusal = keyof typeof PROVING_STATUS;
