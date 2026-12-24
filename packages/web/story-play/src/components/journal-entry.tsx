@@ -1,6 +1,7 @@
-import type { Option, passagePageSchema } from '@offscreen/story-play/schemas';
+import type { passagePageSchema } from '@offscreen/story-play/schemas';
 import Link from 'next/link';
 import type { z } from 'zod';
+import { InertOptions } from './inert-options';
 
 type Summary = z.infer<typeof passagePageSchema>['items'][number];
 
@@ -23,22 +24,5 @@ export function JournalEntry({
         Open passage {passage.number}
       </Link>
     </li>
-  );
-}
-
-/** A passage's options in the journal are text: nothing here can be chosen (SPW-28). */
-function InertOptions({ options }: Readonly<{ options: readonly Option[] }>) {
-  if (options.length === 0) {
-    return null;
-  }
-  return (
-    <ul className="list-disc pl-6">
-      {options.map((option) => (
-        <li key={option.label}>
-          {option.label}
-          {option.risk ? ` (${option.risk})` : ''}
-        </li>
-      ))}
-    </ul>
   );
 }

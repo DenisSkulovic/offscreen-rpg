@@ -1,5 +1,6 @@
 import type { Passage as PassageData } from '@offscreen/story-play/schemas';
 import { Illustration } from './illustration';
+import { InertOptions } from './inert-options';
 import { Passage } from './passage';
 
 /** A published passage as it was published; its options are text, nothing can be chosen, but its illustration can be asked for (SPW-47). */
@@ -22,11 +23,7 @@ export function PastPassage({
           />
         }
       />
-      <ul aria-label="Options offered then" className="list-disc pl-5">
-        {passage.options.map((option, index) => (
-          <li key={`${String(index)}:${option.label}`}>{option.label}</li>
-        ))}
-      </ul>
+      <InertOptions options={passage.options} />
     </>
   );
 }
