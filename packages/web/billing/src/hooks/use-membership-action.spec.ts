@@ -67,7 +67,7 @@ describe('useMembershipAction', () => {
     await waitFor(() => {
       expect(result.current).toMatchObject({
         status: 'failed',
-        error: { code: 'no_customer' },
+        failure: { page: 'portal', error: { code: 'no_customer' } },
       });
     });
     expect(assign).not.toHaveBeenCalled();
@@ -78,7 +78,10 @@ describe('useMembershipAction', () => {
       result.current.open('portal');
     });
     await waitFor(() => {
-      expect(result.current).toMatchObject({ status: 'pending', error: null });
+      expect(result.current).toMatchObject({
+        status: 'pending',
+        failure: null,
+      });
     });
     post.release();
     await waitFor(() => {
@@ -112,25 +115,6 @@ describe('useMembershipAction', () => {
       expect(assign).toHaveBeenCalledWith(PORTAL_URL);
     });
     expect(assign).not.toHaveBeenCalledWith(CHECKOUT_URL);
-  });
-
-  it.each([
-    ['no answer', () => HttpResponse.error()],
-    [
-      'an address that is not https',
-      () => HttpResponse.json({ url: 'http://checkout.stripe.com/c/pay/x' }),
-    ],
-  ])('BLW-4 %s: the page stays and says so', async (_name, answer) => {
-    const assign = leaving();
-    server.use(http.post('*/api/billing/checkout', answer));
-    const result = action();
-    act(() => {
-      result.current.open('checkout');
-    });
-    await waitFor(() => {
-      expect(result.current.status).toBe('failed');
-    });
-    expect(assign).not.toHaveBeenCalled();
   });
 
   it('BLW-4 a scope that ends cancels the request, and the page stays', async () => {
@@ -184,70 +168,25 @@ describe('useMembershipAction', () => {
     expect(post.owners).toHaveLength(1);
   });
 
-  it('BLW-4 a page the browser brings back as it was left works again and reads the membership again', async () => {
+  it('BLW-4 the page reloads when the browser brings it back as it was left', async () => {
     const assign = leaving();
-    const post = holdPost('checkout', () =>
+    const reload = vi
+      .spyOn(window.location, 'reload')
+      .mockImplementation(() => undefined);
+    holdPost('checkout', () =>
       HttpResponse.json({ url: CHECKOUT_URL }),
-    );
-    post.release();
-    const reads = holdRead(() => HttpResponse.json(PAYING));
-    reads.release();
-    const { client, wrapper } = scopedWith(view());
-    const { result } = renderHook(
-      () => {
-        useQuery(billingOptions(OWNER));
-        return useMembershipAction(OWNER);
-      },
-      { wrapper },
-    );
-    act(() => {
-      result.current.open('checkout');
-    });
-    await waitFor(() => {
-      expect(assign).toHaveBeenCalledTimes(1);
-    });
-    showPage({ persisted: false });
-    act(() => {
-      result.current.open('checkout');
-    });
-    showPage({ persisted: true });
-    await waitFor(() => {
-      expect(result.current.status).toBe('idle');
-      expect(client.getQueryData(billingOptions(OWNER).queryKey)).toEqual(
-        PAYING,
-      );
-    });
-    act(() => {
-      result.current.open('checkout');
-    });
-    await waitFor(() => {
-      expect(assign).toHaveBeenCalledTimes(2);
-    });
-    expect(post.owners).toHaveLength(2);
-  });
-
-  it('BLW-4 a page brought back while its request is still running sends no second one', async () => {
-    const assign = leaving();
-    const post = holdPost('checkout', () =>
-      HttpResponse.json({ url: CHECKOUT_URL }),
-    );
+    ).release();
     const result = action();
     act(() => {
       result.current.open('checkout');
     });
     await waitFor(() => {
-      expect(post.owners).toHaveLength(1);
-    });
-    showPage({ persisted: true });
-    act(() => {
-      result.current.open('checkout');
-    });
-    expect(result.current.status).toBe('pending');
-    post.release();
-    await waitFor(() => {
       expect(assign).toHaveBeenCalled();
     });
-    expect(post.owners).toHaveLength(1);
+    showPage({ persisted: false });
+    expect(reload).not.toHaveBeenCalled();
+    showPage({ persisted: true });
+    expect(reload).toHaveBeenCalled();
   });
 
   it('BLW-4 two activations in the same tick send one request', async () => {

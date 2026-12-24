@@ -26,15 +26,15 @@ describe('useRefreshOnReturn', () => {
   it('BLW-5 asks once, also under StrictMode, and its answer replaces the view', async () => {
     const post = holdPost('refresh', () => HttpResponse.json(active));
     const { client, result, rerender } = opened({ returned: true });
-    expect(result.current).toBe('confirming');
     await waitFor(() => {
+      expect(result.current).toBe('pending');
       expect(post.owners).toEqual([OWNER]);
     });
     rerender();
     expect(client.getQueryData(KEY)).toEqual(PAYING);
     post.release();
     await waitFor(() => {
-      expect(result.current).toBe('answered');
+      expect(result.current).toBe('success');
     });
     expect(client.getQueryData(KEY)).toEqual(active);
     expect(post.owners).toEqual([OWNER]);
@@ -49,7 +49,7 @@ describe('useRefreshOnReturn', () => {
       .catch(() => undefined);
     post.release();
     await waitFor(() => {
-      expect(result.current).toBe('answered');
+      expect(result.current).toBe('success');
     });
     await act(async () => {
       older.resolve(PAYING);
@@ -58,11 +58,11 @@ describe('useRefreshOnReturn', () => {
     expect(client.getQueryData(KEY)).toEqual(active);
   });
 
-  it('BLW-5 without an answer it says so and leaves the view as it was', async () => {
+  it('BLW-5 without an answer it ends in an error and leaves the view as it was', async () => {
     server.use(http.post('*/api/billing/refresh', () => HttpResponse.error()));
     const { client, result } = opened({ returned: true });
     await waitFor(() => {
-      expect(result.current).toBe('unanswered');
+      expect(result.current).toBe('error');
     });
     expect(client.getQueryData(KEY)).toEqual(PAYING);
   });

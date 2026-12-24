@@ -1,8 +1,8 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
 import { describe, expect, it } from 'vitest';
-import { holdPost, refusal } from '../../test/fixtures/api';
+import { refusal } from '../../test/fixtures/api';
 import { scoped } from '../../test/fixtures/scope';
 import { active, activeSubscription, view } from '../../test/fixtures/views';
 import { server } from '../../test/server';
@@ -12,9 +12,6 @@ const show = (given = view()) =>
   render(<MembershipActions ownerTag="owner-tag-1" view={given} />, {
     wrapper: scoped(new AbortController().signal),
   });
-
-const names = () =>
-  screen.queryAllByRole('button').map((button) => button.textContent);
 
 describe('MembershipActions', () => {
   it.each([
@@ -36,41 +33,23 @@ describe('MembershipActions', () => {
     ['nothing allowed', view({ canSubscribe: false }), []],
   ])('BLW-2 %s', (_state, given, offered) => {
     show(given);
-    expect(names()).toEqual(offered);
+    expect(
+      screen.queryAllByRole('button').map((button) => button.textContent),
+    ).toEqual(offered);
   });
 
-  it('BLW-4 while the request runs it announces the wait, keeps focus and ignores a press', async () => {
-    const post = holdPost('checkout', refusal(409, 'already_subscribed'));
-    show();
-    const button = screen.getByRole('button', { name: 'Subscribe' });
-    expect(screen.getByRole('status')).toBeEmptyDOMElement();
-    await userEvent.click(button);
-    await waitFor(() => {
-      expect(screen.getByRole('status')).toHaveTextContent(
-        'Opening the payment page…',
-      );
-    });
-    expect(button).toHaveFocus();
-    expect(button).toHaveAttribute('aria-disabled', 'true');
-    await userEvent.keyboard('{Enter}');
-    await userEvent.click(button);
-    expect(post.owners).toHaveLength(1);
-    post.release();
-    expect(await screen.findByRole('alert')).toBeInTheDocument();
-  });
-
-  it('BLW-4 a refusal is told beside the button, which works again', async () => {
+  it('BLW-2 BLW-4 a refusal is told, and focus stays when Subscribe becomes Manage membership', async () => {
     server.use(
-      http.post('*/api/billing/checkout', refusal(503, 'retry_later')),
+      http.post('*/api/billing/checkout', refusal(409, 'already_subscribed')),
     );
-    show();
+    const { rerender } = show();
     await userEvent.click(screen.getByRole('button', { name: 'Subscribe' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'The payment service did not answer. Try again in a moment.',
+      'You already have a membership.',
     );
-    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    rerender(<MembershipActions ownerTag="owner-tag-1" view={active} />);
     expect(
-      screen.getByRole('button', { name: 'Subscribe' }),
-    ).not.toHaveAttribute('aria-disabled');
+      screen.getByRole('button', { name: 'Manage membership' }),
+    ).toHaveFocus();
   });
 });

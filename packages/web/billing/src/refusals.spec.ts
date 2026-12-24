@@ -3,25 +3,37 @@ import { ApiError } from '@offscreen/web-http';
 import { isUnavailable, refusalText } from './refusals';
 
 describe('refusalText', () => {
-  it('BLW-4 each refusal the API names has its own message', () => {
-    expect(refusalText(new ApiError(409, 'already_subscribed'))).toBe(
-      'You already have a membership.',
-    );
-    expect(refusalText(new ApiError(409, 'no_customer'))).toBe(
-      'There is no membership to manage yet.',
-    );
-    expect(refusalText(new ApiError(503, 'retry_later'))).toBe(
+  it.each([
+    ['already_subscribed', 'You already have a membership.'],
+    ['no_customer', 'There is no membership to manage yet.'],
+    [
+      'retry_later',
       'The payment service did not answer. Try again in a moment.',
-    );
+    ],
+    [
+      'billing_failed',
+      'The payment service refused to open its page. Try again later.',
+    ],
+  ])('BLW-4 the refusal %s has its own words', (code, text) => {
+    expect(refusalText('checkout', new ApiError(409, code))).toBe(text);
   });
 
-  it('BLW-4 any other failure is an answer that is not known, and says that nothing is paid yet', () => {
-    const unknown =
-      'We got no clear answer, so we do not know whether the payment page was opened. Nothing is paid until you confirm it there, so you can try again.';
-    expect(refusalText(new ApiError(0, 'transport'))).toBe(unknown);
-    expect(refusalText(new ApiError(0, 'timeout'))).toBe(unknown);
-    expect(refusalText(new TypeError('boom'))).toBe(unknown);
-  });
+  it.each([
+    [
+      'checkout',
+      'We got no clear answer, so we do not know whether a checkout was started. Starting one charges nothing by itself. You can try again.',
+    ],
+    [
+      'portal',
+      'We got no clear answer, so the page that manages your membership did not open. Opening it changes nothing. You can try again.',
+    ],
+  ] as const)(
+    'BLW-4 an answer that is not known says of %s only what is always true',
+    (page, text) => {
+      expect(refusalText(page, new ApiError(0, 'timeout'))).toBe(text);
+      expect(refusalText(page, new TypeError('boom'))).toBe(text);
+    },
+  );
 });
 
 describe('isUnavailable', () => {

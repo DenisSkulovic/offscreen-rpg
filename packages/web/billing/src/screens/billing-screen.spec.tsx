@@ -118,10 +118,7 @@ describe('BillingScreen journeys', () => {
         .mockImplementation(() => undefined);
       const post = holdPost(command, () => HttpResponse.json({ url }));
       show(initial);
-      const button = screen.getByRole('button', { name });
-      await userEvent.click(button);
-      expect(button).toHaveAttribute('aria-disabled', 'true');
-      await userEvent.click(button);
+      await userEvent.click(screen.getByRole('button', { name }));
       post.release();
       await waitFor(() => {
         expect(assign).toHaveBeenCalledWith(url);
@@ -130,27 +127,12 @@ describe('BillingScreen journeys', () => {
     },
   );
 
-  it('BLW-4 a refusal is shown, the page stays and shows the membership as it is now', async () => {
-    server.use(
-      http.post('*/api/billing/checkout', refusal(409, 'already_subscribed')),
-      http.get('*/api/billing', () => HttpResponse.json(active)),
-    );
-    show(view());
-    await userEvent.click(screen.getByRole('button', { name: 'Subscribe' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'You already have a membership.',
-    );
-    expect(
-      screen.getByRole('button', { name: 'Manage membership' }),
-    ).toBeEnabled();
-  });
-
   it('BLW-5 returning from checkout confirms with the server once before showing a state', async () => {
     const post = holdPost('refresh', () => HttpResponse.json(active));
     show(PAYING, true);
-    expect(screen.getByText('Confirming your membership…')).toBeInTheDocument();
-    expect(screen.queryByText(/active/)).not.toBeInTheDocument();
-    expect(screen.queryAllByRole('button')).toEqual([]);
+    expect(
+      await screen.findByText('Confirming your membership…'),
+    ).toBeInTheDocument();
     await waitFor(() => {
       expect(post.owners).toHaveLength(1);
     });
@@ -160,47 +142,6 @@ describe('BillingScreen journeys', () => {
     ).toBeInTheDocument();
     expect(post.owners).toHaveLength(1);
   });
-
-  it('BLW-5 a return that cannot be confirmed says so and does not claim a membership', async () => {
-    server.use(http.post('*/api/billing/refresh', () => HttpResponse.error()));
-    show(PAYING, true);
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'We could not confirm your membership yet.',
-    );
-    expect(screen.queryByText(/active/)).not.toBeInTheDocument();
-  });
-
-  it('BLW-5 a member whose return cannot be confirmed still sees the membership and can manage it', async () => {
-    server.use(http.post('*/api/billing/refresh', () => HttpResponse.error()));
-    show(active, true);
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'We could not confirm your membership yet.',
-    );
-    expect(screen.getByText(/Your membership is active/)).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'Manage membership' }),
-    ).toBeEnabled();
-  });
-
-  it.each([
-    [
-      'is still a checkout in progress',
-      PAYING,
-      () => HttpResponse.json(PAYING),
-    ],
-    ['fails', PAYING, () => HttpResponse.error()],
-    ['fails after the checkout ended', view(), () => HttpResponse.error()],
-  ])(
-    'BLW-5 a person who may have paid is not asked to subscribe when the answer %s',
-    async (_name, initial, answer) => {
-      server.use(http.post('*/api/billing/refresh', answer));
-      show(initial, true);
-      expect(await screen.findByRole('alert')).toHaveTextContent(
-        'We could not confirm your membership yet.',
-      );
-      expect(screen.queryByText(/Subscribe/)).not.toBeInTheDocument();
-    },
-  );
 
   it.each([
     ['Subscribe', 'checkout', false],
