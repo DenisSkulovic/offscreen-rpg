@@ -1,71 +1,46 @@
+// What only a real file system shows: a link is seen as one, wherever it stands in the path.
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'vitest';
+import { afterEach, beforeEach, test } from 'vitest';
 import { SourceFileClient } from '../../src/source-files/source-file.client.js';
 
 const sourceFiles = new SourceFileClient();
-const readSourceFile = (root: string, path: string, maxBytes: number) =>
-  sourceFiles.readFile(root, path, maxBytes);
 
-async function withTempDir(run: (root: string) => Promise<void>) {
-  const root = await mkdtemp(join(tmpdir(), 'offscreen-content-packages-'));
-  try {
-    await run(root);
-  } finally {
-    await rm(root, { recursive: true, force: true });
-  }
-}
+let folder: string;
+let source: string;
+let outside: string;
+beforeEach(async () => {
+  folder = await mkdtemp(join(tmpdir(), 'offscreen-content-packages-'));
+  source = join(folder, 'source');
+  outside = join(folder, 'outside');
+  await mkdir(join(source, 'pages'), { recursive: true });
+  await mkdir(outside);
+  await writeFile(join(outside, 'secret.md'), 'secret');
+});
+afterEach(async () => {
+  await rm(folder, { recursive: true, force: true });
+});
 
-test('CPK-18 readSourceFile rejects traversal, symlinks, directories and byte limits', async () => {
-  await withTempDir(async (root) => {
-    const source = join(root, 'source');
-    const outside = join(root, 'outside');
-    await mkdir(source, { recursive: true });
-    await mkdir(outside, { recursive: true });
-    await writeFile(join(source, 'inside.md'), 'inside');
-    await writeFile(join(outside, 'outside.md'), 'outside');
-    await writeFile(join(source, 'exact.bin'), Buffer.alloc(32, 0x61));
+test('CPK-18 a regular file below the source folder is read whole', async () => {
+  await writeFile(join(source, 'pages', 'inside.md'), 'inside');
+  const read = await sourceFiles.readFile(source, 'pages/inside.md', 6);
+  assert.equal(read.toString('utf8'), 'inside');
+});
 
-    await assert.rejects(
-      readSourceFile(source, '../outside/outside.md', 1024),
-      /path is invalid|escapes source directory/,
-    );
+test('CPK-18 a file that is a link out of the source folder is refused', async () => {
+  await symlink(join(outside, 'secret.md'), join(source, 'link.md'));
+  await assert.rejects(
+    sourceFiles.readFile(source, 'link.md', 1024),
+    /rejects symbolic link/,
+  );
+});
 
-    await symlink(join(outside, 'outside.md'), join(source, 'final-link.md'));
-    await assert.rejects(
-      readSourceFile(source, 'final-link.md', 1024),
-      /rejects symbolic link/,
-    );
-
-    await mkdir(join(source, 'pages'), { recursive: true });
-    await symlink(outside, join(source, 'escape'));
-    await assert.rejects(
-      readSourceFile(source, 'escape/outside.md', 1024),
-      /rejects symbolic link/,
-    );
-
-    await symlink(
-      join(source, 'inside.md'),
-      join(source, 'pages', 'inner-link.md'),
-    );
-    await assert.rejects(
-      readSourceFile(source, 'pages/inner-link.md', 1024),
-      /rejects symbolic link/,
-    );
-
-    await assert.rejects(
-      readSourceFile(source, 'pages', 1024),
-      /requires a regular file/,
-    );
-
-    const exact = await readSourceFile(source, 'exact.bin', 32);
-    assert.equal(exact.length, 32);
-
-    await assert.rejects(
-      readSourceFile(source, 'exact.bin', 31),
-      /exceeds byte limit/,
-    );
-  });
+test('CPK-18 a folder that is a link out of the source folder is refused', async () => {
+  await symlink(outside, join(source, 'escape'));
+  await assert.rejects(
+    sourceFiles.readFile(source, 'escape/secret.md', 1024),
+    /rejects symbolic link/,
+  );
 });

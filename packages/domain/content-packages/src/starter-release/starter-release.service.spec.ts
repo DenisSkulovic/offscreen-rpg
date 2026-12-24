@@ -8,6 +8,7 @@ import {
   inventoryOf,
   templateDigestOf,
 } from '../../test/fixtures/starter-documents.js';
+import { createContentPackageServices } from '../content-packages.module.js';
 import { StarterReleaseError } from './starter-release.errors.js';
 import { StarterReleaseService } from './starter-release.service.js';
 
@@ -153,4 +154,13 @@ test('CPK-18 a refusal of the source boundary refuses the release', async () => 
   await assert.rejects(tree.read(), {
     message: 'unplanned read: templates/three.md',
   });
+});
+
+test('CPK-2 the shipped starter content is accepted as a release', async () => {
+  // Tests run from the package folder. The API reads this tree once, when it starts.
+  const { starterReleases } = createContentPackageServices();
+  const release = await starterReleases.read(
+    resolve('../../../content/starter'),
+  );
+  assert.ok(release.listTemplates().length > 0);
 });
