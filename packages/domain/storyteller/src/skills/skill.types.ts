@@ -23,15 +23,15 @@ export interface PreparedSkill {
 
 export type PrepareResult =
   | { status: 'prepared'; skill: PreparedSkill }
-  | { status: 'refused'; code: SkillRefusal; path?: string };
+  | ({ status: 'refused' } & SkillFileRefusal);
 
-export interface Refusal {
+export interface SkillFileRefusal {
   code: SkillRefusal;
   path?: string;
 }
 
 export type PublishResult =
-  | { status: 'refused'; code: SkillRefusal; path?: string }
+  | ({ status: 'refused' } & SkillFileRefusal)
   | {
       status: 'published';
       skillVersionId: string;

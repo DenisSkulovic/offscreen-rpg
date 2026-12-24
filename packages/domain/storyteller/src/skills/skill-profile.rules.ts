@@ -1,5 +1,5 @@
 import type { SkillVersionTree } from '@mastra/core/storage';
-import type { Refusal } from './skill.types.js';
+import type { SkillFileRefusal } from './skill.types.js';
 
 /**
  * Strict publication profile (rules carried from the Agents SKILL.md profile):
@@ -56,7 +56,7 @@ function validPath(path: string): boolean {
  */
 export function findFileSetRefusal(
   tree: SkillVersionTree,
-): Refusal | undefined {
+): SkillFileRefusal | undefined {
   const entries = Object.entries(tree.entries);
   if (entries.length > SKILL_LIMITS.files) {
     return { code: 'too-many-files' };
@@ -91,7 +91,7 @@ export function findFileSetRefusal(
 export function readFrontmatter(snapshot: {
   name?: unknown;
   description?: unknown;
-}): { name: string } | Refusal {
+}): { name: string } | SkillFileRefusal {
   const { name, description } = snapshot;
   if (
     typeof name !== 'string' ||
