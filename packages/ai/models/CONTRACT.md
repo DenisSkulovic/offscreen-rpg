@@ -135,7 +135,7 @@ Models is exactly these files ([what this section is](../../../.agents/rules/ser
 
 ## Best effort
 
-- **MOD-32** Text deltas and the deltas of tool-call inputs are offered to the caller's preview publisher as they arrive. Each tool call's input is offered between two pieces of its own, `[tool <name>]` on a line before it and `[/tool]` on a line after it, so a reader can tell its words from plain text. Inputs a model writes at the same time can alternate inside their marks, and an input that was cut off has no closing mark. Offering never waits. A full queue, a refusal or a failing publisher turns preview off for the rest of the step. Preview never delays, fails, retries or changes the step's outcome, never carries reasoning, and its drain is bounded and excluded from cleanup.
+- **MOD-32** Text deltas and the deltas of tool-call inputs are offered to the caller's preview publisher as they arrive. Each tool call's input is offered between two pieces of its own, `[tool <name>]` on a line before it and `[/tool]` on a line after it, so a reader can tell its words from plain text. Inputs a model writes at the same time can alternate inside their marks, and an input that was cut off has no closing mark, so the text after it reads as part of it. Offering never waits. A full queue, a refusal or a failing publisher turns preview off for the rest of the step. Preview never delays, fails, retries or changes the step's outcome, never carries reasoning, and its drain is bounded and excluded from cleanup.
 
 ## Not required
 
