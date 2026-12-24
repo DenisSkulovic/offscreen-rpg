@@ -28,7 +28,7 @@ import {
 } from '../fixtures/provisional.js';
 import { must } from '../fixtures/must.js';
 import { assertReconciled } from '../fixtures/reconcile.js';
-import { fundedAccount, setPlatformLimit, show } from '../fixtures/usage.js';
+import { fundedAccount, show } from '../fixtures/usage.js';
 
 let t: TestDatabase;
 beforeAll(async () => {
@@ -139,7 +139,7 @@ test('USG-4 setLimit names a limit by mode, payer, scope, window and duration, c
   await assertReconciled(t.admin);
 });
 
-test('USG-61 retireLimit retires any limit, the allowance and a platform cap included, and setting it again keeps its identity and its current window', async () => {
+test('USG-61 a retired limit refuses nothing, and setting it again keeps its identity', async () => {
   operation(entries.administration, 'retireLimit');
   const { accountId } = await fundedAccount(t, { account: 100_000n });
   const sourceLimit = {
@@ -206,26 +206,44 @@ test('USG-61 retireLimit retires any limit, the allowance and a platform cap inc
     ),
     1,
   );
-  // The platform's cap can go, and so can the allowance: then there is none to spend.
-  for (const [owner, window, amountMicrousd] of [
-    [null, 'day', 1n],
-    [accountId, 'lifetime', 100_000n],
-  ] as const) {
-    const retired = await retireScoped(t.owner, {
-      accountId: owner,
-      window,
-      amountMicrousd,
-      expectedVersion: 1,
-    });
-    assert.deepEqual(retired, { status: 'retired', version: 2 });
-  }
-  assert.deepEqual(await open(t.db, opening(accountId, [alloc(ROUTE, 1n)])), {
-    status: 'denied',
-    reason: 'account_limit_exceeded',
-  });
-  // Other tests of this file share the platform's limits.
-  await setPlatformLimit(t, 'scripted', 'day', 1_000_000_000n);
   await assertReconciled(t.admin);
+});
+
+test('USG-61 a retired platform cap refuses nothing, and a retired allowance admits nothing', async () => {
+  const own = await createTestDatabase();
+  try {
+    const { accountId } = await fundedAccount(own, { platformDay: 10n });
+    const opens = () => open(own.db, opening(accountId, [alloc(ROUTE, 500n)]));
+    assert.deepEqual(await opens(), {
+      status: 'denied',
+      reason: 'platform_limit_exceeded',
+    });
+    const retired = { status: 'retired', version: 2 };
+    assert.deepEqual(
+      await retireScoped(own.owner, {
+        accountId: null,
+        window: 'day',
+        amountMicrousd: 10n,
+        expectedVersion: 1,
+      }),
+      retired,
+    );
+    assert.equal((await opens()).status, 'opened');
+    assert.deepEqual(
+      await retireScoped(own.owner, {
+        accountId,
+        amountMicrousd: 1_000_000n,
+        expectedVersion: 1,
+      }),
+      retired,
+    );
+    assert.deepEqual(await opens(), {
+      status: 'denied',
+      reason: 'account_limit_exceeded',
+    });
+  } finally {
+    await own.close();
+  }
 });
 
 test('USG-61 retiring and setting an elapsed limit again inside its current window does not reset what the window counts', async () => {

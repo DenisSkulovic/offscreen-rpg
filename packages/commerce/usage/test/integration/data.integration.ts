@@ -109,48 +109,42 @@ const STORED = `
   from usage_total where settled_microusd <> 0 or held_microusd <> 0
   order by 1, 2 nulls first, 3 nulls first`;
 
-test('USG-39 the runtime role cannot delete Usage records or rewrite its change records', async () => {
-  const { accountId } = await fundedAccount(t);
-  const operationId = await openBound(t.db, accountId);
-  const attemptId = await authorized(t.db, operationId, 10n);
-  await run(t.db, (tx, fin) =>
-    settleAttempt(tx, fin, {
-      attemptId,
-      outcome: { costUsd: '0', effectId: effect() },
-    }),
-  );
-  await t.admin.query('set role game_runtime');
-  try {
-    for (const table of [
-      'usage_account',
-      'usage_limit',
-      'usage_limit_change',
-      'usage_meter',
-      'usage_meter_day',
-      'usage_allocation',
-      'usage_limit_window',
-      'usage_operation_window',
-      'usage_operation',
-      'usage_attempt',
-      'usage_settlement',
-    ]) {
-      await assert.rejects(
-        t.admin.query(`delete from ${table}`),
-        /permission denied/,
-        table,
-      );
-    }
-    await assert.rejects(
-      t.admin.query('update usage_settlement set cost_usd = 0'),
-      /permission denied/,
+test('USG-39 the runtime login can delete nothing of Usage and rewrite none of its records of change', async () => {
+  const tables = (
+    await t.admin.query<{ name: string }>(
+      "select tablename as name from pg_tables where schemaname = 'public' and tablename like 'usage\\_%'",
+    )
+  ).rows.map((row) => row.name);
+  assert.ok(tables.includes('usage_settlement'));
+  const attempts = [
+    ...tables.flatMap((name) => [`delete from ${name}`, `truncate ${name}`]),
+    ...[
+      ['usage_limit_change', 'amount_microusd = 0'],
+      ['usage_freeze_change', 'frozen = false'],
+      ['usage_operation_window', 'starts_at = now()'],
+      ['usage_settlement', 'cost_usd = 0'],
+      // Only an operator's login changes what may be spent.
+      ['usage_limit', 'amount_microusd = 0'],
+    ].map(([name = '', change = '']) => `update ${name} set ${change}`),
+    `insert into usage_limit (id, mode, "window", amount_microusd, version) values (gen_random_uuid(), 'live', 'lifetime', 1, 1)`,
+    `insert into usage_limit_change (change_id) values (gen_random_uuid())`,
+    `insert into usage_freeze_change (change_id) values (gen_random_uuid())`,
+  ];
+  const runtime = await t.openClient('runtime');
+  const allowed: string[] = [];
+  for (const attempt of attempts) {
+    await runtime.query('begin');
+    await runtime.query(attempt).then(
+      () => allowed.push(attempt),
+      (error: unknown) => {
+        if (!String(error).includes('permission denied for table')) {
+          allowed.push(`${attempt}: ${String(error)}`);
+        }
+      },
     );
-    await assert.rejects(
-      t.admin.query("update usage_limit_change set reason = 'x'"),
-      /permission denied/,
-    );
-  } finally {
-    await t.admin.query('reset role');
+    await runtime.query('rollback');
   }
+  assert.deepEqual(allowed, []);
 });
 
 test('USG-40 a settlement record holds only the effect identity, cost, basis, movement, measurements, price list and who reported it when', async () => {

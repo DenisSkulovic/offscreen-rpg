@@ -1,17 +1,23 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, test } from 'vitest';
 import {
   createAccount,
   readAccountUsage,
   listUsageAccounts,
-  readPlatformFreeze,
+  setFreeze,
   setLimit,
 } from '../fixtures/administration.js';
 import {
+  authorizeAttempt,
   closeOperation,
+  correctAttempt,
   openOperation,
+  reserveAttempt,
   settleAttempt,
+  type Mode,
+  type OpenInput,
 } from '../fixtures/funded.js';
 import {
   createTestDatabase,
@@ -25,6 +31,7 @@ import {
   defaultAllocations,
   fundedAccount,
   openBound,
+  reserved,
   run,
   setPlatformLimit,
   tomorrow,
@@ -39,24 +46,22 @@ afterAll(async () => {
 });
 afterEach(() => assertReconciled(t.admin));
 
-const open = (
-  accountId: string,
-  cap: bigint,
-  mode: 'scripted' | 'live' = 'scripted',
-) =>
-  run(t.db, (tx, fin) =>
-    openOperation(tx, fin, {
-      taskKey: `task/${randomUUID()}`,
-      mode,
-      accountId,
-      allocations: defaultAllocations(cap),
-      maxAttempts: 1,
-      deadline: tomorrow(),
-      actorId: 'actor',
-      purpose: 'opening',
-      storyId: null,
-    }),
-  );
+const FROZEN = { status: 'denied', reason: 'frozen' };
+
+const opening = (accountId: string, cap: bigint, mode: Mode): OpenInput => ({
+  taskKey: `task/${randomUUID()}`,
+  mode,
+  accountId,
+  allocations: defaultAllocations(cap),
+  maxAttempts: 1,
+  deadline: tomorrow(),
+  actorId: 'actor',
+  purpose: 'opening',
+  storyId: null,
+});
+
+const open = (accountId: string, cap: bigint, mode: Mode = 'scripted') =>
+  run(t.db, (tx, fin) => openOperation(tx, fin, opening(accountId, cap, mode)));
 
 const accountLimit = async (accountId: string, mode: 'scripted' | 'live') => {
   const usage = await readAccountUsage(t.db, {
@@ -85,25 +90,87 @@ test('USG-2 createAccount creates one account per user and never unfreezes it', 
   assert.partialDeepStrictEqual(state, { frozen: true });
 });
 
-test('USG-70 a frozen account or platform opens nothing, in either mode, and leaves the others alone', async () => {
+test('USG-70 a frozen account opens nothing in either mode, and another account still does', async () => {
   const one = await fundedAccount(t);
   const other = await fundedAccount(t);
   await freeze(t, one.accountId);
   for (const mode of ['scripted', 'live'] as const) {
-    assert.deepEqual(await open(one.accountId, 1n, mode), {
-      status: 'denied',
-      reason: 'frozen',
-    });
+    assert.deepEqual(await open(one.accountId, 1n, mode), FROZEN);
   }
   assert.equal((await open(other.accountId, 1n)).status, 'opened');
-  await freeze(t, null);
-  assert.deepEqual(await open(other.accountId, 1n), {
-    status: 'denied',
-    reason: 'frozen',
+});
+
+test('USG-70 while the platform is frozen no account opens, reserves or authorizes in either mode, and one already sent settles', async () => {
+  const own = await createTestDatabase();
+  try {
+    for (const mode of ['scripted', 'live'] as const) {
+      const { accountId } = await fundedAccount(own, { mode });
+      const operationId = await openBound(own.db, accountId, { mode });
+      const sent = await authorized(own.db, operationId, 100n);
+      const waiting = await reserved(own.db, operationId, 100n);
+      const reserve = {
+        operationId,
+        execution: 'exec-1',
+        attemptKey: 'late',
+        source: 'llm',
+        provider: 'openrouter',
+        item: 'model-a',
+        amountMicrousd: 1n,
+      };
+      await freeze(own, null);
+      const refused = await run(own.db, async (tx, fin) => [
+        await openOperation(tx, fin, opening(accountId, 1n, mode)),
+        await reserveAttempt(tx, fin, reserve),
+        await authorizeAttempt(tx, fin, {
+          attemptId: waiting,
+          execution: 'exec-1',
+        }),
+      ]);
+      assert.deepEqual(refused, [FROZEN, FROZEN, FROZEN], mode);
+      const settled = await run(own.db, (tx, fin) =>
+        settleAttempt(tx, fin, {
+          attemptId: sent,
+          outcome: { costUsd: '0.0001', effectId: `e-${randomUUID()}` },
+        }),
+      );
+      assert.equal(settled.status, 'settled');
+      await freeze(own, null, false);
+      const again = await run(own.db, (tx, fin) =>
+        openOperation(tx, fin, opening(accountId, 1n, mode)),
+      );
+      assert.equal(again.status, 'opened', 'the freeze ended');
+    }
+    await assertReconciled(own.admin);
+  } finally {
+    await own.close();
+  }
+});
+
+test('USG-70 an authorization that was already waiting when a freeze commits is refused', async () => {
+  const { accountId } = await fundedAccount(t);
+  const operationId = await openBound(t.db, accountId);
+  const attemptId = await reserved(t.db, operationId, 100n);
+  // The authorization begins before the freeze commits, and gets the lock only after it.
+  const { authorization } = await run(t.owner, async (tx, fin) => {
+    const authorization = run(t.db, (waitingTx, waitingFin) =>
+      authorizeAttempt(waitingTx, waitingFin, {
+        attemptId,
+        execution: 'exec-1',
+      }),
+    );
+    await t.waitUntilBlocked();
+    const change = await setFreeze(tx, fin, {
+      changeId: randomUUID(),
+      accountId,
+      frozen: true,
+      expectedVersion: null,
+      operatorId: 'operator',
+      reason: 'test',
+    });
+    assert.equal(change.status, 'set');
+    return { authorization };
   });
-  assert.equal((await readPlatformFreeze(t.db))?.frozen, true);
-  await freeze(t, null, false);
-  assert.equal((await open(other.accountId, 1n)).status, 'opened');
+  assert.deepEqual(await authorization, FROZEN);
 });
 
 test("USG-3 spending in one mode never changes the other mode's totals or headroom", async () => {
@@ -186,33 +253,72 @@ test('USG-8 USG-36 lowering a limit reports a negative remaining and refuses new
 });
 
 test('USG-71 lists accounts by user identifier with their freeze, allowances and spending, a page at a time', async () => {
-  const funded = await fundedAccount(t, { account: 5_000n });
-  await freeze(t, funded.accountId);
-  const all: string[] = [];
-  let after: string | null = null;
-  for (;;) {
-    const page = await listUsageAccounts(t.db, { after, limit: 2 });
-    all.push(...page.map((row) => row.userId));
-    const mine = page.find((row) => row.userId === funded.userId);
-    if (mine) {
-      assert.equal(mine.frozen, true);
-      assert.deepEqual(mine.modes.scripted, {
-        allowanceMicrousd: 5_000n,
-        spentMicrousd: 0n,
-        provisionalMicrousd: 0n,
-      });
-      assert.ok(Date.parse(mine.createdAt) > 0);
+  const own = await createTestDatabase();
+  try {
+    const { userId, accountId } = await fundedAccount(own, { account: 5_000n });
+    await freeze(own, accountId);
+    // Names that byte order and a language's order sort differently.
+    const names = ['b', 'A', 'a-1', 'a1', 'B', 'a'];
+    for (const name of names) {
+      await run(own.db, (tx, fin) => createAccount(tx, fin, name));
     }
-    if (page.length < 2) {
-      break;
+    const listed = [];
+    for (let after: string | null = null; ;) {
+      const page = await listUsageAccounts(own.db, { after, limit: 2 });
+      listed.push(...page);
+      if (page.length < 2) {
+        break;
+      }
+      after = page[1]?.userId ?? null;
     }
-    after = page[1]?.userId ?? null;
+    assert.deepEqual(
+      listed.map((row) => row.userId).sort(),
+      [...names, userId].sort(),
+    );
+    const mine = must(listed.find((row) => row.userId === userId));
+    assert.equal(mine.frozen, true);
+    assert.deepEqual(mine.modes.scripted, {
+      allowanceMicrousd: 5_000n,
+      spentMicrousd: 0n,
+      provisionalMicrousd: 0n,
+    });
+    assert.ok(Date.parse(mine.createdAt) > 0);
+  } finally {
+    await own.close();
   }
-  const { rows } = await t.admin.query<{ user_id: string }>(
-    'select user_id from usage_account order by user_id collate "C"',
+});
+
+test('USG-36 an account’s limits and its estimates are read as of one moment, though a correction commits between', async () => {
+  const { accountId } = await fundedAccount(t);
+  const operationId = await openBound(t.db, accountId);
+  const attemptId = await authorized(t.db, operationId, 200n);
+  await run(t.db, (tx, fin) =>
+    settleAttempt(tx, fin, {
+      attemptId,
+      outcome: {
+        costUsd: '0.0002',
+        effectId: `e-${randomUUID()}`,
+        basis: 'estimated',
+      },
+    }),
   );
-  assert.deepEqual(
-    all,
-    rows.map((row) => row.user_id),
-  );
+  // The read counts the limits, then waits here for the attempts while the estimate is corrected.
+  const { reading } = await run(t.owner, async (tx, fin) => {
+    await tx.execute(sql`lock table usage_attempt in access exclusive mode`);
+    const reading = accountLimit(accountId, 'scripted');
+    await t.waitUntilBlocked();
+    const corrected = await correctAttempt(tx, fin, {
+      attemptId,
+      costUsd: '0.00005',
+    });
+    assert.equal(corrected.status, 'corrected');
+    return { reading };
+  });
+  const seen = async (usage: ReturnType<typeof accountLimit>) => {
+    const { limits, provisionalMicrousd } = await usage;
+    const own = must(limits.find((l) => l.accountId === accountId));
+    return [own.settledMicrousd, provisionalMicrousd];
+  };
+  assert.deepEqual(await seen(reading), [200n, 200n]);
+  assert.deepEqual(await seen(accountLimit(accountId, 'scripted')), [50n, 0n]);
 });

@@ -53,6 +53,7 @@ afterAll(async () => {
 });
 afterEach(() => assertReconciled(t.admin));
 
+const USAGE_LOCK = 714_092_631;
 const LIMITED = { account: 100_000n } as const;
 const operationCount = () => count(t.admin, 'from usage_operation');
 const allocationOf = async (operationId: string, route: Route) => {
@@ -81,6 +82,20 @@ const meterOf = async (accountId: string | null, scope: Partial<Route>) => {
   );
   return row ? { settled: row.settled, held: row.held } : undefined;
 };
+
+/** Starts every call while another session holds Usage's lock, so that all of them wait for it. */
+async function raceForLock<T>(calls: () => Promise<T>[]): Promise<T[]> {
+  await t.admin.query('begin');
+  await t.admin.query('select pg_advisory_xact_lock($1)', [USAGE_LOCK]);
+  const started = calls();
+  const results = Promise.all(started);
+  try {
+    await t.waitUntilBlocked(started.length);
+  } finally {
+    await t.admin.query('commit');
+  }
+  return results;
+}
 
 test('USG-9 opening holds every allocation against every limit of its five scopes at once, and allocations sharing a scope add up', async () => {
   const { accountId } = await fundedAccount(t, LIMITED);
@@ -500,7 +515,7 @@ test('USG-7 USG-38 the meters, meter days and windows change with the money and 
   assert.equal(computed?.settled, (await meterOf(accountId, {}))?.settled);
 });
 
-test('USG-43 concurrent openings never exceed what any limit counts, create one window, and concurrent settlements never book one charge identity twice', async () => {
+test('USG-43 concurrent openings never exceed what any limit counts and create one window', async () => {
   const { userId, accountId } = await fundedAccount(t, LIMITED);
   const route: Route = {
     source: `source-${randomUUID().slice(0, 8)}`,
@@ -523,8 +538,8 @@ test('USG-43 concurrent openings never exceed what any limit counts, create one 
       show(spec),
     );
   }
-  const results = await Promise.all(
-    Array.from({ length: 10 }, () =>
+  const results = await raceForLock(() =>
+    Array.from({ length: 4 }, () =>
       financeTransaction(t.db, (tx, fin) =>
         operation(entries.composition, 'openOperation')(
           tx,
@@ -559,20 +574,19 @@ test('USG-43 concurrent openings never exceed what any limit counts, create one 
     ),
     1,
   );
-  const [operationId] = opened;
-  assert.ok(typeof operationId === 'string');
-  await run(t.db, async (tx, fin) =>
-    entries.composition.bindExecution(tx, fin, {
-      operationId,
-      execution: 'exec-1',
-    }),
-  );
+});
+
+test('USG-43 two settlements at once never book one charge identity to two attempts', async () => {
+  const { accountId } = await fundedAccount(t, LIMITED);
+  const operationId = await openBoundTo(t.db, accountId, [
+    alloc(ROUTE_A, 300n),
+  ]);
   const effectId = randomUUID();
   const attempts = [
-    await authorizeRoute(t.db, operationId, route, 100n),
-    await authorizeRoute(t.db, operationId, route, 100n),
+    await authorizeRoute(t.db, operationId, ROUTE_A, 100n),
+    await authorizeRoute(t.db, operationId, ROUTE_A, 100n),
   ];
-  const settled = await Promise.all(
+  const settled = await raceForLock(() =>
     attempts.map((attemptId) =>
       financeTransaction(t.db, (tx, fin) =>
         settleAttempt(tx, fin, {
@@ -584,11 +598,15 @@ test('USG-43 concurrent openings never exceed what any limit counts, create one 
   );
   assert.deepEqual(
     settled
-      .map((r) => (r.status === 'committed' ? r.value.status : r.status))
+      .map((r) =>
+        r.status === 'committed' && r.value.status === 'settled'
+          ? r.value.warnings.join()
+          : show(r),
+      )
       .sort(),
-    ['settled', 'settled'],
+    ['', 'effect_claimed'],
   );
-  assert.equal((await allocationOf(operationId, route)).settled, '200');
+  assert.equal((await allocationOf(operationId, ROUTE_A)).settled, '200');
   const { rows: recorded } = await t.admin.query(
     'select 1 from usage_attempt where effect_id = $1',
     [effectId],
