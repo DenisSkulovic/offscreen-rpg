@@ -1,7 +1,7 @@
 // Specification: what an operation adds up to and the order its allocations are shown in (USG-25,
 // USG-35, USG-42), decided from plain values.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { sortByRoute, totalAllocations } from './usage-report.rules.js';
 
 const money = (cap: bigint, settled: bigint, reserved: bigint) => ({

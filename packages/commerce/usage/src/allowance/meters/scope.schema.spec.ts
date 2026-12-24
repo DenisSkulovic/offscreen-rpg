@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { routePart, scopeInput } from './scope.schema.js';
 
 test('USG-62 a scope names an item only with its source and provider', () => {

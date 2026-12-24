@@ -1,6 +1,6 @@
 // The input bounds of a settlement (USG-22, USG-47). Pure parsing: no database.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { settleInput } from './settlement.schema.js';
 
 const attemptId = '00000000-0000-4000-8000-000000000001';

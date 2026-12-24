@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { after, before, test } from 'node:test';
+import { afterAll, beforeAll, test } from 'vitest';
 import { sql } from 'drizzle-orm';
 import { financeTransaction } from '../fixtures/funded.js';
 import {
@@ -8,10 +8,10 @@ import {
 } from '@offscreen/db/test-database';
 
 let t: TestDatabase;
-before(async () => {
+beforeAll(async () => {
   t = await createTestDatabase();
 });
-after(async () => {
+afterAll(async () => {
   await t.close();
 });
 

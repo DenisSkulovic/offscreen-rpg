@@ -1,7 +1,7 @@
 // Specification: when the provider record of an estimated cost is read again (USG-75), decided from
 // plain values.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { decidePostponement } from './reconciliation.rules.js';
 
 const HOUR = 3_600_000;

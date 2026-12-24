@@ -2,7 +2,7 @@
 // database: these tests check the statements sent and how the answers are read; that the SQL finds
 // and changes the right rows is the integration tests'.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { scriptedDatabase, type Statement } from '@offscreen/db/testing';
 import { MeterRepository } from './meter.repository.js';
 

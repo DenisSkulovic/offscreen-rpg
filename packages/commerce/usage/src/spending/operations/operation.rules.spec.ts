@@ -1,7 +1,7 @@
 // Specification: what may be done with an operation (USG-11, USG-14, USG-15, USG-17, USG-20,
 // USG-33, USG-58, USG-64), decided from plain values.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import type { CountedLimit } from '../../allowance/limits/limit.rules.js';
 import type { DenyReason } from '../../transaction/refusal.rules.js';
 import {

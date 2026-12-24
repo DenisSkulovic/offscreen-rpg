@@ -2,7 +2,7 @@
 // these tests check the statements sent and how the answers are read; the Vilnius boundaries and
 // DST weeks themselves are the integration tests'.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { DatabaseClockRepository } from './database-clock.repository.js';
 

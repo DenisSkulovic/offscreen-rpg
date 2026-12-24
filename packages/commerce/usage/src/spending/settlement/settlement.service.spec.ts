@@ -3,7 +3,7 @@
 // a scripted driver; the rules' specs prove what is decided. Statements are asserted by what they
 // write, never by exact text.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import {
   scriptedDatabase,
   storedRow,

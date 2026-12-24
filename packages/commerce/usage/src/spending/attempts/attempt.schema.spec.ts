@@ -1,7 +1,7 @@
 // The input bounds of the calls about one attempt (USG-21, USG-46, USG-56, USG-57). Pure parsing:
 // no database.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import {
   attemptClearanceInput,
   releaseInput,

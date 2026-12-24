@@ -3,7 +3,7 @@
 // elapsed window the other opened, and its settlement lands in that window.
 // Needs DB_TEST_ADMIN_URL (a disposable PostgreSQL only).
 import assert from 'node:assert/strict';
-import { after, afterEach, before, test } from 'node:test';
+import { afterAll, afterEach, beforeAll, test } from 'vitest';
 import {
   createTestDatabase,
   type TestDatabase,
@@ -27,10 +27,10 @@ import { fundedAccount, run, show } from '../fixtures/usage.js';
 import { bindExecution } from '../fixtures/funded.js';
 
 let t: TestDatabase;
-before(async () => {
+beforeAll(async () => {
   t = await createTestDatabase();
 });
-after(async () => {
+afterAll(async () => {
   await t.close();
 });
 afterEach(() => assertReconciled(t.admin));

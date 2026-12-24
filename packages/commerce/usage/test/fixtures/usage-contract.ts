@@ -2,7 +2,7 @@
 // against the real Usage as integration tests, so the fake cannot drift from it.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import type { Db, Tx } from '@offscreen/db';
 import type {
   FinanceLock,
