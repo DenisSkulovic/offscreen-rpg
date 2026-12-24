@@ -28,7 +28,7 @@ Billing lets an account start and manage the [monthly membership](../../../docs/
 
 **Customer Portal.**
 
-- **BIL-10** `checkout.openPortal` returns `redirect` with the URL of a Stripe-hosted Customer Portal session for the account's own Customer, returning to the configured return URL. An account without a Customer returns `no_customer` and sends nothing. A Stripe failure returns `retry_later` when its outcome is unknown and `failed` with Stripe's error code otherwise, as in BIL-8; nothing is stored.
+- **BIL-10** `checkout.openPortal` returns `redirect` with the URL of a Stripe-hosted Customer Portal session for the account's own Customer, returning to the configured return URL with `?checkout=returned`, since the visit may have changed the membership and the page then asks for its state ([membership page](../../../docs/product/experience/membership.md#required-behavior)). An account without a Customer returns `no_customer` and sends nothing. A Stripe failure returns `retry_later` when its outcome is unknown and `failed` with Stripe's error code otherwise, as in BIL-8; nothing is stored.
 
 **Events.** Constrained by [customer payments](../../../docs/system/financial-integrity.md#required-behavior).
 
