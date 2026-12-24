@@ -54,7 +54,7 @@ test('AGT-48 an input may be exactly the limit in UTF-8 bytes and not one more',
 test('AGT-48 an input with no JSON form is refused, and depth alone refuses none', () => {
   const cyclic: { self?: unknown } = {};
   cyclic.self = cyclic;
-  for (const input of [{ text: 1n }, cyclic, nested(100_000)]) {
+  for (const input of [{ text: 1n }, cyclic, nested(100_000), undefined]) {
     assert.deepEqual(outcome(input, 1024 * 1024), {
       kind: 'recoverable',
       code: 'invalid-input',
