@@ -13,14 +13,16 @@ export const devKeys = {
 
 /*
  * Every read is audited by the server, so one is sent when the screen or its stream asks, never as
- * an automatic retry or on focus, and nothing stays cached (SWB-23). A read that failed is still
- * sent again when the browser reconnects.
+ * an automatic retry, on focus or on reconnect, and nothing stays cached (SWB-23).
  */
 const ON_REQUEST_ONLY = {
   retry: false,
   staleTime: Infinity,
   gcTime: 0,
   refetchOnWindowFocus: false,
+  refetchOnReconnect: false,
+  // Offline a read fails at once: a paused one would be sent at the reconnect.
+  networkMode: 'always',
 } as const;
 
 /** Every step of the story with what its attempts did, as inspection discloses it (SP-140). */
