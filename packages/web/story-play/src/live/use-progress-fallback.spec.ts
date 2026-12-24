@@ -16,10 +16,10 @@ const readTimes = (story: { reads: number }, times: number) =>
   });
 
 /** The hook once the first read has answered: only then is there work to wait for. */
-async function fallback(enabled: boolean) {
+async function fallback(live: boolean) {
   const hook = renderHook(
-    (on: boolean) => useProgressFallback(OWNER, STORY, on),
-    { initialProps: enabled, wrapper: queryWrapper(queryClient()) },
+    (isLive: boolean) => useProgressFallback(OWNER, STORY, isLive),
+    { initialProps: live, wrapper: queryWrapper(queryClient()) },
   );
   const answered = async () => {
     await waitFor(() => {
@@ -40,13 +40,13 @@ describe('useProgressFallback', () => {
     vi.useRealTimers();
   });
 
-  it('SPW-26 reads unsettled work again while enabled, until it settles', async () => {
+  it('SPW-26 reads unsettled work again until it settles, sooner without a live stream', async () => {
     let shown = writing;
     const story = serveStory(() => shown);
-    const { rerender, answered } = await fallback(false);
-    await pass(5000);
+    const { rerender, answered } = await fallback(true);
+    await pass(9500);
     expect(story.reads).toBe(1);
-    rerender(true);
+    rerender(false);
     await pass(2500);
     await readTimes(story, 2);
     await answered();
@@ -58,9 +58,18 @@ describe('useProgressFallback', () => {
     expect(story.reads).toBe(3);
   });
 
+  it('SPW-26 SPW-48 a live stream leaves at least 10 s between two reads', async () => {
+    const story = serveStory(() => writing);
+    await fallback(true);
+    await pass(9500);
+    expect(story.reads).toBe(1);
+    await pass(1500);
+    await readTimes(story, 2);
+  });
+
   it('SPW-26 stops reading when it unmounts', async () => {
     const story = serveStory(() => writing);
-    const { unmount, answered } = await fallback(true);
+    const { unmount, answered } = await fallback(false);
     await pass(2500);
     await readTimes(story, 2);
     await answered();

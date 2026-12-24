@@ -101,13 +101,16 @@ describe('useStoryEvents', () => {
     });
     source().open();
     expect(result.current).toBe('live');
-    source().fail();
     await waitFor(() => {
       expect(story.reads).toBe(3);
     });
+    source().fail();
+    await waitFor(() => {
+      expect(story.reads).toBe(4);
+    });
   });
 
-  it('SPW-26 reads unsettled work again while no stream is live, and leaves it to a live one', async () => {
+  it('SPW-26 reads unsettled work again, often while no stream is live and seldom with one', async () => {
     // Real time keeps passing, so answers arrive; the wait between two reads is skipped.
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
@@ -123,16 +126,25 @@ describe('useStoryEvents', () => {
       expect(story.reads).toBe(2);
     });
     source().open();
-    await pass(30_000);
-    expect(story.reads).toBe(2);
-    source().fail();
-    // The one read of the loss, then the polling again.
+    // The one read of the opening, for what changed before it.
     await waitFor(() => {
       expect(story.reads).toBe(3);
     });
-    await pass(2500);
+    await pass(9500);
+    expect(story.reads).toBe(3);
+    // A hint may have been lost.
+    await pass(1500);
     await waitFor(() => {
       expect(story.reads).toBe(4);
+    });
+    source().fail();
+    // The one read of the loss, then the polling again.
+    await waitFor(() => {
+      expect(story.reads).toBe(5);
+    });
+    await pass(2500);
+    await waitFor(() => {
+      expect(story.reads).toBe(6);
     });
   });
 

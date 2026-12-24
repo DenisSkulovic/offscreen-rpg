@@ -76,7 +76,7 @@ test('SP-180: a hint is content-free on the story’s channel of the cache', asy
   assert.equal(client.previews, undefined);
 });
 
-test('WRK-31 WRK-36: a Redis that fails is a fixed diagnostic and fails nothing', async () => {
+test('WRK-31 WRK-36 SP-180: a Redis that fails is a fixed diagnostic and fails nothing', async () => {
   const { client, logged, errors } = notices(
     { REDIS_URL: CACHE, PREVIEW_REDIS_URL: PREVIEWS },
     true,
@@ -85,8 +85,9 @@ test('WRK-31 WRK-36: a Redis that fails is a fixed diagnostic and fails nothing'
   assert.deepEqual(logged, [
     'redis connection error',
     'redis connection error',
+    'story notice not sent',
   ]);
   errors.get(CACHE)?.();
   errors.get(PREVIEWS)?.();
-  assert.deepEqual(logged.slice(2), ['redis error', 'redis error']);
+  assert.deepEqual(logged.slice(3), ['redis error', 'redis error']);
 });
