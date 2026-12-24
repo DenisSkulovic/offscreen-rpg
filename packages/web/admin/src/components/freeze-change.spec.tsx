@@ -2,6 +2,7 @@ import { scopedQueryClient } from '@offscreen/authn-web/testing';
 import { QueryObserver } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 import {
   changeFreeze,
@@ -18,6 +19,7 @@ import {
 } from '../../test/fixtures/answers';
 import { renderWithClient } from '../../test/fixtures/render';
 import { ACCOUNT_ID, OWNER_TAG, change } from '../../test/fixtures/usage';
+import { server } from '../../test/server';
 import { FreezeChange, type FreezeChangeProps } from './freeze-change';
 
 const applied = (version: string) => () =>
@@ -55,12 +57,15 @@ describe('FreezeChange', () => {
     await user.click(freezeButton('Freeze'));
     const dialog = within(await findDialog('Freeze'));
     const confirm = dialog.getByRole('button', { name: 'Freeze' });
-    expect(confirm).toBeDisabled();
-    await paste(
-      user,
-      dialog.getByRole('textbox', { name: 'Reason' }),
-      'Runaway spending',
+    await user.click(confirm);
+    const reason = dialog.getByRole('textbox', { name: 'Reason' });
+    expect(reason).toHaveFocus();
+    expect(reason).toHaveAccessibleDescription(
+      'Recorded with the change. Enter a reason: one short line of plain text.',
     );
+    expect(writes).toHaveLength(0);
+    await paste(user, reason, 'Runaway spending');
+    expect(reason).toBeValid();
     await user.click(confirm);
     await screen.findByText(/Saved to this account’s freeze as version 1/);
     expect(writes[0]?.body).toEqual({
@@ -131,5 +136,30 @@ describe('FreezeChange', () => {
   it('ADW-17 ADW-36 offers no change while the state is being read or could not be', () => {
     show({ current: false });
     expect(freezeButton('Freeze')).toBeDisabled();
+    expect(
+      screen.getByText(
+        'The freeze can be changed once its state is read again.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('ADW-27 ADW-28 while a change is sent its button keeps the focus and opens nothing', async () => {
+    const answer = Promise.withResolvers<null>();
+    server.use(
+      http.put(ACCOUNT_FREEZE_WRITES, async () => {
+        await answer.promise;
+        return applied('1')();
+      }),
+    );
+    const { user } = show();
+    await changeFreeze(user, 'Freeze', 'Stop');
+    await waitFor(() => {
+      expect(freezeButton('Freeze')).toHaveFocus();
+    });
+    expect(freezeButton('Freeze')).toHaveAttribute('aria-disabled', 'true');
+    await user.keyboard('{Enter}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    answer.resolve(null);
+    await screen.findByText(/Saved to this account’s freeze/);
   });
 });

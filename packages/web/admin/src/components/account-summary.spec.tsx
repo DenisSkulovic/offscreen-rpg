@@ -26,8 +26,11 @@ function show(answer: () => Response, granted = true) {
 describe('AccountSummary', () => {
   it('ADW-5 ADW-9 says it is loading, then shows the name and when it was created', async () => {
     show(() => HttpResponse.json(summary));
-    expect(screen.getByRole('status')).toHaveTextContent(/Loading the account/);
-    expect(await screen.findByText('Name: Ada')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      /^Loading the account$/,
+    );
+    expect(await screen.findByText('Ada')).toHaveAttribute('dir', 'auto');
+    expect(screen.getByText(/^Name:/)).toHaveTextContent('Name: Ada');
     expect(screen.getByText(/Created/).querySelector('time')).toHaveAttribute(
       'datetime',
       summary.createdAt,
@@ -56,7 +59,9 @@ describe('AccountSummary', () => {
   it('ADW-9 a failed read says so and offers a retry', async () => {
     const asked = show(() => problem(503, 'unavailable'));
     const retry = await screen.findByRole('button', { name: 'Try again' });
-    expect(screen.getByRole('alert')).toHaveTextContent(/The account summary/);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'The account summary could not be loaded.',
+    );
     await userEvent.setup().click(retry);
     await waitFor(() => {
       expect(asked.times).toBe(2);

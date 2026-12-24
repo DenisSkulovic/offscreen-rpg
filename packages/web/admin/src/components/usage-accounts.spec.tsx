@@ -57,6 +57,45 @@ describe('UsageAccounts', () => {
     await list.findByRole('link', { name: 'me' });
   });
 
+  it('ADW-27 ADW-34 keeps the page, dimmed, and the focus of its button while the next one is read', async () => {
+    const answer = Promise.withResolvers<null>();
+    server.use(
+      http.get('*/api/admin/usage-accounts', async ({ request }) => {
+        const isNext = new URL(request.url).searchParams.has('cursor');
+        if (isNext) {
+          await answer.promise;
+        }
+        return HttpResponse.json({
+          accounts: [usageRow(isNext ? 'second' : 'first')],
+          next: isNext ? null : 'first',
+          observedAt: OBSERVED,
+        });
+      }),
+    );
+    renderWithClient(<UsageAccounts ownerTag={OWNER_TAG} userId="me" />);
+    const user = userEvent.setup();
+    await screen.findByRole('link', { name: 'first' });
+    const next = screen.getByRole('button', { name: 'Next page' });
+    await user.click(next);
+    expect(screen.getByRole('link', { name: 'first' })).toBeInTheDocument();
+    expect(screen.getByRole('list')).toHaveAttribute('aria-busy', 'true');
+    expect(next).toHaveFocus();
+    expect(next).toHaveAttribute('aria-disabled', 'true');
+    answer.resolve(null);
+    expect(await screen.findByRole('link', { name: 'second' })).toBeVisible();
+    expect(screen.getByRole('list')).not.toHaveAttribute('aria-busy', 'true');
+  });
+
+  it('ADW-9 offers to ask again for a list that could not be loaded', async () => {
+    show(() => problem(503, 'unavailable'));
+    expect(
+      await screen.findByText('The Usage accounts could not be loaded.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Try again' }),
+    ).toBeInTheDocument();
+  });
+
   it('ADW-34 says a refused list is not available', async () => {
     show(() => problem(404, 'not_available'));
     expect(

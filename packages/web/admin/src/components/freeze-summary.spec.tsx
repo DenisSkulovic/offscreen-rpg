@@ -12,7 +12,7 @@ describe('FreezeSummary', () => {
     ).toBeInTheDocument();
   });
 
-  it('ADW-35 shows that it is frozen, and who changed it, when and why', () => {
+  it('ADW-10 ADW-27 ADW-35 shows that it is frozen, and who changed it, when to the minute, and why', () => {
     const view = render(
       <FreezeSummary subject="The whole platform" state={change(true, '4')} />,
     );
@@ -20,10 +20,9 @@ describe('FreezeSummary', () => {
     expect(view.container).toHaveTextContent(
       'Last change: frozen by operator-1',
     );
-    expect(view.container).toHaveTextContent('Runaway spending');
-    expect(view.container.querySelector('time')).toHaveAttribute(
-      'datetime',
-      change(true, '4').changedAt,
-    );
+    expect(screen.getByText('Runaway spending')).toHaveAttribute('dir', 'auto');
+    const at = view.container.querySelector('time');
+    expect(at).toHaveAttribute('datetime', change(true, '4').changedAt);
+    expect(at).toHaveTextContent(/^Jan \d, 2026, \d\d:\d\d \S+$/);
   });
 });

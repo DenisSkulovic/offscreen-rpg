@@ -38,6 +38,12 @@ function show(change: ChangeState<string>) {
 }
 
 describe('ChangeOutcome', () => {
+  it('ADW-24 ADW-27 says politely that a change is being sent', () => {
+    show({ status: 'sending' });
+    expect(screen.getByRole('status')).toHaveTextContent('Saving…');
+    expect(screen.getByRole('alert')).toBeEmptyDOMElement();
+  });
+
   it.each([
     ['saved', saved('applied'), 'status', /^Saved to the target of command-1/],
     ['refused', refused, 'alert', /^Not saved to the target/],

@@ -98,7 +98,7 @@ const notConfirmed = () => screen.queryByText(/may or may not have been saved/);
 describe('reading an account', () => {
   it('ADW-6 shows the summary and both modes of the figures', async () => {
     show();
-    expect(await screen.findByText('Name: Ada')).toBeInTheDocument();
+    expect(await screen.findByText('Ada')).toBeInTheDocument();
     for (const heading of [
       'Scripted mode (simulated amounts, not real money)',
       'Live mode (real provider expense)',
@@ -140,7 +140,7 @@ describe('reading an account', () => {
     failNextReads();
     await refresh(user);
     expect(
-      await screen.findByText('Usage could not be read right now.'),
+      await screen.findByText('The figures could not be loaded.'),
     ).toBeInTheDocument();
     expect(form()).not.toBeInTheDocument();
   });
@@ -222,6 +222,12 @@ describe('setting a lifetime limit', () => {
     await refresh(user);
 
     const label = await screen.findByText(/may be out of date/);
+    expect(
+      screen.getByText('The figures could not be refreshed.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Refresh figures' }),
+    ).toHaveFocus();
     expect(label.querySelector('time')).toHaveAttribute('datetime', OBSERVED);
     expect(submitButton()).toBeDisabled();
   });

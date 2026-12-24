@@ -16,8 +16,8 @@ const refused = new Error('refused');
 type Request = Parameters<typeof useChangeSave<string>>[0]['request'];
 
 /** The hook, over figures read before. */
-function setup(request: Request, current = true) {
-  const client = scopedQueryClient();
+function setup(request: Request, current = true, scope?: AbortSignal) {
+  const client = scopedQueryClient(scope);
   client.setQueryData(KEY, 'read before');
   const { result } = renderHook(
     () =>
@@ -92,14 +92,46 @@ describe('useChangeSave', () => {
     expect(isReadAgain()).toBe(true);
   });
 
-  it('ADW-21 stays in doubt, with the command to retry, while the outcome is unknown', async () => {
-    const { result, send } = setup(() => Promise.reject(new Error('lost')));
+  it('ADW-21 stays in doubt, with the command to retry, while the outcome is unknown, and reads again', async () => {
+    const { result, send, isReadAgain } = setup(() =>
+      Promise.reject(new Error('lost')),
+    );
     send();
     await waitFor(() => {
       expect(result.current).toMatchObject({
         availability: 'unconfirmed',
         change: { status: 'unconfirmed', command: 'one change' },
       });
+    });
+    expect(isReadAgain()).toBe(true);
+  });
+
+  it('ADW-28 pressed again before the screen shows it, sends one change, and the next only after its answer', async () => {
+    const request = vi.fn<Request>(() => Promise.resolve(RECEIPT));
+    const { result, send } = setup(request);
+    act(() => {
+      result.current.send('one change');
+      result.current.send('another change');
+    });
+    await waitFor(() => {
+      expect(result.current.change.status).toBe('saved');
+    });
+    expect(request.mock.calls.map(([command]) => command)).toEqual([
+      'one change',
+    ]);
+    send();
+    await waitFor(() => {
+      expect(request).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it('ADW-28 AW-19 the end of the session scope cancels a change', async () => {
+    const request = vi.fn<Request>(() => Promise.resolve(RECEIPT));
+    const scope = new AbortController();
+    const { send } = setup(request, true, scope.signal);
+    send();
+    await waitFor(() => {
+      expect(request).toHaveBeenCalledWith('one change', scope.signal);
     });
   });
 

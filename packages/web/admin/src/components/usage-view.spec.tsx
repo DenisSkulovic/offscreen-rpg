@@ -80,7 +80,7 @@ const secondPage = () =>
     next: null,
   });
 /** Answers each read of a further page, and keeps what each one asked for. */
-const onSpending = (answer: () => Response) => {
+const onSpending = (answer: () => Response | Promise<Response>) => {
   const asked: { mode: string | null; after: unknown }[] = [];
   server.use(
     http.get('*/api/admin/accounts/:userId/usage/spending', ({ request }) => {
@@ -171,12 +171,24 @@ describe('UsageView', () => {
     expect(screen.queryByText(/model-page-two/)).not.toBeInTheDocument();
   });
 
+  it('ADW-27 the button keeps the focus while the next page is read', async () => {
+    const answer = Promise.withResolvers<Response>();
+    onSpending(() => answer.promise);
+    render(view(paged()));
+    await nextPage();
+    const button = mode('Live').getByRole('button', { name: /next page/i });
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(button).toHaveFocus();
+    answer.resolve(secondPage());
+    await screen.findByText(/model-page-two/);
+  });
+
   it('ADW-9 says a next page could not be read, keeping what was read and the way to ask again', async () => {
     onSpending(() => problem(503, 'unavailable'));
     render(view(paged()));
     await nextPage();
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'The next page could not be read right now.',
+      'The next page could not be loaded.',
     );
     expect(mode('Live').getByText(/model-page-one/)).toBeInTheDocument();
     expect(

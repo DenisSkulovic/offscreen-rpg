@@ -40,6 +40,7 @@ describe('GrantedAccounts', () => {
     const user = show('me');
     expect(await findLink('My account')).toHaveAttribute('href', '/control/me');
 
+    expect(link('Ada')).toHaveAttribute('dir', 'auto');
     const filter = await findFilter();
     await user.type(filter, 'gra');
     expect(link('Grace')).toBeInTheDocument();
@@ -78,7 +79,7 @@ describe('GrantedAccounts', () => {
   it('ADW-9 says the accounts are loading', async () => {
     answer([]);
     show('me');
-    expect(screen.getByText('Loading accounts…')).toBeInTheDocument();
+    expect(screen.getByText('Loading the accounts')).toBeInTheDocument();
     await screen.findByText('No accounts are granted to you.');
   });
 
@@ -118,6 +119,9 @@ describe('GrantedAccounts', () => {
     expect(
       await screen.findByRole('button', { name: 'Try again' }),
     ).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'The accounts could not be loaded.',
+    );
   });
 
   it('ADW-5 says the accounts are not available, without saying why', async () => {

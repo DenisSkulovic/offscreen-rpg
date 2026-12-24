@@ -1,12 +1,13 @@
 import { scopedQueryClient } from '@offscreen/authn-web/testing';
 import { QueryObserver } from '@tanstack/react-query';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 import type { AccountUsage } from '@offscreen/admin/schemas';
 import {
   amountField,
+  fillDraft,
   paste,
   queryRetryButton,
   retryButton,
@@ -115,6 +116,18 @@ describe('AllowanceForm', () => {
     expect(writes[1]?.body).toMatchObject({ expectedVersion: '4' });
   });
 
+  it('ADW-28 pressed twice at once, sends one change', async () => {
+    const writes = onWrite(ALLOWANCE_WRITES, saved);
+    const { user } = show();
+    await fillDraft(user, '10');
+    act(() => {
+      submitButton().click();
+      submitButton().click();
+    });
+    await screen.findByText('Saved to the scripted mode as version 9.');
+    expect(writes).toHaveLength(1);
+  });
+
   it('ADW-27 chooses the mode with the keyboard', async () => {
     const { user } = show();
     await user.tab();
@@ -164,7 +177,8 @@ describe('AllowanceForm', () => {
       expect(amountField()).toBeDisabled();
       expect(submitButton()).toBeDisabled();
       expect(writes).toHaveLength(1);
-      expect(figures).toHaveBeenCalledTimes(1);
+      // The change may have been saved, so the figures are read again.
+      expect(figures).toHaveBeenCalledTimes(2);
 
       await user.click(retryButton());
       await screen.findByText('Saved to the scripted mode as version 9.');

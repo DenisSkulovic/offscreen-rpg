@@ -69,6 +69,17 @@ describe('change requests', () => {
     );
     expect(platform[0]?.path).toBe('/api/admin/freeze/command-2');
   });
+
+  it('ADW-28 sends nothing once the session scope has ended', async () => {
+    const writes = onWrite(ALLOWANCE_WRITES, saved);
+    const freezes = onWrite(PLATFORM_FREEZE_WRITES, saved);
+    const ended = AbortSignal.abort();
+    await expect(
+      sendAllowance(OWNER_TAG, 'u1', allowance, ended),
+    ).rejects.toThrow();
+    await expect(sendFreeze(OWNER_TAG, null, freeze, ended)).rejects.toThrow();
+    expect([...writes, ...freezes]).toEqual([]);
+  });
 });
 
 /** The paths asked, with their query strings, while every read is answered. */

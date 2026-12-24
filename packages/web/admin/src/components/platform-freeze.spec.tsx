@@ -2,8 +2,17 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
-import { findDialog, findFreezeButton } from '../../test/fixtures/actions';
-import { problem } from '../../test/fixtures/answers';
+import {
+  changeFreeze,
+  findDialog,
+  findFreezeButton,
+} from '../../test/fixtures/actions';
+import {
+  onWrite,
+  problem,
+  saved,
+  PLATFORM_FREEZE_WRITES,
+} from '../../test/fixtures/answers';
 import { renderWithClient } from '../../test/fixtures/render';
 import { OBSERVED, OWNER_TAG, change } from '../../test/fixtures/usage';
 import { server } from '../../test/server';
@@ -29,9 +38,7 @@ describe('PlatformFreeze', () => {
   it('ADW-9 ADW-35 shows a failed read as such, with a retry and no change on offer', async () => {
     show(() => problem(503, 'unavailable'));
     expect(
-      await screen.findByText(
-        'The platform’s freeze could not be read right now.',
-      ),
+      await screen.findByText('The platform’s freeze could not be loaded.'),
     ).toBeInTheDocument();
     const alert = within(screen.getByRole('alert'));
     expect(
@@ -41,6 +48,23 @@ describe('PlatformFreeze', () => {
       screen.queryByRole('button', { name: /spending$/ }),
     ).not.toBeInTheDocument();
     expect(screen.queryByText(/is not frozen/)).not.toBeInTheDocument();
+  });
+
+  it('ADW-9 ADW-17 ADW-35 keeps the state last read when it cannot be read again after a change, and offers none until it is', async () => {
+    let reads = 0;
+    const user = show(() => {
+      reads += 1;
+      return reads === 1
+        ? HttpResponse.json({ freeze: change(true, '1'), observedAt: OBSERVED })
+        : problem(503, 'unavailable');
+    });
+    onWrite(PLATFORM_FREEZE_WRITES, saved);
+    await changeFreeze(user, 'Unfreeze', 'Fixed');
+    expect(
+      await screen.findByText('The platform’s freeze could not be refreshed.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('The whole platform is frozen.')).toBeVisible();
+    expect(await findFreezeButton('Unfreeze')).toBeDisabled();
   });
 
   it('ADW-5 ADW-35 says a refused state is not available', async () => {

@@ -53,7 +53,7 @@ describe('SpendingByScope', () => {
     );
     await userEvent.click(screen.getByRole('button', { name: /next page/i }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'The next page could not be read right now.',
+      'The next page could not be loaded.',
     );
     onlineManager.setOnline(true);
   });
