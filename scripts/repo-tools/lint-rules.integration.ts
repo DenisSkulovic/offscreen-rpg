@@ -181,7 +181,7 @@ describe('web conventions', () => {
     ['in a constant', feature, `export const cardClassName = 'bg-red-500';\n`],
     [
       'in a styles file',
-      'packages/web/library/src/components/text-link.styles.ts',
+      'apps/web/src/navigation/place-link.styles.ts',
       `export const TEXT_LINK = 'bg-red-500';\n`,
     ],
   ])('a palette color %s is refused', async (_, file, text) => {
