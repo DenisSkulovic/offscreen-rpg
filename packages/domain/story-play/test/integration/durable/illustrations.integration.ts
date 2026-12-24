@@ -1,7 +1,7 @@
 // Specification: the illustration workflow through the real Workflows, SP-214 to SP-216 (Durable).
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import {
   withCase,
   operationOf,

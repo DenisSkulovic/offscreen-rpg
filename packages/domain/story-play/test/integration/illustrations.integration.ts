@@ -2,7 +2,7 @@
 // The workflow is tested in the durable specification; the image read and erasure (SP-217, SP-218) are here too.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { after, before, describe, it } from 'node:test';
+import { afterAll, beforeAll, describe, it } from 'vitest';
 import {
   ILLUSTRATION_UNIT_PRICE_MICROUSD,
   provision,
@@ -14,10 +14,10 @@ import { isRefusal, type Result } from '../fixtures/target.js';
 const QUOTE = String(ILLUSTRATION_UNIT_PRICE_MICROUSD);
 
 let h: Harness;
-before(async () => {
+beforeAll(async () => {
   h = await provision({ illustrations: true });
 });
-after(async () => {
+afterAll(async () => {
   await h.cleanup();
 });
 

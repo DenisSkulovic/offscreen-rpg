@@ -2,7 +2,7 @@
 // SP-96, SP-164, SP-194, SP-204). Every dependency is a stub; the ending of the attempt itself is
 // AttemptService's and the SQL is proved in publication.integration.
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import type { PublishOutcome } from '../../attempts/attempt.types.js';
 import { StoryErased } from '../../story/story-play.errors.js';
 import { PublicationService } from './publication.service.js';

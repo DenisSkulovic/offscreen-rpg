@@ -1,7 +1,7 @@
 // Specification: the order in which a passage is written and how an attempt ends (SP-50, SP-52, SP-64,
 // SP-82, SP-172, SP-202). Each step is a fake here; whole attempts are proved in step.integration.
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import type {
   BegunAttempt,
   FailedAttempt,

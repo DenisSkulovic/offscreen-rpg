@@ -2,7 +2,7 @@
 // Stories and Usage, SP-176 (VERIFICATION.md, Integration).
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { after, before, describe, it } from 'node:test';
+import { afterAll, beforeAll, describe, it } from 'vitest';
 import {
   call,
   MODEL_FAILURE,
@@ -18,10 +18,10 @@ import { sql } from 'drizzle-orm';
 import { tablesContaining } from '../fixtures/stored-data.js';
 
 let h: Harness;
-before(async () => {
+beforeAll(async () => {
   h = await provision();
 });
-after(async () => {
+afterAll(async () => {
   await h.cleanup();
 });
 
@@ -150,72 +150,60 @@ describe('the records of a step', () => {
 });
 
 describe('serialization with Stories and Usage', () => {
-  it(
-    'SP-176 a command racing a membership removal ends one way: refused, or admitted and then fenced at publication',
-    {
-      timeout: 120_000,
-    },
-    async () => {
-      for (let round = 0; round < 6; round += 1) {
-        const owner = await h.participant();
-        const { storyId } = await h.startedStory(owner, 1);
-        const member = await h.addMember(storyId, owner, ['read', 'play']);
-        const maximum = await h.maximumFor(member, storyId);
-
-        const [answer] = await Promise.all([
-          h.play.choose(member, { storyId, passage: 1, option: 0, maximum }),
-          h.removeMember(storyId, owner, member),
-        ]);
-
-        if (isRefusal(answer)) {
-          assert.deepEqual(answer, { refused: 'not_found' });
-        } else {
-          const end = await h.runAttempt(
-            lastAttempt(),
-            h.storyteller(submitting({})),
-          );
-          // Revocation cancels the run (SP-64); one revoked after its last check is fenced at publication.
-          assert.ok(
-            end.state === 'fenced' ||
-              (end.state === 'failed' && end.reason === 'cancelled'),
-            JSON.stringify(end),
-          );
-        }
-        assert.deepEqual(await h.play.readStory(member, storyId), {
-          refused: 'not_found',
-        });
-      }
-    },
-  );
-
-  it(
-    'SP-176 concurrent commands of one payer on different stories all complete and are admitted',
-    {
-      timeout: 120_000,
-    },
-    async () => {
+  it('SP-176 a command racing a membership removal ends one way: refused, or admitted and then fenced at publication', async () => {
+    for (let round = 0; round < 6; round += 1) {
       const owner = await h.participant();
-      const stories = [];
-      for (let story = 0; story < 6; story += 1) {
-        stories.push(await h.startedStory(owner, 1));
-      }
-      const maximum = h.policy.continuation.scripted.cap;
+      const { storyId } = await h.startedStory(owner, 1);
+      const member = await h.addMember(storyId, owner, ['read', 'play']);
+      const maximum = await h.maximumFor(member, storyId);
 
-      const answers = await Promise.all(
-        stories.map(({ storyId }) =>
-          h.play.choose(owner, { storyId, passage: 1, option: 0, maximum }),
-        ),
-      );
+      const [answer] = await Promise.all([
+        h.play.choose(member, { storyId, passage: 1, option: 0, maximum }),
+        h.removeMember(storyId, owner, member),
+      ]);
 
-      for (const answer of answers) {
-        assert.ok(!isRefusal(answer));
+      if (isRefusal(answer)) {
+        assert.deepEqual(answer, { refused: 'not_found' });
+      } else {
+        const end = await h.runAttempt(
+          lastAttempt(),
+          h.storyteller(submitting({})),
+        );
+        // Revocation cancels the run (SP-64); one revoked after its last check is fenced at publication.
+        assert.ok(
+          end.state === 'fenced' ||
+            (end.state === 'failed' && end.reason === 'cancelled'),
+          JSON.stringify(end),
+        );
       }
-      assert.equal(
-        new Set(answers.map((a) => (isRefusal(a) ? '' : a.stepId))).size,
-        stories.length,
-      );
-    },
-  );
+      assert.deepEqual(await h.play.readStory(member, storyId), {
+        refused: 'not_found',
+      });
+    }
+  });
+
+  it('SP-176 concurrent commands of one payer on different stories all complete and are admitted', async () => {
+    const owner = await h.participant();
+    const stories = [];
+    for (let story = 0; story < 6; story += 1) {
+      stories.push(await h.startedStory(owner, 1));
+    }
+    const maximum = h.policy.continuation.scripted.cap;
+
+    const answers = await Promise.all(
+      stories.map(({ storyId }) =>
+        h.play.choose(owner, { storyId, passage: 1, option: 0, maximum }),
+      ),
+    );
+
+    for (const answer of answers) {
+      assert.ok(!isRefusal(answer));
+    }
+    assert.equal(
+      new Set(answers.map((a) => (isRefusal(a) ? '' : a.stepId))).size,
+      stories.length,
+    );
+  });
 });
 
 /** A story's first step, attempt and passage text, read from its stored records. */

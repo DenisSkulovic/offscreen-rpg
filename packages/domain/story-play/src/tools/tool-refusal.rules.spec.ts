@@ -1,7 +1,7 @@
 // Specification: a refused read of the Library tells the Storyteller what to do (SP-57).
 // Database-free.
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import { refuse } from './tool-refusal.rules.js';
 
 it('SP-57: a Library refusal says what to do', () => {

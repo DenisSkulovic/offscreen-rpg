@@ -1,6 +1,6 @@
 // Specification: what publishing counts of a Library before it classes new documents (SP-96).
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { PublicationRepository } from './publication.repository.js';
 

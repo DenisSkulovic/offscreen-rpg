@@ -1,7 +1,7 @@
 // Specification: the three-passage journey through the real workflows (VERIFICATION.md, Durable).
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { after, before, describe, it } from 'node:test';
+import { afterAll, beforeAll, describe, it } from 'vitest';
 import { provisionDurable } from '../../fixtures/durable-harness.js';
 import { submitting, type DurableHarness } from '../../fixtures/harness.js';
 import { isRefusal, type Result } from '../../fixtures/target.js';
@@ -14,10 +14,10 @@ function granted<T>(result: Result<T>): T {
 }
 
 let h: DurableHarness;
-before(async () => {
+beforeAll(async () => {
   h = await provisionDurable();
 });
-after(async () => {
+afterAll(async () => {
   await h.cleanup();
 });
 

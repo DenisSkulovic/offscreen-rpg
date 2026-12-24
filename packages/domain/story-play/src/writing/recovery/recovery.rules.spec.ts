@@ -2,7 +2,7 @@
 // answer (SP-110 to SP-113). What it then reads, settles and writes is proved in
 // recovery.integration.
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import {
   ATTEMPT_RUN_TIMEOUT_MS,
   decideFailure,

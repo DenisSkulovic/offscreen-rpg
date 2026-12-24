@@ -1,7 +1,7 @@
 // Specification: what the composition of the apps' settings decides: provider prices are capped on
 // live routes only (SP-206), and the host's change stream and end reports are used (SP-148, SP-224).
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it, onTestFinished, vi } from 'vitest';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { composeStoryPlayConfig } from '../../src/story-play-config.module.js';
 import { configOver, routes } from '../fixtures/illustration-config.js';
@@ -23,8 +23,11 @@ it('SP-181 SP-224 the preview and end reports the host gives are used, and none 
   assert.ok(!('preview' in bare) && !('attemptEnded' in bare));
 });
 
-it('SP-110 deadlines are judged by the present time unless the host gives a clock', (t) => {
-  t.mock.timers.enable({ apis: ['Date'], now: 1_000 });
+it('SP-110 deadlines are judged by the present time unless the host gives a clock', () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: 1_000 });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
   const { clock } = composeStoryPlayConfig({
     db: scriptedDatabase().db,
     routes,
@@ -32,15 +35,18 @@ it('SP-110 deadlines are judged by the present time unless the host gives a cloc
     startAttempt: () => Promise.resolve(),
     notify: () => undefined,
   });
-  t.mock.timers.setTime(5_000);
+  vi.setSystemTime(5_000);
   assert.equal(clock().getTime(), 5_000);
 });
 
-it('SP-211 the scripted image is complete half a second after its submission', async (t) => {
-  t.mock.timers.enable({ apis: ['Date'], now: 1_000 });
+it('SP-211 the scripted image is complete half a second after its submission', async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: 1_000 });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
   const { illustrations } = configOver(scriptedDatabase().db).config;
   const read = async (now: number) => {
-    t.mock.timers.setTime(now);
+    vi.setSystemTime(now);
     const status = await illustrations?.generators.scripted?.status(
       'scripted-1000-256x256-00000000-0000-4000-8000-000000000000',
     );

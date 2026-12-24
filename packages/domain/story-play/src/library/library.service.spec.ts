@@ -3,7 +3,7 @@
 // Specification: a participant's and the plain reads of a story's Libraries (SP-62, SP-96). Document Collections reads
 // scripted rows; what is stored is proved in the integration suites.
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import type { Tx } from '@offscreen/db';
 import {
   scriptedDatabase,

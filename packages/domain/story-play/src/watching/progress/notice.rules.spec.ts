@@ -1,6 +1,6 @@
 // Specification: which story a committed change's channel names (SP-180).
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import { readNoticeStory, toNoticeChannel } from './notice.rules.js';
 
 it('SP-180 only a story hint channel, whole, names a story', () => {

@@ -2,7 +2,7 @@
 // configuration, the passage and choice it continues from, and the tool scope (SP-52 to SP-54).
 // Every dependency is a stub.
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import type { RunningAttempt } from '../../story/running-attempt.types.js';
 import type { ExecutionPolicy } from '../../story/story-play.types.js';

@@ -2,7 +2,7 @@
 // SP-97 to SP-99, SP-164, SP-200). The queries are proved in the integration suites.
 import type { TextRead } from '../story/stored-text.rules.js';
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import type { Tx } from '@offscreen/db';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { StoryReadingService } from './story-reading.service.js';

@@ -1,6 +1,6 @@
 // Specification: `library_list` (SP-54, SP-55, SP-229).
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import { LibraryListTool } from './library-list.tool.js';
 import { bound, toolScope } from '../../test/fixtures/bound-tool.js';
 

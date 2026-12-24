@@ -3,7 +3,7 @@
 // script made by the latest `h.storyteller(...)` unless `execute` binds another one.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { after, before, describe, it } from 'node:test';
+import { afterAll, beforeAll, describe, it } from 'vitest';
 import { provisionDurable } from '../../fixtures/durable-harness.js';
 import {
   submitting,
@@ -35,10 +35,10 @@ async function admit(h: DurableHarness, owner: Participant) {
 
 describe('a start that failed after commit', () => {
   let h: DurableHarness;
-  before(async () => {
+  beforeAll(async () => {
     h = await provisionDurable({ startFails: true });
   });
-  after(async () => {
+  afterAll(async () => {
     await h.cleanup();
   });
 
@@ -64,10 +64,10 @@ describe('a start that failed after commit', () => {
 
 describe('durable recovery', () => {
   let h: DurableHarness;
-  before(async () => {
+  beforeAll(async () => {
     h = await provisionDurable();
   });
-  after(async () => {
+  afterAll(async () => {
     await h.cleanup();
   });
 

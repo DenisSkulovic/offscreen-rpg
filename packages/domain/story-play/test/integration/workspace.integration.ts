@@ -4,7 +4,7 @@
 // E1-INTERFACE.md fixes only the input of `write_file` and `submit`.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { after, before, describe, it } from 'node:test';
+import { afterAll, beforeAll, describe, it } from 'vitest';
 import {
   call,
   MODEL_FAILURE,
@@ -188,10 +188,10 @@ async function everythingReadable(
 
 describe('the workspace', () => {
   let h: Harness;
-  before(async () => {
+  beforeAll(async () => {
     h = await provision({ deployment: 'development' });
   });
-  after(async () => {
+  afterAll(async () => {
     await h.cleanup();
   });
 

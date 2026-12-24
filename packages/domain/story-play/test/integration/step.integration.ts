@@ -3,7 +3,7 @@
 // The workspace tools are Agents' bindings (AGT-58); a file is read before it is overwritten or edited.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { after, before, describe, it } from 'node:test';
+import { afterAll, beforeAll, describe, it } from 'vitest';
 import { sql } from 'drizzle-orm';
 import {
   call,
@@ -200,10 +200,10 @@ async function assertReleasedUnsent(h: Harness, attemptId: string) {
 
 describe('the Storyteller step', () => {
   let h: Harness;
-  before(async () => {
+  beforeAll(async () => {
     h = await provision({ deployment: 'development' });
   });
-  after(async () => {
+  afterAll(async () => {
     await h.cleanup();
   });
 

@@ -1,6 +1,6 @@
 // Specification: Usage's reasons in a participant's words (SP-36).
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import { spendingRefusal } from './spending.rules.js';
 
 it('SP-36 the account limit, the platform limit, a missing payer and a freeze are refusals, and every other reason is none', () => {

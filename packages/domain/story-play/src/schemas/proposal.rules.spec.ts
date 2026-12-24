@@ -1,6 +1,6 @@
 // Specification: the proposal rules and the derived activity (VERIFICATION.md, Unit).
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import { toActivity } from './proposal.rules.js';
 import {
   loadProposalRules,

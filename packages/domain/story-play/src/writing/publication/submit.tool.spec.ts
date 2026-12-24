@@ -3,7 +3,7 @@
 // told about the tool (SP-229) is read from the bytes of the provider request that Models' real step
 // invoker prepares: nothing is sent and no tool runs.
 import assert from 'node:assert/strict';
-import { it, describe } from 'node:test';
+import { it, describe } from 'vitest';
 import type { RunningAttempt } from '../../story/running-attempt.types.js';
 import { StoryErased } from '../../story/story-play.errors.js';
 import type { ToolScope } from '../../tools/story-tool.types.js';

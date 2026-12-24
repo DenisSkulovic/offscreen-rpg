@@ -2,7 +2,7 @@
 // the Activity's own cancellation signal, and a job that no longer exists ends instead of failing
 // (SP-212, MEX-30). The job's own rules are proved in model execution.
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import { MockActivityEnvironment } from '@temporalio/testing';
 import { createIllustrationActivities } from './illustration.activities.js';
 import { createStoryPlayWorkerServices } from '../story-play-worker.module.js';

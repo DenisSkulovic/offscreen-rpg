@@ -3,7 +3,7 @@
 // VERIFICATION.md, Integration. Each test makes its own participants and stories.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { after, before, describe, it } from 'node:test';
+import { afterAll, beforeAll, describe, it } from 'vitest';
 import {
   call,
   MODEL_FAILURE,
@@ -69,10 +69,10 @@ function plus(amount: Microusd, delta: bigint): Microusd {
 
 describe('admitting a step', () => {
   let h: Harness;
-  before(async () => {
+  beforeAll(async () => {
     h = await provision();
   });
-  after(async () => {
+  afterAll(async () => {
     await h.cleanup();
   });
 
@@ -233,10 +233,10 @@ describe('admitting a step', () => {
 
 describe('admitting a step when a fault precedes the operation', () => {
   let h: Harness;
-  before(async () => {
+  beforeAll(async () => {
     h = await provision({ failAt: 'before_operation_open' });
   });
-  after(async () => {
+  afterAll(async () => {
     await h.cleanup();
   });
 

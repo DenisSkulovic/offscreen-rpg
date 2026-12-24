@@ -3,7 +3,7 @@
 // attempts' transaction settles and closes is AttemptService's specification.
 import { StorySettingRepository } from '../story/story-setting.repository.js';
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import type { Tx } from '@offscreen/db';
 import { createStoryServices } from '@offscreen/stories';
 import { StoryErasureService } from './story-erasure.service.js';

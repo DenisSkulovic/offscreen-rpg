@@ -1,6 +1,6 @@
 // Specification: the passage length and the lifetime spoiler bound of a publication (SP-96, SP-194).
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import type { LiveDocument } from '../../library/library.types.js';
 import type { Proposal } from '../../schemas/proposal.schema.js';
 import {

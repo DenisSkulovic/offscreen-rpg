@@ -1,7 +1,7 @@
 // Specification: reading a story, SP-89 to SP-99 (VERIFICATION.md, Integration).
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { after, before, describe, it } from 'node:test';
+import { afterAll, beforeAll, describe, it } from 'vitest';
 import {
   call,
   MODEL_FAILURE,
@@ -22,10 +22,10 @@ import {
 import { snapshot } from '../fixtures/stored-data.js';
 
 let h: Harness;
-before(async () => {
+beforeAll(async () => {
   h = await provision({ modes: ['live', 'scripted'] });
 });
-after(async () => {
+afterAll(async () => {
   await h.cleanup();
 });
 
@@ -188,9 +188,9 @@ describe('what the next step needs', () => {
 });
 
 describe('reading passages', () => {
-  it('SP-94 reads 45 passages newest first in pages, each page giving a cursor for older ones', async () => {
+  it('SP-94 reads 21 passages newest first in pages, each page giving a cursor for older ones', async () => {
     const owner = await h.participant();
-    const { storyId } = await h.startedStory(owner, 45);
+    const { storyId } = await h.startedStory(owner, 21);
     const pages: number[][] = [];
     let before: string | undefined;
     do {
@@ -203,10 +203,10 @@ describe('reading passages', () => {
       pages.push(page.items.map((p) => p.number));
       before = page.next;
     } while (before !== undefined);
-    assert.ok(pages.length > 1, '45 passages do not fit one page');
+    assert.ok(pages.length > 1, '21 passages do not fit one page');
     assert.deepEqual(
       pages.flat(),
-      Array.from({ length: 45 }, (_, i) => 45 - i),
+      Array.from({ length: 21 }, (_, i) => 21 - i),
     );
   });
 

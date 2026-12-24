@@ -1,6 +1,6 @@
 // Specification: a long text is read in pages that never split a character (SP-232).
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import { cutPage } from './paged-text.rules.js';
 
 it('SP-232: an offset inside a character starts at that character', () => {

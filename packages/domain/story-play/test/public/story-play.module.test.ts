@@ -3,7 +3,7 @@
 // that needs no story answers without one: the start offer (SP-200) and an illustration that has no
 // valid address (SP-217).
 import assert from 'node:assert/strict';
-import { it, mock } from 'node:test';
+import { it, vi } from 'vitest';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { createStoryPlay } from '../../src/story-play.module.js';
 import { InspectionService } from '../../src/watching/inspection/inspection.service.js';
@@ -26,8 +26,12 @@ it("SP-180, SP-148 another process's notice, and a reconnect, reach the change s
   const { inspection } = play;
   assert.ok(inspection instanceof InspectionService);
   const told: string[] = [];
-  mock.method(inspection, 'announce', (storyId: string) => told.push(storyId));
-  mock.method(inspection, 'announceAll', () => told.push('every story'));
+  vi.spyOn(inspection, 'announce').mockImplementation(
+    (storyId) => void told.push(storyId),
+  );
+  vi.spyOn(inspection, 'announceAll').mockImplementation(
+    () => void told.push('every story'),
+  );
   const listeners: Listener[] = [];
   await play.receiveNotices({
     subscribePattern: (_pattern, listener) => {

@@ -2,7 +2,7 @@
 // SP-16, SP-39). The creation, the locks, the writes and
 // that a refused creation is answered so are proved in starting.integration.
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import {
   abandonedCreationRefusal,
   declinedCreationRefusal,

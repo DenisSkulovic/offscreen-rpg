@@ -1,7 +1,7 @@
 // Specification: a participant's request, a passage's offer and image, the restart of pending
 // illustrations and the discarding of a story's records (SP-208 to SP-213, SP-217, SP-218, SP-221).
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import { fakeUsage, type FakeUsage } from '@offscreen/usage/testing';
 import { storyIllustration } from '../db/tables/illustration.table.js';
 import {

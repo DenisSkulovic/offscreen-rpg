@@ -1,7 +1,7 @@
 // Specification: the content-free telemetry of an attempt, SP-223 and SP-224. A real
 // OpenTelemetry SDK provider collects the spans in memory.
 import assert from 'node:assert/strict';
-import { after, before, beforeEach, describe, it } from 'node:test';
+import { afterAll, beforeAll, beforeEach, describe, it, vi } from 'vitest';
 import { context, trace } from '@opentelemetry/api';
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
 import {
@@ -76,13 +76,13 @@ const reportsOf = (h: Harness, attemptId: string) =>
 
 describe('attempt telemetry', () => {
   let h: Harness;
-  before(async () => {
+  beforeAll(async () => {
     h = await provision();
   });
   beforeEach(() => {
     exporter.reset();
   });
-  after(async () => {
+  afterAll(async () => {
     await h.cleanup();
   });
 
@@ -117,9 +117,9 @@ describe('attempt telemetry', () => {
     assert.ok((report.outputTokens ?? 0) > 0);
   });
 
-  it('SP-182 ends an attempt the same when the exporter fails', async (t) => {
+  it('SP-182 ends an attempt the same when the exporter fails', async () => {
     const { attemptId } = await opening(h);
-    t.mock.method(exporter, 'export', () => {
+    vi.spyOn(exporter, 'export').mockImplementation(() => {
       throw new Error('export failed');
     });
 

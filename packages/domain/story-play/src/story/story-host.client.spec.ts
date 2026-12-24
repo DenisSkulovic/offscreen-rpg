@@ -1,7 +1,7 @@
 // Specification: what Story Play asks of the application around it, and that a failed start, notice,
 // preview or report changes nothing (SP-50, SP-180, SP-181, SP-182, SP-224, SP-227).
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it, onTestFinished, vi } from 'vitest';
 import type { AttemptEndReport } from './attempt-end.types.js';
 import { StoryHostClient } from './story-host.client.js';
 import type { StoryHost } from './story-host.types.js';
@@ -30,11 +30,11 @@ function hostOver(given: Partial<StoryHost> = {}) {
   return { client: new StoryHostClient(host, [listener]), done };
 }
 
-const lines = (calls: readonly { arguments: unknown[] }[]) =>
-  calls.map(({ arguments: [line] }) => String(line));
+const lines = (calls: readonly unknown[][]) =>
+  calls.map(([line]) => String(line));
 
-it('SP-50 SP-180 a start or a notice that failed after the commit does not fail the command', async (t) => {
-  const logged = t.mock.method(console, 'error', () => undefined);
+it('SP-50 SP-180 a start or a notice that failed after the commit does not fail the command', async () => {
+  const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   const { client } = hostOver({ startAttempt: down, notify: down });
   await client.launchAttempt('story', 'attempt');
   assert.deepEqual(lines(logged.mock.calls), [
@@ -55,17 +55,17 @@ it('SP-50 SP-180 a launch starts the attempt, then tells this process before the
   assert.deepEqual(done, ['listener story', 'notify story']);
 });
 
-it('SP-180 a publication’s notice reaches the readers too, and one that fails is not even logged', async (t) => {
-  const logged = t.mock.method(console, 'error', () => undefined);
+it('SP-180 a publication’s notice reaches the readers too, and one that fails is not even logged', async () => {
+  const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   const told = hostOver();
   await told.client.announceSilently('story');
   assert.deepEqual(told.done, ['listener story', 'notify story']);
   await hostOver({ notify: down }).client.announceSilently('story');
-  assert.equal(logged.mock.callCount(), 0);
+  assert.equal(logged.mock.calls.length, 0);
 });
 
-it('SP-212 an illustration start that fails is logged, recovery sees it, and a host without illustrations starts none', async (t) => {
-  const logged = t.mock.method(console, 'error', () => undefined);
+it('SP-212 an illustration start that fails is logged, recovery sees it, and a host without illustrations starts none', async () => {
+  const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   const job = { illustrationId: 'i', jobId: 'j' };
   const { client } = hostOver({ startIllustration: down });
   await client.launchIllustration(job);
@@ -74,7 +74,7 @@ it('SP-212 an illustration start that fails is logged, recovery sees it, and a h
   ]);
   await assert.rejects(client.startIllustration(job), /down/);
   await hostOver().client.launchIllustration(job);
-  assert.equal(logged.mock.callCount(), 1);
+  assert.equal(logged.mock.calls.length, 1);
 });
 
 it('SP-111 recovery gets a failed start and a failed lookup as errors', async () => {
@@ -122,8 +122,11 @@ it('SP-224 SP-182 the host gets the report; nothing is read without a sink, and 
   await hostOver({ attemptEnded: down }).client.reportAttemptEnd(down);
 });
 
-it('SP-227 a report that never finishes is left behind after 5 seconds', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
+it('SP-227 a report that never finishes is left behind after 5 seconds', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
   let done = false;
   const reported = hostOver({
     attemptEnded: () => new Promise(() => undefined),
@@ -133,9 +136,9 @@ it('SP-227 a report that never finishes is left behind after 5 seconds', async (
       done = true;
     });
   await new Promise(setImmediate);
-  t.mock.timers.tick(4_999);
+  vi.advanceTimersByTime(4_999);
   await new Promise(setImmediate);
   assert.equal(done, false);
-  t.mock.timers.tick(1);
+  vi.advanceTimersByTime(1);
   await reported;
 });

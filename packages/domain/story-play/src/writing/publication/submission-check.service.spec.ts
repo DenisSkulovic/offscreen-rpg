@@ -1,7 +1,7 @@
 // Specification: what a submission is judged against, and every problem of it that is found before
 // the seal (SP-61, SP-62, SP-96, SP-231). Every dependency is a stub.
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import {
   ATTEMPT,
   STORY,

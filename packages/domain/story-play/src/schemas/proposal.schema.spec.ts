@@ -1,7 +1,7 @@
 // Specification: the shape `submit` accepts and the bounds of a proposal (SP-61, SP-229). The
 // counts, option and passage bounds are proved in proposal.rules.spec.
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import { proposalSchema, submitInputSchema } from './proposal.schema.js';
 
 const base = {

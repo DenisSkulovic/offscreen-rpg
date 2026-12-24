@@ -1,7 +1,7 @@
 // Specification: how a stored text reads to a reader (SP-164) and a text saved into a story erased
 // meanwhile (SP-204).
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import { StoryErased } from './story-play.errors.js';
 import { contentState, storedTextId } from './stored-text.rules.js';
 

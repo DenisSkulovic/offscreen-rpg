@@ -1,7 +1,7 @@
 // Specification: a tool that takes text says how much one call may hold, and says it again when a
 // call holds more, so that the Storyteller can split the work (SP-230). Database-free.
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import { bindLocalTool, LocalToolRefusal } from '@offscreen/agents/composition';
 import { z } from 'zod';
 import { withStatedBound } from './stated-bound.mapper.js';

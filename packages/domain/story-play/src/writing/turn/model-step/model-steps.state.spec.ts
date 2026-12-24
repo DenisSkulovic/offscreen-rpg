@@ -1,7 +1,7 @@
 // Specification: the model calls of one turn: which is under way, why one failed, and what one threw
 // (SP-46, SP-50).
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import { ModelStepsState } from './model-steps.state.js';
 
 it('SP-50 the current step is the number that ends the turn’s step name', () => {

@@ -22,6 +22,9 @@ import {
   type ScriptedStoryteller,
 } from './harness.js';
 
+// The Workflow's source beside the constant's compiled file: Temporal bundles it for each Worker,
+// so a case never runs an earlier build.
+const WORKFLOWS = attemptWorkflowsPath.replace(/\.js$/u, '.ts');
 const TASK_QUEUE = 'story-play-spec';
 const RECOVERY_RUN_TIMEOUT_MS = 4_000;
 const END_TIMEOUT_MS = 60_000;
@@ -65,6 +68,11 @@ export async function provisionDurable(
       executable: { type: 'existing-path', path: cli },
       ip: '127.0.0.1',
       ui: false,
+      // A Worker killed while it holds a Workflow Task is replaced after this time, by default 10 s.
+      extraArgs: [
+        '--dynamic-config-value',
+        'history.defaultWorkflowTaskTimeout="1s"',
+      ],
     },
   }).catch(async (error: unknown) => {
     await h.cleanup();
@@ -120,7 +128,7 @@ export async function provisionDurable(
       connection: env.nativeConnection,
       namespace,
       taskQueue: TASK_QUEUE,
-      workflowsPath: attemptWorkflowsPath,
+      workflowsPath: WORKFLOWS,
       activities,
     });
     running = worker.run();

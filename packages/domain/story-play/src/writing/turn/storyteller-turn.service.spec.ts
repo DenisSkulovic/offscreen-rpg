@@ -1,7 +1,7 @@
 // Specification: how a turn is conducted: when it stops, what its tool calls count for and how it ends
 // (SP-46, SP-60, SP-64, SP-202, SP-226). Agents' real turn runs over a scripted model and tools.
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import { z } from 'zod';
 import { bindLocalTool } from '@offscreen/agents/composition';
 import {

@@ -3,7 +3,7 @@
 // in another, so the interleaving is exact: the wait is observed in `pg_locks`, never slept.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { after, before, describe, it } from 'node:test';
+import { afterAll, beforeAll, describe, it } from 'vitest';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Tx } from '@offscreen/db';
@@ -25,10 +25,10 @@ import { tablesContaining } from '../fixtures/stored-data.js';
 const { stories } = createStoryServices();
 
 let h: Harness;
-before(async () => {
+beforeAll(async () => {
   h = await provision();
 });
-after(async () => {
+afterAll(async () => {
   await h.cleanup();
 });
 

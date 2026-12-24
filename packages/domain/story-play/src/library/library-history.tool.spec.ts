@@ -1,6 +1,6 @@
 // Specification: `library_history` (SP-54, SP-55).
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import { LibraryHistoryTool } from './library-history.tool.js';
 import { bound, toolScope } from '../../test/fixtures/bound-tool.js';
 

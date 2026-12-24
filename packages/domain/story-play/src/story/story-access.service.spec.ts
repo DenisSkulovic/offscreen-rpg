@@ -1,7 +1,7 @@
 // Specification: who may read and play a story (SP-33, SP-99). Stories is stubbed.
 import { StorySettingRepository } from './story-setting.repository.js';
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import type { Tx } from '@offscreen/db';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { AuthorityDenied, createStoryServices } from '@offscreen/stories';

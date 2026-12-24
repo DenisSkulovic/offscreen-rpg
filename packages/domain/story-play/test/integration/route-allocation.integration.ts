@@ -3,7 +3,7 @@
 // option `workerRoute` is the route the Worker's model call uses, differing from the API's admission.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { after, before, describe, it } from 'node:test';
+import { afterAll, beforeAll, describe, it } from 'vitest';
 import { provision, type Harness } from '../fixtures/harness.js';
 import { isRefusal } from '../fixtures/target.js';
 
@@ -24,10 +24,10 @@ async function admit(harness: Harness) {
 
 describe('SP-202 route allocation', () => {
   let h: Harness;
-  before(async () => {
+  beforeAll(async () => {
     h = await provision({ deployment: 'development' });
   });
-  after(async () => {
+  afterAll(async () => {
     await h.cleanup();
   });
 

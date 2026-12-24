@@ -2,7 +2,7 @@
 // record, without stored text where none was kept (SP-54, SP-57, SP-69, SP-204, SP-229). The
 // repository and the story are stubs.
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import {
   bindLocalTool,
   type LocalToolBinding,

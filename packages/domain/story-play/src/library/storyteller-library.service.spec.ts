@@ -1,7 +1,7 @@
 // Specification: what the Storyteller's tools are answered of a story's Libraries, as of the step's
 // base (SP-55), over documents held in memory.
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { createDocumentCollectionServices } from '@offscreen/document-collections';
 import {

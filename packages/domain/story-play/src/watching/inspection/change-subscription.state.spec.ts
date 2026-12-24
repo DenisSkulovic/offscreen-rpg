@@ -1,6 +1,6 @@
 // Specification: one developer's pending change hint (SP-148).
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import { ChangeSubscription } from './change-subscription.state.js';
 
 it('SP-148 hints not yet taken are one, also a hint that came before the wait', async () => {

@@ -1,6 +1,6 @@
 // Specification: an illustration job that is interrupted or meets its deadline, SP-215 and MEX-39 (Durable).
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import { provisionDurable } from '../../fixtures/durable-harness.js';
 import { illustrationGenerator } from '../../fixtures/harness.js';
 import {

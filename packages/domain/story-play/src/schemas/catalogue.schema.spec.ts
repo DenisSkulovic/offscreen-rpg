@@ -1,6 +1,6 @@
 // Specification: what a catalogue entry carries (SP-222).
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import { catalogueProfilesSchema } from './catalogue.schema.js';
 
 it('SP-222 a catalogue entry carries the profile’s instructions', () => {

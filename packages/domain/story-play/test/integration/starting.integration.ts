@@ -3,7 +3,7 @@
 // VERIFICATION.md, Integration. Each test makes its own participants and stories.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { after, before, describe, it } from 'node:test';
+import { afterAll, beforeAll, describe, it } from 'vitest';
 import {
   provision,
   submitting,
@@ -78,10 +78,10 @@ function requestText(request: {
 
 describe('starting a story', () => {
   let h: Harness;
-  before(async () => {
+  beforeAll(async () => {
     h = await provision();
   });
-  after(async () => {
+  afterAll(async () => {
     await h.cleanup();
   });
 

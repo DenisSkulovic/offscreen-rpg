@@ -1,6 +1,6 @@
 // Specification: what a start and the start offer carry (SP-11, SP-200).
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import { startOfferSchema, storySummarySchema } from './responses.schema.js';
 
 it('SP-200 the start offer is a maximum alone', () => {

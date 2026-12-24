@@ -1,6 +1,6 @@
 // Specification: the totals an attempt's report carries (SP-227).
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import type { AttemptView } from '@offscreen/usage/composition';
 import { calculateAttemptTotals } from './attempt-report.rules.js';
 

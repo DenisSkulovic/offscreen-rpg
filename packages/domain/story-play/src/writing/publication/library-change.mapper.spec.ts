@@ -2,7 +2,7 @@
 // Storyteller can act on, all at once (SP-62). Provider- and database-free; the same rules inside
 // a whole submission are proved in publication.integration.
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import { toLibraryChanges } from './library-change.mapper.js';
 
 it('SP-81 a published file revises the document at its path or creates one, and a removal names the version it removes', () => {

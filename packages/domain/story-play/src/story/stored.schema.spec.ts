@@ -1,7 +1,7 @@
 // Specification: what a passage or step row holds in its jsonb columns is checked where it is read
 // (SP-84, SP-95).
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import {
   captureSchema,
   optionsSchema,

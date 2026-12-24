@@ -1,7 +1,7 @@
 // Specification: what the model is told about its tools (SP-229), read from the bytes of the
 // provider request that Models' real step invoker prepares. Nothing is sent and no tool runs.
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import { type Schema, sentTools } from '../fixtures/model-tools.js';
 
 /** The paths of the fields that carry no description. */

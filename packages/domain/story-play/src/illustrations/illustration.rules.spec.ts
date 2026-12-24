@@ -1,7 +1,7 @@
 // Specification: what a job's end makes of an illustration, and what a reader sees of one
 // (SP-213, SP-215, SP-216). The prompt is proved in illustration-answer.service.spec.
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import { toEnded, toProgress } from './illustration.rules.js';
 
 it('SP-215 SP-216 a delivered job is shown, and any other end failed with the job’s reason', () => {

@@ -2,12 +2,9 @@
 // Usage's answers about a payer, an operation and an attempt's spending mean (SP-30, SP-36, SP-39).
 import { SpendingService } from './spending.service.js';
 import assert from 'node:assert/strict';
-import { it, mock } from 'node:test';
+import { it, vi } from 'vitest';
 import { scriptedDatabase } from '@offscreen/db/testing';
-import {
-  createModelExecutionServices,
-  type ModelExecutionServices,
-} from '@offscreen/model-execution';
+import { createModelExecutionServices } from '@offscreen/model-execution';
 import { Refused } from '../story/story-play.errors.js';
 import {
   configOver,
@@ -25,10 +22,6 @@ import {
 /** The service this spec is about, over a configuration. */
 const spendingOver = (config: ReturnType<typeof configOver>['config']) =>
   spendingOf(config, SpendingService);
-
-type OpenCalls = Parameters<
-  ModelExecutionServices['budget']['settleOpenCalls']
->[0];
 
 const operationInput: Parameters<SpendingService['openOperation']>[1] = {
   taskKey: 'story-play:test',
@@ -161,10 +154,8 @@ it('SP-30 the calls of a lost attempt are settled under its operation, its execu
     usage: config.usage,
     clock: () => new Date(0),
   });
-  mock.method(
-    execution.budget,
-    'settleOpenCalls',
-    async ({ scope, ...input }: OpenCalls) => {
+  vi.spyOn(execution.budget, 'settleOpenCalls').mockImplementation(
+    async ({ scope, ...input }) => {
       assert.ok(scope);
       asked.push({ ...input, scope: scope.id });
       await db.transaction((tx) => scope.lock(tx));

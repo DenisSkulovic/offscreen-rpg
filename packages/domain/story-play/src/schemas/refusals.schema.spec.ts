@@ -1,6 +1,6 @@
 // Specification: the closed refusal set (SP-39).
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import { STORY_PLAY_REFUSALS } from './refusals.schema.js';
 
 it('SP-39 names each refusal once', () => {
