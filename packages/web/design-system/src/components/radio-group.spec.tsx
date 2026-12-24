@@ -56,3 +56,17 @@ describe('Toggle control className', () => {
     }
   });
 });
+
+describe('RadioGroup function className', () => {
+  it('DS-34 gives a function className of the group the component state', () => {
+    render(
+      <RadioGroup aria-label="Group" className={() => 'group-mark'}>
+        <RadioGroupItem value="one" aria-label="One" />
+      </RadioGroup>,
+    );
+    expect(screen.getByRole('radiogroup', { name: 'Group' })).toHaveClass(
+      'group-mark',
+      'grid',
+    );
+  });
+});

@@ -128,8 +128,12 @@ describe('specimens', () => {
         f.replace(/\.stories\.tsx$/, ''),
       ),
     );
-    for (const family of components) {
-      expect(stories.has(family), family).toBe(true);
+    // A family split over two files has the one story of its family.
+    const splitFamilies: Partial<Record<string, string>> = {
+      'combobox-chips': 'combobox',
+    };
+    for (const file of components) {
+      expect(stories.has(splitFamilies[file] ?? file), file).toBe(true);
     }
   });
 });

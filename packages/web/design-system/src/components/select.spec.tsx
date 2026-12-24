@@ -6,7 +6,13 @@ import { ExpressionIsolationFixture } from '../../stories/fixtures/expression-is
 import { NeutralComposition } from '../../stories/fixtures/neutral-composition';
 import * as selectStories from '../../stories/select.stories';
 import { focusOutline } from '../../test/fixtures/focus-outline';
-import { Select, SelectTrigger } from './select';
+import {
+  Select,
+  SelectContent,
+  SelectScrollDownButton,
+  SelectScrollUpButton,
+  SelectTrigger,
+} from './select';
 
 // happy-dom has no Web Animations API; Base UI ScrollArea calls it on a timer.
 beforeAll(() => {
@@ -84,5 +90,28 @@ describe('Standalone keyboard focus outline', () => {
       expect(target).toHaveClass(mark, ...focusOutline);
       expect(target).not.toHaveClass('outline-none');
     }
+  });
+});
+
+describe('Select scroll buttons', () => {
+  it('DS-34 applies a function className on both scroll buttons', async () => {
+    render(
+      <Select defaultOpen>
+        <SelectTrigger aria-label="Option">Option</SelectTrigger>
+        <SelectContent>
+          <SelectScrollUpButton keepMounted className={() => 'up-mark'} />
+          <SelectScrollDownButton keepMounted className={() => 'down-mark'} />
+        </SelectContent>
+      </Select>,
+    );
+    await screen.findByRole('listbox');
+    expect(document.querySelector('.up-mark')).toHaveAttribute(
+      'data-slot',
+      'select-scroll-up-button',
+    );
+    expect(document.querySelector('.down-mark')).toHaveAttribute(
+      'data-slot',
+      'select-scroll-down-button',
+    );
   });
 });
