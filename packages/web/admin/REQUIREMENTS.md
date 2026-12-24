@@ -25,7 +25,7 @@ Give a designated operator an honest view of the accounts they were granted and 
 - **ADW-7** Amounts are shown exactly from their integer microdollar text, signed, without rounding; negative headroom stays negative ([exact amounts](../../../docs/system/financial-integrity.md#invariants)).
 - **ADW-8** A limit that is not set reads "not set", never zero; a mode without limits and a missing account are each shown as what they are; a missing account shows no figure and still offers the change form, whose change creates the account.
 - **ADW-9** While a read is loading, the screen says so; if it fails, it says the figures are unavailable and offers a retry; it never shows a failed or unread figure as zero.
-- **ADW-10** Figures kept after a failed refresh are labelled with the time they were read, in the operator's local date and time.
+- **ADW-10** Figures kept after a failed refresh are labelled with the time they were read. Every instant a Control screen shows, that one and the time the figures were observed included, is in the operator's local date and time.
 
 **Setting the limit.** Constrained by [setting the limit](../../../docs/product/experience/operator-accounts-and-spending.md#setting-the-limit), [the result of an action is shown as it actually is](../../../docs/product/policies/operator-authority.md#acting) and the Admin allowance change, replay and outcomes.
 
