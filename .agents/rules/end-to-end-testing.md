@@ -23,6 +23,7 @@ A case belongs here only when it fails for a reason no smaller test can see: a p
 - **The title names one behavior** a person would recognize. "And" between two outcomes is two cases.
 - **One arrangement, one action or short chain of actions, then every assertion that behavior deserves.** Several assertions about one outcome belong together; splitting them repeats the setup and proves nothing more.
 - **Longer journeys are few and named.** At most one for each critical journey, in `e2e/journeys/`. It proves that the steps connect, and does not repeat the details its steps' cases prove.
+- **Every case has its row in the [list of what is proven](../../apps/web/e2e/README.md),** beside the product page it serves. The list also names what is not proven yet, which is where to look for the next case; the coverage report only shows code no case ran.
 - **A case never needs another case.** It runs alone, in any order and beside any other. No serial groups, no data left for the next case.
 
 ## Shortcuts to the starting point

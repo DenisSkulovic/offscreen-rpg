@@ -103,3 +103,22 @@ test('a file beside the source folders counts, a configuration file does not', (
   expect(isSource('apps/web/next.config.ts')).toBe(false);
   expect(isSource('apps/web/e2e/fixtures/go.ts')).toBe(false);
 });
+
+test('the list of what is proven names every case, and no case that is gone', () => {
+  const e2e = join(root, 'apps/web/e2e');
+  const cases = readdirSync(e2e, { recursive: true, encoding: 'utf8' })
+    .filter((name) => name.endsWith('.spec.ts'))
+    .flatMap((name) => [
+      ...readFileSync(join(e2e, name), 'utf8').matchAll(
+        /\btest\(\s*(['`])(.+?)\1,/g,
+      ),
+    ])
+    .map(([, , title]) => title);
+  const listed = readFileSync(join(e2e, 'README.md'), 'utf8')
+    .split('\n')
+    .filter((line) => line.startsWith('| '))
+    .map((line) => line.split(' | ').at(-1) ?? '')
+    .flatMap((cell) => [...cell.matchAll(/`([^`]+)`/g)])
+    .map(([, title]) => title);
+  expect(listed.sort()).toEqual(cases.sort());
+});
