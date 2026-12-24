@@ -216,7 +216,8 @@ jobs:
       # provider is called.
       - name: Participant journeys
         if: ${{ matrix.journeys == 'participant' }}
-        run: pnpm --filter @offscreen/web test:e2e
+        # The coverage of each unit is in the run's summary.
+        run: pnpm test:e2e:coverage
       - name: Local Admin journey
         if: ${{ matrix.journeys == 'local Admin' }}
         run: pnpm test:e2e:root

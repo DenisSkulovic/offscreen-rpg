@@ -4,6 +4,7 @@ import {
   checkNoProviderKey,
   checkPreconditions,
 } from './support/preconditions';
+import { clearCoverage, recordsCoverage } from './support/coverage';
 import { baseEnv } from './support/producer-env';
 import { run } from './support/processes';
 import { startServices } from './support/services';
@@ -20,6 +21,9 @@ export default async function globalSetup(): Promise<void> {
   say(
     'Starting the database, the services and the application. The tests appear when they are up, in about half a minute; longer when something must be built.',
   );
+  if (recordsCoverage) {
+    clearCoverage();
+  }
   const services = await startServices(REPO_ROOT);
   try {
     await buildWorkspace();

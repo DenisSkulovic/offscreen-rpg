@@ -62,11 +62,12 @@ Which proof a change needs is decided by the [verification rule](../../.agents/r
    | Run all of them | `pnpm test:e2e` |
    | Open them in a window: run all or one, watch each step, rerun after an edit | `pnpm test:e2e:ui` |
    | Run some of them | `pnpm --filter @offscreen/web test:e2e -g "Journal"` |
+   | See which code they execute | `pnpm test:e2e:coverage`, then open `coverage/e2e/index.html` |
    | See why one failed | `pnpm --filter @offscreen/web exec playwright show-trace <the trace.zip the failure names>` |
 
    The window's list of tests stays empty for about half a minute, while the application starts (longer when something must be built); the terminal says when it is up. After that the application stays up. **An edited test is picked up at once; for an edited application, close the window and open it again.** Without a desktop, add `--ui-host 127.0.0.1` and open the address it prints. On Linux a fresh machine needs the browser's system libraries once: `pnpm --filter @offscreen/web exec playwright install-deps chromium`.
 
-   A shell that holds a model provider's key is refused, so that no run can spend money: `unset` it first. All of them are expected to pass every time. Retries are off, so a test that fails sometimes is a defect: fix it, do not run it again. Write tests to the [end-to-end testing standard](../../.agents/rules/end-to-end-testing.md).
+   A shell that holds a model provider's key is refused, so that no run can spend money: `unset` it first. The coverage run shows which code no journey reaches, as a lead for a missing test and not as a target; the Workflow file is always shown as not executed, because Temporal runs it in a sandbox. All of them are expected to pass every time. Retries are off, so a test that fails sometimes is a defect: fix it, do not run it again. Write tests to the [end-to-end testing standard](../../.agents/rules/end-to-end-testing.md).
 
 8. If you changed starter content, follow [author starter content](content-package-authoring.md).
 

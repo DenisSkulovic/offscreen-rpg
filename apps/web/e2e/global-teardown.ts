@@ -1,5 +1,20 @@
-import { readFileSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
+import { recordsCoverage } from './support/coverage';
 import { running } from './support/state';
+import { REPO_ROOT } from './support/workspace';
+
+/** Made after the application ended, because its processes write their records then. */
+async function reportCoverage(): Promise<void> {
+  const { describeCoverage, writeCoverageReport } =
+    await import('./support/coverage-report');
+  const summary = describeCoverage(await writeCoverageReport(REPO_ROOT));
+  console.log(
+    `\n${summary}\nEvery file, line by line: coverage/e2e/index.html`,
+  );
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
+  }
+}
 
 export default async function globalTeardown(): Promise<void> {
   const stack = running.stack;
@@ -17,5 +32,8 @@ export default async function globalTeardown(): Promise<void> {
     throw new Error(
       `non-loopback connection from a stack process:\n${refused}`,
     );
+  }
+  if (recordsCoverage) {
+    await reportCoverage();
   }
 }

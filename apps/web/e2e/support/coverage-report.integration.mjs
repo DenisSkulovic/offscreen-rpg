@@ -26,7 +26,6 @@ function repository() {
     mkdirSync(join(unit, folder), { recursive: true });
   }
   const { outputText, sourceMapText } = ts.transpileModule(USED, {
-    fileName: '../src/used.ts',
     compilerOptions: {
       module: ts.ModuleKind.ESNext,
       target: ts.ScriptTarget.ES2024,
@@ -44,7 +43,13 @@ function repository() {
     join(unit, 'dist/used.js'),
     outputText.replace(/sourceMappingURL=.*/, 'sourceMappingURL=used.js.map'),
   );
-  writeFileSync(join(unit, 'dist/used.js.map'), sourceMapText);
+  writeFileSync(
+    join(unit, 'dist/used.js.map'),
+    JSON.stringify({
+      ...JSON.parse(sourceMapText),
+      sources: ['../src/used.ts'],
+    }),
+  );
   mkdirSync(join(root, 'coverage/e2e-raw/browser'), { recursive: true });
   execFileSync(
     process.execPath,

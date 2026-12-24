@@ -1,0 +1,39 @@
+// Records what the application executes during the tests, only with `E2E_COVERAGE=1`
+// (`pnpm test:e2e:coverage`): Node writes a process's record when it ends, Chromium's is taken from
+// every page. `coverage-report.ts` makes the report of both.
+import type { Page } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { REPO_ROOT } from './workspace';
+
+export const recordsCoverage = process.env.E2E_COVERAGE === '1';
+
+const RECORDS = join(REPO_ROOT, 'coverage/e2e-raw');
+
+/** For the environment of an application process. */
+export function serverCoverageEnv(): Record<string, string> {
+  return recordsCoverage ? { NODE_V8_COVERAGE: join(RECORDS, 'server') } : {};
+}
+
+export function clearCoverage(): void {
+  rmSync(RECORDS, { recursive: true, force: true });
+  mkdirSync(join(RECORDS, 'browser'), { recursive: true });
+}
+
+/** Lets the case use the page, and keeps what the browser executed in it. */
+export async function withCoverage(
+  page: Page,
+  use: () => Promise<void>,
+): Promise<void> {
+  if (!recordsCoverage) {
+    return use();
+  }
+  await page.coverage.startJSCoverage({ resetOnNavigation: false });
+  await use();
+  const entries = await page.coverage.stopJSCoverage();
+  writeFileSync(
+    join(RECORDS, 'browser', `${randomUUID()}.json`),
+    JSON.stringify(entries),
+  );
+}

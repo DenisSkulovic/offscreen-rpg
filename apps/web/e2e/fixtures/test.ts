@@ -6,6 +6,7 @@ import {
   type BrowserContext,
   type Page,
 } from '@playwright/test';
+import { withCoverage } from '../support/coverage';
 import { isLoopbackUrl } from '../support/preconditions';
 import { readState, type StackState } from '../support/state';
 import { createSessions, type Sessions } from './auth';
@@ -74,6 +75,7 @@ export const test = base.extend<CaseFixtures, WorkerFixtures>({
     { scope: 'worker' },
   ],
   baseURL: async ({ stack }, provide) => provide(stack.origin),
+  page: ({ page }, provide) => withCoverage(page, () => provide(page)),
   egress: [
     async ({ context, stack }, provide) => {
       const refused: string[] = [];

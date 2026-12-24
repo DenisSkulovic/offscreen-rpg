@@ -46,6 +46,7 @@
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "catalog:",
     "happy-dom": "catalog:",
+    "monocart-coverage-reports": "3.3.2",
     "postcss": "8.5.34",
     "signal-exit": "4.1.0",
     "tailwindcss": "4.3.5",
