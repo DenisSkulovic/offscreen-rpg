@@ -11,12 +11,12 @@ async function open(
   premise = '',
   presets: CatalogueTemplates = { items: templates() },
 ) {
-  const onFill = vi.fn();
+  const onChange = vi.fn();
   renderScoped(
     <StoryPresetPicker
       ownerTag={OWNER_TAG}
       premise={premise}
-      onFill={onFill}
+      onChange={onChange}
     />,
     undefined,
     (cache) => {
@@ -26,7 +26,7 @@ async function open(
   await userEvent.click(
     screen.getByRole('button', { name: 'Pick a story preset' }),
   );
-  return onFill;
+  return onChange;
 }
 const view = (name: string) =>
   userEvent.click(screen.getByRole('button', { name }));
@@ -41,11 +41,11 @@ describe('StoryPresetPicker', () => {
   });
 
   it('STW-42 Select fills with the viewed preset', async () => {
-    const onFill = await open();
+    const onChange = await open();
     await view('Lighthouse');
     expect(screen.queryByText('The fish strike.')).not.toBeInTheDocument();
     await userEvent.click(select());
-    expect(onFill.mock.calls).toEqual([['A keeper waits.']]);
+    expect(onChange.mock.calls).toEqual([[{ premise: 'A keeper waits.' }]]);
   });
 
   it('STW-42 views the preset whose text the field holds, and disables Select for it and for one without text', async () => {

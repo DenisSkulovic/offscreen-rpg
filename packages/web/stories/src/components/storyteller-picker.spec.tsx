@@ -27,9 +27,9 @@ function Holder({ onChange }: { onChange: OnChange }) {
       ownerTag={OWNER_TAG}
       problem={null}
       value={value}
-      onChange={(choice) => {
-        onChange(choice);
-        setValue(choice);
+      onChange={({ chosen }: { chosen: StorytellerChoice }) => {
+        onChange(chosen);
+        setValue(chosen);
       }}
     />
   );

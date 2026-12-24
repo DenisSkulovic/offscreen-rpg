@@ -44,7 +44,7 @@ describe('ReferenceCatalogue', () => {
     const attached = upTo.slice(0, -1).map(chosen);
     const { onChange } = show(attached);
     await userEvent.click(await box(14));
-    expect(onChange.mock.calls).toEqual([[upTo.map(chosen)]]);
+    expect(onChange.mock.calls).toEqual([[{ references: upTo.map(chosen) }]]);
   });
 
   it('STW-44 at the bound detaches one, and offers no other', async () => {
@@ -54,7 +54,9 @@ describe('ReferenceCatalogue', () => {
     expect(await box(15)).toHaveAttribute('aria-disabled', 'true');
     expect(await box(12)).toBeChecked();
     await userEvent.click(await box(12));
-    expect(onChange.mock.calls).toEqual([[[11, 13, 14].map(chosen)]]);
+    expect(onChange.mock.calls).toEqual([
+      [{ references: [11, 13, 14].map(chosen) }],
+    ]);
   });
 
   it('STW-44 STW-7 reads more on request, lists a repeated collection once, and gives the focus to the list at the end', async () => {

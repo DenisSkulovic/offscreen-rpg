@@ -1,7 +1,13 @@
 import { act, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
-import { offers, OWNER_TAG, refusal } from '../../test/fixtures/api';
+import {
+  id,
+  offers,
+  OWNER_TAG,
+  profile,
+  refusal,
+} from '../../test/fixtures/api';
 import { renderScopedHook } from '../../test/fixtures/render';
 import { server } from '../../test/server';
 import type { LastStart, StartDraft } from '../start.types';
@@ -93,6 +99,26 @@ describe('useStartDraft', () => {
     change({ scripted: true });
     expect(result.current.outcome).toBeNull();
     expect(result.current.request).toMatchObject({ maximum: '700000' });
+  });
+
+  it('STW-43 STW-48 an unavailable Storyteller is a problem of the picker while it is chosen, unless the start was sent again', async () => {
+    server.use(noInspection);
+    const chosen = { profile: profile(1, 'Novelist'), prompt: 'Mine' };
+    const last = {
+      mode: 'live',
+      profileId: id(1),
+      resent: false,
+      outcome: { refused: 'profile_unavailable' },
+    } as const;
+    const { result, change } = await filled('1500000', null, last);
+    expect(result.current.writerProblem).toBeNull();
+    change({ chosen });
+    expect(result.current.writerProblem).toMatch(/unavailable/);
+    expect(result.current.outcome).toBeNull();
+    const again = await filled('1500000', null, { ...last, resent: true });
+    again.change({ chosen });
+    expect(again.result.current.writerProblem).toBeNull();
+    expect(again.result.current.outcome).toEqual(last.outcome);
   });
 
   it.each([

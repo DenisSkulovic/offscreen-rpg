@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import type { ReactElement } from 'react';
@@ -402,6 +402,57 @@ describe('A start whose answer comes after the participant left New Story', () =
       ),
     ).toBeVisible();
     expect(stored()).toBeNull();
+  });
+
+  it('STW-21 on Home the refusal says which start it speaks of', async () => {
+    const release = await leftFor(
+      () => <HomeScreen ownerTag={OWNER_TAG} />,
+      paused,
+    );
+    release();
+    expect(
+      await screen.findByText('Your last story was not started.'),
+    ).toBeVisible();
+  });
+
+  it('STW-48 on New Story it speaks only for the mode it was sent in', async () => {
+    const release = await leftFor(
+      () => <NewStoryScreen key="again" ownerTag={OWNER_TAG} />,
+      paused,
+    );
+    server.use(offers('1500000', '700000'));
+    release();
+    await screen.findByText(/Writing is paused/);
+    await userEvent.click(await screen.findByRole('checkbox'));
+    expect(screen.queryByText(/Writing is paused/)).not.toBeInTheDocument();
+  });
+
+  it('STW-21 the status screen of another start keeps its own state', async () => {
+    server.use(http.get('*/api/stories/starts/:clientKey', arrived));
+    const release = await leftFor(() => status(id(9)), paused);
+    release();
+    await waitFor(() => {
+      expect(stored()).toBeNull();
+    });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(screen.getByText('Your story is ready.')).toBeVisible();
+    expect(screen.queryByText(/Writing is paused/)).not.toBeInTheDocument();
+  });
+
+  it('STW-21 a refusal read on the form that sent the start is not told again', async () => {
+    onStart(paused);
+    server.use(
+      http.get('*/api/stories', () => HttpResponse.json({ items: [] })),
+    );
+    let rerender: (ui: ReactElement) => void = () => undefined;
+    const user = await typed('Fish', () => {
+      ({ rerender } = show());
+    });
+    await user.click(begin());
+    expect(await screen.findByText(/Writing is paused/)).toBeVisible();
+    rerender(<HomeScreen ownerTag={OWNER_TAG} />);
+    expect(await screen.findByRole('link', { name: 'Begin' })).toBeVisible();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('STW-21 is refused on its status screen, which no longer says that it may arrive', async () => {

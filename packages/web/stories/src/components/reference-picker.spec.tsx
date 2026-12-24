@@ -12,7 +12,17 @@ import { ReferencePicker } from './reference-picker';
 function Holder({ initial }: { initial: ChosenReference[] }) {
   const [value, setValue] = useState<readonly ChosenReference[]>(initial);
   return (
-    <ReferencePicker ownerTag={OWNER_TAG} value={value} onChange={setValue} />
+    <ReferencePicker
+      ownerTag={OWNER_TAG}
+      value={value}
+      onChange={({
+        references,
+      }: {
+        references: readonly ChosenReference[];
+      }) => {
+        setValue(references);
+      }}
+    />
   );
 }
 

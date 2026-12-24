@@ -50,7 +50,7 @@ describe('PremiseField', () => {
     const onChange = vi.fn();
     show('', false, onChange);
     await userEvent.type(field(), ' ');
-    expect(onChange).toHaveBeenCalledWith(' ');
+    expect(onChange).toHaveBeenCalledWith({ premise: ' ' });
   });
 
   it.todo(
