@@ -5,11 +5,15 @@ import type {
   UseInfiniteQueryResult,
 } from '@tanstack/react-query';
 import { type RefObject, useRef } from 'react';
-import { Loading, ReadFailure, Skeleton } from '@offscreen/design-system';
+import {
+  Loading,
+  FirstRead,
+  NextPage,
+  Skeleton,
+} from '@offscreen/design-system';
 import type { LibraryPage } from '@offscreen/story-play/schemas';
 import type { OpenedVersion } from '../address';
 import { DocumentTree } from './document-tree';
-import { NextPage } from './next-page';
 
 interface DocumentListProps {
   storyId: string;
@@ -57,18 +61,17 @@ function DocumentListBody({
       </>
     );
   }
-  if (documents.isError) {
-    return (
-      <ReadFailure
-        title="The documents could not be loaded."
-        onRetry={documents.refetch}
-        retrying={documents.isFetching}
-      />
-    );
-  }
   return (
-    <Loading label="Loading the documents">
-      <Skeleton className="h-40" />
-    </Loading>
+    <FirstRead
+      key={props.passage}
+      failed={documents.isError}
+      title="The documents could not be loaded."
+      onRetry={documents.refetch}
+      retrying={documents.isFetching}
+    >
+      <Loading label="Loading the documents">
+        <Skeleton className="h-40" />
+      </Loading>
+    </FirstRead>
   );
 }

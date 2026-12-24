@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   Loading,
   LocalTime,
-  ReadFailure,
+  FirstRead,
   Skeleton,
 } from '@offscreen/design-system';
 import { accountOptions } from '../queries';
@@ -42,18 +42,16 @@ export function AccountSummary({
       </div>
     );
   }
-  if (account.isError) {
-    return (
-      <ReadFailure
-        title="The account summary could not be loaded."
-        onRetry={account.refetch}
-        retrying={account.isFetching}
-      />
-    );
-  }
   return (
-    <Loading label="Loading the account">
-      <Skeleton className="h-10 w-full" />
-    </Loading>
+    <FirstRead
+      failed={account.isError}
+      title="The account summary could not be loaded."
+      onRetry={account.refetch}
+      retrying={account.isFetching}
+    >
+      <Loading label="Loading the account">
+        <Skeleton className="h-10 w-full" />
+      </Loading>
+    </FirstRead>
   );
 }

@@ -5,6 +5,7 @@ import {
   Loading,
   Page,
   PageHeader,
+  FirstRead,
   ReadFailure,
   Skeleton,
 } from '@offscreen/design-system';
@@ -52,18 +53,16 @@ function Membership({ ownerTag, returned }: BillingScreenProps) {
   if (membership.isError && isUnavailable(membership.error)) {
     return <p>Membership is not available on this deployment.</p>;
   }
-  if (membership.isError) {
-    return (
-      <ReadFailure
-        title="The membership could not be loaded."
-        onRetry={membership.refetch}
-        retrying={membership.isFetching}
-      />
-    );
-  }
   return (
-    <Loading label="Loading your membership">
-      <Skeleton className="h-6 w-full max-w-sm" />
-    </Loading>
+    <FirstRead
+      failed={membership.isError}
+      title="The membership could not be loaded."
+      onRetry={membership.refetch}
+      retrying={membership.isFetching}
+    >
+      <Loading label="Loading your membership">
+        <Skeleton className="h-6 w-full max-w-sm" />
+      </Loading>
+    </FirstRead>
   );
 }

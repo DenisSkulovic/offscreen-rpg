@@ -7,11 +7,11 @@ import {
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
+  NextPage,
 } from '@offscreen/design-system';
-import { NextPage } from '../components/next-page';
 import { StoriesFailure } from '../components/stories-failure';
 import { StoriesPage } from '../components/stories-page';
-import { StoriesSkeleton } from '../components/stories-skeleton';
+import { StoriesUnread } from '../components/stories-unread';
 import { StoryList } from '../components/story-list';
 import { storyListOptions } from '../queries';
 
@@ -27,12 +27,9 @@ function Stories({ ownerTag }: { ownerTag: string }) {
   const list = useInfiniteQuery(storyListOptions(ownerTag));
   const listRef = useRef<HTMLDivElement>(null);
   const stories = list.data?.pages.flatMap((page) => page.items);
-  // Failures first where there is no story: an earlier empty answer no longer proves there is none.
-  if ((list.isLoadingError || list.isRefetchError) && !stories?.length) {
-    return <StoriesFailure list={list} stale={false} />;
-  }
-  if (!stories) {
-    return <StoriesSkeleton />;
+  // An earlier empty answer no longer proves that there is none once a later read failed.
+  if (!stories || (stories.length === 0 && list.isRefetchError)) {
+    return <StoriesUnread list={list} />;
   }
   if (stories.length === 0 && !list.hasNextPage) {
     return (
@@ -46,7 +43,7 @@ function Stories({ ownerTag }: { ownerTag: string }) {
   }
   return (
     <>
-      {list.isRefetchError && <StoriesFailure list={list} stale />}
+      {list.isRefetchError && <StoriesFailure list={list} />}
       <div
         ref={listRef}
         role="group"

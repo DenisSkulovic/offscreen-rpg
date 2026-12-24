@@ -6,6 +6,7 @@ import {
   Button,
   DialogClose,
   DialogFooter,
+  FirstRead,
   Loading,
   ReadFailure,
   Skeleton,
@@ -45,18 +46,16 @@ export function PickerChoices({
 }: PickerChoicesProps) {
   const [viewedId, setViewedId] = useState(initialId);
   const viewed = items.find((item) => item.id === viewedId) ?? items[0];
-  const failure = read.isError && (
-    <ReadFailure
-      title={read.data === undefined ? wording.failed : wording.stale}
-      onRetry={read.refetch}
-      retrying={read.isFetching}
-    />
-  );
+  const failure = {
+    title: read.data === undefined ? wording.failed : wording.stale,
+    onRetry: read.refetch,
+    retrying: read.isFetching,
+  };
   if (viewed) {
     return (
       <>
         <div className="flex min-h-0 flex-col gap-4">
-          {failure}
+          {read.isError && <ReadFailure {...failure} />}
           <div className="grid min-h-0 grid-rows-[minmax(6rem,auto)_minmax(8rem,1fr)] gap-4 overflow-y-auto sm:h-[50dvh] sm:grid-cols-[14rem_minmax(0,1fr)] sm:grid-rows-1">
             <ItemList
               label={label}
@@ -71,14 +70,13 @@ export function PickerChoices({
       </>
     );
   }
-  if (failure) {
-    return failure;
-  }
-  if (read.data === undefined) {
+  if (read.data === undefined || read.isError) {
     return (
-      <Loading label={wording.loading}>
-        <Skeleton className="h-40" />
-      </Loading>
+      <FirstRead failed={read.isError} {...failure}>
+        <Loading label={wording.loading}>
+          <Skeleton className="h-40" />
+        </Loading>
+      </FirstRead>
     );
   }
   return <p>{wording.empty}</p>;

@@ -17,7 +17,7 @@ import { launchStatusHref } from '../address';
 import { HomeEntry } from '../components/home-entry';
 import { StoriesFailure } from '../components/stories-failure';
 import { StoriesPage } from '../components/stories-page';
-import { StoriesSkeleton } from '../components/stories-skeleton';
+import { StoriesUnread } from '../components/stories-unread';
 import { useRefusalLeftBehind } from '../hooks/use-start';
 import { useStoredStart } from '../hooks/use-stored-start';
 import { storyListOptions } from '../queries';
@@ -57,16 +57,13 @@ function HomeStories({
   hasUnresolvedStart: boolean;
 }) {
   const stories = list.data?.pages.flatMap((page) => page.items);
-  // Failures first where there is no story: an earlier empty answer no longer proves there is none.
-  if ((list.isLoadingError || list.isRefetchError) && !stories?.length) {
-    return <StoriesFailure list={list} stale={false} />;
-  }
-  if (!stories) {
-    return <StoriesSkeleton />;
+  // An earlier empty answer no longer proves that there is none once a later read failed.
+  if (!stories || (stories.length === 0 && list.isRefetchError)) {
+    return <StoriesUnread list={list} />;
   }
   return (
     <>
-      {list.isRefetchError && <StoriesFailure list={list} stale />}
+      {list.isRefetchError && <StoriesFailure list={list} />}
       {!hasUnresolvedStart && (
         <HomeEntry stories={stories} hasMore={list.hasNextPage} />
       )}

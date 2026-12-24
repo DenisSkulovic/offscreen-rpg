@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Loading, ReadFailure, Skeleton } from '@offscreen/design-system';
+import { FirstRead, Loading, Skeleton } from '@offscreen/design-system';
 import { usePassageInAddress } from '../hooks/use-passage-in-address';
 import { latestPassageOptions, type StoryArchive } from '../queries';
 import { isUnavailable } from '../refusals';
@@ -15,21 +15,21 @@ export function LatestPassage({ archive }: { archive: StoryArchive }) {
   if (isUnavailable(latest.error)) {
     return <NotAvailable />;
   }
-  if (latest.isError) {
-    return (
-      <ReadFailure
-        title="The latest passage could not be loaded."
-        onRetry={latest.refetch}
-        retrying={latest.isFetching}
-      />
-    );
-  }
-  if (latest.data && passage === undefined) {
+  if (latest.isSuccess && passage === undefined) {
     return <p>This story has no passages yet.</p>;
   }
   return (
-    <Loading label="Finding the latest passage">
-      <Skeleton className="h-48" />
-    </Loading>
+    <FirstRead
+      // A passage that was found is on its way into the address: no failure any more.
+      key={passage}
+      failed={latest.isError}
+      title="The latest passage could not be loaded."
+      onRetry={latest.refetch}
+      retrying={latest.isFetching}
+    >
+      <Loading label="Finding the latest passage">
+        <Skeleton className="h-48" />
+      </Loading>
+    </FirstRead>
   );
 }

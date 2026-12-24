@@ -1,5 +1,5 @@
 import type { UseQueryResult } from '@tanstack/react-query';
-import { Loading, ReadFailure, Skeleton } from '@offscreen/design-system';
+import { Loading, FirstRead, Skeleton } from '@offscreen/design-system';
 import type { LibraryHistory } from '@offscreen/story-play/schemas';
 import { archiveHref, type OpenedVersion } from '../address';
 import { SelectionLink } from './selection-link';
@@ -50,18 +50,17 @@ function VersionHistoryBody({ storyId, open, history }: VersionHistoryProps) {
       </>
     );
   }
-  if (history.isError) {
-    return (
-      <ReadFailure
-        title="The version history could not be loaded."
-        onRetry={history.refetch}
-        retrying={history.isFetching}
-      />
-    );
-  }
   return (
-    <Loading label="Loading the version history">
-      <Skeleton className="h-12" />
-    </Loading>
+    <FirstRead
+      key={open.documentId}
+      failed={history.isError}
+      title="The version history could not be loaded."
+      onRetry={history.refetch}
+      retrying={history.isFetching}
+    >
+      <Loading label="Loading the version history">
+        <Skeleton className="h-12" />
+      </Loading>
+    </FirstRead>
   );
 }

@@ -7,13 +7,14 @@ import {
   Field,
   FieldLabel,
   Loading,
+  NextPage,
+  FirstRead,
   ReadFailure,
   Skeleton,
 } from '@offscreen/design-system';
 import { STORY_LIMITS } from '@offscreen/stories/schemas';
 import { referenceCatalogueOptions, type ReferenceScope } from '../queries';
 import type { ChosenReference } from '../start.types';
-import { NextPage } from './next-page';
 
 interface ReferenceCatalogueProps {
   ownerTag: string;
@@ -84,20 +85,18 @@ function CatalogueBody({
       </>
     );
   }
-  if (pages.isError) {
-    return (
-      <ReadFailure
-        title="These collections could not be loaded."
-        description="You can begin without them."
-        onRetry={pages.refetch}
-        retrying={pages.isFetching}
-      />
-    );
-  }
   return (
-    <Loading label="Loading the collections">
-      <Skeleton className="h-11" />
-    </Loading>
+    <FirstRead
+      failed={pages.isError}
+      title="These collections could not be loaded."
+      description="You can begin without them."
+      onRetry={pages.refetch}
+      retrying={pages.isFetching}
+    >
+      <Loading label="Loading the collections">
+        <Skeleton className="h-11" />
+      </Loading>
+    </FirstRead>
   );
 }
 

@@ -3,15 +3,13 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import { catchError } from 'next/error';
 import {
-  Alert,
-  AlertTitle,
+  DefectNotice,
   Loading,
-  ReadFailure,
+  FirstRead,
   Skeleton,
 } from '@offscreen/design-system';
 import { DocumentViewer } from '@offscreen/document-viewer';
 import type { LibraryDocument } from '@offscreen/story-play/schemas';
-import { useErrorReport } from '../hooks/use-error-report';
 
 interface OpenDocumentProps {
   document: UseQueryResult<LibraryDocument>;
@@ -46,19 +44,17 @@ export function OpenDocument({ document }: OpenDocumentProps) {
       </section>
     );
   }
-  if (document.isError) {
-    return (
-      <ReadFailure
-        title="The document could not be loaded."
-        onRetry={document.refetch}
-        retrying={document.isFetching}
-      />
-    );
-  }
   return (
-    <Loading label="Loading the document">
-      <Skeleton className="h-64" />
-    </Loading>
+    <FirstRead
+      failed={document.isError}
+      title="The document could not be loaded."
+      onRetry={document.refetch}
+      retrying={document.isFetching}
+    >
+      <Loading label="Loading the document">
+        <Skeleton className="h-64" />
+      </Loading>
+    </FirstRead>
   );
 }
 
@@ -72,14 +68,5 @@ const isMarkdownPath = (path: string) => path.toLowerCase().endsWith('.md');
 
 /** Keeps a defect in showing generated text inside its region (LW-24). */
 const TextBoundary = catchError((_props: object, { error }) => (
-  <BrokenText error={error} />
+  <DefectNotice title="This version cannot be shown." error={error} />
 ));
-
-function BrokenText({ error }: { error: unknown }) {
-  useErrorReport(error);
-  return (
-    <Alert role="alert" variant="destructive">
-      <AlertTitle>This version cannot be shown.</AlertTitle>
-    </Alert>
-  );
-}

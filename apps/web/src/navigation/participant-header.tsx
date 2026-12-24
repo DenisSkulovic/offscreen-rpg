@@ -1,3 +1,5 @@
+'use client';
+import { askBeforeLeaving } from '@offscreen/design-system';
 import Link from 'next/link';
 import type { Place } from './current';
 import { PlaceLink } from './place-link';
@@ -23,7 +25,11 @@ export function ParticipantHeader() {
       >
         <ul className="flex flex-wrap items-center gap-x-2">
           <li className="mr-auto">
-            <Link href="/home" className={`${PLACE_LINK} font-semibold`}>
+            <Link
+              href="/home"
+              onNavigate={askBeforeLeaving}
+              className={`${PLACE_LINK} font-semibold`}
+            >
               Storyhand
             </Link>
           </li>

@@ -10,7 +10,7 @@ import {
   Button,
   Loading,
   LocalTime,
-  ReadFailure,
+  FirstRead,
   Skeleton,
   TextLink,
 } from '@offscreen/design-system';
@@ -35,7 +35,7 @@ export function UsageAccounts({ ownerTag, userId }: UsageAccountsProps) {
   const next = list.data?.next ?? null;
   return (
     <ControlSection title="Usage accounts" level={2}>
-      <AccountRows list={list} userId={userId} />
+      <AccountRows key={after} list={list} userId={userId} />
       {/* Both stay while one leads nowhere, so that the one just pressed keeps the focus. */}
       {(after !== null || next !== null || list.isPlaceholderData) && (
         <div className="flex gap-2">
@@ -94,19 +94,17 @@ function AccountRows({
   if (isNotAvailable(list.error)) {
     return <p>Usage accounts are not available.</p>;
   }
-  if (list.isError) {
-    return (
-      <ReadFailure
-        title="The Usage accounts could not be loaded."
-        onRetry={list.refetch}
-        retrying={list.isFetching}
-      />
-    );
-  }
   return (
-    <Loading label="Loading the Usage accounts">
-      <Skeleton className="h-24 w-full" />
-    </Loading>
+    <FirstRead
+      failed={list.isError}
+      title="The Usage accounts could not be loaded."
+      onRetry={list.refetch}
+      retrying={list.isFetching}
+    >
+      <Loading label="Loading the Usage accounts">
+        <Skeleton className="h-24 w-full" />
+      </Loading>
+    </FirstRead>
   );
 }
 

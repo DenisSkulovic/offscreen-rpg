@@ -4,6 +4,7 @@ import {
   Loading,
   Page,
   PageHeader,
+  FirstRead,
   ReadFailure,
   Skeleton,
   TextLink,
@@ -86,18 +87,17 @@ function PastPassage({ storyId, ownerTag, number }: PastPassageProps) {
       </>
     );
   }
-  if (read.isError) {
-    return (
-      <ReadFailure
-        title="The passage could not be loaded."
-        onRetry={read.refetch}
-        retrying={read.isFetching}
-      />
-    );
-  }
   return (
-    <Loading label="Loading the passage">
-      <Skeleton className="h-48 w-full" />
-    </Loading>
+    <FirstRead
+      key={number}
+      failed={read.isError}
+      title="The passage could not be loaded."
+      onRetry={read.refetch}
+      retrying={read.isFetching}
+    >
+      <Loading label="Loading the passage">
+        <Skeleton className="h-48 w-full" />
+      </Loading>
+    </FirstRead>
   );
 }

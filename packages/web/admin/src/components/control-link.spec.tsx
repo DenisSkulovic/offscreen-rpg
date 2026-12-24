@@ -1,16 +1,16 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useLeaveWarning } from '@offscreen/design-system';
 import { describe, expect, it } from 'vitest';
 import {
   navigate,
   onLeaveQuestion,
   WithRouter,
 } from '../../test/fixtures/router';
-import { useLeaveWarning } from '../hooks/use-leave-warning';
 import { ControlLink } from './control-link';
 
 function PageWithLink({ inDoubt }: { inDoubt: boolean }) {
-  useLeaveWarning(inDoubt);
+  useLeaveWarning(inDoubt ? 'Leave the change?' : null);
   return <ControlLink href="/control">Accounts</ControlLink>;
 }
 

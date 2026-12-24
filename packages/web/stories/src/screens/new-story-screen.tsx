@@ -1,7 +1,7 @@
 'use client';
 
 import { type SubmitEvent, useRef, useState } from 'react';
-import { Page, PageHeader } from '@offscreen/design-system';
+import { Page, PageHeader, useLeaveWarning } from '@offscreen/design-system';
 import { DeveloperOptions } from '../components/developer-options';
 import { PremiseField } from '../components/premise-field';
 import { ReferencePicker } from '../components/reference-picker';
@@ -10,12 +10,14 @@ import { StartProblems } from '../components/start-problems';
 import { StoryPresetPicker } from '../components/story-preset-picker';
 import { StorytellerPicker } from '../components/storyteller-picker';
 import { UnresolvedStart } from '../components/unresolved-start';
-import { useLeaveWarning } from '../hooks/use-leave-warning';
 import { type Start, useStart } from '../hooks/use-start';
 import { useStartDraft } from '../hooks/use-start-draft';
 import { premiseProblem } from '../premise';
 import { hasArrived, startUnderWay } from '../start-request';
 import type { StartDraft } from '../start.types';
+
+const LEAVE_WARNING =
+  'Your Story Prompt is not saved. Leaving this page drops it. Leave anyway?';
 
 export function NewStoryScreen({ ownerTag }: { ownerTag: string }) {
   const start = useStart(ownerTag);
@@ -47,7 +49,8 @@ function StartForm({
   const { draft, change, request } = form;
   const [isChecked, setIsChecked] = useState(false);
   const premiseRef = useRef<HTMLTextAreaElement>(null);
-  useLeaveWarning(draft.premise !== '' && !hasArrived(last?.outcome));
+  const isUnsaved = draft.premise !== '' && !hasArrived(last?.outcome);
+  useLeaveWarning(isUnsaved ? LEAVE_WARNING : null);
 
   const handleSubmit = (event: SubmitEvent) => {
     event.preventDefault();

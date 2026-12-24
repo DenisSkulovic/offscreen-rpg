@@ -1,8 +1,9 @@
 import type { InspectionSteps } from '@offscreen/story-play/schemas';
+import { type RefObject, useRef } from 'react';
 import {
-  Button,
+  FirstRead,
   Loading,
-  ReadFailure,
+  NextPage,
   Skeleton,
 } from '@offscreen/design-system';
 import type { Attempt, ListedAttempt } from '../attempts';
@@ -76,34 +77,41 @@ interface ChangesListProps {
 }
 
 function ChangesList({ passage, changes }: ChangesListProps) {
+  const headingRef = useRef<HTMLHeadingElement>(null);
   return (
     <section aria-label="Library changes" className="space-y-1">
-      <h3 className="font-semibold">Library changes</h3>
+      <h3 ref={headingRef} tabIndex={-1} className="font-semibold">
+        Library changes
+      </h3>
       {passage === null ? (
         <p>This step has published no passage.</p>
       ) : (
-        <ChangesBody changes={changes} />
+        <ChangesBody key={passage} changes={changes} headingRef={headingRef} />
       )}
     </section>
   );
 }
 
-function ChangesBody({ changes }: { changes: Changes }) {
-  // Refused first: a failure hides the earlier rows (SWB-16).
-  if (changes.isError) {
+function ChangesBody({
+  changes,
+  headingRef,
+}: {
+  changes: Changes;
+  headingRef: RefObject<HTMLElement | null>;
+}) {
+  // On purpose before the data: only a further page that fails keeps the earlier rows (SWB-16).
+  if (!changes.data || changes.isRefetchError) {
     return (
-      <ReadFailure
+      <FirstRead
+        failed={changes.isError}
         title="Library changes could not be read."
         onRetry={changes.refetch}
         retrying={changes.isFetching}
-      />
-    );
-  }
-  if (changes.isPending) {
-    return (
-      <Loading label="Loading the Library changes">
-        <Skeleton className="h-16 w-full" />
-      </Loading>
+      >
+        <Loading label="Loading the Library changes">
+          <Skeleton className="h-16 w-full" />
+        </Loading>
+      </FirstRead>
     );
   }
   const items = changes.data.pages.flatMap((page) => page.items);
@@ -127,17 +135,12 @@ function ChangesBody({ changes }: { changes: Changes }) {
         Document bodies and differences: unavailable, not disclosed by
         inspection.
       </p>
-      {changes.hasNextPage && (
-        <Button
-          variant="outline"
-          pending={changes.isFetchingNextPage}
-          onClick={() => {
-            changes.fetchNextPage().catch(() => undefined);
-          }}
-        >
-          More Library changes
-        </Button>
-      )}
+      <NextPage
+        read={changes}
+        label="More Library changes"
+        failure="More Library changes could not be read."
+        listRef={headingRef}
+      />
     </>
   );
 }

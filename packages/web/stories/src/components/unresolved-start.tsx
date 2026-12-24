@@ -3,6 +3,7 @@ import {
   Alert,
   AlertDescription,
   AlertTitle,
+  askBeforeLeaving,
   Button,
   TextLink,
 } from '@offscreen/design-system';
@@ -38,7 +39,14 @@ export function UnresolvedStart({
         >
           Send the same start again
         </Button>
-        <TextLink render={<Link href={launchStatusHref(record.clientKey)} />}>
+        <TextLink
+          render={
+            <Link
+              href={launchStatusHref(record.clientKey)}
+              onNavigate={askBeforeLeaving}
+            />
+          }
+        >
           Check status
         </TextLink>
       </div>

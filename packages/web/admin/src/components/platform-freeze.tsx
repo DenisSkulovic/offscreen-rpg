@@ -1,7 +1,12 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { Loading, ReadFailure, Skeleton } from '@offscreen/design-system';
+import {
+  Loading,
+  FirstRead,
+  ReadFailure,
+  Skeleton,
+} from '@offscreen/design-system';
 import { platformFreezeOptions } from '../queries';
 import { isNotAvailable } from '../refusals';
 import { ControlSection } from './control-section';
@@ -47,18 +52,16 @@ function PlatformFreezeState({ ownerTag }: { ownerTag: string }) {
       </>
     );
   }
-  if (read.isError) {
-    return (
-      <ReadFailure
-        title="The platform’s freeze could not be loaded."
-        onRetry={read.refetch}
-        retrying={read.isFetching}
-      />
-    );
-  }
   return (
-    <Loading label="Loading the platform’s freeze">
-      <Skeleton className="h-10 w-full" />
-    </Loading>
+    <FirstRead
+      failed={read.isError}
+      title="The platform’s freeze could not be loaded."
+      onRetry={read.refetch}
+      retrying={read.isFetching}
+    >
+      <Loading label="Loading the platform’s freeze">
+        <Skeleton className="h-10 w-full" />
+      </Loading>
+    </FirstRead>
   );
 }

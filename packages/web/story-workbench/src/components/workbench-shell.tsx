@@ -1,11 +1,10 @@
 'use client';
 
-import { Alert, AlertTitle } from '@offscreen/design-system';
+import { DefectNotice } from '@offscreen/design-system';
 import { catchError } from 'next/error';
 import { notFound } from 'next/navigation';
 import { type ReactNode, useState } from 'react';
 import { useConcealment } from '../hooks/use-concealment';
-import { useErrorReport } from '../hooks/use-error-report';
 import { useIsNarrow } from '../hooks/use-is-narrow';
 import { usePanelChoice } from '../hooks/use-panel-choice';
 import { type PanelName, panelsAfterToggle, panelsShown } from '../panels';
@@ -74,14 +73,5 @@ export function WorkbenchShell({
 
 /** Keeps a defect in the panels away from the player's page (SWB-4). */
 const SessionBoundary = catchError((_props: object, { error }) => (
-  <BrokenSession error={error} />
+  <DefectNotice title="The developer panels cannot be shown." error={error} />
 ));
-
-function BrokenSession({ error }: { error: unknown }) {
-  useErrorReport(error);
-  return (
-    <Alert role="alert" variant="destructive">
-      <AlertTitle>The developer panels cannot be shown.</AlertTitle>
-    </Alert>
-  );
-}

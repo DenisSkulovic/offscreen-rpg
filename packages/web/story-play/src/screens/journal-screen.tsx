@@ -1,28 +1,21 @@
 'use client';
 
 import {
-  Button,
+  FirstRead,
   Loading,
+  NextPage,
   Page,
   PageHeader,
   ReadFailure,
   Skeleton,
   TextLink,
 } from '@offscreen/design-system';
-import {
-  type InfiniteData,
-  useInfiniteQuery,
-  type UseInfiniteQueryResult,
-  useQuery,
-} from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
+import { useRef } from 'react';
 import { JournalEntry } from '../components/journal-entry';
 import { StoryNav } from '../components/story-nav';
-import {
-  type PassagePage,
-  passagePagesOptions,
-  storyRefusalOptions,
-} from '../queries';
+import { passagePagesOptions, storyRefusalOptions } from '../queries';
 
 export interface JournalScreenProps {
   storyId: string;
@@ -46,24 +39,23 @@ export function JournalScreen(props: JournalScreenProps) {
 
 function Entries({ storyId, ownerTag }: JournalScreenProps) {
   const pages = useInfiniteQuery(passagePagesOptions(ownerTag, storyId));
+  const listRef = useRef<HTMLOListElement>(null);
   const refusal = useQuery(storyRefusalOptions(ownerTag, storyId));
   if (refusal.data) {
     return <ReadFailure title="This story is not available." />;
   }
-  if (pages.isPending) {
-    return (
-      <Loading label="Loading the journal">
-        <Skeleton className="h-48 w-full" />
-      </Loading>
-    );
-  }
   if (!pages.data) {
     return (
-      <ReadFailure
+      <FirstRead
+        failed={pages.isError}
         title="The journal could not be loaded."
         onRetry={pages.refetch}
         retrying={pages.isFetching}
-      />
+      >
+        <Loading label="Loading the journal">
+          <Skeleton className="h-48 w-full" />
+        </Loading>
+      </FirstRead>
     );
   }
   const passages = pages.data.pages.flatMap((page) =>
@@ -72,7 +64,12 @@ function Entries({ storyId, ownerTag }: JournalScreenProps) {
   return (
     <>
       {passages.length === 0 && <p>There are no passages yet.</p>}
-      <ol className="space-y-8">
+      <ol
+        ref={listRef}
+        tabIndex={-1}
+        aria-label="Passages"
+        className="space-y-8"
+      >
         {passages.map((passage) => (
           <JournalEntry
             key={passage.number}
@@ -81,36 +78,18 @@ function Entries({ storyId, ownerTag }: JournalScreenProps) {
           />
         ))}
       </ol>
-      <OlderPassages pages={pages} />
+      <NextPage
+        read={pages}
+        label="Load older"
+        failure="Older passages could not be loaded."
+        listRef={listRef}
+      />
       {pages.isRefetchError && (
         <ReadFailure
           title="The journal could not be refreshed."
           onRetry={pages.refetch}
           retrying={pages.isFetching}
         />
-      )}
-    </>
-  );
-}
-
-type Pages = UseInfiniteQueryResult<InfiniteData<PassagePage>>;
-
-/** Loaded only when asked; after a failure the same button asks again (SPW-28). */
-function OlderPassages({ pages }: { pages: Pages }) {
-  return (
-    <>
-      {pages.hasNextPage && (
-        <Button
-          pending={pages.isFetchingNextPage}
-          onClick={() => {
-            pages.fetchNextPage().catch(() => undefined);
-          }}
-        >
-          Load older
-        </Button>
-      )}
-      {pages.isFetchNextPageError && (
-        <ReadFailure title="Older passages could not be loaded." />
       )}
     </>
   );

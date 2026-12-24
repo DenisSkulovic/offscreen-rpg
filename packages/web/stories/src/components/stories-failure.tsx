@@ -1,28 +1,18 @@
 import type { UseInfiniteQueryResult } from '@tanstack/react-query';
 import { ReadFailure } from '@offscreen/design-system';
 
-interface StoriesFailureProps {
-  list: Pick<UseInfiniteQueryResult, 'isFetching'> & {
+export interface StoriesReadProps {
+  list: Pick<UseInfiniteQueryResult, 'isError' | 'isFetching'> & {
     refetch: () => Promise<unknown>;
   };
-  /** Stories read before stay on the page. */
-  stale: boolean;
 }
 
-/** Stories that could not be read, which never means that there are none (STW-5, STW-8). */
-export function StoriesFailure({ list, stale }: StoriesFailureProps) {
+/** Beside stories read before, which could not be refreshed (STW-5). */
+export function StoriesFailure({ list }: StoriesReadProps) {
   return (
     <ReadFailure
-      title={
-        stale
-          ? 'Your stories could not be refreshed.'
-          : 'Your stories could not be loaded.'
-      }
-      description={
-        stale
-          ? 'What you see may be out of date.'
-          : 'This does not mean you have none.'
-      }
+      title="Your stories could not be refreshed."
+      description="What you see may be out of date."
       onRetry={list.refetch}
       retrying={list.isFetching}
     />

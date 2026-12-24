@@ -9,7 +9,7 @@ import {
   FieldLabel,
   Input,
   Loading,
-  ReadFailure,
+  FirstRead,
   Skeleton,
   TextLink,
 } from '@offscreen/design-system';
@@ -33,19 +33,17 @@ export function GrantedAccounts({ ownerTag, userId }: GrantedAccountsProps) {
   if (isNotAvailable(list.error)) {
     return <p>Accounts are not available.</p>;
   }
-  if (list.isError) {
-    return (
-      <ReadFailure
-        title="The accounts could not be loaded."
-        onRetry={list.refetch}
-        retrying={list.isFetching}
-      />
-    );
-  }
   return (
-    <Loading label="Loading the accounts">
-      <Skeleton className="h-24 w-full" />
-    </Loading>
+    <FirstRead
+      failed={list.isError}
+      title="The accounts could not be loaded."
+      onRetry={list.refetch}
+      retrying={list.isFetching}
+    >
+      <Loading label="Loading the accounts">
+        <Skeleton className="h-24 w-full" />
+      </Loading>
+    </FirstRead>
   );
 }
 

@@ -7,7 +7,10 @@ import {
   type QueryKey,
 } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
-import { useLeaveWarning } from './use-leave-warning';
+import { useLeaveWarning } from '@offscreen/design-system';
+
+const LEAVE_WARNING =
+  'A change is not confirmed yet. Leaving this page drops its retry. Leave anyway?';
 
 interface ChangeReceipt {
   status: 'applied' | 'sameCommand';
@@ -70,7 +73,7 @@ export function useChangeSave<Command>({
       : changeState(save, notSavedReason);
   const availability = availabilityAfter(change, current);
   const isLocked = availability === 'sending' || availability === 'unconfirmed';
-  useLeaveWarning(isLocked);
+  useLeaveWarning(isLocked ? LEAVE_WARNING : null);
   return {
     change,
     availability,

@@ -1,6 +1,6 @@
 'use client';
 
-import { Loading, ReadFailure, Skeleton } from '@offscreen/design-system';
+import { FirstRead, Loading, Skeleton } from '@offscreen/design-system';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useAttemptPick } from '../hooks/use-attempt-pick';
@@ -95,19 +95,20 @@ function PanelContent({
   return (
     <>
       <h2 className="font-semibold">{title}</h2>
-      {steps.isPending && (
-        <Loading label={loading}>
-          <Skeleton className="h-48 w-full" />
-        </Loading>
-      )}
-      {steps.isError && (
-        <ReadFailure
+      {steps.isSuccess ? (
+        children
+      ) : (
+        <FirstRead
+          failed={steps.isError}
           title={failure}
           onRetry={steps.refetch}
           retrying={steps.isFetching}
-        />
+        >
+          <Loading label={loading}>
+            <Skeleton className="h-48 w-full" />
+          </Loading>
+        </FirstRead>
       )}
-      {steps.isSuccess && children}
     </>
   );
 }

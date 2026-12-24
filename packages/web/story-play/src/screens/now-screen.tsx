@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  FirstRead,
   Loading,
   Page,
   PageHeader,
@@ -70,25 +71,28 @@ function ReadState({ story, shown }: ReadStateProps) {
   if (shown?.kind === 'refused') {
     return <TextLink render={<Link href="/stories" />}>My stories</TextLink>;
   }
-  if (story.isError) {
+  if (shown) {
     return (
-      <ReadFailure
-        title={
-          shown
-            ? 'The story could not be refreshed.'
-            : 'The story could not be loaded.'
-        }
-        onRetry={story.refetch}
-        retrying={story.isFetching}
-      />
+      story.isError && (
+        <ReadFailure
+          title="The story could not be refreshed."
+          onRetry={story.refetch}
+          retrying={story.isFetching}
+        />
+      )
     );
   }
   return (
-    story.isPending && (
+    <FirstRead
+      failed={story.isError}
+      title="The story could not be loaded."
+      onRetry={story.refetch}
+      retrying={story.isFetching}
+    >
       <Loading label="Loading the story">
         <Skeleton className="h-48 w-full" />
       </Loading>
-    )
+    </FirstRead>
   );
 }
 

@@ -9,6 +9,7 @@ import {
   LocalTime,
   Page,
   PageHeader,
+  FirstRead,
   ReadFailure,
   Skeleton,
   TextLink,
@@ -133,19 +134,17 @@ function Figures({
       </>
     );
   }
-  if (usage.isError) {
-    return (
-      <ReadFailure
-        title="The figures could not be loaded."
-        onRetry={usage.refetch}
-        retrying={usage.isFetching}
-      />
-    );
-  }
   return (
-    <Loading label="Loading the figures">
-      <Skeleton className="h-40 w-full" />
-    </Loading>
+    <FirstRead
+      failed={usage.isError}
+      title="The figures could not be loaded."
+      onRetry={usage.refetch}
+      retrying={usage.isFetching}
+    >
+      <Loading label="Loading the figures">
+        <Skeleton className="h-40 w-full" />
+      </Loading>
+    </FirstRead>
   );
 }
 

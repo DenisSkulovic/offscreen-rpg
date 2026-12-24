@@ -1,25 +1,25 @@
 'use client';
 
-import type { UseInfiniteQueryResult } from '@tanstack/react-query';
 import type { RefObject } from 'react';
-import { ActionButton } from '@offscreen/design-system';
+
+import { ActionButton } from './action-button';
 
 interface NextPageProps {
-  read: Pick<
-    UseInfiniteQueryResult,
-    | 'hasNextPage'
-    | 'isFetchingNextPage'
-    | 'isFetchNextPageError'
-    | 'fetchNextPage'
-  >;
+  /** The state of a paged read, such as TanStack Query's infinite query. */
+  read: {
+    hasNextPage: boolean;
+    isFetchingNextPage: boolean;
+    isFetchNextPageError: boolean;
+    fetchNextPage: () => Promise<{ hasNextPage: boolean }>;
+  };
   label: string;
   failure: string;
   /** Where the focus goes when the last page takes the button away. */
   listRef: RefObject<HTMLElement | null>;
 }
 
-/** Reads the next page of a list only when the reader asks (LW-16). */
-export function NextPage({ read, label, failure, listRef }: NextPageProps) {
+/** Reads one more page of a list, only when asked (DS-53). */
+function NextPage({ read, label, failure, listRef }: NextPageProps) {
   if (!read.hasNextPage) {
     return null;
   }
@@ -35,7 +35,9 @@ export function NextPage({ read, label, failure, listRef }: NextPageProps) {
         read
           .fetchNextPage()
           .then(({ hasNextPage }) => {
-            if (!hasNextPage && document.activeElement === button) {
+            // Once the button is gone, the focus it had is on the body.
+            const held = button.isConnected ? button : document.body;
+            if (!hasNextPage && document.activeElement === held) {
               listRef.current?.focus();
             }
           })
@@ -54,3 +56,5 @@ function statusOf(read: NextPageProps['read']) {
   }
   return read.isFetchNextPageError ? 'failed' : 'idle';
 }
+
+export { NextPage };

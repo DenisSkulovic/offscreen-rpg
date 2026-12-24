@@ -9,7 +9,9 @@ import { type RefObject, useRef } from 'react';
 import {
   Field,
   FieldLabel,
+  FirstRead,
   Loading,
+  NextPage,
   ReadFailure,
   Select,
   SelectContent,
@@ -21,7 +23,6 @@ import {
 } from '@offscreen/design-system';
 import type { PassagePage } from '@offscreen/story-play/schemas';
 import { archiveHref, showSelection } from '../address';
-import { NextPage } from './next-page';
 
 interface PassagePickerProps {
   storyId: string;
@@ -62,17 +63,17 @@ export function PassagePicker({
           Latest passage
         </TextLink>
       </div>
-      {passages.isPending && (
-        <Loading label="Loading the passages">
-          <Skeleton className="h-4 w-40" />
-        </Loading>
-      )}
-      {passages.isLoadingError && (
-        <ReadFailure
+      {!passages.data && (
+        <FirstRead
+          failed={passages.isError}
           title="The passages could not be loaded."
           onRetry={passages.refetch}
           retrying={passages.isFetching}
-        />
+        >
+          <Loading label="Loading the passages">
+            <Skeleton className="h-4 w-40" />
+          </Loading>
+        </FirstRead>
       )}
       {passages.isRefetchError && (
         <ReadFailure
