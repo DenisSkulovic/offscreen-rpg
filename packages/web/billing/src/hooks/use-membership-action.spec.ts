@@ -7,9 +7,9 @@ import {
   holdPost,
   PORTAL_URL,
   refusal,
-} from '../test/fixtures/api';
-import { scoped } from '../test/fixtures/scope';
-import { server } from '../test/server';
+} from '../../test/fixtures/api';
+import { scoped } from '../../test/fixtures/scope';
+import { server } from '../../test/server';
 import { useMembershipAction } from './use-membership-action';
 
 const OWNER = 'owner-tag-1';

@@ -7,7 +7,7 @@ import {
   type BillingView,
 } from '@offscreen/billing/schemas';
 import { problemSchema, requestJson } from '@offscreen/web-http';
-import { BILLING_PATH } from './wire';
+import { BILLING_PATH } from '../wire';
 
 /** A person who may just have paid is told no state; a member keeps the one last known (BLW-5). */
 const isMember = (view: BillingView | null): boolean =>

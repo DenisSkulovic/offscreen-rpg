@@ -3,8 +3,8 @@
 import { useMutation } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { problemSchema, requestJson } from '@offscreen/web-http';
-import { refusalText } from './refusals';
-import { BILLING_PATH, redirectSchema } from './wire';
+import { refusalText } from '../refusals';
+import { BILLING_PATH, redirectSchema } from '../wire';
 
 type Action = 'checkout' | 'portal';
 

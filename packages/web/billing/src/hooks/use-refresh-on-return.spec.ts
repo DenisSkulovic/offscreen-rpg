@@ -2,10 +2,10 @@ import { onlineManager } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
-import { holdPost } from '../test/fixtures/api';
-import { scoped } from '../test/fixtures/scope';
-import { active, view } from '../test/fixtures/views';
-import { server } from '../test/server';
+import { holdPost } from '../../test/fixtures/api';
+import { scoped } from '../../test/fixtures/scope';
+import { active, view } from '../../test/fixtures/views';
+import { server } from '../../test/server';
 import { useRefreshOnReturn } from './use-refresh-on-return';
 
 const OWNER = 'owner-tag-1';

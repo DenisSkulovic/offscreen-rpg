@@ -5,8 +5,8 @@ import type { BillingView } from '@offscreen/billing/schemas';
 import { Button } from '@offscreen/design-system';
 import type { BillingLoad } from '../billing.types';
 import { statusText } from '../membership-status';
-import { useMembershipAction } from '../use-membership-action';
-import { useRefreshOnReturn } from '../use-refresh-on-return';
+import { useMembershipAction } from '../hooks/use-membership-action';
+import { useRefreshOnReturn } from '../hooks/use-refresh-on-return';
 
 /** The participant's membership page (BLW-2 to BLW-5). */
 export function BillingScreen({
