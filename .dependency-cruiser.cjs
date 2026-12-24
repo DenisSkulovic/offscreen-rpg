@@ -19,7 +19,9 @@
 // Shared path fragments, defined once.
 const PKG = '(apps|tools)/[^/]+|packages/[^/]+/[^/]+';
 const TEST_FILES = '(^|/)tests?/|\\.(test|spec|stories)\\.[cm]?[jt]sx?$';
-const TESTING_EXPORT = '^packages/[^/]+/[^/]+/dist/(src/)?testing(\\.js$|/)';
+// A built package exports from `dist/`, a web package from its source.
+const TESTING_EXPORT =
+  '^packages/[^/]+/[^/]+/(dist/(src/)?testing(\\.js$|/)|src/testing(\\.ts$|/))';
 
 // Browser roots: web-family package source, excluding server-only folders and tests.
 // `'use client'` files under apps/web are NOT graph roots: dependency-cruiser cannot read
@@ -222,6 +224,14 @@ module.exports = {
       severity: 'error',
       from: { pathNot: [TEST_FILES, TESTING_EXPORT] },
       to: { path: TESTING_EXPORT },
+    },
+    {
+      name: 'web-package-one-entry',
+      comment:
+        "A web package's entries are for others: a file inside it imports the file it needs, so a second barrel has no use.",
+      severity: 'error',
+      from: { path: '^packages/web/([^/]+)/src/', pathNot: TEST_FILES },
+      to: { path: '^packages/web/$1/src/(.+/index|index)\\.tsx?$' },
     },
     {
       name: 'sql-free',

@@ -102,8 +102,9 @@ const NO_COMPUTED_IMPORT = [
       'Computed require() is refused here; use a literal specifier (monorepo design section 4.4).',
   },
 ];
-// Web conventions decided by syntax. They run as `offscreen-web/restricted-syntax`, a second instance
-// of the core rule: a later `no-restricted-syntax` replaces an earlier one, and the blocks above set it.
+// Web conventions decided by syntax. They run as further instances of the core rule, because a later
+// `no-restricted-syntax` replaces an earlier one: `offscreen-web/restricted-syntax` in every web file,
+// `feature-syntax` outside the design system, and `file-kind-syntax` by the place of the file.
 const NO_SERVER_ACTION = {
   selector: "ExpressionStatement[directive='use server']",
   message:
@@ -129,14 +130,166 @@ const NO_NEXT_IMAGE = ['next/image', 'next/legacy/image'].map((name) => ({
   message:
     'Web serves no image optimizer: use img with width and height (WEB-64).',
 }));
+const NO_REMOTE_FONT = {
+  name: 'next/font/google',
+  message: 'Fonts come through next/font/local (web interface: performance).',
+};
 const NO_MARKDOWN_RENDERER = {
   name: 'react-markdown',
   message:
     '@offscreen/document-viewer is the only Markdown renderer (web interface: untrusted content).',
 };
 
+// Production code of the web host and packages. The design system owns what a feature may not write.
+const WEB_PRODUCTION = [
+  'apps/web/{app,src}/**/*.{ts,tsx}',
+  'packages/web/*/src/**/*.{ts,tsx}',
+];
+const WEB_TESTS = [
+  '**/*.spec.{ts,tsx}',
+  'packages/web/*/src/testing/**',
+  'apps/web/src/test/**',
+];
+const DESIGN_SYSTEM = 'packages/web/design-system/**';
+
+// What the browser offers and one shared part owns.
+const OWNED_GLOBALS = [
+  ...['fetch', 'XMLHttpRequest', 'EventSource', 'WebSocket'].map((name) => ({
+    name,
+    message:
+      'Every request goes through @offscreen/web-http (web data: transport).',
+  })),
+  ...['confirm', 'alert', 'prompt'].map((name) => ({
+    name,
+    message:
+      'Ask in a dialog of the design system; before leaving, use its useLeaveWarning (web interface).',
+  })),
+];
+const FEATURE_SYNTAX = [
+  {
+    selector: 'Literal[value=/^(before)?unload$/]',
+    message:
+      'Warn before leaving with useLeaveWarning of the design system; use pagehide, never unload (web interface: the browser).',
+  },
+  {
+    selector:
+      'JSXOpeningElement[name.name=/^(button|input|textarea|select|label|dialog|menu)$/]',
+    message:
+      'A control comes from @offscreen/design-system (web interface: using the design system).',
+  },
+  {
+    selector:
+      "JSXOpeningElement[name.name='form']:not(:has(> JSXAttribute[name.name='noValidate']))",
+    message:
+      'A form has noValidate and shows its own errors (web interface: forms).',
+  },
+  {
+    selector:
+      "JSXOpeningElement[name.name='Button'] > JSXAttribute[name.name='render'] JSXOpeningElement[name.name=/^(a|.*Link)$/]",
+    message:
+      'A change of address is a link: use ButtonLink (web interface: using the design system).',
+  },
+  {
+    selector:
+      "MemberExpression[property.name=/^toLocale(Date|Time)?String$/], MemberExpression[object.name='Intl'][property.name='DateTimeFormat']",
+    message:
+      'Show an instant through LocalTime, and format a number with Intl.NumberFormat (web interface: dates and numbers).',
+  },
+  {
+    selector:
+      "MemberExpression[property.name=/^(title|detail)$/]:matches([object.name='problem'], [object.property.name='problem'])",
+    message:
+      'Decide by the code of a problem, with our own wording (web data: refusals).',
+  },
+  {
+    selector:
+      "ImportDeclaration[source.value='react'] > ImportSpecifier[imported.name=/^(memo|useMemo|useCallback)$/]",
+    message:
+      'Do not memoize by hand; an exception states its reason (stack web: state).',
+  },
+  {
+    selector:
+      "VariableDeclarator[id.name=/^[A-Z].*[a-z]/][init.type='ArrowFunctionExpression']",
+    message: 'A component is a function declaration (stack web: components).',
+  },
+  {
+    selector:
+      "FunctionDeclaration[id.name=/^[A-Z]/] > ObjectPattern > TSTypeAnnotation > TSTypeReference[typeName.name='Readonly']",
+    message: 'Props are written without Readonly (stack web: components).',
+  },
+];
+
+// What a file may hold, by its place in a feature package.
+const ONLY_IN_HOOKS = [
+  {
+    selector:
+      "ImportSpecifier[imported.name=/^(use(Layout|Insertion)?Effect|useMutation)$/], MemberExpression[object.name='React'][property.name=/^use(Layout|Insertion)?Effect$/]",
+    message:
+      'An effect or a command lives in hooks/use-<name>.ts (stack web: web package shape).',
+  },
+  {
+    selector:
+      ':matches(FunctionDeclaration, VariableDeclarator)[id.name=/^use[A-Z]/]',
+    message: 'A hook lives in hooks/ (stack web: web package shape).',
+  },
+];
+const TOPIC_WITHOUT_REACT = {
+  selector:
+    'ImportDeclaration[source.value=/^(react|react-dom|next)(\\u002F|$)/]',
+  message:
+    'A plain module uses neither React nor Next (stack web: web package shape).',
+};
+const ONLY_EXPORTS = {
+  selector:
+    "Program > :not(ExportNamedDeclaration[source], ImportDeclaration[source.value='server-only'])",
+  message: 'index.ts holds only exports (stack web: web package shape).',
+};
+const SERVER_ONLY = {
+  selector:
+    "Program:not(:has(> ImportDeclaration[source.value='server-only']))",
+  message: "A server file starts with import 'server-only' (stack web).",
+};
+const HOST_BY_ALIAS = {
+  selector:
+    ':matches(ImportDeclaration, ExportNamedDeclaration)[source.value=/^(\\.\\.\\u002F)+src\\u002F/]',
+  message: 'A route file imports its host through @/ (stack web: route files).',
+};
+const PAGE_PROPS = {
+  selector: 'TSPropertySignature[key.name=/^(params|searchParams)$/]',
+  message: "Type a page with PageProps<'/route'> (stack web: route files).",
+};
+const NO_RESET = {
+  selector: "Identifier[name='reset']",
+  message:
+    'reset() only draws the failed answer again; use retry() (stack web: route files).',
+};
+const NO_QUERY_FN_CALL = {
+  selector: "CallExpression[callee.property.name='queryFn']",
+  message:
+    'Test a read through a QueryClient, never by its queryFn (stack web: testing).',
+};
+
+// Classes that are right in Tailwind and refused in a feature. A pattern sees one class with its variants.
+const FEATURE_CLASSES = [
+  {
+    pattern: '^(?:.*:)?-?z-.+$',
+    message: 'Features set no layer (web interface: styling).',
+  },
+  {
+    pattern: String.raw`^(?:.*:)?-?(?!grid-(?:cols|rows)-)[a-z-]+-\[(?![^\]]*\d[dls]?v[hw])[^\]]*\](?:/.+)?!?$`,
+    message:
+      'Brackets are for grid templates and viewport sizes; use a token (web interface: styling).',
+  },
+  {
+    pattern:
+      '^(?:.*:)?-?(?:[mp][lr]-.+|(?:border|rounded)-[lr](?:-.+)?|text-(?:left|right))$',
+    message:
+      'Name the side by the direction of the text: ms-, pe-, border-e, text-start (web interface: styling).',
+  },
+];
+
 /** Where class names stand: the plugin's defaults, our merge function and our constants. */
-const classNames = (variable) => ({
+const CLASS_NAMES = {
   'better-tailwindcss': {
     // Tailwind and the theme are dependencies of the host, wherever lint is started.
     cwd: path.join(import.meta.dirname, 'apps/web'),
@@ -153,10 +306,14 @@ const classNames = (variable) => ({
         name: '^mergeClassName$',
         match: [{ type: 'strings' }],
       },
-      { kind: 'variable', name: variable, match: [{ type: 'strings' }] },
+      {
+        kind: 'variable',
+        name: '^.*(ClassName|_CLASS)$',
+        match: [{ type: 'strings' }],
+      },
     ],
   },
-});
+};
 
 // Package entry points: the source files each workspace's `exports` names (`dist/` maps back to `src/`).
 function exportTargets(value) {
@@ -398,6 +555,8 @@ const webProductionIgnores = [
 export const offscreenWebPlugin = {
   rules: {
     'restricted-syntax': builtinRules.get('no-restricted-syntax'),
+    'feature-syntax': builtinRules.get('no-restricted-syntax'),
+    'file-kind-syntax': builtinRules.get('no-restricted-syntax'),
     'no-client-server-reach': {
       meta: {
         type: 'problem',
@@ -594,6 +753,8 @@ export default ts.config(
         '@typescript-eslint/no-unsafe-*',
         '@typescript-eslint/ban-ts-comment',
         '@typescript-eslint/no-deprecated',
+        // A value the effect must see without restarting goes in useEffectEvent (stack web).
+        'react-hooks/exhaustive-deps',
         'n/no-unsupported-features/*',
       ],
     },
@@ -803,15 +964,93 @@ export default ts.config(
       ],
       'no-restricted-imports': [
         'error',
-        { paths: [...NO_NEXT_IMAGE, NO_MARKDOWN_RENDERER] },
+        { paths: [...NO_NEXT_IMAGE, NO_REMOTE_FONT, NO_MARKDOWN_RENDERER] },
       ],
     },
   },
   {
     files: ['packages/web/document-viewer/**/*.{ts,tsx}'],
     rules: {
-      'no-restricted-imports': ['error', { paths: NO_NEXT_IMAGE }],
+      'no-restricted-imports': [
+        'error',
+        { paths: [...NO_NEXT_IMAGE, NO_REMOTE_FONT] },
+      ],
     },
+  },
+  {
+    name: 'offscreen/feature-conventions',
+    files: WEB_PRODUCTION,
+    ignores: [...WEB_TESTS, DESIGN_SYSTEM],
+    rules: { 'offscreen-web/feature-syntax': ['error', ...FEATURE_SYNTAX] },
+  },
+  {
+    files: WEB_PRODUCTION,
+    ignores: [
+      ...WEB_TESTS,
+      'packages/web/http/src/**',
+      'packages/web/design-system/src/hooks/use-leave-warning.ts',
+    ],
+    rules: {
+      'no-restricted-globals': ['error', ...OWNED_GLOBALS],
+      'no-restricted-properties': [
+        'error',
+        ...OWNED_GLOBALS.flatMap(({ name, message }) =>
+          ['window', 'globalThis', 'self'].map((object) => ({
+            object,
+            property: name,
+            message,
+          })),
+        ),
+      ],
+    },
+  },
+  // Each file has one kind, so of the blocks from here to the specs at most the last match counts.
+  {
+    name: 'offscreen/file-kinds',
+    files: ['packages/web/*/src/**/*.{ts,tsx}'],
+    ignores: [...WEB_TESTS, DESIGN_SYSTEM, 'packages/web/*/src/hooks/**'],
+    rules: { 'offscreen-web/file-kind-syntax': ['error', ...ONLY_IN_HOOKS] },
+  },
+  {
+    files: ['packages/web/*/src/*.ts'],
+    ignores: [...WEB_TESTS, DESIGN_SYSTEM],
+    rules: {
+      'offscreen-web/file-kind-syntax': [
+        'error',
+        ...ONLY_IN_HOOKS,
+        TOPIC_WITHOUT_REACT,
+      ],
+    },
+  },
+  {
+    files: ['{apps/web,packages/web/*}/src/server/**/*.ts'],
+    ignores: WEB_TESTS,
+    rules: { 'offscreen-web/file-kind-syntax': ['error', SERVER_ONLY] },
+  },
+  {
+    files: ['packages/web/*/src/{,server/}index.ts'],
+    rules: { 'offscreen-web/file-kind-syntax': ['error', ONLY_EXPORTS] },
+  },
+  {
+    files: ['apps/web/app/**/*.{ts,tsx}'],
+    ignores: WEB_TESTS,
+    rules: { 'offscreen-web/file-kind-syntax': ['error', HOST_BY_ALIAS] },
+  },
+  {
+    files: ['apps/web/app/**/{page,layout}.tsx'],
+    rules: {
+      'offscreen-web/file-kind-syntax': ['error', HOST_BY_ALIAS, PAGE_PROPS],
+    },
+  },
+  {
+    files: ['apps/web/app/**/{error,global-error}.tsx'],
+    rules: {
+      'offscreen-web/file-kind-syntax': ['error', HOST_BY_ALIAS, NO_RESET],
+    },
+  },
+  {
+    files: ['{apps/web,packages/web/*}/{app,src}/**/*.spec.{ts,tsx}'],
+    rules: { 'offscreen-web/file-kind-syntax': ['error', NO_QUERY_FN_CALL] },
   },
   {
     // Class names, judged against the host's real theme. Prettier owns their order and wrapping.
@@ -819,7 +1058,7 @@ export default ts.config(
     files: BROWSER,
     ignores: ['**/*.spec.{ts,tsx}'],
     plugins: { 'better-tailwindcss': tailwind },
-    settings: classNames('^.*(ClassName|_CLASS)$'),
+    settings: CLASS_NAMES,
     rules: {
       'better-tailwindcss/no-conflicting-classes': 'error',
       'better-tailwindcss/no-duplicate-classes': 'error',
@@ -830,9 +1069,15 @@ export default ts.config(
     },
   },
   {
-    // A styles file holds class names only.
-    files: ['**/*.styles.ts'],
-    settings: classNames('^.*$'),
+    name: 'offscreen/feature-classes',
+    files: WEB_PRODUCTION,
+    ignores: [...WEB_TESTS, DESIGN_SYSTEM],
+    rules: {
+      'better-tailwindcss/no-restricted-classes': [
+        'error',
+        { restrict: FEATURE_CLASSES },
+      ],
+    },
   },
   {
     // Component tests: the mistakes that make a case pass without proving anything.
@@ -845,6 +1090,7 @@ export default ts.config(
     rules: {
       ...testingLibrary.configs['flat/react'].rules,
       ...jestDom.configs['flat/recommended'].rules,
+      'testing-library/prefer-user-event': 'error',
       // It takes the queries of a `within(...)` region, which our specs name, for those of `render`.
       'testing-library/prefer-screen-queries': 'off',
       // Its fix accepts part of a text and ignores spacing where the case asked for the exact text.

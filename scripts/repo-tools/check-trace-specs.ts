@@ -12,10 +12,7 @@ type Unit = Readonly<{ root: string; unit: string; paths: readonly string[] }>;
 const LOGIC = /\.(service|rules|mapper|schema|state|tool)\.tsx?$/;
 // Most names in the frontend and the API carry no kind, so there every file has logic but these.
 const NO_LOGIC: readonly (readonly [units: RegExp, files: RegExp])[] = [
-  [
-    /^(packages\/web\/[^/]+|apps\/web)$/,
-    /(^|\/)index\.ts$|\.(types|styles|d)\.ts$/,
-  ],
+  [/^(packages\/web\/[^/]+|apps\/web)$/, /(^|\/)index\.ts$|\.(types|d)\.ts$/],
   [
     /^apps\/api$/,
     /(^|\/)index\.ts$|\.(module|providers|types|d)\.ts$|^src\/(main|[a-z-]+-main|app|server|start-[a-z-]+)\.ts$/,
