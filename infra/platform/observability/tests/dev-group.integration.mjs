@@ -20,7 +20,7 @@ import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { waitUntilReady } from '../../../development/observability-group.mjs';
+import { waitUntilReady } from '../../../development/observability-group.ts';
 
 const run = promisify(execFile);
 const ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
@@ -28,10 +28,10 @@ const PRODUCER = fileURLToPath(
   new URL('./dev-group-producer.mjs', import.meta.url),
 );
 const GROUP = fileURLToPath(
-  new URL('../../../development/observability-group.mjs', import.meta.url),
+  new URL('../../../development/observability-group.ts', import.meta.url),
 );
 const QUERY = fileURLToPath(
-  new URL('../../../development/observability-query.mjs', import.meta.url),
+  new URL('../../../development/observability-query.ts', import.meta.url),
 );
 const PROJECT = `obs-spec-${randomBytes(4).toString('hex')}`;
 const PASSWORD = randomBytes(18).toString('base64url');

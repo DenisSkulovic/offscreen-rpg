@@ -1,5 +1,5 @@
 // The maps of `pnpm dev:data map` (DEV-24): one of every table and one for each area, drawn by Liam ERD from
-// what tbls read in the running database. `node data-map.mjs <port>` takes that on stdin. The pages live in a
+// what tbls read in the running database. `node data-map.ts <port>` takes that on stdin. The pages live in a
 // temporary folder that goes when the command stops.
 import { execFileSync } from 'node:child_process';
 import {
@@ -16,7 +16,29 @@ import {
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { extname, join, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import process from 'node:process';
+import { z } from 'zod';
+import { codeOf } from './errors.ts';
+
+// Loose: what is not read here goes to the drawing as it came.
+const Constraint = z.looseObject({
+  type: z.string(),
+  targetTableName: z.string().optional(),
+});
+const Table = z.looseObject({
+  constraints: z.record(z.string(), Constraint),
+});
+const Schema = z.looseObject({ tables: z.record(z.string(), Table) });
+export type DatabaseSchema = z.infer<typeof Schema>;
+
+export interface AreaMap {
+  readonly area: string;
+  readonly about: string;
+  /** How many tables are the area's own, and how many its map shows. */
+  readonly own: number;
+  readonly shown: number;
+  readonly schema: DatabaseSchema;
+}
 
 const VIEWER = '@liam-hq/cli@0.7.24';
 
@@ -57,77 +79,84 @@ const AREAS = {
   admin: { about: 'The record of operator access', tables: ['admin.*'] },
 };
 
-const matches = (name, pattern) =>
+const matches = (name: string, pattern: string): boolean =>
   pattern.endsWith('*')
     ? name.startsWith(pattern.slice(0, -1))
     : name === pattern;
 
-const targetOf = (constraint) =>
+const targetOf = (constraint: z.infer<typeof Constraint>) =>
   constraint.type === 'FOREIGN KEY' ? constraint.targetTableName : undefined;
 
 /** Table names as they are written in queries: the public schema goes, any other stays. */
-export function withoutPublic(text) {
+export function withoutPublic(text: string): string {
   return text.replaceAll(/(["\s])public\./g, '$1');
 }
 
 /** The map of all tables, one map for each area that has any, and the tables of no area. */
-export function areaMaps(schema) {
+export function areaMaps(schema: DatabaseSchema): {
+  maps: [AreaMap, ...AreaMap[]];
+  unplaced: string[];
+} {
   const names = Object.keys(schema.tables);
-  const maps = [
-    {
-      area: 'all',
-      about: 'Every table',
-      own: names.length,
-      shown: names.length,
-      schema,
-    },
-  ];
-  const placed = new Set();
-  for (const [area, { about, tables }] of Object.entries(AREAS)) {
+  const placed = new Set<string>();
+  const areas = Object.entries(AREAS).flatMap(([area, { about, tables }]) => {
     const own = names.filter((name) =>
       tables.some((pattern) => matches(name, pattern)),
     );
-    if (own.length === 0) continue;
-    for (const name of own) placed.add(name);
+    if (own.length === 0) {
+      return [];
+    }
+    for (const name of own) {
+      placed.add(name);
+    }
     const part = partOf(schema, own);
-    maps.push({
-      area,
-      about,
-      own: own.length,
-      shown: Object.keys(part.tables).length,
-      schema: part,
-    });
-  }
-  return { maps, unplaced: names.filter((name) => !placed.has(name)) };
+    const shown = Object.keys(part.tables).length;
+    return [{ area, about, own: own.length, shown, schema: part }];
+  });
+  const all = {
+    area: 'all',
+    about: 'Every table',
+    own: names.length,
+    shown: names.length,
+    schema,
+  };
+  return {
+    maps: [all, ...areas],
+    unplaced: names.filter((name) => !placed.has(name)),
+  };
 }
 
 /** The named tables and the ones they point to, without lines to a table that is not shown. */
-function partOf(schema, own) {
-  const constraintsOf = (name) =>
-    Object.entries(schema.tables[name].constraints);
-  const shown = new Set([
-    ...own,
-    ...own.flatMap((name) =>
-      constraintsOf(name).flatMap(([, constraint]) => {
-        const target = targetOf(constraint);
-        return target !== undefined && target in schema.tables ? [target] : [];
-      }),
+function partOf(
+  schema: DatabaseSchema,
+  own: readonly string[],
+): DatabaseSchema {
+  const targets = own.flatMap((name) =>
+    Object.values(schema.tables[name]?.constraints ?? {}).flatMap(
+      (constraint) => targetOf(constraint) ?? [],
     ),
-  ]);
-  const tables = [...shown].map((name) => {
-    const constraints = constraintsOf(name).filter(([, constraint]) => {
-      const target = targetOf(constraint);
-      return target === undefined || shown.has(target);
-    });
+  );
+  const tables = [...new Set([...own, ...targets])].flatMap((name) => {
+    const table = schema.tables[name];
+    return table === undefined ? [] : [{ name, table }];
+  });
+  const shown = new Set(tables.map(({ name }) => name));
+  const parts = tables.map(({ name, table }) => {
+    const constraints = Object.entries(table.constraints).filter(
+      ([, constraint]) => {
+        const target = targetOf(constraint);
+        return target === undefined || shown.has(target);
+      },
+    );
     return [
       name,
-      { ...schema.tables[name], constraints: Object.fromEntries(constraints) },
-    ];
+      { ...table, constraints: Object.fromEntries(constraints) },
+    ] as const;
   });
-  return { ...schema, tables: Object.fromEntries(tables) };
+  return { ...schema, tables: Object.fromEntries(parts) };
 }
 
-function indexPage(maps) {
+function indexPage(maps: readonly AreaMap[]): string {
   const cards = maps.map(({ area, about, own, shown }) => {
     const others =
       shown > own ? `, plus ${String(shown - own)} they point to` : '';
@@ -141,7 +170,7 @@ a:hover,a:focus-visible{border-color:LinkText}b{text-transform:capitalize}span{f
 <h1>Database map</h1><main>${cards.join('')}</main></html>`;
 }
 
-function build(folder, read) {
+function build(folder: string, read: string) {
   const tables = join(folder, 'tables.json');
   const drawn = join(folder, 'drawn');
   const site = join(folder, 'site');
@@ -153,7 +182,7 @@ function build(folder, read) {
     { cwd: folder, stdio: ['ignore', 'ignore', 'inherit'] },
   );
   const { maps, unplaced } = areaMaps(
-    JSON.parse(readFileSync(join(drawn, 'schema.json'), 'utf8')),
+    Schema.parse(JSON.parse(readFileSync(join(drawn, 'schema.json'), 'utf8'))),
   );
   mkdirSync(site);
   for (const { area, schema } of maps) {
@@ -164,7 +193,7 @@ function build(folder, read) {
   return { site, count: maps[0].own, unplaced };
 }
 
-const TYPES = {
+const TYPES: Readonly<Record<string, string>> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript',
   '.css': 'text/css',
@@ -173,11 +202,13 @@ const TYPES = {
   '.ico': 'image/x-icon',
 };
 
-function serve(site, port) {
+function serve(site: string, port: string): void {
   const server = createServer((request, response) => {
-    const { pathname } = new URL(request.url, 'http://127.0.0.1');
+    const { pathname } = new URL(request.url ?? '/', 'http://127.0.0.1');
     let file = resolve(site, `.${pathname}`);
-    if (pathname.endsWith('/')) file = join(file, 'index.html');
+    if (pathname.endsWith('/')) {
+      file = join(file, 'index.html');
+    }
     const found =
       file.startsWith(site + sep) &&
       existsSync(file) &&
@@ -193,7 +224,9 @@ function serve(site, port) {
     createReadStream(file).pipe(response);
   });
   server.on('error', (error) => {
-    console.error(`dev data: port ${port} cannot be used (${error.code})`);
+    console.error(
+      `dev data: port ${port} cannot be used (${String(codeOf(error))})`,
+    );
     process.exitCode = 1;
   });
   server.listen(Number(port), '127.0.0.1', () => {
@@ -201,16 +234,20 @@ function serve(site, port) {
   });
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   const folder = mkdtempSync(join(tmpdir(), 'offscreen-data-map-'));
-  process.on('exit', () => rmSync(folder, { recursive: true, force: true }));
-  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'])
+  process.on('exit', () => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
     process.on(signal, () => process.exit(0));
+  }
   const { site, count, unplaced } = build(folder, readFileSync(0, 'utf8'));
   console.log(`dev data: ${String(count)} tables drawn`);
-  if (unplaced.length > 0)
+  if (unplaced.length > 0) {
     console.log(
-      `dev data: in no area of data-map.mjs, so only in the map of all: ${unplaced.join(', ')}`,
+      `dev data: in no area of data-map.ts, so only in the map of all: ${unplaced.join(', ')}`,
     );
-  serve(site, process.argv[2]);
+  }
+  serve(site, String(process.argv[2]));
 }

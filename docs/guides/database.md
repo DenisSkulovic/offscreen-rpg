@@ -62,4 +62,4 @@ pnpm -s dev:data query 'select kind, count(*) from story_step group by kind'
 | `password authentication failed` in the client | The database volume was recreated, or the password was renewed | Run `pnpm dev:data connect` and copy the password again |
 | `permission denied for table session` | The rows are live credentials | Read the structure with `\d session`; the rows stay closed |
 | `permission denied` for another table | It is in a schema added after the login was created | Run `pnpm dev:data connect`, which renews the rights |
-| The map says a table is in no area | A new table's name matches no area | Add it to `AREAS` in [`data-map.mjs`](../../infra/development/data-map.mjs) |
+| The map says a table is in no area | A new table's name matches no area | Add it to `AREAS` in [`data-map.ts`](../../infra/development/data-map.ts) |

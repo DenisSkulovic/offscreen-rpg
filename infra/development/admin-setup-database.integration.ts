@@ -1,7 +1,7 @@
 // Local Admin setup (`pnpm dev:admin setup`) against a real PostgreSQL: the functions of
 // admin-setup.ts, never the launcher. Needs Docker and the built db, AuthN and Admin packages.
-// It starts its own server, initialized by postgres-init.sh like a checkout's: setup creates and
-// changes server-wide roles, which a shared test server cannot lend to one suite.
+// It starts its own server, initialized by postgres-init.sh like a checkout's, so it also proves that
+// script: both create server-wide roles, which a shared test server cannot lend to one suite.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -153,6 +153,35 @@ beforeEach(() => {
   if (roleExists() === '1') {
     removeRole();
   }
+});
+
+test('DEV-9 first start creates separate migration and runtime roles without special rights', () => {
+  const roles = psql([
+    '-c',
+    `SELECT rolname, rolcanlogin, rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls,
+            pg_get_userbyid((SELECT nspowner FROM pg_namespace WHERE nspname = 'public')) = rolname
+       FROM pg_roles WHERE rolname LIKE 'game\\_%' ORDER BY rolname`,
+  ]);
+  // Name, may log in, has a special right, owns the application schema.
+  assert.deepEqual(roles.trim().split('\n'), [
+    'game_migrate|t|f|t',
+    'game_runtime|t|f|f',
+  ]);
+});
+
+test('DEV-9 first start refuses two logins with one password, and changes nothing', () => {
+  const same = ['POSTGRES', 'GAME_MIGRATE', 'GAME_RUNTIME'].flatMap((name) => [
+    '-e',
+    `${name}_PASSWORD=same`,
+  ]);
+  assert.throws(
+    () =>
+      docker(
+        ['exec', '-i', ...same, String(container), 'bash', '-s'],
+        readFileSync(join(HERE, 'postgres-init.sh'), 'utf8'),
+      ),
+    /the three passwords must be distinct/,
+  );
 });
 
 test('AD-4 an unknown e-mail is refused, and nothing is created', async () => {

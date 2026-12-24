@@ -62,6 +62,15 @@ test('each role receives only its own variables and the explicit HTTPS upstream'
   assert.equal(new Set(Object.values(passwords)).size, 3);
 });
 
+test('DEV-9 the bootstrap password reaches no application', () => {
+  const root = dbOnly();
+  const { POSTGRES_PASSWORD: bootstrap } = readRole(root, 'postgres');
+  for (const role of ['api', 'web', 'migrate'] as const) {
+    const values = Object.values(readRole(root, role)).join('\n');
+    assert.ok(!values.includes(bootstrap), role);
+  }
+});
+
 test.each([
   { context: '' },
   { context: 'a b' },

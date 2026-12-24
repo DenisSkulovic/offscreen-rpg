@@ -102,10 +102,11 @@ before(async () => {
       (name) => `infra/development/config/${name}`,
     ),
     'infra/development/scripted-route.json',
-    'infra/development/observability-query.mjs',
+    'infra/development/observability-query.ts',
     'infra/development/data-viewer.sql',
     'infra/development/host-identity.ts',
-    'infra/development/docker-identity.mjs',
+    'infra/development/docker-identity.ts',
+    'infra/development/package.json',
     'compose.phoenix.yaml',
   ])
     copyFileSync(join(repo, file), join(tree, file));
@@ -412,7 +413,7 @@ export async function configured() {
 }
 
 // The Phoenix service actions (infra/platform/observability/phoenix/REQUIREMENTS.md). Ownership and
-// readiness are compose-members.mjs's and phoenix.mjs's; here they are the scripted stand-ins below.
+// readiness are compose-members.ts's and phoenix.ts's; here they are the scripted stand-ins below.
 export let phoenixPort;
 
 export const PHX = (phoenix, haproxy = phoenix) =>
@@ -508,7 +509,7 @@ export async function refused(args, scenario, extraEnv, name) {
 }
 
 // The observability group actions (infra/platform/observability/dev/REQUIREMENTS.md). Ownership and
-// readiness are observability-group.mjs's; here it is a scripted stand-in that records its argv.
+// readiness are observability-group.ts's; here it is a scripted stand-in that records its argv.
 const OBS = ['collector', 'prometheus', 'loki', 'tempo', 'grafana'];
 
 export const OBS_PORTS = ['24317', '23000'];
@@ -527,7 +528,7 @@ export const all = (status) => OBS.map(() => status);
 /**
  * Scripted stand-ins for the launcher's Docker-facing helpers. Each records its argv in the receipts.
  * compose-members answers from members.json (the observability group) or phoenix-members.json
- * (Phoenix); null or nothing queued is a foreign project. phoenix.mjs records whether it got a key and
+ * (Phoenix); null or nothing queued is a foreign project. phoenix.ts records whether it got a key and
  * keeps the key in phoenix-key, never in the receipts.
  */
 function installStandIns() {
@@ -541,7 +542,7 @@ const read = (file, fallback) => { try { return JSON.parse(readFileSync(bin + '/
 ${body}`,
     );
   helper(
-    'compose-members.mjs',
+    'compose-members.ts',
     `appendFileSync(bin + '/receipts.log', ['members', ...args].join(' ') + '\\n');
 appendFileSync(bin + '/members-env.log', Object.keys(process.env).sort().join(',') + '\\n');
 const file = args.includes('phoenix') ? 'phoenix-members.json' : 'members.json';
@@ -556,7 +557,7 @@ process.stdout.write(answer);
 `,
   );
   helper(
-    'observability-group.mjs',
+    'observability-group.ts',
     `appendFileSync(bin + '/receipts.log', ['group', ...args].join(' ') + '\\n');
 const ready = read('ready.json', true);
 process.stdout.write(ready === true ? 'ready\\n' : 'not ready: ' + ready + '\\n');
@@ -564,7 +565,7 @@ process.exit(ready === true ? 0 : 1);
 `,
   );
   helper(
-    'phoenix.mjs',
+    'phoenix.ts',
     `const key = process.env.PHOENIX_API_KEY;
 appendFileSync(bin + '/receipts.log', ['phoenix', ...args, 'key=' + (key ? 'set' : 'unset')].join(' ') + '\\n');
 if (key) writeFileSync(bin + '/phoenix-key', key);

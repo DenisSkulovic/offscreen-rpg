@@ -22,7 +22,7 @@ import { promisify } from 'node:util';
 
 const run = promisify(execFile);
 const ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
-const PHOENIX = join(ROOT, 'infra/development/phoenix.mjs');
+const PHOENIX = join(ROOT, 'infra/development/phoenix.ts');
 const { startAgentTracing } = await import(
   join(
     ROOT,

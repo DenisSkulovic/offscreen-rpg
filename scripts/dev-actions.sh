@@ -116,7 +116,7 @@ const SPECS = {
     ],
   },
 };
-const { realIo, sameBindSource, verifyBindMounts } = require(root + "/infra/development/docker-identity.mjs");
+const { realIo, sameBindSource, verifyBindMounts } = require(root + "/infra/development/docker-identity.ts");
 const io = realIo();
 const spec = SPECS[service];
 const fail = (why) => { console.error("dev: " + spec.what + " resource is not owned by this checkout (" + why + ")"); process.exit(1); };
@@ -193,7 +193,7 @@ verify_local_docker_context() {
   host="${ctx_out%|*}"
   skip_tls="${ctx_out##*|}"
   if ! [[ "$host" =~ ^unix:///[^[:space:]]+$ ]]; then
-    node "$ROOT/infra/development/docker-identity.mjs" engine "$DOCKER_CONTEXT" "$host" "$skip_tls" >/dev/null 2>&1 \
+    node "$ROOT/infra/development/docker-identity.ts" engine "$DOCKER_CONTEXT" "$host" "$skip_tls" >/dev/null 2>&1 \
       || refuse "Docker context must use a local unix socket"
   fi
 }
@@ -280,9 +280,9 @@ service_roles() {
 }
 
 # The optional Phoenix service (infra/platform/observability/phoenix/REQUIREMENTS.md): Phoenix and its
-# relay in the Compose project `<project>-phoenix`. compose-members.mjs decides ownership; phoenix.mjs
+# relay in the Compose project `<project>-phoenix`. compose-members.ts decides ownership; phoenix.ts
 # readiness and whether Phoenix accepts the Worker's ingest key.
-PHOENIX_HELPER="$ROOT/infra/development/phoenix.mjs"
+PHOENIX_HELPER="$ROOT/infra/development/phoenix.ts"
 
 phoenix_roles() {
   load_role compose
@@ -299,7 +299,7 @@ phoenix_compose() {
 
 # One `<member> <status> <health>` line per member; refuses a service created from another directory.
 phoenix_members() {
-  timeout --kill-after=5 60 node "$ROOT/infra/development/compose-members.mjs" "$ROOT" "$DOCKER_CONTEXT" \
+  timeout --kill-after=5 60 node "$ROOT/infra/development/compose-members.ts" "$ROOT" "$DOCKER_CONTEXT" \
     "${COMPOSE_PROJECT_NAME}-phoenix" phoenix haproxy \
     || refuse "Phoenix service was not confirmed as this checkout's"
 }
@@ -459,12 +459,12 @@ data_map() {
     "exclude: ['drizzle.*', 'usage_archive.*']" \
     | dk run --rm -i --network "container:$COMPOSE_PROJECT_NAME-postgres-1" --memory 256m "$TBLS_IMAGE" \
       out -c /dev/stdin -t json)" || refuse "the tables could not be read: ${tables:0:300}"
-  exec node "$ROOT/infra/development/data-map.mjs" "$1" <<<"$tables"
+  exec node "$ROOT/infra/development/data-map.ts" "$1" <<<"$tables"
 }
 
 # The optional observability group (infra/platform/observability/dev/REQUIREMENTS.md): five members in
-# this checkout's Compose project. compose-members.mjs decides ownership, observability-group.mjs readiness.
-OBS_GROUP="$ROOT/infra/development/observability-group.mjs"
+# this checkout's Compose project. compose-members.ts decides ownership, observability-group.ts readiness.
+OBS_GROUP="$ROOT/infra/development/observability-group.ts"
 
 observability_roles() {
   load_role compose
@@ -476,7 +476,7 @@ observability_roles() {
 
 # One `<member> <status> <health>` line per member; refuses a group created from another directory.
 observability_members() {
-  timeout --kill-after=5 60 node "$ROOT/infra/development/compose-members.mjs" "$ROOT" "$DOCKER_CONTEXT" \
+  timeout --kill-after=5 60 node "$ROOT/infra/development/compose-members.ts" "$ROOT" "$DOCKER_CONTEXT" \
     "$COMPOSE_PROJECT_NAME" collector prometheus loki tempo grafana \
     || refuse "observability group was not confirmed as this checkout's"
 }
@@ -495,7 +495,7 @@ observability_ready() {
 # OBG-38: a read from inside the group. A malformed query is refused before any Docker call.
 observability_query() {
   local url members
-  url="$(node "$ROOT/infra/development/observability-query.mjs" url "$@")" || exit 1
+  url="$(node "$ROOT/infra/development/observability-query.ts" url "$@")" || exit 1
   observability_roles
   members="$(observability_members)" || exit 1
   # Read one byte past the bound, so an answer over it is refused rather than cut.
@@ -862,7 +862,7 @@ case "$action" in
       entry=(dist/src/admin-dev-main.js --environment "$BETTER_AUTH_COOKIE_PREFIX" --profile "$ROOT/.env.admin")
     fi
     [ "$action" != api-watch ] \
-      || entry=(--watch --watch-preserve-output --import "$ROOT/infra/development/check-db-before-start.mjs" "${entry[@]}")
+      || entry=(--watch --watch-preserve-output --import "$ROOT/infra/development/check-db-before-start.ts" "${entry[@]}")
     cd "$ROOT/apps/api"
     observability_export
     exec node "${entry[@]}" ;;

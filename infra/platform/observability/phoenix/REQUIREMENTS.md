@@ -39,7 +39,7 @@ Let a developer follow each Storyteller attempt of the Worker running from this 
 ## Bounds
 
 - **OBP-14** **Limit:** Phoenix and the relay each run under a memory ceiling.
-- **Policy:** memory ceilings: `deploy.resources.limits` in [`compose.phoenix.yaml`](../../../../compose.phoenix.yaml); retention: `PHOENIX_DEFAULT_RETENTION_POLICY_DAYS` there (Phoenix sweeps weekly, so a trace can stay up to about twice the retention); start bound: [`infra/development/phoenix.mjs`](../../../development/phoenix.mjs).
+- **Policy:** memory ceilings: `deploy.resources.limits` in [`compose.phoenix.yaml`](../../../../compose.phoenix.yaml); retention: `PHOENIX_DEFAULT_RETENTION_POLICY_DAYS` there (Phoenix sweeps weekly, so a trace can stay up to about twice the retention); start bound: [`infra/development/phoenix.ts`](../../../development/phoenix.ts).
 
 ## Best effort
 

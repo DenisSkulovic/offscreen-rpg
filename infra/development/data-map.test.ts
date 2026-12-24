@@ -1,18 +1,24 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
-import { areaMaps, withoutPublic } from './data-map.mjs';
+import { test } from 'vitest';
+import { areaMaps, withoutPublic } from './data-map.ts';
 
-const table = (name, ...targets) => ({
-  name,
-  constraints: Object.fromEntries([
-    [`${name}_pkey`, { type: 'PRIMARY KEY', columnNames: ['id'] }],
-    ...targets.map((target) => [
-      `${name}_${target}_fkey`,
-      { type: 'FOREIGN KEY', targetTableName: target },
-    ]),
-  ]),
-});
-const schemaOf = (...tables) => ({
+const table = (name: string, ...targets: string[]) => {
+  const pointers = targets.map(
+    (target) =>
+      [
+        `${name}_${target}_fkey`,
+        { type: 'FOREIGN KEY', targetTableName: target },
+      ] as const,
+  );
+  return {
+    name,
+    constraints: {
+      [`${name}_pkey`]: { type: 'PRIMARY KEY', columnNames: ['id'] },
+      ...Object.fromEntries(pointers),
+    },
+  };
+};
+const schemaOf = (...tables: ReturnType<typeof table>[]) => ({
   tables: Object.fromEntries(tables.map((entry) => [entry.name, entry])),
   enums: {},
 });
@@ -27,16 +33,17 @@ test('DEV-24 an area shows its own tables and the ones they point to, and no lin
     ),
   );
   const stories = maps.find((map) => map.area === 'stories');
-  assert.deepEqual(Object.keys(stories.schema.tables), [
+  assert.ok(stories);
+  const { tables } = stories.schema;
+  assert.deepEqual(Object.keys(tables), [
     'story',
     'story_step',
     'document_collection',
   ]);
   assert.equal(stories.own, 2);
-  assert.deepEqual(
-    Object.keys(stories.schema.tables.document_collection.constraints),
-    ['document_collection_pkey'],
-  );
+  assert.deepEqual(Object.keys(tables.document_collection?.constraints ?? {}), [
+    'document_collection_pkey',
+  ]);
 });
 
 test('DEV-24 the map of all holds every table, and a table of no area is named', () => {
@@ -53,7 +60,7 @@ test('DEV-24 storyteller tables are not taken for story tables', () => {
     maps.some((map) => map.area === 'stories'),
     false,
   );
-  assert.equal(maps.find((map) => map.area === 'storyteller').own, 1);
+  assert.equal(maps.find((map) => map.area === 'storyteller')?.own, 1);
 });
 
 test('DEV-24 names lose the public schema and keep any other', () => {

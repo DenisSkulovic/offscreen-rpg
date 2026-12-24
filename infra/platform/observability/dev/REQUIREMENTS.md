@@ -75,7 +75,7 @@ Let a developer see what the API, Web and Worker running from this checkout are 
 
 - **OBG-27** **Limit:** every member runs under a memory ceiling, and the Collector refuses new data when it reaches its own memory limit (inspection: `memory_limiter`).
 - **OBG-28** **Objective:** the group's steady memory is at most 1.25 GiB in total, sampled while the applications run ordinary local traffic. (demonstration) (not built: never measured)
-- **Policy:** memory ceilings: `deploy.resources.limits` in [`compose.observability.yaml`](../../../../compose.observability.yaml); Collector memory limit, export queues and timeouts: [`collector.yaml`](collector.yaml); retention: Prometheus flags in the Compose file, [`loki.yaml`](loki.yaml) and [`tempo.yaml`](tempo.yaml); start bound: [`infra/development/observability-group.mjs`](../../../development/observability-group.mjs); the free-disk threshold of OBG-21 is not built.
+- **Policy:** memory ceilings: `deploy.resources.limits` in [`compose.observability.yaml`](../../../../compose.observability.yaml); Collector memory limit, export queues and timeouts: [`collector.yaml`](collector.yaml); retention: Prometheus flags in the Compose file, [`loki.yaml`](loki.yaml) and [`tempo.yaml`](tempo.yaml); start bound: [`infra/development/observability-group.ts`](../../../development/observability-group.ts); the free-disk threshold of OBG-21 is not built.
 
 ## Best effort
 
