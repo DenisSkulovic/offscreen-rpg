@@ -57,7 +57,7 @@ Give a designated operator an honest view of the accounts they were granted and 
 
 **Accessibility.** Constrained by [accessibility](../../../docs/product/policies/accessibility.md#required-behavior) and the [stack's accessibility rule](../../../.agents/rules/web-interface.md#accessibility).
 
-- **ADW-27** Every control and every table is labelled, and every control is operable by keyboard; what a Control route shows has one level-one heading, also while it loads; loading, sending and saved outcomes are announced politely and refusals and failures as alerts. A button that is busy because it was pressed, or that has just read the last page, keeps the keyboard focus. Text a person wrote, a name or a reason, has its own direction.
+- **ADW-27** Every control and every table is labelled, and every control is operable by keyboard; what a Control route shows has one level-one heading, also while it loads; loading, sending and saved outcomes are announced politely and refusals and failures as alerts. A button that is busy because it was pressed keeps the keyboard focus, and so does a button of ADW-34 that has just read the last page. Text a person wrote, a name or a reason, has its own direction.
 
 ## Files
 

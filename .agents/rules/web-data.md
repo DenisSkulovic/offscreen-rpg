@@ -71,7 +71,7 @@ return (
 
 - **(B)** A route seeds the cache one way: its server loader fills a request-local `QueryClient` through the same options factory and returns `dehydrate(client)`, the page renders `HydrationBoundary`, and the screen uses plain `useQuery`. The boundary sits inside `PageIdentity`, never around it: outside, it would write into the cache of the previous session. `initialData` has no age, so an old payload would count as fresh; use it only for a value already in the browser. A fact is not rendered both by a Server Component and from Query. A read that is audited, or whose result is not kept after the screen closes, is not seeded: the screen reads it.
 - **(D)** A read that has no argument yet uses `skipToken`, not placeholder arguments. `isPending` also means "disabled": a read that may be disabled shows its spinner on `isLoading`.
-- **(D)** Changing the page, sort or filter of one list keeps the old rows, dimmed (`placeholderData: keepPreviousData`). Choosing another subject (person, story, passage, document) shows loading.
+- **(D)** Changing the page, sort or filter of one list keeps the old rows, dimmed (`placeholderData: keepPreviousData`). Choosing another subject (person, story, passage, document) shows loading. When a page that failed is tried again, Query offers the old rows once more, which would take `FirstRead` and its pressed button away: show data only when it is not `isPlaceholderData && errorUpdateCount > 0`.
 - **(D)** Order reads with Query's cancellation, not with counters. A `queryFn` that writes to the cache calls `signal.throwIfAborted()` before each write.
 
 ## Commands
