@@ -3,7 +3,7 @@ import type {
   UseInfiniteQueryResult,
 } from '@tanstack/react-query';
 import type { LibraryPage } from '@offscreen/story-play/schemas';
-import type { OpenDocument } from '../address';
+import type { OpenedVersion } from '../address';
 import { readOnClick } from '../read-on-click';
 import { DocumentTree } from './document-tree';
 import { Loading, NextPage, ReadFailure } from './read-status';
@@ -19,7 +19,7 @@ export function DocumentList({
 }: Readonly<{
   storyId: string;
   passage: number;
-  open: OpenDocument | undefined;
+  open: OpenedVersion | undefined;
   documents: Documents;
 }>) {
   return (
@@ -43,7 +43,7 @@ function DocumentListBody({
 }: Readonly<{
   storyId: string;
   passage: number;
-  open: OpenDocument | undefined;
+  open: OpenedVersion | undefined;
   documents: Documents;
 }>) {
   if (documents.isPending) {

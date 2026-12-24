@@ -1,5 +1,5 @@
 import type { LibraryPage } from '@offscreen/story-play/schemas';
-import { archiveHref, type OpenDocument } from '../address';
+import { archiveHref, type OpenedVersion } from '../address';
 import { SelectionLink } from './selection-link';
 
 type DocumentSummary = LibraryPage['items'][number];
@@ -11,7 +11,7 @@ interface Folder {
 const emptyFolder = (): Folder => ({ folders: new Map(), files: [] });
 
 /** Folders come from the document paths alone. */
-function treeOf(documents: readonly DocumentSummary[]): Folder {
+function buildFolderTree(documents: readonly DocumentSummary[]): Folder {
   const root = emptyFolder();
   for (const document of documents) {
     const parts = document.path.split('/').filter(Boolean);
@@ -33,7 +33,7 @@ function treeOf(documents: readonly DocumentSummary[]): Folder {
 interface TreeProps {
   storyId: string;
   passage: number;
-  open: OpenDocument | undefined;
+  open: OpenedVersion | undefined;
 }
 
 function FolderList({ folder, ...props }: TreeProps & { folder: Folder }) {
@@ -70,5 +70,5 @@ export function DocumentTree({
   documents,
   ...props
 }: TreeProps & { documents: readonly DocumentSummary[] }) {
-  return <FolderList folder={treeOf(documents)} {...props} />;
+  return <FolderList folder={buildFolderTree(documents)} {...props} />;
 }

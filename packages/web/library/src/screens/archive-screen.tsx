@@ -12,7 +12,7 @@ import { useEffect } from 'react';
 import {
   type ArchiveAddress,
   archiveHref,
-  type OpenDocument as Opened,
+  type OpenedVersion,
   readArchiveAddress,
   storyHref,
 } from '../address';
@@ -124,7 +124,7 @@ function LatestPassage({ archive }: Readonly<{ archive: StoryArchive }>) {
 function usePassageReads(
   archive: StoryArchive,
   passage: number,
-  open: Opened | undefined,
+  open: OpenedVersion | undefined,
 ) {
   const isOpen = open !== undefined;
   const opened = open ?? { documentId: '', versionId: '' };
@@ -149,7 +149,7 @@ function PassageArchive({
 }: Readonly<{
   archive: StoryArchive;
   passage: number;
-  open: Opened | undefined;
+  open: OpenedVersion | undefined;
 }>) {
   const reads = usePassageReads(archive, passage, open);
   const { storyId } = archive;

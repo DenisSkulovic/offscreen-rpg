@@ -1,6 +1,6 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { LibraryHistory } from '@offscreen/story-play/schemas';
-import { archiveHref, type OpenDocument } from '../address';
+import { archiveHref, type OpenedVersion } from '../address';
 import { readOnClick } from '../read-on-click';
 import { Loading, ReadFailure } from './read-status';
 import { SelectionLink } from './selection-link';
@@ -12,7 +12,7 @@ export function VersionHistory({
   storyId,
   open,
   history,
-}: Readonly<{ storyId: string; open: OpenDocument; history: History }>) {
+}: Readonly<{ storyId: string; open: OpenedVersion; history: History }>) {
   return (
     <section aria-labelledby="archive-history-title" className="space-y-2">
       <h2 id="archive-history-title" className="font-semibold">
@@ -27,7 +27,7 @@ function VersionHistoryBody({
   storyId,
   open,
   history,
-}: Readonly<{ storyId: string; open: OpenDocument; history: History }>) {
+}: Readonly<{ storyId: string; open: OpenedVersion; history: History }>) {
   if (history.isPending) {
     return <Loading label="Loading the version history" />;
   }

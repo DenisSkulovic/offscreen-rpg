@@ -4,19 +4,19 @@
  */
 
 /** A document version open in the archive. */
-export interface OpenDocument {
+export interface OpenedVersion {
   documentId: string;
   versionId: string;
 }
 
 export type ArchiveAddress =
   | { kind: 'latest' }
-  | { kind: 'passage'; passage: number; open?: OpenDocument }
+  | { kind: 'passage'; passage: number; open?: OpenedVersion }
   | { kind: 'invalid' };
 
 export interface ArchiveSelection {
   passage: number;
-  open?: OpenDocument;
+  open?: OpenedVersion;
 }
 
 interface SearchParams {

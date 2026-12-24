@@ -11,7 +11,7 @@ import {
   requestJson,
   type JsonParser,
 } from '@offscreen/web-http';
-import type { OpenDocument } from './address';
+import type { OpenedVersion } from './address';
 
 /** Reads one JSON resource of the API. The browser and the server each supply their own transport. */
 type ReadJson = <T>(
@@ -66,7 +66,7 @@ function storyPath(
 }
 
 const segment = encodeURIComponent;
-const keyOf = (archive: StoryArchive) =>
+const archiveKey = (archive: StoryArchive) =>
   ['archive', archive.ownerTag, archive.storyId] as const;
 
 /*
@@ -83,7 +83,7 @@ const passagePath = (passage: number) => `passages/${String(passage)}/library`;
  */
 export function latestPassageOptions(archive: StoryArchive) {
   return queryOptions({
-    queryKey: [...keyOf(archive), 'latest'],
+    queryKey: [...archiveKey(archive), 'latest'],
     queryFn: ({ signal }) =>
       archive.readJson(
         storyPath(archive, 'passages'),
@@ -97,7 +97,7 @@ export function latestPassageOptions(archive: StoryArchive) {
 
 export function passagesOptions(archive: StoryArchive) {
   return infiniteQueryOptions({
-    queryKey: [...keyOf(archive), 'passages'],
+    queryKey: [...archiveKey(archive), 'passages'],
     queryFn: ({ pageParam, signal }) =>
       archive.readJson(
         storyPath(archive, 'passages', { cursor: pageParam }),
@@ -113,7 +113,7 @@ export function passagesOptions(archive: StoryArchive) {
 
 export function documentsOptions(archive: StoryArchive, passage: number) {
   return infiniteQueryOptions({
-    queryKey: [...keyOf(archive), passage, 'documents'],
+    queryKey: [...archiveKey(archive), passage, 'documents'],
     queryFn: ({ pageParam, signal }) =>
       archive.readJson(
         storyPath(archive, passagePath(passage), { cursor: pageParam }),
@@ -129,10 +129,10 @@ export function documentsOptions(archive: StoryArchive, passage: number) {
 export function documentOptions(
   archive: StoryArchive,
   passage: number,
-  { documentId, versionId }: OpenDocument,
+  { documentId, versionId }: OpenedVersion,
 ) {
   return queryOptions({
-    queryKey: [...keyOf(archive), passage, documentId, versionId],
+    queryKey: [...archiveKey(archive), passage, documentId, versionId],
     queryFn: ({ signal }) =>
       archive.readJson(
         storyPath(archive, `${passagePath(passage)}/${segment(documentId)}`, {
@@ -151,7 +151,7 @@ export function historyOptions(
   documentId: string,
 ) {
   return queryOptions({
-    queryKey: [...keyOf(archive), passage, documentId, 'history'],
+    queryKey: [...archiveKey(archive), passage, documentId, 'history'],
     queryFn: ({ signal }) =>
       archive.readJson(
         storyPath(
