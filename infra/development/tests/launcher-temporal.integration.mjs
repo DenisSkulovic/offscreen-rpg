@@ -142,6 +142,17 @@ test('an absent temporal container may be started (volume and network retained o
   assert.doesNotMatch(restarted.log, / compose --project-name /);
 });
 
+test('DEV-5 this checkout’s volume and network are found however many others the machine has', async () => {
+  await temporalConfigured();
+  const others = Array.from({ length: 20_000 }, (_, i) => `other-${i}`);
+  const status = await run(['service', 'temporal', 'ps'], {
+    ...ownedTemporal(),
+    volumes: [`${project}_temporal-data`, ...others].join('\n'),
+    networks: [`${project}_temporal`, ...others].join('\n'),
+  });
+  assert.equal(status.status, 0, status.stderr);
+});
+
 test('temporal restart waits for health and stop never removes the named volume', async () => {
   await temporalConfigured();
   const restarted = await run(
