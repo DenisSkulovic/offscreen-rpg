@@ -75,7 +75,7 @@ The HTTP host the browser talks to: it admits and authenticates each request, bo
 
 - **API-38** A player stream message names the resource and its view version and carries no content. A client that sees a hint, reconnects or receives a heartbeat showing a changed version reads the resource. A heartbeat proves only that the connection is alive. The messages are Story Play's progress events ([Story Play](../../packages/domain/story-play/REQUIREMENTS.md)); the API adds no field and no event id. (inspection)
 - **API-39** A stream whose source fails ends without sending anything from the failure. A stream that cannot be opened is refused before any stream byte is sent.
-- **API-40** On the developer stream, only a timeline record moves the event id, and a heartbeat repeats the last timeline id, so a reconnect resumes after the last record seen.
+- **API-40** On the developer stream, only a timeline record moves the event id, and a heartbeat repeats the last timeline id, so a reconnect resumes after the last record seen. Its first frame is always `ready`: nothing precedes it, not a heartbeat, a preview, nor the frame that says a preview is refused.
 
 **Provider events.** Constrained by [effect identity](../../docs/system/data-integrity.md#required-behavior) and [admitted work survives](../../docs/system/durability-and-recovery.md#required-behavior). The Worker claims recorded events ([WRK-9](../worker/REQUIREMENTS.md#required-behavior)).
 
