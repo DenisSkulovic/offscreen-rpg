@@ -11,9 +11,7 @@ export function LatestPassage({ archive }: { archive: StoryArchive }) {
   const passage = latest.data?.items[0]?.number;
   usePassageInAddress(archive.storyId, passage);
 
-  if (latest.data && passage === undefined) {
-    return <p>This story has no passages yet.</p>;
-  }
+  // Failures first: an empty answer is not worth keeping when a later read fails.
   if (isUnavailable(latest.error)) {
     return <NotAvailable />;
   }
@@ -25,6 +23,9 @@ export function LatestPassage({ archive }: { archive: StoryArchive }) {
         retrying={latest.isFetching}
       />
     );
+  }
+  if (latest.data && passage === undefined) {
+    return <p>This story has no passages yet.</p>;
   }
   return (
     <Loading label="Finding the latest passage">

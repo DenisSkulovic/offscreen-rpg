@@ -1,6 +1,7 @@
 'use client';
 
 import type { UseInfiniteQueryResult } from '@tanstack/react-query';
+import type { RefObject } from 'react';
 import { ActionButton } from '@offscreen/design-system';
 
 interface NextPageProps {
@@ -13,10 +14,12 @@ interface NextPageProps {
   >;
   label: string;
   failure: string;
+  /** Where the focus goes when the last page takes the button away. */
+  listRef: RefObject<HTMLElement | null>;
 }
 
 /** Reads the next page of a list only when the reader asks (LW-16). */
-export function NextPage({ read, label, failure }: NextPageProps) {
+export function NextPage({ read, label, failure, listRef }: NextPageProps) {
   if (!read.hasNextPage) {
     return null;
   }
@@ -27,9 +30,17 @@ export function NextPage({ read, label, failure }: NextPageProps) {
       status={statusOf(read)}
       pendingLabel="Loading…"
       failure={failure}
-      onClick={() => {
-        // The failure shows through the read.
-        read.fetchNextPage().catch(() => undefined);
+      onClick={(event) => {
+        const button = event.currentTarget;
+        read
+          .fetchNextPage()
+          .then(({ hasNextPage }) => {
+            if (!hasNextPage && document.activeElement === button) {
+              listRef.current?.focus();
+            }
+          })
+          // The failure shows through the read.
+          .catch(() => undefined);
       }}
     >
       {label}

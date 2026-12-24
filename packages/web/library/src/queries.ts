@@ -4,6 +4,7 @@ import {
   skipToken,
 } from '@tanstack/react-query';
 import {
+  type LibraryHistory,
   libraryDocumentSchema,
   libraryHistorySchema,
   libraryPageSchema,
@@ -63,10 +64,10 @@ const withQuery = (path: string, name: string, value: string | undefined) =>
     : `${path}?${new URLSearchParams({ [name]: value })}`;
 
 /*
- * What a concrete passage shows never changes, so those reads stay fresh for the visit.
- * The passage list grows as the story goes on, so it keeps the ordinary freshness.
+ * What a concrete passage shows never changes, so it is read once; `Infinity` would still read
+ * a list again after a further page failed. The passages grow, so they keep the ordinary freshness.
  */
-const FIXED = { staleTime: Infinity } as const;
+const FIXED = { staleTime: 'static' } as const;
 
 /**
  * Resolves "latest" to a concrete passage (the list is newest first). Nothing is kept once the
@@ -77,7 +78,6 @@ export const latestPassageOptions = (archive: StoryArchive) =>
     queryKey: archiveKey(archive, 'latest'),
     queryFn: ({ signal }) =>
       archive.readJson(passagesPath(archive), passagePageSchema, signal),
-    ...FIXED,
     gcTime: 0,
   });
 
@@ -137,7 +137,7 @@ export const documentOptions = (
     ...FIXED,
   });
 
-/** Reads nothing while no document is open. */
+/** Reads nothing while no document is open. The history as of another passage stays until this one is read. */
 export const historyOptions = (
   archive: StoryArchive,
   passage: number,
@@ -154,5 +154,7 @@ export const historyOptions = (
               libraryHistorySchema,
               signal,
             ),
+    placeholderData: (previous: LibraryHistory | undefined, query) =>
+      query?.queryKey.at(-1) === documentId ? previous : undefined,
     ...FIXED,
   });

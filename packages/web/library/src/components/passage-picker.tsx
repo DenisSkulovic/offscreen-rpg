@@ -5,6 +5,7 @@ import type {
   UseInfiniteQueryResult,
 } from '@tanstack/react-query';
 import Link from 'next/link';
+import { type RefObject, useRef } from 'react';
 import {
   Field,
   FieldLabel,
@@ -34,6 +35,7 @@ export function PassagePicker({
   passage,
   passages,
 }: PassagePickerProps) {
+  const choiceRef = useRef<HTMLButtonElement>(null);
   const listed =
     passages.data?.pages.flatMap((page) =>
       page.items.map((item) => item.number),
@@ -42,6 +44,7 @@ export function PassagePicker({
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-3">
         <PassageSelect
+          ref={choiceRef}
           passage={passage}
           // A passage the loaded list does not hold stays selected as itself.
           choices={listed.includes(passage) ? listed : [passage, ...listed]}
@@ -53,6 +56,7 @@ export function PassagePicker({
           read={passages}
           label="Older passages"
           failure="Older passages could not be loaded."
+          listRef={choiceRef}
         />
         <TextLink render={<Link href={archiveHref(storyId)} />}>
           Latest passage
@@ -83,10 +87,12 @@ export function PassagePicker({
 }
 
 function PassageSelect({
+  ref,
   passage,
   choices,
   onSelect,
 }: {
+  ref: RefObject<HTMLButtonElement | null>;
   passage: number;
   choices: readonly number[];
   onSelect: (passage: number) => void;
@@ -107,7 +113,7 @@ function PassageSelect({
           }
         }}
       >
-        <SelectTrigger className="max-w-full">
+        <SelectTrigger ref={ref} className="max-w-full">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

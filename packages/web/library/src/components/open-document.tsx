@@ -11,6 +11,7 @@ import {
 } from '@offscreen/design-system';
 import { DocumentViewer } from '@offscreen/document-viewer';
 import type { LibraryDocument } from '@offscreen/story-play/schemas';
+import { useErrorReport } from '../hooks/use-error-report';
 
 interface OpenDocumentProps {
   document: UseQueryResult<LibraryDocument>;
@@ -70,8 +71,15 @@ const CONTENT_NOTICE = {
 const isMarkdownPath = (path: string) => path.toLowerCase().endsWith('.md');
 
 /** Keeps a defect in showing generated text inside its region (LW-24). */
-const TextBoundary = catchError(() => (
-  <Alert role="alert" variant="destructive">
-    <AlertTitle>This version cannot be shown.</AlertTitle>
-  </Alert>
+const TextBoundary = catchError((_props: object, { error }) => (
+  <BrokenText error={error} />
 ));
+
+function BrokenText({ error }: { error: unknown }) {
+  useErrorReport(error);
+  return (
+    <Alert role="alert" variant="destructive">
+      <AlertTitle>This version cannot be shown.</AlertTitle>
+    </Alert>
+  );
+}

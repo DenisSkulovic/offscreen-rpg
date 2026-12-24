@@ -72,11 +72,14 @@ function PassageArchive({
   const { storyId } = archive;
 
   // Refused first, before what was read: the address names nothing to show, or no longer does (LW-14).
-  if (
-    [passages, documents, document, history].some((read) =>
-      isUnavailable(read.error),
-    )
-  ) {
+  // A further page that fails says so in its list (LW-16).
+  const failures = [
+    passages.isFetchNextPageError ? null : passages.error,
+    documents.isFetchNextPageError ? null : documents.error,
+    document.error,
+    history.error,
+  ];
+  if (failures.some(isUnavailable)) {
     return <NotAvailable latestHref={archiveHref(storyId)} />;
   }
   return (
