@@ -15,3 +15,7 @@ test("API-20 API-22 the answer is the verified session's user, whatever the requ
   const request = stub<AuthenticatedRequest>({ user });
   assert.equal(new IdentityController().me(request), user);
 });
+
+await test.todo(
+  'API-68 the session user changes their own display settings; an unknown one is 400',
+);

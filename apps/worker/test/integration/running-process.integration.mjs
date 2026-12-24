@@ -57,11 +57,12 @@ async function becomes(answer, expected, seconds) {
 
 test(
   'WRK-14 WRK-22 WRK-35: a started role is ready while its database answers, stops on a signal, and prints only fixed records',
-  {
-    skip: (!cli || !databaseUrl) && 'needs the test services',
-    timeout: 90_000,
-  },
+  { timeout: 90_000 },
   async (t) => {
+    assert.ok(
+      cli && databaseUrl,
+      'start the services: scripts/test-services.sh start',
+    );
     const temporalPort = await freePort();
     const healthPort = await freePort();
     const temporal = spawn(

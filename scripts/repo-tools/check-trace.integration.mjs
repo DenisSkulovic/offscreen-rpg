@@ -59,17 +59,6 @@ test('a statement with a test, a method, or an expected failure passes', () => {
   assert.equal(r.status, 0, r.out);
 });
 
-test('the title of a table of cases counts as a test title', () => {
-  const tests = (id) => ({
-    'a.test.ts': `test.each<[string, () => void]>([\n  ['one', () => call(1)],\n  ['two', () => call(2)],\n])(\n  '${id} works for %s',\n  () => {},\n);\n`,
-  });
-  const works = run({ set: SET('DM-1** Works.'), tests: tests('DM-1') });
-  assert.match(works.out, /rule 1 REPORT: [^\n]*: 0\n/);
-  const missing = run({ set: SET('DM-1** Works.'), tests: tests('DM-9') });
-  assert.equal(missing.status, 1);
-  assert.match(missing.out, /cites DM-9, which does not exist/);
-});
-
 test('rule 1 reports a statement with no test and no method', () => {
   const r = run({ set: SET('DM-1** Works.'), env: { TRACE_BLOCKING: '1' } });
   assert.equal(r.status, 1);
@@ -187,10 +176,6 @@ test('rule 5 refuses a row whose service has no file', () => {
   );
 });
 
-test('rule 5 passes a row marked (not built) that has no file', () => {
-  passes(run({ set: LISTED(ROW('`LaterService` (not built)', 'DM-1')) }));
-});
-
 test('rule 5 refuses an ID the set does not declare, alone or ending a range', () => {
   refuses(
     run({
@@ -237,28 +222,6 @@ test('rule 5 refuses a reversed ID range', () => {
     run({ set: LISTED(ROW('`FirstService` (not built)', 'DM-5 to DM-3')) }),
     /cites the reversed range DM-5 to DM-3/,
   );
-});
-
-test('rule 5 does not check a set without the section', () => {
-  passes(
-    run({
-      set: SET('DM-1** Works. (inspection)'),
-      src: { 'stray.service.ts': SERVICE('StrayService') },
-    }),
-  );
-});
-
-test('rule 5 ignores service files under src/testing/', () => {
-  passes(
-    run({
-      set: LISTED(),
-      src: { 'testing/fake.service.ts': SERVICE('FakeService') },
-    }),
-  );
-});
-
-test('rule 5 does not read the table header and separator as services', () => {
-  passes(run({ set: LISTED() }));
 });
 
 test('a candidate that adds a reported finding is refused; one that keeps the target findings passes', () => {

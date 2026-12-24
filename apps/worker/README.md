@@ -30,14 +30,14 @@ A configuration refusal also prints its variable names to stderr, which is not e
 
 The process shuts telemetry down after the host settles, including when the host fails to load (reported on stderr as `Worker host could not start`), and only then exits 1 on a failure. The host owns SIGTERM and SIGINT and asks the Temporal Worker to drain; the SDK's own signal handling is off. The role also reports its database pool as `runtime`, and in `development` the process records its query durations ([database metrics](../../packages/foundation/observability/README.md)).
 
-Agent tracing to Phoenix is separate from that export and is not built (WRK-54, WRK-55): the Worker accepts `AGENT_TRACING_ENDPOINT` and `AGENT_TRACING_API_KEY`, which the [development launcher](../../docs/guides/agent-tracing.md) sets, and starts no tracer. `test/integration/agent-tracing-lifecycle.integration.mjs` describes that lifecycle, its unbuilt cases as expected failures, and is skipped without `TEMPORAL_CLI`.
+Agent tracing to Phoenix is separate from that export and is not built (WRK-54, WRK-55): the Worker accepts `AGENT_TRACING_ENDPOINT` and `AGENT_TRACING_API_KEY`, which the [development launcher](../../docs/guides/agent-tracing.md) sets, and starts no tracer.
 
 Health listens on `HEALTH_HOST:HEALTH_PORT`: `/livez`, `/startupz`, `/readyz`.
 
 ```bash
 pnpm --filter @offscreen/worker typecheck
 pnpm test:unit --filter=@offscreen/worker   # builds, then runs the unit tests, which open no socket
-pnpm test:integration --filter=@offscreen/worker      # the real process, listener and (with TEMPORAL_CLI) Temporal; about 13 s
+pnpm test:integration --filter=@offscreen/worker      # the real process, beside a real Temporal and database
 ```
 
 No Worker image or Deployment exists.

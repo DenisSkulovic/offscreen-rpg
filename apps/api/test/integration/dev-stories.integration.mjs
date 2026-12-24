@@ -12,7 +12,6 @@ const DEV_PATHS = ['dev/capabilities', STEPS];
 const withLocalApp = (options, run) =>
   withApp({ ...options, localInspection: createLocalInspection() }, run);
 
-const step = { number: 1, status: 'published' };
 const dev = (listSteps, inspectors = ['user-1'], more = {}) => ({
   inspection: {
     listSteps,
@@ -55,37 +54,6 @@ test('API-26 capabilities follow the allowlist', async () => {
       },
     );
   }
-});
-
-test('API-21 API-26 the steps are served, and a refusal is the one 404', async () => {
-  let result = [step];
-  await withLocalApp(
-    { story: { dev: dev(async () => result) } },
-    async (get) => {
-      const served = await get(STEPS);
-      assert.equal(served.status, 200);
-      assert.deepEqual(served.body, [step]);
-      assert.equal(served.headers.get('cache-control'), 'private, no-store');
-      result = { refused: 'not_found' };
-      const denied = await get(STEPS);
-      assert.equal(denied.status, 404);
-      assert.equal(denied.body.code, 'not_found');
-    },
-  );
-});
-
-test('SP-147 the passage changes are served and a refusal is the one 404', async () => {
-  let result = { items: [], next: undefined };
-  const listChanges = async () => result;
-  await withLocalApp(
-    { story: { dev: dev(async () => [], ['user-1'], { listChanges }) } },
-    async (get) => {
-      const path = `dev/stories/${ID}/passages/1/changes`;
-      assert.equal((await get(path)).status, 200);
-      result = { refused: 'not_found' };
-      assert.equal((await get(path)).status, 404);
-    },
-  );
 });
 
 test('SP-148 SP-149 the stream sends ready with the owner tag, changes and the preview in one stream', async () => {

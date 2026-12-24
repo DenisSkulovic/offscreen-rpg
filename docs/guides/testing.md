@@ -33,7 +33,7 @@ Which proof a change needs is decided by the [verification rule](../../.agents/r
 
    The whole-repository commands are for diagnosing what CI reports, not for each handoff: `pnpm check` (build, typecheck, lint and unit tests of every unit), `pnpm format:check`, `pnpm lint:deps` and `pnpm docs:check`. None needs PostgreSQL, Docker or a model provider.
 
-4. Run the integration tests that your change can break: the package's own when you changed what it asks of PostgreSQL, Redis, Temporal, object storage, a process or a socket, and `@offscreen/api-integration` when you changed authentication or API startup. The first line starts a disposable set of services for this checkout and names them in environment variables; the last removes them:
+4. Run the integration tests that your change can break: the package's own when you changed what it asks of PostgreSQL, Redis, Temporal, object storage, a process or a socket, and `@offscreen/api` when you changed authentication or API startup. The first line starts a disposable set of services for this checkout and names them in environment variables; the last removes them:
 
    ```sh
    eval "$(scripts/test-services.sh start)"

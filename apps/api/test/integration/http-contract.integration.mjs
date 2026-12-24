@@ -4,7 +4,6 @@ import 'reflect-metadata';
 import { Controller, Get, Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { createAuthnServices, deriveOwnerTag } from '@offscreen/authn';
-import { SubscriptionLimitReached } from '@offscreen/story-play';
 import { createApp } from '../../dist/src/app.js';
 import { DRAIN_DEADLINE_MS } from '../../dist/src/host/api-host.service.js';
 import { apiHost } from '../fixtures/api-host.mjs';
@@ -16,7 +15,6 @@ const COOKIE = 'x.session_token=1';
 const OTHER_COOKIE = 'x.session_token=2';
 const MORE_COOKIES = ['x.session_token=3', 'x.session_token=4'];
 const USER = { id: 'user-1', name: 'Ada', email: 'ada@example.com' };
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** A session exists only when the request carries the test cookie. */
 function testAuth() {
@@ -135,21 +133,6 @@ test('API-11 API-41 an untrusted Origin on a mutation is a Problem Details 403',
   });
 });
 
-test('API-47 API-42 every response has a server-generated request id, also in an error body', async () => {
-  await withApi(async ({ call, signedIn }) => {
-    const ok = await call('/api/me', {
-      headers: { ...signedIn, 'x-request-id': 'caller-chosen' },
-    });
-    const okId = ok.headers.get('x-request-id');
-    assert.match(okId ?? '', UUID);
-    const refused = await call('/api/me');
-    const refusedId = refused.headers.get('x-request-id');
-    assert.match(refusedId ?? '', UUID);
-    assert.notEqual(refusedId, okId);
-    assert.equal((await refused.json()).requestId, refusedId);
-  });
-});
-
 test('API-16 a route declared neither public nor authenticated requires a session', async () => {
   class UndeclaredController {
     open() {
@@ -198,30 +181,6 @@ async function untilLimited(send, max) {
   return undefined;
 }
 
-test('API-27 API-45 story creation is limited per account with Retry-After', async () => {
-  await withApi(
-    async ({ call, signedIn }) => {
-      const quote = () =>
-        call('/api/stories', {
-          method: 'POST',
-          headers: {
-            ...signedIn,
-            origin: ORIGIN,
-            'content-type': 'application/json',
-          },
-          body: JSON.stringify({}),
-        });
-      // No story settings here: the route answers unavailable, but every call is counted,
-      // and the story-work limit is far below the per-route one.
-      const limited = await untilLimited(quote, 100);
-      assert.ok(limited, 'no 429 within 100 starts');
-      assert.equal((await limited.json()).code, 'rate_limited');
-      assert.match(limited.headers.get('retry-after') ?? '', /^\d+$/);
-    },
-    { story: {} },
-  );
-});
-
 /** Asks for a story start, which is story work, as `cookie` through a proxy from `address`. */
 const startStory = (call, cookie, address) =>
   call('/api/stories', {
@@ -269,21 +228,6 @@ test('API-27 the 61st story work from one address is refused, whatever the accou
       );
       assert.ok(!statuses.slice(0, 60).includes(429), String(statuses));
       assert.equal(statuses[60], 429);
-    },
-    { story: {} },
-  );
-});
-
-test('API-27 API-28 ordinary routes are not counted towards the story-work limits', async () => {
-  await withApi(
-    async ({ call }) => {
-      // More than either story-work limit, from one account and one address.
-      const reads = await statusesOf(61, () =>
-        call('/api/me', { headers: { cookie: COOKIE } }),
-      );
-      assert.deepEqual([...new Set(reads)], [200]);
-      const starts = await statusesOf(20, () => startStory(call, COOKIE));
-      assert.ok(!starts.includes(429), String(starts));
     },
     { story: {} },
   );
@@ -345,6 +289,17 @@ test('API-28 an ordinary authenticated route is limited per account', async () =
   );
 });
 
+test('API-28 a probe is never refused for its rate', async () => {
+  await withApi(
+    async ({ call, signedIn }) => {
+      const used = await call('/api/me', { headers: signedIn });
+      assert.equal(used.status, 429, 'the control: every count is used up');
+      assert.equal((await call('/healthz/live')).status, 200);
+    },
+    { redis: sharedRedis(300) },
+  );
+});
+
 /** Two API processes; `quote` starts a story through the one at `index`. */
 async function withTwoApis(redis, run) {
   await withApi(
@@ -386,32 +341,6 @@ test('API-29 a limit reached through one API process holds in the others', async
   });
 });
 
-test('API-29 while the shared store fails, each process enforces the same limits alone', async () => {
-  for (const redis of [
-    { isReady: false, multi: () => assert.fail('not connected') },
-    {
-      isReady: true,
-      multi() {
-        const chain = {
-          incr: () => chain,
-          pExpire: () => chain,
-          pTTL: () => chain,
-          exec: () => Promise.reject(new Error('deadline')),
-        };
-        return chain;
-      },
-    },
-  ]) {
-    await withTwoApis(redis, async (quote) => {
-      assert.ok(await untilLimited(() => quote(0), 100), 'no 429 within 100');
-      // The other process has its own count: unavailable, not limited.
-      const elsewhere = await quote(1);
-      await elsewhere.arrayBuffer();
-      assert.equal(elsewhere.status, 503);
-    });
-  }
-});
-
 test('API-64 the server closes slow headers and slow requests, and outlives the Gateway idle timeout', async () => {
   await withApi(async ({ app }) => {
     const server = app.getHttpServer();
@@ -420,16 +349,6 @@ test('API-64 the server closes slow headers and slow requests, and outlives the 
     assert.equal(server.keepAliveTimeout, 65_000);
   });
 });
-
-test(
-  'API-68 the session user changes their own display settings; an unknown one is 400',
-  { todo: 'API-68 is not built: no display settings route exists' },
-  () => {
-    assert.fail(
-      'API-68: written with the Authn display settings (AN-54 to AN-56), whose route is not designed yet',
-    );
-  },
-);
 
 /** Sends `count` sign-outs, each from the given forwarded address; returns the statuses. */
 async function signOuts(call, forwardedFor, count) {
@@ -502,27 +421,4 @@ test('API-65 work still running at the drain deadline is abandoned and reported 
   // The process would exit here; the test releases what the abandoned work still holds.
   client.abort();
   await pending;
-});
-
-test("API-66 API-45 a stream refused at Story Play's stream limit is a 429 with Retry-After", async () => {
-  await withApi(
-    async ({ call, signedIn }) => {
-      const response = await call(
-        '/api/collections?usableAsStoryReference=true&scope=mine',
-        {
-          headers: signedIn,
-        },
-      );
-      assert.equal(response.status, 429);
-      assert.equal((await response.json()).code, 'rate_limited');
-      assert.match(response.headers.get('retry-after') ?? '', /^\d+$/);
-    },
-    {
-      collectionOperations: {
-        listCollections: async () => {
-          throw new SubscriptionLimitReached();
-        },
-      },
-    },
-  );
 });

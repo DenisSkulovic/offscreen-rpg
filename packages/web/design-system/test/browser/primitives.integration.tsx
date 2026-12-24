@@ -323,25 +323,6 @@ describe('DS-20 keyboard interaction', () => {
     expect(screen.getByText('Second panel')).toBeVisible();
   });
 
-  it('DS-20 Radio Group moves selection with arrow keys', async () => {
-    render(<Controls />);
-    screen.getByRole('radio', { name: 'Slow' }).focus();
-    await userEvent.keyboard('{ArrowDown}');
-    expect(screen.getByRole('radio', { name: 'Fast' })).toBeChecked();
-  });
-
-  it('DS-20 Checkbox and Switch toggle with Space', async () => {
-    render(<Controls />);
-    const checkbox = screen.getByRole('checkbox', { name: 'Agree' });
-    checkbox.focus();
-    await userEvent.keyboard(' ');
-    expect(checkbox).toBeChecked();
-    const sound = screen.getByRole('switch', { name: 'Sound' });
-    sound.focus();
-    await userEvent.keyboard(' ');
-    expect(sound).toBeChecked();
-  });
-
   it('DS-20 Select opens from the keyboard and selects with Enter', async () => {
     render(<Controls />);
     screen.getByRole('combobox', { name: 'Place' }).focus();

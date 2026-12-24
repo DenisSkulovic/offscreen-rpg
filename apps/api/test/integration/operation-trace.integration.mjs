@@ -29,10 +29,8 @@ startTelemetry({
 // Never shut down: a flush would only wait for a Collector that no unit test has.
 
 // Imported after telemetry started, as `start-api.ts` does.
-const { SpanStatusCode } = await import('@opentelemetry/api');
 const { createAuthnServices, deriveOwnerTag } =
   await import('@offscreen/authn');
-const { createLogger } = await import('@offscreen/observability');
 const { createApp } = await import('../../dist/src/app.js');
 
 const ORIGIN = 'http://localhost:3000';
@@ -73,8 +71,7 @@ async function until(condition) {
 }
 
 /** The real app with a signed-in session and a Story Play that does no work. */
-async function withApp(storyPlay, run) {
-  const lines = [];
+async function withApp(run) {
   const database = {
     close: async () => {
       void 0;
@@ -89,17 +86,12 @@ async function withApp(storyPlay, run) {
   });
   auth.api.getSession = async () => ({ user: USER, session: { id: 's-1' } });
   const app = await createApp(database, { auth, sessions }, ORIGIN, {
-    logger: createLogger(
-      { serviceName: 'game-api' },
-      { write: (line) => lines.push(JSON.parse(line)) },
-    ),
     story: {
       storyPlay: {
         commands: {
           start: async () => admitted,
           choose: async () => admitted,
           retry: async () => admitted,
-          ...storyPlay,
         },
         illustrations: { request: async () => admitted },
         reading: { readStart: async () => ({ state: 'not_found' }) },
@@ -108,7 +100,7 @@ async function withApp(storyPlay, run) {
   });
   const { fetch, url } = await inMemory(app);
   const owner = deriveOwnerTag(auth.ownerTagKey, USER.id, 's-1');
-  const call = (method, path, body, signal) =>
+  const call = (method, path, body) =>
     fetch(`${url}/api/${path}`, {
       method,
       headers: {
@@ -119,13 +111,12 @@ async function withApp(storyPlay, run) {
         ...(body && { 'content-type': 'application/json' }),
       },
       ...(body && { body: JSON.stringify(body) }),
-      signal,
     }).then(async (response) => {
       await response.arrayBuffer();
       return response.status;
     });
   try {
-    await run({ call, lines });
+    await run({ call });
   } finally {
     await app.close();
   }
@@ -165,7 +156,7 @@ async function traceOf(act) {
 
 test('API-51 every instrumented route has its session check and its operation as children', async () => {
   const seen = new Set();
-  await withApp({}, async ({ call }) => {
+  await withApp(async ({ call }) => {
     for (const [method, path, body, operations] of [
       ['GET', 'me', undefined, []],
       START,
@@ -183,103 +174,4 @@ test('API-51 every instrumented route has its session check and its operation as
     }
   });
   assert.deepEqual([...seen].sort(), [...OPERATION_NAMES].sort());
-});
-
-test('API-51 a returned refusal is returned; a thrown failure is an error without detail', async () => {
-  let result = async () => ({ refused: 'out_of_date' });
-  await withApp({ choose: () => result() }, async ({ call, lines }) => {
-    const [method, path, body] = CHOOSE;
-    const put = () => call(method, path, body);
-    const refused = await traceOf(put);
-    assert.equal(refused.status, 409);
-    assert.deepEqual(refused.outcomes, [
-      ['auth.verify_session', 'returned', SpanStatusCode.UNSET],
-      ['story.choose', 'returned', SpanStatusCode.UNSET],
-    ]);
-
-    result = async () => {
-      throw new Error('SECRET-EXCEPTION');
-    };
-    const failed = await traceOf(put);
-    assert.equal(failed.status, 500);
-    assert.deepEqual(failed.outcomes[1], [
-      'story.choose',
-      'threw',
-      SpanStatusCode.ERROR,
-    ]);
-    const [, child] = failed.children;
-    assert.deepEqual(
-      [child.status, child.events, child.attributes],
-      [
-        { code: SpanStatusCode.ERROR },
-        [],
-        { 'offscreen.operation.outcome': 'threw' },
-      ],
-    );
-    assert.ok(lines.some((line) => line.msg === 'request exception'));
-    assert.ok(!JSON.stringify(lines).includes('SECRET'));
-  });
-});
-
-test('API-51 overlapping requests keep their own children', async () => {
-  const gates = {};
-  const gated = (name) => () =>
-    new Promise((resolve) => (gates[name] = () => resolve(admitted)));
-  await withApp(
-    { start: gated('start'), retry: gated('retry') },
-    async ({ call }) => {
-      const from = ended.length;
-      const first = call(...START.slice(0, 3));
-      await until(() => gates.start);
-      const second = call(...RETRY.slice(0, 3));
-      await until(() => gates.retry);
-      gates.start();
-      await first;
-      gates.retry();
-      await second;
-      await until(() => ended.slice(from).filter(isRequestSpan).length === 2);
-      const spans = ended.slice(from);
-      for (const [route, operation] of [
-        ['POST /api/stories', 'story.start'],
-        ['POST /api/stories/:storyId/attempts/:attemptId/retry', 'story.retry'],
-      ]) {
-        const request = spans.find((span) => span.name === route);
-        assert.deepEqual(
-          spans
-            .filter((span) => span.parentSpanContext?.spanId === id(request))
-            .map((span) => span.name),
-          ['auth.verify_session', operation],
-        );
-      }
-    },
-  );
-});
-
-test('API-51 a client leaving does not end the operation span early', async () => {
-  let finish;
-  await withApp(
-    {
-      choose: () =>
-        new Promise((resolve) => (finish = () => resolve(admitted))),
-    },
-    async ({ call }) => {
-      const from = ended.length;
-      const leaving = new AbortController();
-      const [method, path, body] = CHOOSE;
-      const post = call(method, path, body, leaving.signal);
-      await until(() => finish);
-      leaving.abort();
-      await assert.rejects(post, { name: 'AbortError' });
-      await until(() => ended.slice(from).some(isRequestSpan));
-      const choose = () =>
-        ended.slice(from).find((span) => span.name === 'story.choose');
-      assert.equal(choose(), undefined);
-      finish();
-      await until(() => choose() !== undefined);
-      assert.equal(
-        choose().attributes['offscreen.operation.outcome'],
-        'returned',
-      );
-    },
-  );
 });

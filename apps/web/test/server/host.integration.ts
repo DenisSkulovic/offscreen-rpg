@@ -224,11 +224,13 @@ test.describe('the process lifecycle', () => {
     const web = await startWebServer(api.port);
     try {
       api.meDelayMs = 2000;
+      const earlier = api.traceparents.length;
       const admitted = request.get(`${web.origin}/account`);
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      await expect.poll(() => api.traceparents.length).toBeGreaterThan(earlier);
       web.process.kill('SIGTERM');
-      await new Promise((resolve) => setTimeout(resolve, 200));
-      await expect(fetch(`${web.origin}/healthz/live`)).rejects.toThrow();
+      await expect(async () => {
+        await expect(fetch(`${web.origin}/healthz/live`)).rejects.toThrow();
+      }).toPass({ timeout: 1500 });
       expect((await admitted).status()).toBe(200);
       await web.exited;
       await expect(fetch(`${web.origin}/healthz/live`)).rejects.toThrow();

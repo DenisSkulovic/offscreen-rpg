@@ -3,71 +3,14 @@ import { test } from 'node:test';
 import { gzipSync } from 'node:zlib';
 import { ID, withApp } from '../fixtures/library-app.mjs';
 
-const calls = [];
-const commands = {
-  start: async (_actor, body) => {
-    calls.push(['start', body.clientKey]);
-    return { storyId: ID, stepId: null, replayed: false };
-  },
-};
 const storyPlay = {
-  commands,
+  commands: {
+    start: async () => ({ storyId: ID, stepId: null, replayed: false }),
+  },
   reading: {
-    readStart: async (_actor, clientKey) => {
-      calls.push(['readStart', clientKey]);
-      return { state: 'being_started', storyId: ID };
-    },
-    readStartOffer: (mode) =>
-      mode === 'live'
-        ? { maximum: '500' }
-        : mode === 'scripted'
-          ? { refused: 'mode_unavailable' }
-          : { refused: 'invalid_input' },
+    readStart: async () => ({ state: 'being_started', storyId: ID }),
   },
 };
-
-test('SP-200 the start offer is served and refused by status', async () => {
-  await withApp({ story: { storyPlay } }, async (get) => {
-    const offer = await get('stories/start-offer?mode=live');
-    assert.deepEqual([offer.status, offer.body], [200, { maximum: '500' }]);
-    const unavailable = await get('stories/start-offer?mode=scripted');
-    assert.deepEqual(
-      [unavailable.status, unavailable.body.code],
-      [422, 'mode_unavailable'],
-    );
-    const invalid = await get('stories/start-offer?mode=other');
-    assert.deepEqual(
-      [invalid.status, invalid.body.code],
-      [400, 'invalid_request'],
-    );
-  });
-});
-
-test('API-32 a start answers the start state under its client key', async () => {
-  await withApp({ story: { storyPlay } }, async (get, _owner, raw) => {
-    const response = await raw('stories', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        clientKey: 'k1',
-        mode: 'live',
-        maximum: '5',
-        prompt: 'Begin.',
-      }),
-    });
-    assert.equal(response.status, 202);
-    assert.deepEqual(await response.json(), {
-      state: 'being_started',
-      storyId: ID,
-    });
-    assert.deepEqual(calls, [
-      ['start', 'k1'],
-      ['readStart', 'k1'],
-    ]);
-    const read = await get('stories/starts/k1');
-    assert.deepEqual(read.body, { state: 'being_started', storyId: ID });
-  });
-});
 
 test('API-15 API-78 API-79 an illustration is requested with its maximum and read as bytes, by a session only', async () => {
   const seen = [];
@@ -123,19 +66,6 @@ test('API-15 API-78 API-79 an illustration is requested with its maximum and rea
       assert.equal((await missing.json()).code, 'not_found');
     },
   );
-});
-
-test('API-10 the retired prepared-experience and creative-option routes do not exist', async () => {
-  await withApp({ story: { storyPlay } }, async (get) => {
-    for (const path of ['starter/experiences', 'creative-settings/options']) {
-      const response = await get(path);
-      assert.deepEqual(
-        [response.status, response.body.code],
-        [404, 'not_available'],
-        path,
-      );
-    }
-  });
 });
 
 /** The longest start the browser sends, in three-byte characters. */

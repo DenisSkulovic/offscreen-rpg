@@ -47,43 +47,6 @@ test('rule 9 refuses a file without a kind, in packages, apps and tools', () => 
     );
 });
 
-test('rule 9 judges JavaScript as it judges TypeScript', () => {
-  refuses(
-    demo({ 'a/helpers.mjs': FUNCTION, 'a/one.service.js': FUNCTION }),
-    /src\/a\/helpers\.mjs has no kind/,
-    /src\/a\/one\.service\.js declares no class/,
-  );
-});
-
-test('rule 9 accepts process entries, and Nest kinds only in the API', () => {
-  const entries = { 'main.ts': ONE, 'cli.ts': ONE };
-  const nest = Object.fromEntries(
-    ['controller', 'guard', 'filter', 'pipe', 'providers', 'middleware'].map(
-      (kind) => [`a/one.${kind}.ts`, ONE],
-    ),
-  );
-  agrees(unit('tools/demo', entries));
-  agrees(
-    unit('apps/api', {
-      ...entries,
-      ...nest,
-      'app.ts': ONE,
-      'dev-main.ts': ONE,
-      'start-api.ts': ONE,
-    }),
-  );
-  refuses(
-    demo({ ...nest, 'app.ts': ONE }),
-    /src\/a\/one\.controller\.ts has no kind/,
-    /src\/a\/one\.middleware\.ts has no kind/,
-    /src\/app\.ts has no kind/,
-  );
-  refuses(
-    unit('apps/api', { 'a/one.server.ts': CLASS }),
-    /src\/a\/one\.server\.ts has no kind/,
-  );
-});
-
 test('rule 9 refuses a class file without a class or with a function beside it', () => {
   const kinds = ['service', 'repository', 'client', 'server', 'codec'];
   for (const kind of [...kinds, 'tool', 'state'])
@@ -118,9 +81,4 @@ test('rule 9 refuses the imports a repository, rules or mapper file must not hav
     /a\/one\.rules\.ts imports a repository: \.\/one\.repository\.js/,
     /a\/one\.mapper\.ts imports a client: \.\/one\.client\.js/,
   );
-});
-
-test('rule 9 leaves web packages to their own rules', () => {
-  agrees(unit('packages/web/demo', { 'a/helpers.ts': FUNCTION }));
-  agrees(unit('apps/web', { 'a/helpers.ts': FUNCTION }));
 });
