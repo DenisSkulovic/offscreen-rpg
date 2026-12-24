@@ -3,7 +3,7 @@
  * what a case scripted, and refuses everything else.
  */
 import assert from 'node:assert/strict';
-import nodeTest, { test } from 'node:test';
+import { test } from 'node:test';
 import { and, eq, sql } from 'drizzle-orm';
 import { integer, pgTable, text } from 'drizzle-orm/pg-core';
 import {
@@ -12,7 +12,8 @@ import {
   type ExpectedStatement,
   type ScriptedDatabase,
 } from './index.js';
-import { scriptedDatabase } from './scripted-database.module.js';
+import { databaseOver, scriptedDatabase } from './scripted-database.module.js';
+import { Script } from './script.state.js';
 import type { Db } from '../connection/database.client.js';
 
 const items = pgTable('items', {
@@ -147,17 +148,10 @@ async function endOfCase(
   expected: readonly ExpectedStatement[],
   run: (scripted: ScriptedDatabase) => unknown,
 ): Promise<string | undefined> {
-  const ends: (() => void)[] = [];
-  const hook = test.mock.method(nodeTest, 'after', (end: () => void) => {
-    ends.push(end);
-  });
-  const scripted = scriptedDatabase(expected);
-  hook.mock.restore();
-  await run(scripted);
+  const script = new Script(expected);
+  await run(databaseOver(script));
   try {
-    ends.forEach((end) => {
-      end();
-    });
+    script.verify();
     return undefined;
   } catch (error) {
     return error instanceof Error ? error.message : String(error);

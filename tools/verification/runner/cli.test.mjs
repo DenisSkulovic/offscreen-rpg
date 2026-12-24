@@ -47,14 +47,14 @@ test('list and --plan perform no filesystem side effects', () => {
   assert.match(plan.stdout, /verify plan/);
 });
 
-test('invalid infra profile and missing package suite exit codes', (t) => {
+test('invalid infra profile and missing package suite exit codes', () => {
   const invalidProfile = captureRun(['infra', '--profile', 'bogus', '--plan'], {
     repoRoot: REPO_ROOT,
   });
   assert.equal(invalidProfile.exitCode, 2);
   assert.match(invalidProfile.stderr, /unknown profile/);
 
-  editFiles(t, repoRoot, {
+  editFiles(repoRoot, {
     'packages/cache/package.json': JSON.stringify({ name: '@offscreen/cache' }),
   });
   const missingSuite = captureRun(['package', '@offscreen/cache'], {

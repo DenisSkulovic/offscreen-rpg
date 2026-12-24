@@ -20,6 +20,10 @@
     "./vitest/server": {
       "types": "./vitest/server.d.mts",
       "default": "./vitest/server.mjs"
+    },
+    "./case-end": {
+      "types": "./unit-test/case-end.d.mts",
+      "default": "./unit-test/case-end.mjs"
     }
   },
   "scripts": {

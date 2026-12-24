@@ -37,6 +37,14 @@
     "drizzle-orm": "catalog:",
     "zod": "4.6.7"
   },
+  "peerDependencies": {
+    "@offscreen/config": "workspace:*"
+  },
+  "peerDependenciesMeta": {
+    "@offscreen/config": {
+      "optional": true
+    }
+  },
   "devDependencies": {
     "@offscreen/config": "workspace:*",
     "@types/node": "catalog:",

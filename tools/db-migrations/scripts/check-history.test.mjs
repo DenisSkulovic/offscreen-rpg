@@ -45,14 +45,14 @@ for (const [label, edits, reason] of [
   ],
   ['invalid journal order', journalOutOfOrder(), /journal entry/],
 ]) {
-  test(`history guard refuses ${label}`, (t) => {
-    editFiles(t, migrationsDir, edits);
+  test(`history guard refuses ${label}`, () => {
+    editFiles(migrationsDir, edits);
     assert.throws(() => validateHistory(migrationsDir), reason);
   });
 }
 
-test('missing terminal refuses before running Kit', async (t) => {
-  editFiles(t, migrationsDir, { [terminal]: null });
+test('missing terminal refuses before running Kit', async () => {
+  editFiles(migrationsDir, { [terminal]: null });
   await assert.rejects(
     checkSchema({
       folder: migrationsDir,

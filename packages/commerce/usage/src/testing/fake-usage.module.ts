@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { after } from 'node:test';
+import { atCaseEnd } from '@offscreen/config/case-end';
 import { FinanceTransactionService } from '../transaction/finance-transaction.service.js';
 import type { OperationView } from '../reports/usage-report.types.js';
 import type { UsageServices } from '../usage-services.types.js';
@@ -123,8 +123,7 @@ export function fakeUsage(options: FakeUsageOptions = {}): FakeUsage {
     options.newId ?? randomUUID,
   );
   const answers = new ToldAnswers();
-  // Inside a test this is that test's own hook; at the top of a file, the file's.
-  after(() => {
+  atCaseEnd(() => {
     answers.verify();
   });
   const reports = new FakeReportService(ledger);

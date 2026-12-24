@@ -26,8 +26,8 @@ async function read(name) {
 test('CFG-17 a named file reads as edited for one test, and the others as they are', async (t) => {
   const real = await read('package.json');
   const readme = await read('README.md');
-  await t.test('edited', async (edited) => {
-    editFiles(edited, root, { 'package.json': '{}' });
+  await t.test('edited', async () => {
+    editFiles(root, { 'package.json': '{}' });
     assert.equal(await read('package.json'), '{}');
     const metadata = await lstat(join(root, 'package.json'));
     assert.equal(metadata.size, 2);
@@ -40,8 +40,8 @@ test('CFG-17 a named file reads as edited for one test, and the others as they a
 test('CFG-17 synchronous reads and listings see edited, added and removed files, for one test', async (t) => {
   const at = (name) => join(root, name);
   const listed = readdirSync(root);
-  await t.test('edited', async (edited) => {
-    editFiles(edited, root, {
+  await t.test('edited', async () => {
+    editFiles(root, {
       'package.json': '{}',
       'README.md': null,
       'added/one.txt': 'one',
@@ -73,8 +73,8 @@ test('CFG-17 synchronous reads and listings see edited, added and removed files,
   assert.ok(existsSync(at('README.md')));
 });
 
-test('CFG-17 the named files exist in a folder that does not', (t) => {
-  editFiles(t, '/nowhere', { 'a/b.txt': 'b' });
+test('CFG-17 the named files exist in a folder that does not', () => {
+  editFiles('/nowhere', { 'a/b.txt': 'b' });
   assert.deepEqual(readdirSync('/nowhere'), ['a']);
   assert.equal(readFileSync('/nowhere/a/b.txt', 'utf8'), 'b');
   assert.throws(() => readdirSync('/nowhere/c'), { code: 'ENOENT' });

@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { dirname, join } from 'node:path';
 
+import { atCaseEnd } from './case-end.mjs';
+
 const statOf = (name, bytes, ino) => ({
   name,
   dev: -1,
@@ -29,13 +31,18 @@ function entriesOf(root, edits) {
  * What is not named is read as it is.
  * @public Only tests of other packages use it.
  */
-export function editFiles(t, root, edits) {
+export function editFiles(root, edits) {
   const entries = entriesOf(join(root, '.'), edits);
   const paths = [...entries.keys()];
+  const originals = [];
+  const replace = (target, method, replacement) => {
+    originals.push([target, method, target[method]]);
+    target[method] = replacement;
+  };
   /** Answers a named path from its bytes and everything else from the real function. */
   const answer = (target, method, edited) => {
     const original = target[method];
-    t.mock.method(target, method, (path, ...rest) =>
+    replace(target, method, (path, ...rest) =>
       entries.has(path)
         ? edited(entries.get(path), path, ...rest)
         : original.call(target, path, ...rest),
@@ -67,7 +74,7 @@ export function editFiles(t, root, edits) {
     };
   });
   const { readdirSync } = fs;
-  t.mock.method(fs, 'readdirSync', (path, options) => {
+  replace(fs, 'readdirSync', (path, options) => {
     const folder = join(path, '.');
     const inside = paths.filter((at) => dirname(at) === folder);
     if (inside.length === 0) return readdirSync(path, options);
@@ -84,8 +91,9 @@ export function editFiles(t, root, edits) {
     return options?.withFileTypes ? listed : listed.map(({ name }) => name);
   });
   syncBuiltinESMExports();
-  t.after(() => {
-    t.mock.restoreAll();
+  atCaseEnd(() => {
+    for (const [target, method, original] of originals.reverse())
+      target[method] = original;
     syncBuiltinESMExports();
   });
 }

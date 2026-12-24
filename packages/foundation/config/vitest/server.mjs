@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url';
+
 /**
  * The Vitest configuration of a server workspace (CFG-18 to CFG-20).
  * @public Its `vitest.config.ts` exports it, or extends it with `mergeConfig`.
@@ -6,6 +8,7 @@
 export default {
   test: {
     environment: 'node',
+    setupFiles: [fileURLToPath(new URL('setup.mjs', import.meta.url))],
     restoreMocks: true,
     unstubGlobals: true,
     unstubEnvs: true,

@@ -42,7 +42,7 @@ function refusal(reason: string, entry?: number) {
 }
 
 /** The fixture history with one more entry, whose timestamp is `when`. */
-function secondEntry(t: TestContext, when: number): void {
+function secondEntry(when: number): void {
   const journal = readJournal(join(FIXTURE, 'meta/_journal.json'));
   journal.entries.push({
     idx: 1,
@@ -51,7 +51,7 @@ function secondEntry(t: TestContext, when: number): void {
     tag: '0001_second',
     breakpoints: true,
   });
-  editFiles(t, FIXTURE, {
+  editFiles(FIXTURE, {
     'meta/_journal.json': JSON.stringify(journal),
     '0001_second.sql': 'SELECT 1;\n',
   });
@@ -103,9 +103,9 @@ test('DB-20 DB-21 an unreadable history is refused before connecting', async (t)
 
 test('DB-21 a history whose timestamps do not strictly increase is refused before connecting', async (t) => {
   for (const when of [1, 0]) {
-    await t.test(`second timestamp ${String(when)}`, async (edited) => {
-      secondEntry(edited, when);
-      const connect = connects(edited);
+    await t.test(`second timestamp ${String(when)}`, async () => {
+      secondEntry(when);
+      const connect = connects(t);
       await assert.rejects(
         migrations.applyMigrations(target, FIXTURE),
         refusal('history', 1),

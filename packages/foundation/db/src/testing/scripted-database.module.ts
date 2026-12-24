@@ -1,4 +1,4 @@
-import { after } from 'node:test';
+import { atCaseEnd } from '@offscreen/config/case-end';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Script } from './script.state';
 import { ScriptedPool } from './scripted-database.client';
@@ -21,10 +21,14 @@ export function scriptedDatabase(
   expected: readonly ExpectedStatement[] = [],
 ): ScriptedDatabase {
   const script = new Script(expected);
-  // Inside a test this is that test's own hook; at the top of a file, the file's.
-  after(() => {
+  atCaseEnd(() => {
     script.verify();
   });
+  return databaseOver(script);
+}
+
+/** The client that `script` answers. */
+export function databaseOver(script: Script): ScriptedDatabase {
   return {
     db: drizzle(new ScriptedPool(script), { logger: false }),
     statements: script.statements,

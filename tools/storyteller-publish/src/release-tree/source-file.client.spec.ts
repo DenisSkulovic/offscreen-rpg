@@ -7,9 +7,9 @@ import { SourceFileClient } from './source-file.client.js';
 
 const files = new SourceFileClient();
 
-test('PUB-3 a file is read up to its bound, and an empty or a larger one is refused', async (t) => {
+test('PUB-3 a file is read up to its bound, and an empty or a larger one is refused', async () => {
   const folder = join(contentRoot, 'profiles/novelist');
-  editFiles(t, folder, { 'PROFILE.md': 'abcd', 'profile.json': '' });
+  editFiles(folder, { 'PROFILE.md': 'abcd', 'profile.json': '' });
   assert.equal(
     (await files.readBoundedBytes(folder, 'PROFILE.md', 4)).toString(),
     'abcd',

@@ -12,8 +12,8 @@ import {
 
 const repoRoot = '/nowhere/repository';
 
-test('discoverWorkspacePackages reads direct child manifest names', (t) => {
-  editFiles(t, repoRoot, {
+test('discoverWorkspacePackages reads direct child manifest names', () => {
+  editFiles(repoRoot, {
     'packages/db/package.json': JSON.stringify({ name: '@offscreen/cache' }),
     'packages/cache/package.json': JSON.stringify({ name: '@offscreen/cache' }),
   });
@@ -36,8 +36,8 @@ test('buildVerificationCatalog registers infra only; discovered packages are not
   assert.ok(catalog.unimplemented.apps.length > 0);
 });
 
-test('a direct-child cache manifest resolves as not-implemented with no profile or adapter', (t) => {
-  editFiles(t, repoRoot, {
+test('a direct-child cache manifest resolves as not-implemented with no profile or adapter', () => {
+  editFiles(repoRoot, {
     'packages/cache/package.json': JSON.stringify({ name: '@offscreen/cache' }),
   });
   const resolved = resolveSubject('package', '@offscreen/cache', repoRoot);

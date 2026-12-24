@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { test, type TestContext } from 'node:test';
+import { test } from 'node:test';
 import { editFiles } from '@offscreen/config/edited-files';
 import {
   builtinReleaseDigest,
@@ -45,11 +45,8 @@ const BODY = 'profiles/novelist/PROFILE.md';
 const MANIFEST = 'profiles/novelist/profile.json';
 
 /** Validates the committed tree with some of its files edited, in memory. */
-function validateEdited(
-  t: TestContext,
-  edits: Readonly<Record<string, string | Uint8Array>>,
-) {
-  editFiles(t, contentRoot, edits);
+function validateEdited(edits: Readonly<Record<string, string | Uint8Array>>) {
+  editFiles(contentRoot, edits);
   return tree.read(contentRoot);
 }
 
@@ -61,16 +58,16 @@ function novelistBody(bytes: Buffer) {
   return { [BODY]: bytes, [MANIFEST]: JSON.stringify(manifest) };
 }
 
-test('PUB-2 a body that differs from its manifest is refused', async (t) => {
+test('PUB-2 a body that differs from its manifest is refused', async () => {
   const body = readFileSync(join(contentRoot, BODY), 'utf8');
-  const validated = await validateEdited(t, { [BODY]: `${body}x` });
+  const validated = await validateEdited({ [BODY]: `${body}x` });
   assert.equal(validated.ok, false);
 });
 
-test('PUB-2 a manifest that declares another body digest is refused', async (t) => {
+test('PUB-2 a manifest that declares another body digest is refused', async () => {
   const manifest = readManifest(join(contentRoot, MANIFEST));
   manifest.profileBodySha256 = '0'.repeat(64);
-  const validated = await validateEdited(t, {
+  const validated = await validateEdited({
     [MANIFEST]: JSON.stringify(manifest),
   });
   assert.equal(validated.ok, false);
@@ -78,10 +75,10 @@ test('PUB-2 a manifest that declares another body digest is refused', async (t) 
   assert.equal(validated.error.code, 'body-sha-mismatch');
 });
 
-test('PUB-4 a profile body keeps its BOM and exact reviewed bytes', async (t) => {
+test('PUB-4 a profile body keeps its BOM and exact reviewed bytes', async () => {
   const original = readFileSync(join(contentRoot, BODY));
   const bytes = Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), original]);
-  const validated = await validateEdited(t, novelistBody(bytes));
+  const validated = await validateEdited(novelistBody(bytes));
   assert.equal(validated.ok, true);
   const novelist = validated.profiles.find(
     (profile) => profile.manifest.key === 'novelist',
@@ -95,8 +92,8 @@ for (const [name, text] of [
   ['blank', '   \n\t'],
   ['blank after its BOM', '\ufeff  \n'],
 ] as const) {
-  test(`PUB-4 a profile body that is ${name} is refused`, async (t) => {
-    const validated = await validateEdited(t, novelistBody(Buffer.from(text)));
+  test(`PUB-4 a profile body that is ${name} is refused`, async () => {
+    const validated = await validateEdited(novelistBody(Buffer.from(text)));
     assert.equal(validated.ok, false);
     assert.ok(validated.error instanceof ReleaseValidationError);
     assert.equal(validated.error.code, 'invalid-profile-body');
@@ -107,12 +104,12 @@ for (const [name, extra] of [
   ['invalid UTF-8', Buffer.from([0xff])],
   ['an escaped NUL', Buffer.from('\\u0000')],
 ] as const) {
-  test(`PUB-2 a manifest with ${name} is refused`, async (t) => {
+  test(`PUB-2 a manifest with ${name} is refused`, async () => {
     const bytes = readFileSync(join(contentRoot, MANIFEST));
     const marker = '"description": "';
     const at = bytes.indexOf(marker) + marker.length;
     assert.ok(at >= marker.length);
-    const validated = await validateEdited(t, {
+    const validated = await validateEdited({
       [MANIFEST]: Buffer.concat([
         bytes.subarray(0, at),
         extra,
@@ -127,10 +124,10 @@ for (const [name, profileFile] of [
   ['its parent folder', '../PROFILE.md'],
   ['an absolute path', '/PROFILE.md'],
 ] as const) {
-  test(`PUB-3 a profile file named through ${name} is refused`, async (t) => {
+  test(`PUB-3 a profile file named through ${name} is refused`, async () => {
     const manifest = readManifest(join(contentRoot, MANIFEST));
     manifest.profileFile = profileFile;
-    const validated = await validateEdited(t, {
+    const validated = await validateEdited({
       [MANIFEST]: JSON.stringify(manifest),
     });
     assert.equal(validated.ok, false);
@@ -171,9 +168,9 @@ for (const [code, manifest] of [
   string,
   (committed: ReturnType<typeof readManifest>) => string,
 ][]) {
-  test(`PUB-2 a tree whose manifest does not match it is refused as ${code}`, async (t) => {
+  test(`PUB-2 a tree whose manifest does not match it is refused as ${code}`, async () => {
     const committed = readManifest(join(contentRoot, MANIFEST));
-    const validated = await validateEdited(t, {
+    const validated = await validateEdited({
       [MANIFEST]: manifest(committed),
     });
     assert.equal(validated.ok, false);
@@ -185,8 +182,8 @@ for (const [code, manifest] of [
   });
 }
 
-test('PUB-4 a profile body with a NUL byte is refused', async (t) => {
-  const validated = await validateEdited(t, novelistBody(Buffer.from('a\0b')));
+test('PUB-4 a profile body with a NUL byte is refused', async () => {
+  const validated = await validateEdited(novelistBody(Buffer.from('a\0b')));
   assert.equal(validated.ok, false);
   assert.ok(validated.error instanceof ReleaseValidationError);
   assert.equal(validated.error.code, 'nul-byte');
