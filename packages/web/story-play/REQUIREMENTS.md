@@ -21,7 +21,7 @@ Let a participant read their story and steer it, with every state of continuing 
 - **SPW-7** If the server refuses a choice with `maximum_changed`, the screen says that nothing was started, without an amount (SPW-5), and asks the participant to choose again; the next choice sends the maximum the story view then reports.
 - **SPW-8** A choice is sent once, identified by the story, the passage and the option it names; it is never paused for a reconnect, queued, retried or replayed ([durability and recovery](../../../docs/system/durability-and-recovery.md#required-behavior)).
 - **SPW-9** Before a choice is sent, a record of it is written to the tab's storage; if the record cannot be written, nothing is sent and the participant is told.
-- **SPW-10** The record is parsed with a schema when read. If it cannot be read, it is kept, no paid control can be used and the participant is told ([stack web](../../../.agents/rules/stack-web.md#state-and-data)).
+- **SPW-10** The record is parsed with a schema when read. If it cannot be read, it is kept, no paid control can be used and the participant is told ([stack web](../../../.agents/rules/web-data.md#commands)).
 - **SPW-11** The record holds only the command's kind, story, passage and option (for a retry, the failed attempt) and the maximum sent, and belongs to the session incarnation that wrote it. (not built: the record holds a quote reference)
 - **SPW-12** After a lost response or an unacknowledged result, the screen reads the story view and never shows the choice as success or failure until it does; the record is cleared only when the view shows a continuation of that passage (the choice was admitted, [SP-22](../../domain/story-play/REQUIREMENTS.md#continuing-a-story)), when it proves the choice was never admitted, or when the story has moved past the passage it was made from ([reading and choosing, states](../../../docs/product/experience/reading-and-choosing.md#states)).
 - **SPW-13** A refusal that the API's published refusal codes mark as made before admission clears the record and shows its reason; any other failure keeps the record and reads the story view once.
@@ -143,7 +143,7 @@ Story Play Web is exactly these files ([what this section is](../../../.agents/r
 
 ## Bounds
 
-- **Policy:** progress reads without a stream back off 2, 5 and 10 s on failures, and unchanged reads while an illustration is pending back off 2, 5, 10 and 30 s: constants in [`src/live/poll-delay.ts`](src/live/poll-delay.ts). Ordinary reads use a 30 s stale time and one retry of a transient failure ([stack web](../../../.agents/rules/stack-web.md#state-and-data)).
+- **Policy:** progress reads without a stream back off 2, 5 and 10 s on failures, and unchanged reads while an illustration is pending back off 2, 5, 10 and 30 s: constants in [`src/live/poll-delay.ts`](src/live/poll-delay.ts). Ordinary reads use a 30 s stale time and one retry of a transient failure ([stack web](../../../.agents/rules/web-data.md#policy-lives-on-the-client)).
 
 > **Needs clarification:** how long writing may take before it is shown as taking longer than expected (SPW-18): owned by [responsiveness](../../../docs/product/policies/responsiveness.md#required-behavior).
 

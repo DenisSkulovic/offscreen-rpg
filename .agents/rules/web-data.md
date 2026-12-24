@@ -1,0 +1,98 @@
+# Web data | reading, commands, streams and the API contract
+
+**Owns:** how browser code and server components read from the API, send commands, follow live changes, keep one person's data from another, and understand answers and refusals. **Does not own:** client state and hooks ([stack web](stack-web.md#state-and-data)), how the API is built ([server](stack-server.md)), or what sessions guarantee ([identity requirements](../../docs/system/identity-and-access.md#authentication)).
+
+The browser and the API share one repository, so they share one definition of each answer: a Zod schema exported by the owning package's `./schemas`. The API types and describes its answer with it, the browser parses with it. No generated client, no tRPC: they solve the case where the two sides cannot share code.
+
+## Transport
+
+- **(B)** Every request goes through `@offscreen/web-http`, which owns fetch, the owner header, the deadline, cancellation, decoding and typed errors. Server components use `@offscreen/web-http/server`, the only place cookies and the internal address travel. The transport knows no React, no Query and no feature.
+- **(B)** Every authenticated browser request runs inside a query or a mutation. The one handler of a lost session sits on the query client and sees nothing else.
+- **(B)** An answer counts only when both its status and its schema match. A failed response to a command does not prove that the command had no effect.
+
+## Policy lives on the client
+
+- **(B)** Freshness, retry and network behavior are set once, in the `QueryClient` defaults of the session scope: a read is fresh for 30 seconds and is retried once after a transient failure; a command runs once, now, or fails (`networkMode: 'always'`, `retry: false`). `retry: false` alone would let Query hold a command while offline and send it later.
+- **(B)** A query or mutation states only its exception to the defaults, with the reason beside it. Repeating a default is a defect. A mutation with its own `meta` keeps `scope`: options are not merged deeply.
+- **(D)** The shape of `meta` is declared once, through TanStack Query's `Register` interface. No call site checks its type again.
+
+## Reading
+
+- **(B)** `queries.ts` has one `queryOptions` factory for each read. A component calls `useQuery(storyOptions(...))`, adding at most `select` or `enabled`. No hook that only wraps `useQuery`.
+- **(B)** A key is `[feature, ownerTag, kind, ...ids]`, general to specific. Elsewhere take it from the factory (`storyOptions(id).queryKey`); never type the array again. A named constant is justified only for a prefix that several reads share.
+
+```ts
+export const storyOptions = (ownerTag: string, storyId: string) =>
+  queryOptions({
+    queryKey: ['stories', ownerTag, 'detail', storyId],
+    queryFn: ({ signal }) =>
+      requestJson({
+        path: `/api/stories/${storyId}`,
+        ownerTag,
+        signal,
+        schema: storySchema,
+      }),
+  });
+```
+
+- **(B)** Look at `data` before `error`. After a failed refresh a query holds both, and good content must stay on the screen:
+
+```tsx
+if (story.data) {
+  return (
+    <>
+      {story.isError && <RefreshFailed onRetry={story.refetch} />}
+      <Story story={story.data} />
+    </>
+  );
+}
+if (story.isError) {
+  return <ReadFailure onRetry={story.refetch} />;
+}
+return <Loading />;
+```
+
+Refuse first, on purpose, when old content must not stay visible: access was withdrawn, or figures are about to be edited.
+
+- **(B)** A route seeds the cache one way: its server loader fills a request-local `QueryClient` through the same options factory and returns `dehydrate(client)`, the page renders `HydrationBoundary`, and the screen uses plain `useQuery`. `initialData` has no age, so an old payload would count as fresh; use it only for a value already in the browser. A fact is not rendered both by a Server Component and from Query.
+- **(D)** A read that has no argument yet uses `skipToken`, not placeholder arguments. `isPending` also means "disabled": a read that may be disabled shows its spinner on `isLoading`.
+- **(D)** Changing a page or filter keeps the old rows, dimmed (`placeholderData: keepPreviousData`), and never across people or stories.
+- **(D)** Order reads with Query's cancellation, not with counters. A `queryFn` that writes to the cache calls `signal.throwIfAborted()` before each write.
+
+## Commands
+
+- **(B)** A command is a `useMutation` in `hooks/use-<command>.ts`. Cache work goes in the mutation's own callbacks and is returned, so the control stays pending until the screen is current; focus and navigation go in the callbacks of `mutate`, which do not run after the component is gone.
+- **(B)** Three outcomes, not two: done, refused, unknown. After an unknown outcome, read the state again and say so; never send again by yourself and never call it a failure. Invalidate on settling, since a lost answer may have been a success.
+- **(B)** A paid or irreversible command carries its identity (a client key, or the content it acts on) and is guarded against a second press before React has rendered. Disabling the button is feedback, not the guard. Do not serialize such commands with a mutation `scope`: that queues the second press instead of refusing it.
+- **(B)** A stored record of an unresolved paid command is parsed with a schema. Unreadable is not absent: keep it, send nothing, say so.
+- **(B)** A change of something others can change sends the version that was read. On a conflict, keep what the person typed, read again, explain, and let them submit.
+- **(D)** Write to the cache only when the answer is the complete resource; otherwise invalidate. Optimistic display is for reversible actions only, normally by drawing `mutation.variables` while pending. Never for money, permissions or paid generation.
+
+## Refusals and errors
+
+- **(B)** The interface decides by `code`, never by `title` or `detail`. The table from code to wording is typed by the code union the owning package exports, so a renamed code does not compile, and it has one general fallback.
+- **(D)** Which codes mean "refused before anything started" is a fact of the server package, exported once by it.
+- **(D)** An unexpected failure shows the request reference the API sent, so a person can quote it. An expected refusal does not.
+
+## Live changes
+
+- **(B)** A stream carries hints: on a hint, and once on each opening, invalidate. The data itself comes from the read.
+- **(B)** The browser reconnects after a dropped connection but gives up for good after any answer other than a valid stream. The hook reopens it itself, with a growing, randomized delay, while the page is visible and online. Polling is the safety net, not the mechanism.
+- **(D)** One stream per screen, closed on unmount.
+
+## One person's data
+
+- **(B)** On the server a `QueryClient` lives for one request. In the browser one lives for one confirmed session, identified by the owner tag and not only by the user: signing in again as the same person is a new scope.
+- **(B)** Leaving a scope cancels its reads, clears its cache and drafts, and stops its commands: a mutation that chains steps stops when `meta.scope` is aborted. Nothing private is persisted by the cache.
+- **(B)** Tests cover signing in again as the same person, an old tab, answers in reversed order, a change of scope, and a refused stale command.
+
+## Changing a contract
+
+Tabs stay open across a release, so an old browser meets a new API.
+
+- **(B)** The browser learns a new enum or union value one release before the API sends it. A field is removed in two releases: readers stop using it, then the API stops sending it. Answer schemas refuse unknown fields, so a new field also reaches the browser first.
+- **(D)** Path, method and success status must exist in `apps/api/openapi.json`.
+
+## References
+
+[Query options](https://tanstack.com/query/latest/docs/framework/react/guides/query-options) · [Advanced server rendering](https://tanstack.com/query/latest/docs/framework/react/guides/advanced-ssr) · [Mutations](https://tanstack.com/query/latest/docs/framework/react/guides/mutations) · [Typing global meta](https://tanstack.com/query/latest/docs/framework/react/typescript#registering-global-meta) · [Checking data first](https://tkdodo.eu/blog/status-checks-in-react-query) · [Query abstractions](https://tkdodo.eu/blog/creating-query-abstractions) · [Server-sent events](https://html.spec.whatwg.org/multipage/server-sent-events.html) · [Problem details, RFC 9457](https://www.rfc-editor.org/rfc/rfc9457.txt).

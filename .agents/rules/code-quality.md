@@ -4,7 +4,7 @@
 
 Clean formatting, a passing compiler or green tests are not a readability or security review.
 
-**Stack conventions:** load only the one matching the code you touch: [web](stack-web.md) (Next.js, React, UI, styling, client state, forms), [data](stack-data.md) (PostgreSQL, Drizzle, migrations, Redis) or [server](stack-server.md) (Nest, HTTP, authorization, async, SDKs, Temporal, configuration, observability).
+**Stack conventions:** load only the one matching the code you touch: [web](stack-web.md) (Next.js, React, client state; its opening names the two files for data and for interface), [data](stack-data.md) (PostgreSQL, Drizzle, migrations, Redis) or [server](stack-server.md) (Nest, HTTP, authorization, async, SDKs, Temporal, configuration, observability).
 
 ## The tired-engineer test
 

@@ -25,7 +25,10 @@ Root [`AGENTS.md`](../AGENTS.md) is the only always-loaded instruction; it state
 | [architecture-boundaries](rules/architecture-boundaries.md) | Responsibility allocation and its gate, the laws for apps (`web`, `api`, `worker`) and package shape |
 | [service-structure](rules/service-structure.md) | The one structure of server-side logic: services with injected dependencies, the kinds of file, names, and what to do with code that does not comply |
 | [code-quality](rules/code-quality.md)                      | TypeScript, tests, dependencies, conventions and the structure gate               |
-| [stack-web](rules/stack-web.md), [stack-data](rules/stack-data.md), [stack-server](rules/stack-server.md) | Stack conventions by kind of work |
+| [stack-web](rules/stack-web.md) | Route files, web packages, components, hooks, client state and web tests |
+| [web-data](rules/web-data.md) | Reading from the API, commands, streams, refusals and contract changes in web code |
+| [web-interface](rules/web-interface.md) | Design system use, styling, forms, accessibility, wording, browser storage and performance |
+| [stack-data](rules/stack-data.md), [stack-server](rules/stack-server.md) | Stack conventions by kind of work |
 | [design](rules/design.md)                                  | Requirements analysis, design, prototypes and design review                       |
 | [decision-rights](rules/decision-rights.md)                | Roles, simplification authority, selection, stop conditions, resource permissions |
 | [review-policy](rules/review-policy.md)                    | Review types, severity, what every review checks, plan review                     |

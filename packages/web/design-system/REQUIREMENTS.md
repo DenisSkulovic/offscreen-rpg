@@ -8,7 +8,7 @@ One visual and interaction foundation for the Storyhand web product, so that eve
 
 ## Required behavior
 
-**Semantic tokens.** Constrained by [one styling system](../../../.agents/rules/stack-web.md#styling--tailwind-css-v4--shadcnui).
+**Semantic tokens.** Constrained by [one styling system](../../../.agents/rules/web-interface.md#styling).
 
 - **DS-1** `@offscreen/design-system/theme.css` defines every color as a semantic role: the surfaces `background`, `card`, `popover`, `primary`, `secondary`, `muted`, `accent`, `destructive`, `success`, `warning` and `info`, each paired with a `-foreground` role meant to be read on it, and the single roles `border`, `input`, `ring`, `link` and `scrim` (the backdrop behind a modal). Each role is available as a Tailwind color utility (`bg-card`, `text-muted-foreground`).
 - **DS-2** The theme defines the radius scale and the font families as tokens. Spacing, font sizes and breakpoints are Tailwind's default scales, in `rem`.
@@ -61,7 +61,7 @@ One visual and interaction foundation for the Storyhand web product, so that eve
 - **DS-34** Every primitive forwards `ref`, native attributes and event handlers to its native element and passes `className` to it; a function `className` receives the component state. Button defaults to `type="button"`.
 - **DS-35** At a 320 CSS px viewport, with text enlarged to 200 % and with the [text spacing](https://www.w3.org/TR/WCAG22/#text-spacing) overrides, no primitive clips, truncates or overlaps its text or hides a control; content wraps and the page scrolls vertically ([SC 1.4.4](https://www.w3.org/TR/WCAG22/#resize-text), [1.4.10](https://www.w3.org/TR/WCAG22/#reflow), [1.4.12](https://www.w3.org/TR/WCAG22/#text-spacing)).
 
-**Specimens.** Constrained by [the web stack's Storybook rule](../../../.agents/rules/stack-web.md#styling--tailwind-css-v4--shadcnui). Statements about rendered layout, focus, overlays and keyboard behavior are verified by browser tests in `test/browser/`, every story renders under axe in both schemes, and the rest by unit tests.
+**Specimens.** Constrained by [the web stack's Storybook rule](../../../.agents/rules/web-interface.md#maintaining-the-design-system). Statements about rendered layout, focus, overlays and keyboard behavior are verified by browser tests in `test/browser/`, every story renders under axe in both schemes, and the rest by unit tests.
 
 - **DS-36** Every exported family has a Storybook story showing each state in DS-24 that applies to it, in both schemes, with synthetic data only.
 - **DS-37** Every story renders with no axe violation of the WCAG 2.2 A and AA rules, in both schemes.

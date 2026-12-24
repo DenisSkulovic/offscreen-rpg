@@ -29,9 +29,9 @@ Let a visitor sign in and out honestly, let a participant see their account and 
 - **AW-11** Before a setting change is saved, the screen shows what it changes. (not built)
 - **AW-12** A setting change is sent once and shown as saved only after the server confirms it; a refusal is shown as not saved and an unknown outcome as not confirmed, and none of them is retried automatically. (not built)
 - **AW-13** After a confirmed save, the current page re-renders from the server with the new settings applied, without a manual reload. (not built)
-- **AW-14** Every sign-in, sign-out and settings control is operable by keyboard and screen reader, with visible focus, and the sign-in and sign-out controls have a touch target of at least 44 by 44 CSS pixels ([stack web styling](../../../.agents/rules/stack-web.md#styling--tailwind-css-v4--shadcnui)).
+- **AW-14** Every sign-in, sign-out and settings control is operable by keyboard and screen reader, with visible focus, and the sign-in and sign-out controls have a touch target of at least 44 by 44 CSS pixels ([accessibility](../../../.agents/rules/web-interface.md#accessibility)).
 
-**The owner scope.** Constrained by [authentication](../../../docs/system/identity-and-access.md#authentication): a browser never applies a response or sends a command under a different session than the one that rendered the page; the stack rule for [state and data](../../../.agents/rules/stack-web.md#state-and-data).
+**The owner scope.** Constrained by [authentication](../../../docs/system/identity-and-access.md#authentication): a browser never applies a response or sends a command under a different session than the one that rendered the page; the stack rule for [state and data](../../../.agents/rules/web-data.md#one-persons-data).
 
 - **AW-15** The owner scope gives all private browser data rendered for one session incarnation (its owner tag) one query cache, shared by the pages of that incarnation and by no other.
 - **AW-16** When a page is rendered for an owner tag other than its scope's, the page shows nothing private, the scope clears its cache, cancels its reads, aborts its running commands and reloads the document once.

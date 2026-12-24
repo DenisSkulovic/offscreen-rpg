@@ -4,7 +4,7 @@ Component requirements of `@offscreen/web-http`, ID prefix `WH`. **Owns:** the o
 
 ## Purpose
 
-One small, native Fetch transport, so that no web package writes its own request wrapper ([stack web: state and data](../../../.agents/rules/stack-web.md#state-and-data)). Consumers: admin-web, library-web, stories-web, story-play-web, story-workbench-web and authn-web, through the browser entry, the server entry, `isOwnerRefusal` and `isTransientFailure`.
+One small, native Fetch transport, so that no web package writes its own request wrapper ([stack web: state and data](../../../.agents/rules/web-data.md#transport)). Consumers: admin-web, library-web, stories-web, story-play-web, story-workbench-web and authn-web, through the browser entry, the server entry, `isOwnerRefusal` and `isTransientFailure`.
 
 ## Required behavior
 
@@ -23,7 +23,7 @@ One small, native Fetch transport, so that no web package writes its own request
 - **WH-8** The browser entry never sets a cookie header and sends credentials only to its own origin.
 - **WH-9** A server-entry call made while a trace is active carries that trace's W3C trace context to the API, so a page and its API calls are one trace ([WEB-41](../../../apps/web/REQUIREMENTS.md)). The browser entry sends no trace context ([WEB-55](../../../apps/web/REQUIREMENTS.md)). Met by the host's `fetch` instrumentation, not by the transport; proven by Web's WEB-41 telemetry test (the server side) and WEB-55 proxy test (the browser side).
 
-**Acknowledgement.** Constrained by the [transport rule](../../../.agents/rules/stack-web.md#state-and-data): a result is acknowledged only when the expected status and the caller's schema both match.
+**Acknowledgement.** Constrained by the [transport rule](../../../.agents/rules/web-data.md#transport): a result is acknowledged only when the expected status and the caller's schema both match.
 
 - **WH-10** A call resolves only when the HTTP status equals the caller's expected status (200 unless stated) and the caller's schema accepts the decoded body; it resolves to the schema's output.
 - **WH-11** If the status is the expected one but the body is not JSON or the schema rejects it, the call fails with `malformed_response` and that status.
@@ -75,7 +75,7 @@ Web HTTP is exactly these files ([what this section is](../../../.agents/rules/s
 
 ## Not required
 
-- Retries, backoff, deduplication and caching: the calling package's TanStack Query options ([stack web](../../../.agents/rules/stack-web.md#state-and-data)).
+- Retries, backoff, deduplication and caching: the calling package's TanStack Query options ([stack web](../../../.agents/rules/web-data.md#policy-lives-on-the-client)).
 - What an unknown command outcome means and how it is recovered: the calling package.
 - Methods other than `GET`, `POST` and `PUT`, streaming and server-sent events: no consumer needs them.
 - Logging and metrics of calls: the host's request telemetry ([WEB-40](../../../apps/web/REQUIREMENTS.md)) and browser diagnostics ([WEB-51](../../../apps/web/REQUIREMENTS.md)).
