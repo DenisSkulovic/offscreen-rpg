@@ -66,6 +66,7 @@ test('CFG-5 the package exports exactly the presets, the commands and what they 
     await readFile(new URL('../package.json', import.meta.url), 'utf8'),
   );
   assert.deepEqual(Object.keys(exports).sort(), [
+    './case-end',
     './edited-files',
     './lint-deps',
     './tsc-build',
