@@ -12,7 +12,8 @@ vi.mock('@offscreen/observability', () => ({
 vi.mock('@offscreen/observability/startup', () => ({
   startTelemetry: (options: unknown) => startTelemetry(options),
 }));
-vi.mock('@offscreen/observability/config', () => ({
+vi.mock('@offscreen/observability/config', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   readTelemetryConfig: () => config,
 }));
 
