@@ -54,7 +54,7 @@ export class AdmissionCaptureService {
     if (!root) {
       throw new Error('story not found');
     }
-    const captured = revision ?? root.revision;
+    const captured = revision ?? root.currentConfigurationRevision;
     const config = await this.configurations.find(tx, storyId, captured);
     if (!config) {
       throw new Error('story configuration missing');

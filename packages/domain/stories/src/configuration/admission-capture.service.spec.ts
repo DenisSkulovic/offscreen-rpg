@@ -37,7 +37,7 @@ const service = new AdmissionCaptureService(
 const storyRoot: ExpectedStatement = {
   statement: 'from "story" where',
   values: [storyId],
-  answer: [{ revision: 3, libraryId: id(2) }],
+  answer: [{ currentConfigurationRevision: 3, libraryId: id(2) }],
 };
 const configuration = (
   revision: number,

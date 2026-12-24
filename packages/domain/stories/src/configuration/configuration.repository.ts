@@ -63,19 +63,6 @@ export class ConfigurationRepository {
     return row;
   }
 
-  /** What a save carries forward of a revision's profile. */
-  async findProfile(tx: Tx, storyId: string, revision: number) {
-    const [row] = await tx
-      .select({
-        profileId: storyConfiguration.profileId,
-        profileRevisionId: storyConfiguration.profileRevisionId,
-        storytellerPrompt: storyConfiguration.storytellerPrompt,
-      })
-      .from(storyConfiguration)
-      .where(this.matchRevision(storyId, revision));
-    return row;
-  }
-
   /** A revision's references in alias order. */
   async listReferences(tx: Tx, storyId: string, revision: number) {
     return await tx

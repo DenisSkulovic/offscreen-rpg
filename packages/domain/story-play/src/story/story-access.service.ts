@@ -22,7 +22,7 @@ export class StoryAccessService {
       StoryReadingService,
       'lockRoot' | 'readTitle' | 'readLibraryId' | 'listForMember'
     >,
-    private readonly members: Pick<MembershipService, 'readCurrent'>,
+    private readonly members: Pick<MembershipService, 'requireCurrent'>,
     private readonly captures: Pick<
       StoryServices['captures'],
       'readForAdmission'
@@ -118,7 +118,7 @@ export class StoryAccessService {
     capability: Capability,
   ): Promise<boolean> {
     try {
-      await this.members.readCurrent(tx, { storyId, userId, capability });
+      await this.members.requireCurrent(tx, { storyId, userId, capability });
       return true;
     } catch (error) {
       if (error instanceof AuthorityDenied) {

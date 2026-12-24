@@ -173,11 +173,11 @@ export class StoryCreationService {
     tx: Tx,
     actor: Actor,
     { input, storyId }: Creation,
-    managedCollectionId: string,
+    libraryId: string,
   ): Promise<void> {
     await this.stories.insert(
       tx,
-      { id: storyId, title: input.title, managedCollectionId },
+      { id: storyId, title: input.title, libraryId },
       actor.userId,
     );
     await this.configurations.writeFirst(tx, actor, {

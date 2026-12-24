@@ -20,7 +20,7 @@ test('STY-13 STY-24 a new root is written active at revision 1, then its owner w
   await db.transaction((tx) =>
     new StoryRepository().insert(
       tx,
-      { id: id(1), title: 'A story', managedCollectionId: id(2) },
+      { id: id(1), title: 'A story', libraryId: id(2) },
       'alice',
     ),
   );

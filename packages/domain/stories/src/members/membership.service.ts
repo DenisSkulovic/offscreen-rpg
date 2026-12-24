@@ -39,7 +39,7 @@ export class MembershipService {
    * `FOR SHARE` (no story-root lock), so a committed removal is seen by every later
    * check and an in-flight check makes a removal wait. A refusal throws `AuthorityDenied`.
    */
-  async requireCurrent(
+  async requireCurrentLocked(
     tx: Tx,
     input: ParticipantQuery,
   ): Promise<CurrentParticipant> {
@@ -55,7 +55,7 @@ export class MembershipService {
    * locks while it waits or matches (CHANGE "Read fence"). Authority is enforced by the
    * locking effect transaction before any result returns.
    */
-  async readCurrent(
+  async requireCurrent(
     tx: Tx,
     input: ParticipantQuery,
   ): Promise<CurrentParticipant> {

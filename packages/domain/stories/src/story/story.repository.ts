@@ -10,7 +10,7 @@ export type LockMode = 'update' | 'share' | 'no key update';
 export interface NewStoryRoot {
   readonly id: string;
   readonly title: string;
-  readonly managedCollectionId: string;
+  readonly libraryId: string;
 }
 
 /** The story root rows, a new story's owner row and a member's list of stories. */
@@ -20,7 +20,7 @@ export class StoryRepository {
     const [row] = await tx
       .select({
         id: story.id,
-        managedCollectionId: story.managedCollectionId,
+        libraryId: story.managedCollectionId,
         currentConfigurationRevision: story.currentConfigurationRevision,
       })
       .from(story)
@@ -32,7 +32,7 @@ export class StoryRepository {
   async readRoot(tx: Tx, storyId: string) {
     const [row] = await tx
       .select({
-        revision: story.currentConfigurationRevision,
+        currentConfigurationRevision: story.currentConfigurationRevision,
         libraryId: story.managedCollectionId,
       })
       .from(story)
@@ -65,7 +65,7 @@ export class StoryRepository {
       id: root.id,
       title: root.title,
       lifecycle: 'active',
-      managedCollectionId: root.managedCollectionId,
+      managedCollectionId: root.libraryId,
       currentConfigurationRevision: 1,
     });
     await tx.insert(storyMember).values({

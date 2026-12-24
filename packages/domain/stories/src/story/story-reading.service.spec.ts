@@ -146,7 +146,7 @@ test('STY-41 the story root is locked for no key update, and a missing story loc
     return locked;
   };
   assert.deepEqual(await lock(3), {
-    managedCollectionId: id(2),
+    libraryId: id(2),
     currentConfigurationRevision: 3,
   });
   assert.equal(await lock(), undefined);

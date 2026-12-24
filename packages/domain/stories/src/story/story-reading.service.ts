@@ -37,7 +37,7 @@ export class StoryReadingService {
     const row = await this.stories.lock(tx, storyId, 'no key update');
     return row
       ? {
-          managedCollectionId: row.managedCollectionId,
+          libraryId: row.libraryId,
           currentConfigurationRevision: row.currentConfigurationRevision,
         }
       : undefined;

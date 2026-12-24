@@ -53,7 +53,7 @@ export class ConfigurationService {
     >,
     private readonly configurations: Pick<
       ConfigurationRepository,
-      'findProfile' | 'findCarriedReferences' | 'insert'
+      'find' | 'findCarriedReferences' | 'insert'
     >,
     private readonly stories: Pick<StoryRepository, 'setCurrentRevision'>,
   ) {}
@@ -167,11 +167,7 @@ export class ConfigurationService {
     current: number,
   ): Promise<AppendedRevision | CopyFirst | NotAvailable> {
     const { storyId } = save;
-    const previous = await this.configurations.findProfile(
-      tx,
-      storyId,
-      current,
-    );
+    const previous = await this.configurations.find(tx, storyId, current);
     if (!previous) {
       throw new Error('story has no current configuration');
     }
