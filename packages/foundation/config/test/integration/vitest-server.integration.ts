@@ -15,6 +15,8 @@ import process from 'node:process';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { z } from 'zod';
+
 const vitest = join(
   dirname(createRequire(import.meta.url).resolve('vitest/package.json')),
   'vitest.mjs',
@@ -22,16 +24,18 @@ const vitest = join(
 // Inside the package, so that a workspace resolves `vitest`.
 const parent = fileURLToPath(new URL('../../build/', import.meta.url));
 mkdirSync(parent, { recursive: true });
-const roots = [];
+const roots: string[] = [];
 after(() => {
-  for (const root of roots) rmSync(root, { recursive: true, force: true });
+  for (const root of roots) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
-const CONFIG = "export { default } from '../../vitest/server.mjs';\n";
-const passing = (name) =>
+const CONFIG = "export { default } from '../../vitest/server.ts';\n";
+const passing = (name: string) =>
   `import { test } from 'vitest';\ntest('${name}', () => {});\n`;
 
-function workspace(files) {
+function workspace(files: Record<string, string>) {
   const root = mkdtempSync(join(parent, 'vitest-server-'));
   roots.push(root);
   for (const [name, text] of Object.entries({
@@ -46,7 +50,7 @@ function workspace(files) {
 // Vitest refuses a focused case by itself in CI (CFG-23), so no run here looks like one.
 const { CI: _, ...workstation } = process.env;
 // `timeout` ends the whole process group, the workers included.
-const run = (cwd, project, ...options) =>
+const run = (cwd: string, project: string, ...options: string[]) =>
   spawnSync(
     'timeout',
     [
@@ -62,8 +66,14 @@ const run = (cwd, project, ...options) =>
     ],
     { cwd, env: workstation, encoding: 'utf8' },
   );
-const casesOf = (root) =>
-  JSON.parse(readFileSync(join(root, 'result.json'), 'utf8'))
+const results = z.object({
+  testResults: z.array(
+    z.object({ assertionResults: z.array(z.object({ title: z.string() })) }),
+  ),
+});
+const casesOf = (root: string) =>
+  results
+    .parse(JSON.parse(readFileSync(join(root, 'result.json'), 'utf8')))
     .testResults.flatMap(({ assertionResults }) => assertionResults)
     .map(({ title }) => title)
     .sort();
@@ -114,13 +124,20 @@ test('CFG-20 coverage counts a source file no test loads, and no spec', () => {
   });
   const unit = run(root, 'unit', '--coverage.enabled');
   assert.equal(unit.status, 0, unit.stdout + unit.stderr);
-  const report = (name) =>
+  const report = (name: string): unknown =>
     JSON.parse(readFileSync(join(root, 'coverage', name), 'utf8'));
-  assert.deepEqual(Object.keys(report('coverage-final.json')).sort(), [
-    join(root, 'src/a.ts'),
-    join(root, 'src/forgotten.ts'),
-  ]);
-  assert.equal(report('coverage-summary.json').total.lines.total, 2);
+  const files = z.record(z.string(), z.unknown());
+  assert.deepEqual(
+    Object.keys(files.parse(report('coverage-final.json'))).sort(),
+    [join(root, 'src/a.ts'), join(root, 'src/forgotten.ts')],
+  );
+  const summary = z.object({
+    total: z.object({ lines: z.object({ total: z.number() }) }),
+  });
+  assert.equal(
+    summary.parse(report('coverage-summary.json')).total.lines.total,
+    2,
+  );
 });
 
 const FOCUSED = `import { test } from 'vitest';
@@ -131,12 +148,13 @@ test('fails', () => { throw new Error('skipped unseen'); });
 for (const [kind, file] of [
   ['unit', 'src/a.spec.ts'],
   ['integration', 'test/a.integration.ts'],
-])
+] as const) {
   test(`CFG-23 a focused ${kind} case fails the run outside CI`, () => {
     const root = workspace({ [file]: FOCUSED });
     const { status, stdout, stderr } = run(root, kind);
     assert.equal(status, 1, stdout + stderr);
   });
+}
 
 test('CFG-23 the unit test command refuses a focused case whatever the configuration', () => {
   const root = workspace({
@@ -145,7 +163,7 @@ test('CFG-23 the unit test command refuses a focused case whatever the configura
       "export default { test: { include: ['src/*.spec.ts'] } };\n",
   });
   const command = fileURLToPath(
-    new URL('../../bin/unit-test-vitest.mjs', import.meta.url),
+    new URL('../../bin/unit-test-vitest.ts', import.meta.url),
   );
   const { status, stdout, stderr } = spawnSync(
     'timeout',

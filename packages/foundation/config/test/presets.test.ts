@@ -3,14 +3,23 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import server from '../vitest/server.mjs';
+import { z } from 'zod';
+
+import server from '../vitest/server.ts';
 
 // The presets are read through the package's own export map, as a workspace extends them.
-async function preset(name) {
+const presetSchema = z.object({
+  extends: z.string().optional(),
+  compilerOptions: z.record(z.string(), z.unknown()),
+});
+const manifestSchema = z.object({
+  exports: z.record(z.string(), z.string()),
+});
+async function preset(name: string) {
   const file = fileURLToPath(
     import.meta.resolve(`@offscreen/config/typescript/${name}`),
   );
-  return JSON.parse(await readFile(file, 'utf8'));
+  return presetSchema.parse(JSON.parse(await readFile(file, 'utf8')));
 }
 
 const baseOptions = async () => (await preset('base')).compilerOptions;
@@ -54,16 +63,29 @@ test('CFG-3 the node preset uses NodeNext, declarations and source maps', async 
 
 test('CFG-4 the web preset uses the DOM, bundler resolution and no emit', async () => {
   const { compilerOptions } = await preset('web');
-  assert.ok(compilerOptions.lib.includes('dom'));
+  assert.ok(z.array(z.string()).parse(compilerOptions.lib).includes('dom'));
   assert.equal(compilerOptions.module, 'esnext');
   assert.equal(compilerOptions.moduleResolution, 'bundler');
   assert.equal(compilerOptions.isolatedModules, true);
   assert.equal(compilerOptions.noEmit, true);
 });
 
+test('CFG-24 the scripts preset keeps the node preset and accepts only what Node runs itself', async () => {
+  const { extends: parent, compilerOptions } = await preset('scripts');
+  assert.equal(parent, './node.json');
+  assert.deepEqual(compilerOptions, {
+    noEmit: true,
+    allowImportingTsExtensions: true,
+    erasableSyntaxOnly: true,
+    verbatimModuleSyntax: true,
+  });
+});
+
 test('CFG-5 the package exports exactly the presets, the commands and what they load', async () => {
-  const { exports } = JSON.parse(
-    await readFile(new URL('../package.json', import.meta.url), 'utf8'),
+  const { exports } = manifestSchema.parse(
+    JSON.parse(
+      await readFile(new URL('../package.json', import.meta.url), 'utf8'),
+    ),
   );
   assert.deepEqual(Object.keys(exports).sort(), [
     './case-end',
@@ -72,6 +94,7 @@ test('CFG-5 the package exports exactly the presets, the commands and what they 
     './tsc-build',
     './typescript/base',
     './typescript/node',
+    './typescript/scripts',
     './typescript/web',
     './unit-test',
     './unit-test-vitest',
@@ -85,10 +108,12 @@ test('CFG-5 the package exports exactly the presets, the commands and what they 
     'lint-deps',
     'unit-test',
     'unit-test-vitest',
-  ])
-    assert.equal(exports[`./${name}`], `./bin/${name}.mjs`);
-  for (const name of ['base', 'node', 'web'])
-    assert.match(exports[`./typescript/${name}`], /\.json$/);
+  ]) {
+    assert.equal(exports[`./${name}`], `./bin/${name}.ts`);
+  }
+  for (const name of ['base', 'node', 'scripts', 'web']) {
+    assert.match(exports[`./typescript/${name}`] ?? '', /\.json$/);
+  }
 });
 
 test('CFG-19 an integration case may take 10 s and its hooks 30 s, and a unit case sets no time of its own', () => {

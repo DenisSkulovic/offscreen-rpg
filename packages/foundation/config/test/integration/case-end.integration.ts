@@ -16,21 +16,23 @@ const vitest = join(
 // Inside the package, so that a workspace resolves `vitest`.
 const parent = fileURLToPath(new URL('../../build/', import.meta.url));
 mkdirSync(parent, { recursive: true });
-const roots = [];
+const roots: string[] = [];
 after(() => {
-  for (const root of roots) rmSync(root, { recursive: true, force: true });
+  for (const root of roots) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 // The runner's own variables would make a nested `node --test` report to this one.
 const { NODE_TEST_CONTEXT: _, ...env } = process.env;
 
-const SHARED = "export { default } from '../../vitest/server.mjs';\n";
+const SHARED = "export { default } from '../../vitest/server.ts';\n";
 const PLAIN = "export default { test: { include: ['src/*.spec.ts'] } };\n";
 // A stub is compiled code that a runner does not transform, so it loads the function as Node does.
 const STUB = `const { atCaseEnd } = require('@offscreen/config/case-end');
 exports.failing = (name) => atCaseEnd(() => { throw new Error('missed ' + name); });
 `;
 
-function run(runner, body, config = SHARED) {
+function run(runner: string, body: string, config = SHARED) {
   const root = mkdtempSync(join(parent, 'case-end-'));
   roots.push(root);
   mkdirSync(join(root, 'src'));
@@ -69,15 +71,17 @@ const WHERE = {
     "beforeEach(() => { stub.failing('it'); });\ntest('one', () => {});",
   'while the file loads': "stub.failing('it');\ntest('one', () => {});",
 };
-for (const runner of ['node', 'vitest'])
-  for (const [where, body] of Object.entries(WHERE))
+for (const runner of ['node', 'vitest']) {
+  for (const [where, body] of Object.entries(WHERE)) {
     test(`CFG-21 under ${runner}, a check registered ${where} fails the run with its error`, () => {
       const { status, out } = run(runner, body);
       assert.equal(status, 1, out);
       assert.match(out, /missed it/u);
     });
+  }
+}
 
-for (const runner of ['node', 'vitest'])
+for (const runner of ['node', 'vitest']) {
   test(`CFG-21 under ${runner}, a check runs once, after its own case and before the next`, () => {
     const { status, out } = run(
       runner,
@@ -89,6 +93,7 @@ test('two', () => { if (seen.join() !== 'one,end of one') throw new Error(seen.j
     );
     assert.equal(status, 0, out);
   });
+}
 
 test('CFG-22 under Vitest, a check in a hook that runs once before the cases is refused', () => {
   const { status, out } = run(

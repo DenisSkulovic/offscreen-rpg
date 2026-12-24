@@ -19,19 +19,21 @@ import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const command = fileURLToPath(
-  new URL('../../bin/tsc-build.mjs', import.meta.url),
+  new URL('../../bin/tsc-build.ts', import.meta.url),
 );
 const compiler = join(
   dirname(createRequire(import.meta.url).resolve('typescript/package.json')),
   'bin/tsc',
 );
-const roots = [];
+const roots: string[] = [];
 after(() => {
-  for (const root of roots) rmSync(root, { recursive: true, force: true });
+  for (const root of roots) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 // A workspace with its own `tsc` on PATH, as `pnpm run` gives one.
-function workspace(sources) {
+function workspace(sources: Record<string, string>) {
   const root = mkdtempSync(join(tmpdir(), 'tsc-build-'));
   roots.push(root);
   mkdirSync(join(root, 'bin'));
@@ -50,30 +52,32 @@ function workspace(sources) {
       include: ['src'],
     }),
   );
-  for (const [path, text] of Object.entries(sources)) write(root, path, text);
+  for (const [path, text] of Object.entries(sources)) {
+    write(root, path, text);
+  }
   return root;
 }
-function write(root, path, text) {
+function write(root: string, path: string, text: string) {
   mkdirSync(dirname(join(root, path)), { recursive: true });
   writeFileSync(join(root, path), text);
 }
-const env = (root) => ({
+const env = (root: string) => ({
   ...process.env,
-  PATH: `${join(root, 'bin')}:${process.env.PATH}`,
+  PATH: `${join(root, 'bin')}:${String(process.env.PATH)}`,
 });
-const build = (root) =>
+const build = (root: string) =>
   spawnSync(process.execPath, [command, '-p', 'tsconfig.json'], {
     cwd: root,
     env: env(root),
     encoding: 'utf8',
   });
-const tree = (dir, at = '') =>
+const tree = (dir: string, at = ''): string[] =>
   readdirSync(join(dir, at), { withFileTypes: true }).flatMap((e) =>
     e.isDirectory()
       ? [`${join(at, e.name)}/`, ...tree(dir, join(at, e.name))]
       : [join(at, e.name)],
   );
-const staging = (root) =>
+const staging = (root: string) =>
   readdirSync(root).filter((name) => name.startsWith('dist.next'));
 
 test('CFG-6 dist holds exactly what the compile emitted; a removed source leaves no output or empty folder', () => {

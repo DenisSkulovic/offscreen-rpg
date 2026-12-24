@@ -9,17 +9,19 @@ import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const command = fileURLToPath(
-  new URL('../../bin/unit-test.mjs', import.meta.url),
+  new URL('../../bin/unit-test.ts', import.meta.url),
 );
 const vitest = fileURLToPath(
-  new URL('../../bin/unit-test-vitest.mjs', import.meta.url),
+  new URL('../../bin/unit-test-vitest.ts', import.meta.url),
 );
 // Inside the package, so that a Vitest fixture resolves `vitest`.
 const parent = fileURLToPath(new URL('../../build/', import.meta.url));
 mkdirSync(parent, { recursive: true });
-const roots = [];
+const roots: string[] = [];
 after(() => {
-  for (const root of roots) rmSync(root, { recursive: true, force: true });
+  for (const root of roots) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 const NODE = `import { after, afterEach, before, beforeEach, describe, test } from 'node:test';
@@ -31,23 +33,24 @@ import { setTimeout as wait } from 'node:timers/promises';
 const BLOCK =
   'const block = (ms) => { const end = Date.now() + ms; while (Date.now() < end); };\n';
 
-function files(contents) {
+function files(contents: Record<string, string>) {
   const root = mkdtempSync(join(parent, 'unit-test-'));
   roots.push(root);
-  for (const [name, text] of Object.entries(contents))
+  for (const [name, text] of Object.entries(contents)) {
     writeFileSync(join(root, name), text);
+  }
   return root;
 }
 // The runner's own variables would make a nested \`node --test\` report to this one.
 const { NODE_TEST_CONTEXT: _, ...env } = process.env;
 // `timeout` ends the whole process group: a runner that is only killed itself leaves its files running.
-const spawnNode = (cwd, args) =>
+const spawnNode = (cwd: string, args: string[]) =>
   spawnSync('timeout', ['--signal=KILL', '30', process.execPath, ...args], {
     cwd,
     env,
     encoding: 'utf8',
   });
-const runNode = (body, ...options) =>
+const runNode = (body: string, ...options: string[]) =>
   spawnNode(files({ 'a.test.mjs': NODE + BLOCK + body }), [
     command,
     ...options,
@@ -56,7 +59,7 @@ const runNode = (body, ...options) =>
 const CONFIG = "export default { test: { include: ['*.test.mjs'] } };\n";
 const PROJECTS =
   "export default { test: { projects: [{ test: { include: ['*.test.mjs'] } }] } };\n";
-const runVitest = (body, config = CONFIG, ...options) =>
+const runVitest = (body: string, config = CONFIG, ...options: string[]) =>
   spawnNode(
     files({
       'a.test.mjs': VITEST + BLOCK + body,
@@ -64,15 +67,16 @@ const runVitest = (body, config = CONFIG, ...options) =>
     }),
     [vitest, ...options],
   );
-const refused = (run, ...named) => {
+type Run = ReturnType<typeof spawnNode>;
+const refused = (run: Run, ...named: string[]) => {
   assert.equal(run.status, 1, run.stdout + run.stderr);
   for (const name of named) {
     const line = new RegExp(`a\\.test\\.mjs > ${name}: (\\d+) ms`);
     assert.match(run.stderr, line);
-    assert.ok(Number(line.exec(run.stderr).at(-1)) >= 500);
+    assert.ok(Number(line.exec(run.stderr)?.at(-1)) >= 500);
   }
 };
-const accepted = (run) => {
+const accepted = (run: Run) => {
   assert.equal(run.status, 0, run.stdout + run.stderr);
   assert.doesNotMatch(run.stderr, /over the 500 ms/iu);
 };
@@ -173,8 +177,9 @@ test('CFG-13 neither a Vitest case, hook, file nor configuration raises the limi
   for (const config of [
     `export default { test: { ${settings} } };`,
     `export default { test: { projects: [{ test: { name: 'unit', ${settings} } }] } };`,
-  ])
+  ]) {
     refused(runVitest(body, config), 'raised', 'raised by its file', OUTSIDE);
+  }
 });
 
 test('CFG-15 a Vitest case that waits is stopped at the limit', () => {
@@ -232,11 +237,11 @@ for (const [runner, run] of [
   ['node:test', runNode],
   ['Vitest', runVitest],
   // A project does not take the options of the command line that start its processes.
-  ['Vitest with projects', (body) => runVitest(body, PROJECTS)],
-]) {
+  ['Vitest with projects', (body: string) => runVitest(body, PROJECTS)],
+] as const) {
   test(`CFG-16 under ${runner} every effect outside the process is refused, and named even when caught`, () => {
     const cases = Object.keys(EFFECTS).map(
-      (effect, at) => `test('effect ${at}', async () => {
+      (effect, at) => `test('effect ${String(at)}', async () => {
   let refusal;
   try { await (${effect}); } catch (error) { refusal = error.cause ?? error; }
   if (!refusal?.message.startsWith('A unit test must not')) throw new Error('not refused');
@@ -246,11 +251,12 @@ for (const [runner, run] of [
     const output = stdout + stderr;
     assert.equal(status, 1, output);
     assert.doesNotMatch(output, /Error: not refused/u);
-    for (const operation of new Set(Object.values(EFFECTS)))
+    for (const operation of new Set(Object.values(EFFECTS))) {
       assert.ok(
         output.includes(`A unit test must not ${operation}`),
         `${operation}\n${output}`,
       );
+    }
   });
 
   test(`CFG-16 under ${runner} a stub in place of the effect, and reading a file, are accepted`, () => {

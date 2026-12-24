@@ -9,15 +9,17 @@ import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const command = fileURLToPath(
-  new URL('../../bin/lint-deps.mjs', import.meta.url),
+  new URL('../../bin/lint-deps.ts', import.meta.url),
 );
-const roots = [];
+const roots: string[] = [];
 after(() => {
-  for (const root of roots) rmSync(root, { recursive: true, force: true });
+  for (const root of roots) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 // A repository whose only rule refuses an import of any file named forbidden.ts.
-function repository(files) {
+function repository(files: Record<string, string>) {
   const root = mkdtempSync(join(tmpdir(), 'lint-deps-'));
   roots.push(root);
   files['pnpm-workspace.yaml'] ??=
@@ -34,7 +36,7 @@ function repository(files) {
   return root;
 }
 const importing = "import './forbidden.js';\nexport const x = 1;\n";
-const run = (cwd, ...args) =>
+const run = (cwd: string, ...args: string[]) =>
   spawnSync(process.execPath, [command, ...args], { cwd, encoding: 'utf8' });
 
 test('CFG-10 it checks each folder of its kind and its top-level files, with paths from the repository root', () => {
@@ -76,12 +78,13 @@ test('CFG-10 it checks only its own workspace; --all checks every workspace', ()
 });
 
 test('CFG-11 it refuses whatever the number of violations, 256 included', () => {
-  const files = {
+  const files: Record<string, string> = {
     'packages/a/one/package.json': '{}',
     'packages/a/one/src/forbidden.ts': 'export {};\n',
   };
-  for (let i = 0; i < 256; i += 1)
-    files[`packages/a/one/src/f${i}.ts`] = importing;
+  for (let i = 0; i < 256; i += 1) {
+    files[`packages/a/one/src/f${String(i)}.ts`] = importing;
+  }
   const result = run(join(repository(files), 'packages/a/one'));
   assert.equal(result.status, 1);
   assert.equal(result.stdout.match(/no-forbidden: /gu)?.length, 256);

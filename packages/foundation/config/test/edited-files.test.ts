@@ -6,13 +6,11 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const { editFiles } = await import(
-  import.meta.resolve('@offscreen/config/edited-files')
-);
+import { editFiles } from '@offscreen/config/edited-files';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 
-async function read(name) {
+async function read(name: string) {
   const handle = await open(join(root, name));
   try {
     const buffer = Buffer.alloc((await handle.stat()).size);
@@ -38,7 +36,7 @@ test('CFG-17 a named file reads as edited for one test, and the others as they a
 });
 
 test('CFG-17 synchronous reads and listings see edited, added and removed files, for one test', async (t) => {
-  const at = (name) => join(root, name);
+  const at = (name: string) => join(root, name);
   const listed = readdirSync(root);
   await t.test('edited', async () => {
     editFiles(root, {
@@ -57,8 +55,8 @@ test('CFG-17 synchronous reads and listings see edited, added and removed files,
       [...listed.filter((name) => name !== 'README.md'), 'added'].sort(),
     );
     const kinds = readdirSync(root, { withFileTypes: true });
-    assert.ok(kinds.find(({ name }) => name === 'added').isDirectory());
-    assert.ok(kinds.find(({ name }) => name === 'package.json').isFile());
+    assert.ok(kinds.find(({ name }) => name === 'added')?.isDirectory());
+    assert.ok(kinds.find(({ name }) => name === 'package.json')?.isFile());
     assert.equal(existsSync(at('README.md')), false);
     for (const reads of [
       () => readFileSync(at('README.md')),
