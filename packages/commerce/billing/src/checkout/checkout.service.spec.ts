@@ -177,7 +177,7 @@ test('BIL-4 nothing found is trusted only 5 minutes after the last attempt, then
   const [recent] = await inFlightOf(waiting);
   assert.ok(recent);
   assert.deepEqual(await waiting.checkout.resumeCustomer(recent), {
-    status: 'retry_later',
+    status: 'awaiting_search',
   });
   const late = made([
     inFlight(operationRow('customer', { ...saved, age: 6 })),
@@ -187,6 +187,15 @@ test('BIL-4 nothing found is trusted only 5 minutes after the last attempt, then
   assert.ok(old);
   assert.deepEqual(await late.checkout.resumeCustomer(old), {
     status: 'abandoned',
+  });
+});
+
+test('BIL-4 BIL-24 a caller that needs a Customer retries later while the search may lag', async () => {
+  const { checkout } = made(
+    resuming(operationRow('customer', { errorCode: 'api_error' })),
+  );
+  assert.deepEqual(await checkout.ensureCustomer(USER), {
+    status: 'retry_later',
   });
 });
 

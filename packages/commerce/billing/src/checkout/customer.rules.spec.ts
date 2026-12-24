@@ -26,8 +26,8 @@ test('BIL-4 BIL-35 a Customer create is replayed for 23 hours, unless its key ho
 
 test('BIL-4 BIL-35 a search that finds nothing is trusted 5 minutes after the last attempt', () => {
   const tried = (ms: number) => ({ updatedAt: msAgo(ms) });
-  assert.equal(customerNotFound(tried(4 * MINUTE), NOW), 'retry_later');
-  assert.equal(customerNotFound(tried(5 * MINUTE - 1), NOW), 'retry_later');
+  assert.equal(customerNotFound(tried(4 * MINUTE), NOW), 'awaiting_search');
+  assert.equal(customerNotFound(tried(5 * MINUTE - 1), NOW), 'awaiting_search');
   assert.equal(customerNotFound(tried(5 * MINUTE), NOW), 'abandoned');
 });
 

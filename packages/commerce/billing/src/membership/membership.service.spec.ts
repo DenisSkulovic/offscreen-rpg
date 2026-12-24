@@ -114,6 +114,35 @@ describe('refreshing', () => {
       ['billing: refresh from Stripe failed: api_error'],
     );
   });
+
+  test('BIL-23 a checkout that cannot be read from Stripe is logged too', async (t) => {
+    const logged = t.mock.method(console, 'error', () => undefined);
+    const fake = new FakeStripe();
+    fake.fail('/v1/checkout/sessions', 'server_error');
+    const { membership } = made(
+      [
+        { ...mapping(), times: 2 },
+        lastSync(null),
+        ticket,
+        synced,
+        inFlight(
+          operationRow('checkout', {
+            state: 'open',
+            stripeObjectId: 'cs_1',
+            age: 26,
+          }),
+        ),
+        subscriptions(),
+        inFlight(),
+      ],
+      fake,
+    );
+    await membership.refreshAccount(USER);
+    assert.deepEqual(
+      logged.mock.calls.map((call) => String(call.arguments[0])),
+      ['billing: refresh from Stripe failed: retry_later'],
+    );
+  });
 });
 
 describe('the sweep', () => {

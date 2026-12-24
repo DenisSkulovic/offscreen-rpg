@@ -21,6 +21,7 @@ test('BIL-24 an item failed when Stripe refused, gave no final answer or its eve
     undefined,
     'settled',
     { status: 'abandoned' },
+    { status: 'awaiting_search' },
     { status: 'skipped' },
     { status: 'processed', outcome: 'synced' },
     { status: 'redirect', url: 'https://example.com' },
