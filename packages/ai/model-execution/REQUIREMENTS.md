@@ -39,7 +39,7 @@ Eight services, because a text call and an image job have different transactions
 
 MEX-22 to MEX-25, MEX-27, MEX-29, MEX-51 and MEX-52 hold for the package as a whole.
 
-`ModelCallService` and `CallBudgetService` have five: the fifth is the text store (`texts`), where the first stores what a call sent and got and the second finds the result of a replayed call.
+`ModelCallService` has five: the fifth is the text store (`texts`), where it stores what a call sent and got and finds the result of a replayed call.
 
 ## Files
 
