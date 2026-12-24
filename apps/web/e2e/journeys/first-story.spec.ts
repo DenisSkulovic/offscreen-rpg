@@ -1,6 +1,7 @@
 // The one journey through the interface from start to end (docs/product/scenarios/one-word-story.md).
 import { expect, test } from '../fixtures/test';
 import { journalScreen } from '../screens/journal.screen';
+import { startedStoryScreen } from '../screens/started-story.screen';
 import { passageText, storyScreen } from '../screens/story.screen';
 
 test('a one-word prompt begins a story that is read, continued and found again', async ({
@@ -10,7 +11,7 @@ test('a one-word prompt begins a story that is read, continued and found again',
   test.setTimeout(30_000);
   const form = await go.toNewStory({ premise: 'BAH' });
   await form.begin.click();
-  await page.getByRole('link', { name: 'Open', exact: true }).click();
+  await startedStoryScreen(page).open.click();
 
   const now = storyScreen(page);
   const opening = await passageText(now.passage).innerText();

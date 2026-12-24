@@ -44,6 +44,29 @@ describe('the start state read', () => {
   });
 });
 
+it('STW-26 begins its intervals again when a failed start is being written once more', () => {
+  const options = startStateOptions(OWNER_TAG, id(9));
+  const queries = new QueryClient();
+  const intervalOnce = (state: StartState) => {
+    queries.setQueryData(options.queryKey, state);
+    const query = queries.getQueryCache().find({ queryKey: options.queryKey });
+    const { refetchInterval } = options;
+    if (!query || typeof refetchInterval !== 'function') {
+      throw new Error('expected a cached start and a computed interval');
+    }
+    return Reflect.apply(refetchInterval, undefined, [query]) as unknown;
+  };
+  const writing: StartState = { state: 'being_started', storyId: id(3) };
+  const failed: StartState = { state: 'failed', storyId: id(3) };
+  expect([writing, writing, writing, failed].map(intervalOnce)).toEqual([
+    1_000,
+    2_000,
+    4_000,
+    false,
+  ]);
+  expect([writing, writing].map(intervalOnce)).toEqual([1_000, 2_000]);
+});
+
 describe('the commands', () => {
   it('STW-16 a start is one POST of its input for this session', async () => {
     const seen: unknown[] = [];

@@ -10,7 +10,7 @@ import {
 import { recordPage } from '../support/coverage';
 import { isLoopbackUrl } from '../support/preconditions';
 import { readServerLogs } from '../support/server-logs';
-import { PAYMENT_ORIGIN } from '../support/stripe';
+import { PAYMENT_ORIGINS } from '../support/stripe';
 import { readState, type StackState } from '../support/state';
 import { createSessions, type Sessions } from './auth';
 import { Go } from './go';
@@ -36,12 +36,14 @@ async function guardContext(
     refused.push(url);
     return route.abort('blockedbyclient');
   });
-  // Stripe's payment pages, from its stand-in.
-  await context.route(`${PAYMENT_ORIGIN}/**`, async (route) => {
-    const { pathname } = new URL(route.request().url());
-    const response = await route.fetch({ url: `${stripeOrigin}${pathname}` });
-    await route.fulfill({ response });
-  });
+  // Stripe's pages, from its stand-in.
+  for (const origin of PAYMENT_ORIGINS) {
+    await context.route(`${origin}/**`, async (route) => {
+      const { pathname } = new URL(route.request().url());
+      const response = await route.fetch({ url: `${stripeOrigin}${pathname}` });
+      await route.fulfill({ response });
+    });
+  }
   await context.routeWebSocket(
     (url) => !isLoopbackUrl(url.href),
     (socket) => {

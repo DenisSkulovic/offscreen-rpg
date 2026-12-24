@@ -485,6 +485,12 @@ it('SP-45 SP-176 SP-224 SP-227 a failed attempt is closed as failed and reported
   ]);
 });
 
+it('SP-180 a failed attempt is announced to its readers once it is recorded', async () => {
+  const { service, done } = serviceOver({ state: 'admitted' });
+  await service.fail(unbound, 'model_failure');
+  assert.deepEqual(done[0], ['announced', STORY]);
+});
+
 it('SP-46 SP-224 a failure keeps the reason on record, and one already failed is not written again', async () => {
   const asked = serviceOver({ state: 'admitted', asked: NOW.toISOString() });
   assert.deepEqual(await asked.service.fail(unbound, 'deadline'), {

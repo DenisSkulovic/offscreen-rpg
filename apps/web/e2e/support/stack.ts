@@ -211,7 +211,7 @@ export async function startStack(pre: Preconditions): Promise<Stack> {
           namespace,
         ]),
     });
-    stripe = await startStripe(stripePort);
+    stripe = await startStripe(stripePort, apiOrigin);
     await add('api', {
       command: process.execPath,
       args: ['dist/src/main.js'],

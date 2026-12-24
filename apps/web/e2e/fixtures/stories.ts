@@ -9,6 +9,10 @@ import type { Person } from './people';
 /** What a story is about when a case does not care. */
 export const PREMISE = 'A lighthouse keeper hears a second bell.';
 
+/** A Story Prompt whose named step fails the first time it is written (`support/scripted-writer.ts`). */
+export const failingPrompt = (step: 'opening' | 'continuation') =>
+  `${PREMISE} [fail once: ${step} ${randomUUID()}]`;
+
 /** Close together: the scripted model answers within a fraction of a second. */
 const READS = { intervals: [50], timeout: 10_000 };
 

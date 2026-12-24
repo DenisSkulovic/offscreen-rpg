@@ -38,9 +38,13 @@ export async function provisionScriptedLimits(
   await withUsage(migratorUrl, provisionScripted);
 }
 
-/** Gives a signed-in test user an account with a scripted allowance; returns its id. */
-export function fundUser(state: FundingState, userId: string): Promise<string> {
+/** Gives a signed-in test user an account with a scripted allowance, ample unless given; returns its id. */
+export function fundUser(
+  state: FundingState,
+  userId: string,
+  amountMicrousd?: bigint,
+): Promise<string> {
   return withUsage(state.migratorUrl, (usage, db) =>
-    fundScriptedAccount(usage, db, userId),
+    fundScriptedAccount(usage, db, userId, amountMicrousd),
   );
 }

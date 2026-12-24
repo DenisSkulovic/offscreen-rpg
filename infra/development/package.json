@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./scripted-model": "./scripted-model.ts",
     "./usage-operator": "./usage-operator.ts"
   },
   "scripts": {

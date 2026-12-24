@@ -8,6 +8,14 @@ test('an ended session leads to sign-in', async ({ page, go }) => {
   await expect(page).toHaveURL(/\/sign-in/);
 });
 
+test('signing out ends the session', async ({ page, go }) => {
+  await go.toAccountSettings();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL(/\/sign-in/);
+  await page.goto('/home');
+  await expect(page).toHaveURL(/\/sign-in/);
+});
+
 test('a tab of the account before cannot start a story, and shows none of its draft', async ({
   page,
   go,

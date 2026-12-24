@@ -40,11 +40,11 @@ A case belongs here only when it fails for a reason no smaller test can see: a p
 
 The helpers are in `apps/web/e2e/fixtures/` and `apps/web/e2e/screens/`. The ones a case starts from are Playwright fixtures (`go`, `reader`, `visit`, `people`), so it states what it needs and gets it ready. Three layers, each using only the one before it:
 
-| Layer       | Does                                                       | Example                                                                                 |
-| ----------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| **Arrange** | Creates state without a browser; answers what it made      | `people.signIn(context, { allowance: false })`, `arrangeStory(reader, { passages: 3 })` |
-| **Go**      | Lands on one place, arranging what the caller did not give | `go.toJournal({ story })`, `go.toAccountSettings()`                                     |
-| **Screen**  | Names the parts of one screen                              | `storyScreen(page).options`, `journalScreen(page).open(1)`                              |
+| Layer       | Does                                                       | Example                                                                                     |
+| ----------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| **Arrange** | Creates state without a browser; answers what it made      | `people.signIn(context, { allowance: 'used up' })`, `arrangeStory(reader, { passages: 3 })` |
+| **Go**      | Lands on one place, arranging what the caller did not give | `go.toJournal({ story })`, `go.toAccountSettings()`                                         |
+| **Screen**  | Names the parts of one screen                              | `storyScreen(page).options`, `journalScreen(page).open(1)`                                  |
 
 - **Every helper works with no arguments and takes options for what a case cares about.** A case that needs an unusual state passes it to the helper; it does not copy the helper.
 - **A helper returns only when its place is ready to use,** so no case waits after it.

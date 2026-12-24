@@ -632,8 +632,10 @@ test('BIL-3 a resume that lost the race answers with the Customer that was mappe
   });
 });
 
-test('BIL-10 the portal is for the mapped Customer and returns to the given URL', async () => {
+test('BIL-10 the portal is for the mapped Customer and returns to the page that asks for its state', async () => {
   const { checkout, fake } = made([mapping('cus_9')]);
   await checkout.openPortal({ userId: USER, returnUrl: RETURN_URL });
-  assert.deepEqual(fake.sent, [{ customer: 'cus_9', return_url: RETURN_URL }]);
+  assert.deepEqual(fake.sent, [
+    { customer: 'cus_9', return_url: `${RETURN_URL}?checkout=returned` },
+  ]);
 });

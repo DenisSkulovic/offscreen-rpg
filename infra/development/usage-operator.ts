@@ -164,18 +164,19 @@ export function provisionScripted(
   });
 }
 
-/** For the end-to-end stack: a fresh user's account with its scripted allowance. */
+/** For the end-to-end stack: a fresh user's account with its scripted allowance, or the one given. */
 export function fundScriptedAccount(
   usage: UsageAdministration,
   db: OperatorDatabase,
   userId: string,
+  amountMicrousd = SCRIPTED.account,
 ): Promise<string> {
   return inTransaction(usage, db, async (tx, fin) => {
     const open = { usage, tx, fin };
     const accountId = await createAccount(open, userId);
     await setLimitIfAbsent(
       open,
-      scriptedAccountLimit(accountId),
+      { ...scriptedAccountLimit(accountId), amountMicrousd },
       SCRIPTED_ACTOR,
     );
     return accountId;

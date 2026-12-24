@@ -2,7 +2,9 @@
 import { expect, type Page } from '@playwright/test';
 import { archiveScreen } from '../screens/archive.screen';
 import { journalScreen } from '../screens/journal.screen';
+import { membershipScreen } from '../screens/membership.screen';
 import { newStoryScreen } from '../screens/new-story.screen';
+import { startedStoryScreen } from '../screens/started-story.screen';
 import { storyScreen } from '../screens/story.screen';
 import {
   arrangeStory,
@@ -46,6 +48,7 @@ export class Go {
 
   async toMembership() {
     await this.toPage('/account/billing', 'Membership');
+    return membershipScreen(this.page);
   }
 
   /** The form, filled in so that the story can begin. */
@@ -54,8 +57,8 @@ export class Go {
     const screen = newStoryScreen(this.page);
     await screen.scripted.check();
     await screen.premise.fill(premise);
-    // Enabled once the server has said what a start may cost.
-    await expect(screen.begin).toBeEnabled();
+    // Enabled once there is a Story Prompt and the server has said what a start may cost.
+    await expect(screen.begin).toBeEnabled({ enabled: premise !== '' });
     return screen;
   }
 
@@ -88,9 +91,9 @@ export class Go {
   async toStartedStory(options: ToStory = {}) {
     const story = await this.arrange(options);
     await openPage(this.page, `/stories/starts/${story.startKey}`);
-    const open = this.page.getByRole('link', { name: 'Open', exact: true });
-    await expect(open).toBeVisible();
-    return { open, story };
+    const screen = startedStoryScreen(this.page);
+    await expect(screen.open).toBeVisible();
+    return { ...screen, story };
   }
 
   private async toPage(path: string, heading: string) {

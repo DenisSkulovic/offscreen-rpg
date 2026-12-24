@@ -14,8 +14,8 @@ export interface Person {
 
 export interface PersonOptions {
   readonly name?: string;
-  /** Whether the person may spend: without an allowance every paid step is refused. */
-  readonly allowance?: boolean;
+  /** Whether the allowance pays for a step; a used-up one pays for none. */
+  readonly allowance?: 'ample' | 'used up';
 }
 
 /** The public API with one person's session. */
@@ -43,12 +43,14 @@ export class People {
   /** Signs a new person in to the browser context; whoever was signed in there is replaced. */
   async signIn(
     context: BrowserContext,
-    { name = 'E2E Reader', allowance = true }: PersonOptions = {},
+    { name = 'E2E Reader', allowance = 'ample' }: PersonOptions = {},
   ): Promise<Person> {
     const user = await this.sessions.signIn(context, name);
-    if (allowance) {
-      await fundUser(this.stack.funding, user.userId);
-    }
+    await fundUser(
+      this.stack.funding,
+      user.userId,
+      allowance === 'used up' ? 1n : undefined,
+    );
     const { ownerTag } = await readMe(context.request);
     return {
       ...user,

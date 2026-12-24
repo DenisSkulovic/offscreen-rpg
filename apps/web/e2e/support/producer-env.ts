@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { serverCoverageEnv } from './coverage';
-import { MEMBERSHIP_PRICE } from './stripe';
+import { MEMBERSHIP_PRICE, WEBHOOK_SECRET } from './stripe';
 import { REPO_ROOT } from './workspace';
 
 export const TASK_QUEUE = 'story-play-e2e';
@@ -128,7 +128,7 @@ export function serviceEnvs(input: EnvInput): ServiceEnvs {
     NODE_OPTIONS: `${preload('egress-guard.ts')} ${preload('stripe-route.ts')}`,
     OFFSCREEN_E2E_STRIPE_PORT: String(input.stripePort),
     STRIPE_SECRET_KEY: 'sk_test_e2e',
-    STRIPE_WEBHOOK_SECRET: 'whsec_e2e',
+    STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET,
     STRIPE_MEMBERSHIP_PRICE_ID: MEMBERSHIP_PRICE,
     REDIS_URL: input.redisUrl,
     API_HOST: '127.0.0.1',
@@ -159,7 +159,7 @@ export function serviceEnvs(input: EnvInput): ServiceEnvs {
     WORKER_BUILD_ID: BUILD_ID,
     MODELS_SCRIPT_MODULE: join(
       REPO_ROOT,
-      'infra/development/scripted-model.ts',
+      'apps/web/e2e/support/scripted-writer.ts',
     ),
   };
   const web = {
