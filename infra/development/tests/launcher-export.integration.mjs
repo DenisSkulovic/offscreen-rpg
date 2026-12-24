@@ -624,14 +624,11 @@ test('DEV-28 the tool that publishes storytellers receives the database address 
       stripe.map((key) => `${key}=`).join('\n'),
       async () => {
         const { log } = await launch(`play prepare ${await freePort()}`);
-        const given = mainKeys(log, 'PUBLISH-MAIN');
-        assert.ok(given.has('DATABASE_URL'));
-        for (const key of [
-          ...stripe,
-          'BETTER_AUTH_SECRET',
-          'GITHUB_CLIENT_SECRET',
-        ])
-          assert.ok(!given.has(key), key);
+        assert.deepEqual([...mainKeys(log, 'PUBLISH-MAIN')].sort(), [
+          'DATABASE_URL',
+          'HOME',
+          'PATH',
+        ]);
       },
     ),
   );
