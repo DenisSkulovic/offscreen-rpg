@@ -9,7 +9,7 @@ import {
   headerValue,
   invalidInput,
   requireApiPath,
-  resolveOrigin,
+  resolveRequestUrl,
 } from './input';
 
 export interface RequestOptions<T> {
@@ -63,7 +63,7 @@ export async function requestJsonFromOrigin<T>(
   const path = requireApiPath(options.path);
   return execute(
     {
-      url: resolveOrigin(options.origin, path),
+      url: resolveRequestUrl(options.origin, path),
       headers: {
         ...callHeaders(options),
         ...(options.cookie !== ''

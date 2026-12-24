@@ -3,7 +3,7 @@ import {
   pathsOutsideApi,
   unusableOrigins,
 } from '../test/fixtures/refused-input';
-import { headerValue, requireApiPath, resolveOrigin } from './input';
+import { headerValue, requireApiPath, resolveRequestUrl } from './input';
 
 describe('the path', () => {
   it('WH-1 keeps a path inside /api/ unchanged', () => {
@@ -45,10 +45,10 @@ describe('a header value', () => {
 
 describe('a server origin', () => {
   it('WH-7 joins an http or https origin and the path', () => {
-    expect(resolveOrigin('http://api.test', '/api/a')).toBe(
+    expect(resolveRequestUrl('http://api.test', '/api/a')).toBe(
       'http://api.test/api/a',
     );
-    expect(resolveOrigin('https://api.test:8443/', '/api/a')).toBe(
+    expect(resolveRequestUrl('https://api.test:8443/', '/api/a')).toBe(
       'https://api.test:8443/api/a',
     );
   });
@@ -59,7 +59,9 @@ describe('a server origin', () => {
       'https://user@api.test',
       'https://:secret@api.test',
     ]) {
-      expect(() => resolveOrigin(origin, '/api/a'), origin).toThrow(TypeError);
+      expect(() => resolveRequestUrl(origin, '/api/a'), origin).toThrow(
+        TypeError,
+      );
     }
   });
 });

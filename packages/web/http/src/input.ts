@@ -85,7 +85,7 @@ function underApi(pathname: string): boolean {
   return stack[0] === 'api' && stack.length >= 2;
 }
 
-export function resolveOrigin(origin: string, path: string): string {
+export function resolveRequestUrl(origin: string, path: string): string {
   let base: URL;
   try {
     base = new URL(origin);
