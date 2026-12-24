@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   ARCHIVE,
@@ -18,9 +18,9 @@ import { server } from '../../test/server';
 import { browserArchive, historyOptions } from '../queries';
 import { VersionHistory } from './version-history';
 
-function Region() {
+function Region({ passage = 2 }: { passage?: number }) {
   const history = useQuery(
-    historyOptions(browserArchive(STORY, OWNER_TAG), 2, KEPT),
+    historyOptions(browserArchive(STORY, OWNER_TAG), passage, KEPT),
   );
   return (
     <VersionHistory
@@ -88,5 +88,21 @@ describe('version history region', () => {
     expect(
       await screen.findByRole('link', { name: 'Version from passage 2' }),
     ).toBeVisible();
+  });
+
+  it('LW-12 Try again as of another passage keeps the focus while the history is read', async () => {
+    const view = renderWithClient(<Region />);
+    await screen.findByRole('link', { name: 'Version from passage 2' });
+    historyAnswers(() => refusal(409, 'writing_unavailable'));
+    view.rerender(<Region passage={1} />);
+    const again = await screen.findByRole('button', { name: 'Try again' });
+    server.use(
+      http.get('*/library/:document/history', () => delay('infinite')),
+    );
+    await userEvent.click(again);
+    await waitFor(() => {
+      expect(again).toHaveAttribute('aria-disabled', 'true');
+    });
+    expect(again).toHaveFocus();
   });
 });

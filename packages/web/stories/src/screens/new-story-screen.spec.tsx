@@ -273,9 +273,7 @@ describe('Beginning a story', () => {
     vi.stubGlobal('confirm', confirm);
     await user.click(screen.getByRole('link', { name: 'Check status' }));
     expect(confirm.mock.calls).toEqual([
-      [
-        'Your Story Prompt is not saved. Leaving this page drops it. Leave anyway?',
-      ],
+      ['Leaving this page empties the Story Prompt. Leave anyway?'],
     ]);
     expect(stay).toHaveBeenCalledTimes(1);
   });

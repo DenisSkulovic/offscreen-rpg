@@ -69,7 +69,7 @@ test('a link away from an unfinished prompt asks first', async ({
   await link('Home').click();
   await expect(form.premise).toHaveValue('A tide that never turns.');
   expect(questions).toEqual([
-    'Your Story Prompt is not saved. Leaving this page drops it. Leave anyway?',
+    'Leaving this page empties the Story Prompt. Leave anyway?',
   ]);
   await link('Storyhand').click();
   await expect(

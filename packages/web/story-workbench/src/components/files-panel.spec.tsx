@@ -26,9 +26,15 @@ import { changesOptions } from '../queries';
 import { FilesPanel } from './files-panel';
 
 /** The panel for the latest attempt with a real changes read, as the session hands it one. */
-function WithChanges({ steps }: { steps: InspectionSteps }) {
+function WithChanges({
+  steps,
+  passage = 1,
+}: {
+  steps: InspectionSteps;
+  passage?: number;
+}) {
   const chosen = chosenAttempt(listAttempts(steps), undefined);
-  const changes = useInfiniteQuery(changesOptions(OWNER_TAG, STORY, 1));
+  const changes = useInfiniteQuery(changesOptions(OWNER_TAG, STORY, passage));
   return <FilesPanel chosen={chosen} changes={changes} />;
 }
 
@@ -36,7 +42,7 @@ function show(shown = steps('one')) {
   if (!server.listHandlers().length) {
     server.use(http.get(CHANGES_PATH, () => HttpResponse.json({ items: [] })));
   }
-  renderWithClient(<WithChanges steps={shown} />);
+  return renderWithClient(<WithChanges steps={shown} />);
 }
 
 const changesRegion = () =>
@@ -193,6 +199,22 @@ describe('FilesPanel', () => {
     expect(
       screen.queryByRole('button', { name: 'More Library changes' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('SWB-16 the changes of another passage start at loading', async () => {
+    server.use(
+      http.get(CHANGES_PATH, () =>
+        HttpResponse.json({ code: 'x' }, { status: 503 }),
+      ),
+    );
+    const view = show();
+    await screen.findByRole('alert');
+    server.use(http.get(CHANGES_PATH, () => delay('infinite')));
+    view.rerender(
+      <WithChanges steps={[step('one', { passage: 2 })]} passage={2} />,
+    );
+    expect(await text('Loading the Library changes')).toBeVisible();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('SWB-15 names both paths of a renamed document, literally', async () => {

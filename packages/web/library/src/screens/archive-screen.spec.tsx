@@ -2,7 +2,7 @@ import { OwnerScope } from '@offscreen/authn-web';
 import { type DehydratedState, HydrationBoundary } from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ARCHIVE,
@@ -185,6 +185,33 @@ describe('archive screen', () => {
     fail = false;
     await user.click(within(alert).getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('a.txt')).toBeVisible();
+  });
+
+  it('LW-11 LW-12 the same version as of another passage starts at loading, not at the failure before', async () => {
+    const at = (passage: number) =>
+      `?passage=${String(passage)}&document=${KEPT}&version=${V2}`;
+    visit(at(3));
+    server.use(
+      http.get('*/passages/3/library/:document', () =>
+        refusal(409, 'writing_unavailable'),
+      ),
+      http.get('*/passages/3/library/:document/history', () =>
+        refusal(409, 'writing_unavailable'),
+      ),
+      http.get('*/passages/2/library/:document', () => delay('infinite')),
+      http.get('*/passages/2/library/:document/history', () =>
+        delay('infinite'),
+      ),
+    );
+    show();
+    await screen.findByText('The document could not be loaded.');
+    await screen.findByText('The version history could not be loaded.');
+    act(() => {
+      visit(at(2));
+    });
+    expect(await screen.findByText('Loading the document')).toBeVisible();
+    expect(screen.getByText('Loading the version history')).toBeVisible();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('LW-14 a 404 is not available, with the latest passage offered', async () => {

@@ -1,6 +1,6 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { problem } from '../../test/fixtures/answers';
 import { renderWithClient } from '../../test/fixtures/render';
@@ -90,6 +90,27 @@ describe('UsageAccounts', () => {
     // The last page leads nowhere, and its button still holds the focus.
     expect(next).toHaveFocus();
     expect(next).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('ADW-27 Try again on a further page that failed keeps the focus while it is read', async () => {
+    const user = show((after) =>
+      after === null
+        ? HttpResponse.json({
+            accounts: [usageRow('first')],
+            next: 'first',
+            observedAt: OBSERVED,
+          })
+        : problem(503, 'unavailable'),
+    );
+    await screen.findByRole('link', { name: 'first' });
+    await user.click(screen.getByRole('button', { name: 'Next page' }));
+    const again = await screen.findByRole('button', { name: 'Try again' });
+    server.use(http.get('*/api/admin/usage-accounts', () => delay('infinite')));
+    await user.click(again);
+    await waitFor(() => {
+      expect(again).toHaveAttribute('aria-disabled', 'true');
+    });
+    expect(again).toHaveFocus();
   });
 
   it('ADW-9 offers to ask again for a list that could not be loaded', async () => {

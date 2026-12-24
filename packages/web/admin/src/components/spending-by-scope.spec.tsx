@@ -58,7 +58,7 @@ describe('SpendingByScope', () => {
     onlineManager.setOnline(true);
   });
 
-  it('ADW-6 ADW-27 adds the last page, whose button gives the focus to the heading', async () => {
+  it('ADW-6 adds the last page, whose button gives the focus to the heading', async () => {
     const { spending } = usage().modes.live;
     server.use(
       http.get('*/api/admin/accounts/:userId/usage/spending', () =>

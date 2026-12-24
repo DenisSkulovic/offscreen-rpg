@@ -1,7 +1,7 @@
 import { scopedQueryClient } from '@offscreen/authn-web/testing';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Passage } from '@offscreen/story-play/schemas';
 import { servePost, serveStory } from '../../test/fixtures/api';
@@ -127,6 +127,18 @@ describe('past passage', () => {
     answer = passage(1, 'The tide is out.');
     await userEvent.click(retry);
     expect(await screen.findByText('The tide is out.')).toBeInTheDocument();
+  });
+
+  it('SPW-52 another passage starts at loading, not at the failure before', async () => {
+    serve(() => problem(400, 'invalid_request'));
+    server.use(http.get(`${API}/passages/2`, () => delay('infinite')));
+    const view = render();
+    await screen.findByRole('alert');
+    view.rerender(
+      <PublicationScreen storyId={STORY} ownerTag={OWNER} sequence="2" />,
+    );
+    expect(await screen.findByText('Loading the passage')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('SPW-24 keeps the passage when a later read fails, and says so', async () => {

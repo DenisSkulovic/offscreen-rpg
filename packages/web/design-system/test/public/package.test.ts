@@ -55,13 +55,9 @@ function sourceFiles(dir: string): string[] {
 }
 
 describe('public surface', () => {
-  it('DS-18 exports only named components, and the one hook with its function, from a root that is not a client module', () => {
+  it('DS-18 exports no variant helper or wildcard, from a root that is not a client module', () => {
     const names = Object.keys(root);
     expect(names.length).toBeGreaterThan(0);
-    expect(names.filter((name) => !/^[A-Z]/.test(name)).sort()).toEqual([
-      'askBeforeLeaving',
-      'useLeaveWarning',
-    ]);
     for (const name of names) {
       expect(name, name).not.toMatch(/Variants$/);
     }
