@@ -4,7 +4,7 @@ import type * as React from 'react';
 import { ChevronLeft, ChevronRight, MoreHorizontal } from 'lucide-react';
 import { cn } from 'cn';
 
-import { buttonVariants, type Button } from './button';
+import { ButtonLink } from './button-link';
 
 function Pagination({ className, ...props }: React.ComponentProps<'nav'>) {
   return (
@@ -37,31 +37,22 @@ function PaginationItem({ ...props }: React.ComponentProps<'li'>) {
 
 type PaginationLinkProps = {
   isActive?: boolean;
-} & Pick<React.ComponentProps<typeof Button>, 'size'> &
-  React.ComponentProps<'a'>;
+} & React.ComponentProps<typeof ButtonLink>;
 
 function PaginationLink({
-  className,
   isActive,
   size = 'icon',
-  href,
-  children,
   ...props
 }: PaginationLinkProps) {
   return (
-    <a
-      href={href}
+    <ButtonLink
       aria-current={isActive ? 'page' : undefined}
       data-slot="pagination-link"
       data-active={isActive}
-      className={cn(
-        buttonVariants({ variant: isActive ? 'outline' : 'ghost', size }),
-        className,
-      )}
+      variant={isActive ? 'outline' : 'ghost'}
+      size={size}
       {...props}
-    >
-      {children}
-    </a>
+    />
   );
 }
 
