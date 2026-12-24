@@ -348,6 +348,26 @@ test('the ordinary runtime login cannot write limits or delete Usage ledger rows
   }
 });
 
+test('AD-24 AD-32 the ordinary login is refused every read and change of the audit', async () => {
+  await testDb.admin.query('set role game_runtime');
+  try {
+    for (const statement of [
+      'select 1 from admin.access_audit',
+      'update admin.access_audit set environment = environment',
+      'delete from admin.access_audit',
+      'truncate admin.access_audit',
+    ]) {
+      await assert.rejects(
+        testDb.admin.query(statement),
+        { code: '42501' },
+        statement,
+      );
+    }
+  } finally {
+    await testDb.admin.query('reset role');
+  }
+});
+
 test('the startup check finds nothing wrong with the runtime login but the database name', async () => {
   assert.deepEqual(await localSetup.checkRuntimeDatabaseRole(testDb.db), [
     'not connected as game_runtime to game',

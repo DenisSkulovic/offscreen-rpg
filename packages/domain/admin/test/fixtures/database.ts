@@ -42,8 +42,23 @@ const urlOf = (database: string, user?: string, password?: string): string => {
   return url.toString();
 };
 
-export async function createTestDatabase(): Promise<TestDatabase> {
-  const name = `admin_${randomBytes(4).toString('hex')}`;
+/** What `postgres-init.sh` and local Admin setup give the roles, beyond a plain login. */
+const LOCAL_ROLES = [
+  'alter role game_migrate connection limit 2',
+  'alter role game_runtime connection limit 8',
+  'alter role game_admin_allowance noinherit connection limit 2',
+];
+/* The local server is dedicated, so PUBLIC is closed on these; reopened on close. */
+const SHARED_DATABASES = ['postgres', 'template1'];
+
+/**
+ * `local` makes the roles and the database as the local setup does, under its database
+ * name `game`, so that both login checks can report nothing.
+ */
+export async function createTestDatabase({
+  local = false,
+} = {}): Promise<TestDatabase> {
+  const name = local ? 'game' : `admin_${randomBytes(4).toString('hex')}`;
   const password = randomBytes(12).toString('hex');
   const server = new pg.Client({ connectionString: urlOf('postgres') });
   await server.connect();
@@ -62,6 +77,16 @@ export async function createTestDatabase(): Promise<TestDatabase> {
     await server.query(`alter role ${role} login password '${password}'`);
   }
   await server.query(`create database ${name}`);
+  if (local) {
+    for (const statement of LOCAL_ROLES) {
+      await server.query(statement);
+    }
+    for (const database of [name, ...SHARED_DATABASES]) {
+      await server.query(
+        `revoke connect, temporary on database ${database} from public`,
+      );
+    }
+  }
   await server.query(
     `grant connect, create on database ${name} to game_migrate`,
   );
@@ -110,6 +135,13 @@ export async function createTestDatabase(): Promise<TestDatabase> {
       await owner.close();
       await admin.end();
       await server.query(`drop database ${name} with (force)`);
+      if (local) {
+        for (const database of SHARED_DATABASES) {
+          await server.query(
+            `grant connect, temporary on database ${database} to public`,
+          );
+        }
+      }
       for (const role of created) {
         await server.query(`drop role ${role}`);
       }
