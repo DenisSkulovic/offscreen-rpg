@@ -166,7 +166,7 @@ One funded asynchronous image job: the consumer opens its Usage operation, and t
 
 **Waiting.** Carries SP-214.
 
-- **MEX-38** Each step answers what the Workflow does next, so the Workflow holds no rule: `submit`, `poll` with the poll delay, `cancel`, `finish` with how the job ended, or `end`. A status read that does not answer is waiting, bounded by the deadline; a read after the deadline answers `cancel`, and the cancellation answers `finish` as timed out. A job whose request id or generator is missing finishes as lost.
+- **MEX-38** Each step answers what the Workflow does next, so the Workflow holds no rule: `submit`, `poll` with the poll delay (a quarter of a second for a scripted job, five seconds otherwise), `cancel`, `finish` with how the job ended, or `end`. A status read that does not answer is waiting, bounded by the deadline; a read after the deadline answers `cancel`, and the cancellation answers `finish` as timed out. A job whose request id or generator is missing finishes as lost.
 - **MEX-39** A submitted job still unfinished at its deadline is cancelled at the provider (PIX-25) before the job ends as `deadline`, in one attempt; it is settled as MEX-40 says whatever the cancellation answers, and an error of the cancellation does not fail the job.
 
 **Settlement and storage.** Carries SP-214 and SP-216.
