@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import process from 'node:process';
 
 const args = process.argv.slice(2);
-const option = (name) =>
+const option = (name: string): string | undefined =>
   args.includes(name) ? args[args.indexOf(name) + 1] : undefined;
 const root = option('--root') ?? process.cwd();
 const today = option('--today') ?? new Date().toISOString().slice(0, 10);
@@ -30,7 +30,7 @@ const PROPOSAL_STATES = [
   'Superseded',
 ];
 const TERMINAL = ['Done', 'Cancelled', 'Superseded'];
-const RECORDS = {
+const RECORDS: Readonly<Record<string, readonly string[]>> = {
   'INITIATIVE.md': ITEM_STATES,
   'PROPOSAL.md': PROPOSAL_STATES,
   'EPIC.md': ITEM_STATES,
@@ -49,14 +49,16 @@ const ISSUE_HEADINGS = [
 ];
 const STATUS_MAX_DAYS = 30;
 
-const problems = [];
-const refuse = (id, message) => problems.push(`${id} ${message}`);
-const subfolders = (path) =>
+const problems: string[] = [];
+const refuse = (id: string, message: string): void => {
+  problems.push(`${id} ${message}`);
+};
+const subfolders = (path: string): string[] =>
   readdirSync(path, { withFileTypes: true })
     .filter((e) => e.isDirectory())
     .map((e) => e.name)
     .sort();
-const git = (...a) => {
+const git = (...a: string[]): string | undefined => {
   try {
     return execFileSync('git', ['-C', root, ...a], {
       encoding: 'utf8',
@@ -68,61 +70,83 @@ const git = (...a) => {
 };
 
 const open = join(root, 'work/open');
-const items = []; // { rel, dir, record, state, parent }
-const recordProblem = (rel, found) => {
+type Item = Readonly<{
+  /** Its folder, from the root. */
+  rel: string;
+  parent: Item | undefined;
+  record: string;
+  text: string;
+  /** Undefined when the record states none that its kind may have. */
+  state: string | undefined;
+}>;
+const items: Item[] = [];
+const recordProblem = (rel: string, found: readonly string[]): void => {
   const detail =
     found.length === 0
       ? 'no record'
-      : `${found.length} records (${found.join(', ')})`;
+      : `${String(found.length)} records (${found.join(', ')})`;
   refuse(
     'WK-9',
     `${rel} holds ${detail}; it needs exactly one of ${Object.keys(RECORDS).join(', ')}`,
   );
 };
-const readItem = (rel, dir, parent, record) => {
-  const item = { rel, dir, parent, record, state: undefined };
-  const text = readFileSync(join(dir, record), 'utf8');
-  item.text = text;
-  const line = /^\*\*State:\*\*(.*)$/m.exec(text);
-  const value = line?.[1].trim();
-  if (value !== undefined && RECORDS[record].includes(value)) {
-    item.state = value;
-  } else {
+const readItem = (
+  rel: string,
+  parent: Item | undefined,
+  record: string,
+): Item => {
+  const text = readFileSync(join(root, rel, record), 'utf8');
+  const states = RECORDS[record] ?? [];
+  const value = /^\*\*State:\*\*(.*)$/m.exec(text)?.[1]?.trim();
+  const state = states.find((each) => each === value);
+  if (state === undefined) {
     refuse(
       'WK-10',
-      `${rel}/${record} first State line is ${line ? `"${value}"` : 'missing'}; it must be exactly one of: ${RECORDS[record].join(', ')}`,
+      `${rel}/${record} first State line is ${value === undefined ? 'missing' : `"${value}"`}; it must be exactly one of: ${states.join(', ')}`,
     );
   }
+  const item = { rel, parent, record, text, state };
   items.push(item);
   return item;
 };
-const walk = (dir, rel, parent) => {
+const walk = (rel: string, parent: Item | undefined): void => {
+  const dir = join(root, rel);
   const found = Object.keys(RECORDS).filter((r) => existsSync(join(dir, r)));
-  if (found.length !== 1) recordProblem(rel, found);
-  const item = found.length === 1 ? readItem(rel, dir, parent, found[0]) : null;
+  const [record, ...more] = found;
+  let item = parent;
+  if (record === undefined || more.length > 0) {
+    recordProblem(rel, found);
+  } else {
+    item = readItem(rel, parent, record);
+  }
   for (const name of subfolders(dir)) {
     if (!SUPPORT.includes(name)) {
-      walk(join(dir, name), `${rel}/${name}`, item ?? parent);
+      walk(`${rel}/${name}`, item);
     }
   }
 };
 const topLevel = existsSync(open) ? subfolders(open) : [];
-for (const name of topLevel)
-  walk(join(open, name), `work/open/${name}`, undefined);
+for (const name of topLevel) {
+  walk(`work/open/${name}`, undefined);
+}
 
 for (const item of items) {
-  if (!item.state) continue;
+  if (!item.state) {
+    continue;
+  }
   if (TERMINAL.includes(item.state)) {
     if (item.parent === undefined) {
       refuse('WK-11', `${item.rel} is ${item.state}; archive it`);
-    } else if (TERMINAL.includes(item.parent.state)) {
+    } else if (item.parent.state && TERMINAL.includes(item.parent.state)) {
       refuse(
         'WK-11',
         `${item.rel} is ${item.state} inside ${item.parent.rel}, which is ${item.parent.state}; archive the parent`,
       );
     }
   }
-  if (item.record !== 'ISSUE.md') continue;
+  if (item.record !== 'ISSUE.md') {
+    continue;
+  }
   if (!['Proposed', 'Ready', 'Selected', ...TERMINAL].includes(item.state)) {
     const missing = ISSUE_HEADINGS.filter(
       (h) => !new RegExp(`^## ${h}\\s*$`, 'm').test(item.text),
@@ -136,7 +160,7 @@ for (const item of items) {
   }
   const branch = /^\*\*Branch:\*\*\s*`([^`]+)`/m.exec(item.text)?.[1];
   if (branch && !TERMINAL.includes(item.state)) {
-    const ref = (name) =>
+    const ref = (name: string) =>
       git('rev-parse', '--verify', '--quiet', `${name}^{commit}`);
     const main = ref('origin/main') ?? ref('main');
     const tip = ref(branch) ?? ref(`origin/${branch}`);
@@ -162,22 +186,21 @@ const section =
   /^## Open\s*$([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(readme)?.[1] ?? '';
 const rows = [
   ...section.matchAll(/^\|[^\n]*?\]\(open\/([^/)]+)\/([^)#]+)\)/gm),
-];
-const listed = rows.map((m) => m[1]);
+].map(([, folder = '', file = '']) => ({ folder, file }));
 for (const name of topLevel) {
-  const count = listed.filter((l) => l === name).length;
+  const count = rows.filter(({ folder }) => folder === name).length;
   if (count !== 1) {
     refuse(
       'WK-12',
-      `work/README.md Open table has ${count} rows for open/${name}; it needs exactly one`,
+      `work/README.md Open table has ${String(count)} rows for open/${name}; it needs exactly one`,
     );
   }
 }
-for (const m of rows) {
-  if (!existsSync(join(open, m[1], m[2]))) {
+for (const { folder, file } of rows) {
+  if (!existsSync(join(open, folder, file))) {
     refuse(
       'WK-12',
-      `work/README.md Open table row links to open/${m[1]}/${m[2]}, which does not exist`,
+      `work/README.md Open table row links to open/${folder}/${file}, which does not exist`,
     );
   }
 }
@@ -194,14 +217,14 @@ if (age === undefined || age > STATUS_MAX_DAYS) {
   refuse(
     'WK-15',
     asOf
-      ? `STATUS.md is as of ${asOf}, more than ${STATUS_MAX_DAYS} days before ${today}; re-read it, correct it and renew the date`
+      ? `STATUS.md is as of ${asOf}, more than ${String(STATUS_MAX_DAYS)} days before ${today}; re-read it, correct it and renew the date`
       : 'STATUS.md has no "**As of:** yyyy-mm-dd" line',
   );
 }
 
 if (problems.length > 0) {
   console.log(problems.join('\n'));
-  console.log(`\ncheck:work: ${problems.length} refusal(s)`);
+  console.log(`\ncheck:work: ${String(problems.length)} refusal(s)`);
   process.exit(1);
 }
 console.log('check:work: ok');

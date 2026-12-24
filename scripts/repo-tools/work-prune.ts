@@ -12,28 +12,28 @@ import * as prettier from 'prettier';
 const LEAF = /^(\d{4}-\d{2}-\d{2})--[a-z0-9][a-z0-9-]*$/;
 const HEADER = '| Item | Closed | Outcome | Locator |';
 // Formatting pads the cells, so a header is recognized by its cell texts.
-const cells = (line) =>
+const cells = (line: string): string =>
   line
     .split('|')
     .slice(1, -1)
     .map((c) => c.trim())
     .join('|');
-const isHeader = (line) => cells(line) === cells(HEADER);
+const isHeader = (line: string): boolean => cells(line) === cells(HEADER);
 const OUTCOME_LIMIT = 120;
 
-const git = (...a) =>
+const git = (...a: string[]): string =>
   execFileSync('git', a, {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'ignore'],
   }).trim();
-const tryGit = (...a) => {
+const tryGit = (...a: string[]): string | undefined => {
   try {
     return git(...a);
   } catch {
     return undefined;
   }
 };
-const isCalendarDate = (text) => {
+const isCalendarDate = (text: string): boolean => {
   const time = Date.parse(`${text}T00:00:00Z`);
   return (
     /^\d{4}-\d{2}-\d{2}$/.test(text) &&
@@ -41,7 +41,7 @@ const isCalendarDate = (text) => {
     new Date(time).toISOString().startsWith(text)
   );
 };
-const dirs = (path) =>
+const dirs = (path: string): string[] =>
   existsSync(path)
     ? readdirSync(path, { withFileTypes: true })
         .filter((e) => e.isDirectory())
@@ -53,7 +53,8 @@ const args = process.argv.slice(2);
 const today = args.includes('--today')
   ? (args[args.indexOf('--today') + 1] ?? '')
   : new Date().toLocaleDateString('en-CA');
-const items = dirs('work/archive').flatMap((month) =>
+type Item = Readonly<{ month: string; leaf: string; path: string }>;
+const items: Item[] = dirs('work/archive').flatMap((month) =>
   dirs(join('work/archive', month)).flatMap((area) =>
     dirs(join('work/archive', month, area)).map((leaf) => ({
       month,
@@ -62,7 +63,7 @@ const items = dirs('work/archive').flatMap((month) =>
     })),
   ),
 );
-const origin = tryGit('remote', 'get-url', 'origin');
+const origin = tryGit('remote', 'get-url', 'origin') ?? '';
 const problems = [
   ...(isCalendarDate(today)
     ? []
@@ -84,7 +85,9 @@ const problems = [
     ),
 ];
 if (problems.length > 0) {
-  for (const problem of problems) console.error(problem);
+  for (const problem of problems) {
+    console.error(problem);
+  }
   console.error('work:prune changed nothing.');
   process.exit(1);
 }
@@ -93,31 +96,32 @@ const head = git('rev-parse', 'HEAD');
 const repository = origin
   .replace(/^git@github\.com:/, 'https://github.com/')
   .replace(/\.git$/, '');
-const ageInDays = (date) =>
+const ageInDays = (date: string): number =>
   Math.round((Date.parse(today) - Date.parse(date)) / 86_400_000);
 const due = items.filter(({ leaf }) => ageInDays(leaf.slice(0, 10)) >= 2);
 
 // WK-6: a one-line outcome from the month index, else the record's State line, else its first prose line.
-const oneLine = (text) =>
+const oneLine = (text: string): string =>
   text
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/\*\*/g, '')
     .replace(/\|/g, '/')
     .replace(/\s+/g, ' ')
     .trim();
-const shorten = (text) =>
+const shorten = (text: string): string =>
   text.length <= OUTCOME_LIMIT
     ? text
     : `${text.slice(0, OUTCOME_LIMIT - 1).replace(/\s+\S*$/, '')}…`;
-const outcome = ({ month, leaf, path }) => {
+const outcome = ({ month, leaf, path }: Item): string => {
   const index = join('work/archive', month, 'README.md');
   const line = existsSync(index)
     ? readFileSync(index, 'utf8')
         .split('\n')
         .find((l) => l.includes(`/${leaf}/`))
     : undefined;
-  if (line?.includes(' — '))
+  if (line?.includes(' — ')) {
     return shorten(oneLine(line.slice(line.indexOf(' — ') + 3)));
+  }
   const record = readdirSync(path).find((f) => /^[A-Z][A-Z-]*\.md$/.test(f));
   const lines = record
     ? readFileSync(join(path, record), 'utf8').split('\n')
@@ -128,15 +132,16 @@ const outcome = ({ month, leaf, path }) => {
 };
 
 // WK-3: one row per item in its closing month's ledger; an existing row is kept.
-const rowsByMonth = new Map();
-const written = new Set();
+const rowsByMonth = new Map<string, string[]>();
+const written = new Set<string>();
 for (const item of due) {
   const file = `work/ledger/${item.month}.md`;
   if (
     existsSync(file) &&
     readFileSync(file, 'utf8').includes(`\`${item.leaf}\``)
-  )
+  ) {
     continue;
+  }
   const row = `| \`${item.leaf}\` | ${item.leaf.slice(0, 10)} | ${outcome(item)} | \`${head}:${item.path}\` |`;
   rowsByMonth.set(file, [...(rowsByMonth.get(file) ?? []), row]);
 }
@@ -151,28 +156,38 @@ for (const [file, rows] of rowsByMonth) {
     at = lines.length - 2;
   }
   let end = at + 2;
-  while (end < lines.length && lines[end].startsWith('|')) end++;
+  while (lines[end]?.startsWith('|')) {
+    end++;
+  }
   lines.splice(end, 0, ...rows);
   writeFileSync(file, `${lines.join('\n')}\n`);
   written.add(file);
 }
 
-for (const { path } of due) git('rm', '-r', '-q', path);
+for (const { path } of due) {
+  git('rm', '-r', '-q', path);
+}
 
 // WK-4: a relative link whose target the deletion removed becomes a permanent link at HEAD.
-const removed = (target) =>
+const removed = (target: string): boolean =>
   target.startsWith('work/archive/') &&
   !existsSync(target) &&
   tryGit('cat-file', '-e', `${head}:${target}`) !== undefined;
 const inline =
-  /(?<bang>!?)\[(?<label>[^\]]*)\]\(\s*(?:<(?<angled>[^>]+)>|(?<bare>[^)\s]+))(?<title>\s+"[^"]*")?\s*\)/g;
+  /(!?)\[([^\]]*)\]\(\s*(?:<([^>]+)>|([^)\s]+))(\s+"[^"]*")?\s*\)/g;
 const definition = /^(\s*\[[^\]]+\]:\s*)(?:<([^>]+)>|(\S+))(.*)$/;
-const gitKind = (resolved) =>
+const gitKind = (resolved: string): string =>
   git('cat-file', '-t', `${head}:${resolved}`) === 'tree' ? 'tree' : 'blob';
-const permanent = (file, target, image) => {
-  if (/^[a-z]+:|^#|^\//i.test(target)) return undefined;
-  const [path, anchor = ''] = target.split(/(?=#)/);
-  let decoded;
+const permanent = (
+  file: string,
+  target: string,
+  image: boolean,
+): string | undefined => {
+  if (/^[a-z]+:|^#|^\//i.test(target)) {
+    return undefined;
+  }
+  const [path = '', anchor = ''] = target.split(/(?=#)/);
+  let decoded: string;
   try {
     decoded = decodeURI(path);
   } catch {
@@ -181,7 +196,9 @@ const permanent = (file, target, image) => {
   const resolved = posix
     .normalize(posix.join(posix.dirname(file), decoded))
     .replace(/\/$/, '');
-  if (!removed(resolved)) return undefined;
+  if (!removed(resolved)) {
+    return undefined;
+  }
   const kind = image ? 'raw' : gitKind(resolved);
   return `${repository}/${kind}/${head}/${resolved}${anchor}`;
 };
@@ -193,15 +210,20 @@ for (const file of git('ls-files', '*.md')
   const rewritten = text
     .split('\n')
     .map((line) => {
-      if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
-      if (fenced) return line;
+      if (/^\s*(```|~~~)/.test(line)) {
+        fenced = !fenced;
+      }
+      if (fenced) {
+        return line;
+      }
       const asDefinition = definition.exec(line);
       if (asDefinition) {
-        const url = permanent(file, asDefinition[2] ?? asDefinition[3], false);
-        return url ? `${asDefinition[1]}${url}${asDefinition[4]}` : line;
+        const [, start = '', angled, bare = '', end = ''] = asDefinition;
+        const url = permanent(file, angled ?? bare, false);
+        return url ? `${start}${url}${end}` : line;
       }
-      return line.replace(inline, (link, ...args) => {
-        const { bang, label, angled, bare, title = '' } = args.at(-1);
+      return line.replace(inline, (link, ...groups: (string | undefined)[]) => {
+        const [bang = '', label = '', angled, bare = '', title = ''] = groups;
         const url = permanent(file, angled ?? bare, bang === '!');
         return url ? `${bang}[${label}](${url}${title})` : link;
       });
@@ -229,5 +251,5 @@ git(
   ...git('ls-files', '-m', '*.md').split('\n').filter(Boolean),
 );
 console.log(
-  `work:prune deleted ${due.length} archived item(s), kept ${items.length - due.length}.`,
+  `work:prune deleted ${String(due.length)} archived item(s), kept ${String(items.length - due.length)}.`,
 );

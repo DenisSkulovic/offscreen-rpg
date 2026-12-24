@@ -18,8 +18,8 @@ import { describe, onTestFinished, test } from 'vitest';
 import { archivedItems, ledgerRows } from './records.ts';
 
 const TOOLS = resolve(import.meta.dirname, '../../scripts/repo-tools');
-const PRUNE = join(TOOLS, 'work-prune.mjs');
-const CHECK = join(TOOLS, 'check-work.mjs');
+const PRUNE = join(TOOLS, 'work-prune.ts');
+const CHECK = join(TOOLS, 'check-work.ts');
 const REMOTE = 'https://github.com/example/repo';
 
 type Files = Readonly<Record<string, string>>;
