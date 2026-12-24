@@ -30,8 +30,8 @@ Run the Storyhand applications in the release environment from their immutable i
 **Billing.** Off unless the environment turns it on with one value, `billing.enabled`. Constrained by [customer payments](../../../../docs/system/financial-integrity.md#required-behavior).
 
 - **WL-21** Where billing is on, the API and the billing repair receive Stripe's secret key, webhook secret and membership Price from one Secret named in values. No other workload receives them. Where billing is off, no workload receives them and there is no billing repair.
-- **WL-22** The billing repair is a CronJob that runs the `reconcile` command of the API image named for the release ([BIL-25](../../../../packages/commerce/billing/REQUIREMENTS.md#required-behavior)), with the runtime database credential. A run that fails is not retried and stays visible as a failed Job; the next run takes the same items again.
-- **WL-23** Two scheduled runs of the billing repair never overlap: a run still going when the next is due makes the cluster skip that one, and a run is stopped before the next is due. Policy: every 5 minutes, stopped after 4.
+- **WL-22** The billing repair is a CronJob that runs the `reconcile` command of the API image named for the release ([BIL-25](../../../../packages/commerce/billing/REQUIREMENTS.md#required-behavior)), with the runtime database credential. A run that fails is not retried; the next run takes the same items again. The last three failed runs stay visible as failed Jobs.
+- **WL-23** A scheduled run of the billing repair is over before the next is due: it starts on time or is skipped, it is stopped at its time limit, and none starts while another is going. An outage of the cluster's scheduler, however long, does not stop later runs. Should two runs overlap after all, as a CronJob allows in rare cases, nothing is done twice ([BIL-14](../../../../packages/commerce/billing/REQUIREMENTS.md#required-behavior)). Policy: every 5 minutes, started within 30 s, stopped after 4 minutes.
 
 **Migration step.** Constrained by [schema changes](../../../../docs/system/compatibility-and-delivery.md#schema-changes).
 

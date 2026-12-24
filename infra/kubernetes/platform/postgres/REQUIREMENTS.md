@@ -4,7 +4,7 @@ Component requirements of `infra/kubernetes/platform/postgres/`, ID prefix `PG`.
 
 ## Purpose
 
-Provide PostgreSQL to the API, the Worker, the migration Job and Temporal through the CloudNativePG operator, on any cluster. An environment that uses a managed PostgreSQL instead attaches it as an external service (KUB-4) and does not enable this unit.
+Provide PostgreSQL to the API, the Worker, the migration Job, the billing repair and Temporal through the CloudNativePG operator, on any cluster. An environment that uses a managed PostgreSQL instead attaches it as an external service (KUB-4) and does not enable this unit.
 
 ## Required behavior
 
@@ -19,7 +19,7 @@ Provide PostgreSQL to the API, the Worker, the migration Job and Temporal throug
 - **PG-4** The cluster declares one login role per consumer identity (application migration, application runtime, Temporal); none is a superuser or may create roles or databases. Each role's password comes from a Secret named in values.
 - **PG-5** The application database is owned by the migration role. Temporal's history and visibility databases are each owned by the Temporal role and are not reachable by the application roles.
 - **PG-6** Each consumer receives its connection through a Secret with the keys `host`, `port`, `dbname`, `user`, `password` and `uri`; an external PostgreSQL is attached with a Secret of the same keys (KUB-4).
-- **PG-7** The database accepts connections only from inside the cluster, and only from the API, the Worker, the migration Job, Temporal and the operator.
+- **PG-7** The database accepts connections only from inside the cluster, and only from the API, the Worker, the migration Job, the billing repair ([WL-22](../../charts/storyhand/REQUIREMENTS.md#required-behavior)), Temporal and the operator.
 - **PG-15** Every connection to the database is encrypted with TLS: the server accepts no unencrypted connection, and each consumer's `uri` requires encryption.
 
 **Backup and restore.** Constrained by [durability and recovery](../../../../docs/system/durability-and-recovery.md#required-behavior).

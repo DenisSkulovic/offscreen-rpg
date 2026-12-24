@@ -65,7 +65,9 @@ Needs a Stripe account in test mode and the [Stripe CLI](https://docs.stripe.com
 
 Production hardening, in rough priority order:
 
-- **No schedule for `reconcile`.** It runs only by hand. Production needs a Kubernetes CronJob or a Worker schedule every few minutes.
+- **`reconcile` has not run on a cluster yet.** The release definition runs it every 5 minutes where billing is on ([WL-22](../../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#required-behavior)); in development it is run by hand.
+- **The repair is slow for many customers and long outages.** One run reads the 25 Customers synced longest ago, so an event Stripe never delivered is made good within minutes for the first few hundred members and within hours for thousands. An event is given up after ten attempts, about 50 minutes of a Stripe outage; the Customer's turn in the sweep then corrects the membership. A run stopped at its time limit prints no report.
+- **The repair receives the webhook secret without using it,** because the settings are read as one set (BIL-1).
 - **No operator view or alert** for events ending `failed`, `owner_mismatch` or `unmapped_customer`, operations stuck pending, or a second live subscription on one Customer.
 - **Events are processed in the API process after the response.** A crash in between leaves them to the sweep; a Worker consumer would take this load off the API.
 - **Stripe rate limits** (lower in test mode) are not budgeted; `refreshAccount` is bounded only by the route rate limit and a 10-second quiet period.
