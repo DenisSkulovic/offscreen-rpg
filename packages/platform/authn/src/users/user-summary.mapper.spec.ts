@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { toUserSummary } from './user-summary.mapper.js';
 
 test('AN-32 a row becomes the id, the name and the sign-up time in ISO 8601, and nothing else', () => {

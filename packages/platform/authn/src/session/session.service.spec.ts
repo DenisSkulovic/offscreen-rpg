@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { APIError } from 'better-auth/api';
 import {
@@ -228,21 +228,9 @@ test('AN-51 removing expired sessions deletes from the session table and reports
 });
 
 // (not built) Display settings: the projection carries them, and Authn stores and updates them.
-test(
-  'AN-22 AN-54 the projection carries the user display settings',
-  { todo: 'AN-54 is not built' },
-  async () => {
-    const result = await sessionsOver({}).resolveSession(headers);
-    assert.ok(result.status === 'authenticated');
-    assert.ok('settings' in result.user);
-  },
+test.todo('AN-22 AN-54 the projection carries the user display settings');
+test.todo(
+  'AN-55 an update stores exactly the given settings for the actor only',
 );
-test('AN-55 an update stores exactly the given settings for the actor only', {
-  todo: 'AN-55 is not built',
-});
-test('AN-56 an update outside the allowed settings changes nothing', {
-  todo: 'AN-56 is not built',
-});
-test('AN-57 display settings are removed with their user', {
-  todo: 'AN-57 is not built',
-});
+test.todo('AN-56 an update outside the allowed settings changes nothing');
+test.todo('AN-57 display settings are removed with their user');

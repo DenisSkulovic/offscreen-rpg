@@ -1,8 +1,9 @@
 // The real Better Auth instance over real PostgreSQL, called through its own handler (no API host).
 // Needs DB_TEST_ADMIN_URL. GitHub is a stand-in on global fetch; no request leaves the machine.
 import assert from 'node:assert/strict';
+import { Console } from 'node:console';
 import { randomBytes } from 'node:crypto';
-import { after, before, type TestContext } from 'node:test';
+import { afterAll, beforeAll, vi } from 'vitest';
 import { z } from 'zod';
 import type { Database } from '@offscreen/db';
 import {
@@ -112,10 +113,10 @@ function github(url: URL, init: RequestInit | undefined): Promise<Response> {
 }
 
 /** Makes the deadlines a call asks for pass fifty times sooner; returns those asked for, in ms. */
-export function hurryDeadlines(t: TestContext): number[] {
+export function hurryDeadlines(): number[] {
   const asked: number[] = [];
   const timeout = AbortSignal.timeout.bind(AbortSignal);
-  t.mock.method(AbortSignal, 'timeout', (ms: number) => {
+  vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms: number) => {
     asked.push(ms);
     return timeout(ms / 50);
   });
@@ -292,16 +293,20 @@ export async function captureOutput<T>(run: () => Promise<T>) {
       return write(chunk, ...rest);
     };
   });
+  // Vitest's own console bypasses the streams; this one writes to them, as in an application.
+  const runnerConsole = globalThis.console;
+  globalThis.console = new Console(process.stdout, process.stderr);
   try {
     return { result: await run(), output: written.join('') };
   } finally {
+    globalThis.console = runnerConsole;
     originals.forEach(({ stream, write }) => (stream.write = write));
   }
 }
 
 /** Registers provisioning and cleanup for the calling test file; `ready` runs once the store is up. */
 export function useNativeStore(ready: () => void) {
-  before(async () => {
+  beforeAll(async () => {
     database = await createTestDatabase();
     inspect = database.openDatabase('admin').db;
 
@@ -319,7 +324,7 @@ export function useNativeStore(ready: () => void) {
     ready();
   });
 
-  after(async () => {
+  afterAll(async () => {
     globalThis.fetch = realFetch;
     assert.deepEqual(foreignCalls, [], 'a request left for a foreign host');
     await database?.close();

@@ -1,6 +1,6 @@
 // Session reads and sign-out through the instance, over real PostgreSQL.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { z } from 'zod';
 import {
   Jar,
