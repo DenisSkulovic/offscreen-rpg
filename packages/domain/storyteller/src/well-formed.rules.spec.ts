@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { wellFormed } from './well-formed.rules.js';
 
 test('STL-10 stored text has no lone surrogate and no NUL; a surrogate pair is kept', () => {

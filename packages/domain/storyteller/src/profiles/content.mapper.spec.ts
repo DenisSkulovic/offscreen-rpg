@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { toPresentation, toProfileContent } from './content.mapper.js';
 import type { RevisionRow } from './profile.types.js';
 

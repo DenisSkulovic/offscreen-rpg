@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { id, profileId } from '../../test/fixtures/scripted-profiles.js';
 import type { RevisionRow } from './profile.types.js';

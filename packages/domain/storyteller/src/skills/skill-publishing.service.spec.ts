@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { onTestFinished, test, vi } from 'vitest';
 import { InMemoryBlobStore } from '@mastra/core/storage';
 import { CompositeVersionedSkillSource } from '@mastra/core/workspace';
 import { scriptedDatabase, storedRow, storedRows } from '@offscreen/db/testing';
@@ -48,10 +48,13 @@ const storedBlobs = (
   ),
 });
 
-test('STL-30 same input gives the same digest and tree, independent of read order and time', async (t) => {
-  t.mock.timers.enable({ apis: ['Date'], now: 0 });
+test('STL-30 same input gives the same digest and tree, independent of read order and time', async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: 0 });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
   const a = await prepared(bundle());
-  t.mock.timers.setTime(5000);
+  vi.setSystemTime(5000);
   const reversed = Object.fromEntries(Object.entries(bundle()).reverse());
   const b = await prepared(reversed);
   assert.equal(a.name, 'pacing');

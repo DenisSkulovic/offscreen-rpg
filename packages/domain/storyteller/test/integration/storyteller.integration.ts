@@ -1,6 +1,6 @@
 // STO-Q1 and STO-Q2 native suite. Requires DB_TEST_ADMIN_URL (disposable PostgreSQL only).
 import assert from 'node:assert/strict';
-import { after, before, test } from 'node:test';
+import { afterAll, beforeAll, test } from 'vitest';
 import type { Client } from 'pg';
 import { eq, sql } from 'drizzle-orm';
 import {
@@ -40,11 +40,11 @@ let db: TestDatabase['db'];
 let counter = 0;
 const key = () => `k-${String(++counter)}`;
 
-before(async () => {
+beforeAll(async () => {
   fx = await createTestDatabase();
   db = fx.db;
 });
-after(async () => {
+afterAll(async () => {
   // before() may fail part-way, leaving fx unassigned.
   const made: { fx?: TestDatabase } = { fx };
   await made.fx?.close();

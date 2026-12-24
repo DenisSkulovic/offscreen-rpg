@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import {
   mutationScopeSchema,
   pageLimitSchema,
@@ -117,7 +117,6 @@ test('STL-21 a stored presentation is a map of strings', () => {
   assert.ok(!storedPresentationSchema.safeParse({ k: 1 }).success);
 });
 
-test(
+test.todo(
   'STL-31 a profile revision carries an optional immutable portrait, copied with the profile',
-  { todo: true },
 );

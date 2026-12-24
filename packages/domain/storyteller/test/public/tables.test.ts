@@ -1,17 +1,18 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
-import tables from '@offscreen/storyteller/db';
-import { getTableConfig } from 'drizzle-orm/pg-core';
+import { test } from 'vitest';
+import * as tables from '@offscreen/storyteller/db';
+import { is } from 'drizzle-orm';
+import { getTableConfig, PgTable } from 'drizzle-orm/pg-core';
 
 // The built table declarations, through the package's own export map.
 
-const columns = (table) =>
+const columns = (table: PgTable) =>
   getTableConfig(table)
     .columns.map((column) => column.name)
     .sort();
 
 test('STL-2 eight relations with the specified columns', () => {
-  const expected = new Map([
+  const expected = new Map<PgTable, [string, string[]]>([
     [
       tables.storytellerProfile,
       [
@@ -123,7 +124,8 @@ test('STL-34 STL-44 revision is unique per profile and the revision-skill key co
 });
 
 test('STL-38 STL-43 builtin_key presence, role and digest shape are database checks', () => {
-  const names = (table) => getTableConfig(table).checks.map((c) => c.name);
+  const names = (table: PgTable) =>
+    getTableConfig(table).checks.map((c) => c.name);
   assert.ok(
     names(tables.storytellerProfile).includes(
       'storyteller_profile_builtin_key_check',
@@ -182,9 +184,9 @@ test('STL-23 STL-32 builtin release keys and checks are named in the schema', ()
 });
 
 test('STL-32 no foreign key of the eight tables cascades a delete or an update', () => {
-  const keys = Object.values(tables).flatMap(
-    (table) => getTableConfig(table).foreignKeys,
-  );
+  const keys = Object.values(tables)
+    .filter((each) => is(each, PgTable))
+    .flatMap((table) => getTableConfig(table).foreignKeys);
   assert.equal(keys.length, 9);
   for (const key of keys) {
     assert.equal(key.onDelete, 'restrict', key.getName());

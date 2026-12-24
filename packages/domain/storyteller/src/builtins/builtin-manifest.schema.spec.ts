@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { baseManifest, parseManifest } from '../../test/fixtures/manifest.js';
 import { profileContentSchema } from '../profiles/profile.schema.js';
 import { builtinManifestSchema } from './builtin-manifest.schema.js';

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { scriptedDatabase, storedRow, storedRows } from '@offscreen/db/testing';
 import {
   release,
@@ -447,6 +447,4 @@ test('STL-25 a skill refusal ends the publication with its code and path', async
   assert.deepEqual(statements, []);
 });
 
-test('STL-8 the checked-in built-in Storytellers carry their skills', {
-  todo: 'not built',
-});
+test.todo('STL-8 the checked-in built-in Storytellers carry their skills');

@@ -12,8 +12,8 @@ import {
 } from '../../src/index.js';
 import { memorySource, skillMd } from './skills/memory-source.js';
 
-// build/test/fixtures -> repository root, as in postgres.ts.
-const CONTENT = resolve(__dirname, '../../../../../../content/storyteller');
+// test/fixtures -> repository root.
+const CONTENT = resolve(__dirname, '../../../../../content/storyteller');
 
 /** Every built-in of the release tree, in key order. */
 export async function loadBuiltinContent(): Promise<PreparedBuiltinProfile[]> {
