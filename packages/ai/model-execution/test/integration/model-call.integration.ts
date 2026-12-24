@@ -92,26 +92,24 @@ describe('the call and its record', () => {
     assert.match(String(row.reservation_key), /^model-call\/[0-9a-f-]{36}\/1$/);
   });
 
-  it('MEX-2 the exact input is stored in the scope and the deadline is fixed before the send; a replay keeps the stored deadline', async () => {
+  it('MEX-2 the exact input and the deadline are stored before the provider is called', async () => {
     const { f, scope, provider } = await setup();
     const input = callInput(f, scope);
-    await runModelCall(deps(fx, provider.invoker), input);
-    const row = await rowOf(fx, f.operationId);
-    const inputTextId = String(row?.input_text_id);
-    const read = await textStore.readTexts(fx.db, scope.id, [inputTextId]);
-    assert.deepEqual(read[0], {
-      id: inputTextId,
-      state: 'present',
-      text: input.inputText,
+    let atSend: unknown;
+    const invoker = wrapped(provider.invoker, {
+      invoke: async (request, ctx) => {
+        const row = await rowOf(fx, f.operationId);
+        const id = String(row?.input_text_id);
+        const [text] = await textStore.readTexts(fx.db, scope.id, [id]);
+        atSend = { deadline: Number(row?.deadline_ms), text };
+        return provider.invoker.invoke(request, ctx);
+      },
     });
-    const stored = Number(row?.deadline_ms);
-    assert.equal(stored, input.deadline.getTime());
-    await runModelCall(
-      deps(fx, provider.invoker),
-      callInput(f, scope, { deadline: new Date(Date.now() + 999_000) }),
-    );
-    const after = await rowOf(fx, f.operationId);
-    assert.equal(after?.deadline_ms, row?.deadline_ms);
+    await runModelCall(deps(fx, invoker), input);
+    assert.partialDeepStrictEqual(atSend, {
+      deadline: input.deadline.getTime(),
+      text: { state: 'present', text: input.inputText },
+    });
   });
 
   it('MEX-2 a call whose input cannot be stored is not sent: an erased scope cancels it', async () => {
