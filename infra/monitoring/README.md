@@ -18,7 +18,7 @@ The Python companion modules in this directory are installed to `/usr/local/lib/
 
 Supplemental records use `schemaVersion=1`. The kinds are listed in `records.py::RECORD_KINDS`, and their meaning is in [measurement semantics](REQUIREMENTS.md#measurement-semantics).
 
-The tests are the Python suite under `tests/`. It includes a staged `install.sh --apply --confirm` under `OFFSCREEN_MONITOR_FIXTURE=1` temporary roots, which runs the installed `collector.py --config`. `pnpm infra:verify --suite diagnostic` runs it.
+The tests are the Python suite under `tests/`. It includes a staged `install.sh --apply --confirm` under `OFFSCREEN_MONITOR_FIXTURE=1` temporary roots, which runs the installed `collector.py --config`. `pnpm test:integration:root` and `pnpm infra:verify --suite diagnostic` run it.
 
 ## Operating
 
