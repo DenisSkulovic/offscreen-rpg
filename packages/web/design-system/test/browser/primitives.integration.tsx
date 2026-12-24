@@ -362,31 +362,46 @@ describe('DS-20 keyboard interaction', () => {
 });
 
 describe('DS-29 tooltip', () => {
-  it('DS-29 shows on focus and hover, stays while hovered and closes on Escape', async () => {
+  const text = 'Shown on hover and focus';
+
+  it('DS-29 shows on focus and closes on Escape', async () => {
     render(
-      <TooltipProvider delay={0}>
+      <TooltipProvider>
         <Tooltip>
           <TooltipTrigger render={<Button />}>Details</TooltipTrigger>
-          <TooltipContent>Shown on hover and focus</TooltipContent>
+          <TooltipContent>{text}</TooltipContent>
         </Tooltip>
       </TooltipProvider>,
     );
-    const trigger = screen.getByRole('button', { name: 'Details' });
-    trigger.focus();
-    await expect
-      .poll(() => screen.queryByText('Shown on hover and focus'))
-      .not.toBeNull();
+    screen.getByRole('button', { name: 'Details' }).focus();
+    await screen.findByText(text);
     await userEvent.keyboard('{Escape}');
-    await expect
-      .poll(() => screen.queryByText('Shown on hover and focus'))
-      .toBeNull();
+    await expect.poll(() => screen.queryByText(text)).toBeNull();
+  });
 
-    trigger.blur();
-    await userEvent.hover(trigger);
-    const content = await screen.findByText('Shown on hover and focus');
-    await userEvent.hover(content);
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    expect(screen.queryByText('Shown on hover and focus')).not.toBeNull();
+  it('DS-29 shows on hover and closes only once the pointer has left its content too', async () => {
+    const order: string[] = [];
+    render(
+      <TooltipProvider>
+        <Tooltip
+          onOpenChange={(open) => order.push(open ? 'opened' : 'closed')}
+        >
+          <TooltipTrigger render={<Button />}>Details</TooltipTrigger>
+          <TooltipContent
+            onPointerEnter={() => order.push('entered')}
+            onPointerLeave={() => order.push('left')}
+          >
+            {text}
+          </TooltipContent>
+        </Tooltip>
+        <p className="mt-40">Elsewhere</p>
+      </TooltipProvider>,
+    );
+    await userEvent.hover(screen.getByRole('button', { name: 'Details' }));
+    await userEvent.hover(await screen.findByText(text));
+    await userEvent.hover(screen.getByText('Elsewhere'));
+    await expect.poll(() => screen.queryByText(text)).toBeNull();
+    expect(order).toEqual(['opened', 'entered', 'left', 'closed']);
   });
 });
 
