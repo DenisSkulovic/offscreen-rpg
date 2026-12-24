@@ -46,7 +46,6 @@ Standing is summarized here; each record owns the detail.
 | Item | Standing |
 | --- | --- |
 | [Service structure](open/service-structure/EPIC.md) (epic) | Selected by the owner 2026-12-23; the rule is written; Story Play's two main operations are converted next, then read by the owner |
-| [SCHED-01 scheduled work](open/scheduled-work/ISSUE.md) | Selected by the owner 2026-12-24; decision 0015 is written; the billing repair as a CronJob is in construction |
 | [COST-01 cost recorded at once](open/late-charge/ISSUE.md) | All four steps are on `main`; one real estimated price corrected by the supplier's record is still to be seen |
 | [FREEZE-01 admin freeze](open/admin-freeze/ISSUE.md) | Selected by the owner 2026-12-22; built on COST-01, awaiting review of the built result |
 | [API-DOC-01 API description](open/api-description/ISSUE.md) | Selected by the owner 2026-12-23; in construction |

@@ -1,7 +1,7 @@
 # SCHED-01 | Billing's repair runs by itself, and background work gets the mechanism of its kind
 
 **Type:** Feature
-**State:** In progress
+**State:** Done
 **Blocked:** no
 **Parent:** none
 **Target branch:** `main`
@@ -19,7 +19,7 @@ In the release environment a lost Stripe event is made good without anyone start
 
 ## Owner decisions
 
-- 2026-12-24: CronJobs for simple periodic work, RabbitMQ for many small jobs or several consumers, Temporal for heavy, complex workflows that need persistence ([0015](../../../docs/decisions/0015-background-work-mechanisms.md)).
+- 2026-12-24: CronJobs for simple periodic work, RabbitMQ for many small jobs or several consumers, Temporal for heavy, complex workflows that need persistence ([0015](../../../../../docs/decisions/0015-background-work-mechanisms.md)).
 - 2026-12-24: the CronJob is added to the Kubernetes definition; nothing is deployed.
 
 ## Allocation
@@ -68,3 +68,4 @@ One new template in the chart, one value, three settings of the API; no applicat
 
 - 2026-12-24: step 1 written and reviewed: revise. The database would have refused the repair (PG-7 added), WL-23 promised more than a CronJob gives, and P9 now names the work that does not follow it yet.
 - 2026-12-24: steps 2 and 3 built; the API image was built and carries the command. The result's review found that no API Pod of the chart could start, because WL-20 gave it one story setting without the others; corrected here, because the repair is worth nothing without the API.
+- 2026-12-24: the result and its corrections were reviewed and accepted. What is left lives in the known gaps of [Billing](../../../../../packages/commerce/billing/README.md) and of the [application chart](../../../../../infra/kubernetes/charts/storyhand/README.md); a run on a cluster is NOT RUN.
