@@ -21,7 +21,7 @@
 Ask what would have to be wrong for the case to fail.
 
 1. **A decision, calculation, validation, mapping, wording, or the order of steps:** unit test. That the code sits next to a query is no reason for a database; it is a reason to separate them (below).
-2. **SQL or the server's own behavior:** integration test. Constraints, triggers, grants, migrations, locks, races, isolation, atomic rollback, search, ordering, paging, erasure leaving nothing behind, and whether a query loads and writes the right rows.
+2. **SQL or the server's own behavior:** integration test, written to the [integration rule](integration-testing.md). Constraints, triggers, grants, migrations, locks, races, isolation, atomic rollback, search, ordering, paging, erasure leaving nothing behind, and whether a query loads and writes the right rows.
 3. **Both:** two cases. The decision's variants are unit tests; one or two integration cases prove that the command loads the right facts, including each authorization filter, and writes the result.
 4. **A journey across screens and services:** end-to-end, written to the [end-to-end rule](end-to-end-testing.md). Never use one to prove a rule a unit test can prove.
 
