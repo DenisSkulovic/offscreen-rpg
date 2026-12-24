@@ -147,7 +147,7 @@ Every operation returns a business refusal as a typed result (`not-available`, `
 
 **Public surface.** The declared exports of `package.json`; a runtime name not listed here is not exported.
 
-- **DC-95** `@offscreen/document-collections` exports at runtime exactly `MAX_BATCH_BYTES`, `MAX_BATCH_CHANGES`, `MAX_WORKING_BODIES`, `createDocumentCollectionServices`, `decodePathCursor`, `encodePathCursor`, `pathSetCollision`, `pathViolation`, `prepareManagedEdition`, `rankingPrefix` and `windowUtf16`. `createDocumentCollectionServices` returns `collections`, `writing`, `managed`, `adoption`, `reading`, `members`, `search`, `grep` and `mountEdition`; it gives no way to read a text without an operation's admission.
+- **DC-95** `@offscreen/document-collections` exports at runtime exactly `MAX_BATCH_BYTES`, `MAX_BATCH_CHANGES`, `MAX_WORKING_BODIES`, `createDocumentCollectionServices`, `decodePathCursor`, `encodePathCursor`, `pathSetCollision`, `pathViolation`, `prepareManagedEdition`, `rankingPrefix` and `windowUtf16`. `createDocumentCollectionServices` returns `collections`, `writing`, `managed`, `adoption`, `reading`, `members`, `search`, `grep` and `mountEdition` and nothing else, so no service that reads texts by themselves.
 - **DC-96** `@offscreen/document-collections/schemas` exports at runtime exactly `DOCUMENT_LIMITS`, `collectionDocumentPageSchema`, `collectionDocumentSchema`, `collectionPageSchema`, `collectionsQuerySchema`, `documentRangeQuerySchema`, `documentSummarySchema`, `documentsQuerySchema` and `editionParamSchema`.
 - **DC-97** `@offscreen/document-collections/db` exports at runtime exactly the tables `collectionDocument`, `collectionDocumentVersion`, `collectionEdition`, `collectionGrant`, `collectionIndexedEdition`, `collectionOperation`, `collectionSearchChunk`, `collectionSearchText` and `documentCollection`, and the constants `COLLECTION_MODES`, `GRANT_ROLES`, `INDEXED_EDITION_MODES`, `MAX_BODY_BYTES`, `OPERATION_ACTIONS` and `OPERATION_RESULT_KINDS`.
 
@@ -321,7 +321,7 @@ The interface specification is the schema module [`src/db/index.ts`](src/db/inde
 - **DC-80** A write is reported only after it commits, and a committed edition survives process and database restarts. A caller unsure whether a write committed repeats the operation id with the same input and receives the committed outcome or a first execution, never a second edition.
 - **DC-81** When decoding capacity is exhausted, the operation fails with Text Versioning's busy error and leaves nothing changed ([decode admission](../../foundation/text-versioning/CONTRACT.md#required-behavior)).
 - **DC-82** No network, object storage or other outside call happens inside a write transaction. (inspection)
-- **DC-83** Refusals and errors name fields, rules and identifiers, never document text. Each issue of an `invalid-input` refusal begins with the field it is about, or `(input)` when it is about the input as a whole.
+- **DC-83** Refusals and errors name fields, rules and identifiers, never document text. Each issue of an `invalid-input` refusal begins with the field it is about, or `(input)` when it is about the input as a whole; one about the manager a trusted caller names begins with `manager`.
 
 ## Bounds
 
