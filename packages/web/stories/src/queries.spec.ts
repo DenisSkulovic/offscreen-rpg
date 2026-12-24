@@ -33,9 +33,9 @@ function intervalAfter(answers: number, state: StartState, failed = false) {
 describe('the start state read', () => {
   it('STW-26 backs off to a bound while being started, and stops at a final state or a failed read', () => {
     const writing: StartState = { state: 'being_started', storyId: id(3) };
-    expect(intervalAfter(1, writing)).toBe(4_000);
-    expect(intervalAfter(2, writing)).toBe(8_000);
-    expect(intervalAfter(3, writing)).toBe(15_000);
+    expect([1, 2, 3, 4, 5, 6].map((n) => intervalAfter(n, writing))).toEqual([
+      1_000, 2_000, 4_000, 8_000, 15_000, 15_000,
+    ]);
     expect(intervalAfter(1, { state: 'playable', storyId: id(3) })).toBe(false);
     expect(intervalAfter(1, writing, true)).toBe(false);
     expect(
