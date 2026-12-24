@@ -7,16 +7,16 @@
   },
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "default": "./dist/index.js"
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
     },
     "./store": {
-      "types": "./dist/public/store.index.d.ts",
-      "default": "./dist/public/store.index.js"
+      "types": "./dist/src/public/store.index.d.ts",
+      "default": "./dist/src/public/store.index.js"
     },
     "./db": {
-      "types": "./dist/store/stored-text.table.d.ts",
-      "default": "./dist/store/stored-text.table.js"
+      "types": "./dist/src/store/stored-text.table.d.ts",
+      "default": "./dist/src/store/stored-text.table.js"
     }
   },
   "scripts": {

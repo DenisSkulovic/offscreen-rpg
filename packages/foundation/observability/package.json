@@ -8,24 +8,24 @@
   },
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "default": "./dist/index.js"
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
     },
     "./config": {
-      "types": "./dist/telemetry/telemetry-config.rules.d.ts",
-      "default": "./dist/telemetry/telemetry-config.rules.js"
+      "types": "./dist/src/telemetry/telemetry-config.rules.d.ts",
+      "default": "./dist/src/telemetry/telemetry-config.rules.js"
     },
     "./startup": {
-      "types": "./dist/telemetry/telemetry.module.d.ts",
-      "default": "./dist/telemetry/telemetry.module.js"
+      "types": "./dist/src/telemetry/telemetry.module.d.ts",
+      "default": "./dist/src/telemetry/telemetry.module.js"
     },
     "./pool-metrics": {
-      "types": "./dist/pool-metrics/pool-metrics.module.d.ts",
-      "default": "./dist/pool-metrics/pool-metrics.module.js"
+      "types": "./dist/src/pool-metrics/pool-metrics.module.d.ts",
+      "default": "./dist/src/pool-metrics/pool-metrics.module.js"
     },
     "./agent-tracing": {
-      "types": "./dist/agent-tracing/agent-tracing.module.d.ts",
-      "default": "./dist/agent-tracing/agent-tracing.module.js"
+      "types": "./dist/src/agent-tracing/agent-tracing.module.d.ts",
+      "default": "./dist/src/agent-tracing/agent-tracing.module.js"
     }
   },
   "scripts": {

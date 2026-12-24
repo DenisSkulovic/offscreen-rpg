@@ -5,12 +5,12 @@
   "type": "module",
   "exports": {
     "./turn": {
-      "types": "./dist/turn/index.d.ts",
-      "default": "./dist/turn/index.js"
+      "types": "./dist/src/turn/index.d.ts",
+      "default": "./dist/src/turn/index.js"
     },
     "./composition": {
-      "types": "./dist/composition/index.d.ts",
-      "default": "./dist/composition/index.js"
+      "types": "./dist/src/composition/index.d.ts",
+      "default": "./dist/src/composition/index.js"
     }
   },
   "scripts": {

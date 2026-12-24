@@ -26,7 +26,7 @@ const PHOENIX = join(ROOT, 'infra/development/phoenix.mjs');
 const { startAgentTracing } = await import(
   join(
     ROOT,
-    'packages/foundation/observability/dist/agent-tracing/agent-tracing.module.js',
+    'packages/foundation/observability/dist/src/agent-tracing/agent-tracing.module.js',
   )
 );
 const PROJECT = `phx-spec-${randomBytes(4).toString('hex')}`;

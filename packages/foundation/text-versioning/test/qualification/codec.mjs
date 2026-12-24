@@ -33,9 +33,9 @@ import {
   MAX_TEXT_BYTES,
   calculateDigest,
   createTextEncoding,
-} from '../../dist/index.js';
-import { TextEncodingService } from '../../dist/encoding/text-encoding.service.js';
-import { DEFAULT_ADMISSION } from '../../dist/encoding/frame.types.js';
+} from '../../dist/src/index.js';
+import { TextEncodingService } from '../../dist/src/encoding/text-encoding.service.js';
+import { DEFAULT_ADMISSION } from '../../dist/src/encoding/frame.types.js';
 
 const encoding = createTextEncoding();
 const encodeFull = (text) => encoding.encodeFull(text);
@@ -581,9 +581,9 @@ function runtime() {
     revision,
     harnessSha256: hash('./codec.mjs'),
     distSha256: {
-      'index.js': hash('../../dist/index.js'),
+      'index.js': hash('../../dist/src/index.js'),
       'text-encoding.service.js': hash(
-        '../../dist/encoding/text-encoding.service.js',
+        '../../dist/src/encoding/text-encoding.service.js',
       ),
     },
     node: process.versions.node,

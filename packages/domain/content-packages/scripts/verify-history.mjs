@@ -4,7 +4,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { inventoryHistoryProblems } from '../dist/starter-release/history.rules.js';
+import { inventoryHistoryProblems } from '../dist/src/starter-release/history.rules.js';
 
 const inventoryPath = 'content/starter/releases.json';
 const git = (...args) =>

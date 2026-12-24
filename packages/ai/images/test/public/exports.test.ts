@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import * as api from '@offscreen/images';
 import { test } from 'vitest';
-import * as types from '../../dist/image-job/image-generator.types.js';
+import * as types from '../../dist/src/image-job/image-generator.types.js';
 
 // Post-build check of the public surface through the package's own export map.
 

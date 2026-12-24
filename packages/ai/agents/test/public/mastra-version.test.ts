@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { test } from 'vitest';
 import { z } from 'zod';
-import { MASTRA_TOOL_VERSION } from '../../dist/composition/index.js';
+import { MASTRA_TOOL_VERSION } from '../../dist/src/composition/index.js';
 
 const manifestSchema = z.looseObject({
   name: z.string().optional(),

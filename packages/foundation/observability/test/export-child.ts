@@ -3,7 +3,7 @@
 // are recorded.
 import { trace } from '@opentelemetry/api';
 import { z } from 'zod';
-import { startTelemetry } from '../dist/telemetry/telemetry.module.js';
+import { startTelemetry } from '../dist/src/telemetry/telemetry.module.js';
 
 const options = z
   .object({ endpoint: z.string(), deployment: z.string().optional() })
@@ -14,7 +14,7 @@ const telemetry = startTelemetry({
   ...options,
 });
 // Loaded after the start, as every application does.
-const { createLogger } = await import('../dist/index.js');
+const { createLogger } = await import('../dist/src/index.js');
 createLogger(
   { serviceName: 'probe-service' },
   {

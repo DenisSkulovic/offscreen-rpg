@@ -6,8 +6,8 @@
   "exports": {
     "./package.json": "./package.json",
     "./execution": {
-      "types": "./dist/execution/index.d.ts",
-      "default": "./dist/execution/index.js"
+      "types": "./dist/src/execution/index.d.ts",
+      "default": "./dist/src/execution/index.js"
     }
   },
   "scripts": {

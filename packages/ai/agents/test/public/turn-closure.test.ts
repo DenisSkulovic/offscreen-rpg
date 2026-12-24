@@ -18,11 +18,11 @@ test('AGT-69 the ./turn entry loads no Node built-in and no runtime code of ai, 
   });
   try {
     // Node's own loader, which the hook sees; `import` here would go through Vite's.
-    load('../../dist/turn/index.js');
+    load('../../dist/src/turn/index.js');
   } finally {
     hooks.deregister();
   }
-  assert.ok(loaded.some((url) => url.endsWith('/dist/turn/index.js')));
+  assert.ok(loaded.some((url) => url.endsWith('/dist/src/turn/index.js')));
   for (const url of loaded) {
     assert.ok(!url.startsWith('node:'), `loads Node built-in ${url}`);
     assert.ok(

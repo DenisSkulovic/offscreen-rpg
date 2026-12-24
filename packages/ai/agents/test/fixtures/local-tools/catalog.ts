@@ -5,7 +5,7 @@ import {
   bindLocalTool,
   type ComposeInput,
   type VersionedTool,
-} from '../../../dist/composition/index.js';
+} from '../../../dist/src/composition/index.js';
 
 const input = z.strictObject({ key: z.string().min(1).max(32) });
 const output = z.strictObject({ tool: z.string(), key: z.string() });

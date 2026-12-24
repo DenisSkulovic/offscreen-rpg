@@ -1,13 +1,13 @@
 // The composition entry as built: what composeAgent and createToolServices connect (AGT-39, AGT-76).
 import assert from 'node:assert/strict';
 import { test, vi } from 'vitest';
-import { createToolServices } from '../../dist/composition/index.js';
+import { createToolServices } from '../../dist/src/composition/index.js';
 import { groupToolName } from '../fixtures/local-tools/catalog.js';
 
 test('AGT-39 the definition lists the tools in declared order as plain JSON, identically for the same input', async () => {
   const compose = async () => {
     vi.resetModules();
-    const entry = await import('../../dist/composition/index.js');
+    const entry = await import('../../dist/src/composition/index.js');
     const catalog = await import('../fixtures/local-tools/catalog.js');
     const result = entry.composeAgent(catalog.createCatalogInput());
     assert.ok(result.ok, JSON.stringify(result));
