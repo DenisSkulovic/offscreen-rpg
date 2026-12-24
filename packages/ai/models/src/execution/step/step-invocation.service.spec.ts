@@ -627,6 +627,45 @@ test('MOD-32: preview gets the text, never reasoning, and a stalled or failing p
   }
 });
 
+test('MOD-32: preview gets each tool call’s input as it arrives, between two pieces that name the tool', async (t) => {
+  virtualTime(t);
+  const chunk = (delta: object, finish: string | null) => ({
+    id: GENERATION_ID,
+    model: MODEL,
+    choices: [{ index: 0, delta, finish_reason: finish }],
+  });
+  const call = (part: object) => ({ tool_calls: [{ index: 0, ...part }] });
+  answer(() =>
+    sse([
+      chunk({ role: 'assistant', content: 'Here.' }, null),
+      chunk(
+        call({
+          id: 'call-1',
+          type: 'function',
+          function: { name: 'submit', arguments: '{"text":' },
+        }),
+        null,
+      ),
+      {
+        ...chunk(call({ function: { arguments: '"Bells."}' } }), 'tool_calls'),
+        usage: USAGE,
+      },
+    ]),
+  );
+  const seen: string[] = [];
+  await invoke(stepRequest(), {
+    preview: (text) => Promise.resolve(seen.push(text)),
+  });
+  await settle();
+  assert.deepEqual(seen, [
+    'Here.',
+    '\n[tool submit]\n',
+    '{"text":',
+    '"Bells."}',
+    '\n[/tool]\n',
+  ]);
+});
+
 // ---- a replaced provider client -----------------------------------------------------------------------------------
 
 type Stream = (

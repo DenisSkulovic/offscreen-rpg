@@ -47,7 +47,7 @@ const delta = (text: string): TextStreamPart<ToolSet> => ({
   text,
 });
 
-test('MOD-32: the text deltas are offered in order with their UTF-8 size, and nothing else is', async () => {
+test('MOD-32: text and tool-input deltas are offered in order with their UTF-8 size, and reasoning never is', async () => {
   const offered: unknown[] = [];
   const { stream } = reader([
     { type: 'reasoning-delta', id: 'r', text: 'secret' },
@@ -61,6 +61,7 @@ test('MOD-32: the text deltas are offered in order with their UTF-8 size, and no
   assert.equal(error, undefined);
   assert.deepEqual(offered, [
     ['é', 2],
+    ['{', 1],
     ['b', 1],
   ]);
 });
