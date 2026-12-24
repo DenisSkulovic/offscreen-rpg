@@ -7,7 +7,7 @@ import { randomBytes } from 'node:crypto';
 import { createServer, connect, type Server, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { after, before, test } from 'node:test';
+import { afterAll, beforeAll, onTestFinished, test } from 'vitest';
 import { sql } from 'drizzle-orm';
 import { Client } from 'pg';
 import type { Db } from '../../src/connection/database.client';
@@ -31,8 +31,8 @@ assert.ok(
 );
 const adminUrl: string = ADMIN_URL;
 const migrations = createMigrationService();
-const FIXTURE = resolve(__dirname, '../../../test/fixtures/migrations');
-const CLI = resolve(__dirname, '../../src/migrations/migrate.entry.js');
+const FIXTURE = resolve(__dirname, '../fixtures/migrations');
+const CLI = resolve(__dirname, '../../dist/src/migrations/migrate.entry.js');
 
 let admin: Client;
 const created: { dbs: string[]; roles: string[] } = { dbs: [], roles: [] };
@@ -192,11 +192,11 @@ async function stallableProxy(upstreamUrl: string) {
   };
 }
 
-before(async () => {
+beforeAll(async () => {
   admin = new Client({ connectionString: adminUrl });
   await admin.connect();
 });
-after(async () => {
+afterAll(async () => {
   for (const db of created.dbs) {
     await admin.query(`DROP DATABASE IF EXISTS ${db} WITH (FORCE)`);
   }
@@ -372,10 +372,10 @@ test('DB-20 DB-28 a foreign-owned schema or relation and an invalid index are re
   assert.equal(await ledgerCount(index.target.connectionString), 1);
 });
 
-test("DB-31 the migrate command applies this package's history, exits 0, and exits 0 again with nothing pending", async (t) => {
+test("DB-31 the migrate command applies this package's history, exits 0, and exits 0 again with nothing pending", async () => {
   // The real history needs the real role names, and a deployment's database has them.
   const database = await createTestDatabase({ upTo: '0000_initial' });
-  t.after(() => database.close());
+  onTestFinished(() => database.close());
   const env = {
     PATH: process.env.PATH,
     DATABASE_URL: database.urls.owner,
@@ -385,7 +385,7 @@ test("DB-31 the migrate command applies this package's history, exits 0, and exi
     DB_MIGRATE_EXPECTED_ROLE: 'game_migrate',
   };
   const history = readJournal(
-    resolve(__dirname, '../../../migrations/meta/_journal.json'),
+    resolve(__dirname, '../../migrations/meta/_journal.json'),
   ).entries.length;
   for (let run = 0; run < 2; run += 1) {
     const result = spawnSync(process.execPath, [CLI], {

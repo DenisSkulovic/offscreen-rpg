@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { cutJournal, nameTemplate } from './migration-history.rules.js';
 
 const JOURNAL = JSON.stringify({

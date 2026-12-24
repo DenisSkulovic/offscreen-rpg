@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { test } from 'node:test';
+import { test, vi } from 'vitest';
 import { sql, TransactionRollbackError } from 'drizzle-orm';
 
 import { must } from '../../test/fixtures/must.js';
@@ -237,24 +237,26 @@ test('DB-3 DB-4 DB-39 the pool runs with the given connection settings', async (
   await database.close();
 });
 
-test('DB-6 DB-40 the check asks one read-only query under the probe deadline and rejects with its failure', async (t) => {
+test('DB-6 DB-40 the check asks one read-only query under the probe deadline and rejects with its failure', async () => {
   const database = new DatabaseClient(config, () => {
     void 0;
   });
   const failure = new Error('no answer');
   const asked: unknown[] = [];
-  t.mock.method(database.db.$client, 'query', (query: unknown) => {
-    asked.push(query);
-    return asked.length === 1 ? Promise.resolve() : Promise.reject(failure);
-  });
+  vi.spyOn(database.db.$client, 'query').mockImplementation(
+    (query: unknown): unknown => {
+      asked.push(query);
+      return asked.length === 1 ? Promise.resolve() : Promise.reject(failure);
+    },
+  );
   await database.checkConnection();
   await assert.rejects(database.checkConnection(), failure);
   assert.deepEqual(asked[0], { text: 'SELECT 1', query_timeout: 1000 });
   await database.close();
 });
 
-test('DB-38 a transaction logs no SQL', async (t) => {
-  const log = t.mock.method(console, 'log', () => undefined);
+test('DB-38 a transaction logs no SQL', async () => {
+  const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
   await transact();
-  assert.equal(log.mock.callCount(), 0);
+  assert.equal(log.mock.calls.length, 0);
 });

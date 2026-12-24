@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { readDatabaseConfig } from './database-config.rules.js';
 
 const url = 'postgresql://user:supersecret@localhost/secret_db';

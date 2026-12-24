@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { readServerUrl, toLoginUrls } from './test-server.rules.js';
 
 const SERVER = 'postgres://postgres:p%40ss@127.0.0.1:55432/postgres';
