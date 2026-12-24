@@ -62,17 +62,46 @@ it('SP-96 the list of a passage holds its edition, page by page, without a spoil
         atHand: false,
       },
     ],
-    next: 'places/map.md',
+    next: 'map',
   });
   const rest = await service.listForParticipant(ACTOR, {
     ...at(2),
-    cursor: 'places/map.md',
+    cursor: 'map',
   });
   assert.ok('items' in rest);
   assert.deepEqual(
     [rest.items.map(({ path }) => path), rest.next],
     [['stray.md'], undefined],
   );
+});
+
+it('SP-96 a cursor from another passage goes on after its document as it stands at this one', async () => {
+  const rest = await service.listForParticipant(ACTOR, {
+    ...at(3),
+    cursor: 'bell',
+  });
+  assert.ok('items' in rest);
+  assert.deepEqual(
+    rest.items.map(({ path }) => path),
+    ['stray.md', 'torn.md'],
+  );
+});
+
+it('SP-96 a cursor of no document the list shows is refused alike, a withheld one included', async () => {
+  for (const [passage, cursor] of [
+    [2, 'places/map.md'],
+    [2, 'nobody'],
+    [2, 'tides'],
+    [2, 'secret'],
+    [2, 'torn'],
+    [3, 'map'],
+  ] as const) {
+    assert.deepEqual(
+      await service.listForParticipant(ACTOR, { ...at(passage), cursor }),
+      { refused: 'invalid_request' },
+      cursor,
+    );
+  }
 });
 
 it('SP-96 a document is read at the version of the passage, or at an earlier one that is named', async () => {
@@ -121,6 +150,7 @@ it('SP-99 a passage or a Library that is not there is answered as not found', as
   const lost = readsOver({ libraryId: 'lost' }).service;
   for (const answer of [
     await service.listForParticipant(ACTOR, at(9)),
+    await service.listForParticipant(ACTOR, { ...at(9), cursor: 'map' }),
     await without.listForParticipant(ACTOR, at(2)),
     await lost.listForParticipant(ACTOR, at(2)),
     await lost.readForParticipant(ACTOR, at(2)),

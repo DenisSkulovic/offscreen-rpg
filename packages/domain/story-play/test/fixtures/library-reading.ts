@@ -116,10 +116,13 @@ export const reading: LibraryReading = {
     );
   },
   // Newest first, one version a page.
-  readDocumentHistory: (_tx, ref, documentId, { beforeEdition }) => {
-    const versions = (LIBRARIES[ref.collectionId] ?? []).filter(
-      ({ id, from, text }) =>
-        id === documentId &&
+  readDocumentHistory: (_tx, ref, documentId, options) => {
+    const { beforeEdition, maskedDocumentIds } = options;
+    const all = (LIBRARIES[ref.collectionId] ?? []).filter(
+      ({ id }) => id === documentId && !new Set(maskedDocumentIds).has(id),
+    );
+    const versions = all.filter(
+      ({ from, text }) =>
         text !== null &&
         from <= ref.edition &&
         from < (beforeEdition ?? Infinity),
@@ -136,7 +139,7 @@ export const reading: LibraryReading = {
                     documentId,
                     versionId: versionIdOf(newest),
                     fromEdition: newest.from,
-                    toEdition: null,
+                    toEdition: all[all.indexOf(newest) + 1]?.from ?? null,
                     path: newest.path,
                     title: newest.id,
                   },

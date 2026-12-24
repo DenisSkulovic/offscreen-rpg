@@ -381,13 +381,65 @@ describe('reading the Library as of a passage', () => {
       await h.play.readLibrary(owner, { storyId, passage: 2 }),
     );
     assert.equal(first.items.length, 50);
-    assert.notEqual(first.next, 'shelf/d49.md');
-    assert.equal(first.next, first.items.at(-1)?.path);
+    assert.equal(first.next, first.items.at(-1)?.documentId);
     const all = await libraryAt(owner, storyId, 2);
     assert.deepEqual(
       all.map((e) => e.path),
       documents.filter((d) => !d.spoiler).map((d) => d.path),
     );
+  });
+
+  it('SP-96 reads on past a long path, and refuses every cursor of no listed document alike', async () => {
+    const owner = await h.participant();
+    const { storyId } = await h.startedStory(owner, 1);
+    // The longest path a document may have ends the first page; a withheld document follows it.
+    const long = `shelf/d049-${'夜'.repeat(304)}/a.md`;
+    const documents = Array.from({ length: 103 }, (_, i) => ({
+      path: i === 49 ? long : `shelf/d${String(i).padStart(3, '0')}.md`,
+      text: `Document ${String(i)}.`,
+      spoiler: i === 50,
+    }));
+    await h.seedLibrary(owner, storyId, documents);
+    await advance(owner, storyId, 1, publishing('Two.', []));
+    const read = (passage: number, cursor?: string) =>
+      h.play.readLibrary(owner, {
+        storyId,
+        passage,
+        ...(cursor === undefined ? {} : { cursor }),
+      });
+
+    const first = granted(await read(2));
+    const last = first.items.at(-1);
+    assert.ok(last !== undefined && first.next !== undefined);
+    assert.equal(last.path, long);
+    assert.equal(long.length, 320);
+    assert.equal(first.next, last.documentId);
+    const all = await libraryAt(owner, storyId, 2);
+    assert.deepEqual(
+      all.map((e) => e.path),
+      documents.filter((d) => !d.spoiler).map((d) => d.path),
+    );
+
+    const withheld = documents[50]?.path;
+    assert.ok(withheld !== undefined);
+    const other = await h.startedStory(owner, 1);
+    await h.seedLibrary(owner, other.storyId, [
+      { path: 'theirs.md', text: 'Another story.', spoiler: false },
+    ]);
+    for (const [passage, cursor] of [
+      [2, last.path],
+      [2, randomUUID()],
+      [2, await h.documentId(storyId, withheld)],
+      [2, await h.documentId(other.storyId, 'theirs.md')],
+      // Seeded after the first passage, so not there yet.
+      [1, first.next],
+    ] as const) {
+      assert.deepEqual(
+        await read(passage, cursor),
+        { refused: 'invalid_request' },
+        cursor,
+      );
+    }
   });
 
   it('SP-96 reads a document’s version history up to the passage, oldest first', async () => {
