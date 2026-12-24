@@ -5,8 +5,8 @@ import {
   CoverageReport,
   type V8CoverageEntry,
 } from 'monocart-coverage-reports';
-import { existsSync, globSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { globSync, readdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import ts from 'typescript';
 import { z } from 'zod';
 
@@ -23,30 +23,44 @@ export interface CoverageSummary {
 }
 
 const BROWSER_FILES = '/_next/static/';
-const UNIT_SOURCE = /^(apps\/[^/]+|packages\/[^/]+\/[^/]+)\/(?:src|app)\//;
+const UNIT_SOURCE =
+  /^(?:(apps\/[^/]+|packages\/[^/]+\/[^/]+)\/(?:src|app)\/|(apps\/[^/]+)\/[^/]+$)/;
 /** Tests, stories and test helpers beside the source, and declarations, which hold nothing to execute. */
 const NOT_SOURCE =
-  /\.(?:spec|test|integration|stories|d)\.[jt]sx?$|\/testing\//;
+  /\.(?:spec|test|integration|stories|config|d)\.[jt]sx?$|\/testing\//;
 
-const isSource = (path: string): boolean =>
+export const isSource = (path: string): boolean =>
   UNIT_SOURCE.test(path) && /\.[jt]sx?$/.test(path) && !NOT_SOURCE.test(path);
 
-const recorded = z.array(z.looseObject({ url: z.string() }));
+const recorded = z.array(
+  z.looseObject({ url: z.string(), source: z.string() }),
+);
+const browserMap = z.looseObject({ sources: z.array(z.string()) });
+/** What Turbopack writes before a source's path from the repository root. */
+const PROJECT = 'turbopack:///[project]/';
 const readJson = (path: string): unknown =>
   JSON.parse(readFileSync(path, 'utf8'));
 
-/** What the browser ran of the application, each file with the source map its build wrote. */
+/**
+ * What the browser ran of the application, each script with the source map it names. Only the
+ * bundler's polyfills name none.
+ */
 function browserEntries(root: string, record: string): V8CoverageEntry[] {
-  return recorded
-    .parse(readJson(record))
-    .filter((entry) => entry.url.includes(BROWSER_FILES))
-    .map((entry) => {
-      const [, file = ''] = decodeURIComponent(
-        new URL(entry.url).pathname,
-      ).split(BROWSER_FILES);
-      const map = join(root, 'apps/web/.next/static', `${file}.map`);
-      return existsSync(map) ? { ...entry, sourceMap: readJson(map) } : entry;
-    });
+  return recorded.parse(readJson(record)).flatMap((entry) => {
+    const map = /\/\/# sourceMappingURL=(\S+\.map)\s*$/.exec(entry.source)?.[1];
+    if (!entry.url.includes(BROWSER_FILES) || !map) {
+      return [];
+    }
+    const [, file = ''] = decodeURIComponent(new URL(entry.url).pathname).split(
+      BROWSER_FILES,
+    );
+    const folder = dirname(join(root, 'apps/web/.next/static', file));
+    const sourceMap = browserMap.parse(readJson(join(folder, map)));
+    const sources = sourceMap.sources.map((path) =>
+      path.replace(PROJECT, `${root}/`),
+    );
+    return [{ ...entry, sourceMap: { ...sourceMap, sources } }];
+  });
 }
 
 /** A file nothing loaded, compiled as the builds do, so that its lines count like the others'. */
@@ -68,11 +82,27 @@ function compile(entry: V8CoverageEntry): Promise<void> {
   return Promise.resolve();
 }
 
+/** The API, the Worker and the Web server. */
+const PROCESSES = 3;
+
+/** A process that was killed wrote no record; its code would count as not executed. */
+function checkRecords(folder: string): void {
+  // Node names a record `coverage-<process id>-…`, one for each thread.
+  const written = new Set(readdirSync(folder).map((file) => file.split('-')[1]))
+    .size;
+  if (written !== PROCESSES) {
+    throw new Error(
+      `No coverage report: ${String(written)} of the ${String(PROCESSES)} application processes wrote a record.`,
+    );
+  }
+}
+
 /** Reads `coverage/e2e-raw` and writes the report to `coverage/e2e`. */
 export async function writeCoverageReport(
   root: string,
 ): Promise<CoverageSummary> {
   const records = join(root, 'coverage/e2e-raw');
+  checkRecords(join(records, 'server'));
   const built = `file://${root}/`;
   const report = new CoverageReport({
     name: 'What the end-to-end tests execute',
@@ -104,7 +134,8 @@ export async function writeCoverageReport(
   for (const { sourcePath, summary } of results?.files ?? []) {
     const { covered, total } = summary.lines;
     files.set(sourcePath, { covered, total });
-    const unit = UNIT_SOURCE.exec(sourcePath)?.[1] ?? '';
+    const [, folder, app = ''] = UNIT_SOURCE.exec(sourcePath) ?? [];
+    const unit = folder ?? app;
     const sum = units.get(unit) ?? { covered: 0, total: 0 };
     units.set(unit, {
       covered: sum.covered + covered,

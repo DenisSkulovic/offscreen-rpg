@@ -1,5 +1,5 @@
 import { appendFileSync, readFileSync } from 'node:fs';
-import { recordsCoverage } from './support/coverage';
+import { recordsCoverage, removeBrowserSourceMaps } from './support/coverage';
 import { running } from './support/state';
 import { REPO_ROOT } from './support/workspace';
 
@@ -34,6 +34,10 @@ export default async function globalTeardown(): Promise<void> {
     );
   }
   if (recordsCoverage) {
-    await reportCoverage();
+    try {
+      await reportCoverage();
+    } finally {
+      removeBrowserSourceMaps();
+    }
   }
 }

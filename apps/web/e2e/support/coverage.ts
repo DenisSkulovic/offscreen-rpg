@@ -3,7 +3,7 @@
 // every page. `coverage-report.ts` makes the report of both.
 import type { Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { globSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { REPO_ROOT } from './workspace';
 
@@ -21,19 +21,25 @@ export function clearCoverage(): void {
   mkdirSync(join(RECORDS, 'browser'), { recursive: true });
 }
 
-/** Lets the case use the page, and keeps what the browser executed in it. */
-export async function withCoverage(
-  page: Page,
-  use: () => Promise<void>,
-): Promise<void> {
+/** Leaves the Web build as an ordinary one would, which has no source maps for browser code. */
+export function removeBrowserSourceMaps(): void {
+  const files = join(REPO_ROOT, 'apps/web/.next/static');
+  for (const map of globSync('**/*.map', { cwd: files })) {
+    rmSync(join(files, map));
+  }
+}
+
+/** Starts recording a page; the returned function ends it and keeps what the browser executed. */
+export async function recordPage(page: Page): Promise<() => Promise<void>> {
   if (!recordsCoverage) {
-    return use();
+    return () => Promise.resolve();
   }
   await page.coverage.startJSCoverage({ resetOnNavigation: false });
-  await use();
-  const entries = await page.coverage.stopJSCoverage();
-  writeFileSync(
-    join(RECORDS, 'browser', `${randomUUID()}.json`),
-    JSON.stringify(entries),
-  );
+  return async () => {
+    const entries = await page.coverage.stopJSCoverage();
+    writeFileSync(
+      join(RECORDS, 'browser', `${randomUUID()}.json`),
+      JSON.stringify(entries),
+    );
+  };
 }

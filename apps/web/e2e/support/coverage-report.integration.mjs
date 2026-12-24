@@ -18,6 +18,15 @@ export function unused(): string {
 }
 `;
 
+const transpile = (source) =>
+  ts.transpileModule(source, {
+    compilerOptions: {
+      module: ts.ModuleKind.ESNext,
+      target: ts.ScriptTarget.ES2024,
+      sourceMap: true,
+    },
+  });
+
 /** A repository with one built unit, whose file `used.ts` was loaded by as many processes as asked. */
 function repository({ processes = 3 } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'e2e-coverage-'));
@@ -25,13 +34,7 @@ function repository({ processes = 3 } = {}) {
   for (const folder of ['src', 'dist']) {
     mkdirSync(join(unit, folder), { recursive: true });
   }
-  const { outputText, sourceMapText } = ts.transpileModule(USED, {
-    compilerOptions: {
-      module: ts.ModuleKind.ESNext,
-      target: ts.ScriptTarget.ES2024,
-      sourceMap: true,
-    },
-  });
+  const { outputText, sourceMapText } = transpile(USED);
   writeFileSync(join(unit, 'package.json'), '{"type":"module"}');
   writeFileSync(join(unit, 'src/used.ts'), USED);
   writeFileSync(
@@ -84,6 +87,55 @@ test('every source file is reported with what ran of it, one nothing loaded as n
       0,
     );
     assert.deepEqual([...units.keys()], ['packages/domain/sample']);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('what only the browser ran counts, by the source map its script names', async () => {
+  const { writeCoverageReport } = await import(
+    new URL('coverage-report.ts', import.meta.url).href
+  );
+  const root = repository();
+  const chunks = 'apps/web/.next/static/chunks';
+  const page = 'export const page = () => {\n  return 1;\n};\n';
+  const { outputText, sourceMapText } = transpile(page);
+  const source = outputText.replace(
+    /sourceMappingURL=.*/,
+    'sourceMappingURL=other-name.js.map',
+  );
+  try {
+    mkdirSync(join(root, chunks), { recursive: true });
+    mkdirSync(join(root, 'apps/web/src'), { recursive: true });
+    writeFileSync(join(root, 'apps/web/src/page.ts'), page);
+    writeFileSync(
+      join(root, chunks, 'other-name.js.map'),
+      JSON.stringify({
+        ...JSON.parse(sourceMapText),
+        sources: ['turbopack:///[project]/apps/web/src/page.ts'],
+        sourcesContent: [page],
+      }),
+    );
+    writeFileSync(
+      join(root, 'coverage/e2e-raw/browser/one.json'),
+      JSON.stringify([
+        {
+          url: 'http://127.0.0.1:1/_next/static/chunks/script.js',
+          source,
+          functions: [
+            {
+              functionName: '',
+              isBlockCoverage: true,
+              ranges: [{ startOffset: 0, endOffset: source.length, count: 1 }],
+            },
+          ],
+        },
+      ]),
+    );
+    const { files } = await writeCoverageReport(root);
+    const lines = files.get('apps/web/src/page.ts');
+    assert.ok(lines.total > 0);
+    assert.equal(lines.covered, lines.total);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

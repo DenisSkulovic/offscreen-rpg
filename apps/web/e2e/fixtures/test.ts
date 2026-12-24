@@ -6,7 +6,7 @@ import {
   type BrowserContext,
   type Page,
 } from '@playwright/test';
-import { withCoverage } from '../support/coverage';
+import { recordPage } from '../support/coverage';
 import { isLoopbackUrl } from '../support/preconditions';
 import { readState, type StackState } from '../support/state';
 import { createSessions, type Sessions } from './auth';
@@ -75,7 +75,11 @@ export const test = base.extend<CaseFixtures, WorkerFixtures>({
     { scope: 'worker' },
   ],
   baseURL: async ({ stack }, provide) => provide(stack.origin),
-  page: ({ page }, provide) => withCoverage(page, () => provide(page)),
+  page: async ({ page }, provide) => {
+    const keepRecord = await recordPage(page);
+    await provide(page);
+    await keepRecord();
+  },
   egress: [
     async ({ context, stack }, provide) => {
       const refused: string[] = [];
@@ -95,6 +99,7 @@ export const test = base.extend<CaseFixtures, WorkerFixtures>({
   go: async ({ page, reader }, provide) => provide(new Go(page, reader)),
   visit: async ({ browser, baseURL, people, egress }, provide) => {
     const contexts: BrowserContext[] = [];
+    const keepRecords: (() => Promise<void>)[] = [];
     await provide(async (options) => {
       const context = await browser.newContext({
         ...(baseURL && { baseURL }),
@@ -104,8 +109,10 @@ export const test = base.extend<CaseFixtures, WorkerFixtures>({
       await guardContext(context, egress);
       const person = await people.signIn(context, options);
       const page = await context.newPage();
+      keepRecords.push(await recordPage(page));
       return { page, person, go: new Go(page, person) };
     });
+    await Promise.all(keepRecords.map((keepRecord) => keepRecord()));
     await Promise.all(contexts.map((context) => context.close()));
   },
 });
