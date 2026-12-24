@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 import { held, servePost } from '../../test/fixtures/api';
-import { renderWithQuery } from '../../test/fixtures/render';
+import { queryClient, renderWithQuery } from '../../test/fixtures/render';
 import { API, OWNER, problem, STORY, uuid } from '../../test/fixtures/story';
 import { server } from '../../test/server';
 import { storyKeys } from '../story-keys';
@@ -200,5 +200,33 @@ describe('Illustration', () => {
         'The request could not be sent. Nothing was started.',
       ),
     ).toBeInTheDocument();
+  });
+
+  it('SPW-47 the request ends with the session scope it runs under', async () => {
+    let sent = 0;
+    server.use(
+      http.post(`${API}/${POST}`, async () => {
+        sent += 1;
+        await new Promise(() => undefined);
+        return HttpResponse.json({}, { status: 202 });
+      }),
+    );
+    const scope = new AbortController();
+    renderWithQuery(
+      <Illustration
+        storyId={STORY}
+        ownerTag={OWNER}
+        passage={1}
+        illustration={none}
+        disabled={false}
+      />,
+      queryClient(scope.signal),
+    );
+    await userEvent.click(ask());
+    await waitFor(() => {
+      expect(sent).toBe(1);
+    });
+    scope.abort();
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
   });
 });
