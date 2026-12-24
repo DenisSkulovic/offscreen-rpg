@@ -124,6 +124,13 @@ test('WRK-53: development inspectors are accepted only in the development deploy
       invalid('DEV_INSPECTORS'),
     );
   }
+  // Unset is refused too, beside the other settings an unset deployment refuses.
+  assert.match(
+    refusal(
+      without({ ...env, DEV_INSPECTORS: inspectors }, 'OFFSCREEN_DEPLOYMENT'),
+    ),
+    /DEV_INSPECTORS/,
+  );
   assert.deepEqual(
     readWorkerConfig({ ...env, DEV_INSPECTORS: inspectors }).DEV_INSPECTORS,
     [inspectors],
