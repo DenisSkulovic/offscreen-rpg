@@ -1,8 +1,4 @@
-import {
-  infiniteQueryOptions,
-  type QueryClient,
-  queryOptions,
-} from '@tanstack/react-query';
+import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import { z } from 'zod';
 import {
   problemSchema,
@@ -18,6 +14,14 @@ import {
 } from '@offscreen/story-play/schemas';
 import { retryTransient } from './read-retry';
 import { isStoryRefusal } from './refusals';
+import { storyKeys } from './story-keys';
+import {
+  cancelAndRefuseStory,
+  readHistory,
+  REFUSED,
+  type Refused,
+  refuseStory,
+} from './story-refusal';
 import { acknowledgementSchema } from './wire';
 
 interface CallOptions {
@@ -47,49 +51,7 @@ function call<T>(
 
 const segment = encodeURIComponent;
 
-export const storyKeys = {
-  story: (ownerTag: string, storyId: string) =>
-    [ownerTag, 'story', storyId, 'view'] as const,
-  passages: (ownerTag: string, storyId: string) =>
-    [ownerTag, 'story', storyId, 'passages'] as const,
-  /** Outlives the story snapshot, so it sits outside the `story` prefix. */
-  refusal: (ownerTag: string, storyId: string) =>
-    [ownerTag, 'story-refusal', storyId] as const,
-};
-
-const REFUSED = { kind: 'refused' } as const;
-export type Refused = typeof REFUSED;
 export type StorySnapshot = { kind: 'story'; view: StoryView } | Refused;
-
-/**
- * Whether this session has been refused the story and has not read it since. A server
- * snapshot rendered before the refusal must then not be used as initial data.
- */
-export function isStoryRefused(
-  client: QueryClient,
-  ownerTag: string,
-  storyId: string,
-): boolean {
-  return client.getQueryData(storyKeys.refusal(ownerTag, storyId)) === true;
-}
-
-/**
- * Root refusal dominates its descendants. Removing the history entries also cancels their
- * reads, so Query discards whatever they answer later. Only the bare marker is retained for
- * the life of the cache; story content keeps the normal lifetime.
- */
-function refuseStory(client: QueryClient, ownerTag: string, storyId: string) {
-  const marker = storyKeys.refusal(ownerTag, storyId);
-  client.setQueryDefaults(marker, { gcTime: Infinity });
-  client.setQueryData(marker, true);
-  client.setQueryData<StorySnapshot>(
-    storyKeys.story(ownerTag, storyId),
-    REFUSED,
-  );
-  client.removeQueries({
-    queryKey: storyKeys.passages(ownerTag, storyId),
-  });
-}
 
 /*
  * Ordering is Query's own: a newer read cancels the older one, and a cancelled `queryFn`
@@ -131,36 +93,6 @@ export function storyViewOptions(
   });
 }
 
-/** A history read; a refusal of the story cancels it. */
-async function readHistory<T>(
-  client: QueryClient,
-  signal: AbortSignal,
-  ownerTag: string,
-  storyId: string,
-  read: () => Promise<T>,
-  /** A missing single passage says nothing about the story itself. */
-  refusesStory = true,
-): Promise<T | Refused> {
-  try {
-    const result = await read();
-    signal.throwIfAborted();
-    return result;
-  } catch (error) {
-    signal.throwIfAborted();
-    if (!isStoryRefusal(error)) {
-      throw error;
-    }
-    if (refusesStory) {
-      // A story read already under way predates this refusal.
-      await client.cancelQueries({
-        queryKey: storyKeys.story(ownerTag, storyId),
-      });
-      refuseStory(client, ownerTag, storyId);
-    }
-    return REFUSED;
-  }
-}
-
 export type PassagePage =
   | {
       kind: 'page';
@@ -174,15 +106,19 @@ export function passagePagesOptions(ownerTag: string, storyId: string) {
   return infiniteQueryOptions({
     queryKey: storyKeys.passages(ownerTag, storyId),
     queryFn: ({ client, signal, pageParam }): Promise<PassagePage> =>
-      readHistory(client, signal, ownerTag, storyId, async () => {
-        const query = pageParam ? `?cursor=${segment(pageParam)}` : '';
-        const page = await call(
-          `${segment(storyId)}/passages${query}`,
-          passagePageSchema,
-          { ownerTag, signal },
-        );
-        return { kind: 'page' as const, ...page };
-      }),
+      readHistory(
+        signal,
+        async () => {
+          const query = pageParam ? `?cursor=${segment(pageParam)}` : '';
+          const page = await call(
+            `${segment(storyId)}/passages${query}`,
+            passagePageSchema,
+            { ownerTag, signal },
+          );
+          return { kind: 'page' as const, ...page };
+        },
+        () => cancelAndRefuseStory(client, ownerTag, storyId),
+      ),
     initialPageParam: '',
     getNextPageParam: (last) => (last.kind === 'page' ? last.next : undefined),
     staleTime: 30_000,
@@ -199,22 +135,15 @@ export function passageOptions(
 ) {
   return queryOptions({
     queryKey: [...storyKeys.passages(ownerTag, storyId), number],
-    queryFn: ({ client, signal }) =>
-      readHistory(
-        client,
-        signal,
-        ownerTag,
-        storyId,
-        async () => ({
-          kind: 'passage' as const,
-          passage: await call(
-            `${segment(storyId)}/passages/${String(number)}`,
-            passageSchema,
-            { ownerTag, signal },
-          ),
-        }),
-        false,
-      ),
+    queryFn: ({ signal }) =>
+      readHistory(signal, async () => ({
+        kind: 'passage' as const,
+        passage: await call(
+          `${segment(storyId)}/passages/${String(number)}`,
+          passageSchema,
+          { ownerTag, signal },
+        ),
+      })),
     staleTime: 30_000,
     retry: retryTransient,
   });

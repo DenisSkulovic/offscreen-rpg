@@ -16,7 +16,7 @@ import {
   view,
 } from '../../test/fixtures/story';
 import { server } from '../../test/server';
-import { storyKeys } from '../queries';
+import { storyKeys } from '../story-keys';
 import { useStoryEvents } from './use-story-events';
 
 const first = view(passage(1, 'x'));

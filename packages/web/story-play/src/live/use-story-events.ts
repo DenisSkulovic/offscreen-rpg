@@ -8,7 +8,7 @@ import {
 } from '@tanstack/react-query';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { changeNoticeSchema } from '../wire';
-import { storyKeys } from '../queries';
+import { storyKeys } from '../story-keys';
 import { useProgressFallback } from './use-progress-fallback';
 
 /** `unavailable` means progress shown may be stale. The last passage stays either way. */

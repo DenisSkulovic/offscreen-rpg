@@ -6,7 +6,7 @@ import { held } from '../../test/fixtures/api';
 import { queryClient, renderWithQuery } from '../../test/fixtures/render';
 import { API, OWNER, problem, STORY } from '../../test/fixtures/story';
 import { server } from '../../test/server';
-import { storyKeys } from '../queries';
+import { storyKeys } from '../story-keys';
 import { JournalScreen } from './journal-screen';
 
 const entry = (number: number, preview: string) => ({

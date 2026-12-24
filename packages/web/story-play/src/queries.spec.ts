@@ -16,13 +16,13 @@ import {
 import { server } from '../test/server';
 import {
   archiveAvailableOptions,
-  isStoryRefused,
   passageOptions,
   passagePagesOptions,
   postCommand,
-  storyKeys,
   storyViewOptions,
 } from './queries';
+import { isStoryRefused } from './story-refusal';
+import { storyKeys } from './story-keys';
 
 const first = view(passage(1, 'The tide is out.'));
 const options = () => storyViewOptions(OWNER, STORY);

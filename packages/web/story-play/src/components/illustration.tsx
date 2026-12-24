@@ -9,7 +9,7 @@ import {
   illustrationImagePath,
   postIllustration,
 } from '../illustration-request';
-import { storyKeys } from '../queries';
+import { storyKeys } from '../story-keys';
 import { noticeText } from '../story-text';
 import { isDefinitive, refusalNotice } from '../refusals';
 

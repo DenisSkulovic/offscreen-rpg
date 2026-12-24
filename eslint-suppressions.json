@@ -8,23 +8,5 @@
     "max-lines": {
       "count": 1
     }
-  },
-  "packages/web/stories/src/screens/new-story-screen.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "packages/web/story-play/src/queries.ts": {
-    "max-params": {
-      "count": 1
-    }
-  },
-  "packages/web/story-play/src/screens/journal-screen.tsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
   }
 }

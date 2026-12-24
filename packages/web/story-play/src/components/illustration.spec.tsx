@@ -8,7 +8,7 @@ import { held, servePost } from '../../test/fixtures/api';
 import { renderWithQuery } from '../../test/fixtures/render';
 import { API, OWNER, problem, STORY, uuid } from '../../test/fixtures/story';
 import { server } from '../../test/server';
-import { storyKeys } from '../queries';
+import { storyKeys } from '../story-keys';
 import { Illustration } from './illustration';
 
 const POST = 'passages/1/illustration';

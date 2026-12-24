@@ -1,52 +1,24 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
 import { PremiseField } from '../components/premise-field';
-import {
-  ReferencePicker,
-  type ChosenReference,
-} from '../components/reference-picker';
+import { ReferencePicker } from '../components/reference-picker';
 import { DeveloperOptions } from '../components/developer-options';
 import { StartControl } from '../components/start-control';
 import { StartProblems } from '../components/start-problems';
 import { UnresolvedStart } from '../components/unresolved-start';
 import { StoryPresetPicker } from '../components/story-preset-picker';
 import { StorytellerPicker } from '../components/storyteller-picker';
-import {
-  devCapabilitiesOptions,
-  profilesOptions,
-  templatesOptions,
-} from '../queries';
-import { lastStart, toStartRequest } from '../start-request';
-import type { StorytellerChoice } from '../storyteller-choice';
-import { useModeOffer } from '../use-mode-offer';
+import { profilesOptions, templatesOptions } from '../queries';
 import { useStart } from '../use-start';
+import { useStartDraft } from '../use-start-draft';
 
 export function NewStoryScreen({ ownerTag }: Readonly<{ ownerTag: string }>) {
   const profiles = useQuery(profilesOptions(ownerTag));
   const templates = useQuery(templatesOptions(ownerTag));
-  const capabilities = useQuery(devCapabilitiesOptions(ownerTag));
   const start = useStart({ ownerTag });
-
-  const [premise, setPremise] = useState('');
-  const [chosen, setChosen] = useState<StorytellerChoice>();
-  const [references, setReferences] = useState<ChosenReference[]>([]);
-  const [inspect, setInspect] = useState(false);
-  const { mode, offer, scriptedOffered, setScripted } = useModeOffer(ownerTag);
-  const scripted = mode === 'scripted';
-  const canInspect = capabilities.data?.inspect === true;
-  // A refusal's maximum is the newest the server reported; else the offer read before the click.
-  const last = lastStart(start, mode);
-  const maximum = last.maximum ?? offer.data?.maximum ?? null;
-  const request = toStartRequest({
-    mode,
-    maximum,
-    premise,
-    chosen,
-    references,
-    inspect: canInspect && inspect,
-  });
+  const draft = useStartDraft(ownerTag, start);
+  const { premise, setPremise, request } = draft;
 
   return (
     <main className="mx-auto w-full max-w-xl space-y-6 px-4 py-8 sm:px-6 sm:py-12">
@@ -75,21 +47,16 @@ export function NewStoryScreen({ ownerTag }: Readonly<{ ownerTag: string }>) {
         <StorytellerPicker
           profiles={profiles.data}
           failed={profiles.isError}
-          value={chosen}
-          onChange={setChosen}
+          value={draft.chosen}
+          onChange={draft.setChosen}
         />
         <ReferencePicker
           ownerTag={ownerTag}
-          value={references}
-          onChange={setReferences}
+          value={draft.references}
+          onChange={draft.setReferences}
         />
-        <DeveloperOptions
-          inspect={canInspect ? { checked: inspect, set: setInspect } : null}
-          scripted={
-            scriptedOffered ? { checked: scripted, set: setScripted } : null
-          }
-        />
-        <StartProblems outcome={last.outcome} unreadable={start.unreadable} />
+        <DeveloperOptions {...draft.developer} />
+        <StartProblems outcome={draft.outcome} unreadable={start.unreadable} />
         <StartControl
           label="Begin"
           sending={start.sending}

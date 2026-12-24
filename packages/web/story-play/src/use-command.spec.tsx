@@ -22,7 +22,8 @@ import {
 } from '../test/fixtures/story';
 import { breakStorage } from '../test/fixtures/storage';
 import { server } from '../test/server';
-import { type CommandBody, storyKeys, storyViewOptions } from './queries';
+import { type CommandBody, storyViewOptions } from './queries';
+import { storyKeys } from './story-keys';
 import { useCommand } from './use-command';
 
 const CHOICE = 'passages/1/choice';

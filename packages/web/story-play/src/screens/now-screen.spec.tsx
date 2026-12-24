@@ -23,7 +23,7 @@ import {
   view,
 } from '../../test/fixtures/story';
 import { server } from '../../test/server';
-import { storyKeys } from '../queries';
+import { storyKeys } from '../story-keys';
 import { NowScreen } from './now-screen';
 
 const CHOICE = 'passages/:number/choice';

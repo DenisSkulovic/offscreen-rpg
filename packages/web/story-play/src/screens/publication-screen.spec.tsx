@@ -14,7 +14,7 @@ import {
   uuid,
 } from '../../test/fixtures/story';
 import { server } from '../../test/server';
-import { storyKeys } from '../queries';
+import { storyKeys } from '../story-keys';
 import { PublicationScreen } from './publication-screen';
 
 const illustrated = (illustration: Passage['illustration']): Passage => ({

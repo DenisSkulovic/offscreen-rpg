@@ -5,14 +5,10 @@ import {
   useMutation,
   useQueryClient,
 } from '@tanstack/react-query';
-import {
-  type CommandBody,
-  isStoryRefused,
-  postCommand,
-  storyKeys,
-  type StorySnapshot,
-} from './queries';
-import { abortSignalOf } from './abort-signal-of';
+import { type CommandBody, postCommand, type StorySnapshot } from './queries';
+import { isStoryRefused } from './story-refusal';
+import { storyKeys } from './story-keys';
+import { readAbortSignal } from './abort-signal';
 import { clearPointer, readRaw, savePointer } from './command-record';
 import { resolvedBy } from './command-resolution';
 import { isDefinitive, type NoticeCode, refusalNotice } from './refusals';
@@ -111,7 +107,7 @@ export function useSendCommand({
         { client, storyId, ownerTag, key: recordKey },
         command,
         // Aborted once the session scope is known to be over.
-        abortSignalOf(meta?.scope),
+        readAbortSignal(meta?.scope),
       ),
     onSettled,
   });
