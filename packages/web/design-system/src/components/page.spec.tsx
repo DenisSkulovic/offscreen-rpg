@@ -42,12 +42,11 @@ describe('PageHeader', () => {
 
   it('DS-47 leaves no empty place for a missing description or actions', () => {
     render(<PageHeader title="My stories" />);
-    expect(screen.getByRole('banner')).toHaveTextContent(/^My stories$/);
-    expect(screen.queryByRole('banner').querySelector('p')).toBeNull();
+    const header = screen.getByRole('banner');
+    expect(header).toHaveTextContent(/^My stories$/);
+    expect(header.querySelector('p')).toBeNull();
     expect(
-      screen
-        .queryByRole('banner')
-        .querySelector('[data-slot="page-header-actions"]'),
+      header.querySelector('[data-slot="page-header-actions"]'),
     ).toBeNull();
   });
 
