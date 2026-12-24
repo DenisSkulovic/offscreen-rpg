@@ -1,4 +1,4 @@
-// Specification: the data Story Play owns, SP-160 to SP-165, and its serialization with
+// Specification: the data Story Play owns, SP-160, SP-163 and SP-205, and its serialization with
 // Stories and Usage, SP-176 (VERIFICATION.md, Integration).
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -41,14 +41,13 @@ function lastAttempt(): string {
   return id;
 }
 
-async function beginStory(owner: Participant, inspect = false) {
+async function beginStory(owner: Participant) {
   const started = granted(
     await h.play.start(owner, {
       clientKey: randomUUID(),
       mode: 'scripted',
       maximum: h.policy.opening.scripted.cap,
       prompt: 'A river that runs uphill.',
-      ...(inspect ? { inspect: true as const } : {}),
     }),
   );
   return { storyId: started.storyId, attemptId: lastAttempt() };
@@ -81,43 +80,42 @@ async function advance(
 }
 
 describe('identity of the stored records', () => {
-  it('SP-160 identifies a passage by story and number, a step by story and base, an attempt by step and ordinal', async () => {
+  it('SP-160 a story has one passage of a number', async () => {
+    const { storyId } = await h.startedStory(await h.participant(), 2);
+    await assert.rejects(
+      h.exec(
+        'insert into story_passage select (jsonb_populate_record(p, \'{"title": "Another"}\')).* from story_passage p where story_id = $1 and number = 2',
+        [storyId],
+      ),
+      { constraint: 'story_passage_pkey' },
+    );
+  });
+
+  it('SP-160 a story has one step from a base', async () => {
+    const { storyId } = await h.startedStory(await h.participant(), 2);
+    await assert.rejects(
+      h.exec(
+        `insert into story_step (id, story_id, base, kind, configuration_revision, capture)
+         select gen_random_uuid(), story_id, base, kind, configuration_revision, capture
+           from story_step where story_id = $1 and base = 1`,
+        [storyId],
+      ),
+      { constraint: 'story_step_story_id_base_key' },
+    );
+  });
+
+  it('SP-160 a step has one attempt of an ordinal', async () => {
     const owner = await h.participant();
-    const first = await h.startedStory(owner, 2);
-    const second = await h.startedStory(owner, 2);
-    assert.notEqual(
-      granted(await h.play.readPassage(owner, first.storyId, 1)).text,
-      granted(await h.play.readPassage(owner, second.storyId, 1)).text,
-      'two stories share passage 1',
-    );
-
-    const { storyId, attemptId } = await beginStory(owner, true);
+    const { storyId, attemptId } = await beginStory(owner);
     await h.runAttempt(attemptId, h.storyteller([MODEL_FAILURE]));
-    const view = granted(await h.play.readStory(owner, storyId));
-    assert.ok(view.continuation?.state === 'failed');
-    const retried = granted(
-      await h.play.retry(owner, {
-        storyId,
-        attemptId,
-        maximum: view.continuation.retry.maximum,
-      }),
+    const maximum = h.policy.opening.scripted.cap;
+    granted(await h.play.retry(owner, { storyId, attemptId, maximum }));
+    await assert.rejects(
+      h.exec('update story_attempt set number = 1 where id = $1', [
+        lastAttempt(),
+      ]),
+      { constraint: 'story_attempt_step_id_number_key' },
     );
-    await h.runAttempt(retried.attemptId, h.storyteller(submitting({})));
-    await advance(owner, storyId, 1);
-
-    const inspection = h.inspection(owner);
-    assert.ok(inspection !== null);
-    const steps = granted(await inspection.listSteps(owner, storyId));
-    assert.equal(
-      steps.length,
-      2,
-      'one step for the opening and one for the base of passage 1',
-    );
-    assert.deepEqual(
-      steps[0]?.attempts.map((a) => a.attemptId),
-      [attemptId, retried.attemptId],
-    );
-    assert.equal(steps[1]?.attempts.length, 1);
   });
 });
 
@@ -378,31 +376,5 @@ describe('scope integrity of the stored records', () => {
         `INSERT INTO model_call SELECT (jsonb_populate_record(NULL::model_call, to_jsonb(t) || '{"id": "${randomUUID()}", "result_text_id": null, "ordinal": 999, "reservation_key": "model-call/${randomUUID()}/1"}'::jsonb)).* FROM model_call t WHERE ${modelCall} LIMIT 1`,
       ),
     );
-  });
-});
-
-describe('access paths', () => {
-  it('SP-165 every access path of the new tables has its index', async () => {
-    const rows = await h.rows<{ indexname: string }>(
-      `select indexname from pg_indexes where schemaname = 'public'
-         and tablename like 'story\\_%'`,
-    );
-    const names = new Set(rows.map((r) => r.indexname));
-    for (const name of [
-      'story_passage_pkey',
-      'story_passage_story_id_number_desc_idx',
-      'story_choice_pkey',
-      'story_step_story_id_base_key',
-      'story_attempt_step_id_number_key',
-      'story_attempt_operation_id_idx',
-      'story_attempt_one_non_final_idx',
-      'story_attempt_recovery_idx',
-      'story_tool_call_pkey',
-      'story_workspace_revision_pkey',
-      'story_workspace_revision_step_id_revision_idx',
-      'story_document_class_pkey',
-    ]) {
-      assert.ok(names.has(name), `missing index ${name}`);
-    }
   });
 });

@@ -374,11 +374,6 @@ export interface DurableHarness extends Harness {
   ): Promise<void>;
   /** Starts a Worker in the place of a lost one. */
   replaceWorker(): Promise<void>;
-  /** Makes execution lookups fail (SP-111). */
-  failLookups(fail: boolean): void;
-  /** Makes the recovery pass stall past its run timeout (SP-114). */
-  stallRecovery(stall: boolean): void;
-  readonly recoveryRunTimeoutMs: number;
   /** Starts the illustration's real workflow; the same call twice is a duplicate start. */
   startIllustration(illustrationId: string): Promise<void>;
   /** Waits until the illustration's latest workflow run is closed, however it ended. */

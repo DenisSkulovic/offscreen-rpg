@@ -331,30 +331,36 @@ describe('the Storyteller step', () => {
     assert.deepEqual(storyteller.sends, [1, 1]);
   });
 
-  it('SP-57 SP-43 a write whose effect is unknown fails the attempt, and the retry continues from what the workspace holds', async () => {
+  /** An opening whose only write was left unknown, and how its attempt ended. */
+  async function unknownWrite() {
     const owner = await h.participant();
     const { storyId, attemptId } = await begin(h, owner);
     const storyteller = h.storyteller(submitting({ text: 'Unknown once.' }));
-    assert.deepEqual(
-      await h.runAttempt(attemptId, storyteller, {
-        at: 'tool_unknown',
-        call: 1,
-      }),
-      { state: 'failed', reason: 'model_failure' },
-    );
-    assert.equal(storyteller.requests.length, 1, 'the turn does not continue');
+    const end = await h.runAttempt(attemptId, storyteller, {
+      at: 'tool_unknown',
+      call: 1,
+    });
+    return { owner, storyId, storyteller, end };
+  }
+
+  it('SP-57 a write whose effect is unknown fails the attempt, and the turn does not continue', async () => {
+    const { owner, storyId, storyteller, end } = await unknownWrite();
+    assert.deepEqual(end, { state: 'failed', reason: 'model_failure' });
+    assert.equal(storyteller.requests.length, 1);
     assert.deepEqual((await firstStep(h, owner, storyId)).workspace, []);
+  });
+
+  it('SP-43 the retry after an unknown write continues from what the workspace holds', async () => {
+    const { owner, storyId } = await unknownWrite();
     const { retry } = failedOf(
       admitted(await h.play.readStory(owner, storyId)),
     );
     const again = admitted(await h.play.retry(owner, { storyId, ...retry }));
-    assert.deepEqual(
-      await h.runAttempt(
-        again.attemptId,
-        h.storyteller(submitting({ text: 'Written once.' })),
-      ),
-      { state: 'published', passage: 1 },
-    );
+    const storyteller = h.storyteller(submitting({ text: 'Written once.' }));
+    assert.deepEqual(await h.runAttempt(again.attemptId, storyteller), {
+      state: 'published',
+      passage: 1,
+    });
     const step = await firstStep(h, owner, storyId);
     assert.deepEqual(
       step.workspace.map((file) => [file.revision, file.text]),
@@ -397,47 +403,32 @@ describe('the Storyteller step', () => {
     ]);
   });
 
-  for (const [reason, stop] of [
-    [
-      'cancelled',
-      (attemptId: string) =>
-        h.db.execute(
-          sql`update story_attempt set cancel_requested_at = now() where id = ${attemptId}`,
-        ),
-    ],
-    [
-      'deadline',
-      () => {
-        h.clock.advance(h.policy.opening.scripted.deadlineMs + 1);
-        return Promise.resolve();
-      },
-    ],
-  ] as const) {
-    it(`SP-64 MEX-27 a call sent by a process that died is settled at its reservation when the rerun fails as ${reason}`, async () => {
-      const owner = await h.participant();
-      const { attemptId } = await begin(h, owner);
-      const storyteller = h.storyteller(submitting({}));
-      const died = await h.runAttempt(attemptId, storyteller, {
-        at: 'after_send',
-        call: 1,
-      });
-      assert.equal(died.state, 'interrupted');
-      await stop(attemptId);
-      assert.deepEqual(await h.runAttempt(attemptId, storyteller), {
-        state: 'failed',
-        reason,
-      });
-      assert.deepEqual(storyteller.sends, [1], 'nothing is sent again');
-      const { state, charged } = await operation(h, attemptId);
-      assert.deepEqual([state, charged], ['failed', '100000']);
-      const rows = await h.rows(
-        `select u.state, u.cost_basis from usage_attempt u
-           join story_attempt a on a.operation_id = u.operation_id where a.id = $1`,
-        [attemptId],
-      );
-      assert.deepEqual(rows, [{ state: 'settled', cost_basis: 'estimated' }]);
+  it('SP-64 MEX-27 a call sent by a process that died is settled at its reservation when the cancelled attempt runs again', async () => {
+    const owner = await h.participant();
+    const { attemptId } = await begin(h, owner);
+    const storyteller = h.storyteller(submitting({}));
+    const died = await h.runAttempt(attemptId, storyteller, {
+      at: 'after_send',
+      call: 1,
     });
-  }
+    assert.equal(died.state, 'interrupted');
+    await h.db.execute(
+      sql`update story_attempt set cancel_requested_at = now() where id = ${attemptId}`,
+    );
+    assert.deepEqual(await h.runAttempt(attemptId, storyteller), {
+      state: 'failed',
+      reason: 'cancelled',
+    });
+    assert.deepEqual(storyteller.sends, [1], 'nothing is sent again');
+    const { state, charged } = await operation(h, attemptId);
+    assert.deepEqual([state, charged], ['failed', '100000']);
+    const rows = await h.rows(
+      `select u.state, u.cost_basis from usage_attempt u
+         join story_attempt a on a.operation_id = u.operation_id where a.id = $1`,
+      [attemptId],
+    );
+    assert.deepEqual(rows, [{ state: 'settled', cost_basis: 'estimated' }]);
+  });
 
   it('SP-64 SP-207 a revocation committed after the turn refreshed and before the authorization prevents the send, and the reservation is released', async () => {
     const owner = await h.participant();

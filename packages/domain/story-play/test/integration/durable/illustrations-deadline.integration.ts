@@ -14,7 +14,7 @@ import {
   assertCostsQuote,
   operationOf,
   stored,
-  leaveOnly,
+  endDeadline,
   awaitAccepted,
 } from '../../fixtures/illustration-cases.js';
 
@@ -78,7 +78,7 @@ describe('SP-215 MEX-39 an illustration job interrupted or out of time', () => {
       async ({ h, generator, illustrationId, storage }) => {
         await h.startIllustration(illustrationId);
         await awaitAccepted(h, illustrationId);
-        await leaveOnly(h, illustrationId, 1_000);
+        await endDeadline(h, illustrationId);
         const done = await h.awaitIllustration(illustrationId);
         assert.equal(done.state, 'failed');
         assert.equal(done.failure, 'deadline');

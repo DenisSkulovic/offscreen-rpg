@@ -1,5 +1,5 @@
-// Specification: durable execution and recovery on the Temporal test server, SP-50, SP-110,
-// SP-111 and SP-114 (VERIFICATION.md, Durable). The model transport serves an attempt with the
+// Specification: durable execution and recovery on the Temporal test server, SP-50 and SP-110
+// (VERIFICATION.md, Durable). The model transport serves an attempt with the
 // script made by the latest `h.storyteller(...)` unless `execute` binds another one.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -127,23 +127,5 @@ describe('durable recovery', () => {
     );
     assert.equal(action.workflowType, 'storyRecoveryWorkflow');
     assert.equal(policies.overlap, 'SKIP');
-  });
-
-  it('SP-114 ends a recovery pass that exceeds its run timeout, so the next pass runs', async () => {
-    const owner = await h.participant();
-    const { attemptId } = await admit(h, owner);
-    h.storyteller(submitting({ text: 'After the stall.' }));
-
-    h.stallRecovery(true);
-    const stalled = Date.now();
-    await h.runRecovery();
-    assert.ok(
-      Date.now() - stalled < h.recoveryRunTimeoutMs * 3,
-      'the stalled pass ran on',
-    );
-
-    h.stallRecovery(false);
-    await h.runRecovery();
-    assert.equal((await h.awaitEnd(attemptId)).state, 'published');
   });
 });

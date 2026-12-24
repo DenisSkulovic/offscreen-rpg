@@ -56,6 +56,17 @@ it('SP-122, SP-36: a mode not configured is not offered and a maximum below the 
   );
 });
 
+it('SP-122 a release refuses the scripted mode even where it is configured, and offers live', () => {
+  const release = {
+    modes: ['live', 'scripted'],
+    deployment: 'release',
+  } as const;
+  assert.deepEqual(modeRefusal(release, 'scripted'), {
+    refused: 'mode_unavailable',
+  });
+  assert.equal(modeRefusal(release, 'live'), undefined);
+});
+
 it('SP-122 SP-142 SP-32 an opening refused for several reasons names the mode, then inspection, then the maximum', () => {
   const { settings: config } = admissionOver(serverOf({}).db);
   const asked = {

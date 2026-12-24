@@ -146,7 +146,7 @@ describe('retrying a step', () => {
     assert.equal(view.continuation?.state, 'failed');
   });
 
-  it('SP-36 SP-46 a freeze stops the running step as paused; a retry waits for the unfreeze', async () => {
+  it('SP-46 a freeze while a step runs stops it before its next call, as paused', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await chosenStory(h, owner);
     const storyteller = h.storyteller(submitting({}));
@@ -157,16 +157,19 @@ describe('retrying a step', () => {
     });
     assert.deepEqual(end, { state: 'failed', reason: 'paused' });
     assert.ok(storyteller.sends.every((n) => n === 0));
-    const offered = await retryOffered(h, owner, storyId);
-    assert.equal(offered.reason, 'paused');
-    const retry = () =>
-      h.play.retry(owner, {
-        storyId,
-        attemptId: offered.retry.attemptId,
-        maximum: offered.retry.maximum,
-      });
-    assert.deepEqual(await retry(), { refused: 'writing_paused' });
+    assert.equal((await retryOffered(h, owner, storyId)).reason, 'paused');
+  });
+
+  it('SP-36 a retry is refused as writing_paused while the payer is frozen, and admitted after', async () => {
+    const owner = await h.participant();
+    const { storyId, attemptId } = await chosenStory(h, owner);
+    await h.runAttempt(attemptId, h.storyteller([MODEL_FAILURE]));
+    const { retry } = await retryOffered(h, owner, storyId);
+    await owner.freeze(true);
+    assert.deepEqual(await h.play.retry(owner, { storyId, ...retry }), {
+      refused: 'writing_paused',
+    });
     await owner.freeze(false);
-    assert.equal(isRefusal(await retry()), false);
+    admitted(await h.play.retry(owner, { storyId, ...retry }));
   });
 });

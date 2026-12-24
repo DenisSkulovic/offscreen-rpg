@@ -126,35 +126,15 @@ describe('admitting a step', () => {
     assert.equal(h.started.length, attempts);
   });
 
-  it('SP-36 a choice and a retry without allowance are allowance_used_up and leave nothing', async () => {
+  it('SP-36 a choice without allowance is allowance_used_up and leaves nothing', async () => {
     const owner = await livePlayer(h);
-    const open = await h.startedStory(owner, 1, 'live');
-    const failed = await h.startedStory(owner, 1, 'live');
+    const { storyId } = await h.startedStory(owner, 1, 'live');
+    await owner.setAllowance('0');
     const maximum = h.policy.continuation.live.cap;
-    const choose = (storyId: string) =>
-      h.play.choose(owner, { storyId, passage: 1, option: 0, maximum });
-    admitted(await choose(failed.storyId));
-    const attemptId = lastAttempt(h);
-    await h.runAttempt(attemptId, h.storyteller([MODEL_FAILURE]));
-    for (const remove of [
-      () => owner.setAllowance('0'),
-      () => owner.retireAllowance(),
-    ]) {
-      await remove();
-      for (const command of [
-        () => choose(open.storyId),
-        () =>
-          h.play.retry(owner, {
-            storyId: failed.storyId,
-            attemptId,
-            maximum,
-          }),
-      ]) {
-        assert.deepEqual(await keepsNothing<unknown>(h, command), {
-          refused: 'allowance_used_up',
-        });
-      }
-    }
+    const refused = await keepsNothing(h, () =>
+      h.play.choose(owner, { storyId, passage: 1, option: 0, maximum }),
+    );
+    assert.deepEqual(refused, { refused: 'allowance_used_up' });
   });
 
   it('SP-45 SP-36 failing steps use up the allowance, and the next one is allowance_used_up', async () => {

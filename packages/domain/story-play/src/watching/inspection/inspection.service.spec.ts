@@ -315,12 +315,12 @@ const rest: Extra = [
 
 const settledAt = (costUsd: string) => ({ state: 'settled', costUsd }) as const;
 
-function stepsWith(
+function inspectionOfStory(
   operation?: Partial<SeededOperation>,
   recorded: Extra = [...recordsOf(), ...rest],
   setting: Record<string, unknown>[] = [{ ...settingRow(), inspect: true }],
 ) {
-  const { db } = serverOf(
+  const { db, statements } = serverOf(
     {
       story_setting: setting,
       story_member: [memberRow(true)],
@@ -346,8 +346,11 @@ function stepsWith(
     { readChanges: () => assert.fail('no changes are read') },
     [USER],
   );
-  return inspection.listSteps({ userId: USER }, STORY);
+  return { inspection, statements };
 }
+
+const stepsWith = (...given: Parameters<typeof inspectionOfStory>) =>
+  inspectionOfStory(...given).inspection.listSteps({ userId: USER }, STORY);
 
 it('SP-120 inspecting a started story whose mode is not recorded fails and assumes none', async () => {
   // Disclosure finds the setting once; the read of the mode finds none.
@@ -489,4 +492,31 @@ it('SP-140 an attempt that has not run says its calls are not there to be record
     calls: 'not applicable',
     toolCalls: 'not applicable',
   });
+});
+
+/** Everything the service offers; the compiler refuses a member that is missing here. */
+const OFFERED: Record<keyof InspectionService, 'a read' | 'news it is told'> = {
+  events: 'a read',
+  listChanges: 'a read',
+  listSteps: 'a read',
+  preview: 'a read',
+  announce: 'news it is told',
+  announceAll: 'news it is told',
+  receivePreviews: 'news it is told',
+};
+
+it('SP-143 inspection offers reads and news only, and reading a step writes nothing but its audit', async () => {
+  const names = Object.getOwnPropertyNames(InspectionService.prototype);
+  for (const name of Object.keys(OFFERED)) {
+    assert.ok(names.includes(name), name);
+  }
+  const { inspection, statements } = inspectionOfStory({});
+  assert.ok(!('refused' in (await inspection.listSteps(developer, STORY))));
+  assert.deepEqual(
+    statements
+      .map(({ text }) => text)
+      .filter((text) => /^(insert|update|delete)|for update/iu.test(text))
+      .map((text) => text.split(' ').slice(0, 3).join(' ')),
+    ['insert into "story_inspection_audit"'],
+  );
 });

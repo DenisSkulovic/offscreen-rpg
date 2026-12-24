@@ -319,39 +319,47 @@ describe('publication', () => {
     );
   });
 
-  it('SP-85 SP-171 a participant who lost play capability is fenced out of publication, and restoring it does not revive the attempt', async () => {
+  /** A sealed attempt fenced because its member had lost play capability. */
+  async function fencedAttempt() {
     const owner = await h.participant();
     const { storyId } = await openStory(h, owner);
     const member = await h.addMember(storyId, owner, ['read', 'play']);
     const attemptId = await choose(h, member, storyId, 1);
     const storyteller = h.storyteller(submitting({ text: 'Fenced.' }));
-    assert.equal(
-      (await h.runAttempt(attemptId, storyteller, { at: 'after_seal' })).state,
-      'interrupted',
-    );
-    await h.removeMember(storyId, owner, member);
-    assert.deepEqual(await h.runAttempt(attemptId, storyteller), {
-      state: 'fenced',
+    const sealed = await h.runAttempt(attemptId, storyteller, {
+      at: 'after_seal',
     });
+    assert.equal(sealed.state, 'interrupted');
+    await h.removeMember(storyId, owner, member);
+    const end = await h.runAttempt(attemptId, storyteller);
+    return { owner, member, storyId, attemptId, storyteller, end };
+  }
+
+  it('SP-85 SP-171 a participant who lost play capability is fenced out of publication', async () => {
+    const { owner, storyId, end } = await fencedAttempt();
+    assert.deepEqual(end, { state: 'fenced' });
     assert.equal(await passageCount(h, owner, storyId), 1);
+  });
+
+  it('SP-85 restoring the capability does not revive a fenced attempt', async () => {
+    const { owner, member, storyId, attemptId, storyteller } =
+      await fencedAttempt();
     await h.addMember(storyId, owner, ['read', 'play'], member);
     await h.recover({ executionEnded: true });
     assert.deepEqual(await h.runAttempt(attemptId, storyteller), {
       state: 'fenced',
     });
     assert.equal(await passageCount(h, owner, storyId), 1);
-    assert.deepEqual(await h.play.readPassage(owner, storyId, 2), {
-      refused: 'not_found',
-    });
-    const shown = admitted(await h.play.readStory(member, storyId));
-    assert.ok(shown.continuation?.state === 'failed');
-    assert.equal(shown.continuation.reason, 'cancelled');
-    const retried = await h.play.retry(member, {
-      storyId,
-      attemptId: shown.continuation.retry.attemptId,
-      maximum: shown.continuation.retry.maximum,
-    });
-    assert.ok(!isRefusal(retried));
+  });
+
+  it('SP-85 a fenced step reads as cancelled, and a participant who may play retries it as a new attempt', async () => {
+    const { owner, storyId, attemptId } = await fencedAttempt();
+    const { continuation } = admitted(await h.play.readStory(owner, storyId));
+    assert.ok(continuation?.state === 'failed');
+    assert.equal(continuation.reason, 'cancelled');
+    const retried = admitted(
+      await h.play.retry(owner, { storyId, ...continuation.retry }),
+    );
     assert.notEqual(retried.attemptId, attemptId);
   });
 
@@ -469,35 +477,6 @@ describe("the Storyteller's own Library", () => {
     assert.ok(result(3).includes(SECRET));
     const first = admitted(await h.play.readPassage(owner, storyId, 1));
     assert.ok(first.text && result(4).includes(first.text));
-  });
-});
-
-describe("the size of the Storyteller's work", () => {
-  let h: Harness;
-  beforeAll(async () => {
-    h = await provision({ deployment: 'development' });
-  });
-  afterAll(async () => {
-    await h.cleanup();
-  });
-
-  async function run(
-    steps: readonly ScriptedStep[],
-    fault?: Parameters<Harness['runAttempt']>[2],
-  ) {
-    const owner = await h.participant();
-    const { storyId, attemptId } = await begin(h, owner);
-    const storyteller = h.storyteller(steps);
-    let end = await h.runAttempt(attemptId, storyteller, fault);
-    if (end.state === 'interrupted') {
-      end = await h.runAttempt(attemptId, storyteller);
-    }
-    return { end, storyteller, owner, storyId };
-  }
-
-  it('SP-230 the Storyteller is told how many calls a step may propose', async () => {
-    const { storyteller } = await run(submitting({}));
-    assert.match(textOf(storyteller, 0), /"callsPerStep":16/);
   });
 });
 

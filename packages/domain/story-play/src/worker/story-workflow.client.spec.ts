@@ -25,6 +25,7 @@ const startOptions = z.object({
 const scheduleOptions = z.object({
   state: z.object({ note: z.string() }).optional(),
   spec: z.unknown(),
+  action: z.object({ workflowRunTimeout: z.number() }),
   policies: z.unknown(),
 });
 
@@ -215,4 +216,12 @@ it('SP-110 the recovery schedule is created, or an existing one brought to the w
   assert.deepEqual(policies, { overlap: 'SKIP' });
   const down = clientOver({ create: new Error('down') }).client;
   await assert.rejects(down.keepRecoverySchedule(), /down/);
+});
+
+it('SP-114 a scheduled pass is ended after ten minutes', async () => {
+  const { calls, client } = clientOver();
+  await client.keepRecoverySchedule();
+  const [[, options] = []] = calls;
+  const { action } = scheduleOptions.parse(options);
+  assert.equal(action.workflowRunTimeout, 600_000);
 });

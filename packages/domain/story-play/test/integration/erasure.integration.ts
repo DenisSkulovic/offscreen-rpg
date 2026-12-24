@@ -80,7 +80,7 @@ async function inspectedStory(
     h.storyteller(writing(passage, scratch)),
   );
   assert.deepEqual(end, { state: 'published', passage: 1 });
-  return { storyId: started.storyId, openingAttemptId: attemptId };
+  return { storyId: started.storyId };
 }
 
 async function chooseFirst(
@@ -95,90 +95,58 @@ async function chooseFirst(
 }
 
 describe('erasing a story', () => {
-  it('SP-130 leaves no passage, workspace revision, model input or output of the story, and keeps Usage records', async () => {
+  it('SP-130 leaves no passage or workspace revision, model input or output of the story in any table', async () => {
     const owner = await h.participant();
-    const passageMarker = marker('passage');
-    const scratchMarker = marker('scratch');
-    const nextMarker = marker('next');
-    const { storyId, openingAttemptId } = await inspectedStory(
-      owner,
-      passageMarker,
-      scratchMarker,
-    );
-    const attemptId = await chooseFirst(owner, storyId);
-    await h.runAttempt(
-      attemptId,
-      h.storyteller(writing(nextMarker, marker('scratchtwo'))),
-    );
-
-    const other = await h.participant();
-    const neighbour = await h.startedStory(other, 2);
-    const neighbourPassage = granted(
-      await h.play.readPassage(other, neighbour.storyId, 2),
-    );
-    const operations = [
-      await h.operationOf(openingAttemptId),
-      await h.operationOf(attemptId),
-    ];
-    assert.ok(operations.every((o) => o !== null));
-
-    // Before erasure the content is stored and inspectable.
-    for (const content of [passageMarker, scratchMarker, nextMarker]) {
-      assert.notDeepEqual(
-        await tablesContaining(h, content),
-        [],
-        `${content} is not stored`,
-      );
+    const [passage, scratch] = [marker('passage'), marker('scratch')];
+    const { storyId } = await inspectedStory(owner, passage, scratch);
+    for (const content of [passage, scratch]) {
+      assert.notDeepEqual(await tablesContaining(h, content), []);
     }
-    const inspection = h.inspection(owner);
-    assert.ok(inspection !== null);
-    assert.ok(
-      JSON.stringify(await inspection.listSteps(owner, storyId)).includes(
-        scratchMarker,
-      ),
-    );
 
     await h.play.eraseStory(storyId);
 
-    for (const content of [passageMarker, scratchMarker, nextMarker]) {
-      assert.deepEqual(
-        await tablesContaining(h, content),
-        [],
-        `${content} is still stored`,
-      );
+    for (const content of [passage, scratch]) {
+      assert.deepEqual(await tablesContaining(h, content), []);
     }
-    assert.ok(
-      !JSON.stringify(await inspection.listSteps(owner, storyId)).includes(
-        scratchMarker,
-      ),
-    );
-    for (const number of [1, 2]) {
-      const passage = await h.play.readPassage(owner, storyId, number);
-      assert.ok(
-        !isRefusal(passage),
-        `passage ${String(number)} is not reported`,
-      );
-      assert.equal(passage.content, 'erased');
-      assert.equal(passage.text, '');
-    }
-    for (const read of [
-      await h.play.readStory(owner, storyId),
-      await h.play.listPassages(owner, storyId),
-    ]) {
-      const text = JSON.stringify(read);
-      assert.ok(
-        !text.includes(passageMarker) && !text.includes(nextMarker),
-        'a read returned erased content',
-      );
-    }
-    assert.deepEqual(
-      [await h.operationOf(openingAttemptId), await h.operationOf(attemptId)],
-      operations,
-    );
-    assert.deepEqual(
-      await h.play.readPassage(other, neighbour.storyId, 2),
-      neighbourPassage,
-    );
+  });
+
+  it('SP-130 every read of an erased story, inspection too, says erased and substitutes nothing', async () => {
+    const owner = await h.participant();
+    const [text, scratch] = [marker('passage'), marker('scratch')];
+    const { storyId } = await inspectedStory(owner, text, scratch);
+    const inspection = h.inspection(owner);
+    assert.ok(inspection !== null);
+    const inspected = async () =>
+      JSON.stringify(granted(await inspection.listSteps(owner, storyId)));
+    assert.ok((await inspected()).includes(scratch));
+
+    await h.play.eraseStory(storyId);
+
+    const passage = granted(await h.play.readPassage(owner, storyId, 1));
+    assert.deepEqual([passage.content, passage.text], ['erased', '']);
+    const reads = JSON.stringify([
+      granted(await h.play.readStory(owner, storyId)),
+      granted(await h.play.listPassages(owner, storyId)),
+      await inspected(),
+    ]);
+    assert.ok(!reads.includes(text) && !reads.includes(scratch));
+  });
+
+  it('SP-130 keeps the Usage record of the story and the content of another', async () => {
+    const [owner, other] = [await h.participant(), await h.participant()];
+    const { storyId } = await h.startedStory(owner, 1);
+    const attemptId = lastAttempt();
+    const neighbour = await h.startedStory(other, 1);
+    const kept = async () => [
+      await h.operationOf(attemptId),
+      granted(await h.play.readPassage(other, neighbour.storyId, 1)),
+    ];
+    const before = await kept();
+    assert.ok(before[0] !== null);
+
+    await h.play.eraseStory(storyId);
+
+    assert.deepEqual(await kept(), before);
   });
 
   it('SP-130 SP-131 marks and cancels an attempt in flight, keeps its financial record, and a later write of the same bytes revives nothing', async () => {

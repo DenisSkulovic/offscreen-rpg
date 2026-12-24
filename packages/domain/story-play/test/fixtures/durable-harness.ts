@@ -5,7 +5,6 @@ import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { createStoryPlayWorkerServices } from '../../src/story-play-worker.module.js';
 import { sql } from 'drizzle-orm';
-import { Context } from '@temporalio/activity';
 import { WorkflowFailedError } from '@temporalio/client';
 import { TestWorkflowEnvironment } from '@temporalio/testing';
 import {
@@ -33,7 +32,6 @@ import {
 // file, so a case never runs an earlier build.
 const WORKFLOWS = attemptWorkflowsPath.replace(/\.js$/u, '.ts');
 const SHORT_HEARTBEAT = join(__dirname, 'short-heartbeat.interceptor.ts');
-const RECOVERY_RUN_TIMEOUT_MS = 4_000;
 const END_TIMEOUT_MS = 60_000;
 
 function cliPath(): string {
@@ -111,8 +109,6 @@ export async function provisionDurable(
   const { config } = h.internals;
   const workflows = new StoryWorkflowClient(env.client, taskQueue);
   realStart = (attemptId) => workflows.startAttempt(attemptId);
-  let lookupsFail = false;
-  let stalls = false;
   const { illustrations } = config;
   // Recovery starts illustrations for real, where the in-process config only records the start.
   const recovery = createRecoveryActivities(
@@ -125,10 +121,7 @@ export async function provisionDurable(
             startIllustration: (job) => workflows.startIllustration(job),
           },
         }),
-        lookupExecution: (attempt) =>
-          lookupsFail
-            ? Promise.reject(new Error('injected lookup failure'))
-            : workflows.lookupExecution(attempt),
+        lookupExecution: (attempt) => workflows.lookupExecution(attempt),
       },
       {},
     ).recovery,
@@ -137,17 +130,7 @@ export async function provisionDurable(
   const activities = {
     ...(imageJobs && createIllustrationActivities(imageJobs)),
     ...createAttemptActivities(h.internals.passageWriter()),
-    async recoveryPass() {
-      if (stalls) {
-        const { cancellationSignal, heartbeat } = Context.current();
-        while (!cancellationSignal.aborted) {
-          heartbeat();
-          await sleep(200);
-        }
-        return;
-      }
-      await recovery.recoveryPass();
-    },
+    ...recovery,
   };
 
   let worker: Worker | undefined;
@@ -286,25 +269,12 @@ export async function provisionDurable(
         await env.client.workflow.execute('storyRecoveryWorkflow', {
           workflowId: `story-recovery-${crypto.randomUUID()}`,
           taskQueue,
-          workflowRunTimeout: RECOVERY_RUN_TIMEOUT_MS,
         });
-      } catch (error) {
-        // A pass that overran its run timeout is the case SP-114 proves; the next pass runs.
-        if (!(error instanceof WorkflowFailedError)) {
-          throw error;
-        }
       } finally {
         recovering = false;
       }
     },
     replaceWorker: startWorker,
-    failLookups(fail) {
-      lookupsFail = fail;
-    },
-    stallRecovery(stall) {
-      stalls = stall;
-    },
-    recoveryRunTimeoutMs: RECOVERY_RUN_TIMEOUT_MS,
     async cleanup() {
       await endLost?.();
       await stopWorker();

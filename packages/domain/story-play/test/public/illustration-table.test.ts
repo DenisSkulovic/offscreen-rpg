@@ -1,5 +1,5 @@
 // Specification: a participant's request, a passage's offer and image, the restart of pending
-// illustrations and the discarding of a story's records (SP-208 to SP-213, SP-217, SP-218, SP-221).
+// illustrations and the discarding of a story's records (SP-208 to SP-213, SP-217, SP-218, SP-221), and what the record holds (SP-219).
 import { getTableConfig } from 'drizzle-orm/pg-core';
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
@@ -32,4 +32,19 @@ it('SP-210, SP-212: the illustration table allows one live record per passage an
     config.checks.map((c) => c.name),
     ['story_illustration_state_check'],
   );
+});
+
+it('SP-219 the illustration record holds its facts and the job id, and no prompt or passage text', () => {
+  const { columns } = getTableConfig(storyIllustration);
+  assert.deepEqual(columns.map((column) => column.name).sort(), [
+    'actor_id',
+    'created_at',
+    'failure',
+    'id',
+    'job_id',
+    'passage_number',
+    'state',
+    'story_id',
+    'updated_at',
+  ]);
 });

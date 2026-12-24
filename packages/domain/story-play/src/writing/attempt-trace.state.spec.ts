@@ -1,8 +1,7 @@
-// Specification: the spans of an attempt and of its tool calls, SP-223 to SP-226. A real
-// OpenTelemetry SDK provider collects them. Whole attempts are proved in attempt-telemetry.integration;
-// the report of an attempt's end in attempt.service and story-host.client.
+// Specification: the spans of an attempt and of its tool calls, SP-223 to SP-226, and
+// that they change nothing (SP-182). A real OpenTelemetry SDK provider collects them; the report of an attempt's end in attempt.service and story-host.client.
 import assert from 'node:assert/strict';
-import { beforeEach, describe, it } from 'vitest';
+import { beforeEach, describe, it, vi } from 'vitest';
 import { SpanStatusCode } from '@opentelemetry/api';
 import { AttemptTraceState } from './attempt-trace.state.js';
 import {
@@ -67,5 +66,20 @@ describe('the span of a run', () => {
     assert.equal(attributes['offscreen.story.attempt.outcome'], 'interrupted');
     assert.deepEqual(status, { code: SpanStatusCode.ERROR });
     assert.deepEqual(events, []);
+  });
+
+  it('SP-182 a run ends the same when the exporter fails', async () => {
+    const failing = vi.spyOn(exporter, 'export').mockImplementation(() => {
+      throw new Error('export failed');
+    });
+    try {
+      const end = { outcome: 'published' } as const;
+      const run = () => Promise.resolve(end);
+      const traced = new AttemptTraceState(runningAttempt).traceRun(run);
+      assert.equal(await traced, end);
+      assert.equal(failing.mock.calls.length, 1, 'the span was exported');
+    } finally {
+      failing.mockRestore();
+    }
   });
 });

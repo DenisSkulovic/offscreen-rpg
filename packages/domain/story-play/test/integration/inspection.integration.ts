@@ -6,26 +6,13 @@ import { afterAll, beforeAll, describe, it } from 'vitest';
 import { sql } from 'drizzle-orm';
 import {
   call,
-  MODEL_FAILURE,
   provision,
   submitting,
   tools,
   type Harness,
   type Participant,
 } from '../fixtures/harness.js';
-import { InspectionService } from '../../src/watching/inspection/inspection.service.js';
 import { isRefusal, type Inspection, type Result } from '../fixtures/target.js';
-
-/** Everything the service offers; the compiler refuses a member that is missing here. */
-const OFFERED: Record<keyof InspectionService, 'a read' | 'news it is told'> = {
-  events: 'a read',
-  listChanges: 'a read',
-  listSteps: 'a read',
-  preview: 'a read',
-  announce: 'news it is told',
-  announceAll: 'news it is told',
-  receivePreviews: 'news it is told',
-};
 
 const PROMPT = 'A harbor town where the bells ring backwards.';
 
@@ -236,54 +223,6 @@ describe('development inspection', () => {
     // The three denials do not reveal which condition failed.
     assert.deepEqual(answers[1], answers[0]);
     assert.deepEqual(answers[2], answers[0]);
-  });
-});
-
-// Recovery looks at every unfinished attempt of the deployment, so this one runs alone.
-describe('a developer who inspects', () => {
-  let h: Harness;
-  beforeAll(async () => {
-    h = await provision({ deployment: 'development' });
-  });
-  afterAll(async () => {
-    await h.cleanup();
-  });
-
-  it('SP-143 grants the developer no starting, retrying, spending, publication, recovery or cancellation', async () => {
-    const owner = await h.participant();
-    const { storyId, attemptId } = await inspectedOpening(h, owner);
-    await h.runAttempt(attemptId, h.storyteller([MODEL_FAILURE]));
-    const developer = await h.addMember(storyId, owner, ['read']);
-    const inspection = inspectionOf(h, developer);
-    const { constructor: _service, ...offered } =
-      Object.getOwnPropertyDescriptors(InspectionService.prototype);
-    assert.deepEqual(
-      Object.keys(offered)
-        .filter((name) => name in OFFERED)
-        .sort(),
-      Object.keys(OFFERED).sort(),
-    );
-
-    const view = granted(await h.play.readStory(owner, storyId));
-    assert.ok(view.continuation?.state === 'failed');
-    const retry = view.continuation.retry;
-    granted(await inspection.listSteps(developer, storyId));
-    const started = h.started.length;
-    const operation = await h.operationOf(attemptId);
-
-    assert.deepEqual(
-      await h.play.retry(developer, {
-        storyId,
-        attemptId: retry.attemptId,
-        maximum: retry.maximum,
-      }),
-      { refused: 'not_found' },
-    );
-    await h.recover({ executionEnded: true });
-
-    assert.equal(h.started.length, started);
-    assert.deepEqual(await h.operationOf(attemptId), operation);
-    assert.deepEqual(granted(await h.play.readStory(owner, storyId)), view);
   });
 });
 

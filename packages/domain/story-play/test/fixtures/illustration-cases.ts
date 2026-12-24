@@ -137,21 +137,15 @@ export async function awaitDeleted(h: DurableHarness, illustrationId: string) {
   }
 }
 
-/** Makes the record look as old as it is when only `leftMs` of the job's time remain (MEX-39). */
-export async function leaveOnly(
-  h: DurableHarness,
-  illustrationId: string,
-  leftMs: number,
-) {
+/** Brings the job's deadline to now, so that the Workflow's next poll finds it past (MEX-39). */
+export async function endDeadline(h: DurableHarness, illustrationId: string) {
   await h.exec(
-    `update model_image_job
-        set deadline = now() + make_interval(secs => $2::int)
-      where subject = $1`,
-    [illustrationId, Math.round(leftMs / 1000)],
+    'update model_image_job set deadline = now() where subject = $1',
+    [illustrationId],
   );
 }
 
-/** Waits until the job has been sent and accepted, so the deadline can then be brought close. */
+/** Waits until the job has been sent and accepted, so the deadline can then be ended. */
 export async function awaitAccepted(h: DurableHarness, illustrationId: string) {
   const until = Date.now() + 30_000;
   for (;;) {

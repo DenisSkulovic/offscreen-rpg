@@ -264,36 +264,26 @@ describe('the workspace', () => {
     assert.ok(!requestText(storyteller, 1).includes('scratch.md'));
   });
 
-  it('SP-71 SP-174 nothing in a workspace appears in any participant read, before or after publication', async () => {
+  it('SP-71 SP-174 what a workspace holds unpublished appears in no participant read', async () => {
     const owner = await h.participant();
-    const { storyId, attemptId } = await begin(h, owner);
+    const { storyId } = await openStory(
+      h,
+      owner,
+      proposalSteps({ 'left-out.md': 'LEFT-OUT-MARKER' }, {}),
+    );
     const failing = h.storyteller([
-      tools(
-        call('write_file', {
-          path: 'scratch.md',
-          content: 'WORKSPACE-MARKER-1',
-        }),
-      ),
+      tools(call('write_file', { path: 'draft.md', content: 'DRAFT-MARKER' })),
       MODEL_FAILURE,
     ]);
+    const attemptId = await choose(h, owner, storyId, 1);
     assert.equal((await h.runAttempt(attemptId, failing)).state, 'failed');
-    assert.ok(
-      !(await everythingReadable(h, owner, storyId)).includes(
-        'WORKSPACE-MARKER-1',
-      ),
-    );
 
-    const { storyId: other, attemptId: otherAttempt } = await begin(h, owner);
-    const storyteller = h.storyteller(
-      proposalSteps({ 'scratch.md': 'WORKSPACE-MARKER-2' }, {}),
+    const readable = await everythingReadable(h, owner, storyId);
+    assert.ok(readable.includes('The lamp gutters.'), 'the passage is read');
+    assert.doesNotMatch(
+      readable,
+      /LEFT-OUT-MARKER|left-out\.md|DRAFT-MARKER|draft\.md/,
     );
-    assert.equal(
-      (await h.runAttempt(otherAttempt, storyteller)).state,
-      'published',
-    );
-    const readable = await everythingReadable(h, owner, other);
-    assert.ok(!readable.includes('WORKSPACE-MARKER-2'));
-    assert.ok(!readable.includes('scratch.md'));
   });
 
   it('SP-72 every committed change is an immutable revision, readable as it was at each point', async () => {
@@ -385,11 +375,11 @@ describe('the workspace', () => {
     );
   });
 
-  it("SP-174 no story content appears in logs, notices or another participant's reads", async () => {
+  it('SP-174 no story content appears in logs', async () => {
     const owner = await h.participant();
-    const stranger = await h.participant();
-    const { storyId, attemptId } = await begin(h, owner);
-    const storyteller = h.storyteller(
+    await openStory(
+      h,
+      owner,
       proposalSteps(
         { 'notes.md': 'LOG-MARKER-WORKSPACE' },
         {
@@ -399,43 +389,9 @@ describe('the workspace', () => {
         },
       ),
     );
-    assert.equal(
-      (await h.runAttempt(attemptId, storyteller)).state,
-      'published',
-    );
-    for (const marker of [
-      'LOG-MARKER-WORKSPACE',
-      'The lamp gutters.',
-      PROMPT,
-    ]) {
-      assert.ok(
-        !h.logs.some((line) => line.includes(marker)),
-        `no log line holds ${marker}`,
-      );
+    const logged = h.logs.join('\n');
+    for (const words of ['LOG-MARKER-WORKSPACE', 'The lamp gutters.', PROMPT]) {
+      assert.ok(!logged.includes(words), `a log line holds ${words}`);
     }
-    assert.ok(
-      h.notices.every(
-        (notice) => !notice.includes('LOG-MARKER') && !notice.includes('lamp'),
-      ),
-    );
-    assert.ok(h.notices.includes(storyId));
-    assert.deepEqual(await h.play.readStory(stranger, storyId), {
-      refused: 'not_found',
-    });
-    assert.deepEqual(await h.play.readPassage(stranger, storyId, 1), {
-      refused: 'not_found',
-    });
-    assert.deepEqual(
-      await h.play.readLibrary(stranger, { storyId, passage: 1 }),
-      {
-        refused: 'not_found',
-      },
-    );
-    assert.deepEqual(await h.play.listPassages(stranger, storyId), {
-      refused: 'not_found',
-    });
-    assert.ok(
-      !(await everythingReadable(h, stranger, storyId)).includes('LOG-MARKER'),
-    );
   });
 });

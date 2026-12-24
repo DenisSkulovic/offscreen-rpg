@@ -207,27 +207,6 @@ describe('SP-218 erasure of illustrations', () => {
 });
 
 describe('SP-219 the illustration record', () => {
-  it('SP-219 holds only the record facts and the job id, no prompt or passage text', async () => {
-    const columns = await h.rows<{ column_name: string }>(
-      `select column_name from information_schema.columns
-        where table_name = 'story_illustration' order by column_name`,
-    );
-    assert.deepEqual(
-      columns.map((c) => c.column_name),
-      [
-        'actor_id',
-        'created_at',
-        'failure',
-        'id',
-        'job_id',
-        'passage_number',
-        'state',
-        'story_id',
-        'updated_at',
-      ],
-    );
-  });
-
   it("SP-219 the database keeps one live record per passage and refuses another story's passage", async () => {
     const { owner, storyId } = await story();
     const first = granted(await ask(owner, storyId));
