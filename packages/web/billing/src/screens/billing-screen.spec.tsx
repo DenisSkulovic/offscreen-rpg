@@ -170,13 +170,18 @@ describe('BillingScreen journeys', () => {
   });
 
   it.each([
-    ['is still a checkout in progress', () => HttpResponse.json(PAYING)],
-    ['fails', () => HttpResponse.error()],
+    [
+      'is still a checkout in progress',
+      PAYING,
+      () => HttpResponse.json(PAYING),
+    ],
+    ['fails', PAYING, () => HttpResponse.error()],
+    ['fails after the checkout ended', view(), () => HttpResponse.error()],
   ])(
     'BLW-5 a person who may have paid is not asked to subscribe when the answer %s',
-    async (_name, answer) => {
+    async (_name, initial, answer) => {
       server.use(http.post('*/api/billing/refresh', answer));
-      show({ status: 'ready', view: PAYING }, true);
+      show({ status: 'ready', view: initial }, true);
       expect(await screen.findByRole('alert')).toHaveTextContent(
         'We could not confirm your membership yet.',
       );
