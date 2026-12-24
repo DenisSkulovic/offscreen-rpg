@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { it } from 'vitest';
 import { z } from 'zod';
+import * as root from '../../src/index.js';
 import { STORY_PLAY_REFUSAL_STATUS } from '../../src/schemas/index.js';
 import { STORY_PLAY_REFUSAL_CODES } from '../fixtures/target.js';
 
@@ -34,8 +35,7 @@ it('SP-150 the export map names exactly the target entries', () => {
   ]);
 });
 
-it('SP-150 the root entry exports the commands, their errors, the configuration composer and the notice channel', async () => {
-  const root = await import('../../src/index.js');
+it('SP-150 the root entry exports the commands, their errors, the configuration composer and the notice channel', () => {
   // Importing a CommonJS build adds these names to the namespace; they are not exports.
   const interop = new Set(['__esModule', 'default', 'module.exports']);
   assert.deepEqual(
