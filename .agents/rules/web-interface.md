@@ -72,7 +72,7 @@ The target is WCAG 2.2 AA.
 Each key starts with `offscreen.`, belongs to one module, and is parsed by a schema inside `try`.
 
 - **(D)** We support browsers with the features of [Baseline Widely available](https://web.dev/how-to-use-baseline). Newer features are an enhancement whose absence costs nothing. No polyfills.
-- **(D)** Reset a "leaving the page" state on `pageshow`: the Back button can restore the page as it was. Use `pagehide`, never `unload`, and `beforeunload` only while unsaved changes exist.
+- **(D)** Reset a "leaving the page" state on `pageshow`, or reload: the Back button can restore the page as it was. Use `pagehide`, never `unload`, and `beforeunload` only while unsaved changes exist.
 
 ## Performance
 

@@ -12,7 +12,7 @@ const REFUSALS: Readonly<Record<string, string>> = {
 /** True also for a paying member, and for one who paid in another tab. */
 const UNKNOWN: Readonly<Record<PaymentPage, string>> = {
   checkout:
-    'We got no clear answer, so we do not know whether a checkout was started. Starting one charges nothing by itself. You can try again.',
+    'We got no clear answer, so we do not know whether a checkout was started. Starting one charges nothing by itself.',
   portal:
     'We got no clear answer, so the page that manages your membership did not open. Opening it changes nothing. You can try again.',
 };
