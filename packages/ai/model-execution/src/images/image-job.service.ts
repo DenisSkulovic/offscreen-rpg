@@ -58,12 +58,11 @@ export class ImageJobService {
     work: (scope: JobScope) => Promise<T>,
   ): Promise<T> {
     const notice = new JobNoticeState();
-    const consumer = this.consumer;
     const result = await this.usage.finance.financeTransaction(
       this.db,
       async (tx, fin) => {
         notice.finished = false;
-        await consumer.lock(tx, row.subject);
+        await this.consumer.lock(tx, row.subject);
         return work({ tx, fin, notice });
       },
     );

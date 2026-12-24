@@ -3,13 +3,13 @@ import type { ModelCallResult, Row } from './model-call.types.js';
 
 const WORK_LIMIT = new Set(['attempts_exhausted', 'envelope_exceeded']);
 
-export const keyOf = (callId: string, attempt: number): string =>
+export const toReservationKey = (callId: string, attempt: number): string =>
   `model-call/${callId}/${String(attempt)}`;
 
-export const attemptOf = (reservationKey: string): number =>
+export const readAttemptNumber = (reservationKey: string): number =>
   Number(reservationKey.slice(reservationKey.lastIndexOf('/') + 1));
 
-export const digestOfBytes = (bytes: Uint8Array) =>
+export const digestBytes = (bytes: Uint8Array) =>
   createHash('sha256').update(bytes).digest('hex');
 
 /** A call in these states may still be sent; any other is resolved from its record. */

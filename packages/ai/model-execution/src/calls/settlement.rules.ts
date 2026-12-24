@@ -4,6 +4,11 @@ import type { ModelCallResult } from './record/model-call.types.js';
 /** A sent call whose settlement is decided: its result, or why it has none yet. */
 export type Settled = ModelCallResult | 'changed' | 'usage-refused';
 
+/** What the settlement transaction did to the call's row. */
+export type Closed =
+  | { readonly kind: 'accepted'; readonly digest: string }
+  | { readonly kind: 'settled' | 'stopped' | 'changed' | 'usage-refused' };
+
 /** Whether the output of a sent call may continue the step at all (MEX-15). */
 export const isAcceptable = (outcome: StepOutcome, cancelled: boolean) =>
   (outcome.result.kind === 'answer' || outcome.result.kind === 'proposals') &&
@@ -36,7 +41,7 @@ function toUnusedResult(
 
 /** What the settlement transaction decided, as the call's result. */
 export function toSettledResult(
-  done: string,
+  done: Closed,
   sent: {
     readonly outcome: StepOutcome;
     readonly cancelled: boolean;
@@ -46,15 +51,18 @@ export function toSettledResult(
   },
 ): Settled {
   const { outcome, cancelled, callId, resultText } = sent;
-  if (done === 'usage-refused' || done === 'changed') {
-    return done;
+  switch (done.kind) {
+    case 'usage-refused':
+    case 'changed':
+      return done.kind;
+    case 'settled':
+    case 'stopped':
+      return toUnusedResult(
+        outcome,
+        cancelled || done.kind === 'stopped',
+        sent.cutOff,
+      );
+    case 'accepted':
+      return { kind: 'accepted', callId, digest: done.digest, resultText };
   }
-  if (done === 'settled' || done === 'stopped') {
-    return toUnusedResult(
-      outcome,
-      cancelled || done === 'stopped',
-      sent.cutOff,
-    );
-  }
-  return { kind: 'accepted', callId, digest: done, resultText };
 }

@@ -4,7 +4,11 @@ import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import type { StepOutcome } from '@offscreen/models/execution';
 import { sentOutcome } from '../../test/fixtures/call-world.js';
-import { isAcceptable, toSettledResult } from './settlement.rules.js';
+import {
+  isAcceptable,
+  toSettledResult,
+  type Closed,
+} from './settlement.rules.js';
 
 const proposals = {
   kind: 'proposals' as const,
@@ -29,15 +33,18 @@ it('MEX-15 only an answer or proposals with confirmed cleanup and no cancellatio
   }
 });
 
+const toClosed = (kind: Closed['kind']): Closed =>
+  kind === 'accepted' ? { kind, digest: 'd'.repeat(64) } : { kind };
+
 const settled = (
-  done: string,
+  done: Closed['kind'],
   over: {
     outcome?: StepOutcome;
     cancelled?: boolean;
     cutOff?: boolean;
   } = {},
 ) =>
-  toSettledResult(done, {
+  toSettledResult(toClosed(done), {
     outcome: sentOutcome(),
     cancelled: false,
     cutOff: false,
@@ -47,7 +54,7 @@ const settled = (
   });
 
 it('MEX-16 a committed digest is the accepted result, and an undecided settlement is passed on', () => {
-  assert.deepEqual(settled('d'.repeat(64)), {
+  assert.deepEqual(settled('accepted'), {
     kind: 'accepted',
     callId: 'call-1',
     digest: 'd'.repeat(64),

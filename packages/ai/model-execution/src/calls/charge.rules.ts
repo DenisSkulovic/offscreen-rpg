@@ -8,7 +8,7 @@ import {
 import type { Outcome } from '@offscreen/usage/composition';
 
 /** The single provider identity of the reply, or none. */
-const identityOf = (ids: readonly string[]) =>
+const readSoleEffectId = (ids: readonly string[]) =>
   ids.length === 1 ? (ids[0] ?? null) : null;
 
 const priceList = (prices: UnitPrices): Record<string, number> =>
@@ -40,7 +40,7 @@ export function chargeFor(
     usage: {},
   };
   const conflicting = effectIds.length > 1;
-  const effectId = identityOf(effectIds);
+  const effectId = readSoleEffectId(effectIds);
   const { costUsd, basis } = chargeOf(
     prices,
     reservedMicrousd,

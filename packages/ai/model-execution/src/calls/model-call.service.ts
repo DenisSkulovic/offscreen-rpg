@@ -12,11 +12,11 @@ import type {
 import type { Outcome } from '@offscreen/usage/composition';
 import type { CallBudgetService } from './budget/call-budget.service.js';
 import {
-  attemptOf,
-  digestOfBytes,
+  readAttemptNumber,
+  digestBytes,
   isPastCutoff,
   isSendable,
-  keyOf,
+  toReservationKey,
   toAuthorizationRefusal,
 } from './record/call.rules.js';
 import { CallTraceState } from './record/call-trace.state.js';
@@ -35,6 +35,7 @@ import { EarlyEffectsState } from './early-effects.state.js';
 import {
   isAcceptable,
   toSettledResult,
+  type Closed,
   type Settled,
 } from './settlement.rules.js';
 import { toCallInput, toObservation } from './step.mapper.js';
@@ -166,7 +167,7 @@ export class ModelCallService {
         scopeId: input.scope.id,
         deadline: input.deadline.toISOString(),
         inputTextId,
-        reservationKey: keyOf(id, 1),
+        reservationKey: toReservationKey(id, 1),
         state: 'recorded',
       });
     });
@@ -178,7 +179,7 @@ export class ModelCallService {
   ): Promise<Row | 'deadline'> {
     const reset = await this.rows.resetReleased(
       row.id,
-      keyOf(row.id, attemptOf(row.reservationKey) + 1),
+      toReservationKey(row.id, readAttemptNumber(row.reservationKey) + 1),
     );
     return reset ?? this.readRecorded(input);
   }
@@ -217,7 +218,7 @@ export class ModelCallService {
       return reserved;
     }
     const { usageAttemptId } = reserved;
-    call.trace.recordTry(attemptOf(call.row.reservationKey));
+    call.trace.recordTry(readAttemptNumber(call.row.reservationKey));
     const stopped = await this.stopBeforeSend(call, usageAttemptId);
     if (stopped !== undefined) {
       return stopped;
@@ -294,7 +295,7 @@ export class ModelCallService {
     const outcome = await invoker.invoke(input.request, {
       deadlineAt: Date.parse(row.deadline),
       consume: (bytes) => {
-        const allowed = permit && digestOfBytes(bytes) === wire.sha256;
+        const allowed = permit && digestBytes(bytes) === wire.sha256;
         permit = false;
         if (allowed) {
           call.trace.recordDispatch();
@@ -368,7 +369,7 @@ export class ModelCallService {
         });
         return settled.status === 'settled'
           ? this.closeRow(tx, call, { evidence, stopped, prepared })
-          : ('usage-refused' as const);
+          : ({ kind: 'usage-refused' } as const);
       },
     );
     return toSettledResult(done, {
@@ -384,14 +385,18 @@ export class ModelCallService {
    * MEX-15, MEX-16: the row's final state, with the result when it is kept. When another run closed
    * the row first, a kept result has to be read back (`changed`).
    */
-  private async closeRow(tx: Tx, { input, row }: Call, closing: Closing) {
+  private async closeRow(
+    tx: Tx,
+    { input, row }: Call,
+    closing: Closing,
+  ): Promise<Closed> {
     const { evidence, stopped, prepared } = closing;
     if (prepared === undefined || stopped) {
       await this.rows.moveState(tx, row, 'authorized', {
         state: 'settled',
         evidence,
       });
-      return stopped ? 'stopped' : 'settled';
+      return { kind: stopped ? 'stopped' : 'settled' };
     }
     const {
       ids: [resultTextId],
@@ -405,7 +410,9 @@ export class ModelCallService {
       resultDigest: prepared.digest,
       evidence,
     });
-    return moved ? prepared.digest : 'changed';
+    return moved
+      ? { kind: 'accepted', digest: prepared.digest }
+      : { kind: 'changed' };
   }
 
   private warnOfSeveralIds({ evidence }: StepOutcome): void {

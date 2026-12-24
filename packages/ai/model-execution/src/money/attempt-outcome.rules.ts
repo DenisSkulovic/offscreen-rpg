@@ -3,14 +3,14 @@ import type { ChargeEvidence } from '@offscreen/images';
 import type { Outcome } from '@offscreen/usage/composition';
 
 /** Micro-USD as exact decimal USD. */
-const usdOf = (micro: bigint) => {
+const toUsdText = (micro: bigint) => {
   const digits = micro.toString().padStart(7, '0');
   return `${digits.slice(0, -6)}.${digits.slice(-6)}000000`;
 };
 
 /** What a possibly sent call or job costs when nothing states it: what was reserved, as an estimate (MEX-18, MEX-40). */
 export const toReservationOutcome = (amountMicrousd: bigint): Outcome => ({
-  costUsd: usdOf(amountMicrousd),
+  costUsd: toUsdText(amountMicrousd),
   basis: 'estimated',
   effectId: null,
 });

@@ -4,23 +4,23 @@ import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { callRow } from '../../../test/fixtures/call-world.js';
 import {
-  attemptOf,
-  digestOfBytes,
+  readAttemptNumber,
+  digestBytes,
   isPastCutoff,
   isSendable,
-  keyOf,
+  toReservationKey,
   toAuthorizationRefusal,
   toFinalRefusal,
 } from './call.rules.js';
 
 it('MEX-5 MEX-10 a reservation key names its call and try, and the try is read back past nine', () => {
-  assert.equal(keyOf('c', 2), 'model-call/c/2');
-  assert.equal(attemptOf('model-call/c/12'), 12);
+  assert.equal(toReservationKey('c', 2), 'model-call/c/2');
+  assert.equal(readAttemptNumber('model-call/c/12'), 12);
 });
 
 it('MEX-8 the permit’s digest is the sha256 of the bytes', () => {
   assert.equal(
-    digestOfBytes(new TextEncoder().encode('abc')),
+    digestBytes(new TextEncoder().encode('abc')),
     'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
   );
 });
