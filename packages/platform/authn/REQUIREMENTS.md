@@ -93,7 +93,7 @@ Authn is exactly these files ([what this section is](../../../.agents/rules/serv
 | -------------- | -------------------------------------------------- | ---------------------------- |
 | `schemas/`     | The browser-safe projection, the `./schemas` entry | none                         |
 | `config/`      | The environment the instance is configured from    | none                         |
-| `db/`          | The identity tables and the database type          | none                         |
+| `db/`          | The identity tables                                | none                         |
 | `session/`     | Who is asking                                      | `schemas/`, `db/`            |
 | `users/`       | What Admin may know about users                    | `db/`                        |
 | `better-auth/` | Setting up the Better Auth instance                | `config/`, `db/`, `session/` |
@@ -107,7 +107,6 @@ Authn is exactly these files ([what this section is](../../../.agents/rules/serv
 | `config/auth-config.schema.ts`      | Declares the environment variables and what each may hold (AN-2, AN-3, AN-5).                                                                    | The error and the returned shape (`config/auth-config.rules.ts`)              |
 | `config/auth-config.rules.ts`       | `readAuthConfig`: returns the configuration or refuses it, naming variables and no value (AN-1, AN-4).                                           | Reading the process environment (the caller passes it)                        |
 | `db/auth.table.ts`                  | Declares the five identity tables and their relations, the `./db` entry (AN-35 to AN-39). Generated.                                             | Queries (the repositories)                                                    |
-| `db/drizzle.mapper.ts`              | Declares the database type the adapter accepts and narrows it to this package's Drizzle type.                                                    | Queries (the repositories)                                                    |
 | `session/session.service.ts`        | `SessionService`: the verified session read, the confirmed revocation before sign-out and the pruning of expired sessions.                       | Which request paths call it (`better-auth/better-auth.client.ts`)             |
 | `session/session.repository.ts`     | `SessionRepository`: deletes the sessions that have expired.                                                                                     | Revoking a session, which the SDK does (`session/session.service.ts` asks it) |
 | `session/session.types.ts`          | Declares the actor, the outcomes of a read and what the service uses of the instance.                                                            | The projection (`schemas/current-user.schema.ts`)                             |
