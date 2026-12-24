@@ -1,7 +1,7 @@
 # FE-12 | Admin follows the web rules, and one press changes an account once
 
 **Type:** Improvement
-**State:** In verification
+**State:** Done
 **Blocked:** no
 **Parent:** [Frontend standard](../EPIC.md)
 **Target branch:** `main`
@@ -79,7 +79,7 @@ Documentation excludes this record and the epic. The source grew from 1943 to 22
 
 ## Progress
 
-Built, reviewed once and corrected; the confirming review is next.
+Built, reviewed, corrected and confirmed.
 
 The review found two High defects that stood before this issue: an open freeze dialog sent the opposite of what it said when a re-read changed the state, and Control's links dropped the retry of an unclear change without asking. Both are corrected, with its Medium and Low findings. One is met another way: "First page" and "Next page" stay, unavailable but focusable, where they lead nowhere, so the focus never has to move to the list. The spending by scope had the same fault and has the same answer. Back within Control is not asked, since Next cannot hold it ([known gap](../../../../packages/web/admin/README.md#known-gaps)).
 
@@ -98,4 +98,5 @@ The review found two High defects that stood before this issue: an open freeze d
 | End-to-end journeys of Control and its pages at 320 px and 200 % zoom, on the corrected code                                                 | PASS (8)                                                                                                                                                                                                                                 |
 | A lost answer, both links declined, a second lost answer and a retry that saves, in the whole application in Chromium, with a temporary case | PASS; not kept                                                                                                                                                                                                                           |
 | `scripts/repo-tools/lint-rules.integration.ts`                                                                                               | PASS (33)                                                                                                                                                                                                                                |
+| Confirming review at e0f5db798a                                                                                                              | Accepted; its Medium finding (an unfreeze whose effect changed while its dialog was open) corrected test-first: FAIL, one write sent, then 188 PASS                                                                                      |
 | A person's pass with keyboard and screen reader                                                                                              | NOT RUN                                                                                                                                                                                                                                  |
