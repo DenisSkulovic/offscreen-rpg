@@ -79,7 +79,7 @@ Stories owns a story's persistent identity, who may administer, read or play it,
 **Public surface.**
 
 - **STY-1** `@offscreen/stories` exports at runtime exactly `AuthorityDenied`, `StoryCreationRefused` and `createStoryServices`. Nothing else is exported. The operations are methods of the services `createStoryServices()` creates, none of which holds a database:
-  - in a transaction or on a client the caller holds: `creation.createInTransaction`, `receipts.readCreation`, `captures.readForAdmission`, `members.requireCurrent` and `members.readCurrent`, `stories.lockRoot`, `stories.readTitle`, `stories.readLibraryId` and `stories.listForMember`;
+  - in a transaction or on a client the caller holds: `creation.createInTransaction`, `receipts.readCreation`, `captures.readForAdmission`, `members.requireCurrentLocked` and `members.requireCurrent`, `stories.lockRoot`, `stories.readTitle`, `stories.readLibraryId` and `stories.listForMember`;
   - in a transaction of their own, on the database given as their first argument: `creation.create`, `configurations.save`, `members.remove` and `members.setCapabilities`.
 - **STY-2** `@offscreen/stories/db` exports at runtime exactly the tables `story`, `storyConfiguration`, `storyConfigurationReference`, `storyMember` and `storyReceipt`, and the constants `MAX_DIRECTION_UNITS`, `MAX_ENCODED_DIRECTION_CHARS`, `RECEIPT_ACTIONS` and `STORY_LIFECYCLES`. Nothing else is exported.
 - **STY-3** `@offscreen/stories/schemas` exports at runtime exactly `STORY_LIMITS`, `STORY_LIST_LIMITS`, `UNTITLED_STORY_TITLE`, `listStoriesQuerySchema`, `memberStoryPageSchema` and `memberStorySchema`. Nothing else is exported.

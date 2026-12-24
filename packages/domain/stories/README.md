@@ -51,8 +51,8 @@ with frozen collection references, and idempotency receipts.
   JSON intent (`v: 2`) and its SHA-256. Equal digest and equal text replay.
 - **Serialization.** Membership changes and saves take the story root
   `FOR NO KEY UPDATE`, like Story Play's `stories.lockRoot`.
-  `members.requireCurrent` share-locks the member row, so a removal waits for
-  checks in progress. `members.readCurrent` takes no lock: it is for a
+  `members.requireCurrentLocked` share-locks the member row, so a removal waits for
+  checks in progress. `members.requireCurrent` takes no lock: it is for a
   `REPEATABLE READ` snapshot, and the consumer's locking effect transaction
   enforces authority before any result is released.
 - **Immutability.** The runtime role has no UPDATE or DELETE on
