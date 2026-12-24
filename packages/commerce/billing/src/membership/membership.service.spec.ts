@@ -94,7 +94,8 @@ describe('refreshing', () => {
     assert.equal(fake.count('GET', '/v1/subscriptions'), 1);
   });
 
-  test('BIL-23 a failing Stripe leaves the view as it was', async () => {
+  test('BIL-23 a failing Stripe leaves the view as it was, and its code is logged', async (t) => {
+    const logged = t.mock.method(console, 'error', () => undefined);
     const fake = new FakeStripe();
     fake.fail('/v1/subscriptions', 'server_error');
     const { membership } = made(
@@ -108,6 +109,10 @@ describe('refreshing', () => {
       fake,
     );
     assert.equal((await membership.refreshAccount(USER)).canManage, true);
+    assert.deepEqual(
+      logged.mock.calls.map((call) => String(call.arguments[0])),
+      ['billing: refresh from Stripe failed: api_error'],
+    );
   });
 });
 
@@ -132,10 +137,10 @@ describe('the sweep', () => {
       Object.values(due).map((statement) => ({ statement, values: [25] })),
     );
     assert.deepEqual(await membership.reconcileBilling(), {
-      operations: 0,
-      events: 0,
-      checkouts: 0,
-      customers: 0,
+      operations: { taken: 0, failures: [] },
+      events: { taken: 0, failures: [] },
+      checkouts: { taken: 0, failures: [] },
+      customers: { taken: 0, failures: [] },
     });
   });
 
@@ -150,11 +155,14 @@ describe('the sweep', () => {
       { statement: due.checkouts },
       { statement: due.customers },
     ]);
-    assert.equal((await membership.reconcileBilling()).operations, 1);
+    assert.deepEqual((await membership.reconcileBilling()).operations, {
+      taken: 1,
+      failures: [],
+    });
     assert.equal(fake.count('POST', '/v1/customers'), 0);
   });
 
-  test('BIL-24 each phase works through what is due, and one failing item stops nothing', async () => {
+  test('BIL-24 each phase works through what is due, and a failing item is reported and stops nothing', async () => {
     const fake = new FakeStripe();
     fake.fail('/v1/customers', 'drop_after_effect');
     fake.fail('/v1/subscriptions', 'server_error');
@@ -197,10 +205,10 @@ describe('the sweep', () => {
       fake,
     );
     assert.deepEqual(await membership.reconcileBilling(), {
-      operations: 2,
-      events: 1,
-      checkouts: 1,
-      customers: 2,
+      operations: { taken: 2, failures: ['retry_later'] },
+      events: { taken: 1, failures: [] },
+      checkouts: { taken: 1, failures: [] },
+      customers: { taken: 2, failures: ['api_error'] },
     });
   });
 });

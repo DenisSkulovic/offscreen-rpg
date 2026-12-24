@@ -382,7 +382,7 @@ describe('webhooks', () => {
       [event.id],
     );
     const counts = await parts.membership.reconcileBilling(500);
-    assert.ok(counts.events >= 1);
+    assert.ok(counts.events.taken >= 1);
     assert.equal(
       (await parts.membership.readBilling(userId)).membership,
       'member',
@@ -500,7 +500,7 @@ describe('reconciliation', () => {
       [completed.userId],
     );
     const counts = await parts.membership.reconcileBilling(500);
-    assert.ok(counts.operations >= 1 && counts.checkouts >= 1);
+    assert.ok(counts.operations.taken >= 1 && counts.checkouts.taken >= 1);
     assert.deepEqual(
       await rows(
         `select user_id, state from billing_operation where user_id = any($1) and kind = 'checkout' order by state`,
@@ -520,7 +520,10 @@ describe('reconciliation', () => {
       `update billing_customer set synced_at = case when user_id = $1 then now() - interval '1 hour' else now() end`,
       [quiet.userId],
     );
-    assert.equal((await parts.membership.reconcileBilling(1)).customers, 1);
+    assert.deepEqual((await parts.membership.reconcileBilling(1)).customers, {
+      taken: 1,
+      failures: [],
+    });
     assert.equal(
       (await parts.membership.readBilling(quiet.userId)).membership,
       'member',
