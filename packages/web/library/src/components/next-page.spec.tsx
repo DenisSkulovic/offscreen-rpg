@@ -52,14 +52,27 @@ describe('next page', () => {
     expect(read.fetchNextPage).not.toHaveBeenCalled();
   });
 
-  it('LW-12 LW-16 a further page that failed is an alert with its own retry', async () => {
-    const read = page({ isFetchNextPageError: true });
-    show(read);
+  it('LW-12 LW-16 a further page that failed is an alert, and the same button tries again without losing focus', async () => {
+    const read = page({});
+    const more = (state: ReturnType<typeof page>) => (
+      <NextPage read={state} label="More" failure="More could not be loaded." />
+    );
+    const view = render(more(read));
+    const button = screen.getByRole('button', { name: 'More' });
+    button.focus();
+    view.rerender(more({ ...read, isFetchNextPageError: true }));
     expect(screen.getByRole('alert')).toHaveTextContent(
       'More could not be loaded.',
     );
-    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(button).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
     expect(read.fetchNextPage).toHaveBeenCalledTimes(1);
+    // The status of the read stays failed until its retry is answered.
+    view.rerender(
+      more({ ...read, isFetchNextPageError: true, isFetchingNextPage: true }),
+    );
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('LW-16 a next page that fails leaves the failure to the read', async () => {
