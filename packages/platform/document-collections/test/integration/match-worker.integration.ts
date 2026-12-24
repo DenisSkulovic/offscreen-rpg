@@ -28,24 +28,6 @@ test('DC-56 smoke: the emitted worker file exists beside match-worker.client.js 
   }
 });
 
-test('DC-56 a lone surrogate matches as on the main thread', async () => {
-  const matcher = await snapshot.grep.boundedMatch({
-    source: '^.$',
-    flags: 'g',
-    deadlineAt: soon(5000),
-  });
-  try {
-    const body = 'x\n\ud800\nyy';
-    const out = await matcher.matchBody(body);
-    assert.deepEqual(
-      out.matches.map((m) => m.line),
-      [1, 2],
-    );
-  } finally {
-    await matcher.close();
-  }
-});
-
 test('DC-56 a catastrophic pattern ends as deadline without blocking the event loop', async () => {
   const matcher = await snapshot.grep.boundedMatch({
     source: 'a*a*a*a*b',

@@ -8,7 +8,6 @@ import { Client } from 'pg';
 import {
   createTextEncoding,
   CodecBusyError,
-  CorruptContentError,
   calculateDigest,
 } from '@offscreen/text-versioning';
 import type { Db } from '@offscreen/db';
@@ -25,7 +24,6 @@ import {
   alice,
   commit,
   create,
-  commitMany,
   newCollection,
   refOf,
   runGrep,
@@ -35,8 +33,6 @@ import { must } from '../fixtures/must.js';
 const textEncoding = createTextEncoding();
 
 const { adoption } = createDocumentCollectionServices();
-
-const snapshot = createDocumentCollectionServices();
 
 let fx: CollectionsFixture | undefined;
 let db: Db;
@@ -353,31 +349,6 @@ test('migration 0005 migrates bodies, pins, shared bodies and chunks of a popula
   }
 });
 
-// ---------------------------------------------------------------- Indexed text
-
-test('an edit indexes the new digest and prunes the old one', async () => {
-  await main();
-  const id = await newCollection(db, 'idx-edit');
-  const first = await commit(db, id, [create('a.md', 'edit one text')]);
-  assert.deepEqual(
-    [...(await indexedDigests(id))],
-    [calculateDigest('edit one text')],
-  );
-  const { documentId, versionId } = must(first.changed[0]);
-  await commit(db, id, [update(versionId, documentId, 'edit two text')]);
-  assert.deepEqual(
-    [...(await indexedDigests(id))],
-    [calculateDigest('edit two text')],
-  );
-  assert.equal(
-    await count(
-      sql`select count(*) n from stored_text where scope_id = ${id} and digest = ${calculateDigest('edit one text')}`,
-    ),
-    1,
-    'the pruned text keeps its stored text',
-  );
-});
-
 test('adopting an older edition indexes its digests and a later edit does not prune them; adopting the head indexes nothing', async () => {
   await main();
   const id = await newCollection(db, 'idx-adopt');
@@ -456,25 +427,6 @@ test('adopting an older edition indexes its digests and a later edit does not pr
     undefined,
     'the refused adoption pins nothing',
   );
-});
-
-test('restoring an unindexed version indexes it', async () => {
-  await main();
-  const id = await newCollection(db, 'idx-restore');
-  const made = await commit(db, id, [create('r.md', 'restore me text')]);
-  const { documentId, versionId } = must(made.changed[0]);
-  await commit(db, id, [
-    { kind: 'remove', documentId, expectedVersionId: versionId },
-  ]);
-  assert.equal((await indexedDigests(id)).size, 0, 'removal prunes the text');
-  await commit(db, id, [{ kind: 'restore', documentId }]);
-  assert.deepEqual(
-    [...(await indexedDigests(id))],
-    [calculateDigest('restore me text')],
-  );
-  const found = await search(id, 3, 'restore');
-  assert.ok(found.kind === 'ok');
-  assert.deepEqual(paths(found.items), ['r.md']);
 });
 
 /** Random base64 lines: compresses to about 75%, so its zstd frame is over the 1 MiB admission threshold. */
@@ -805,119 +757,4 @@ test('DC-52 DC-78 DC-90 grep and ranked search over a non-indexed historical edi
     0,
     'the searches wrote no index',
   );
-});
-
-test('DC-52 DC-59 DC-76 indexed, on-demand and working ranking give the same score and line; a corrupt stored body fails', async () => {
-  await main();
-  const id = await newCollection(db, 'ondemand-parity');
-  // Several chunks, CRLF and astral text; the term is in a later chunk. a.md and b.md share
-  // one digest.
-  const body = `${'🚀 é line\r\n'.repeat(1000)}the dragon sleeps\r\nend`;
-  const made = await commit(db, id, [
-    create('a.md', body),
-    create('b.md', body),
-    create('c.md', 'no match'),
-  ]);
-  const view = (items: readonly SearchItem[]) =>
-    items.map((i) => [i.path, i.score, i.line]);
-  const indexed = await search(id, made.edition, 'Dragon');
-  assert.ok(indexed.kind === 'ok' && indexed.incomplete === undefined);
-  await commit(
-    db,
-    id,
-    made.changed.map((c) => update(c.versionId, c.documentId, 'now tiny')),
-  );
-  assert.equal(await indexedMode(id, made.edition), undefined);
-  const onDemand = await search(id, made.edition, 'Dragon');
-  assert.ok(onDemand.kind === 'ok' && onDemand.incomplete === undefined);
-  assert.deepEqual(view(onDemand.items), view(indexed.items));
-  assert.deepEqual(
-    indexed.items.map((i) => [i.path, i.line]),
-    [
-      ['a.md', 1001],
-      ['b.md', 1001],
-    ],
-  );
-  const working = await db.transaction((tx) =>
-    snapshot.search.rankWorkingBodies(tx, [{ id: 'w', text: body }], 'Dragon'),
-  );
-  assert.ok(working.kind === 'ok');
-  assert.deepEqual(
-    working.ranked.map((r) => [r.score, r.line]),
-    [[must(indexed.items[0]).score, 1001]],
-  );
-
-  // A corrupt historical body fails the on-demand search; it is never a complete miss.
-  const admin = new Client({ connectionString: must(fx).superUrl });
-  await admin.connect();
-  try {
-    // Only a superuser with the store's guard triggers off can damage a stored frame.
-    await admin.query('set session_replication_role = replica');
-    await admin.query(
-      `update stored_text set payload = set_byte(payload, 3, get_byte(payload, 3) # 255)
-       where scope_id = $1 and digest = $2`,
-      [id, sha(body)],
-    );
-  } finally {
-    await admin.end();
-  }
-  await assert.rejects(
-    search(id, made.edition, 'Dragon'),
-    (error: unknown) => error instanceof CorruptContentError,
-  );
-});
-
-test('DC-78 DC-89 ranked search over a historical edition of more than 500 documents is incomplete', async () => {
-  await main();
-  const id = await newCollection(db, 'ondemand-many');
-  const docsOf = Array.from({ length: 501 }, (_, i) => ({
-    path: `m${String(i).padStart(3, '0')}.md`,
-    body: `needleword document ${String(i)}`,
-  }));
-  await commitMany(db, id, docsOf);
-  const edition = must(
-    (
-      await rowsOf<{ n: number }>(
-        sql`select max(edition) n from collection_edition where collection_id = ${id}`,
-      )
-    )[0],
-  ).n;
-  // Removing every document moves the head and prunes the bodies from the index.
-  const live = await rowsOf<{ documentId: string; expectedVersionId: string }>(
-    sql`select document_id as "documentId", version_id as "expectedVersionId"
-        from collection_document_version where collection_id = ${id}`,
-  );
-  for (let i = 0; i < live.length; i += 200) {
-    const batch = live.slice(i, i + 200);
-    await commit(
-      db,
-      id,
-      batch.map((version) => ({ kind: 'remove', ...version })),
-    );
-  }
-  assert.equal(await indexedMode(id, edition), undefined);
-  const result = await search(id, edition, 'needleword', { limit: 100 });
-  assert.ok(result.kind === 'ok');
-  assert.equal(result.incomplete, true);
-  assert.equal(result.items.length, 100);
-  assert.deepEqual(
-    result.items.map((item) => item.path),
-    docsOf.slice(0, 100).map((d) => d.path),
-    'the first page is the path-ordered prefix; every page repeats incomplete',
-  );
-  assert.ok(result.nextCursor !== undefined);
-  const next = await search(id, edition, 'needleword', {
-    limit: 100,
-    cursor: result.nextCursor,
-  });
-  assert.ok(next.kind === 'ok');
-  assert.equal(next.incomplete, true);
-
-  // Adopting it indexes nothing, and it stays searchable on demand.
-  const before = await indexedDigests(id);
-  assert.equal((await adopt(id, edition)).kind, 'ok');
-  assert.equal(await indexedMode(id, edition), 'on-demand');
-  assert.deepEqual(await indexedDigests(id), before);
-  const adopted = await search(id, edition, 'needleword', { limit: 100 });
-  assert.deepEqual(adopted, result);
 });

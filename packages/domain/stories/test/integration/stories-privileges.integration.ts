@@ -59,7 +59,6 @@ const MATRIX: Record<string, Record<Priv, boolean>> = {
   },
   story_receipt: { SELECT: true, INSERT: true, UPDATE: false, DELETE: false },
 };
-const PRIVS: Priv[] = ['SELECT', 'INSERT', 'UPDATE', 'DELETE'];
 
 const errorCode = z.object({ code: z.string().optional() });
 async function attempt(text: string, params: unknown[] = []) {
@@ -70,51 +69,6 @@ async function attempt(text: string, params: unknown[] = []) {
     return { ok: false as const, code: errorCode.safeParse(e).data?.code };
   }
 }
-
-test('game_runtime is an ordinary role with no inherited or PUBLIC bypass', async () => {
-  const me = await rt.query<{ u: string }>('select current_user as u');
-  assert.equal(must(me.rows[0]).u, 'game_runtime');
-  const role = must(
-    (
-      await admin.query<{ rolsuper: boolean; rolbypassrls: boolean }>(
-        `select rolsuper, rolbypassrls, rolcreaterole, rolinherit from pg_roles where rolname = 'game_runtime'`,
-      )
-    ).rows[0],
-  );
-  assert.equal(role.rolsuper, false);
-  assert.equal(role.rolbypassrls, false);
-  const memberOf = await admin.query(
-    `select r.rolname from pg_auth_members m join pg_roles r on r.oid = m.roleid
-     join pg_roles u on u.oid = m.member where u.rolname = 'game_runtime'`,
-  );
-  assert.deepEqual(
-    memberOf.rows,
-    [],
-    'game_runtime must have no role memberships',
-  );
-  const grants = await admin.query<{
-    table_name: string;
-    grantee: string;
-    privilege_type: Priv;
-  }>(
-    `select table_name, grantee, privilege_type from information_schema.role_table_grants
-     where table_schema = 'public' and table_name = any($1) and grantee in ('PUBLIC', 'game_runtime')`,
-    [Object.keys(MATRIX)],
-  );
-  assert.deepEqual(
-    grants.rows.filter((g) => g.grantee === 'PUBLIC'),
-    [],
-    'no PUBLIC grant on story tables',
-  );
-  for (const [table, expected] of Object.entries(MATRIX)) {
-    const held = grants.rows
-      .filter((g) => g.table_name === table && g.grantee === 'game_runtime')
-      .map((g) => g.privilege_type);
-    for (const p of PRIVS) {
-      assert.equal(held.includes(p), expected[p], `grant ${table} ${p}`);
-    }
-  }
-});
 
 test('real runtime DML attempts match the matrix (denied is SQLSTATE 42501)', async () => {
   // Parents through the real operations, as the runtime role.

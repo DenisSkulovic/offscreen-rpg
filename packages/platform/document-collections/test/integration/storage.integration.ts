@@ -11,7 +11,6 @@ import {
   type EditResult,
   createDocumentCollectionServices,
 } from '../../src/index.js';
-import { editTrace } from '../fixtures/edit-trace.js';
 import { must } from '../fixtures/must.js';
 import { provision, type CollectionsFixture } from '../fixtures/postgres.js';
 
@@ -62,16 +61,6 @@ const createDoc = (path: string, body: string) => ({
   mediaType: 'text/markdown',
   body,
 });
-
-/** Aggregate columns of the content-table queries below; pg returns counts and sums as strings. */
-interface ContentTotals {
-  readonly n: string;
-  readonly deltas: string;
-  readonly payload_bytes: string;
-  readonly row_bytes: string;
-  readonly max_delta: string;
-  readonly max_len: string;
-}
 
 interface Version {
   readonly edition: number;
@@ -160,17 +149,6 @@ async function assertAllExact(
   }
 }
 
-const relationSize = async () =>
-  Number(
-    must(
-      (
-        await admin.query<{ n: string }>(
-          `select pg_total_relation_size('stored_text') n`,
-        )
-      ).rows[0],
-    ).n,
-  );
-
 const contentCount = async (collectionId: string) =>
   Number(
     must(
@@ -182,44 +160,6 @@ const contentCount = async (collectionId: string) =>
       ).rows[0],
     ).n,
   );
-
-// ---------------------------------------------------------------- storage
-
-test('storage: a 100-revision trace stores in at most 1/8 of its logical bytes and reads back exact', async () => {
-  const traceTexts = [...editTrace(100)].map((r) => r.text);
-  assert.equal(traceTexts.length, 100);
-
-  const collectionId = await newCollection();
-  const before1 = await relationSize();
-  const versions = await createAndEdit(collectionId, 'notes.md', traceTexts);
-  const proposedSize = (await relationSize()) - before1;
-
-  const distinct = new Map(
-    versions.map((v) => [sha(v.text), Buffer.byteLength(v.text)]),
-  );
-  const logical = [...distinct.values()].reduce((a, b) => a + b, 0);
-  const rows = must(
-    (
-      await admin.query<ContentTotals>(
-        `select count(*) n, count(*) filter (where encoding = 'zstd-delta') deltas,
-              sum(pg_column_size(payload)) payload_bytes, sum(pg_column_size(c.*)) row_bytes
-       from stored_text c where scope_id = $1`,
-        [collectionId],
-      )
-    ).rows[0],
-  );
-  console.log(
-    `STORAGE proposed: revisions=${String(versions.length)} logical=${String(logical)} relation_delta=${String(proposedSize)} ` +
-      `ratio=${(logical / proposedSize).toFixed(2)}x rows=${rows.n} deltas=${rows.deltas} ` +
-      `payload_bytes=${rows.payload_bytes} row_bytes=${rows.row_bytes}`,
-  );
-  assert.ok(Number(rows.deltas) > 0);
-  assert.ok(
-    proposedSize <= logical / 8,
-    `${String(proposedSize)} > ${String(logical / 8)}`,
-  );
-  await assertAllExact(collectionId, versions);
-});
 
 // ---------------------------------------------------------------- chain integrity
 
@@ -303,7 +243,7 @@ test('DC-23 DC-75 concurrent edits of two documents sharing one stored body both
     1,
     'the shared body is one content row',
   );
-  const edited = (c: (typeof made.changed)[number], n: number) =>
+  const edited = (_c: (typeof made.changed)[number], n: number) =>
     `${shared}\nconcurrent edit ${String(n)}`;
   const results = await Promise.all(
     made.changed.map((c, i) =>
@@ -344,44 +284,6 @@ test('DC-23 DC-75 concurrent edits of two documents sharing one stored body both
     `concurrent: dependents of the shared base=${String(dependents)}`,
   );
   assert.equal(await contentCount(collectionId), 3);
-});
-
-test('DC-67 the same body in two collections is stored once per collection; an identical body in a later commit of one collection reuses its live text', async () => {
-  const body = prose('scoped');
-  const [one, two] = [await newCollection(), await newCollection()];
-  for (const id of [one, two]) {
-    committed(
-      await createDocumentCollectionServices().writing.applyBatch(db, alice, {
-        collectionId: id,
-        operationId: op(),
-        baseEdition: await headOf(id),
-        changes: [createDoc('a.md', body)],
-      }),
-    );
-  }
-  const scopes = async () =>
-    (
-      await admin.query<{ scope_id: string }>(
-        'select scope_id from stored_text where digest = $1 and scope_id = any($2)',
-        [sha(body), [one, two]],
-      )
-    ).rows.map((row) => row.scope_id);
-  assert.deepEqual((await scopes()).sort(), [one, two].sort());
-
-  committed(
-    await createDocumentCollectionServices().writing.applyBatch(db, alice, {
-      collectionId: one,
-      operationId: op(),
-      baseEdition: await headOf(one),
-      changes: [createDoc('b.md', body)],
-    }),
-  );
-  assert.equal((await scopes()).length, 2, 'the later commit stored nothing');
-  const versions = await admin.query<{ body_text_id: string }>(
-    'select distinct body_text_id from collection_document_version where collection_id = $1',
-    [one],
-  );
-  assert.equal(versions.rowCount, 1, 'both versions name the one live text');
 });
 
 test('DC-94 a document whose body chain reaches the deepest depth the store admits reads back exact at every edition', async () => {

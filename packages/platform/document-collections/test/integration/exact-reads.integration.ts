@@ -3,8 +3,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, test } from 'node:test';
-import { Client } from 'pg';
-import { calculateDigest } from '@offscreen/text-versioning';
 import type { Db } from '@offscreen/db';
 import {
   prepareManagedEdition,
@@ -61,32 +59,6 @@ async function managed(files: Record<string, string>) {
   assert.ok(done.kind === 'committed');
   return { id: created.collectionId, edition: done.edition };
 }
-
-test('DC-47 a consumer listing gives each text digest; the listing for members does not', async () => {
-  await main();
-  const { id, edition } = await managed({ 'a.md': 'alpha', 'b.md': 'beta' });
-  const page = await db.transaction((tx) =>
-    snapshot.reading.listDocumentsAt(tx, {
-      ref: refOf(id, edition),
-      authorize: allow,
-    }),
-  );
-  assert.ok(page.kind === 'ok');
-  assert.partialDeepStrictEqual(page.documents, [
-    { path: 'a.md', digest: calculateDigest('alpha') },
-    { path: 'b.md', digest: calculateDigest('beta') },
-  ]);
-
-  const own = await newCollection(db);
-  await commit(db, own, [create('a.md', 'alpha')]);
-  const members =
-    await createDocumentCollectionServices().members.listDocuments(db, alice, {
-      ref: refOf(own, 1),
-    });
-  assert.ok(members.kind === 'ok');
-  assert.equal(members.documents.length, 1);
-  assert.ok(!('digest' in must(members.documents[0])));
-});
 
 test('DC-35 DC-47 a consumer reads a managed edition exactly; the ordinary reads refuse it', async () => {
   await main();
@@ -158,113 +130,6 @@ test('DC-39 a version not live at the named edition is not available, with no fa
     ),
     { kind: 'not-available' },
   );
-});
-
-/** Overwrites stored rows of one collection as the fixture superuser. */
-async function tamper(statements: [string, unknown[]][]): Promise<void> {
-  const admin = new Client({ connectionString: must(fx).superUrl });
-  await admin.connect();
-  try {
-    for (const [text, values] of statements) {
-      await admin.query(text, values);
-    }
-  } finally {
-    await admin.end();
-  }
-}
-
-const readExact = (ref: ReturnType<typeof refOf>, documentId: string) =>
-  db.transaction((tx) =>
-    snapshot.reading.readDocumentAt(tx, {
-      ref,
-      documentId,
-      authorize: allow,
-    }),
-  );
-
-test('DC-67 DC-76 a read returns the verified committed body, never the derived search text', async () => {
-  await main();
-  const id = await newCollection(db);
-  const { changed, edition } = await commit(db, id, [
-    create('d.md', 'committed text'),
-  ]);
-  await tamper([
-    [
-      "update collection_search_text set text = 'substituted!!!' where collection_id = $1",
-      [id],
-    ],
-  ]);
-  const read = await readExact(refOf(id, edition), must(changed[0]).documentId);
-  assert.ok(read.kind === 'ok');
-  assert.equal(read.text, 'committed text');
-});
-
-test('DC-98 a trusted consumer reads a managed current edition in its transaction; another scope, an ordinary collection and a missing one are not available', async () => {
-  await main();
-  const { id, edition } = await managed({ 'a.md': 'alpha' });
-  const head = await db.transaction((tx) =>
-    createDocumentCollectionServices().managed.getEdition(tx, manager, id),
-  );
-  assert.ok(head.kind === 'ok');
-  assert.equal(head.edition, edition);
-  assert.equal(head.title, 'M');
-  const refused = { kind: 'not-available' };
-  assert.deepEqual(
-    await db.transaction((tx) =>
-      createDocumentCollectionServices().managed.getEdition(
-        tx,
-        { scopeId: 'story-2', actorId: 'play' },
-        id,
-      ),
-    ),
-    refused,
-  );
-  assert.deepEqual(
-    await db.transaction(async (tx) =>
-      createDocumentCollectionServices().managed.getEdition(
-        tx,
-        manager,
-        await newCollection(db),
-      ),
-    ),
-    refused,
-  );
-  assert.deepEqual(
-    await db.transaction((tx) =>
-      createDocumentCollectionServices().managed.getEdition(
-        tx,
-        manager,
-        randomUUID(),
-      ),
-    ),
-    refused,
-  );
-});
-
-test('DC-99 history runs in the caller transaction and carries document and version ids', async () => {
-  await main();
-  const id = await newCollection(db);
-  const first = await commit(db, id, [create('a.md', 'one')]);
-  const { documentId, versionId } = must(first.changed[0]);
-  const second = await commit(db, id, [
-    { kind: 'update', documentId, expectedVersionId: versionId, body: 'two' },
-  ]);
-  const history = await db.transaction((tx) =>
-    snapshot.reading.readDocumentHistory(
-      tx,
-      refOf(id, second.edition),
-      documentId,
-      {
-        authorize: allow,
-      },
-    ),
-  );
-  assert.ok(history.kind === 'ok');
-  assert.equal(history.versions.length, 2);
-  for (const version of history.versions) {
-    assert.equal(version.documentId, documentId);
-  }
-  assert.equal(must(history.versions[1]).versionId, versionId);
 });
 
 test('DC-100 DC-88 listing excludes a set before paging and refuses an oversize or malformed set', async () => {

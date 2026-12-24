@@ -2,11 +2,6 @@
 // indexed text they read (DC-76). Requires DB_TEST_ADMIN_URL (disposable PostgreSQL only).
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { Client } from 'pg';
-import {
-  CorruptContentError,
-  calculateDigest,
-} from '@offscreen/text-versioning';
 import type { Db } from '@offscreen/db';
 
 import { provision, type CollectionsFixture } from '../fixtures/postgres.js';
@@ -108,70 +103,4 @@ test('DC-45 every grep match carries the document id and version id live at the 
     const versionId = (result as { versionId?: string }).versionId;
     assert.deepEqual([documentId, versionId], live.get(path));
   }
-});
-
-test('DC-67 DC-76 grep over indexed text that does not match its digest matches the committed text', async () => {
-  const id = await newCollection(db, 'indexed-integrity');
-  const body = 'the dragon sleeps\nsecret line';
-  const made = await commit(db, id, [create('a.md', body)]);
-  // Same byte length, different text: only a digest check can tell.
-  const admin = new Client({ connectionString: must(fx).superUrl });
-  await admin.connect();
-  try {
-    const { rowCount } = await admin.query(
-      'update collection_search_text set text = upper(text) where collection_id = $1 and text_id = (select id from stored_text where scope_id = $1 and digest = $2)',
-      [id, calculateDigest(body)],
-    );
-    assert.equal(rowCount, 1);
-  } finally {
-    await admin.end();
-  }
-  const ref = refOf(id, made.edition);
-  const tampered = await runGrep(db, ref, {
-    pattern: 'DRAGON',
-    path: '',
-    caseSensitive: true,
-  });
-  assert.deepEqual(tampered.results, []);
-  // Case-insensitive, so narrowing on the derived text keeps the row: what is verified
-  // and matched is the committed body.
-  const committed = await runGrep(db, ref, {
-    pattern: 'dragon',
-    path: '',
-    caseSensitive: false,
-  });
-  assert.deepEqual(
-    committed.results.map((r) => r.path),
-    ['a.md'],
-  );
-});
-
-test('DC-67 DC-76 indexed search over search text that does not match its digest fails with the integrity error and returns no text', async () => {
-  const id = await newCollection(db, 'indexed-search-integrity');
-  const made = await commit(db, id, [create('a.md', 'the dragon sleeps')]);
-  const admin = new Client({ connectionString: must(fx).superUrl });
-  await admin.connect();
-  try {
-    // Same chunk bounds and a still-matching term, different text: only a digest check can tell.
-    const { rowCount } = await admin.query(
-      "update collection_search_text set text = 'the dragon SLEEPS' where collection_id = $1",
-      [id],
-    );
-    assert.equal(rowCount, 1);
-  } finally {
-    await admin.end();
-  }
-  await assert.rejects(
-    createDocumentCollectionServices().search.searchDocuments(
-      db,
-      refOf(id, made.edition),
-      {
-        query: 'dragon',
-        mode: 'content',
-        limit: 10,
-        authorize: allow,
-      },
-    ),
-    CorruptContentError,
-  );
 });

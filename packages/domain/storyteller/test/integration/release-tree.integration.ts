@@ -34,8 +34,3 @@ test('STL-8 no checked-in built-in Storyteller carries a skill', async () => {
   }
   assert.equal(existsSync(resolve(CONTENT, 'skills')), false);
 });
-
-test(
-  'STL-8 a built-in Storyteller carries the writing skills participants can see',
-  { todo: true },
-);

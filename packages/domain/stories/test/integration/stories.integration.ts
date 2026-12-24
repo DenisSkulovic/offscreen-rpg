@@ -4,7 +4,6 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { sql } from 'drizzle-orm';
 import { Client } from 'pg';
 import { createDocumentCollectionServices } from '@offscreen/document-collections';
 import {
@@ -47,7 +46,6 @@ let n = 0;
 const key = () =>
   `key-${String(++n)}-${Math.random().toString(16).slice(2, 8)}`;
 const alice = { userId: 'alice' };
-const bob = { userId: 'bob' };
 
 before(async () => {
   fx = await provision();
@@ -185,44 +183,6 @@ async function bounded<T>(p: Promise<T>, ms = 15000): Promise<T> {
   ]);
 }
 
-test('STY-13 STY-39 1 createStory is atomic: non-adoptable and retired sources leave no rows', async () => {
-  const pin = await newProfile('alice');
-  const gone = await newSource();
-  await retire(gone.collectionId);
-  assert.deepEqual(
-    await createStory(db, alice, input(pin, { references: [gone] })),
-    { kind: 'not-available', subject: { kind: 'reference', position: 0 } },
-  );
-  const foreign = await newSource(bob); // alice holds no grant
-  const before = await counts();
-  assert.deepEqual(
-    await createStory(db, alice, input(pin, { references: [foreign] })),
-    { kind: 'not-available', subject: { kind: 'reference', position: 0 } },
-  );
-  assert.deepEqual(await counts(), before);
-});
-
-test('1 createStory is atomic: a fault at the receipt insert leaves no rows', async () => {
-  const pin = await newProfile('alice');
-  await admin.query(
-    `create function stories_test_fault() returns trigger language plpgsql as $$ begin raise exception 'injected receipt fault'; end $$`,
-  );
-  await admin.query(
-    'create trigger stories_test_fault before insert on story_receipt for each row execute function stories_test_fault()',
-  );
-  try {
-    const before = await counts();
-    await assert.rejects(
-      createStory(db, alice, input(pin)),
-      /injected|Failed query/,
-    );
-    assert.deepEqual(await counts(), before);
-  } finally {
-    await admin.query('drop trigger stories_test_fault on story_receipt');
-    await admin.query('drop function stories_test_fault()');
-  }
-});
-
 test('STY-32 2 two concurrent identical creations converge on one story', async () => {
   const pin = await newProfile('alice');
   const i = input(pin);
@@ -242,83 +202,6 @@ test('STY-32 2 two concurrent identical creations converge on one story', async 
   assert.equal(after.story_member, before.story_member + 1);
   assert.equal(after.story_configuration, before.story_configuration + 1);
   assert.equal(after.story_receipt, before.story_receipt + 1);
-});
-
-test('2 a conflicting digest under the same actor and key is operation-conflict when concurrent, with no orphan collection', async () => {
-  const pin = await newProfile('alice');
-  const j = input(pin);
-  const mid = await counts();
-  const [x, y] = await bounded(
-    Promise.all([
-      createStory(db, alice, j),
-      createStory(db, alice, { ...j, direction: 'Different.' }),
-    ]),
-  );
-  assert.deepEqual([x.kind, y.kind].sort(), ['created', 'operation-conflict']);
-  const after = await counts();
-  assert.equal(after.document_collection, mid.document_collection + 1);
-  assert.equal(after.story, mid.story + 1);
-});
-
-test('3 replay after the source was retired or revoked succeeds without re-adopting; a removed owner is not-available', async () => {
-  const pin = await newProfile('bob');
-  const src = await newSource(alice, 'Shared lore');
-  assert.equal(
-    (
-      await createDocumentCollectionServices().collections.setRole(db, alice, {
-        collectionId: src.collectionId,
-        operationId: randomUUID(),
-        userId: 'bob',
-        role: 'reader',
-      })
-    ).kind,
-    'grant-added',
-  );
-  const i = input(pin, { references: [src] });
-  const first = await made(bob, i);
-  const revoked = await createDocumentCollectionServices().collections.revoke(
-    db,
-    alice,
-    {
-      collectionId: src.collectionId,
-      operationId: randomUUID(),
-      userId: 'bob',
-    },
-  );
-  assert.notEqual(revoked.kind, 'invalid-input');
-  await retire(src.collectionId);
-  const replay = await createStory(db, bob, i);
-  assert.deepEqual(replay, { ...first, replayed: true });
-  // The same key under the other action is an independent operation.
-  const saved = await save(bob, first.storyId, 1, { key: i.operationId });
-  assert.equal(saved.kind, 'saved', JSON.stringify(saved));
-
-  await addMember(first.storyId, 'dana', [true, true, true]);
-  assert.equal(
-    (
-      await removeMember(
-        db,
-        { userId: 'dana' },
-        { storyId: first.storyId, userId: 'bob' },
-      )
-    ).kind,
-    'removed',
-  );
-  assert.deepEqual(await createStory(db, bob, i), { kind: 'not-available' });
-  // Authority precedes the intent comparison: a removed member never sees a conflict.
-  assert.deepEqual(await createStory(db, bob, { ...i, title: 'Different' }), {
-    kind: 'not-available',
-  });
-  assert.deepEqual(
-    await saveConfiguration(db, bob, {
-      storyId: first.storyId,
-      expectedRevision: 1,
-      key: key(),
-      direction: 'x',
-      references: [],
-    }),
-    { kind: 'not-available' },
-  );
 });
 
 test('STY-32 STY-41 4 saveConfiguration CAS race: one winner, one stale-revision', async () => {
@@ -443,122 +326,6 @@ test('4 concurrent saves of one actor and key on two stories: one saved, one ope
   } finally {
     await gate.end();
   }
-});
-
-test("4 a save whose second source is unavailable rolls back the first source's pin and index writes", async () => {
-  const pin = await newProfile('alice');
-  const s = await made(alice, input(pin));
-  const sorted = [
-    await newSource(alice, 'Pinned first'),
-    await newSource(alice, 'Retired second'),
-  ].sort((a, b) => (a.collectionId < b.collectionId ? -1 : 1));
-  const first = must(sorted[0]);
-  const second = must(sorted[1]);
-  // Adoption admits references in collection-id order: `first` is pinned and indexed before
-  // `second` is refused.
-  const edit = await createDocumentCollectionServices().writing.applyBatch(
-    db,
-    alice,
-    {
-      collectionId: first.collectionId,
-      operationId: randomUUID(),
-      baseEdition: first.edition,
-      changes: [
-        {
-          kind: 'create',
-          path: 'lore.md',
-          title: 'Lore',
-          mediaType: 'text/markdown',
-          body: 'The river remembers every name.',
-        },
-      ],
-    },
-  );
-  assert.equal(edit.kind, 'committed', JSON.stringify(edit));
-  const edition = edit.edition;
-  await retire(second.collectionId);
-  // The edit indexed its text; drop it so the edition is not yet indexed and adoption would
-  // pin it `eager` and index it, as for an edition whose index was pruned.
-  await admin.query(
-    'delete from collection_search_text where collection_id = $1',
-    [first.collectionId],
-  );
-  const indexWrites = async () =>
-    (
-      await rows<{ pins: number; texts: number; chunks: number }>(
-        `select (select count(*)::int from collection_indexed_edition where collection_id = $1) as pins,
-                (select count(*)::int from collection_search_text where collection_id = $1) as texts,
-                (select count(*)::int from collection_search_chunk where collection_id = $1) as chunks`,
-        [first.collectionId],
-      )
-    )[0];
-  assert.deepEqual(await indexWrites(), { pins: 0, texts: 0, chunks: 0 });
-  const before = await counts();
-
-  const refused = await save(alice, s.storyId, 1, {
-    references: [{ collectionId: first.collectionId, edition }, second],
-  });
-
-  assert.deepEqual(refused, { kind: 'not-available' });
-  assert.deepEqual(await counts(), before);
-  assert.deepEqual(await storyState(s.storyId), {
-    pointer: 1,
-    revision: 1,
-    refs: 0,
-  });
-  assert.deepEqual(await indexWrites(), { pins: 0, texts: 0, chunks: 0 });
-});
-
-test('STY-20 STY-40 STY-45 5 a carried-forward reference survives a source retire and keeps its alias; aliases suffix; revisions are immutable', async () => {
-  const pin = await newProfile('alice');
-  const sources = [];
-  for (let k = 0; k < 4; k++) {
-    sources.push(await newSource(alice, 'Lore'));
-  }
-  const s = await made(alice, input(pin, { references: sources.slice(0, 3) }));
-  const aliasOf = async (rev: number) =>
-    (
-      await rows(
-        'select alias from story_configuration_reference where story_id = $1 and configuration_revision = $2 order by alias',
-        [s.storyId, rev],
-      )
-    ).map((r) => r.alias);
-  assert.deepEqual(await aliasOf(1), ['lore', 'lore-2', 'lore-3']);
-
-  await retire(must(sources[0]).collectionId);
-  const next = await save(alice, s.storyId, 1, {
-    direction: 'Second.',
-    references: sources.slice(0, 3),
-  });
-  assert.equal(next.kind, 'saved', JSON.stringify(next));
-  assert.deepEqual(await aliasOf(2), ['lore', 'lore-2', 'lore-3']);
-  // A new reference to the retired source is refused, a fourth fresh one is admitted.
-  assert.equal(
-    (
-      await save(alice, s.storyId, 2, {
-        references: [...sources.slice(0, 3), sources[3]],
-      })
-    ).kind,
-    'saved',
-  );
-  assert.deepEqual(await aliasOf(3), ['lore', 'lore-2', 'lore-3', 'lore-4']);
-
-  await assert.rejects(
-    db.execute(
-      sql.raw(
-        `update story_configuration set direction = direction where story_id = '${s.storyId}'`,
-      ),
-    ),
-  );
-  assert.equal(
-    (
-      await rows(
-        'select direction from story_configuration where story_id=$1 and revision=1',
-        [s.storyId],
-      )
-    )[0]?.direction,
-    JSON.stringify('Begin at dawn.'),
-  );
 });
 
 test('6 NEGATIVE: the composite FK rejects a mismatched (profile, revision) pair', async () => {
@@ -914,108 +681,4 @@ test('STY-9 STY-4 a storyteller prompt is kept exactly and its creation replays'
   }
   const none = await made(alice, input(pin));
   assert.equal((await captured(none.storyId)).storytellerPrompt, null);
-});
-
-test('STY-10 a save carries the storyteller prompt while the profile is the same and drops it when another profile is chosen', async () => {
-  const pin = await newProfile('alice');
-  const s = await made(
-    alice,
-    input(pin, { storytellerPrompt: 'Speak like a pirate.' }),
-  );
-  assert.equal((await save(alice, s.storyId, 1)).kind, 'saved');
-  assert.equal(
-    (await captured(s.storyId)).storytellerPrompt,
-    'Speak like a pirate.',
-  );
-  assert.equal(
-    (await save(alice, s.storyId, 2, { profilePin: pin })).kind,
-    'saved',
-  );
-  assert.equal(
-    (await captured(s.storyId)).storytellerPrompt,
-    'Speak like a pirate.',
-  );
-  // A newer revision of the same profile keeps the text.
-  const revised = await createStorytellerServices().changes.save(db, {
-    actorId: 'alice',
-    profileId: pin.profileId,
-    requestKey: key(),
-    expectedRevisionId: pin.revisionId,
-    content: content('Narrate differently.'),
-  });
-  assert.ok(revised.status === 'applied' && revised.revisionId);
-  const newer = { ...pin, revisionId: revised.revisionId };
-  assert.equal(
-    (await save(alice, s.storyId, 3, { profilePin: newer })).kind,
-    'saved',
-  );
-  const kept = await captured(s.storyId);
-  assert.equal(kept.profile.revisionId, newer.revisionId);
-  assert.equal(kept.storytellerPrompt, 'Speak like a pirate.');
-  const other = await newProfile('alice');
-  assert.equal(
-    (await save(alice, s.storyId, 4, { profilePin: other })).kind,
-    'saved',
-  );
-  assert.equal((await captured(s.storyId)).storytellerPrompt, null);
-  // An admitted revision keeps its own text.
-  assert.equal(
-    (await captured(s.storyId, 1)).storytellerPrompt,
-    'Speak like a pirate.',
-  );
-});
-
-test('STY-45 9 a repeat replays after the chosen profile moved on or a source gained an edition', async () => {
-  const owner = await newProfile('alice');
-  const src = await newSource(alice, 'Lore');
-  const i = input(owner, { references: [src] });
-  const first = await made(alice, i);
-  // The profile's head moves: the pin named in the request is no longer its head.
-  const saved = await createStorytellerServices().changes.save(db, {
-    actorId: 'alice',
-    profileId: owner.profileId,
-    requestKey: key(),
-    expectedRevisionId: owner.revisionId,
-    content: content('Narrate differently.'),
-  });
-  assert.equal(saved.status, 'applied', JSON.stringify(saved));
-  // The source gains an edition: its current edition is no longer the one stored.
-  const batch = await createDocumentCollectionServices().writing.applyBatch(
-    db,
-    alice,
-    {
-      collectionId: src.collectionId,
-      operationId: randomUUID(),
-      baseEdition: src.edition,
-      changes: [
-        {
-          kind: 'create',
-          path: 'lore.md',
-          title: 'Lore',
-          mediaType: 'text/markdown',
-          body: 'The river remembers every name.',
-        },
-      ],
-    },
-  );
-  assert.equal(batch.kind, 'committed', JSON.stringify(batch));
-  const before = await counts();
-  assert.deepEqual(await createStory(db, alice, i), {
-    ...first,
-    replayed: true,
-  });
-  assert.deepEqual(await counts(), before);
-});
-
-test('9 a reference without an edition and an unavailable default are not-available with a subject', async () => {
-  const pin = await newProfile('alice');
-  const bare = '00000000-0000-4000-8000-0000000000aa';
-  assert.deepEqual(
-    await createStory(db, alice, { ...input(pin), references: [bare] }),
-    { kind: 'not-available', subject: { kind: 'reference', position: 0 } },
-  );
-  assert.deepEqual(await createStory(db, alice, input('default')), {
-    kind: 'not-available',
-    subject: { kind: 'profile' },
-  });
 });

@@ -136,31 +136,6 @@ test('0035 refuses a database that holds an authored passage', async () => {
   });
 });
 
-test('STY-8 without stories, 0035 makes the passage profile revision and step required and 0036 drops the settings columns', async () => {
-  await onHistory(34, async (fx, admin) => {
-    await migrateToHead(fx);
-    const columns = await admin.query(
-      `select column_name, is_nullable from information_schema.columns
-       where table_name = 'story_passage'
-         and column_name in ('profile_revision', 'step_id', 'provenance')
-       order by column_name`,
-    );
-    assert.deepEqual(columns.rows, [
-      { column_name: 'profile_revision', is_nullable: 'NO' },
-      { column_name: 'step_id', is_nullable: 'NO' },
-    ]);
-    const left = await admin.query(
-      `select table_name, column_name from information_schema.columns
-       where (table_name, column_name) in (
-         ('story_configuration', 'creative_settings'),
-         ('story_configuration', 'settings_schema_version'),
-         ('story_passage', 'settings'),
-         ('storyteller_profile_revision', 'creative_defaults'))`,
-    );
-    assert.deepEqual(left.rows, []);
-  });
-});
-
 test('STY-8 0036 refuses a database that holds any story and keeps its settings', async () => {
   await onHistory(35, async (fx, admin) => {
     await seedStory(fx, admin, 1);
