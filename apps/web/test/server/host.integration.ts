@@ -164,11 +164,17 @@ test.describe('a running server', () => {
     await expect(page.getByRole('heading', { name: 'Account' })).toBeVisible();
   });
 
-  test('WEB-64 there is no image optimizer', async ({ request }) => {
+  test('WEB-64 WEB-25 the image optimizer address is a missing page, with the script policy', async ({
+    request,
+  }) => {
+    // An optimizer answers 400 here: `/sign-in` exists and is no image.
     const response = await request.get(
-      `${web.origin}/_next/image?url=%2Ficon.png&w=640&q=75`,
+      `${web.origin}/_next/image?url=%2Fsign-in&w=640&q=75`,
     );
     expect(response.status()).toBe(404);
+    expect(response.headers()['content-security-policy']).toContain(
+      "'strict-dynamic'",
+    );
   });
 
   test('WEB-35 readiness answers 200 and is never cached', async ({

@@ -53,7 +53,7 @@ function startSpan(
     throw new Error('tracer fault');
   }
   const span: Span = trace.wrapSpanContext({
-    traceId: '0af7651916cd43dd8448eb211c80319c',
+    traceId: (spans.length + 1).toString(16).padStart(32, '0'),
     spanId: 'b7ad6b7169203331',
     traceFlags: 1,
   });
@@ -216,7 +216,7 @@ describe('one duration and one trace for each request', () => {
     expect(inside).toBe(spans[0]?.span);
   });
 
-  it.each(['/_next/static/chunk.js', '/_next/image?url=%2Fa.png', '/api/me'])(
+  it.each(['/_next/static/chunk.js', '/api/me'])(
     'WEB-40 does not observe %s',
     async (url) => {
       await serve(url, 500);
@@ -225,6 +225,11 @@ describe('one duration and one trace for each request', () => {
       expect(records).toEqual([]);
     },
   );
+
+  it('WEB-40 WEB-64 observes the image optimizer address as any missing page', async () => {
+    await serve('/_next/image?url=%2Fa.png', 404);
+    expect(durations).toHaveLength(1);
+  });
 
   it('WEB-40 records an unknown method as _OTHER, and names its span HTTP', async () => {
     await serve('/home', 200, { method: 'BREW' });
@@ -271,6 +276,20 @@ describe('one record for each failed request', () => {
       reference: '2338947421',
     });
     expect(spans[0]?.status).toEqual({ code: SpanStatusCode.ERROR });
+  });
+
+  it('WEB-42 gives a failure only to its own request when two are served at once', async () => {
+    const waiting = arrive('/stories');
+    const failing = arrive('/home', {
+      listen: () => {
+        recordRequestError(new TypeError('x'));
+      },
+    });
+    await answer(waiting.response);
+    await answer(failing.response, 500);
+    expect(records.map(({ fields }) => fields)).toEqual([
+      { method: 'GET', route: '/home', status: 500, errorClass: 'TypeError' },
+    ]);
   });
 
   it('WEB-42 records the type of a thrown non-error as its class', async () => {
