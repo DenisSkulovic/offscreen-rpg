@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { ApiError, isOwnerRefusal, isTransientFailure } from './api-error';
+import {
+  ApiError,
+  isOwnerRefusal,
+  isTransientFailure,
+  retryTransientOnce,
+} from './api-error';
 
 describe('the error of a call', () => {
   it('WH-20 has a fixed message and only the status, code and problem it was given', () => {
@@ -43,5 +48,19 @@ describe('transient failure', () => {
     ['an error that is not an answer', new Error('bug'), false],
   ])('WH-27 %s is transient: %s', (_name, error, transient) => {
     expect(isTransientFailure(error)).toBe(transient);
+  });
+});
+
+describe('the retry of a safe read', () => {
+  const lost = new ApiError(0, 'transport');
+
+  it('WH-28 is granted after the first transient failure and never after a second', () => {
+    expect(retryTransientOnce(0, lost)).toBe(true);
+    expect(retryTransientOnce(1, lost)).toBe(false);
+  });
+
+  it('WH-28 is not granted after a failure that is not transient', () => {
+    expect(retryTransientOnce(0, new ApiError(404, 'not_found'))).toBe(false);
+    expect(retryTransientOnce(0, new Error('bug'))).toBe(false);
   });
 });

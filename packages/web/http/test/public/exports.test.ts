@@ -5,13 +5,14 @@ import * as server from '@offscreen/web-http/server';
 vi.mock('server-only', () => ({}));
 
 describe('public surface', () => {
-  it('WH-24 the root exports exactly its five names', () => {
+  it('WH-24 the root exports exactly its six names', () => {
     expect(Object.keys(browser).sort()).toEqual([
       'ApiError',
       'isOwnerRefusal',
       'isTransientFailure',
       'problemSchema',
       'requestJson',
+      'retryTransientOnce',
     ]);
   });
 
