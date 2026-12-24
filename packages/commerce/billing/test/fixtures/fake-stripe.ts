@@ -60,7 +60,7 @@ export class FakeStripe {
     return new Stripe('sk_test_fake', {
       apiVersion: '2026-12-16.endive',
       httpClient: Stripe.createFetchHttpClient(async (url, init) => {
-        const { status, body, drop } = await this.handle(
+        const { status, body, drop } = await this.answer(
           new Request(url, init),
         );
         if (drop) {
@@ -197,7 +197,8 @@ export class FakeStripe {
     return { id, body, signature };
   }
 
-  private async handle(
+  /** Stripe's answer to a request of the SDK. */
+  async answer(
     req: Request,
   ): Promise<{ status: number; body: string; drop?: boolean }> {
     const url = new URL(req.url);

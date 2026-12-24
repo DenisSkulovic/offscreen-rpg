@@ -22,6 +22,7 @@ import {
   newSecret,
   serviceEnvs,
 } from './producer-env';
+import { startStripe } from './stripe';
 import { publishBuiltinStorytellers } from './storytellers';
 import { REPO_ROOT } from './workspace';
 
@@ -30,6 +31,8 @@ type ServiceName = 'temporal' | 'api' | 'worker' | 'web';
 export interface Stack {
   /** The browser origin: the gateway. */
   readonly origin: string;
+  /** The stand-in for Stripe. */
+  readonly stripeOrigin: string;
   readonly fixtureDatabaseUrl: string;
   readonly authSecret: string;
   /** Every refused server-side connection appends one line. */
@@ -55,13 +58,17 @@ export async function buildWorkspace(): Promise<void> {
     cwd: REPO_ROOT,
     env,
   });
-  // The database fixture is a test source of Story Play.
-  await run({
-    command: 'pnpm',
-    args: ['exec', 'tsc', '-p', 'tsconfig.test.json'],
-    cwd: join(REPO_ROOT, 'packages/domain/story-play'),
-    env,
-  });
+  // The database fixture is a test source of Story Play, the stand-in for Stripe one of Billing.
+  await Promise.all(
+    ['domain/story-play', 'commerce/billing'].map((unit) =>
+      run({
+        command: 'pnpm',
+        args: ['exec', 'tsc', '-p', 'tsconfig.test.json'],
+        cwd: join(REPO_ROOT, 'packages', unit),
+        env,
+      }),
+    ),
+  );
 }
 
 async function succeeds(command: string, args: string[]): Promise<boolean> {
@@ -101,14 +108,21 @@ export async function startStack(pre: Preconditions): Promise<Stack> {
   const egressLog = join(workDir, 'egress.log');
   writeFileSync(egressLog, '', { mode: 0o600 });
 
-  const [originPort, apiPort, webPort, workerHealthPort, temporalPort] =
-    await Promise.all([
-      freePort(),
-      freePort(),
-      freePort(),
-      freePort(),
-      freePort(),
-    ]);
+  const [
+    originPort,
+    apiPort,
+    webPort,
+    workerHealthPort,
+    temporalPort,
+    stripePort,
+  ] = await Promise.all([
+    freePort(),
+    freePort(),
+    freePort(),
+    freePort(),
+    freePort(),
+    freePort(),
+  ]);
   const origin = `http://127.0.0.1:${String(originPort)}`;
   const apiOrigin = `http://127.0.0.1:${String(apiPort)}`;
   const temporalAddress = `127.0.0.1:${String(temporalPort)}`;
@@ -118,11 +132,14 @@ export async function startStack(pre: Preconditions): Promise<Stack> {
   const processes = new Map<ServiceName, ManagedProcess>();
   let database: StackDatabase | undefined;
   let gateway: Server | undefined;
+  let stripe: Server | undefined;
 
   let started = false;
   const stop = async () => {
     gateway?.closeAllConnections();
     gateway?.close();
+    stripe?.closeAllConnections();
+    stripe?.close();
     for (const name of ['web', 'worker', 'api', 'temporal'] as const) {
       await processes.get(name)?.stop();
     }
@@ -157,6 +174,7 @@ export async function startStack(pre: Preconditions): Promise<Stack> {
       origin,
       apiPort,
       workerHealthPort,
+      stripePort,
       databaseUrl: database.serviceUrl,
       redisUrl: pre.redisUrl,
       objectStorage: pre.objectStorage,
@@ -193,6 +211,7 @@ export async function startStack(pre: Preconditions): Promise<Stack> {
           namespace,
         ]),
     });
+    stripe = await startStripe(stripePort);
     await add('api', {
       command: process.execPath,
       args: ['dist/src/main.js'],
@@ -250,6 +269,7 @@ export async function startStack(pre: Preconditions): Promise<Stack> {
     started = true;
     return {
       origin,
+      stripeOrigin: `http://127.0.0.1:${String(stripePort)}`,
       fixtureDatabaseUrl: database.fixtureUrl,
       authSecret,
       egressLog,

@@ -10,6 +10,7 @@ import {
 import { recordPage } from '../support/coverage';
 import { isLoopbackUrl } from '../support/preconditions';
 import { readServerLogs } from '../support/server-logs';
+import { PAYMENT_ORIGIN } from '../support/stripe';
 import { readState, type StackState } from '../support/state';
 import { createSessions, type Sessions } from './auth';
 import { Go } from './go';
@@ -25,6 +26,7 @@ export interface Visitor {
 async function guardContext(
   context: BrowserContext,
   refused: string[],
+  { stripeOrigin }: StackState,
 ): Promise<void> {
   await context.route('**/*', async (route) => {
     const url = route.request().url();
@@ -33,6 +35,12 @@ async function guardContext(
     }
     refused.push(url);
     return route.abort('blockedbyclient');
+  });
+  // Stripe's payment pages, from its stand-in.
+  await context.route(`${PAYMENT_ORIGIN}/**`, async (route) => {
+    const { pathname } = new URL(route.request().url());
+    const response = await route.fetch({ url: `${stripeOrigin}${pathname}` });
+    await route.fulfill({ response });
   });
   await context.routeWebSocket(
     (url) => !isLoopbackUrl(url.href),
@@ -104,7 +112,7 @@ export const test = base.extend<CaseFixtures, WorkerFixtures>({
     async ({ context, stack }, provide) => {
       const refused: string[] = [];
       const serverBefore = readFileSync(stack.egressLog, 'utf8').length;
-      await guardContext(context, refused);
+      await guardContext(context, refused, stack);
       await provide(refused);
       expect(refused, 'non-loopback browser requests').toEqual([]);
       expect(
@@ -117,7 +125,7 @@ export const test = base.extend<CaseFixtures, WorkerFixtures>({
   reader: async ({ context, people }, provide) =>
     provide(await people.signIn(context)),
   go: async ({ page, reader }, provide) => provide(new Go(page, reader)),
-  visit: async ({ browser, baseURL, people, egress }, provide) => {
+  visit: async ({ browser, baseURL, people, egress, stack }, provide) => {
     const contexts: BrowserContext[] = [];
     const keepRecords: (() => Promise<void>)[] = [];
     await provide(async (options) => {
@@ -126,7 +134,7 @@ export const test = base.extend<CaseFixtures, WorkerFixtures>({
         serviceWorkers: 'block',
       });
       contexts.push(context);
-      await guardContext(context, egress);
+      await guardContext(context, egress, stack);
       const person = await people.signIn(context, options);
       const page = await context.newPage();
       keepRecords.push(await recordPage(page));

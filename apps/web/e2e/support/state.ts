@@ -9,11 +9,17 @@ const VARIABLE = 'OFFSCREEN_E2E_STATE';
 
 export type StackState = Pick<
   Stack,
-  'origin' | 'fixtureDatabaseUrl' | 'authSecret' | 'egressLog' | 'funding'
+  | 'origin'
+  | 'stripeOrigin'
+  | 'fixtureDatabaseUrl'
+  | 'authSecret'
+  | 'egressLog'
+  | 'funding'
 >;
 
 const stackState: z.ZodType<StackState> = z.object({
   origin: z.string(),
+  stripeOrigin: z.string(),
   fixtureDatabaseUrl: z.string(),
   authSecret: z.string(),
   egressLog: z.string(),
@@ -23,6 +29,7 @@ const stackState: z.ZodType<StackState> = z.object({
 export function publishState(stack: Stack): void {
   const state: StackState = {
     origin: stack.origin,
+    stripeOrigin: stack.stripeOrigin,
     fixtureDatabaseUrl: stack.fixtureDatabaseUrl,
     authSecret: stack.authSecret,
     egressLog: stack.egressLog,

@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { serverCoverageEnv } from './coverage';
+import { MEMBERSHIP_PRICE } from './stripe';
 import { REPO_ROOT } from './workspace';
 
 export const TASK_QUEUE = 'story-play-e2e';
@@ -25,6 +26,7 @@ export interface EnvInput {
   readonly origin: string;
   readonly apiPort: number;
   readonly workerHealthPort: number;
+  readonly stripePort: number;
   readonly databaseUrl: string;
   readonly redisUrl: string;
   readonly objectStorage: ObjectStorageTarget;
@@ -66,13 +68,14 @@ export function baseEnv(): Record<string, string> {
   };
 }
 
+/** Node's option that loads a file of this folder before the program. */
+const preload = (file: string) =>
+  `--import=${pathToFileURL(join(REPO_ROOT, 'apps/web/e2e/support', file)).href}`;
+
 function guarded(egressLog: string): Record<string, string> {
-  const preload = pathToFileURL(
-    join(REPO_ROOT, 'apps/web/e2e/support/egress-guard.ts'),
-  ).href;
   return {
     ...baseEnv(),
-    NODE_OPTIONS: `--import=${preload}`,
+    NODE_OPTIONS: preload('egress-guard.ts'),
     OFFSCREEN_E2E_EGRESS_LOG: egressLog,
     ...serverCoverageEnv(),
   };
@@ -122,6 +125,11 @@ export function serviceEnvs(input: EnvInput): ServiceEnvs {
   const api = {
     ...guarded(input.egressLog),
     ...shared,
+    NODE_OPTIONS: `${preload('egress-guard.ts')} ${preload('stripe-route.ts')}`,
+    OFFSCREEN_E2E_STRIPE_PORT: String(input.stripePort),
+    STRIPE_SECRET_KEY: 'sk_test_e2e',
+    STRIPE_WEBHOOK_SECRET: 'whsec_e2e',
+    STRIPE_MEMBERSHIP_PRICE_ID: MEMBERSHIP_PRICE,
     REDIS_URL: input.redisUrl,
     API_HOST: '127.0.0.1',
     API_PORT: String(input.apiPort),
