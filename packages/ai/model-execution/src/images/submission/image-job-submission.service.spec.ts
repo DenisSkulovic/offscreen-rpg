@@ -10,6 +10,7 @@ import {
   AT_QUOTE,
   JOB,
   NOW,
+  OPERATION,
   RECORDED,
   attemptState,
   delegatingTo,
@@ -176,6 +177,19 @@ it('MEX-34: a job frozen between its reservation and its authorization is releas
   });
   const unfrozen = await authorizeWith(false, 'reserved');
   assert.deepEqual([unfrozen.next, unfrozen.attempt], [SUBMIT, 'authorized']);
+});
+
+it('MEX-33, MEX-34: a job authorized by a run whose answer was lost goes on to its submission: it reserves and authorizes nothing again, and is not failed', async () => {
+  const { db, statements } = serverOf(RECORDED, [found(jobOf())]);
+  const deps = depsOf(db, generatorWith());
+  assert.deepEqual(await authorize(deps), SUBMIT);
+  assert.deepEqual(deps.funded.inputsOf('authorizeAttempt'), []);
+  assert.deepEqual(reportsOf(deps.funded), []);
+  assert.deepEqual(
+    deps.funded.operation(OPERATION)?.attempts.map(({ state }) => state),
+    ['authorized'],
+  );
+  assert.equal(failedWrite(statements), undefined);
 });
 
 it('MEX-36, MEX-43: a job of unknown outcome fails at its quote, keeping its request id, and a gone subject is finished with nothing but its disposal is queued', async () => {

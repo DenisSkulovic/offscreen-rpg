@@ -160,6 +160,16 @@ it('MEX-40: a job that ran past its deadline or was lost fails at its quote, and
   }
 });
 
+it('MEX-40, MEX-45: a completed job whose generator is no longer composed fails as no_generator at its quote', async () => {
+  const row = jobOf({ requestId: 'req-1', submission: 'accepted' });
+  const { db, statements } = serverOf(RECORDED, [found(row)]);
+  const deps = depsOf(db, undefined);
+  await completionOf(deps).finish(JOB, { kind: 'completed' }, signal());
+  assert.equal(setOf(failedWrite(statements)).failure, 'no_generator');
+  assert.deepEqual(reportsOf(deps.funded), [AT_QUOTE]);
+  assert.equal(closedAs(deps.funded), 'failed');
+});
+
 it('MEX-40: a job without a request id fails as no_job at its quote', async () => {
   const { charge, failure } = await finish(
     { kind: 'completed' },

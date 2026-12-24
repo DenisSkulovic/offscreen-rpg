@@ -3,8 +3,10 @@
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import {
+  ATTEMPT,
   JOB,
   NOW,
+  RECORDED,
   SUBJECT,
   closedAs,
   consumerOf,
@@ -101,4 +103,41 @@ it('MEX-43: a job another run already ended is not failed again: nothing is clos
   await records.end(jobOf({ requestId: 'req-1' }), { failure: 'deadline' });
   assert.equal(closedAs(deps.funded), null);
   assert.deepEqual(deps.calls.outcomes, []);
+});
+
+it('MEX-33: a job whose operation Usage does not bind to it fails its step, naming the refusal, before anything is reserved', async () => {
+  const deps = depsOf(serverOf({}).db, generatorWith(), {
+    usage: jobUsage('none'),
+  });
+  deps.funded.answer('bindExecution', { status: 'conflict' });
+  const records = hooked(deps);
+  await assert.rejects(
+    records.inJob(jobOf(), 'the reservation', async (scope) => {
+      await records.bind(scope, jobOf());
+      return records.reserve(scope, jobOf(), generatorWith());
+    }),
+    /not bound: conflict/u,
+  );
+  assert.deepEqual(deps.funded.inputsOf('reserveAttempt'), []);
+});
+
+it('MEX-43: a job whose attempt Usage does not release, or whose operation it does not close, does not end: the step fails and nobody is told', async () => {
+  for (const [name, message] of [
+    ['releaseAttempt', /release was refused: denied/u],
+    ['closeOperation', /operation was not closed: denied/u],
+  ] as const) {
+    const deps = depsOf(serverOf(RECORDED).db, generatorWith());
+    deps.funded.answer(name, refusal('invalid_input'));
+    const attempt = await hooked(deps).findAttempt(jobOf());
+    assert.equal(attempt?.attemptId, ATTEMPT);
+    await assert.rejects(
+      hooked(deps).end(jobOf(), {
+        failure: 'not_sent',
+        attempt: { of: attempt, as: 'not_sent' },
+      }),
+      message,
+    );
+    assert.deepEqual(deps.calls.outcomes, []);
+    assert.deepEqual(deps.calls.notified, []);
+  }
 });
