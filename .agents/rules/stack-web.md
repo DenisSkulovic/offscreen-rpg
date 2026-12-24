@@ -93,8 +93,8 @@ packages/web/<feature>/src/
 - **(D)** Compose with `children` and named slots. A second boolean that changes appearance means a variant or a slot.
 - **(D)** Server Components by default. `'use client'` goes on the file that needs state, effects or browser APIs.
 - **(B)** Props that cross to the browser are only the fields shown, never a whole server record or a secret.
-- **(B)** A component that shows remote data has a state for each case: loading, refused, failed, empty, populated, and populated while a refresh failed ([order](web-data.md#reading)).
-- **(B)** Expected failures are values shown in place; only a defect throws. A region that shows long or generated content gets its own boundary (`catchError` from `next/error`), so its defect does not take the page.
+- **(B)** A component that shows remote data has a state for each case: loading, refused, failed, empty, populated, and populated while a refresh failed, unless the read is immutable (`staleTime: 'static'`) and so never refreshed ([order](web-data.md#reading)).
+- **(B)** Expected failures are values shown in place; only a defect throws. A region that shows long or generated content gets its own boundary (`catchError` from `next/error`), so its defect does not take the page. The boundary hands what it caught to `window.reportError` once: a caught defect reaches the page's error report no other way.
 
 ## State and data
 
