@@ -3,14 +3,14 @@
 import { useReportWebVitals } from 'next/web-vitals';
 import { useEffect } from 'react';
 import { findRouteTemplate } from './routes';
-import { reportError, sendReport } from './send-report';
+import { sendReport } from './send-report';
 import { VITAL_NAMES } from './vitals';
 
 const VITALS = new Set<string>(VITAL_NAMES);
 
 /**
  * Policy: the share of page loads that report their Web Vitals (WEB-51). Every load while traffic
- * is small; the endpoint's rate limit bounds the load either way. Errors are not sampled.
+ * is small; the endpoint's rate limit bounds the load either way.
  */
 export const VITALS_SAMPLE_RATE = 1;
 
@@ -37,24 +37,12 @@ function reportVital({ name, value }: { name: string; value: number }) {
   }
 }
 
-/** Reports the page's Core Web Vitals and unhandled errors (WEB-51). Renders nothing. */
+/** Reports the page's Core Web Vitals (WEB-51). Renders nothing. */
 export function BrowserReports() {
   useReportWebVitals(reportVital);
   useEffect(() => {
     // The route the page loaded at, before any client navigation.
     thisPageLoad();
-    const onError = (event: ErrorEvent) => {
-      reportError(event.error);
-    };
-    const onRejection = (event: PromiseRejectionEvent) => {
-      reportError(event.reason);
-    };
-    window.addEventListener('error', onError);
-    window.addEventListener('unhandledrejection', onRejection);
-    return () => {
-      window.removeEventListener('error', onError);
-      window.removeEventListener('unhandledrejection', onRejection);
-    };
   }, []);
   return null;
 }
