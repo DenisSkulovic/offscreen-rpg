@@ -70,13 +70,35 @@ describe('refreshing', () => {
       [
         { ...mapping(), times: 2 },
         lastSync(inMinutes(0)),
+        { ...inFlight(), times: 2 },
         subscriptions(),
-        inFlight(),
       ],
       fake,
     );
     await recent.membership.refreshAccount(USER);
     assert.deepEqual(fake.requests, []);
+  });
+
+  test('BIL-23 a payment made right after the checkout opened is seen on return', async () => {
+    const { membership, fake } = made([
+      { ...mapping(), times: 2 },
+      lastSync(inMinutes(-0.05)),
+      {
+        ...inFlight(
+          operationRow('checkout', {
+            state: 'open',
+            url: 'https://checkout.stripe.test/c/pay/cs_1',
+            expiresAt: inMinutes(60),
+          }),
+        ),
+        times: 2,
+      },
+      ticket,
+      synced,
+      subscriptions(),
+    ]);
+    await membership.refreshAccount(USER);
+    assert.equal(fake.count('GET', '/v1/subscriptions'), 1);
   });
 
   test('BIL-23 otherwise Stripe is asked and a checkout in flight is settled', async () => {

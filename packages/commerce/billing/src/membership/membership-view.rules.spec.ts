@@ -7,9 +7,15 @@ const minutesAgo = (minutes: number) => new Date(NOW - minutes * 60_000);
 const inMinutes = (minutes: number) => minutesAgo(-minutes);
 
 test('BIL-23 a Customer synced within the last 10 seconds is not read again', () => {
-  assert.equal(isRecentlySynced(new Date(NOW - 9999), NOW), true);
-  assert.equal(isRecentlySynced(new Date(NOW - 10_000), NOW), false);
-  assert.equal(isRecentlySynced(null, NOW), false);
+  assert.equal(isRecentlySynced(new Date(NOW - 9999), null, NOW), true);
+  assert.equal(isRecentlySynced(new Date(NOW - 10_000), null, NOW), false);
+  assert.equal(isRecentlySynced(null, null, NOW), false);
+});
+
+test('BIL-23 a sync from before the checkout in progress opened does not count', () => {
+  const opened = new Date(NOW - 3000);
+  assert.equal(isRecentlySynced(new Date(NOW - 3001), opened, NOW), false);
+  assert.equal(isRecentlySynced(new Date(NOW - 2999), opened, NOW), true);
 });
 
 describe('the account view', () => {
