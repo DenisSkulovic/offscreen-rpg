@@ -14,6 +14,7 @@ import {
 } from 'react';
 import { Button } from '@offscreen/design-system';
 import { isOwnerRefusal } from '@offscreen/web-http';
+import { scopeDefaults } from '../scope-defaults';
 
 /** `changed`: a page was rendered for another session. `refused`: the server said no. */
 type Fence = 'changed' | 'refused';
@@ -61,12 +62,7 @@ function createOwnerScope(ownerTag: string, show: (ended: Ended) => void) {
   const client = new QueryClient({
     queryCache: new QueryCache({ onError }),
     mutationCache: new MutationCache({ onError }),
-    // No automatic replay; a capability opts a safe GET into its one transient retry.
-    defaultOptions: {
-      queries: { retry: false },
-      // Handed to every mutation function, which checks it before each further effect.
-      mutations: { retry: false, meta: { scope: controller.signal } },
-    },
+    defaultOptions: scopeDefaults(controller.signal),
   });
   return { client, scope: { ownerTag, fence } satisfies Scope };
 }

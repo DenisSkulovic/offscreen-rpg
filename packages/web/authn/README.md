@@ -18,6 +18,8 @@ The [file list](REQUIREMENTS.md#files) names every source file and its job.
 
 `pnpm test:unit --filter=@offscreen/authn-web` runs the specification tests, titled by the `AW` IDs they prove; expected failures mark `(not built)` statements.
 
+`scope-defaults.ts` is the one policy of reads and commands. A feature package's tests take it from a rendered `OwnerScope` through a dev dependency on this package (`test/fixtures/scoped-query-client.ts` there), never by copying its values. That import also brings the type of a command's `meta` into the feature's own typecheck.
+
 ## Known gaps
 
 - No settings screen yet (AW-10 to AW-13); it needs the settings storage and route written into [Authn](../../platform/authn/REQUIREMENTS.md) and the API.
