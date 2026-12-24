@@ -142,13 +142,16 @@ function FreezeQuestion({
   availability,
   onConfirm,
 }: FreezeDialogProps) {
-  const [openedOn] = useState(state);
+  const [opened] = useState({ state, unfreezeEffect });
   const [reason, setReason] = useState('');
   const [isPressed, setIsPressed] = useState(false);
   const isValid =
     setPlatformFreezeSchema.shape.reason.safeParse(reason).success;
-  const action = actionOn(openedOn);
-  const isChanged = state?.version !== openedOn?.version;
+  const action = actionOn(opened.state);
+  const isUnfreeze = opened.state?.frozen;
+  const isChanged =
+    state?.version !== opened.state?.version ||
+    (isUnfreeze && unfreezeEffect !== opened.unfreezeEffect);
 
   const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -167,8 +170,8 @@ function FreezeQuestion({
     <>
       <DialogTitle>{action} spending</DialogTitle>
       <DialogDescription>
-        {openedOn?.frozen
-          ? unfreezeEffect
+        {isUnfreeze
+          ? opened.unfreezeEffect
           : 'No new provider call is authorized until it is unfrozen; one already authorized may still be sent.'}
       </DialogDescription>
       <form noValidate onSubmit={handleSubmit} className="space-y-3">
@@ -181,8 +184,8 @@ function FreezeQuestion({
         <div role="status">
           {isChanged && (
             <p>
-              The freeze was changed after this was opened. Close this and look
-              at its state.
+              What this would do has changed since it was opened. Close this and
+              look at the state.
             </p>
           )}
           {!isChanged && availability === 'stale' && <p>{NOT_CURRENT}</p>}
