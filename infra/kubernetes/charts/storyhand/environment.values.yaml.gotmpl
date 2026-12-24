@@ -7,6 +7,7 @@ gateway:
 images: {{ toJson .Values.images }}
 replicas: {{ toJson .Values.replicas }}
 billing: {{ toJson .Values.billing }}
+starterContentDir: {{ .Values.starterContentDir | quote }}
 database:
   name: {{ .Values.postgres.database }}
 temporal:

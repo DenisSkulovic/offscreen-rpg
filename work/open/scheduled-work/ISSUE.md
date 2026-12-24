@@ -67,4 +67,4 @@ One new template in the chart, one value, three settings of the API; no applicat
 ## Progress
 
 - 2026-12-24: step 1 written and reviewed: revise. The database would have refused the repair (PG-7 added), WL-23 promised more than a CronJob gives, and P9 now names the work that does not follow it yet.
-- 2026-12-24: steps 2 and 3 built.
+- 2026-12-24: steps 2 and 3 built; the API image was built and carries the command. The result's review found that no API Pod of the chart could start, because WL-20 gave it one story setting without the others; corrected here, because the repair is worth nothing without the API.

@@ -31,7 +31,9 @@ spec:
             - {name: NODE_ENV, value: production}
             - {name: API_HOST, value: 0.0.0.0}
             - {name: API_PORT, value: "3001"}
-            - {name: STARTER_CONTENT_DIR, value: {{ .Values.starterContentDir | quote }}}
+            {{- with .Values.starterContentDir }}
+            - {name: STARTER_CONTENT_DIR, value: {{ . | quote }}}
+            {{- end }}
             # The Gateway is the one proxy in front of the API (WL-19).
             - {name: API_TRUSTED_PROXY_HOPS, value: "1"}
             - name: APP_ORIGIN

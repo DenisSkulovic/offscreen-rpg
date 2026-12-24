@@ -19,6 +19,7 @@ The chart is installed twice: as `storyhand-migration` with `component: migratio
 
 ## Known gaps
 
+- The API runs without its story routes: the chart cannot give it the other story settings yet (Temporal, payload keys, writer routes, Redis, object storage), and the image does not carry `content/starter`.
 - Nobody is told when the billing repair keeps failing: a failed run is only visible as a failed Job.
 
 - No Worker image is published yet (IMG-7), so environments run without a Worker (`replicas.worker: 0`).
