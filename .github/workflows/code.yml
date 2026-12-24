@@ -136,10 +136,6 @@ jobs:
       - name: Start PostgreSQL, Redis and object storage, and get the Temporal CLI
         shell: bash # with pipefail, so a failed start fails the step
         run: scripts/test-services.sh start | sed 's/^export //' >> "$GITHUB_ENV"
-      # The Temporal Payloads suite runs in a network namespace of its own, which Ubuntu refuses an
-      # ordinary user.
-      - name: Allow user namespaces
-        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Install Chromium
         if: ${{ matrix.browser }}
         run: pnpm --filter @offscreen/web exec playwright install --with-deps chromium

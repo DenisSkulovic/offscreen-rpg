@@ -25,6 +25,5 @@
   "packages/web/story-play",
   "packages/web/story-workbench",
   "tools/db-migrations",
-  "tools/storyteller-publish",
-  "tools/verification"
+  "tools/storyteller-publish"
 ]

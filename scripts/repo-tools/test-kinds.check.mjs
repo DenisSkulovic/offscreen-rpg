@@ -25,9 +25,8 @@ const SCRIPTS = {
   'test:unit': [
     SERVER.unit,
     VITEST,
-    // Own needs: config, verification, the design system and Web.
+    // Own needs: config, the design system and Web.
     "node bin/unit-test.mjs 'test/**/*.test.mjs'",
-    `${UNIT}'{runner,suites}/**/*.test.mjs'`,
     `${VITEST} --project=unit`,
     `${UNIT}'e2e/support/*.test.mjs' && ${VITEST}`,
   ],

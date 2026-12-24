@@ -60,8 +60,7 @@
     "check:trace": "node scripts/repo-tools/check-trace.mjs",
     "check:structure": "node scripts/repo-tools/check-structure.mjs",
     "repo:hooks:install": "git config core.hooksPath .githooks",
-    "repo:commit:check": "node scripts/repo-tools/check-commit-message.mjs",
-    "verify": "node tools/verification/runner/cli.mjs"
+    "repo:commit:check": "node scripts/repo-tools/check-commit-message.mjs"
   },
   "devDependencies": {
     "@eslint-community/eslint-plugin-eslint-comments": "4.8.1",
