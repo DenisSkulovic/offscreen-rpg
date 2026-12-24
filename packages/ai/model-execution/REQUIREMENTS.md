@@ -135,7 +135,7 @@ MEX-22 to MEX-25, MEX-27, MEX-29, MEX-51 and MEX-52 hold for the package as a wh
 **Agent steps.** For SP-58 and MEX-04.
 
 - **MEX-21** `ModelCallService.generateStep` turns an agent step request into a funded call and the call's accepted result into the step observation, calling the consumer's `onResult` with each call result. Failed and unsent-exhausted calls become the observation the turn treats as failed, and a `held` answer the one it treats as unknown. A call proven unsent is retried at most three times within one step. One agent turn runs per operation: the step number is the call's ordinal, so running the turn again under the same operation is its replay.
-- **MEX-58** A call, or the steps of a turn, may be given a preview port in the type of Models' `InvokeContext.preview` (MOD-32). The call hands it to Models with its one send, which offers it the text as it arrives. The port changes nothing else: not the record, the wire, the settlement or the answer. A replayed call previews nothing. For SP-181.
+- **MEX-58** A call, or the steps of a turn, may be given a preview port in the type of Models' `InvokeContext.preview` (MOD-32). The call hands it to Models with its one send, which offers it the reply's text and tool-call inputs as they arrive. The port changes nothing else: not the record, the wire, the settlement or the answer. A replayed call previews nothing. For SP-181.
 
 **Public surface.**
 
