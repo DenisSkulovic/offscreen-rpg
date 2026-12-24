@@ -6,9 +6,9 @@ Browser sign-in and account screens, and the session owner scope that fences pri
 
 ## Entry points
 
-| Entry | Contents |
-| --- | --- |
-| `@offscreen/authn-web` | `SignInScreen`, `AccountScreen`, `OwnerScope`, `PageIdentity` |
+| Entry                  | Contents                                                                           |
+| ---------------------- | ---------------------------------------------------------------------------------- |
+| `@offscreen/authn-web` | `SignInScreen`, `AccountScreen`, `OwnerScope`, `PageIdentity`, `returnDestination` |
 
 ## Where to start
 
