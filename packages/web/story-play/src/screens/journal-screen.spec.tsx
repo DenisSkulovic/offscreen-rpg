@@ -3,7 +3,7 @@ import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
-import { held } from '../../test/fixtures/api';
+import { held, serveStory } from '../../test/fixtures/api';
 import { pageTitle } from '../../test/fixtures/page';
 import { renderWithQuery } from '../../test/fixtures/render';
 import { API, OWNER, problem, STORY } from '../../test/fixtures/story';
@@ -176,21 +176,20 @@ describe('Journal', () => {
     expect(await screen.findByText('Back.')).toBeInTheDocument();
   });
 
-  it('SPW-24 SPW-52 a refused story removes the journal', async () => {
+  it('SPW-24 SPW-34 SPW-52 a refused story removes the journal', async () => {
     serve(() => problem(404, 'not_found'));
     render();
-    expect(
-      await screen.findByText('This story is not available.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This story is not available.',
+    );
     expect(pageTitle()).toBe('Journal');
   });
 
-  it('SPW-24 a story already refused shows nothing of its journal', () => {
+  it('SPW-24 a story already refused shows nothing of its journal', async () => {
     serve(() => HttpResponse.json({ items: [entry(1, 'Secret.')] }));
     const client = scopedQueryClient();
-    client.setQueryData(storyViewOptions(OWNER, STORY).queryKey, {
-      kind: 'refused',
-    });
+    serveStory(() => problem(404, 'not_found'));
+    await client.query(storyViewOptions(OWNER, STORY));
     render(client);
     expect(
       screen.getByText('This story is not available.'),

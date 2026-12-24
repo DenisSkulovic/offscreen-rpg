@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Passage } from '@offscreen/story-play/schemas';
-import { servePost } from '../../test/fixtures/api';
+import { servePost, serveStory } from '../../test/fixtures/api';
 import { isAfter, pageTitle } from '../../test/fixtures/page';
 import { renderWithQuery } from '../../test/fixtures/render';
 import {
@@ -95,21 +95,20 @@ describe('past passage', () => {
     },
   );
 
-  it('SPW-24 SPW-52 a missing passage reads as not available', async () => {
+  it('SPW-24 SPW-34 SPW-52 a missing passage reads as not available', async () => {
     serve(() => problem(404, 'not_found'));
     render();
-    expect(
-      await screen.findByText('This passage is not available.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This passage is not available.',
+    );
     expect(pageTitle()).toBe('Past passage');
   });
 
-  it('SPW-24 shows nothing of a story already refused', () => {
+  it('SPW-24 shows nothing of a story already refused', async () => {
     serve(() => passage(1, 'Secret.'));
     const client = scopedQueryClient();
-    client.setQueryData(storyViewOptions(OWNER, STORY).queryKey, {
-      kind: 'refused',
-    });
+    serveStory(() => problem(404, 'not_found'));
+    await client.query(storyViewOptions(OWNER, STORY));
     render('1', client);
     expect(
       screen.getByText('This passage is not available.'),

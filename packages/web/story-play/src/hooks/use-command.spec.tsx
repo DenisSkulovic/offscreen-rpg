@@ -46,10 +46,13 @@ async function commandOnScreen(scope?: AbortSignal) {
   const { result } = renderHook(
     () => {
       const story = useQuery(storyViewOptions(OWNER, STORY));
-      const shown = story.data?.kind === 'story' ? story.data.view : undefined;
       return {
         story: story.data,
-        command: useCommand({ storyId: STORY, ownerTag: OWNER, view: shown }),
+        command: useCommand({
+          storyId: STORY,
+          ownerTag: OWNER,
+          story: story.data,
+        }),
       };
     },
     {
@@ -72,6 +75,14 @@ function check(result: Screen) {
     result.current.command.checkStatus();
   });
 }
+
+/** As a hint of the change stream does. */
+const readAgain = (client: QueryClient) =>
+  act(() =>
+    client.invalidateQueries({
+      queryKey: storyViewOptions(OWNER, STORY).queryKey,
+    }),
+  );
 
 const settled = (result: Screen) =>
   waitFor(() => {
@@ -120,7 +131,7 @@ describe('useCommand: sending', () => {
     expect(stored()).toBeNull();
     expect(result.current.command).toMatchObject({
       status: 'sending',
-      sent: choose,
+      pressed: choose,
     });
     reread.release();
     await settled(result);
@@ -288,6 +299,43 @@ describe('useCommand: sending', () => {
   });
 });
 
+describe('useCommand: a refusal', () => {
+  it('SPW-16 goes once the story has moved on from what it was about', async () => {
+    let shown = first;
+    serveStory(() => shown);
+    servePost(CHOICE, () => problem(409, 'maximum_changed'));
+    const { result, client } = await commandOnScreen();
+    send(result);
+    await waitFor(() => {
+      expect(result.current.command.notice).toBe('maximumChanged');
+    });
+    await readAgain(client);
+    expect(result.current.command.notice).toBe('maximumChanged');
+    shown = admitted;
+    await readAgain(client);
+    await waitFor(() => {
+      expect(result.current.command.notice).toBeNull();
+    });
+  });
+
+  it('SPW-16 that names a story already moved on stays beside what is there now', async () => {
+    let shown = first;
+    serveStory(() => shown);
+    servePost(CHOICE, () => {
+      shown = view(passage(2, 'The tide returns.'));
+      return problem(409, 'out_of_date');
+    });
+    const { result } = await commandOnScreen();
+    send(result);
+    await waitFor(() => {
+      expect(result.current.command.notice).toBe('movedOn');
+    });
+    expect(result.current.story).toMatchObject({
+      view: { passage: { number: 2 } },
+    });
+  });
+});
+
 describe('useCommand: an unknown outcome', () => {
   it('SPW-12 SPW-13 keeps the record after a lost response, reads the story once and never resends', async () => {
     const story = serveStory(() => first);
@@ -298,6 +346,21 @@ describe('useCommand: an unknown outcome', () => {
     expect(sent).toHaveLength(1);
     expect(stored()).toBe(record);
     expect(result.current.command.status).toBe('unconfirmed');
+  });
+
+  it('SPW-12 says so no longer once a later read of the story resolved it', async () => {
+    let shown = first;
+    serveStory(() => shown);
+    servePost(CHOICE, () => HttpResponse.error());
+    const { result, client } = await commandOnScreen();
+    await lostSend(result);
+    shown = admitted;
+    await readAgain(client);
+    await waitFor(() => {
+      expect(stored()).toBeNull();
+    });
+    expect(result.current.command.notice).toBeNull();
+    expect(result.current.command.status).toBe('idle');
   });
 
   it('SPW-12 SPW-13 a failure the API does not publish as made before admission is unknown too', async () => {

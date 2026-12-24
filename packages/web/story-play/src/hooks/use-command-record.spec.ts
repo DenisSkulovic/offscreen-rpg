@@ -12,7 +12,10 @@ describe('useCommandRecord', () => {
   it('SPW-10 keeps an unreadable record and says so', () => {
     window.sessionStorage.setItem(RECORD, 'not a record');
     const { result } = renderHook(() =>
-      useCommandRecord(OWNER, STORY, view(passage(2, 'Later.'))),
+      useCommandRecord(OWNER, STORY, {
+        kind: 'story',
+        view: view(passage(2, 'Later.')),
+      }),
     );
     expect(result.current).toBe('unreadable');
     expect(window.sessionStorage.getItem(RECORD)).toBe('not a record');
@@ -22,7 +25,10 @@ describe('useCommandRecord', () => {
     window.sessionStorage.setItem(RECORD, JSON.stringify(recorded));
     const { result, rerender } = renderHook(
       (number: number) =>
-        useCommandRecord(OWNER, STORY, view(passage(number, 'x'))),
+        useCommandRecord(OWNER, STORY, {
+          kind: 'story',
+          view: view(passage(number, 'x')),
+        }),
       { initialProps: 1 },
     );
     expect(result.current).toEqual(recorded);

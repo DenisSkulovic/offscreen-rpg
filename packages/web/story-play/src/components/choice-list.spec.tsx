@@ -60,13 +60,41 @@ describe('ChoiceList', () => {
         view={view(current)}
         command={commandState({
           status: 'sending',
-          sent: { kind: 'choose', passage: 1, option: 1, maximum: '12000' },
+          pressed: { kind: 'choose', passage: 1, option: 1, maximum: '12000' },
         })}
       />,
     );
     expect(pressed).toHaveFocus();
     expect(pressed).toBeEnabled();
     expect(pressed).toHaveAttribute('aria-disabled', 'true');
+    expect(
+      screen.getByRole('button', { name: 'Open the door' }),
+    ).toBeDisabled();
+  });
+
+  it('SPW-51 the chosen option keeps the focus while the next passage is written', () => {
+    const pressed = {
+      kind: 'choose',
+      passage: 1,
+      option: 1,
+      maximum: '12000',
+    } as const;
+    const { rerender } = render(
+      <ChoiceList view={view(current)} command={commandState({ pressed })} />,
+    );
+    const chosen = screen.getByRole('button', { name: 'Walk away' });
+    chosen.focus();
+    rerender(
+      <ChoiceList
+        view={view(
+          { ...current, chosen: 1 },
+          { continuation: { state: 'writing', activity: 'drafting' } },
+        )}
+        command={commandState({ pressed })}
+      />,
+    );
+    expect(chosen).toHaveFocus();
+    expect(chosen).toHaveAttribute('aria-disabled', 'true');
     expect(
       screen.getByRole('button', { name: 'Open the door' }),
     ).toBeDisabled();
@@ -95,7 +123,7 @@ describe('ChoiceList', () => {
         view={view(passage(2, 'y'))}
         command={commandState({
           status: 'sending',
-          sent: { kind: 'choose', passage: 1, option: 1, maximum: '12000' },
+          pressed: { kind: 'choose', passage: 1, option: 1, maximum: '12000' },
         })}
       />,
     );

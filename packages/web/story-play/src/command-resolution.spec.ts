@@ -2,7 +2,7 @@ import type { StoryView } from '@offscreen/story-play/schemas';
 import { describe, expect, it } from 'vitest';
 import { passage, STORY, view } from '../test/fixtures/story';
 import type { CommandRecord } from './command-record';
-import { isResolved, resolvedBy } from './command-resolution';
+import { resolvedBy } from './command-resolution';
 
 const chose: CommandRecord = {
   storyId: STORY,
@@ -67,13 +67,15 @@ describe('command resolution', () => {
   it.each(cases)(
     'SPW-12 a view showing %s resolves the command as such',
     (_name, record, shown, resolved) => {
-      expect(isResolved(shown, record)).toBe(resolved);
+      expect(resolvedBy({ kind: 'story', view: shown }, record)).toBe(resolved);
     },
   );
 
-  it('SPW-12 nothing but a read of the story proves a command resolved', () => {
+  it('SPW-12 nothing but a read of the browser proves a command resolved', () => {
     const shown = view(passage(3, 'x'));
-    expect(resolvedBy({ kind: 'story', view: shown }, chose)).toBe(true);
+    expect(
+      resolvedBy({ kind: 'story', view: shown, rendered: true }, chose),
+    ).toBe(false);
     expect(resolvedBy({ kind: 'refused' }, chose)).toBe(false);
     expect(resolvedBy(undefined, chose)).toBe(false);
   });

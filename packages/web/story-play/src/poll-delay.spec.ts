@@ -61,6 +61,21 @@ describe('poll delay', () => {
     expect(delays).toEqual([2000, 5000, 10000, 10000, 2000, 5000]);
   });
 
+  it('SPW-26 SPW-48 a passage being written is read again without backing off, also beside a pending illustration', () => {
+    const read = query<StorySnapshot>({
+      kind: 'story',
+      view: view(pending, {
+        continuation: { state: 'writing', activity: 'drafting' },
+      }),
+    });
+    const delays: (number | false)[] = [];
+    for (let time = 0; time < 5; time += 1) {
+      delays.push(storyPollDelay(read));
+      read.recover();
+    }
+    expect(delays).toEqual([2000, 2000, 2000, 2000, 2000]);
+  });
+
   it.each<[string, StorySnapshot | undefined]>([
     ['nothing read yet', undefined],
     ['a refused story', { kind: 'refused' }],

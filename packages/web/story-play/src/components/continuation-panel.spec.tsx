@@ -59,7 +59,7 @@ describe('ContinuationPanel', () => {
         step={failed}
         command={commandState({
           status: 'sending',
-          sent: { kind: 'retry', ...failed.retry },
+          pressed: { kind: 'retry', ...failed.retry },
         })}
       />,
     );

@@ -1,6 +1,9 @@
+import type { StoryView } from '@offscreen/story-play/schemas';
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '@offscreen/web-http';
+import { commandState } from '../test/fixtures/command';
 import { passage, view } from '../test/fixtures/story';
+import type { CommandBody } from './queries';
 import {
   announcement,
   illustrationFailureText,
@@ -12,6 +15,16 @@ const writing = view(passage(1, 'x'), {
   continuation: { state: 'writing', activity: 'drafting' },
 });
 const still = view(passage(1, 'x'));
+const step = { state: 'writing', activity: 'drafting' } as const;
+const pressed: CommandBody = {
+  kind: 'choose',
+  passage: 1,
+  option: 0,
+  maximum: '1',
+};
+const retry: CommandBody = { kind: 'retry', attemptId: 'a', maximum: '1' };
+const chosenFrom = (option: number) =>
+  view({ ...passage(1, 'x'), chosen: option }, { continuation: step });
 
 describe('story text', () => {
   it('SPW-25 says only the activity the server reports', () => {
@@ -66,7 +79,7 @@ describe('story text', () => {
     ],
     [
       new ApiError(402, 'allowance_used_up'),
-      /allowance cannot pay for this\. Nothing was started\.$/,
+      /^Your allowance cannot pay for this\. Nothing was started\.$/,
     ],
     [
       new ApiError(503, 'writing_paused'),
@@ -100,21 +113,45 @@ describe('story text', () => {
       /not confirmed yet/,
     ],
     ['a request being checked', still, 'checking', false, /not confirmed yet/],
-    ['a step being written', writing, 'idle', true, /choice was received/],
+    ['a step being written', writing, 'idle', true, /^The next passage is/],
     ['a settled step', still, 'idle', true, /^A new passage is ready\.$/],
     ['nothing happening', still, 'idle', false, /^$/],
   ] as const)(
     'SPW-15 SPW-34 announces %s in its own words',
     (_name, current, status, settled, words) => {
       const story = { kind: 'story', view: current } as const;
-      expect(announcement(story, status, settled)).toMatch(words);
+      expect(announcement(story, { status, pressed: null }, settled)).toMatch(
+        words,
+      );
+    },
+  );
+
+  it.each<[string, StoryView, CommandBody | null, boolean]>([
+    ['the option pressed here', chosenFrom(0), pressed, true],
+    ['another option, chosen elsewhere', chosenFrom(1), pressed, false],
+    ['an opening', view(null, { continuation: step }), null, false],
+    ['a retry', chosenFrom(0), retry, false],
+    ['a page opened while it is written', chosenFrom(0), null, false],
+  ])(
+    'SPW-15 speaks of a choice only where one was made here: %s',
+    (_name, shown, last, isChoice) => {
+      const text = announcement(
+        { kind: 'story', view: shown },
+        { status: 'idle', pressed: last },
+        false,
+      );
+      expect(text).toBe(
+        isChoice
+          ? 'Your choice was received. The next passage is being written.'
+          : 'The next passage is being written.',
+      );
     },
   );
 
   it('SPW-34 announces a refused story, and nothing before the first read', () => {
-    expect(announcement({ kind: 'refused' }, 'idle', false)).toMatch(
+    expect(announcement({ kind: 'refused' }, commandState(), false)).toMatch(
       /not available/,
     );
-    expect(announcement(undefined, 'idle', false)).toBe('');
+    expect(announcement(undefined, commandState(), false)).toBe('');
   });
 });

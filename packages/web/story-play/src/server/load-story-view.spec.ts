@@ -39,6 +39,7 @@ describe('loadStoryView', () => {
     await expect(firstView()).resolves.toEqual({
       kind: 'story',
       view: view(passage(1, 'x')),
+      rendered: true,
     });
     expect(seen).toEqual(['session=1', 'owner-1']);
   });

@@ -22,6 +22,7 @@ import {
   passagesKey,
   postCommand,
   postIllustration,
+  storyRefusalOptions,
   storyViewOptions,
 } from './queries';
 
@@ -29,6 +30,7 @@ const first = view(passage(1, 'The tide is out.'));
 const options = () => storyViewOptions(OWNER, STORY);
 const storyKey = options().queryKey;
 const historyKey = passagesKey(OWNER, STORY);
+const refusalKey = storyRefusalOptions(OWNER, STORY).queryKey;
 
 describe('story queries', () => {
   afterEach(() => {
@@ -63,13 +65,23 @@ describe('story queries', () => {
     });
     expect(client.getQueryData(historyKey)).toBeUndefined();
     await vi.advanceTimersByTimeAsync(3_600_000);
-    expect(client.getQueryData(storyKey)).toEqual({ kind: 'refused' });
+    expect(client.getQueryData(refusalKey)).toBe(true);
     answer = undefined;
     await client.query({ ...options(), staleTime: 0 });
+    expect(client.getQueryData(refusalKey)).toBe(false);
     expect(client.getQueryData(storyKey)).toEqual({
       kind: 'story',
       view: first,
     });
+  });
+
+  it('SPW-24 a story left for long is not kept', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    serveStory(() => first);
+    const client = scopedQueryClient();
+    await client.query(options());
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    expect(client.getQueryData(storyKey)).toBeUndefined();
   });
 
   it('SPW-24 an outage is retried once and stays an error', async () => {

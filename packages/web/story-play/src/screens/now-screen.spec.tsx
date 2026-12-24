@@ -1,10 +1,10 @@
 import { scopedQueryClient } from '@offscreen/authn-web/testing';
 import type { Passage, StoryView } from '@offscreen/story-play/schemas';
 import {
-  dehydrate,
+  type DehydratedState,
   HydrationBoundary,
   onlineManager,
-  QueryClient,
+  type QueryClient,
 } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -30,8 +30,11 @@ import {
   view,
 } from '../../test/fixtures/story';
 import { server } from '../../test/server';
-import { type StorySnapshot, storyViewOptions } from '../queries';
+import { storyViewOptions } from '../queries';
+import { loadStoryView } from '../server/load-story-view';
 import { NowScreen } from './now-screen';
+
+vi.mock('server-only', () => ({}));
 
 const CHOICE = 'passages/:number/choice';
 const TEXT = 'The tide is <b>out</b>.';
@@ -53,33 +56,33 @@ const serve = (read: () => StoryView | Response = () => view(first)) =>
 const illustrated = (illustration: Passage['illustration']) =>
   view({ ...first, ...(illustration && { illustration }) });
 
-interface Opened {
-  /** What the server read for the first render, and when. */
-  read?: StoryView;
-  readAt?: number;
-  client?: QueryClient;
+const HOUR = 3_600_000;
+
+/** What the route hands the page: the loader's read of `read`, on a server whose clock is `ahead` of ours. */
+async function rendered(read: StoryView, ahead = 0) {
+  serve(() => read);
+  vi.setSystemTime(Date.now() + ahead);
+  const state = await loadStoryView({
+    apiOrigin: new URL(API).origin,
+    cookie: 'session=1',
+    ownerTag: OWNER,
+    storyId: STORY,
+  });
+  vi.useRealTimers();
+  return state;
 }
 
 /** The page as the route mounts it. */
-function renderNow({
-  read,
-  readAt = Date.now(),
+const renderNow = ({
+  state,
   client = scopedQueryClient(),
-}: Opened = {}) {
-  const onServer = new QueryClient();
-  if (read) {
-    const snapshot: StorySnapshot = { kind: 'story', view: read };
-    onServer.setQueryData(storyViewOptions(OWNER, STORY).queryKey, snapshot, {
-      updatedAt: readAt,
-    });
-  }
-  return renderWithQuery(
-    <HydrationBoundary state={dehydrate(onServer)}>
+}: { state?: DehydratedState; client?: QueryClient } = {}) =>
+  renderWithQuery(
+    <HydrationBoundary state={state}>
       <NowScreen storyId={STORY} ownerTag={OWNER} />
     </HydrationBoundary>,
     client,
   );
-}
 
 const said = () => screen.findByRole('alert');
 /** The live region is on the page from the start, before anything else. */
@@ -139,26 +142,68 @@ describe('Now: reading', () => {
   });
 
   it('SPW-35 shows what the server read, without reading it again', async () => {
+    const state = await rendered(view(first));
     const story = serve();
-    renderNow({ read: view(first) });
+    renderNow({ state });
     expect(screen.getByText(TEXT)).toBeInTheDocument();
     await streamOpens();
     expect(story.reads).toBe(0);
   });
 
-  it('SPW-24 a page shown again as it was first rendered does not bring back a story since refused', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    const readAt = Date.now() - 1000;
-    serve(() => problem(404, 'not_found'));
-    const { client, unmount } = renderNow({ read: view(first), readAt });
+  it.each([
+    ['ahead', HOUR],
+    ['behind', -HOUR],
+  ])(
+    'SPW-24 a page shown again as it was first rendered does not bring back a story since refused, the server clock being %s',
+    async (_name, ahead) => {
+      const state = await rendered(view(first), ahead);
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      serve(() => problem(404, 'not_found'));
+      const { client, unmount } = renderNow({ state });
+      await streamOpens();
+      openStream().send({ storyId: STORY });
+      await screen.findByRole('heading', {
+        name: 'This story is not available',
+      });
+      unmount();
+      for (const away of [0, HOUR]) {
+        await vi.advanceTimersByTimeAsync(away);
+        const again = renderNow({ state, client });
+        expect(pageTitle()).toBe('This story is not available');
+        expect(screen.queryByText(TEXT)).not.toBeInTheDocument();
+        again.unmount();
+      }
+    },
+  );
+
+  it.each([
+    ['ahead', HOUR],
+    ['behind', -HOUR],
+  ])(
+    'SPW-40 nor does it replace what was read since, the server clock being %s',
+    async (_name, ahead) => {
+      const state = await rendered(view(first), ahead);
+      serve(() => view(passage(2, 'The tide returns.')));
+      const { client, unmount } = renderNow({ state });
+      await streamOpens();
+      openStream().send({ storyId: STORY });
+      await screen.findByText('The tide returns.');
+      unmount();
+      renderNow({ state, client });
+      expect(screen.getByText('The tide returns.')).toBeInTheDocument();
+      expect(screen.queryByText(TEXT)).not.toBeInTheDocument();
+    },
+  );
+
+  it('SPW-26 SPW-40 a newer page is read again as soon as the stream opens, whatever the clocks say', async () => {
+    const client = scopedQueryClient();
+    serve();
+    await client.query(storyViewOptions(OWNER, STORY));
+    const state = await rendered(view(passage(2, 'The tide returns.')), -HOUR);
+    renderNow({ state, client });
     await streamOpens();
-    openStream().send({ storyId: STORY });
-    await screen.findByRole('heading', { name: 'This story is not available' });
-    unmount();
-    await vi.advanceTimersByTimeAsync(3_600_000);
-    renderNow({ read: view(first), readAt, client });
-    expect(pageTitle()).toBe('This story is not available');
-    expect(screen.queryByText(TEXT)).not.toBeInTheDocument();
+    openStream().open();
+    expect(await screen.findByText('The tide returns.')).toBeInTheDocument();
   });
 
   it('SPW-14 states no limit that the server did not send, nor the maximum it did', async () => {
@@ -329,7 +374,25 @@ describe('Now: choosing', () => {
     expect(
       await screen.findByText('The Storyteller is drafting.'),
     ).toBeInTheDocument();
-    expect(announced()).toHaveTextContent('Your choice was received.');
+    expect(announced()).toHaveTextContent('The next passage is being written.');
+  });
+
+  it('SPW-12 the view a page was rendered with resolves no recorded retry', async () => {
+    const state = await rendered(
+      view(null, { continuation: { state: 'writing', activity: 'drafting' } }),
+    );
+    const command = { kind: 'retry', attemptId: uuid(8), maximum: '15000' };
+    window.sessionStorage.setItem(
+      RECORD,
+      JSON.stringify({ storyId: STORY, command }),
+    );
+    serve(() => failedStep);
+    renderNow({ state });
+    await streamOpens();
+    openStream().open();
+    expect(await screen.findByText(/ran out of time/)).toBeInTheDocument();
+    expect(stored()).not.toBeNull();
+    expect(option('Try this step again')).toBeDisabled();
   });
 
   it('SPW-10 keeps an unreadable record and enables no paid control', async () => {

@@ -4,7 +4,7 @@ import type { Command } from '../../src/hooks/use-command';
 /** What a part is handed about the participant's command, at rest unless the case says more. */
 export const commandState = (over: Partial<Command> = {}): Command => ({
   status: 'idle',
-  sent: null,
+  pressed: null,
   notice: null,
   send: vi.fn(),
   checkStatus: vi.fn(),
