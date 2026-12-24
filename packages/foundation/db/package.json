@@ -25,7 +25,7 @@
     "migrate": "node dist/src/migrations/migrate.entry.js",
     "typecheck": "tsc --noEmit",
     "test:unit": "rm -rf build && tsc -p tsconfig.test.json && c8 --reporter=json-summary --reporter=json --reporter=text-summary --report-dir coverage --exclude='test/**' --exclude='**/*.spec.*' node node_modules/@offscreen/config/bin/unit-test.mjs '{build,scripts,test}/**/*.{spec,test}.{js,mjs}'",
-    "test:integration": "rm -rf build && tsc -p tsconfig.test.json && node --test --test-concurrency=1 '{build,scripts}/**/*.integration.{js,mjs}'",
+    "test:integration": "rm -rf build && tsc -p tsconfig.test.json && node --test --test-concurrency=4 '{build,scripts}/**/*.integration.{js,mjs}'",
     "lint": "eslint . --max-warnings 0",
     "lint:deps": "node node_modules/@offscreen/config/bin/lint-deps.mjs"
   },
