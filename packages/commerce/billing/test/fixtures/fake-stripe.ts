@@ -14,7 +14,7 @@ export function ownerOf(customer: Json): unknown {
     ? Reflect.get(metadata, 'storyhand_user_id')
     : undefined;
 }
-type Fault = 'drop_after_effect' | 'server_error' | 'invalid_request' | 'slow';
+type Fault = 'drop_after_effect' | 'server_error' | 'invalid_request';
 
 export interface FakeSubscription extends Json {
   id: string;
@@ -52,6 +52,11 @@ export class FakeStripe {
   >();
   private readonly faults: { prefix: string; fault: Fault; times: number }[] =
     [];
+  private readonly held: {
+    prefix: string;
+    read: () => void;
+    released: Promise<void>;
+  }[] = [];
   private seq = 0;
   /** Checkout Sessions created from now on are live-mode ones, as a wrong key would make them. */
   liveSessions = false;
@@ -83,6 +88,19 @@ export class FakeStripe {
   /** The next `times` requests whose path starts with `prefix` fail as `fault`. */
   fail(prefix: string, fault: Fault, times = 1): void {
     this.faults.push({ prefix, fault, times });
+  }
+
+  /**
+   * The next request whose path starts with `prefix` is read now and answered with what was
+   * read only once `release` is called. `read` resolves when it has been read.
+   */
+  hold(prefix: string): { read: Promise<void>; release: () => void } {
+    let read: () => void = () => undefined;
+    let release: () => void = () => undefined;
+    const reading = new Promise<void>((resolve) => (read = resolve));
+    const released = new Promise<void>((resolve) => (release = resolve));
+    this.held.push({ prefix, read, released });
+    return { read: reading, release };
   }
 
   count(method: string, prefix: string): number {
@@ -239,9 +257,11 @@ export class FakeStripe {
       fault?.fault === 'server_error'
         ? error(500, 'api_error')
         : this.route(method, url, params);
-    if (fault?.fault === 'slow') {
-      // Answer with what was read now, but only after later requests have been answered.
-      await new Promise((resolve) => setTimeout(resolve, 150));
+    const held = this.held.findIndex((h) => url.pathname.startsWith(h.prefix));
+    if (held >= 0) {
+      const [request] = this.held.splice(held, 1);
+      request?.read();
+      await request?.released;
     }
     if (method === 'POST' && key) {
       this.saved.set(key, {
