@@ -41,7 +41,7 @@ const PROFILE_ANSWER = {
   designationId: '11111111-1111-4111-8111-111111111111',
   expiresAt: '2999-01-01T00:00:00.000Z',
   databaseUrl: ADMIN_URL,
-  grants: [],
+  grants: [] as ReturnType<Files['readProfile']>['grants'],
 };
 
 /** `readProfile` answers the accepted profile unless a case says otherwise. */
@@ -275,4 +275,49 @@ test('API-53 the Admin pool is reported once its login is accepted, until it clo
   assert.deepEqual(await collect(), [['admin', 2]]);
   await admin.close();
   assert.deepEqual(await collect(), []);
+});
+
+test('AD-31 a failed audit logs its step and code, never the statement', async () => {
+  const failure = Object.assign(new Error('permission denied'), {
+    code: '42501',
+  });
+  const { files } = checkoutFiles({
+    grants: [
+      {
+        designationId: PROFILE_ANSWER.designationId,
+        actorUserId: 'user-1',
+        action: 'control.enter',
+        resourceUserId: null,
+        environment: PROJECT,
+        purpose: 'local-development-administration',
+        expiresAt: PROFILE_ANSWER.expiresAt,
+      },
+    ],
+  });
+  const { logs, logger } = recordingLogger();
+  const admin = await new LocalAdminService(files, () =>
+    stub<Database>({
+      db: scriptedDatabase([
+        {
+          statement: ALLOWANCE_CHECK,
+          answer: RIGHTS.map((line) => ({ line })),
+        },
+      ]).db,
+      close: () => Promise.resolve(),
+    }),
+  ).open(ARGV, {
+    env: ENV,
+    runtimeDb: scriptedDatabase([
+      { statement: RUNTIME_CHECK, optional: true, answer: [] },
+      { statement: 'insert into "admin"."access_audit"', answer: failure },
+    ]).db,
+    cookiePrefix: PROJECT,
+    logger,
+  });
+  const answer = await admin.operations.listAccounts({
+    actorId: 'user-1',
+    recheckSession: () => Promise.resolve('current'),
+  });
+  assert.deepEqual(answer, { ok: false, code: 'unavailable' });
+  assert.deepEqual(logs, ['local admin: audit failed (42501)']);
 });
