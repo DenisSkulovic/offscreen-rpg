@@ -106,10 +106,27 @@
       "outputs": []
     },
     "//#lint:root": {
+      "dependsOn": [
+        "@offscreen/admin#build",
+        "@offscreen/authn#build",
+        "@offscreen/cache#build",
+        "@offscreen/db#build",
+        "@offscreen/observability#build",
+        "@offscreen/storyteller#build",
+        "@offscreen/usage#build"
+      ],
       "outputs": []
     },
     "//#typecheck:root": {
-      "dependsOn": ["^build"],
+      "dependsOn": [
+        "@offscreen/admin#build",
+        "@offscreen/authn#build",
+        "@offscreen/cache#build",
+        "@offscreen/db#build",
+        "@offscreen/observability#build",
+        "@offscreen/storyteller#build",
+        "@offscreen/usage#build"
+      ],
       "outputs": []
     },
     "@offscreen/web#build": {

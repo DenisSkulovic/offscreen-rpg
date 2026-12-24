@@ -10,6 +10,13 @@
     "serve": "bash ../../scripts/dev.sh stripe-forward"
   },
   "devDependencies": {
+    "@offscreen/observability": "workspace:*",
+    "@opentelemetry/api": "1.10.0",
+    "@opentelemetry/exporter-logs-otlp-grpc": "0.223.1",
+    "@opentelemetry/exporter-metrics-otlp-grpc": "0.223.1",
+    "@opentelemetry/resources": "2.12.1",
+    "@opentelemetry/sdk-logs": "0.223.1",
+    "@opentelemetry/sdk-metrics": "2.12.1",
     "@playwright/test": "1.65.2",
     "@types/pg": "8.23.1",
     "memfs": "4.78.0",

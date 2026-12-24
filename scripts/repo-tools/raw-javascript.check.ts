@@ -20,9 +20,6 @@ const REQUIRED = [
 /** Source that INFRA-REQ-01 replaces and deletes; it is not converted first. */
 const RETIRING =
   /^(?:infra\/(?:platform|clusters|environments|verification|images\/distribution)\/|scripts\/repo-tools\/(?:stack|offscreen)[-.])/u;
-/** The development observability group, which stays, lives among them. */
-const DEVELOPMENT =
-  /^infra\/platform\/observability\/(?:(?:dev|phoenix)\/|tests\/(?:dev-group|phoenix))/u;
 /** Records of work, not code that anything runs. */
 const RECORDS = /^work\/(?:archive|.*\/prototypes)\//u;
 
@@ -46,9 +43,7 @@ test('every script is TypeScript, except the files listed with a reason', () => 
   expect(
     files.filter(
       (file) =>
-        !REQUIRED.includes(file) &&
-        !RECORDS.test(file) &&
-        (!RETIRING.test(file) || DEVELOPMENT.test(file)),
+        !REQUIRED.includes(file) && !RECORDS.test(file) && !RETIRING.test(file),
     ),
   ).toEqual([]);
 });

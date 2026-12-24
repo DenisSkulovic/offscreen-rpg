@@ -31,7 +31,7 @@
       ]
     },
     "infra/development": {
-      "entry": ["**/*.{mjs,ts}"],
+      "entry": ["**/*.ts"],
       "includeEntryExports": false
     },
     "infra/verification": {

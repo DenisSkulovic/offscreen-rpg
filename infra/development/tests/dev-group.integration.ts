@@ -1,0 +1,460 @@
+// Specification tests of the development Grafana group (infra/platform/observability/dev/REQUIREMENTS.md)
+// on a disposable copy of it, which the applications of dev-group-producer.ts send to. Needs Docker with
+// the pinned images and a built @offscreen/observability. dev-group-restart.integration.ts holds what
+// stops or restarts a member.
+import assert from 'node:assert/strict';
+import { join } from 'node:path';
+import process from 'node:process';
+import { afterAll, beforeAll, describe, test, vi } from 'vitest';
+import { z } from 'zod';
+import {
+  CREDENTIALS,
+  DevGroup,
+  eventually,
+  readDashboard,
+} from './dev-group.fixture.ts';
+import { sendMetrics } from './dev-group-metrics.ts';
+import { ROOT, run } from './disposable-group.fixture.ts';
+
+vi.setConfig({ testTimeout: 90_000, hookTimeout: 420_000 });
+
+let group: DevGroup;
+
+/** The marker in the records of each application. */
+let api: string;
+let web: string;
+let worker: string;
+
+beforeAll(async () => {
+  group = await DevGroup.create();
+  await group.start();
+  [api, web, worker] = await Promise.all([
+    group.produce('game-api'),
+    group.produce('game-web'),
+    group.produce('game-worker'),
+  ]);
+});
+
+afterAll(() => group.files.remove());
+
+test('OBG-1 only the OTLP and Grafana ports are published, both on loopback', async () => {
+  const published = await group.files.publishedPorts();
+  assert.deepEqual(published.sort(), [
+    ['collector', '127.0.0.1', group.ports.otlp, 4317],
+    ['grafana', '127.0.0.1', group.ports.grafana, 3000],
+  ]);
+});
+
+test('OBG-2 OBG-3 a declared record from an enrolled producer reaches Loki', async () => {
+  const record = await group.arrived(
+    `{service_name="game-api"} | requestId="${api}"`,
+  );
+  assert.equal(record.route, '/probe/:id');
+});
+
+test('OBG-8 Loki indexes logs only by service and deployment', async () => {
+  await group.arrived(`{service_name="game-api"} | requestId="${api}"`);
+  const labels = await group.read('/loki/api/v1/labels', 'offscreen-logs');
+  assert.deepEqual(
+    z.object({ data: z.array(z.string()) }).parse(JSON.parse(labels)).data,
+    ['deployment_environment_name', 'service_name'],
+  );
+});
+
+/** Follows the link that Grafana makes from the trace id of a log record. */
+async function linkedTrace(record: Record<string, string>): Promise<string> {
+  const source = await group.read('/api/datasources/uid/offscreen-logs');
+  const [link] = z
+    .object({
+      jsonData: z.object({
+        derivedFields: z.array(
+          z.object({ matcherRegex: z.string(), datasourceUid: z.string() }),
+        ),
+      }),
+    })
+    .parse(JSON.parse(source)).jsonData.derivedFields;
+  assert.ok(link, 'Loki’s data source has no link');
+  const id = record[link.matcherRegex] ?? '';
+  assert.match(id, /^[0-9a-f]{32}$/);
+  return eventually(() => group.read(`/api/traces/${id}`, link.datasourceUid));
+}
+
+test('OBG-8 OBG-13 the link of a log record opens its trace in Tempo', async () => {
+  const record = await group.arrived(
+    `{service_name="game-api"} | requestId="${api}"`,
+  );
+  assert.match(await linkedTrace(record), /GET \/probe\/:id/);
+});
+
+test.each([
+  ['an unknown producer', 'game-unknown', 'development'],
+  ['another deployment', 'game-api', 'staging'],
+])(
+  'OBG-3 a signal of an unknown producer or another deployment is dropped: %s',
+  async (_, service, deployment) => {
+    const dropped = await group.produce(service, { deployment });
+    // What an admitted application sent afterwards is there, so the first had its time.
+    const later = await group.produce('game-api');
+    await group.arrived(`{service_name=~".+"} | requestId="${later}"`);
+    assert.deepEqual(
+      await group.logs(`{service_name=~".+"} | requestId="${dropped}"`),
+      [],
+    );
+  },
+);
+
+describe('OBG-4 what is undeclared is dropped whole, while what was sent after it is there', () => {
+  test.each(['extra-key', 'message'])('a log record: %s', async (kind) => {
+    await group.arrived(`{service_name="game-api"} | requestId="${api}"`);
+    assert.deepEqual(
+      await group.logs(
+        `{service_name="game-api"} | requestId="${api}-${kind}"`,
+      ),
+      [],
+    );
+  });
+
+  test.each([
+    ['name', '{__name__=~"probe_undeclared.*"}'],
+    [
+      'attribute key',
+      'http_server_request_duration_seconds_count{http_route="/probe/extra-key"}',
+    ],
+  ])('a metric: %s', async (_, undeclared) => {
+    await group.measured(
+      'http_server_request_duration_seconds_count{http_route="/probe/:id"}',
+    );
+    assert.deepEqual(await group.metrics(undeclared), []);
+  });
+
+  test('a span of another scope', async () => {
+    await eventually(async () => {
+      const declared = await group.traces('{ name = "GET /probe/:id" }');
+      assert.ok(declared.length > 0);
+    });
+    assert.deepEqual(
+      await group.traces('{ name = "probe-undeclared-span" }'),
+      [],
+    );
+  });
+});
+
+test('OBG-5 a signal is admitted whatever the version of its instrumentation', async () => {
+  await group.measured(
+    'http_server_request_duration_seconds_count{http_route="/probe/:id",service_name="game-api"}',
+  );
+});
+
+test('OBG-6 resource attributes other than the identity are removed before storage', async () => {
+  const record = await group.arrived(
+    `{service_name="game-api"} | requestId="${api}-resource"`,
+  );
+  assert.ok(!('host_name' in record));
+});
+
+test('OBG-9 each backend runs with a retention', async () => {
+  const flags = await group.read('/api/v1/status/flags', 'offscreen-metrics');
+  assert.match(flags, /"storage\.tsdb\.retention\.time":"[1-9]/);
+  const loki = await group.read('/config', 'offscreen-logs');
+  assert.match(loki, /retention_period: [1-9]/);
+  const tempo = await group.read('/status/config', 'offscreen-traces');
+  assert.match(tempo, /block_retention: [1-9]/);
+});
+
+test('OBG-11 every Grafana interface needs a login', async () => {
+  for (const path of [
+    '/api/search',
+    '/api/datasources',
+    '/api/dashboards/uid/offscreen-overview',
+  ]) {
+    const { status } = await group.grafana(path, { auth: false });
+    assert.equal(status, 401, path);
+    await group.read(path);
+  }
+});
+
+test('OBG-11 nobody can sign up', async () => {
+  const signup = await group.grafana('/api/user/signup', {
+    auth: false,
+    body: { email: 'x@example.test' },
+  });
+  assert.notEqual(signup.status, 200);
+});
+
+test('OBG-12 the three data sources are provisioned and cannot be changed in the interface', async () => {
+  const sources = z
+    .array(z.object({ uid: z.string(), readOnly: z.boolean() }))
+    .parse(JSON.parse(await group.read('/api/datasources')));
+  assert.deepEqual(sources.map(({ uid, readOnly }) => [uid, readOnly]).sort(), [
+    ['offscreen-logs', true],
+    ['offscreen-metrics', true],
+    ['offscreen-traces', true],
+  ]);
+});
+
+test.each(['offscreen-overview', 'offscreen-runtime', 'offscreen-telemetry'])(
+  'OBG-12 a dashboard is provisioned and cannot be changed in the interface: %s',
+  async (uid) => {
+    const { dashboard } = z
+      .object({ dashboard: z.unknown() })
+      .parse(JSON.parse(await group.read(`/api/dashboards/uid/${uid}`)));
+    const save = await group.grafana('/api/dashboards/db', {
+      body: { dashboard, overwrite: true },
+    });
+    assert.notEqual(save.status, 200);
+  },
+);
+
+test('OBG-20 the launcher’s readiness check accepts the group', async () => {
+  const { stdout } = await run(process.execPath, [
+    join(ROOT, 'infra/development/observability-group.ts'),
+    'ready',
+    group.ports.grafana,
+    join(group.files.folder, CREDENTIALS),
+  ]);
+  assert.equal(stdout, 'ready\n');
+});
+
+test('OBG-27 every member runs under a memory ceiling', async () => {
+  await group.files.assertMemoryCeilings(5);
+});
+
+test('OBG-30 the Web request’s failure record and spans are admitted', async () => {
+  const record = await group.arrived(
+    `{service_name="game-web"} |= "request failed" | reference="${web}"`,
+  );
+  assert.equal(record.errorClass, 'SessionBackendError');
+  const found = await linkedTrace(record);
+  assert.match(found, /GET \/stories\/\[storyId\]/);
+  assert.match(found, /render route \(app\)/);
+  assert.match(found, /instrumentation-undici/);
+});
+
+test('OBG-30 the browser error record is admitted', async () => {
+  const record = await group.arrived(
+    `{service_name="game-web"} |= "browser error" | reference="${web}"`,
+  );
+  assert.equal(record.route, '/stories/[storyId]');
+  assert.equal(record.errorClass, 'TypeError');
+});
+
+test.each([
+  'http_server_request_duration_seconds_count',
+  'offscreen_web_vitals_largest_contentful_paint_seconds_count',
+  'offscreen_web_vitals_interaction_to_next_paint_seconds_count',
+  'offscreen_web_vitals_cumulative_layout_shift_count',
+])('OBG-30 a Web metric is admitted: %s', async (metric) => {
+  await group.measured(
+    `${metric}{service_name="game-web",http_route="/stories/[storyId]"}`,
+  );
+});
+
+test('OBG-37 a Storyteller attempt’s records and whole trace are admitted', async () => {
+  const ended = await group.arrived(
+    `{service_name="game-worker"} |= "story attempt ended" | storyId="${worker}"`,
+  );
+  assert.equal(ended.outcome, 'failed');
+  assert.equal(ended.reason, 'model_failure');
+  await group.arrived(
+    `{service_name="game-worker"} |= "activity completed" | unitId="${worker}"`,
+  );
+  const found = await linkedTrace(ended);
+  for (const name of [
+    'process probe',
+    'invoke_agent storyteller',
+    'execute_tool read_file',
+    'chat probe-model',
+  ]) {
+    assert.ok(found.includes(name), name);
+  }
+});
+
+test('OBG-37 an attempt record with an undeclared key is dropped', async () => {
+  await group.arrived(`{service_name="game-worker"} | storyId="${worker}"`);
+  assert.deepEqual(
+    await group.logs(
+      `{service_name="game-worker"} | storyId="${worker}-extra-key"`,
+    ),
+    [],
+  );
+});
+
+/** What `pnpm dev:service observability query` does once it knows the group is this checkout's. */
+async function queryFromInside(kind: string, expression: string) {
+  const { stdout: address } = await run(process.execPath, [
+    join(ROOT, 'infra/development/observability-query.ts'),
+    'url',
+    kind,
+    expression,
+  ]);
+  return group.files.compose(
+    ...['exec', '-T', 'prometheus', 'wget', '-qO-', address],
+  );
+}
+
+test.each([
+  ['metrics', () => 'up{job="collector"}', /"value":\[[\d.]+,"1"\]/],
+  [
+    'logs',
+    () => `{service_name="game-worker"} | storyId="${worker}"`,
+    /story attempt ended/,
+  ],
+  ['traces', () => `{ span.offscreen.story.id = "${worker}" }`, /"traceID"/],
+])(
+  'OBG-38 the query command reads the group from inside: %s',
+  async (kind, expression, answer) => {
+    await eventually(async () => {
+      assert.match(await queryFromInside(kind, expression()), answer);
+    });
+  },
+);
+
+test('OBG-38 the query command reads one trace from inside', async () => {
+  const { trace_id: id = '' } = await group.arrived(
+    `{service_name="game-worker"} |= "story attempt ended" | storyId="${worker}"`,
+  );
+  await eventually(async () => {
+    assert.match(await queryFromInside('trace', id), /chat probe-model/);
+  });
+});
+
+describe('the dashboards', () => {
+  beforeAll(async () => {
+    // A rate of the Collector's own counters needs a scrape before this traffic and one after it.
+    await group.measured('otelcol_receiver_accepted_metric_points');
+    const endpoint = `http://127.0.0.1:${group.ports.otlp}`;
+    await Promise.all([
+      sendMetrics(endpoint, 'game-api'),
+      sendMetrics(endpoint, 'game-web'),
+      sendMetrics(endpoint, 'game-worker'),
+      group.produce('game-api'),
+    ]);
+  });
+
+  test.each(['overview.json', 'runtime.json', 'telemetry.json'])(
+    'OBG-17 every query of a dashboard runs without error, and shows no data where there is none: %s',
+    async (file) => {
+      for (const { title, targets } of readDashboard(file).panels) {
+        for (const target of targets) {
+          await group.drawn(target);
+          // Before the group started, so nothing was measured.
+          const before = await group.drawn(target, {
+            from: 'now-3h',
+            to: 'now-2h',
+          });
+          assert.deepEqual(before, [], title);
+        }
+      }
+    },
+  );
+
+  /** Every query of the panel draws a series with these labels. */
+  async function shows(
+    file: string,
+    title: string,
+    labels: readonly string[],
+    without: readonly string[] = [],
+  ): Promise<void> {
+    const panel = readDashboard(file).panels.find(
+      (each) => each.title === title,
+    );
+    assert.ok(panel, `no panel "${title}"`);
+    for (const target of panel.targets) {
+      if (without.includes(target.legendFormat ?? '')) {
+        continue;
+      }
+      await eventually(async () => {
+        const series = await group.drawn(target);
+        assert.ok(
+          series.some((each) => labels.every((name) => each[name])),
+          `${title}: ${target.expr} draws ${JSON.stringify(series)}`,
+        );
+      });
+    }
+  }
+
+  test.each<[string, string[]]>([
+    ['Last runtime sample age', ['job', 'instance']],
+    ['Backend scrape success', ['job']],
+    ['API completed requests per second', []],
+    ['API 5xx responses per second', []],
+    ['API aborted requests per second', []],
+    ['API duration of all completed responses p50 / p95', []],
+    ['API requests per second by method and route', ['http_route']],
+    ['API response duration p95 by method and route', ['http_route']],
+    ['Worker activity duration p95 by activity', ['activity']],
+    ['Worker technical failures by activity', ['activity']],
+    ['Storyteller attempts ended per interval', ['outcome', 'reason']],
+  ])('OBG-14 the Overview dashboard shows: %s', async (title, labels) => {
+    await shows('overview.json', title, labels);
+  });
+
+  test.each([
+    'Web requests per second by method and route',
+    'Web 5xx and aborted requests per second by route',
+    'Web response duration p95 by route',
+    'Largest contentful paint p75 by route',
+    'Interaction to next paint p75 by route',
+    'Cumulative layout shift p75 by route',
+  ])(
+    'OBG-31 the Overview dashboard shows by route template: %s',
+    async (title) => {
+      await shows('overview.json', title, ['http_route']);
+    },
+  );
+
+  test.each<[string, string[]]>([
+    ['Worker units in flight against the cap', []],
+    ['Worker units ended per second by outcome', []],
+    ['Worker unit duration p95 by kind', ['offscreen_worker_unit_kind']],
+    [
+      'Worker unit wait before starting p95 by kind',
+      ['offscreen_worker_unit_kind'],
+    ],
+    ['Worker drains: duration and units stopped', []],
+  ])(
+    'OBG-32 the Overview dashboard shows for each Worker role and source: %s',
+    async (title, labels) => {
+      await shows('overview.json', title, [
+        'offscreen_worker_role',
+        'messaging_destination_name',
+        ...labels,
+      ]);
+    },
+  );
+
+  test('OBG-32 dead-lettered units are an outcome of their own', async () => {
+    const { targets } =
+      readDashboard('overview.json').panels.find(
+        ({ title }) => title === 'Worker units ended per second by outcome',
+      ) ?? {};
+    const [ended] = targets ?? [];
+    assert.ok(ended);
+    await eventually(async () => {
+      const series = await group.drawn(ended);
+      assert.deepEqual(
+        series.map((each) => each.offscreen_worker_outcome).sort(),
+        ['completed', 'dead_lettered'],
+      );
+    });
+  });
+
+  test.each(readDashboard('runtime.json').panels.map(({ title }) => title))(
+    'OBG-15 the Node runtime dashboard shows for each process: %s',
+    async (title) => {
+      await shows('runtime.json', title, ['job', 'instance']);
+    },
+  );
+
+  test.each([
+    'Log records/s: received, dropped, exported',
+    'Metric points/s: received, dropped, exported',
+    'Spans/s: received, dropped, exported',
+  ])(
+    'OBG-7 OBG-16 the Telemetry dashboard shows what the Collector received, dropped and exported: %s',
+    async (title) => {
+      // Nothing was refused and no export failed here.
+      await shows('telemetry.json', title, [], ['Refused', 'Export failed']);
+    },
+  );
+});

@@ -1,0 +1,134 @@
+// The metrics that the dashboards of the development group draw, as the applications name them. Each is
+// measured twice by one instance, because a rate needs two points.
+import { randomUUID } from 'node:crypto';
+import type { Attributes } from '@opentelemetry/api';
+import { OTLPMetricExporter } from '@opentelemetry/exporter-metrics-otlp-grpc';
+import { resourceFromAttributes } from '@opentelemetry/resources';
+import {
+  MeterProvider,
+  PeriodicExportingMetricReader,
+} from '@opentelemetry/sdk-metrics';
+
+type Kind = 'counter' | 'gauge' | 'seconds' | 'histogram';
+
+type Measurement = readonly [name: string, kind: Kind, Attributes];
+
+const request = (outcome: string, status?: number): Attributes => ({
+  'http.request.method': 'GET',
+  'http.route': '/probe/:id',
+  'offscreen.http.outcome': outcome,
+  ...(status !== undefined && { 'http.response.status_code': status }),
+});
+
+const REQUESTS: readonly Measurement[] = [
+  request('completed', 200),
+  request('completed', 500),
+  request('aborted'),
+].map((attributes) => ['http.server.request.duration', 'seconds', attributes]);
+
+const POOL = { 'db.client.connection.pool.name': 'probe' };
+
+const PROCESS: readonly Measurement[] = [
+  ['nodejs.eventloop.utilization', 'gauge', {}],
+  ['v8js.memory.heap.used', 'gauge', { 'v8js.heap.space.name': 'new_space' }],
+  [
+    'db.client.connection.count',
+    'gauge',
+    { ...POOL, 'db.client.connection.state': 'used' },
+  ],
+  ['db.client.connection.limit', 'gauge', POOL],
+  ['db.client.connection.pending_requests', 'gauge', POOL],
+  [
+    'db.client.operation.duration',
+    'seconds',
+    { 'db.system.name': 'postgresql' },
+  ],
+];
+
+const VITALS = (
+  [
+    ['largest_contentful_paint', 'seconds'],
+    ['interaction_to_next_paint', 'seconds'],
+    ['cumulative_layout_shift', 'histogram'],
+  ] as const
+).map(([name, kind]): Measurement => [
+  `offscreen.web.vitals.${name}`,
+  kind,
+  { 'http.route': '/probe/:id' },
+]);
+
+const SOURCE = {
+  'messaging.system': 'temporal',
+  'messaging.destination.name': 'probe',
+  'offscreen.worker.role': 'story-play',
+};
+
+const UNIT = { ...SOURCE, 'offscreen.worker.unit.kind': 'attemptRun' };
+
+const WORK: readonly Measurement[] = [
+  ['offscreen.worker.unit.active', 'gauge', UNIT],
+  ['offscreen.worker.unit.limit', 'gauge', SOURCE],
+  ...['completed', 'dead_lettered'].map((outcome): Measurement => [
+    'messaging.process.duration',
+    'seconds',
+    { ...UNIT, 'offscreen.worker.outcome': outcome },
+  ]),
+  ['offscreen.worker.unit.unstarted', 'counter', UNIT],
+  ['offscreen.worker.unit.wait.duration', 'seconds', UNIT],
+  ['offscreen.worker.drain.duration', 'seconds', SOURCE],
+  ['offscreen.worker.drain.units_stopped', 'counter', UNIT],
+];
+
+const APPLICATIONS = {
+  'game-api': [...REQUESTS, ...PROCESS],
+  'game-web': [...REQUESTS, ...VITALS],
+  'game-worker': WORK,
+};
+
+/** Sends the metrics of one application to the group. */
+export async function sendMetrics(
+  endpoint: string,
+  service: keyof typeof APPLICATIONS,
+): Promise<void> {
+  const provider = new MeterProvider({
+    resource: resourceFromAttributes({
+      'service.name': service,
+      'service.instance.id': randomUUID(),
+      'deployment.environment.name': 'development',
+    }),
+    readers: [
+      new PeriodicExportingMetricReader({
+        exporter: new OTLPMetricExporter({ url: endpoint }),
+      }),
+    ],
+  });
+  const meter = provider.getMeter('probe');
+  const record: Record<Kind, (name: string, attributes: Attributes) => void> = {
+    counter: (name, attributes) => {
+      meter.createCounter(name).add(1, attributes);
+    },
+    gauge: (name, attributes) => {
+      meter.createGauge(name, unitOf(name)).record(1, attributes);
+    },
+    seconds: (name, attributes) => {
+      meter.createHistogram(name, { unit: 's' }).record(0.01, attributes);
+    },
+    histogram: (name, attributes) => {
+      meter.createHistogram(name, { unit: '1' }).record(0.01, attributes);
+    },
+  };
+  for (const round of ['first', 'second']) {
+    for (const [name, kind, attributes] of APPLICATIONS[service]) {
+      record[kind](name, attributes);
+    }
+    await (round === 'first' ? provider.forceFlush() : provider.shutdown());
+  }
+}
+
+/** Prometheus names a metric after its unit. */
+function unitOf(name: string) {
+  if (name === 'nodejs.eventloop.utilization') {
+    return { unit: '1' };
+  }
+  return name === 'v8js.memory.heap.used' ? { unit: 'By' } : {};
+}

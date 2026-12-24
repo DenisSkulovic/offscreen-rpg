@@ -1,0 +1,321 @@
+// One application process for the tests of the development group. argv[2] is JSON: { endpoint, service,
+// deployment, marker }. It sends declared and undeclared signals through the real observability
+// package, the undeclared ones first, then shuts down, which flushes everything it queued.
+import { randomUUID } from 'node:crypto';
+import process from 'node:process';
+import { z } from 'zod';
+import { SpanKind, context, metrics, trace } from '@opentelemetry/api';
+import type { Attributes } from '@opentelemetry/api';
+import { OTLPLogExporter } from '@opentelemetry/exporter-logs-otlp-grpc';
+import { resourceFromAttributes } from '@opentelemetry/resources';
+import {
+  BatchLogRecordProcessor,
+  LoggerProvider,
+} from '@opentelemetry/sdk-logs';
+import { startTelemetry } from '@offscreen/observability/startup';
+
+const { endpoint, service, deployment, marker } = z
+  .object({
+    endpoint: z.string(),
+    service: z.string(),
+    deployment: z.string(),
+    marker: z.string(),
+  })
+  .parse(JSON.parse(process.argv[2] ?? ''));
+
+const telemetry = startTelemetry({
+  serviceName: service,
+  enabled: true,
+  endpoint,
+  deployment,
+  traces: true,
+});
+
+// Loaded after the start, so that the SDK instruments the logger.
+const { createLogger } = await import('@offscreen/observability');
+
+const log = createLogger({ serviceName: service, level: 'info' });
+
+const REQUEST: Attributes = {
+  'http.request.method': 'GET',
+  'offscreen.http.outcome': 'completed',
+  'http.response.status_code': 200,
+  'http.route': '/probe/:id',
+};
+
+/** One of each: a key, a message, a metric name, a metric attribute key and a span scope. */
+function sendUndeclared(): void {
+  log.info(
+    { requestId: `${marker}-extra-key`, undeclaredField: 'x' },
+    'request completed',
+  );
+  log.info({ requestId: `${marker}-message` }, 'probe undeclared message');
+  const meter = metrics.getMeter('offscreen.http');
+  meter.createCounter('probe.undeclared').add(1);
+  meter
+    .createHistogram('http.server.request.duration', { unit: 's' })
+    .record(0.01, {
+      ...REQUEST,
+      'http.route': '/probe/extra-key',
+      'user.id': 'u',
+    });
+  trace
+    .getTracer('probe.undeclared.scope')
+    .startSpan('probe-undeclared-span')
+    .end();
+}
+
+/** A request span with its request record inside it, and its duration point. */
+function sendRequest(): void {
+  trace
+    .getTracer('offscreen.http')
+    .startActiveSpan(
+      'GET /probe/:id',
+      { kind: SpanKind.SERVER, attributes: REQUEST },
+      (span) => {
+        log.info(
+          {
+            requestId: marker,
+            method: 'GET',
+            status: 200,
+            route: '/probe/:id',
+            responseTime: 3,
+          },
+          'request completed',
+        );
+        span.end();
+      },
+    );
+  // A version that no producer uses (OBG-5).
+  metrics
+    .getMeter('offscreen.http', '9.9.9')
+    .createHistogram('http.server.request.duration', { unit: 's' })
+    .record(0.01, REQUEST);
+}
+
+/** The Web's request trace with Next's span and the API call's span, and its failure record inside it. */
+function sendWebRequest(route: string): void {
+  const undici = trace.getTracer(
+    '@opentelemetry/instrumentation-undici',
+    '0.33.0',
+  );
+  const failed = { 'http.response.status_code': 500 };
+  trace.getTracer('offscreen.http').startActiveSpan(
+    `GET ${route}`,
+    {
+      kind: SpanKind.SERVER,
+      attributes: { ...REQUEST, ...failed, 'http.route': route },
+    },
+    (request) => {
+      trace.getTracer('next.js', '0.0.1').startActiveSpan(
+        `render route (app) ${route}`,
+        {
+          attributes: {
+            'next.span_type': 'AppRender.getBodyResult',
+            'next.route': route,
+          },
+        },
+        (render) => {
+          undici
+            .startSpan('GET', {
+              kind: SpanKind.CLIENT,
+              attributes: { 'http.request.method': 'GET', ...failed },
+            })
+            .end();
+          render.end();
+        },
+      );
+      log.error(
+        {
+          method: 'GET',
+          status: 500,
+          route,
+          errorClass: 'SessionBackendError',
+          reference: marker,
+        },
+        'request failed',
+      );
+      request.end();
+    },
+  );
+}
+
+/** What the Web's browser report endpoint records (WEB-54), and its request duration. */
+function sendWebReports(route: string): void {
+  log.error(
+    { route, errorClass: 'TypeError', reference: marker },
+    'browser error',
+  );
+  metrics
+    .getMeter('offscreen.http')
+    .createHistogram('http.server.request.duration', { unit: 's' })
+    .record(0.01, { ...REQUEST, 'http.route': route });
+  const vitals = metrics.getMeter('offscreen.web.vitals');
+  for (const [name, unit, value] of [
+    ['largest_contentful_paint', 's', 1.2],
+    ['interaction_to_next_paint', 's', 0.08],
+    ['cumulative_layout_shift', '1', 0.02],
+  ] as const) {
+    vitals
+      .createHistogram(`offscreen.web.vitals.${name}`, { unit })
+      .record(value, { 'http.route': route });
+  }
+}
+
+const TOOL_CALL: Attributes = {
+  'gen_ai.operation.name': 'execute_tool',
+  'gen_ai.tool.name': 'read_file',
+  'offscreen.tool.ordinal': 0,
+  'offscreen.tool.outcome': 'recoverable',
+  'error.type': 'file-not-found',
+};
+
+const MODEL_CALL: Attributes = {
+  'gen_ai.operation.name': 'chat',
+  'gen_ai.response.id': 'gen-probe',
+  'gen_ai.response.finish_reasons': ['stop'],
+  'gen_ai.usage.cache_read.input_tokens': 2,
+  'gen_ai.usage.reasoning.output_tokens': 1,
+  'offscreen.model_call.settlement_reason': 'usage-refused',
+  'offscreen.model_call.proposed_calls': 1,
+  'offscreen.story.id': 'probe-story',
+  'offscreen.story.attempt.id': 'probe-attempt',
+  'gen_ai.provider.name': 'probe',
+  'gen_ai.request.model': 'probe-model',
+  'gen_ai.usage.input_tokens': 4,
+  'gen_ai.usage.output_tokens': 3,
+  'offscreen.model_call.step': 1,
+  'offscreen.model_call.try': 1,
+  'offscreen.model_call.dispatch': 'sent',
+  'offscreen.model_call.outcome': 'held',
+  'offscreen.model_call.result': 'unknown',
+  'offscreen.model_call.result_code': 'cleanup-unconfirmed',
+  'offscreen.model_call.settlement': 'unresolved',
+  'offscreen.usage.cost_known': true,
+  'offscreen.usage.cost_usd': 0.0001,
+  'error.type': 'held',
+};
+
+function logAttempt(): void {
+  log.info(
+    { storyId: `${marker}-extra-key`, undeclaredField: 'x' },
+    'story attempt ended',
+  );
+  log.warn(
+    {
+      storyId: marker,
+      attemptId: marker,
+      stepKind: 'opening',
+      mode: 'scripted',
+      outcome: 'failed',
+      reason: 'model_failure',
+      modelCalls: 2,
+      inputTokens: 4,
+      outputTokens: 3,
+      costUsd: 0.000123,
+      costEstimatedCalls: 0,
+      toolCalls: 1,
+      refusedCalls: 0,
+    },
+    'story attempt ended',
+  );
+  for (const ending of ['completed', 'failed']) {
+    log.info(
+      {
+        activity: 'attemptRun',
+        role: 'story-play',
+        system: 'temporal',
+        source: 'probe',
+        unitId: marker,
+        attempt: 1,
+        durationMs: 3,
+      },
+      `activity ${ending}`,
+    );
+  }
+}
+
+/** The Worker's unit span with the attempt, its tool call and its model call inside, and their records. */
+function sendAttempt(): void {
+  const unit = trace.getTracer('offscreen.worker').startSpan('process probe', {
+    attributes: {
+      'messaging.system': 'temporal',
+      'messaging.destination.name': 'probe',
+      'messaging.operation.type': 'process',
+      'messaging.message.id': 'probe',
+      'offscreen.worker.role': 'story-play',
+      'offscreen.worker.unit.kind': 'attemptRun',
+      'offscreen.worker.unit.attempt': 1,
+      'offscreen.worker.outcome': 'completed',
+    },
+  });
+  const stories = trace.getTracer('offscreen.story-play');
+  const inUnit = trace.setSpan(context.active(), unit);
+  const attempt = stories.startSpan(
+    'invoke_agent storyteller',
+    {
+      attributes: {
+        'offscreen.story.id': marker,
+        'offscreen.story.attempt.id': marker,
+        'gen_ai.operation.name': 'invoke_agent',
+        'gen_ai.agent.name': 'storyteller',
+        'offscreen.story.step.kind': 'opening',
+        'offscreen.story.mode': 'scripted',
+        'offscreen.story.attempt.outcome': 'failed',
+        'offscreen.story.attempt.reason': 'model_failure',
+        'offscreen.story.turn.code': 'generation-failed',
+      },
+    },
+    inUnit,
+  );
+  const inAttempt = trace.setSpan(inUnit, attempt);
+  stories
+    .startSpan('execute_tool read_file', { attributes: TOOL_CALL }, inAttempt)
+    .end();
+  trace
+    .getTracer('offscreen.model-execution')
+    .startSpan('chat probe-model', { attributes: MODEL_CALL }, inAttempt)
+    .end();
+  context.with(inAttempt, logAttempt);
+  attempt.end();
+  unit.end();
+}
+
+/**
+ * A record whose resource carries a detected attribute, which the group removes (OBG-6). Built with
+ * the SDK directly: the package never sends one.
+ */
+async function sendDetectedResource(): Promise<void> {
+  const provider = new LoggerProvider({
+    resource: resourceFromAttributes({
+      'service.name': service,
+      'service.instance.id': randomUUID(),
+      'deployment.environment.name': deployment,
+      'host.name': 'probe-host',
+    }),
+    processors: [
+      new BatchLogRecordProcessor({
+        exporter: new OTLPLogExporter({ url: endpoint }),
+      }),
+    ],
+  });
+  provider.getLogger('@opentelemetry/instrumentation-pino').emit({
+    body: 'request completed',
+    severityText: 'info',
+    attributes: { service, requestId: `${marker}-resource` },
+  });
+  await provider.shutdown();
+}
+
+sendUndeclared();
+if (service === 'game-web') {
+  const route = '/stories/[storyId]';
+  sendWebRequest(route);
+  sendWebReports(route);
+}
+if (service === 'game-worker') {
+  sendAttempt();
+}
+sendRequest();
+await telemetry.shutdown();
+await sendDetectedResource();
