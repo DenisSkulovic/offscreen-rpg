@@ -186,7 +186,7 @@ Constrained by [erasure](../../../docs/system/privacy-and-data-lifecycle.md#eras
 Constrained by [operator and developer access](../../../docs/system/identity-and-access.md#operator-and-developer-access) and [operator investigation](../../../docs/product/experience/operator-investigation.md).
 
 - **SP-140** In the development deployment only, a developer on the configured allowlist can inspect a story that was opted into inspection when it started: for each step, its attempts, model calls with their inputs and outputs, tool calls in the order they were recorded, workspace revisions and their differences, the published changes, and expense.
-- **SP-141** Allowlist membership, the story's opt-in and current read access are checked on every inspection read and every stream batch. Each disclosure is audited before it is returned; an audit failure withholds the disclosure and never affects the story.
+- **SP-141** Allowlist membership, the story's opt-in and current read access are checked on every inspection read and every stream batch; a preview, and each of its batches, is also refused once the story is erased (SP-204). Each disclosure is audited before it is returned; an audit failure withholds the disclosure and never affects the story.
 - **SP-142** Outside the development deployment, inspection reads and streams do not exist, and an opt-in request at start is refused with `inspection_unavailable` ([developer inspection exists only in development](../../../docs/system/security-boundaries.md#trust-boundaries)).
 - **SP-143** Inspection grants no starting, retrying, spending, publication, recovery or cancellation.
 - **SP-144** (for SWB-11) Each inspected attempt reports its state, and a failed attempt its failure reason.
