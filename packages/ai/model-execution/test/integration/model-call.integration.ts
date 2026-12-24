@@ -44,6 +44,18 @@ async function setup(steps: readonly Step[] = [ANSWER, ANSWER]) {
   };
 }
 
+/**
+ * Starts `calls` while another session holds what `lock` takes, and lets go only once each waits
+ * for it, so none has seen what another did.
+ */
+async function raceAt<T>(lock: string, calls: readonly (() => Promise<T>)[]) {
+  await fx.admin.query(`begin; ${lock}`);
+  const settled = Promise.allSettled(calls.map((call) => call()));
+  await fx.waitUntilBlocked(calls.length);
+  await fx.admin.query('commit');
+  return settled;
+}
+
 const costOf = async (operationId: string) => {
   const [row] = await rowsOf(
     fx,
@@ -121,9 +133,12 @@ describe('the call and its record', () => {
 describe('scope binding and settlement under the lock', () => {
   it('MEX-3 two concurrent first calls of one operation in different scopes leave exactly one row; the other throws', async () => {
     const { f, provider } = await setup();
-    const runs = await Promise.allSettled(
-      [newScope(), newScope()].map((scope) =>
-        runModelCall(deps(fx, provider.invoker), callInput(f, scope)),
+    // Both hold their own scope and wait for the operation's lock (MEX-3).
+    const runs = await raceAt(
+      `select pg_advisory_xact_lock(hashtextextended('${f.operationId}', 1))`,
+      [newScope(), newScope()].map(
+        (scope) => () =>
+          runModelCall(deps(fx, provider.invoker), callInput(f, scope)),
       ),
     );
     const rows = await rowsOf(
@@ -190,8 +205,12 @@ describe('dispatch', () => {
   it('MEX-20 MEX-26 concurrent runs of one call obtain one send permit', async () => {
     const { f, scope, provider } = await setup();
     const input = callInput(f, scope);
-    const runs = await Promise.allSettled(
-      [1, 2, 3].map(() => runModelCall(deps(fx, provider.invoker), input)),
+    // All three have read the call as unsent and wait to reserve for it.
+    const runs = await raceAt(
+      'select pg_advisory_xact_lock(714092631)',
+      [1, 2, 3].map(
+        () => () => runModelCall(deps(fx, provider.invoker), input),
+      ),
     );
     for (const run of runs) {
       if (run.status === 'rejected') {

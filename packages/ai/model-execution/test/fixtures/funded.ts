@@ -57,11 +57,19 @@ export interface Funded {
   readonly execution: string;
 }
 
-/** An open scripted operation bound to a fresh execution. */
-export async function funded(
+interface Allocation {
+  readonly source: 'llm' | 'image';
+  readonly provider: string;
+  readonly item: string;
+  readonly maxMicrousd: bigint;
+}
+
+/** An open scripted operation of a fresh account, bound to no execution yet. */
+export async function openFunded(
   fx: TestDatabase,
-  options: { readonly cap?: bigint; readonly maxAttempts?: number } = {},
-): Promise<Funded> {
+  allocation: Allocation,
+  maxAttempts: number,
+): Promise<string> {
   const account = await run(fx.db, (tx, fin) =>
     seeding.accounts.createAccount(tx, fin, `user-${randomUUID()}`),
   );
@@ -77,15 +85,8 @@ export async function funded(
       taskKey: `task/${randomUUID()}`,
       mode: 'scripted',
       accountId,
-      allocations: [
-        {
-          source: 'llm',
-          provider: 'openrouter',
-          item: 'model-a',
-          maxMicrousd: options.cap ?? 1_000_000n,
-        },
-      ],
-      maxAttempts: options.maxAttempts ?? 5,
+      allocations: [allocation],
+      maxAttempts,
       deadline: new Date(Date.now() + 86_400_000).toISOString(),
       actorId: 'actor',
       purpose: 'model-execution test',
@@ -95,7 +96,24 @@ export async function funded(
   if (opened.status !== 'opened') {
     throw new Error(`open: ${JSON.stringify(opened)}`);
   }
-  const { operationId } = opened;
+  return opened.operationId;
+}
+
+/** An open scripted operation for model calls, bound to a fresh execution. */
+export async function funded(
+  fx: TestDatabase,
+  options: { readonly cap?: bigint; readonly maxAttempts?: number } = {},
+): Promise<Funded> {
+  const operationId = await openFunded(
+    fx,
+    {
+      source: 'llm',
+      provider: 'openrouter',
+      item: 'model-a',
+      maxMicrousd: options.cap ?? 1_000_000n,
+    },
+    options.maxAttempts ?? 5,
+  );
   const execution = `exec-${randomUUID()}`;
   await run(fx.db, (tx, fin) =>
     usage.operations.bindExecution(tx, fin, { operationId, execution }),
