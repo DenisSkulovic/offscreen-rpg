@@ -1,7 +1,7 @@
 # FE-01 | The web app has no known published advisory, and "Try again" recovers
 
 **Type:** Fix
-**State:** In verification
+**State:** Done
 **Blocked:** no
 **Parent:** [Frontend standard](../EPIC.md)
 **Target branch:** `main`
@@ -48,13 +48,13 @@ Requirement, failing test, code; then the upgrade, judged by the same tests.
 
 | Lines         | Expected added | Expected removed | Actual added | Actual removed |
 | ------------- | -------------- | ---------------- | ------------ | -------------- |
-| Product code  | 30             | 20               |              |                |
-| Tests         | 100            | 10               |              |                |
-| Documentation | 5              | 2                |              |                |
+| Product code  | 30             | 20               | 32           | 23             |
+| Tests         | 100            | 10               | 87           | 14             |
+| Documentation | 5              | 2                | 2            | 1              |
 
 ## Progress
 
-Built. Awaiting the independent code review, then landing.
+Done. The independent review found two High findings, an address without the script policy and a case that could not fail; both are corrected and confirmed.
 
 ## Verification record
 
