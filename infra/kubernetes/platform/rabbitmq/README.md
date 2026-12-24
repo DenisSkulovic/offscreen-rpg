@@ -9,7 +9,7 @@ The values and release of RabbitMQ in the [release definition](../../README.md).
 | Path | Holds |
 | --- | --- |
 | `REQUIREMENTS.md` | What the service guarantees |
-| `tests/rabbitmq.integration.mjs` | Its specification tests, rendered offline through the release definition |
+| `tests/rabbitmq.test.mjs` | Its specification tests: one todo for each statement, because the platform is not built |
 
 ## Known gaps
 

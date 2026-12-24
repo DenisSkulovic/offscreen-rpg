@@ -9,7 +9,7 @@ The values and release of Object storage in the [release definition](../../READM
 | Path | Holds |
 | --- | --- |
 | `REQUIREMENTS.md` | What the service guarantees |
-| `tests/object-storage.integration.mjs` | Its specification tests, rendered offline through the release definition |
+| `tests/object-storage.test.mjs` | Its specification tests: one todo for each statement, because the platform is not built |
 
 ## Known gaps
 

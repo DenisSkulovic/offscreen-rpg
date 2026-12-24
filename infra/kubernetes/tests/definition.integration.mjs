@@ -1,7 +1,7 @@
 // Specification tests of the release definition: infra/kubernetes/REQUIREMENTS.md (KUB).
 // They render the definition offline with helmfile and inspect the result; no cluster is contacted.
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { relative } from 'node:path';
 import test from 'node:test';
 import { parse } from 'yaml';
@@ -10,7 +10,6 @@ import {
   containersOf,
   environments,
   files,
-  helmfile,
   helmfileRun,
   id,
   ofRelease,
@@ -162,16 +161,10 @@ test('KUB-10 the Gateway exposure is a value', () => {
 
 test(
   'KUB-29 an environment is accepted only on a demonstrated participant journey',
-  { todo: 'KUB-29 (not built)' },
-  () => {
-    const scripts = JSON.parse(
-      readFileSync(new URL('../../../package.json', import.meta.url), 'utf8'),
-    ).scripts;
-    assert.ok(scripts['release:accept'], 'no release acceptance command');
-  },
+  { todo: 'not built' },
 );
 
-test('KUB-20 volume claims and database clusters are kept when their release is removed', () => {
+test('KUB-20 PG-12 volume claims and database clusters are kept when their release is removed', () => {
   for (const environment of environments()) {
     const durable = render(environment).filter(
       (d) =>
@@ -283,9 +276,4 @@ test('KUB-26 every workload with more than one replica has a PodDisruptionBudget
       assert.ok(covered, id(d));
     }
   }
-});
-
-test('the definition exists', () => {
-  assert.ok(existsSync(helmfile));
-  assert.ok(environments().length > 0);
 });

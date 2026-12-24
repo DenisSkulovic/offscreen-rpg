@@ -115,10 +115,3 @@ test('PG-11 the release test runs a query as the runtime role', () => {
   assert.equal(hooks.length, 1);
   assert.match(JSON.stringify(hooks[0]), /game-runtime/);
 });
-
-test('PG-12 the cluster is kept when its release is removed', () => {
-  assert.equal(
-    cluster().metadata.annotations?.['helm.sh/resource-policy'],
-    'keep',
-  );
-});
