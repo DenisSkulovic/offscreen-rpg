@@ -8,6 +8,7 @@ import { dirname, join, resolve } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
+import { setup } from '../config/host.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const NOT_BUILT = (id) => ({ todo: `${id} (not built)` });
@@ -179,16 +180,16 @@ test('DEV-9 first start creates separate migration and runtime roles; the bootst
   assert.match(init, /CREATE ROLE game_migrate\b.*NOSUPERUSER/);
   assert.match(init, /CREATE ROLE game_runtime\b.*NOSUPERUSER/);
   assert.match(init, /the three passwords must be distinct/);
-  for (const role of ['.env.api', '.env.web', '.env.migrate']) {
-    assert.doesNotMatch(
-      readFileSync(
-        join(root, 'infra/development/config/role-files.mjs'),
-        'utf8',
-      )
-        .split(role)[1]
-        ?.slice(0, 400) ?? '',
-      /POSTGRES_PASSWORD=/,
-      role,
-    );
+  const dir = mkdtempSync(join(work, 'checkout-'));
+  setup(dir, {
+    context: 'default',
+    webPort: '3100',
+    apiPort: '3101',
+    postgresPort: '15432',
+  });
+  const read = (file) => readFileSync(join(dir, file), 'utf8');
+  const [, bootstrap] = /^POSTGRES_PASSWORD=(.+)$/m.exec(read('.env.postgres'));
+  for (const file of ['.env.api', '.env.web', '.env.migrate']) {
+    assert.ok(!read(file).includes(bootstrap), file);
   }
 });

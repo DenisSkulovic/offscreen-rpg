@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {
   chmodSync,
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -31,6 +32,7 @@ import {
   ports,
   project,
   receipts,
+  repo,
   run,
   stub,
   temporalConfigured,
@@ -597,6 +599,41 @@ test('the role files turn inspection on for the API and Web, and never preview',
           assert.ok(!worker.has(key), `${script}: ${key}`);
       }
     }),
+  );
+});
+
+test('DEV-28 the tool that publishes storytellers receives the database address and no other secret of the API', async () => {
+  const tool = join(tree, 'tools/storyteller-publish/dist/src');
+  mkdirSync(tool, { recursive: true });
+  writeFileSync(
+    join(tool, 'cli.js'),
+    `require('node:fs').appendFileSync(${JSON.stringify(receipts)}, 'PUBLISH-MAIN ' + Object.keys(process.env).sort().join(',') + '\\n');`,
+  );
+  copyFileSync(
+    join(repo, 'infra/development/object-storage-bucket.mjs'),
+    join(tree, 'infra/development/object-storage-bucket.mjs'),
+  );
+  const stripe = [
+    'STRIPE_SECRET_KEY',
+    'STRIPE_WEBHOOK_SECRET',
+    'STRIPE_MEMBERSHIP_PRICE_ID',
+  ];
+  await withPlayWorker(() =>
+    withRoleLine(
+      '.env.api',
+      stripe.map((key) => `${key}=`).join('\n'),
+      async () => {
+        const { log } = await launch(`play prepare ${await freePort()}`);
+        const given = mainKeys(log, 'PUBLISH-MAIN');
+        assert.ok(given.has('DATABASE_URL'));
+        for (const key of [
+          ...stripe,
+          'BETTER_AUTH_SECRET',
+          'GITHUB_CLIENT_SECRET',
+        ])
+          assert.ok(!given.has(key), key);
+      },
+    ),
   );
 });
 
