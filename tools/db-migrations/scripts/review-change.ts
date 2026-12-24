@@ -184,10 +184,19 @@ export function reviewMigrationChange({
 
 const USAGE = 'usage: review-change.ts --base <ref> [--head <ref>] [--json]';
 
+interface CliOptions {
+  readonly base: string;
+  readonly head: string;
+  readonly json: boolean;
+}
+
+function refuse(message: string): { exit: number } {
+  console.error(message);
+  return { exit: 2 };
+}
+
 /** The options, or the status to exit with when there is nothing to review. */
-function parseCliArgs(
-  argv: readonly string[],
-): { base: string; head: string; json: boolean } | { exit: number } {
+function parseCliArgs(argv: readonly string[]): CliOptions | { exit: number } {
   let base: string | undefined;
   let head: string | undefined = 'HEAD';
   let json = false;
@@ -203,17 +212,26 @@ function parseCliArgs(
       console.log(USAGE);
       return { exit: 0 };
     } else if (arg !== '--') {
-      console.error(`unknown argument: ${arg}`);
-      return { exit: 2 };
+      return refuse(`unknown argument: ${arg}`);
     }
   }
+  return requireRefs({ base, head, json });
+}
+
+function requireRefs({
+  base,
+  head,
+  json,
+}: {
+  base: string | undefined;
+  head: string | undefined;
+  json: boolean;
+}): CliOptions | { exit: number } {
   if (base === undefined || base === '') {
-    console.error('missing required --base <ref>');
-    return { exit: 2 };
+    return refuse('missing required --base <ref>');
   }
   if (head === undefined) {
-    console.error('missing <ref> after --head');
-    return { exit: 2 };
+    return refuse('missing <ref> after --head');
   }
   return { base, head, json };
 }
