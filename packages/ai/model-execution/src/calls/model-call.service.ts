@@ -5,11 +5,7 @@ import type {
   StepRequest as TurnStepRequest,
 } from '@offscreen/agents/turn';
 import type { PreparedWire, StepOutcome } from '@offscreen/models/execution';
-import type {
-  PreparedText,
-  TextStoreService,
-} from '@offscreen/text-versioning/store';
-import type { Outcome } from '@offscreen/usage/composition';
+import type { TextStoreService } from '@offscreen/text-versioning/store';
 import type { CallBudgetService } from './budget/call-budget.service.js';
 import {
   readAttemptNumber,
@@ -25,9 +21,11 @@ import type { ModelCallRepository } from './record/model-call.repository.js';
 import type {
   AuthorizedCall,
   Call,
+  Closing,
   ModelCallInput,
   ModelCallResult,
   Row,
+  SentCall,
   StepInvoker,
 } from './record/model-call.types.js';
 import { chargeFor } from './charge.rules.js';
@@ -45,19 +43,6 @@ import type { StepSource } from './step.types.js';
 const MAX_UNSENT_RETRIES = 3;
 
 type Authorization = Awaited<ReturnType<CallBudgetService['authorize']>>;
-
-/** What was sent and what its reply costs. */
-interface SentCall {
-  readonly outcome: StepOutcome;
-  readonly charge: Outcome;
-  readonly cancelled: boolean;
-}
-
-interface Closing {
-  readonly evidence: object;
-  readonly stopped: boolean;
-  readonly prepared: PreparedText | undefined;
-}
 
 /** One funded model call: recorded, then sent once or resolved from its record; see `db/model-call.table.ts`. */
 export class ModelCallService {
@@ -331,6 +316,7 @@ export class ModelCallService {
           early.track(this.budget.recordEffect(call.usageAttemptId, effectId));
         }
       },
+      ...(input.preview && { preview: input.preview }),
     });
     await early.settled();
     return outcome;

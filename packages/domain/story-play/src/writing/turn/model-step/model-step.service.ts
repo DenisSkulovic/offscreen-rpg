@@ -78,6 +78,7 @@ export class ModelStepService {
         'offscreen.story.id': attempt.storyId,
         'offscreen.story.attempt.id': attempt.attemptId,
       },
+      preview: (text) => this.host.offerPreview(attempt.attemptId, text),
       onResult: (answer) => this.receive(turn, answer),
     });
     return await callFunded(request);
@@ -85,9 +86,6 @@ export class ModelStepService {
 
   /** Tells the rest of Story Play what a model answered; the turn itself reads only the recorded call. */
   private async receive(turn: AskingTurn, answer: ModelAnswer): Promise<void> {
-    if (answer.kind === 'accepted') {
-      await this.host.offerPreview(turn.attempt.attemptId, answer.resultText);
-    }
     if (answer.kind === 'failed') {
       turn.steps.recordFailure(answer.reason);
       await this.recordUnusedCalls(turn, answer);

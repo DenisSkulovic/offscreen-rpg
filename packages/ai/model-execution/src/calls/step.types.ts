@@ -19,11 +19,12 @@ export interface StepSource extends Pick<
   | 'quote'
   | 'prices'
   | 'traceAttributes'
+  | 'preview'
 > {
   readonly scope: CallScope;
   /** The tools to offer for the names the turn exposes. */
   readonly toolsFor: (exposure: TurnStepRequest['exposure']) => Tools;
   readonly signal: AbortSignal;
-  /** Called with the result of every call, for what only the consumer can do with it (previews, unused proposals). */
+  /** Called with the result of every call, for what only the consumer can do with it (unused proposals). */
   readonly onResult?: (result: ModelCallResult) => Promise<void> | void;
 }

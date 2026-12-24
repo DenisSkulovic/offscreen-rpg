@@ -1,10 +1,14 @@
 import type { Tx } from '@offscreen/db';
 import type {
+  InvokeContext,
   PreparedWire,
   StepInvocationService,
+  StepOutcome,
   StepRequest,
   UnitPrices,
 } from '@offscreen/models/execution';
+import type { PreparedText } from '@offscreen/text-versioning/store';
+import type { Outcome } from '@offscreen/usage/composition';
 import type { modelCall } from '../../db/index.js';
 import type { CallTraceState } from './call-trace.state.js';
 
@@ -47,6 +51,8 @@ export interface ModelCallInput {
   readonly quote: (wire: PreparedWire) => bigint;
   /** The route's prices, at which a reply without a usable cost is rated (MEX-13). */
   readonly prices: UnitPrices;
+  /** Offered the reply's text as it arrives; it changes nothing else (MEX-58). */
+  readonly preview?: InvokeContext['preview'];
 }
 
 /** How a step is prepared and sent: the model's invocation service for the route. */
@@ -94,4 +100,18 @@ export interface Call {
 export interface AuthorizedCall extends Call {
   readonly usageAttemptId: string;
   readonly wire: PreparedWire;
+}
+
+/** What was sent and what its reply costs. */
+export interface SentCall {
+  readonly outcome: StepOutcome;
+  readonly charge: Outcome;
+  readonly cancelled: boolean;
+}
+
+/** What closes a sent call's row. */
+export interface Closing {
+  readonly evidence: object;
+  readonly stopped: boolean;
+  readonly prepared: PreparedText | undefined;
 }

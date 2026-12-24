@@ -65,6 +65,7 @@ export function toCallInput(
     ...(source.traceAttributes && {
       traceAttributes: source.traceAttributes,
     }),
+    ...(source.preview && { preview: source.preview }),
     inputText: JSON.stringify({
       instructions: request.instructions,
       messages: request.messages,

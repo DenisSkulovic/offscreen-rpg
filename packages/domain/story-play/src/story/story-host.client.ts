@@ -57,8 +57,15 @@ export class StoryHostClient {
   }
 
   /** A lost preview is never evidence and never changes an attempt (SP-181). */
-  async offerPreview(attemptId: string, text: string): Promise<void> {
-    await this.tryBestEffort(() => this.host.preview?.(attemptId, text));
+  async offerPreview(attemptId: string, text: string): Promise<boolean> {
+    let taken = false;
+    await this.tryBestEffort(async () => {
+      if (this.host.preview !== undefined) {
+        await this.host.preview(attemptId, text);
+        taken = true;
+      }
+    });
+    return taken;
   }
 
   /**
