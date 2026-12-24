@@ -2,17 +2,17 @@
 // for the step that asked for it; a malformed, hung or thrown result after a send is an unresolved exposure, never a
 // rejected step.
 import {
-  isLaneJson,
+  isPlainJson,
   sanitizeCost,
   sanitizeQuantity,
 } from './result-values.rules.js';
 import type {
-  LaneCost,
-  LaneJson,
-  LaneNativeResult,
-  LaneQuantity,
-  LaneToolCall,
-  LaneVerdict,
+  NativeCost,
+  PlainJson,
+  NativeResult,
+  NativeQuantity,
+  NativeToolCall,
+  StepVerdict,
   Sent,
   StepShape,
 } from './step-result.types.js';
@@ -20,11 +20,11 @@ import {
   corroborated,
   field,
   isObject,
-  repliesOf,
+  collectReplies,
   type Reply,
 } from './continuation.rules.js';
 
-type NativeOk<Msg, Obj> = Extract<LaneNativeResult<Msg, Obj>, { kind: 'ok' }>;
+type NativeOk = Extract<NativeResult, { kind: 'ok' }>;
 
 const reject = (code: string, outcome: 'failed' | 'refused' = 'failed') =>
   ({ kind: 'rejected', outcome, code }) as const;
@@ -36,9 +36,7 @@ const ALLOWED_CONTENT = new Set(['text', 'reasoning', 'tool-call']);
  * that reply is not the supplier's, so it is dropped here and the caller refuses the call (AGT-9)
  * or the tool does (AGT-15).
  */
-function withoutNativeRefusals<Msg, Obj>(
-  native: NativeOk<Msg, Obj>,
-): NativeOk<Msg, Obj> {
+function withoutNativeRefusals(native: NativeOk): NativeOk {
   const refused = native.toolCalls.filter(
     (call) => call.invalid === true && typeof call.input !== 'string',
   );
@@ -65,10 +63,7 @@ function withoutNativeRefusals<Msg, Obj>(
 }
 
 /** Validates one native result against the step that asked for it (MOD-12 to MOD-15). */
-function classifyNative<Msg, Obj>(
-  request: StepShape,
-  supplied: NativeOk<Msg, Obj>,
-): LaneVerdict<Msg, Obj> {
+function classifyNative(request: StepShape, supplied: NativeOk): StepVerdict {
   const native = withoutNativeRefusals(supplied);
   if (
     request.finalOnly &&
@@ -81,7 +76,7 @@ function classifyNative<Msg, Obj>(
   }
   const replies: Reply[] = [];
   for (const message of native.responseMessages) {
-    const problem = repliesOf(message, replies);
+    const problem = collectReplies(message, replies);
     if (problem !== undefined) {
       return reject(problem);
     }
@@ -90,15 +85,15 @@ function classifyNative<Msg, Obj>(
     return reject('unsupported-continuation-state');
   }
   return native.finishReason === 'stop'
-    ? answerOf(request, native, replies)
-    : proposalsOf(native, replies);
+    ? classifyAnswer(request, native, replies)
+    : classifyProposals(native, replies);
 }
 
-function answerOf<Msg, Obj>(
+function classifyAnswer(
   request: StepShape,
-  native: NativeOk<Msg, Obj>,
+  native: NativeOk,
   replies: readonly Reply[],
-): LaneVerdict<Msg, Obj> {
+): StepVerdict {
   const { responseMessages } = native;
   if (
     native.toolCalls.length > 0 ||
@@ -133,7 +128,7 @@ function answerOf<Msg, Obj>(
 
 /** The rejection code of one proposed call, or undefined when it is a well-formed, new call. */
 function callProblem(
-  call: LaneToolCall,
+  call: NativeToolCall,
   seen: Set<string>,
 ): string | undefined {
   if (call.dynamic === true || call.invalid === true) {
@@ -149,10 +144,10 @@ function callProblem(
   return typeof call.toolName === 'string' ? undefined : 'invalid-call';
 }
 
-function proposalsOf<Msg, Obj>(
-  native: NativeOk<Msg, Obj>,
+function classifyProposals(
+  native: NativeOk,
   replies: readonly Reply[],
-): LaneVerdict<Msg, Obj> {
+): StepVerdict {
   if (native.finishReason !== 'tool-calls') {
     return reject('unexpected-finish');
   }
@@ -160,13 +155,14 @@ function proposalsOf<Msg, Obj>(
     return reject('no-tool-calls');
   }
   const seen = new Set<string>();
-  const calls: { toolCallId: string; toolName: string; input: LaneJson }[] = [];
+  const calls: { toolCallId: string; toolName: string; input: PlainJson }[] =
+    [];
   for (const call of native.toolCalls) {
     const problem = callProblem(call, seen);
     if (problem !== undefined) {
       return reject(problem);
     }
-    if (!isLaneJson(call.input)) {
+    if (!isPlainJson(call.input)) {
       return reject('invalid-input');
     }
     calls.push({
@@ -193,13 +189,13 @@ function proposalsOf<Msg, Obj>(
 }
 
 /** Reads one native result into a verdict and the observed quantity, cost and cleanup. Absent is never zero. */
-export function readResult<Msg, Obj>(
+export function readResult(
   request: StepShape,
-  sent: Sent<Msg, Obj> | 'hung',
+  sent: Sent | 'hung',
 ): {
-  verdict: LaneVerdict<Msg, Obj>;
-  quantity: LaneQuantity;
-  cost: LaneCost;
+  verdict: StepVerdict;
+  quantity: NativeQuantity;
+  cost: NativeCost;
   cleanup: 'confirmed' | 'unconfirmed';
 } {
   // A throw, a hang or a malformed result after a send is an unresolved exposure, never a rejected step.

@@ -14,7 +14,7 @@ import type { GuardedTransportClient } from '../transport/guarded-transport.clie
 import type { SendContext } from '../transport/transport.types.js';
 import { requireStrictRouting } from './routing.rules.js';
 import type { CompletedStep } from './step-result.types.js';
-import type { StreamGuard } from './stream-guard.state.js';
+import type { StreamGuardState } from './stream-guard.state.js';
 import type { StepContext, StepRequest, StepTimeout } from './step.types.js';
 
 export type StepStreamReader = ReadableStreamDefaultReader<
@@ -46,7 +46,7 @@ export class ProviderModelClient {
   openStream(
     request: StepRequest,
     ports: Pick<StepContext, 'consume' | 'onEffectId'>,
-    guard: StreamGuard,
+    guard: StreamGuardState,
     hooks: StreamHooks,
   ): StepStreamReader {
     const send = {
@@ -59,7 +59,10 @@ export class ProviderModelClient {
   }
 
   /** MOD-7: the bytes the request would be sent as, with no send, no permit and no span. */
-  captureWire(request: StepRequest, guard: StreamGuard): Promise<Uint8Array> {
+  captureWire(
+    request: StepRequest,
+    guard: StreamGuardState,
+  ): Promise<Uint8Array> {
     return context.with(suppressTracing(context.active()), async () => {
       const capture: { bytes?: Uint8Array } = {};
       const send = {
@@ -80,7 +83,7 @@ export class ProviderModelClient {
   private streamThrough(
     request: StepRequest,
     send: SendContext,
-    guard: StreamGuard,
+    guard: StreamGuardState,
     hooks: StreamHooks,
   ): StepStreamReader {
     const { onStepEnd, onError, timeout } = hooks;

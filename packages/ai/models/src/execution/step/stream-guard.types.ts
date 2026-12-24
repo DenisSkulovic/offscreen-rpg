@@ -11,7 +11,7 @@ export interface StreamGuardCaps {
   readonly rawBytes: number;
 }
 
-export interface StreamGuardState {
+export interface StreamGuardSnapshot {
   readonly stopReason: StreamGuardReason | undefined;
   readonly doStreamCalls: number;
   readonly sourceCancels: number;

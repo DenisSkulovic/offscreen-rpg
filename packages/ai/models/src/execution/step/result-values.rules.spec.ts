@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  isLaneJson,
+  isPlainJson,
   sanitizeCost,
   sanitizeQuantity,
 } from './result-values.rules.js';
@@ -19,7 +19,7 @@ Reflect.setPrototypeOf(bare, null);
 
 test('MOD-27: only finite plain JSON within depth 32 is accepted', () => {
   for (const value of [{ a: [1, 'x', null, true] }, bare, nested(32)]) {
-    assert.equal(isLaneJson(value), true);
+    assert.equal(isPlainJson(value), true);
   }
   for (const value of [
     Number.NaN,
@@ -33,7 +33,7 @@ test('MOD-27: only finite plain JSON within depth 32 is accepted', () => {
     { a: new Map() },
     nested(33),
   ]) {
-    assert.equal(isLaneJson(value), false);
+    assert.equal(isPlainJson(value), false);
   }
 });
 

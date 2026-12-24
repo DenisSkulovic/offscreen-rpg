@@ -1,9 +1,19 @@
 // Specification tests of the continuation state a response may carry (MOD-15).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { part, proposal, reply, text } from '../../../test/fixtures/native.js';
+import {
+  responseMessage,
+  part,
+  proposal,
+  reply,
+  text,
+} from '../../../test/fixtures/native.js';
 import type { NativeOk } from '../../../test/fixtures/native.js';
-import { corroborated, repliesOf, type Reply } from './continuation.rules.js';
+import {
+  corroborated,
+  collectReplies,
+  type Reply,
+} from './continuation.rules.js';
 
 const MARK = { openrouter: { reasoning_details: [] } };
 
@@ -11,7 +21,7 @@ const MARK = { openrouter: { reasoning_details: [] } };
 function problemOf(result: NativeOk): string | undefined {
   const replies: Reply[] = [];
   for (const message of result.responseMessages) {
-    const problem = repliesOf(message, replies);
+    const problem = collectReplies(message, replies);
     if (problem !== undefined) {
       return problem;
     }
@@ -32,19 +42,22 @@ test('MOD-15: plain text and calls are read as replies, and the empty marker cor
   for (const key of ['providerOptions', 'providerMetadata']) {
     const replies: Reply[] = [];
     const [message] = marked({ [key]: MARK }).responseMessages;
-    assert.equal(repliesOf(message, replies), undefined);
+    assert.equal(collectReplies(message, replies), undefined);
     assert.deepEqual(replies, [{ id: 'c1', name: 'read', marked: true }]);
     assert.equal(problemOf(marked({ [key]: MARK })), undefined);
   }
   const replies: Reply[] = [];
-  repliesOf(
+  collectReplies(
     { role: 'assistant', content: [{ type: 'text', text: 'a' }, part()] },
     replies,
   );
   assert.deepEqual(replies, [{ id: 'c1', name: 'read', marked: false }]);
   // An unmarked call needs no corroboration, and a string content holds no call.
   assert.equal(corroborated(replies, []), true);
-  assert.equal(repliesOf({ role: 'assistant', content: 'a' }, []), undefined);
+  assert.equal(
+    collectReplies({ role: 'assistant', content: 'a' }, []),
+    undefined,
+  );
 });
 
 const withOptions = (providerOptions: object) => marked({ providerOptions });
@@ -82,12 +95,12 @@ const unsupportedState = {
   }),
   'options on the message': proposal(undefined, {
     responseMessages: [
-      { role: 'assistant', providerOptions: MARK, content: [part()] },
+      responseMessage({ providerOptions: MARK, content: [part()] }),
     ],
   }),
   'metadata on the message': proposal(undefined, {
     responseMessages: [
-      { role: 'assistant', providerMetadata: MARK, content: [part()] },
+      responseMessage({ providerMetadata: MARK, content: [part()] }),
     ],
   }),
   'a reasoning part': proposal(undefined, {
@@ -125,10 +138,10 @@ test('MOD-13 MOD-15: a response message or part that is no plain reply is an uns
       { type: 'tool-approval-response' },
       { type: 'tool-call' },
       { type: 'tool-call', toolCallId: 1 },
-    ].map((one) => ({ role: 'assistant', content: [one] })),
+    ].map((one) => responseMessage({ content: [one] })),
   ]) {
     assert.equal(
-      repliesOf(message, []),
+      collectReplies(message, []),
       'unsupported-response',
       JSON.stringify(message),
     );

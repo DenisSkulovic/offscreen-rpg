@@ -3,9 +3,9 @@
 import { readResult } from './classify.rules.js';
 import type {
   Cause,
-  LaneNativeResult,
-  LaneStepObservation,
-  LaneTokens,
+  NativeResult,
+  StepObservation,
+  NativeTokens,
   Sent,
 } from './step-result.types.js';
 import type {
@@ -14,19 +14,17 @@ import type {
   StepRequest,
   StepTokens,
 } from './step.types.js';
-import type { ModelMessage } from 'ai';
 
 export const stepFailure = (
   kind: 'refused' | 'failed' | 'unknown' | 'cancelled',
   code: string,
 ): { readonly kind: typeof kind; readonly code: string } => ({ kind, code });
 
-type Read<Msg, Obj> = ReturnType<typeof readResult<Msg, Obj>>;
-type Obs<Msg, Obj> = LaneStepObservation<Msg, Obj>;
+type Read = ReturnType<typeof readResult>;
 
 /** MOD-18: why the reply's exposure cannot be classified, if it cannot. */
-function unknownCode<Msg, Obj>(
-  { verdict, quantity, cleanup }: Read<Msg, Obj>,
+function unknownCode(
+  { verdict, quantity, cleanup }: Read,
   complete: boolean,
 ): string | undefined {
   if (verdict.kind === 'unknown') {
@@ -38,10 +36,10 @@ function unknownCode<Msg, Obj>(
   return cleanup === 'unconfirmed' ? 'cleanup-unconfirmed' : undefined;
 }
 
-export function outcomeOf<Msg, Obj>(
-  read: Read<Msg, Obj>,
+export function toStepObservation(
+  read: Read,
   cause: Cause | undefined,
-): Obs<Msg, Obj> {
+): StepObservation {
   const { verdict } = read;
   const complete = verdict.kind === 'accepted' && cause === undefined;
   // A complete, accepted reply stands without its token count (MOD-18).
@@ -68,10 +66,10 @@ export function outcomeOf<Msg, Obj>(
 }
 
 /** An accepted observation with the step's reported token counts (MOD-37); a count not reported is not carried. */
-export function withUsage<Msg, Obj>(
-  observation: Obs<Msg, Obj>,
-  tokens: LaneTokens,
-): Obs<Msg, Obj> {
+export function withUsage(
+  observation: StepObservation,
+  tokens: NativeTokens,
+): StepObservation {
   const { input, output } = tokens;
   if (
     (observation.kind !== 'answer' && observation.kind !== 'proposals') ||
@@ -88,9 +86,7 @@ export function withUsage<Msg, Obj>(
   };
 }
 
-export const toUnsentOutcome = (
-  result: LaneStepObservation<ModelMessage, unknown>,
-): StepOutcome => ({
+export const toUnsentOutcome = (result: StepObservation): StepOutcome => ({
   result,
   possiblySent: false,
   cleanup: 'confirmed',
@@ -117,10 +113,10 @@ export const describeUnsent = (cause: Cause | undefined, asked: boolean) =>
     : stepFailure(cause === 'caller-abort' ? 'cancelled' : 'refused', cause);
 
 /** What the reply stated, for the step's evidence (MOD-21). */
-function evidenceOf(
+function toStepEvidence(
   effectIds: readonly string[],
   cost: ReturnType<typeof readResult>['cost'],
-  native: LaneNativeResult<ModelMessage, unknown> | undefined,
+  native: NativeResult | undefined,
   usage: StepTokens,
 ): StepEvidence {
   return {
@@ -136,7 +132,7 @@ function evidenceOf(
 export function toSentOutcome(
   request: StepRequest,
   step: {
-    readonly sent: Sent<ModelMessage, unknown> | 'hung';
+    readonly sent: Sent | 'hung';
     readonly effectIds: readonly string[];
     readonly cause: Cause | undefined;
   },
@@ -152,9 +148,9 @@ export function toSentOutcome(
   const native = sent !== 'hung' && !sent.threw ? sent.native : undefined;
   const tokens = native?.tokens ?? {};
   return {
-    result: withUsage(outcomeOf(read, step.cause), tokens),
+    result: withUsage(toStepObservation(read, step.cause), tokens),
     possiblySent: true,
-    evidence: evidenceOf(effectIds, read.cost, native, tokens),
+    evidence: toStepEvidence(effectIds, read.cost, native, tokens),
     cleanup: read.cleanup,
   };
 }

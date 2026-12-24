@@ -1,6 +1,6 @@
 // What one step is asked, what its ports are and what it answers (CONTRACT, Wire and Invocation).
 import type { ModelMessage, OutputInterface, ToolSet } from 'ai';
-import type { LaneStepObservation } from './step-result.types.js';
+import type { StepObservation } from './step-result.types.js';
 
 export interface StepRequest {
   readonly instructions: string;
@@ -64,7 +64,7 @@ export interface StepEvidence {
 
 export interface StepOutcome {
   /** The validated output (an answer or proposals), or why the step has none. */
-  readonly result: LaneStepObservation<ModelMessage, unknown>;
+  readonly result: StepObservation;
   /** False only when the request was proven unsent: the permit was never asked, or refused. */
   readonly possiblySent: boolean;
   /** Present exactly when the step was possibly sent. */

@@ -16,7 +16,7 @@ export interface PreviewHandoffOptions<C> {
   readonly sleep?: (ms: number, signal: AbortSignal) => Promise<boolean>;
 }
 
-export class PreviewHandoff<C> {
+export class PreviewHandoffState<C> {
   private queue: { chunk: C; bytes: number }[] = [];
   private queuedBytes = 0;
   private off = false;

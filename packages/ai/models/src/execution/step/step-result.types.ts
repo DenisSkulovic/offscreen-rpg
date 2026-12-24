@@ -1,5 +1,5 @@
 // The structural types of one native step's result, as classification and the outcome read them.
-import type { GenerateTextStepEndEvent, ToolSet } from 'ai';
+import type { GenerateTextStepEndEvent, ModelMessage, ToolSet } from 'ai';
 
 /** The SDK's one completed step, as the provider client hands it over. */
 export type CompletedStep = GenerateTextStepEndEvent<
@@ -14,101 +14,101 @@ export interface StepShape {
   readonly terminal: 'text' | 'object';
 }
 
-export type LaneJson =
+export type PlainJson =
   | null
   | boolean
   | number
   | string
-  | readonly LaneJson[]
-  | { readonly [key: string]: LaneJson };
+  | readonly PlainJson[]
+  | { readonly [key: string]: PlainJson };
 
-interface LaneProposalCall {
+interface ProposalCall {
   readonly toolCallId: string;
   readonly toolName: string;
-  readonly input: LaneJson;
+  readonly input: PlainJson;
 }
 
 /** The provider-reported token counts of a step, as the agent turn reads them; a count not reported is absent. */
-export interface LaneUsage {
+export interface StepUsage {
   readonly inputTokens?: number;
   readonly outputTokens?: number;
 }
 
 /** A step's validated output, or why it has none. */
-export type LaneStepObservation<Msg, Obj> =
+export type StepObservation =
   | {
       readonly kind: 'answer';
       readonly text?: string;
-      readonly object?: Obj;
-      readonly responseMessages: readonly Msg[];
-      readonly usage?: LaneUsage;
+      readonly object?: unknown;
+      readonly responseMessages: readonly ModelMessage[];
+      readonly usage?: StepUsage;
     }
   | {
       readonly kind: 'proposals';
-      readonly calls: readonly LaneProposalCall[];
-      readonly responseMessages: readonly Msg[];
-      readonly usage?: LaneUsage;
+      readonly calls: readonly ProposalCall[];
+      readonly responseMessages: readonly ModelMessage[];
+      readonly usage?: StepUsage;
     }
   | {
       readonly kind: 'refused' | 'failed' | 'unknown' | 'cancelled';
       readonly code: string;
     };
 
-export type LaneQuantity =
+export type NativeQuantity =
   | { readonly state: 'known'; readonly value: number }
   | { readonly state: 'absent' }
   | { readonly state: 'unresolved' };
-export type LaneCost =
+export type NativeCost =
   | { readonly state: 'known'; readonly value: string }
   | { readonly state: 'absent' }
   | { readonly state: 'unresolved' };
 
-export interface LaneToolCall {
+export interface NativeToolCall {
   readonly toolCallId: string;
   readonly toolName: string;
   readonly input: unknown;
   readonly dynamic?: boolean;
   readonly invalid?: boolean;
 }
-export interface LanePart {
+export interface NativePart {
   readonly type: string;
   readonly text?: string;
 }
 
 /** Provider-reported token counts. A count the provider did not report is absent, never zero. */
-export interface LaneTokens {
+export interface NativeTokens {
   readonly input?: number;
   readonly output?: number;
   /** Input answered from the provider's cache, and output spent reasoning (MOD-41). */
   readonly cachedInput?: number;
   readonly reasoning?: number;
 }
-interface LaneNativeBase {
-  readonly tokens?: LaneTokens;
-  readonly quantity: LaneQuantity;
-  readonly cost: LaneCost;
+interface NativeBase {
+  readonly tokens?: NativeTokens;
+  readonly quantity: NativeQuantity;
+  readonly cost: NativeCost;
   readonly cleanup: 'confirmed' | 'unconfirmed';
 }
-export type LaneNativeResult<Msg, Obj> =
-  | (LaneNativeBase & {
+export type NativeResult =
+  | (NativeBase & {
       readonly kind: 'ok';
       readonly finishReason: string;
-      readonly toolCalls: readonly LaneToolCall[];
-      readonly content: readonly LanePart[];
-      readonly responseMessages: readonly Msg[];
-      readonly object?: Obj;
+      readonly toolCalls: readonly NativeToolCall[];
+      readonly content: readonly NativePart[];
+      readonly responseMessages: readonly ModelMessage[];
+      readonly object?: unknown;
     })
-  | (LaneNativeBase & {
+  | (NativeBase & {
       readonly kind: 'error';
       readonly transient: boolean;
       readonly status?: number;
     });
 
 /** What validation made of one native result. `unknown` is an exposure that cannot be classified. */
-export type LaneVerdict<Msg, Obj> =
+export type StepVerdict =
   | {
       readonly kind: 'accepted';
-      readonly observation: LaneStepObservation<Msg, Obj>;
+      readonly observation: StepObservation;
     }
   | {
       readonly kind: 'rejected';
@@ -119,6 +119,6 @@ export type LaneVerdict<Msg, Obj> =
   | { readonly kind: 'unknown'; readonly code: string };
 
 export type Cause = 'caller-abort' | 'deadline-exhausted';
-export type Sent<Msg, Obj> =
-  | { readonly threw: false; readonly native: LaneNativeResult<Msg, Obj> }
+export type Sent =
+  | { readonly threw: false; readonly native: NativeResult }
   | { readonly threw: true };

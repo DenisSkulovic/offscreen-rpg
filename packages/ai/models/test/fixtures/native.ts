@@ -1,13 +1,11 @@
 // Native results as the SDK mapper hands them to validation.
+import type { ModelMessage } from 'ai';
 import type {
-  LaneNativeResult,
-  LaneToolCall,
+  NativeResult,
+  NativeToolCall,
 } from '../../src/execution/step/step-result.types.js';
 
-export type NativeOk = Extract<
-  LaneNativeResult<unknown, unknown>,
-  { kind: 'ok' }
->;
+export type NativeOk = Extract<NativeResult, { kind: 'ok' }>;
 
 export const native = (over: Partial<NativeOk> = {}): NativeOk => ({
   kind: 'ok',
@@ -30,24 +28,29 @@ export const text = (t: string, over: Partial<NativeOk> = {}): NativeOk =>
     ...over,
   });
 
-export const call = (over: Partial<LaneToolCall> = {}): LaneToolCall => ({
+export const call = (over: Partial<NativeToolCall> = {}): NativeToolCall => ({
   toolCallId: 'c1',
   toolName: 'read',
   input: { id: 'a' },
   ...over,
 });
 
-export const part = (over: Partial<LaneToolCall> = {}) => ({
+export const part = (over: Partial<NativeToolCall> = {}) => ({
   type: 'tool-call',
   ...call(over),
 });
 
-export const reply = (...content: unknown[]) => [
-  { role: 'assistant', content },
-];
+/** A response message as a supplier might send it, well formed or not: the rules under test judge it. */
+export const responseMessage = (fields: object): ModelMessage =>
+  Object.assign<ModelMessage, object>(
+    { role: 'assistant', content: [] },
+    fields,
+  );
+
+export const reply = (...content: unknown[]) => [responseMessage({ content })];
 
 export const proposal = (
-  calls: LaneToolCall[] = [call()],
+  calls: NativeToolCall[] = [call()],
   over: Partial<NativeOk> = {},
 ): NativeOk =>
   native({

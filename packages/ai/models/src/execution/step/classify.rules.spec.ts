@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  responseMessage,
   call,
   native,
   part,
@@ -82,7 +83,7 @@ const refusedByNative = (input: unknown, errors = 1) =>
       part(),
       ...Array.from({ length: errors }, () => ({ type: 'tool-error' })),
     ],
-    responseMessages: [...reply(part()), { role: 'tool', content: [] }],
+    responseMessages: [...reply(part()), responseMessage({ role: 'tool' })],
   });
 
 test('MOD-13: a call the native layer refused is reported as the supplier sent it, without the native reply', () => {
@@ -190,7 +191,7 @@ const unsupported = {
   'a file': [text('x', { content: [{ type: 'file' }] }), 'unsupported-content'],
   'a tool result message': [
     proposal([call()], {
-      responseMessages: [...reply(part()), { role: 'tool', content: [] }],
+      responseMessages: [...reply(part()), responseMessage({ role: 'tool' })],
     }),
     'unsupported-response',
   ],

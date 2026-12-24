@@ -2,24 +2,19 @@
 // and the facts of what may have been spent. The caller runs the step's
 // lifecycle (reserve, authorize, settle) around it.
 import { createHash } from 'node:crypto';
-import type { ModelMessage } from 'ai';
 import { toNativeResult } from './native-result.mapper.js';
-import { PreviewHandoff } from './preview-handoff.state.js';
+import { PreviewHandoffState } from './preview-handoff.state.js';
 import type { ProviderModelClient } from './provider-model.client.js';
 import { SendRecordState } from './send-record.state.js';
-import { StepCutoff } from './step-cutoff.state.js';
+import { StepCutoffState } from './step-cutoff.state.js';
 import {
   describeUnsent,
   findRefusalBeforeSend,
   toSentOutcome,
   toUnsentOutcome,
 } from './step-outcome.rules.js';
-import type {
-  CompletedStep,
-  LaneNativeResult,
-  Sent,
-} from './step-result.types.js';
-import { StepStream } from './step-stream.state.js';
+import type { CompletedStep, NativeResult, Sent } from './step-result.types.js';
+import { StepStreamState } from './step-stream.state.js';
 import type {
   InvokeContext,
   PreparedWire,
@@ -27,7 +22,7 @@ import type {
   StepRequest,
   StepTimeout,
 } from './step.types.js';
-import { StreamGuard } from './stream-guard.state.js';
+import { StreamGuardState } from './stream-guard.state.js';
 import type { StreamGuardCaps } from './stream-guard.types.js';
 
 /** Preview queue policy: beyond these waiting for the publisher, preview turns off. */
@@ -47,7 +42,7 @@ export class StepInvocationService {
 
   /** Serializes the request exactly as it would be sent, without any send, permit or network call. */
   async prepareWire(request: StepRequest): Promise<PreparedWire> {
-    const guard = new StreamGuard(this.caps);
+    const guard = new StreamGuardState(this.caps);
     const bytes = await this.provider.captureWire(request, guard);
     return {
       bytes,
@@ -66,7 +61,7 @@ export class StepInvocationService {
     if (early !== undefined) {
       return toUnsentOutcome(early);
     }
-    const cutoff = new StepCutoff(request.abortSignal, ctx.deadlineAt);
+    const cutoff = new StepCutoffState(request.abortSignal, ctx.deadlineAt);
     const record = new SendRecordState(ctx);
     const sent = await this.sendOnce(request, ctx, cutoff, record);
     const cause = cutoff.causeNow();
@@ -80,12 +75,12 @@ export class StepInvocationService {
   private async sendOnce(
     request: StepRequest,
     ctx: InvokeContext,
-    cutoff: StepCutoff,
+    cutoff: StepCutoffState,
     record: SendRecordState,
-  ): Promise<Sent<ModelMessage, unknown> | 'hung'> {
+  ): Promise<Sent | 'hung'> {
     const preview =
       ctx.preview &&
-      new PreviewHandoff<string>({ ...PREVIEW, publish: ctx.preview });
+      new PreviewHandoffState<string>({ ...PREVIEW, publish: ctx.preview });
     try {
       return await cutoff.waitFor(
         this.invokeNative(
@@ -108,9 +103,9 @@ export class StepInvocationService {
   private async invokeNative(
     request: StepRequest,
     record: SendRecordState,
-    preview: PreviewHandoff<string> | undefined,
-  ): Promise<LaneNativeResult<ModelMessage, unknown>> {
-    const guard = new StreamGuard(this.caps, record.readStreamPart);
+    preview: PreviewHandoffState<string> | undefined,
+  ): Promise<NativeResult> {
+    const guard = new StreamGuardState(this.caps, record.readStreamPart);
     let step: CompletedStep | undefined;
     const errors: unknown[] = [];
     const reader = this.provider.openStream(request, record, guard, {
@@ -120,7 +115,7 @@ export class StepInvocationService {
       },
       onError: (error) => void errors.push(error),
     });
-    const stream = new StepStream(reader, guard);
+    const stream = new StepStreamState(reader, guard);
     const streamError = await stream.readAll(request.abortSignal, preview);
     const cleanup = await stream.confirmCancellation(this.cleanupMs);
     const failure = streamError ?? errors[0];

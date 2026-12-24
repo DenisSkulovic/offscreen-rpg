@@ -1,11 +1,15 @@
 // What a native result's values are taken for: plain JSON, and a quantity and cost that are not trusted as typed.
-import type { LaneCost, LaneJson, LaneQuantity } from './step-result.types.js';
+import type {
+  NativeCost,
+  PlainJson,
+  NativeQuantity,
+} from './step-result.types.js';
 
 function observedQuantity(q: unknown): q is number {
   return typeof q === 'number' && Number.isSafeInteger(q) && q >= 0;
 }
 
-export function isLaneJson(value: unknown, depth = 0): value is LaneJson {
+export function isPlainJson(value: unknown, depth = 0): value is PlainJson {
   if (depth > 32) {
     return false;
   }
@@ -20,7 +24,7 @@ export function isLaneJson(value: unknown, depth = 0): value is LaneJson {
     return true;
   }
   const children = jsonChildren(value);
-  return children?.every((child) => isLaneJson(child, depth + 1)) === true;
+  return children?.every((child) => isPlainJson(child, depth + 1)) === true;
 }
 
 function jsonChildren(value: unknown): readonly unknown[] | undefined {
@@ -38,7 +42,7 @@ function isPlainObject(value: unknown): value is object {
   return proto === Object.prototype || proto === null;
 }
 
-export function sanitizeQuantity(q: unknown): LaneQuantity {
+export function sanitizeQuantity(q: unknown): NativeQuantity {
   if (typeof q !== 'object' || q === null || !('state' in q)) {
     return { state: 'unresolved' };
   }
@@ -50,7 +54,7 @@ export function sanitizeQuantity(q: unknown): LaneQuantity {
   }
   return { state: 'unresolved' };
 }
-export function sanitizeCost(c: unknown): LaneCost {
+export function sanitizeCost(c: unknown): NativeCost {
   if (typeof c !== 'object' || c === null || !('state' in c)) {
     return { state: 'unresolved' };
   }

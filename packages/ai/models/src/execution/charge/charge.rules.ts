@@ -37,7 +37,7 @@ const usd = (units: bigint): string => {
  * Where a stated cost stands against the reservation: `unusable` when it is not a USD decimal, or
  * is zero while the prices are not.
  */
-function standingOf(
+function judgeCost(
   cost: string,
   reservedMicrousd: bigint,
   free: boolean,
@@ -88,14 +88,14 @@ const isFree = (prices: UnitPrices) =>
   BigInt(prices.outputMicrousdPerMillionTokens) === 0n;
 
 /** The estimate where no stated cost is taken; it never exceeds what was reserved. */
-const estimateOf = (
+const estimateCost = (
   rated: string | undefined,
   reservedMicrousd: bigint,
-  stated: ReturnType<typeof standingOf>,
+  stated: ReturnType<typeof judgeCost>,
 ): string =>
   stated !== 'above' &&
   rated !== undefined &&
-  standingOf(rated, reservedMicrousd, true) === 'within'
+  judgeCost(rated, reservedMicrousd, true) === 'within'
     ? rated
     : usd(reservedMicrousd * 1_000_000n);
 
@@ -114,10 +114,10 @@ export function chargeOf(
   const stated =
     reply.cost === undefined
       ? 'unusable'
-      : standingOf(reply.cost, reservedMicrousd, isFree(prices));
+      : judgeCost(reply.cost, reservedMicrousd, isFree(prices));
   if (reply.cost !== undefined && stated === 'within') {
     return { costUsd: reply.cost, basis: 'reported' };
   }
-  const costUsd = estimateOf(rated, reservedMicrousd, stated);
+  const costUsd = estimateCost(rated, reservedMicrousd, stated);
   return { costUsd, basis: 'estimated' };
 }

@@ -7,8 +7,8 @@ import {
 } from 'ai';
 import {
   costFromMetadata,
-  laneContent,
-  laneToolCalls,
+  toNativeContent,
+  toNativeToolCalls,
   quantityFromUsage,
   tokensFromUsage,
   toNativeResult,
@@ -244,7 +244,7 @@ test('MOD-26: a malformed provider cost is unresolved, a missing or non-object o
 
 test('MOD-13: a native call is read as its id, name and input, marked only when dynamic or invalid', () => {
   const call = { toolCallId: 'c', toolName: 'n', input: 1, output: 'secret' };
-  const read: unknown = Reflect.apply(laneToolCalls, undefined, [
+  const read: unknown = Reflect.apply(toNativeToolCalls, undefined, [
     [
       { ...call, dynamic: false, invalid: false },
       { ...call, dynamic: true, invalid: true },
@@ -256,7 +256,7 @@ test('MOD-13: a native call is read as its id, name and input, marked only when 
 
 test('MOD-15: a content part keeps its type, text, and for a call its id and provider metadata', () => {
   const providerMetadata = { openrouter: {} };
-  const read: unknown = Reflect.apply(laneContent, undefined, [
+  const read: unknown = Reflect.apply(toNativeContent, undefined, [
     [
       { type: 'text', text: 'a', providerMetadata },
       { type: 'reasoning', text: 'r' },

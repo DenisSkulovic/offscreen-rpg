@@ -2,23 +2,20 @@
 import { APICallError, NoObjectGeneratedError } from 'ai';
 import type {
   LanguageModelUsage,
-  ModelMessage,
   ProviderMetadata,
   StepResult,
   ToolSet,
 } from 'ai';
 import type {
   CompletedStep,
-  LaneCost,
-  LaneNativeResult,
-  LanePart,
-  LaneQuantity,
-  LaneTokens,
-  LaneToolCall,
+  NativeCost,
+  NativeResult,
+  NativePart,
+  NativeQuantity,
+  NativeTokens,
+  NativeToolCall,
 } from './step-result.types.js';
 import type { StepRequest } from './step.types.js';
-
-type Mapped = LaneNativeResult<ModelMessage, unknown>;
 
 export interface ReadStep {
   readonly step: CompletedStep | undefined;
@@ -28,7 +25,7 @@ export interface ReadStep {
 }
 
 /** An object failure keeps its usage; a retryable API failure is transient. */
-function toNativeFailure(error: unknown): Mapped {
+function toNativeFailure(error: unknown): NativeResult {
   if (NoObjectGeneratedError.isInstance(error) && error.usage !== undefined) {
     return {
       kind: 'error',
@@ -54,7 +51,7 @@ async function toCompleted(
   request: StepRequest,
   step: CompletedStep,
   cleanup: ReadStep['cleanup'],
-): Promise<Mapped> {
+): Promise<NativeResult> {
   const parsed = request.output !== undefined && step.finishReason === 'stop';
   const object: unknown = parsed
     ? await request.output.parseCompleteOutput(
@@ -69,8 +66,8 @@ async function toCompleted(
   return {
     kind: 'ok',
     finishReason: step.finishReason,
-    toolCalls: laneToolCalls(step.toolCalls),
-    content: laneContent(step.content),
+    toolCalls: toNativeToolCalls(step.toolCalls),
+    content: toNativeContent(step.content),
     responseMessages: step.response.messages,
     ...(parsed ? { object } : {}),
     quantity: quantityFromUsage(step.usage),
@@ -83,7 +80,7 @@ async function toCompleted(
 export async function toNativeResult(
   request: StepRequest,
   { step, failure, cleanup }: ReadStep,
-): Promise<Mapped> {
+): Promise<NativeResult> {
   if (failure !== undefined || step === undefined) {
     return { ...toNativeFailure(failure), cleanup };
   }
@@ -119,7 +116,7 @@ export function quantityFromUsage(
         >;
       })
     | undefined,
-): LaneQuantity {
+): NativeQuantity {
   const total = usage?.totalTokens;
   if (total === undefined) {
     return { state: 'absent' };
@@ -147,7 +144,7 @@ const isAdapterZero = (
  */
 export function tokensFromUsage(
   usage: Pick<LanguageModelUsage, 'raw'> | undefined,
-): LaneTokens {
+): NativeTokens {
   const raw: unknown = usage?.raw;
   const prompt = fieldOf(raw, 'prompt_tokens_details');
   const completion = fieldOf(raw, 'completion_tokens_details');
@@ -160,9 +157,9 @@ export function tokensFromUsage(
 }
 
 const counted = (
-  name: keyof LaneTokens,
+  name: keyof NativeTokens,
   count: number | undefined,
-): LaneTokens => (count === undefined ? {} : { [name]: count });
+): NativeTokens => (count === undefined ? {} : { [name]: count });
 
 const fieldOf = (source: unknown, key: string): unknown =>
   typeof source === 'object' && source !== null
@@ -182,7 +179,7 @@ function countAt(source: unknown, key: string): number | undefined {
  */
 export function costFromMetadata(
   metadata: ProviderMetadata | undefined,
-): LaneCost {
+): NativeCost {
   const cost = statedCost(metadata?.openrouter?.usage);
   if (cost === undefined || cost === null) {
     return { state: 'absent' };
@@ -199,9 +196,9 @@ function statedCost(usage: unknown): unknown {
 }
 
 /** Native tool calls to the step's structural calls. Never reads a result, approval or output. */
-export function laneToolCalls(
+export function toNativeToolCalls(
   calls: StepResult<ToolSet, never>['toolCalls'],
-): LaneToolCall[] {
+): NativeToolCall[] {
   return calls.map((call) => ({
     toolCallId: call.toolCallId,
     toolName: call.toolName,
@@ -212,9 +209,9 @@ export function laneToolCalls(
 }
 
 /** Native content parts to the step's structural parts (type, text, and for tool calls the id and provider metadata). */
-export function laneContent(
+export function toNativeContent(
   content: StepResult<ToolSet, never>['content'],
-): LanePart[] {
+): NativePart[] {
   return content.map((part) => ({
     type: part.type,
     ...(part.type === 'text' || part.type === 'reasoning'

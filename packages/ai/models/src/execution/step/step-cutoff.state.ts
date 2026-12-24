@@ -1,7 +1,7 @@
 // When one step must stop: a caller abort or its deadline, and how long a stopped call is still waited for.
-import type { Cause, LaneNativeResult, Sent } from './step-result.types.js';
+import type { Cause, NativeResult, Sent } from './step-result.types.js';
 
-export class StepCutoff {
+export class StepCutoffState {
   /** One stop signal for a caller abort or the deadline. */
   readonly stop: AbortSignal;
   private readonly expiry = new AbortController();
@@ -32,13 +32,13 @@ export class StepCutoff {
   }
 
   /** Waits for the call; once the step is told to stop, at most `cleanupMs` more, after which the call is hung. */
-  async waitFor<Msg, Obj>(
-    work: Promise<LaneNativeResult<Msg, Obj>>,
+  async waitFor(
+    work: Promise<NativeResult>,
     cleanupMs: number,
-  ): Promise<Sent<Msg, Obj> | 'hung'> {
+  ): Promise<Sent | 'hung'> {
     const call = work.then(
-      (native): Sent<Msg, Obj> => ({ threw: false, native }),
-      (): Sent<Msg, Obj> => ({ threw: true }),
+      (native): Sent => ({ threw: false, native }),
+      (): Sent => ({ threw: true }),
     );
     let onStop = (): void => undefined;
     const stopped = new Promise<'stopped'>((resolve) => {

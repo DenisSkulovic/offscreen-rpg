@@ -27,7 +27,7 @@ import {
 import { Output, registerTelemetry } from 'ai';
 import { z } from 'zod';
 import { ProviderModelClient } from './provider-model.client.js';
-import { StreamGuard } from './stream-guard.state.js';
+import { StreamGuardState } from './stream-guard.state.js';
 import type { StepContext, StepRequest } from './step.types.js';
 
 // As in production, where the Worker's tracing registers a context manager.
@@ -57,7 +57,7 @@ async function streamed(request: StepRequest, over: Partial<StepContext> = {}) {
   const reader = client.openStream(
     request,
     ports(over),
-    new StreamGuard(CAPS),
+    new StreamGuardState(CAPS),
     {
       onStepEnd: (step) => void steps.push(step.text),
       onError: (error) => void errors.push(error),
@@ -75,7 +75,7 @@ async function streamed(request: StepRequest, over: Partial<StepContext> = {}) {
 }
 
 const capture = (request: StepRequest) =>
-  client.captureWire(request, new StreamGuard(CAPS));
+  client.captureWire(request, new StreamGuardState(CAPS));
 
 const wireBody = z.looseObject({
   model: z.string(),
@@ -232,7 +232,7 @@ test('MOD-30: the stall bound given with the stream ends a stream that stops ans
   const reader = client.openStream(
     stepRequest(),
     ports(),
-    new StreamGuard(CAPS),
+    new StreamGuardState(CAPS),
     { timeout: { chunkMs: 500 }, onError: () => undefined },
   );
   const seen: string[] = [];
@@ -278,12 +278,12 @@ const failingWith = (failure: unknown) =>
 test('MOD-7: a send that captured nothing gives the failure itself, or says so with what failed as its cause', async () => {
   const failure = new RangeError('no bytes');
   await assert.rejects(
-    failingWith(failure).captureWire(stepRequest(), new StreamGuard(CAPS)),
+    failingWith(failure).captureWire(stepRequest(), new StreamGuardState(CAPS)),
     (error) => error === failure,
   );
   const thrown = { why: 'not an Error' };
   await assert.rejects(
-    failingWith(thrown).captureWire(stepRequest(), new StreamGuard(CAPS)),
+    failingWith(thrown).captureWire(stepRequest(), new StreamGuardState(CAPS)),
     (error) =>
       error instanceof Error &&
       error.message === 'wire not captured' &&

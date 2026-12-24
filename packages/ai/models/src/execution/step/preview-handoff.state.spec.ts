@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  PreviewHandoff,
+  PreviewHandoffState,
   type PreviewHandoffOptions,
 } from './preview-handoff.state.js';
 
@@ -11,7 +11,7 @@ const make = (
   publish: (chunk: string) => Promise<unknown>,
   extra: Partial<PreviewHandoffOptions<string>> = {},
 ) =>
-  new PreviewHandoff<string>({
+  new PreviewHandoffState<string>({
     maxChunks: 3,
     maxBytes: 100,
     drainMs: 20,

@@ -1,24 +1,27 @@
 // The one stream of a step being read: its stop, its first failure and whether its source acknowledged a cancel.
-import type { PreviewHandoff } from './preview-handoff.state.js';
+import type { PreviewHandoffState } from './preview-handoff.state.js';
 import type { StepStreamReader } from './provider-model.client.js';
-import type { StreamGuard } from './stream-guard.state.js';
+import type { StreamGuardState } from './stream-guard.state.js';
 
 const utf8 = new TextEncoder();
 
 type Cleanup = 'confirmed' | 'unconfirmed';
 
-export class StepStream {
+export class StepStreamState {
   private cancelled: Promise<void> | undefined;
 
   constructor(
     private readonly reader: StepStreamReader,
-    private readonly guard: Pick<StreamGuard, 'stop' | 'sourceCancellation'>,
+    private readonly guard: Pick<
+      StreamGuardState,
+      'stop' | 'sourceCancellation'
+    >,
   ) {}
 
   /** Reads to the end, offering the text to the preview; answers the stream's first error, if it had one. */
   async readAll(
     signal: AbortSignal,
-    preview: Pick<PreviewHandoff<string>, 'offer'> | undefined,
+    preview: Pick<PreviewHandoffState<string>, 'offer'> | undefined,
   ): Promise<unknown> {
     const stop = (): void => {
       this.stop();
@@ -69,7 +72,7 @@ export class StepStream {
   }
 
   private async readParts(
-    preview: Pick<PreviewHandoff<string>, 'offer'> | undefined,
+    preview: Pick<PreviewHandoffState<string>, 'offer'> | undefined,
   ): Promise<unknown> {
     let streamError: unknown;
     try {

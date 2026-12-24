@@ -2,7 +2,7 @@
 // carry are corroborated by the native content (MOD-15).
 import { isDeepStrictEqual } from 'node:util';
 
-import type { LanePart } from './step-result.types.js';
+import type { NativePart } from './step-result.types.js';
 
 export const isObject = (value: unknown): value is object =>
   typeof value === 'object' && value !== null;
@@ -59,7 +59,10 @@ function replyOf(part: unknown): Reply | undefined | string {
 }
 
 /** The tool calls of one response message, appended to `into`; a rejection code when the message is not plain. */
-export function repliesOf(message: unknown, into: Reply[]): string | undefined {
+export function collectReplies(
+  message: unknown,
+  into: Reply[],
+): string | undefined {
   if (!isObject(message) || field(message, 'role') === 'tool') {
     return 'unsupported-response';
   }
@@ -85,7 +88,7 @@ export function repliesOf(message: unknown, into: Reply[]): string | undefined {
 /** Every marked reply is corroborated by the native content's own metadata for the same call. */
 export const corroborated = (
   replies: readonly Reply[],
-  content: readonly LanePart[],
+  content: readonly NativePart[],
 ) =>
   replies
     .filter((reply) => reply.marked)

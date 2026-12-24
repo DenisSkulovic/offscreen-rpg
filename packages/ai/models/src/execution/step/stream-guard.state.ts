@@ -17,12 +17,12 @@ import {
 } from './stream-guard.rules.js';
 import type {
   StreamGuardCaps,
-  StreamGuardState,
+  StreamGuardSnapshot,
 } from './stream-guard.types.js';
 
 type Part = LanguageModelV4StreamPart;
 
-export class StreamGuard {
+export class StreamGuardState {
   readonly middleware: LanguageModelV4Middleware = {
     specificationVersion: 'v4',
     wrapStream: ({ doStream }) => this.openSource(doStream),
@@ -71,7 +71,7 @@ export class StreamGuard {
     return this.cancellation;
   }
 
-  state(): StreamGuardState {
+  state(): StreamGuardSnapshot {
     return {
       stopReason: this.stopReason,
       doStreamCalls: this.doStreamCalls,

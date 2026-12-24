@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { TextStreamPart, ToolSet } from 'ai';
-import { StepStream } from './step-stream.state.js';
+import { StepStreamState } from './step-stream.state.js';
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
@@ -55,7 +55,7 @@ test('MOD-32: the text deltas are offered in order with their UTF-8 size, and no
     { type: 'tool-input-delta', id: 't', delta: '{' },
     delta('b'),
   ]);
-  const error = await new StepStream(stream, guard()).readAll(signal(), {
+  const error = await new StepStreamState(stream, guard()).readAll(signal(), {
     offer: (text, bytes) => void offered.push([text, bytes]),
   });
   assert.equal(error, undefined);
@@ -76,7 +76,7 @@ test('MOD-18: the first error is answered, whether a part states it or the read 
     [reader(parts, { failWith: second }), first],
     [reader([], { failWith: second }), second],
   ] as const) {
-    const stream = new StepStream(given.stream, guard());
+    const stream = new StepStreamState(given.stream, guard());
     assert.equal(await stream.readAll(signal(), undefined), expected);
   }
 });
@@ -89,7 +89,7 @@ test('MOD-16: an abort before or during the read stops the guard and cancels the
     }
     const { stream, log } = reader([delta('a'), delta('b')]);
     const stopper = guard();
-    await new StepStream(stream, stopper).readAll(controller.signal, {
+    await new StepStreamState(stream, stopper).readAll(controller.signal, {
       offer: () => {
         controller.abort();
       },
@@ -103,17 +103,20 @@ test('MOD-16: an abort after the read has ended stops nothing', async () => {
   const controller = new AbortController();
   const { stream, log } = reader([]);
   const stopper = guard();
-  await new StepStream(stream, stopper).readAll(controller.signal, undefined);
+  await new StepStreamState(stream, stopper).readAll(
+    controller.signal,
+    undefined,
+  );
   controller.abort();
   assert.deepEqual([stopper.stops, log.cancels], [[], 0]);
 });
 
 test('MOD-30: cleanup is confirmed with nothing to cancel, or once the source acknowledges', async () => {
   for (const source of [undefined, Promise.resolve()]) {
-    const stream = new StepStream(reader([]).stream, guard(source));
+    const stream = new StepStreamState(reader([]).stream, guard(source));
     assert.equal(await stream.confirmCancellation(2_000), 'confirmed');
   }
-  const aborted = new StepStream(
+  const aborted = new StepStreamState(
     reader([delta('a')], {
       cancel: () => Promise.reject(new Error('errored')),
     }).stream,
@@ -126,14 +129,14 @@ test('MOD-30: cleanup is confirmed with nothing to cancel, or once the source ac
 test('MOD-30: a rejected source cancellation is unconfirmed', async () => {
   const source = Promise.reject(new Error('no'));
   source.catch(() => undefined);
-  const stream = new StepStream(reader([]).stream, guard(source));
+  const stream = new StepStreamState(reader([]).stream, guard(source));
   assert.equal(await stream.confirmCancellation(2_000), 'unconfirmed');
 });
 
 test('MOD-30: a cancellation not acknowledged is unconfirmed exactly at the cleanup bound', async (context) => {
   context.mock.timers.enable({ apis: ['setTimeout'] });
   const never = new Promise<void>(() => undefined);
-  const stream = new StepStream(reader([]).stream, guard(never));
+  const stream = new StepStreamState(reader([]).stream, guard(never));
   const seen: string[] = [];
   stream.confirmCancellation(2_000).then(
     (value) => seen.push(value),
