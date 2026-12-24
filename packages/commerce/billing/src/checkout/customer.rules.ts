@@ -23,9 +23,9 @@ export function customerStep(
 export function customerNotFound(
   operation: Pick<Operation, 'updatedAt'>,
   now: number,
-): 'retry_later' | 'abandoned' {
+): 'awaiting_search' | 'abandoned' {
   return now - operation.updatedAt.getTime() < SEARCH_LAG_MS
-    ? 'retry_later'
+    ? 'awaiting_search'
     : 'abandoned';
 }
 

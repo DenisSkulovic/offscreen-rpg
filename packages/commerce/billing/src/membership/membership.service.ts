@@ -78,14 +78,18 @@ export class MembershipService {
     userId: string,
     customerId: string,
   ): Promise<void> {
+    let failed: string | null = null;
     try {
       await this.projection.syncCustomer(customerId);
       const operation = await this.records.findInFlight(userId, 'checkout');
       if (operation) {
-        await this.checkout.settleCheckout(operation);
+        failed = failureCode(await this.checkout.settleCheckout(operation));
       }
     } catch (error) {
-      console.error(`billing: refresh from Stripe failed: ${errorCode(error)}`);
+      failed = errorCode(error);
+    }
+    if (failed !== null) {
+      console.error(`billing: refresh from Stripe failed: ${failed}`);
     }
   }
 

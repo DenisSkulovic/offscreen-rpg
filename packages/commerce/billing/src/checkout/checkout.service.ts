@@ -103,16 +103,25 @@ export class CheckoutService {
       return this.ensureCustomer(userId);
     }
     const resumed = await this.resumeCustomer(operation);
-    // Only a caller that needs a Customer starts a new operation after an abandoned one.
-    return resumed.status === 'abandoned'
-      ? this.ensureCustomer(userId)
-      : resumed;
+    switch (resumed.status) {
+      // Only a caller that needs a Customer starts a new operation after an abandoned one.
+      case 'abandoned':
+        return this.ensureCustomer(userId);
+      case 'awaiting_search':
+        return { status: 'retry_later' };
+      case 'customer':
+      case 'failed':
+      case 'retry_later':
+        return resumed;
+    }
   }
 
   /** Replays a pending Customer create with its key, or searches; never creates anew (BIL-4). */
   async resumeCustomer(
     operation: Operation,
-  ): Promise<CustomerResult | { readonly status: 'abandoned' }> {
+  ): Promise<
+    CustomerResult | { readonly status: 'abandoned' | 'awaiting_search' }
+  > {
     try {
       if (
         customerStep(operation, Date.now()) === 'replay' &&
