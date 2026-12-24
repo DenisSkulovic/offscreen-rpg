@@ -16,7 +16,13 @@ function pushSelection(attempt: string | undefined) {
   window.history.pushState(null, '', url);
 }
 
-export function useAttemptPick() {
+export interface AttemptPick {
+  attempt: string | undefined;
+  /** Without an attempt, the view follows the latest again. */
+  pickAttempt: (attempt: string | undefined) => void;
+}
+
+export function useAttemptPick(): AttemptPick {
   const search = useSearchParams();
   return {
     attempt: search.get('attempt') ?? undefined,

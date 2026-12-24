@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { type RefObject, useRef, useState } from 'react';
 
 /**
  * Before the panels go: focus in them, or already lost because the evidence it was on is gone,
@@ -17,8 +17,15 @@ function keepFocusInCenter(
   }
 }
 
+export interface Concealment {
+  concealed: boolean;
+  rootRef: RefObject<HTMLDivElement | null>;
+  centerRef: RefObject<HTMLDivElement | null>;
+  conceal: () => void;
+}
+
 /** Whether the reads of this identity answered 404: no grant, or no such story. */
-export function useConcealment(identity: string) {
+export function useConcealment(identity: string): Concealment {
   const [concealedIdentity, setConcealedIdentity] = useState<string>();
   const rootRef = useRef<HTMLDivElement>(null);
   const centerRef = useRef<HTMLDivElement>(null);

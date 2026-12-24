@@ -1,4 +1,10 @@
 export type PanelName = 'documents' | 'agent';
+
+export const PANEL_TITLES: Readonly<Record<PanelName, string>> = {
+  documents: 'Documents',
+  agent: 'Agent execution',
+};
+
 export type OpenPanels = Record<PanelName, boolean>;
 
 const ALL_CLOSED: OpenPanels = { documents: false, agent: false };

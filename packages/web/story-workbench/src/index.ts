@@ -1,6 +1,2 @@
-export {
-  EmbeddedWorkbench,
-  WorkbenchScreen,
-  type EmbeddedWorkbenchProps,
-  type WorkbenchScreenProps,
-} from './screens/workbench-screen';
+export { EmbeddedWorkbench } from './components/embedded-workbench';
+export { WorkbenchScreen } from './screens/workbench-screen';

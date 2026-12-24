@@ -13,7 +13,7 @@ export const listAttempts = (steps: InspectionSteps) =>
  * (SWB-6).
  */
 export const chosenAttempt = (
-  all: ReturnType<typeof listAttempts>,
+  all: readonly ListedAttempt[],
   picked: string | undefined,
 ) => all.find((a) => a.attempt.attemptId === picked) ?? all.at(-1);
 

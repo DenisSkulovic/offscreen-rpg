@@ -2,7 +2,6 @@
 
 import { notFound } from 'next/navigation';
 import { type ReactNode, useState } from 'react';
-import { useAttemptPick } from '../hooks/use-attempt-pick';
 import { useConcealment } from '../hooks/use-concealment';
 import { useIsNarrow } from '../hooks/use-is-narrow';
 import { usePanelChoice } from '../hooks/use-panel-choice';
@@ -10,26 +9,28 @@ import { type PanelName, panelsAfterToggle, panelsShown } from '../panels';
 import { InspectionSession } from './inspection-session';
 import { WorkbenchLayout } from './workbench-layout';
 
-export function WorkbenchShell({
-  storyId,
-  ownerTag,
-  standalone,
-  children,
-}: Readonly<{
+interface WorkbenchShellProps {
   storyId: string | undefined;
   ownerTag: string;
   /** Panels start open and a refusal is "not found". */
   standalone: boolean;
   children: ReactNode;
-}>) {
+}
+
+/** The side panels around the children, and the session that fills those that are open. */
+export function WorkbenchShell({
+  storyId,
+  ownerTag,
+  standalone,
+  children,
+}: WorkbenchShellProps) {
   const identity = JSON.stringify([ownerTag, storyId]);
-  const { attempt, pickAttempt } = useAttemptPick();
   const { concealed, conceal, rootRef, centerRef } = useConcealment(identity);
-  const [open, setOpen] = usePanelChoice(standalone);
-  const narrow = useIsNarrow();
-  const shown = panelsShown(open, narrow);
+  const { open, choose } = usePanelChoice(standalone);
+  const isNarrow = useIsNarrow();
+  const shown = panelsShown(open, isNarrow);
   const toggle = (name: PanelName) => {
-    setOpen(panelsAfterToggle(open, name, narrow));
+    choose(panelsAfterToggle(open, name, isNarrow));
   };
   const [documentsElement, setDocumentsElement] = useState<HTMLElement | null>(
     null,
@@ -48,7 +49,7 @@ export function WorkbenchShell({
         center={children}
         panels={
           canInspect
-            ? { open: shown, narrow, onToggle: toggle, refs }
+            ? { open: shown, narrow: isNarrow, onToggle: toggle, refs }
             : undefined
         }
       />
@@ -60,8 +61,6 @@ export function WorkbenchShell({
           ownerTag={ownerTag}
           documentsElement={shown.documents ? documentsElement : null}
           agentElement={shown.agent ? agentElement : null}
-          attempt={attempt}
-          onPickAttempt={pickAttempt}
           onConcealed={conceal}
         />
       )}

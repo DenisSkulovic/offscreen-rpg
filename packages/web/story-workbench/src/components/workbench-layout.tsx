@@ -1,10 +1,17 @@
 'use client';
 
 import type { ReactNode, Ref } from 'react';
-import { ResizablePanel, ResizablePanelGroup } from '@offscreen/design-system';
-import type { OpenPanels, PanelName } from '../panels';
-import { PanelToggles } from './panel-toggles';
-import { SidePanel, SidePanelHandle } from './side-panel';
+import {
+  Button,
+  ResizableHandle,
+  ResizablePanel,
+  ResizablePanelGroup,
+} from '@offscreen/design-system';
+import { type OpenPanels, PANEL_TITLES, type PanelName } from '../panels';
+
+const PANEL_NAMES: readonly PanelName[] = ['documents', 'agent'];
+
+const elementId = (name: PanelName) => `workbench-${name}`;
 
 // The panel library sets these as inline styles, hence the `!`.
 /** Panels on top of each other, each as tall as its content, the center last. */
@@ -13,7 +20,7 @@ const STACKED_CLASS =
 /** With nothing to drag, touch scrolling and zooming stay as on any page. */
 const NORMAL_TOUCH_CLASS = 'touch-auto!';
 
-export interface WorkbenchLayoutProps {
+interface WorkbenchLayoutProps {
   rootRef: Ref<HTMLDivElement>;
   /** The main content: focus moves here when a focused panel is removed. */
   centerRef: Ref<HTMLDivElement>;
@@ -41,18 +48,24 @@ export function WorkbenchLayout({
   center,
   panels,
 }: WorkbenchLayoutProps) {
-  const narrow = panels?.narrow ?? false;
-  const resizable =
-    !!panels && !narrow && (panels.open.documents || panels.open.agent);
-  const touch = resizable ? '' : NORMAL_TOUCH_CLASS;
+  const isNarrow = panels?.narrow ?? false;
+  const isResizable =
+    !!panels && !isNarrow && (panels.open.documents || panels.open.agent);
+  const touch = isResizable ? '' : NORMAL_TOUCH_CLASS;
 
   const side = (name: PanelName) =>
     panels?.open[name] && (
       <SidePanel key={name} name={name} elementRef={panels.refs[name]} />
     );
   const handle = (name: PanelName) =>
-    resizable &&
-    panels.open[name] && <SidePanelHandle key={`${name}-handle`} name={name} />;
+    isResizable &&
+    panels.open[name] && (
+      <ResizableHandle
+        key={`${name}-handle`}
+        aria-label={`Resize ${PANEL_TITLES[name].toLowerCase()} panel`}
+        withHandle
+      />
+    );
 
   return (
     <div ref={rootRef} className="w-full">
@@ -60,8 +73,8 @@ export function WorkbenchLayout({
       <ResizablePanelGroup
         id="workbench-panels"
         orientation="horizontal"
-        disabled={narrow}
-        className={`${touch} ${narrow ? STACKED_CLASS : ''}`}
+        disabled={isNarrow}
+        className={`${touch} ${isNarrow ? STACKED_CLASS : ''}`}
         style={{ height: 'auto', overflow: 'visible' }}
       >
         {side('documents')}
@@ -81,5 +94,53 @@ export function WorkbenchLayout({
         {side('agent')}
       </ResizablePanelGroup>
     </div>
+  );
+}
+
+interface PanelTogglesProps {
+  open: OpenPanels;
+  onToggle: (name: PanelName) => void;
+}
+
+function PanelToggles({ open, onToggle }: PanelTogglesProps) {
+  return (
+    <div role="group" aria-label="Developer panels" className="flex gap-2 p-2">
+      {PANEL_NAMES.map((name) => (
+        <Button
+          key={name}
+          variant={open[name] ? 'default' : 'outline'}
+          aria-pressed={open[name]}
+          aria-controls={open[name] ? elementId(name) : undefined}
+          onClick={() => {
+            onToggle(name);
+          }}
+        >
+          {PANEL_TITLES[name]}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
+interface SidePanelProps {
+  name: PanelName;
+  elementRef: Ref<HTMLElement>;
+}
+
+/** An empty element for one panel's content. */
+function SidePanel({ name, elementRef }: SidePanelProps) {
+  return (
+    <ResizablePanel
+      id={`${elementId(name)}-panel`}
+      defaultSize="25%"
+      minSize="15%"
+    >
+      <aside
+        id={elementId(name)}
+        ref={elementRef}
+        aria-label={PANEL_TITLES[name]}
+        className="p-2"
+      />
+    </ResizablePanel>
   );
 }

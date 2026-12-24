@@ -11,6 +11,9 @@ export interface Preview {
   interrupted: boolean;
 }
 
+/** Undefined until the first piece; unavailable where nothing can bring one (SWB-10). */
+export type LivePreview = Preview | 'unavailable' | undefined;
+
 export function parseFrame(data: unknown): InspectionFrame | undefined {
   if (typeof data !== 'string') {
     return undefined;

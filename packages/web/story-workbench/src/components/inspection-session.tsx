@@ -1,10 +1,24 @@
 'use client';
 
-import { useLayoutEffect } from 'react';
+import { Loading, ReadFailure, Skeleton } from '@offscreen/design-system';
+import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { useInspectionEvidence } from '../hooks/use-inspection-evidence';
+import { useAttemptPick } from '../hooks/use-attempt-pick';
+import {
+  type InspectionEvidence,
+  useInspectionEvidence,
+} from '../hooks/use-inspection-evidence';
+import { PANEL_TITLES } from '../panels';
 import { FilesPanel } from './files-panel';
 import { StepsPanel } from './steps-panel';
+
+interface InspectionSessionProps {
+  storyId: string;
+  ownerTag: string;
+  documentsElement: HTMLElement | null;
+  agentElement: HTMLElement | null;
+  onConcealed: () => void;
+}
 
 /** Both panels over one read of the evidence, put into the elements the layout gave. */
 export function InspectionSession({
@@ -12,29 +26,17 @@ export function InspectionSession({
   ownerTag,
   documentsElement,
   agentElement,
-  attempt,
-  onPickAttempt,
   onConcealed,
-}: Readonly<{
-  storyId: string;
-  ownerTag: string;
-  documentsElement: HTMLElement | null;
-  agentElement: HTMLElement | null;
-  attempt: string | undefined;
-  onPickAttempt: (attemptId: string | undefined) => void;
-  onConcealed: () => void;
-}>) {
-  const { concealed, changes, read, live } = useInspectionEvidence({
-    storyId,
-    ownerTag,
-    attempt,
-    withChanges: documentsElement !== null,
-  });
-  useLayoutEffect(() => {
-    if (concealed) {
-      onConcealed();
-    }
-  }, [concealed, onConcealed]);
+}: InspectionSessionProps) {
+  const { attempt, pickAttempt } = useAttemptPick();
+  const { concealed, steps, attempts, chosen, changes, preview } =
+    useInspectionEvidence({
+      storyId,
+      ownerTag,
+      attempt,
+      withChanges: documentsElement !== null,
+      onConcealed,
+    });
   if (concealed) {
     return null;
   }
@@ -42,25 +44,70 @@ export function InspectionSession({
     <>
       {documentsElement &&
         createPortal(
-          <>
-            <h2 className="font-semibold">Documents</h2>
-            <FilesPanel {...read} changes={changes} />
-          </>,
+          <PanelContent
+            title={PANEL_TITLES.documents}
+            steps={steps}
+            loading="Loading the files"
+            failure="Files could not be read."
+          >
+            <FilesPanel chosen={chosen} changes={changes} />
+          </PanelContent>,
           documentsElement,
         )}
       {agentElement &&
         createPortal(
-          <>
-            <h2 className="font-semibold">Agent execution</h2>
+          <PanelContent
+            title={PANEL_TITLES.agent}
+            steps={steps}
+            loading="Loading the steps"
+            failure="Steps could not be read."
+          >
             <StepsPanel
-              {...read}
-              picked={attempt}
-              onPick={onPickAttempt}
-              live={live}
+              attempts={attempts}
+              chosen={chosen}
+              following={attempt === undefined}
+              onPick={pickAttempt}
+              preview={preview}
             />
-          </>,
+          </PanelContent>,
           agentElement,
         )}
+    </>
+  );
+}
+
+interface PanelContentProps {
+  title: string;
+  steps: InspectionEvidence['steps'];
+  loading: string;
+  failure: string;
+  /** Shown once the steps are read. A failure hides them on purpose (SWB-16). */
+  children: ReactNode;
+}
+
+function PanelContent({
+  title,
+  steps,
+  loading,
+  failure,
+  children,
+}: PanelContentProps) {
+  return (
+    <>
+      <h2 className="font-semibold">{title}</h2>
+      {steps.isPending && (
+        <Loading label={loading}>
+          <Skeleton className="h-48 w-full" />
+        </Loading>
+      )}
+      {steps.isError && (
+        <ReadFailure
+          title={failure}
+          onRetry={steps.refetch}
+          retrying={steps.isFetching}
+        />
+      )}
+      {steps.isSuccess && children}
     </>
   );
 }

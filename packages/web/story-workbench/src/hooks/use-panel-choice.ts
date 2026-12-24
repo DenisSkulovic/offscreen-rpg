@@ -29,13 +29,16 @@ function savePanels(open: OpenPanels) {
   }
 }
 
+export interface PanelChoice {
+  open: OpenPanels;
+  choose: (next: OpenPanels) => void;
+}
+
 /**
  * Which panels are open. The deep link starts with both; embedded panels follow the saved
  * choice (none on the server render, which has no storage) until one is made here.
  */
-export function usePanelChoice(
-  standalone: boolean,
-): [OpenPanels, (next: OpenPanels) => void] {
+export function usePanelChoice(standalone: boolean): PanelChoice {
   const [chosen, setChosen] = useState<OpenPanels>();
   const saved = parsePanels(
     useSyncExternalStore(subscribeToSavedPanels, readSavedPanels, () => null),
@@ -46,5 +49,5 @@ export function usePanelChoice(
       savePanels(next);
     }
   };
-  return [chosen ?? (standalone ? ALL_OPEN : saved), choose];
+  return { open: chosen ?? (standalone ? ALL_OPEN : saved), choose };
 }

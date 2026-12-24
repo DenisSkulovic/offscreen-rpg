@@ -1,43 +1,25 @@
-import type {
-  InfiniteData,
-  UseInfiniteQueryResult,
-} from '@tanstack/react-query';
-import type {
-  InspectionSteps,
-  PublishedChangesPage,
-} from '@offscreen/story-play/schemas';
-import { Badge } from '@offscreen/design-system';
-import { ReadFailed } from './read-state';
+import type { InspectionSteps } from '@offscreen/story-play/schemas';
+import {
+  Button,
+  Loading,
+  ReadFailure,
+  Skeleton,
+} from '@offscreen/design-system';
 import type { Attempt, ListedAttempt } from '../attempts';
+import type { InspectionEvidence } from '../hooks/use-inspection-evidence';
+import { EvidenceText } from './evidence-text';
 
 type Workspace = InspectionSteps[number]['workspace'][number];
-export type Changes = UseInfiniteQueryResult<
-  InfiniteData<PublishedChangesPage>
->;
+type Changes = InspectionEvidence['changes'];
+
+interface FilesPanelProps {
+  /** Absent while the story has no attempt. */
+  chosen: ListedAttempt | undefined;
+  changes: Changes;
+}
 
 /** What the attempt published, the workspace and its differences, and the passage's Library changes. */
-export function FilesPanel({
-  attempts,
-  chosen,
-  loading,
-  failed,
-  onRetry,
-  changes,
-}: Readonly<{
-  /** Absent until the steps are read. */
-  attempts: readonly ListedAttempt[] | undefined;
-  chosen: ListedAttempt | undefined;
-  loading: boolean;
-  failed: boolean;
-  onRetry: () => Promise<unknown>;
-  changes: Changes;
-}>) {
-  if (failed) {
-    return <ReadFailed onRetry={onRetry}>Files could not be read.</ReadFailed>;
-  }
-  if (loading || attempts === undefined) {
-    return <p role="status">Loading the files…</p>;
-  }
+export function FilesPanel({ chosen, changes }: FilesPanelProps) {
   if (chosen === undefined) {
     return <p>There are no files to show yet.</p>;
   }
@@ -53,7 +35,7 @@ export function FilesPanel({
           {chosen.step.workspace.map((file) => (
             <li key={`${file.path}:${String(file.revision)}`}>
               <p className="wrap-anywhere">
-                {file.path} (revision {file.revision})
+                <span dir="auto">{file.path}</span> (revision {file.revision})
               </p>
               <Revision file={file} />
             </li>
@@ -64,33 +46,36 @@ export function FilesPanel({
   );
 }
 
-function Revision({ file }: Readonly<{ file: Workspace }>) {
-  if (file.content !== 'present') {
-    return <Badge variant="outline">{file.content}</Badge>;
-  }
+function Revision({ file }: { file: Workspace }) {
   return (
     <>
-      <pre className="whitespace-pre-wrap">{file.text}</pre>
-      {file.diff === null ? (
-        <p>Difference unavailable: the text is too long to compare.</p>
-      ) : (
-        <pre aria-label={`Difference of ${file.path}`} className="text-sm">
-          {file.diff
-            .map(
-              (d) =>
-                `${{ same: ' ', added: '+', removed: '-' }[d.kind]} ${d.line}`,
-            )
-            .join('\n')}
-        </pre>
-      )}
+      <EvidenceText text={file.text} content={file.content} />
+      {file.content === 'present' && <Difference file={file} />}
     </>
   );
 }
 
-function ChangesList({
-  passage,
-  changes,
-}: Readonly<{ passage: number | null; changes: Changes }>) {
+function Difference({ file: { path, diff } }: { file: Workspace }) {
+  if (diff === null) {
+    return <p>Difference unavailable: the text is too long to compare.</p>;
+  }
+  return (
+    <pre dir="auto" aria-label={`Difference of ${path}`} className="text-sm">
+      {diff
+        .map(
+          (d) => `${{ same: ' ', added: '+', removed: '-' }[d.kind]} ${d.line}`,
+        )
+        .join('\n')}
+    </pre>
+  );
+}
+
+interface ChangesListProps {
+  passage: number | null;
+  changes: Changes;
+}
+
+function ChangesList({ passage, changes }: ChangesListProps) {
   return (
     <section aria-label="Library changes" className="space-y-1">
       <h3 className="font-semibold">Library changes</h3>
@@ -103,28 +88,38 @@ function ChangesList({
   );
 }
 
-function ChangesBody({ changes }: Readonly<{ changes: Changes }>) {
+function ChangesBody({ changes }: { changes: Changes }) {
+  // Refused first: a failure hides the earlier rows (SWB-16).
   if (changes.isError) {
     return (
-      <ReadFailed onRetry={() => changes.refetch()}>
-        Library changes could not be read.
-      </ReadFailed>
+      <ReadFailure
+        title="Library changes could not be read."
+        onRetry={changes.refetch}
+        retrying={changes.isFetching}
+      />
     );
   }
   if (changes.isPending) {
-    return <p role="status">Loading the Library changes…</p>;
+    return (
+      <Loading label="Loading the Library changes">
+        <Skeleton className="h-16 w-full" />
+      </Loading>
+    );
   }
   const items = changes.data.pages.flatMap((page) => page.items);
   return (
     <>
-      {items.length === 0 ? <p>No Library document changed.</p> : null}
+      {items.length === 0 && <p>No Library document changed.</p>}
       <ul>
         {items.map((c) => (
           <li key={c.documentId} className="wrap-anywhere">
-            {c.kind}: {c.after ?? c.before}
-            {c.before !== null && c.after !== null && c.before !== c.after
-              ? ` (was ${c.before})`
-              : ''}
+            {c.kind}: <span dir="auto">{c.after ?? c.before}</span>
+            {c.before !== null && c.after !== null && c.before !== c.after && (
+              <>
+                {' '}
+                (was <span dir="auto">{c.before}</span>)
+              </>
+            )}
           </li>
         ))}
       </ul>
@@ -132,22 +127,22 @@ function ChangesBody({ changes }: Readonly<{ changes: Changes }>) {
         Document bodies and differences: unavailable, not disclosed by
         inspection.
       </p>
-      {changes.hasNextPage ? (
-        <button
-          type="button"
-          className="text-link underline underline-offset-4"
+      {changes.hasNextPage && (
+        <Button
+          variant="outline"
+          pending={changes.isFetchingNextPage}
           onClick={() => {
             changes.fetchNextPage().catch(() => undefined);
           }}
         >
           More Library changes
-        </button>
-      ) : null}
+        </Button>
+      )}
     </>
   );
 }
 
-function Published({ attempt }: Readonly<{ attempt: Attempt }>) {
+function Published({ attempt }: { attempt: Attempt }) {
   return (
     <>
       <h3 className="font-semibold">Published</h3>
@@ -157,7 +152,7 @@ function Published({ attempt }: Readonly<{ attempt: Attempt }>) {
         <ul>
           {attempt.published.map((p) => (
             <li key={p.path} className="wrap-anywhere">
-              {p.path} (version {p.version})
+              <span dir="auto">{p.path}</span> (version {p.version})
             </li>
           ))}
         </ul>
