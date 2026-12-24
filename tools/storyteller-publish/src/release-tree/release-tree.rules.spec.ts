@@ -4,6 +4,7 @@ import {
   addSkill,
   declaredSkill,
   decodeUtf8Fatal,
+  requireProfiles,
 } from './release-tree.rules.js';
 
 test('PUB-4 a body keeps a leading byte order mark and a manifest drops it', () => {
@@ -19,6 +20,11 @@ test('PUB-4 a NUL byte and invalid UTF-8 are refused', () => {
   assert.throws(() => decodeUtf8Fatal(Buffer.from([0xff]), 'keep'), {
     code: 'invalid-utf8',
   });
+});
+
+test('PUB-2 a tree with no profile folder is refused', () => {
+  assert.throws(() => requireProfiles([]), { code: 'no-profiles' });
+  assert.deepEqual(requireProfiles(['novelist']), ['novelist']);
 });
 
 const DAY = new Date(0);
