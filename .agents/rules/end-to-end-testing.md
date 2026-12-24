@@ -61,6 +61,10 @@ The helpers are in `apps/web/e2e/fixtures/` and `apps/web/e2e/screens/`. The one
 - **Retries are off.** A case that fails sometimes is a defect in the case or the product, and is fixed or removed the same day.
 - **All cases run in parallel.** One that needs the whole stack to itself is not end-to-end; see the table above.
 
+## When a case fails
+
+Its result carries the evidence: the trace, and what the API, the Worker and the Web server logged while it ran (the attachments in the window; `apps/web/test-results` after a terminal run; the `end-to-end-results` artifact of a CI run). Read them before you explain the failure. A case that fails once and passes again has shown a defect, in the case or in the product: find it, do not run again until it is green.
+
 ## No placeholders
 
 A case exists when it runs. No `fixme`, no skipped case and no empty body: a missing capability is recorded in its unit's requirements as not built.
