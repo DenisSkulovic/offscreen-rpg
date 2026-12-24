@@ -21,19 +21,20 @@ Billing Web is exactly these files ([what this section is](../../../.agents/rule
 
 | Folder     | Holds                                                | May import from |
 | ---------- | ---------------------------------------------------- | --------------- |
-| `screens/` | What the membership page mounts                      | `./`            |
+| `screens/` | What the membership page mounts                      | `./`, `hooks/`  |
+| `hooks/`   | The page's commands                                  | `./`            |
 | `server/`  | The server-only read the membership route does first | `./`            |
-| `./`       | The public entry, the hooks and the plain modules    | `screens/`      |
+| `./`       | The public entry and the plain modules               | `screens/`      |
 
-| File                         | Its job                                                                                                                               | Must not hold                                                      |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `index.ts`                   | The root entry: exports exactly `BillingScreen` (BLW-6).                                                                              | Anything but exports                                               |
-| `billing.types.ts`           | `BillingLoad`: what the server read hands the screen (BLW-1, BLW-3).                                                                  | How the answers of the API become one (`server/billing-loader.ts`) |
-| `membership-status.ts`       | The one sentence that says where the membership stands (BLW-2).                                                                       | Which actions the view offers (`screens/billing-screen.tsx`)       |
-| `refusals.ts`                | What the participant is told when Subscribe or Manage membership fails (BLW-4).                                                       | What the page does after a failure (`use-membership-action.ts`)    |
-| `use-membership-action.ts`   | The Subscribe or Manage membership request, and leaving for the returned address (BLW-4).                                             | The wording of a refused action (`refusals.ts`)                    |
-| `use-refresh-on-return.ts`   | The one confirmation after Checkout and the view it answers, with what it says when that fails (BLW-5).                               | Subscribe or Manage membership (`use-membership-action.ts`)        |
-| `wire.ts`                    | The API's billing path and the schema of the address that Checkout and the Portal answer (BLW-4).                                     | The membership view's schema (`@offscreen/billing/schemas`)        |
-| `screens/billing-screen.tsx` | The membership page: which state is shown, the two actions, the test-mode notice and the reload after a failed load (BLW-2 to BLW-5). | The sentence for a membership state (`membership-status.ts`)       |
-| `server/billing-loader.ts`   | `loadBilling`: the server-only read of the membership view and what each failure means (BLW-1).                                       | What the page says for each result (`screens/billing-screen.tsx`)  |
-| `server/index.ts`            | The `server` entry: exports exactly `loadBilling` (BLW-6).                                                                            | Anything but exports                                               |
+| File                             | Its job                                                                                                                               | Must not hold                                                         |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `index.ts`                       | The root entry: exports exactly `BillingScreen` (BLW-6).                                                                              | Anything but exports                                                  |
+| `billing.types.ts`               | `BillingLoad`: what the server read hands the screen (BLW-1, BLW-3).                                                                  | How the answers of the API become one (`server/billing-loader.ts`)    |
+| `membership-status.ts`           | The one sentence that says where the membership stands (BLW-2).                                                                       | Which actions the view offers (`screens/billing-screen.tsx`)          |
+| `refusals.ts`                    | What the participant is told when Subscribe or Manage membership fails (BLW-4).                                                       | What the page does after a failure (`hooks/use-membership-action.ts`) |
+| `hooks/use-membership-action.ts` | The Subscribe or Manage membership request, and leaving for the returned address (BLW-4).                                             | The wording of a refused action (`refusals.ts`)                       |
+| `hooks/use-refresh-on-return.ts` | The one confirmation after Checkout and the view it answers, with what it says when that fails (BLW-5).                               | Subscribe or Manage membership (`hooks/use-membership-action.ts`)     |
+| `wire.ts`                        | The API's billing path and the schema of the address that Checkout and the Portal answer (BLW-4).                                     | The membership view's schema (`@offscreen/billing/schemas`)           |
+| `screens/billing-screen.tsx`     | The membership page: which state is shown, the two actions, the test-mode notice and the reload after a failed load (BLW-2 to BLW-5). | The sentence for a membership state (`membership-status.ts`)          |
+| `server/billing-loader.ts`       | `loadBilling`: the server-only read of the membership view and what each failure means (BLW-1).                                       | What the page says for each result (`screens/billing-screen.tsx`)     |
+| `server/index.ts`                | The `server` entry: exports exactly `loadBilling` (BLW-6).                                                                            | Anything but exports                                                  |
