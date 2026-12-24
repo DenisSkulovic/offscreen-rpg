@@ -46,12 +46,13 @@ Test files and their helpers are `.ts`, checked by the unit's `typecheck`, and r
 - **An ID in the title proves nothing by itself.** Break the behavior once and see the case fail; one that stays green is not a proof.
 - **Replay, recovery and repeated requests act more than once,** because the repetition is the behavior.
 - **A refusal asserts both the refusal and that nothing was written.**
+- **A test file never imports another test file.** What two share is a helper.
 - **A case never needs another case.** It passes alone, in any order and beside any other.
 
 ## A real, private dependency
 
 - **The same version as production, never a substitute:** no SQLite, no in-memory imitation of PostgreSQL, no Redis stand-in.
-- **`scripts/test-services.sh` starts the services,** one disposable set for each checkout, kept in memory with durability off. A test never starts a container itself and never skips because a service is missing: it fails and names the command to run.
+- **`scripts/test-services.sh` starts the services,** one disposable set for each checkout, kept in memory with durability off. A test never starts a container itself and never skips because a service is missing: it fails and names the command to run. Only where the Compose services themselves are the subject does the test start them, as a disposable project.
 - **Each test file gets a database of its own, cloned from one migrated template.** The migrations run once for each version of the history. A clone costs about 10 to 25 ms where a full migration costs about 450 ms (measured 2026-12-24), so files run side by side. Redis and object storage give each file its own key prefix or bucket, Temporal one server for each file and a task queue for each case.
 - **Inside a file, each case makes its own account and records with unique values.** Nothing is cleaned between cases. A case gets a clone of its own when it touches what accounts share: platform limits and freezes, sweeps and queues, table locks, the schema, or a count of everything.
 - **Do not wrap a case in a transaction that is rolled back.** Our commands open and commit their own transactions, so the wrapper either leaks or changes the code under test, and it hides commit-time failures and races.
@@ -75,10 +76,11 @@ Test files and their helpers are `.ts`, checked by the unit's `typecheck`, and r
 
 - **A case takes under 1 second** and fails at 10. A case that restarts a process or a container, or must sit out a limit of the product itself, may take 30, and says why. A file takes under 15 seconds.
 - **Never wait for time.** Wait for the event, or for a condition with a deadline, through the one shared helper. Move the injected clock, let Temporal's test server skip time, or inject short intervals, instead of sleeping through a deadline. Where the database's own clock decides, a named helper ages the row.
+- **To show that something never arrives,** wait for a later item that does, and show that the same query finds that one.
 - **A race is arranged, not hoped for:** hold the first transaction at a known point, start the second, see in the database that it waits, then release. Many calls at once are enough only where a constraint fixes the result whatever the order.
 - **Deadlines and intervals of a process are settings,** so its tests set short ones instead of sitting them out.
 - **A statement not built yet is one line,** `test.todo('ID …')`, in the unit spec of its owner. No body, no invented call.
-- **A test never targets a real shared environment.** One that would act on it if the guard under test failed is unsafe: inject the target.
+- **A test never targets a real shared environment.** One that would act on it if the guard under test failed is unsafe: inject the target, with no default that reaches a real one, and give scripts a PATH that holds only the fakes. Production code has no switch for tests.
 - **No retries, no skipped, focused or empty cases.** A case that fails sometimes is a defect, provoked and fixed the same day.
 
 ## Seeing what is covered
