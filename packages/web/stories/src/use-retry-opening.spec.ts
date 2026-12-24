@@ -34,4 +34,33 @@ describe('the retry of the opening', () => {
     expect(client.getQueryState(key)?.isInvalidated).toBe(true);
     expect(sent).toEqual([{ maximum: '1000' }]);
   });
+
+  it('STW-24 the retry ends with the session scope it runs under', async () => {
+    let sent = 0;
+    server.use(
+      http.post(
+        '*/api/stories/:storyId/attempts/:attemptId/retry',
+        async () => {
+          sent += 1;
+          await new Promise(() => undefined);
+          return HttpResponse.error();
+        },
+      ),
+    );
+    const scope = new AbortController();
+    const { result } = renderScopedHook(
+      () => useRetryOpening(OWNER_TAG, id(9), id(3)),
+      { scope: scope.signal },
+    );
+    act(() => {
+      result.current.mutate({ attemptId: id(4), maximum: '1000' });
+    });
+    await waitFor(() => {
+      expect(sent).toBe(1);
+    });
+    scope.abort();
+    await waitFor(() => {
+      expect(result.current.isError).toBe(true);
+    });
+  });
 });
