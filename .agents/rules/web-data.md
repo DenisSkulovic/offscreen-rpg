@@ -42,15 +42,31 @@ export const storyOptions = (ownerTag: string, storyId: string) =>
 if (story.data) {
   return (
     <>
-      {story.isError && <RefreshFailed onRetry={story.refetch} />}
+      {story.isError && (
+        <ReadFailure
+          title="The story could not be refreshed."
+          onRetry={story.refetch}
+          retrying={story.isFetching}
+        />
+      )}
       <Story story={story.data} />
     </>
   );
 }
 if (story.isError) {
-  return <ReadFailure onRetry={story.refetch} />;
+  return (
+    <ReadFailure
+      title="The story could not be loaded."
+      onRetry={story.refetch}
+      retrying={story.isFetching}
+    />
+  );
 }
-return <Loading />;
+return (
+  <Loading label="Loading the story">
+    <Skeleton className="h-40" />
+  </Loading>
+);
 ```
 
 `onRetry` is typed `() => Promise<unknown>`, and the shared part handles the promise. Refuse first, on purpose, when old content must not stay visible: access was withdrawn, or figures are about to be edited.
@@ -62,7 +78,7 @@ return <Loading />;
 
 ## Commands
 
-- **(B)** A command is a `useMutation` in `hooks/use-<command>.ts`. Cache work goes in the mutation's own callbacks and is returned, so the control stays pending until the screen is current; focus and navigation go in the callbacks of `mutate`, which do not run after the component is gone.
+- **(B)** A command under a session is a `useMutation` in `hooks/use-<command>.ts`; a page without a session keeps one status and the same press guard in its hook. Cache work goes in the mutation's own callbacks and is returned, so the control stays pending until the screen is current. Focus, and navigation that serves only the person still on this screen, go in the callbacks of `mutate`, which do not run after the component is gone; navigation the outcome itself requires, such as after sign-out, goes in the mutation's own `onSuccess`.
 - **(B)** Three outcomes, not two: done, refused, unknown. After an unknown outcome, read the state again and say so; never send again by yourself and never call it a failure. Invalidate on settling, since a lost answer may have been a success.
 - **(B)** A paid or irreversible command carries its identity (a client key, or the content it acts on) and is guarded against a second press before React has rendered. Disabling the button is feedback, not the guard. Do not serialize such commands with a mutation `scope`: that queues the second press instead of refusing it.
 - **(B)** A stored record of an unresolved paid command is parsed with a schema. Unreadable is not absent: keep it, send nothing, say so.

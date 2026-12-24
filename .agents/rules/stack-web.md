@@ -56,6 +56,7 @@ packages/web/<feature>/src/
   components/       the parts of a screen
   hooks/            every use-<name>.ts
   server/           server-only reads for route files, with its own index.ts
+  testing/          what only other packages' tests import, with its own entry
   queries.ts        query options, keys and requests
   wire.ts           schemas of answers the owning package does not export
   <topic>.ts        plain modules, named for their topic
@@ -67,7 +68,7 @@ packages/web/<feature>/src/
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
 | `screens/<name>-screen.tsx`              | What a page mounts: reads its data, decides which state to show, arranges components                                                                   | Parse a response, build a request, hold an effect, or hold markup a component could own |
 | `components/<name>.tsx`                  | Shows its props and reports what the person did; it may link to a page. A part that loads by itself, such as one page of a list, may read its own data | Read the route, or read data its screen already has                                     |
-| `hooks/use-<name>.ts`                    | One stateful behavior: a command, a subscription, an effect                                                                                            | Return markup, or hold a decision that needs no React                                   |
+| `hooks/use-<name>.ts`                    | One stateful behavior: a command, a subscription, an effect; also the context that hook reads                                                          | Return markup, or hold a decision that needs no React                                   |
 | `queries.ts`                             | Query options, cache keys and requests, each answer parsed by its schema                                                                               | Hold state or wording                                                                   |
 | `wire.ts`                                | Schemas of answers the owning package does not export                                                                                                  | Repeat a schema the package exports                                                     |
 | `<name>-client.ts`                       | The one way to a server or a vendor's browser library                                                                                                  | Know one feature's addresses, wording or state                                          |
@@ -77,7 +78,7 @@ packages/web/<feature>/src/
 | `index.ts`, `server/index.ts`            | The package's exports                                                                                                                                  | Hold anything but exports                                                               |
 
 - **(B)** Every file has its spec beside it, except types and exports ([where a test file sits](testing.md#where-a-test-file-sits)).
-- **(D)** The two entries are the only barrels. No `index.ts` inside `components/` or `hooks/`, and no file imports its own package's entry.
+- **(D)** The declared entries are the only barrels. No `index.ts` inside `components/` or `hooks/`, and no file imports its own package's entry.
 - **(B)** Browser code never reaches a server package, a `server-only` module, `node:*` or a secret. From a domain package it imports only the browser-safe entry, such as `./schemas`.
 - **(D)** Feature UI stays in its feature package. Something goes to `design-system` when it is product-neutral and a second package needs it, or when it is a control that needs careful interaction. The design system imports neither Next nor any capability.
 
