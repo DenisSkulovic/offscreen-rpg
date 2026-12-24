@@ -96,7 +96,10 @@ test('DC-32 a bad manager or creation input is invalid-input naming both, and wr
     managed.createCollection(tx, { scopeId: '', actorId: 'play' }, {}),
   );
   assert.ok(invalid.kind === 'invalid-input');
-  assert.match(invalid.issues.join('|'), /scopeId.*operationId.*title/);
+  assert.match(
+    invalid.issues.join('|'),
+    /^manager\.scopeId: .*\|operationId: .*\|title: /,
+  );
   assert.deepEqual(fake.queries(), []);
   for (const [who, input] of [
     [
