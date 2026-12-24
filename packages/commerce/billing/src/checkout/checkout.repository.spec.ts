@@ -1,6 +1,6 @@
 // What the repository decides itself; its queries are proven on PostgreSQL.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { CheckoutRepository } from './checkout.repository.js';
 

@@ -10,8 +10,8 @@ import { createDatabase, readDatabaseConfig, type Db } from '@offscreen/db';
 import { createMigrationService } from '@offscreen/db/migrate';
 import { must } from './must.js';
 
-// build/test/fixtures -> repository root.
-const HISTORY = resolve(__dirname, '../../../../../foundation/db/migrations');
+// test/fixtures -> packages.
+const HISTORY = resolve(__dirname, '../../../../foundation/db/migrations');
 const ROLES = ['game_migrate', 'game_runtime'] as const;
 
 export interface TestDatabase {

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { describe, test } from 'node:test';
+import { describe, test, vi } from 'vitest';
 import { FakeStripe, ownerOf } from '../../test/fixtures/fake-stripe.js';
 import {
   billing,
@@ -83,7 +83,7 @@ test('BIL-3 BIL-4 a new account gets one Customer that carries only our user id,
   assert.deepEqual([...fake.customers.values()].map(ownerOf), [USER]);
 });
 
-test('BIL-7 what is in flight is read in the transaction that holds the account lock', async (t) => {
+test('BIL-7 what is in flight is read in the transaction that holds the account lock', async () => {
   const { checkout, records } = made([
     { ...mapping(null), times: 2 },
     lock,
@@ -93,11 +93,11 @@ test('BIL-7 what is in flight is read in the transaction that holds the account 
     moves('succeeded', 'cus_1'),
     mapping('cus_1'),
   ]);
-  const locked = t.mock.method(records, 'lockAccount');
-  const read = t.mock.method(records, 'findInFlight');
+  const locked = vi.spyOn(records, 'lockAccount');
+  const read = vi.spyOn(records, 'findInFlight');
   await checkout.ensureCustomer(USER);
-  const tx = must(locked.mock.calls[0]).arguments[0];
-  assert.equal(must(read.mock.calls[0]).arguments[2], tx);
+  const tx = must(locked.mock.calls[0])[0];
+  assert.equal(must(read.mock.calls[0])[2], tx);
 });
 
 test('BIL-3 a Customer mapped by someone else under the lock is used', async () => {

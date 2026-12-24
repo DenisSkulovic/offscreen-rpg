@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { describe, test } from 'node:test';
+import { describe, test, vi } from 'vitest';
 import { FakeStripe } from '../../test/fixtures/fake-stripe.js';
 import {
   billing,
@@ -94,8 +94,10 @@ describe('refreshing', () => {
     assert.equal(fake.count('GET', '/v1/subscriptions'), 1);
   });
 
-  test('BIL-23 a failing Stripe leaves the view as it was, and its code is logged', async (t) => {
-    const logged = t.mock.method(console, 'error', () => undefined);
+  test('BIL-23 a failing Stripe leaves the view as it was, and its code is logged', async () => {
+    const logged = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
     const fake = new FakeStripe();
     fake.fail('/v1/subscriptions', 'server_error');
     const { membership } = made(
@@ -110,13 +112,15 @@ describe('refreshing', () => {
     );
     assert.equal((await membership.refreshAccount(USER)).canManage, true);
     assert.deepEqual(
-      logged.mock.calls.map((call) => String(call.arguments[0])),
+      logged.mock.calls.map((call) => String(call[0])),
       ['billing: refresh from Stripe failed: api_error'],
     );
   });
 
-  test('BIL-23 a checkout that cannot be read from Stripe is logged too', async (t) => {
-    const logged = t.mock.method(console, 'error', () => undefined);
+  test('BIL-23 a checkout that cannot be read from Stripe is logged too', async () => {
+    const logged = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
     const fake = new FakeStripe();
     fake.fail('/v1/checkout/sessions', 'server_error');
     const { membership } = made(
@@ -139,7 +143,7 @@ describe('refreshing', () => {
     );
     await membership.refreshAccount(USER);
     assert.deepEqual(
-      logged.mock.calls.map((call) => String(call.arguments[0])),
+      logged.mock.calls.map((call) => String(call[0])),
       ['billing: refresh from Stripe failed: retry_later'],
     );
   });

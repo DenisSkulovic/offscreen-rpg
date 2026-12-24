@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { idOf } from './stripe-object.rules.js';
 
 test('BIL-17 an expandable Stripe field gives its id either way', () => {

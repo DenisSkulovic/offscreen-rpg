@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
-import { after, before, mock, test } from 'node:test';
+import { afterAll, beforeAll, test, vi } from 'vitest';
 import { FakeStripe } from '../../test/fixtures/fake-stripe.js';
 import { toInvoiceRow, toSubscriptionRow } from './projection.mapper.js';
 
 const NOW = Date.parse('2026-12-22T12:00:00Z');
-before(() => {
-  mock.timers.enable({ apis: ['Date'], now: NOW });
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: NOW });
 });
-after(() => {
-  mock.timers.reset();
+afterAll(() => {
+  vi.useRealTimers();
 });
 
 /** A subscription and its invoice as the SDK reads them from the fake. */

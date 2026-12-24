@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { billingViewSchema } from './billing-view.schema.js';
 
 const SUBSCRIPTION = {

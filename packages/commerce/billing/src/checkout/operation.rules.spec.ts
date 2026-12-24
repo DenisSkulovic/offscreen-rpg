@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { operationFailure, pendingOperation } from './operation.rules.js';
 
 const stripeError = (fields: Record<string, unknown>) =>

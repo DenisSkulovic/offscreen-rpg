@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { failureCode, readSweepLimit } from './sweep.rules.js';
 
 test('BIL-35 a sweep limit is a whole number from 1 to 500', () => {

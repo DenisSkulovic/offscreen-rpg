@@ -1,7 +1,7 @@
 // What the client sends to Stripe and which deliveries it accepts, through the real SDK
 // over the in-memory fake.
 import assert from 'node:assert/strict';
-import { describe, mock, test } from 'node:test';
+import { describe, test, vi } from 'vitest';
 import { FakeStripe } from '../../test/fixtures/fake-stripe.js';
 import { BillingStripeClient } from './stripe.client.js';
 
@@ -55,15 +55,15 @@ describe('a delivery', () => {
       secret: SECRET,
       timestamp: signedAt,
     });
-    mock.timers.enable({ apis: ['Date'], now: (signedAt + 300) * 1000 });
+    vi.useFakeTimers({ toFake: ['Date'], now: (signedAt + 300) * 1000 });
     try {
       assert.equal(client.verifyEvent(body, signature).id, 'evt_1');
-      mock.timers.setTime((signedAt + 301) * 1000);
+      vi.setSystemTime((signedAt + 301) * 1000);
       assert.throws(() => client.verifyEvent(body, signature), {
         type: 'StripeSignatureVerificationError',
       });
     } finally {
-      mock.timers.reset();
+      vi.useRealTimers();
     }
   });
 });

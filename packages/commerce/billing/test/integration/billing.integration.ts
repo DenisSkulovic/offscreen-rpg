@@ -2,7 +2,7 @@
 // the in-memory fake Stripe, through the real Stripe SDK. No network beyond 127.0.0.1.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { after, before, beforeEach, describe, test } from 'node:test';
+import { afterAll, beforeAll, beforeEach, describe, test } from 'vitest';
 import { readMembershipOffer } from '@offscreen/pricing';
 import { createBillingParts } from '../../src/billing.module.js';
 import { createTestDatabase, type TestDatabase } from '../fixtures/database.js';
@@ -17,11 +17,11 @@ let t: TestDatabase;
 let fake: FakeStripe;
 let parts: ReturnType<typeof createBillingParts>;
 
-before(async () => {
+beforeAll(async () => {
   t = await createTestDatabase();
   fake = new FakeStripe();
 });
-after(async () => {
+afterAll(async () => {
   await t.close();
 });
 beforeEach(() => {

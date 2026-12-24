@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { afterEventError, eventObject, readObjectId } from './event.rules.js';
 
 test('BIL-15 only finished Checkout Sessions, subscriptions and invoices are read again', () => {

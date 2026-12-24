@@ -67,3 +67,4 @@ saves/
 # Private autonomous infrastructure verification receipts
 .offscreen/verification/
 .offscreen/qualification/
+coverage-integration/

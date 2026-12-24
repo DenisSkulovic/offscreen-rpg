@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { describe, test } from 'node:test';
+import { describe, test } from 'vitest';
 import { accountView, isRecentlySynced } from './membership-view.rules.js';
 
 const NOW = Date.parse('2026-12-22T12:00:00Z');
