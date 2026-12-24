@@ -12,7 +12,7 @@ import { test } from 'node:test';
 import {
   adminDatabaseUrl,
   createAdminProfile,
-} from '../config/admin-profile.mjs';
+} from '../config/admin-profile.ts';
 import {
   AMBIENT,
   ID,

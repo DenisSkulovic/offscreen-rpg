@@ -4,6 +4,7 @@
 import {
   fundScriptedAccount,
   provisionScripted,
+  type OperatorDatabase,
   type UsageAdministration,
 } from '@offscreen/infra-development/usage-operator';
 import { loadFrom, openDatabase } from './workspace';
@@ -14,7 +15,7 @@ export interface FundingState {
 
 async function withUsage<T>(
   migratorUrl: string,
-  body: (usage: UsageAdministration, db: unknown) => Promise<T>,
+  body: (usage: UsageAdministration, db: OperatorDatabase) => Promise<T>,
 ): Promise<T> {
   // The administration entry is restricted to Admin (no export): the built module is loaded by path.
   const usage = loadFrom<{

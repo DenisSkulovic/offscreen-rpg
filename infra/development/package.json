@@ -4,12 +4,15 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./usage-operator": "./usage-operator.mjs"
+    "./usage-operator": "./usage-operator.ts"
   },
   "scripts": {
     "serve": "bash ../../scripts/dev.sh stripe-forward"
   },
   "devDependencies": {
-    "yaml": "2.8.2"
+    "memfs": "4.78.0",
+    "vitest": "catalog:",
+    "yaml": "2.8.2",
+    "zod": "4.6.7"
   }
 }

@@ -96,7 +96,7 @@ export class LocalAdminService {
 
   private requireThisCheckout(argv: string[], logger: Logger): Checkout {
     const root = this.files.realPath(this.files.checkout);
-    // The same name as `projectName` in infra/development/config/checkout.mjs.
+    // The same name as `projectName` in infra/development/config/checkout.ts.
     const environment = `offscreen-${createHash('sha256').update(root).digest('hex').slice(0, 16)}`;
     const { values } = parseArgs({
       args: argv,

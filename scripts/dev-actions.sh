@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Internal actions for scripts/dev.sh (not a public entry point; always started through it with a
-# scrubbed environment). Role credentials come only from `node infra/development/config.mjs emit <role>`
+# scrubbed environment). Role credentials come only from `node infra/development/config.ts emit <role>`
 # and are exported inside the one child that needs them; nothing is sourced, eval'd or placed in argv.
 set -euo pipefail
 
@@ -16,7 +16,7 @@ ensure_object_storage_bucket() {
     || refuse "object storage bucket list failed"
   export OFFSCREEN_WEED_BUCKET_LIST="$listing" OFFSCREEN_WEED_BUCKET_NAME="$bucket"
   if node --input-type=module -e "
-    import { bucketListed } from '$ROOT/infra/development/object-storage-bucket.mjs';
+    import { bucketListed } from '$ROOT/infra/development/object-storage-bucket.ts';
     process.exit(bucketListed(process.env.OFFSCREEN_WEED_BUCKET_LIST ?? '', process.env.OFFSCREEN_WEED_BUCKET_NAME ?? '') ? 0 : 1);
   "; then
     unset OFFSCREEN_WEED_BUCKET_LIST OFFSCREEN_WEED_BUCKET_NAME
@@ -33,7 +33,7 @@ ensure_object_storage_bucket() {
 load_role() {
   local entries=() entry emit_args=("$1")
   [ "${2:-}" != admit ] || emit_args+=(admit)
-  mapfile -d '' -t entries < <(node "$ROOT/infra/development/config.mjs" emit "${emit_args[@]}" 2>/dev/null || true)
+  mapfile -d '' -t entries < <(node "$ROOT/infra/development/config.ts" emit "${emit_args[@]}" 2>/dev/null || true)
   if [ "${#entries[@]}" -eq 0 ] || [ "${entries[${#entries[@]}-1]}" != OFFSCREEN_CONFIG_OK ]; then
     case "$1" in
       redis*) refuse "Redis configuration is invalid or inconsistent; see infra/development/README.md" ;;
@@ -572,7 +572,7 @@ agent_tracing_projection() {
   if [[ "$state" != *$'\nphoenix running '* || "$state" != *$'\nhaproxy running '* ]]; then
     reason='Phoenix is not running'
   else
-    mapfile -d '' -t entries < <(node "$ROOT/infra/development/config.mjs" emit agentTracingClient 2>/dev/null)
+    mapfile -d '' -t entries < <(node "$ROOT/infra/development/config.ts" emit agentTracingClient 2>/dev/null)
     if [ "${#entries[@]}" -ne 3 ] || [ "${entries[2]}" != OFFSCREEN_CONFIG_OK ]; then
       reason='.env.phoenix.ingest is invalid'
     elif ! answer="$(PHOENIX_API_KEY="${entries[1]#*=}" node "$PHOENIX_HELPER" accepts "$port" 2>/dev/null)"; then
@@ -682,10 +682,10 @@ run_worker() {
 case "$action" in
   setup)
     arity 4 "$@"
-    exec node "$ROOT/infra/development/config.mjs" setup "$@" ;;
+    exec node "$ROOT/infra/development/config.ts" setup "$@" ;;
   host-identity)
     arity 0 "$@"
-    exec node "$ROOT/infra/development/config.mjs" host-identity ;;
+    exec node "$ROOT/infra/development/config.ts" host-identity ;;
   db)
     arity 0 "$@"
     db_state >/dev/null
@@ -732,7 +732,7 @@ case "$action" in
         want=1
         case "$service" in temporal|observability) want=2 ;; esac
         [ "$#" -eq "$want" ] || refuse "usage: dev.sh service $service $setup_usage"
-        exec node "$ROOT/infra/development/config.mjs" setup-service "$service" "$@" ;;
+        exec node "$ROOT/infra/development/config.ts" setup-service "$service" "$@" ;;
       up|ps|logs|stop|restart)
         [ "$#" -eq 0 ] || refuse "usage: dev.sh service $service $action"
         [ "$service" != observability ] || { observability_action "$action"; exit 0; }
@@ -780,11 +780,11 @@ case "$action" in
     case "$sub" in
       prepare)
         [ "$#" -eq 1 ] || refuse "usage: dev.sh play prepare <worker-health-port>"
-        node "$ROOT/infra/development/config.mjs" setup-play "$1"
+        node "$ROOT/infra/development/config.ts" setup-play "$1"
         pnpm exec turbo run build --filter='@offscreen/storyteller-publish' --filter='@offscreen/usage' --filter='@offscreen/worker'
         objects_ids="$(dk ps -q --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME" --filter "label=com.docker.compose.service=objects")"
         objects_id="$(single_id "$objects_ids" 'Object storage')"
-        dev_object_bucket="$(node --input-type=module -e "import { OBJECTS_BUCKET } from '$ROOT/infra/development/object-storage-bucket.mjs'; console.log(OBJECTS_BUCKET)")"
+        dev_object_bucket="$(node --input-type=module -e "import { OBJECTS_BUCKET } from '$ROOT/infra/development/object-storage-bucket.ts'; console.log(OBJECTS_BUCKET)")"
         ensure_object_storage_bucket "$objects_id" "$dev_object_bucket"
         (
           unset DEV_INSPECTORS PREVIEW_SUBSCRIBER_REDIS_URL
@@ -798,13 +798,13 @@ case "$action" in
         [ -e "$ROOT/.env.play" ] || refuse "run first: pnpm dev:play prepare <worker-health-port>"
         pnpm exec turbo run build --filter='@offscreen/usage'
         load_role migrate
-        exec node "$ROOT/infra/development/provision-scripted.mjs" ;;
+        exec node "$ROOT/infra/development/provision-scripted.ts" ;;
       provision-live)
         [ "$#" -ge 1 ] && [ "$#" -le 2 ] || refuse "usage: dev.sh play provision-live <email> [usd]"
         [ -e "$ROOT/.env.play" ] || refuse "run first: pnpm dev:play prepare <worker-health-port>"
         pnpm exec turbo run build --filter='@offscreen/usage'
         load_role migrate
-        exec node "$ROOT/infra/development/provision-live.mjs" "$@" ;;
+        exec node "$ROOT/infra/development/provision-live.ts" "$@" ;;
       worker)
         [ "$#" -eq 0 ] || refuse "usage: dev.sh play worker"
         run_worker ;;
@@ -818,10 +818,10 @@ case "$action" in
         [ "$#" -eq 1 ] || refuse "usage: dev.sh admin setup <email>"
         check_db
         pnpm exec turbo run build --filter='@offscreen/db' --filter='@offscreen/authn' --filter='@offscreen/admin...'
-        exec node "$ROOT/infra/development/admin-setup.mjs" setup "$1" ;;
+        exec node "$ROOT/infra/development/admin-setup.ts" setup "$1" ;;
       disable)
         [ "$#" -eq 0 ] || refuse "usage: dev.sh admin disable"
-        exec node "$ROOT/infra/development/admin-setup.mjs" disable ;;
+        exec node "$ROOT/infra/development/admin-setup.ts" disable ;;
       *) refuse "usage: dev.sh admin <setup <email>|disable>" ;;
     esac ;;
   data)
@@ -883,7 +883,7 @@ case "$action" in
       fi
     done
     admit web
-    node "$ROOT/infra/development/config.mjs" ready >/dev/null || refuse "the host API is not ready; start it first: pnpm --filter @offscreen/api dev"
+    node "$ROOT/infra/development/config.ts" ready >/dev/null || refuse "the host API is not ready; start it first: pnpm --filter @offscreen/api dev"
     observability_projection
     # The developer panels are turned on only by .env.web, never by the caller's shell.
     unset OFFSCREEN_DEV_WORKBENCH

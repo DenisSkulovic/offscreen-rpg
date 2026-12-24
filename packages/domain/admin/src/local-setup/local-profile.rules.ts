@@ -13,7 +13,7 @@ import {
 
 export const MAX_PROFILE_BYTES = 64 * 1024;
 
-/* The same rules as infra/development/config/admin-profile.mjs, which reads this file for the launcher. */
+/* The same rules as infra/development/config/admin-profile.ts, which reads this file for the launcher. */
 const profileSchema = z.strictObject({
   ADMIN_PROJECT: environmentSchema,
   ADMIN_USER_ID: userIdSchema,

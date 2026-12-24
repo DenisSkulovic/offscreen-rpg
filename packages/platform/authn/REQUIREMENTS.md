@@ -63,7 +63,7 @@ Establish who is making a request: a stable local user behind a verified, databa
 - **AN-29** A sign-out revokes only the session it carries; the user's other sessions stay valid.
 - **AN-30** If a cookie-carrying sign-out comes from an untrusted origin or names no origin, it is refused with 403 before anything is revoked or cleared.
 
-**Identity reads for administration.** For `@offscreen/admin`, which authorizes its caller first, and the offline local administration setup (`infra/development/admin-setup.mjs`). `UserDirectoryService` answers them, and `createUserDirectory(db)` returns it where no sign-in is configured.
+**Identity reads for administration.** For `@offscreen/admin`, which authorizes its caller first, and the offline local administration setup (`infra/development/admin-setup.ts`). `UserDirectoryService` answers them, and `createUserDirectory(db)` returns it where no sign-in is configured.
 
 - **AN-31** `readSummaries(userIds)` returns the user id, display name and creation time of exactly the existing users among `userIds`. Unknown ids are omitted, and an empty list returns an empty result without reading the store.
 - **AN-32** `readSummary(userId)` returns that user's record, or `undefined` when no user has that id.

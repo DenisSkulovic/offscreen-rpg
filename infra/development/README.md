@@ -2,31 +2,31 @@
 
 Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
 
-The backing services and launcher configuration of host development. One isolated PostgreSQL 18.7 per checkout is defined by [`compose.yaml`](../../compose.yaml) and first-empty role setup in [`postgres-init.sh`](postgres-init.sh). This is the database half of host development ([guide](../../docs/guides/fresh-clone-bootstrap.md)): `pnpm dev:setup <docker-context> <web-port> <api-port> <postgres-port>` generates the local files and the host TLS identity (`host-identity.mjs`), `pnpm dev:db` starts it, `pnpm dev:up`, `dev:status` and `dev:stop` act on it together with every optional service that is set up, `scripts/dev.sh` is the only launcher and `config.mjs`, the command line over [`config/`](config/), the only reader of those files. A checkout whose `.env.compose` has no `API_PORT` works for `db`, `migrate` and `stop` only; add the port by hand and run `bash scripts/dev.sh host-identity`. The application never receives the bootstrap credential.
+The backing services and launcher configuration of host development. One isolated PostgreSQL 18.7 per checkout is defined by [`compose.yaml`](../../compose.yaml) and first-empty role setup in [`postgres-init.sh`](postgres-init.sh). This is the database half of host development ([guide](../../docs/guides/fresh-clone-bootstrap.md)): `pnpm dev:setup <docker-context> <web-port> <api-port> <postgres-port>` generates the local files and the host TLS identity (`host-identity.ts`), `pnpm dev:db` starts it, `pnpm dev:up`, `dev:status` and `dev:stop` act on it together with every optional service that is set up, `scripts/dev.sh` is the only launcher and `config.ts`, the command line over [`config/`](config/), the only reader of those files. A checkout whose `.env.compose` has no `API_PORT` works for `db`, `migrate` and `stop` only; add the port by hand and run `bash scripts/dev.sh host-identity`. The application never receives the bootstrap credential.
 
 ## Configuration files
 
-[`config.mjs`](config.mjs) is the command-line entry. The work is in `config/`, one file for each subject:
+[`config.ts`](config.ts) is the command-line entry. The work is in `config/`, one file for each subject:
 
 | File | Holds |
 | --- | --- |
-| [`config/admin-profile.mjs`](config/admin-profile.mjs) | The local Admin profile: its files, keys and formats, reading, writing and renaming |
-| [`config/checkout.mjs`](config/checkout.mjs) | This checkout: project name, database and `.env.compose` |
-| [`config/emit.mjs`](config/emit.mjs) | One validated role's variables for the launcher, including the projections that are no role file |
-| [`config/host.mjs`](config/host.mjs) | The base setup, the host identity and the host API's readiness |
-| [`config/objects.mjs`](config/objects.mjs) | Object storage: setup and validation |
-| [`config/observability.mjs`](config/observability.mjs) | The observability group: setup and validation |
-| [`config/optional-ports.mjs`](config/optional-ports.mjs) | The ports the optional services already hold |
-| [`config/phoenix.mjs`](config/phoenix.mjs) | Phoenix: setup, validation, admission and the ingest key |
-| [`config/play-files.mjs`](config/play-files.mjs) | Story play's private files and writer routes |
-| [`config/play.mjs`](config/play.mjs) | Story play's setup and the settings of its API and Worker |
-| [`config/private-files.mjs`](config/private-files.mjs) | Exclusive creation of private files and the literal `KEY=value` reader |
-| [`config/redis.mjs`](config/redis.mjs) | Redis: setup, ACL, validation and admission |
-| [`config/role-files.mjs`](config/role-files.mjs) | The role files and the exact keys each may carry |
-| [`config/role.mjs`](config/role.mjs) | Reading and checking one role file |
-| [`config/services.mjs`](config/services.mjs) | Setup of one named optional service |
-| [`config/temporal.mjs`](config/temporal.mjs) | The Temporal dev server: setup, validation and admission |
-| [`config/values.mjs`](config/values.mjs) | Ports and generated secrets |
+| [`config/admin-profile.ts`](config/admin-profile.ts) | The local Admin profile: its files, keys and formats, reading, writing and renaming |
+| [`config/checkout.ts`](config/checkout.ts) | This checkout: project name, database and `.env.compose` |
+| [`config/emit.ts`](config/emit.ts) | One validated role's variables for the launcher, including the projections that are no role file |
+| [`config/host.ts`](config/host.ts) | The base setup, the host identity and the host API's readiness |
+| [`config/objects.ts`](config/objects.ts) | Object storage: setup and validation |
+| [`config/observability.ts`](config/observability.ts) | The observability group: setup and validation |
+| [`config/optional-ports.ts`](config/optional-ports.ts) | The ports the optional services already hold |
+| [`config/phoenix.ts`](config/phoenix.ts) | Phoenix: setup, validation, admission and the ingest key |
+| [`config/play-files.ts`](config/play-files.ts) | Story play's private files and writer routes |
+| [`config/play.ts`](config/play.ts) | Story play's setup and the settings of its API and Worker |
+| [`config/private-files.ts`](config/private-files.ts) | Exclusive creation of private files and the literal `KEY=value` reader |
+| [`config/redis.ts`](config/redis.ts) | Redis: setup, ACL, validation and admission |
+| [`config/role-files.ts`](config/role-files.ts) | The role files and the exact keys each may carry |
+| [`config/role.ts`](config/role.ts) | Reading and checking one role file |
+| [`config/services.ts`](config/services.ts) | Setup of one named optional service |
+| [`config/temporal.ts`](config/temporal.ts) | The Temporal dev server: setup, validation and admission |
+| [`config/values.ts`](config/values.ts) | Ports and generated secrets |
 
 ## Local files (ignored by Git, never committed)
 
@@ -58,7 +58,7 @@ Shell variables win over the env file, so a launcher must neutralize ambient `CO
 
 ## Local Admin access
 
-`pnpm dev:admin setup <email> | disable` ([`admin-setup.mjs`](admin-setup.mjs); how to use it: [guide](../../docs/guides/local-admin.md)) turns on account administration for one signed-up user of this checkout. Setup creates the database login `game_admin_allowance` (no inheritance or special attributes, two connections, only the column grants in [`admin-allowance-grants.sql`](admin-allowance-grants.sql)), enables it after its password is set, then logs in with it and requires exactly those rights. It also refuses an ordinary API login that has more than it should (see [`@offscreen/admin`](../../packages/domain/admin/README.md)).
+`pnpm dev:admin setup <email> | disable` ([`admin-setup.ts`](admin-setup.ts); how to use it: [guide](../../docs/guides/local-admin.md)) turns on account administration for one signed-up user of this checkout. Setup creates the database login `game_admin_allowance` (no inheritance or special attributes, two connections, only the column grants in [`admin-allowance-grants.sql`](admin-allowance-grants.sql)), enables it after its password is set, then logs in with it and requires exactly those rights. It also refuses an ordinary API login that has more than it should (see [`@offscreen/admin`](../../packages/domain/admin/README.md)).
 
 | File (mode `0600`) | Meaning |
 | --- | --- |
@@ -71,7 +71,7 @@ Running setup again for the same user applies the grant file to the existing log
 
 ## Developer inspection opt-in
 
-How to use it: [guide](../../docs/guides/story-play.md#inspection-panels-optional). The launcher always starts a local API entry (`dev-main.js` or `admin-dev-main.js`), never the release `main.js`. `config.mjs` accepts one extra hand-added line in each of two role files: `OFFSCREEN_DEV_WORKBENCH=1` in `.env.web`, and `DEV_INSPECTORS=<user IDs>` in `.env.api` (only with story play configured). The launcher drops these names, and the preview Redis names, from its own environment before it loads a role, so only the role files can set them. The Worker receives none of them.
+How to use it: [guide](../../docs/guides/story-play.md#inspection-panels-optional). The launcher always starts a local API entry (`dev-main.js` or `admin-dev-main.js`), never the release `main.js`. `config.ts` accepts one extra hand-added line in each of two role files: `OFFSCREEN_DEV_WORKBENCH=1` in `.env.web`, and `DEV_INSPECTORS=<user IDs>` in `.env.api` (only with story play configured). The launcher drops these names, and the preview Redis names, from its own environment before it loads a role, so only the role files can set them. The Worker receives none of them.
 
 ## Stripe test settings
 
@@ -79,13 +79,13 @@ How to use it: [guide](../../docs/guides/story-play.md#inspection-panels-optiona
 
 ## Optional Redis service
 
-`compose.redis.yaml` (digest-pinned `redis:8.2.11-bookworm`, `user 999:999`, read-only `redis.conf` and ACL, tmpfs `/data`, 128M/0.5 CPU, `cache` network, loopback port only) is driven only by `scripts/dev-actions.sh service redis <setup|up|ps|logs|stop|restart>`. `config.mjs setup-service redis <port>` writes `.env.redis.ports`, `.env.redis.probe`, `.env.redis.runtime` and the ACL; ACL key pattern `~*`, with the command allowlist as the authority boundary; the only Pub/Sub channels are `story:*:hint` (publish, and subscribe by name or pattern), and there is no preview user. The `cache` user also runs the API's shared rate-limit count (`MULTI`, `EXEC`, `INCR`, `PEXPIRE`, `PTTL`). An ACL generated before a grant change no longer matches and is refused: stop the service, delete `.offscreen-dev-runtime/redis/` and the three `.env.redis.*` files, then run `service redis setup <port>` again. Source tests: `compose.integration.mjs`, `tests/launcher-*.integration.mjs`, `tests/config-*.integration.mjs`.
+`compose.redis.yaml` (digest-pinned `redis:8.2.11-bookworm`, `user 999:999`, read-only `redis.conf` and ACL, tmpfs `/data`, 128M/0.5 CPU, `cache` network, loopback port only) is driven only by `scripts/dev-actions.sh service redis <setup|up|ps|logs|stop|restart>`. `config.ts setup-service redis <port>` writes `.env.redis.ports`, `.env.redis.probe`, `.env.redis.runtime` and the ACL; ACL key pattern `~*`, with the command allowlist as the authority boundary; the only Pub/Sub channels are `story:*:hint` (publish, and subscribe by name or pattern), and there is no preview user. The `cache` user also runs the API's shared rate-limit count (`MULTI`, `EXEC`, `INCR`, `PEXPIRE`, `PTTL`). An ACL generated before a grant change no longer matches and is refused: stop the service, delete `.offscreen-dev-runtime/redis/` and the three `.env.redis.*` files, then run `service redis setup <port>` again. Source tests: `compose.integration.mjs`, `tests/launcher-*.integration.mjs`, `tests/config-*.integration.mjs`.
 
-`compose.objects.yaml` (digest-pinned SeaweedFS S3, one generated identity, `objects-data` volume, loopback port only) is the third `service` (`objects setup <port>`). Story play on top of the three services (`play prepare <worker-health-port>`, `provision-scripted`, `provision-live`, `worker`; launch with `pnpm dev`) is described in [the story writing guide](../../docs/guides/story-play.md). Private files: `.env.play` (mode and secrets), optional `.env.play.route.json` and `.env.play.provider` for live transport (Worker-only API key). With live transport, an account can spend exactly the live allowance it has been given. The play scripts reach Usage through `usage-operator.mjs` as the migrator, the only login besides local Admin that may set limits or freeze spending.
+`compose.objects.yaml` (digest-pinned SeaweedFS S3, one generated identity, `objects-data` volume, loopback port only) is the third `service` (`objects setup <port>`). Story play on top of the three services (`play prepare <worker-health-port>`, `provision-scripted`, `provision-live`, `worker`; launch with `pnpm dev`) is described in [the story writing guide](../../docs/guides/story-play.md). Private files: `.env.play` (mode and secrets), optional `.env.play.route.json` and `.env.play.provider` for live transport (Worker-only API key). With live transport, an account can spend exactly the live allowance it has been given. The play scripts reach Usage through `usage-operator.ts` as the migrator, the only login besides local Admin that may set limits or freeze spending.
 
 ## Optional Temporal service
 
-`compose.temporal.yaml` (digest-pinned `temporalio/temporal:1.10.1`, two loopback ports 7233/8233, named volume at `/home/temporal`, 768M/1 CPU, private network, no restart policy) is driven only by `scripts/dev-actions.sh service temporal <setup|up|ps|logs|stop|restart>`. `config.mjs setup-service temporal <port> <ui-port>` writes the project-bound `.env.temporal.ports`.
+`compose.temporal.yaml` (digest-pinned `temporalio/temporal:1.10.1`, two loopback ports 7233/8233, named volume at `/home/temporal`, 768M/1 CPU, private network, no restart policy) is driven only by `scripts/dev-actions.sh service temporal <setup|up|ps|logs|stop|restart>`. `config.ts setup-service temporal <port> <ui-port>` writes the project-bound `.env.temporal.ports`.
 
 ## Optional Phoenix service
 

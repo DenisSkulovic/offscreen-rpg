@@ -4,6 +4,7 @@
 // Requires a prior workspace build (`buildWorkspace` in stack.ts).
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
+import type { OperatorDatabase } from '@offscreen/infra-development/usage-operator';
 
 export const REPO_ROOT = resolve(__dirname, '../../../..');
 
@@ -49,7 +50,7 @@ function hasMembers<T>(
 
 /** The structural slice of `@offscreen/db` the harness uses. */
 export interface DatabaseHandle {
-  readonly db: unknown;
+  readonly db: OperatorDatabase;
   close(): Promise<void>;
 }
 

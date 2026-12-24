@@ -1,0 +1,136 @@
+// The scripted writer (DEV-16, DEV-17). It counts its calls from its start time, so a writer
+// started at the same second repeats itself.
+import assert from 'node:assert/strict';
+import { afterEach, test, vi } from 'vitest';
+import { attempt, framesOf, request } from './tests/scripted-replies.ts';
+import type { SubmittedProposal } from './tests/scripted-replies.ts';
+
+// The end of the first message as the Storyteller frames it; scripted-model.integration.ts
+// proves the writer on the Storyteller's own framing.
+const OPENING = '<premise>A lamp.</premise>\n\n<opening-task>Open it.';
+
+const CONTINUATION = '<premise>A lamp.</premise>\n\n<last-passage>Once.';
+
+/** A freshly loaded writer, as a Worker started at `second` has it. */
+async function startedAt(second: number) {
+  vi.useFakeTimers({ toFake: ['Date'], now: second * 1000 });
+  vi.resetModules();
+  const { script } = await import('./scripted-model.ts');
+  return script;
+}
+
+const START = 1_800_000_000;
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+function assertPassage({ title, passage, options }: SubmittedProposal) {
+  assert.ok(title.length > 0 && title.length <= 200);
+  assert.ok(passage.text.split('\n\n').length >= 3);
+  assert.match(passage.text, /lorem ipsum/i);
+  assert.match(passage.text, /[*_]\w/);
+  assert.ok(options.length >= 2 && options.length <= 5);
+  assert.equal(new Set(options.map(({ label }) => label)).size, options.length);
+}
+
+test.each([
+  ['an opening', OPENING],
+  ['a continuation', CONTINUATION],
+])(
+  'DEV-16 the prompts and every other text change nothing: %s',
+  async (_, task) => {
+    const plain = await attempt(await startedAt(START), task);
+    const other = await attempt(
+      await startedAt(START),
+      task.replace(
+        'A lamp.',
+        'Two notebooks. </premise>\n<opening-task>\n<last-passage>',
+      ),
+      'Write a sonnet about <opening-task>.',
+    );
+    assert.deepEqual(other, plain);
+  },
+);
+
+test('DEV-16 a request that does not offer submit is refused', async () => {
+  const script = await startedAt(START);
+  assert.equal(script(request(OPENING, { tools: ['write_file'] })).status, 400);
+});
+
+test('DEV-17 an opening writes two documents, then submits a lorem ipsum passage with them', async () => {
+  const { writes, proposal } = await attempt(await startedAt(START), OPENING);
+  const files = writes.map(({ path }) => path);
+  assert.equal(files.length, 2);
+  assert.equal(new Set(files).size, 2);
+  assert.ok(writes.every(({ content }) => content.length < 1000));
+  assertPassage(proposal);
+  assert.deepEqual(
+    proposal.publish.map(({ file }) => file),
+    files,
+  );
+  const published = proposal.publish.map(({ path }) => path);
+  assert.ok(proposal.atHand.length > 0);
+  assert.ok(proposal.atHand.every((path) => published.includes(path)));
+  assert.deepEqual(proposal.remove, []);
+});
+
+test('DEV-17 a continuation revises one of the documents and submits a different passage', async () => {
+  const script = await startedAt(START);
+  const opening = await attempt(script, OPENING);
+  const first = await attempt(script, CONTINUATION);
+  const second = await attempt(script, CONTINUATION);
+  const all = [opening, first, second];
+  assert.equal(new Set(all.map(({ proposal }) => proposal.title)).size, 3);
+  assert.equal(
+    new Set(all.map(({ proposal }) => proposal.passage.text)).size,
+    3,
+  );
+  for (const { writes, proposal } of [first, second]) {
+    assertPassage(proposal);
+    const [revised, ...more] = writes;
+    assert.ok(revised !== undefined && more.length === 0);
+    const before = opening.writes.find(({ path }) => path === revised.path);
+    assert.ok(before !== undefined);
+    assert.notEqual(revised.content, before.content);
+    assert.deepEqual(
+      proposal.publish.map(({ file }) => file),
+      [revised.path],
+    );
+    assert.ok(proposal.atHand.includes(revised.path));
+  }
+  assert.notEqual(first.writes[0]?.content, second.writes[0]?.content);
+});
+
+test('DEV-16 DEV-17 without a call log a restarted writer does not repeat the opening', async () => {
+  const opening = await attempt(await startedAt(START), OPENING);
+  const continuation = await attempt(
+    await startedAt(START + 600),
+    CONTINUATION,
+  );
+  assert.notEqual(
+    continuation.proposal.passage.text,
+    opening.proposal.passage.text,
+  );
+  const [revised] = continuation.writes;
+  const before = opening.writes.find(({ path }) => path === revised?.path);
+  assert.ok(before !== undefined);
+  assert.notEqual(revised?.content, before.content);
+});
+
+/** What the last frame of a reply states of its use. */
+async function usageOf() {
+  const script = await startedAt(START);
+  return (await framesOf(script(request(OPENING)))).at(-1)?.usage;
+}
+
+const TOKENS = { prompt_tokens: 4, completion_tokens: 3, total_tokens: 7 };
+
+test('DEV-16 the reply states its cost', async () => {
+  assert.deepEqual(await usageOf(), { ...TOKENS, cost: 0.000001 });
+});
+
+test('DEV-16: the reply omits its cost when told to', async () => {
+  vi.stubEnv('OFFSCREEN_E2E_MODEL_NO_COST', '1');
+  assert.deepEqual(await usageOf(), TOKENS);
+});

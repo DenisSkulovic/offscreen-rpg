@@ -8,7 +8,7 @@ import { dirname, join, resolve } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
-import { setup } from '../config/host.mjs';
+import { setup } from '../config/host.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const NOT_BUILT = (id) => ({ todo: `${id} (not built)` });

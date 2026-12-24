@@ -22,9 +22,9 @@ import { dirname, join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { after, before } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { setupHost } from '../config/host.mjs';
-import { setupService } from '../config/services.mjs';
-import { identityPaths } from '../host-identity.mjs';
+import { setupHost } from '../config/host.ts';
+import { setupService } from '../config/services.ts';
+import { identityPaths } from '../host-identity.ts';
 
 export const repo = join(dirname(fileURLToPath(import.meta.url)), '../../..');
 
@@ -95,15 +95,16 @@ before(async () => {
   for (const file of [
     'scripts/dev.sh',
     'scripts/dev-actions.sh',
-    'infra/development/admin-setup.mjs',
-    'infra/development/config.mjs',
+    'infra/development/admin-setup.ts',
+    'infra/development/config.ts',
+    'infra/development/errors.ts',
     ...readdirSync(join(repo, 'infra/development/config')).map(
       (name) => `infra/development/config/${name}`,
     ),
     'infra/development/scripted-route.json',
     'infra/development/observability-query.mjs',
     'infra/development/data-viewer.sql',
-    'infra/development/host-identity.mjs',
+    'infra/development/host-identity.ts',
     'infra/development/docker-identity.mjs',
     'compose.phoenix.yaml',
   ])
@@ -406,7 +407,7 @@ export const REDIS_COMPOSE = (verb) =>
 export async function configured() {
   if (!redisPort) {
     redisPort = await freePort();
-    setupService(tree, 'redis', { port: redisPort });
+    setupService(tree, 'redis', redisPort);
   }
 }
 
@@ -426,7 +427,7 @@ export async function configuredPhoenix() {
     )[1];
   } else {
     phoenixPort = String(await freePort());
-    setupService(tree, 'phoenix', { port: phoenixPort });
+    setupService(tree, 'phoenix', phoenixPort);
   }
 }
 
@@ -491,10 +492,7 @@ export const TEMPORAL_COMPOSE = (verb) =>
 export async function temporalConfigured() {
   if (!temporalPorts) {
     temporalPorts = [await freePort(), await freePort()];
-    setupService(tree, 'temporal', {
-      port: temporalPorts[0],
-      uiPort: temporalPorts[1],
-    });
+    setupService(tree, 'temporal', temporalPorts[0], temporalPorts[1]);
   }
 }
 
@@ -518,7 +516,7 @@ export const OBS_PORTS = ['24317', '23000'];
 export function configuredObservability() {
   if (existsSync(join(tree, '.env.observability.ports'))) return;
   const [port, uiPort] = OBS_PORTS;
-  setupService(tree, 'observability', { port, uiPort });
+  setupService(tree, 'observability', port, uiPort);
 }
 
 export const obsAnswer = (statuses) =>

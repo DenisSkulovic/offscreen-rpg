@@ -17,15 +17,15 @@ import { after, before, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import tls from 'node:tls';
 import { fileURLToPath } from 'node:url';
-import { emit } from './config/emit.mjs';
-import { projectName } from './config/checkout.mjs';
-import { readRole } from './config/role.mjs';
-import { RUNTIME_DIR } from './host-identity.mjs';
+import { emit } from './config/emit.ts';
+import { projectName } from './config/checkout.ts';
+import { readRole } from './config/role.ts';
+import { RUNTIME_DIR } from './host-identity.ts';
 import {
   fundScriptedAccount,
   openUsage,
   provisionScripted,
-} from './usage-operator.mjs';
+} from './usage-operator.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url)).replace(
   /\/$/,

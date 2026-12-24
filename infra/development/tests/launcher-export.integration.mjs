@@ -12,8 +12,8 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { setupPlay } from '../config/play.mjs';
-import { setupService } from '../config/services.mjs';
+import { setupPlay } from '../config/play.ts';
+import { setupService } from '../config/services.ts';
 import {
   PHX,
   all,
@@ -246,7 +246,7 @@ async function withPlayWorker(body) {
   await temporalConfigured();
   if (!objectsPort) {
     objectsPort = await freePort();
-    setupService(tree, 'objects', { port: objectsPort });
+    setupService(tree, 'objects', objectsPort);
     mkdirSync(join(tree, 'apps/worker/dist'), { recursive: true });
     writeFileSync(
       join(tree, 'apps/worker/dist/main.js'),
@@ -490,8 +490,8 @@ test('DEV-28 the tool that publishes storytellers receives the database address 
     `require('node:fs').appendFileSync(${JSON.stringify(receipts)}, 'PUBLISH-MAIN ' + Object.keys(process.env).sort().join(',') + '\\n');`,
   );
   copyFileSync(
-    join(repo, 'infra/development/object-storage-bucket.mjs'),
-    join(tree, 'infra/development/object-storage-bucket.mjs'),
+    join(repo, 'infra/development/object-storage-bucket.ts'),
+    join(tree, 'infra/development/object-storage-bucket.ts'),
   );
   const stripe = [
     'STRIPE_SECRET_KEY',

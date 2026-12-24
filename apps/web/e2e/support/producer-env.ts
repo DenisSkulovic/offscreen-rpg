@@ -159,7 +159,7 @@ export function serviceEnvs(input: EnvInput): ServiceEnvs {
     WORKER_BUILD_ID: BUILD_ID,
     MODELS_SCRIPT_MODULE: join(
       REPO_ROOT,
-      'infra/development/scripted-model.mjs',
+      'infra/development/scripted-model.ts',
     ),
   };
   const web = {
