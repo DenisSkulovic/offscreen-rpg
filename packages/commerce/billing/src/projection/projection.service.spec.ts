@@ -82,6 +82,27 @@ describe('projecting', () => {
     assert.equal(fake.count('GET', '/v1/subscriptions'), 0);
   });
 
+  test('BIL-16 a subscription Stripe has not invoiced yet is written without an invoice', async () => {
+    const fake = new FakeStripe();
+    const subscription = subscriptionIn(fake, { status: 'trialing' });
+    subscription.latest_invoice = null;
+    const projection = service(
+      [ticket, owner(), projected(subscription.id, 'trialing', 7n)],
+      fake,
+    );
+    assert.equal(await projection.syncSubscription(subscription.id), 'synced');
+  });
+
+  test('BIL-17 an invoice that names no Customer belongs to no account and is not projected', async () => {
+    const fake = new FakeStripe();
+    const invoice = invoiceOf(subscriptionIn(fake));
+    Object.assign(fake.invoices.get(invoice) ?? {}, { customer: null });
+    assert.equal(
+      await service([ticket], fake).syncInvoice(invoice),
+      'unmapped_customer',
+    );
+  });
+
   test('BIL-19 an invoice without a subscription is written alone', async () => {
     const fake = new FakeStripe();
     const invoice = invoiceOf(subscriptionIn(fake));

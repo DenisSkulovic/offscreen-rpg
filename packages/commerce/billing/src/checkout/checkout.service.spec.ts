@@ -290,6 +290,19 @@ describe('starting', () => {
     });
   });
 
+  test('BIL-5 BIL-8 without its Customer an account gets no Checkout Session: the outcome of the Customer create is answered', async () => {
+    const fake = new FakeStripe();
+    fake.fail('/v1/customers', 'drop_after_effect');
+    const { checkout } = made(
+      [...resuming(operationRow('customer')), keepsPending(null)],
+      fake,
+    );
+    assert.deepEqual(await checkout.startCheckout(INPUT), {
+      status: 'retry_later',
+    });
+    assert.equal(fake.count('POST', SESSIONS), 0);
+  });
+
   test('BIL-6 an account with a subscription that has not ended cannot start another', async () => {
     const { checkout, fake } = made([mapping(), unended(true)]);
     assert.deepEqual(await checkout.startCheckout(INPUT), {

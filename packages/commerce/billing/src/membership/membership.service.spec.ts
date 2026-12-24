@@ -112,6 +112,23 @@ describe('refreshing', () => {
     assert.deepEqual(fake.requests, []);
   });
 
+  test('BIL-23 an account with no checkout in flight is synced from Stripe, and nothing is logged', async () => {
+    const logged = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    const { membership, fake } = made([
+      { ...mapping(), times: 2 },
+      lastSync(null),
+      { ...inFlight(), times: 2 },
+      ticket,
+      synced,
+      subscriptions(),
+    ]);
+    await membership.refreshAccount(USER);
+    assert.equal(fake.count('GET', '/v1/subscriptions'), 1);
+    assert.deepEqual(logged.mock.calls, []);
+  });
+
   test('BIL-23 otherwise Stripe is asked and a checkout in flight is settled', async () => {
     const { membership, fake } = made([
       { ...mapping(), times: 2 },
