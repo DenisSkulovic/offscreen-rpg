@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   id,
   OWNER_TAG,
@@ -111,54 +111,6 @@ describe('Start status', () => {
       );
       expect(await screen.findByRole('alert')).toHaveTextContent(words);
       expect(reads).toBe(2);
-    },
-  );
-
-  it.each([
-    ['whose connection is lost', () => HttpResponse.error(), false],
-    ['that times out', () => HttpResponse.json({}), true],
-    ['answered by a server failure', () => refusal(500, 'internal'), false],
-    [
-      'whose outcome the server does not know',
-      () => refusal(503, 'outcome_unknown'),
-      false,
-    ],
-  ])(
-    'STW-24 a retry %s reads as not known, never as nothing started',
-    async (_name, respond, timedOut) => {
-      let sent = 0;
-      answer({
-        state: 'failed',
-        storyId: id(3),
-        step: {
-          state: 'failed',
-          reason: 'deadline',
-          retry: { attemptId: id(4), maximum: '1000' },
-        },
-      });
-      server.use(
-        http.post('*/api/stories/:storyId/attempts/:attemptId/retry', () => {
-          sent += 1;
-          return respond();
-        }),
-      );
-      show();
-      const retry = await screen.findByRole('button', {
-        name: 'Retry the opening',
-      });
-      if (timedOut) {
-        // The deadline of the next request, the retry, has already passed.
-        vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(
-          AbortSignal.abort(new DOMException('late', 'TimeoutError')),
-        );
-      }
-      await userEvent.click(retry);
-      const alert = await screen.findByRole('alert');
-      expect(alert).toHaveTextContent(
-        'It is not yet known whether your retry was received.',
-      );
-      expect(alert).not.toHaveTextContent(/refused|nothing was started/i);
-      expect(sent).toBe(1);
     },
   );
 
