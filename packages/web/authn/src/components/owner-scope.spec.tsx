@@ -140,6 +140,7 @@ describe('OwnerScope', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: 'Send' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(NOTICE);
     expect(run).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
     expect(client.getQueryData(['private'])).toBeUndefined();
   });
 

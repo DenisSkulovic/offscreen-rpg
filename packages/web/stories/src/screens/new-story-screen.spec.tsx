@@ -421,6 +421,23 @@ describe('Beginning a story', () => {
     expect(posts[0]).toMatchObject({ inspect: true });
   });
 
+  it('STW-12 offers no Inspect where the server does not report it', async () => {
+    let asked = 0;
+    server.use(
+      http.get('*/api/dev/capabilities', () => {
+        asked += 1;
+        return HttpResponse.json({ inspect: false });
+      }),
+    );
+    await typed();
+    await waitFor(() => {
+      expect(asked).toBe(1);
+    });
+    expect(
+      screen.queryByRole('checkbox', { name: 'Inspect (developer)' }),
+    ).toBeNull();
+  });
+
   it('STW-12 an Inspect left unticked is not sent', async () => {
     server.use(
       http.get('*/api/dev/capabilities', () =>

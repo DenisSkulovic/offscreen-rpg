@@ -192,6 +192,8 @@ describe('Now: reading', () => {
       screen.getByText(/Live updates are unavailable/),
     ).toBeInTheDocument();
     expect(screen.getByText(TEXT)).toBeInTheDocument();
+    FakeEventSource.opened[0]?.open();
+    expect(screen.queryByText(/Live updates are unavailable/)).toBeNull();
     onlineManager.setOnline(false);
     expect(await screen.findByText(/You are offline/)).toBeInTheDocument();
   });
