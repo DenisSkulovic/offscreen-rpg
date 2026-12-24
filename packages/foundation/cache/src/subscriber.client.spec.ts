@@ -2,7 +2,7 @@
 // statements over a socket and over a real Redis are in test/integration.
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { createRedisClient } from './command.module.js';
 import { SubscriberClient } from './subscriber.client.js';
 import { createSubscriber } from './subscriber.module.js';
