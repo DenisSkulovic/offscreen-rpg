@@ -43,11 +43,11 @@ Every integration case names a failure that only a real dependency can show. Ser
 ## Plan
 
 1. Audit and cut, area by area. Built.
-2. The shared test database. Built; the unit coverage of `@offscreen/db` must return above its floor.
+2. The shared test database. Built; `@offscreen/db` covers 92% of its lines in unit tests.
 3. The shared Vitest configuration, with `billing` as the example. Built.
-4. The other server units, then the API, the Worker and the tools.
+4. The other server units: built. Then the API, the Worker and the tools.
 5. The cases to rewrite and the missing proofs the audit found.
-6. The third approved change, once no suite refuses a server that already has the shared roles.
+6. The third approved change. Built.
 
 ## Verification plan
 
@@ -63,5 +63,6 @@ Test files, fixtures, test scripts and `vitest.config.ts` of every server unit; 
 - The cut is built: integration files fell from about 79,000 to about 44,600 lines, and no line of code lost its only test.
 - Twelve PostgreSQL suites pass on one shared server, three at a time.
 - `billing` runs on Vitest. The stubs' last checks did not run there at first; `atCaseEnd` (CFG-21, CFG-22) corrects that.
-- Authn, Document Collections, Model Execution, Models, Images, Agents and Observability run on Vitest, each with a planted failure seen. Foundation with Commerce, and the domain packages, are being moved.
+- Every server package and the two database tools run on Vitest, each with a planted failure seen. The API, the Worker, `temporal-payloads` and `tools/verification` are still on Node's runner.
+- The root `test:integration` command runs two packages at once on one server: 47 tasks PASS in 2 min 20 s, without Web and the design system.
 - NOT RUN: the browser journeys, `infra:verify` and the container tests of the local observability tools.
