@@ -78,18 +78,18 @@ Billing is these four services ([what this section is](../../../.agents/rules/se
 
 Billing is exactly these files ([what this section is](../../../.agents/rules/service-structure.md#the-file-list)).
 
-| Folder           | Holds                                                                          | May import from                                          |
-| ---------------- | ------------------------------------------------------------------------------ | -------------------------------------------------------- |
-| `db/`            | The table declarations                                                         | none                                                     |
-| `configuration/` | The billing settings an environment gives                                      | none                                                     |
-| `schemas/`       | The browser-safe shape of the account view                                     | none                                                     |
-| `stripe/`        | Calls to Stripe and what their failures and fields mean                        | none                                                     |
-| `projection/`    | Our copy of subscriptions and invoices                                         | `db/`, `stripe/`                                         |
-| `checkout/`      | The account's Customer, its Checkout Sessions and Portal, and their operations | `db/`, `stripe/`, `projection/`                          |
-| `events/`        | Stripe's webhook events                                                        | `db/`, `stripe/`, `projection/`, `checkout/`             |
-| `membership/`    | What the account sees and the sweep that catches up                            | `db/`, `schemas/`, `projection/`, `checkout/`, `events/` |
-| `reconciling/`   | The entry of the `reconcile` command                                           | `./`, `configuration/`, `stripe/`                        |
-| `./`             | The public root and the wiring                                                 | every folder                                             |
+| Folder           | Holds                                                                          | May import from                                                     |
+| ---------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| `db/`            | The table declarations                                                         | none                                                                |
+| `configuration/` | The billing settings an environment gives                                      | none                                                                |
+| `schemas/`       | The browser-safe shape of the account view                                     | none                                                                |
+| `stripe/`        | Calls to Stripe and what their failures and fields mean                        | none                                                                |
+| `projection/`    | Our copy of subscriptions and invoices                                         | `db/`, `stripe/`                                                    |
+| `checkout/`      | The account's Customer, its Checkout Sessions and Portal, and their operations | `db/`, `stripe/`, `projection/`                                     |
+| `events/`        | Stripe's webhook events                                                        | `db/`, `stripe/`, `projection/`, `checkout/`                        |
+| `membership/`    | What the account sees and the sweep that catches up                            | `db/`, `schemas/`, `projection/`, `checkout/`, `events/`, `stripe/` |
+| `reconciling/`   | The entry of the `reconcile` command                                           | `./`, `configuration/`, `stripe/`                                   |
+| `./`             | The public root and the wiring                                                 | every folder                                                        |
 
 | File                                    | Its job                                                                                                                                                    | Must not hold                                                                                      |
 | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
