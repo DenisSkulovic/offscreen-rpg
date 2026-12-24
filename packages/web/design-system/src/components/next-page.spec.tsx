@@ -111,4 +111,16 @@ describe('NextPage', () => {
       });
     },
   );
+
+  it('DS-53 the focus goes to the list also when the button is gone before the answer is', async () => {
+    const last = Promise.withResolvers<{ hasNextPage: boolean }>();
+    const read = { ...page({}), fetchNextPage: vi.fn(() => last.promise) };
+    const view = render(<List read={read} />);
+    await userEvent.click(more());
+    view.rerender(<List read={{ ...read, hasNextPage: false }} />);
+    last.resolve({ hasNextPage: false });
+    await vi.waitFor(() => {
+      expect(screen.getByRole('heading')).toHaveFocus();
+    });
+  });
 });
