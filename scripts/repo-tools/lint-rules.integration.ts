@@ -2,7 +2,7 @@
 // text is linted; no file changes.
 import path from 'node:path';
 import { ESLint } from 'eslint';
-import { describe, expect, test } from 'vitest';
+import { beforeAll, describe, expect, test } from 'vitest';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const eslint = new ESLint({ cwd: ROOT });
@@ -18,14 +18,19 @@ async function found(rule: string, file: string, text: string) {
     .map(({ message }) => message);
 }
 
+/** Any TypeScript file inside a workspace project. */
+const ANY_FILE = 'packages/foundation/cache/src/index.ts';
+const MODEL_EXECUTION = 'packages/ai/model-execution/src';
+
+// The first file of a package makes ESLint load that package's whole TypeScript program.
+beforeAll(async () => {
+  await found('', ANY_FILE, '');
+  await found('', `${MODEL_EXECUTION}/model-execution.module.ts`, '');
+});
+
 describe('double assertions', () => {
-  // Any TypeScript file inside a workspace project.
   const refusals = (text: string) =>
-    found(
-      'no-restricted-syntax',
-      'packages/foundation/cache/src/index.ts',
-      text,
-    );
+    found('no-restricted-syntax', ANY_FILE, text);
 
   test.each(['unknown', 'any', 'never'])(
     'as %s as T is refused',
@@ -82,11 +87,7 @@ describe('settling an attempt in Model Execution', () => {
   const settles =
     'export const settled = usage.settlement.settleAttempt(tx, fin);\n';
   const refusals = (file: string, text = settles) =>
-    found(
-      'no-restricted-syntax',
-      `packages/ai/model-execution/src/${file}`,
-      text,
-    );
+    found('no-restricted-syntax', `${MODEL_EXECUTION}/${file}`, text);
 
   test('another file of Model Execution may not settle an attempt', async () => {
     expect(await refusals('model-execution.module.ts')).toEqual([
