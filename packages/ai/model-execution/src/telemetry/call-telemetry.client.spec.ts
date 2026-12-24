@@ -1,6 +1,6 @@
 // Specification: the content-free span of a call resolved after its run ended (MEX-54).
 import assert from 'node:assert/strict';
-import { beforeEach, it } from 'node:test';
+import { beforeEach, it } from 'vitest';
 import {
   ATTEMPT,
   callRow,

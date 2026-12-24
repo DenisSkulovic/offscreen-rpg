@@ -1,6 +1,6 @@
 // Specification: a job's limits, quote, allocation, derived keys and polling (MEX-28, MEX-29, MEX-38).
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import {
   delegatingTo,
   generatorWith,

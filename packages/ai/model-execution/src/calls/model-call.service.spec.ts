@@ -2,7 +2,7 @@
 // database scripted and Usage's fake holding the attempts (MEX-1 to MEX-4, MEX-8 to MEX-17, MEX-21,
 // MEX-53). Its repository, its budget and its rules run for real. Provider-free.
 import assert from 'node:assert/strict';
-import { beforeEach, describe, it } from 'node:test';
+import { beforeEach, describe, it, onTestFinished } from 'vitest';
 import { SpanKind, SpanStatusCode } from '@opentelemetry/api';
 import type { StepRequest } from '@offscreen/agents/turn';
 import type { TextStoreService } from '@offscreen/text-versioning/store';
@@ -1026,8 +1026,8 @@ describe('what stops a call before its send', () => {
   const reserved = () =>
     callRow({ state: 'reserved', usageAttemptId: ATTEMPT });
 
-  it('MEX-5 MEX-8 whatever the reservation answers instead of a reservation is the call’s answer, and nothing is authorized or sent', async (t) => {
-    t.after(captureLog('error').restore);
+  it('MEX-5 MEX-8 whatever the reservation answers instead of a reservation is the call’s answer, and nothing is authorized or sent', async () => {
+    onTestFinished(captureLog('error').restore);
     for (const [answer, expected] of [
       [refusal('route_mismatch'), { kind: 'failed', reason: 'model_failure' }],
       [refusal('reservation_mismatch'), { kind: 'held' }],
@@ -1272,9 +1272,9 @@ describe('the one send and its money', () => {
     );
   });
 
-  it('MEX-13 the warnings Usage returns are logged and the result is used all the same', async (t) => {
+  it('MEX-13 the warnings Usage returns are logged and the result is used all the same', async () => {
     const log = captureLog('warn');
-    t.after(log.restore);
+    onTestFinished(log.restore);
     const s = await scenario({
       world: {
         row: settlingRow(),
@@ -1292,11 +1292,11 @@ describe('the one send and its money', () => {
     assert.equal(log.lines().length, 1);
   });
 
-  it('MEX-12 MEX-14 MEX-53 no input, output or error text reaches a log, and several ids are named', async (t) => {
+  it('MEX-12 MEX-14 MEX-53 no input, output or error text reaches a log, and several ids are named', async () => {
     const warned = captureLog('warn');
     const errors = captureLog('error');
-    t.after(warned.restore);
-    t.after(errors.restore);
+    onTestFinished(warned.restore);
+    onTestFinished(errors.restore);
     const s = await scenario({
       world: { row: settlingRow() },
       script: {
@@ -1317,8 +1317,8 @@ describe('the one send and its money', () => {
   });
 });
 
-it('MEX-12 a refused or throwing early record changes nothing else: the reply is accepted', async (t) => {
-  t.after(captureLog('error').restore);
+it('MEX-12 a refused or throwing early record changes nothing else: the reply is accepted', async () => {
+  onTestFinished(captureLog('error').restore);
   for (const answer of [refusal('attempt_missing'), new Error('boom')]) {
     const s = await scenario({
       world: { row: callRow() },

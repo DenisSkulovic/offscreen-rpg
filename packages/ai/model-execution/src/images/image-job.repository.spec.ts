@@ -2,7 +2,7 @@
 // jobs are listed, which disposal waits longest and which entry a drain may remove (MEX-48 to
 // MEX-50). The queries themselves are proven on PostgreSQL by the integration tests.
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import { modelImageJob } from '../db/index.js';
 import {
   JOB,

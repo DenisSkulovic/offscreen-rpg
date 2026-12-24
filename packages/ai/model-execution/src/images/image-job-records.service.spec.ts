@@ -2,7 +2,7 @@
 // the database scripted.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { it } from 'node:test';
+import { it, onTestFinished } from 'vitest';
 import type { Db } from '@offscreen/db';
 import { MemoryObjectStorage } from '@offscreen/object-storage/testing';
 import { modelImageJob } from '../db/index.js';
@@ -224,9 +224,9 @@ it('MEX-47: no job to dispose of asks nothing of the database', async () => {
   );
 });
 
-it('MEX-46: the read asks the storage for no more than the recorded size, and logs no error text', async (t) => {
+it('MEX-46: the read asks the storage for no more than the recorded size, and logs no error text', async () => {
   const log = captureLog('error');
-  t.after(log.restore);
+  onTestFinished(log.restore);
   const storage = new MemoryObjectStorage();
   const asked: unknown[] = [];
   storage.get = (key, max) => {

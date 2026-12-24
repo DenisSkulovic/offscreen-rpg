@@ -1,7 +1,7 @@
 // Specification: a job's image is stored once, and a queued disposal is worked until the stored
 // image is deleted and the provider confirms (MEX-42, MEX-48, MEX-49).
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it, onTestFinished, vi } from 'vitest';
 import { modelImageJobDisposal } from '../../db/index.js';
 import {
   JOB,
@@ -223,8 +223,8 @@ it('MEX-41: an image not acquired stores nothing and answers the acquisition’s
   }
 });
 
-it('MEX-48: a provider that throws leaves the disposal, logged by a fixed label only', async (t) => {
-  const log = t.mock.method(console, 'error', () => undefined);
+it('MEX-48: a provider that throws leaves the disposal, logged by a fixed label only', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   const base = generatorWith();
   const { db, statements } = queueOf(await requestIdOf(base));
   const deps = depsOf(
@@ -238,14 +238,14 @@ it('MEX-48: a provider that throws leaves the disposal, logged by a fixed label 
     new AbortController().signal,
   );
   assert.equal(removals(statements).length, 0);
-  assert.deepEqual(
-    log.mock.calls.map((call) => call.arguments),
-    [[`image job: disposal ${JOB} is not finished: provider_error`]],
-  );
+  assert.deepEqual(log.mock.calls, [
+    [`image job: disposal ${JOB} is not finished: provider_error`],
+  ]);
 });
 
-it('MEX-48: a pass takes no further disposal once its budget is spent', async (t) => {
-  t.mock.timers.enable({ apis: ['Date'], now: 0 });
+it('MEX-48: a pass takes no further disposal once its budget is spent', async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: 0 });
+  onTestFinished(() => void vi.useRealTimers());
   const base = generatorWith();
   const requestId = await requestIdOf(base);
   for (const [spent, asked] of [
@@ -269,7 +269,7 @@ it('MEX-48: a pass takes no further disposal once its budget is spent', async (t
       delegatingTo(base, {
         dispose: () => {
           disposals += 1;
-          t.mock.timers.tick(spent);
+          vi.advanceTimersByTime(spent);
           return Promise.resolve({ kind: 'disposed' });
         },
       }),

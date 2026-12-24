@@ -1,16 +1,23 @@
 // Specification: the public surface (MEX-22).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import test from 'node:test';
+import { resolve } from 'node:path';
+import * as main from '@offscreen/model-execution';
+import * as db from '@offscreen/model-execution/db';
+import { scriptedDatabase } from '@offscreen/db/testing';
+import { MemoryObjectStorage } from '@offscreen/object-storage/testing';
+import { fakeUsage } from '@offscreen/usage/testing';
+import { test } from 'vitest';
+import { consumerOf } from '../fixtures/image-job.js';
 
-// The package is CommonJS: read it with require to see only its own names.
-const require = createRequire(import.meta.url);
-const main = require('@offscreen/model-execution');
-const db = require('@offscreen/model-execution/db');
+/** The names an entry exports; Node adds the last two to a CommonJS module it imports. */
+const exportsOf = (entry: object) =>
+  Object.keys(entry)
+    .filter((name) => name !== 'default' && name !== 'module.exports')
+    .sort();
 
 test('MEX-22 the main entry exports the services of funded calls and the image job; ./db exports the tables', () => {
-  assert.deepEqual(Object.keys(main).sort(), [
+  assert.deepEqual(exportsOf(main), [
     'DISPOSAL_BUDGET_MS',
     'IMAGE_JOB_LIFETIME_MS',
     'RECONCILIATION_BUDGET_MS',
@@ -18,16 +25,18 @@ test('MEX-22 the main entry exports the services of funded calls and the image j
     'createModelExecutionServices',
     'createStoredImageServices',
   ]);
-  assert.deepEqual(Object.keys(db).sort(), [
+  assert.deepEqual(exportsOf(db), [
     'modelCall',
     'modelImageJob',
     'modelImageJobDisposal',
   ]);
 });
 
-const methods = (service) =>
-  Object.getOwnPropertyNames(Object.getPrototypeOf(service));
-const assertOffers = (service, names) => {
+const methods = (service: object) => {
+  const prototype: unknown = Object.getPrototypeOf(service);
+  return Object.getOwnPropertyNames(prototype);
+};
+const assertOffers = (service: object, names: readonly string[]) => {
   for (const name of names) {
     assert.ok(methods(service).includes(name), name);
   }
@@ -35,8 +44,8 @@ const assertOffers = (service, names) => {
 
 test('MEX-22 the services of funded calls are calls, their budget, reconciliation and the image job records', () => {
   const services = main.createModelExecutionServices({
-    db: {},
-    usage: {},
+    db: scriptedDatabase().db,
+    usage: fakeUsage().services,
     clock: () => new Date(),
   });
   assert.deepEqual(Object.keys(services).sort(), [
@@ -57,19 +66,16 @@ test('MEX-22 the services of funded calls are calls, their budget, reconciliatio
 });
 
 test('MEX-22 the services of an image job are submission and completion, and stored images are drained', () => {
-  const hook = () => undefined;
-  const parts = { db: {}, generators: {}, storage: {} };
+  const parts = {
+    db: scriptedDatabase().db,
+    generators: {},
+    storage: new MemoryObjectStorage(),
+  };
   const job = main.createImageJobServices({
     ...parts,
-    usage: {},
+    usage: fakeUsage().services,
     clock: () => new Date(),
-    consumer: {
-      lock: hook,
-      admit: hook,
-      prompt: hook,
-      finish: hook,
-      notify: hook,
-    },
+    consumer: consumerOf().consumer,
   });
   assert.deepEqual(Object.keys(job).sort(), ['completion', 'submission']);
   assertOffers(job.submission, ['authorize', 'submit', 'status']);
@@ -81,7 +87,7 @@ test('MEX-22 the services of an image job are submission and completion, and sto
 
 test('MEX-45 the failure reasons a job row accepts are the ones the requirement lists', () => {
   const text = readFileSync(
-    new URL('../../REQUIREMENTS.md', import.meta.url),
+    resolve(__dirname, '../../REQUIREMENTS.md'),
     'utf8',
   );
   const line = text.split('\n').find((l) => l.startsWith('- **MEX-45**')) ?? '';

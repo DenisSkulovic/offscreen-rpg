@@ -1,7 +1,7 @@
 // Specification: a job's locked transaction with its consumer and how it fails (MEX-30 to MEX-32,
 // MEX-43, MEX-44), with the database scripted and Usage faked.
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import {
   JOB,
   NOW,

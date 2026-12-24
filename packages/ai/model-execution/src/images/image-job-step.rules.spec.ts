@@ -1,7 +1,7 @@
 // Specification: what the consumer's and provider's answers mean for the next step of a job
 // (MEX-32, MEX-35, MEX-36, MEX-38).
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import { jobOf } from '../../test/fixtures/image-job.js';
 import {
   decideNextStep,

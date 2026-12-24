@@ -1,6 +1,6 @@
 // Specification: the provider ids one stream has named and their pending records (MEX-12).
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it } from 'vitest';
 import { EarlyEffectsState } from './early-effects.state.js';
 
 it('MEX-12 an id is new only the first time it is named', () => {
