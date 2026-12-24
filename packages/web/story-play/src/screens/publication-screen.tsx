@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { z } from 'zod';
 import { PassageContent } from '../components/passage-content';
-import { passagePollDelay } from '../live/poll-delay';
+import { passagePollDelay } from '../poll-delay';
 import { passageOptions, storyViewOptions } from '../queries';
 
 /** The journal entry a passage was opened from, so the journal keeps its place. */

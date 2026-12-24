@@ -1,6 +1,6 @@
 import { renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { passage, RECORD, STORY, view } from '../test/fixtures/story';
+import { passage, RECORD, STORY, view } from '../../test/fixtures/story';
 import { useCommandRecord } from './use-command-record';
 
 const recorded = {

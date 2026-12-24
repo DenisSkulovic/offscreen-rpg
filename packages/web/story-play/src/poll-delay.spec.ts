@@ -2,8 +2,8 @@ import type { Passage } from '@offscreen/story-play/schemas';
 import { ApiError } from '@offscreen/web-http';
 import type { QueryState } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
-import { passage, view } from '../../test/fixtures/story';
-import type { PassageRead, StorySnapshot } from '../queries';
+import { passage, view } from '../test/fixtures/story';
+import type { PassageRead, StorySnapshot } from './queries';
 import { passagePollDelay, storyPollDelay } from './poll-delay';
 
 const pending: Passage = {

@@ -1,8 +1,8 @@
 'use client';
 
 import { Button } from '@offscreen/design-system';
-import type { StreamConnection } from '../live/use-story-events';
-import type { Command } from '../use-command';
+import type { StreamConnection } from '../hooks/use-story-events';
+import type { Command } from '../hooks/use-command';
 
 export interface StoryProgressProps {
   command: Command;

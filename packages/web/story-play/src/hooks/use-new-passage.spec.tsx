@@ -2,7 +2,7 @@ import type { StoryView } from '@offscreen/story-play/schemas';
 import { act, renderHook } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { passage, view } from '../test/fixtures/story';
+import { passage, view } from '../../test/fixtures/story';
 import { useNewPassage } from './use-new-passage';
 
 /** happy-dom lays nothing out, so where the heading is on the page is stated. */

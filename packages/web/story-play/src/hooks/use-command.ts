@@ -1,11 +1,11 @@
 'use client';
 import { useCallback, useRef } from 'react';
-import type { CommandBody } from './queries';
+import type { CommandBody } from '../queries';
 import {
   parseCommandRecord,
   commandRecordKey,
   readRawCommandRecord,
-} from './command-record';
+} from '../command-record';
 import { useCheckCommand } from './use-check-command';
 import { useCommandRecord } from './use-command-record';
 import { useSendCommand } from './use-send-command';

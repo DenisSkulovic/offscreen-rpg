@@ -7,14 +7,14 @@ import { CurrentStory } from '../components/current-story';
 import { StoryAlerts } from '../components/story-alerts';
 import { StoryHeader } from '../components/story-header';
 import { StoryRefused } from '../components/story-refused';
-import { useStoryEvents } from '../live/use-story-events';
+import { useStoryEvents } from '../hooks/use-story-events';
 import { forgetOtherSessions } from '../command-record';
 import { storyViewOptions } from '../queries';
 import { isStoryRefused } from '../story-refusal';
 import { announcement } from '../story-text';
-import { useCommand } from '../use-command';
+import { useCommand } from '../hooks/use-command';
 import type { StoryView } from '@offscreen/story-play/schemas';
-import { useNewPassage } from '../use-new-passage';
+import { useNewPassage } from '../hooks/use-new-passage';
 
 export interface NowScreenProps {
   storyId: string;

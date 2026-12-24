@@ -1,9 +1,9 @@
 'use client';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { storyViewOptions } from './queries';
-import { clearCommandRecord, type CommandRecord } from './command-record';
-import { resolvedBy } from './command-resolution';
-import type { NoticeCode } from './refusals';
+import { storyViewOptions } from '../queries';
+import { clearCommandRecord, type CommandRecord } from '../command-record';
+import { resolvedBy } from '../command-resolution';
+import type { NoticeCode } from '../refusals';
 
 export function useCheckCommand({
   storyId,

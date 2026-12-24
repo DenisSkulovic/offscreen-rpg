@@ -5,8 +5,8 @@ import {
   parseCommandRecord,
   readRawCommandRecord,
   subscribeCommandRecord,
-} from './command-record';
-import { isResolved } from './command-resolution';
+} from '../command-record';
+import { isResolved } from '../command-resolution';
 import type { StoryView } from '@offscreen/story-play/schemas';
 
 /** The tab's record under this key; cleared once the view shows it resolved. */

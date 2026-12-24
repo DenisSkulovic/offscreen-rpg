@@ -2,7 +2,7 @@
 
 import { Alert, AlertDescription, Button } from '@offscreen/design-system';
 import { noticeText } from '../story-text';
-import type { Command } from '../use-command';
+import type { Command } from '../hooks/use-command';
 import type { StoryView } from '@offscreen/story-play/schemas';
 
 export interface StoryAlertsProps {

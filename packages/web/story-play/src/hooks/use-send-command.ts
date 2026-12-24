@@ -5,16 +5,16 @@ import {
   useMutation,
   useQueryClient,
 } from '@tanstack/react-query';
-import { type CommandBody, postCommand, type StorySnapshot } from './queries';
-import { isStoryRefused } from './story-refusal';
-import { storyKeys } from './story-keys';
+import { type CommandBody, postCommand, type StorySnapshot } from '../queries';
+import { isStoryRefused } from '../story-refusal';
+import { storyKeys } from '../story-keys';
 import {
   clearCommandRecord,
   readRawCommandRecord,
   saveCommandRecord,
-} from './command-record';
-import { resolvedBy } from './command-resolution';
-import { isDefinitive, type NoticeCode, refusalNotice } from './refusals';
+} from '../command-record';
+import { resolvedBy } from '../command-resolution';
+import { isDefinitive, type NoticeCode, refusalNotice } from '../refusals';
 
 interface Target {
   client: QueryClient;

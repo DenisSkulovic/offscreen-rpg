@@ -7,9 +7,9 @@ import { ContinuationPanel } from './continuation-panel';
 import { Illustration } from './illustration';
 import { Passage } from './passage';
 import { StoryProgress } from './story-progress';
-import type { StreamConnection } from '../live/use-story-events';
-import type { Command } from '../use-command';
-import type { useNewPassage } from '../use-new-passage';
+import type { StreamConnection } from '../hooks/use-story-events';
+import type { Command } from '../hooks/use-command';
+import type { useNewPassage } from '../hooks/use-new-passage';
 import type { StoryView } from '@offscreen/story-play/schemas';
 
 interface CurrentStoryProps {

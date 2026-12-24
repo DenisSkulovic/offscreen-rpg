@@ -3,7 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { storyViewOptions } from '../queries';
-import { storyPollDelay } from './poll-delay';
+import { storyPollDelay } from '../poll-delay';
 
 /** With a live stream the reads only make up for a hint that was lost on it. */
 const LIVE_DELAY_MS = 10_000;

@@ -1,7 +1,7 @@
 import type { StoryView } from '@offscreen/story-play/schemas';
 import { isOwnerRefusal } from '@offscreen/web-http';
 import type { QueryState } from '@tanstack/react-query';
-import type { PassageRead, StorySnapshot } from '../queries';
+import type { PassageRead, StorySnapshot } from './queries';
 
 const DELAYS_MS = [2_000, 5_000, 10_000] as const;
 /** Successful reads while an illustration is pending and nothing has changed (SPW-48). */

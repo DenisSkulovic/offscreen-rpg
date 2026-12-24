@@ -8,8 +8,8 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { StrictMode } from 'react';
 import { describe, expect, it } from 'vitest';
-import { held, servePost, serveStory } from '../test/fixtures/api';
-import { queryWrapper } from '../test/fixtures/render';
+import { held, servePost, serveStory } from '../../test/fixtures/api';
+import { queryWrapper } from '../../test/fixtures/render';
 import {
   accepted,
   API,
@@ -20,11 +20,11 @@ import {
   STORY,
   uuid,
   view,
-} from '../test/fixtures/story';
-import { breakStorage } from '../test/fixtures/storage';
-import { server } from '../test/server';
-import { type CommandBody, storyViewOptions } from './queries';
-import { storyKeys } from './story-keys';
+} from '../../test/fixtures/story';
+import { breakStorage } from '../../test/fixtures/storage';
+import { server } from '../../test/server';
+import { type CommandBody, storyViewOptions } from '../queries';
+import { storyKeys } from '../story-keys';
 import { useCommand } from './use-command';
 
 const CHOICE = 'passages/1/choice';
