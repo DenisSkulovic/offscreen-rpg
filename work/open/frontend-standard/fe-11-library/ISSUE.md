@@ -15,12 +15,12 @@ A reader who knows `packages/web/billing` finds everything in `packages/web/libr
 ## Requirements
 
 - **Kind of change:** requirements change.
-- **Requirements built to:** [LW-1 to LW-24](../../../../packages/web/library/REQUIREMENTS.md#required-behavior) and the [file list](../../../../packages/web/library/REQUIREMENTS.md#files). Changed: LW-10, LW-12, LW-13, LW-14, LW-16, LW-17; new: LW-24.
-- **Open questions:** the sentences under [Rules that did not fit](#rules-that-did-not-fit), for the owner of the web rules.
+- **Requirements built to:** [LW-1 to LW-24](../../../../packages/web/library/REQUIREMENTS.md#required-behavior) and the [file list](../../../../packages/web/library/REQUIREMENTS.md#files). Changed: LW-8 (now verified), LW-10 to LW-14, LW-16, LW-17; new: LW-24.
+- **Open questions:** none.
 
 ## Scope
 
-- **In scope:** the package, and the archive page of `apps/web` that mounts it.
+- **In scope:** the package, the archive page of `apps/web` that mounts it with its end-to-end case, and three sentences of the web rules.
 - **Out of scope:** the document viewer, the archive's API, LW-5 and LW-6 (not built).
 - **Investigated source:** the package with its tests, the archive page and its loading page, the design system, the document viewer, the archive's schemas and cursor in Story Play, Next's `Link` and `catchError` as installed.
 - **Removed or replaced:** the package's own `Loading`, `ReadFailure` and link classes, the hand-written test for a plain click, the effect in the screen, the empty ids for a document that is not open, the `initial` prop, and the known gap about an empty document in the address.
@@ -44,8 +44,7 @@ A reader who knows `packages/web/billing` finds everything in `packages/web/libr
 
 ### Rules that did not fit
 
-- **"A component that shows remote data has a state for populated while a refresh failed"** has no case for the documents, a version and its history: they cannot change, so they are never refreshed. Only the passages have it. The rule could say "unless the read never goes stale".
-- **"Changing a page or filter keeps the old rows, dimmed"** does not suit choosing another passage: the old documents would stand under the new passage's name (LW-11, LW-15). It is a different selection, not a filter.
+Both sentences are corrected in this issue: a read that is immutable has no refresh that can fail, and choosing another passage or document shows loading, not the old rows dimmed. The rule for boundaries now also says that a boundary reports what it caught.
 
 ## Specification impact
 
@@ -70,25 +69,27 @@ Requirement, failing test, code, each in its own commits.
 
 | Lines         | Expected added | Expected removed | Actual added | Actual removed |
 | ------------- | -------------- | ---------------- | ------------ | -------------- |
-| Product code  | not estimated  | not estimated    | 515          | 584            |
-| Tests         | not estimated  | not estimated    | 392          | 247            |
-| Documentation | not estimated  | not estimated    | 30           | 28             |
+| Product code  | not estimated  | not estimated    | 576          | 588            |
+| Tests         | not estimated  | not estimated    | 529          | 271            |
+| Documentation | not estimated  | not estimated    | 39           | 36             |
 
-Documentation excludes this record and the epic. Without its tests, the package's source went from 1080 to 1013 lines.
+Documentation excludes this record and the epic. Without its tests, the package's source went from 1080 to 1070 lines.
 
 ## Progress
 
-Built. Next: the independent review.
+Built, and approved by an independent review whose findings are corrected. Next: landing.
 
 ## Verification record
 
-| Check                                                                                                                                                                      | Result                                                                                                                                                                                                                    |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Red run of the first test commit on the unchanged code                                                                                                                     | FAIL, 20 cases: LW-12 (refresh), LW-14, LW-17, LW-20 and LW-24 for the reason each names, the others for changed wording or props; five specs, those of LW-13 and LW-16 among them, only because their file did not exist |
-| Red run of the second test commit: the button of a failed further page keeps focus                                                                                         | FAIL, one case, for that reason                                                                                                                                                                                           |
-| Unit tests of library-web and `apps/web`                                                                                                                                   | PASS (106 and 284)                                                                                                                                                                                                        |
-| Types and lint of both                                                                                                                                                     | PASS                                                                                                                                                                                                                      |
-| `pnpm lint:deps`, `pnpm check:structure`, `pnpm docs:check`                                                                                                                | PASS                                                                                                                                                                                                                      |
-| The built page in Chromium against a stand-in API, with a temporary case: the redirect to the latest passage, a click, Enter, Back, Forward, a click for a new tab, 320 px | PASS, before the rebase and `ActionButton`: no page asked again by a selection, no console message. The case is not kept, so LW-8 stays marked unverified                                                                 |
-| End-to-end journeys                                                                                                                                                        | NOT RUN: they need the whole application; CI runs them after landing                                                                                                                                                      |
-| A person's pass with keyboard and screen reader                                                                                                                            | NOT RUN                                                                                                                                                                                                                   |
+| Check                                                                                                                                                                      | Result                                                                                                                                                                                                                                                                                     |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Red run of the first test commit on the unchanged code                                                                                                                     | FAIL, 20 cases: LW-12 (refresh), LW-14, LW-17, LW-20 and LW-24 for the reason each names, the others for changed wording or props; five specs, those of LW-13 and LW-16 among them, only because their file did not exist                                                                  |
+| Red run of the second test commit: the button of a failed further page keeps focus                                                                                         | FAIL, one case, for that reason                                                                                                                                                                                                                                                            |
+| Red run of the review round, on the code before it                                                                                                                         | FAIL, 8 cases for the reason each names: LW-11 (focus on the chosen version), LW-12 (a fixed list read again), LW-13 (both sentences), LW-16 (focus after the last page, twice; a refused further page), LW-24 (the report); the spec of `use-error-report` because its file did not exist |
+| Unit tests of library-web and `apps/web`                                                                                                                                   | PASS (109 and 284)                                                                                                                                                                                                                                                                         |
+| Types and lint of both                                                                                                                                                     | PASS                                                                                                                                                                                                                                                                                       |
+| `pnpm lint:deps`, `pnpm check:structure`, `pnpm docs:check`                                                                                                                | PASS                                                                                                                                                                                                                                                                                       |
+| The built page in Chromium against a stand-in API, with a temporary case: the redirect to the latest passage, a click, Enter, Back, Forward, a click for a new tab, 320 px | PASS, before the rebase and `ActionButton`: no page asked again by a selection, no console message. The case is not kept                                                                                                                                                                   |
+| The Archive case of `apps/web/e2e/stories/read.spec.ts`, now with Back and Forward, against the whole application                                                          | PASS                                                                                                                                                                                                                                                                                       |
+| The other end-to-end journeys                                                                                                                                              | NOT RUN; CI runs them after landing                                                                                                                                                                                                                                                        |
+| A person's pass with keyboard and screen reader                                                                                                                            | NOT RUN                                                                                                                                                                                                                                                                                    |
