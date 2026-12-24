@@ -277,3 +277,23 @@ test('STL-16 STL-42 a member copies an older revision, and a public reader the h
     assert.ok(queries()[1]?.text.endsWith('for share'));
   }
 });
+
+test('STL-16 a copy keeps a presentation from before today’s bound as it is', async () => {
+  const oversized = { k: 'a'.repeat(1017) };
+  const { db, statements } = scriptedDatabase([
+    noReceipt,
+    root(),
+    roleOf('alice', 'READER'),
+    exact(2, { presentation: oversized }),
+    skillLinks,
+    newRoot(),
+    ...writes,
+    stored(),
+  ]);
+  assert.equal((await creation.clone(db, clone)).status, 'applied');
+  assert.ok(
+    inserted(statements, 'storyteller_profile_revision').includes(
+      JSON.stringify(oversized),
+    ),
+  );
+});

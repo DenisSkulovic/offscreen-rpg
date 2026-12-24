@@ -2,10 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { scriptedDatabase, storedRow, storedRows } from '@offscreen/db/testing';
 import {
-  release,
+  builtin,
   withFixtureSkills,
 } from '../../test/fixtures/builtin-content.js';
-import { parseManifest } from '../../test/fixtures/manifest.js';
 import { must } from '../../test/fixtures/must.js';
 import {
   skillBlob,
@@ -33,14 +32,10 @@ const builtins = new BuiltinPublishingService(
 );
 
 const novelistId = builtinRootId('novelist');
-const second = release(
-  {
-    manifest: parseManifest({ skills: [] }),
-    body: 'Narrate plainly.\n',
-    skills: [],
-  },
-  2,
-);
+const second = builtin('novelist', {
+  sourceSequence: 2,
+  body: 'Narrate plainly.\n',
+});
 const headId = '00000000-0000-4000-8000-000000000002';
 const operator = { operator: 'op', sourceRef: null };
 /** STL-34: a publisher and an availability change hold the root alone. */

@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { test } from 'vitest';
 import { parseManifest } from '../../test/fixtures/manifest.js';
 import type { ProfileRoot } from '../profiles/profile.types.js';
 import type { PreparedSkill } from '../skills/skill.types.js';
+import { builtinManifestSchema } from './builtin-manifest.schema.js';
 import type { PreparedBuiltinProfile } from './builtin.types.js';
 import {
   checkPreparedRelease,
@@ -157,4 +160,37 @@ test('STL-28 STL-43 archive or restore changes only the key own built-in root th
       JSON.stringify(patch),
     );
   }
+});
+
+// Tests run from the package folder.
+const SHIPPED = resolve('../../../content/storyteller');
+const shipped = () =>
+  readdirSync(join(SHIPPED, 'profiles')).map((key) => {
+    const folder = join(SHIPPED, 'profiles', key);
+    const own = builtinManifestSchema.parse(
+      JSON.parse(readFileSync(join(folder, 'profile.json'), 'utf8')),
+    );
+    const text = readFileSync(join(folder, own.profileFile), 'utf8');
+    return { key, prepared: { manifest: own, body: text, skills: [] } };
+  });
+
+test('STL-4 every checked-in built-in is a release its manifest tells the truth about', () => {
+  const profiles = shipped();
+  assert.ok(profiles.length > 0);
+  for (const { key, prepared: checkedIn } of profiles) {
+    assert.equal(checkedIn.manifest.key, key);
+    // A stale value is regenerated from the actual length and digest of the body.
+    assert.deepEqual(
+      checkPreparedRelease(checkedIn),
+      { manifest: checkedIn.manifest },
+      key,
+    );
+  }
+});
+
+test('STL-8 no checked-in built-in Storyteller carries a skill', () => {
+  for (const { key, prepared: checkedIn } of shipped()) {
+    assert.deepEqual(checkedIn.manifest.skills, [], key);
+  }
+  assert.equal(existsSync(join(SHIPPED, 'skills')), false);
 });

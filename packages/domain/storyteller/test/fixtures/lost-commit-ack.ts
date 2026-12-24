@@ -116,39 +116,3 @@ export function rollBackAtCommit(db: Database['db'], marker: string): void {
     return query(...args);
   });
 }
-
-/**
- * Record the text of every data statement sent through `db` until `stop()`;
- * transaction control (BEGIN, COMMIT, ROLLBACK) is left out.
- */
-export function recordStatements(db: Database['db']): {
-  statements: string[];
-  stop(): void;
-} {
-  const pool = db.$client;
-  const statements: string[] = [];
-  let recording = true;
-  const hooked = new WeakSet<PoolClient>();
-  const listener = (acquired: PoolClient) => {
-    if (hooked.has(acquired)) {
-      return;
-    }
-    hooked.add(acquired);
-    const query = queryOf(acquired);
-    hookQuery(acquired, (...args) => {
-      const text = statementText(args[0]);
-      if (recording && !/^(begin|commit|rollback)\b/i.test(text.trim())) {
-        statements.push(text);
-      }
-      return query(...args);
-    });
-  };
-  pool.on('acquire', listener);
-  return {
-    statements,
-    stop() {
-      recording = false;
-      pool.off('acquire', listener);
-    },
-  };
-}

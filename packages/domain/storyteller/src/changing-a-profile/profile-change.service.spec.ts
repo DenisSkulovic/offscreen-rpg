@@ -357,6 +357,25 @@ test('STL-12 restore appends the earlier content as the next revision, even when
   assert.equal((await operations.restore(db)).status, 'applied');
 });
 
+test('STL-12 restore keeps a presentation from before today’s bound as it is', async () => {
+  const oversized = { k: 'a'.repeat(1017) };
+  const script = scriptedDatabase([
+    root(),
+    roleOf('alice', 'EDITOR'),
+    receipt('restore'),
+    head(2),
+    exact(1, { presentation: oversized }),
+    skillLinks,
+    { statement: 'insert into "storyteller_profile_revision" ' },
+    stored(),
+  ]);
+  assert.equal((await operations.restore(script.db)).status, 'applied');
+  const written = script.statements.find(({ text }) =>
+    text.startsWith('insert into "storyteller_profile_revision" '),
+  );
+  assert.ok(written?.values.includes(JSON.stringify(oversized)));
+});
+
 test('STL-12 restore refuses a stale head, a revision the profile does not have and a skill set that cannot mount', async () => {
   const restored = (...script: ExpectedStatement[]) =>
     operations.restore(
