@@ -3,7 +3,6 @@
 import { Alert, AlertDescription, Button } from '@offscreen/design-system';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { ApiError } from '@offscreen/web-http';
 import type { Passage } from '@offscreen/story-play/schemas';
 import {
   illustrationImagePath,
@@ -31,7 +30,8 @@ export interface IllustrationProps {
 
 /** A refusal in the wording of a refused choice; any other answer proves nothing (SPW-47). */
 function refusalText(error: unknown): string {
-  if (!(error instanceof ApiError)) {
+  // web-http refuses a malformed request before it sends one.
+  if (error instanceof TypeError) {
     return 'The request could not be sent. Nothing was started.';
   }
   if (!isDefinitive(error)) {
