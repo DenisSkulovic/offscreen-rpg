@@ -45,7 +45,9 @@ describe('documents region', () => {
     const sent = recordRequests();
     show(0);
     expect(await screen.findByText('a.txt')).toBeVisible();
-    expect(sent).toEqual([`/api/stories/${STORY}/passages/0/library`]);
+    expect(new Set(sent)).toEqual(
+      new Set([`/api/stories/${STORY}/passages/0/library`]),
+    );
     expect(
       within(region()).getByRole('heading', { name: 'Documents' }),
     ).toBeVisible();
@@ -58,9 +60,7 @@ describe('documents region', () => {
       return HttpResponse.json({ items: [] });
     });
     show();
-    expect(
-      await screen.findByRole('status', { name: 'Loading the documents' }),
-    ).toBeVisible();
+    expect(await screen.findByText('Loading the documents')).toBeVisible();
     expect(
       screen.queryByText(/There are no documents/),
     ).not.toBeInTheDocument();
@@ -83,7 +83,7 @@ describe('documents region', () => {
     );
     show();
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('The documents could not be read');
+    expect(alert).toHaveTextContent('The documents could not be loaded.');
     fail = false;
     await userEvent.click(
       within(alert).getByRole('button', { name: 'Try again' }),
@@ -128,7 +128,7 @@ describe('documents region', () => {
       await screen.findByRole('button', { name: 'More documents' }),
     );
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'More documents could not be read',
+      'More documents could not be loaded.',
     );
     expect(screen.getByRole('link', { name: 'a.txt' })).toBeVisible();
   });

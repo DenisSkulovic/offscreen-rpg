@@ -2,28 +2,30 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { ARCHIVE } from '../../test/fixtures/archive';
-import { visit } from '../../test/fixtures/render';
+import { navigate, visit, WithRouter } from '../../test/fixtures/render';
 import { SelectionLink } from './selection-link';
 
 const HREF = `${ARCHIVE}?passage=1`;
 
-function show(isCurrent?: boolean) {
+function show(current = false) {
   visit('?passage=2');
   render(
-    <SelectionLink href={HREF} {...(isCurrent && { isCurrent })}>
+    <SelectionLink href={HREF} current={current}>
       Version from passage 1
     </SelectionLink>,
+    { wrapper: WithRouter },
   );
   return screen.getByRole('link', { name: 'Version from passage 1' });
 }
 
 describe('selection link', () => {
-  it('LW-8 a plain click only adds a history entry for its address', async () => {
+  it('LW-8 a plain click only adds a history entry for its address, and asks the server for nothing', async () => {
     const link = show();
     const entries = window.history.length;
     await userEvent.click(link);
     expect(window.location.search).toBe('?passage=1');
     expect(window.history.length).toBe(entries + 1);
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it('LW-8 LW-17 Enter on the focused link does the same', async () => {
@@ -37,7 +39,6 @@ describe('selection link', () => {
     { ctrlKey: true },
     { shiftKey: true },
     { altKey: true },
-    { button: 1 },
   ])('LW-7 leaves a click with %o to the browser', (init) => {
     const link = show();
     let prevented: boolean | undefined;

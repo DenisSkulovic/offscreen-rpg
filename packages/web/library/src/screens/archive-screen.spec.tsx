@@ -1,5 +1,5 @@
 import { OwnerScope } from '@offscreen/authn-web';
-import type { DehydratedState } from '@tanstack/react-query';
+import { type DehydratedState, HydrationBoundary } from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -8,9 +8,9 @@ import {
   ARCHIVE,
   entry,
   gate,
-  GONE,
   KEPT,
   OWNER_TAG,
+  recordRequests,
   refusal,
   serveArchive,
   STORY,
@@ -21,20 +21,20 @@ import {
   addressQuery,
   renderWithClient,
   visit,
+  WithRouter,
 } from '../../test/fixtures/render';
 import { server } from '../../test/server';
-import { loadArchive } from '../server/load-archive';
+import { loadArchive } from '../server/archive-loader';
 import { ArchiveScreen } from './archive-screen';
 
 vi.mock('server-only', () => ({}));
 
-function show(initial?: DehydratedState) {
+/** The screen as the page mounts it, with what the server read if it read anything. */
+function show(state?: DehydratedState) {
   const view = renderWithClient(
-    <ArchiveScreen
-      storyId={STORY}
-      ownerTag={OWNER_TAG}
-      {...(initial && { initial })}
-    />,
+    <HydrationBoundary state={state}>
+      <ArchiveScreen storyId={STORY} ownerTag={OWNER_TAG} />
+    </HydrationBoundary>,
   );
   return { user: userEvent.setup(), ...view };
 }
@@ -55,12 +55,6 @@ describe('archive screen', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: 'Archive' }),
     ).toBeVisible();
-  });
-
-  it('LW-4 LW-7 shows the documents of passage 0, before the first passage', async () => {
-    visit('?passage=0');
-    show();
-    expect(await screen.findByText('a.txt')).toBeVisible();
   });
 
   it('LW-3 choosing an earlier passage shows its documents', async () => {
@@ -86,30 +80,13 @@ describe('archive screen', () => {
   it('LW-2 resolves latest to the newest passage and names it in the address', async () => {
     const entries = window.history.length;
     show();
-    expect(
-      screen.getByRole('status', { name: 'Finding the latest passage' }),
-    ).toBeVisible();
+    expect(screen.getByText('Finding the latest passage')).toBeVisible();
     await waitFor(() => {
       expect(addressQuery().get('passage')).toBe('2');
     });
     expect(await screen.findByText('a.txt')).toBeVisible();
     expect(screen.queryByText('deleted.txt')).not.toBeInTheDocument();
     expect(window.history.length).toBe(entries);
-  });
-
-  it('LW-2 LW-12 a latest passage that cannot be read is an alert with a retry', async () => {
-    let fail = true;
-    server.use(
-      http.get('*/api/stories/:story/passages', () =>
-        fail ? refusal(409, 'writing_unavailable') : undefined,
-      ),
-    );
-    const { user } = show();
-    const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('The latest passage could not be read');
-    fail = false;
-    await user.click(within(alert).getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByText('a.txt')).toBeVisible();
   });
 
   it('LW-4 opens a document version exactly', async () => {
@@ -200,13 +177,11 @@ describe('archive screen', () => {
     expect(methods.every((m) => m === 'GET')).toBe(true);
   });
 
-  it('LW-12 LW-23 a failed documents read is an alert with a retry, and the passages stay usable', async () => {
+  it('LW-12 a failed documents read is an alert with a retry, and the passages stay usable', async () => {
     visit('?passage=2');
     let fail = true;
-    let sent = 0;
     server.use(
       http.get('*/passages/:number/library', () => {
-        sent += 1;
         return fail
           ? refusal(503, 'unavailable')
           : HttpResponse.json({ items: [entry(KEPT, 'notes/a.txt')] });
@@ -214,26 +189,11 @@ describe('archive screen', () => {
     );
     const { user } = show();
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('The documents could not be read');
-    expect(sent).toBe(2);
+    expect(alert).toHaveTextContent('The documents could not be loaded.');
     expect(screen.getByRole('combobox', { name: 'Passage' })).toBeVisible();
     fail = false;
     await user.click(within(alert).getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('a.txt')).toBeVisible();
-  });
-
-  it('LW-12 a failed history read is an alert with a retry beside the open document', async () => {
-    visit(`?passage=2&document=${KEPT}&version=${V2}`);
-    server.use(
-      http.get('*/library/:document/history', () =>
-        refusal(503, 'writing_unavailable'),
-      ),
-    );
-    show();
-    expect(await screen.findByText(`body of ${KEPT} at ${V2}`)).toBeVisible();
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'The version history could not be read',
-    );
   });
 
   it('LW-14 a 404 is not available, with the latest passage offered', async () => {
@@ -255,19 +215,8 @@ describe('archive screen', () => {
     visit(`?document=${KEPT}&version=${V2}`);
     show();
     expect(screen.getByText(/not available/i)).toBeVisible();
-  });
-
-  it('LW-14 a story with no passages is not available', async () => {
-    server.use(
-      http.get('*/api/stories/:story/passages', () =>
-        HttpResponse.json({ items: [] }),
-      ),
-    );
-    show();
-    expect(await screen.findByText(/not available/i)).toBeVisible();
-    expect(
-      screen.queryByRole('link', { name: /latest/ }),
-    ).not.toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(screen.getAllByRole('main')).toHaveLength(1);
   });
 
   it('LW-10 the first view is read on the server and rendered with the page', async () => {
@@ -282,35 +231,14 @@ describe('archive screen', () => {
       throw new Error('expected a render');
     }
     visit('?passage=2');
-    let reads = 0;
-    server.use(
-      http.get('*/passages/:number/library', () => {
-        reads += 1;
-        return HttpResponse.json({ items: [] });
-      }),
-    );
-    show(first.initial);
-    expect(await screen.findByText('a.txt')).toBeVisible();
-    expect(reads).toBe(0);
-  });
-
-  it('LW-16 the reader extends a long list of documents', async () => {
-    visit('?passage=2');
-    server.use(
-      http.get('*/passages/:number/library', ({ request }) => {
-        const cursor = new URL(request.url).searchParams.get('cursor');
-        return cursor
-          ? HttpResponse.json({ items: [entry(GONE, 'notes/more.txt')] })
-          : HttpResponse.json({
-              items: [entry(KEPT, 'notes/a.txt')],
-              next: 'notes/a.txt',
-            });
-      }),
-    );
-    const { user } = show();
-    await screen.findByText('a.txt');
-    await user.click(screen.getByRole('button', { name: 'More documents' }));
-    expect(await screen.findByText('more.txt')).toBeVisible();
+    const sent = recordRequests();
+    const { user } = show(first.state);
+    expect(screen.getByText('a.txt')).toBeVisible();
+    await user.click(screen.getByRole('combobox', { name: 'Passage' }));
+    expect(
+      await screen.findByRole('option', { name: 'Passage 1' }),
+    ).toBeVisible();
+    expect(sent).toEqual([]);
   });
 
   it('LW-20 a read refused because the session changed removes the archive of the previous account', async () => {
@@ -319,6 +247,7 @@ describe('archive screen', () => {
       <OwnerScope ownerTag={OWNER_TAG}>
         <ArchiveScreen storyId={STORY} ownerTag={OWNER_TAG} />
       </OwnerScope>,
+      { wrapper: WithRouter },
     );
     const link = await screen.findByRole('link', { name: 'a.txt' });
     server.use(

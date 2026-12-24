@@ -40,9 +40,7 @@ beforeEach(serveArchive);
 describe('version history region', () => {
   it('LW-11 says the history is loading', () => {
     renderWithClient(<Region />);
-    expect(
-      screen.getByRole('status', { name: 'Loading the version history' }),
-    ).toBeVisible();
+    expect(screen.getByText('Loading the version history')).toBeVisible();
   });
 
   it('LW-4 lists the versions newest first, each at its passage, the open one current', async () => {
@@ -82,7 +80,7 @@ describe('version history region', () => {
     );
     renderWithClient(<Region />);
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('The version history could not be read');
+    expect(alert).toHaveTextContent('The version history could not be loaded.');
     fail = false;
     await userEvent.click(
       within(alert).getByRole('button', { name: 'Try again' }),

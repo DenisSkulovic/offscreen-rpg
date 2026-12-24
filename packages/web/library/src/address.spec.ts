@@ -40,6 +40,9 @@ describe('archive address', () => {
     `passage=2&document=${KEPT}`,
     `passage=2&version=${V1}`,
     `passage=2&document=${KEPT}&version=`,
+    'passage=2&document=',
+    'passage=2&version=',
+    'document=&version=',
   ])('LW-14 %s is not valid', (query) => {
     expect(read(query)).toEqual({ kind: 'invalid' });
   });

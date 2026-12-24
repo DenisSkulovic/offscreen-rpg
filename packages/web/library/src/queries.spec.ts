@@ -79,17 +79,22 @@ describe('archive reads', () => {
     ]);
   });
 
-  it('LW-20 keys every read by the account and the story', () => {
-    const scope = ['archive', OWNER_TAG, STORY];
-    for (const options of [
+  it('LW-20 keys every read by the account, its kind and the story, each apart from the others', () => {
+    const keys = [
       latestPassageOptions(archive),
       passagesOptions(archive),
       documentsOptions(archive, 2),
       historyOptions(archive, 2, KEPT),
       documentOptions(archive, 2, { documentId: KEPT, versionId: V1 }),
-    ]) {
-      expect(options.queryKey.slice(0, 3)).toEqual(scope);
-    }
+    ].map((options) => options.queryKey);
+    expect(keys.map((key) => key.slice(0, 4))).toEqual(
+      ['latest', 'passages', 'documents', 'history', 'document'].map((kind) => [
+        'library',
+        OWNER_TAG,
+        kind,
+        STORY,
+      ]),
+    );
   });
 
   describe('LW-23 an unavailable read is sent again once before the failure shows', () => {

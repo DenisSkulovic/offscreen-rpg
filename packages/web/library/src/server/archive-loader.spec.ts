@@ -12,7 +12,7 @@ import {
   V1,
 } from '../../test/fixtures/archive';
 import { server } from '../../test/server';
-import { loadArchive, type LoadArchiveInput } from './load-archive';
+import { loadArchive, type LoadArchiveInput } from './archive-loader';
 
 vi.mock('server-only', () => ({}));
 
@@ -30,7 +30,7 @@ async function statesOf(searchParams: LoadArchiveInput['searchParams']) {
   if (first.kind !== 'render') {
     throw new Error('expected a render');
   }
-  return first.initial.queries.map((query) => query.state.status);
+  return first.state.queries.map((query) => query.state.status);
 }
 
 const base = `/api/stories/${STORY}/passages`;
@@ -86,6 +86,12 @@ describe('the first view on the server', () => {
   ])('LW-2 renders without a redirect when %s', async (_, answer) => {
     server.use(http.get('*/api/stories/:story/passages', answer));
     await expect(load({})).resolves.toMatchObject({ kind: 'render' });
+  });
+
+  it('LW-14 takes the first of a repeated parameter, as the browser does', async () => {
+    const sent = recordRequests();
+    await statesOf({ passage: ['1', '2'] });
+    expect(sent).toContain(`${base}/1/library`);
   });
 
   it('LW-14 reads nothing for an address that is not valid', async () => {

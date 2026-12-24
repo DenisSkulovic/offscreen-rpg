@@ -1,5 +1,5 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { screen, within, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -43,9 +43,7 @@ beforeEach(serveArchive);
 describe('passages region', () => {
   it('LW-11 says the passages are loading, with the shown one selected', () => {
     show(7);
-    expect(
-      screen.getByRole('status', { name: 'Loading the passages' }),
-    ).toBeVisible();
+    expect(screen.getByText('Loading the passages')).toBeVisible();
     expect(combobox()).toHaveTextContent('Passage 7');
   });
 
@@ -64,7 +62,7 @@ describe('passages region', () => {
     const user = show(7);
     await waitFor(() => {
       expect(
-        screen.queryByRole('status', { name: 'Loading the passages' }),
+        screen.queryByText('Loading the passages'),
       ).not.toBeInTheDocument();
     });
     await user.click(combobox());
@@ -92,11 +90,43 @@ describe('passages region', () => {
     );
     const user = show();
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('The passages could not be read');
+    expect(alert).toHaveTextContent('The passages could not be loaded.');
     fail = false;
     await user.click(within(alert).getByRole('button', { name: 'Try again' }));
     await screen.findByRole('link', { name: 'Latest passage' });
     await expect.poll(() => screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('LW-12 passages whose refresh fails stay to choose from, with a notice', async () => {
+    let fail = false;
+    passagesAnswer(() =>
+      fail
+        ? refusal(409, 'writing_unavailable')
+        : HttpResponse.json({ items: [summary(2), summary(1)] }),
+    );
+    visit('?passage=2');
+    const { client } = renderWithClient(<Region passage={2} />);
+    await waitFor(() => {
+      expect(
+        screen.queryByText('Loading the passages'),
+      ).not.toBeInTheDocument();
+    });
+    fail = true;
+    await act(() => client.invalidateQueries());
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The passages could not be refreshed.',
+    );
+    const user = userEvent.setup();
+    await user.click(combobox());
+    expect(
+      await screen.findByRole('option', { name: 'Passage 1' }),
+    ).toBeVisible();
+    fail = false;
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
   });
 
   it('LW-16 older passages are read when the reader asks', async () => {
@@ -131,7 +161,7 @@ describe('passages region', () => {
       await screen.findByRole('button', { name: 'Older passages' }),
     );
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Older passages could not be read',
+      'Older passages could not be loaded.',
     );
     expect(screen.getAllByRole('alert')).toHaveLength(1);
   });

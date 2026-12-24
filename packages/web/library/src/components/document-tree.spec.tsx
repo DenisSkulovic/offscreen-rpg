@@ -35,6 +35,19 @@ describe('document tree', () => {
     expect(screen.getByRole('link', { name: 'b.txt (at hand)' })).toBeVisible();
   });
 
+  it('LW-17 shows each name in its own direction, apart from the words beside it', () => {
+    render(
+      <DocumentTree
+        storyId={STORY}
+        passage={2}
+        open={undefined}
+        documents={[{ ...entry(KEPT, 'أماكن/قلعة.txt'), atHand: true }]}
+      />,
+    );
+    expect(screen.getByText('أماكن/')).toHaveAttribute('dir', 'auto');
+    expect(screen.getByText('قلعة.txt')).toHaveAttribute('dir', 'auto');
+  });
+
   it('LW-17 marks only the open document as current', () => {
     render(
       <DocumentTree
