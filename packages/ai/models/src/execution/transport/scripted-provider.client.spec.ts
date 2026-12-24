@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'vitest';
 import { ScriptedProviderClient } from './scripted-provider.client.js';
 import type { ScriptedTransportConfig } from './transport.types.js';
 

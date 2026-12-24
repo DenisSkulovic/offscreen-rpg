@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { onTestFinished, test, vi } from 'vitest';
 import type { TextStreamPart, ToolSet } from 'ai';
 import { StepStreamState } from './step-stream.state.js';
 
@@ -134,8 +134,9 @@ test('MOD-30: a rejected source cancellation is unconfirmed', async () => {
   assert.equal(await stream.confirmCancellation(2_000), 'unconfirmed');
 });
 
-test('MOD-30: a cancellation not acknowledged is unconfirmed exactly at the cleanup bound', async (context) => {
-  context.mock.timers.enable({ apis: ['setTimeout'] });
+test('MOD-30: a cancellation not acknowledged is unconfirmed exactly at the cleanup bound', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  onTestFinished(() => void vi.useRealTimers());
   const never = new Promise<void>(() => undefined);
   const stream = new StepStreamState(reader([]).stream, guard(never));
   const seen: string[] = [];
@@ -144,10 +145,10 @@ test('MOD-30: a cancellation not acknowledged is unconfirmed exactly at the clea
     () => undefined,
   );
   await tick();
-  context.mock.timers.tick(1_999);
+  vi.advanceTimersByTime(1_999);
   await tick();
   assert.deepEqual(seen, []);
-  context.mock.timers.tick(1);
+  vi.advanceTimersByTime(1);
   await tick();
   assert.deepEqual(seen, ['unconfirmed']);
 });

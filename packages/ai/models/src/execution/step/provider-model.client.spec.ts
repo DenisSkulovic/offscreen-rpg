@@ -1,6 +1,6 @@
 // Specification tests of the wire (MOD-7 to MOD-11), over the real AI SDK adapter and the synthetic provider.
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { onTestFinished, test, vi } from 'vitest';
 import {
   answer,
   CAPS,
@@ -204,16 +204,16 @@ test('MOD-12 MOD-32: the stream reports its parts in order and the one finished 
   assert.deepEqual(errors, []);
 });
 
-test('MOD-11: a retryable failure is sent once and reported to the error hook, nowhere else', async (t) => {
+test('MOD-11: a retryable failure is sent once and reported to the error hook, nowhere else', async () => {
   const logged = (['log', 'info', 'warn', 'error', 'debug'] as const).map(
-    (level) => t.mock.method(console, level, () => undefined),
+    (level) => vi.spyOn(console, level).mockImplementation(() => undefined),
   );
   answer(() => new Response('{"error":{"message":"x"}}', { status: 503 }));
   const { errors } = await streamed(stepRequest());
   assert.equal(errors.length, 1);
   assert.equal(posts().length, 1);
   for (const method of logged) {
-    assert.equal(method.mock.callCount(), 0);
+    assert.equal(method.mock.calls.length, 0);
   }
 });
 
@@ -226,8 +226,9 @@ test('MOD-16: an abort of the request’s signal ends the send', async () => {
   assert.deepEqual(errors, []);
 });
 
-test('MOD-30: the stall bound given with the stream ends a stream that stops answering', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
+test('MOD-30: the stall bound given with the stream ends a stream that stops answering', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  onTestFinished(() => void vi.useRealTimers());
   answer(() => stalledStream());
   const reader = client.openStream(
     stepRequest(),
@@ -249,7 +250,7 @@ test('MOD-30: the stall bound given with the stream ends a stream that stops ans
   for (let turn = 0; turn < 20; turn += 1) {
     await tick();
   }
-  t.mock.timers.tick(500);
+  vi.advanceTimersByTime(500);
   await reading;
   assert.ok(seen.includes('text-delta'));
 });

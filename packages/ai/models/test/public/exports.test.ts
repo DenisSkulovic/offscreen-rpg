@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { test } from 'node:test';
+import * as api from '@offscreen/models/execution';
+import { test } from 'vitest';
 
 // Post-build check of the public surface through the package's own export map.
 
-test('MOD-33 ./execution exposes exactly the declared runtime names', async () => {
-  const api = await import('@offscreen/models/execution');
+test('MOD-33 ./execution exposes exactly the declared runtime names', () => {
   assert.deepEqual(Object.keys(api).sort(), [
     'TransportRefused',
     'chargeOf',
@@ -16,8 +17,9 @@ test('MOD-33 ./execution exposes exactly the declared runtime names', async () =
 });
 
 test('MOD-34 ./package.json exposes the package manifest', () => {
-  const manifest = createRequire(import.meta.url)(
+  const file = createRequire(import.meta.url).resolve(
     '@offscreen/models/package.json',
   );
-  assert.equal(manifest.name, '@offscreen/models');
+  const manifest: unknown = JSON.parse(readFileSync(file, 'utf8'));
+  assert.partialDeepStrictEqual(manifest, { name: '@offscreen/models' });
 });

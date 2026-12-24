@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'vitest';
 import { StreamGuardError } from './stream-guard.errors.js';
 import {
   chargePart,

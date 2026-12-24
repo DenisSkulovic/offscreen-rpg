@@ -1,6 +1,6 @@
 // Specification tests of the reservation quote (MOD-39).
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'vitest';
 import { quoteMicrousd } from './quote.rules.js';
 
 const prices = {

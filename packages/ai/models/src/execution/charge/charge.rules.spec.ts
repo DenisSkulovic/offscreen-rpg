@@ -1,6 +1,6 @@
 // Specification tests of the cost stated at once for a possibly sent step (MOD-42).
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'vitest';
 import type { UnitPrices } from '../step/quote.rules.js';
 import { chargeOf, type SupplierReply } from './charge.rules.js';
 

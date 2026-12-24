@@ -1,11 +1,21 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
-import { createModelServices } from '@offscreen/models/execution';
+import { onTestFinished, test, vi } from 'vitest';
+import {
+  createModelServices,
+  type InvokeContext,
+  type LiveTransportConfig,
+  type ModelServicesConfig,
+  type ScriptedTransportConfig,
+  type StepRequest,
+  type TransportBounds,
+  type WireScript,
+} from '@offscreen/models/execution';
+import { z } from 'zod';
 
 // The factory is wiring, so it has no spec beside it: what it connects is proven through the built
 // package, over a scripted transport.
 
-const bounds = {
+const bounds: TransportBounds = {
   baseURL: 'https://provider.invalid/api/v1',
   endpointPath: '/chat/completions',
   maxRequestBytes: 64 * 1024,
@@ -25,20 +35,21 @@ const caps = {
   metadataBytes: 4096,
   rawBytes: 8192,
 };
-const request = () => ({
+const request = (): StepRequest => ({
   instructions: 'Be brief.',
   messages: [{ role: 'user', content: 'hello' }],
   toolChoice: 'none',
   maxOutputTokens: 5,
   abortSignal: new AbortController().signal,
 });
-const context = () => ({
+const context = (): InvokeContext => ({
   deadlineAt: Date.now() + 100_000,
   consume: () => true,
 });
-const frame = (delta, finish) =>
+const live: LiveTransportConfig = { kind: 'live', apiKey: 'k', ...bounds };
+const frame = (delta: { content: string }, finish: 'stop' | null) =>
   `data: ${JSON.stringify({ id: 'gen-1', model: 'm', choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`;
-const sse = (body) =>
+const sse = (body: ConstructorParameters<typeof Response>[0]) =>
   new Response(body, { headers: { 'content-type': 'text/event-stream' } });
 const hello = () =>
   sse(`${frame({ content: 'hello' }, 'stop')}data: [DONE]\n\n`);
@@ -56,8 +67,12 @@ const stalled = () =>
       },
     }),
   );
-const scripted = (script) => ({ kind: 'scripted', script, ...bounds });
-const create = (over = {}) =>
+const scripted = (script: WireScript): ScriptedTransportConfig => ({
+  kind: 'scripted',
+  script,
+  ...bounds,
+});
+const create = (over: Partial<ModelServicesConfig> = {}) =>
   createModelServices({
     transport: scripted(hello),
     model: 'openai/gpt-4o-mini',
@@ -65,15 +80,15 @@ const create = (over = {}) =>
     caps,
     ...over,
   });
+const wireSchema = z.looseObject({ model: z.string(), provider: z.unknown() });
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
 test('MOD-1 MOD-9: an unknown kind, invalid bounds or routing that may fall back throw', () => {
-  const live = { kind: 'live', apiKey: 'k', ...bounds };
   assert.doesNotThrow(() => create({ transport: live }));
   for (const over of [
-    { transport: { kind: 'mock', ...bounds } },
+    { transport: Object.assign({ ...live }, { kind: 'mock' }) },
     { transport: { ...live, maxRequestBytes: 0 } },
-    { transport: { ...live, endpointPath: '/other' } },
+    { transport: Object.assign({ ...live }, { endpointPath: '/other' }) },
     { transport: { ...live, baseURL: 'file:///x' } },
     { routing: { ...routing, allow_fallbacks: true } },
   ]) {
@@ -82,38 +97,36 @@ test('MOD-1 MOD-9: an unknown kind, invalid bounds or routing that may fall back
 });
 
 test('MOD-38: a live transport reports supplier openrouter and a scripted one scripted, whatever the base URL', () => {
-  const live = create({
-    transport: {
-      kind: 'live',
-      apiKey: 'k',
-      ...bounds,
-      baseURL: 'https://other.invalid/api/v1',
-    },
-  });
   const other = create({
+    transport: { ...live, baseURL: 'https://other.invalid/api/v1' },
+  });
+  const script = create({
     transport: {
       ...scripted(hello),
       baseURL: 'https://openrouter.ai/api/v1',
     },
   });
-  assert.equal(live.charges.supplier, 'openrouter');
-  assert.equal(other.charges.supplier, 'scripted');
+  assert.equal(other.charges.supplier, 'openrouter');
+  assert.equal(script.charges.supplier, 'scripted');
 });
 
 test('MOD-6 MOD-8: a step is sent through the configured transport with the configured model and routing', async () => {
-  const sent = [];
+  const sent: z.infer<typeof wireSchema>[] = [];
   const { steps } = create({
     model: 'some/model',
     transport: scripted((wire) => {
-      sent.push(JSON.parse(Buffer.from(wire).toString()));
+      sent.push(wireSchema.parse(JSON.parse(Buffer.from(wire).toString())));
       return hello();
     }),
   });
   const outcome = await steps.invoke(request(), context());
+  assert.ok(outcome.result.kind === 'answer');
   assert.equal(outcome.result.text, 'hello');
   assert.equal(sent.length, 1);
-  assert.equal(sent[0].model, 'some/model');
-  assert.deepEqual(sent[0].provider, routing);
+  const [wire] = sent;
+  assert.ok(wire);
+  assert.equal(wire.model, 'some/model');
+  assert.deepEqual(wire.provider, routing);
 });
 
 test('MOD-22: the records are read over the same transport', async () => {
@@ -136,8 +149,12 @@ test('MOD-29: the configured caps hold the stream', async () => {
   assert.notEqual(outcome.result.kind, 'answer');
 });
 
-test('MOD-30: the configured stall bound goes to the stream', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_000_000 });
+test('MOD-30: the configured stall bound goes to the stream', async () => {
+  vi.useFakeTimers({
+    toFake: ['setTimeout', 'clearTimeout', 'Date'],
+    now: 1_000_000,
+  });
+  onTestFinished(() => void vi.useRealTimers());
   const { steps } = create({
     timeout: { chunkMs: 500 },
     transport: scripted(stalled),
@@ -148,13 +165,15 @@ test('MOD-30: the configured stall bound goes to the stream', async (t) => {
     return outcome;
   });
   const settle = async () => {
-    for (let turn = 0; turn < 20; turn += 1) await tick();
+    for (let turn = 0; turn < 20; turn += 1) {
+      await tick();
+    }
   };
   await settle();
-  t.mock.timers.tick(499);
+  vi.advanceTimersByTime(499);
   await settle();
   assert.equal(done, false);
-  t.mock.timers.tick(1);
+  vi.advanceTimersByTime(1);
   await settle();
   assert.equal(done, true);
   assert.notEqual((await pending).result.kind, 'answer');
