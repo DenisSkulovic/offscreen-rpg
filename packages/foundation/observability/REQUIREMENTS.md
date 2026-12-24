@@ -16,7 +16,7 @@ Give every Node application process one way to write local structured logs and, 
 **Configuration.** The interface specification is the variable schema in [`src/telemetry/telemetry-config.schema.ts`](src/telemetry/telemetry-config.schema.ts).
 
 - **OBS-3** `readTelemetryConfig(env)` returns the log level from `LOG_LEVEL` (default `info`), export enabled only when `OTEL_SDK_DISABLED` is `false`, the endpoint from `OTEL_EXPORTER_OTLP_ENDPOINT` and the deployment name from `DEPLOYMENT_ENVIRONMENT`. It reads only the `env` it is given.
-- **OBS-4** If a variable is invalid, `readTelemetryConfig` throws an error that names the variables and contains none of their values.
+- **OBS-4** If a variable is invalid, `readTelemetryConfig` throws an `InvalidTelemetryConfigError` whose `variables` field lists the invalid variables' names and whose message names them. The error contains none of their values.
 - **OBS-5** Every Node application reads its telemetry configuration through `readTelemetryConfig`. (inspection)
 
 **Process telemetry.** Constrained by [optional activation](../../../docs/system/observability-and-operability.md#telemetry) and [explicit identity](../../../docs/system/observability-and-operability.md#invariants).
@@ -56,7 +56,7 @@ Give every Node application process one way to write local structured logs and, 
 **Public surface.** Each entry of the package's export map exports exactly the runtime names below and nothing else.
 
 - **OBS-36** `@offscreen/observability` exports `createLogger` and `createStdoutDestination`.
-- **OBS-37** `@offscreen/observability/config` exports `readTelemetryConfig`.
+- **OBS-37** `@offscreen/observability/config` exports `readTelemetryConfig` and `InvalidTelemetryConfigError`.
 - **OBS-38** `@offscreen/observability/startup` exports `startTelemetry`.
 - **OBS-39** `@offscreen/observability/pool-metrics` exports `withPoolMetrics`.
 - **OBS-40** `@offscreen/observability/agent-tracing` exports `startAgentTracing`.
@@ -85,6 +85,7 @@ Paths are relative to `src/`.
 | `logging/stdout-destination.client.ts`      | `StdoutDestination`: writing to stdout or dropping the line (OBS-2, OBS-32)                                                                                                                                               | The record's shape: `logging/logger.module.ts`                                                                             |
 | `telemetry/telemetry.module.ts`             | `startTelemetry`: builds and starts the SDK client for accepted options, or a telemetry that does nothing; registered before what it patches loads (OBS-6)                                                                | Deciding: `telemetry/telemetry-options.rules.ts`; any import of Pino, `pg` or a framework, which must load after the start |
 | `telemetry/telemetry-config.schema.ts`      | The variables `readTelemetryConfig` accepts                                                                                                                                                                               | Reading them: `telemetry/telemetry-config.rules.ts`                                                                        |
+| `telemetry/telemetry-config.errors.ts`      | `InvalidTelemetryConfigError`: the names of the invalid variables (OBS-4)                                                                                                                                                 | Finding them: `telemetry/telemetry-config.rules.ts`                                                                        |
 | `telemetry/telemetry-config.rules.ts`       | `readTelemetryConfig`, the `./config` export (OBS-3, OBS-4)                                                                                                                                                               | Starting anything: `telemetry/telemetry.module.ts`                                                                         |
 | `telemetry/telemetry-options.rules.ts`      | Whether telemetry is off, refused or started, and the endpoint origin and sample ratio it starts with (OBS-6, OBS-7, OBS-12)                                                                                              | Reading the environment: `telemetry/telemetry-config.rules.ts`                                                             |
 | `telemetry/telemetry.types.ts`              | `TelemetryOptions`, `Telemetry` and the export batch bounds                                                                                                                                                               | Behavior: the files beside it                                                                                              |
