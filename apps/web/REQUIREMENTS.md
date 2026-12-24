@@ -62,13 +62,14 @@ Serve the participant and operator interfaces to the browser: a conventional Nex
 - **WEB-25** Every page carries a Content Security Policy that runs a script only when it bears the response's own nonce (with `strict-dynamic`), loads style sheets, images and fonts and opens connections only to Web's own origin, and forbids plugins and a foreign base URL. Inline styles are allowed, because the style attributes positioned components set cannot carry a nonce.
 - **WEB-26** Every response outside `/api` carries a `Permissions-Policy` that disables the camera, microphone, geolocation and payment features.
 - **WEB-27** No response carries `X-Powered-By`.
+- **WEB-64** Web serves no image optimizer: `/_next/image` answers 404, because no page uses it and it would process image bytes on request.
 - **WEB-63** A build contains source maps for browser code only when it is made to measure the end-to-end tests' coverage (`E2E_COVERAGE=1`); every other build, a released one included, has none.
 
 **Errors.** Constrained by [sanitized errors](../../docs/system/security-boundaries.md#trust-boundaries).
 
 - **WEB-28** When a page fails with an unexpected error, the person sees the error page with a retry action and nothing from the error's message, stack or input. For a failure while rendering on the server, the page shows the error's reference; for a failure in the browser, the reference its browser report records (WEB-54).
 - **WEB-29** When the root layout itself fails, the person still sees an error page with a retry action.
-- **WEB-30** The retry action renders the failed segment again, once per activation.
+- **WEB-30** The retry action reads the failed segment from the server again and renders the new answer, once per activation, so the page recovers when the failed read does.
 
 **Document.** Constrained by [personal settings](../../docs/product/experience/settings.md#required-behavior), [accessibility](../../docs/product/policies/accessibility.md#required-behavior) (WCAG 2.2 AA) and [what Storyhand is](../../docs/product/foundations/vision.md#what-storyhand-is).
 
