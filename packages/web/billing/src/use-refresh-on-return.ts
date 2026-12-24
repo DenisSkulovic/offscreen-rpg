@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useMutation } from '@tanstack/react-query';
+import { useEffect, useRef } from 'react';
 import {
   billingViewSchema,
   type BillingView,
@@ -14,33 +15,36 @@ export function useRefreshOnReturn(
   initial: BillingView | null,
   returned: boolean,
 ) {
-  const [view, setView] = useState(initial);
-  const [confirming, setConfirming] = useState(returned && initial !== null);
-  const [message, setMessage] = useState<string | null>(null);
+  const due = returned && initial !== null;
   const sentRef = useRef(false);
+  const { mutate, data, isError, isSuccess } = useMutation({
+    // Never paused and sent later.
+    networkMode: 'always',
+    retry: false,
+    mutationFn: (_: null, { meta }) =>
+      requestJson({
+        path: `${BILLING_PATH}/refresh`,
+        method: 'POST',
+        ownerTag,
+        schema: billingViewSchema,
+        problemSchema,
+        // Cancelled once the session scope is known to be over.
+        ...(meta?.scope instanceof AbortSignal && { signal: meta.scope }),
+      }),
+  });
 
   useEffect(() => {
-    if (!confirming || sentRef.current) {
-      return;
+    if (due && !sentRef.current) {
+      sentRef.current = true;
+      mutate(null);
     }
-    sentRef.current = true;
-    requestJson({
-      path: `${BILLING_PATH}/refresh`,
-      method: 'POST',
-      ownerTag,
-      schema: billingViewSchema,
-      problemSchema,
-    })
-      .then(setView)
-      .catch(() => {
-        setMessage(
-          'We could not confirm your membership yet. Reload the page in a moment.',
-        );
-      })
-      .finally(() => {
-        setConfirming(false);
-      });
-  }, [confirming, ownerTag]);
+  }, [due, mutate]);
 
-  return { view, confirming, message };
+  return {
+    view: data ?? initial,
+    confirming: due && !isSuccess && !isError,
+    message: isError
+      ? 'We could not confirm your membership yet. Reload the page in a moment.'
+      : null,
+  };
 }
