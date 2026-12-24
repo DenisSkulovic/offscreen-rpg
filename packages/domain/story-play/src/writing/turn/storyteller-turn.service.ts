@@ -55,10 +55,7 @@ interface Turn {
 export class StorytellerTurnService {
   constructor(
     private readonly attempts: Pick<AttemptService, 'stopIfWithdrawn'>,
-    private readonly toolCalls: Pick<
-      ToolCallService,
-      'bind' | 'recordNotInvoked'
-    >,
+    private readonly toolCalls: Pick<ToolCallService, 'bind'>,
     private readonly modelStep: Pick<
       ModelStepService,
       'requireWriter' | 'generate'
@@ -144,18 +141,9 @@ export class StorytellerTurnService {
 
   /** What Agents calls back while it conducts the turn. */
   private connect(turn: Turn): Omit<TurnPorts, 'now'> {
-    const { attempt, cancellation, steps, toolsFor } = turn;
-    const asking = {
-      attempt,
-      cancellation,
-      steps,
-      toolsFor,
-      recordNotInvoked: (
-        calls: Parameters<ToolCallService['recordNotInvoked']>[1],
-      ) => this.toolCalls.recordNotInvoked(attempt, calls),
-    };
+    const { cancellation } = turn;
     return {
-      generateStep: (request) => this.modelStep.generate(asking, request),
+      generateStep: (request) => this.modelStep.generate(turn, request),
       invokeTool: (call) => this.invokeTool(turn, call),
       callRefused: (refused) => {
         this.countRefusedCall(turn, refused);

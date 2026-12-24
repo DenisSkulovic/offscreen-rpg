@@ -161,7 +161,7 @@ function createWritePassage(
     new StorytellerTurnService(
       attempts,
       toolCalls,
-      new ModelStepService(attempts, shared.spending, models, host),
+      new ModelStepService(attempts, shared.spending, models, host, toolCalls),
       (ports) => createTurnService({ ...ports, now: () => clock().getTime() }),
     ),
     publication,

@@ -107,7 +107,6 @@ async function takeTurn({
     },
     {
       bind: () => Promise.resolve(bound),
-      recordNotInvoked: () => Promise.resolve(),
     },
     {
       requireWriter: (mode) => {

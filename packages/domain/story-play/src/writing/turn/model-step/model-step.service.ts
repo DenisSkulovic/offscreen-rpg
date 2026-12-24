@@ -9,6 +9,7 @@ import type {
 import type { RunningAttempt } from '../../../story/running-attempt.types.js';
 import type { StoryHostClient } from '../../../story/story-host.client.js';
 import type { Mode } from '../../../story/story-play.types.js';
+import type { ToolCallService } from '../tool-calls/tool-call.service.js';
 import type { ModelStepsState } from './model-steps.state.js';
 import { requireWriterModel } from './writer-model.rules.js';
 import type { WriterModels } from './writer-model.types.js';
@@ -22,14 +23,6 @@ export interface AskingTurn {
   readonly cancellation: AttemptCancellation;
   readonly steps: ModelStepsState;
   readonly toolsFor: FundedStepOptions['toolsFor'];
-  /** Records the calls of an answer that is not used as never run (SP-69). */
-  readonly recordNotInvoked: (
-    calls: readonly {
-      readonly effectKey: string;
-      readonly tool: string;
-      readonly input: unknown;
-    }[],
-  ) => Promise<void>;
 }
 
 /** One paid model step of a turn and what its answer causes (SP-58, SP-60). */
@@ -42,6 +35,7 @@ export class ModelStepService {
     private readonly spending: Pick<SpendingService, 'fundModelSteps'>,
     private readonly models: WriterModels,
     private readonly host: Pick<StoryHostClient, 'offerPreview'>,
+    private readonly toolCalls: Pick<ToolCallService, 'recordNotInvoked'>,
   ) {}
 
   /** Refuses a mode this Worker has no route for (SP-202). */
@@ -102,10 +96,11 @@ export class ModelStepService {
 
   /** The tool calls of an answer that is not used are recorded as never run (SP-69). */
   private async recordUnusedCalls(
-    { steps, recordNotInvoked }: AskingTurn,
+    { attempt, steps }: AskingTurn,
     { unusedCalls = [] }: FailedAnswer,
   ): Promise<void> {
-    await recordNotInvoked(
+    await this.toolCalls.recordNotInvoked(
+      attempt,
       unusedCalls.map((call) => ({
         effectKey: `step-${String(steps.currentStep)}:${call.toolCallId}`,
         tool: call.toolName,

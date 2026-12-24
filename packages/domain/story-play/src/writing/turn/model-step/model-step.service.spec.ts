@@ -74,6 +74,12 @@ function stepOver(given: Case) {
         return Promise.resolve();
       },
     },
+    {
+      recordNotInvoked: (_attempt, calls) => {
+        unrun.push(...calls);
+        return Promise.resolve();
+      },
+    },
   );
   const steps = new ModelStepsState();
   const turn: AskingTurn = {
@@ -81,10 +87,6 @@ function stepOver(given: Case) {
     cancellation: new AttemptCancellation(new AbortController().signal),
     steps,
     toolsFor: () => ({}),
-    recordNotInvoked: (calls) => {
-      unrun.push(...calls);
-      return Promise.resolve();
-    },
   };
   const request: StepRequest = {
     stepId: 'turn-s3',
