@@ -1,13 +1,15 @@
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { act, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   Table,
   TableBody,
+  TableCaption,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
 } from './table';
+import { must } from '../../test/must';
 
 describe('Table', () => {
   it('DS-20 renders native table markup with header and body cells', () => {
@@ -32,5 +34,58 @@ describe('Table', () => {
     expect(table.querySelector('thead')).toBeTruthy();
     expect(table.querySelector('tbody')).toBeTruthy();
     expect(table.querySelector('tr')).toBeTruthy();
+  });
+
+  describe('DS-51 as its place changes', () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    /** The browser's part: it measures the container and says when a size changed. */
+    function measured() {
+      const disconnect = vi.fn();
+      let tell: () => void = vi.fn();
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(callback: () => void) {
+            tell = callback;
+          }
+          observe = vi.fn();
+          disconnect = disconnect;
+        },
+      );
+      const view = render(
+        <Table>
+          <TableCaption>Supplies</TableCaption>
+        </Table>,
+      );
+      const container = must(view.container.firstElementChild);
+      const resize = (content: number, place: number) => {
+        vi.spyOn(container, 'scrollWidth', 'get').mockReturnValue(content);
+        vi.spyOn(container, 'clientWidth', 'get').mockReturnValue(place);
+        act(tell);
+      };
+      return { ...view, resize, disconnect };
+    }
+
+    it('DS-51 the container is a named stop for Tab only while the table is wider', () => {
+      const { resize } = measured();
+      resize(200, 200);
+      expect(screen.queryByRole('region')).not.toBeInTheDocument();
+      resize(300, 200);
+      expect(screen.getByRole('region', { name: 'Supplies' })).toHaveAttribute(
+        'tabindex',
+        '0',
+      );
+      resize(200, 200);
+      expect(screen.queryByRole('region')).not.toBeInTheDocument();
+    });
+
+    it('DS-51 stops measuring when the table leaves', () => {
+      const { unmount, disconnect } = measured();
+      unmount();
+      expect(disconnect).toHaveBeenCalledTimes(1);
+    });
   });
 });

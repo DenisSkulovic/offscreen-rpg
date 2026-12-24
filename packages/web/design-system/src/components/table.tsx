@@ -3,14 +3,10 @@
 import * as React from 'react';
 import { cn } from 'cn';
 
-/** Whether the element holds more than it can show side by side, now and after either changes size. */
-function useScrollsSideways(ref: React.RefObject<HTMLElement | null>) {
+/** A ref, and whether its element holds more than it can show side by side, now and after a resize. */
+function useScrollsSideways() {
   const [scrolls, setScrolls] = React.useState(false);
-  React.useEffect(() => {
-    const element = ref.current;
-    if (!element) {
-      return;
-    }
+  const ref = React.useCallback((element: HTMLElement) => {
     const observer = new ResizeObserver(() => {
       setScrolls(element.scrollWidth > element.clientWidth);
     });
@@ -20,19 +16,18 @@ function useScrollsSideways(ref: React.RefObject<HTMLElement | null>) {
     return () => {
       observer.disconnect();
     };
-  }, [ref]);
-  return scrolls;
+  }, []);
+  return { ref, scrolls };
 }
 
 /** While it scrolls sideways, its container is a region with the table's name and a stop for Tab (DS-51). */
 function Table({ className, ...props }: React.ComponentProps<'table'>) {
-  const containerRef = React.useRef<HTMLDivElement>(null);
-  const scrolls = useScrollsSideways(containerRef);
+  const { ref, scrolls } = useScrollsSideways();
   const ownId = React.useId();
   const id = props.id ?? ownId;
   return (
     <div
-      ref={containerRef}
+      ref={ref}
       data-slot="table-container"
       className="relative w-full overflow-x-auto"
       {...(scrolls && {
