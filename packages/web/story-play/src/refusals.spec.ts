@@ -19,7 +19,7 @@ describe('refusals', () => {
     (code, status, notice) => {
       const error = new ApiError(status, code);
       expect(isDefinitive(error)).toBe(true);
-      expect(refusalNotice(error)).toEqual({ code: notice });
+      expect(refusalNotice(error)).toBe(notice);
     },
   );
 
@@ -29,18 +29,6 @@ describe('refusals', () => {
     ['a failure that is no refusal', new Error('boom')],
   ])('SPW-13 %s leaves the outcome unknown', (_name, error) => {
     expect(isDefinitive(error)).toBe(false);
-  });
-
-  it('SPW-7 carries the maximum the server sent with maximum_changed, and no other', () => {
-    expect(
-      refusalNotice(new ApiError(409, 'maximum_changed', { maximum: '20000' })),
-    ).toEqual({ code: 'maximumChanged', maximum: '20000' });
-    expect(refusalNotice(new ApiError(409, 'maximum_changed'))).toEqual({
-      code: 'maximumChanged',
-    });
-    expect(
-      refusalNotice(new ApiError(409, 'out_of_date', { maximum: '1' })),
-    ).toEqual({ code: 'movedOn' });
   });
 
   it('SPW-24 only a 404 refuses the story', () => {

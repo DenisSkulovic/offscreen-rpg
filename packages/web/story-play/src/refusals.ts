@@ -31,12 +31,6 @@ export type NoticeCode =
   | 'storageUnavailable'
   | 'stillUnknown';
 
-/** What the screen says after a command; `maximum` is only what the server sent. */
-export interface CommandNotice {
-  code: NoticeCode;
-  maximum?: string;
-}
-
 const NOTICE_OF_CODE: Record<string, NoticeCode> = {
   maximum_changed: 'maximumChanged',
   allowance_used_up: 'allowanceUsedUp',
@@ -48,14 +42,8 @@ const NOTICE_OF_CODE: Record<string, NoticeCode> = {
   not_found: 'movedOn',
 };
 
-/** The refusal's notice, carrying only the maximum the server sent. */
-export function refusalNotice({ code, problem }: ApiError): CommandNotice {
-  const { maximum } = problem ?? {};
-  return {
-    code: NOTICE_OF_CODE[code] ?? 'refused',
-    ...(code === 'maximum_changed' &&
-      typeof maximum === 'string' && { maximum }),
-  };
+export function refusalNotice({ code }: ApiError): NoticeCode {
+  return NOTICE_OF_CODE[code] ?? 'refused';
 }
 
 /** The story, or a passage of it, is refused or missing. */

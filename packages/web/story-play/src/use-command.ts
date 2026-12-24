@@ -28,7 +28,7 @@ import {
   subscribe,
 } from './command-record';
 import { isResolved, resolvedBy } from './command-resolution';
-import { type CommandNotice, isDefinitive, refusalNotice } from './refusals';
+import { isDefinitive, type NoticeCode, refusalNotice } from './refusals';
 import type { StoryView } from '@offscreen/story-play/schemas';
 
 export interface UseCommandOptions {
@@ -70,14 +70,14 @@ export function useCommand({ storyId, ownerTag, view }: UseCommandOptions) {
     mutationFn: async (
       command: CommandBody,
       { meta },
-    ): Promise<CommandNotice | null> => {
+    ): Promise<NoticeCode | null> => {
       // Aborted once the session scope is known to be over.
       const scope = abortSignalOf(meta?.scope);
       if (scope?.aborted) {
         return null;
       }
       if (isStoryRefused(client, ownerTag, storyId)) {
-        return { code: 'refused' };
+        return 'refused';
       }
       // Another screen of this tab may have sent a command meanwhile.
       if (readRaw(key) !== null) {
@@ -85,7 +85,7 @@ export function useCommand({ storyId, ownerTag, view }: UseCommandOptions) {
       }
       const recorded = { storyId, command };
       if (!savePointer(key, recorded)) {
-        return { code: 'storageUnavailable' };
+        return 'storageUnavailable';
       }
       try {
         await postCommand(ownerTag, storyId, command);
@@ -108,7 +108,7 @@ export function useCommand({ storyId, ownerTag, view }: UseCommandOptions) {
           clearPointer(key);
           return null;
         }
-        return { code: 'stillUnknown' };
+        return 'stillUnknown';
       }
       clearPointer(key);
       await refresh();
@@ -123,9 +123,7 @@ export function useCommand({ storyId, ownerTag, view }: UseCommandOptions) {
     // A check is the player's click, never a reconnect replay.
     networkMode: 'always',
     retry: false,
-    mutationFn: async (
-      pending: CommandPointer,
-    ): Promise<CommandNotice | null> => {
+    mutationFn: async (pending: CommandPointer): Promise<NoticeCode | null> => {
       const options = storyViewOptions(ownerTag, storyId);
       // A story read issued now, never one already under way.
       await client.cancelQueries({ queryKey: options.queryKey });
@@ -134,7 +132,7 @@ export function useCommand({ storyId, ownerTag, view }: UseCommandOptions) {
         clearPointer(key);
         return null;
       }
-      return { code: 'stillUnknown' };
+      return 'stillUnknown';
     },
   });
 
@@ -175,7 +173,7 @@ export function useCommand({ storyId, ownerTag, view }: UseCommandOptions) {
     notice:
       submit.data ??
       check.data ??
-      (check.isError ? { code: 'stillUnknown' as const } : null),
+      (check.isError ? ('stillUnknown' as const) : null),
   };
 }
 

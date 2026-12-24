@@ -4,7 +4,11 @@ import {
   queryOptions,
 } from '@tanstack/react-query';
 import { z } from 'zod';
-import { requestJson, type JsonParser } from '@offscreen/web-http';
+import {
+  problemSchema,
+  requestJson,
+  type JsonParser,
+} from '@offscreen/web-http';
 import {
   type Passage,
   passagePageSchema,
@@ -14,7 +18,7 @@ import {
 } from '@offscreen/story-play/schemas';
 import { retryTransient } from './read-retry';
 import { isStoryRefusal } from './refusals';
-import { acknowledgementSchema, problemSchema } from './wire';
+import { acknowledgementSchema } from './wire';
 
 interface CallOptions {
   ownerTag: string;

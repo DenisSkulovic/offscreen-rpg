@@ -30,11 +30,11 @@ describe('story text', () => {
   });
 
   it('SPW-5 a changed maximum is explained without an amount', () => {
-    const text = noticeText({ code: 'maximumChanged', maximum: '20000' });
+    const text = noticeText('maximumChanged');
     expect(text).toBe(
       'Something changed, so nothing was started. Choose again.',
     );
-    expect(noticeText({ code: 'maximumChanged' }, 'Ask again')).toBe(
+    expect(noticeText('maximumChanged', 'Ask again')).toBe(
       'Something changed, so nothing was started. Ask again.',
     );
   });
@@ -49,7 +49,7 @@ describe('story text', () => {
     ).toBe(
       'Writing did not finish, and the story is unchanged. Writing was paused. Anything it used counts against your allowance.',
     );
-    expect(noticeText({ code: 'writingPaused' }, 'Try again')).toBe(
+    expect(noticeText('writingPaused', 'Try again')).toBe(
       'Writing is paused for now. Nothing was started.',
     );
   });

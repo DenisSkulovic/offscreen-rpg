@@ -39,7 +39,7 @@ describe('StoryAlerts', () => {
   it('SPW-16 SPW-10 shows the notice of the last command and an unreadable record', () => {
     show({
       command: commandState({
-        notice: { code: 'allowanceUsedUp' },
+        notice: 'allowanceUsedUp',
         unreadable: true,
       }),
     });

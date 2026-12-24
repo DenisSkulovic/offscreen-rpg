@@ -1,5 +1,5 @@
-import { requestJson } from '@offscreen/web-http';
-import { acknowledgementSchema, problemSchema } from './wire';
+import { problemSchema, requestJson } from '@offscreen/web-http';
+import { acknowledgementSchema } from './wire';
 
 const path = (storyId: string, passage: number) =>
   `/api/stories/${encodeURIComponent(storyId)}/passages/${String(passage)}/illustration`;

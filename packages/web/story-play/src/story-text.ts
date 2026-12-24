@@ -1,4 +1,4 @@
-import type { CommandNotice, NoticeCode } from './refusals';
+import type { NoticeCode } from './refusals';
 import type { Command } from './use-command';
 import type { StepState, StoryView } from '@offscreen/story-play/schemas';
 
@@ -46,10 +46,7 @@ const NOTICE_TEXT: Record<NoticeCode, string> = {
 };
 
 /** The notice's wording, never with an amount (SPW-5); `again` names what the participant does next. */
-export function noticeText(
-  { code }: CommandNotice,
-  again = 'Choose again',
-): string {
+export function noticeText(code: NoticeCode, again = 'Choose again'): string {
   if (code === 'maximumChanged') {
     return `Something changed, so nothing was started. ${again}.`;
   }

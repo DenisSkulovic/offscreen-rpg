@@ -1,8 +1,8 @@
 import 'server-only';
 
+import { problemSchema } from '@offscreen/web-http';
 import { requestJson } from '@offscreen/web-http/server';
 import { type StoryView, storyViewSchema } from '@offscreen/story-play/schemas';
-import { problemSchema } from '../wire';
 
 export interface LoadStoryViewInput {
   /** The internal API origin, resolved by the host. */

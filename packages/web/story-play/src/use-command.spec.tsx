@@ -96,7 +96,7 @@ const ended = (client: QueryClient, status: 'success' | 'error') =>
 async function lostSend(result: Screen) {
   send(result);
   await waitFor(() => {
-    expect(result.current.command.notice).toEqual({ code: 'stillUnknown' });
+    expect(result.current.command.notice).toBe('stillUnknown');
   });
 }
 
@@ -224,9 +224,7 @@ describe('useCommand: sending', () => {
     const { result } = await commandOnScreen();
     send(result);
     await waitFor(() => {
-      expect(result.current.command.notice).toEqual({
-        code: 'storageUnavailable',
-      });
+      expect(result.current.command.notice).toBe('storageUnavailable');
     });
     expect(sent).toHaveLength(0);
   });
@@ -265,7 +263,7 @@ describe('useCommand: sending', () => {
     const { result } = await commandOnScreen();
     send(result);
     await waitFor(() => {
-      expect(result.current.command.notice).toEqual({ code: 'refused' });
+      expect(result.current.command.notice).toBe('refused');
     });
     expect(sent).toHaveLength(0);
     expect(stored()).toBeNull();
@@ -293,10 +291,7 @@ describe('useCommand: sending', () => {
     expect(result.current.command.blocked).toBe(true);
     reread.release();
     await waitFor(() => {
-      expect(result.current.command.notice).toEqual({
-        code: 'maximumChanged',
-        maximum: '20000',
-      });
+      expect(result.current.command.notice).toBe('maximumChanged');
     });
     expect(result.current.command.blocked).toBe(false);
   });
@@ -448,7 +443,7 @@ describe('useCommand: resolving a record', () => {
     next = answer;
     check(result);
     await waitFor(() => {
-      expect(result.current.command.notice).toEqual({ code: 'stillUnknown' });
+      expect(result.current.command.notice).toBe('stillUnknown');
     });
     expect(stored()).toBe(record);
   });
@@ -476,7 +471,7 @@ describe('useCommand: resolving a record', () => {
     const { result, client } = await commandOnScreen();
     check(result);
     await waitFor(() => {
-      expect(result.current.command.notice).toEqual({ code: 'stillUnknown' });
+      expect(result.current.command.notice).toBe('stillUnknown');
     });
     window.sessionStorage.removeItem(RECORD);
     send(result);
@@ -512,7 +507,7 @@ describe('useCommand: resolving a record', () => {
       });
     });
     await waitFor(() => {
-      expect(result.current.command.notice).toEqual({ code: 'stillUnknown' });
+      expect(result.current.command.notice).toBe('stillUnknown');
     });
     shown = view(null, {
       continuation: { state: 'writing', activity: 'drafting' },

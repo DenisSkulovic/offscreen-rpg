@@ -36,7 +36,7 @@ describe('illustration request', () => {
     ).rejects.toMatchObject({ status: 200 });
   });
 
-  it('SPW-47 keeps the code and maximum of a refusal', async () => {
+  it('SPW-47 keeps the code of a refusal', async () => {
     server.use(
       http.post(`${API}/passages/1/illustration`, () =>
         problem(409, 'maximum_changed', { maximum: '50000' }),
@@ -46,7 +46,6 @@ describe('illustration request', () => {
       postIllustration(OWNER, STORY, 1, '40000'),
     ).rejects.toMatchObject({
       code: 'maximum_changed',
-      problem: { maximum: '50000' },
     });
   });
 });
