@@ -18,3 +18,4 @@ A decision record (ADR) captures one consequential architecture or product choic
 | [0012](0012-mastra-ai-sdk-openrouter.md) | Agents run on the Vercel AI SDK with Mastra workspace tools, reaching models through OpenRouter | Accepted | Architecture |
 | [0013](0013-opentelemetry.md) | OpenTelemetry and Pino for logs, traces and metrics, with agent traces sent separately to Phoenix | Accepted | Architecture |
 | [0014](0014-kubernetes-deployment.md) | Release is one Kubernetes definition for any conforming cluster: upstream Helm charts under one Helmfile, rehearsed on Kind | Accepted | Architecture |
+| [0015](0015-background-work-mechanisms.md) | Background work runs on a CronJob, RabbitMQ or Temporal, chosen by the kind of work | Accepted | Architecture |

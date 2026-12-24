@@ -58,6 +58,16 @@ Model output is a proposal. What becomes part of a story, what is spent and who 
 
 **Check:** review only.
 
+### P9. Background work gets the mechanism of its kind
+
+Work outside a request is classified before it is built, and its durable record stays in PostgreSQL whichever mechanism runs it:
+
+- **Periodic work of one bounded step,** safe to repeat, whose missed run the next one makes good: a Kubernetes CronJob that runs a command of the owning package.
+- **Many independent short jobs, or one event with several consumers:** RabbitMQ, consumed by a Worker role. No work has this shape yet, so no application uses the broker.
+- **Several steps whose progress has to survive a crash:** a Temporal workflow ([durable execution](concepts/durable-execution.md)). A periodic pass over Temporal's own executions belongs to it.
+
+**Check:** review only.
+
 ## Fundamental choices
 
 | Choice | Where it applies | Decision record |
@@ -67,6 +77,7 @@ Model output is a proposal. What becomes part of a story, what is spent and who 
 | NestJS on Express for the HTTP API | API | [0006](../decisions/0006-nestjs-api.md) |
 | PostgreSQL as the one authoritative store, through Drizzle | Every package with state | [0007](../decisions/0007-postgresql-drizzle.md) |
 | Temporal for durable execution | Worker, story-play, API | [0008](../decisions/0008-temporal-durable-execution.md) |
+| A CronJob, RabbitMQ or Temporal for background work, by its kind | Release, Worker, every package with background work | [0015](../decisions/0015-background-work-mechanisms.md) |
 | Better Auth with GitHub sign-in and database sessions | authn, API | [0011](../decisions/0011-better-auth-github.md) |
 | An agent loop on the AI SDK with Mastra workspace tools, reaching models through OpenRouter | agents, models, story-play | [0012](../decisions/0012-mastra-ai-sdk-openrouter.md) |
 | A modular monolith of packages run as separate Web, API and Worker processes, not services per capability | Every unit | [0004](../decisions/0004-modular-monolith.md) |

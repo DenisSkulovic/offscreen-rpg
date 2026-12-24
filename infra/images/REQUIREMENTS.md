@@ -14,7 +14,7 @@ Produce the immutable images that the release definition deploys, identical for 
 - **IMG-2** The build identity is the only build argument; no secret, credential, environment file or deployment origin enters an image or its build context.
 - **IMG-3** Each runtime image runs as a nonroot numeric user and starts its application directly with Node.
 - **IMG-4** Each runtime image holds production build output and production dependencies only: no first-party source maps, compiler state, tests, development entry points or assets of the API's description page, which only local entry points serve ([API-82](../../apps/api/REQUIREMENTS.md)).
-- **IMG-5** The API image carries the migration command that the migration Job runs (WL-7).
+- **IMG-5** The API image carries the migration command that the migration Job runs (WL-7) and the `reconcile` command that the billing repair runs (WL-22).
 - **IMG-6** The Web image has no API origin built in, so one image serves every environment.
 - **IMG-7** The Worker image is built like the others. (not built)
 - **IMG-8** Every image carries the source revision it was built from as its `org.opencontainers.image.revision` label.

@@ -134,7 +134,7 @@ How each hosted transport meets the host statements. A source is written here wi
 - Exactly-once effects and business idempotency: the handler's owner, under [data integrity](../../docs/system/data-integrity.md).
 - Retry policy values, timeouts per unit kind and what counts as retryable: the role's package.
 - How many processes run, and scaling on backlog: the deployment (Kubernetes, KEDA).
-- Schedules and timers: the transport (Temporal Schedules); a custom scheduler is refused by the [`apps/worker` law](../../.agents/rules/architecture-boundaries.md#appsworker--the-generic-faceless-configurable-worker-pod), as are a common transport interface, envelope or retry engine.
+- Schedules and timers: periodic work of one step is a CronJob of the release definition, not a role ([P9](../../docs/architecture/solution-strategy.md#p9-background-work-gets-the-mechanism-of-its-kind)); a pass over Temporal's executions uses Temporal's own schedule (WRK-60). A custom scheduler is refused by the [`apps/worker` law](../../.agents/rules/architecture-boundaries.md#appsworker--the-generic-faceless-configurable-worker-pod), as are a common transport interface, envelope or retry engine.
 - Order between units, unless a source states it for a role.
 - Receiving external events over HTTP, such as payment webhooks: the [API](../../apps/api/REQUIREMENTS.md), which has the owning package record them durably and process them ([API-71](../../apps/api/REQUIREMENTS.md)).
 

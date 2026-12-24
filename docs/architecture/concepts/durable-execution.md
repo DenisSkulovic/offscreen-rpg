@@ -4,6 +4,8 @@
 
 **Requirements it satisfies:** [writing execution](../../../packages/domain/story-play/REQUIREMENTS.md#the-storytellers-step) (Story Play), [durability and recovery](../../system/durability-and-recovery.md#required-behavior), [durable execution compatibility](../../system/compatibility-and-delivery.md#durable-execution).
 
+Other background work does not run here: [P9](../solution-strategy.md#p9-background-work-gets-the-mechanism-of-its-kind) says which mechanism each kind gets.
+
 ## How it works
 
 - **Admit, commit, then start.** The authoritative record of work is a database row committed by the owning package (an admission and its attempt). Only after that commit is the workflow started. A start that never happened is found later; the request that admitted the work never fails because of it.

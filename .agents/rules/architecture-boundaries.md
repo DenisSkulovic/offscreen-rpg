@@ -46,6 +46,8 @@ The principle is [P1](../../docs/architecture/solution-strategy.md#p1-applicatio
 
 **What it is.** A deployable execution host that knows _how to perform work well_ and has **no idea what the work is**. Kubernetes configuration alone selects its role, the work source(s) it listens to (Temporal task queues, RabbitMQ, Kafka, or any later source) and which injected logic it activates. One image serving every role is the **default**, not a law: a role may ship its own image when its dependency closure, size or credentials genuinely differ. What stays binding is that the worker never owns business logic.
 
+**A role is for work that has a source to listen to.** Classify background work by [P9](../../docs/architecture/solution-strategy.md#p9-background-work-gets-the-mechanism-of-its-kind) before you add one: periodic work of one bounded step is a CronJob, not a role and not a Temporal schedule.
+
 **It owns, and invests engineering in:**
 
 - role selection by an explicit, validated `WORKER_ROLE` over compiled composition functions (a `switch` or typed map, never dynamic discovery);

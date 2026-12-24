@@ -61,13 +61,14 @@ flowchart LR
             API[API Deployment]
             Worker[Worker Deployment]
             Migrate[Migration Job]
+            Repair[Billing repair CronJob]
         end
         subgraph Data[postgres]
             PG[(CloudNativePG<br/>PostgreSQL)]
         end
     end
     Gateway --> Web & API
-    API & Worker & Migrate --> PG
+    API & Worker & Migrate & Repair --> PG
 ```
 
 | Building block | Runs as | Infrastructure source |
@@ -75,6 +76,7 @@ flowchart LR
 | Release definition | One Helmfile: upstream charts and the application chart, one values file per environment | [`infra/kubernetes/`](../../infra/kubernetes/README.md) |
 | Web, API, Worker | Deployments from images referenced by digest, routed by one HTTPRoute; the Worker only where Temporal and object storage are attached | [`infra/images/`](../../infra/images), [`infra/kubernetes/charts/storyhand/`](../../infra/kubernetes/charts/storyhand/README.md) |
 | Database migrations | A Job of the API image, its own release, applied before the applications, with its own database role | [`infra/kubernetes/charts/storyhand/`](../../infra/kubernetes/charts/storyhand/README.md) |
+| Billing repair | A CronJob of the API image that runs Billing's `reconcile` command every few minutes; only where billing is on. In development the command is run by hand | [`infra/kubernetes/charts/storyhand/`](../../infra/kubernetes/charts/storyhand/README.md) |
 | PostgreSQL | A CloudNativePG cluster with separate migration and runtime roles, and backups to object storage where the environment names a destination | [`infra/kubernetes/platform/postgres/`](../../infra/kubernetes/platform/postgres/README.md) |
 | Edge | Traefik implementing the Gateway API, HTTPS with a cert-manager certificate | [`infra/kubernetes/platform/gateway/`](../../infra/kubernetes/platform/gateway/README.md) |
 | Local cluster | One Kind node and a local image registry on the workstation | [`infra/kind/`](../../infra/kind/README.md) |

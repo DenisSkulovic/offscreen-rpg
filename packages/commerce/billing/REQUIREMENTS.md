@@ -143,4 +143,4 @@ The interface specification is [`src/db/tables/billing.table.ts`](src/db/tables/
 
 - Plan changes, credit purchases, metered billing, tax, refunds and disputes ([membership and payments](../../../docs/product/policies/membership-and-payments.md#not-required)).
 - Granting credits or features from a subscription: later increments, through explicit handoffs to Usage and Entitlements.
-- A schedule for `reconcile`: a production gap in the README.
+- A clock of its own: the release definition runs `reconcile` periodically ([WL-22](../../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#required-behavior)).

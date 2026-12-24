@@ -1,6 +1,6 @@
 # Application workloads requirements
 
-Component requirements of `infra/kubernetes/charts/storyhand/`, ID prefix `WL`. **Owns:** how Web, API, Worker and the migration Job run on Kubernetes and how traffic reaches them. **Does not own:** what every workload meets ([release definition](../../REQUIREMENTS.md): images by digest, probes, resources, Pod Security, default-deny, PodDisruptionBudgets, secrets by name); migration order and coexistence of versions ([compatibility and delivery](../../../../docs/system/compatibility-and-delivery.md)); the edge ([gateway](../../platform/gateway/REQUIREMENTS.md)); what the applications do ([apps](../../../../apps/)). The source map is in the [README](README.md).
+Component requirements of `infra/kubernetes/charts/storyhand/`, ID prefix `WL`. **Owns:** how Web, API, Worker, the migration Job and the applications' scheduled commands run on Kubernetes and how traffic reaches them. **Does not own:** what every workload meets ([release definition](../../REQUIREMENTS.md): images by digest, probes, resources, Pod Security, default-deny, PodDisruptionBudgets, secrets by name); migration order and coexistence of versions ([compatibility and delivery](../../../../docs/system/compatibility-and-delivery.md)); the edge ([gateway](../../platform/gateway/REQUIREMENTS.md)); what the applications do ([apps](../../../../apps/)). The source map is in the [README](README.md).
 
 ## Purpose
 
@@ -27,6 +27,12 @@ Run the Storyhand applications in the release environment from their immutable i
 - **WL-19** The API trusts exactly one proxy hop, the Gateway, so the client address it uses is the one the Gateway adds (`API_TRUSTED_PROXY_HOPS` 1, [API-30](../../../../apps/api/REQUIREMENTS.md)).
 - **WL-20** The API receives the directory of the starter content release, from one value, `starterContentDir` ([API configuration](../../../../apps/api/REQUIREMENTS.md)). (not built: the application images do not yet carry `content/starter`, so a release needs the image or a volume to supply it)
 
+**Billing.** Off unless the environment turns it on with one value, `billing.enabled`. Constrained by [customer payments](../../../../docs/system/financial-integrity.md#required-behavior).
+
+- **WL-21** Where billing is on, the API and the billing repair receive Stripe's secret key, webhook secret and membership Price from one Secret named in values. No other workload receives them. Where billing is off, no workload receives them and there is no billing repair.
+- **WL-22** The billing repair is a CronJob that runs the `reconcile` command of the API image named for the release ([BIL-25](../../../../packages/commerce/billing/REQUIREMENTS.md#required-behavior)), with the runtime database credential. A run that fails is not retried and stays visible as a failed Job; the next run takes the same items again.
+- **WL-23** Two scheduled runs of the billing repair never overlap: a run still going when the next is due makes the cluster skip that one, and a run is stopped before the next is due. Policy: every 5 minutes, stopped after 4.
+
 **Migration step.** Constrained by [schema changes](../../../../docs/system/compatibility-and-delivery.md#schema-changes).
 
 - **WL-7** The migration Job is a separate release from the applications, runs the migration command of the API image named for the release, and the applications' release contains no migration resources.
@@ -35,7 +41,7 @@ Run the Storyhand applications in the release environment from their immutable i
 **Bindings.** Constrained by [least secret per process](../../../../docs/system/security-boundaries.md#invariants).
 
 - **WL-9** The API and the Worker receive each backing service they use through Secrets named in values, with the same keys whether the service is in the cluster or external (KUB-4).
-- **WL-10** Only the migration Job receives the migration database credential; the API and the Worker receive the runtime credential only.
+- **WL-10** Only the migration Job receives the migration database credential; the API and the Worker receive the runtime credential only, and so does the billing repair.
 - **WL-11** Web receives no backing-service credential.
 - **WL-12** Where the environment sets a telemetry endpoint, every application exports to it; where it sets none, the applications run with export off ([optional activation](../../../../docs/system/observability-and-operability.md#telemetry)).
 
