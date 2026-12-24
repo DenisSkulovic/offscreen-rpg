@@ -5,6 +5,8 @@ import {
   PaginationContent,
   PaginationItem,
   PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
 } from './pagination';
 
 describe('Pagination', () => {
@@ -49,5 +51,20 @@ describe('Pagination', () => {
     expect(link).toHaveAttribute('data-router');
     expect(link).toHaveAttribute('aria-current', 'page');
     expect(link).toHaveAttribute('data-slot', 'pagination-link');
+  });
+
+  it('DS-30 the previous and next pages are named links', () => {
+    render(
+      <>
+        <PaginationPrevious href="/ledger/1" />
+        <PaginationNext href="/ledger/3" />
+      </>,
+    );
+    const previous = screen.getByRole('link', { name: 'Go to previous page' });
+    expect(previous).toHaveAttribute('href', '/ledger/1');
+    expect(previous).toHaveTextContent('Previous');
+    const next = screen.getByRole('link', { name: 'Go to next page' });
+    expect(next).toHaveAttribute('href', '/ledger/3');
+    expect(next).toHaveTextContent('Next');
   });
 });
