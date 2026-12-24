@@ -101,6 +101,17 @@ describe('refreshing', () => {
     assert.equal(fake.count('GET', '/v1/subscriptions'), 1);
   });
 
+  test('BIL-23 a checkout that never opened does not lift the 10 seconds, however often it was tried', async () => {
+    const { membership, fake } = made([
+      { ...mapping(), times: 2 },
+      lastSync(inMinutes(-0.05)),
+      { ...inFlight(operationRow('checkout')), times: 2 },
+      subscriptions(),
+    ]);
+    await membership.refreshAccount(USER);
+    assert.deepEqual(fake.requests, []);
+  });
+
   test('BIL-23 otherwise Stripe is asked and a checkout in flight is settled', async () => {
     const { membership, fake } = made([
       { ...mapping(), times: 2 },

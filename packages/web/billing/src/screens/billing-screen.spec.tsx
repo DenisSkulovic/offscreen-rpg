@@ -97,6 +97,8 @@ describe('BillingScreen states', () => {
   });
 });
 
+const PAYING = view({ checkoutInProgress: true });
+
 describe('BillingScreen journeys', () => {
   it('BLW-3 Try again loads the page again', async () => {
     const reload = vi
@@ -166,6 +168,21 @@ describe('BillingScreen journeys', () => {
     );
     expect(screen.queryByText(/active/)).toBeNull();
   });
+
+  it.each([
+    ['is still a checkout in progress', () => HttpResponse.json(PAYING)],
+    ['fails', () => HttpResponse.error()],
+  ])(
+    'BLW-5 a person who may have paid is not asked to subscribe when the answer %s',
+    async (_name, answer) => {
+      server.use(http.post('*/api/billing/refresh', answer));
+      show({ status: 'ready', view: PAYING }, true);
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'We could not confirm your membership yet.',
+      );
+      expect(screen.queryByText(/Subscribe/)).toBeNull();
+    },
+  );
 
   it.each([
     ['Subscribe', 'checkout', false],
