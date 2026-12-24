@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto';
 import { InMemoryBlobStore } from '@mastra/core/storage';
 import { CompositeVersionedSkillSource } from '@mastra/core/workspace';
+import { InvocationSettlementService } from '../../src/tools/invocation-settlement.service.js';
 import { LocalToolRefusal } from '../../src/tools/invocation.errors.js';
 import type {
   LocalToolBinding,
@@ -68,7 +69,9 @@ export async function harness(
   const shared = createMemoryFilesystem({ files, hooks, sink: () => current });
   const calls: ResolveCall[] = [];
   const workspace = createWorkspace(shared.fs);
-  const bindings = await new WorkspaceToolService().bindFileTools(workspace, {
+  const bindings = await new WorkspaceToolService(
+    new InvocationSettlementService(),
+  ).bindFileTools(workspace, {
     readTracker: createReadTracker(),
     ...(tools === undefined ? {} : { tools }),
     ...(refusalOf === undefined ? {} : { refusalOf }),

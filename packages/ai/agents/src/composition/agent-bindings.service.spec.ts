@@ -4,10 +4,10 @@ import { test } from 'node:test';
 import { z } from 'zod';
 import { ctx } from '../../test/fixtures/invocation.js';
 import { LocalTool } from '../tools/local.tool.js';
-import { WorkspaceToolService } from '../tools/workspace-tool.service.js';
+import { InvocationSettlementService } from '../tools/invocation-settlement.service.js';
 import { AgentBindingsService } from './agent-bindings.service.js';
 
-const settlement = new WorkspaceToolService();
+const settlement = new InvocationSettlementService();
 function agent(names: readonly string[]) {
   const ran: string[] = [];
   const bindings = new AgentBindingsService(

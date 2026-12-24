@@ -11,6 +11,7 @@ export type {
   VersionedTool,
 } from './composition.types.js';
 export type { WorkspaceToolService } from '../tools/workspace-tool.service.js';
+export type { InvocationSettlementService } from '../tools/invocation-settlement.service.js';
 export { LocalToolRefusal } from '../tools/invocation.errors.js';
 export type {
   LocalOperation,

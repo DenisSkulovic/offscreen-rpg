@@ -4,11 +4,12 @@ import { test } from 'node:test';
 import { z } from 'zod';
 import { harness, skillWorkspace } from '../../test/fixtures/file-tools.js';
 import { LocalTool } from '../tools/local.tool.js';
+import { InvocationSettlementService } from '../tools/invocation-settlement.service.js';
 import { WorkspaceToolService } from '../tools/workspace-tool.service.js';
 import type { ComposeInput } from './composition.types.js';
 import { composeDefinition } from './composition.rules.js';
 
-const settlement = new WorkspaceToolService();
+const settlement = new InvocationSettlementService();
 const tool = (name: string, kind: 'read' | 'write' = 'read') => ({
   version: '1.0.0',
   binding: new LocalTool(
@@ -104,7 +105,9 @@ test('AGT-42 a tool terminal must be one of the definition’s own write tools',
 
 test('AGT-58 AGT-59 the file and skill tools compose into one definition with their real descriptors', async () => {
   const { bindings } = await harness();
-  const skills = settlement.bindSkillTools(await skillWorkspace());
+  const skills = new WorkspaceToolService(settlement).bindSkillTools(
+    await skillWorkspace(),
+  );
   const result = compose({
     tools: [...bindings, ...skills].map((binding) => ({
       binding,

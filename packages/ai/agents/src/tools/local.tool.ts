@@ -9,10 +9,10 @@ import {
   recoverable,
   UNSAFE_KEYS,
 } from './input-check.rules.js';
+import type { InvocationSettlementService } from './invocation-settlement.service.js';
 import type {
   InvocationContext,
   InvocationResult,
-  InvocationSettlement,
   LocalToolBinding,
   ObserveEffect,
 } from './invocation.types.js';
@@ -54,7 +54,7 @@ export class LocalTool<
   constructor(
     private readonly descriptor: LocalToolDescriptor<Input, Output>,
     private readonly operation: LocalOperation<Input, Output>,
-    private readonly settlement: InvocationSettlement,
+    private readonly settlement: InvocationSettlementService,
   ) {
     const { name, kind, description, inputSchema, outputSchema } = descriptor;
     if (!NAME_PATTERN.test(name) || UNSAFE_KEYS.has(name)) {

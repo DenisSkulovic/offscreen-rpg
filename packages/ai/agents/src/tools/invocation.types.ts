@@ -48,8 +48,3 @@ export interface SettleInput {
   /** Parses and bounds the output after the fact is retained; `ok: false` is a projection failure. */
   project: (value: unknown) => { ok: true; output: JSONValue } | { ok: false };
 }
-
-/** Settles one operation into its result; `WorkspaceToolService` does it for every binding. */
-export interface InvocationSettlement {
-  settle(input: SettleInput): Promise<InvocationResult>;
-}

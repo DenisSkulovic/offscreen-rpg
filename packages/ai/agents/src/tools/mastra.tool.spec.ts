@@ -34,10 +34,12 @@ import {
 } from '../../test/fixtures/memory-filesystem.js';
 import { LocalToolRefusal } from './invocation.errors.js';
 import { MastraBoundTool } from './mastra.tool.js';
+import { InvocationSettlementService } from './invocation-settlement.service.js';
 import { WorkspaceToolService } from './workspace-tool.service.js';
 import type { RefusalOf } from './workspace-tool.types.js';
 
-const service = new WorkspaceToolService();
+const settlement = new InvocationSettlementService();
+const service = new WorkspaceToolService(settlement);
 const unknown = { kind: 'unknown', recoveryRef: 'effect-1' };
 const context = (signal?: AbortSignal, effectKey = 'effect-1') =>
   ctx(signal, effectKey);
@@ -82,7 +84,7 @@ test('AGT-62 a tool is called with the effective input and the call’s abort si
       maxInputBytes: 100,
       maxOutputBytes: 100,
     },
-    service,
+    settlement,
   );
   assert.equal(bound.definition.description, '');
   const controller = new AbortController();
@@ -107,7 +109,7 @@ test('AGT-52 AGT-63 an output with no JSON form, or one that cannot be serialize
         maxInputBytes: 100,
         maxOutputBytes: 100,
       },
-      service,
+      settlement,
     );
     assert.deepEqual((await bound.invoke({}, context())).outcome, {
       kind: 'failed',

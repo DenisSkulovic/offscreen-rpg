@@ -6,9 +6,9 @@ import { z } from 'zod';
 import { applied, ctx } from '../../test/fixtures/invocation.js';
 import type { InvocationContext, ObserveEffect } from './invocation.types.js';
 import { LocalTool } from './local.tool.js';
-import { WorkspaceToolService } from './workspace-tool.service.js';
+import { InvocationSettlementService } from './invocation-settlement.service.js';
 
-const settlement = new WorkspaceToolService();
+const settlement = new InvocationSettlementService();
 
 type Note = Readonly<{ text: string }>;
 /** A tool whose operation runs `body`. `state.runs` counts operation calls. */
