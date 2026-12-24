@@ -31,6 +31,8 @@ export class StoredImageService {
     signal: AbortSignal,
   ): Promise<StoredImage | ImageJobFailure> {
     const acquired = await acquire();
+    // As for the result read (MEX-41).
+    signal.throwIfAborted();
     if (acquired.kind !== 'acquired') {
       return `image_${acquired.kind}`;
     }

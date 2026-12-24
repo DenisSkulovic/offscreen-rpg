@@ -116,6 +116,8 @@ export class ImageJobCompletionService {
       return { failure: 'no_generator' };
     }
     const result = await generator.result(requestId, { signal });
+    // An answer the abort cut short is no failure of the job: the finish is run again (MEX-41).
+    signal.throwIfAborted();
     switch (result.kind) {
       case 'succeeded':
         return result.flagged
