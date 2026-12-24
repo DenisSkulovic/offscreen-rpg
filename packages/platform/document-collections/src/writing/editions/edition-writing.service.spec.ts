@@ -3,7 +3,7 @@
 // receipt before the edition, closes before opens, then search text (DC-67, DC-68, DC-69). A
 // statement beyond the facts a case names, a write included, is refused by the stub.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test, vi } from 'vitest';
 import {
   scriptedDatabase,
   type ExpectedStatement,
@@ -545,10 +545,10 @@ test('DC-20 an invalid single edit is invalid-input and opens no transaction', a
   assert.deepEqual(fake.statements, []);
 });
 
-test('DC-83 a committed, a conflicting and a refused write log no document text', async (t) => {
+test('DC-83 a committed, a conflicting and a refused write log no document text', async () => {
   const logged: unknown[] = [];
   for (const name of ['log', 'info', 'warn', 'error', 'debug'] as const) {
-    t.mock.method(console, name, (...values: unknown[]) => {
+    vi.spyOn(console, name).mockImplementation((...values: unknown[]) => {
       logged.push(values);
     });
   }

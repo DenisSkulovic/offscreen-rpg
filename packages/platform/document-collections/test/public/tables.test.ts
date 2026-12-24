@@ -1,19 +1,16 @@
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
-import { test } from 'node:test';
+import * as tables from '@offscreen/document-collections/db';
+import { is } from 'drizzle-orm';
+import { PgTable, getTableConfig } from 'drizzle-orm/pg-core';
+import { test } from 'vitest';
 
-const require = createRequire(import.meta.url);
-const { is } = require('drizzle-orm');
-const { PgTable, getTableConfig } = require('drizzle-orm/pg-core');
-const tables = require('@offscreen/document-collections/db');
+const allTables = Object.values(tables).filter((value) => is(value, PgTable));
 
 const shape = Object.fromEntries(
-  Object.values(tables)
-    .filter((value) => is(value, PgTable))
-    .map((table) => {
-      const config = getTableConfig(table);
-      return [config.name, config.columns.map((column) => column.name)];
-    }),
+  allTables.map((table) => {
+    const config = getTableConfig(table);
+    return [config.name, config.columns.map((column) => column.name)];
+  }),
 );
 
 test('DC-95 the nine tables and their columns match the literal list', () => {
@@ -73,7 +70,7 @@ test('DC-95 the nine tables and their columns match the literal list', () => {
   });
 });
 
-const constraintNames = (table) => {
+const constraintNames = (table: PgTable) => {
   const config = getTableConfig(table);
   return {
     checks: config.checks.map((c) => c.name),
@@ -84,13 +81,10 @@ const constraintNames = (table) => {
 };
 
 test('DC-69 DC-70 every foreign key is RESTRICT, except the chunk cascade, and no typed field is jsonb', () => {
-  const allowed = {
+  const allowed: Partial<Record<string, string>> = {
     collection_search_chunk_collection_id_text_id_fkey: 'cascade',
   };
-  for (const table of Object.values(tables)) {
-    if (!is(table, PgTable)) {
-      continue;
-    }
+  for (const table of allTables) {
     const config = getTableConfig(table);
     for (const foreignKey of config.foreignKeys) {
       assert.equal(

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { GrepTally } from './grep-tally.state.js';
 import type { ScanOptions } from './grep.types.js';
 

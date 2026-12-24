@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import {
   MAX_BATCH_BYTES,
   MAX_BATCH_CHANGES,

@@ -1,7 +1,7 @@
 // Specification: how typed changes become the intervals an edition closes and opens
 // (DC-68, DC-69), when an edit is a no-op and when its paths collide (DC-17).
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { prepareBody } from '../../texts/body.rules.js';
 import {
   findPathCollision,

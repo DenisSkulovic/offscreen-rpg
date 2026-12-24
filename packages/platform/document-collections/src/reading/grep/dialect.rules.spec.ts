@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { UnsupportedGrepPatternError } from '@mastra/core/workspace';
 import { isPgNarrowable, toCandidateSql } from './dialect.rules.js';
 

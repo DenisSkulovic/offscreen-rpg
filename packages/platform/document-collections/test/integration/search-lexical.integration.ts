@@ -5,7 +5,7 @@
 // Requires DB_TEST_ADMIN_URL.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { after, before, describe, test } from 'node:test';
+import { afterAll, beforeAll, describe, test } from 'vitest';
 import { sql } from 'drizzle-orm';
 import type { Db } from '@offscreen/db';
 import { type EditionRef, type SearchItem } from '../../src/index.js';
@@ -31,12 +31,12 @@ const snapshot = createDocumentCollectionServices();
 
 let fx: TestDatabase | undefined;
 let db: Db;
-before(async () => {
+beforeAll(async () => {
   fx = await createTestDatabase();
   db = fx.db;
   await setupLexical();
 });
-after(async () => {
+afterAll(async () => {
   await fx?.close();
 });
 
@@ -366,7 +366,7 @@ describe('websearch semantics on a small body and an 8 MiB multi-chunk body', ()
     (_, i) =>
       `w${[4, 3, 2, 1, 0].map((k) => String.fromCharCode(97 + (Math.floor(i / 26 ** k) % 26))).join('')}x`,
   );
-  before(async () => {
+  beforeAll(async () => {
     websearchCollectionId = await newCollection(db, 'websearch');
     const total = 1_048_000;
     const words = Array.from({ length: total }, (_, i) =>
@@ -501,7 +501,7 @@ describe('ranking order and keyset cursor', () => {
     'A.md',
     '~t.md',
   ];
-  before(async () => {
+  beforeAll(async () => {
     rankingCollectionId = await newCollection(db, 'ranking');
     const docs = [
       ...tie.map((p) => ({ path: `r/${p}`, body: 'beacon light' })),
@@ -595,7 +595,7 @@ describe('ranking order and keyset cursor', () => {
 describe('metadata mode over path, title and labels', () => {
   let metadataCollectionId: string;
   let ref: EditionRef;
-  before(async () => {
+  beforeAll(async () => {
     metadataCollectionId = await newCollection(db, 'metadata');
     const c = await commit(db, metadataCollectionId, [
       create('notes/a_b.md', 'x', { title: 'Plain' }),
@@ -796,7 +796,7 @@ describe('line correctness', () => {
   ].join('\n\n');
   const single =
     'intro 🚀 line\r\nsecond line\r\n\r\nthird 🚀🚀 Dragon here\r\nfifth';
-  before(async () => {
+  beforeAll(async () => {
     lineCollectionId = await newCollection(db, 'lines');
     ref = refOf(
       lineCollectionId,

@@ -1,16 +1,16 @@
-// Real worker threads: the bounded matching of DC-56 with the emitted worker file.
+// Real worker threads: the bounded matching of DC-56 with the emitted worker file, so through the built package.
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { test } from 'node:test';
-import { createDocumentCollectionServices } from '../../src/document-collections.module.js';
+import { createDocumentCollectionServices } from '@offscreen/document-collections';
+import { test } from 'vitest';
 
 const snapshot = createDocumentCollectionServices();
 
 const soon = (ms: number): number => performance.now() + ms;
 
 test('DC-56 smoke: the emitted worker file exists beside match-worker.client.js and answers one match', async () => {
-  const dist = path.join(__dirname, '../../src/reading/grep');
+  const dist = path.join(__dirname, '../../dist/src/reading/grep');
   assert.ok(existsSync(path.join(dist, 'match-worker.entry.js')));
   assert.ok(existsSync(path.join(dist, 'match-worker.client.js')));
   const matcher = await snapshot.grep.boundedMatch({

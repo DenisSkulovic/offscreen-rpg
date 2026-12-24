@@ -1,15 +1,18 @@
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
-import { test } from 'node:test';
+import * as root from '@offscreen/document-collections';
+import * as db from '@offscreen/document-collections/db';
+import * as schemas from '@offscreen/document-collections/schemas';
+import { test } from 'vitest';
 
 // Post-build check of the public surface through the package's own export map.
-// The package is CommonJS, so it is read with require to see only its own names.
-const require = createRequire(import.meta.url);
-const root = require('@offscreen/document-collections');
-const schemas = require('@offscreen/document-collections/schemas');
+/** The names an entry exports; Node adds the last two to a CommonJS module it imports. */
+const exportsOf = (entry: object) =>
+  Object.keys(entry)
+    .filter((name) => name !== 'default' && name !== 'module.exports')
+    .sort();
 
 test('DC-95 the root exposes exactly the declared runtime names', () => {
-  assert.deepEqual(Object.keys(root).sort(), [
+  assert.deepEqual(exportsOf(root), [
     'MAX_BATCH_BYTES',
     'MAX_BATCH_CHANGES',
     'MAX_WORKING_BODIES',
@@ -42,7 +45,7 @@ test('DC-95 the one factory creates the listed services and mounts an edition', 
 });
 
 test('DC-96 ./schemas exposes exactly the declared runtime names', () => {
-  assert.deepEqual(Object.keys(schemas).sort(), [
+  assert.deepEqual(exportsOf(schemas), [
     'DOCUMENT_LIMITS',
     'collectionDocumentPageSchema',
     'collectionDocumentSchema',
@@ -56,8 +59,7 @@ test('DC-96 ./schemas exposes exactly the declared runtime names', () => {
 });
 
 test('DC-97 ./db exposes exactly the declared tables and constants', () => {
-  const api = require('@offscreen/document-collections/db');
-  assert.deepEqual(Object.keys(api).sort(), [
+  assert.deepEqual(exportsOf(db), [
     'COLLECTION_MODES',
     'GRANT_ROLES',
     'INDEXED_EDITION_MODES',

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { buildTextSchema } from './field.rules.js';
 
 test('DC-86 a text field holds 1 to its maximum of code points, without NUL', () => {

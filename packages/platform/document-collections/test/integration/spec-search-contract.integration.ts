@@ -1,7 +1,7 @@
 // Search and grep specification: provenance of hits (DC-45) and digest verification of the
 // indexed text they read (DC-76). Requires DB_TEST_ADMIN_URL.
 import assert from 'node:assert/strict';
-import { after, before, test } from 'node:test';
+import { afterAll, beforeAll, test } from 'vitest';
 import type { Db } from '@offscreen/db';
 
 import {
@@ -21,11 +21,11 @@ import { createDocumentCollectionServices } from '../../src/document-collections
 
 let fx: TestDatabase | undefined;
 let db: Db;
-before(async () => {
+beforeAll(async () => {
   fx = await createTestDatabase();
   db = fx.db;
 });
-after(async () => {
+afterAll(async () => {
   await fx?.close();
 });
 

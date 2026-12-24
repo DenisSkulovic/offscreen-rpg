@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { compareRanked, orderHits } from './ranked-hits.rules.js';
 
 const hit = (id: string, score: number) => ({ id, score, line: null });

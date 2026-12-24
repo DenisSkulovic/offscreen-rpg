@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { decideCreationReplay } from './root-claim.rules.js';
 
 test('DC-30 a repeated creation returns the stored root for the same input and conflicts for another', () => {

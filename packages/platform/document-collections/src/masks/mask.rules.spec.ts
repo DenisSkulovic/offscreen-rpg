@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { MAX_MASKED_DOCUMENTS, normalizeMaskedIds } from './mask.rules.js';
 
 const ids = (count: number) =>

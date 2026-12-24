@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { decodePathCursor, encodePathCursor } from './path-cursor.rules.js';
 
 test('DC-40 a path cursor is bound to its exact view', () => {

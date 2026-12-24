@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test, type TestContext } from 'node:test';
+import { test, vi } from 'vitest';
 import { UnsupportedGrepPatternError } from '@mastra/core/workspace';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import type { Tx } from '@offscreen/db';
@@ -365,10 +365,12 @@ test('DC-78 a statement canceled while the operation aborts is reported as abort
   assert.equal(out.incomplete, 'aborted');
 });
 
-test('DC-56 the matcher of an operation is started by the worker client with its options', async (t: TestContext) => {
+test('DC-56 the matcher of an operation is started by the worker client with its options', async () => {
   const workers = new MatchWorkerClient();
   const started = Promise.reject<BoundedMatcher>(new Error('stub'));
-  const start = t.mock.method(workers, 'startMatcher', () => started);
+  const start = vi
+    .spyOn(workers, 'startMatcher')
+    .mockImplementation(() => started);
   const service = new GrepService(
     new EditionRepository(),
     noPages,
@@ -377,7 +379,7 @@ test('DC-56 the matcher of an operation is started by the worker client with its
   );
   const options = { source: 'a', flags: 'g', deadlineAt: 5 };
   await assert.rejects(service.boundedMatch(options), /stub/);
-  assert.deepEqual(start.mock.calls[0]?.arguments, [options]);
+  assert.deepEqual(start.mock.calls[0], [options]);
 });
 
 /** Runs a read in a snapshot whose grep checks its isolation, its edition and its index. */
@@ -530,8 +532,8 @@ const served = (...found: [string, string][]) =>
     })),
   );
 
-test('DC-90 each page runs under the time that remains', async (t) => {
-  t.mock.method(performance, 'now', () => 1000);
+test('DC-90 each page runs under the time that remains', async () => {
+  vi.spyOn(performance, 'now').mockImplementation(() => 1000);
   const timeouts: number[] = [];
   const service = serviceOf({
     setStatementTimeout: (_page: Tx, ms: number) => {
@@ -557,9 +559,9 @@ test('DC-90 the on-demand page decodes each body and matches it', async () => {
   assert.equal(result.results[0]?.matches[0]?.text, 'a body');
 });
 
-test('DC-78 DC-90 the deadline passing between decode batches ends the grep as statement-timeout', async (t) => {
+test('DC-78 DC-90 the deadline passing between decode batches ends the grep as statement-timeout', async () => {
   let now = 1000;
-  t.mock.method(performance, 'now', () => now);
+  vi.spyOn(performance, 'now').mockImplementation(() => now);
   const service = serviceOf({
     findOnDemand: () => {
       now = 5000;

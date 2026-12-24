@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { decodeBatches } from './grep.rules.js';
 
 test('DC-90 on-demand decode batches hold at most 8 MiB each, keep path order and never split a body', () => {

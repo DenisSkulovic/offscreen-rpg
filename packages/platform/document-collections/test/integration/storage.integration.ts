@@ -3,7 +3,7 @@
 // Requires DB_TEST_ADMIN_URL.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
-import { after, before, test } from 'node:test';
+import { afterAll, beforeAll, test } from 'vitest';
 import type { Client } from 'pg';
 import { CorruptContentError } from '@offscreen/text-versioning';
 import type { Db } from '@offscreen/db';
@@ -20,13 +20,13 @@ import {
 let fx: TestDatabase | undefined;
 let db: Db;
 let admin: Client;
-before(async () => {
+beforeAll(async () => {
   const provisioned = await createTestDatabase();
   fx = provisioned;
   db = provisioned.db;
   admin = provisioned.admin;
 });
-after(async () => {
+afterAll(async () => {
   if (fx) {
     await fx.close();
   }

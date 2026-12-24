@@ -3,7 +3,7 @@
 // frozen adoption and page bounds. Requires DB_TEST_ADMIN_URL.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { after, before, test } from 'node:test';
+import { afterAll, beforeAll, test } from 'vitest';
 import { sql } from 'drizzle-orm';
 import type { Db } from '@offscreen/db';
 import {
@@ -24,12 +24,12 @@ const snapshot = createDocumentCollectionServices();
 
 let fx: TestDatabase | undefined;
 let db: Db;
-before(async () => {
+beforeAll(async () => {
   const provisioned = await createTestDatabase();
   fx = provisioned;
   db = provisioned.db;
 });
-after(async () => {
+afterAll(async () => {
   await fx?.close();
 });
 

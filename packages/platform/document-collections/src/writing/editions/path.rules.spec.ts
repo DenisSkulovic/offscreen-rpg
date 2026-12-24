@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { pathSetCollision, pathViolation } from './path.rules.js';
 
 test('DC-17 DC-86 each broken path rule is named; a path is never normalized', () => {

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import type { Tx } from '@offscreen/db';
 import {
   scriptedDatabase,
@@ -300,3 +300,8 @@ test('DC-67 pruning keeps the texts of open versions and eager editions, and ask
     (tx) => texts.pruneIndexed(tx, COLLECTION, ['a']),
   );
 });
+
+// (not built)
+test.todo(
+  'DC-66 an erased version reads as erased at every edition holding it, substitutes nothing and leaves no searchable text',
+);
