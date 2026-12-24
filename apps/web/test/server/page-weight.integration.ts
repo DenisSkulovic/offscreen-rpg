@@ -11,15 +11,15 @@ const LIMITS: Record<string, number> = {
   '/_not-found': 172,
   '/sign-in': 190,
   '/account': 203,
-  '/account/billing': 332,
-  '/home': 349,
-  '/stories': 346,
-  '/stories/new': 384,
-  '/stories/starts/[clientKey]': 354,
-  '/stories/[storyId]': 355,
-  '/stories/[storyId]/archive': 446,
-  '/stories/[storyId]/history': 345,
-  '/stories/[storyId]/history/[sequence]': 347,
+  '/account/billing': 232,
+  '/home': 240,
+  '/stories': 237,
+  '/stories/new': 276,
+  '/stories/starts/[clientKey]': 244,
+  '/stories/[storyId]': 246,
+  '/stories/[storyId]/archive': 337,
+  '/stories/[storyId]/history': 236,
+  '/stories/[storyId]/history/[sequence]': 238,
   '/control': 266,
   '/control/[userId]': 275,
 };
@@ -76,4 +76,24 @@ test('WEB-71 every route has a limit, and no limit is left without a route', () 
       .map(({ route }) => route)
       .sort(),
   );
+});
+
+/** Zod names itself once in each copy of its code, in the value it gives the Standard Schema. */
+const ZOD = /vendor:\s*["']zod["']/g;
+
+test('WEB-71 the first JavaScript of a route holds at most one copy of Zod', () => {
+  const copies = builtRoutes().map(({ route, firstLoadChunkPaths }) => ({
+    route,
+    zods: firstLoadChunkPaths.flatMap(
+      (chunk) => readFileSync(path.join(web, chunk), 'utf8').match(ZOD) ?? [],
+    ).length,
+  }));
+  expect(
+    copies.some(({ zods }) => zods === 1),
+    'No route shows Zod: look for how Zod now names itself.',
+  ).toBe(true);
+  expect(
+    copies.filter(({ zods }) => zods > 1),
+    'Something the browser imports reaches Zod with `require`: is each package it imports an ES module?',
+  ).toEqual([]);
 });
