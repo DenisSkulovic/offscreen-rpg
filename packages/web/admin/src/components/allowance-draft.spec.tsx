@@ -35,17 +35,27 @@ describe('AllowanceDraft', () => {
     await paste(user, amountField(), '12');
     expect(submitButton()).toBeDisabled();
     await paste(user, reasonField(), '   ');
-    expect(screen.getByText('Enter a reason.')).toBeInTheDocument();
+    expect(reasonField()).toHaveAccessibleDescription(
+      'Recorded with the change. Enter a reason.',
+    );
     expect(submitButton()).toBeDisabled();
+    // Emptied again, it only keeps the change from being sent.
+    await user.clear(reasonField());
+    await user.keyboard('{Enter}');
+    expect(reasonField()).not.toHaveAttribute('aria-invalid');
+    expect(reasonField()).toHaveAccessibleDescription(
+      'Recorded with the change.',
+    );
   });
 
   it('ADW-13 says why an amount cannot be sent and keeps it from being sent', async () => {
     const { user } = show();
     await fillDraft(user, '1,5');
-    expect(
-      screen.getByText('Enter a plain amount with at most 6 decimal places.'),
-    ).toBeInTheDocument();
-    expect(amountField()).toHaveAttribute('aria-invalid', 'true');
+    expect(amountField()).toBeInvalid();
+    expect(amountField()).toHaveAccessibleDescription(
+      'The whole lifetime limit, not an amount to add. Enter a plain amount with at most 6 decimal places.',
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent(/^Enter a plain/);
     expect(submitButton()).toBeDisabled();
   });
 

@@ -17,8 +17,11 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  Field,
+  FieldItem,
+  FieldLabel,
+  FieldTitle,
   Input,
-  Label,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -110,20 +113,23 @@ function Controls() {
       </Button>
       <Input aria-label="Name" />
       <Textarea aria-label="Notes" />
-      <div className="flex items-center gap-2">
-        <Checkbox id="agree" />
-        <Label htmlFor="agree">Agree</Label>
-      </div>
-      <RadioGroup defaultValue="a" aria-label="Pace">
-        <div className="flex items-center gap-2">
-          <RadioGroupItem value="a" id="pace-a" />
-          <Label htmlFor="pace-a">Slow</Label>
-        </div>
-        <div className="flex items-center gap-2">
-          <RadioGroupItem value="b" id="pace-b" />
-          <Label htmlFor="pace-b">Fast</Label>
-        </div>
-      </RadioGroup>
+      <Field orientation="horizontal">
+        <Checkbox />
+        <FieldLabel>Agree</FieldLabel>
+      </Field>
+      <Field>
+        <FieldTitle>Pace</FieldTitle>
+        <RadioGroup defaultValue="a">
+          <FieldItem>
+            <RadioGroupItem value="a" />
+            <FieldLabel>Slow</FieldLabel>
+          </FieldItem>
+          <FieldItem>
+            <RadioGroupItem value="b" />
+            <FieldLabel>Fast</FieldLabel>
+          </FieldItem>
+        </RadioGroup>
+      </Field>
       <Switch aria-label="Sound" />
       <ChoiceSelect />
       <Tabs defaultValue="one">

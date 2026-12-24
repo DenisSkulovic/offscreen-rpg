@@ -1,73 +1,185 @@
-import { composeStories } from '@storybook/react-vite';
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
-import * as fieldStories from '../../stories/field.stories';
-import { Field, FieldError, FieldLabel } from './field';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldItem,
+  FieldLabel,
+  FieldTitle,
+} from './field';
 import { Input } from './input';
+import { RadioGroup, RadioGroupItem } from './radio-group';
+import { Textarea } from './textarea';
 
-describe('Field error', () => {
-  it('DS-33 shows FieldError text and keeps the caller-set aria-invalid', () => {
-    render(
-      <Field data-invalid="true">
-        <FieldLabel htmlFor="core-code">Code</FieldLabel>
-        <Input id="core-code" aria-invalid defaultValue="bad" />
-        <FieldError>Enter a valid code.</FieldError>
-      </Field>,
-    );
-    const control = screen.getByLabelText('Code');
+/** A code field as a feature writes it: no identifier anywhere. */
+function CodeField({
+  error,
+  ...props
+}: { error?: string } & React.ComponentProps<typeof Input>) {
+  return (
+    <Field invalid={error !== undefined}>
+      <FieldLabel>Code</FieldLabel>
+      <Input {...props} />
+      <FieldDescription>Printed on the card.</FieldDescription>
+      {error !== undefined && <FieldError>{error}</FieldError>}
+    </Field>
+  );
+}
+
+const code = () => screen.getByRole('textbox', { name: 'Code' });
+
+describe('Field', () => {
+  it('DS-33 names and describes the control, without an identifier from the caller', () => {
+    render(<CodeField />);
+    expect(code()).toBe(screen.getByLabelText('Code'));
+    expect(code()).toHaveAccessibleDescription('Printed on the card.');
+    expect(code()).toBeValid();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('DS-33 adds an error after the help as an alert, without moving the focus', async () => {
+    const { rerender } = render(<CodeField />);
+    await userEvent.click(code());
+    rerender(<CodeField error="Enter a valid code." />);
     expect(screen.getByRole('alert')).toHaveTextContent('Enter a valid code.');
-    expect(control).toHaveAttribute('aria-invalid', 'true');
-  });
-
-  it('lists each distinct error once, keyed by its message', () => {
-    render(
-      <FieldError
-        errors={[
-          { message: 'Too short.' },
-          { message: 'Too short.' },
-          undefined,
-          { message: 'Needs a digit.' },
-        ]}
-      />,
+    expect(code()).toHaveFocus();
+    expect(code()).toBeInvalid();
+    expect(code()).toHaveAccessibleDescription(
+      'Printed on the card. Enter a valid code.',
     );
-    const items = screen.getAllByRole('listitem');
-    expect(items.map((item) => item.textContent)).toEqual([
-      'Too short.',
-      'Needs a digit.',
-    ]);
+
+    rerender(<CodeField />);
+    expect(code()).toBeValid();
+    expect(code()).toHaveAccessibleDescription('Printed on the card.');
   });
 
-  it('renders a single message from the errors prop', () => {
+  it('DS-33 links a control that has an identifier and a description of its own', () => {
     render(
-      <Field>
-        <FieldLabel htmlFor="core-email">Email</FieldLabel>
-        <Input id="core-email" aria-invalid />
-        <FieldError errors={[{ message: 'Invalid email.' }]} />
+      <>
+        <CodeField id="own" aria-describedby="format" />
+        <p id="format">Six letters.</p>
+      </>,
+    );
+    expect(code()).toHaveAttribute('id', 'own');
+    expect(screen.getByLabelText('Code')).toBe(code());
+    expect(screen.getByText('Code')).toHaveAttribute('for', 'own');
+    expect(code()).toHaveAccessibleDescription(
+      'Six letters. Printed on the card.',
+    );
+  });
+
+  it.each([
+    ['required', { required: true }, '{Backspace}'],
+    ['a pattern', { pattern: '[a-z]' }, '1'],
+  ])(
+    'DS-33 leaves it to the caller whether a value that breaks %s is invalid',
+    async (_rule, constraint, keys) => {
+      const onKeyDown = vi.fn();
+      render(
+        <CodeField defaultValue="a" onKeyDown={onKeyDown} {...constraint} />,
+      );
+      await userEvent.type(code(), `${keys}{Enter}`);
+      expect(onKeyDown).toHaveBeenCalledTimes(2);
+      expect(code()).not.toHaveAttribute('aria-invalid');
+      expect(code().closest('[data-slot="field"]')).not.toHaveAttribute(
+        'data-invalid',
+      );
+    },
+  );
+
+  it('DS-33 forgets an error of the server when the caller does, also when the value was removed', async () => {
+    const { rerender } = render(
+      <CodeField required defaultValue="a" error="Already used." />,
+    );
+    await userEvent.type(code(), '{Backspace}');
+    expect(code()).toHaveAttribute('aria-invalid', 'true');
+    rerender(<CodeField required defaultValue="a" />);
+    expect(code()).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('DS-33 DS-25 disables its control, which is then not shown as invalid', () => {
+    render(
+      <Field disabled invalid>
+        <FieldLabel>Code</FieldLabel>
+        <Input />
       </Field>,
     );
-    expect(screen.getByText('Invalid email.')).toBeVisible();
-    expect(screen.getByLabelText('Email')).toHaveAttribute(
-      'aria-invalid',
-      'true',
+    expect(code()).toBeDisabled();
+    expect(code()).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('DS-34 passes className and native attributes to its elements', () => {
+    render(
+      <Field className="w-auto" data-testid="field">
+        <FieldLabel className="font-normal">Code</FieldLabel>
+        <Input />
+      </Field>,
     );
+    expect(screen.getByTestId('field')).toHaveClass('flex', 'w-auto');
+    expect(screen.getByText('Code')).toHaveClass('font-normal');
+    expect(screen.getByText('Code')).not.toHaveClass('font-medium');
   });
 });
 
-const Fields = composeStories(fieldStories);
-
-describe('Field stories', () => {
-  it('DS-33 links field help and error text through aria-describedby', () => {
+describe('Field around a Textarea', () => {
+  it('DS-33 links it, and keeps what the caller passes to it', async () => {
+    const onChange = vi.fn();
     render(
-      <>
-        <Fields.Default />
-        <Fields.WithError />
-      </>,
+      <Field invalid>
+        <FieldLabel>Note</FieldLabel>
+        <Textarea
+          id="own"
+          name="note"
+          rows={4}
+          aria-describedby="format"
+          onChange={onChange}
+        />
+        <FieldDescription>Kept private.</FieldDescription>
+        <FieldError>Too long.</FieldError>
+        <p id="format">Plain text.</p>
+      </Field>,
     );
-    expect(screen.getByLabelText('Email')).toHaveAccessibleDescription(
-      'We never share your email.',
+    const note = screen.getByRole('textbox', { name: 'Note' });
+    expect(note.tagName).toBe('TEXTAREA');
+    expect(note).toHaveAttribute('id', 'own');
+    expect(note).toHaveAttribute('name', 'note');
+    expect(note).toHaveAttribute('rows', '4');
+    expect(note).toBeInvalid();
+    expect(note).toHaveAccessibleDescription(
+      'Plain text. Kept private. Too long.',
     );
-    const code = screen.getByLabelText('Code');
-    expect(code).toHaveAccessibleDescription('Enter a valid code.');
-    expect(code).toHaveAttribute('aria-invalid', 'true');
+    await userEvent.type(note, 'a');
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(note).toHaveValue('a');
+  });
+});
+
+describe('Field around a Radio Group', () => {
+  it('DS-33 names the group and each of its options', async () => {
+    render(
+      <Field invalid>
+        <FieldTitle>Pace</FieldTitle>
+        <RadioGroup>
+          {['Slow', 'Fast'].map((pace) => (
+            <FieldItem key={pace}>
+              <RadioGroupItem value={pace} />
+              <FieldLabel>{pace}</FieldLabel>
+            </FieldItem>
+          ))}
+        </RadioGroup>
+        <FieldDescription>How often a passage arrives.</FieldDescription>
+        <FieldError>Choose one.</FieldError>
+      </Field>,
+    );
+    const group = screen.getByRole('radiogroup', { name: 'Pace' });
+    expect(group).toHaveAccessibleDescription(
+      'How often a passage arrives. Choose one.',
+    );
+    expect(group).toHaveAttribute('aria-invalid', 'true');
+    await userEvent.click(screen.getByText('Fast'));
+    expect(screen.getByRole('radio', { name: 'Fast' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Slow' })).not.toBeChecked();
   });
 });

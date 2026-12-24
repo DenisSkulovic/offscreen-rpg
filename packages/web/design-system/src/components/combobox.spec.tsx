@@ -4,6 +4,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import * as comboboxStories from '../../stories/combobox.stories';
+import { Field, FieldLabel } from './field';
 import {
   Combobox,
   ComboboxContent,
@@ -58,6 +59,21 @@ describe('ComboboxInput native props', () => {
     expect(ref.current).toBe(screen.getByRole('combobox'));
     expect(screen.getByRole('combobox')).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Open list' })).toBeDisabled();
+  });
+
+  it('DS-27 DS-33 in a Field the label names the input, and the trigger keeps its own name', () => {
+    render(
+      <Field>
+        <FieldLabel>Place</FieldLabel>
+        <Combobox items={['a']}>
+          <ComboboxInput id="own" triggerLabel="Open places" />
+        </Combobox>
+      </Field>,
+    );
+    const input = screen.getByRole('combobox', { name: 'Place' });
+    expect(input).toHaveAttribute('id', 'own');
+    expect(screen.getByText('Place')).toHaveAttribute('for', 'own');
+    expect(screen.getByRole('button', { name: 'Open places' })).toBeVisible();
   });
 
   it('DS-27 refuses a missing or blank rendered control label', () => {

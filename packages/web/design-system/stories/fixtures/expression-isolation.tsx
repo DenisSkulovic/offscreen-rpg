@@ -7,7 +7,10 @@ import {
   Card,
   CardContent,
   CardHeader,
-  Label,
+  Field,
+  FieldItem,
+  FieldLabel,
+  FieldTitle,
   RadioGroup,
   RadioGroupItem,
   Select,
@@ -137,8 +140,8 @@ export function ExpressionIsolationFixture({
           </div>
         )}
         <p className="text-sm">{EXPRESSION.prose}</p>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="expression-choice">Choice</Label>
+        <Field>
+          <FieldLabel>Choice</FieldLabel>
           <Select
             items={CHOICE_ITEMS}
             value={selected}
@@ -146,7 +149,7 @@ export function ExpressionIsolationFixture({
               setSelected(value);
             }}
           >
-            <SelectTrigger id="expression-choice" className="w-60">
+            <SelectTrigger className="w-60">
               <SelectValue placeholder="Choose" />
             </SelectTrigger>
             <SelectContent>
@@ -167,25 +170,27 @@ export function ExpressionIsolationFixture({
             Selected:{' '}
             <span data-testid="selected-id">{selected ?? 'none'}</span>
           </p>
-        </div>
-        <RadioGroup
-          aria-label="Appearance"
-          value={appearance}
-          onValueChange={(value) => {
-            const next = APPEARANCES.find((a) => a.id === value);
-            if (next) {
-              setAppearance(next.id);
-            }
-          }}
-          className="flex flex-wrap gap-x-4 gap-y-2"
-        >
-          {APPEARANCES.map((item) => (
-            <div key={item.id} className="flex items-center gap-2">
-              <RadioGroupItem value={item.id} id={`appearance-${item.id}`} />
-              <Label htmlFor={`appearance-${item.id}`}>{item.label}</Label>
-            </div>
-          ))}
-        </RadioGroup>
+        </Field>
+        <Field>
+          <FieldTitle>Appearance</FieldTitle>
+          <RadioGroup
+            value={appearance}
+            onValueChange={(value) => {
+              const next = APPEARANCES.find((a) => a.id === value);
+              if (next) {
+                setAppearance(next.id);
+              }
+            }}
+            className="flex flex-wrap gap-x-4 gap-y-2"
+          >
+            {APPEARANCES.map((item) => (
+              <FieldItem key={item.id}>
+                <RadioGroupItem value={item.id} />
+                <FieldLabel>{item.label}</FieldLabel>
+              </FieldItem>
+            ))}
+          </RadioGroup>
+        </Field>
         <div className="flex flex-wrap items-center gap-3">
           <Button
             type="button"

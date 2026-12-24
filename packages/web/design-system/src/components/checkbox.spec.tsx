@@ -3,16 +3,16 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { focusOutline } from '../../test/fixtures/focus-outline';
 import { Checkbox } from './checkbox';
-import { Label } from './label';
+import { Field, FieldLabel } from './field';
 
 describe('Checkbox', () => {
   it('DS-20 associates a label and reflects checked and unchecked states', async () => {
     const onCheckedChange = vi.fn();
     render(
-      <>
-        <Checkbox id="ff-agree" onCheckedChange={onCheckedChange} />
-        <Label htmlFor="ff-agree">Agree</Label>
-      </>,
+      <Field>
+        <Checkbox onCheckedChange={onCheckedChange} />
+        <FieldLabel>Agree</FieldLabel>
+      </Field>,
     );
     const control = screen.getByRole('checkbox', { name: 'Agree' });
     expect(control).toHaveAttribute('data-slot', 'checkbox');
@@ -29,10 +29,10 @@ describe('Checkbox', () => {
   it('DS-25 does not toggle when disabled and exposes aria-disabled', async () => {
     const onCheckedChange = vi.fn();
     render(
-      <>
-        <Checkbox id="ff-locked" disabled onCheckedChange={onCheckedChange} />
-        <Label htmlFor="ff-locked">Locked</Label>
-      </>,
+      <Field>
+        <Checkbox disabled onCheckedChange={onCheckedChange} />
+        <FieldLabel>Locked</FieldLabel>
+      </Field>,
     );
     const control = screen.getByRole('checkbox', { name: 'Locked' });
     expect(control).toHaveAttribute('aria-disabled', 'true');

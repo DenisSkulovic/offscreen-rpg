@@ -1,6 +1,5 @@
-import type { ReactNode } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { Checkbox, Label } from '@offscreen/design-system';
+import { Checkbox, Field, FieldLabel } from '@offscreen/design-system';
 
 const meta = {
   title: 'Forms/Checkbox',
@@ -11,51 +10,47 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-function Row({ children }: { children: ReactNode }) {
-  return <div className="flex items-center gap-2">{children}</div>;
-}
-
 export const Default: Story = {
   render: () => (
-    <Row>
-      <Checkbox id="checkbox-default" />
-      <Label htmlFor="checkbox-default">Accept terms</Label>
-    </Row>
+    <Field orientation="horizontal">
+      <Checkbox />
+      <FieldLabel>Accept terms</FieldLabel>
+    </Field>
   ),
 };
 
 export const Checked: Story = {
   render: () => (
-    <Row>
-      <Checkbox id="checkbox-checked" defaultChecked />
-      <Label htmlFor="checkbox-checked">Subscribed</Label>
-    </Row>
+    <Field orientation="horizontal">
+      <Checkbox defaultChecked />
+      <FieldLabel>Subscribed</FieldLabel>
+    </Field>
   ),
 };
 
 export const Disabled: Story = {
   render: () => (
-    <Row>
-      <Checkbox id="checkbox-disabled" disabled />
-      <Label htmlFor="checkbox-disabled">Unavailable</Label>
-    </Row>
+    <Field orientation="horizontal" disabled>
+      <Checkbox />
+      <FieldLabel>Unavailable</FieldLabel>
+    </Field>
   ),
 };
 
 export const Indeterminate: Story = {
   render: () => (
-    <Row>
-      <Checkbox id="checkbox-indeterminate" indeterminate />
-      <Label htmlFor="checkbox-indeterminate">Partial selection</Label>
-    </Row>
+    <Field orientation="horizontal">
+      <Checkbox indeterminate />
+      <FieldLabel>Partial selection</FieldLabel>
+    </Field>
   ),
 };
 
 export const Invalid: Story = {
   render: () => (
-    <Row>
-      <Checkbox id="checkbox-invalid" aria-invalid />
-      <Label htmlFor="checkbox-invalid">Required field</Label>
-    </Row>
+    <Field orientation="horizontal" invalid>
+      <Checkbox />
+      <FieldLabel>Required field</FieldLabel>
+    </Field>
   ),
 };

@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import {
+  Checkbox,
   Field,
   FieldDescription,
   FieldError,
-  FieldGroup,
   FieldLabel,
   Input,
+  Textarea,
 } from '@offscreen/design-system';
 
 const meta = {
@@ -19,47 +20,51 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {
   render: () => (
-    <FieldGroup className="w-72">
-      <Field>
-        <FieldLabel htmlFor="field-email">Email</FieldLabel>
-        <Input
-          id="field-email"
-          type="email"
-          placeholder="you@example.com"
-          aria-describedby="field-email-help"
-        />
-        <FieldDescription id="field-email-help">
-          We never share your email.
-        </FieldDescription>
-      </Field>
-    </FieldGroup>
+    <Field className="w-72">
+      <FieldLabel>Email</FieldLabel>
+      <Input type="email" placeholder="you@example.com" />
+      <FieldDescription>We never share your email.</FieldDescription>
+    </Field>
   ),
 };
 
 export const Disabled: Story = {
   render: () => (
-    <FieldGroup className="w-72">
-      <Field data-disabled="true">
-        <FieldLabel htmlFor="field-disabled">Username</FieldLabel>
-        <Input id="field-disabled" disabled defaultValue="locked" />
-      </Field>
-    </FieldGroup>
+    <Field className="w-72" disabled>
+      <FieldLabel>Username</FieldLabel>
+      <Input defaultValue="locked" />
+    </Field>
   ),
 };
 
 export const WithError: Story = {
   render: () => (
-    <FieldGroup className="w-72">
-      <Field data-invalid="true">
-        <FieldLabel htmlFor="field-error">Code</FieldLabel>
-        <Input
-          id="field-error"
-          aria-invalid
-          aria-describedby="field-error-message"
-          defaultValue="bad"
-        />
-        <FieldError id="field-error-message">Enter a valid code.</FieldError>
-      </Field>
-    </FieldGroup>
+    <Field className="w-72" invalid>
+      <FieldLabel>Code</FieldLabel>
+      <Input defaultValue="bad" />
+      <FieldDescription>Printed on the card.</FieldDescription>
+      <FieldError>Enter a valid code.</FieldError>
+    </Field>
+  ),
+};
+
+export const LongText: Story = {
+  render: () => (
+    <Field className="w-72">
+      <FieldLabel>What is your story about?</FieldLabel>
+      <Textarea defaultValue="A lighthouse that went dark." />
+      <FieldDescription>28 / 4000</FieldDescription>
+    </Field>
+  ),
+};
+
+export const Horizontal: Story = {
+  render: () => (
+    <Field className="w-72" orientation="horizontal">
+      <Checkbox />
+      <FieldLabel>
+        This is below what the limit already counts. Those amounts remain owed.
+      </FieldLabel>
+    </Field>
   ),
 };

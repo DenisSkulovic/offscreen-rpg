@@ -1,6 +1,5 @@
 import type { InspectionSteps } from '@offscreen/story-play/schemas';
 import { render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { type ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -10,7 +9,7 @@ import {
   step,
   steps,
 } from '../../test/fixtures/evidence';
-import { click } from '../../test/fixtures/render';
+import { click, pickOlder } from '../../test/fixtures/render';
 import { chosenAttempt, listAttempts } from '../attempts';
 import { StepsPanel } from './steps-panel';
 
@@ -84,10 +83,10 @@ describe('StepsPanel', () => {
     const { onPick } = show();
     expect(screen.getByText('one-latest')).toBeVisible();
     expect(screen.getByText('Following the latest.')).toBeVisible();
-    await userEvent.selectOptions(
+    expect(
       screen.getByRole('combobox', { name: 'Attempt' }),
-      OLDER,
-    );
+    ).toHaveAccessibleDescription('Following the latest.');
+    await pickOlder();
     expect(onPick).toHaveBeenCalledWith(OLDER);
   });
 
@@ -95,8 +94,8 @@ describe('StepsPanel', () => {
     const { onPick } = show({ picked: OLDER });
     expect(screen.getByText('one-older')).toBeVisible();
     expect(screen.queryByText('one-latest')).not.toBeInTheDocument();
-    expect(screen.getByRole('combobox', { name: 'Attempt' })).toHaveValue(
-      OLDER,
+    expect(screen.getByRole('combobox', { name: 'Attempt' })).toHaveTextContent(
+      'Attempt 1: failed',
     );
     await click('Follow the latest');
     expect(onPick).toHaveBeenCalledWith(undefined);

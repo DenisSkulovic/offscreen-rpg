@@ -70,7 +70,6 @@ describe('public surface', () => {
     for (const family of [
       'card',
       'table',
-      'label',
       'alert',
       'skeleton',
       'empty',

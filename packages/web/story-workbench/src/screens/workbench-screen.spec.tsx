@@ -24,6 +24,7 @@ import {
 import {
   cached,
   click,
+  pickOlder,
   renderWithClient,
   text,
 } from '../../test/fixtures/render';
@@ -126,10 +127,7 @@ describe('EmbeddedWorkbench', () => {
     await click('Agent execution');
     expect(await text('one-latest')).toBeVisible();
     const entries = window.history.length;
-    await userEvent.selectOptions(
-      screen.getByRole('combobox', { name: 'Attempt' }),
-      OLDER,
-    );
+    await pickOlder();
     expect(await text('one-older')).toBeVisible();
     expect(new URLSearchParams(window.location.search).get('attempt')).toBe(
       OLDER,

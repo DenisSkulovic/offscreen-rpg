@@ -18,6 +18,14 @@ export function renderWithClient(
 export const click = (name: string) =>
   userEvent.click(screen.getByRole('button', { name }));
 
+/** Picks the older attempt of the two that `steps` holds. */
+export const pickOlder = async () => {
+  await userEvent.click(screen.getByRole('combobox', { name: 'Attempt' }));
+  await userEvent.click(
+    await screen.findByRole('option', { name: 'Attempt 1: failed' }),
+  );
+};
+
 export const text = (value: string | RegExp) => screen.findByText(value);
 
 export const cached = (client: QueryClient) =>

@@ -15,13 +15,16 @@ describe('PremiseField', () => {
     expect(field()).toHaveAccessibleDescription(
       `${String(PREMISE_LIMIT)} / ${String(PREMISE_LIMIT)}`,
     );
-    expect(field()).toHaveAttribute('aria-invalid', 'false');
+    expect(field()).not.toHaveAttribute('aria-invalid');
   });
 
   it('STW-11 STW-29 says when the text is over the bound, and keeps it', () => {
     const over = 'a'.repeat(PREMISE_LIMIT + 1);
     show(over);
-    expect(field()).toHaveAccessibleDescription(/too long to begin/);
+    expect(field()).toHaveAccessibleDescription(
+      `${String(PREMISE_LIMIT + 1)} / ${String(PREMISE_LIMIT)} This is too long to begin.`,
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent(/too long to begin/);
     expect(field()).toHaveAttribute('aria-invalid', 'true');
     expect(field()).toHaveValue(over);
   });

@@ -123,9 +123,11 @@ describe('StorytellerPicker', () => {
     await user.clear(field);
     expect(select(dialog)).toBeDisabled();
     expect(field).toHaveAccessibleDescription(/blank/);
+    expect(field).toHaveAttribute('aria-invalid', 'true');
     await write(user, field, '\u20ac'.repeat(2731));
     expect(select(dialog)).toBeDisabled();
-    expect(field).toHaveAccessibleDescription(/8193 \/ 8192 - too long/);
+    expect(field).toHaveAccessibleDescription(/8193 \/ 8192 .*too long/);
+    expect(dialog.getByRole('alert')).toHaveTextContent(/too long/);
     await user.click(dialog.getByRole('button', { name: /restore/i }));
     expect(field).toHaveValue('Observer instructions');
     expect(select(dialog)).toBeEnabled();

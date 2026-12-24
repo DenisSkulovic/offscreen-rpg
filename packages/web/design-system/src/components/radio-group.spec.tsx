@@ -2,23 +2,26 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { focusOutline } from '../../test/fixtures/focus-outline';
-import { Label } from './label';
+import { Field, FieldItem, FieldLabel, FieldTitle } from './field';
 import { RadioGroup, RadioGroupItem } from './radio-group';
 
 describe('RadioGroup', () => {
   it('DS-20 selects exactly one option by value', async () => {
     const onValueChange = vi.fn();
     render(
-      <RadioGroup onValueChange={onValueChange}>
-        <div className="flex items-center gap-2">
-          <RadioGroupItem value="alpha" id="ff-alpha" />
-          <Label htmlFor="ff-alpha">Alpha</Label>
-        </div>
-        <div className="flex items-center gap-2">
-          <RadioGroupItem value="beta" id="ff-beta" />
-          <Label htmlFor="ff-beta">Beta</Label>
-        </div>
-      </RadioGroup>,
+      <Field>
+        <FieldTitle>Letter</FieldTitle>
+        <RadioGroup onValueChange={onValueChange}>
+          <FieldItem>
+            <RadioGroupItem value="alpha" />
+            <FieldLabel>Alpha</FieldLabel>
+          </FieldItem>
+          <FieldItem>
+            <RadioGroupItem value="beta" />
+            <FieldLabel>Beta</FieldLabel>
+          </FieldItem>
+        </RadioGroup>
+      </Field>,
     );
     await userEvent.click(screen.getByRole('radio', { name: 'Beta' }));
     expect(

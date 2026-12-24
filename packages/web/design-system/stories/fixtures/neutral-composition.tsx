@@ -21,7 +21,6 @@ import {
   Field,
   FieldDescription,
   FieldError,
-  FieldGroup,
   FieldLabel,
   Input,
   ScrollArea,
@@ -136,34 +135,20 @@ export function NeutralComposition() {
               setSubmitCount((count) => count + 1);
             }}
           >
-            <FieldGroup>
-              <Field data-invalid={showError ? true : undefined}>
-                <FieldLabel htmlFor="neutral-name">Name</FieldLabel>
+            <div className="flex flex-col gap-5">
+              <Field invalid={showError} disabled={pending}>
+                <FieldLabel>Name</FieldLabel>
                 <Input
-                  id="neutral-name"
                   value={name}
-                  aria-invalid={showError}
-                  aria-describedby={
-                    showError
-                      ? 'neutral-name-help neutral-name-error'
-                      : 'neutral-name-help'
-                  }
-                  disabled={pending}
                   onChange={(event) => {
                     setName(event.target.value);
                   }}
                 />
-                <FieldDescription id="neutral-name-help">
-                  Any non-empty text.
-                </FieldDescription>
-                {showError ? (
-                  <FieldError id="neutral-name-error">
-                    Name is required.
-                  </FieldError>
-                ) : null}
+                <FieldDescription>Any non-empty text.</FieldDescription>
+                {showError ? <FieldError>Name is required.</FieldError> : null}
               </Field>
               <Field>
-                <FieldLabel htmlFor="neutral-choice">Choice</FieldLabel>
+                <FieldLabel>Choice</FieldLabel>
                 <Select
                   items={choiceItems}
                   value={choice}
@@ -171,7 +156,7 @@ export function NeutralComposition() {
                     setChoice(value);
                   }}
                 >
-                  <SelectTrigger id="neutral-choice" className="w-56">
+                  <SelectTrigger className="w-56">
                     <SelectValue placeholder="Pick a choice" />
                   </SelectTrigger>
                   <SelectContent>
@@ -184,7 +169,7 @@ export function NeutralComposition() {
                 </Select>
               </Field>
               <Field>
-                <FieldLabel htmlFor="neutral-ref">Reference</FieldLabel>
+                <FieldLabel>Reference</FieldLabel>
                 <Combobox
                   items={refs.map((ref) => ref.id)}
                   value={reference}
@@ -193,7 +178,6 @@ export function NeutralComposition() {
                   }}
                 >
                   <ComboboxInput
-                    id="neutral-ref"
                     groupClassName="w-56"
                     triggerLabel="Open reference list"
                     clearLabel="Clear reference"
@@ -212,7 +196,7 @@ export function NeutralComposition() {
                   </ComboboxContent>
                 </Combobox>
               </Field>
-            </FieldGroup>
+            </div>
             <div className="flex flex-wrap items-center gap-3">
               <Button type="submit" disabled={pending}>
                 {pending ? <Spinner aria-label="Submitting" /> : null}

@@ -63,10 +63,10 @@ describe('AllowanceForm', () => {
     const writes = onWrite(ALLOWANCE_WRITES, saved);
     const { user } = show(usage({ live: null }));
     expect(
-      screen.getByText(
-        "Sets the scripted mode's account lifetime limit (simulated amounts, not real money).",
-      ),
-    ).toBeInTheDocument();
+      screen.getByRole('radiogroup', { name: 'Mode' }),
+    ).toHaveAccessibleDescription(
+      "Sets the scripted mode's account lifetime limit (simulated amounts, not real money).",
+    );
     await chooseLive(user);
     expect(
       screen.getByText(

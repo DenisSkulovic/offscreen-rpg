@@ -9,7 +9,6 @@ describe('DeveloperOption', () => {
     const user = userEvent.setup();
     render(
       <DeveloperOption
-        id="scripted"
         label="Scripted run (developer)"
         checked={false}
         onChange={onChange}
