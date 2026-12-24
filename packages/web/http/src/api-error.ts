@@ -1,4 +1,4 @@
-/** How a failed call is reported, which failures end the session scope and which are transient. */
+/** How a failed call is reported, which failures end the session scope and which allow another try. */
 
 /**
  * A failed HTTP call: `status` is 0 when no response arrived. `problem` is the refusal's problem
@@ -50,4 +50,12 @@ export function isTransientFailure(error: unknown): boolean {
     (error.code === 'transport' || error.code === 'timeout') && !refused;
   const serverFailure = error.status >= 500 && error.code !== 'invalid_problem';
   return lost || serverFailure;
+}
+
+/** The one retry rule of a safe read: once, and only after a transient failure. Never for a command. */
+export function retryTransientOnce(
+  failureCount: number,
+  error: unknown,
+): boolean {
+  return failureCount < 1 && isTransientFailure(error);
 }
