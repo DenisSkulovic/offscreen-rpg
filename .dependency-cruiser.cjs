@@ -85,25 +85,10 @@ module.exports = {
     {
       name: 'no-import-app',
       comment:
-        "Apps are composition roots; nothing imports another workspace's app. The one exception (tools/api-integration) is checked by no-import-app-api-integration.",
+        "Apps are composition roots; nothing imports another workspace's app.",
       severity: 'error',
-      from: { path: `^(${PKG})/`, pathNot: '^tools/api-integration/' },
+      from: { path: `^(${PKG})/` },
       to: { path: '^apps/', pathNot: '^$1/' },
-    },
-    {
-      name: 'no-import-app-api-integration',
-      comment:
-        'tools/api-integration may import only @offscreen/api exports ./app and ./config (resolved dist/src/app.js and dist/src/config/env.rules.js).',
-      severity: 'error',
-      from: { path: '^tools/api-integration/' },
-      to: {
-        path: '^apps/',
-        pathNot: [
-          '^tools/api-integration/',
-          '^apps/api/dist/src/app\\.js$',
-          '^apps/api/dist/src/config/env\\.rules\\.js$',
-        ],
-      },
     },
     {
       name: 'no-import-tool',
