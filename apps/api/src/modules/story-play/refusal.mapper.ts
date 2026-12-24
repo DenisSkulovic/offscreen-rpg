@@ -4,7 +4,7 @@ import { RefusalError } from '../../http/problems/refusal.errors.js';
 const isRefusal = (value: unknown): value is Refusal =>
   typeof value === 'object' && value !== null && 'refused' in value;
 
-/** Story Play, or the refusal every story route answers without it (API-31). */
+/** Story Play, or the refusal every story route answers without it (API-4). */
 export function requireStoryPlay(storyPlay: StoryPlay | undefined): StoryPlay {
   if (storyPlay === undefined) {
     throw new RefusalError('unavailable');
