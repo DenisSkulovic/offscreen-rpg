@@ -288,7 +288,12 @@ test('TERM then KILL awaits direct child and leaves pending', async () => {
   const stateRoot = mkdtempSync(join(tmpdir(), 'offscreen-redis-custody-'));
   const paths = prepareLocks(stateRoot);
   const script = mkdtempSync(join(tmpdir(), 'offscreen-redis-term-'));
-  makeStubCommand(script, 'kubectl', 'sleep 60');
+  // It ignores TERM, so only KILL ends it. A longer sleep would outlive it and hold its output open.
+  makeStubCommand(
+    script,
+    'kubectl',
+    "trap '' TERM; while :; do sleep 0.05; done",
+  );
 
   const priorPath = process.env.PATH;
   process.env.PATH = `${script}:${priorPath ?? ''}`;
