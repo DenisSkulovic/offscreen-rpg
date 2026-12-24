@@ -24,5 +24,17 @@ describe('PastPassage', () => {
     ).toBeEnabled();
   });
 
+  it('SPW-39 shows the risk an option was offered with', () => {
+    renderWithQuery(
+      <PastPassage
+        storyId={STORY}
+        ownerTag={OWNER}
+        passage={passage(1, 'The tide is out.')}
+      />,
+    );
+    const options = screen.getByRole('list', { name: 'Options offered then' });
+    expect(within(options).getByText('Walk away (Costly)')).toBeInTheDocument();
+  });
+
   it.todo('SPW-39 a past passage is shown with what it was published with');
 });
