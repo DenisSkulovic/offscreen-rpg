@@ -3,7 +3,6 @@ import {
   type ProfilePinService,
 } from '@offscreen/storyteller';
 import type { TextStoreService } from '@offscreen/text-versioning/store';
-import { z } from 'zod';
 import type { LibraryService } from '../../library/library.service.js';
 import type { RunningAttempt } from '../../story/running-attempt.types.js';
 import type { StoryAccessService } from '../../story/story-access.service.js';
@@ -13,26 +12,10 @@ import {
   stepContext,
 } from '../../story/step-context.mapper.js';
 import { readText } from '../../story/stored-text.rules.js';
+import { optionsSchema, toolCaptureSchema } from '../../story/stored.schema.js';
 import type { BriefedToolContext } from '../../tools/story-tool.types.js';
 import type { BriefingRepository } from './briefing.repository.js';
 import type { Briefing } from './briefing.types.js';
-
-/** What the step's tools need of its captured configuration. */
-const captureTools = z.looseObject({
-  libraryId: z.string(),
-  profile: z.looseObject({ skillVersionIds: z.array(z.string()) }),
-  references: z.array(
-    z.looseObject({
-      collectionId: z.string(),
-      edition: z.int(),
-      alias: z.string(),
-    }),
-  ),
-});
-
-const passageOptions = z.array(
-  z.object({ label: z.string(), risk: z.string().optional() }),
-);
 
 /** What the Storyteller is told and given for one attempt (SP-52, SP-53). */
 export class BriefingService {
@@ -73,7 +56,7 @@ export class BriefingService {
     if (step === undefined) {
       throw new Error('the step does not exist');
     }
-    const capture = captureTools.parse(step.capture);
+    const capture = toolCaptureSchema.parse(step.capture);
     const edition = await this.records.findPassageEdition(storyId, step.base);
     return {
       own: { collectionId: capture.libraryId, edition: edition ?? 0 },
@@ -122,7 +105,7 @@ export class BriefingService {
       throw new Error('a continuation has no passage to continue from');
     }
     const choice = await this.records.findChoice(storyId, latest.number);
-    const options = passageOptions.parse(latest.options);
+    const options = optionsSchema.parse(latest.options);
     const [stored] = await this.access.inTransaction((tx) =>
       this.texts.readTexts(tx, storyId, [latest.textId]),
     );

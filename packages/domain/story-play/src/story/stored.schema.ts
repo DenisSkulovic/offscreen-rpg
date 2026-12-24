@@ -14,3 +14,16 @@ export const captureSchema = z.looseObject({
 export const pinnedCaptureSchema = z.looseObject({
   profile: z.looseObject({ profileId: z.string(), revisionId: z.string() }),
 });
+
+/** What the step's tools need of its captured configuration. */
+export const toolCaptureSchema = z.looseObject({
+  libraryId: z.string(),
+  profile: z.looseObject({ skillVersionIds: z.array(z.string()) }),
+  references: z.array(
+    z.looseObject({
+      collectionId: z.string(),
+      edition: z.int(),
+      alias: z.string(),
+    }),
+  ),
+});
