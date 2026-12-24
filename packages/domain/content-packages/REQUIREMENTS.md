@@ -79,7 +79,7 @@ Content Packages is exactly these files ([what this section is](../../../.agents
 | `starter-release/inventory.schema.ts`            | The shape of `releases.json` and its unique identities                            | Matching items to entries, which is `starter-release/inventory.rules.ts`                 |
 | `starter-release/inventory-identity.rules.ts`    | The one spelling of an item's `(kind, key, version)`                              | Digest comparison, which is `starter-release/inventory.rules.ts`                         |
 | `starter-release/inventory.rules.ts`             | Which read items the inventory accepts and lists                                  | Comparing two inventories, which is `starter-release/history.rules.ts`                   |
-| `starter-release/history.rules.ts`               | Whether an inventory keeps every earlier entry and digest                         | Running git, which is `scripts/verify-history.mjs`                                       |
+| `starter-release/history.rules.ts`               | Whether an inventory keeps every earlier entry and digest                         | Running git, which is `scripts/verify-history.ts`                                        |
 
 ## Invariants
 
