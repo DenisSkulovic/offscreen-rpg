@@ -173,6 +173,17 @@ test('AD-9 a granted user who does not exist answers like an ungranted one', asy
   assert.equal(stack.audit[0][0].subjectUserId, null);
 });
 
+test('AD-6 AD-9 the every-account Usage read of a user who does not exist is not_available', async () => {
+  const stack = setup({ grants: everyAccount });
+  assert.deepEqual(await stack.reading.readUsage(stack.caller, 'gone'), {
+    ok: false,
+    code: 'not_available',
+  });
+  assert.deepEqual(stack.usage.statements, []);
+  assert.equal(stack.audit[0]?.[0]?.outcome, 'denied');
+  assert.equal(stack.audit[0][0].subjectUserId, null);
+});
+
 test('AD-8 a display name of 4096 bytes is shown and a longer one refused, not cut', async () => {
   const fits = setup({ name: 'é'.repeat(2048) });
   assert.ok((await fits.reading.readAccount(fits.caller, 'player')).ok);

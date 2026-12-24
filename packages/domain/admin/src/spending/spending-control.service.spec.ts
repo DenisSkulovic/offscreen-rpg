@@ -13,6 +13,7 @@ import {
   everyAccount,
   grant,
   ID,
+  LATER,
   NOW,
 } from '../../test/fixtures/operator.js';
 import {
@@ -446,6 +447,29 @@ test('AD-15 AD-26 a failure after Usage saved the change is outcome_unknown, nev
     'commit',
   ]);
   assert.deepEqual(stack.failures, ['allowance-write unknown']);
+});
+
+test('AD-15 AD-29 a grant that expires after the commit answers outcome_unknown, neither refused nor a receipt', async () => {
+  let time = NOW;
+  let asked = 0;
+  const stack = setup({ now: () => time });
+  const result = await stack.controls.setAllowance(
+    {
+      actorId: 'staff',
+      recheckSession() {
+        asked += 1;
+        // The second recheck follows the commit.
+        if (asked === 2) {
+          time = new Date(LATER);
+        }
+        return Promise.resolve('current' as const);
+      },
+    },
+    command,
+  );
+  assert.deepEqual(result, { ok: false, code: 'outcome_unknown' });
+  assert.equal(stack.usage.inserts('usage_limit').length, 1);
+  assert.equal(stack.usage.control().at(-1), 'commit');
 });
 
 test('AD-13 AD-26 a failed account lookup before the write is not outcome_unknown', async () => {

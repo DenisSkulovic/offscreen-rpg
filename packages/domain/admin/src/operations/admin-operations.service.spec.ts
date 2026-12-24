@@ -102,6 +102,20 @@ test('AD-7 AD-8 AD-12 AD-16 AD-17 every operation reaches its service and answer
   assert.equal(ENVIRONMENT, stack.access.environment);
 });
 
+test('AD-7 AD-19 another signed-in user is refused every operation and learns nothing', async () => {
+  const stack = setup({
+    grants,
+    ledger: { accounts: [accountRow('player')] },
+  });
+  const intruder = { ...stack.caller, actorId: 'intruder' };
+  for (const operation of everyOperation(stack.operations, intruder)) {
+    assert.deepEqual(await operation(), { ok: false, code: 'forbidden' });
+  }
+  assert.deepEqual(stack.events, []);
+  assert.deepEqual(stack.queried, []);
+  assert.deepEqual(stack.usage.statements, []);
+});
+
 test('AD-31 each operation that fails unexpectedly answers unavailable and is reported by its own name', async () => {
   const stack = setup({
     grants,
