@@ -9,11 +9,11 @@ Browser screens for a participant's stories: the stories home, the story list, n
 | Entry                           | Contents                                                                                   |
 | ------------------------------- | ------------------------------------------------------------------------------------------ |
 | `@offscreen/stories-web`        | `HomeScreen`, `MyStoriesScreen`, `NewStoryScreen`, `LaunchStatusScreen`, `StoriesSkeleton` |
-| `@offscreen/stories-web/server` | Server-only first-page loaders: `loadFirstStoryPage` (and the throwing `fetchStoryPage`)   |
+| `@offscreen/stories-web/server` | `loadStories`: the first page of the stories, read on the server for `HydrationBoundary`     |
 
 ## Where to start
 
-Every file and its job: [files](REQUIREMENTS.md#files). Start with `src/screens/new-story-screen.tsx` and `src/use-start.ts`, which send a start.
+Every file and its job: [files](REQUIREMENTS.md#files). Start with `src/screens/new-story-screen.tsx` and `src/hooks/use-start.ts`, which send a start.
 
 ## Development
 
@@ -21,7 +21,5 @@ Every file and its job: [files](REQUIREMENTS.md#files). Start with `src/screens/
 
 ## Known gaps
 
-- `fetchStoryPage` in the server entry has no consumer outside this package's tests.
-- The table of pre-admission refusal codes is copied from story-play-web. Owner refusal is `isOwnerRefusal` from `@offscreen/web-http` (AW-22, WH-23).
-- Buttons that are links use a local style (`PRIMARY_LINK`): the design system exports no link form of its button (STW-31).
-- The My stories route has no `loading.tsx`: one at `stories/` would also cover the new-story, launch and story routes below it.
+- `components/next-page.tsx` is a copy of the one in `packages/web/library`; a third package that needs it is the reason to share it.
+- An unexpected failure does not show the request's reference: the problem schema of `wire.ts` does not read it, as in the other web packages.
