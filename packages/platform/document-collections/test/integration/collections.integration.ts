@@ -851,12 +851,11 @@ test('DC-74 an ordinary read racing a revocation never returns content committed
 
 // ---------------------------------------------------------------- chunk storage
 
-const MAX_BYTES = 8_388_608;
+// PostgreSQL refuses a search vector over 1 MiB, so a body of twice that fails unless it is chunked.
+const UNCHUNKABLE_BYTES = 2 * 1024 * 1024;
 
 async function chunkCase(label: string, text: string) {
-  assert.ok(Buffer.byteLength(text) <= MAX_BYTES, label);
   const id = await newCollection();
-  const started = Date.now();
   const made = committed(await batch(id, [create('c.md', text)]));
   const bounds = chunkBounds(text);
   const textId = must(
@@ -894,16 +893,13 @@ async function chunkCase(label: string, text: string) {
   );
   assert.ok(read.kind === 'ok');
   assert.equal(read.text, text);
-  console.log(
-    `chunk case ${label}: ${String(Buffer.byteLength(text))} bytes, ${String(stored.length)} chunks, ${String(Date.now() - started)} ms`,
-  );
   return { id, textId };
 }
 
-test('chunk storage: an 8 MiB body of unique tokens is stored, every chunk present, every token findable, phrases match inside a chunk', async () => {
+test('chunk storage: a 2 MiB body of unique tokens is stored, every chunk present, every token findable, phrases match inside a chunk', async () => {
   const tokens: string[] = [];
   let bytes = 0;
-  for (let i = 0; bytes + 9 <= MAX_BYTES; i += 1) {
+  for (let i = 0; bytes + 9 <= UNCHUNKABLE_BYTES; i += 1) {
     const token = `w${String(i).padStart(7, '0')}`;
     tokens.push(token);
     bytes += 9;
@@ -937,7 +933,7 @@ test('chunk storage: an 8 MiB body of unique tokens is stored, every chunk prese
   // The trigram index serves substring search on the body text.
   assert.equal(
     await count(
-      sql`select count(*) n from collection_search_text where collection_id = ${id} and text_id = ${textId} and text like ${`%${must(tokens[500_000])}%`}`,
+      sql`select count(*) n from collection_search_text where collection_id = ${id} and text_id = ${textId} and text like ${`%${must(tokens[100_000])}%`}`,
     ),
     1,
   );

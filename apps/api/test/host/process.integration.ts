@@ -6,8 +6,11 @@ import { EventEmitter, once } from 'node:events';
 import { createServer } from 'node:net';
 import { setImmediate } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { onTestFinished, test } from 'vitest';
-import { createTestDatabase } from '@offscreen/db/test-database';
+import { afterAll, beforeAll, describe, test } from 'vitest';
+import {
+  createTestDatabase,
+  type TestDatabase,
+} from '@offscreen/db/test-database';
 
 const MAIN = fileURLToPath(new URL('../../dist/src/main.js', import.meta.url));
 
@@ -67,7 +70,7 @@ type Started = Readonly<{
   output: () => string;
 }>;
 
-/** The release entry as a process that listens, killed when its case ends. */
+/** The release entry as a process that listens. */
 async function startProcess(
   env: Record<string, string> = {},
   { node = [], args = [] }: { node?: string[]; args?: string[] } = {},
@@ -76,9 +79,6 @@ async function startProcess(
   const child = spawn(process.execPath, [...node, MAIN, ...args], {
     env: { ...API_ENV, API_PORT: port, OTEL_SDK_DISABLED: 'true', ...env },
     stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  onTestFinished(() => {
-    child.kill('SIGKILL');
   });
   const ended = once(child, 'close');
   let output = '';
@@ -107,19 +107,39 @@ async function startProcess(
   };
 }
 
-test('API-3 the ordinary entry has no admin routes whatever the environment says', async () => {
-  const { url } = await startProcess(
-    { NODE_ENV: 'production', ADMIN_DATABASE_URL: adminUrl },
-    {
-      args: [
-        '--environment',
-        'offscreen-0123456789abcdef',
-        '--profile',
-        '/.env.admin',
-      ],
-    },
+/** One process for the cases of a block; starting it is setup, not part of what a case checks. */
+function withProcess(start: () => Promise<Started>): () => Started {
+  let started: Started | undefined;
+  beforeAll(async () => {
+    started = await start();
+  });
+  afterAll(() => {
+    started?.child.kill('SIGKILL');
+  });
+  return () => {
+    assert.ok(started);
+    return started;
+  };
+}
+
+describe('with administration in its environment and arguments', () => {
+  const api = withProcess(() =>
+    startProcess(
+      { NODE_ENV: 'production', ADMIN_DATABASE_URL: adminUrl },
+      {
+        args: [
+          '--environment',
+          'offscreen-0123456789abcdef',
+          '--profile',
+          '/.env.admin',
+        ],
+      },
+    ),
   );
-  assert.equal((await fetch(`${url}/api/admin/me`)).status, 404);
+
+  test('API-3 the ordinary entry has no admin routes whatever the environment says', async () => {
+    assert.equal((await fetch(`${api().url}/api/admin/me`)).status, 404);
+  });
 });
 
 /** A session cookie this API signed, of a session that does not exist. */
@@ -131,12 +151,18 @@ const signedCookie = () => {
   return `better-auth.session_token=${encodeURIComponent(`${token}.${signature}`)}`;
 };
 
-test('API-58 a signal lets a request that waits in the database finish, and then the process exits zero', async () => {
-  const fx = await createTestDatabase();
-  try {
-    const { url, child, ended, output } = await startProcess({
-      DATABASE_URL: fx.urls.runtime,
-    });
+describe('with a database', () => {
+  let fx: TestDatabase;
+  beforeAll(async () => {
+    fx = await createTestDatabase();
+  });
+  afterAll(() => fx.close());
+  const api = withProcess(() =>
+    startProcess({ DATABASE_URL: fx.urls.runtime }),
+  );
+
+  test('API-58 a signal lets a request that waits in the database finish, and then the process exits zero', async () => {
+    const { url, child, ended, output } = api();
     const holder = await fx.openClient('owner');
     await holder.query('begin');
     await holder.query('lock table session in access exclusive mode');
@@ -158,18 +184,16 @@ test('API-58 a signal lets a request that waits in the database finish, and then
     await holder.query('commit');
     assert.equal((await waiting).status, 401);
     assert.deepEqual(await ended, [0, null], output());
-  } finally {
-    await fx.close();
-  }
+  });
 });
 
-for (const [name, fail] of [
+describe.each([
   ['unhandled rejection', 'void Promise.reject(new Error("SECRET-FATAL"))'],
   ['uncaught exception', 'throw new Error("SECRET-FATAL")'],
-] as const) {
-  test(`API-60 an ${name} ends the process nonzero, with one fixed record and nothing of the error`, async () => {
-    const onSignal = `process.on('SIGUSR2', () => { ${fail}; });`;
-    const { child, ended, output } = await startProcess(
+])('with an %s on a signal', (name, fail) => {
+  const onSignal = `process.on('SIGUSR2', () => { ${fail}; });`;
+  const api = withProcess(() =>
+    startProcess(
       {},
       {
         node: [
@@ -177,10 +201,14 @@ for (const [name, fail] of [
           `data:text/javascript,${encodeURIComponent(onSignal)}`,
         ],
       },
-    );
+    ),
+  );
+
+  test(`API-60 an ${name} ends the process nonzero, with one fixed record and nothing of the error`, async () => {
+    const { child, ended, output } = api();
     child.kill('SIGUSR2');
     assert.deepEqual(await ended, [1, null]);
     assert.equal(output().split('api fatal error').length, 2, output());
     assert.ok(!output().includes('SECRET-FATAL'), output());
   });
-}
+});
