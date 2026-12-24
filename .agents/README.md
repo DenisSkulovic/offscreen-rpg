@@ -31,6 +31,7 @@ Root [`AGENTS.md`](../AGENTS.md) is the only always-loaded instruction; it state
 | [review-policy](rules/review-policy.md)                    | Review types, severity, what every review checks, plan review                     |
 | [test-driven-development](rules/test-driven-development.md) | The only way any change is built: requirement, failing test, code, and its evidence |
 | [testing](rules/testing.md) | The three kinds of test, which kind a case must be, separating decisions from storage, and stubs |
+| [end-to-end-testing](rules/end-to-end-testing.md) | What an end-to-end case may prove, shortcuts and helpers, time limits and waiting |
 | [verification](rules/verification.md)                      | Test levels, verification points, retiring code and tests, verification records   |
 | [runtime-evidence](rules/runtime-evidence.md)              | When to consult logs, traces, metrics, workflow history and recorded model calls, and which answers what |
 | [git-lifecycle](rules/git-lifecycle.md)                    | Branches, worktrees, locked merges, the structure gate at merge, issue closure    |
