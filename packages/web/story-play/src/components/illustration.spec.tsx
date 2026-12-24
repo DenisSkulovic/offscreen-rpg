@@ -139,7 +139,7 @@ describe('Illustration', () => {
     ],
     ['writing_paused', 503, 'Writing is paused for now. Nothing was started.'],
   ])(
-    'SPW-7 SPW-20 SPW-47 words the refusal %s like a choice refusal, and offers the request again',
+    'SPW-7 SPW-20 SPW-34 SPW-47 words the refusal %s like a choice refusal, and offers the request again',
     async (code, status, words) => {
       server.use(http.post(`${API}/${POST}`, () => problem(status, code)));
       const { client } = show(none);
@@ -147,6 +147,7 @@ describe('Illustration', () => {
       client.setQueryData(story, 'read before');
       await ask();
       expect(await screen.findByText(words)).toBeInTheDocument();
+      expect(screen.getByRole('alert')).toHaveTextContent(words);
       // Read again, so asking again sends what the server reports now.
       expect(client.getQueryState(story)?.isInvalidated).toBe(true);
       expect(
