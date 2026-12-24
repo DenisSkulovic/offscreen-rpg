@@ -152,4 +152,21 @@ describe('useMembershipAction', () => {
     expect(assign).not.toHaveBeenCalled();
     post.release();
   });
+
+  it('BLW-4 two activations in the same tick send one request', async () => {
+    const assign = leaving();
+    const post = holdPost('checkout', () =>
+      HttpResponse.json({ url: CHECKOUT_URL }),
+    );
+    const result = action();
+    act(() => {
+      result.current.go('checkout');
+      result.current.go('checkout');
+    });
+    post.release();
+    await waitFor(() => {
+      expect(assign).toHaveBeenCalled();
+    });
+    expect(post.owners).toHaveLength(1);
+  });
 });
