@@ -58,6 +58,18 @@ test('a task that reads its unit’s documentation keeps it as an input', () => 
   }
 });
 
+// The root manifest is mostly scripts. What a unit's task takes from it, the Node range, the pinned
+// tools and the package manager, is already in Turbo's global hash.
+test('the root manifest is not an input of a unit’s task, so editing a root script misses no cache', () => {
+  const manifest = path.resolve('package.json');
+  const offending = tasks.flatMap((task) =>
+    Object.keys(task.inputs)
+      .filter((file) => path.resolve(task.directory, file) === manifest)
+      .map((file) => `${task.taskId}: ${file}`),
+  );
+  assert.deepEqual(offending, []);
+});
+
 test('test sources are not inputs of a build', () => {
   const offending = tasks
     .filter((task) => task.task === 'build')
