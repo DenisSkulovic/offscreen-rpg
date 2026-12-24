@@ -327,6 +327,18 @@ describe('Beginning a story', () => {
     });
   });
 
+  it('STW-51 a form shown for another session starts empty and sends nothing of the first one’s draft', async () => {
+    onStart();
+    const user = userEvent.setup();
+    const first = show();
+    await write(user, prompt(), 'Only A wrote this.');
+    first.unmount();
+    renderScoped(<NewStoryScreen ownerTag={'b'.repeat(32)} />);
+    expect(prompt()).toHaveValue('');
+    expect(begin()).toBeDisabled();
+    expect(posts).toHaveLength(0);
+  });
+
   it('STW-42 STW-45 a preset fills the Story Prompt, which stays editable; Escape changes nothing', async () => {
     const user = userEvent.setup();
     show();
@@ -543,6 +555,44 @@ describe('The storyteller of the start', () => {
     expect(await beginWith(user, sent)).toMatchObject({
       profile: { id: id(1), revision: 1 },
       storytellerPrompt: 'Novelist instructions AND SPEAKS LIKE A PIRATE',
+    });
+  });
+
+  it('STW-29 STW-43 STW-46 a storyteller is chosen, edited and the story begun by keyboard alone', async () => {
+    const sent = sentStarts();
+    const user = userEvent.setup();
+    show();
+    const tabTo = async (target: HTMLElement) => {
+      for (
+        let step = 0;
+        step < 30 && document.activeElement !== target;
+        step++
+      ) {
+        await user.tab();
+      }
+      expect(target).toHaveFocus();
+    };
+    await tabTo(prompt());
+    await user.keyboard('Fish');
+    await tabTo(await button('Choose a storyteller'));
+    await user.keyboard('{Enter}');
+    const dialog = await dialogNamed('Storytellers');
+    await tabTo(await dialog.findByRole('button', { name: 'Novelist' }));
+    await user.keyboard('{Enter}');
+    await tabTo(await box(dialog));
+    await user.keyboard('{Control>}{End}{/Control} AND RHYMES');
+    await tabTo(select(dialog));
+    await user.keyboard('{Enter}');
+    await closed();
+    await tabTo(begin());
+    await user.keyboard('{Enter}');
+    await waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+    expect(sent[0]).toMatchObject({
+      prompt: 'Fish',
+      profile: { id: id(1), revision: 1 },
+      storytellerPrompt: 'Novelist instructions AND RHYMES',
     });
   });
 
