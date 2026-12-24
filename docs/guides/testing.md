@@ -66,7 +66,7 @@ Which proof a change needs is decided by the [verification rule](../../.agents/r
 
    The window's list of tests stays empty for about half a minute, while the application starts (longer when something must be built); the terminal says when it is up. After that the application stays up. **An edited test is picked up at once; for an edited application, close the window and open it again.** Without a desktop, add `--ui-host 127.0.0.1` and open the address it prints. On Linux a fresh machine needs the browser's system libraries once: `pnpm --filter @offscreen/web exec playwright install-deps chromium`.
 
-   All of them are expected to pass every time. Retries are off, so a test that fails sometimes is a defect: fix it, do not run it again. Write tests to the [end-to-end testing standard](../../.agents/rules/end-to-end-testing.md).
+   A shell that holds a model provider's key is refused, so that no run can spend money: `unset` it first. All of them are expected to pass every time. Retries are off, so a test that fails sometimes is a defect: fix it, do not run it again. Write tests to the [end-to-end testing standard](../../.agents/rules/end-to-end-testing.md).
 
 8. If you changed starter content, follow [author starter content](content-package-authoring.md).
 

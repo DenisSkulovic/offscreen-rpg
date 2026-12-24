@@ -56,7 +56,7 @@ export function checkNoProviderKey(
   );
   if (keys.length > 0) {
     throw new NotRunError(
-      `provider credentials present: ${keys.join(', ')}. Run it without them: env ${keys.map((key) => `-u ${key}`).join(' ')} pnpm test:e2e`,
+      `provider credentials present: ${keys.join(', ')}. Leave them out: unset ${keys.join(' ')}`,
     );
   }
 }

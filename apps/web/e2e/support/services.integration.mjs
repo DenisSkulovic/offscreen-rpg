@@ -73,7 +73,7 @@ for (const signal of ['SIGINT', 'SIGHUP']) {
       let refusal = '';
       second.stderr.on('data', (chunk) => (refusal += chunk));
       assert.notEqual((await once(second, 'exit'))[0], 0);
-      assert.match(refusal, /Another end-to-end run .* is open/);
+      assert.match(refusal, /Another end-to-end run is open/);
       assert.ok(runningContainers().includes(started.containers[0]));
 
       run.kill(signal);
@@ -83,7 +83,10 @@ for (const signal of ['SIGINT', 'SIGHUP']) {
         assert.ok(!runningContainers().includes(name), name);
       }
     } finally {
-      run.kill('SIGTERM');
+      if (run.exitCode === null && run.signalCode === null) {
+        run.kill('SIGTERM');
+        await once(run, 'exit');
+      }
       rmSync(dir, { recursive: true, force: true });
     }
   });
