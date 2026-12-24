@@ -68,14 +68,18 @@ describe('host surface', () => {
     expect(publicVariables).toEqual([]);
   });
 
-  it('WEB-32 every page has its own title', () => {
-    const untitled = pages.filter(
+  // A title written in the route file is the same for everyone, so it holds nothing private.
+  it('WEB-32 every page has its own title, a fixed text', () => {
+    const titles = pages.map(
       (file) =>
-        !/export (const metadata|(async )?function generateMetadata)\b/.test(
+        /export const metadata: Metadata = \{ title: (?:\{ absolute: )?'([^']+)'/.exec(
           readFileSync(path.join(app, file), 'utf8'),
-        ),
+        )?.[1] ?? `${file} has no fixed title`,
     );
-    expect(untitled).toEqual([]);
+    expect(titles.filter((title) => title.endsWith('no fixed title'))).toEqual(
+      [],
+    );
+    expect(new Set(titles).size).toBe(titles.length);
   });
 
   it('WEB-66 WEB-68 every layout with a header has its own loading and error page', () => {
