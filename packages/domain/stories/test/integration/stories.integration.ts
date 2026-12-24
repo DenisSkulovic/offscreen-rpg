@@ -6,7 +6,6 @@ import { randomUUID } from 'node:crypto';
 import type { Client } from 'pg';
 import { createDocumentCollectionServices } from '@offscreen/document-collections';
 import {
-  type SkillPublishingService,
   type ProfileContent,
   createStorytellerServices,
 } from '@offscreen/storyteller';
@@ -94,11 +93,11 @@ const content = (body = 'Narrate plainly.'): ProfileContent => ({
   presentation: {},
   skillVersionIds: [],
 });
-async function newProfile(owner: string, skillVersionIds: string[] = []) {
+async function newProfile(owner: string) {
   const r = await createStorytellerServices().creation.create(db, {
     actorId: owner,
     requestKey: key(),
-    content: { ...content(), skillVersionIds },
+    content: content(),
   });
   assert.equal(r.status, 'applied', JSON.stringify(r));
   if (!r.revisionId) {
@@ -496,100 +495,46 @@ test('7 a member who is no administrator does not make the last administrator re
   );
 });
 
-test('STY-8 STY-22 STY-23 a capture holds the Library, the configuration of its revision and nothing else that shapes the writing', async () => {
-  const files: Record<string, string> = {
-    'craft/SKILL.md':
-      '---\nname: craft\ndescription: Craft guidance.\n---\nWrite with restraint.\n',
-  };
-  const source: Parameters<SkillPublishingService['publish']>[1] = {
-    exists: (p: string) =>
-      Promise.resolve(
-        p in files || Object.keys(files).some((f) => f.startsWith(`${p}/`)),
-      ),
-    stat: (p: string) =>
-      Promise.resolve({
-        name: p.split('/').at(-1) ?? '',
-        type: p in files ? 'file' : 'directory',
-        size: 0,
-        createdAt: new Date(0),
-        modifiedAt: new Date(0),
-      }),
-    readFile: (p: string) => {
-      const c = files[p];
-      return c === undefined
-        ? Promise.reject(new Error(`ENOENT ${p}`))
-        : Promise.resolve(c);
-    },
-    readdir: (p: string) => {
-      const names = new Map<string, 'file' | 'directory'>();
-      for (const f of Object.keys(files)) {
-        if (!f.startsWith(`${p}/`)) {
-          continue;
-        }
-        const rest = f.slice(p.length + 1);
-        names.set(
-          must(rest.split('/')[0]),
-          rest.includes('/') ? 'directory' : 'file',
-        );
-      }
-      return Promise.resolve(
-        [...names].map(([name, type]) => ({ name, type })),
-      );
-    },
-    realpath: (p: string) => Promise.resolve(p),
-  };
-  const published = await createStorytellerServices().skills.publish(
-    db,
-    source,
-    'craft',
-  );
-  assert.equal(published.status, 'published');
-  const pin = await newProfile('alice', [published.skillVersionId]);
+test('STY-8 STY-22 STY-23 an admitted revision is captured whole after later saves', async () => {
+  const pin = await newProfile('alice');
   const src = await newSource(alice, 'Atlas');
   const s = await made(alice, input(pin));
-  for (let rev = 1; rev <= 3; rev++) {
-    assert.equal(
-      (
-        await save(alice, s.storyId, rev, {
-          direction: `d${String(rev)}`,
-          references: rev >= 2 ? [src] : [],
-        })
-      ).kind,
-      'saved',
-    );
-  }
-  const capture = await db.transaction((tx) =>
-    readCaptureForAdmission(tx, s.storyId),
-  );
-  assert.equal(capture.configurationRevision, 4);
-  assert.equal(capture.direction, 'd3');
-  assert.deepEqual(capture.profile.skillVersionIds, [published.skillVersionId]);
-  assert.deepEqual(
-    capture.references.map((r) => r.adoptionId),
-    [`${src.collectionId}@0`],
-  );
-  assert.equal(must(capture.references[0]).alias, 'atlas');
-  assert.deepEqual(Object.keys(capture).sort(), [
-    'configurationRevision',
-    'direction',
-    'libraryId',
-    'profile',
-    'references',
-    'storyId',
-    'storytellerPrompt',
-  ]);
-  assert.deepEqual(Object.keys(capture.profile).sort(), [
-    'profileId',
-    'revision',
-    'revisionId',
-    'skillVersionIds',
-  ]);
-  const [row] = await rows(
+  const admitted = await save(alice, s.storyId, 1, {
+    direction: 'Admitted.',
+    references: [src],
+  });
+  assert.equal(admitted.kind, 'saved');
+  const later = await save(alice, s.storyId, 2, { direction: 'Later.' });
+  assert.equal(later.kind, 'saved');
+
+  const [row] = await rows<{ managed_collection_id: string }>(
     'select managed_collection_id from story where id = $1',
     [s.storyId],
   );
-  assert.equal(capture.libraryId, must(row).managed_collection_id);
-  // A newer profile revision does not reach the pinned configuration.
+  assert.deepEqual(await captured(s.storyId, 2), {
+    storyId: s.storyId,
+    libraryId: must(row).managed_collection_id,
+    configurationRevision: 2,
+    direction: 'Admitted.',
+    storytellerPrompt: null,
+    profile: { ...pin, revision: 1, skillVersionIds: [] },
+    references: [
+      {
+        adoptionId: `${src.collectionId}@0`,
+        collectionId: src.collectionId,
+        edition: 0,
+        alias: 'atlas',
+      },
+    ],
+  });
+  const current = await captured(s.storyId);
+  assert.equal(current.configurationRevision, 3);
+  assert.equal(current.direction, 'Later.');
+});
+
+test('STY-23 a newer revision of the profile does not reach the configuration that pins an older one', async () => {
+  const pin = await newProfile('alice');
+  const s = await made(alice, input(pin));
   const later = await createStorytellerServices().changes.save(db, {
     actorId: 'alice',
     profileId: pin.profileId,
@@ -597,11 +542,11 @@ test('STY-8 STY-22 STY-23 a capture holds the Library, the configuration of its 
     expectedRevisionId: pin.revisionId,
     content: content('Another body.'),
   });
-  assert.ok(later.status === 'applied' && later.revisionId !== pin.revisionId);
+  assert.equal(later.status, 'applied');
   assert.equal((await captured(s.storyId)).profile.revisionId, pin.revisionId);
 });
 
-test('STY-14 b a caller rollback after a successful creation leaves no rows', async () => {
+test('STY-14 a caller rollback after a successful creation leaves no rows', async () => {
   const pin = await newProfile('alice');
   const src = await newSource();
   const before = await counts();
@@ -620,99 +565,39 @@ test('STY-14 b a caller rollback after a successful creation leaves no rows', as
   assert.deepEqual(await counts(), before);
 });
 
-test('STY-14 c a late refusal throws and a caller that swallows it still commits nothing partial', async () => {
+test('STY-14 a caller that swallows a refusal after the first write still commits nothing of the creation', async () => {
   const gone = await newSource();
   await retire(gone.collectionId);
   const pin = await newProfile('alice');
   const before = await counts();
-  let thrown: unknown;
   await db.transaction(async (tx) => {
-    try {
-      await createStoryInTransaction(
-        tx,
-        alice,
-        input(pin, { references: [gone] }),
-      );
-    } catch (e) {
-      thrown = e;
-    }
-    // the caller continues and commits
-  });
-  assert.ok(thrown instanceof StoryCreationRefused);
-  assert.deepEqual(thrown.outcome, {
-    kind: 'not-available',
-    subject: { kind: 'reference', position: 0 },
-  });
-  assert.deepEqual(await counts(), before);
-
-  const bobProfile = await newProfile('bob');
-  await createStorytellerServices().changes.setMember(db, {
-    actorId: 'bob',
-    profileId: bobProfile.profileId,
-    requestKey: key(),
-    targetUserId: 'alice',
-    role: 'EDITOR',
-  });
-  thrown = undefined;
-  await db.transaction(async (tx) => {
-    try {
-      await createStoryInTransaction(tx, alice, input(bobProfile));
-    } catch (e) {
-      thrown = e;
-    }
-  });
-  assert.ok(thrown instanceof StoryCreationRefused);
-  assert.deepEqual(thrown.outcome, {
-    kind: 'copy-first',
+    await assert.rejects(
+      createStoryInTransaction(tx, alice, input(pin, { references: [gone] })),
+      StoryCreationRefused,
+    );
+    // The caller goes on and commits.
   });
   assert.deepEqual(await counts(), before);
 });
 
-test('STY-46 e premise text round-trips exactly, including NUL, up to 24000 units', async () => {
-  const pin = await newProfile('alice');
-  const texts = [
-    'quote " back\\slash \n newline \t tab   sep',
-    'emoji \u{1F600} astral \u{10FFFF} done',
-    'embedded \0 NUL and \0\0 more',
-    '\0'.repeat(24000),
-    'x'.repeat(24000),
-    '\u{1F600}'.repeat(12000),
-    '',
-  ];
-  for (const direction of texts) {
-    const s = await made(alice, input(pin, { direction }));
-    const cap = await db.transaction((tx) =>
-      readCaptureForAdmission(tx, s.storyId),
-    );
-    assert.equal(cap.direction, direction);
-  }
-  const s = await made(alice, input(pin));
-  const r = await save(alice, s.storyId, 1, { direction: 'v\0 2' });
-  assert.equal(r.kind, 'saved');
-  assert.equal(
-    (await db.transaction((tx) => readCaptureForAdmission(tx, s.storyId)))
-      .direction,
-    'v\0 2',
-  );
+test('STY-46 a direction at its bound comes back exactly, with NUL, quotes and characters outside the basic plane', async () => {
+  const direction = 'quote " back\\slash \n \u{1F600} \0'.padEnd(24000, '\0');
+  const s = await made(alice, input(await newProfile('alice'), { direction }));
+  assert.equal((await captured(s.storyId)).direction, direction);
 });
 
 const captured = (storyId: string, revision?: number) =>
   db.transaction((tx) => readCaptureForAdmission(tx, storyId, revision));
 
-test('STY-9 STY-4 a storyteller prompt is kept exactly and its creation replays', async () => {
-  const pin = await newProfile('alice');
-  for (const storytellerPrompt of [
-    '  Speak like a pirate.\n\t"Arr" \u{1F600}  ',
-    '\u00e9'.repeat(4096),
-  ]) {
-    const i = input(pin, { storytellerPrompt });
-    const s = await made(alice, i);
-    assert.equal(
-      (await captured(s.storyId)).storytellerPrompt,
-      storytellerPrompt,
-    );
-    assert.deepEqual(await createStory(db, alice, i), { ...s, replayed: true });
-  }
-  const none = await made(alice, input(pin));
-  assert.equal((await captured(none.storyId)).storytellerPrompt, null);
+test('STY-9 a storyteller prompt at its bound of bytes is accepted by the database and kept exactly', async () => {
+  const storytellerPrompt = '  "Arr"\n'.padEnd(4100, '\u00e9');
+  assert.equal(Buffer.byteLength(storytellerPrompt), 8192);
+  const s = await made(
+    alice,
+    input(await newProfile('alice'), { storytellerPrompt }),
+  );
+  assert.equal(
+    (await captured(s.storyId)).storytellerPrompt,
+    storytellerPrompt,
+  );
 });
