@@ -16,6 +16,9 @@ export function MembershipActions({ ownerTag, view }: MembershipActionsProps) {
   const isPending = status === 'pending';
   return (
     <div className="space-y-4">
+      <span role="status" className="sr-only">
+        {isPending && 'Opening the payment page…'}
+      </span>
       {view.canSubscribe && (
         <Button
           size="touch"
@@ -39,9 +42,6 @@ export function MembershipActions({ ownerTag, view }: MembershipActionsProps) {
           Manage membership
         </Button>
       )}
-      <span role="status" className="sr-only">
-        {isPending && 'Opening the payment page…'}
-      </span>
       {status === 'failed' && (
         <Alert role="alert" variant="destructive">
           <AlertTitle>{refusalText(error)}</AlertTitle>

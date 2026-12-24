@@ -26,6 +26,9 @@ export function AccountAction({
   const isPending = status === 'pending';
   return (
     <div className="space-y-4">
+      <span role="status" className="sr-only">
+        {isPending && pendingLabel}
+      </span>
       <Button
         variant={variant}
         size="touch"
@@ -34,9 +37,6 @@ export function AccountAction({
       >
         {label}
       </Button>
-      <span role="status" className="sr-only">
-        {isPending && pendingLabel}
-      </span>
       {status === 'failed' && (
         <Alert role="alert" variant="destructive">
           <AlertTitle>{failure}</AlertTitle>
