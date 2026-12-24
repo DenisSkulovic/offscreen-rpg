@@ -15,7 +15,7 @@ export function StoryRow({ story }: Readonly<{ story: StorySummary }>) {
       <CardContent className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 space-y-1 [overflow-wrap:anywhere]">
           <h3 className="font-semibold">{story.title}</h3>
-          {story.profileName ? <p>{story.profileName}</p> : null}
+          <p>{story.profileName}</p>
           <Badge variant="secondary">{STATE_LABEL[story.state]}</Badge>
         </div>
         <Link
