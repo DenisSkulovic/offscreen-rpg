@@ -47,4 +47,4 @@ export const readDeadlineMs = (row: { readonly deadline: string }): number =>
 
 /** How often a job is asked for its status. */
 export const decidePollMs = (generator: ImageGenerator | undefined): number =>
-  generator?.supplier === 'scripted' ? 2_000 : 5_000;
+  generator?.supplier === 'scripted' ? 250 : 5_000;

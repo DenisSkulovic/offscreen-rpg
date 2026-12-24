@@ -23,7 +23,7 @@ function illustrationGenerators(
           unitPriceMicrousd: 40_000,
           script: {
             submit: 'accept',
-            delayMs: 3000,
+            delayMs: 500,
             result: 'success',
             image: 'valid',
             costUsd: '0.03',
