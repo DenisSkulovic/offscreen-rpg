@@ -26,28 +26,23 @@ function frame(entries) {
   return `${entries.map(([key, value]) => `${key}=${value}\0`).join('')}${SENTINEL}\0`;
 }
 
-/**
- * NUL-delimited KEY=value entries followed by the success sentinel. API and Web additionally receive
- * their derived host-identity entries (paths only, never contents) after the identity validates.
- */
-export function emit(root, role, { admit = false } = {}) {
-  if (Object.hasOwn(PROJECTIONS, role)) {
-    if (admit) throw new Error(`${role} takes no admit action`);
-    return frame(Object.entries(PROJECTIONS[role](root)));
-  }
-  if (role === 'worker') return frame(Object.entries(playWorker(root)));
-  // Only `api-start` asks for this, and only the Admin password leaves the profile this way.
-  if (role === 'admin') {
-    if (admit) throw new Error(`${role} takes no admit action`);
-    if (findAdminProfile(root) !== 'active')
-      throw new Error('local Admin access is not active');
-    const { databaseUrl } = readAdminProfile(root, 'active');
-    return frame([['ADMIN_DATABASE_URL', databaseUrl]]);
-  }
-  const values = readRole(root, role);
+/** Only `api-start` asks for this, and only the Admin password leaves the profile this way. */
+function adminFrame(root) {
+  if (findAdminProfile(root) !== 'active')
+    throw new Error('local Admin access is not active');
+  const { databaseUrl } = readAdminProfile(root, 'active');
+  return frame([['ADMIN_DATABASE_URL', databaseUrl]]);
+}
+
+/** The checks of an optional service's role beyond its file; `admit` adds the port collisions. */
+function admitService(root, role, values, admit) {
   if (role.startsWith('redis')) admitRedis(root, role, values, admit);
   if (admit && role === 'temporalPorts') admitTemporal(root, values);
   if (admit && role === 'phoenixPorts') admitPhoenix(root, values);
+}
+
+/** The role file's entries and, for API and Web, what is derived from the checkout. */
+function roleEntries(root, role, values) {
   let entries = Object.entries(values);
   if (role === 'api' || role === 'web') {
     validateIdentity(root, projectName(root), {
@@ -57,5 +52,21 @@ export function emit(root, role, { admit = false } = {}) {
   }
   if (role === 'api' && playConfigured(root))
     entries = [...entries, ...Object.entries(playApi(root))];
-  return frame(entries);
+  return entries;
+}
+
+/**
+ * NUL-delimited KEY=value entries followed by the success sentinel. API and Web additionally receive
+ * their derived host-identity entries (paths only, never contents) after the identity validates.
+ */
+export function emit(root, role, { admit = false } = {}) {
+  const projected = Object.hasOwn(PROJECTIONS, role);
+  if (admit && (projected || role === 'admin'))
+    throw new Error(`${role} takes no admit action`);
+  if (projected) return frame(Object.entries(PROJECTIONS[role](root)));
+  if (role === 'worker') return frame(Object.entries(playWorker(root)));
+  if (role === 'admin') return adminFrame(root);
+  const values = readRole(root, role);
+  admitService(root, role, values, admit);
+  return frame(roleEntries(root, role, values));
 }

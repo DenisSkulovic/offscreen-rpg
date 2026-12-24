@@ -102,24 +102,20 @@ export function setupRedis(root, compose, requested) {
   return compose.values.COMPOSE_PROJECT_NAME;
 }
 
-/** Redis role shape; cross-role password checks use only the sibling role files. */
-export function validateRedisRole(root, role, values, compose) {
-  const name = ROLE_FILES[role];
-  if (role === 'redisPorts') {
-    if (values.COMPOSE_PROJECT_NAME !== compose.values.COMPOSE_PROJECT_NAME)
-      throw new Error(
-        `${name}: COMPOSE_PROJECT_NAME does not match this checkout`,
-      );
-    const redisPort = port(values.REDIS_PORT, 'REDIS_PORT');
-    if ([compose.web, compose.api, compose.pg].includes(redisPort))
-      throw new Error(`${name}: REDIS_PORT collides with a base port`);
-    return;
-  }
-  if (role === 'redisProbe') {
-    if (!SECRET.test(values.REDISCLI_AUTH))
-      throw new Error(`${name}: REDISCLI_AUTH is malformed`);
-    return;
-  }
+function validateRedisPorts(values, compose) {
+  const name = ROLE_FILES.redisPorts;
+  if (values.COMPOSE_PROJECT_NAME !== compose.values.COMPOSE_PROJECT_NAME)
+    throw new Error(
+      `${name}: COMPOSE_PROJECT_NAME does not match this checkout`,
+    );
+  const redisPort = port(values.REDIS_PORT, 'REDIS_PORT');
+  if ([compose.web, compose.api, compose.pg].includes(redisPort))
+    throw new Error(`${name}: REDIS_PORT collides with a base port`);
+}
+
+/** The runtime URL must use the configured port and a credential other than the probe's. */
+function validateRedisRuntime(root, values) {
+  const name = ROLE_FILES.redisRuntime;
   const match =
     /^redis:\/\/cache:([A-Za-z0-9_-]{43})@127\.0\.0\.1:([0-9]+)$/.exec(
       values.CACHE_REDIS_URL,
@@ -130,6 +126,28 @@ export function validateRedisRole(root, role, values, compose) {
   const probe = readPrivateRole(root, 'redisProbe', [FILE_KEYS.redisProbe]);
   if (match[1] === probe.REDISCLI_AUTH)
     throw new Error(`${name}: credentials must be independent`);
+}
+
+/** Redis role shape; cross-role password checks use only the sibling role files. */
+export function validateRedisRole(root, role, values, compose) {
+  if (role === 'redisPorts') return validateRedisPorts(values, compose);
+  if (role === 'redisProbe') {
+    if (!SECRET.test(values.REDISCLI_AUTH))
+      throw new Error(`${ROLE_FILES[role]}: REDISCLI_AUTH is malformed`);
+    return;
+  }
+  validateRedisRuntime(root, values);
+}
+
+/** The opened ACL must be this user's regular file of mode 0444. */
+function assertAclFile(fd) {
+  const stat = fstatSync(fd);
+  if (!stat.isFile()) throw new Error('redis users.acl must be a regular file');
+  if (typeof process.getuid === 'function' && stat.uid !== process.getuid())
+    throw new Error('redis users.acl must be owned by this user');
+  if ((stat.mode & 0o777) !== 0o444)
+    throw new Error('redis users.acl must have mode 0444');
+  return stat;
 }
 
 /** Validate the private redis directory and ACL file against the two role passwords; no values in errors. */
@@ -148,13 +166,7 @@ function validateRedisAcl(root, runtimePassword, probePassword) {
     throw new Error('redis users.acl must be a readable regular file');
   }
   try {
-    const stat = fstatSync(fd);
-    if (!stat.isFile())
-      throw new Error('redis users.acl must be a regular file');
-    if (typeof process.getuid === 'function' && stat.uid !== process.getuid())
-      throw new Error('redis users.acl must be owned by this user');
-    if ((stat.mode & 0o777) !== 0o444)
-      throw new Error('redis users.acl must have mode 0444');
+    const stat = assertAclFile(fd);
     const expected = redisAcl(runtimePassword, probePassword);
     if (stat.size !== Buffer.byteLength(expected))
       throw new Error('redis users.acl does not match the role files');
