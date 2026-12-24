@@ -12,6 +12,9 @@ function nextWait(refusals: number): number {
   return (longest * (1 + Math.random())) / 2;
 }
 
+const withOwner = (path: string, ownerTag: string) =>
+  `${path}${path.includes('?') ? '&' : '?'}owner=${encodeURIComponent(ownerTag)}`;
+
 const pageIsActive = () =>
   document.visibilityState === 'visible' && navigator.onLine;
 
@@ -28,6 +31,7 @@ export function keepStreamOpen({
   listen,
   readAgain,
 }: Readonly<{
+  /** It may have parameters of its own; the owner tag is added to them. */
   path: string;
   ownerTag: string;
   signal: AbortSignal;
@@ -35,7 +39,7 @@ export function keepStreamOpen({
   listen: (source: EventSource) => void;
   readAgain: () => Promise<unknown>;
 }>): void {
-  const url = `${requireApiPath(path)}?owner=${encodeURIComponent(ownerTag)}`;
+  const url = withOwner(requireApiPath(path), ownerTag);
   let refusals = 0;
   let due = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
