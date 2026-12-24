@@ -9,6 +9,8 @@ import {
   type TestDatabase,
 } from '@offscreen/db/test-database';
 import { createAdministrationServices } from '@offscreen/usage/administration';
+import { sql } from 'drizzle-orm';
+import { AccessRepository } from '../../src/access/access.repository.js';
 import type {
   AdminCaller,
   SessionCheck,
@@ -17,6 +19,7 @@ import {
   createAdminLoginServices,
   createAdminServices,
 } from '../../src/admin.module.js';
+import { toDrizzle } from '../../src/db/drizzle.mapper.js';
 import type { AdminAction, AdminGrant } from '../../src/schemas/index.js';
 import { openAllowanceLogin } from '../fixtures/allowance-login.js';
 
@@ -28,7 +31,6 @@ const usage = createAdministrationServices();
 const { localSetup } = createAdminLoginServices();
 let testDb: TestDatabase;
 let allowance: Database;
-let accountId: string;
 
 const grant = (
   action: AdminAction,
@@ -50,14 +52,14 @@ const allOn = (userId: string, expiresAt = FAR) => [
   grant('account.allowance.set', userId, expiresAt),
 ];
 
-/** Operations on the test database, with the real runtime and allowance localSetup. */
-function operations({
-  grants = [...allOn('player'), grant('account.usage.read', 'other')],
-  now = () => new Date(),
-} = {}) {
+/** Operations with these grants, over the runtime and allowance logins. */
+function operations(
+  grants: AdminGrant[],
+  { now = () => new Date(), db = testDb.db, usageDb = allowance.db } = {},
+) {
   return createAdminServices({
-    db: testDb.db,
-    usageDb: allowance.db,
+    db,
+    usageDb,
     environment: ENVIRONMENT,
     grants,
     now,
@@ -69,43 +71,55 @@ const callerWith = (sessions: SessionCheck[] = []): AdminCaller => ({
   recheckSession: () => Promise.resolve(sessions.shift() ?? 'current'),
 });
 
-const change = (extra: Record<string, unknown> = {}) => ({
-  targetUserId: 'player',
+const change = (
+  target: { targetUserId: string; accountId: string | null },
+  extra: Record<string, unknown> = {},
+) => ({
+  ...target,
   commandId: randomUUID(),
   mode: 'live' as const,
-  accountId,
   expectedVersion: null as string | null,
   limitMicrousd: '5000000',
   reason: 'local development',
   ...extra,
 });
 
-/** Every account-scoped limit change, oldest first. */
-const limitChanges = async () =>
+/** A user of the case's own, without a Usage account. */
+async function newUser(database = testDb): Promise<string> {
+  const userId = `user-${randomUUID()}`;
+  await database.admin.query(
+    `insert into "user" (id, name, email) values ($1, 'Player', $1 || '@example.test')`,
+    [userId],
+  );
+  return userId;
+}
+
+/** A user of the case's own with an empty Usage account, as a command names them. */
+async function newPlayer(database = testDb) {
+  const targetUserId = await newUser(database);
+  const opened = await usage.finance.financeTransaction(
+    database.db,
+    (tx, fin) => usage.accounts.createAccount(tx, fin, targetUserId),
+  );
+  assert.ok(opened.status === 'committed' && opened.value.status === 'account');
+  return { targetUserId, accountId: opened.value.accountId };
+}
+
+/** Every limit change of one account, oldest first. */
+const limitChanges = async (accountId: string) =>
   (
     await testDb.admin.query<{ mode: string; amount: string; version: number }>(
       `select l.mode, c.amount_microusd::text as amount, c.version
          from usage_limit_change c join usage_limit l on l.id = c.limit_id
-        where l.account_id is not null
+        where l.account_id = $1
         order by c.version, l.mode`,
+      [accountId],
     )
   ).rows;
 
 beforeAll(async () => {
   testDb = await createTestDatabase();
   allowance = await openAllowanceLogin(testDb);
-  await testDb.admin.query(
-    `insert into "user" (id, name, email) values
-       ('player', 'Player', 'player@example.test'),
-       ('other', 'Other', 'other@example.test')`,
-  );
-  const opened = await usage.finance.financeTransaction(testDb.db, (tx, fin) =>
-    usage.accounts.createAccount(tx, fin, 'player'),
-  );
-  assert.ok(opened.status === 'committed');
-  const value = opened.value;
-  assert.ok(value.status === 'account');
-  accountId = value.accountId;
   // A platform limit in live mode only, set by the provisioning login.
   const platform = await usage.finance.financeTransaction(
     testDb.owner,
@@ -130,9 +144,11 @@ afterAll(async () => {
 });
 
 test('AD-12 AD-13 AD-14 a change sets one mode lifetime limit, replays, and refuses stale or foreign input', async () => {
-  const ops = operations();
+  const player = await newPlayer();
+  const { accountId } = player;
+  const ops = operations(allOn(player.targetUserId));
   const caller = callerWith();
-  const first = change();
+  const first = change(player);
   assert.deepEqual(await ops.setAllowance(caller, first), {
     ok: true,
     value: { status: 'applied', version: '1' },
@@ -148,21 +164,24 @@ test('AD-12 AD-13 AD-14 a change sets one mode lifetime limit, replays, and refu
     { ok: false, code: 'allowance_command_conflict' },
   );
   // A stale expected version is refused, never rebased.
-  assert.deepEqual(await ops.setAllowance(caller, change()), {
+  assert.deepEqual(await ops.setAllowance(caller, change(player)), {
     ok: false,
     code: 'allowance_revision_mismatch',
   });
   // An account ID that is not the target user's account.
   assert.deepEqual(
-    await ops.setAllowance(caller, change({ accountId: randomUUID() })),
+    await ops.setAllowance(
+      caller,
+      change({ ...player, accountId: randomUUID() }),
+    ),
     { ok: false, code: 'allowance_unavailable' },
   );
-  assert.deepEqual(await limitChanges(), [
+  assert.deepEqual(await limitChanges(accountId), [
     { mode: 'live', amount: '5000000', version: 1 },
   ]);
 
   // The figures: the live account limit, then the platform's; scripted untouched.
-  const read = await ops.readUsage(caller, 'player');
+  const read = await ops.readUsage(caller, player.targetUserId);
   assert.ok(read.ok && read.value.status === 'account');
   assert.equal(read.value.accountId, accountId);
   assert.equal('enabled' in read.value, false);
@@ -200,14 +219,15 @@ test('AD-12 AD-13 AD-14 a change sets one mode lifetime limit, replays, and refu
 });
 
 test('AD-11 spending comes one page at a time, resumed from the last scope', async () => {
+  const { targetUserId, accountId } = await newPlayer();
   await testDb.admin.query(
     `insert into usage_meter (id, mode, account_id, source, provider, item, settled_microusd, held_microusd)
      select gen_random_uuid(), 'scripted', $1, 'source-' || lpad(n::text, 2, '0'), null, null, n, 0
        from generate_series(1, 55) n`,
     [accountId],
   );
-  const ops = operations();
-  const first = await ops.readUsage(callerWith(), 'player');
+  const ops = operations(allOn(targetUserId));
+  const first = await ops.readUsage(callerWith(), targetUserId);
   assert.ok(first.ok && first.value.status === 'account');
   const page = first.value.modes.scripted.spending;
   assert.equal(page.scopes.length, 50);
@@ -223,7 +243,7 @@ test('AD-11 spending comes one page at a time, resumed from the last scope', asy
   });
   assert.equal(first.value.modes.live.spending.next, null);
 
-  const second = await ops.readSpending(callerWith(), 'player', {
+  const second = await ops.readSpending(callerWith(), targetUserId, {
     mode: 'scripted',
     cursor: page.next,
   });
@@ -234,25 +254,32 @@ test('AD-11 spending comes one page at a time, resumed from the last scope', asy
   );
   assert.equal(second.value.next, null);
   // After the last scope there is an empty page, not a missing account or a restart.
-  const past = await ops.readSpending(callerWith(), 'player', {
+  const past = await ops.readSpending(callerWith(), targetUserId, {
     mode: 'scripted',
     cursor: { source: 'source-55', provider: null, item: null },
   });
   assert.ok(past.ok && past.value.status === 'page');
   assert.deepEqual([past.value.scopes, past.value.next], [[], null]);
-  const none = await ops.readSpending(callerWith(), 'other', {
-    mode: 'live',
-    cursor: page.next,
-  });
+  const without = await newUser();
+  const none = await operations(allOn(without)).readSpending(
+    callerWith(),
+    without,
+    {
+      mode: 'live',
+      cursor: page.next,
+    },
+  );
   assert.ok(none.ok && none.value.status === 'missingAccount');
 });
 
 test('a disclosure and a change attempt are each audited with their subject', async () => {
-  const ops = operations();
+  const player = await newPlayer();
+  const { targetUserId } = player;
+  const ops = operations(allOn(targetUserId));
   const caller = callerWith();
-  const command = change({ mode: 'scripted' });
+  const command = change(player, { mode: 'scripted' });
   assert.ok((await ops.setAllowance(caller, command)).ok);
-  assert.ok((await ops.readUsage(caller, 'player')).ok);
+  assert.ok((await ops.readUsage(caller, targetUserId)).ok);
   const { rows } = await testDb.admin.query<{
     action: string;
     outcome: string;
@@ -265,50 +292,71 @@ test('a disclosure and a change attempt are each audited with their subject', as
   assert.deepEqual(
     rows.map((r) => [r.action, r.outcome, r.subject_user_id]),
     [
-      ['account.usage.read', 'disclosure-authorized', 'player'],
-      ['account.allowance.set', 'mutation-authorized', 'player'],
+      ['account.usage.read', 'disclosure-authorized', targetUserId],
+      ['account.allowance.set', 'mutation-authorized', targetUserId],
     ],
   );
   assert.equal(rows[1]?.correlation_id, command.commandId);
 });
 
-test('a grant expired by the database clock refuses reads and saves nothing', async () => {
+test('AD-29 a grant expired by the database clock refuses reads and saves nothing', async () => {
   // The process clock says the grants are current; the database clock says not.
-  const ops = operations({
-    grants: allOn('player', '2001-01-01T00:00:00.000Z'),
-    now: () => new Date('2000-01-01T00:00:00.000Z'),
-  });
-  const unchanged = await limitChanges();
-  assert.deepEqual(await ops.readUsage(callerWith(), 'player'), {
+  const player = await newPlayer();
+  const ops = operations(
+    allOn(player.targetUserId, '2001-01-01T00:00:00.000Z'),
+    { now: () => new Date('2000-01-01T00:00:00.000Z') },
+  );
+  assert.deepEqual(await ops.readUsage(callerWith(), player.targetUserId), {
     ok: false,
     code: 'not_available',
   });
-  assert.deepEqual(
-    await ops.setAllowance(callerWith(), change({ expectedVersion: '1' })),
-    { ok: false, code: 'not_available' },
-  );
-  assert.deepEqual(await limitChanges(), unchanged);
+  assert.deepEqual(await ops.setAllowance(callerWith(), change(player)), {
+    ok: false,
+    code: 'not_available',
+  });
+  assert.deepEqual(await limitChanges(player.accountId), []);
+});
+
+test('AD-29 a grant that expires while the change is open has expired for its last check', async () => {
+  const records = new AccessRepository(testDb.db, allowance.db, ENVIRONMENT);
+  await allowance.db.transaction(async (tx) => {
+    // An instant after the transaction began and before the check: only a clock that keeps
+    // running inside the transaction sees that it has passed.
+    const { rows } = await toDrizzle(tx).execute<{ passed: string }>(
+      sql`select clock_timestamp()::text as passed`,
+    );
+    assert.ok(rows[0]);
+    assert.equal(await records.areUnexpired([FAR], tx), true);
+    assert.equal(await records.areUnexpired([FAR, rows[0].passed], tx), false);
+  });
 });
 
 test('AD-15 AD-28 after Usage wrote, a failed final check never says "not saved"', async () => {
+  const player = await newPlayer();
+  const { targetUserId, accountId } = player;
+  const ops = operations(allOn(targetUserId));
+  assert.ok((await ops.setAllowance(callerWith(), change(player))).ok);
   for (const [session, expected] of [
     ['changed', 'web_owner_changed'],
     ['unavailable', 'outcome_unknown'],
   ] as const) {
-    const changes = (await limitChanges()).length;
-    const read = await operations().readUsage(callerWith(), 'player');
+    const changes = (await limitChanges(accountId)).length;
+    const read = await ops.readUsage(callerWith(), targetUserId);
     assert.ok(read.ok && read.value.status === 'account');
     const live = read.value.modes.live.limits.find(
       (l) => l.payer === 'account',
     );
     assert.ok(live);
-    const result = await operations().setAllowance(
+    const result = await ops.setAllowance(
       callerWith(['current', session]),
-      change({ expectedVersion: live.version, limitMicrousd: '6000000' }),
+      change(player, {
+        expectedVersion: live.version,
+        limitMicrousd: '6000000',
+      }),
     );
     assert.deepEqual(result, { ok: false, code: expected });
     // The change was admitted and saved; only the receipt is withheld.
-    assert.equal((await limitChanges()).length, changes + 1);
+    assert.equal((await limitChanges(accountId)).length, changes + 1);
   }
 });
 
@@ -398,12 +446,11 @@ const everyAccount = () => [
 ];
 
 test('a first allowance creates the account once, and a refused one creates nothing', async () => {
-  await testDb.admin.query(
-    `insert into "user" (id, name, email) values ('newcomer', 'New', 'new@example.test')`,
-  );
-  const ops = operations({ grants: everyAccount() });
+  const newcomer = { targetUserId: await newUser(), accountId: null };
+  const player = await newPlayer();
+  const ops = operations(everyAccount());
   const caller = callerWith();
-  const first = change({ targetUserId: 'newcomer', accountId: null });
+  const first = change(newcomer);
   assert.deepEqual(await ops.setAllowance(caller, first), {
     ok: true,
     value: { status: 'applied', version: '1' },
@@ -412,55 +459,48 @@ test('a first allowance creates the account once, and a refused one creates noth
     ok: true,
     value: { status: 'sameCommand', version: '1' },
   });
+  assert.deepEqual(await ops.setAllowance(caller, change(newcomer)), {
+    ok: false,
+    code: 'allowance_revision_mismatch',
+  });
   assert.deepEqual(
     await ops.setAllowance(
       caller,
-      change({ targetUserId: 'newcomer', accountId: null }),
-    ),
-    { ok: false, code: 'allowance_revision_mismatch' },
-  );
-  assert.deepEqual(
-    await ops.setAllowance(
-      caller,
-      change({ accountId: null, expectedVersion: '1' }),
+      change({ ...player, accountId: null }, { expectedVersion: '1' }),
     ),
     { ok: false, code: 'invalid_request' },
   );
 });
 
 test('a first allowance under a command ID already spent elsewhere conflicts and leaves no account', async () => {
-  await testDb.admin.query(
-    `insert into "user" (id, name, email) values ('late', 'Late', 'late@example.test')`,
-  );
-  const {
-    rows: [spent],
-  } = await testDb.admin.query<{ id: string }>(
-    `select c.change_id as id from usage_limit_change c
-       join usage_limit l on l.id = c.limit_id where l.account_id = $1 limit 1`,
-    [accountId],
-  );
-  assert.ok(spent);
-  const ops = operations({ grants: everyAccount() });
+  const ops = operations(everyAccount());
+  const spent = change(await newPlayer());
+  assert.ok((await ops.setAllowance(callerWith(), spent)).ok);
+  const late = await newUser();
   assert.deepEqual(
     await ops.setAllowance(
       callerWith(),
-      change({ targetUserId: 'late', accountId: null, commandId: spent.id }),
+      change(
+        { targetUserId: late, accountId: null },
+        { commandId: spent.commandId },
+      ),
     ),
     { ok: false, code: 'allowance_command_conflict' },
   );
   const accounts = await testDb.admin.query(
-    `select id from usage_account where user_id = 'late'`,
+    `select id from usage_account where user_id = $1`,
+    [late],
   );
   assert.equal(accounts.rowCount, 0);
 });
 
 test('AD-27 freezing an account and the platform is recorded, replayed, refused when stale and audited', async () => {
-  const ops = operations({ grants: everyAccount() });
+  const player = await newPlayer();
+  const ops = operations(everyAccount());
   const caller = callerWith();
   const command = {
-    targetUserId: 'player',
+    ...player,
     commandId: randomUUID(),
-    accountId,
     frozen: true,
     expectedVersion: null,
     reason: 'runaway',
@@ -490,7 +530,7 @@ test('AD-27 freezing an account and the platform is recorded, replayed, refused 
   assert.ok(state.ok);
   assert.equal(state.value.freeze?.frozen, true);
   assert.equal(state.value.freeze.operatorId, 'staff');
-  const read = await ops.readUsage(caller, 'player');
+  const read = await ops.readUsage(caller, player.targetUserId);
   assert.ok(read.ok && read.value.status === 'account');
   assert.equal(read.value.accountFreeze?.frozen, true);
   assert.equal(read.value.platformFreeze?.reason, 'stop all');
@@ -499,63 +539,114 @@ test('AD-27 freezing an account and the platform is recorded, replayed, refused 
   );
   assert.deepEqual(audit.rows, [{ coverage: 'platform' }]);
   assert.deepEqual(
-    await operations().setPlatformFreeze(callerWith(), platform),
+    await operations(allOn(player.targetUserId)).setPlatformFreeze(
+      callerWith(),
+      platform,
+    ),
     { ok: false, code: 'not_available' },
   );
 });
 
-test('the staff login reads which spending is an estimate that may still change', async () => {
+/** A settled call of one account whose cost is still an estimate: 40 microdollars. */
+async function spendEstimate(
+  { targetUserId, accountId }: { targetUserId: string; accountId: string },
+  database = testDb,
+): Promise<void> {
   const operationId = randomUUID();
-  await testDb.admin.query(
+  await database.admin.query(
     `insert into usage_operation (id, task_key, mode, account_id, cap_microusd, max_attempts, deadline, actor_id, purpose, opened_at, opened_day, attempt_count)
-     values ($1, 'task/estimate', 'live', $2, 100, 1, now(), 'player', 'test', now(), current_date, 1)`,
-    [operationId, accountId],
+     values ($1::uuid, 'task/' || $1::text, 'live', $2, 100, 1, now(), $3, 'test', now(), current_date, 1)`,
+    [operationId, accountId, targetUserId],
   );
-  await testDb.admin.query(
+  await database.admin.query(
     `insert into usage_allocation (operation_id, source, provider, item, cap_microusd, settled_microusd, reserved_microusd)
      values ($1, 's', 'p', 'i', 100, 40, 0)`,
     [operationId],
   );
-  await testDb.admin.query(
+  await database.admin.query(
     `insert into usage_attempt (id, operation_id, attempt_key, source, provider, item, amount_microusd, state, effect_id, cost_usd, cost_microusd, cost_basis, reconcile_after)
-     values ($1, $2, 'call', 's', 'p', 'i', 100, 'settled', 'effect', 0.00004, 40, 'estimated', now())`,
+     values ($1::uuid, $2, 'call', 's', 'p', 'i', 100, 'settled', $1::text, 0.00004, 40, 'estimated', now())`,
     [randomUUID(), operationId],
   );
-  const read = await operations().readUsage(callerWith(), 'player');
+}
+
+test('AD-11 the staff login reads which spending is an estimate that may still change', async () => {
+  const player = await newPlayer();
+  await spendEstimate(player);
+  const read = await operations(allOn(player.targetUserId)).readUsage(
+    callerWith(),
+    player.targetUserId,
+  );
   assert.ok(read.ok && read.value.status === 'account');
   assert.equal(read.value.modes.live.provisionalMicrousd, '40');
   assert.equal(read.value.modes.scripted.provisionalMicrousd, '0');
 });
 
-test('the account list reads Usage only, needs the every-account grant and audits each row', async () => {
-  const caller = callerWith();
-  assert.deepEqual(await operations().listUsageAccounts(caller, {}), {
-    ok: false,
-    code: 'not_available',
-  });
-  const listed = await operations({
-    grants: everyAccount(),
-  }).listUsageAccounts(caller, {});
-  assert.ok(listed.ok);
-  assert.deepEqual(
-    listed.value.accounts.map((account) => account.userId),
-    ['newcomer', 'player'],
-  );
-  assert.equal(listed.value.accounts[1]?.frozen, true);
-  assert.equal(
-    listed.value.accounts[1].modes.live.allowanceMicrousd,
-    '6000000',
-  );
-  assert.equal(listed.value.accounts[1].modes.live.provisionalMicrousd, '40');
-  assert.equal(listed.value.next, null);
+test('AD-17 the account list reads Usage only, needs the every-account grant and audits each row', async () => {
+  // It lists every account there is, so it has a database of its own.
+  const database = await createTestDatabase();
+  const login = await openAllowanceLogin(database);
+  try {
+    const over = { db: database.db, usageDb: login.db };
+    const caller = callerWith();
+    const plain = await newPlayer(database);
+    const player = await newPlayer(database);
+    await newUser(database);
+    const ops = operations(everyAccount(), over);
+    assert.ok((await ops.setAllowance(caller, change(player))).ok);
+    assert.ok(
+      (
+        await ops.setFreeze(caller, {
+          ...player,
+          commandId: randomUUID(),
+          frozen: true,
+          expectedVersion: null,
+          reason: 'runaway',
+        })
+      ).ok,
+    );
+    await spendEstimate(player, database);
+    assert.deepEqual(
+      await operations(allOn(player.targetUserId), over).listUsageAccounts(
+        caller,
+        {},
+      ),
+      { ok: false, code: 'not_available' },
+    );
+    const listed = await ops.listUsageAccounts(caller, {});
+    assert.ok(listed.ok);
+    // The user without an account is not in it.
+    const accounts = new Map(
+      listed.value.accounts.map((account) => [account.userId, account]),
+    );
+    assert.deepEqual(
+      [...accounts.keys()].sort(),
+      [player.targetUserId, plain.targetUserId].sort(),
+    );
+    assert.equal(accounts.get(plain.targetUserId)?.frozen, false);
+    const shown = accounts.get(player.targetUserId);
+    assert.ok(shown);
+    assert.equal(shown.frozen, true);
+    assert.equal(shown.modes.live.allowanceMicrousd, '5000000');
+    assert.equal(shown.modes.live.provisionalMicrousd, '40');
+    assert.equal(listed.value.next, null);
+    const audited = await database.admin.query<{ subject: string }>(
+      `select subject_user_id as subject from admin.access_audit
+        where outcome = 'disclosure-authorized' order by 1`,
+    );
+    assert.deepEqual(
+      audited.rows.map((row) => row.subject),
+      [player.targetUserId, plain.targetUserId].sort(),
+    );
+  } finally {
+    await login.close();
+    await database.close();
+  }
 });
 
 test('AD-15 AD-30 a change in flight at shutdown is saved and answers outcome_unknown', async () => {
-  await testDb.admin.query(
-    `insert into "user" (id, name, email) values ('straggler', 'Late', 'straggler@example.test')`,
-  );
-  const ops = operations({ grants: everyAccount() });
-  const command = change({ targetUserId: 'straggler', accountId: null });
+  const ops = operations(everyAccount());
+  const command = change({ targetUserId: await newUser(), accountId: null });
   const saved = async () =>
     (
       await testDb.admin.query(
