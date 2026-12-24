@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
@@ -83,8 +83,33 @@ for (const signal of ['SIGINT', 'SIGHUP']) {
         assert.ok(!runningContainers().includes(name), name);
       }
     } finally {
-      run.kill('SIGKILL');
+      run.kill('SIGTERM');
       rmSync(dir, { recursive: true, force: true });
     }
   });
 }
+
+test('a run whose services do not start says to look at Docker, and may be tried again in the same window', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'e2e-no-docker-'));
+  try {
+    writeFileSync(join(dir, 'docker'), '#!/bin/sh\nexit 1\n');
+    chmodSync(join(dir, 'docker'), 0o755);
+    const script = `
+      import { startServices } from '${url('services.ts')}';
+      for (const attempt of [1, 2]) {
+        await startServices('${repoRoot}', '${SET}').catch((error) => console.log(error.message));
+      }
+    `;
+    const output = execFileSync(
+      process.execPath,
+      ['--input-type=module', '-e', script],
+      {
+        encoding: 'utf8',
+        env: { ...process.env, PATH: `${dir}:${process.env.PATH}` },
+      },
+    );
+    assert.equal(output.match(/Is Docker running\?/g)?.length, 2, output);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
