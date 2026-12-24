@@ -17,7 +17,7 @@ import { hasArrived, startUnderWay } from '../start-request';
 import type { StartDraft } from '../start.types';
 
 const LEAVE_WARNING =
-  'Your Story Prompt is not saved. Leaving this page drops it. Leave anyway?';
+  'Leaving this page empties the Story Prompt. Leave anyway?';
 
 export function NewStoryScreen({ ownerTag }: { ownerTag: string }) {
   const start = useStart(ownerTag);

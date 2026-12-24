@@ -94,8 +94,16 @@ function PassageArchive({
         />
         {open && (
           <div className="min-w-0 space-y-6">
-            <OpenDocument key={open.versionId} document={document} />
-            <VersionHistory storyId={storyId} open={open} history={history} />
+            <OpenDocument
+              key={`${String(passage)}:${open.versionId}`}
+              document={document}
+            />
+            <VersionHistory
+              storyId={storyId}
+              passage={passage}
+              open={open}
+              history={history}
+            />
           </div>
         )}
       </div>

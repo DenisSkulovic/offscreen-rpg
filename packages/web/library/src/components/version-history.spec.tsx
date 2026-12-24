@@ -25,6 +25,7 @@ function Region({ passage = 2 }: { passage?: number }) {
   return (
     <VersionHistory
       storyId={STORY}
+      passage={passage}
       open={{ documentId: KEPT, versionId: V2 }}
       history={history}
     />

@@ -6,6 +6,8 @@ import { SelectionLink } from './selection-link';
 
 interface VersionHistoryProps {
   storyId: string;
+  /** The passage the archive shows. */
+  passage: number;
   open: OpenedVersion;
   history: UseQueryResult<LibraryHistory>;
 }
@@ -22,8 +24,15 @@ export function VersionHistory(props: VersionHistoryProps) {
   );
 }
 
-function VersionHistoryBody({ storyId, open, history }: VersionHistoryProps) {
-  if (history.data) {
+function VersionHistoryBody({
+  storyId,
+  passage: shown,
+  open,
+  history,
+}: VersionHistoryProps) {
+  // Tried again, a history that failed is not covered by the one as of the passage before.
+  const isRetried = history.isPlaceholderData && history.errorUpdateCount > 0;
+  if (history.data && !isRetried) {
     // Oldest first in the read; the list shows the newest first.
     const versions = history.data.toReversed();
     const isOnlyVersion = versions.every(
@@ -52,7 +61,7 @@ function VersionHistoryBody({ storyId, open, history }: VersionHistoryProps) {
   }
   return (
     <FirstRead
-      key={open.documentId}
+      key={`${String(shown)}:${open.documentId}`}
       failed={history.isError}
       title="The version history could not be loaded."
       onRetry={history.refetch}

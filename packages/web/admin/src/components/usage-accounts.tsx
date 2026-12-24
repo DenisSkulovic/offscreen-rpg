@@ -35,7 +35,7 @@ export function UsageAccounts({ ownerTag, userId }: UsageAccountsProps) {
   const next = list.data?.next ?? null;
   return (
     <ControlSection title="Usage accounts" level={2}>
-      <AccountRows key={after} list={list} userId={userId} />
+      <AccountRows list={list} userId={userId} />
       {/* Both stay while one leads nowhere, so that the one just pressed keeps the focus. */}
       {(after !== null || next !== null || list.isPlaceholderData) && (
         <div className="flex gap-2">
@@ -73,7 +73,9 @@ function AccountRows({
   list: UseQueryResult<UsageAccountsPage>;
   userId: string;
 }) {
-  if (list.data) {
+  // Tried again, a page that failed is not covered by the page before it.
+  const isRetried = list.isPlaceholderData && list.errorUpdateCount > 0;
+  if (list.data && !isRetried) {
     return list.data.accounts.length === 0 ? (
       <p>No Usage account yet.</p>
     ) : (
