@@ -89,6 +89,17 @@ describe('change stream', () => {
     assert.equal((await next).done, true);
   });
 
+  it('SP-148 a change committed as soon as `ready` is delivered is not lost', async () => {
+    const { inspection } = inspectionOver();
+    const controller = new AbortController();
+    const events = await eventsOf(inspection, controller.signal);
+    inspection.announce(STORY);
+    const next = events.next();
+    await turn();
+    controller.abort();
+    assert.deepEqual(await next, { done: false, value: { type: 'changed' } });
+  });
+
   it('SP-148 a reconnect tells every open stream', async () => {
     const { inspection } = inspectionOver();
     const controller = new AbortController();

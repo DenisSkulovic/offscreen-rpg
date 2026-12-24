@@ -79,14 +79,11 @@ it('SP-39 a transaction Usage refused and a lost commit are told apart', async (
   });
 });
 
-it('SP-36 a payer Usage refuses is refused as the steps and as the illustrations say it', async () => {
-  for (const [reason, wording, expected] of [
-    ['payer_missing', 'step', { refused: 'writing_unavailable' }],
-    ['payer_missing', 'illustration', { refused: 'writing_unavailable' }],
-    ['frozen', 'illustration', { refused: 'writing_paused' }],
-    ['invalid_input', 'step', 'Usage refused the payer: invalid_input'],
-    ['invalid_input', 'illustration', 'Usage refused: invalid_input'],
-    ['frozen', 'step', 'Usage refused the payer: frozen'],
+it('SP-36 a payer Usage refuses is refused in the participant’s words, or is a defect', async () => {
+  for (const [reason, expected] of [
+    ['payer_missing', { refused: 'writing_unavailable' }],
+    ['frozen', { refused: 'writing_paused' }],
+    ['invalid_input', 'Usage refused the payer: invalid_input'],
   ] as const) {
     const usage = storyUsage();
     usage.answer('lockPayer', { status: 'denied', reason });
@@ -94,7 +91,7 @@ it('SP-36 a payer Usage refuses is refused as the steps and as the illustrations
       configOver(scriptedDatabase().db, { usage }).config,
     );
     const answered = spending.inTransaction((funding) =>
-      spending.lockPayer(funding, { userId: USER }, wording),
+      spending.lockPayer(funding, { userId: USER }),
     );
     if (typeof expected === 'string') {
       await assert.rejects(answered, { message: expected });
@@ -104,26 +101,21 @@ it('SP-36 a payer Usage refuses is refused as the steps and as the illustrations
   }
 });
 
-it('SP-36 an operation Usage refuses for no participant reason is a defect, in either wording', async () => {
-  for (const [wording, message] of [
-    ['step', 'Usage refused the operation: not_authorized'],
-    ['illustration', 'Usage refused: not_authorized'],
-  ] as const) {
-    const usage = storyUsage();
-    usage.answer('openOperation', {
-      status: 'denied',
-      reason: 'not_authorized',
-    });
-    const spending = spendingOver(
-      configOver(scriptedDatabase().db, { usage }).config,
-    );
-    await assert.rejects(
-      spending.inTransaction((funding) =>
-        spending.openOperation(funding, operationInput, wording),
-      ),
-      { message },
-    );
-  }
+it('SP-36 an operation Usage refuses for no participant reason is a defect', async () => {
+  const usage = storyUsage();
+  usage.answer('openOperation', {
+    status: 'denied',
+    reason: 'not_authorized',
+  });
+  const spending = spendingOver(
+    configOver(scriptedDatabase().db, { usage }).config,
+  );
+  await assert.rejects(
+    spending.inTransaction((funding) =>
+      spending.openOperation(funding, operationInput),
+    ),
+    { message: 'Usage refused the operation: not_authorized' },
+  );
 });
 
 it('SP-30 an attempt’s operation that is missing, unbound or uncommitted is an error', async () => {

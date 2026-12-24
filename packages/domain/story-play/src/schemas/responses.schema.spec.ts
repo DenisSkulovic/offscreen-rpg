@@ -13,12 +13,12 @@ it('SP-200 the start offer is a maximum alone', () => {
   assert.throws(() => startOfferSchema.parse({ maximum: 5 }));
 });
 
-it('SP-97 a listed story may name its profile', () => {
+it('SP-97 a listed story names its profile', () => {
+  const listed = { storyId: 's', title: 't', state: 'playable' };
   const summary = storySummarySchema.parse({
-    storyId: 's',
-    title: 't',
-    state: 'playable',
+    ...listed,
     profileName: 'Novelist',
   });
   assert.equal(summary.profileName, 'Novelist');
+  assert.equal(storySummarySchema.safeParse(listed).success, false);
 });

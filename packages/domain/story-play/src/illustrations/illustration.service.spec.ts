@@ -281,7 +281,7 @@ it('SP-36: any other answer of Usage to an illustration is a defect, never a ref
   for (const usage of [refusedBy('invalid_input'), existing]) {
     await assert.rejects(
       requestOver({ usage }),
-      /^Error: (Usage refused: |unexpected operation)/u,
+      /^Error: (Usage refused the operation: |unexpected operation)/u,
     );
   }
 });
