@@ -73,7 +73,7 @@ const CI = {
   'Integration tests (components)': [
     'pnpm --filter @offscreen/design-system test:integration',
   ],
-  'End-to-end tests': [
+  'End-to-end tests (${{ matrix.journeys }})': [
     'pnpm --filter @offscreen/web test:e2e',
     'pnpm test:e2e:root',
   ],

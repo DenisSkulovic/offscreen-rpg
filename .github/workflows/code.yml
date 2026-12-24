@@ -191,9 +191,13 @@ jobs:
         env:
           DS_VISUAL: '1'
   e2e:
-    name: End-to-end tests
+    name: End-to-end tests (${{ matrix.journeys }})
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        journeys: [participant, local Admin]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -206,7 +210,8 @@ jobs:
         run: pnpm --filter @offscreen/web exec playwright install --with-deps chromium
       # The global setup starts the whole application with a scripted model; no provider is called.
       - name: Participant journeys
+        if: ${{ matrix.journeys == 'participant' }}
         run: pnpm --filter @offscreen/web test:e2e
       - name: Local Admin journey
-        if: ${{ !cancelled() }}
+        if: ${{ matrix.journeys == 'local Admin' }}
         run: pnpm test:e2e:root
