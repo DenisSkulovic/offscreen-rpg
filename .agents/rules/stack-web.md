@@ -109,7 +109,7 @@ Choose by who owns the state:
 | A value many distant parts read | context in the feature; a store library only with a named reason                                           |
 
 - **(B)** Server data has one owner on the client: derive from the query, never copy it into state or context.
-- **(B)** Reset a subtree with `key`, set where the screen is mounted. Do not copy a prop into state, and do not reset state in an effect. A prop read only once is named `initial<What>`.
+- **(B)** Reset a subtree with `key`, set where the screen is mounted. Do not copy a prop into state, and do not reset state in an effect. The one exception is a field whose outside owner updates later, such as the address: it holds what is typed and then follows that owner. A prop read only once is named `initial<What>`.
 - **(B)** No effect for a derived value, a fetch, or something the person did; that belongs in render, in Query, or in the handler. An effect synchronizes with something outside React and cleans up.
 - **(D)** An effect lives in a hook named for its purpose. The part that must see fresh values without restarting it goes in `useEffectEvent`; never disable the dependency rule.
 - **(D)** Do not memoize by hand. The exceptions: a calculation measured as slow, a value another hook depends on, a prop of a `memo` component.
