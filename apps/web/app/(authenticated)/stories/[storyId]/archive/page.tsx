@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
+import { HydrationBoundary } from '@tanstack/react-query';
 import { PageIdentity } from '@offscreen/authn-web';
 import { ArchiveScreen } from '@offscreen/library-web';
 import { loadArchive } from '@offscreen/library-web/server';
@@ -25,12 +26,9 @@ export default async function ArchivePage({
   }
   return (
     <PageIdentity ownerTag={ownerTag}>
-      <ArchiveScreen
-        key={storyId}
-        storyId={storyId}
-        ownerTag={ownerTag}
-        initial={first.initial}
-      />
+      <HydrationBoundary state={first.state}>
+        <ArchiveScreen key={storyId} storyId={storyId} ownerTag={ownerTag} />
+      </HydrationBoundary>
     </PageIdentity>
   );
 }

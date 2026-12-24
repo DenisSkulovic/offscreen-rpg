@@ -4,15 +4,16 @@ import {
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
+  TextLink,
 } from '@offscreen/design-system';
-import { archiveHref } from '../address';
-import { TEXT_LINK } from './text-link.styles';
+
+interface NotAvailableProps {
+  /** Left out where the latest passage itself is what is not available. */
+  latestHref?: string;
+}
 
 /** What the address names cannot be read; no retry is offered, because none can succeed (LW-14). */
-export function NotAvailable({
-  storyId,
-  offersLatest,
-}: Readonly<{ storyId: string; offersLatest: boolean }>) {
+export function NotAvailable({ latestHref }: NotAvailableProps) {
   return (
     <Empty>
       <EmptyHeader>
@@ -21,11 +22,11 @@ export function NotAvailable({
           The address names something this archive does not hold.
         </EmptyDescription>
       </EmptyHeader>
-      {offersLatest ? (
-        <Link href={archiveHref(storyId)} className={TEXT_LINK}>
+      {latestHref !== undefined && (
+        <TextLink render={<Link href={latestHref} />}>
           Go to the latest passage
-        </Link>
-      ) : null}
+        </TextLink>
+      )}
     </Empty>
   );
 }

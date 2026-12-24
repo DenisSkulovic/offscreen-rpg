@@ -1,1 +1,1 @@
-export { loadArchive } from './load-archive';
+export { loadArchive } from './archive-loader';

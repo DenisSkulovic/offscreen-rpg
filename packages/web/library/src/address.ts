@@ -11,7 +11,7 @@ export interface OpenedVersion {
 
 export type ArchiveAddress =
   | { kind: 'latest' }
-  | { kind: 'passage'; passage: number; open?: OpenedVersion }
+  | ({ kind: 'passage' } & ArchiveSelection)
   | { kind: 'invalid' };
 
 export interface ArchiveSelection {
@@ -19,21 +19,19 @@ export interface ArchiveSelection {
   open?: OpenedVersion;
 }
 
-interface SearchParams {
-  get(name: string): string | null;
-}
-
 const INVALID: ArchiveAddress = { kind: 'invalid' };
 
-export function readArchiveAddress(params: SearchParams): ArchiveAddress {
+export function readArchiveAddress(
+  params: Pick<URLSearchParams, 'get'>,
+): ArchiveAddress {
   const passage = params.get('passage');
   const documentId = params.get('document');
   const versionId = params.get('version');
-  const hasDocumentPart = Boolean(documentId ?? versionId);
-  if (!passage) {
-    return hasDocumentPart ? INVALID : { kind: 'latest' };
+  const hasDocumentPart = documentId !== null || versionId !== null;
+  if (!passage && !hasDocumentPart) {
+    return { kind: 'latest' };
   }
-  if (!/^(0|[1-9]\d{0,8})$/.test(passage)) {
+  if (!passage || !/^(0|[1-9]\d{0,8})$/.test(passage)) {
     return INVALID;
   }
   if (!hasDocumentPart) {

@@ -28,20 +28,10 @@ export interface LoadArchiveInput {
   searchParams: Record<string, string | string[] | undefined>;
 }
 
-/** Either the address of the latest passage, or the reads that render the first view. */
-export type ArchiveFirstView =
+/** Either the address of the latest passage, or the reads that fill the page's `HydrationBoundary`. */
+type ArchiveFirstView =
   | { kind: 'redirect'; href: string }
-  | { kind: 'render'; initial: DehydratedState };
-
-function toSearchParams(record: LoadArchiveInput['searchParams']) {
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(record)) {
-    for (const item of [value ?? []].flat()) {
-      params.append(key, item);
-    }
-  }
-  return params;
-}
+  | { kind: 'render'; state: DehydratedState };
 
 /**
  * The first view, read on the server (LW-10). A failed read is simply left out: the screen
@@ -65,7 +55,13 @@ export async function loadArchive(
   };
   // One attempt per read: `query` on a bare client does not retry, so a hanging API costs one deadline.
   const client = new QueryClient();
-  const address = readArchiveAddress(toSearchParams(input.searchParams));
+  const address = readArchiveAddress(
+    new URLSearchParams(
+      Object.entries(input.searchParams).flatMap(([name, value]) =>
+        [value ?? []].flat().map((item) => [name, item]),
+      ),
+    ),
+  );
 
   if (address.kind === 'latest') {
     const latest = await client
@@ -97,5 +93,5 @@ export async function loadArchive(
           .catch(ignoreFailure),
     ]);
   }
-  return { kind: 'render', initial: dehydrate(client) };
+  return { kind: 'render', state: dehydrate(client) };
 }

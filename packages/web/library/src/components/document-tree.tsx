@@ -3,9 +3,52 @@ import { archiveHref, type OpenedVersion } from '../address';
 import { SelectionLink } from './selection-link';
 
 type DocumentSummary = LibraryPage['items'][number];
+
+interface DocumentTreeProps {
+  storyId: string;
+  passage: number;
+  open: OpenedVersion | undefined;
+  documents: readonly DocumentSummary[];
+}
+
+/** The documents as a tree of their paths. */
+export function DocumentTree({ documents, ...props }: DocumentTreeProps) {
+  return <FolderList folder={buildFolderTree(documents)} {...props} />;
+}
+
 interface Folder {
   folders: Map<string, Folder>;
-  files: [string, DocumentSummary][];
+  files: { name: string; document: DocumentSummary }[];
+}
+
+function FolderList({
+  folder,
+  ...props
+}: Omit<DocumentTreeProps, 'documents'> & { folder: Folder }) {
+  const { storyId, passage, open } = props;
+  return (
+    <ul className="space-y-1 ps-3">
+      {[...folder.folders].map(([name, child]) => (
+        <li key={`folder:${name}`}>
+          <span dir="auto" className="font-medium wrap-anywhere">
+            {name}/
+          </span>
+          <FolderList folder={child} {...props} />
+        </li>
+      ))}
+      {folder.files.map(({ name, document }) => (
+        <li key={document.documentId}>
+          <SelectionLink
+            href={archiveHref(storyId, { passage, open: document })}
+            current={document.documentId === open?.documentId}
+          >
+            <span dir="auto">{name}</span>
+            {document.atHand && ' (at hand)'}
+          </SelectionLink>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 const emptyFolder = (): Folder => ({ folders: new Map(), files: [] });
@@ -18,57 +61,11 @@ function buildFolderTree(documents: readonly DocumentSummary[]): Folder {
     const name = parts.pop() ?? document.path;
     let folder = root;
     for (const part of parts) {
-      let next = folder.folders.get(part);
-      if (!next) {
-        next = emptyFolder();
-        folder.folders.set(part, next);
-      }
+      const next = folder.folders.get(part) ?? emptyFolder();
+      folder.folders.set(part, next);
       folder = next;
     }
-    folder.files.push([name, document]);
+    folder.files.push({ name, document });
   }
   return root;
-}
-
-interface TreeProps {
-  storyId: string;
-  passage: number;
-  open: OpenedVersion | undefined;
-}
-
-function FolderList({ folder, ...props }: TreeProps & { folder: Folder }) {
-  return (
-    <ul className="space-y-1 pl-3">
-      {[...folder.folders].map(([name, child]) => (
-        <li key={`folder:${name}`}>
-          <span className="font-medium wrap-anywhere">{name}/</span>
-          <FolderList folder={child} {...props} />
-        </li>
-      ))}
-      {folder.files.map(([name, document]) => (
-        <li key={document.documentId}>
-          <SelectionLink
-            href={archiveHref(props.storyId, {
-              passage: props.passage,
-              open: {
-                documentId: document.documentId,
-                versionId: document.versionId,
-              },
-            })}
-            isCurrent={document.documentId === props.open?.documentId}
-          >
-            {name}
-            {document.atHand ? ' (at hand)' : ''}
-          </SelectionLink>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-export function DocumentTree({
-  documents,
-  ...props
-}: TreeProps & { documents: readonly DocumentSummary[] }) {
-  return <FolderList folder={buildFolderTree(documents)} {...props} />;
 }

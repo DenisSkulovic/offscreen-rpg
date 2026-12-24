@@ -1,4 +1,8 @@
-import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
+import {
+  infiniteQueryOptions,
+  queryOptions,
+  skipToken,
+} from '@tanstack/react-query';
 import {
   libraryDocumentSchema,
   libraryHistorySchema,
@@ -12,18 +16,16 @@ import {
 } from '@offscreen/web-http';
 import type { OpenedVersion } from './address';
 
-/** Reads one JSON resource of the API. The browser and the server each supply their own transport. */
-type ReadJson = <T>(
-  path: string,
-  schema: JsonParser<T>,
-  signal?: AbortSignal,
-) => Promise<T>;
-
 /** One story's archive as one signed-in participant reads it. */
 export interface StoryArchive {
   storyId: string;
   ownerTag: string;
-  readJson: ReadJson;
+  /** Reads one JSON resource of the API. The browser and the server each supply their own transport. */
+  readJson: <T>(
+    path: string,
+    schema: JsonParser<T>,
+    signal?: AbortSignal,
+  ) => Promise<T>;
 }
 
 export function browserArchive(
@@ -44,24 +46,21 @@ export function browserArchive(
   };
 }
 
-function storyPath(
-  archive: StoryArchive,
-  rest: string,
-  query: Record<string, string | number | undefined> = {},
-): string {
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(query)) {
-    if (value !== undefined) {
-      params.set(key, String(value));
-    }
-  }
-  const search = params.size ? `?${params}` : '';
-  return `/api/stories/${encodeURIComponent(archive.storyId)}/${rest}${search}`;
-}
+const archiveKey = (
+  { ownerTag, storyId }: StoryArchive,
+  kind: 'latest' | 'passages' | 'documents' | 'document' | 'history',
+  ...ids: (string | number | undefined)[]
+) => ['library', ownerTag, kind, storyId, ...ids] as const;
 
 const segment = encodeURIComponent;
-const archiveKey = (archive: StoryArchive) =>
-  ['archive', archive.ownerTag, archive.storyId] as const;
+const passagesPath = ({ storyId }: StoryArchive) =>
+  `/api/stories/${segment(storyId)}/passages`;
+const documentsPath = (archive: StoryArchive, passage: number) =>
+  `${passagesPath(archive)}/${String(passage)}/library`;
+const withQuery = (path: string, name: string, value: string | undefined) =>
+  value === undefined
+    ? path
+    : `${path}?${new URLSearchParams({ [name]: value })}`;
 
 /*
  * What a concrete passage shows never changes, so those reads stay fresh for the visit.
@@ -69,46 +68,38 @@ const archiveKey = (archive: StoryArchive) =>
  */
 const FIXED = { staleTime: Infinity } as const;
 
-const passagePath = (passage: number) => `passages/${String(passage)}/library`;
-
 /**
  * Resolves "latest" to a concrete passage (the list is newest first). Nothing is kept once the
  * screen no longer asks, so the next visit resolves it again (LW-2).
  */
-export function latestPassageOptions(archive: StoryArchive) {
-  return queryOptions({
-    queryKey: [...archiveKey(archive), 'latest'],
+export const latestPassageOptions = (archive: StoryArchive) =>
+  queryOptions({
+    queryKey: archiveKey(archive, 'latest'),
     queryFn: ({ signal }) =>
-      archive.readJson(
-        storyPath(archive, 'passages'),
-        passagePageSchema,
-        signal,
-      ),
+      archive.readJson(passagesPath(archive), passagePageSchema, signal),
     ...FIXED,
     gcTime: 0,
   });
-}
 
-export function passagesOptions(archive: StoryArchive) {
-  return infiniteQueryOptions({
-    queryKey: [...archiveKey(archive), 'passages'],
+export const passagesOptions = (archive: StoryArchive) =>
+  infiniteQueryOptions({
+    queryKey: archiveKey(archive, 'passages'),
     queryFn: ({ pageParam, signal }) =>
       archive.readJson(
-        storyPath(archive, 'passages', { cursor: pageParam }),
+        withQuery(passagesPath(archive), 'cursor', pageParam),
         passagePageSchema,
         signal,
       ),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.next,
   });
-}
 
-export function documentsOptions(archive: StoryArchive, passage: number) {
-  return infiniteQueryOptions({
-    queryKey: [...archiveKey(archive), passage, 'documents'],
+export const documentsOptions = (archive: StoryArchive, passage: number) =>
+  infiniteQueryOptions({
+    queryKey: archiveKey(archive, 'documents', passage),
     queryFn: ({ pageParam, signal }) =>
       archive.readJson(
-        storyPath(archive, passagePath(passage), { cursor: pageParam }),
+        withQuery(documentsPath(archive, passage), 'cursor', pageParam),
         libraryPageSchema,
         signal,
       ),
@@ -116,43 +107,52 @@ export function documentsOptions(archive: StoryArchive, passage: number) {
     getNextPageParam: (last) => last.next,
     ...FIXED,
   });
-}
 
-export function documentOptions(
+/** Reads nothing while no document is open. */
+export const documentOptions = (
   archive: StoryArchive,
   passage: number,
-  { documentId, versionId }: OpenedVersion,
-) {
-  return queryOptions({
-    queryKey: [...archiveKey(archive), passage, documentId, versionId],
-    queryFn: ({ signal }) =>
-      archive.readJson(
-        storyPath(archive, `${passagePath(passage)}/${segment(documentId)}`, {
-          versionId,
-        }),
-        libraryDocumentSchema,
-        signal,
-      ),
+  open: OpenedVersion | undefined,
+) =>
+  queryOptions({
+    queryKey: archiveKey(
+      archive,
+      'document',
+      passage,
+      open?.documentId,
+      open?.versionId,
+    ),
+    queryFn: open
+      ? ({ signal }) =>
+          archive.readJson(
+            withQuery(
+              `${documentsPath(archive, passage)}/${segment(open.documentId)}`,
+              'versionId',
+              open.versionId,
+            ),
+            libraryDocumentSchema,
+            signal,
+          )
+      : skipToken,
     ...FIXED,
   });
-}
 
-export function historyOptions(
+/** Reads nothing while no document is open. */
+export const historyOptions = (
   archive: StoryArchive,
   passage: number,
-  documentId: string,
-) {
-  return queryOptions({
-    queryKey: [...archiveKey(archive), passage, documentId, 'history'],
-    queryFn: ({ signal }) =>
-      archive.readJson(
-        storyPath(
-          archive,
-          `${passagePath(passage)}/${segment(documentId)}/history`,
-        ),
-        libraryHistorySchema,
-        signal,
-      ),
+  documentId: string | undefined,
+) =>
+  queryOptions({
+    queryKey: archiveKey(archive, 'history', passage, documentId),
+    queryFn:
+      documentId === undefined
+        ? skipToken
+        : ({ signal }) =>
+            archive.readJson(
+              `${documentsPath(archive, passage)}/${segment(documentId)}/history`,
+              libraryHistorySchema,
+              signal,
+            ),
     ...FIXED,
   });
-}

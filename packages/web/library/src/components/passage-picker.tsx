@@ -1,3 +1,5 @@
+'use client';
+
 import type {
   InfiniteData,
   UseInfiniteQueryResult,
@@ -6,88 +8,102 @@ import Link from 'next/link';
 import {
   Field,
   FieldLabel,
+  Loading,
+  ReadFailure,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
+  Skeleton,
+  TextLink,
 } from '@offscreen/design-system';
 import type { PassagePage } from '@offscreen/story-play/schemas';
 import { archiveHref, showSelection } from '../address';
-import { Loading, NextPage, ReadFailure } from './read-status';
-import { TEXT_LINK } from './text-link.styles';
+import { NextPage } from './next-page';
 
-type Passages = UseInfiniteQueryResult<InfiniteData<PassagePage>>;
-type Passage = PassagePage['items'][number];
+interface PassagePickerProps {
+  storyId: string;
+  passage: number;
+  passages: UseInfiniteQueryResult<InfiniteData<PassagePage>>;
+}
 
 /** The passages region: which passage the archive shows, newest first. */
 export function PassagePicker({
   storyId,
   passage,
   passages,
-}: Readonly<{
-  storyId: string;
-  passage: number;
-  passages: Passages;
-}>) {
+}: PassagePickerProps) {
+  const listed =
+    passages.data?.pages.flatMap((page) =>
+      page.items.map((item) => item.number),
+    ) ?? [];
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-3">
         <PassageSelect
-          storyId={storyId}
           passage={passage}
-          listed={passages.data?.pages.flatMap((page) => page.items)}
+          // A passage the loaded list does not hold stays selected as itself.
+          choices={listed.includes(passage) ? listed : [passage, ...listed]}
+          onSelect={(next) => {
+            showSelection(archiveHref(storyId, { passage: next }));
+          }}
         />
         <NextPage
           read={passages}
           label="Older passages"
-          failure="Older passages could not be read"
+          failure="Older passages could not be loaded."
         />
-        <Link href={archiveHref(storyId)} className={TEXT_LINK}>
+        <TextLink render={<Link href={archiveHref(storyId)} />}>
           Latest passage
-        </Link>
+        </TextLink>
       </div>
-      {passages.isPending ? <Loading label="Loading the passages" /> : null}
-      {passages.isError && !passages.isFetchNextPageError ? (
+      {passages.isPending && (
+        <Loading label="Loading the passages">
+          <Skeleton className="h-4 w-40" />
+        </Loading>
+      )}
+      {passages.isLoadingError && (
         <ReadFailure
-          title="The passages could not be read"
-          onRetry={() => passages.refetch()}
-          isRetrying={passages.isFetching}
+          title="The passages could not be loaded."
+          onRetry={passages.refetch}
+          retrying={passages.isFetching}
         />
-      ) : null}
+      )}
+      {passages.isRefetchError && (
+        <ReadFailure
+          title="The passages could not be refreshed."
+          description="The newest ones may be missing."
+          onRetry={passages.refetch}
+          retrying={passages.isFetching}
+        />
+      )}
     </div>
   );
 }
 
-/** Choosing a passage adds a history entry for it. */
 function PassageSelect({
-  storyId,
   passage,
-  listed,
-}: Readonly<{
-  storyId: string;
+  choices,
+  onSelect,
+}: {
   passage: number;
-  listed: readonly Passage[] | undefined;
-}>) {
-  const items = [
-    // A passage the loaded list does not hold stays selected as itself.
-    ...(listed?.some((item) => item.number === passage)
-      ? []
-      : [{ value: String(passage), label: `Passage ${String(passage)}` }]),
-    ...(listed ?? []).map((item) => ({
-      value: String(item.number),
-      label: `Passage ${String(item.number)}`,
-    })),
-  ];
+  choices: readonly number[];
+  onSelect: (passage: number) => void;
+}) {
+  const items = choices.map((choice) => ({
+    value: choice,
+    label: `Passage ${String(choice)}`,
+  }));
   return (
     <Field orientation="horizontal" className="w-auto max-w-full">
       <FieldLabel>Passage</FieldLabel>
       <Select
         items={items}
-        value={String(passage)}
+        value={passage}
         onValueChange={(next) => {
           if (next !== null) {
-            showSelection(archiveHref(storyId, { passage: Number(next) }));
+            onSelect(next);
           }
         }}
       >
