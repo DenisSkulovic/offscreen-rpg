@@ -11,7 +11,7 @@ import {
 } from '../illustration-request';
 import { storyKeys } from '../queries';
 import { noticeText } from '../story-text';
-import { refusalNotice } from '../refusals';
+import { isDefinitive, refusalNotice } from '../refusals';
 
 interface Where {
   storyId: string;
@@ -28,10 +28,13 @@ export interface IllustrationProps {
   disabled: boolean;
 }
 
-/** Why the request was refused, in the wording of a refused choice (SPW-47). */
+/** A refusal in the wording of a refused choice; any other answer proves nothing (SPW-47). */
 function refusalText(error: unknown): string {
   if (!(error instanceof ApiError)) {
     return 'The request could not be sent. Nothing was started.';
+  }
+  if (!isDefinitive(error)) {
+    return 'It is not yet known whether your request was received. Asking again cannot illustrate the passage twice.';
   }
   return noticeText(refusalNotice(error), 'Ask again');
 }
