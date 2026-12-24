@@ -90,6 +90,9 @@ importers:
       '@tanstack/eslint-plugin-query':
         specifier: 5.108.7
         version: 5.108.7(eslint@10.10.0(jiti@2.7.0)(supports-color@9.4.0))(supports-color@9.4.0)(typescript@5.9.3)
+      '@types/mdast':
+        specifier: 4.0.4
+        version: 4.0.4
       '@vitest/coverage-v8':
         specifier: 5.1.2
         version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)

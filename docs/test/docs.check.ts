@@ -1,11 +1,13 @@
 // Specification tests of the documentation tree: each test names the docs/REQUIREMENTS.md statements it proves.
-import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import path from 'node:path';
-import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import type { RootContent } from 'mdast';
+import { describe, test } from 'vitest';
+
 import {
   ROOT,
+  brokenLinks,
   codeBlocks,
   headings,
   inlineCode,
@@ -13,13 +15,15 @@ import {
   lastLine,
   linkUrls,
   linkedPages,
+  missingScripts,
   openingLine,
   pages,
   plainText,
   read,
   section,
+  sourceOf,
   trackedFiles,
-} from './pages.mjs';
+} from './pages.ts';
 
 const REQUIREMENT_SET_HEADINGS = [
   'Purpose',
@@ -39,24 +43,29 @@ const AREAS = [
   'runbooks',
 ];
 
-const typed = (prefix) => pages(prefix).filter((page) => !isRouter(page));
-const inOrder = (actual, allowed) =>
-  actual.every(
-    (title, index) =>
-      index === 0 ||
-      allowed.indexOf(title) > allowed.indexOf(actual[index - 1]),
-  );
-const failures = (items, check) => items.filter((item) => !check(item));
-const usesRequirementSetHeadings = (page) =>
-  headings(page).every((title) => REQUIREMENT_SET_HEADINGS.includes(title)) &&
-  inOrder(headings(page), REQUIREMENT_SET_HEADINGS);
+const typed = (prefix: string): string[] =>
+  pages(prefix).filter((page) => !isRouter(page));
+const failures = (
+  items: readonly string[],
+  check: (item: string) => boolean,
+): string[] => items.filter((item) => !check(item));
+// The page has the headings of the set it uses, in their order, each once.
+const usesRequirementSetHeadings = (page: string): boolean =>
+  headings(page).join('|') ===
+  REQUIREMENT_SET_HEADINGS.filter((title) =>
+    headings(page).includes(title),
+  ).join('|');
 
 describe('Navigation', () => {
   test('DOC-1 every page is reachable from docs/README.md', () => {
     const reached = new Set(['docs/README.md']);
-    for (const page of reached)
-      for (const target of linkedPages(page))
-        if (target.startsWith('docs/')) reached.add(target);
+    for (const page of reached) {
+      for (const target of linkedPages(page)) {
+        if (target.startsWith('docs/')) {
+          reached.add(target);
+        }
+      }
+    }
     assert.deepEqual(
       failures(pages(), (page) => reached.has(page)),
       [],
@@ -64,14 +73,7 @@ describe('Navigation', () => {
   });
 
   test('DOC-2 every relative link and heading anchor resolves', () => {
-    const remark = path.join(ROOT, 'node_modules/.bin/remark');
-    const run = () =>
-      execFileSync(
-        remark,
-        ['docs', '--frail', '--quiet', '--no-stdout', '--no-color'],
-        { cwd: ROOT, encoding: 'utf8', stdio: 'pipe' },
-      );
-    assert.doesNotThrow(run, (error) => assert.fail(error.stderr));
+    assert.equal(brokenLinks('docs'), '');
   });
 
   test('DOC-3 docs/README.md links each area router and this set', () => {
@@ -88,7 +90,9 @@ describe('Navigation', () => {
 
   test('DOC-4 docs/ holds only its router, this set, its tests and the six areas', () => {
     const allowed = new Set(['README.md', 'REQUIREMENTS.md', 'test', ...AREAS]);
-    const entries = new Set(trackedFiles().map((file) => file.split('/')[1]));
+    const entries = new Set(
+      trackedFiles().map((file) => file.split('/')[1] ?? ''),
+    );
     assert.deepEqual(
       [...entries].filter((entry) => !allowed.has(entry)),
       [],
@@ -107,7 +111,7 @@ describe('Navigation', () => {
 });
 
 describe('Every page', () => {
-  const openingForms = {
+  const openingForms: Record<string, [area: RegExp, form: RegExp]> = {
     'product and system': [
       /^docs\/(product|system)\//,
       /^\*\*Type:\*\* [^*]+\. \*\*Owns:\*\* .+ \*\*Does not own:\*\* .+/s,
@@ -137,9 +141,9 @@ describe('Every page', () => {
   }
 
   test('DOC-9 every reference to another Markdown page is a link, not code', () => {
-    const resolves = (page, value) =>
+    const resolves = (page: string, value: string) =>
       [path.posix.dirname(page), '.'].some((base) =>
-        existsSync(path.join(ROOT, base, value.split('#')[0])),
+        existsSync(path.join(ROOT, base, value.replace(/#.*$/, ''))),
       );
     const references = pages().flatMap((page) =>
       inlineCode(page)
@@ -155,34 +159,34 @@ describe('Every page', () => {
     assert.deepEqual(references, []);
   });
 
-  const forbidden = (url) =>
+  const forbidden = (url: string) =>
     /(^|\/)(work|evidence|research)\//.test(url) ||
     /\/blob\/[0-9a-f]{40}\//.test(url);
-  const sourceOf = (page, node) =>
-    read(page).source.slice(
-      node.position.start.offset,
-      node.position.end.offset,
-    );
-  const allowedBlocks = (page) => {
+  const allowedBlocks = (page: string): RootContent[] => {
     const blocks = read(page).tree.children;
-    if (page.startsWith('docs/decisions/') && !isRouter(page))
+    if (page.startsWith('docs/decisions/') && !isRouter(page)) {
       return section(page, 'Context');
-    if (page === 'docs/architecture/risks-and-debt.md') return blocks;
-    if (page.startsWith('docs/architecture/'))
+    }
+    if (page === 'docs/architecture/risks-and-debt.md') {
+      return blocks;
+    }
+    if (page.startsWith('docs/architecture/')) {
       return blocks.filter((node) =>
         /_Target_|\*Target\*/.test(sourceOf(page, node)),
       );
-    if (page.startsWith('docs/runbooks/') && !isRouter(page))
+    }
+    if (page.startsWith('docs/runbooks/') && !isRouter(page)) {
       return blocks.slice(-1);
+    }
     return [];
   };
-  const stray = (page) => {
+  const stray = (page: string) => {
     const allowed = new Set(linkUrls(page, allowedBlocks(page)));
     return linkUrls(page)
       .filter((url) => forbidden(url) && !allowed.has(url))
       .map((url) => `${page}: ${url}`);
   };
-  const isRecord = (page) =>
+  const isRecord = (page: string) =>
     page.startsWith('docs/decisions/') && !isRouter(page);
 
   test('DOC-10 work, evidence, research and SHA-pinned links appear only where the type requires them', () => {
@@ -194,16 +198,13 @@ describe('Every page', () => {
     );
   });
 
-  test(
-    'DOC-10 decision records link work, evidence, research and SHA-pinned revisions only from their Context',
-    () => {
-      assert.deepEqual(pages().filter(isRecord).flatMap(stray), []);
-    },
-  );
+  test('DOC-10 decision records link work, evidence, research and SHA-pinned revisions only from their Context', () => {
+    assert.deepEqual(pages().filter(isRecord).flatMap(stray), []);
+  });
 });
 
 describe('Product specification', () => {
-  const productTypes = {
+  const productTypes: Record<string, (page: string) => boolean> = {
     vision: (page) => page === 'docs/product/foundations/vision.md',
     'stakeholders and context of use': (page) =>
       page === 'docs/product/foundations/stakeholders.md',
@@ -216,19 +217,21 @@ describe('Product specification', () => {
     'product policy': (page) => page.startsWith('docs/product/policies/'),
     'acceptance scenario': (page) => page.startsWith('docs/product/scenarios/'),
   };
-  const typeOf = (page) =>
-    /^\*\*Type:\*\* ([^.]+)\./.exec(openingLine(page))?.[1].toLowerCase();
+  const typeOf = (page: string) =>
+    /^\*\*Type:\*\* ([^.]+)\./.exec(openingLine(page))?.[1]?.toLowerCase() ??
+    '';
   const product = typed('docs/product/');
 
   test('DOC-11 every product page names a product type and lives in that type location', () => {
     assert.deepEqual(
-      failures(product, (page) => productTypes[typeOf(page)]?.(page)),
+      failures(product, (page) => productTypes[typeOf(page)]?.(page) ?? false),
       [],
     );
   });
 
   test('DOC-12 the vision, the stakeholders page and the glossary each exist exactly once', () => {
-    const ofType = (type) => product.filter((page) => typeOf(page) === type);
+    const ofType = (type: string) =>
+      product.filter((page) => typeOf(page) === type);
     assert.deepEqual(ofType('vision'), ['docs/product/foundations/vision.md']);
     assert.deepEqual(ofType('glossary'), [
       'docs/product/foundations/glossary.md',
@@ -329,11 +332,14 @@ describe('Architecture description', () => {
 
   test('DOC-25 docs/architecture holds exactly the views', () => {
     const extra = pages('docs/architecture/').filter(
-      (page) => !architectureViews.includes(page) && !flowsAndConcepts.includes(page),
+      (page) =>
+        !architectureViews.includes(page) && !flowsAndConcepts.includes(page),
     );
     assert.deepEqual(extra, []);
     assert.deepEqual(
-      failures(architectureViews, (view) => pages('docs/architecture/').includes(view)),
+      failures(architectureViews, (view) =>
+        pages('docs/architecture/').includes(view),
+      ),
       [],
     );
   });
@@ -371,10 +377,10 @@ describe('Architecture description', () => {
 
 describe('Decision records', () => {
   const records = typed('docs/decisions/');
-  const number = (page) => path.basename(page).slice(0, 4);
+  const number = (page: string) => path.basename(page).slice(0, 4);
   const statusPattern =
     /^- \*\*Status:\*\* (Accepted|Superseded by \[(\d{4})\]\((\d{4}-[a-z0-9-]+\.md)\)|Deprecated: .+)$/m;
-  const statusOf = (page) => statusPattern.exec(read(page).source);
+  const statusOf = (page: string) => statusPattern.exec(read(page).source);
 
   test('DOC-36 every record is NNNN-<slug>.md with a unique number', () => {
     assert.deepEqual(
@@ -386,78 +392,67 @@ describe('Decision records', () => {
     assert.equal(new Set(records.map(number)).size, records.length);
   });
 
-  test(
-    'DOC-37 every record has the title, the metadata lines and the seven headings, in order',
-    () => {
-      const shaped = (page) => {
-        const { source } = read(page);
-        const metadata = source
-          .split('\n')
-          .filter((line) =>
-            /^- \*\*(Status|Date|Scope|Decided by):\*\*/.test(line),
-          )
-          .map((line) => /\*\*([^:]+):/.exec(line)[1]);
-        return (
-          source.startsWith(`# ${number(page)} | `) &&
-          metadata.join('|') === 'Status|Date|Scope|Decided by' &&
-          headings(page).join('|') ===
-            'Context|Decision drivers|Considered options|Decision|Consequences|Revisit when|Realized in'
-        );
-      };
-      assert.deepEqual(failures(records, shaped), []);
-    },
-  );
+  test('DOC-37 every record has the title, the metadata lines and the seven headings, in order', () => {
+    const shaped = (page: string) => {
+      const { source } = read(page);
+      const metadata = source
+        .split('\n')
+        .filter((line) =>
+          /^- \*\*(Status|Date|Scope|Decided by):\*\*/.test(line),
+        )
+        .map((line) => /\*\*([^:]+):/.exec(line)?.[1]);
+      return (
+        source.startsWith(`# ${number(page)} | `) &&
+        metadata.join('|') === 'Status|Date|Scope|Decided by' &&
+        headings(page).join('|') ===
+          'Context|Decision drivers|Considered options|Decision|Consequences|Revisit when|Realized in'
+      );
+    };
+    assert.deepEqual(failures(records, shaped), []);
+  });
 
-  test(
-    'DOC-38 every status is Accepted, Superseded by an existing record, or Deprecated',
-    () => {
-      const valid = (page) => {
-        const status = statusOf(page);
-        return (
-          Boolean(status) &&
-          (!status[3] || records.includes(`docs/decisions/${status[3]}`))
-        );
-      };
-      assert.deepEqual(failures(records, valid), []);
-    },
-  );
+  test('DOC-38 every status is Accepted, Superseded by an existing record, or Deprecated', () => {
+    const valid = (page: string) => {
+      const status = statusOf(page);
+      return (
+        status !== null &&
+        (!status[3] || records.includes(`docs/decisions/${status[3]}`))
+      );
+    };
+    assert.deepEqual(failures(records, valid), []);
+  });
 
-  test(
-    'DOC-41 Realized in links a requirement or architecture page',
-    () => {
-      const realized = (page) =>
-        statusOf(page)?.[1].startsWith('Deprecated') ||
-        linkedPages(page, section(page, 'Realized in')).some(
-          (target) =>
-            /^docs\/(product|system|architecture)\//.test(target) ||
-            /\/(REQUIREMENTS|CONTRACT)\.md$/.test(target),
-        );
-      assert.deepEqual(failures(records, realized), []);
-    },
-  );
+  test('DOC-41 Realized in links a requirement or architecture page', () => {
+    const realized = (page: string) =>
+      statusOf(page)?.[1]?.startsWith('Deprecated') === true ||
+      linkedPages(page, section(page, 'Realized in')).some(
+        (target) =>
+          /^docs\/(product|system|architecture)\//.test(target) ||
+          /\/(REQUIREMENTS|CONTRACT)\.md$/.test(target),
+      );
+    assert.deepEqual(failures(records, realized), []);
+  });
 
-  test(
-    'DOC-46 the router lists every record with the status of its status line',
-    () => {
-      const router = read('docs/decisions/README.md').source;
-      const listed = (page) => {
-        const row = router
-          .split('\n')
-          .find((line) =>
-            line.split('|')[1]?.includes(`](${path.basename(page)})`),
-          );
-        const status = statusOf(page)?.[0].replace('- **Status:** ', '');
-        return (
-          Boolean(row && status) &&
-          row
-            .split('|')
-            .map((cell) => cell.trim())
-            .includes(status)
+  test('DOC-46 the router lists every record with the status of its status line', () => {
+    const router = read('docs/decisions/README.md').source;
+    const listed = (page: string) => {
+      const row = router
+        .split('\n')
+        .find((line) =>
+          line.split('|')[1]?.includes(`](${path.basename(page)})`),
         );
-      };
-      assert.deepEqual(failures(records, listed), []);
-    },
-  );
+      const status = statusOf(page)?.[0].replace('- **Status:** ', '');
+      return (
+        row !== undefined &&
+        status !== undefined &&
+        row
+          .split('|')
+          .map((cell) => cell.trim())
+          .includes(status)
+      );
+    };
+    assert.deepEqual(failures(records, listed), []);
+  });
 });
 
 describe('Runbooks and guides', () => {
@@ -465,15 +460,15 @@ describe('Runbooks and guides', () => {
   const guides = typed('docs/guides/');
 
   test('DOC-47 every runbook is <environment>/<trigger>.md and its Environment links that deployment-view heading', () => {
-    const placed = (page) => {
+    const placed = (page: string) => {
       const [, environment] =
         /^docs\/runbooks\/([a-z0-9-]+)\/[a-z0-9-]+\.md$/.exec(page) ?? [];
       const [, link] =
         /\*\*Environment:\*\* \[[^\]]+\]\(([^)]+)\)/.exec(openingLine(page)) ??
         [];
-      return Boolean(
-        environment &&
-        link?.endsWith(`architecture/deployment.md#${environment}`),
+      return (
+        environment !== undefined &&
+        link?.endsWith(`architecture/deployment.md#${environment}`) === true
       );
     };
     assert.deepEqual(failures(runbooks, placed), []);
@@ -507,7 +502,7 @@ describe('Runbooks and guides', () => {
   });
 
   test('DOC-57 every guide has Prerequisites, Steps, Result and optionally Troubleshooting', () => {
-    const shaped = (page) =>
+    const shaped = (page: string) =>
       [
         'Prerequisites|Steps|Result',
         'Prerequisites|Steps|Result|Troubleshooting',
@@ -519,6 +514,7 @@ describe('Runbooks and guides', () => {
     const first = linkedPages('docs/guides/README.md').find((page) =>
       guides.includes(page),
     );
+    assert.ok(first, 'the router links no guide');
     assert.match(
       openingLine(first),
       /\*\*Task:\*\* Take a fresh clone to a running local system/,
@@ -526,54 +522,6 @@ describe('Runbooks and guides', () => {
   });
 
   test('DOC-61 every pnpm script a procedure runs exists in the root package.json', () => {
-    const { scripts } = JSON.parse(
-      readFileSync(path.join(ROOT, 'package.json'), 'utf8'),
-    );
-    const builtinNames = new Set([
-      'add',
-      'audit',
-      'config',
-      'create',
-      'dlx',
-      'env',
-      'exec',
-      'fetch',
-      'i',
-      'import',
-      'init',
-      'install',
-      'licenses',
-      'link',
-      'list',
-      'ls',
-      'outdated',
-      'patch',
-      'prune',
-      'rebuild',
-      'remove',
-      'rm',
-      'setup',
-      'store',
-      'unlink',
-      'up',
-      'update',
-      'why',
-    ]);
-    const missing = [...runbooks, ...guides].flatMap((page) =>
-      [...codeBlocks(page), ...inlineCode(page)]
-        .flatMap((node) =>
-          [
-            ...node.value.matchAll(
-              /(?:^|[\s;&|(`])pnpm\s+(?:run\s+)?([^\s;&|)`]+)/gm,
-            ),
-          ].map((match) => match[1]),
-        )
-        .filter(
-          (name) =>
-            !name.startsWith('-') && !builtinNames.has(name) && !(name in scripts),
-        )
-        .map((name) => `${page}: pnpm ${name}`),
-    );
-    assert.deepEqual(missing, []);
+    assert.deepEqual(missingScripts([...runbooks, ...guides]), []);
   });
 });

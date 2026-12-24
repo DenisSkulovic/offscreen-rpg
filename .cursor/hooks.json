@@ -3,7 +3,7 @@
   "hooks": {
     "subagentStart": [
       {
-        "command": "node .cursor/hooks/model-budget-guard.cjs",
+        "command": "node .cursor/hooks/model-budget-guard.ts",
         "failClosed": true
       }
     ]

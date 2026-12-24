@@ -1,18 +1,22 @@
 // Specification tests of the coding-agent harness: each test names the .agents/REQUIREMENTS.md statements it proves.
+import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import path from 'node:path';
-import { describe, test } from 'node:test';
-import assert from 'node:assert/strict';
+import { describe, test } from 'vitest';
 import { parse as parseYaml } from 'yaml';
+import { z } from 'zod';
+
+import { verdictForModel } from '../../.cursor/hooks/model-budget-guard.ts';
 import {
   ROOT,
+  brokenLinks,
   codeBlocks,
   inlineCode,
   linkedPages,
+  missingScripts,
   openingLine,
-} from '../../docs/test/pages.mjs';
+} from '../../docs/test/pages.ts';
 
 const ENTRY_FILES = [
   'AGENTS.md',
@@ -22,7 +26,7 @@ const ENTRY_FILES = [
 const ADAPTER_ROOTS = ['.claude/', '.cursor/'];
 
 /** Files of the harness under `prefix`, tracked or new but not ignored. */
-function files(prefix) {
+function files(prefix: string): string[] {
   return execFileSync(
     'git',
     ['ls-files', '--cached', '--others', '--exclude-standard', '--', prefix],
@@ -32,7 +36,7 @@ function files(prefix) {
     .filter((file) => file && existsSync(path.join(ROOT, file)));
 }
 
-const markdown = (prefix) =>
+const markdown = (prefix: string): string[] =>
   files(prefix).filter((file) => /\.mdc?$/.test(file));
 const HARNESS_PAGES = [
   ...ENTRY_FILES,
@@ -40,59 +44,59 @@ const HARNESS_PAGES = [
   ...markdown('.agents/'),
   ...ADAPTER_ROOTS.flatMap(markdown),
 ];
-const source = (file) => readFileSync(path.join(ROOT, file), 'utf8');
-const failures = (items, check) => items.filter((item) => !check(item));
+const source = (file: string): string =>
+  readFileSync(path.join(ROOT, file), 'utf8');
+const failures = (
+  items: readonly string[],
+  check: (item: string) => boolean,
+): string[] => items.filter((item) => !check(item));
+const linesOf = (text: string): number => text.trimEnd().split('\n').length;
 
-function frontmatter(file) {
-  const match = /^---\n([\s\S]*?)\n---\n/.exec(source(file));
-  return match ? parseYaml(match[1]) : null;
+const frontmatterSchema = z.record(z.string(), z.unknown());
+/** The fields between the `---` lines a page starts with; none without them. */
+function frontmatter(file: string): z.infer<typeof frontmatterSchema> {
+  const [, yaml] = /^---\n([\s\S]*?)\n---\n/.exec(source(file)) ?? [];
+  return frontmatterSchema.parse(yaml === undefined ? {} : parseYaml(yaml));
 }
 
 const SKILLS = readdirSync(path.join(ROOT, '.agents/skills'));
-const LAYER_FILES = (layer) =>
+const layerFiles = (layer: string): string[] =>
   markdown(`.agents/${layer}/`).filter((file) => !file.endsWith('README.md'));
 
 describe('Entry', () => {
-  test('AH-1 AGENTS.md states test-driven development under its own heading and links its rule', () => {
-    const section =
-      /^## Test-driven development[^\n]*\n([\s\S]*?)(?=^## )/m.exec(
-        source('AGENTS.md'),
-      );
-    assert.ok(section, 'AGENTS.md has no "## Test-driven development" heading');
-    assert.match(
-      section[1],
-      /\(\.agents\/rules\/test-driven-development\.md[)#]/,
-    );
-    assert.ok(
-      existsSync(path.join(ROOT, '.agents/rules/test-driven-development.md')),
-    );
-  });
-
-  test('AH-1 AGENTS.md states reliance on runtime evidence under its own heading and links its rule', () => {
-    const section = /^## Runtime evidence[^\n]*\n([\s\S]*?)(?=^## )/m.exec(
+  /** The text of AGENTS.md under the first heading that starts so. */
+  const sectionOf = (heading: string): string | undefined =>
+    new RegExp(`^${heading}[^\\n]*\\n([\\s\\S]*?)(?=^## )`, 'm').exec(
       source('AGENTS.md'),
-    );
-    assert.ok(section, 'AGENTS.md has no "## Runtime evidence" heading');
-    assert.match(section[1], /\(\.agents\/rules\/runtime-evidence\.md[)#]/);
-    assert.ok(existsSync(path.join(ROOT, '.agents/rules/runtime-evidence.md')));
-  });
+    )?.[1];
 
-  test('AH-1 AGENTS.md states the service structure under its own heading and links its rule', () => {
-    const section = /^## Service structure[^\n]*\n([\s\S]*?)(?=^## )/m.exec(
-      source('AGENTS.md'),
-    );
-    assert.ok(section, 'AGENTS.md has no "## Service structure" heading');
-    assert.match(section[1], /\(\.agents\/rules\/service-structure\.md[)#]/);
-    assert.ok(
-      existsSync(path.join(ROOT, '.agents/rules/service-structure.md')),
-    );
-  });
+  test.each([
+    [
+      'test-driven development',
+      '## Test-driven development',
+      'test-driven-development.md',
+    ],
+    [
+      'reliance on runtime evidence',
+      '## Runtime evidence',
+      'runtime-evidence.md',
+    ],
+    ['the service structure', '## Service structure', 'service-structure.md'],
+  ])(
+    'AH-1 AGENTS.md states %s under its own heading and links its rule',
+    (_, heading, rule) => {
+      const section = sectionOf(heading);
+      assert.ok(section, `AGENTS.md has no "${heading}" heading`);
+      assert.match(section, new RegExp(`\\(\\.agents/rules/${rule}[)#]`));
+      assert.ok(existsSync(path.join(ROOT, '.agents/rules', rule)));
+    },
+  );
 
   test('AH-1 the service structure section names the service list each requirement set holds, and its rule defines it', () => {
-    const section = /^## Service structure[^\n]*\n([\s\S]*?)(?=^## )/m.exec(
-      source('AGENTS.md'),
+    assert.match(
+      sectionOf('## Service structure') ?? '',
+      /requirement set lists its services/,
     );
-    assert.match(section?.[1] ?? '', /requirement set lists its services/);
     assert.match(
       source('.agents/rules/service-structure.md'),
       /^## The service list$/m,
@@ -100,10 +104,10 @@ describe('Entry', () => {
   });
 
   test('AH-1 the service structure section names the file list each requirement set holds, and its rule defines it', () => {
-    const section = /^## Service structure[^\n]*\n([\s\S]*?)(?=^## )/m.exec(
-      source('AGENTS.md'),
+    assert.match(
+      sectionOf('## Service structure') ?? '',
+      /requirement set[^.]* every file/,
     );
-    assert.match(section?.[1] ?? '', /requirement set[^.]* every file/);
     assert.match(
       source('.agents/rules/service-structure.md'),
       /^## The file list$/m,
@@ -125,9 +129,13 @@ describe('Entry', () => {
 
   test('AH-3 every file under .agents/ is reachable from AGENTS.md', () => {
     const reached = new Set(['AGENTS.md']);
-    for (const page of reached)
-      for (const target of linkedPages(page))
-        if (target.startsWith('.agents/')) reached.add(target);
+    for (const page of reached) {
+      for (const target of linkedPages(page)) {
+        if (target.startsWith('.agents/')) {
+          reached.add(target);
+        }
+      }
+    }
     const unreachable = markdown('.agents/').filter(
       (file) => file.endsWith('.md') && !file.startsWith('.agents/test/'),
     );
@@ -138,15 +146,8 @@ describe('Entry', () => {
   });
 
   test('AH-4 every relative link and heading anchor in the harness resolves', () => {
-    const remark = path.join(ROOT, 'node_modules/.bin/remark');
     const targets = [...ENTRY_FILES, 'CHATGPT.md', '.agents', ...ADAPTER_ROOTS];
-    const run = () =>
-      execFileSync(
-        remark,
-        [...targets, '--frail', '--quiet', '--no-stdout', '--no-color'],
-        { cwd: ROOT, encoding: 'utf8', stdio: 'pipe' },
-      );
-    assert.doesNotThrow(run, (error) => assert.fail(error.stderr));
+    assert.equal(brokenLinks(...targets), '');
   });
 
   test('AH-5 every harness path named in a code span exists', () => {
@@ -165,54 +166,8 @@ describe('Entry', () => {
   });
 
   test('AH-6 every pnpm script the harness names exists in the root package.json', () => {
-    const { scripts } = JSON.parse(source('package.json'));
-    const pnpmBuiltinScripts = new Set([
-      'add',
-      'audit',
-      'config',
-      'create',
-      'dlx',
-      'env',
-      'exec',
-      'fetch',
-      'i',
-      'import',
-      'init',
-      'install',
-      'licenses',
-      'link',
-      'list',
-      'ls',
-      'outdated',
-      'patch',
-      'prune',
-      'rebuild',
-      'remove',
-      'rm',
-      'setup',
-      'store',
-      'unlink',
-      'up',
-      'update',
-      'why',
-    ]);
-    const missing = HARNESS_PAGES.flatMap((page) =>
-      [...codeBlocks(page), ...inlineCode(page)]
-        .flatMap((node) =>
-          [
-            ...node.value.matchAll(
-              /(?:^|[\s;&|(`])pnpm\s+(?:run\s+)?([^\s;&|)`]+)/gm,
-            ),
-          ].map((match) => match[1]),
-        )
-        .filter(
-          (name) =>
-            !name.startsWith('-') &&
-            !name.startsWith('<') &&
-            !pnpmBuiltinScripts.has(name) &&
-            !(name in scripts),
-        )
-        .map((name) => `${page}: pnpm ${name}`),
+    const missing = missingScripts(HARNESS_PAGES).filter(
+      (call) => !call.includes(': pnpm <'),
     );
     assert.deepEqual(missing, []);
   });
@@ -231,7 +186,7 @@ describe('Layers', () => {
       'knowledge',
     ]);
     const entries = new Set(
-      files('.agents/').map((file) => file.split('/')[1]),
+      files('.agents/').map((file) => file.split('/')[1] ?? ''),
     );
     assert.deepEqual(
       [...entries].filter((entry) => !allowed.has(entry)),
@@ -240,7 +195,7 @@ describe('Layers', () => {
   });
 
   test('AH-9 every rule and reference opens with what it owns and does not own', () => {
-    const pages = [...LAYER_FILES('rules'), ...LAYER_FILES('references')];
+    const pages = [...layerFiles('rules'), ...layerFiles('references')];
     assert.deepEqual(
       failures(pages, (page) =>
         /^\*\*Owns:\*\*[\s\S]*\*\*Does not own:\*\*/.test(openingLine(page)),
@@ -251,7 +206,7 @@ describe('Layers', () => {
 
   test('AH-10 every knowledge guide opens with the roles and decisions it serves', () => {
     assert.deepEqual(
-      failures(LAYER_FILES('knowledge'), (page) =>
+      failures(layerFiles('knowledge'), (page) =>
         openingLine(page).startsWith('**For:**'),
       ),
       [],
@@ -262,13 +217,13 @@ describe('Layers', () => {
     const indexed = new Set(linkedPages('.agents/README.md'));
     const knowledge = new Set(linkedPages('.agents/knowledge/README.md'));
     const missing = [
-      ...[...LAYER_FILES('rules'), ...LAYER_FILES('references')].filter(
+      ...[...layerFiles('rules'), ...layerFiles('references')].filter(
         (file) => !indexed.has(file),
       ),
       ...SKILLS.map((name) => `.agents/skills/${name}/SKILL.md`).filter(
         (file) => !indexed.has(file),
       ),
-      ...LAYER_FILES('knowledge').filter((file) => !knowledge.has(file)),
+      ...layerFiles('knowledge').filter((file) => !knowledge.has(file)),
     ];
     assert.deepEqual(missing, []);
   });
@@ -287,7 +242,7 @@ describe('Skills', () => {
   test('AH-15 every skill has a description of at most 1024 characters and only specification fields', () => {
     assert.deepEqual(
       failures(SKILLS, (name) => {
-        const fields = frontmatter(`.agents/skills/${name}/SKILL.md`) ?? {};
+        const fields = frontmatter(`.agents/skills/${name}/SKILL.md`);
         return (
           typeof fields.description === 'string' &&
           fields.description.trim().length > 0 &&
@@ -314,9 +269,7 @@ describe('Skills', () => {
     assert.deepEqual(
       failures(
         SKILLS,
-        (name) =>
-          source(`.agents/skills/${name}/SKILL.md`).trimEnd().split('\n')
-            .length <= 500,
+        (name) => linesOf(source(`.agents/skills/${name}/SKILL.md`)) <= 500,
       ),
       [],
     );
@@ -328,12 +281,14 @@ describe('Client adapters', () => {
     const adapters = readdirSync(path.join(ROOT, '.claude/skills'));
     const mismatched = SKILLS.filter((name) => {
       const adapter = `.claude/skills/${name}/SKILL.md`;
-      if (!existsSync(path.join(ROOT, adapter))) return true;
+      if (!existsSync(path.join(ROOT, adapter))) {
+        return true;
+      }
       const canonical = frontmatter(`.agents/skills/${name}/SKILL.md`);
       const thin = frontmatter(adapter);
       return (
-        thin?.name !== canonical?.name ||
-        thin?.description !== canonical?.description ||
+        thin.name !== canonical.name ||
+        thin.description !== canonical.description ||
         !source(adapter).includes(`.agents/skills/${name}/SKILL.md`)
       );
     });
@@ -349,7 +304,7 @@ describe('Client adapters', () => {
       file.endsWith('.mdc'),
     );
     assert.deepEqual(
-      failures(rules, (file) => frontmatter(file)?.alwaysApply !== true),
+      failures(rules, (file) => frontmatter(file).alwaysApply !== true),
       [],
     );
   });
@@ -363,20 +318,16 @@ describe('Client adapters', () => {
     assert.deepEqual(
       failures(
         agentFiles,
-        (file) => frontmatter(file)?.name === path.basename(file, '.md'),
+        (file) => frontmatter(file).name === path.basename(file, '.md'),
       ),
       [],
     );
   });
 
   test("AH-23 every native agent's model is permitted by its client's model policy", () => {
-    const require = createRequire(import.meta.url);
-    const {
-      verdictForModel,
-    } = require('../../.cursor/hooks/model-budget-guard.cjs');
-    const claudeModels = new Set(['haiku', 'sonnet', 'opus']);
+    const claudeModels = new Set<unknown>(['haiku', 'sonnet', 'opus']);
     const refused = agentFiles.filter((file) => {
-      const model = frontmatter(file)?.model;
+      const model = frontmatter(file).model;
       return file.startsWith('.claude/')
         ? !claudeModels.has(model)
         : verdictForModel(model, true) !== null;
@@ -404,9 +355,9 @@ describe('Invariants and bounds', () => {
 
   test('AH-33 the files loaded at session start are at most 200 lines together', () => {
     const lines = ENTRY_FILES.reduce(
-      (total, file) => total + source(file).trimEnd().split('\n').length,
+      (total, file) => total + linesOf(source(file)),
       0,
     );
-    assert.ok(lines <= 200, `${lines} lines`);
+    assert.ok(lines <= 200, `${String(lines)} lines`);
   });
 });

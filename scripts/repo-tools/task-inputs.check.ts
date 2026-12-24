@@ -5,9 +5,21 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { test } from 'node:test';
+import { test } from 'vitest';
+import { z } from 'zod';
 
-const tasks = JSON.parse(
+const taskSchema = z.object({
+  taskId: z.string(),
+  task: z.string(),
+  command: z.string(),
+  directory: z.string(),
+  inputs: z.record(z.string(), z.unknown()),
+});
+const dryRunSchema = z.object({ tasks: z.array(taskSchema) });
+const manifestSchema = z.object({ scripts: z.object({ build: z.string() }) });
+const compiledSchema = z.object({ files: z.array(z.string()).default([]) });
+
+const dryRun: unknown = JSON.parse(
   execFileSync(
     'pnpm',
     [
@@ -27,7 +39,10 @@ const tasks = JSON.parse(
       maxBuffer: 256 * 1024 * 1024,
     },
   ),
-).tasks.filter((task) => task.command !== '<NONEXISTENT>');
+);
+const tasks = dryRunSchema
+  .parse(dryRun)
+  .tasks.filter((task) => task.command !== '<NONEXISTENT>');
 
 const TSC = path.resolve('node_modules/.bin/tsc');
 const TOP_LEVEL_DOC = /^[^/]+\.md$/u;
@@ -53,8 +68,9 @@ test('a task that reads its unit’s documentation keeps it as an input', () => 
   for (const [taskId, files] of DOCUMENTATION_READERS) {
     const task = tasks.find((candidate) => candidate.taskId === taskId);
     assert.ok(task, `${taskId} exists`);
-    for (const file of files)
+    for (const file of files) {
       assert.ok(file in task.inputs, `${taskId} reads ${file}`);
+    }
   }
 });
 
@@ -107,13 +123,17 @@ test('Markdown below a unit’s top level, such as a test fixture, stays a test 
 
 // The TypeScript project a build compiles: the one its script names with -p, the one next.config
 // names for `next build`, otherwise tsconfig.json.
-function buildProject(directory) {
-  const { scripts } = JSON.parse(
-    readFileSync(path.join(directory, 'package.json'), 'utf8'),
+function buildProject(directory: string): string {
+  const { scripts } = manifestSchema.parse(
+    JSON.parse(readFileSync(path.join(directory, 'package.json'), 'utf8')),
   );
   const named = /(?:^|\s)-p\s+(\S+)/u.exec(scripts.build)?.[1];
-  if (named) return named;
-  if (scripts.build.startsWith('next build')) return 'tsconfig.build.json';
+  if (named) {
+    return named;
+  }
+  if (scripts.build.startsWith('next build')) {
+    return 'tsconfig.build.json';
+  }
   return 'tsconfig.json';
 }
 
@@ -124,11 +144,13 @@ test('a build compiles no test source', () => {
       existsSync(path.join(task.directory, buildProject(task.directory))),
     )
     .flatMap((task) => {
-      const { files = [] } = JSON.parse(
-        execFileSync(
-          TSC,
-          ['-p', buildProject(task.directory), '--showConfig'],
-          { cwd: task.directory, encoding: 'utf8' },
+      const { files } = compiledSchema.parse(
+        JSON.parse(
+          execFileSync(
+            TSC,
+            ['-p', buildProject(task.directory), '--showConfig'],
+            { cwd: task.directory, encoding: 'utf8' },
+          ),
         ),
       );
       return files

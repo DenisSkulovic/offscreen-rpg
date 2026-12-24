@@ -7,7 +7,7 @@
     "docs/test",
     "work/test",
     ".agents/test",
-    ".cursor"
+    ".cursor/hooks"
   ],
   "exclude": ["**/node_modules", "infra/**/fixture-app"]
 }

@@ -1,11 +1,11 @@
 # Repository tooling
 
-A script lives here only when Git, pnpm, Turborepo, dependency-cruiser or another maintained dependency cannot do the job. Prefer deleting one over extending it. Most have no tests: if one breaks, fix it. The gates have, as integration tests, and the `*.check.mjs` files are static checks of the repository itself, run by `pnpm docs:check` ([code quality](../../.agents/rules/code-quality.md#structure-gate)).
+A script lives here only when Git, pnpm, Turborepo, dependency-cruiser or another maintained dependency cannot do the job. Prefer deleting one over extending it. Most have no tests: if one breaks, fix it. The gates have, as integration tests, and the `*.check.ts` files are static checks of the repository itself, run by `pnpm docs:check` ([code quality](../../.agents/rules/code-quality.md#structure-gate)).
 
 | File | What it does |
 | --- | --- |
 | `check-structure.mjs` | The structure gate, `pnpm check:structure` ([code quality](../../.agents/rules/code-quality.md#structure-gate)) |
-| `test-kinds.check.mjs` | Every permitted test script and CI test command; refuses any other ([testing](../../.agents/rules/testing.md)) |
+| `test-kinds.check.ts` | Every permitted test script and CI test command; refuses any other ([testing](../../.agents/rules/testing.md)) |
 | `footprint.ts` | Lines added and removed by kind of file |
 | `work-prune.mjs` | `pnpm work:prune`: deletes archived work items two days after they close and writes their ledger rows; specified and tested by the [work records requirements](../../work/REQUIREMENTS.md) |
 | `check-commit-message.ts` | The `commit-msg` hook (`pnpm repo:hooks:install`) |

@@ -69,8 +69,8 @@ Model selection is not a proxy for safety. Precondition gates, resource authorit
 
 ## Guard, manual settings and what they do not prove
 
-- [Guard](hooks/model-budget-guard.cjs) permits Auto for the A UTILITY route and Composer 2.5 Standard for normal substantive children. It permits Grok 4.6 Low and Medium Standard only when the hook process has `OFFSCREEN_CURSOR_ALLOW_GROK=owner-approved` after the owner approves a named exceptional task. That flag is an opt-in convenience, not cryptographic approval, and it cannot prove what the parent model picker or the billing system used. Never commit secrets or leave a blanket opt-in permanently enabled.
-- The guard fails closed on an ambiguous model or speed. [Guard tests](hooks/model-budget-guard.test.mjs) validate input parsing. They do not prove Cursor billing or fallback behavior.
+- [Guard](hooks/model-budget-guard.ts) permits Auto for the A UTILITY route and Composer 2.5 Standard for normal substantive children. It permits Grok 4.6 Low and Medium Standard only when the hook process has `OFFSCREEN_CURSOR_ALLOW_GROK=owner-approved` after the owner approves a named exceptional task. That flag is an opt-in convenience, not cryptographic approval, and it cannot prove what the parent model picker or the billing system used. Never commit secrets or leave a blanket opt-in permanently enabled.
+- The guard fails closed on an ambiguous model or speed. [Guard tests](hooks/model-budget-guard.test.ts) validate input parsing. They do not prove Cursor billing or fallback behavior.
 - Do not run the coordinator on Auto. The hook sees `subagentStart`, not every in-product model use. Inspect dispatch records and the usage dashboard for the billed variant.
 - If a cheap attempt causes retries, extra context, missed tests or owner correction, report the total spend including rework.
 

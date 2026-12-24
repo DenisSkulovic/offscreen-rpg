@@ -1,12 +1,12 @@
 // Static check of docs/system/engineering-environment.md, "The three kinds of test are never mixed":
 // every test script and every CI test command is, word for word, one listed here.
-// Run: node --test scripts/repo-tools/test-kinds.check.mjs
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { parse } from 'yaml';
+import { z } from 'zod';
 
 const UNIT = 'node node_modules/@offscreen/config/bin/unit-test.ts ';
 const VITEST =
@@ -21,7 +21,7 @@ const SERVER = {
 };
 
 /** The permitted test scripts of a workspace. The ones after the comment serve one unit each. */
-const SCRIPTS = {
+const SCRIPTS: Readonly<Record<string, readonly string[]>> = {
   'test:unit': [
     SERVER.unit,
     VITEST,
@@ -47,10 +47,10 @@ const MISNAMED =
 const ROOT = {
   'test:unit': `turbo run test:unit --concurrency=\${UNIT_TASKS:-4} ${TURBO}`,
   'test:unit:root':
-    "node packages/foundation/config/bin/unit-test-vitest.ts --project=unit && node packages/foundation/config/bin/unit-test.ts '{infra,scripts,work/test,.cursor}/**/!(web-artifact-fixture|web-e1-artifact-qualification).test.mjs'",
+    "node packages/foundation/config/bin/unit-test-vitest.ts --project=unit && node packages/foundation/config/bin/unit-test.ts '{infra,scripts}/**/!(web-artifact-fixture|web-e1-artifact-qualification).test.mjs'",
   // Two at a time: every suite makes its own database on the shared server.
   'test:integration': `turbo run test:integration --concurrency=2 ${TURBO}`,
-  'test:integration:root': `turbo run build --filter=@offscreen/api --filter=@offscreen/web^... && vitest run --project=integration && node --test --test-concurrency=4 '{infra,scripts,work/test,.cursor}/**/*.integration.mjs' '${MISNAMED}'`,
+  'test:integration:root': `turbo run build --filter=@offscreen/api --filter=@offscreen/web^... && vitest run --project=integration && node --test --test-concurrency=4 '{infra,scripts}/**/*.integration.mjs' '${MISNAMED}'`,
   'test:e2e': `turbo run test:e2e ${TURBO}`,
   'test:e2e:ui':
     'pnpm --filter @offscreen/web exec playwright install chromium && pnpm --filter @offscreen/web exec playwright test --ui',
@@ -77,7 +77,20 @@ const CI = {
   ],
 };
 
-const read = (file) => readFileSync(file, 'utf8');
+const manifestSchema = z.object({
+  scripts: z.record(z.string(), z.string()).default({}),
+});
+const workflowSchema = z.object({
+  jobs: z.record(
+    z.string(),
+    z.object({
+      name: z.string().optional(),
+      steps: z.array(z.object({ run: z.string().default('') })).default([]),
+    }),
+  ),
+});
+
+const read = (file: string): string => readFileSync(file, 'utf8');
 // Tracked files and new ones, so the check sees a test before it is committed.
 const files = execFileSync(
   'git',
@@ -86,9 +99,12 @@ const files = execFileSync(
 )
   .split('\n')
   .filter((file) => existsSync(file) && !file.includes('/prototypes/'));
-const scriptsOf = (manifest) => JSON.parse(read(manifest)).scripts ?? {};
-const testScripts = (manifest) =>
-  Object.entries(scriptsOf(manifest)).filter(([name]) => /^test/u.test(name));
+const scriptsOf = (manifest: string) =>
+  manifestSchema.parse(JSON.parse(read(manifest))).scripts;
+const testScripts = (manifest: string) =>
+  Object.entries(scriptsOf(manifest)).filter(([name]) =>
+    name.startsWith('test'),
+  );
 
 test('every test script is one of the listed ones', () => {
   assert.deepEqual(Object.fromEntries(testScripts('package.json')), ROOT);
@@ -103,8 +119,11 @@ test('every test script is one of the listed ones', () => {
 });
 
 test('every test file is named after a kind its unit has a script for', () => {
-  const kinds = { test: 'test:unit', integration: 'test:integration' };
-  const kindOf = (file, suffix) =>
+  const kinds: Readonly<Record<string, string>> = {
+    test: 'test:unit',
+    integration: 'test:integration',
+  };
+  const kindOf = (file: string, suffix: string) =>
     suffix === 'spec' && !file.includes('/e2e/')
       ? 'test:unit'
       : (kinds[suffix] ?? 'test:e2e');
@@ -117,7 +136,9 @@ test('every test file is named after a kind its unit has a script for', () => {
   const lost = files.filter((file) => {
     const [, suffix] =
       /\.(test|integration|e2e|spec)\.m?[jt]sx?$/u.exec(file) ?? [];
-    if (!suffix) return false;
+    if (!suffix) {
+      return false;
+    }
     const unit = units.find((each) => file.startsWith(`${each}/`));
     return unit && !scriptsOf(`${unit}/package.json`)[kindOf(file, suffix)];
   });
@@ -125,13 +146,13 @@ test('every test file is named after a kind its unit has a script for', () => {
 });
 
 /** The first folder of each spec of a unit that keeps specs in its src/, `''` for its root. */
-const specFolders = (unit) =>
+const specFolders = (unit: string): string[] =>
   files
     .filter(
       (file) => file.startsWith(`${unit}/`) && /\.spec\.tsx?$/u.test(file),
     )
     .map((file) => file.slice(unit.length + 1))
-    .map((file) => (file.includes('/') ? file.split('/')[0] : ''))
+    .map((file) => (file.includes('/') ? file.replace(/\/.*$/u, '') : ''))
     .filter((folder) => folder !== 'e2e');
 
 test('a unit with specs in its src/ runs them', () => {
@@ -139,14 +160,17 @@ test('a unit with specs in its src/ runs them', () => {
     .map(
       (file) => /^((?:apps|packages)\/.*?)\/src\/.*\.spec\./u.exec(file)?.[1],
     )
-    .filter(Boolean);
+    .filter((unit) => unit !== undefined);
   // Vitest takes its files from the test file lists of its configuration, the other script from
   // its pattern.
-  const runs = (unit) => {
+  const runs = (unit: string): boolean => {
     const script = scriptsOf(`${unit}/package.json`)['test:unit'] ?? '';
-    if (!script.includes('unit-test-vitest'))
+    if (!script.includes('unit-test-vitest')) {
       return script.includes('{spec,test}');
-    if (script === SERVER.unit) return true; // checked file by file below
+    }
+    if (script === SERVER.unit) {
+      return true;
+    } // checked file by file below
     const config = read(`${unit}/vitest.config.ts`).replace(/\/\/.*$/gmu, '');
     const lists = [...config.matchAll(/\binclude: \[([^\]]*)\]/gu)]
       .map(([, list]) => list)
@@ -182,13 +206,16 @@ test('a server unit on Vitest has no test file that neither project runs', () =>
 test('every CI job runs the test commands listed for it, and no other job runs any', () => {
   const found = files
     .filter((file) => /^\.github\/workflows\/.*\.ya?ml$/u.test(file))
-    .flatMap((file) => Object.values(parse(read(file)).jobs))
-    .map(({ name, steps = [] }) => [
+    .flatMap((file) =>
+      Object.values(workflowSchema.parse(parse(read(file))).jobs),
+    )
+    .map(({ name = '', steps }) => ({
       name,
-      steps
-        .map(({ run = '' }) => run)
+      runs: steps
+        .map(({ run }) => run)
         .filter((run) => /test:|--test|vitest|playwright test/u.test(run)),
-    ])
-    .filter(([, runs]) => runs.length > 0);
+    }))
+    .filter(({ runs }) => runs.length > 0)
+    .map(({ name, runs }) => [name, runs]);
   assert.deepEqual(Object.fromEntries(found), CI);
 });
