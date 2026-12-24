@@ -18,7 +18,7 @@ export class StepStreamState {
     >,
   ) {}
 
-  /** Reads to the end, offering the text to the preview; answers the stream's first error, if it had one. */
+  /** Reads to the end, offering the text and tool inputs to the preview; answers the stream's first error, if it had one. */
   async readAll(
     signal: AbortSignal,
     preview: Pick<PreviewHandoffState<string>, 'offer'> | undefined,
@@ -66,6 +66,22 @@ export class StepStreamState {
     return cleanup;
   }
 
+  /** What a part shows the preview: the reply's words and each tool call's input between its marks, never reasoning. */
+  private previewOf(
+    part: Awaited<ReturnType<StepStreamReader['read']>>['value'],
+  ): string | undefined {
+    if (part?.type === 'text-delta') {
+      return part.text;
+    }
+    if (part?.type === 'tool-input-start') {
+      return `\n[tool ${part.toolName}]\n`;
+    }
+    if (part?.type === 'tool-input-delta') {
+      return part.delta;
+    }
+    return part?.type === 'tool-input-end' ? '\n[/tool]\n' : undefined;
+  }
+
   private stop(): void {
     this.guard.stop('stopped');
     this.cancelled ??= this.reader.cancel().catch(() => undefined);
@@ -82,10 +98,12 @@ export class StepStreamState {
           break;
         }
         const part = next.value;
-        if (part.type === 'text-delta') {
-          preview?.offer(part.text, utf8.encode(part.text).byteLength);
-        } else if (part.type === 'error') {
+        if (part.type === 'error') {
           streamError ??= part.error;
+        }
+        const text = this.previewOf(part);
+        if (text !== undefined) {
+          preview?.offer(text, utf8.encode(text).byteLength);
         }
       }
     } catch (error) {

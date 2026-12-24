@@ -27,7 +27,7 @@ export interface InvokeContext {
   readonly consume: (bytes: Uint8Array) => boolean;
   /** Called once with the provider effect id, as soon as it is seen. Never awaited. */
   readonly onEffectId?: (id: string) => void | Promise<void>;
-  /** Best-effort preview of the text. Never awaited; `false` or a rejection turns preview off. */
+  /** Best-effort preview of the reply's text and tool-call inputs (MOD-32). Never awaited; `false` or a rejection turns preview off. */
   readonly preview?: (text: string) => Promise<unknown>;
 }
 
