@@ -1,7 +1,7 @@
 # FE-04 | The design system offers the parts every web package writes by hand
 
 **Type:** Feature
-**State:** In verification
+**State:** Done
 **Blocked:** no
 **Parent:** [Frontend standard](../EPIC.md)
 **Target branch:** `main`
@@ -57,7 +57,7 @@ Documentation excludes this record and the epic. 30 screenshots are new and 2 ch
 
 ## Progress
 
-Built. The independent review accepted it without a High finding, and its five corrections are made. Next: landing on `main`.
+Done. The independent review accepted it without a High finding; its five corrections are made.
 
 ## Verification record
 
