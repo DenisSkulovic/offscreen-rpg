@@ -70,6 +70,8 @@ test.describe('a running server', () => {
     for (const feature of ['camera', 'microphone', 'geolocation', 'payment']) {
       expect(headers['permissions-policy']).toContain(`${feature}=()`);
     }
+    expect(headers['cross-origin-opener-policy']).toBe('same-origin');
+    expect(headers['cross-origin-resource-policy']).toBe('same-origin');
     expect(headers['x-powered-by']).toBeUndefined();
   });
 

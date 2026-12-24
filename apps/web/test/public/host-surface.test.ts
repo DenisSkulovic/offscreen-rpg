@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -38,6 +38,12 @@ const privatePages = ['(authenticated)', '(control)'].flatMap((group) =>
     .map((file) => path.join(group, file)),
 );
 
+/** The folders whose layout puts a header around its pages: every layout but the root's. */
+const headerLayouts = readdirSync(app, { recursive: true, encoding: 'utf8' })
+  .filter((file) => path.basename(file) === 'layout.tsx')
+  .map((file) => path.dirname(file))
+  .filter((folder) => folder !== '.');
+
 describe('host surface', () => {
   it('WEB-2 has route handlers only for the probes and the report endpoint, and no Server Action', () => {
     const handlers = readdirSync(app, {
@@ -70,6 +76,16 @@ describe('host surface', () => {
         ),
     );
     expect(untitled).toEqual([]);
+  });
+
+  it('WEB-66 WEB-68 every layout with a header has its own loading and error page', () => {
+    expect(headerLayouts).toHaveLength(2);
+    const missing = headerLayouts.flatMap((folder) =>
+      ['loading.tsx', 'error.tsx']
+        .map((name) => path.join(folder, name))
+        .filter((file) => !existsSync(path.join(app, file))),
+    );
+    expect(missing).toEqual([]);
   });
 
   // The layout is not re-rendered on soft navigation; only the page's own check sees a new session.

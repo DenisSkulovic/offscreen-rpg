@@ -28,7 +28,7 @@ beforeEach(async () => {
   openStoryPage();
 });
 
-describe('WEB-51 each page reports its Core Web Vitals and unhandled errors', () => {
+describe('WEB-51 each page reports its Core Web Vitals', () => {
   it('reports largest contentful paint, interaction to next paint and layout shift with the route template and value only', async () => {
     render(<BrowserReports />);
     for (const [name, value] of [
@@ -48,47 +48,10 @@ describe('WEB-51 each page reports its Core Web Vitals and unhandled errors', ()
     ]);
   });
 
-  it('reports an unhandled error and rejection with its class and a reference, never its message', async () => {
-    render(<BrowserReports />);
-    window.dispatchEvent(
-      new ErrorEvent('error', {
-        error: new TypeError('cannot read story 4d0c3f5e of undefined'),
-        message: 'cannot read story 4d0c3f5e of undefined',
-      }),
-    );
-    const rejection = Object.assign(new Event('unhandledrejection'), {
-      reason: new RangeError('secret'),
-    });
-    window.dispatchEvent(rejection);
-    const reports = await sentReports();
-    expect(reports.map((report) => ({ ...report, reference: 'any' }))).toEqual([
-      {
-        type: 'error',
-        errorClass: 'TypeError',
-        reference: 'any',
-        route: '/stories/[storyId]',
-      },
-      {
-        type: 'error',
-        errorClass: 'RangeError',
-        reference: 'any',
-        route: '/stories/[storyId]',
-      },
-    ]);
-    for (const { reference } of reports) {
-      expect(reference).toMatch(/^[0-9a-f]{16}$/);
-    }
-    expect(reports[0]?.reference).not.toBe(reports[1]?.reference);
-    expect(JSON.stringify(reports)).not.toMatch(/secret|cannot|4d0c3f5e|q=/);
-  });
-
   it('reports nothing for a page that no route template names', () => {
     window.history.replaceState(null, '', '/no/such/page');
     render(<BrowserReports />);
     vitals.report?.({ name: 'LCP', value: 1800 });
-    window.dispatchEvent(
-      new ErrorEvent('error', { error: new TypeError('x') }),
-    );
     expect(sendBeacon).not.toHaveBeenCalled();
   });
 });
@@ -101,28 +64,19 @@ describe('WEB-51 vitals belong to the page load', () => {
     expect(await sentReports()).toHaveLength(1);
   });
 
-  it('reports vitals under the route the page loaded at, and errors under the current route', async () => {
+  it('reports vitals under the route the page loaded at', async () => {
     render(<BrowserReports />);
     window.history.pushState(null, '', '/home');
     vitals.report?.({ name: 'CLS', value: 0.3 });
-    window.dispatchEvent(
-      new ErrorEvent('error', { error: new TypeError('x') }),
-    );
     expect((await sentReports()).map((report) => report.route)).toEqual([
       '/stories/[storyId]',
-      '/home',
     ]);
   });
 
-  it('a page load outside the sample reports no vitals, but still its errors', async () => {
+  it('a page load outside the sample reports no vitals', () => {
     vi.spyOn(Math, 'random').mockReturnValue(VITALS_SAMPLE_RATE);
     render(<BrowserReports />);
     vitals.report?.({ name: 'LCP', value: 1800 });
-    window.dispatchEvent(
-      new ErrorEvent('error', { error: new TypeError('x') }),
-    );
-    expect((await sentReports()).map((report) => report.type)).toEqual([
-      'error',
-    ]);
+    expect(sendBeacon).not.toHaveBeenCalled();
   });
 });

@@ -38,7 +38,7 @@ export async function startWebServer(
   env: Record<string, string | undefined> = {},
   { waitReady = true }: { waitReady?: boolean } = {},
 ): Promise<WebServer> {
-  const port = await freePort();
+  const port = Number(env.PORT ?? (await freePort()));
   const base: Record<string, string | undefined> = {
     PATH: process.env.PATH,
     NODE_ENV: 'production',
