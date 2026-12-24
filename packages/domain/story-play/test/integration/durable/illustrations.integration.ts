@@ -30,6 +30,8 @@ describe('SP-214 to SP-216 the illustration workflow', () => {
         await h.startIllustration(illustrationId);
         const done = await h.awaitIllustration(illustrationId);
         assert.equal(done.state, 'shown');
+        // The notice follows the stored picture in a step of its own.
+        await h.awaitIllustrationClosed(illustrationId);
         assert.deepEqual(h.notices.slice(noticed), [storyId]);
         assert.equal(done.submission, 'accepted');
         assert.ok(done.objectKey?.startsWith('image-jobs/'));
