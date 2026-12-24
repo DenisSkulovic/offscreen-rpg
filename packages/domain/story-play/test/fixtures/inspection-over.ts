@@ -14,6 +14,8 @@ export const developer = { userId: USER };
 export interface Given {
   /** What the read check answers, one read at a time. */
   readonly mayRead?: () => Promise<boolean>;
+  /** Whether the story is erased, one question at a time. */
+  readonly isErased?: () => Promise<boolean>;
   readonly allowlist?: readonly string[];
   readonly passage?: boolean;
   readonly libraryId?: string;
@@ -55,7 +57,9 @@ export function inspectionOver(given: Given = {}) {
   const inspection = new InspectionService(
     access,
     records,
-    createTextStore(),
+    Object.assign(createTextStore(), {
+      isScopeErased: given.isErased ?? (() => Promise.resolve(false)),
+    }),
     spendingOver({
       ...configOver(db).config,
       usage: storyUsage().services,

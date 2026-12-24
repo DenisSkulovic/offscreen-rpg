@@ -397,6 +397,31 @@ describe('the preview of model output', () => {
     );
   });
 
+  it('SP-204 once the story is erased, neither an open preview nor a new one gives any of its words', async () => {
+    const owner = await h.participant();
+    const { storyId, attemptId } = await inspectedOpening(h, owner);
+    const inspection = inspectionOf(h, owner);
+    const { signal } = new AbortController();
+    const open = granted(await inspection.preview(owner, attemptId, signal));
+    const offered = h.previewed.length;
+
+    await h.runAttempt(
+      attemptId,
+      h.storyteller(submitting({ text: 'Bells.' })),
+      {
+        at: 'after_answer',
+        call: 1,
+        run: () => h.play.eraseStory(storyId),
+      },
+    );
+
+    assert.ok(h.previewed.length > offered, 'the model wrote nothing');
+    assert.equal((await open[Symbol.asyncIterator]().next()).done, true);
+    assert.deepEqual(await inspection.preview(owner, attemptId, signal), {
+      refused: 'not_found',
+    });
+  });
+
   it('SP-141 SP-181 refuses a preview of a story that did not opt in, audited as denied', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await inspectedOpening(h, owner, false);

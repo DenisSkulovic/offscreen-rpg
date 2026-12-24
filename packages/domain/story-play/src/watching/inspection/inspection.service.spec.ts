@@ -184,6 +184,27 @@ describe('who a preview still reaches', () => {
     }
   });
 
+  it('SP-204 SP-141 an erasure withholds the pieces that wait and those written after it, and no preview opens', async () => {
+    let erased = false;
+    const { inspection: hub } = inspectionOver({
+      isErased: () => Promise.resolve(erased),
+    });
+    const receive = await channelInto(hub);
+    const { signal } = new AbortController();
+    const waiting = await previewOf(hub, 'a', signal);
+    const reading = await previewOf(hub, 'a', signal);
+    receive('a', piece);
+    assert.deepEqual((await reading.next()).value, piece);
+    erased = true;
+    receive('a', { from: 2, to: 2, text: 'y' });
+    for (const batches of [waiting, reading]) {
+      assert.deepEqual(await batches.next(), { done: true, value: undefined });
+    }
+    assert.deepEqual(await hub.preview(developer, 'a', signal), {
+      refused: 'not_found',
+    });
+  });
+
   it('SP-149 a waiting subscriber gets the next batch of its own attempt, and stops on abort', async () => {
     const { inspection: hub } = inspectionOver();
     const receive = await channelInto(hub);
