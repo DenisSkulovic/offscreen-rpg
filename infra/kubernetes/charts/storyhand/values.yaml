@@ -23,9 +23,13 @@ database:
 secrets:
   authn: storyhand-authn
   worker: storyhand-worker
+  billing: storyhand-billing
   objectStorage: object-storage-worker
 # Where the API and the Worker read the starter content release (WL-20); the image or a volume supplies it.
 starterContentDir: /app/content/starter
+# Membership payments: Stripe's settings for the API, and the scheduled repair (WL-21).
+billing:
+  enabled: false
 temporal:
   address: ''
   namespace: storyhand

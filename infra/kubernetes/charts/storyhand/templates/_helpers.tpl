@@ -40,6 +40,14 @@ capabilities:
 {{- end }}
 {{- end -}}
 
+{{- /* Stripe's settings, for the API and the billing repair only (WL-21). */}}
+{{- define "storyhand.billing" -}}
+{{- range list "STRIPE_SECRET_KEY" "STRIPE_WEBHOOK_SECRET" "STRIPE_MEMBERSHIP_PRICE_ID" }}
+- name: {{ . }}
+  valueFrom: {secretKeyRef: {name: {{ $.Values.secrets.billing }}, key: {{ . }}}}
+{{- end }}
+{{- end -}}
+
 {{- define "storyhand.rollout" -}}
 type: RollingUpdate
 rollingUpdate:

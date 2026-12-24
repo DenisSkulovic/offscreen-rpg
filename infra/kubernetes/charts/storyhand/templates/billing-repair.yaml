@@ -1,0 +1,46 @@
+{{- if and (eq .Values.component "applications") .Values.billing.enabled }}
+{{- $labels := include "storyhand.labels" (dict "name" "billing-repair" "root" .) }}
+# Billing's repair, one bounded run of its `reconcile` command (WL-22). A run that fails is not
+# retried: the next one takes the same items again.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: billing-repair
+  labels: {{ $labels | nindent 4 }}
+spec:
+  # A run starts on time or is skipped, and is over before the next is due (WL-23).
+  schedule: "*/5 * * * *"
+  concurrencyPolicy: Forbid
+  # Also needed after an outage: without it, a CronJob that missed 100 runs never starts again.
+  startingDeadlineSeconds: 30
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    metadata:
+      labels: {{ $labels | nindent 8 }}
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 240
+      template:
+        metadata:
+          labels: {{ $labels | nindent 12 }}
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          securityContext: {{ include "storyhand.podSecurity" (dict "uid" 1000) | nindent 12 }}
+          containers:
+            - name: reconcile
+              image: {{ include "storyhand.image" (dict "name" "api" "root" .) }}
+              workingDir: /app
+              command: [node, packages/commerce/billing/dist/src/reconciling/reconcile.entry.js]
+              env:
+                - {name: NODE_ENV, value: production}
+                - name: DATABASE_URL
+                  valueFrom: {secretKeyRef: {name: {{ .Values.database.runtimeSecret }}, key: uri}}
+                {{- include "storyhand.billing" . | nindent 16 }}
+              resources:
+                requests: {cpu: 50m, memory: 128Mi}
+                limits: {memory: 512Mi}
+              securityContext: {{ include "storyhand.containerSecurity" . | nindent 16 }}
+{{- end }}

@@ -6,6 +6,7 @@ gateway:
   namespace: {{ .Values.namespaces.edge }}
 images: {{ toJson .Values.images }}
 replicas: {{ toJson .Values.replicas }}
+billing: {{ toJson .Values.billing }}
 database:
   name: {{ .Values.postgres.database }}
 temporal:

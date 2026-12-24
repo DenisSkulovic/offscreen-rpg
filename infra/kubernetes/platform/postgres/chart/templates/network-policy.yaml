@@ -18,7 +18,7 @@ spec:
             matchExpressions:
               - key: app.kubernetes.io/name
                 operator: In
-                values: [api, worker, migration]
+                values: [api, worker, migration, billing-repair]
       ports:
         - port: 5432
     {{- if .Values.temporal }}

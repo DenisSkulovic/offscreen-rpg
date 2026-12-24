@@ -42,6 +42,9 @@ spec:
             - name: {{ . }}
               valueFrom: {secretKeyRef: {name: {{ $.Values.secrets.authn }}, key: {{ . }}}}
             {{- end }}
+            {{- if .Values.billing.enabled }}
+            {{- include "storyhand.billing" . | nindent 12 }}
+            {{- end }}
             {{- include "storyhand.telemetry" . | nindent 12 }}
           resources:
             requests: {cpu: 50m, memory: 384Mi}

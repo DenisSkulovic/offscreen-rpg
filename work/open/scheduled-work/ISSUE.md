@@ -10,12 +10,12 @@
 
 ## Outcome
 
-In the release environment a lost Stripe event is made good within minutes without anyone starting a command, and the next piece of background work does not default to Temporal.
+In the release environment a lost Stripe event is made good without anyone starting a command, within minutes for the first few hundred members, and the next piece of background work does not default to Temporal.
 
 ## Requirements
 
 - **Kind of change:** requirements change.
-- **Requirements built to:** WL-21 to WL-23 and IMG-5; BIL-24 and BIL-25 stay as they are.
+- **Requirements built to:** WL-21 to WL-23, PG-7 and IMG-5; BIL-24 and BIL-25 stay as they are.
 
 ## Owner decisions
 
@@ -24,13 +24,14 @@ In the release environment a lost Stripe event is made good within minutes witho
 
 ## Allocation
 
-| Responsibility                                                             | Owner                               | Covered by                                   | Rejected placements                                                                                                                |
-| -------------------------------------------------------------------------- | ----------------------------------- | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| What one repair does, its bound and its exit status                        | `@offscreen/billing`                | BIL-24, BIL-25                               | none: it does not move                                                                                                             |
-| When the repair runs, that runs do not overlap, and how long one may take  | `infra/kubernetes/charts/storyhand` | Owns "how … run on Kubernetes"; WL-22, WL-23 | Billing: it would hold a clock, and one for each process. The Worker: it hosts sources of work and refuses a scheduler of its own. |
-| That billing is on in an environment, and who receives the Stripe settings | `infra/kubernetes/charts/storyhand` | WL-21                                        | The Worker's Secret: it needs none of them (least secret per process)                                                              |
-| The command in an image                                                    | `infra/images`                      | IMG-5                                        | A new image: the API image already carries the package and the migration command                                                   |
-| Which mechanism a kind of background work gets                             | Architecture description            | P9 of the solution strategy                  | The Worker's requirements: they bind one application                                                                               |
+| Responsibility                                                             | Owner                                | Covered by                                              | Rejected placements                                                                                                                |
+| -------------------------------------------------------------------------- | ------------------------------------ | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| What one repair does, its bound and its exit status                        | `@offscreen/billing`                 | BIL-24, BIL-25                                          | none: it does not move                                                                                                             |
+| When the repair runs, that runs do not overlap, and how long one may take  | `infra/kubernetes/charts/storyhand`  | Owns "how … run on Kubernetes"; WL-22, WL-23            | Billing: it would hold a clock, and one for each process. The Worker: it hosts sources of work and refuses a scheduler of its own. |
+| That billing is on in an environment, and who receives the Stripe settings | `infra/kubernetes/charts/storyhand`  | WL-21                                                   | The Worker's Secret: it needs none of them (least secret per process)                                                              |
+| That the database admits the repair                                        | `infra/kubernetes/platform/postgres` | KUB-25: the service that receives a flow names it; PG-7 | The application chart: it does not own the database's policy                                                                       |
+| The command in an image                                                    | `infra/images`                       | IMG-5                                                   | A new image: the API image already carries the package and the migration command                                                   |
+| Which mechanism a kind of background work gets                             | Architecture description             | P9 of the solution strategy                             | The Worker's requirements: they bind one application                                                                               |
 
 ## Scope
 
@@ -43,7 +44,7 @@ In the release environment a lost Stripe event is made good within minutes witho
 | ------------- | ----------- | ------------------------------------------------------------------------------------------------------------ |
 | Product       | Unchanged   | The membership page already promises the state Stripe holds                                                  |
 | System        | Unchanged   | Its guarantees name no mechanism                                                                             |
-| Component     | Changed     | WL-21 to WL-23, IMG-5; the Worker's and Billing's "Not required"                                             |
+| Component     | Changed     | WL-21 to WL-23, PG-7, IMG-5; the Worker's and Billing's "Not required"                                       |
 | Related pages | Changed     | 0015, solution strategy, deployment, durable execution, the READMEs of Billing and of the release definition |
 
 ## Verification plan
@@ -65,4 +66,5 @@ One new template in the chart, one value, three settings of the API; no applicat
 
 ## Progress
 
-- 2026-12-24: step 1 written.
+- 2026-12-24: step 1 written and reviewed: revise. The database would have refused the repair (PG-7 added), WL-23 promised more than a CronJob gives, and P9 now names the work that does not follow it yet.
+- 2026-12-24: steps 2 and 3 built.
