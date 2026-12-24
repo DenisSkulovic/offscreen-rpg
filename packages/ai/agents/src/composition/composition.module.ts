@@ -13,9 +13,6 @@ import { AgentBindingsService } from './agent-bindings.service.js';
 import { composeDefinition } from './composition.rules.js';
 import type { ComposeInput, CompositionResult } from './composition.types.js';
 
-const invocationSettlement = new InvocationSettlementService();
-const workspaceTools = new WorkspaceToolService(invocationSettlement);
-
 export function composeAgent(input: ComposeInput): CompositionResult {
   const composed = composeDefinition(input);
   return composed.ok
@@ -31,7 +28,11 @@ export function createToolServices(): Readonly<{
   workspaceTools: WorkspaceToolService;
   invocationSettlement: InvocationSettlementService;
 }> {
-  return { workspaceTools, invocationSettlement };
+  const invocationSettlement = new InvocationSettlementService();
+  return {
+    workspaceTools: new WorkspaceToolService(invocationSettlement),
+    invocationSettlement,
+  };
 }
 
 /** A host-owned tool (AGT-47). */
@@ -39,5 +40,6 @@ export function bindLocalTool<Input, Output extends JSONValue>(
   descriptor: LocalToolDescriptor<Input, Output>,
   operation: LocalOperation<Input, Output>,
 ): LocalToolBinding {
+  const { invocationSettlement } = createToolServices();
   return new LocalTool(descriptor, operation, invocationSettlement);
 }
