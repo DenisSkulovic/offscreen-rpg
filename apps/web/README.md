@@ -36,7 +36,7 @@ Routes, the screen each one mounts and the product page it realizes:
 - `app/browser-reports/route.ts`: the report endpoint, which records one observation or one `browser error` record for each accepted report.
 - `proxy.ts`: the per-request nonce Content Security Policy on pages.
 - `*.spec.ts(x)`: the unit tests, each beside the file it tests, in `src/`, `app/` and the root; `test/public/` holds the cases about the host as a whole.
-- `test/server/`: the built-server specification suite (Playwright, stub API, the e2e host alias and egress guard).
+- `test/server/`: the built-server specification suite (Playwright, stub API, the e2e host alias and egress guard), with the limit of each route's first JavaScript.
 - `e2e/`: the end-to-end cases of the whole local stack (product and system behavior, not this set's specification tests), written to the [end-to-end testing standard](../../.agents/rules/end-to-end-testing.md): `fixtures/` arranges people, stories and the operator and goes to a place, `screens/` names the parts of each screen, `support/` runs the stack. [What they prove](e2e/README.md).
 
 ## Commands
