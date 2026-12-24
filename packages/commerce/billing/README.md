@@ -41,8 +41,8 @@ Needs a Stripe account in test mode and the [Stripe CLI](https://docs.stripe.com
 1. **Product and Price.** In the Dashboard (test mode), create a product "Storyhand membership" with a recurring monthly Price. Copy its `price_…` ID.
 2. **Dashboard settings.**
    - Checkout and Payment Links: enable **limit customers to one subscription** (defence in depth behind BIL-6 and BIL-7).
-   - Customer Portal: allow **cancel subscriptions** and **update payment methods**; turn **off** switching plans and quantities (not in scope; another Price would project as no offer).
-3. **Forward webhooks.** `stripe listen --skip-verify --forward-to https://127.0.0.1:<api-port>/api/billing/webhook` prints a `whsec_…` secret. The local API serves HTTPS with this checkout's own certificate, hence `--skip-verify`.
+   - Customer Portal: allow **cancel subscriptions** and **update payment methods**; turn **off** switching plans and quantities (not in scope; another Price would project as no offer) and **pausing** (it was on in a new sandbox): the product has no paused membership, and the page would not say that one pauses.
+3. **Forward webhooks.** `stripe listen --all-snapshot --skip-verify --forward-to https://127.0.0.1:<api-port>/api/billing/webhook` prints a `whsec_…` secret. The local API serves HTTPS with this checkout's own certificate, hence `--skip-verify`. The secret stays the same for one key; `stripe listen --print-secret` prints it alone.
 4. **Settings** for the API, as three lines of the checkout's `.env.api`, never committed. All three may stay empty (billing is off):
 
    ```text
@@ -55,9 +55,9 @@ Needs a Stripe account in test mode and the [Stripe CLI](https://docs.stripe.com
 
 5. **Subscribe.** Open `/account/billing`, choose **Subscribe**, pay with `4242 4242 4242 4242`. Back on the page it shows "Confirming…", then active. `stripe listen` shows `checkout.session.completed`, `customer.subscription.created` and `invoice.paid` answered `200`.
 6. **Failure cases.**
-   - A card that attaches and then declines, `4000 0000 0000 0341`: the subscription is `incomplete` and the page says it needs attention.
+   - A card that attaches and then declines, `4000 0000 0000 0341`: Checkout says the card was declined and stays open; the page says a checkout is in progress, and **Subscribe** returns to the same one, where another card pays.
    - Manage membership, then cancel in the Portal: the page shows when it ends; after "cancel immediately" it shows ended and offers Subscribe again.
-   - Renewal failure: attach a [test clock](https://docs.stripe.com/billing/testing/test-clocks) to the customer and advance it past the period with a declining card: `past_due`.
+   - Renewal failure: needs a [test clock](https://docs.stripe.com/billing/testing/test-clocks), which Stripe only accepts when a Customer is created. Create a clock and a Customer on it with the metadata `storyhand_user_id`, insert its row into `billing_customer` before the first **Subscribe**, pay, attach `pm_card_chargeCustomerFail` to the Customer, make the payment method that returns the subscription's default and advance the clock two hours past the period: `past_due`, and the page says it needs attention.
 7. **Replays and missed events.** `stripe events resend <evt_…>` must change nothing visible. Stop `stripe listen`, cancel in the Portal, start it again: the page stays stale until `pnpm --filter @offscreen/billing reconcile` runs (with `DATABASE_URL` and the three settings) or the page is opened with `?checkout=returned`.
 8. **Signature.** `curl -k -X POST https://127.0.0.1:<api-port>/api/billing/webhook -H 'content-type: application/json' -d '{}'` answers `400 invalid_signature`.
 
@@ -74,4 +74,5 @@ Production hardening, in rough priority order:
 - **Account deletion** removes neither the Stripe Customer nor Billing's rows; retention is unspecified, as for Entitlements.
 - **Live mode** is refused everywhere. Enabling it needs the owner's authorization, a migration relaxing the `livemode = false` checks, tax and invoicing decisions, and a security review.
 - **Membership grants nothing yet.** Credits per paid invoice (keyed by `billing_invoice.stripe_invoice_id`) and subscription-derived Entitlements are later increments.
+- **A cancel date set by hand** in the Dashboard is not shown as such: one after the current period appears only when its last period starts, and one before the period's end may be shown as the period's end. The Customer Portal never sets either.
 - **No link from the account page** to `/account/billing` yet.
