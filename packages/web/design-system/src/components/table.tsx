@@ -6,7 +6,10 @@ import { cn } from 'cn';
 /** A ref, and whether its element holds more than it can show side by side, now and after a resize. */
 function useScrollsSideways() {
   const [scrolls, setScrolls] = React.useState(false);
-  const ref = React.useCallback((element: HTMLElement) => {
+  const ref = React.useCallback((element: HTMLElement | null) => {
+    if (!element) {
+      return;
+    }
     const observer = new ResizeObserver(() => {
       setScrolls(element.scrollWidth > element.clientWidth);
     });

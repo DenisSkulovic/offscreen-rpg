@@ -1,3 +1,4 @@
+import { type ComponentProps } from 'react';
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -42,7 +43,7 @@ describe('Table', () => {
     });
 
     /** The browser's part: it measures the container and says when a size changed. */
-    function measured() {
+    function measured(props: ComponentProps<typeof Table> = {}) {
       const disconnect = vi.fn();
       let tell: () => void = vi.fn();
       vi.stubGlobal(
@@ -56,9 +57,12 @@ describe('Table', () => {
         },
       );
       const view = render(
-        <Table>
-          <TableCaption>Supplies</TableCaption>
-        </Table>,
+        <>
+          <Table {...props}>
+            <TableCaption>Supplies</TableCaption>
+          </Table>
+          <p id="own-name">Harbor</p>
+        </>,
       );
       const container = must(view.container.firstElementChild);
       const resize = (content: number, place: number) => {
@@ -80,6 +84,16 @@ describe('Table', () => {
       );
       resize(200, 200);
       expect(screen.queryByRole('region')).not.toBeInTheDocument();
+    });
+
+    it('DS-51 the container takes the name the caller points at', () => {
+      const { resize } = measured({
+        id: 'ledger',
+        'aria-labelledby': 'own-name',
+      });
+      resize(300, 200);
+      expect(screen.getByRole('region', { name: 'Harbor' })).toBeVisible();
+      expect(screen.getByRole('table')).toHaveAttribute('id', 'ledger');
     });
 
     it('DS-51 stops measuring when the table leaves', () => {
