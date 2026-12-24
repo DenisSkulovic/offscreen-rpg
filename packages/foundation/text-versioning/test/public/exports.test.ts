@@ -5,6 +5,7 @@ import * as store from '@offscreen/text-versioning/store';
 import { test } from 'vitest';
 
 // The built package, as a consumer resolves it.
+
 test('TV-25 the root exposes exactly its eight runtime names', () => {
   assert.deepEqual(Object.keys(root).sort(), [
     'CHAIN_POLICY',
