@@ -172,6 +172,65 @@ describe('web conventions', () => {
     ).toBeGreaterThan(0);
   });
 
+  test.each([
+    [
+      'given to mergeClassName',
+      view,
+      `export const classes = mergeClassName('bg-red-500');\n`,
+    ],
+    ['in a constant', feature, `export const cardClassName = 'bg-red-500';\n`],
+    [
+      'in a styles file',
+      'packages/web/library/src/components/text-link.styles.ts',
+      `export const TEXT_LINK = 'bg-red-500';\n`,
+    ],
+  ])('a palette color %s is refused', async (_, file, text) => {
+    expect(
+      await found('better-tailwindcss/no-unknown-classes', file, text),
+    ).toHaveLength(1);
+  });
+
+  const spec = 'packages/web/billing/src/screens/billing-screen.spec.tsx';
+  test.each([
+    [
+      'better-tailwindcss/enforce-canonical-classes',
+      view,
+      `export const View = () => <p className="break-words" />;\n`,
+    ],
+    [
+      'better-tailwindcss/no-deprecated-classes',
+      view,
+      `export const View = () => <p className="rounded" />;\n`,
+    ],
+    [
+      'better-tailwindcss/no-duplicate-classes',
+      view,
+      `export const View = () => <p className="p-2 p-2" />;\n`,
+    ],
+    [
+      '@eslint-react/no-implicit-key',
+      view,
+      `export const View = (p: { key: string }) => <p {...p} />;\n`,
+    ],
+    [
+      'testing-library/await-async-queries',
+      spec,
+      `import { screen } from '@testing-library/react';\nit('x', () => { screen.findByText('a'); });\n`,
+    ],
+    [
+      'jest-dom/prefer-in-document',
+      spec,
+      `import { screen } from '@testing-library/react';\nit('x', () => { expect(screen.queryByText('a')).toBeNull(); });\n`,
+    ],
+    [
+      '@next/next/no-sync-scripts',
+      view,
+      `export const View = () => <script src="/a.js" />;\n`,
+    ],
+  ])('%s runs in a web package', async (rule, file, text) => {
+    expect(await found(rule, file, text)).toHaveLength(1);
+  });
+
   test('semantic classes are accepted', async () => {
     const text = `export const View = () => <p className="p-2 text-muted-foreground" />;\n`;
     expect(
