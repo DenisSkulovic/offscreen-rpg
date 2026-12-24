@@ -1,6 +1,6 @@
 # Config requirements
 
-Component requirements of `@offscreen/config`, ID prefix `CFG`. **Owns:** the shared TypeScript compiler settings that every workspace extends, the build command that compiles a workspace with them, and the limits every unit test runs under: its time, and no real dependency. **Does not own:** a workspace's roots, output directories and included files (that workspace), or lint, format and runtime settings. The source map and operating notes are in the [README](README.md).
+Component requirements of `@offscreen/config`, ID prefix `CFG`. **Owns:** the shared TypeScript compiler settings that every workspace extends, the build command that compiles a workspace with them, the limits every unit test runs under: its time, and no real dependency, and the Vitest configuration of the server workspaces. **Does not own:** a workspace's roots, output directories and included files (that workspace), or lint, format and runtime settings. The source map and operating notes are in the [README](README.md).
 
 ## Purpose
 
@@ -42,9 +42,15 @@ One compiler baseline for the monorepo, so strict typing is the same everywhere 
 - **CFG-16** Under both commands, and in every project of a Vitest configuration that has projects, a test file that listens on a port, opens a connection or a datagram socket, starts a child process, or makes a temporary folder gets an error that names the operation, and the run fails even when the code catches that error: what needs the real thing is an integration test. A test that replaces the function with its own stub is not refused. The guard protects against mistakes: it replaces functions of Node's own modules in the test's own thread, so review holds the line for other file writes, name lookups, worker threads and sockets that a native library opens by itself, such as Temporal's core.
 - **CFG-17** `editFiles` lets a unit test read edited files without writing any: for one test, the named files under a folder have the given content, size included, are listed in their folder, and exist even when the folder does not; a file named with `null` does not exist. This holds for code that reads through `lstat` and `open` of `node:fs/promises`, or `existsSync`, `lstatSync`, `readFileSync` and `readdirSync` of `node:fs`. Every other file is read as it is, and the edits end with the test.
 
+**Server test configuration.** A server workspace's `vitest.config.ts` is this configuration, or extends it with Vitest's `mergeConfig` for a need of its own ([integration testing](../../../.agents/rules/integration-testing.md)).
+
+- **CFG-18** `./vitest/server` is a Vitest configuration in Node with two projects. `unit` runs the `*.spec.ts` files of `src/` and `scripts/` and the `*.test.ts` files of `test/public/`; `integration` runs the `*.integration.ts` files of `test/`, `src/` and `scripts/`. A run of one project runs no file of the other. Mocks, replaced globals and replaced variables of the environment are restored after each case.
+- **CFG-19** An `integration` case that takes longer than 10 s fails, and so does a hook that takes longer than 30 s, which is what a restart of a service needs.
+- **CFG-20** Coverage counts every TypeScript file of `src/` except the specs, also a file that no test loads, and is written as a summary and in full.
+
 **Public surface.** The package's entries are the contract workspaces extend and run.
 
-- **CFG-5** `@offscreen/config` exports exactly `./typescript/base`, `./typescript/node` and `./typescript/web`, each a JSON compiler configuration, `./tsc-build`, the build command, `./lint-deps`, the dependency rules command, `./unit-test` and `./unit-test-vitest`, the unit test commands for `node:test` and Vitest, `./unit-test/reporter`, `./unit-test/vitest-reporter` and `./unit-test/guard`, the modules those commands have the runner load, and `./edited-files`, the stub of CFG-17.
+- **CFG-5** `@offscreen/config` exports exactly `./typescript/base`, `./typescript/node` and `./typescript/web`, each a JSON compiler configuration, `./tsc-build`, the build command, `./lint-deps`, the dependency rules command, `./unit-test` and `./unit-test-vitest`, the unit test commands for `node:test` and Vitest, `./unit-test/reporter`, `./unit-test/vitest-reporter` and `./unit-test/guard`, the modules those commands have the runner load, `./edited-files`, the stub of CFG-17, and `./vitest/server`, the configuration of CFG-18.
 
 ## Not required
 
