@@ -92,7 +92,7 @@ export class StoryHostClient {
     }
   }
 
-  /** For a publication, which has a report of its own: a notice that fails leaves no trace. */
+  /** For the Worker's writes, whose host logs a notice that fails itself (SP-180). */
   async announceSilently(storyId: string): Promise<void> {
     await this.tryBestEffort(() => this.tell(storyId));
   }

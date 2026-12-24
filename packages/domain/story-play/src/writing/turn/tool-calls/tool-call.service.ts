@@ -3,6 +3,7 @@ import type { ToolInvocation, ToolOutcome } from '@offscreen/agents/turn';
 import type { TextStoreService } from '@offscreen/text-versioning/store';
 import { readText, storedTextId } from '../../../story/stored-text.rules.js';
 import type { StoryAccessService } from '../../../story/story-access.service.js';
+import type { StoryHostClient } from '../../../story/story-host.client.js';
 import type { StoryTool, ToolScope } from '../../../tools/story-tool.types.js';
 import type { ToolCallRepository } from './tool-call.repository.js';
 import {
@@ -71,6 +72,7 @@ export class ToolCallService {
       StoryAccessService,
       'inTransaction' | 'lockStory'
     >,
+    private readonly host: Pick<StoryHostClient, 'announceSilently'>,
   ) {}
 
   /** Binds the tools in their order. */
@@ -204,6 +206,7 @@ export class ToolCallService {
   ): Promise<ToolOutcome> {
     const row = await this.records.find(scope.attemptId, call.effectKey);
     if (row !== undefined) {
+      await this.host.announceSilently(scope.storyId);
       return this.answerRecorded(scope.storyId, row);
     }
     await this.record(scope, call, {
@@ -219,6 +222,19 @@ export class ToolCallService {
    * Returns true when the story is erased: the row is kept without its result text (SP-204).
    */
   private async record(
+    scope: CallScope,
+    call: ToolInvocation,
+    result: CallResult,
+  ): Promise<boolean> {
+    const erased = await this.save(scope, call, result);
+    if (result.state !== 'not_invoked') {
+      // The activity readers see comes from the calls that ran (SP-92, SP-180).
+      await this.host.announceSilently(scope.storyId);
+    }
+    return erased;
+  }
+
+  private async save(
     { storyId, attemptId }: CallScope,
     call: ToolInvocation,
     { state, inputDigest, outcome }: CallResult,

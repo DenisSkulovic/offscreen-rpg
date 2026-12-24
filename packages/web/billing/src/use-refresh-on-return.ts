@@ -9,7 +9,11 @@ import {
 import { problemSchema, requestJson } from '@offscreen/web-http';
 import { BILLING_PATH } from './wire';
 
-/** After Checkout, ask the server once to confirm with Stripe; the return itself proves nothing (BLW-5). */
+/** A person who may just have paid is told no state; a member keeps the one last known (BLW-5). */
+const isMember = (view: BillingView | null): boolean =>
+  view?.canManage === true && !view.canSubscribe;
+
+/** After the payment pages, ask the server once to confirm with Stripe; the return itself proves nothing (BLW-5). */
 export function useRefreshOnReturn(
   ownerTag: string,
   initial: BillingView | null,
@@ -47,6 +51,7 @@ export function useRefreshOnReturn(
   return {
     view,
     confirming,
+    hidesState: isUnconfirmed && !isMember(view),
     message: isUnconfirmed
       ? 'We could not confirm your membership yet. Reload the page in a moment.'
       : null,

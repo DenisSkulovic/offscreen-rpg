@@ -173,7 +173,7 @@ function createWritePassage(
 function createToolCalls(
   { access, content, library, profiles, texts }: SharedServices,
   db: StoryPlayConfig['db'],
-  { attempts, publication, submission, workspace }: WritingParts,
+  { attempts, publication, submission, workspace, host }: WritingParts,
 ) {
   const storytellerLibrary = new StorytellerLibraryService(
     content.reading,
@@ -194,6 +194,7 @@ function createToolCalls(
     new ToolCallRepository(db),
     texts,
     access,
+    host,
   );
 }
 
