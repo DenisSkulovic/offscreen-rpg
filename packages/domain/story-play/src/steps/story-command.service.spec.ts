@@ -3,6 +3,7 @@
 // proved in starting.integration.
 import { StorySettingRepository } from '../story/story-setting.repository.js';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { it } from 'node:test';
 import type { Db } from '@offscreen/db';
 import { scriptedDatabase, storedRows } from '@offscreen/db/testing';
@@ -98,18 +99,21 @@ async function startAgain(
   request: object,
   { canPlay = true, stepExists = true } = {},
 ) {
+  // As Stories stores it: the canonical text, its keys sorted, and the digest of that text.
   const intent = JSON.stringify({
-    v: 2,
+    action: 'create-story',
+    actor: USER,
     input: {
-      title: UNTITLED_STORY_TITLE,
-      profile: 'default',
       direction: earlier.prompt,
+      profile: 'default',
       references: [],
+      title: UNTITLED_STORY_TITLE,
     },
+    v: 2,
   });
   const receipt = rowOf(storyReceipt, {
     intent,
-    digest: '',
+    digest: createHash('sha256').update(intent).digest('hex'),
     story_id: STORY,
     result_configuration_revision: 1,
   });
