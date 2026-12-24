@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { onTestFinished, test, vi } from 'vitest';
 import { settled } from '../../test/fixtures/turns.js';
 import { StopState } from './stop.state.js';
 
@@ -12,35 +12,37 @@ test('WRK-19: a shutdown is asked for once', () => {
   stop.finish();
 });
 
-test('WRK-21 WRK-24: a stop expires at its bound, counted from the first request', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
+test('WRK-21 WRK-24: a stop expires at its bound, counted from the first request', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  onTestFinished(() => void vi.useRealTimers());
   const stop = new StopState(1_000);
   stop.request();
-  t.mock.timers.tick(600);
+  vi.advanceTimersByTime(600);
   stop.request();
-  t.mock.timers.tick(399);
+  vi.advanceTimersByTime(399);
   assert.equal(stop.timedOut, false);
   assert.equal(await settled(stop.expired), false);
-  t.mock.timers.tick(1);
+  vi.advanceTimersByTime(1);
   assert.equal(stop.timedOut, true);
   await assert.rejects(stop.expired, {
     message: 'The Worker did not stop in time',
   });
 });
 
-test('WRK-21: a finished stop no longer expires', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
+test('WRK-21: a finished stop no longer expires', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  onTestFinished(() => void vi.useRealTimers());
   const stop = new StopState(1_000);
   stop.request();
   stop.finish();
-  t.mock.timers.tick(10_000);
+  vi.advanceTimersByTime(10_000);
   assert.equal(stop.timedOut, false);
   assert.equal(await settled(stop.expired), false);
 });
 
-test('WRK-40: a finished stop reports the time since its first request, or none without one', (t) => {
+test('WRK-40: a finished stop reports the time since its first request, or none without one', () => {
   let now = 100;
-  t.mock.method(performance, 'now', () => now);
+  vi.spyOn(performance, 'now').mockImplementation(() => now);
   assert.equal(new StopState(1_000).finish(), undefined);
   const stop = new StopState(1_000);
   stop.request();

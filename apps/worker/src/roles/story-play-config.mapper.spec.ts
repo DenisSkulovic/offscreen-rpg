@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import type { Db } from '@offscreen/db';
 import type { ObjectStorage } from '@offscreen/object-storage';
 import { settings } from '../../test/fixtures/settings.js';

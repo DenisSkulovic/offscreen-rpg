@@ -4,10 +4,10 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createServer } from 'node:net';
-import type { TestContext } from 'node:test';
 import { setTimeout as pause } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { env } from './env.ts';
+import { onTestFinished } from 'vitest';
+import { env } from './env.js';
 
 const main = fileURLToPath(new URL('../../dist/main.js', import.meta.url));
 const script = fileURLToPath(new URL('script.mjs', import.meta.url));
@@ -41,7 +41,7 @@ export async function becomes(
 }
 
 /** A Temporal server started for this case. */
-export async function startTemporal(t: TestContext) {
+export async function startTemporal() {
   const cli = process.env.TEMPORAL_CLI;
   assert.ok(cli, 'start the services: scripts/test-services.sh start');
   const port = String(await freePort());
@@ -51,15 +51,12 @@ export async function startTemporal(t: TestContext) {
     { stdio: 'ignore' },
   );
   const kill = () => server.kill('SIGKILL');
-  t.after(kill);
+  onTestFinished(() => void kill());
   return { address: `127.0.0.1:${port}`, kill };
 }
 
 /** The built Story Play Worker: its readiness, its exit code and what it has printed. */
-export async function startWorker(
-  t: TestContext,
-  settings: Readonly<Record<string, string>>,
-) {
+export async function startWorker(settings: Readonly<Record<string, string>>) {
   const port = String(await freePort());
   const worker = spawn(process.execPath, [main], {
     env: {
@@ -74,7 +71,7 @@ export async function startWorker(
   let stderr = '';
   worker.stdout.on('data', (chunk: Buffer) => (stdout += chunk.toString()));
   worker.stderr.on('data', (chunk: Buffer) => (stderr += chunk.toString()));
-  t.after(() => worker.kill('SIGKILL'));
+  onTestFinished(() => void worker.kill('SIGKILL'));
   const exited = once(worker, 'close').then(([code]) => code as unknown);
   return {
     exited,

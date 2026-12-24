@@ -1,9 +1,9 @@
 // The host's life over the real task queue and health surface; telemetry, the Temporal SDK, the
-// health listener and the exit are stand-ins. test/integration/process.integration.mjs runs the
+// health listener and the exit are stand-ins. test/integration/process.integration.ts runs the
 // real process.
 import assert from 'node:assert/strict';
 import { setImmediate } from 'node:timers/promises';
-import { test, type TestContext } from 'node:test';
+import { onTestFinished, test, vi } from 'vitest';
 import type { Server } from 'node:http';
 import { startTelemetry } from '@offscreen/observability/startup';
 import type { startTelemetry as StartTelemetry } from '@offscreen/observability/startup';
@@ -178,9 +178,9 @@ async function ready(scenario: Scenario = {}) {
 }
 
 /** What the host printed, outside its records. */
-function printed(t: TestContext, events?: string[]) {
+function printed(events?: string[]) {
   const stderr: unknown[][] = [];
-  t.mock.method(console, 'error', (...line: unknown[]) => {
+  vi.spyOn(console, 'error').mockImplementation((...line: unknown[]) => {
     stderr.push(line);
     events?.push(line.join(' '));
   });
@@ -227,8 +227,8 @@ test('WRK-29: a readiness check that fails answers 503', async () => {
   await running;
 });
 
-test('WRK-14: readiness is false while the Temporal frontend is not serving', async (t) => {
-  t.mock.method(Date, 'now', () => 5_000);
+test('WRK-14: readiness is false while the Temporal frontend is not serving', async () => {
+  vi.spyOn(Date, 'now').mockImplementation(() => 5_000);
   let checks = 0;
   const h = await ready({
     ready: () => {
@@ -263,13 +263,15 @@ test('WRK-22: when the source stops, health, then the role, then the connection 
   assert.deepEqual(h.exits, []);
 });
 
-test('WRK-40: the drain is timed from the signal until the source and its resources stopped', async (t) => {
+test('WRK-40: the drain is timed from the signal until the source and its resources stopped', async () => {
   let now = 0;
-  t.mock.method(performance, 'now', () => now);
+  vi.spyOn(performance, 'now').mockImplementation(() => now);
   const drains: number[] = [];
-  t.mock.method(TaskQueueService.prototype, 'recordDrain', (ms: number) => {
-    drains.push(ms);
-  });
+  vi.spyOn(TaskQueueService.prototype, 'recordDrain').mockImplementation(
+    (ms: number) => {
+      drains.push(ms);
+    },
+  );
   const h = await ready({
     close: () => {
       now += 20;
@@ -398,36 +400,38 @@ test('WRK-19 WRK-23: a signal during startup still drains and exits cleanly', as
   ]);
 });
 
-test('WRK-21 WRK-24: a stop that outlives its bound fails the host without waiting on held resources', async (t) => {
+test('WRK-21 WRK-24: a stop that outlives its bound fails the host without waiting on held resources', async () => {
   const h = await ready();
   h.sdk.onShutdown(() => undefined);
-  t.mock.timers.enable({ apis: ['setTimeout'] });
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  onTestFinished(() => void vi.useRealTimers());
   h.signal();
-  t.mock.timers.tick(1234 + 100 - 1);
+  vi.advanceTimersByTime(1234 + 100 - 1);
   assert.equal(await settled(h.running), false);
-  t.mock.timers.tick(1);
+  vi.advanceTimersByTime(1);
   assert.equal(await settled(h.running), true);
   await h.running;
   assert.deepEqual(h.events, ['role started', 'shutdown requested', 'exit 1']);
   assert.equal(await h.probe('/livez'), 'refused');
 });
 
-test('WRK-21 WRK-24: a signal while the role is still starting is bounded too', async (t) => {
+test('WRK-21 WRK-24: a signal while the role is still starting is bounded too', async () => {
   const h = host();
   const running = h.run();
   await eventually(async () => (await h.probe('/livez')) === 200);
-  t.mock.timers.enable({ apis: ['setTimeout'] });
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  onTestFinished(() => void vi.useRealTimers());
   h.signal();
-  t.mock.timers.tick(1234 + 100 - 1);
+  vi.advanceTimersByTime(1234 + 100 - 1);
   assert.equal(await settled(running), false);
-  t.mock.timers.tick(1);
+  vi.advanceTimersByTime(1);
   assert.equal(await settled(running), true);
   await running;
   assert.deepEqual(h.events, ['exit 1']);
 });
 
-test('WRK-16 WRK-23: a role that fails to start is closed and fails the host without polling', async (t) => {
-  printed(t);
+test('WRK-16 WRK-23: a role that fails to start is closed and fails the host without polling', async () => {
+  printed();
   const h = host({ start: () => Promise.reject(new Error('secret-start')) });
   const before = listeners();
   await h.run();
@@ -444,8 +448,8 @@ test('WRK-23: a health surface that cannot listen fails the host and closes the 
   assert.deepEqual(listeners(), before);
 });
 
-test('WRK-34 WRK-35 WRK-36: a settled role records fixed text and succeeds', async (t) => {
-  const stderr = printed(t);
+test('WRK-34 WRK-35 WRK-36: a settled role records fixed text and succeeds', async () => {
+  const stderr = printed();
   const h = await ready({
     compose: (log) => {
       log('secret-message', new Error('secret-error'));
@@ -477,8 +481,8 @@ const failing = (error: Error) => ({
   },
 });
 
-test('WRK-34 WRK-35: a failed role reports failure without anything from its error', async (t) => {
-  const stderr = printed(t);
+test('WRK-34 WRK-35: a failed role reports failure without anything from its error', async () => {
+  const stderr = printed();
   const h = host(
     failing(
       Object.assign(new Error('secret-message'), {
@@ -498,8 +502,8 @@ test('WRK-34 WRK-35: a failed role reports failure without anything from its err
   assert.doesNotMatch(h.log.lines.join(''), /secret-/);
 });
 
-test('WRK-2 WRK-35: a configuration refusal is printed locally and not logged', async (t) => {
-  const stderr = printed(t);
+test('WRK-2 WRK-35: a configuration refusal is printed locally and not logged', async () => {
+  const stderr = printed();
   const h = host(
     failing(
       new ConfigurationError('Invalid Worker configuration: WORKER_ROLE'),
@@ -510,8 +514,8 @@ test('WRK-2 WRK-35: a configuration refusal is printed locally and not logged', 
   assert.doesNotMatch(h.log.lines.join(''), /WORKER_ROLE/);
 });
 
-test('WRK-36: declared role messages keep their text and others become worker diagnostic', async (t) => {
-  printed(t);
+test('WRK-36: declared role messages keep their text and others become worker diagnostic', async () => {
+  printed();
   const known = [
     'database connection error',
     'redis error',
@@ -538,8 +542,8 @@ test('WRK-36: declared role messages keep their text and others become worker di
   assert.doesNotMatch(h.log.lines.join(''), /secret-/);
 });
 
-test('WRK-64: each attempt-end report is one record with exactly its fields, warn unless published', async (t) => {
-  printed(t);
+test('WRK-64: each attempt-end report is one record with exactly its fields, warn unless published', async () => {
+  printed();
   const identity = {
     storyId: '6f1b3c1e-1111-4222-8333-444455556666',
     attemptId: '6f1b3c1e-7777-4222-8333-444455556666',
@@ -601,13 +605,13 @@ for (const [outcome, scenario, end] of [
     ['Worker host could not start', 'telemetry shut down', 'exit 1'],
   ],
 ] as const) {
-  test(`WRK-22 WRK-23: telemetry is flushed before the exit status: host ${outcome}`, async (t) => {
+  test(`WRK-22 WRK-23: telemetry is flushed before the exit status: host ${outcome}`, async () => {
     const h = host({
       ...scenario,
       slowTelemetry: true,
       loadedAs: 'host loaded',
     });
-    printed(t, h.events);
+    printed(h.events);
     const running = h.run();
     h.release();
     if (outcome === 'succeeds') {
@@ -634,8 +638,8 @@ for (const [outcome, scenario, end] of [
   });
 }
 
-test('WRK-33: a telemetry setting is refused before the host loads', async (t) => {
-  const stderr = printed(t);
+test('WRK-33: a telemetry setting is refused before the host loads', async () => {
+  const stderr = printed();
   for (const [env, message] of [
     [
       { OTEL_SDK_DISABLED: 'secret-canary' },
@@ -701,8 +705,8 @@ test('WRK-33 WRK-41: the telemetry settings reach the SDK, and only development 
   }
 });
 
-test('WRK-63: the process exports the unit, Storyteller attempt and model-call scopes, and no other', async (t) => {
-  printed(t);
+test('WRK-63: the process exports the unit, Storyteller attempt and model-call scopes, and no other', async () => {
+  printed();
   let admitSpan: Parameters<Telemetry>[0]['admitSpan'];
   const h = host({
     ...failing(new Error('stop here')),

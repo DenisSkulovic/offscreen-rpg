@@ -1,14 +1,14 @@
 // The built Worker, stopped while a unit is in flight, on a real Temporal server and database.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
 import { Client, Connection } from '@temporalio/client';
+import { onTestFinished, test } from 'vitest';
 import { createTestDatabase } from '@offscreen/db/test-database';
-import { env } from '../fixtures/env.ts';
+import { env } from '../fixtures/env.js';
 import {
   becomes,
   startTemporal,
   startWorker,
-} from '../fixtures/running-worker.ts';
+} from '../fixtures/running-worker.js';
 
 const queue = env.TEMPORAL_TASK_QUEUE;
 
@@ -26,17 +26,17 @@ async function makeCurrent({ workflowService }: Connection): Promise<boolean> {
 test(
   'WRK-19 WRK-23 a stopped Worker finishes the unit in flight, takes no other, and exits zero',
   { timeout: 30_000 },
-  async (t) => {
+  async () => {
     const database = await createTestDatabase();
-    t.after(() => database.close());
-    const { address } = await startTemporal(t);
-    const worker = await startWorker(t, {
+    onTestFinished(() => database.close());
+    const { address } = await startTemporal();
+    const worker = await startWorker({
       TEMPORAL_ADDRESS: address,
       DATABASE_URL: database.urls.runtime,
     });
     await becomes(worker.ready, 200, 20);
     const connection = await Connection.connect({ address });
-    t.after(() => connection.close());
+    onTestFinished(() => connection.close());
     await becomes(() => makeCurrent(connection), true, 10);
     const { workflow } = new Client({ connection });
     const start = (workflowId: string) =>

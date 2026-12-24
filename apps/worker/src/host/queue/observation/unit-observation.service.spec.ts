@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test, vi } from 'vitest';
 import {
   context,
   propagation,
@@ -68,9 +68,9 @@ const fail = (error: unknown) => () =>
 const value = async (name: string, of: string) =>
   (await points(name, of)).map((point) => point.value);
 
-test('WRK-37 WRK-38: a unit is recorded as it starts and as it ends, with its identity and time', async (t) => {
+test('WRK-37 WRK-38: a unit is recorded as it starts and as it ends, with its identity and time', async () => {
   let now = 1_000;
-  t.mock.method(performance, 'now', () => now);
+  vi.spyOn(performance, 'now').mockImplementation(() => now);
   lines.length = 0;
   const result = await observations.observe(
     unit('records', () => {
@@ -117,9 +117,9 @@ test('WRK-35 WRK-37: a failed unit is recorded at error without anything from it
   assert.doesNotMatch(lines.join(''), /secret-/);
 });
 
-test('WRK-13 WRK-39: units are counted and timed by outcome, and only a drain counts as stopped', async (t) => {
+test('WRK-13 WRK-39: units are counted and timed by outcome, and only a drain counts as stopped', async () => {
   let now = 0;
-  t.mock.method(performance, 'now', () => now);
+  vi.spyOn(performance, 'now').mockImplementation(() => now);
   const run = () => {
     now += 2_000;
     return Promise.resolve();
@@ -162,9 +162,9 @@ test('WRK-13 WRK-39: units are counted and timed by outcome, and only a drain co
   assert.equal(stopped.value, 1);
 });
 
-test('WRK-39: durations are recorded in seconds, bucketed finely enough to read units under five', async (t) => {
+test('WRK-39: durations are recorded in seconds, bucketed finely enough to read units under five', async () => {
   let now = 0;
-  t.mock.method(performance, 'now', () => now);
+  vi.spyOn(performance, 'now').mockImplementation(() => now);
   await observations.observe(
     unit('duration', () => {
       now += 1_500;

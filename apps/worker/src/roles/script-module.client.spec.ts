@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { relative } from 'node:path';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { fileURLToPath } from 'node:url';
 import { ConfigurationError } from '../config/env.errors.js';
 import { ScriptModuleClient } from './script-module.client.js';
 
-/** The fixtures are loaded as files, so they are not compiled. */
+/** The fixtures are loaded as files, so the real module loader reads them. */
 const fixture = (name: string) =>
-  fileURLToPath(new URL(`../../../test/fixtures/${name}`, import.meta.url));
+  fileURLToPath(new URL(`../../test/fixtures/${name}`, import.meta.url));
 const client = new ScriptModuleClient();
 const refused = (error: unknown) => {
   assert.ok(error instanceof ConfigurationError);

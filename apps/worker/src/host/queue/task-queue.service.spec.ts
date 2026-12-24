@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test, vi } from 'vitest';
 import { context, propagation, trace } from '@opentelemetry/api';
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
 import { W3CTraceContextPropagator } from '@opentelemetry/core';
@@ -137,8 +137,8 @@ test('WRK-22: a queue whose Worker never ran leaves its connection, which refuse
   assert.deepEqual(sdk.events, []);
 });
 
-test('WRK-13: what the SDK could not run is counted under this queue', async (t) => {
-  t.mock.method(process.stderr, 'write', () => true);
+test('WRK-13: what the SDK could not run is counted under this queue', async () => {
+  vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
   const { queue, sdk } = queueOf('unrunnable');
   await queue.open(role);
   sdk
@@ -186,8 +186,8 @@ test('WRK-39 WRK-40: the source reports its cap, its state and how long its drai
   assert.match(JSON.stringify(drain.value), /"min":0\.05,/);
 });
 
-test('WRK-40: the source reports whether the Temporal frontend serves it, asked within the readiness bound', async (t) => {
-  t.mock.method(Date, 'now', () => 5_000);
+test('WRK-40: the source reports whether the Temporal frontend serves it, asked within the readiness bound', async () => {
+  vi.spyOn(Date, 'now').mockImplementation(() => 5_000);
   const { queue, sdk } = queueOf('connected-queue', {
     HEALTH_READY_TIMEOUT_MS: 750,
   });
@@ -282,6 +282,6 @@ test('WRK-13 WRK-39: each unit is observed with its wait, its trace and how it e
   assert.equal(stopped?.value, 1);
 });
 
-await test.todo(
+test.todo(
   'WRK-59: a Workflow passes the trace context it was started with on to each Activity it schedules',
 );

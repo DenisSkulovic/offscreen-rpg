@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
-import { test, type TestContext } from 'node:test';
+import { onTestFinished, test, vi } from 'vitest';
 import { stub } from '../../../test/fixtures/stub.js';
 import { fakeSdk } from '../../../test/fixtures/temporal.js';
+import type { Metric } from '@temporalio/common';
 import { LogTimestamp, type NativeConnection } from '@temporalio/worker';
 import { TemporalWorkerClient } from './temporal-worker.client.js';
 
@@ -20,10 +21,10 @@ function install() {
 }
 
 /** What the SDK's logger writes, caught before it reaches stderr. */
-function written(t: TestContext) {
+function written() {
   const lines: string[] = [];
-  t.mock.method(process.stderr, 'write', (line: string) => {
-    lines.push(line);
+  vi.spyOn(process.stderr, 'write').mockImplementation((line) => {
+    lines.push(String(line));
     return true;
   });
   return lines;
@@ -35,8 +36,8 @@ test('WRK-18: the SDK takes no signal, and names its metrics without a prefix', 
   assert.equal(metrics.metricPrefix, '');
 });
 
-test('WRK-13: an Activity the SDK could not start is reported from its log record', (t) => {
-  written(t);
+test('WRK-13: an Activity the SDK could not start is reported from its log record', () => {
+  written();
   const { logger, unrunnable } = install();
   logger.error(
     'Error while processing ActivityTask.start: Failed to parse activity args for activity publish: x',
@@ -53,8 +54,8 @@ test('WRK-13: an Activity the SDK could not start is reported from its log recor
   ]);
 });
 
-test('WRK-35: what the SDK logs is written without an error or any content, at info and above', (t) => {
-  const lines = written(t);
+test('WRK-35: what the SDK logs is written without an error or any content, at info and above', () => {
+  const lines = written();
   const { logger } = install();
   const secret = 'SECRET-TEXT';
   logger.debug('A debug record', { state: 'RUNNING' });
@@ -79,8 +80,8 @@ test('WRK-35: what the SDK logs is written without an error or any content, at i
   assert.match(output, /\[INFO\] Worker state changed .*RUNNING/);
 });
 
-test("WRK-35: Temporal Core's records pass through the same logger, with their own time", (t) => {
-  const lines = written(t);
+test("WRK-35: Temporal Core's records pass through the same logger, with their own time", () => {
+  const lines = written();
   const { installed, logger } = install();
   assert.deepEqual(installed.telemetryOptions?.logging, {
     forward: {},
@@ -98,11 +99,12 @@ test("WRK-35: Temporal Core's records pass through the same logger, with their o
   assert.doesNotMatch(output, /SECRET-TEXT/);
 });
 
-test("WRK-13: a failed Workflow task is reported from Temporal Core's count, read once a second", (t) => {
+test("WRK-13: a failed Workflow task is reported from Temporal Core's count, read once a second", () => {
   // Core's buffer is read once a second, on this clock.
-  t.mock.timers.enable({ apis: ['setInterval'] });
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  onTestFinished(() => void vi.useRealTimers());
   const { metrics, unrunnable } = install();
-  const failed = { name: 'workflow_task_execution_failed' };
+  const failed = stub<Metric>({ name: 'workflow_task_execution_failed' });
   // Core's attribute name.
   const attempt = Object.fromEntries([['workflow_type', 'attemptWorkflow']]);
   let updates = [
@@ -110,35 +112,39 @@ test("WRK-13: a failed Workflow task is reported from Temporal Core's count, rea
     { metric: failed, value: 2, attributes: attempt },
     { metric: failed, value: 1, attributes: {} },
     {
-      metric: { name: 'workflow_task_queue_poll_succeed' },
+      metric: stub<Metric>({ name: 'workflow_task_queue_poll_succeed' }),
       value: 5,
       attributes: {},
     },
   ];
-  t.mock.method(metrics.buffer, 'retrieveUpdates', () => {
+  vi.spyOn(metrics.buffer, 'retrieveUpdates').mockImplementation(() => {
     const drained = updates;
     updates = [];
     return drained.values();
   });
-  t.mock.timers.tick(999);
+  vi.advanceTimersByTime(999);
   assert.deepEqual(unrunnable, []);
-  t.mock.timers.tick(1);
+  vi.advanceTimersByTime(1);
   assert.deepEqual(unrunnable, [
     ['attemptWorkflow', 1],
     ['attemptWorkflow', 2],
     [undefined, 1],
   ]);
-  t.mock.timers.tick(1_000);
+  vi.advanceTimersByTime(1_000);
   assert.equal(unrunnable.length, 3);
 });
 
-test("WRK-13: reading Core's count does not keep the process alive", (t) => {
+test("WRK-13: reading Core's count does not keep the process alive", () => {
   let unreferenced = 0;
-  t.mock.method(globalThis, 'setInterval', () => ({
-    unref: () => {
-      unreferenced += 1;
-    },
-  }));
+  vi.spyOn(globalThis, 'setInterval').mockImplementation(() => {
+    const timer: NodeJS.Timeout = stub<NodeJS.Timeout>({
+      unref: () => {
+        unreferenced += 1;
+        return timer;
+      },
+    });
+    return timer;
+  });
   install();
   assert.equal(unreferenced, 1);
 });
@@ -152,8 +158,8 @@ test('WRK-46: the SDK connects to the given address and creates the Worker it is
   assert.equal(sdk.options(), options);
 });
 
-test('WRK-14 WRK-30: the frontend is asked whether it serves the workflow service, within the bound', async (t) => {
-  t.mock.method(Date, 'now', () => 5_000);
+test('WRK-14 WRK-30: the frontend is asked whether it serves the workflow service, within the bound', async () => {
+  vi.spyOn(Date, 'now').mockImplementation(() => 5_000);
   const sdk = fakeSdk();
   const connection = await sdk.client.connect('temporal:7233');
   assert.equal(await sdk.client.isServing(connection, 700), true);

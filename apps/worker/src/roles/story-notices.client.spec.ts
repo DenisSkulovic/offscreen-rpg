@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { StoryNoticesClient } from './story-notices.client.js';
 
 const CACHE = 'redis://cache@redis.test';

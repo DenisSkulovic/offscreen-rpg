@@ -1,49 +1,54 @@
 // What the modules wire, over the real loaded wiring and role: a refused setting or an
 // unreachable Temporal fails the start. Telemetry, the exit and Temporal's connect are stand-ins.
 import assert from 'node:assert/strict';
-import { mock, test } from 'node:test';
+import { test, vi } from 'vitest';
 import { fileURLToPath } from 'node:url';
-import { Connection } from '@temporalio/client';
+import { Connection, type ConnectionOptions } from '@temporalio/client';
 import { HealthServer } from '../../src/host/health.server.js';
 import { WorkerHostService } from '../../src/host/worker-host.service.js';
 import * as hosting from '../../src/hosting.module.js';
 import { database, env, scriptedWriterRoute } from '../fixtures/env.js';
 import { recordingLogger } from '../fixtures/logger.js';
 
-/** Loaded as a file by the role, so it is not compiled. */
+/** Loaded as a file by the role, as a deployment's own is. */
 const script = fileURLToPath(
-  new URL('../../../test/fixtures/script.mjs', import.meta.url),
-);
-
-/** No Temporal server answers, as the client reports it once its own attempts are over. */
-const connect = mock.method(Connection, 'connect', () =>
-  Promise.reject(new Error('secret-canary: unreachable')),
+  new URL('../fixtures/script.mjs', import.meta.url),
 );
 
 /**
- * Starts the role of `given`, which must fail after `connections` attempts to reach Temporal, and
- * returns what it printed to stderr.
+ * Starts the role of `given`, which must fail after asking for exactly `connections` to Temporal,
+ * and returns what it printed to stderr.
  */
-async function refusal(given: Record<string, string>, connections = 0) {
-  connect.mock.resetCalls();
+async function refusal(
+  given: Record<string, string>,
+  connections: ConnectionOptions[] = [],
+) {
+  // No Temporal server answers, as the client reports it once its own attempts are over.
+  const connect = vi
+    .spyOn(Connection, 'connect')
+    .mockRejectedValue(new Error('secret-canary: unreachable'));
+  const printed = vi
+    .spyOn(console, 'error')
+    .mockImplementation(() => undefined);
+  // A case may start twice.
+  connect.mockClear();
+  printed.mockClear();
   const { logger, lines, records } = recordingLogger();
-  const printed = mock.method(console, 'error', () => undefined);
   const exits: number[] = [];
-  try {
-    await new WorkerHostService(
-      () => ({ shutdown: () => Promise.resolve() }),
-      new HealthServer(),
-      () => Promise.resolve({ ...hosting, createWorkerLogger: () => logger }),
-      (code) => exits.push(code),
-    ).startProcess(given);
-  } finally {
-    printed.mock.restore();
-  }
+  await new WorkerHostService(
+    () => ({ shutdown: () => Promise.resolve() }),
+    new HealthServer(),
+    () => Promise.resolve({ ...hosting, createWorkerLogger: () => logger }),
+    (code) => exits.push(code),
+  ).startProcess(given);
   const stderr = printed.mock.calls
-    .map((call) => `${call.arguments.join(' ')}\n`)
+    .map((line) => `${line.join(' ')}\n`)
     .join('');
   assert.deepEqual(exits, [1]);
-  assert.equal(connect.mock.callCount(), connections);
+  assert.deepEqual(
+    connect.mock.calls,
+    connections.map((options) => [options]),
+  );
   assert.deepEqual(
     records().map(({ msg }) => msg),
     ['worker starting', 'worker failed'],
@@ -78,12 +83,11 @@ test('WRK-2 WRK-50: the role names a missing database or script setting', async 
 
 test('WRK-25: a complete configuration composes the role and fails when Temporal is unreachable', async () => {
   assert.equal(
-    await refusal({ ...env, ...database, MODELS_SCRIPT_MODULE: script }, 1),
+    await refusal({ ...env, ...database, MODELS_SCRIPT_MODULE: script }, [
+      { address: env.TEMPORAL_ADDRESS },
+    ]),
     '',
   );
-  assert.deepEqual(connect.mock.calls[0]?.arguments, [
-    { address: env.TEMPORAL_ADDRESS },
-  ]);
 });
 
 test('SP-203: a route naming a supplier other than its transport bills through refuses to start', async () => {
@@ -100,6 +104,6 @@ test('SP-203: a route naming a supplier other than its transport bills through r
   );
 });
 
-await test.todo(
+test.todo(
   'WRK-54 WRK-55: the role starts agent tracing and its Activities reach the tracer',
 );

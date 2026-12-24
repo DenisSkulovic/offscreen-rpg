@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { sdkRecord } from './sdk-record.rules.js';
 
 test('WRK-35: an SDK record keeps the identity, attempt, duration and state of its unit or worker', () => {

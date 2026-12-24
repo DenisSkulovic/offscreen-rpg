@@ -1,6 +1,6 @@
 // What the Story Play workload module registers (WRK-60, WRK-62).
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { StoryWorkflowClient } from '@offscreen/story-play/worker';
 import { createStoryPlayWorkload } from '../../src/roles/story-play-workload.module.js';
 import { stub } from '../fixtures/stub.js';

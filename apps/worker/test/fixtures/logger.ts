@@ -5,6 +5,16 @@ import { createLogger, type Logger } from '@offscreen/observability';
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
 
+/** Each line the logger wrote, read back as a record. */
+export const recordsOf = (
+  lines: readonly string[],
+): Readonly<Record<string, unknown>>[] =>
+  lines.map((line): Record<string, unknown> => {
+    const record: unknown = JSON.parse(line);
+    assert.ok(isRecord(record));
+    return record;
+  });
+
 export function recordingLogger(): {
   logger: Logger;
   lines: string[];
@@ -19,11 +29,5 @@ export function recordingLogger(): {
       },
     },
   );
-  const records = (): Readonly<Record<string, unknown>>[] =>
-    lines.map((line): Record<string, unknown> => {
-      const record: unknown = JSON.parse(line);
-      assert.ok(isRecord(record));
-      return record;
-    });
-  return { logger, lines, records };
+  return { logger, lines, records: () => recordsOf(lines) };
 }
