@@ -2,7 +2,10 @@
 
 import type { BillingView } from '@offscreen/billing/schemas';
 import { Alert, AlertTitle } from '@offscreen/design-system';
-import { useRefreshOnReturn } from '../hooks/use-refresh-on-return';
+import {
+  type ReturnStatus,
+  useRefreshOnReturn,
+} from '../hooks/use-refresh-on-return';
 import { MembershipActions } from './membership-actions';
 import { MembershipStatus } from './membership-status';
 
@@ -19,14 +22,9 @@ export function MembershipDetails({
   view,
   returned,
 }: MembershipDetailsProps) {
-  const confirmation = useRefreshOnReturn(ownerTag, returned);
-  const isConfirming = confirmation === 'confirming';
-  const isUnconfirmed =
-    confirmation === 'unanswered' ||
-    (confirmation === 'answered' && view.checkoutInProgress);
-  // A person who may just have paid is told no state; a member keeps the one last known.
-  const isMember = view.canManage && !view.canSubscribe;
-  const isStateShown = !isConfirming && (!isUnconfirmed || isMember);
+  const standing = standingOf(view, useRefreshOnReturn(ownerTag, returned));
+  const isStateShown = standing === 'known' || standing === 'last-known';
+  const isUnconfirmed = standing === 'last-known' || standing === 'withheld';
   return (
     <>
       <p className="text-sm text-muted-foreground">
@@ -34,7 +32,7 @@ export function MembershipDetails({
       </p>
       {/* Announced only after a return: on any other visit just the date's zone changes here. */}
       <div role={returned ? 'status' : undefined}>
-        {isConfirming && <p>Confirming your membership…</p>}
+        {standing === 'confirming' && <p>Confirming your membership…</p>}
         {isStateShown && <MembershipStatus view={view} />}
       </div>
       {isUnconfirmed && (
@@ -48,4 +46,22 @@ export function MembershipDetails({
       {isStateShown && <MembershipActions ownerTag={ownerTag} view={view} />}
     </>
   );
+}
+
+/** What may be said of the membership: a person who may just have paid is told no state (BLW-5). */
+function standingOf(
+  view: BillingView,
+  confirmation: ReturnStatus,
+): 'confirming' | 'known' | 'last-known' | 'withheld' {
+  if (confirmation === 'confirming') {
+    return 'confirming';
+  }
+  const isUnconfirmed =
+    confirmation === 'unanswered' ||
+    (confirmation === 'answered' && view.checkoutInProgress);
+  if (!isUnconfirmed) {
+    return 'known';
+  }
+  const isMember = view.canManage && !view.canSubscribe;
+  return isMember ? 'last-known' : 'withheld';
 }

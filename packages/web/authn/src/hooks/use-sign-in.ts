@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { failedSignInAddress } from '../address';
 import { authClient } from '../auth-client';
 
-export type SignInStatus = 'idle' | 'pending' | 'failed';
+type SignInStatus = 'idle' | 'pending' | 'failed';
 
 export interface SignInCommand {
   /** Still `pending` once the browser is leaving for the provider. */
