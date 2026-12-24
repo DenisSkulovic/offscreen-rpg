@@ -1,7 +1,7 @@
 # FE-17 | The button for a further page, the warning before leaving, the notice of a broken region, and a retry that keeps focus exist once and are used by every package
 
 **Type:** Improvement
-**State:** In verification
+**State:** Done
 **Blocked:** no
 **Parent:** [Frontend standard](../EPIC.md)
 **Target branch:** `main`
@@ -77,7 +77,7 @@ Requirements, failing tests, code.
 | Stories      | 60             | 0                | 92           | 0              |
 | Tests        | 230            | 330              | 616          | 412            |
 
-The actual numbers count every changed line; the failure and loading branches of each read were rewritten. Twelve pictures are new and none changed. Source lines without specs and stories, by unit:
+The numbers are from before the review's corrections. They count every changed line; the failure and loading branches of each read were rewritten. Twelve pictures are new and none changed. Source lines without specs and stories, by unit:
 
 | Unit            | Before | After |
 | --------------- | ------ | ----- |
@@ -93,20 +93,22 @@ The actual numbers count every changed line; the failure and loading branches of
 
 ## Progress
 
-Built. The independent review of the result is next.
+Done. The independent review of the built result asked for one round, which is made: "Try again" now also stays where Query offers old rows as a placeholder (Usage's accounts, the version history); the document and its history now start at loading for another passage; ADW-27 agrees with ADW-6; and the question before leaving New story is true also after a start that is not confirmed. The choice of passage needs no key: its read belongs to the story and does not change with the passage. Usage's accounts lost theirs: a failed page leads only to the first one, which was read.
 
 ## Verification record
 
-| Check                                                                                                                         | Result                                                                                                                                                                                                   |
-| ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Red run on the unchanged code                                                                                                 | FAIL as intended: four design-system spec files without their module, DS-18 and DS-42; stories 3 cases and `StoriesUnread`; library 1; admin 2; billing 1; story-play 2; story-workbench 3; `apps/web` 3 |
-| Unit tests, types and lint of the design system, admin, billing, library, stories, story-play, story-workbench and `apps/web` | PASS                                                                                                                                                                                                     |
-| Browser tests of the design system                                                                                            | PASS (39); the first run failed DS-53 and showed that the focus was lost when the button went before the answer was handled, which is corrected and has its unit case                                    |
-| Every story, light and dark, compared with its picture in the pinned image                                                    | PASS                                                                                                                                                                                                     |
-| Built-server suite of `apps/web`                                                                                              | PASS (50)                                                                                                                                                                                                |
-| End-to-end: beginning a story with the new case for a link away, the first story, Journal and Archive, Control                | PASS (14)                                                                                                                                                                                                |
-| `pnpm lint:deps`, `pnpm check:structure`, `pnpm docs:check`, `lint-rules.integration.ts`                                      | PASS                                                                                                                                                                                                     |
-| Other end-to-end cases; a screen reader                                                                                       | NOT RUN                                                                                                                                                                                                  |
+| Check                                                                                                                                                                                            | Result                                                                                                                                                                                                   |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Red run on the unchanged code                                                                                                                                                                    | FAIL as intended: four design-system spec files without their module, DS-18 and DS-42; stories 3 cases and `StoriesUnread`; library 1; admin 2; billing 1; story-play 2; story-workbench 3; `apps/web` 3 |
+| Unit tests, types and lint of the design system, admin, billing, library, stories, story-play, story-workbench and `apps/web`                                                                    | PASS                                                                                                                                                                                                     |
+| Browser tests of the design system                                                                                                                                                               | PASS (39); the first run failed DS-53 and showed that the focus was lost when the button went before the answer was handled, which is corrected and has its unit case                                    |
+| Every story, light and dark, compared with its picture in the pinned image                                                                                                                       | PASS                                                                                                                                                                                                     |
+| Built-server suite of `apps/web`                                                                                                                                                                 | PASS (50)                                                                                                                                                                                                |
+| End-to-end: beginning a story with the new case for a link away, the first story, Journal and Archive, Control                                                                                   | PASS (14)                                                                                                                                                                                                |
+| `pnpm lint:deps`, `pnpm check:structure`, `pnpm docs:check`, `lint-rules.integration.ts`                                                                                                         | PASS                                                                                                                                                                                                     |
+| Red run of the review's findings                                                                                                                                                                 | FAIL as intended: admin 1, library 2, stories 1; the keys of the files panel and of a past passage proven by removing them                                                                               |
+| Unit tests, types and lint of admin, library, stories, story-play, story-workbench and the design system; the end-to-end cases of beginning, Archive, Journal and Control, after the corrections | PASS                                                                                                                                                                                                     |
+| Other end-to-end cases; a screen reader                                                                                                                                                          | NOT RUN                                                                                                                                                                                                  |
 
 ## Closure
 
