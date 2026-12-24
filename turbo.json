@@ -95,7 +95,7 @@
       "outputs": []
     },
     "lint:deps": {
-      "dependsOn": ["^build"],
+      "dependsOn": ["^build", "build"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "!*.md",
