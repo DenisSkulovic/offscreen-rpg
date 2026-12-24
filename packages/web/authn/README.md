@@ -6,10 +6,10 @@ Browser sign-in and account screens, and the session owner scope that fences pri
 
 ## Entry points
 
-| Entry                  | Contents                                                                           |
-| ---------------------- | ---------------------------------------------------------------------------------- |
-| `@offscreen/authn-web` | `SignInScreen`, `AccountScreen`, `OwnerScope`, `PageIdentity`, `returnDestination` |
-| `@offscreen/authn-web/testing` | `scopedQueryClient`, for the tests of feature packages |
+| Entry                          | Contents                                                                                                |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| `@offscreen/authn-web`         | `SignInScreen`, `AccountScreen`, `OwnerScope`, `PageIdentity`, `readSignInAddress`, `returnDestination` |
+| `@offscreen/authn-web/testing` | `scopedQueryClient`, for the tests of feature packages                                                  |
 
 ## Where to start
 
@@ -24,6 +24,6 @@ The [file list](REQUIREMENTS.md#files) names every source file and its job.
 ## Known gaps
 
 - No settings screen yet (AW-10 to AW-13); it needs the settings storage and route written into [Authn](../../platform/authn/REQUIREMENTS.md) and the API.
-- The sign-in and sign-out buttons restyle the design-system Button for the 44 px target, which the design system has no size for (AW-25 waits on it).
 - `callbackURL` and `errorCallbackURL` are better-auth's option names and fail the naming lint rule; they cannot be renamed.
+- Sign-out carries no owner tag: Better Auth's route does not read one, so an old tab signs out whichever session the browser holds now.
 - The owner-scope test reaches into the scope's QueryClient through a module variable, which the React Hooks lint rule rejects.
