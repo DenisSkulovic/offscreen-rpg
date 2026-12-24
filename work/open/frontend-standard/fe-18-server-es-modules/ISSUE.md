@@ -1,13 +1,13 @@
 # FE-18 | The server packages that the browser reads are ES modules, so Zod ships once
 
 **Type:** Improvement
-**State:** Proposed
-Planned from a trial; not started.
+**State:** In progress
+Planned from a trial; selected on 2026-12-25.
 **Blocked:** no
 **Parent:** [Frontend standard](../EPIC.md)
 **Target branch:** `main`
-**Branch:** none yet
-**Selected by:** not selected
+**Branch:** `change/FE-18-server-es-modules`
+**Selected by:** owner, 2026-12-24, with the epic
 
 ## Outcome
 
