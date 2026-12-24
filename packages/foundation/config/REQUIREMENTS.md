@@ -47,6 +47,7 @@ One compiler baseline for the monorepo, so strict typing is the same everywhere 
 - **CFG-18** `./vitest/server` is a Vitest configuration in Node with two projects. `unit` runs the `*.spec.ts` files of `src/` and `scripts/` and the `*.test.ts` files of `test/public/`; `integration` runs the `*.integration.ts` files of `test/`, `src/` and `scripts/`. A run of one project runs no file of the other. Mocks, replaced globals and replaced variables of the environment are restored after each case.
 - **CFG-19** An `integration` case that takes longer than 10 s fails, and so does a hook that takes longer than 30 s, which is what a restart of a service needs.
 - **CFG-20** Coverage counts every TypeScript file of `src/` except the specs, also a file that no test loads, and is written as a summary and in full.
+- **CFG-23** A case marked `only` fails the run, on a workstation as in CI, under the configuration of CFG-18 and under the Vitest command of CFG-15: otherwise every other case is skipped and the run still passes. `--allowOnly` on the command line lifts it for one run.
 
 **The end of a case.** A stub that checks what it was asked needs to know when the case is over, under either runner.
 
