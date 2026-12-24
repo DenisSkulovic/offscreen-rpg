@@ -811,6 +811,17 @@ export function usageContract(provide: () => ContractSubject): void {
       });
     });
 
+    it('USG-35 USG-72 an operation is read by its id and by its task key alike', async () => {
+      const c = await start();
+      const taskKey = randomUUID();
+      await c.opened();
+      const operationId = await c.opened({ taskKey });
+      const { db, usage } = c.subject;
+      const byKey = await usage.reports.readOperation(db, { taskKey });
+      assert.equal(byKey?.operationId, operationId);
+      assert.deepEqual(byKey, await c.read(operationId));
+    });
+
     it('USG-56 USG-58 USG-72 what is not there is absent, and an operation with nothing open is clear', async () => {
       const c = await start();
       const operationId = await c.opened();

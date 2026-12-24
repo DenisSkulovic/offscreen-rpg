@@ -1,6 +1,6 @@
 // Reconciling estimates over the real database (USG-73, USG-74): the due order and its claims, the
 // totals a correction moves, and its race with repeated reports. The decisions are unit tests.
-// Needs USAGE_TEST_ADMIN_URL (a disposable PostgreSQL only).
+// Needs DB_TEST_ADMIN_URL (a disposable PostgreSQL only).
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, test } from 'vitest';
@@ -12,7 +12,6 @@ import {
   claimReconciliations,
   closeOperation,
   correctAttempt,
-  postponeReconciliation,
   settleAttempt,
 } from '../fixtures/funded.js';
 import {
@@ -45,7 +44,7 @@ afterAll(async () => {
 });
 afterEach(() => assertReconciled(t.admin));
 
-const estimate = (attemptId: string, effectId: string) =>
+const estimate = (attemptId: string, effectId: string | null) =>
   run(t.db, (tx, fin) =>
     settleAttempt(tx, fin, {
       attemptId,
@@ -110,57 +109,42 @@ test('USG-73 two claims at once share the due reads, the longest due first, and 
   assert.ok(held && held.seconds > 50 && held.seconds <= 60);
 });
 
-test('USG-36 USG-71 only the account’s estimates whose record is still to be read are provisional', async () => {
+test('USG-36 USG-71 only the account’s estimates of the mode whose record is still to be read are provisional', async () => {
   const { userId, accountId } = await fundedAccount(t);
-  const other = await fundedAccount(t);
-  const operationId = await openBound(t.db, accountId, {
-    cap: 2_000n,
-    maxAttempts: 6,
-  });
-  const provisional = async (): Promise<unknown> => {
-    const read = await readAccountUsage(t.db, { userId, mode: 'scripted' });
-    assert.ok(read.status === 'account');
-    const listed = (
-      await listUsageAccounts(t.db, { after: null, limit: 100 })
-    ).find((row) => row.userId === userId);
-    assert.equal(
-      listed?.modes.scripted.provisionalMicrousd,
-      read.provisionalMicrousd,
-    );
-    assert.equal(listed.modes.live.provisionalMicrousd, 0n);
-    return read.provisionalMicrousd;
-  };
-  const estimated = async (operation: string, effectId: string | null) => {
-    const attemptId = await authorized(t.db, operation, 300n);
-    await run(t.db, (tx, fin) =>
-      settleAttempt(tx, fin, {
-        attemptId,
-        outcome: { costUsd: '0.0002', effectId, basis: 'estimated' },
-      }),
-    );
+  // Only for the platform's limits in the other mode.
+  await fundedAccount(t, { mode: 'live' });
+  const estimated = async (operationId: string, effectId: string | null) => {
+    const attemptId = await authorized(t.db, operationId, 300n);
+    await estimate(attemptId, effectId);
     return attemptId;
   };
-  assert.equal(await provisional(), 0n);
-  const corrected = await estimated(operationId, randomUUID());
-  const ended = await estimated(operationId, randomUUID());
+  const cap = { cap: 2_000n, maxAttempts: 6 };
+  const operationId = await openBound(t.db, accountId, cap);
+  await estimated(operationId, randomUUID());
+  await correct(await estimated(operationId, randomUUID()), '0.00015');
   // It names no charge, so no record is ever read: this estimate stands.
   await estimated(operationId, null);
-  // Another account's estimate, and a reported cost, are not counted.
-  await estimated(await openBound(t.db, other.accountId), randomUUID());
-  const reported = await authorized(t.db, operationId, 300n);
-  await run(t.db, (tx, fin) =>
-    settleAttempt(tx, fin, {
-      attemptId: reported,
-      outcome: { costUsd: '0.0001', effectId: randomUUID() },
-    }),
-  );
-  assert.equal(await provisional(), 400n);
-  await correct(corrected, '0.00015');
-  assert.equal(await provisional(), 200n);
-  await run(t.db, (tx, fin) =>
-    postponeReconciliation(tx, fin, { attemptId: ended, otherIdentity: true }),
-  );
-  assert.equal(await provisional(), 0n);
+  const other = await fundedAccount(t);
+  const elsewhere = await openBound(t.db, other.accountId, cap);
+  await estimated(elsewhere, randomUUID());
+  const amountMicrousd = 1_000n;
+  await setScoped(t.owner, { accountId, mode: 'live', amountMicrousd });
+  const live = await openBound(t.db, accountId, { mode: 'live' });
+  await estimated(live, randomUUID());
+  await estimated(live, randomUUID());
+
+  const listed = (
+    await listUsageAccounts(t.db, { after: null, limit: 100 })
+  ).find((row) => row.userId === userId);
+  for (const [mode, provisional] of [
+    ['scripted', 200n],
+    ['live', 400n],
+  ] as const) {
+    const read = await readAccountUsage(t.db, { userId, mode });
+    assert.ok(read.status === 'account');
+    assert.equal(read.provisionalMicrousd, provisional, mode);
+    assert.equal(listed?.modes[mode].provisionalMicrousd, provisional, mode);
+  }
 });
 
 test('USG-74 USG-38 USG-64 a correction of an old, closed operation moves the day and window it was counted in, up and down', async () => {

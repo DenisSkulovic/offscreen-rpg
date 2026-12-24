@@ -315,3 +315,43 @@ export const count = async (
 /** An instant `minutes` after `base`. */
 export const later = (base: Date, minutes: number): Date =>
   new Date(base.getTime() + minutes * 60_000);
+
+/** Moves an operation's deadline into the past, as only time can. */
+export async function expire(
+  admin: Client,
+  operationId: string,
+): Promise<void> {
+  await admin.query(
+    "update usage_operation set deadline = now() - interval '1 second' where id = $1",
+    [operationId],
+  );
+}
+
+/** Gives an account `active` elapsed limits at once, of 100 minutes and up, and one retired. */
+export async function fillLimits(
+  admin: Client,
+  accountId: string,
+  active: number,
+): Promise<void> {
+  await admin.query(
+    `insert into usage_limit (id, mode, account_id, "window", duration_minutes, amount_microusd, version, retired_at)
+     select gen_random_uuid(), 'scripted', $1, 'elapsed', 100 + n, 1000, 1, case when n = 0 then now() end
+     from generate_series(0, $2::int) n`,
+    [accountId, active],
+  );
+}
+
+/** A meter of one scope with 7 settled and 3 held. */
+export async function insertMeter(
+  admin: Client,
+  accountId: string,
+  mode: 'scripted' | 'live',
+  scope: Partial<Route>,
+): Promise<void> {
+  const { source, provider, item } = scopeParts(scope);
+  await admin.query(
+    `insert into usage_meter (id, mode, account_id, source, provider, item, settled_microusd, held_microusd)
+     values (gen_random_uuid(), $1, $2, $3, $4, $5, 7, 3)`,
+    [mode, accountId, source, provider, item],
+  );
+}

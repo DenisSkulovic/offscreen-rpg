@@ -24,6 +24,13 @@ import {
   type TestDatabase,
 } from '@offscreen/db/test-database';
 import { freeze } from '../fixtures/freeze.js';
+import {
+  ROUTE_A,
+  ROUTE_IMAGE,
+  retireScoped,
+  setScoped,
+  spend,
+} from '../fixtures/provisional.js';
 import { assertReconciled } from '../fixtures/reconcile.js';
 import { must } from '../fixtures/must.js';
 import {
@@ -252,40 +259,62 @@ test('USG-8 USG-36 lowering a limit reports a negative remaining and refuses new
   );
 });
 
-test('USG-71 lists accounts by user identifier with their freeze, allowances and spending, a page at a time', async () => {
+test('USG-71 accounts are listed by user identifier, a page at a time', async () => {
   const own = await createTestDatabase();
   try {
-    const { userId, accountId } = await fundedAccount(own, { account: 5_000n });
-    await freeze(own, accountId);
     // Names that byte order and a language's order sort differently.
     const names = ['b', 'A', 'a-1', 'a1', 'B', 'a'];
     for (const name of names) {
       await run(own.db, (tx, fin) => createAccount(tx, fin, name));
     }
-    const listed = [];
-    for (let after: string | null = null; ;) {
-      const page = await listUsageAccounts(own.db, { after, limit: 2 });
-      listed.push(...page);
-      if (page.length < 2) {
-        break;
-      }
-      after = page[1]?.userId ?? null;
-    }
-    assert.deepEqual(
-      listed.map((row) => row.userId).sort(),
-      [...names, userId].sort(),
-    );
-    const mine = must(listed.find((row) => row.userId === userId));
-    assert.equal(mine.frozen, true);
-    assert.deepEqual(mine.modes.scripted, {
-      allowanceMicrousd: 5_000n,
-      spentMicrousd: 0n,
-      provisionalMicrousd: 0n,
-    });
-    assert.ok(Date.parse(mine.createdAt) > 0);
+    const listed: string[] = [];
+    let page;
+    do {
+      const after = listed.at(-1) ?? null;
+      page = await listUsageAccounts(own.db, { after, limit: 2 });
+      listed.push(...page.map((row) => row.userId));
+    } while (page.length === 2);
+    assert.deepEqual([...listed].sort(), [...names].sort());
   } finally {
     await own.close();
   }
+});
+
+test('USG-71 an account is listed with its freeze, its allowance and all it spent, never a narrower limit or scope', async () => {
+  const { userId, accountId } = await fundedAccount(t, { account: 5_000n });
+  // In the other mode it has narrower limits only, and an allowance that was retired.
+  const live = { accountId, mode: 'live', amountMicrousd: 4_000n } as const;
+  for (const narrower of [
+    { window: 'month' },
+    { scope: { source: 'llm' } },
+    { scope: { provider: 'openrouter' } },
+    {},
+  ]) {
+    await setScoped(t.owner, { ...live, ...narrower });
+  }
+  await retireScoped(t.owner, { ...live, expectedVersion: 1 });
+  await spend(t.db, accountId, ROUTE_A, 300n);
+  await spend(t.db, accountId, ROUTE_IMAGE, 200n);
+  await freeze(t, accountId);
+  const listed = (
+    await listUsageAccounts(t.db, { after: null, limit: 100 })
+  ).find((row) => row.userId === userId);
+  assert.partialDeepStrictEqual(listed, {
+    frozen: true,
+    modes: {
+      scripted: {
+        allowanceMicrousd: 5_000n,
+        spentMicrousd: 500n,
+        provisionalMicrousd: 0n,
+      },
+      live: {
+        allowanceMicrousd: null,
+        spentMicrousd: 0n,
+        provisionalMicrousd: 0n,
+      },
+    },
+  });
+  assert.ok(Date.parse(must(listed).createdAt) > 0);
 });
 
 test('USG-36 an account’s limits and its estimates are read as of one moment, though a correction commits between', async () => {

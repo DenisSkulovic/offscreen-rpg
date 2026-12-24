@@ -1,7 +1,7 @@
 // The input bounds of a settlement (USG-22, USG-47). Pure parsing: no database.
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { settleInput } from './settlement.schema.js';
+import { correctInput, settleInput } from './settlement.schema.js';
 
 const attemptId = '00000000-0000-4000-8000-000000000001';
 
@@ -37,4 +37,20 @@ test('USG-22 a settlement always states a cost', () => {
   for (const kind of ['charged', 'not_charged', 'unknown']) {
     assert.equal(settle(charged({ kind })), false);
   }
+});
+
+test('USG-40 a settlement carries no prompt, provider payload or credential', () => {
+  for (const extra of ['prompt', 'response', 'apiKey']) {
+    assert.equal(settle(charged({ [extra]: 'text' })), false, extra);
+    assert.equal(
+      correctInput.safeParse({ attemptId, costUsd: '1', [extra]: 'text' })
+        .success,
+      false,
+      extra,
+    );
+  }
+  assert.equal(
+    correctInput.safeParse({ attemptId, costUsd: '1' }).success,
+    true,
+  );
 });
