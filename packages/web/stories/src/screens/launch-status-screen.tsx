@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ApiError } from '@offscreen/web-http';
 import { useEffect, type ReactNode } from 'react';
 import { Button } from '@offscreen/design-system';
 import type { StartState } from '@offscreen/story-play/schemas';
@@ -10,6 +9,7 @@ import { TEXT_LINK } from '../components/link.styles';
 import { StoriesPage } from '../components/stories-page';
 import { postRetry, startStateKey, startStateOptions } from '../queries';
 import { clearStartRecord } from '../start-record';
+import { isPreAdmissionRefusal } from '../refusals';
 import { useStartRecord } from '../use-start-record';
 
 const ACTIVITY_LABEL: Record<string, string> = {
@@ -57,13 +57,8 @@ function useRetryOpening(ownerTag: string, clientKey: string, storyId: string) {
     mutationFn: async (offered: { attemptId: string; maximum: string }) => {
       try {
         await postRetry(ownerTag, storyId, offered.attemptId, offered.maximum);
-      } catch (error) {
-        // The retry may have committed: the start is read again, never resent.
-        if (!(error instanceof ApiError)) {
-          return;
-        }
-        throw error;
       } finally {
+        // A retry may have committed: the start is read again, never resent.
         await client.invalidateQueries({
           queryKey: startStateKey(ownerTag, clientKey),
         });
@@ -71,6 +66,16 @@ function useRetryOpening(ownerTag: string, clientKey: string, storyId: string) {
     },
   });
   return retry;
+}
+
+/** Only a refusal made before admission proves that the retry started nothing (STW-24). */
+function retryProblem(error: unknown): string {
+  if (!isPreAdmissionRefusal(error)) {
+    return 'It is not yet known whether your retry was received. Retrying again cannot start it twice.';
+  }
+  return error.code === 'maximum_changed'
+    ? 'Something changed, so nothing was started. Retry the opening again.'
+    : 'The retry was refused. Nothing was started.';
 }
 
 /** The retry of the opening step the server offers, sent with the maximum it reported (STW-24). */
@@ -88,7 +93,6 @@ function RetryOpening({
   if (!offered) {
     return null;
   }
-  const refused = retry.error instanceof ApiError ? retry.error : undefined;
   return (
     <div className="space-y-2">
       <Button
@@ -100,13 +104,7 @@ function RetryOpening({
       >
         Retry the opening
       </Button>
-      {refused ? (
-        <p role="alert">
-          {refused.code === 'maximum_changed'
-            ? 'Something changed, so nothing was started. Retry the opening again.'
-            : 'The retry was refused. Nothing was started.'}
-        </p>
-      ) : null}
+      {retry.isError ? <p role="alert">{retryProblem(retry.error)}</p> : null}
     </div>
   );
 }
