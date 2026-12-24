@@ -1,3 +1,4 @@
+import { createRef } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -111,13 +112,15 @@ describe('Field', () => {
   });
 
   it('DS-34 passes className and native attributes to its elements', () => {
+    const ref = createRef<HTMLDivElement>();
     render(
-      <Field className="w-auto" data-testid="field">
+      <Field ref={ref} id="code-field" className="w-auto" data-testid="field">
         <FieldLabel className="font-normal">Code</FieldLabel>
         <Input />
       </Field>,
     );
     expect(screen.getByTestId('field')).toHaveClass('flex', 'w-auto');
+    expect(ref.current).toHaveAttribute('id', 'code-field');
     expect(screen.getByText('Code')).toHaveClass('font-normal');
     expect(screen.getByText('Code')).not.toHaveClass('font-medium');
   });
