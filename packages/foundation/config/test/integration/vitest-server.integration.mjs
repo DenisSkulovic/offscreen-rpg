@@ -43,6 +43,8 @@ function workspace(files) {
   }
   return root;
 }
+// Vitest refuses a focused case by itself in CI (CFG-23), so no run here looks like one.
+const { CI: _, ...workstation } = process.env;
 // `timeout` ends the whole process group, the workers included.
 const run = (cwd, project, ...options) =>
   spawnSync(
@@ -58,7 +60,7 @@ const run = (cwd, project, ...options) =>
       '--outputFile=result.json',
       ...options,
     ],
-    { cwd, encoding: 'utf8' },
+    { cwd, env: workstation, encoding: 'utf8' },
   );
 const casesOf = (root) =>
   JSON.parse(readFileSync(join(root, 'result.json'), 'utf8'))
@@ -119,4 +121,36 @@ test('CFG-20 coverage counts a source file no test loads, and no spec', () => {
     join(root, 'src/forgotten.ts'),
   ]);
   assert.equal(report('coverage-summary.json').total.lines.total, 2);
+});
+
+const FOCUSED = `import { test } from 'vitest';
+test.only('focused', () => {});
+test('fails', () => { throw new Error('skipped unseen'); });
+`;
+
+for (const [kind, file] of [
+  ['unit', 'src/a.spec.ts'],
+  ['integration', 'test/a.integration.ts'],
+])
+  test(`CFG-23 a focused ${kind} case fails the run outside CI`, () => {
+    const root = workspace({ [file]: FOCUSED });
+    const { status, stdout, stderr } = run(root, kind);
+    assert.equal(status, 1, stdout + stderr);
+  });
+
+test('CFG-23 the unit test command refuses a focused case whatever the configuration', () => {
+  const root = workspace({
+    'src/a.spec.ts': FOCUSED,
+    'vitest.config.ts':
+      "export default { test: { include: ['src/*.spec.ts'] } };\n",
+  });
+  const command = fileURLToPath(
+    new URL('../../bin/unit-test-vitest.mjs', import.meta.url),
+  );
+  const { status, stdout, stderr } = spawnSync(
+    'timeout',
+    ['--signal=KILL', '30', process.execPath, command],
+    { cwd: root, env: workstation, encoding: 'utf8' },
+  );
+  assert.equal(status, 1, stdout + stderr);
 });
