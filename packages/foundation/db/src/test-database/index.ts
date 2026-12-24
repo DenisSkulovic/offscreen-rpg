@@ -1,2 +1,2 @@
-export { createTestDatabase } from './test-database.module';
-export type { TestDatabase } from './test-database.client';
+export { createTestDatabase } from './test-database.module.js';
+export type { TestDatabase } from './test-database.client.js';

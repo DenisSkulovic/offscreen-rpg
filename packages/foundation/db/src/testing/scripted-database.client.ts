@@ -1,6 +1,6 @@
 import { Client, Pool, type QueryResult } from 'pg';
-import { readQuery, toResult } from './query-result.mapper';
-import type { Script } from './script.state';
+import { readQuery, toResult } from './query-result.mapper.js';
+import type { Script } from './script.state.js';
 
 /** A pg client that never connects: every query is answered by the script. */
 class ScriptedClient extends Client {

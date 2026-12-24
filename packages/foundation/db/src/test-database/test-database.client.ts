@@ -1,10 +1,10 @@
 import { setTimeout as pause } from 'node:timers/promises';
 import { Client } from 'pg';
-import { readDatabaseConfig } from '../connection/database-config.rules';
-import type { Database, Db } from '../connection/database.client';
-import { createDatabase } from '../connection/database.module';
-import type { TestServerClient } from './test-server.client';
-import type { LoginUrls, TestLogin } from './test-server.rules';
+import { readDatabaseConfig } from '../connection/database-config.rules.js';
+import type { Database, Db } from '../connection/database.client.js';
+import { createDatabase } from '../connection/database.module.js';
+import type { TestServerClient } from './test-server.client.js';
+import type { LoginUrls, TestLogin } from './test-server.rules.js';
 
 const POOL_MAX = '8';
 const BLOCKED_WITHIN_MS = 5000;

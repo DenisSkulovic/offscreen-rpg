@@ -6,14 +6,9 @@ import * as schemas from '@offscreen/stories/schemas';
 import { creation } from '../fixtures/scripted.js';
 
 // Post-build check of the public surface through the package's own export map.
-/** The names an entry exports; Node adds the last two to a CommonJS module it imports. */
-const exportsOf = (entry: object) =>
-  Object.keys(entry)
-    .filter((name) => name !== 'default' && name !== 'module.exports')
-    .sort();
 
 test('STY-1 the root exposes exactly the factory and the two markers', () => {
-  assert.deepEqual(exportsOf(root), [
+  assert.deepEqual(Object.keys(root).sort(), [
     'AuthorityDenied',
     'StoryCreationRefused',
     'createStoryServices',
@@ -79,7 +74,7 @@ test('STY-1 an operation with its own transaction opens it on the database it is
 });
 
 test('STY-2 ./db exposes exactly the five tables and four constants', () => {
-  assert.deepEqual(exportsOf(db), [
+  assert.deepEqual(Object.keys(db).sort(), [
     'MAX_DIRECTION_UNITS',
     'MAX_ENCODED_DIRECTION_CHARS',
     'RECEIPT_ACTIONS',
@@ -93,7 +88,7 @@ test('STY-2 ./db exposes exactly the five tables and four constants', () => {
 });
 
 test('STY-3 ./schemas exposes exactly the browser-safe definitions', () => {
-  assert.deepEqual(exportsOf(schemas), [
+  assert.deepEqual(Object.keys(schemas).sort(), [
     'STORY_LIMITS',
     'STORY_LIST_LIMITS',
     'UNTITLED_STORY_TITLE',

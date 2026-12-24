@@ -15,7 +15,7 @@ const PRICE = 'price_membership';
 const SECRET = 'whsec_test_secret';
 const RETURN_URL = 'https://storyhand.test/account/billing';
 const RECONCILE = resolve(
-  __dirname,
+  import.meta.dirname,
   '../../dist/src/reconciling/reconcile.entry.js',
 );
 

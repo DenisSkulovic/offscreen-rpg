@@ -28,7 +28,7 @@ const target = {
   expectedDatabase: 'game',
   expectedRole: 'game_migrate',
 };
-const FIXTURE = resolve(__dirname, '../../test/fixtures/migrations');
+const FIXTURE = resolve(import.meta.dirname, '../../test/fixtures/migrations');
 const migrations = createMigrationService();
 
 function refusal(reason: string, entry?: number) {

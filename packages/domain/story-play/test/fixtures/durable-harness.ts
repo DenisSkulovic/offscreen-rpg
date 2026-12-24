@@ -31,7 +31,10 @@ import {
 // The Workflow's source beside the constant's compiled file: Temporal bundles it for each run of a
 // file, so a case never runs an earlier build.
 const WORKFLOWS = attemptWorkflowsPath.replace(/\.js$/u, '.ts');
-const SHORT_HEARTBEAT = join(__dirname, 'short-heartbeat.interceptor.ts');
+const SHORT_HEARTBEAT = join(
+  import.meta.dirname,
+  'short-heartbeat.interceptor.ts',
+);
 const END_TIMEOUT_MS = 60_000;
 
 function cliPath(): string {

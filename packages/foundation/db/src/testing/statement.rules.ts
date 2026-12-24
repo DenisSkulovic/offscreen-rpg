@@ -1,5 +1,8 @@
 import { inspect, isDeepStrictEqual } from 'node:util';
-import type { ExpectedStatement, Statement } from './scripted-database.types';
+import type {
+  ExpectedStatement,
+  Statement,
+} from './scripted-database.types.js';
 
 const TRANSACTION_CONTROL =
   /^(begin|commit|rollback|savepoint|release savepoint)\b/i;

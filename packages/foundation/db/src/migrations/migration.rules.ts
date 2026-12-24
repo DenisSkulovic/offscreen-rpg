@@ -1,6 +1,6 @@
 import type { MigrationMeta } from 'drizzle-orm/migrator';
-import { MigrationRefusedError } from './migration.errors';
-import type { LedgerRow, MigrationTarget } from './migration.types';
+import { MigrationRefusedError } from './migration.errors.js';
+import type { LedgerRow, MigrationTarget } from './migration.types.js';
 
 /** URL parameters that cannot change the role, database, schema or the run's own bounds. */
 const ALLOWED_URL_PARAMS = new Set([

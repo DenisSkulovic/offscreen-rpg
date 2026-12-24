@@ -1,6 +1,6 @@
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool, type QueryConfig } from 'pg';
-import type { DatabaseConfig } from './database-config.schema';
+import type { DatabaseConfig } from './database-config.schema.js';
 
 /** The read-only readiness probe must answer within this time or the connection is discarded. */
 const PROBE_TIMEOUT_MS = 1000;

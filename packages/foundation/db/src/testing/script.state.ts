@@ -2,8 +2,8 @@ import type {
   ExpectedStatement,
   ScriptedAnswer,
   Statement,
-} from './scripted-database.types';
-import { described, fits, isTransactionControl } from './statement.rules';
+} from './scripted-database.types.js';
+import { described, fits, isTransactionControl } from './statement.rules.js';
 
 /** The expected statements of one case, what was asked, and what was wrong. */
 export class Script {

@@ -4,20 +4,20 @@ import {
   describeMigrationFailure,
   readMigrationTarget,
   type MigrateOutcome,
-} from './migrate-command.rules';
+} from './migrate-command.rules.js';
 import {
   MigrationRefusedError,
   MigrationUnconfirmedError,
-} from './migration.errors';
+} from './migration.errors.js';
 import {
   assertAllowedUrl,
   assertExpectedIdentity,
   assertLedgerPrefix,
   assertOrderedHistory,
-} from './migration.rules';
-import type { MigrationTarget } from './migration.types';
-import type { MigratorClient } from './migrator.client';
-import type { TargetDatabaseRepository } from './target-database.repository';
+} from './migration.rules.js';
+import type { MigrationTarget } from './migration.types.js';
+import type { MigratorClient } from './migrator.client.js';
+import type { TargetDatabaseRepository } from './target-database.repository.js';
 
 /** Applying the reviewed history to one database, only after exact checks of the target. */
 export class MigrationService {

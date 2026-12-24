@@ -11,4 +11,4 @@ function findRoot(from: string): string {
   throw new Error(`no repository root above ${from}`);
 }
 
-export const REPO_ROOT = findRoot(__dirname);
+export const REPO_ROOT = findRoot(import.meta.dirname);

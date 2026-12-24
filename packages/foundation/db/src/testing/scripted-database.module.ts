@@ -1,12 +1,12 @@
 import { atCaseEnd } from '@offscreen/config/case-end';
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { Script } from './script.state';
-import { ScriptedPool } from './scripted-database.client';
+import { Script } from './script.state.js';
+import { ScriptedPool } from './scripted-database.client.js';
 import type {
   ExpectedStatement,
   ScriptedDatabase,
-} from './scripted-database.types';
-import { isTransactionControl } from './statement.rules';
+} from './scripted-database.types.js';
+import { isTransactionControl } from './statement.rules.js';
 
 /**
  * A real Drizzle `Db` (same classes, same SQL generation, same transaction code as

@@ -1,11 +1,11 @@
 import { resolve } from 'node:path';
-import { describeMigrationFailure } from './migrate-command.rules';
-import { createMigrationService } from './migration.module';
+import { describeMigrationFailure } from './migrate-command.rules.js';
+import { createMigrationService } from './migration.module.js';
 
 createMigrationService()
   .migrateFromEnvironment(
     process.env,
-    resolve(__dirname, '../../../migrations'),
+    resolve(import.meta.dirname, '../../../migrations'),
   )
   .then(
     ({ applied, line }) => {

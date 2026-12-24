@@ -1,4 +1,4 @@
-import type { Db } from '../connection/database.client';
+import type { Db } from '../connection/database.client.js';
 
 /** One statement as the driver received it, transaction control included. */
 export interface Statement {

@@ -7,12 +7,7 @@ import * as store from '@offscreen/text-versioning/store';
 import { test } from 'vitest';
 
 // The built package, as a consumer resolves it.
-const consumer = createRequire(__filename);
-/** The names an entry exports; Node adds the last two to a CommonJS module it imports. */
-const exportsOf = (entry: object) =>
-  Object.keys(entry)
-    .filter((name) => name !== 'default' && name !== 'module.exports')
-    .sort();
+const consumer = createRequire(import.meta.url);
 
 /** Whether `value` has exactly the names of `entry`, each holding the same kind of value. */
 const isLike = <Entry extends object>(
@@ -21,8 +16,8 @@ const isLike = <Entry extends object>(
 ): value is Entry =>
   typeof value === 'object' &&
   value !== null &&
-  isDeepStrictEqual(Object.keys(value).sort(), exportsOf(entry)) &&
-  exportsOf(entry).every(
+  isDeepStrictEqual(Object.keys(value).sort(), Object.keys(entry).sort()) &&
+  Object.keys(entry).every(
     (name) =>
       typeof Reflect.get(value, name) === typeof Reflect.get(entry, name),
   );
@@ -38,7 +33,7 @@ function requireEntry<Entry extends object>(
 }
 
 test('TV-25 the root exposes exactly its eight runtime names', () => {
-  assert.deepEqual(exportsOf(root), [
+  assert.deepEqual(Object.keys(root).sort(), [
     'CHAIN_POLICY',
     'CodecBusyError',
     'CorruptContentError',
@@ -51,11 +46,11 @@ test('TV-25 the root exposes exactly its eight runtime names', () => {
 });
 
 test('TV-43 the store entry exposes exactly its factory', () => {
-  assert.deepEqual(exportsOf(store), ['createTextStore']);
+  assert.deepEqual(Object.keys(store).sort(), ['createTextStore']);
 });
 
 test('TV-44 the db entry exposes exactly the two tables', () => {
-  assert.deepEqual(exportsOf(tables), ['storedText', 'textScope']);
+  assert.deepEqual(Object.keys(tables).sort(), ['storedText', 'textScope']);
 });
 
 test('TV-16 a CommonJS consumer can require the db and store entries', () => {

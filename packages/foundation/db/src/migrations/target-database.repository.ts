@@ -1,6 +1,6 @@
 import type { Client } from 'pg';
-import type { SessionIdentity } from './migration.rules';
-import type { LedgerRow } from './migration.types';
+import type { SessionIdentity } from './migration.rules.js';
+import type { LedgerRow } from './migration.types.js';
 
 const MIGRATION_LOCK = 683291351n;
 const LOCK_TIMEOUT = '2s';

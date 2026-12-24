@@ -10,7 +10,7 @@ import { test } from 'vitest';
 import { z } from 'zod';
 
 // The built package, as a consumer resolves it.
-const consumer = createRequire(__filename);
+const consumer = createRequire(import.meta.url);
 const manifest = z
   .looseObject({
     bin: z.unknown(),
@@ -18,13 +18,10 @@ const manifest = z
     devDependencies: z.record(z.string(), z.string()),
   })
   .parse(
-    JSON.parse(readFileSync(resolve(__dirname, '../../package.json'), 'utf8')),
+    JSON.parse(
+      readFileSync(resolve(import.meta.dirname, '../../package.json'), 'utf8'),
+    ),
   );
-/** The names an entry exports; Node adds the last two to a CommonJS module it imports. */
-const exportsOf = (entry: object) =>
-  Object.keys(entry)
-    .filter((name) => name !== 'default' && name !== 'module.exports')
-    .sort();
 const { db } = scriptedDatabase([]);
 const read = billing.readBillingConfig({
   STRIPE_SECRET_KEY: 'sk_test_51abc',
@@ -37,7 +34,7 @@ const stripe = billing.createStripeClient(config);
 const services = billing.createBillingServices({ db, stripe, config });
 
 test('BIL-26 the root exposes exactly the Billing services', () => {
-  assert.deepEqual(exportsOf(billing), [
+  assert.deepEqual(Object.keys(billing).sort(), [
     'createBillingServices',
     'createStripeClient',
     'readBillingConfig',
@@ -53,7 +50,7 @@ test('BIL-26 the services are the checkout, Stripe events and the membership', (
 });
 
 test('BIL-27 the db entry exposes exactly the tables and the sync sequence', () => {
-  assert.deepEqual(exportsOf(tables), [
+  assert.deepEqual(Object.keys(tables).sort(), [
     'billingCustomer',
     'billingEvent',
     'billingInvoice',
@@ -64,14 +61,14 @@ test('BIL-27 the db entry exposes exactly the tables and the sync sequence', () 
 });
 
 test('BIL-28 the schemas entry exposes exactly the view schema and imports only Zod', () => {
-  assert.deepEqual(exportsOf(schemas), ['billingViewSchema']);
+  assert.deepEqual(Object.keys(schemas).sort(), ['billingViewSchema']);
   const source = readFileSync(
     consumer.resolve('@offscreen/billing/schemas'),
     'utf8',
   );
-  const imports = [...source.matchAll(/require\("([^"]+)"\)/g)].map(
-    (m) => m[1],
-  );
+  const imports = [
+    ...source.matchAll(/\b(?:from|import)\s*\(?\s*'([^']+)'/g),
+  ].map((m) => m[1]);
   assert.deepEqual(imports, ['zod']);
 });
 

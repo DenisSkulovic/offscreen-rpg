@@ -15,7 +15,9 @@ const STORYTELLER_ENTRY = path.resolve(
 );
 
 test('STY-3 the built ./schemas closure reaches zod and its own pure modules only', () => {
-  const entry = createRequire(__filename).resolve('@offscreen/stories/schemas');
+  const entry = createRequire(import.meta.url).resolve(
+    '@offscreen/stories/schemas',
+  );
   assert.ok(existsSync(entry), 'build the package first');
   const seen = new Set<string>();
   const queue = [entry];

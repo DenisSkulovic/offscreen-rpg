@@ -1,5 +1,5 @@
 import type { FieldDef, QueryResult } from 'pg';
-import type { Row, ScriptedAnswer } from './scripted-database.types';
+import type { Row, ScriptedAnswer } from './scripted-database.types.js';
 
 /** Row-returning commands report their row count; others report what the handler said. */
 function commandOf(text: string): string {

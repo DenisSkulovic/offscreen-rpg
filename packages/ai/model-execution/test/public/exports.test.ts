@@ -10,14 +10,8 @@ import { fakeUsage } from '@offscreen/usage/testing';
 import { test } from 'vitest';
 import { consumerOf } from '../fixtures/image-job.js';
 
-/** The names an entry exports; Node adds the last two to a CommonJS module it imports. */
-const exportsOf = (entry: object) =>
-  Object.keys(entry)
-    .filter((name) => name !== 'default' && name !== 'module.exports')
-    .sort();
-
 test('MEX-22 the main entry exports the services of funded calls and the image job; ./db exports the tables', () => {
-  assert.deepEqual(exportsOf(main), [
+  assert.deepEqual(Object.keys(main).sort(), [
     'DISPOSAL_BUDGET_MS',
     'IMAGE_JOB_LIFETIME_MS',
     'RECONCILIATION_BUDGET_MS',
@@ -25,7 +19,7 @@ test('MEX-22 the main entry exports the services of funded calls and the image j
     'createModelExecutionServices',
     'createStoredImageServices',
   ]);
-  assert.deepEqual(exportsOf(db), [
+  assert.deepEqual(Object.keys(db).sort(), [
     'modelCall',
     'modelImageJob',
     'modelImageJobDisposal',
@@ -81,13 +75,13 @@ test('MEX-22 the services of an image job are submission and completion, and sto
   assertOffers(job.submission, ['authorize', 'submit', 'status']);
   assertOffers(job.completion, ['cancel', 'finish']);
   const stored = main.createStoredImageServices(parts);
-  assert.deepEqual(Object.keys(stored), ['images']);
+  assert.deepEqual(Object.keys(stored).sort(), ['images']);
   assertOffers(stored.images, ['drain']);
 });
 
 test('MEX-45 the failure reasons a job row accepts are the ones the requirement lists', () => {
   const text = readFileSync(
-    resolve(__dirname, '../../REQUIREMENTS.md'),
+    resolve(import.meta.dirname, '../../REQUIREMENTS.md'),
     'utf8',
   );
   const line = text.split('\n').find((l) => l.startsWith('- **MEX-45**')) ?? '';

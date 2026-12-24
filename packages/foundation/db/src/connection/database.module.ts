@@ -1,5 +1,5 @@
-import { DatabaseClient, type Database } from './database.client';
-import type { DatabaseConfig } from './database-config.schema';
+import { DatabaseClient, type Database } from './database.client.js';
+import type { DatabaseConfig } from './database-config.schema.js';
 
 /** The pool and client of one process; its caller owns their lifetime. */
 export function createDatabase(

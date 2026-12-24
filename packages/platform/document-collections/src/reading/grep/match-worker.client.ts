@@ -34,9 +34,12 @@ export class MatchWorkerClient {
     };
     let worker: Worker;
     try {
-      worker = new Worker(path.join(__dirname, 'match-worker.entry.js'), {
-        resourceLimits: RESOURCE_LIMITS,
-      });
+      worker = new Worker(
+        path.join(import.meta.dirname, 'match-worker.entry.js'),
+        {
+          resourceLimits: RESOURCE_LIMITS,
+        },
+      );
     } catch (error) {
       release();
       throw error;

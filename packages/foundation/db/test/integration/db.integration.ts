@@ -10,19 +10,19 @@ import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, onTestFinished, test } from 'vitest';
 import { sql } from 'drizzle-orm';
 import { Client } from 'pg';
-import type { Database, Db } from '../../src/connection/database.client';
-import { createDatabase } from '../../src/connection/database.module';
-import { readDatabaseConfig } from '../../src/connection/database-config.rules';
-import { must } from '../fixtures/must';
-import { readJournal } from '../fixtures/journal';
-import { createMigrationService } from '../../src/migrations/migration.module';
-import { createTestDatabase } from '../../src/test-database/test-database.module';
+import type { Database, Db } from '../../src/connection/database.client.js';
+import { createDatabase } from '../../src/connection/database.module.js';
+import { readDatabaseConfig } from '../../src/connection/database-config.rules.js';
+import { must } from '../fixtures/must.js';
+import { readJournal } from '../fixtures/journal.js';
+import { createMigrationService } from '../../src/migrations/migration.module.js';
+import { createTestDatabase } from '../../src/test-database/test-database.module.js';
 import {
   MigrationRefusedError,
   MigrationUnconfirmedError,
   type MigrationRefusal,
-} from '../../src/migrations/migration.errors';
-import type { MigrationTarget } from '../../src/migrations/migration.types';
+} from '../../src/migrations/migration.errors.js';
+import type { MigrationTarget } from '../../src/migrations/migration.types.js';
 
 const ADMIN_URL = process.env.DB_TEST_ADMIN_URL;
 assert.ok(
@@ -31,8 +31,11 @@ assert.ok(
 );
 const adminUrl: string = ADMIN_URL;
 const migrations = createMigrationService();
-const FIXTURE = resolve(__dirname, '../fixtures/migrations');
-const CLI = resolve(__dirname, '../../dist/src/migrations/migrate.entry.js');
+const FIXTURE = resolve(import.meta.dirname, '../fixtures/migrations');
+const CLI = resolve(
+  import.meta.dirname,
+  '../../dist/src/migrations/migrate.entry.js',
+);
 
 let admin: Client;
 const created: { dbs: string[]; roles: string[] } = { dbs: [], roles: [] };
@@ -359,7 +362,7 @@ test("DB-31 the migrate command applies this package's history, exits 0, and exi
     DB_MIGRATE_EXPECTED_ROLE: 'game_migrate',
   };
   const history = readJournal(
-    resolve(__dirname, '../../migrations/meta/_journal.json'),
+    resolve(import.meta.dirname, '../../migrations/meta/_journal.json'),
   ).entries.length;
   for (let run = 0; run < 2; run += 1) {
     const result = spawnSync(process.execPath, [CLI], {

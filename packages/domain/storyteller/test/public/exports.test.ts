@@ -5,14 +5,9 @@ import * as db from '@offscreen/storyteller/db';
 import * as schemas from '@offscreen/storyteller/schemas';
 
 // Post-build check of the public surface through the package's own export map.
-/** The names an entry exports; Node adds the last two to a CommonJS module it imports. */
-const exportsOf = (entry: object) =>
-  Object.keys(entry)
-    .filter((name) => name !== 'default' && name !== 'module.exports')
-    .sort();
 
 test('STL-1 the root exposes exactly the one service factory, the pure functions and the schemas', () => {
-  assert.deepEqual(exportsOf(root), [
+  assert.deepEqual(Object.keys(root).sort(), [
     'PROFILE_LIMITS',
     'builtinManifestSchema',
     'builtinReleaseDigest',
@@ -76,7 +71,7 @@ test('STL-1 the factory needs no database and creates the six services with thei
 });
 
 test('STL-2 ./db exposes exactly the eight tables', () => {
-  assert.deepEqual(exportsOf(db), [
+  assert.deepEqual(Object.keys(db).sort(), [
     'skillBlob',
     'skillVersion',
     'storytellerBuiltinRelease',
@@ -89,7 +84,7 @@ test('STL-2 ./db exposes exactly the eight tables', () => {
 });
 
 test('STL-3 ./schemas exposes exactly the profile pin, the body bound and its limits', () => {
-  assert.deepEqual(exportsOf(schemas), [
+  assert.deepEqual(Object.keys(schemas).sort(), [
     'PROFILE_LIMITS',
     'profileBodySchema',
     'profilePinSchema',

@@ -5,14 +5,9 @@ import * as schemas from '@offscreen/document-collections/schemas';
 import { test } from 'vitest';
 
 // Post-build check of the public surface through the package's own export map.
-/** The names an entry exports; Node adds the last two to a CommonJS module it imports. */
-const exportsOf = (entry: object) =>
-  Object.keys(entry)
-    .filter((name) => name !== 'default' && name !== 'module.exports')
-    .sort();
 
 test('DC-95 the root exposes exactly the declared runtime names', () => {
-  assert.deepEqual(exportsOf(root), [
+  assert.deepEqual(Object.keys(root).sort(), [
     'MAX_BATCH_BYTES',
     'MAX_BATCH_CHANGES',
     'MAX_WORKING_BODIES',
@@ -45,7 +40,7 @@ test('DC-95 the one factory creates the listed services and mounts an edition', 
 });
 
 test('DC-96 ./schemas exposes exactly the declared runtime names', () => {
-  assert.deepEqual(exportsOf(schemas), [
+  assert.deepEqual(Object.keys(schemas).sort(), [
     'DOCUMENT_LIMITS',
     'collectionDocumentPageSchema',
     'collectionDocumentSchema',
@@ -59,7 +54,7 @@ test('DC-96 ./schemas exposes exactly the declared runtime names', () => {
 });
 
 test('DC-97 ./db exposes exactly the declared tables and constants', () => {
-  assert.deepEqual(exportsOf(db), [
+  assert.deepEqual(Object.keys(db).sort(), [
     'COLLECTION_MODES',
     'GRANT_ROLES',
     'INDEXED_EDITION_MODES',

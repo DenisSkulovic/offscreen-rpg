@@ -5,13 +5,13 @@ import { resolve } from 'node:path';
 import { afterAll, beforeAll, onTestFinished, test, vi } from 'vitest';
 import { sql } from 'drizzle-orm';
 import { Client } from 'pg';
-import { MigrationHistoryClient } from '../../src/test-database/migration-history.client';
-import { nameTemplate } from '../../src/test-database/migration-history.rules';
-import type { TestDatabase } from '../../src/test-database/test-database.client';
-import { createTestDatabase } from '../../src/test-database/test-database.module';
-import { readJournal } from '../fixtures/journal';
+import { MigrationHistoryClient } from '../../src/test-database/migration-history.client.js';
+import { nameTemplate } from '../../src/test-database/migration-history.rules.js';
+import type { TestDatabase } from '../../src/test-database/test-database.client.js';
+import { createTestDatabase } from '../../src/test-database/test-database.module.js';
+import { readJournal } from '../fixtures/journal.js';
 
-const HISTORY = resolve(__dirname, '../../migrations');
+const HISTORY = resolve(import.meta.dirname, '../../migrations');
 /** The migration before the one that adds `story_attempt.recovery_examined_at`. */
 const EARLIER = '0028_usage_metering';
 /** An end of the history no other case uses, so that its template may be broken here. */

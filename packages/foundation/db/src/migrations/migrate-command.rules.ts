@@ -1,8 +1,8 @@
 import {
   MigrationRefusedError,
   MigrationUnconfirmedError,
-} from './migration.errors';
-import type { MigrationTarget } from './migration.types';
+} from './migration.errors.js';
+import type { MigrationTarget } from './migration.types.js';
 
 /** The explicit migrator target: nothing is inferred from runtime credentials or defaults. */
 const VARIABLES = [

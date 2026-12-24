@@ -1,5 +1,5 @@
 import type { Client } from 'pg';
-import { MIGRATOR, PASSWORD, RUNTIME } from './test-server.rules';
+import { MIGRATOR, PASSWORD, RUNTIME } from './test-server.rules.js';
 
 const PREPARATION_LOCK = 7_140_926;
 

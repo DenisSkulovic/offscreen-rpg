@@ -7,11 +7,6 @@ import * as testing from '@offscreen/usage/testing';
 import { test } from 'vitest';
 
 // The built package, as a consumer resolves it.
-/** The names an entry exports; Node adds the last two to a CommonJS module it imports. */
-const exportsOf = (entry: object) =>
-  Object.keys(entry)
-    .filter((name) => name !== 'default' && name !== 'module.exports')
-    .sort();
 /** The services an entry returns, by property: the class each one is. */
 const classesOf = (services: object) =>
   Object.fromEntries(
@@ -22,19 +17,21 @@ const classesOf = (services: object) =>
   );
 
 test('USG-52 the root exposes exactly the one runtime name', () => {
-  assert.deepEqual(exportsOf(root), ['createUsageReadServices']);
+  assert.deepEqual(Object.keys(root).sort(), ['createUsageReadServices']);
 });
 
 test('USG-53 the administration entry exposes exactly the one runtime name', () => {
-  assert.deepEqual(exportsOf(administration), ['createAdministrationServices']);
+  assert.deepEqual(Object.keys(administration).sort(), [
+    'createAdministrationServices',
+  ]);
 });
 
 test('USG-54 the composition entry exposes exactly the one runtime name', () => {
-  assert.deepEqual(exportsOf(composition), ['createUsageServices']);
+  assert.deepEqual(Object.keys(composition).sort(), ['createUsageServices']);
 });
 
 test('USG-55 the db entry exposes exactly its constants and tables', () => {
-  assert.deepEqual(exportsOf(tables), [
+  assert.deepEqual(Object.keys(tables).sort(), [
     'ATTEMPT_STATES',
     'MODES',
     'WINDOWS',
@@ -54,7 +51,10 @@ test('USG-55 the db entry exposes exactly its constants and tables', () => {
 });
 
 test('USG-60 the testing entry exposes exactly the fake and the seeding services', () => {
-  assert.deepEqual(exportsOf(testing), ['createSeedingServices', 'fakeUsage']);
+  assert.deepEqual(Object.keys(testing).sort(), [
+    'createSeedingServices',
+    'fakeUsage',
+  ]);
 });
 
 const REPORTS = { reports: 'UsageReportService' };

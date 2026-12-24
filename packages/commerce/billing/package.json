@@ -2,6 +2,7 @@
   "name": "@offscreen/billing",
   "version": "0.0.0",
   "private": true,
+  "type": "module",
   "bin": {
     "storyhand-billing-reconcile": "./dist/src/reconciling/reconcile.entry.js"
   },

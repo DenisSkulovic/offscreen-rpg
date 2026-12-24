@@ -1,7 +1,7 @@
 import {
   databaseEnvSchema,
   type DatabaseConfig,
-} from './database-config.schema';
+} from './database-config.schema.js';
 
 /** A query that has had no answer this long after the statement timeout rejects, and its connection is discarded. */
 const QUERY_DEADLINE_MARGIN_MS = 1000;

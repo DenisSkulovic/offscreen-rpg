@@ -1,9 +1,12 @@
 import { Client } from 'pg';
-import type { MigrationService } from '../migrations/migration.service';
-import type { MigrationHistoryClient } from './migration-history.client';
-import { nameTemplate, type MigrationHistory } from './migration-history.rules';
-import type { TestServerRepository } from './test-server.repository';
-import { MIGRATOR, RUNTIME, toLoginUrls } from './test-server.rules';
+import type { MigrationService } from '../migrations/migration.service.js';
+import type { MigrationHistoryClient } from './migration-history.client.js';
+import {
+  nameTemplate,
+  type MigrationHistory,
+} from './migration-history.rules.js';
+import type { TestServerRepository } from './test-server.repository.js';
+import { MIGRATOR, RUNTIME, toLoginUrls } from './test-server.rules.js';
 
 /**
  * One superuser session on the disposable server. What test files share there, the two roles and
