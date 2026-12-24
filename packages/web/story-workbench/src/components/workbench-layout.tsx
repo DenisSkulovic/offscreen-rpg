@@ -1,28 +1,10 @@
 'use client';
 
 import type { ReactNode, Ref } from 'react';
-import {
-  Button,
-  ResizableHandle,
-  ResizablePanel,
-  ResizablePanelGroup,
-} from '@offscreen/design-system';
+import { ResizablePanel, ResizablePanelGroup } from '@offscreen/design-system';
 import type { OpenPanels, PanelName } from '../panels';
-
-const PANEL_NAMES: readonly PanelName[] = ['documents', 'agent'];
-const LABELS: Record<PanelName, string> = {
-  documents: 'Documents',
-  agent: 'Agent execution',
-};
-const ELEMENT_IDS: Record<PanelName, string> = {
-  documents: 'workbench-documents',
-  agent: 'workbench-agent',
-};
-
-const RESIZE_LABELS: Record<PanelName, string> = {
-  documents: 'Resize documents panel',
-  agent: 'Resize agent execution panel',
-};
+import { PanelToggles } from './panel-toggles';
+import { SidePanel, SidePanelHandle } from './side-panel';
 
 // The panel library sets these as inline styles, hence the `!`.
 /** Panels on top of each other, each as tall as its content, the center last. */
@@ -30,34 +12,6 @@ const STACKED =
   'flex-col! *:data-panel:flex-none! [&>#workbench-center-panel]:order-last';
 /** With nothing to drag, touch scrolling and zooming stay as on any page. */
 const NORMAL_TOUCH = 'touch-auto!';
-
-/** The buttons that open and close the side panels. */
-function PanelToggles({
-  open,
-  onToggle,
-}: Readonly<{
-  open: OpenPanels;
-  onToggle: (name: PanelName) => void;
-}>) {
-  return (
-    <div role="group" aria-label="Developer panels" className="flex gap-2 p-2">
-      {PANEL_NAMES.map((name) => (
-        <Button
-          key={name}
-          type="button"
-          variant={open[name] ? 'default' : 'outline'}
-          aria-pressed={open[name]}
-          aria-controls={open[name] ? ELEMENT_IDS[name] : undefined}
-          onClick={() => {
-            onToggle(name);
-          }}
-        >
-          {LABELS[name]}
-        </Button>
-      ))}
-    </div>
-  );
-}
 
 export interface WorkbenchLayoutProps {
   rootRef: Ref<HTMLDivElement>;
@@ -94,29 +48,11 @@ export function WorkbenchLayout({
 
   const side = (name: PanelName) =>
     panels?.open[name] && (
-      <ResizablePanel
-        key={name}
-        id={`${ELEMENT_IDS[name]}-panel`}
-        defaultSize="25%"
-        minSize="15%"
-      >
-        <aside
-          id={ELEMENT_IDS[name]}
-          ref={panels.refs[name]}
-          aria-label={LABELS[name]}
-          className="p-2"
-        />
-      </ResizablePanel>
+      <SidePanel key={name} name={name} elementRef={panels.refs[name]} />
     );
   const handle = (name: PanelName) =>
     resizable &&
-    panels.open[name] && (
-      <ResizableHandle
-        key={`${name}-handle`}
-        aria-label={RESIZE_LABELS[name]}
-        withHandle
-      />
-    );
+    panels.open[name] && <SidePanelHandle key={`${name}-handle`} name={name} />;
 
   return (
     <div ref={rootRef} className="w-full">

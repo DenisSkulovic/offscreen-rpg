@@ -1,48 +1,12 @@
 'use client';
 
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import type { InspectionSteps } from '@offscreen/story-play/schemas';
 import { useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { attemptsOf, chosenAttempt } from '../attempts';
-import { useDevEvents } from '../hooks/use-dev-events';
-import { pollInterval } from '../poll-interval';
-import { changesOptions, stepsOptions } from '../queries';
-import { isConcealed } from '../refusals';
-import { startRead } from '../start-read';
+import { useInspectionEvidence } from '../hooks/use-inspection-evidence';
 import { FilesPanel } from './files-panel';
 import { StepsPanel } from './steps-panel';
 
-function passageOf(
-  steps: InspectionSteps | undefined,
-  attempt: string | undefined,
-): number | null {
-  if (steps === undefined) {
-    return null;
-  }
-  return chosenAttempt(attemptsOf(steps), attempt)?.step.passage ?? null;
-}
-
-/** The steps read, polled with backing-off intervals while there is no live stream (SWB-9). */
-function useSteps(ownerTag: string, storyId: string, polling: boolean) {
-  const steps = useQuery({
-    ...stepsOptions(ownerTag, storyId),
-    refetchInterval: (query) => {
-      if (!polling) {
-        return false;
-      }
-      return pollInterval(query.state.data, query.state.errorUpdateCount);
-    },
-  });
-  // A failed re-read may mean the grant changed: show nothing until one succeeds.
-  return { steps, shown: steps.isError ? undefined : steps.data };
-}
-
-/**
- * One read of the steps for both panels, mounted only while a panel is open. The read has
- * `gcTime: 0`, so nothing read stays cached once this unmounts (SWB-23). Without a stream, the
- * read repeats at bounded, backing-off intervals (SWB-9).
- */
+/** Both panels over one read of the evidence, put into the elements the layout gave. */
 export function InspectionSession({
   storyId,
   ownerTag,
@@ -60,19 +24,12 @@ export function InspectionSession({
   onPickAttempt: (attemptId: string | undefined) => void;
   onConcealed: () => void;
 }>) {
-  const { connection, preview, previewUnavailable } = useDevEvents({
+  const { concealed, changes, read, live } = useInspectionEvidence({
     storyId,
     ownerTag,
+    attempt,
+    withChanges: documentsElement !== null,
   });
-  const polling = connection !== 'live';
-  const { steps, shown } = useSteps(ownerTag, storyId, polling);
-  // Changes are read only for the open documents panel and the selected attempt's passage.
-  const passage = documentsElement ? passageOf(shown, attempt) : null;
-  const changes = useInfiniteQuery({
-    ...changesOptions(ownerTag, storyId, passage ?? 0),
-    enabled: passage !== null,
-  });
-  const concealed = isConcealed(steps.error) || isConcealed(changes.error);
   useLayoutEffect(() => {
     if (concealed) {
       onConcealed();
@@ -81,20 +38,13 @@ export function InspectionSession({
   if (concealed) {
     return null;
   }
-  const common = {
-    steps: shown,
-    loading: steps.isPending,
-    failed: steps.isError,
-    onRetry: startRead(steps.refetch),
-    picked: attempt,
-  };
   return (
     <>
       {documentsElement &&
         createPortal(
           <>
             <h2 className="font-semibold">Documents</h2>
-            <FilesPanel {...common} changes={changes} />
+            <FilesPanel {...read} changes={changes} />
           </>,
           documentsElement,
         )}
@@ -103,9 +53,10 @@ export function InspectionSession({
           <>
             <h2 className="font-semibold">Agent execution</h2>
             <StepsPanel
-              {...common}
+              {...read}
+              picked={attempt}
               onPick={onPickAttempt}
-              live={{ connection, preview, unavailable: previewUnavailable }}
+              live={live}
             />
           </>,
           agentElement,

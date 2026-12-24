@@ -1,3 +1,4 @@
+import type { InspectionSteps } from '@offscreen/story-play/schemas';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { screen, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
@@ -15,10 +16,15 @@ import {
 } from '../../test/fixtures/evidence';
 import { click, renderWithClient, text } from '../../test/fixtures/render';
 import { server } from '../../test/server';
+import { chosenAttempt, listAttempts } from '../attempts';
 import { changesOptions } from '../queries';
 import { FilesPanel } from './files-panel';
 
-type Given = Omit<Parameters<typeof FilesPanel>[0], 'changes'>;
+type Panel = Parameters<typeof FilesPanel>[0];
+type Given = Omit<Panel, 'changes' | 'attempts' | 'chosen'> & {
+  steps: InspectionSteps | undefined;
+  picked: string | undefined;
+};
 
 const given = (more: Partial<Given> = {}): Given => ({
   steps: steps('one'),
@@ -30,9 +36,11 @@ const given = (more: Partial<Given> = {}): Given => ({
 });
 
 /** The panel with a real changes read, as the session hands it one. */
-function WithChanges(props: Readonly<Given>) {
+function WithChanges({ steps, picked, ...rest }: Readonly<Given>) {
+  const attempts = steps && listAttempts(steps);
+  const chosen = attempts && chosenAttempt(attempts, picked);
   const changes = useInfiniteQuery(changesOptions(OWNER_TAG, STORY, 1));
-  return createElement(FilesPanel, { ...props, changes });
+  return createElement(FilesPanel, { ...rest, attempts, chosen, changes });
 }
 
 function show(more: Partial<Given> = {}) {

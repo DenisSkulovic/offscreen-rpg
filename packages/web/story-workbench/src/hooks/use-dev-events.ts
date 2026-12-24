@@ -1,157 +1,11 @@
 'use client';
 
-import { type QueryClient, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { isReadyFor, nextPreview, parseFrame, type Preview } from '../frames';
-import { devKeys } from '../queries';
-import { startRead } from '../start-read';
-
-export type DevConnection = 'connecting' | 'live' | 'unavailable';
-
-/** A stream that sends no valid frame for this long counts as lost (SWB-8). */
-export const SILENCE_LIMIT_MS = 30_000;
-
-const FRAMES = [
-  'message',
-  'ready',
-  'changed',
-  'heartbeat',
-  'preview',
-  'preview-unavailable',
-] as const;
+import { type DevConnection, DevStream } from '../dev-stream';
+import type { Preview } from '../frames';
 
 const streamSupported = () => typeof EventSource !== 'undefined';
-
-const openStream = (storyId: string, ownerTag: string) =>
-  new EventSource(
-    `/api/dev/stories/${encodeURIComponent(storyId)}/events?owner=${encodeURIComponent(ownerTag)}`,
-  );
-
-function listen(
-  source: EventSource,
-  receive: (message: Event) => void,
-  disconnect: () => void,
-): () => void {
-  for (const name of FRAMES) {
-    source.addEventListener(name, receive);
-  }
-  source.addEventListener('error', disconnect);
-  return () => {
-    for (const name of FRAMES) {
-      source.removeEventListener(name, receive);
-    }
-    source.removeEventListener('error', disconnect);
-  };
-}
-
-interface Setters {
-  setConnection: (c: DevConnection) => void;
-  setPreview: (update: (p: Preview | undefined) => Preview | undefined) => void;
-  setPreviewUnavailable: (unavailable: boolean) => void;
-}
-
-/** One connection's state: what it accepted and whether it counts as lost. */
-interface Link {
-  accepted: boolean;
-  lost: boolean;
-}
-
-/** What one connection does on loss, recovery and silence. */
-function controlsOf(
-  client: QueryClient,
-  who: { storyId: string; ownerTag: string },
-  set: Setters,
-) {
-  const queryKey = devKeys.story(who.ownerTag, who.storyId);
-  const link: Link = { accepted: false, lost: false };
-  let silence: ReturnType<typeof setTimeout> | undefined;
-  const reread = startRead(() =>
-    client.invalidateQueries({ queryKey }, { cancelRefetch: false }),
-  );
-  /** What is on screen may be stale: drop it and read it again, once per loss. */
-  const lose = () => {
-    set.setPreview(() => undefined);
-    if (link.lost) {
-      return;
-    }
-    link.lost = true;
-    set.setConnection('unavailable');
-    startRead(() => client.resetQueries({ queryKey }))();
-  };
-  const recover = () => {
-    link.lost = false;
-    set.setConnection('live');
-    reread();
-  };
-  const awaitNextFrame = () => {
-    clearTimeout(silence);
-    silence = setTimeout(lose, SILENCE_LIMIT_MS);
-  };
-  return {
-    link,
-    reread,
-    lose,
-    recover,
-    awaitNextFrame,
-    stop: () => {
-      clearTimeout(silence);
-    },
-  };
-}
-
-/**
- * Opens the stream. Frames are hints, and rows are read again through the audited reads. Nothing
- * is accepted before `ready` names this owner and this story (SWB-7). Returns the removal.
- */
-function startStream(
-  client: QueryClient,
-  who: { storyId: string; ownerTag: string },
-  set: Setters,
-): () => void {
-  const source = openStream(who.storyId, who.ownerTag);
-  const c = controlsOf(client, who, set);
-  const disconnect = () => {
-    c.link.accepted = false;
-    c.lose();
-  };
-
-  const receive = (message: Event) => {
-    const frame = parseFrame(Reflect.get(message, 'data'));
-    if (isReadyFor(frame, who)) {
-      c.link.accepted = true;
-      c.awaitNextFrame();
-      set.setPreviewUnavailable(false);
-      c.recover();
-      return;
-    }
-    if (!frame || frame.type === 'ready' || !c.link.accepted) {
-      source.close();
-      disconnect();
-      return;
-    }
-    c.awaitNextFrame();
-    if (c.link.lost) {
-      c.recover();
-    }
-    if (frame.type === 'preview') {
-      set.setPreview((current) => nextPreview(current, frame));
-    } else if (frame.type === 'preview-unavailable') {
-      set.setPreviewUnavailable(true);
-    } else {
-      // A heartbeat reads too: a hint can be lost, and a row can change in place (SWB-9).
-      c.reread();
-    }
-  };
-
-  const stopListening = listen(source, receive, disconnect);
-  c.awaitNextFrame();
-  return () => {
-    stopListening();
-    c.stop();
-    source.close();
-    set.setPreview(() => undefined);
-  };
-}
 
 /** The development stream of one story, for the open panels. */
 export function useDevEvents({
@@ -176,11 +30,14 @@ export function useDevEvents({
     if (!streamSupported()) {
       return;
     }
-    return startStream(
+    const stream = new DevStream(
       client,
       { storyId, ownerTag },
       { setConnection, setPreview, setPreviewUnavailable },
     );
+    return () => {
+      stream.close();
+    };
   }, [client, ownerTag, storyId]);
 
   return { connection, preview, previewUnavailable };

@@ -2,9 +2,10 @@ import type { InspectionSteps } from '@offscreen/story-play/schemas';
 
 type Step = InspectionSteps[number];
 export type Attempt = Step['attempts'][number];
+export type ListedAttempt = ReturnType<typeof listAttempts>[number];
 
 /** Every attempt of the story, oldest first, with the step it belongs to. */
-export const attemptsOf = (steps: InspectionSteps) =>
+export const listAttempts = (steps: InspectionSteps) =>
   steps.flatMap((step) => step.attempts.map((attempt) => ({ step, attempt })));
 
 /**
@@ -12,7 +13,7 @@ export const attemptsOf = (steps: InspectionSteps) =>
  * (SWB-6).
  */
 export const chosenAttempt = (
-  all: ReturnType<typeof attemptsOf>,
+  all: ReturnType<typeof listAttempts>,
   picked: string | undefined,
 ) => all.find((a) => a.attempt.attemptId === picked) ?? all.at(-1);
 

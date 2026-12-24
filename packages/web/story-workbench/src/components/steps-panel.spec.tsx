@@ -1,3 +1,4 @@
+import type { InspectionSteps } from '@offscreen/story-play/schemas';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ComponentProps } from 'react';
@@ -10,9 +11,20 @@ import {
   steps,
 } from '../../test/fixtures/evidence';
 import { click } from '../../test/fixtures/render';
+import { chosenAttempt, listAttempts } from '../attempts';
 import { StepsPanel } from './steps-panel';
 
-type Props = ComponentProps<typeof StepsPanel>;
+type Panel = ComponentProps<typeof StepsPanel>;
+type Props = Omit<Panel, 'attempts' | 'chosen'> & {
+  steps: InspectionSteps | undefined;
+};
+
+/** The panel as the session hands it the read. */
+function Shown({ steps: read, ...rest }: Readonly<Props>) {
+  const attempts = read && listAttempts(read);
+  const chosen = attempts && chosenAttempt(attempts, rest.picked);
+  return <StepsPanel {...rest} attempts={attempts} chosen={chosen} />;
+}
 
 const offline: Props['live'] = {
   connection: 'unavailable',
@@ -32,11 +44,11 @@ function show(props: Partial<Props> = {}) {
     live: offline,
     ...props,
   };
-  const view = render(<StepsPanel {...all} />);
+  const view = render(<Shown {...all} />);
   return {
     ...all,
     with: (next: Partial<Props>) => {
-      view.rerender(<StepsPanel {...all} {...next} />);
+      view.rerender(<Shown {...all} {...next} />);
     },
   };
 }

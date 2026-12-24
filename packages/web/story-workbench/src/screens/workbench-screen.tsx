@@ -1,13 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { notFound, useSearchParams } from 'next/navigation';
-import { type ReactNode, useRef, useState } from 'react';
-import { InspectionSession } from '../components/inspection-session';
-import { WorkbenchLayout } from '../components/workbench-layout';
-import { useIsNarrow } from '../hooks/use-is-narrow';
-import { usePanelChoice } from '../hooks/use-panel-choice';
-import { type PanelName, panelsAfterToggle, panelsShown } from '../panels';
+import type { ReactNode } from 'react';
+import { WorkbenchShell } from '../components/workbench-shell';
 
 export interface WorkbenchScreenProps {
   storyId: string;
@@ -43,115 +38,5 @@ export function WorkbenchScreen(props: WorkbenchScreenProps) {
         </nav>
       </WorkbenchShell>
     </main>
-  );
-}
-
-/**
- * The selection lives in the address. Each change is a history entry; Next keeps
- * `useSearchParams` in step with native `pushState` without a server round trip.
- */
-function pushSelection(attempt: string | undefined) {
-  const url = new URL(window.location.href);
-  if (attempt === undefined) {
-    url.searchParams.delete('attempt');
-  } else {
-    url.searchParams.set('attempt', attempt);
-  }
-  window.history.pushState(null, '', url);
-}
-
-/**
- * Before the panels go: focus in them, or already lost because the evidence it was on is gone,
- * moves to the content they surround.
- */
-function keepFocusInCenter(
-  root: HTMLElement | null,
-  center: HTMLElement | null,
-) {
-  const focused = document.activeElement;
-  const inPanels = !!root?.contains(focused) && !center?.contains(focused);
-  if (inPanels || focused === null || focused === document.body) {
-    center?.focus({ preventScroll: true });
-  }
-}
-
-function WorkbenchShell({
-  storyId,
-  ownerTag,
-  standalone,
-  children,
-}: Readonly<
-  EmbeddedWorkbenchProps & {
-    /** Panels start open and a refusal is "not found". */
-    standalone: boolean;
-  }
->) {
-  const identity = JSON.stringify([ownerTag, storyId]);
-  const search = useSearchParams();
-  const attempt = search.get('attempt') ?? undefined;
-
-  /** The identity whose reads answered 404: no grant, or no such story. */
-  const [concealedIdentity, setConcealedIdentity] = useState<string>();
-  const concealed = concealedIdentity === identity;
-
-  const [open, setOpen] = usePanelChoice(standalone);
-
-  const narrow = useIsNarrow();
-  const shown = panelsShown(open, narrow);
-  const toggle = (name: PanelName) => {
-    setOpen(panelsAfterToggle(open, name, narrow));
-  };
-
-  const [documentsElement, setDocumentsElement] = useState<HTMLElement | null>(
-    null,
-  );
-  const [agentElement, setAgentElement] = useState<HTMLElement | null>(null);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const centerRef = useRef<HTMLDivElement>(null);
-
-  const conceal = () => {
-    keepFocusInCenter(rootRef.current, centerRef.current);
-    setConcealedIdentity(identity);
-  };
-
-  if (concealed && standalone) {
-    notFound();
-  }
-
-  const canInspect = storyId !== undefined && !concealed;
-  return (
-    <>
-      <WorkbenchLayout
-        rootRef={rootRef}
-        centerRef={centerRef}
-        center={children}
-        panels={
-          canInspect
-            ? {
-                open: shown,
-                narrow,
-                onToggle: toggle,
-                refs: {
-                  documents: setDocumentsElement,
-                  agent: setAgentElement,
-                },
-              }
-            : undefined
-        }
-      />
-      {/* Beside the layout, not around it: restarting a session leaves the center alone. */}
-      {canInspect && (shown.documents || shown.agent) && (
-        <InspectionSession
-          key={identity}
-          storyId={storyId}
-          ownerTag={ownerTag}
-          documentsElement={shown.documents ? documentsElement : null}
-          agentElement={shown.agent ? agentElement : null}
-          attempt={attempt}
-          onPickAttempt={pushSelection}
-          onConcealed={conceal}
-        />
-      )}
-    </>
   );
 }

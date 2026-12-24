@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { attempt, id, LATEST, OLDER, step } from '../test/fixtures/evidence';
-import { attemptsOf, chosenAttempt, isSettled } from './attempts';
+import { listAttempts, chosenAttempt, isSettled } from './attempts';
 
-const all = attemptsOf([
+const all = listAttempts([
   step('one'),
   step('two', {
     stepId: id(101),

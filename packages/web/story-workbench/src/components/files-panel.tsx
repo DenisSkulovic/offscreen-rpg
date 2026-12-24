@@ -8,7 +8,7 @@ import type {
 } from '@offscreen/story-play/schemas';
 import { Badge } from '@offscreen/design-system';
 import { ReadFailed } from './read-state';
-import { type Attempt, attemptsOf, chosenAttempt } from '../attempts';
+import type { Attempt, ListedAttempt } from '../attempts';
 import { startRead } from '../start-read';
 
 type Workspace = InspectionSteps[number]['workspace'][number];
@@ -18,28 +18,27 @@ export type Changes = UseInfiniteQueryResult<
 
 /** What the attempt published, the workspace and its differences, and the passage's Library changes. */
 export function FilesPanel({
-  steps,
+  attempts,
+  chosen,
   loading,
   failed,
   onRetry,
-  picked,
   changes,
 }: Readonly<{
-  steps: InspectionSteps | undefined;
+  /** Absent until the steps are read. */
+  attempts: readonly ListedAttempt[] | undefined;
+  chosen: ListedAttempt | undefined;
   loading: boolean;
   failed: boolean;
   onRetry: () => void;
-  picked: string | undefined;
   changes: Changes;
 }>) {
   if (failed) {
     return <ReadFailed onRetry={onRetry}>Files could not be read.</ReadFailed>;
   }
-  if (loading || steps === undefined) {
+  if (loading || attempts === undefined) {
     return <p role="status">Loading the files…</p>;
   }
-  const all = attemptsOf(steps);
-  const chosen = chosenAttempt(all, picked);
   if (chosen === undefined) {
     return <p>There are no files to show yet.</p>;
   }

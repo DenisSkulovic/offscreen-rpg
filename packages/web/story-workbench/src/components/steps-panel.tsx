@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 import type { InspectionSteps } from '@offscreen/story-play/schemas';
 import { Badge, Label } from '@offscreen/design-system';
-import { type Attempt, attemptsOf, chosenAttempt } from '../attempts';
+import type { Attempt, ListedAttempt } from '../attempts';
 import type { Preview } from '../frames';
-import type { DevConnection } from '../hooks/use-dev-events';
+import type { DevConnection } from '../dev-stream';
 import { ReadFailed } from './read-state';
 
 type Step = InspectionSteps[number];
@@ -26,7 +26,8 @@ function keyed<T>(items: readonly T[], content: (item: T) => string) {
  * Evidence text is always literal text (SWB-14).
  */
 export function StepsPanel({
-  steps,
+  attempts,
+  chosen,
   loading,
   failed,
   onRetry,
@@ -39,7 +40,9 @@ export function StepsPanel({
     preview: Preview | undefined;
     unavailable: boolean;
   };
-  steps: InspectionSteps | undefined;
+  /** Absent until the steps are read. */
+  attempts: readonly ListedAttempt[] | undefined;
+  chosen: ListedAttempt | undefined;
   loading: boolean;
   failed: boolean;
   onRetry: () => void;
@@ -49,18 +52,16 @@ export function StepsPanel({
   if (failed) {
     return <ReadFailed onRetry={onRetry}>Steps could not be read.</ReadFailed>;
   }
-  if (loading || steps === undefined) {
+  if (loading || attempts === undefined) {
     return <p role="status">Loading the steps…</p>;
   }
-  const all = attemptsOf(steps);
-  if (all.length === 0) {
+  if (attempts.length === 0) {
     return <p>The Storyteller has not worked on this story yet.</p>;
   }
-  const chosen = chosenAttempt(all, picked);
   return (
     <div className="space-y-3">
       <AttemptSelect
-        all={all}
+        all={attempts}
         value={chosen?.attempt.attemptId}
         following={picked === undefined}
         onPick={onPick}
@@ -78,7 +79,7 @@ function AttemptSelect({
   following,
   onPick,
 }: Readonly<{
-  all: ReturnType<typeof attemptsOf>;
+  all: readonly ListedAttempt[];
   value: string | undefined;
   following: boolean;
   onPick: (attemptId: string | undefined) => void;
