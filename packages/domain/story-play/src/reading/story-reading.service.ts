@@ -45,7 +45,7 @@ export interface IllustrationOffer {
 }
 
 type OpeningStep = NonNullable<
-  Awaited<ReturnType<StoryReadingRepository['findOpeningStep']>>
+  Awaited<ReturnType<StepAdmissionService['findOpeningStep']>>
 >;
 
 /** A participant's reads of a story, each authorized first. */
@@ -69,7 +69,7 @@ export class StoryReadingService {
     private readonly illustration: IllustrationOffer,
     private readonly steps: Pick<
       StepAdmissionService,
-      'readMaximum' | 'readStartOffer'
+      'findOpeningStep' | 'readMaximum' | 'readStartOffer'
     >,
     private readonly profiles: Pick<ProfilePinService, 'readRevision'>,
   ) {}
@@ -245,7 +245,7 @@ export class StoryReadingService {
     tx: Tx,
     row: { readonly storyId: string; readonly title: string },
   ): Promise<StorySummary> {
-    const step = await this.records.findOpeningStep(tx, row.storyId);
+    const step = await this.steps.findOpeningStep(tx, row.storyId);
     if (step === undefined) {
       throw new Error('story has no opening step');
     }
@@ -310,7 +310,7 @@ export class StoryReadingService {
       return { state: 'not_found' };
     }
     const { storyId } = creation;
-    const step = await this.records.findOpeningStep(tx, storyId);
+    const step = await this.steps.findOpeningStep(tx, storyId);
     if (step === undefined) {
       return { state: 'playable', storyId };
     }

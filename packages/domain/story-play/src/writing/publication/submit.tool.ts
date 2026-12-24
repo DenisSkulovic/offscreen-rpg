@@ -10,7 +10,7 @@ import { submitInputSchema } from '../../schemas/proposal.schema.js';
 import { CALL_INPUT_BYTES } from '../../story/story-limits.types.js';
 import { StoryErased } from '../../story/story-play.errors.js';
 import type { StoryTool, ToolScope } from '../../tools/story-tool.types.js';
-import { withStatedBound } from '../../tools/tool-refusal.rules.js';
+import { withStatedBound } from '../../tools/stated-bound.mapper.js';
 import type {
   CheckedSubmission,
   SubmissionCheckService,

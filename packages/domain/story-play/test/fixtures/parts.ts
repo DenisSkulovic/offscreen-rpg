@@ -59,12 +59,7 @@ export function partsOf(config: StoryPlayConfig) {
       records,
       texts,
       workspace,
-      new LibraryService(
-        content.reading,
-        content.search,
-        new LibraryRepository(),
-        access,
-      ),
+      new LibraryService(content.reading, new LibraryRepository(), access),
       content.managed,
       access,
     ),

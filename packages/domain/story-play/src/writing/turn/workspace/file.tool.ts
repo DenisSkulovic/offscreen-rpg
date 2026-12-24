@@ -14,7 +14,7 @@ import {
   PATHS_INPUT_BYTES,
 } from '../../../story/story-limits.types.js';
 import type { StoryTool, ToolScope } from '../../../tools/story-tool.types.js';
-import { withStatedBound } from '../../../tools/tool-refusal.rules.js';
+import { withStatedBound } from '../../../tools/stated-bound.mapper.js';
 import { FileReadState } from './file-read.state.js';
 import { StepFilesystem } from './step-filesystem.state.js';
 import { toToolRefusal } from './workspace.rules.js';

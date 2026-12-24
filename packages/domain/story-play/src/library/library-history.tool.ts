@@ -7,7 +7,7 @@ import { PATHS_INPUT_BYTES } from '../story/story-limits.types.js';
 import type { StoryTool, ToolScope } from '../tools/story-tool.types.js';
 import { libraryArgument } from './library-list.tool.js';
 import { documentPathArgument } from './library-read.tool.js';
-import type { LibraryService } from './library.service.js';
+import type { StorytellerLibraryService } from './storyteller-library.service.js';
 
 const historyOutput = z.object({
   versions: z.array(
@@ -22,7 +22,9 @@ const historyOutput = z.object({
 
 /** `library_history` (SP-55). */
 export class LibraryHistoryTool implements StoryTool {
-  constructor(private readonly library: Pick<LibraryService, 'readVersions'>) {}
+  constructor(
+    private readonly library: Pick<StorytellerLibraryService, 'readVersions'>,
+  ) {}
 
   bind(scope: ToolScope): Promise<LocalToolBinding[]> {
     return Promise.resolve([

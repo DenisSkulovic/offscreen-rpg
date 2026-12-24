@@ -76,7 +76,6 @@ export function createSharedServices(config: StoryPlayConfig): SharedServices {
     spending: new SpendingService(db, usage, modelExecution, access),
     library: new LibraryService(
       content.reading,
-      content.search,
       new LibraryRepository(),
       access,
     ),

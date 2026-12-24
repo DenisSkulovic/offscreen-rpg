@@ -109,6 +109,11 @@ export class StepAdmissionService {
     return { stepId, attemptId };
   }
 
+  /** The step the story's start made. */
+  async findOpeningStep(tx: Tx, storyId: string) {
+    return await this.records.findOpeningStep(tx, storyId);
+  }
+
   /** What an earlier start gave the story; refused to a participant who may no longer play it (SP-99). */
   async findEarlierStart(tx: Tx, actor: Actor, storyId: string) {
     await this.access.lockForPlay(tx, actor, storyId);

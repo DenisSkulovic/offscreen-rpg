@@ -94,8 +94,6 @@ function readingOver(given: Given = {}) {
     findLatestPassage: () => Promise.resolve(rows[0]),
     findPendingStep: () =>
       Promise.resolve(given.pending && step('continuation', null)),
-    findOpeningStep: () =>
-      Promise.resolve(step('opening', given.published ? 1 : null)),
     findLatestAttempt: () => Promise.resolve(given.pending),
     findStepCapture: () => Promise.resolve(capture),
     findChosenOption: () => Promise.resolve(undefined),
@@ -154,6 +152,8 @@ function readingOver(given: Given = {}) {
     },
     { offerFor: () => Promise.resolve({ state: 'pending' }) },
     {
+      findOpeningStep: () =>
+        Promise.resolve(step('opening', given.published ? 1 : null)),
       readMaximum: () => '500',
       readStartOffer: (mode) => ({ maximum: String(mode) }),
     },

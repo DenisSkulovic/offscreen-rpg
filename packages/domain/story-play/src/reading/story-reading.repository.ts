@@ -11,14 +11,6 @@ import type { PassageRow } from './story-view.mapper.js';
 
 /** The selects of the story view, lists, passages and a start's state. */
 export class StoryReadingRepository {
-  async findOpeningStep(tx: Tx, storyId: string) {
-    const [step] = await tx
-      .select()
-      .from(storyStep)
-      .where(and(eq(storyStep.storyId, storyId), eq(storyStep.base, 0)));
-    return step;
-  }
-
   /** The story's unpublished step, if one exists. */
   async findPendingStep(tx: Tx, storyId: string) {
     const [pending] = await tx

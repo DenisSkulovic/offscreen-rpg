@@ -5,7 +5,7 @@ import {
 import { z } from 'zod';
 import { PATHS_INPUT_BYTES } from '../story/story-limits.types.js';
 import type { StoryTool, ToolScope } from '../tools/story-tool.types.js';
-import type { LibraryService } from './library.service.js';
+import type { StorytellerLibraryService } from './storyteller-library.service.js';
 
 /** SP-229: the arguments the Library tools share. */
 export const libraryArgument = z
@@ -24,7 +24,7 @@ const listOutput = z.object({
 /** `library_list` (SP-54, SP-55). */
 export class LibraryListTool implements StoryTool {
   constructor(
-    private readonly library: Pick<LibraryService, 'listDocuments'>,
+    private readonly library: Pick<StorytellerLibraryService, 'listDocuments'>,
   ) {}
 
   bind(scope: ToolScope): Promise<LocalToolBinding[]> {

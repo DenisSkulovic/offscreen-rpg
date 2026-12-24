@@ -16,6 +16,7 @@ import { BriefingRepository } from './writing/briefing/briefing.repository.js';
 import { BriefingService } from './writing/briefing/briefing.service.js';
 import { LibraryHistoryTool } from './library/library-history.tool.js';
 import { LibraryListTool } from './library/library-list.tool.js';
+import { StorytellerLibraryService } from './library/storyteller-library.service.js';
 import { LibraryReadTool } from './library/library-read.tool.js';
 import { LibrarySearchTool } from './library/library-search.tool.js';
 import { PassageReadTool } from './writing/publication/passage-read.tool.js';
@@ -170,16 +171,22 @@ function createWritePassage(
 
 /** The Storyteller's tools, in the order it is told of them. */
 function createToolCalls(
-  { access, library, profiles, texts }: SharedServices,
+  { access, content, library, profiles, texts }: SharedServices,
   db: StoryPlayConfig['db'],
   { attempts, publication, submission, workspace }: WritingParts,
 ) {
+  const storytellerLibrary = new StorytellerLibraryService(
+    content.reading,
+    content.search,
+    library,
+    access,
+  );
   return new ToolCallService(
     [
-      new LibraryListTool(library),
-      new LibrarySearchTool(library),
-      new LibraryReadTool(library),
-      new LibraryHistoryTool(library),
+      new LibraryListTool(storytellerLibrary),
+      new LibrarySearchTool(storytellerLibrary),
+      new LibraryReadTool(storytellerLibrary),
+      new LibraryHistoryTool(storytellerLibrary),
       new PassageReadTool(publication),
       new FileTool(workspace, profiles, db),
       new SubmitTool(submission, attempts),

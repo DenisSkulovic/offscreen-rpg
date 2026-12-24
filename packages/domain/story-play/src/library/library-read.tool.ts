@@ -8,7 +8,7 @@ import { offsetArgument, PAGED } from '../tools/paged-text.schema.js';
 import { PATHS_INPUT_BYTES } from '../story/story-limits.types.js';
 import type { StoryTool, ToolScope } from '../tools/story-tool.types.js';
 import { libraryArgument } from './library-list.tool.js';
-import type { LibraryService } from './library.service.js';
+import type { StorytellerLibraryService } from './storyteller-library.service.js';
 
 export const documentPathArgument = z
   .string()
@@ -27,7 +27,9 @@ const readOutput = z.object({
 
 /** `library_read` (SP-55, SP-232). */
 export class LibraryReadTool implements StoryTool {
-  constructor(private readonly library: Pick<LibraryService, 'readDocument'>) {}
+  constructor(
+    private readonly library: Pick<StorytellerLibraryService, 'readDocument'>,
+  ) {}
 
   bind(scope: ToolScope): Promise<LocalToolBinding[]> {
     return Promise.resolve([
