@@ -1,4 +1,5 @@
 import {
+  onlineManager,
   queryOptions,
   useMutation,
   useQuery,
@@ -7,7 +8,8 @@ import {
 import type { QueryClient } from '@tanstack/react-query';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '@offscreen/web-http';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OwnerScope, PageIdentity } from './owner-scope';
 
 const reload = vi.fn();
@@ -15,6 +17,9 @@ const reload = vi.fn();
 beforeEach(() => {
   reload.mockReset();
   vi.stubGlobal('location', { reload });
+});
+afterEach(() => {
+  onlineManager.setOnline(true);
 });
 
 const NOTICE = 'Your session needs refreshing. Reload to continue securely.';
@@ -43,7 +48,10 @@ function scope(tag: string, children: React.ReactNode) {
 }
 
 function Query({ id, run }: { id: string; run: () => Promise<string> }) {
-  const query = useQuery(queryOptions({ queryKey: [id], queryFn: run }));
+  const query = useQuery(
+    // Only shortens the wait before a retry.
+    queryOptions({ queryKey: [id], queryFn: run, retryDelay: 1 }),
+  );
   return <p>{`${id}:${query.status}`}</p>;
 }
 
@@ -153,8 +161,7 @@ describe('OwnerScope', () => {
       const mutation = useMutation({
         mutationFn: async (_input: unknown, { meta }) => {
           await new Promise<void>((resolve) => (finish = resolve));
-          const scope = meta?.scope;
-          after(scope instanceof AbortSignal && scope.aborted);
+          after(meta?.scope.aborted);
         },
       });
       return (
@@ -245,10 +252,59 @@ describe('OwnerScope', () => {
     expect(client.getQueryData(['private'])).toBe('kept');
   });
 
-  it('AW-20 retries no failed read unless the feature asks', async () => {
-    const run = vi.fn(() => Promise.reject(new Error('network')));
-    render(scope('a', <Query id="once" run={run} />));
-    expect(await screen.findByText('once:error')).toBeInTheDocument();
+  it.each([
+    ['a transient failure', new ApiError(503, 'unavailable'), 2],
+    ['a refusal', new ApiError(404, 'not_found'), 1],
+    ['a failure that is not an answer', new Error('bug'), 1],
+  ])(
+    'AW-20 a read that ends in %s (%s) is sent %i time(s)',
+    async (_name, error, sent) => {
+      const run = vi.fn(() => Promise.reject(error));
+      render(scope('a', <Query id="read" run={run} />));
+      expect(await screen.findByText('read:error')).toBeInTheDocument();
+      expect(run).toHaveBeenCalledTimes(sent);
+    },
+  );
+
+  it.each([
+    [29_000, 0],
+    [31_000, 1],
+  ])('AW-20 what was read %i ms ago is read again %i time(s)', (age, again) => {
+    const run = vi.fn(() => Promise.resolve('new'));
+    const view = render(scope('a', null));
+    client.setQueryData(['read'], 'old', { updatedAt: Date.now() - age });
+    view.rerender(scope('a', <Query id="read" run={run} />));
+    expect(run).toHaveBeenCalledTimes(again);
+  });
+
+  it('AW-20 a command issued offline fails at once and is not sent on reconnect', async () => {
+    const run = vi.fn(() => Promise.reject(new ApiError(0, 'transport')));
+    render(scope('a', <Mutation run={run} />));
+    act(() => {
+      onlineManager.setOnline(false);
+    });
+    screen.getByRole('button', { name: 'Send' }).click();
+    await waitFor(() => {
+      expect(client.getMutationCache().getAll()[0]?.state).toMatchObject({
+        status: 'error',
+        isPaused: false,
+      });
+    });
+    await act(async () => {
+      onlineManager.setOnline(true);
+      await client.resumePausedMutations();
+    });
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it('AW-20 a command is not retried, not even after a transient failure', async () => {
+    const run = vi.fn(() => Promise.reject(new ApiError(503, 'unavailable')));
+    render(scope('a', <Mutation run={run} />));
+    screen.getByRole('button', { name: 'Send' }).click();
+    await waitFor(() => {
+      expect(client.isMutating()).toBe(0);
+      expect(client.getMutationCache().getAll()[0]?.state.status).toBe('error');
+    });
     expect(run).toHaveBeenCalledTimes(1);
   });
 
