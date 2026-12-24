@@ -63,5 +63,5 @@ Test files, fixtures, test scripts and `vitest.config.ts` of every server unit; 
 - The cut is built: integration files fell from about 79,000 to about 44,600 lines, and no line of code lost its only test.
 - Twelve PostgreSQL suites pass on one shared server, three at a time.
 - `billing` runs on Vitest. The stubs' last checks did not run there at first; `atCaseEnd` (CFG-21, CFG-22) corrects that.
-- Three groups of units are being moved.
+- Authn, Document Collections, Model Execution, Models, Images, Agents and Observability run on Vitest, each with a planted failure seen. Foundation with Commerce, and the domain packages, are being moved.
 - NOT RUN: the browser journeys, `infra:verify` and the container tests of the local observability tools.
