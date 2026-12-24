@@ -117,7 +117,11 @@ export function UsageView({
   ownerTag: string;
   targetUserId: string;
 }) {
-  const observed = <p className="text-sm">Observed at {usage.observedAt}</p>;
+  const observed = (
+    <p className="text-sm">
+      Observed at <LocalTime iso={usage.observedAt} />
+    </p>
+  );
   if (usage.status === 'missingAccount') {
     return (
       <>
