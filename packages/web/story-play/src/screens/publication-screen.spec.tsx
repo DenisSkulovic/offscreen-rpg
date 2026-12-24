@@ -55,7 +55,7 @@ describe('past passage', () => {
       await screen.findByText('The tide is <b>out</b>.'),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button')).toBeNull();
-    expect(screen.getByText('Walk away')).toBeInTheDocument();
+    expect(screen.getByText('Walk away (Costly)')).toBeInTheDocument();
   });
 
   it('SPW-30 returns to its journal entry, or to the current passage', () => {

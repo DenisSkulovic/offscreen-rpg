@@ -17,7 +17,7 @@ describe('PastPassage', () => {
       />,
     );
     const options = screen.getByRole('list', { name: 'Options offered then' });
-    expect(within(options).getByText('Walk away')).toBeInTheDocument();
+    expect(within(options).getByText('Walk away (Costly)')).toBeInTheDocument();
     expect(within(options).queryByRole('button')).toBeNull();
     expect(
       screen.getByRole('button', { name: 'Illustrate this passage' }),
