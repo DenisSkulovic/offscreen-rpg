@@ -33,4 +33,21 @@ describe('Pagination', () => {
     );
     expect(screen.queryByRole('button')).toBeNull();
   });
+
+  it('DS-30 and DS-45 keep the current mark on the link element of the caller', () => {
+    render(
+      <PaginationLink
+        isActive
+        render={
+          <a href="/ledger/2" data-router="">
+            2
+          </a>
+        }
+      />,
+    );
+    const link = screen.getByRole('link', { name: '2' });
+    expect(link).toHaveAttribute('data-router');
+    expect(link).toHaveAttribute('aria-current', 'page');
+    expect(link).toHaveAttribute('data-slot', 'pagination-link');
+  });
 });

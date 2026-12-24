@@ -74,6 +74,8 @@ describe('public surface', () => {
       'alert',
       'skeleton',
       'empty',
+      'page',
+      'loading',
     ]) {
       expect(read(`src/components/${family}.tsx`), family).not.toMatch(
         /['"]use client['"]/,

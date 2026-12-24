@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { RefreshCw } from 'lucide-react';
 import { Button } from '@offscreen/design-system';
 
 const meta = {
@@ -23,6 +24,7 @@ const meta = {
         'xs',
         'sm',
         'lg',
+        'touch',
         'icon',
         'icon-xs',
         'icon-sm',
@@ -57,8 +59,27 @@ export const Disabled: Story = {
 };
 
 export const Pending: Story = {
-  parameters: {
-    controls: { disable: true },
-  },
-  render: () => <Button disabled>Pending</Button>,
+  render: () => (
+    <div className="flex flex-wrap items-center gap-2">
+      <Button pending>Subscribe</Button>
+      <Button pending variant="outline">
+        <RefreshCw data-icon="inline-start" />
+        Refresh
+      </Button>
+      <Button pending variant="outline" size="icon" aria-label="Refresh">
+        <RefreshCw />
+      </Button>
+    </div>
+  ),
+};
+
+export const Touch: Story = {
+  render: () => (
+    <div className="flex w-64 flex-col items-start gap-2">
+      <Button size="touch">Short</Button>
+      <Button size="touch" variant="outline">
+        Ask the ferry keeper why the lamp has been dark since the storm
+      </Button>
+    </div>
+  ),
 };

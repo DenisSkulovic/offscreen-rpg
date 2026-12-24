@@ -86,4 +86,26 @@ describe('Button', () => {
     expect(button.className).not.toContain('state-enabled');
     expect(button.className).toContain('inline-flex');
   });
+
+  it('DS-43 pending shows a spinner and its state without changing the name', () => {
+    const { container, rerender } = render(<Button>Subscribe</Button>);
+    expect(container.querySelector('[data-slot="spinner"]')).toBeNull();
+    rerender(<Button pending>Subscribe</Button>);
+    const button = screen.getByRole('button', { name: 'Subscribe' });
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(button).not.toHaveAttribute('disabled');
+    expect(button.firstElementChild).toHaveAttribute('data-slot', 'spinner');
+  });
+
+  it('DS-43 pending ignores presses', async () => {
+    const onClick = vi.fn();
+    render(
+      <Button pending onClick={onClick}>
+        Subscribe
+      </Button>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Subscribe' }));
+    await userEvent.keyboard('{Enter} ');
+    expect(onClick).not.toHaveBeenCalled();
+  });
 });
