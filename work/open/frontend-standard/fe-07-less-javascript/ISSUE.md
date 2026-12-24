@@ -19,6 +19,22 @@ Every route of the web application loads at least a quarter less JavaScript than
 - **Requirements built to:** the "less JavaScript first" sentence of the [web interface rule](../../../../.agents/rules/web-interface.md); every existing statement of the touched packages stays valid.
 - **Open questions:** none for the owner. The limits below are a proposal for the reviewer.
 
+## Scope
+
+- **In scope:** the `package.json` of the ten web packages, the module format of the eleven CommonJS server packages, the loading of the document viewer, the budget and its requirement.
+- **Out of scope:** Zod's own size, the size of Next and React, styles, images, and the quality controls.
+- **Investigated source:** the bundles of `apps/web`, the exports and compiler configuration of every package, and the consumers of `./schemas`, at `f17c352cdd`.
+- **Removed or replaced:** the CommonJS builds; the Drizzle type conversions of `admin` and `authn`.
+
+## Specification impact
+
+| Specification | Disposition | Evidence or decision                                                                                                       |
+| ------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Product       | Unchanged   | No screen changes                                                                                                          |
+| System        | Unchanged   | No guarantee between units changes                                                                                         |
+| Component     | To change   | `apps/web/REQUIREMENTS.md`: the budget and its limits; `admin` and `authn`: the type conversion goes from their file lists |
+| Related pages | To change   | READMEs of `admin`, `text-versioning` and the design system                                                                |
+
 ## Measurements
 
 First-load JavaScript per route in kB gzip (1 kB = 1000 bytes, level 9), summed over the chunks that Next 16.5.3 names in `.next/diagnostics/route-bundle-stats.json`. Base `f17c352cdd`. The builds with a change had `E2E_COVERAGE=1` for source maps, which adds 0.3 to 0.9 kB. Columns A and B are each alone; the later columns add up.
@@ -55,7 +71,7 @@ In order of gain for risk. Each step is its own commit.
 1. **B and C.** `"sideEffects": false` in the `package.json` of the ten packages under `packages/web/`. A search found no module of theirs that acts when loaded; the design system's stylesheet is imported by the application, not by a component. The import form does not change, and `optimizePackageImports` is not needed.
 2. **A.** The server packages that are still CommonJS become ES modules: `db`, `text-versioning`, `usage`, `entitlements`, `pricing`, `billing`, `model-execution`, `document-collections`, `stories`, `story-play` and `storyteller` get `"type": "module"`. `apps/api`, `apps/worker` and the other packages are ES modules already.
    - The five browser-facing packages alone do not compile (911 errors): TypeScript then loads Drizzle's declarations twice, once for `@offscreen/db` as CommonJS and once for the package. All eleven together do.
-   - In source: 65 relative imports in 25 files of `db` get their `.js` ending, and three uses of `__dirname` or `__filename` become `import.meta`. In tests: the imports of `db`'s integration tests, and the BIL-28 case, which looks for `require("zod")` in the built file.
+   - In source: 65 relative imports in 25 files of `db` get their `.js` ending, and four uses of `__dirname` or `__filename` become `import.meta`. In tests: the imports of `db`'s integration tests, and the BIL-28 case, which looks for `require("zod")` in the built file.
    - Then `src/db/drizzle.mapper.ts` of `admin` and `authn` loses its reason: remove the type conversion there, with the sentences about it in their requirements and READMEs.
 3. **D.** `packages/web/library/src/components/open-document.tsx` loads the document viewer with `next/dynamic`. The 39 kB are saved only while no document is open; with one open they still load. Do it only if a browser shows that an opened document is in the server's HTML and nothing jumps.
 4. **The budget**, below, with limits taken from the build after steps 1 to 3.
@@ -97,6 +113,16 @@ In order of gain for risk. Each step is its own commit.
 - **Acceptance criteria:** the table above is met by an ordinary build; a route over its limit, a route without a limit and a limit without a route are each refused.
 - **Checks and verification points:** unit tests, types and lint of the changed units; the integration tests of `db`, `story-play`, `api` and `worker` once, since their module format changes; the web server's integration tests and the journeys; `pnpm lint:deps`, `pnpm check:structure`, `pnpm docs:check`.
 - **Not assigned here:** loading time on a real phone.
+
+## Footprint
+
+| Lines         | Expected added | Expected removed | Actual added | Actual removed |
+| ------------- | -------------- | ---------------- | ------------ | -------------- |
+| Product code  | 110            | 100              | 0            | 0              |
+| Tests         | 110            | 40               | 0            | 0              |
+| Documentation | 30             | 15               | 0            | 0              |
+
+Documentation excludes this record.
 
 ## Progress
 
