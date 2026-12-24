@@ -28,7 +28,7 @@ describe('read status', () => {
   });
 
   it('LW-12 a failed read is an alert whose retry is off while it runs', async () => {
-    const onRetry = vi.fn();
+    const onRetry = vi.fn(() => Promise.resolve());
     const view = render(
       <ReadFailure title="No read" onRetry={onRetry} isRetrying={false} />,
     );
@@ -66,5 +66,41 @@ describe('read status', () => {
     );
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(read.fetchNextPage).toHaveBeenCalledTimes(1);
+  });
+
+  it('LW-12 a retry that fails again leaves the failure to the read', async () => {
+    let reads = 0;
+    // Not a vi.fn: it would handle the rejection itself.
+    const lost = () => {
+      reads += 1;
+      return Promise.reject(new Error('lost'));
+    };
+    render(<ReadFailure title="No read" onRetry={lost} isRetrying={false} />);
+    expect(reads).toBe(0);
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(reads).toBe(1);
+    // An unhandled rejection surfaces on the next task and fails the run.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+
+  it('LW-16 a next page that fails leaves the failure to the read', async () => {
+    let reads = 0;
+    // Not a vi.fn: it would handle the rejection itself.
+    const lost = () => {
+      reads += 1;
+      return Promise.reject(new Error('lost'));
+    };
+    render(
+      <NextPage
+        read={{ ...page({}), fetchNextPage: lost }}
+        label="More"
+        failure="More could not be read"
+      />,
+    );
+    expect(reads).toBe(0);
+    await userEvent.click(screen.getByRole('button', { name: 'More' }));
+    expect(reads).toBe(1);
+    // An unhandled rejection surfaces on the next task and fails the run.
+    await new Promise((resolve) => setTimeout(resolve, 0));
   });
 });

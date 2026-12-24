@@ -30,7 +30,7 @@ const given = (more: Partial<Given> = {}): Given => ({
   steps: steps('one'),
   loading: false,
   failed: false,
-  onRetry: vi.fn(),
+  onRetry: vi.fn(() => Promise.resolve()),
   picked: undefined,
   ...more,
 });

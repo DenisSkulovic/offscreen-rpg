@@ -37,7 +37,7 @@ function show(props: Partial<Props> = {}) {
     steps: steps('one'),
     loading: false,
     failed: false,
-    onRetry: vi.fn(),
+    onRetry: vi.fn(() => Promise.resolve()),
     picked: undefined,
     onPick: vi.fn(),
     live: offline,
