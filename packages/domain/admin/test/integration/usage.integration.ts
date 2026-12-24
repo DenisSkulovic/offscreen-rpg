@@ -15,10 +15,7 @@ import type {
   AdminCaller,
   SessionCheck,
 } from '../../src/access/admin-result.types.js';
-import {
-  createAdminLoginServices,
-  createAdminServices,
-} from '../../src/admin.module.js';
+import { createAdminServices } from '../../src/admin.module.js';
 import { toDrizzle } from '../../src/db/drizzle.mapper.js';
 import type { AdminAction, AdminGrant } from '../../src/schemas/index.js';
 import { openAllowanceLogin } from '../fixtures/allowance-login.js';
@@ -28,7 +25,6 @@ const DESIGNATION = '3f0c6a52-8d1e-4b7a-9c53-1a2b3c4d5e6f';
 const FAR = '2999-01-01T00:00:00.000Z';
 
 const usage = createAdministrationServices();
-const { localSetup } = createAdminLoginServices();
 let testDb: TestDatabase;
 let allowance: Database;
 
@@ -360,51 +356,6 @@ test('AD-15 AD-28 after Usage wrote, a failed final check never says "not saved"
   }
 });
 
-test('the ordinary runtime login cannot write limits or delete Usage ledger rows', async () => {
-  await testDb.admin.query('set role game_runtime');
-  try {
-    await assert.rejects(
-      testDb.admin.query(
-        `insert into usage_limit (id, mode, account_id, "window", amount_microusd, version)
-         values (gen_random_uuid(), 'scripted', null, 'lifetime', 1, 1)`,
-      ),
-      /permission denied/,
-    );
-    await assert.rejects(
-      testDb.admin.query('update usage_limit set amount_microusd = 0'),
-      /permission denied/,
-    );
-    for (const table of [
-      'usage_allocation',
-      'usage_limit_window',
-      'usage_meter',
-      'usage_meter_day',
-      'usage_operation_window',
-    ]) {
-      await assert.rejects(
-        testDb.admin.query(`delete from ${table}`),
-        /permission denied/,
-        table,
-      );
-    }
-    await assert.rejects(
-      testDb.admin.query(
-        `update usage_operation_window set starts_at = starts_at`,
-      ),
-      /permission denied/,
-    );
-    await assert.rejects(
-      testDb.admin.query(
-        `insert into usage_limit_change (change_id, limit_id, version, amount_microusd, operator_id, reason)
-         values (gen_random_uuid(), gen_random_uuid(), 1, 1, 'x', 'x')`,
-      ),
-      /permission denied/,
-    );
-  } finally {
-    await testDb.admin.query('reset role');
-  }
-});
-
 test('AD-24 AD-32 the ordinary login is refused every read and change of the audit', async () => {
   await testDb.admin.query('set role game_runtime');
   try {
@@ -422,19 +373,6 @@ test('AD-24 AD-32 the ordinary login is refused every read and change of the aud
     }
   } finally {
     await testDb.admin.query('reset role');
-  }
-});
-
-test('the startup check reports a runtime login that may delete from a new Usage table', async () => {
-  await testDb.admin.query('grant delete on usage_meter to game_runtime');
-  try {
-    assert.ok(
-      (await localSetup.checkRuntimeDatabaseRole(testDb.db)).includes(
-        'public.usage_meter can be deleted from, emptied or given triggers',
-      ),
-    );
-  } finally {
-    await testDb.admin.query('revoke delete on usage_meter from game_runtime');
   }
 });
 

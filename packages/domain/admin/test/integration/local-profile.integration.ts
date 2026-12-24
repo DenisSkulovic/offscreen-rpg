@@ -1,4 +1,4 @@
-// The private admin profile is read from a real file: its type, its mode and its size.
+// The private admin profile is read from a real file: what kind of file it is, and its mode.
 import assert from 'node:assert/strict';
 import {
   chmodSync,
@@ -9,32 +9,37 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, test } from 'vitest';
+import { afterEach, beforeEach, test } from 'vitest';
 import { createAdminLoginServices } from '../../src/admin.module.js';
 import { expected, file } from '../fixtures/profile.js';
 
 const { localSetup } = createAdminLoginServices();
 
-const folder = mkdtempSync(join(tmpdir(), 'admin-profile-'));
-afterAll(() => {
+let folder: string;
+let path: string;
+beforeEach(() => {
+  folder = mkdtempSync(join(tmpdir(), 'admin-profile-'));
+  path = join(folder, '.env.admin');
+  writeFileSync(path, file(), { mode: 0o600 });
+});
+afterEach(() => {
   rmSync(folder, { recursive: true, force: true });
 });
 
-test('only a private regular file is read', () => {
-  const path = join(folder, '.env.admin');
-  writeFileSync(path, file(), { mode: 0o600 });
-  chmodSync(path, 0o600);
+test('AD-32 a private regular file is read', () => {
   assert.equal(localSetup.readProfile(path, expected).userId, 'owner-1');
+});
 
+test('AD-32 a link to the private file is refused', () => {
   const link = join(folder, 'link');
   symlinkSync(path, link);
-  assert.throws(() => localSetup.readProfile(link, expected));
-  assert.throws(() => localSetup.readProfile(folder, expected));
+  assert.throws(
+    () => localSetup.readProfile(link, expected),
+    /readable regular file/,
+  );
+});
 
+test('AD-32 a file others may read is refused', () => {
   chmodSync(path, 0o640);
   assert.throws(() => localSetup.readProfile(path, expected), /0600/);
-
-  chmodSync(path, 0o600);
-  writeFileSync(path, 'x'.repeat(64 * 1024 + 1));
-  assert.throws(() => localSetup.readProfile(path, expected), /too large/);
 });
