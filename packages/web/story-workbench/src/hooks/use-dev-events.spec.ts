@@ -158,6 +158,44 @@ describe('useDevEvents', () => {
     expect(held()).toBeUndefined();
   });
 
+  it('SWB-28 a refused stream is opened again and must be confirmed again', async () => {
+    vi.useFakeTimers();
+    const { result, held, stale, client } = openLive();
+    act(() => {
+      stream().refuse();
+    });
+    expect(result.current.connection).toBe('unavailable');
+    expect(held()).toBeUndefined();
+    client.setQueryData(KEY, 'read by polling');
+    await act(() => vi.advanceTimersByTimeAsync(2_000));
+    expect(FakeEventSource.open()).toHaveLength(1);
+    expect(result.current.connection).toBe('unavailable');
+    expect(stale()).toBe(false);
+    send(ready);
+    expect(result.current.connection).toBe('live');
+    expect(held()).toBe('read by polling');
+    expect(stale()).toBe(true);
+  });
+
+  it('SWB-28 nothing is opened again once the panels closed', async () => {
+    vi.useFakeTimers();
+    const { unmount } = openLive();
+    act(() => {
+      stream().refuse();
+    });
+    unmount();
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(FakeEventSource.opened).toHaveLength(1);
+  });
+
+  it('SWB-7 a stream closed for its first event is not opened again', async () => {
+    vi.useFakeTimers();
+    open();
+    send({ type: 'changed' });
+    await act(() => vi.advanceTimersByTimeAsync(120_000));
+    expect(FakeEventSource.opened).toHaveLength(1);
+  });
+
   it('SWB-8 counts a stream silent for 30 s as lost, and any frame restarts the wait', () => {
     vi.useFakeTimers();
     const { result, held } = openLive();

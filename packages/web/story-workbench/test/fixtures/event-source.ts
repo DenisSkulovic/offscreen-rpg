@@ -5,35 +5,31 @@ import { OWNER_TAG, STORY } from './evidence';
  * Stands in for the browser's EventSource, which neither happy-dom nor MSW provides here; a test
  * sends the frames.
  */
-export class FakeEventSource {
+export class FakeEventSource extends EventTarget {
   static opened: FakeEventSource[] = [];
   closed = false;
-  private readonly listeners = new Map<string, ((e: Event) => void)[]>();
+  readyState = 0;
   constructor(readonly url: string) {
+    super();
     FakeEventSource.opened.push(this);
-  }
-  addEventListener(name: string, listener: (e: Event) => void) {
-    this.listeners.set(name, [...(this.listeners.get(name) ?? []), listener]);
-  }
-  removeEventListener(name: string, listener: (e: Event) => void) {
-    this.listeners.set(
-      name,
-      (this.listeners.get(name) ?? []).filter((l) => l !== listener),
-    );
   }
   close() {
     this.closed = true;
   }
   emit(frame: object | string, name = 'message') {
     const data = typeof frame === 'string' ? frame : JSON.stringify(frame);
-    for (const l of this.listeners.get(name) ?? []) {
-      l(Object.assign(new Event(name), { data }));
-    }
+    this.dispatchEvent(new MessageEvent(name, { data }));
   }
+  /** The connection dropped; the browser reconnects by itself. */
   fail() {
-    for (const l of this.listeners.get('error') ?? []) {
-      l(new Event('error'));
-    }
+    this.readyState = 0;
+    this.dispatchEvent(new Event('error'));
+  }
+  /** The server answered with anything but a stream; the browser gives up for good. */
+  refuse() {
+    this.closed = true;
+    this.readyState = 2;
+    this.dispatchEvent(new Event('error'));
   }
   static open() {
     return FakeEventSource.opened.filter((s) => !s.closed);

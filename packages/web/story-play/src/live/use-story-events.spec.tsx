@@ -149,6 +149,63 @@ describe('useStoryEvents', () => {
     });
   });
 
+  it('SPW-50 a refused stream is opened again after one read, and what it missed is read then', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+    const story = serveStory(() => first);
+    const { result, read } = watch();
+    await read();
+    source().refuse();
+    expect(result.current).toBe('unavailable');
+    await waitFor(() => {
+      expect(story.reads).toBe(2);
+    });
+    expect(open()).toHaveLength(0);
+    await pass(2_000);
+    expect(open()).toHaveLength(1);
+    expect(story.reads).toBe(2);
+    source().open();
+    expect(result.current).toBe('live');
+    await waitFor(() => {
+      expect(story.reads).toBe(3);
+    });
+  });
+
+  it.each([
+    ['the story', 404, 'not_found'],
+    ['the session', 401, 'unauthenticated'],
+  ])(
+    'SPW-50 a stream stays closed once the read refuses %s',
+    async (_name, status, code) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      let refused = false;
+      const story = serveStory(() => (refused ? problem(status, code) : first));
+      const { read } = watch();
+      await read();
+      refused = true;
+      source().refuse();
+      await waitFor(() => {
+        expect(story.reads).toBe(2);
+      });
+      await act(() => vi.advanceTimersByTimeAsync(120_000));
+      expect(FakeEventSource.opened).toHaveLength(1);
+    },
+  );
+
+  it('SPW-50 nothing is opened again after the participant left', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const story = serveStory(() => first);
+    const { read, unmount } = watch();
+    await read();
+    source().refuse();
+    await waitFor(() => {
+      expect(story.reads).toBe(2);
+    });
+    unmount();
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(FakeEventSource.opened).toHaveLength(1);
+  });
+
   it('SPW-24 keeps no stream for a refused story', async () => {
     serveStory(() => problem(404, 'not_found'));
     watch();

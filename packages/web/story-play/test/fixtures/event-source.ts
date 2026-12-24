@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 export class FakeEventSource extends EventTarget {
   static opened: FakeEventSource[] = [];
   closed = false;
+  readyState = 0;
   constructor(readonly url: string) {
     super();
     FakeEventSource.opened.push(this);
@@ -13,6 +14,7 @@ export class FakeEventSource extends EventTarget {
     this.closed = true;
   }
   open() {
+    this.readyState = 1;
     act(() => {
       this.dispatchEvent(new Event('open'));
     });
@@ -25,7 +27,17 @@ export class FakeEventSource extends EventTarget {
       this.dispatchEvent(new MessageEvent('message', { data }));
     });
   }
+  /** The connection dropped; the browser reconnects by itself. */
   fail() {
+    this.readyState = 0;
+    act(() => {
+      this.dispatchEvent(new Event('error'));
+    });
+  }
+  /** The server answered with anything but a stream; the browser gives up for good. */
+  refuse() {
+    this.closed = true;
+    this.readyState = 2;
     act(() => {
       this.dispatchEvent(new Event('error'));
     });
