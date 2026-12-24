@@ -1,3 +1,4 @@
+import { OwnerScope } from '@offscreen/authn-web';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -19,7 +20,9 @@ const show = (
   returned = false,
 ) =>
   render(
-    <BillingScreen ownerTag={OWNER} initial={initial} returned={returned} />,
+    <OwnerScope ownerTag={OWNER}>
+      <BillingScreen ownerTag={OWNER} initial={initial} returned={returned} />
+    </OwnerScope>,
   );
 
 describe('BillingScreen states', () => {
@@ -163,4 +166,26 @@ describe('BillingScreen journeys', () => {
     );
     expect(screen.queryByText(/active/)).toBeNull();
   });
+
+  it.each([
+    ['Subscribe', 'checkout', false],
+    ['the confirmation after Checkout', 'refresh', true],
+  ] as const)(
+    'BLW-4 BLW-5 a refused session on %s ends the scope instead of reading as a failure',
+    async (_name, command, returned) => {
+      server.use(
+        http.post(`*/api/billing/${command}`, refusal(401, 'unauthenticated')),
+      );
+      show({ status: 'ready', view: view() }, returned);
+      if (!returned) {
+        await userEvent.click(
+          screen.getByRole('button', { name: 'Subscribe' }),
+        );
+      }
+      expect(
+        await screen.findByText(/Your session needs refreshing/),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/membership/i)).toBeNull();
+    },
+  );
 });

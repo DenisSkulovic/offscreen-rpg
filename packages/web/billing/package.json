@@ -17,6 +17,7 @@
     "@offscreen/billing": "workspace:*",
     "@offscreen/design-system": "workspace:*",
     "@offscreen/web-http": "workspace:*",
+    "@tanstack/react-query": "catalog:",
     "server-only": "0.0.1",
     "zod": "4.6.7"
   },
@@ -26,6 +27,7 @@
     "react-dom": "19.3.0"
   },
   "devDependencies": {
+    "@offscreen/authn-web": "workspace:*",
     "@offscreen/config": "workspace:*",
     "@testing-library/dom": "catalog:",
     "@testing-library/jest-dom": "catalog:",

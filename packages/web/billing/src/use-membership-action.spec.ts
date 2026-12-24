@@ -1,6 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { StrictMode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import {
   CHECKOUT_URL,
@@ -8,6 +7,7 @@ import {
   PORTAL_URL,
   refusal,
 } from '../test/fixtures/api';
+import { scoped } from '../test/fixtures/scope';
 import { server } from '../test/server';
 import { useMembershipAction } from './use-membership-action';
 
@@ -17,9 +17,11 @@ const OWNER = 'owner-tag-1';
 const leaving = () =>
   vi.spyOn(window.location, 'assign').mockImplementation(() => undefined);
 
+const live = () => scoped(new AbortController().signal);
+
 /** In StrictMode, as in development, where React runs every effect twice. */
 const action = () =>
-  renderHook(() => useMembershipAction(OWNER), { wrapper: StrictMode }).result;
+  renderHook(() => useMembershipAction(OWNER), { wrapper: live() }).result;
 
 describe('useMembershipAction', () => {
   it('BLW-4 stays busy and on the page until the address arrives, then leaves for it', async () => {
@@ -31,7 +33,9 @@ describe('useMembershipAction', () => {
     act(() => {
       result.current.go('checkout');
     });
-    expect(result.current.busy).toBe(true);
+    await waitFor(() => {
+      expect(result.current.busy).toBe(true);
+    });
     await waitFor(() => {
       expect(post.owners).toEqual([OWNER]);
     });
@@ -69,7 +73,9 @@ describe('useMembershipAction', () => {
     act(() => {
       result.current.go('portal');
     });
-    expect(result.current.message).toBeNull();
+    await waitFor(() => {
+      expect(result.current.message).toBeNull();
+    });
     post.release();
     await waitFor(() => {
       expect(assign).toHaveBeenCalledWith(PORTAL_URL);
@@ -81,7 +87,9 @@ describe('useMembershipAction', () => {
     const late = holdPost('checkout', () =>
       HttpResponse.json({ url: CHECKOUT_URL }),
     );
-    const left = renderHook(() => useMembershipAction(OWNER));
+    const left = renderHook(() => useMembershipAction(OWNER), {
+      wrapper: live(),
+    });
     act(() => {
       left.result.current.go('checkout');
     });
@@ -120,5 +128,28 @@ describe('useMembershipAction', () => {
     });
     expect(result.current.busy).toBe(false);
     expect(assign).not.toHaveBeenCalled();
+  });
+
+  it('BLW-4 a scope that ends cancels the request, and the page stays', async () => {
+    const assign = leaving();
+    const post = holdPost('checkout', () =>
+      HttpResponse.json({ url: CHECKOUT_URL }),
+    );
+    const scope = new AbortController();
+    const { result } = renderHook(() => useMembershipAction(OWNER), {
+      wrapper: scoped(scope.signal),
+    });
+    act(() => {
+      result.current.go('checkout');
+    });
+    await waitFor(() => {
+      expect(post.owners).toHaveLength(1);
+    });
+    scope.abort();
+    await waitFor(() => {
+      expect(result.current.busy).toBe(false);
+    });
+    expect(assign).not.toHaveBeenCalled();
+    post.release();
   });
 });
