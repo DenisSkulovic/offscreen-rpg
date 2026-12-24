@@ -1,16 +1,113 @@
-import type { Client } from 'pg';
+import { setTimeout as pause } from 'node:timers/promises';
+import { Client } from 'pg';
+import { readDatabaseConfig } from '../connection/database-config.rules';
 import type { Database, Db } from '../connection/database.client';
+import { createDatabase } from '../connection/database.module';
+import type { TestServerClient } from './test-server.client';
 import type { LoginUrls, TestLogin } from './test-server.rules';
 
-/** What a test receives. Not built. */
-export interface TestDatabase {
+const POOL_MAX = '8';
+const BLOCKED_WITHIN_MS = 5000;
+const LOOK_EVERY_MS = 10;
+
+/** The connections to one test database, from its creation to its drop. */
+export class TestDatabaseClient {
+  /** The runtime login's client, as the application uses it. */
   readonly db: Db;
+  /** The migrator's client: the login that owns the tables and provisions. */
   readonly owner: Db;
+  /** A superuser session, for setup no service offers and for inspection. */
   readonly admin: Client;
-  readonly urls: LoginUrls;
-  migrate(upTo?: string): Promise<void>;
-  openClient(login: TestLogin): Promise<Client>;
-  openDatabase(login: TestLogin): Database;
-  waitUntilBlocked(sessions?: number): Promise<void>;
-  close(): Promise<void>;
+  private readonly pools: Database[] = [];
+  private readonly clients: Client[] = [];
+  private closing: Promise<void> | undefined;
+
+  constructor(
+    private readonly name: string,
+    readonly urls: LoginUrls,
+    private readonly server: TestServerClient,
+  ) {
+    this.db = this.openDatabase('runtime').db;
+    this.owner = this.openDatabase('owner').db;
+    this.admin = this.addClient('admin');
+  }
+
+  /** Creates the database this object stands for, or leaves nothing behind. */
+  async open(upTo?: string): Promise<void> {
+    try {
+      await this.server.connect();
+      await this.server.createCopy(this.name, upTo);
+      await this.admin.connect();
+    } catch (error) {
+      // The first failure is the one to report.
+      await this.close().catch(() => undefined);
+      throw error;
+    }
+  }
+
+  /** Applies the rest of the history, or the part through `upTo`, as a deployment does. */
+  migrate(upTo?: string): Promise<void> {
+    return this.server.applyHistory(this.name, upTo);
+  }
+
+  /** A further session of its own, for a race; `close` ends it. */
+  async openClient(login: TestLogin): Promise<Client> {
+    const client = this.addClient(login);
+    await client.connect();
+    return client;
+  }
+
+  /** A further pool of its own, as another process has; `close` ends it. */
+  openDatabase(login: TestLogin): Database {
+    const pool = createDatabase(
+      readDatabaseConfig({
+        DATABASE_URL: this.urls[login],
+        DB_POOL_MAX: POOL_MAX,
+      }),
+      () => undefined,
+    );
+    this.pools.push(pool);
+    return pool;
+  }
+
+  /** Resolves once `sessions` sessions of this database wait for a lock. */
+  async waitUntilBlocked(sessions = 1): Promise<void> {
+    const deadline = Date.now() + BLOCKED_WITHIN_MS;
+    while ((await this.server.countBlocked(this.name)) < sessions) {
+      if (Date.now() > deadline) {
+        const wanted = sessions === 1 ? 'no session' : 'too few sessions';
+        throw new Error(
+          `${wanted} waited for a lock within ${String(BLOCKED_WITHIN_MS)} ms`,
+        );
+      }
+      await pause(LOOK_EVERY_MS);
+    }
+  }
+
+  /** Ends every connection opened here and drops the database. */
+  close(): Promise<void> {
+    this.closing ??= this.release();
+    return this.closing;
+  }
+
+  private addClient(login: TestLogin): Client {
+    const client = new Client({ connectionString: this.urls[login] });
+    // A session the test itself ends rejects its next query; unhandled, the event would end the process.
+    client.on('error', () => undefined);
+    this.clients.push(client);
+    return client;
+  }
+
+  private async release(): Promise<void> {
+    try {
+      await Promise.all(this.pools.map((pool) => pool.close()));
+      await Promise.all(this.clients.map((client) => client.end()));
+      await this.server.dropCopy(this.name);
+    } finally {
+      await this.server.close();
+    }
+  }
 }
+
+/** What a test receives: the database is already open. */
+export type TestDatabase = Omit<TestDatabaseClient, 'open'>;
