@@ -22,6 +22,7 @@ import {
   type Proposal,
   type Result,
 } from '../fixtures/target.js';
+import { WorkspaceRepository } from '../../src/writing/turn/workspace/workspace.repository.js';
 
 const PROMPT = 'A lighthouse keeper finds a door in the cliff.';
 
@@ -419,6 +420,20 @@ describe('the workspace', () => {
       step.attempts[0]?.toolCalls.map((c) => c.state),
       ['applied', 'applied', 'applied', 'applied', 'applied', 'applied'],
     );
+  });
+
+  it('SP-164 a deleted workspace file is gone, its earlier text is not listed again', async () => {
+    const owner = await h.participant();
+    const { storyId } = await openStory(h, owner, [
+      tools(call('write_file', { path: 'gone.md', content: 'Old.' })),
+      tools(call('write_file', { path: 'kept.md', content: 'Kept.' })),
+      tools(call('delete', { path: 'gone.md' })),
+      ...submitting({}),
+    ]);
+    const { stepId } = await firstStep(h, owner, storyId);
+    const live = await new WorkspaceRepository(h.db).listLive(stepId);
+    assert.ok(live.some((file) => file.path === 'kept.md'));
+    assert.ok(!live.some((file) => file.path === 'gone.md'));
   });
 
   it('SP-73 once the step publishes, its workspace accepts no change', async () => {
