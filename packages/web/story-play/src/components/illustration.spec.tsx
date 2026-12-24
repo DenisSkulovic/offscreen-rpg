@@ -227,6 +227,8 @@ describe('Illustration', () => {
       expect(sent).toBe(1);
     });
     scope.abort();
-    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'It is not yet known whether your request was received.',
+    );
   });
 });

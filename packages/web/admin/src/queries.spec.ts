@@ -3,9 +3,11 @@ import {
   QueryClient,
   QueryObserver,
   focusManager,
+  onlineManager,
 } from '@tanstack/react-query';
+import { ApiError } from '@offscreen/web-http';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   onWrite,
   saved,
@@ -183,4 +185,34 @@ describe('reads', () => {
     focusManager.setFocused(undefined);
     client.unmount();
   });
+});
+
+describe('offline', () => {
+  beforeEach(() => {
+    onlineManager.setOnline(false);
+    server.use(http.get('*/api/admin/*', () => HttpResponse.error()));
+  });
+  afterEach(() => {
+    onlineManager.setOnline(true);
+  });
+
+  const client = new QueryClient();
+  it.each([
+    ['the account list', () => client.query(accountListOptions(OWNER_TAG))],
+    ['an account', () => client.query(accountOptions(OWNER_TAG, 'u1'))],
+    ['its Usage', () => client.query(accountUsageOptions(OWNER_TAG, 'u1'))],
+    [
+      'the Usage accounts',
+      () => client.query(usageAccountsOptions(OWNER_TAG, null)),
+    ],
+    [
+      'the platform freeze',
+      () => client.query(platformFreezeOptions(OWNER_TAG)),
+    ],
+  ])(
+    'ADW-29 a read of %s fails at once and does not wait for a reconnect',
+    async (_, read) => {
+      await expect(read()).rejects.toBeInstanceOf(ApiError);
+    },
+  );
 });
