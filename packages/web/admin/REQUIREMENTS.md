@@ -57,7 +57,7 @@ Give a designated operator an honest view of the accounts they were granted and 
 
 **Accessibility.** Constrained by [accessibility](../../../docs/product/policies/accessibility.md#required-behavior) and the [stack's accessibility rule](../../../.agents/rules/web-interface.md#accessibility).
 
-- **ADW-27** Every control is labelled and operable by keyboard; loading and saved outcomes are announced politely and refusals and failures as alerts.
+- **ADW-27** Every control and every table is labelled, and every control is operable by keyboard; what a Control route shows has one level-one heading, also while it loads; loading and saved outcomes are announced politely and refusals and failures as alerts.
 
 ## Files
 
