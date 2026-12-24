@@ -92,6 +92,9 @@ export function FreezeChange({
 
 const NOT_CURRENT = 'The freeze can be changed once its state is read again.';
 
+const FREEZE_EFFECT =
+  'No new provider call is authorized until it is unfrozen; one already authorized may still be sent.';
+
 const actionOn = (state: FreezeState | null) =>
   state?.frozen ? 'Unfreeze' : 'Freeze';
 
@@ -142,16 +145,15 @@ function FreezeQuestion({
   availability,
   onConfirm,
 }: FreezeDialogProps) {
-  const [opened] = useState({ state, unfreezeEffect });
+  const effect = state?.frozen ? unfreezeEffect : FREEZE_EFFECT;
+  const [opened] = useState({ state, effect });
   const [reason, setReason] = useState('');
   const [isPressed, setIsPressed] = useState(false);
   const isValid =
     setPlatformFreezeSchema.shape.reason.safeParse(reason).success;
   const action = actionOn(opened.state);
-  const isUnfreeze = opened.state?.frozen;
   const isChanged =
-    state?.version !== opened.state?.version ||
-    (isUnfreeze && unfreezeEffect !== opened.unfreezeEffect);
+    state?.version !== opened.state?.version || effect !== opened.effect;
 
   const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -169,11 +171,7 @@ function FreezeQuestion({
   return (
     <>
       <DialogTitle>{action} spending</DialogTitle>
-      <DialogDescription>
-        {isUnfreeze
-          ? opened.unfreezeEffect
-          : 'No new provider call is authorized until it is unfrozen; one already authorized may still be sent.'}
-      </DialogDescription>
+      <DialogDescription>{opened.effect}</DialogDescription>
       <form noValidate onSubmit={handleSubmit} className="space-y-3">
         <TextField
           {...REASON}
