@@ -19,6 +19,7 @@ import {
   usageOperation,
 } from '../../db/tables/index.js';
 import { MeterRepository } from '../../allowance/meters/meter.repository.js';
+import { AllocationRepository } from '../operations/allocation.repository.js';
 import { OperationRepository } from '../operations/operation.repository.js';
 import { denied } from '../../transaction/refusal.rules.js';
 import { SettlementRepository } from './settlement.repository.js';
@@ -44,7 +45,8 @@ import {
 const service = new SettlementService(
   new SettlementRepository(),
   new AttemptRepository(),
-  new OperationRepository(new MeterRepository()),
+  new OperationRepository(),
+  new AllocationRepository(new MeterRepository()),
   new DatabaseClockRepository(),
 );
 const recordEffect = service.recordEffect.bind(service);

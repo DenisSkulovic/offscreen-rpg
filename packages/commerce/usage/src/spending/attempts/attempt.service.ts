@@ -16,6 +16,7 @@ import {
   type ReserveInput,
 } from './attempt.schema.js';
 import type { AccountService } from '../../allowance/accounts/account.service.js';
+import type { AllocationRepository } from '../operations/allocation.repository.js';
 import type {
   OperationRepository,
   OperationRow,
@@ -52,6 +53,7 @@ export class AttemptService {
   constructor(
     private readonly attempts: AttemptRepository,
     private readonly operations: OperationRepository,
+    private readonly allocations: AllocationRepository,
     private readonly accounts: AccountService,
   ) {}
 
@@ -176,7 +178,7 @@ export class AttemptService {
   ): Promise<Reserved> {
     const allocation = allocationToReserve({
       op,
-      allocation: await this.operations.lockAllocation(tx, op.id, call),
+      allocation: await this.allocations.lockAllocation(tx, op.id, call),
       payer: await this.accounts.readSpendingRefusal(tx, op.accountId),
       amountMicrousd: call.amountMicrousd,
     });
@@ -184,7 +186,7 @@ export class AttemptService {
       return allocation;
     }
     const attemptId = await this.attempts.insertReserved(tx, op, call);
-    await this.operations.changeAllocation(tx, op, allocation, {
+    await this.allocations.changeAllocation(tx, op, allocation, {
       reservedMicrousd: allocation.reservedMicrousd + call.amountMicrousd,
     });
     await this.operations.countAttempt(tx, op);
@@ -225,11 +227,15 @@ export class AttemptService {
     { attempt, op }: Owned,
   ): Promise<void> {
     await this.attempts.markReleased(tx, attempt.id);
-    const allocation = await this.operations.lockAllocation(tx, op.id, attempt);
+    const allocation = await this.allocations.lockAllocation(
+      tx,
+      op.id,
+      attempt,
+    );
     if (allocation === undefined) {
       throw new Error('an attempt without its allocation');
     }
-    await this.operations.changeAllocation(tx, op, allocation, {
+    await this.allocations.changeAllocation(tx, op, allocation, {
       reservedMicrousd: allocation.reservedMicrousd - attempt.amountMicrousd,
     });
   }

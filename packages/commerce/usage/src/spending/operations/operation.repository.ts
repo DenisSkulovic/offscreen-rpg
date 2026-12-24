@@ -8,32 +8,15 @@ import {
   usageOperation,
   usageOperationWindow,
 } from '../../db/tables/index.js';
-import type {
-  MeterRepository,
-  MovingOperation,
-} from '../../allowance/meters/meter.repository.js';
-import {
-  describeNewPosition,
-  describePosition,
-  type Route,
-} from '../../allowance/meters/meter.rules.js';
 import { PLATFORM_TIME_ZONE } from '../../db/calendar.types.js';
 import type { JoinedWindow, Opening } from './operation.rules.js';
 
 export type OperationRow = typeof usageOperation.$inferSelect & {
   readonly expired: boolean;
 };
-export type AllocationRow = typeof usageAllocation.$inferSelect;
 
-interface MoneyChange {
-  readonly settledMicrousd?: bigint;
-  readonly reservedMicrousd?: bigint;
-}
-
-/** Operations and their allocations. An allocation's money changes only here, with its meters. */
+/** Operations, the windows they are counted in, and what closing one releases and reads. */
 export class OperationRepository {
-  constructor(private readonly meters: MeterRepository) {}
-
   /** The operation the task key already has, with its allocations. */
   async findByTaskKey(tx: Tx, taskKey: string, deadline: string) {
     const [held] = await tx
@@ -53,8 +36,8 @@ export class OperationRepository {
   }
 
   /**
-   * Writes an admitted operation with its allocations, records the elapsed windows it is counted
-   * in (USG-64) and holds each allocation in every scope it belongs to (USG-9).
+   * Writes an admitted operation and records the elapsed windows it is counted in (USG-64). Its
+   * allocations are `AllocationRepository`'s.
    */
   async insertOperation(
     tx: Tx,
@@ -67,7 +50,6 @@ export class OperationRepository {
   ) {
     const op = await this.insertRows(tx, open, admitted);
     await this.recordWindows(tx, op.id, admitted.windows);
-    await this.holdAllocations(tx, op, open.allocations);
     return op;
   }
 
@@ -85,61 +67,6 @@ export class OperationRepository {
       .where(eq(usageOperation.id, operationId))
       .for('update');
     return op;
-  }
-
-  /** The operation's allocation of this route, locked, or undefined when the route was not admitted. */
-  async lockAllocation(
-    tx: Tx,
-    operationId: string,
-    route: Route,
-  ): Promise<AllocationRow | undefined> {
-    const [allocation] = await tx
-      .select()
-      .from(usageAllocation)
-      .where(this.matchAllocation(operationId, route))
-      .for('update');
-    return allocation;
-  }
-
-  lockAllocations(tx: Tx, operationId: string): Promise<AllocationRow[]> {
-    return tx
-      .select()
-      .from(usageAllocation)
-      .where(eq(usageAllocation.operationId, operationId))
-      .for('update');
-  }
-
-  /**
-   * The one way an allocation's money changes: writes the change, if there is one, and moves the
-   * meters with it (USG-38). `wasClosed`: whether the operation was closed before this change, when
-   * closing it is what changed the money (USG-33). The operation must already be locked.
-   */
-  async changeAllocation(
-    tx: Tx,
-    op: MovingOperation & { readonly closedAt: string | null },
-    before: AllocationRow,
-    change: MoneyChange & { readonly wasClosed?: boolean },
-  ): Promise<AllocationRow> {
-    const { wasClosed = op.closedAt !== null, ...money } = change;
-    let after = before;
-    if (Object.keys(money).length > 0) {
-      const [updated] = await tx
-        .update(usageAllocation)
-        .set(money)
-        .where(this.matchAllocation(before.operationId, before))
-        .returning();
-      if (updated === undefined) {
-        throw new Error('the locked allocation was not updated');
-      }
-      after = updated;
-    }
-    await this.meters.moveMeters(tx, {
-      op,
-      route: after,
-      before: describePosition({ closed: wasClosed }, before),
-      after: describePosition({ closed: op.closedAt !== null }, after),
-    });
-    return after;
   }
 
   async bindExecution(
@@ -211,16 +138,6 @@ export class OperationRepository {
     };
   }
 
-  /** The one allocation of an operation and route. */
-  private matchAllocation(operationId: string, route: Route) {
-    return and(
-      eq(usageAllocation.operationId, operationId),
-      eq(usageAllocation.source, route.source),
-      eq(usageAllocation.provider, route.provider),
-      eq(usageAllocation.item, route.item),
-    );
-  }
-
   private async insertRows(
     tx: Tx,
     open: Opening,
@@ -247,17 +164,6 @@ export class OperationRepository {
     if (op === undefined) {
       throw new Error('the operation insert returned no row');
     }
-    await tx.insert(usageAllocation).values(
-      open.allocations.map((a) => ({
-        operationId: op.id,
-        source: a.source,
-        provider: a.provider,
-        item: a.item,
-        capMicrousd: a.maxMicrousd,
-        settledMicrousd: 0n,
-        reservedMicrousd: 0n,
-      })),
-    );
     return op;
   }
 
@@ -277,21 +183,6 @@ export class OperationRepository {
       await tx
         .insert(usageOperationWindow)
         .values({ operationId, limitId, startsAt });
-    }
-  }
-
-  private async holdAllocations(
-    tx: Tx,
-    op: MovingOperation,
-    allocations: Opening['allocations'],
-  ): Promise<void> {
-    for (const a of allocations) {
-      await this.meters.moveMeters(tx, {
-        op,
-        route: a,
-        before: undefined,
-        after: describeNewPosition(a.maxMicrousd),
-      });
     }
   }
 }

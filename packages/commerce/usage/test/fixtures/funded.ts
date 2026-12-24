@@ -12,6 +12,7 @@ import { DatabaseClockRepository } from '../../src/db/database-clock.repository.
 import { LimitRepository } from '../../src/allowance/limits/limit.repository.js';
 import { LimitService } from '../../src/allowance/limits/limit.service.js';
 import { MeterRepository } from '../../src/allowance/meters/meter.repository.js';
+import { AllocationRepository } from '../../src/spending/operations/allocation.repository.js';
 import { OperationRepository } from '../../src/spending/operations/operation.repository.js';
 import { OperationService } from '../../src/spending/operations/operation.service.js';
 import type { HeadroomInput } from '../../src/spending/operations/operation.schema.js';
@@ -38,7 +39,8 @@ function createOperations(
 ): OperationService {
   const accounts = new AccountRepository();
   return new OperationService(
-    new OperationRepository(meters),
+    new OperationRepository(),
+    new AllocationRepository(meters),
     new AccountService(accounts),
     new LimitService(
       new LimitRepository(),

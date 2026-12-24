@@ -8,6 +8,7 @@ import { FinanceTransactionService } from './transaction/finance-transaction.ser
 import { LimitRepository } from './allowance/limits/limit.repository.js';
 import { LimitService } from './allowance/limits/limit.service.js';
 import { MeterRepository } from './allowance/meters/meter.repository.js';
+import { AllocationRepository } from './spending/operations/allocation.repository.js';
 import { OperationRepository } from './spending/operations/operation.repository.js';
 import { OperationService } from './spending/operations/operation.service.js';
 import { UsageReportRepository } from './reports/usage-report.repository.js';
@@ -48,13 +49,15 @@ function createCommonServices() {
 export function createUsageServices(): FundedWorkServices {
   const { finance, accounts, limits, reports } = createCommonServices();
   const clock = new DatabaseClockRepository();
-  const operationRepository = new OperationRepository(new MeterRepository());
+  const operationRepository = new OperationRepository();
+  const allocationRepository = new AllocationRepository(new MeterRepository());
   const attemptRepository = new AttemptRepository();
   return {
     finance,
     accounts,
     operations: new OperationService(
       operationRepository,
+      allocationRepository,
       accounts,
       limits,
       clock,
@@ -62,12 +65,14 @@ export function createUsageServices(): FundedWorkServices {
     attempts: new AttemptService(
       attemptRepository,
       operationRepository,
+      allocationRepository,
       accounts,
     ),
     settlement: new SettlementService(
       new SettlementRepository(),
       attemptRepository,
       operationRepository,
+      allocationRepository,
       clock,
     ),
     reports,

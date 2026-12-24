@@ -6,6 +6,7 @@ import { scriptedDatabase, storedRow } from '@offscreen/db/testing';
 import { usageLimit } from '../../db/tables/index.js';
 import { MeterRepository } from '../../allowance/meters/meter.repository.js';
 import { denied } from '../../transaction/refusal.rules.js';
+import { AllocationRepository } from './allocation.repository.js';
 import { OperationRepository } from './operation.repository.js';
 import { OperationService } from './operation.service.js';
 import {
@@ -327,7 +328,8 @@ const alloc = (route: typeof TEXT, maxMicrousd: bigint) => ({
 test('USG-13 USG-70 a payer that cannot spend is refused before any limit', async () => {
   for (const payer of ['payer_missing', 'frozen'] as const) {
     const operations = new OperationService(
-      new OperationRepository(new MeterRepository()),
+      new OperationRepository(),
+      new AllocationRepository(new MeterRepository()),
       { readSpendingRefusal: () => Promise.resolve(payer) },
       { checkFit: () => Promise.reject(new Error('a limit was looked at')) },
       { readTime: () => Promise.resolve('2026-12-22T10:00:00.000000Z') },

@@ -11,6 +11,7 @@ import {
   type Conflict,
   type Refusal,
 } from '../../transaction/refusal.rules.js';
+import type { AllocationRepository } from '../operations/allocation.repository.js';
 import type { OperationRepository } from '../operations/operation.repository.js';
 import { decidePostponement, type Postponed } from './reconciliation.rules.js';
 import type {
@@ -72,6 +73,7 @@ export class SettlementService {
     private readonly settlements: SettlementRepository,
     private readonly attempts: AttemptRepository,
     private readonly operations: OperationRepository,
+    private readonly allocations: AllocationRepository,
     private readonly clock: DatabaseClockRepository,
   ) {}
 
@@ -255,11 +257,15 @@ export class SettlementService {
       throw new Error('an attempt without its operation');
     }
     await this.settlements.markSettled(tx, attempt.id, booked);
-    const allocation = await this.operations.lockAllocation(tx, op.id, attempt);
+    const allocation = await this.allocations.lockAllocation(
+      tx,
+      op.id,
+      attempt,
+    );
     if (allocation === undefined) {
       throw new Error('an attempt without its allocation');
     }
-    await this.operations.changeAllocation(tx, op, allocation, {
+    await this.allocations.changeAllocation(tx, op, allocation, {
       settledMicrousd: allocation.settledMicrousd + costMicrousd,
       reservedMicrousd: allocation.reservedMicrousd - attempt.amountMicrousd,
     });
@@ -288,7 +294,7 @@ export class SettlementService {
   ): Promise<void> {
     const { costUsd, deltaMicrousd, measurements } = corrected;
     const op = await this.operations.lockOperation(tx, attempt.operationId);
-    const allocation = await this.operations.lockAllocation(
+    const allocation = await this.allocations.lockAllocation(
       tx,
       attempt.operationId,
       attempt,
@@ -297,7 +303,7 @@ export class SettlementService {
       throw new Error('an attempt without its operation or allocation');
     }
     await this.settlements.markCorrected(tx, attempt.id, corrected);
-    await this.operations.changeAllocation(tx, op, allocation, {
+    await this.allocations.changeAllocation(tx, op, allocation, {
       settledMicrousd: allocation.settledMicrousd + deltaMicrousd,
     });
     // A reported cost never changes, so an attempt has one correction, after its charge.

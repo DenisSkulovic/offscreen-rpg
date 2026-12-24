@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import { AccountRepository } from '../../allowance/accounts/account.repository.js';
 import { AccountService } from '../../allowance/accounts/account.service.js';
 import { MeterRepository } from '../../allowance/meters/meter.repository.js';
+import { AllocationRepository } from '../operations/allocation.repository.js';
 import { OperationRepository } from '../operations/operation.repository.js';
 import { denied } from '../../transaction/refusal.rules.js';
 import { AttemptRepository } from './attempt.repository.js';
@@ -26,7 +27,8 @@ import {
 
 const service = new AttemptService(
   new AttemptRepository(),
-  new OperationRepository(new MeterRepository()),
+  new OperationRepository(),
+  new AllocationRepository(new MeterRepository()),
   new AccountService(new AccountRepository()),
 );
 const reserveAttempt = service.reserveAttempt.bind(service);

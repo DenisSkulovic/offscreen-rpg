@@ -9,6 +9,7 @@ import {
   type Refusal,
 } from '../../transaction/refusal.rules.js';
 import type { LimitService } from '../../allowance/limits/limit.service.js';
+import type { AllocationRepository } from './allocation.repository.js';
 import type { OperationRepository } from './operation.repository.js';
 import {
   decideBinding,
@@ -45,6 +46,7 @@ type Opened =
 export class OperationService {
   constructor(
     private readonly operations: OperationRepository,
+    private readonly allocations: AllocationRepository,
     private readonly accounts: Pick<AccountService, 'readSpendingRefusal'>,
     private readonly limits: Pick<LimitService, 'checkFit'>,
     private readonly clock: Pick<DatabaseClockRepository, 'readTime'>,
@@ -82,6 +84,7 @@ export class OperationService {
       at,
       windows: windowsToJoin(admitted.counted, at),
     });
+    await this.allocations.insertAllocations(tx, op, open.allocations);
     return { status: 'opened', operationId: op.id };
   }
 
@@ -182,16 +185,15 @@ export class OperationService {
     outcome: ClosingOutcome,
   ): Promise<void> {
     const released = await this.operations.releaseReserved(tx, operationId);
-    const allocations = await this.operations.lockAllocations(tx, operationId);
+    const allocations = await this.allocations.lockAllocations(tx, operationId);
     const closed = await this.operations.markClosed(tx, operationId, outcome);
-    for (const before of allocations) {
-      const amount = releasedOnRoute(before, released);
-      await this.operations.changeAllocation(tx, closed, before, {
-        wasClosed: false,
-        ...(amount !== 0n && {
-          reservedMicrousd: before.reservedMicrousd - amount,
-        }),
-      });
+    for (const allocation of allocations) {
+      await this.allocations.releaseOnClose(
+        tx,
+        closed,
+        allocation,
+        releasedOnRoute(allocation, released),
+      );
     }
   }
 }
