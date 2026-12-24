@@ -15,12 +15,7 @@ export function prepareManagedEdition(
 ): PrepareManagedResult {
   const trusted = managerSchema.safeParse(manager);
   if (!trusted.success) {
-    return {
-      kind: 'invalid-input',
-      issues: toInvalidInput(trusted.error).issues.map(
-        (issue) => `manager.${issue}`,
-      ),
-    };
+    return toInvalidInput(trusted.error, ['manager']);
   }
   const base = exactBaseSchema.safeParse(input);
   if (!base.success) {

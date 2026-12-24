@@ -37,10 +37,15 @@ export class ManagedCollectionService {
     const trusted = managerSchema.safeParse(manager);
     const parsed = createManagedSchema.safeParse(input);
     if (!trusted.success || !parsed.success) {
-      const issues = [trusted.error, parsed.error].flatMap((error) =>
-        error === undefined ? [] : toInvalidInput(error).issues,
-      );
-      return { kind: 'invalid-input', issues };
+      return {
+        kind: 'invalid-input',
+        issues: [
+          ...(trusted.error
+            ? toInvalidInput(trusted.error, ['manager']).issues
+            : []),
+          ...(parsed.error ? toInvalidInput(parsed.error).issues : []),
+        ],
+      };
     }
     const { operationId, title } = parsed.data;
     const digest = canonicalDigest(

@@ -1,11 +1,16 @@
 import type { z } from 'zod';
 import type { InvalidInput } from './operation.types.js';
 
-export function toInvalidInput(error: z.ZodError): InvalidInput {
+/** `about` names what was checked when it is not the caller's input itself (DC-83). */
+export function toInvalidInput(
+  error: z.ZodError,
+  about: readonly string[] = [],
+): InvalidInput {
   return {
     kind: 'invalid-input',
     issues: error.issues.map(
-      (issue) => `${issue.path.join('.') || '(input)'}: ${issue.message}`,
+      (issue) =>
+        `${[...about, ...issue.path].join('.') || '(input)'}: ${issue.message}`,
     ),
   };
 }
