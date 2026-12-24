@@ -1,6 +1,6 @@
 // Witness for the gaps of trace rules 5 and 6: what a list may not permit or leave unseen.
-// Run: node --test scripts/repo-tools/check-trace-lists.integration.mjs
-import { test } from 'node:test';
+import { test } from 'vitest';
+
 import {
   BASE,
   demo,
@@ -8,10 +8,10 @@ import {
   folder,
   refuses,
   run,
-} from './check-trace-fixtures.mjs';
+} from './check-trace-fixtures.ts';
 
 const ONE = 'export const one = 1;\n';
-const circle = (...folders) =>
+const circle = (...folders: string[]) =>
   new RegExp(
     `"May import from" of .* makes a circle: ${folders.join(', ')}\\n`,
   );
@@ -56,9 +56,9 @@ test('rule 6 refuses a source file that imports a test file', () => {
   );
 });
 
-const services = (...rows) =>
+const services = (...rows: string[]) =>
   `${BASE}\n## Services\n\n| Service | Statements |\n| --- | --- |\n${rows.map((row) => `| ${row} | |`).join('\n')}\n`;
-const unit = (set, body) =>
+const unit = (set: string, body: string) =>
   run({ 'packages/demo': { set, src: { 'one.service.ts': body } } });
 
 test('rule 5 refuses a (not built) row whose service class exists', () => {

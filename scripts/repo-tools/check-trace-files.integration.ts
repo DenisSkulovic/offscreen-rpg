@@ -1,26 +1,22 @@
 // Witness for trace rule 6: a set's file table and the unit's code name the same files.
-// Run: node --test scripts/repo-tools/check-trace-files.integration.mjs
-import { spawnSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { test } from 'node:test';
+import { test } from 'vitest';
+
 import {
   BASE,
   build,
-  check,
   demo,
   file,
   folder,
+  listing,
   passes,
   refuses,
-  SET,
-} from './check-trace-fixtures.mjs';
+} from './check-trace-fixtures.ts';
 
 const ONE = 'export const one = 1;\nexport type One = number;\n';
 // Two folders, `b/` importing `a/` with no permission to.
-const crossing = (body, may = 'none') =>
+const crossing = (body: string) =>
   demo(
-    [folder('a/'), folder('b/', may)],
+    [folder('a/'), folder('b/')],
     [file('a/one.types.ts'), file('b/two.types.ts')],
     { 'a/one.types.ts': ONE, 'b/two.types.ts': body },
   );
@@ -38,6 +34,7 @@ test('rule 6 passes a file list and code that agree', () => {
         'a/two.types.mts': ONE,
       },
     ),
+    6,
   );
 });
 
@@ -101,26 +98,24 @@ test('rule 6 refuses a value import from a folder not allowed', () => {
 const SERVICES = `\n## Services\n\n| Service | Statements |\n| --- | --- |\n| \`OneService\` | DM-1 |\n`;
 const SERVICE = 'export class OneService {}\n';
 
-test('rule 7 refuses a candidate that removes a section', () => {
-  const set = SET([folder('./')], [file('one.service.ts')]);
-  const root = build({
-    'packages/demo': {
-      set: set + SERVICES,
-      src: { 'one.service.ts': SERVICE },
-    },
-  });
-  const git = (...a) =>
-    spawnSync('git', ['-C', root, '-c', 'user.name=t', ...a], {
-      env: { ...process.env, GIT_COMMITTER_EMAIL: 't@t', EMAIL: 't@t' },
+test.each([
+  ['Services', listing([folder('./')], [file('one.service.ts')])],
+  ['Files', BASE + SERVICES],
+])(
+  'rule 7 refuses a candidate that removes the %s section',
+  (section, candidate) => {
+    const { write, asTarget } = build({
+      'packages/demo': {
+        set: listing([folder('./')], [file('one.service.ts')]) + SERVICES,
+        src: { 'one.service.ts': SERVICE },
+      },
     });
-  git('init', '-q');
-  git('add', '-A');
-  git('commit', '-qm', 'target');
-  const against = () => check(root, '--target', 'HEAD');
-  passes(against());
-  const path = join(root, 'packages/demo/REQUIREMENTS.md');
-  writeFileSync(path, set);
-  refuses(against(), /rule 7 packages\/demo: .* no `## Services` section/);
-  writeFileSync(path, BASE + SERVICES);
-  refuses(against(), /rule 7 packages\/demo: .* no `## Files` section/);
-});
+    const against = asTarget();
+    passes(against(), 6);
+    write('packages/demo/REQUIREMENTS.md', candidate);
+    refuses(
+      against(),
+      new RegExp(`rule 7 packages/demo: .* no \`## ${section}\` section`),
+    );
+  },
+);

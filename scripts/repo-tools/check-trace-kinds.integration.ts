@@ -1,55 +1,74 @@
 // Witness for trace rule 9: every server-side file is one kind and keeps to it.
-// Run: node --test scripts/repo-tools/check-trace-kinds.integration.mjs
-import assert from 'node:assert/strict';
-import { test } from 'node:test';
-import { BASE, refuses, run } from './check-trace-fixtures.mjs';
+import { test } from 'vitest';
+
+import {
+  BASE,
+  build,
+  passes,
+  refuses,
+  run,
+  type Files,
+} from './check-trace-fixtures.ts';
 
 const CLASS = 'export class One {}\n';
 const FUNCTION = 'export function one() {}\n';
 const ONE = 'export const one = 1;\n';
-const unit = (name, src) => run({ [name]: { set: BASE, src } });
-const demo = (src) => unit('packages/demo', src);
-const agrees = (r) =>
-  assert.match(
-    r.out,
-    /rule 9 FAIL: server-side file without a kind, or that breaks its kind: 0\n/,
-  );
+const unit = (name: string, src: Files) => run({ [name]: { set: BASE, src } });
+const demo = (src: Files) => unit('packages/demo', src);
 
 test('rule 9 accepts each kind that keeps to its shape', () => {
-  agrees(
-    demo({
-      'index.ts': ONE,
-      'public/db.index.ts': ONE,
-      'a/one.service.ts': "import { b } from './one.repository.js';\n" + CLASS,
-      'a/one.repository.ts': "import { r } from './one.rules.js';\n" + CLASS,
-      'a/one.client.ts': CLASS,
-      'a/one.state.ts': 'class One {}\nexport { One };\n',
-      'a/one.rules.ts': FUNCTION,
-      'a/one.mapper.ts': FUNCTION,
-      'a/one.schema.ts': 'export const one = text.refine((v) => v);\n',
-      'a/one.types.ts': ONE,
-      'a/one.table.ts': FUNCTION,
-      'a/one.errors.ts': CLASS,
-      'a/one.workflow.ts': FUNCTION,
-      'a/one.activities.ts': FUNCTION,
-      'a/one.entry.ts': ONE,
-      'a/one.service.spec.ts': FUNCTION,
-      'demo.module.ts': FUNCTION,
-    }),
+  passes(
+    build({
+      'packages/demo': {
+        set: BASE,
+        src: {
+          'index.ts': ONE,
+          'public/db.index.ts': ONE,
+          'a/one.service.ts':
+            "import { b } from './one.repository.js';\n" + CLASS,
+          'a/one.repository.ts':
+            "import { r } from './one.rules.js';\n" + CLASS,
+          'a/one.client.ts': CLASS,
+          'a/one.state.ts': 'class One {}\nexport { One };\n',
+          'a/one.rules.ts': FUNCTION,
+          'a/one.mapper.ts': FUNCTION,
+          'a/one.schema.ts': 'export const one = text.refine((v) => v);\n',
+          'a/one.types.ts': ONE,
+          'a/one.table.ts': FUNCTION,
+          'a/one.errors.ts': CLASS,
+          'a/one.workflow.ts': FUNCTION,
+          'a/one.activities.ts': FUNCTION,
+          'a/one.entry.ts': ONE,
+          'a/one.service.spec.ts': FUNCTION,
+          'demo.module.ts': FUNCTION,
+        },
+      },
+    }).check([], { TRACE_BLOCKING: '9' }),
+    9,
   );
 });
 
-test('rule 9 refuses a file without a kind, in packages, apps and tools', () => {
-  for (const name of ['packages/demo', 'apps/worker', 'apps/api', 'tools/demo'])
+test.each(['packages/demo', 'apps/worker', 'apps/api', 'tools/demo'])(
+  'rule 9 refuses a file without a kind in %s',
+  (name) => {
     refuses(
       unit(name, { 'a/helpers.ts': FUNCTION }),
       new RegExp(`${name}/src/a/helpers\\.ts has no kind`),
     );
-});
+  },
+);
 
-test('rule 9 refuses a class file without a class or with a function beside it', () => {
-  const kinds = ['service', 'repository', 'client', 'server', 'codec'];
-  for (const kind of [...kinds, 'tool', 'state'])
+test.each([
+  'service',
+  'repository',
+  'client',
+  'server',
+  'codec',
+  'tool',
+  'state',
+])(
+  'rule 9 refuses a %s file without a class or with a function beside it',
+  (kind) => {
     refuses(
       demo({
         [`a/one.${kind}.ts`]: FUNCTION,
@@ -60,7 +79,8 @@ test('rule 9 refuses a class file without a class or with a function beside it',
       new RegExp(`a/two\\.${kind}\\.ts declares the function two`),
       new RegExp(`a/six\\.${kind}\\.ts declares the function six`),
     );
-});
+  },
+);
 
 test('rule 9 refuses a function in a schema or types file', () => {
   refuses(
