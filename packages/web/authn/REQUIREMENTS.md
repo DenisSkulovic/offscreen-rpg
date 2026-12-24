@@ -47,13 +47,13 @@ Let a visitor sign in and out honestly, let a participant see their account and 
 
 Authentication screens are exactly these files ([what this section is](../../../.agents/rules/service-structure.md#the-file-list), [the kinds of a web package](../../../.agents/rules/stack-web.md#web-package-shape)).
 
-| Folder        | Holds                                                     | May import from           |
-| ------------- | --------------------------------------------------------- | ------------------------- |
-| `screens/`    | What the sign-in and account pages mount                  | `./`, `components/`       |
-| `components/` | The sign-in and sign-out controls and the owner scope     | `./`, `hooks/`            |
-| `hooks/`      | The sign-in and sign-out commands                         | `./`                      |
-| `testing/`    | What only the tests of other packages use                 | `./`                      |
-| `./`          | The public entry, the vendor client and the plain modules | `components/`, `screens/` |
+| Folder        | Holds                                                              | May import from           |
+| ------------- | ------------------------------------------------------------------ | ------------------------- |
+| `screens/`    | What the sign-in and account pages mount                           | `./`, `components/`       |
+| `components/` | The sign-in and sign-out controls and the owner scope              | `./`, `hooks/`            |
+| `hooks/`      | The sign-in and sign-out commands, and a page's place in the scope | `./`                      |
+| `testing/`    | What only the tests of other packages use                          | `./`                      |
+| `./`          | The public entry, the vendor client and the plain modules          | `components/`, `screens/` |
 
 | File                             | Its job                                                                                                                                                                 | Must not hold                                                                                                       |
 | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
@@ -63,9 +63,10 @@ Authentication screens are exactly these files ([what this section is](../../../
 | `return-destination.ts`          | Which return destination is a path on Web's own origin in every decoding (AW-5).                                                                                        | Where a visitor goes without one (`address.ts`)                                                                     |
 | `scope-defaults.ts`              | The policy of reads and commands under the scope, and the type of what a command receives (AW-19, AW-20).                                                               | A feature's exception (the feature's `queries.ts`), or which failure is transient (`@offscreen/web-http`)           |
 | `components/owner-scope.tsx`     | The owner scope: one query cache per session incarnation, how it ends, what it aborts and the notice it shows (AW-15 to AW-21, AW-26).                                  | Which failure is an owner refusal (`@offscreen/web-http`) or the policy of reads and commands (`scope-defaults.ts`) |
-| `components/page-identity.tsx`   | The context of the current scope, and a page shown only under the scope of the session it was rendered for: another one ends the scope (AW-16).                         | What ending the scope does (`components/owner-scope.tsx`)                                                           |
+| `components/page-identity.tsx`   | A page's content, shown only under the scope of the session it was rendered for (AW-16).                                                                                | When another session ends the scope (`hooks/use-page-scope.ts`)                                                     |
 | `components/sign-in-button.tsx`  | The provider sign-in control and its wording, on the design system's ActionButton (AW-1 to AW-3, AW-14).                                                                | The request and its guard (`hooks/use-sign-in.ts`)                                                                  |
 | `components/sign-out-button.tsx` | The sign-out control and its wording, on the design system's ActionButton (AW-6 to AW-8, AW-14).                                                                        | The request and leaving the page (`hooks/use-sign-out.ts`)                                                          |
+| `hooks/use-page-scope.ts`        | The context of the current scope, and whether a page belongs to it: a page of another session ends the scope (AW-16).                                                   | What ending the scope does (`components/owner-scope.tsx`)                                                           |
 | `hooks/use-sign-in.ts`           | One provider sign-in at a time, which returns to the destination it is given; outside the owner scope, so without a query client (AW-1 to AW-4).                        | Reading the address (`address.ts`)                                                                                  |
 | `hooks/use-sign-out.ts`          | The sign-out command: one at a time, leaving only after the server confirms, and reloading a page that comes back (AW-6 to AW-8).                                       | Clearing the scope's cache (`components/owner-scope.tsx`): the new document does it                                 |
 | `screens/account-screen.tsx`     | The account page: the person's name and email, the membership link and the sign-out control (AW-9).                                                                     | The sign-out request (`components/sign-out-button.tsx`)                                                             |

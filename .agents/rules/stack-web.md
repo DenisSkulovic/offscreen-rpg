@@ -127,14 +127,29 @@ Choose by who owns the state:
 
 ## Enforcement
 
-`eslint.config.mjs` applies to `apps/web` and every `packages/web/*` package:
+`eslint.config.mjs` applies to `apps/web` and every `packages/web/*` package. An exception stands on its line, with the rule's name and the reason.
 
-- the strict React, React Hooks, accessibility, TanStack Query and Next rules;
-- in specs, the Testing Library and jest-dom rules;
-- the refusal of a Server Action, `dangerouslySetInnerHTML`, `next/image`, `useActionState`, `useFormStatus`, `useOptimistic`, a suspense query, and `react-markdown` outside `document-viewer`;
+Everywhere:
+
+- the strict React, React Hooks, accessibility, TanStack Query and Next rules; a query key typed again outside its options, and a disabled dependency rule, are refused too;
+- in specs, the Testing Library and jest-dom rules; `fireEvent` where `user-event` can do the same, and a direct call of `queryFn`, are refused;
+- the refusal of a Server Action, `dangerouslySetInnerHTML`, `next/image`, `next/font/google`, `useActionState`, `useFormStatus`, `useOptimistic`, a suspense query, and `react-markdown` outside `document-viewer`;
 - the refusal of a class name the theme does not know (every palette color included), two classes that conflict, and a deprecated or needlessly long spelling.
 
-Prettier orders the class names. ESLint refuses a direct import of server code from a `'use client'` file, and so does dependency-cruiser (`pnpm lint:deps`) for the packages; neither is a guarantee about the bundle. The rest is judged in review, against the packages' source and not a green run.
+In production code, the design system and the transport excepted for what each of them owns:
+
+- `fetch`, `XMLHttpRequest`, `EventSource` and `WebSocket` outside `@offscreen/web-http`; `confirm`, `alert`, `prompt`, `beforeunload` and `unload` outside the design system's leave warning;
+- a raw control (`button`, `input`, `textarea`, `select`, `label`, `dialog`, `menu`), a `<form>` without `noValidate`, a `Button` rendered as a link, and a date formatted outside `LocalTime`;
+- a decision or wording from a problem's `title` or `detail`; memoizing by hand; a component written as an arrow function; `Readonly` props;
+- a layer (`z-*`), a value in brackets other than a grid template or a viewport size, and a margin, padding, border, corner or text alignment named by left or right.
+
+By kind of file:
+
+- `use<Name>` functions, effects and `useMutation` stand in `hooks/` in a feature package. The design system keeps the shape of its registry source, and `apps/web` has no `hooks/`;
+- a plain module directly in `src/` imports neither React nor Next; `index.ts` holds only exports; a file in `server/` imports `server-only`;
+- a page takes its props from `PageProps`, a route file imports its host through `@/`, and `error.tsx` does not use `reset`.
+
+dependency-cruiser (`pnpm lint:deps`) refuses an `index.ts` imported from inside its own package, so a second barrel has no use, and a `./testing` export outside tests. Prettier orders the class names. ESLint refuses a direct import of server code from a `'use client'` file, and so does dependency-cruiser for the packages; neither is a guarantee about the bundle. The rest is judged in review, against the packages' source and not a green run.
 
 ## Anti-patterns (review triggers)
 
