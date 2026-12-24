@@ -287,6 +287,21 @@ describe('OwnerScope', () => {
     expect(notice.contains(document.activeElement)).toBe(true);
   });
 
+  it('AW-18 the notice of a refusal is a page with one main and one h1', async () => {
+    const run = vi.fn(() => Promise.reject(asError(ownerChanged)));
+    render(scope('a', <Query id="one" run={run} />));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.getAllByRole('main')).toHaveLength(1);
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+  });
+
+  it('AW-18 the notice of a changed session is a page with one main and one h1, and takes focus', () => {
+    render(scope('a', <PageIdentity ownerTag="b">private of b</PageIdentity>));
+    expect(screen.getAllByRole('main')).toHaveLength(1);
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole('status')).toHaveFocus();
+  });
+
   it('AW-26 a scope ending during a command says its outcome is unknown', async () => {
     let finish: (value: string) => void = () => {
       void 0;

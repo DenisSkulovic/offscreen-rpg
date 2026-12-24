@@ -1,8 +1,8 @@
 import { delay, http, HttpResponse } from 'msw';
 import { server } from '../server';
 
-/** How the auth API answers one request. `unreachable` fails the connection. */
-export type Answer = 'accepted' | 'refused' | 'unreachable';
+/** How the auth API answers one request. `expired`: there is no session. `unreachable` fails the connection. */
+export type Answer = 'accepted' | 'refused' | 'expired' | 'unreachable';
 
 export interface SentRequest {
   url: string;
@@ -15,6 +15,9 @@ function respond(answer: Answer): Response {
   }
   if (answer === 'refused') {
     return HttpResponse.json({ message: 'x' }, { status: 403 });
+  }
+  if (answer === 'expired') {
+    return HttpResponse.json({ message: 'x' }, { status: 401 });
   }
   // `redirect: false` keeps the document: the browser leaving is GitHub's part.
   return HttpResponse.json({ success: true, redirect: false });

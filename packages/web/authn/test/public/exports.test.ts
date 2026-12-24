@@ -3,12 +3,13 @@ import * as api from '@offscreen/authn-web';
 import * as testing from '@offscreen/authn-web/testing';
 
 describe('public surface', () => {
-  it('AW-27 the root exports exactly the screens and the owner scope', () => {
+  it('AW-27 the root exports exactly the screens, the owner scope and the sign-in address', () => {
     expect(Object.keys(api).sort()).toEqual([
       'AccountScreen',
       'OwnerScope',
       'PageIdentity',
       'SignInScreen',
+      'readSignInAddress',
       'returnDestination',
     ]);
     for (const value of Object.values(api)) {

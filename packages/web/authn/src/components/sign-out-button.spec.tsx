@@ -2,6 +2,7 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { authOperation } from '../../test/fixtures/auth-api';
+import { Scoped } from '../../test/fixtures/scope';
 import { SignOutButton } from './sign-out-button';
 
 function signOutButton() {
@@ -20,7 +21,7 @@ describe('SignOutButton', () => {
     const signOut = authOperation('sign-out', 'accepted');
     const assign = stubLeaving();
     const user = userEvent.setup();
-    render(<SignOutButton />);
+    render(<SignOutButton />, { wrapper: Scoped });
     await user.click(signOutButton());
     await waitFor(() => {
       expect(assign).toHaveBeenCalledWith('/sign-in');
@@ -32,10 +33,10 @@ describe('SignOutButton', () => {
     authOperation('sign-out', 'refused');
     const assign = stubLeaving();
     const user = userEvent.setup();
-    render(<SignOutButton />);
+    render(<SignOutButton />, { wrapper: Scoped });
     await user.click(signOutButton());
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'could not be completed',
+      'could not be confirmed',
     );
     expect(assign).not.toHaveBeenCalled();
     expect(signOutButton()).toBeEnabled();
@@ -45,12 +46,13 @@ describe('SignOutButton', () => {
     const signOut = authOperation('sign-out');
     const assign = stubLeaving();
     const user = userEvent.setup();
-    render(<SignOutButton />);
+    render(<SignOutButton />, { wrapper: Scoped });
     const button = signOutButton();
     button.focus();
     await user.keyboard('{Enter}');
     expect(screen.getByRole('status')).toHaveTextContent('Signing out…');
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(button).toHaveFocus();
     await user.click(button);
     await user.keyboard('{Enter}');
     await waitFor(() => {
@@ -72,15 +74,15 @@ describe('SignOutButton', () => {
     );
     const assign = stubLeaving();
     const user = userEvent.setup();
-    render(<SignOutButton />);
+    render(<SignOutButton />, { wrapper: Scoped });
     const button = signOutButton();
     await user.click(button);
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'could not be completed',
+      'could not be confirmed',
     );
     await user.click(button);
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'could not be completed',
+      'could not be confirmed',
     );
     expect(assign).not.toHaveBeenCalled();
     await user.click(button);
@@ -90,7 +92,7 @@ describe('SignOutButton', () => {
     expect(signOut.sent).toHaveLength(3);
   });
 
-  it('AW-14 restores focus after failure only when the action still owned it', async () => {
+  it('AW-14 keeps focus through a failure, and takes none that has moved on', async () => {
     const signOut = authOperation('sign-out');
     const user = userEvent.setup();
     render(
@@ -98,6 +100,7 @@ describe('SignOutButton', () => {
         <SignOutButton />
         <input aria-label="other" />
       </>,
+      { wrapper: Scoped },
     );
     const button = signOutButton();
     button.focus();

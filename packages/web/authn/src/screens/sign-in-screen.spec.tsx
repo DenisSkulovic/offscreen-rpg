@@ -6,19 +6,23 @@ import { SignInScreen } from './sign-in-screen';
 
 describe('SignInScreen', () => {
   it('AW-1 AW-4 the sign-in screen offers the provider and shows the failure notice only when told', () => {
-    const { rerender } = render(<SignInScreen failed={false} />);
+    const { rerender } = render(
+      <SignInScreen failed={false} destination="/home" />,
+    );
     expect(
       screen.getByRole('heading', { name: 'Sign in' }),
     ).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    rerender(<SignInScreen failed />);
+    rerender(<SignInScreen failed destination="/home" />);
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Sign-in was not completed',
     );
   });
 
   it('AW-14 one main, one h1 and a native home link', () => {
-    const { container } = render(<SignInScreen failed={false} />);
+    const { container } = render(
+      <SignInScreen failed={false} destination="/home" />,
+    );
     expect(container.querySelectorAll('main')).toHaveLength(1);
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getByRole('link', { name: 'Back to home' })).toHaveAttribute(
@@ -30,7 +34,7 @@ describe('SignInScreen', () => {
 
   it('AW-1 a visitor starts the sign-in with GitHub', async () => {
     const signIn = authOperation('sign-in/social');
-    render(<SignInScreen failed />);
+    render(<SignInScreen failed destination="/stories" />);
     await userEvent
       .setup()
       .click(screen.getByRole('button', { name: 'Continue with GitHub' }));
@@ -38,8 +42,8 @@ describe('SignInScreen', () => {
       expect(signIn.sent.map((request) => request.body)).toEqual([
         {
           provider: 'github',
-          callbackURL: '/home',
-          errorCallbackURL: '/sign-in?error=signin',
+          callbackURL: '/stories',
+          errorCallbackURL: '/sign-in?error=signin&returnTo=%2Fstories',
         },
       ]);
     });
