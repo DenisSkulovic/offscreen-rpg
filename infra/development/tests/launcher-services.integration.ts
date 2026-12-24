@@ -1,0 +1,89 @@
+// The launcher's commands over all backing services, and what each service may be asked.
+import assert from 'node:assert/strict';
+import { test } from 'vitest';
+import type { DockerState } from './docker-state.fixture.ts';
+import { composeCalls, createLauncher } from './launcher.fixture.ts';
+
+const foreignRedis = ({ redis }: DockerState) => {
+  redis.container.labels['com.docker.compose.project'] = 'other';
+};
+
+test('DEV-26 up starts PostgreSQL, names the service that fails and passes over what is not set up', async () => {
+  const launcher = await createLauncher();
+  launcher.setup('redis');
+  const up = await launcher.run(['up'], { docker: foreignRedis });
+  assert.notEqual(up.status, 0);
+  assert.deepEqual(
+    composeCalls(up.log, 'compose.yaml').at(-1),
+    'up -d --wait postgres',
+  );
+  assert.match(up.stdout, /^postgres +up$/m);
+  assert.match(up.stdout, /^redis +failed$/m);
+  assert.match(up.stderr, /Redis resource is not owned/);
+  assert.doesNotMatch(up.log, /temporal|objects|observability/);
+});
+
+test('DEV-26 up succeeds where only PostgreSQL is set up', async () => {
+  const launcher = await createLauncher();
+  const { stdout } = await launcher.succeeds(['up']);
+  assert.match(stdout, /^postgres +up$/m);
+});
+
+test('DEV-27 stop names the service that fails and still stops the others', async () => {
+  const launcher = await createLauncher();
+  launcher.setup('redis');
+  const stop = await launcher.run(['stop-all'], { docker: foreignRedis });
+  assert.notEqual(stop.status, 0);
+  assert.deepEqual(composeCalls(stop.log, 'compose.yaml'), ['stop postgres']);
+  assert.match(stop.stdout, /^redis +failed$/m);
+});
+
+test('DEV-27 status prints one line for each service and only reads', async () => {
+  const launcher = await createLauncher();
+  const { stdout, log } = await launcher.succeeds(['status']);
+  assert.deepEqual(stdout.trim().split(/ *\n/), [
+    'postgres       up',
+    'redis          not set up',
+    'temporal       not set up',
+    'objects        not set up',
+    'observability  not set up',
+    'phoenix        not set up',
+  ]);
+  assert.doesNotMatch(log, / (up|start|stop|restart|rm) /);
+});
+
+test.each<[string, (state: DockerState) => void]>([
+  [
+    'stopped',
+    ({ postgres }) => {
+      postgres.container.status = 'exited';
+    },
+  ],
+  [
+    'not healthy',
+    ({ postgres }) => {
+      postgres.container.health.Status = 'unhealthy';
+    },
+  ],
+])('DEV-27 status tells a service that is %s', async (word, docker) => {
+  const launcher = await createLauncher();
+  const { stdout } = await launcher.run(['status'], { docker });
+  assert.match(stdout, new RegExp(`^postgres +${word}$`, 'm'));
+});
+
+test.each([
+  ['redis', 'down'],
+  ['redis', 'stop', '-v'],
+  ['temporal', 'down', '-v'],
+  ['observability', 'down'],
+  ['phoenix', 'down'],
+  ['postgres', 'down'],
+])(
+  'a service takes only its literal actions, so nothing can remove its container or volume: %s %s',
+  async (...args) => {
+    const launcher = await createLauncher();
+    launcher.setup('redis', 'temporal', 'observability', 'phoenix');
+    const { log } = await launcher.refuses(['service', ...args], /^dev: /m);
+    assert.equal(log, '');
+  },
+);

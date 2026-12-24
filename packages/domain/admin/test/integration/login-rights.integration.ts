@@ -1,6 +1,6 @@
 // The two startup login checks against the real catalogs: every excess or missing right is named.
 // That an untouched login of a checkout's own server reports nothing at all is proven on such a
-// server, in infra/development/admin-setup-database.integration.mjs. Needs DB_TEST_ADMIN_URL.
+// server, in infra/development/admin-setup-database.integration.ts. Needs DB_TEST_ADMIN_URL.
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, test } from 'vitest';

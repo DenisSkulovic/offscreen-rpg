@@ -34,16 +34,24 @@ const QUERIES: Readonly<
   metrics: (query) => url('http://localhost:9090/api/v1/query', { query }),
 };
 
-const [verb, kind = '', expression, ...rest] = process.argv.slice(2);
-const target =
-  verb === 'url' &&
-  Object.hasOwn(QUERIES, kind) &&
-  expression &&
-  rest.length === 0
+/** The address inside the group for one query; nothing for a query that is not one of these. */
+export const queryUrl = (
+  kind: string,
+  expression: string,
+): string | undefined =>
+  expression !== '' && Object.hasOwn(QUERIES, kind)
     ? QUERIES[kind]?.(expression)
     : undefined;
-if (target === undefined) {
-  console.error(USAGE);
-  process.exit(1);
+
+if (import.meta.main) {
+  const [verb, kind = '', expression = '', ...rest] = process.argv.slice(2);
+  const target =
+    verb === 'url' && rest.length === 0
+      ? queryUrl(kind, expression)
+      : undefined;
+  if (target === undefined) {
+    console.error(USAGE);
+    process.exit(1);
+  }
+  process.stdout.write(target);
 }
-process.stdout.write(target);
