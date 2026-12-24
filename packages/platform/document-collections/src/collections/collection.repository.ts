@@ -3,8 +3,7 @@ import type { Executor, Tx } from '@offscreen/db';
 import {
   adoptableRootWhere,
   catalogueScopeGrantWhere,
-  type CatalogueScope,
-} from './adoption/eligibility-filter.mapper.js';
+} from './catalogue-filter.mapper.js';
 import {
   collectionEdition,
   collectionGrant,
@@ -12,7 +11,7 @@ import {
 } from '../db/index.js';
 import type { GrantRole } from '../operations/operation.types.js';
 import { likeContains } from '../reading/search/query.rules.js';
-import type { CursorKey } from './catalogue.types.js';
+import type { CatalogueScope, CursorKey } from './catalogue.types.js';
 import type { NewRoot } from './collection.types.js';
 
 export interface CatalogueQuery {

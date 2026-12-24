@@ -1,5 +1,7 @@
-import type { CatalogueScope } from './adoption/eligibility-filter.mapper.js';
 import type { NotAvailable } from '../operations/operation.types.js';
+
+/** The caller's own collections, or those shared with them. */
+export type CatalogueScope = 'mine' | 'shared';
 
 export type ListCollectionsScope = CatalogueScope | 'public';
 

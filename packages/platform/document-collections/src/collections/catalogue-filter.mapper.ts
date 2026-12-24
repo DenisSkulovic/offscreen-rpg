@@ -1,15 +1,14 @@
 import { and, eq, isNull, or, type SQL } from 'drizzle-orm';
-import { collectionGrant, documentCollection } from '../../db/index.js';
+import { collectionGrant, documentCollection } from '../db/index.js';
+import type { CatalogueScope } from './catalogue.types.js';
 
-/** SQL fragment on `document_collection` shared by the catalogue and adoption admission. */
+/** The active ordinary roots, as a SQL condition on `document_collection`. */
 export function adoptableRootWhere(): SQL | undefined {
   return and(
     eq(documentCollection.mode, 'ordinary'),
     isNull(documentCollection.retiredAt),
   );
 }
-
-export type CatalogueScope = 'mine' | 'shared';
 
 /** Grant role filter for catalogue slices (current grant only; the join supplies the actor). */
 export function catalogueScopeGrantWhere(

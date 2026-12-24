@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
-import { must } from '../../../test/fixtures/must.js';
+import { must } from '../../test/fixtures/must.js';
 import {
   adoptableRootWhere,
   catalogueScopeGrantWhere,
-} from './eligibility-filter.mapper.js';
+} from './catalogue-filter.mapper.js';
 
 const dialect = new PgDialect();
 const render = (fragment: SQL | undefined) =>

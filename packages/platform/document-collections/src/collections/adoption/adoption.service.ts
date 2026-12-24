@@ -9,7 +9,7 @@ import {
 } from '../../operations/operation.types.js';
 import type { AdoptionRepository } from './adoption.repository.js';
 import type { AdoptableEdition, Adopted } from './adoption.types.js';
-import { hasCurrentGrant, isAdoptableRoot } from './eligibility.rules.js';
+import { isAdoptableRoot } from './eligibility.rules.js';
 import { choosePinMode } from './pin-mode.rules.js';
 
 /**
@@ -74,9 +74,8 @@ export class AdoptionService {
     actor: Actor,
     collectionId: string,
   ): Promise<boolean> {
-    return hasCurrentGrant(
-      await this.locks.readGrantRole(tx, collectionId, actor.userId),
-    );
+    const role = await this.locks.readGrantRole(tx, collectionId, actor.userId);
+    return role !== undefined;
   }
 
   /** Records the pin; indexes the edition's missing texts when they fit the working bound. */
