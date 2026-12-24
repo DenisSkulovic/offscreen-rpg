@@ -8,10 +8,10 @@ import { SidePanel, SidePanelHandle } from './side-panel';
 
 // The panel library sets these as inline styles, hence the `!`.
 /** Panels on top of each other, each as tall as its content, the center last. */
-const STACKED =
+const STACKED_CLASS =
   'flex-col! *:data-panel:flex-none! [&>#workbench-center-panel]:order-last';
 /** With nothing to drag, touch scrolling and zooming stay as on any page. */
-const NORMAL_TOUCH = 'touch-auto!';
+const NORMAL_TOUCH_CLASS = 'touch-auto!';
 
 export interface WorkbenchLayoutProps {
   rootRef: Ref<HTMLDivElement>;
@@ -44,7 +44,7 @@ export function WorkbenchLayout({
   const narrow = panels?.narrow ?? false;
   const resizable =
     !!panels && !narrow && (panels.open.documents || panels.open.agent);
-  const touch = resizable ? '' : NORMAL_TOUCH;
+  const touch = resizable ? '' : NORMAL_TOUCH_CLASS;
 
   const side = (name: PanelName) =>
     panels?.open[name] && (
@@ -61,7 +61,7 @@ export function WorkbenchLayout({
         id="workbench-panels"
         orientation="horizontal"
         disabled={narrow}
-        className={`${touch} ${narrow ? STACKED : ''}`}
+        className={`${touch} ${narrow ? STACKED_CLASS : ''}`}
         style={{ height: 'auto', overflow: 'visible' }}
       >
         {side('documents')}
