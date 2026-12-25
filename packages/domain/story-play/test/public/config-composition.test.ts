@@ -11,6 +11,7 @@ it('SP-181 SP-224 the preview and end reports the host gives are used, and none 
     db: scriptedDatabase().db,
     routes,
     deployment: 'development',
+    cacheBuiltinStorytellers: true,
     startAttempt: () => Promise.resolve(),
     notify: () => undefined,
   } as const;
@@ -32,6 +33,7 @@ it('SP-110 deadlines are judged by the present time unless the host gives a cloc
     db: scriptedDatabase().db,
     routes,
     deployment: 'development',
+    cacheBuiltinStorytellers: true,
     startAttempt: () => Promise.resolve(),
     notify: () => undefined,
   });

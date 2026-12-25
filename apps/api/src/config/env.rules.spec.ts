@@ -112,6 +112,18 @@ test('API-7 a complete story set is read, with the payload keys and the object s
   assert.equal(config.objectStorage.bucket, 'bucket');
 });
 
+test('API-86 the memory of built-in storytellers is on unless it is switched off, and nothing else is accepted', () => {
+  const read = (value?: string) =>
+    readStoryConfig({ ...DEVELOPMENT, STORYTELLER_REVISION_CACHE: value })
+      ?.cacheBuiltinStorytellers;
+  assert.deepEqual([read(), read('on'), read('off')], [true, true, false]);
+  for (const value of ['', 'false', 'OFF']) {
+    assert.throws(() => read(value), {
+      message: 'Invalid API configuration: STORYTELLER_REVISION_CACHE',
+    });
+  }
+});
+
 test('API-7 SP-122 a scripted writer route is accepted only in the development deployment', () => {
   assert.ok(readStoryConfig(DEVELOPMENT));
   for (const deployment of [undefined, 'staging', 'production']) {

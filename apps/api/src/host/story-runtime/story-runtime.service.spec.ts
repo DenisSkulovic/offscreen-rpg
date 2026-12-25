@@ -222,6 +222,27 @@ test('SP-180 a story notice is published as its content-free hint on the process
   await opened.close?.();
 });
 
+test.each([
+  { setting: 'on', kept: true },
+  { setting: 'off', kept: false },
+])(
+  'API-86 with the setting $setting Story Play keeps built-in storytellers in memory: $kept',
+  async ({ setting, kept }) => {
+    const { redis } = dependencies();
+    const opened = await new StoryRuntimeService(stub<Logger>({})).open(
+      { ...ENV, STORYTELLER_REVISION_CACHE: setting },
+      redis,
+      db,
+    );
+    assert.ok(opened.storyPlay);
+    const isObject = (found: unknown): found is object =>
+      typeof found === 'object' && found !== null;
+    const pins = member(opened.storyPlay.reading, 'profiles', isObject);
+    assert.equal(Reflect.get(pins, 'builtins') !== undefined, kept);
+    await opened.close?.();
+  },
+);
+
 test('SP-140 a deployment that is not the development one opens no inspection', async () => {
   const { redis } = dependencies();
   const opened = await new StoryRuntimeService(stub<Logger>({})).open(

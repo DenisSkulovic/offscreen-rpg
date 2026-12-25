@@ -699,6 +699,7 @@ export async function provision(
       policy,
       routes,
       modes: options.modes ?? MODES,
+      cacheBuiltinStorytellers: true,
       deployment: options.deployment ?? 'development',
       startAttempt(attemptId) {
         started.push(attemptId);

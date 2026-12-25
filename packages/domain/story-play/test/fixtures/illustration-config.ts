@@ -37,6 +37,7 @@ export function configOver(
     notify?: (storyId: string) => void | Promise<void>;
     usage?: ReturnType<typeof storyUsage>;
     routes?: typeof routes;
+    cacheBuiltinStorytellers?: boolean;
   } = {},
 ) {
   const storage = new MemoryObjectStorage();
@@ -45,6 +46,7 @@ export function configOver(
     db,
     routes: options.routes ?? routes,
     deployment: options.deployment ?? 'development',
+    cacheBuiltinStorytellers: options.cacheBuiltinStorytellers ?? true,
     startAttempt: () => Promise.resolve(),
     notify: options.notify ?? (() => undefined),
     illustrations: {

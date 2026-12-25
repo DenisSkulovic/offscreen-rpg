@@ -76,6 +76,15 @@ test('WRK-53: only the development-poc deployment is a development one for Story
   }
 });
 
+test('WRK-66: Story Play keeps built-in storytellers in memory as the setting says', () => {
+  const of = (cache: 'on' | 'off') =>
+    configured({
+      settings: { ...settings(), STORYTELLER_REVISION_CACHE: cache },
+    }).config.cacheBuiltinStorytellers;
+  assert.equal(of('on'), true);
+  assert.equal(of('off'), false);
+});
+
 test('WRK-52: previews are offered only on their own connection', async () => {
   assert.equal(configured().config.preview, undefined);
   const sent: string[] = [];

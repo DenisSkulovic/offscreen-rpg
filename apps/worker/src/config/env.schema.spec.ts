@@ -53,6 +53,15 @@ test('WRK-2: a setting that may be left out is refused when empty', () => {
   }
 });
 
+test('WRK-66: the memory of built-in storytellers is on unless it is switched off, and nothing else is accepted', () => {
+  const name = 'STORYTELLER_REVISION_CACHE';
+  assert.equal(parsed(env)[name], 'on');
+  assert.equal(parsed({ ...env, [name]: 'off' })[name], 'off');
+  for (const value of ['', 'false', 'OFF']) {
+    assert.deepEqual(refused({ ...env, [name]: value }), [name]);
+  }
+});
+
 const BOUNDS = [
   ['WORKER_ACTIVITY_SLOTS', 1, 500],
   ['WORKER_WORKFLOW_SLOTS', 2, 500],

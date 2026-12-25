@@ -60,6 +60,7 @@ async function pass(
     db,
     routes,
     deployment: 'development',
+    cacheBuiltinStorytellers: true,
     startAttempt: () => Promise.resolve(),
     notify: () => undefined,
     suppliers: given,
