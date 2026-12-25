@@ -1,7 +1,7 @@
 # RS-11 | Usage follows the one format
 
 **Type:** Refactor
-**State:** In progress
+**State:** Done
 **Blocked:** no
 **Parent:** [Repository standard](../EPIC.md)
 **Target branch:** `main`
@@ -19,7 +19,7 @@
 - **Reworded, because the old text contradicted itself or the code:** retiring a limit refuses no new operation by itself (USG-8); an operation admitted while a limit was retired is missing only from the windows of an elapsed limit (USG-61); the account's limits refuse before the platform's (USG-10); a settled attempt that is settled again is not refused (USG-28).
 - **Written down, from sources outside the set:** what the database role of the applications cannot do, from the threat model and AD-32; the bounds of an operator and a reason, on which Admin relies.
 - **Settled here, as the code does it:** unknown operations and attempts are refused by name (USG-272, USG-273); a failing read passes on the database's error (USG-274); a route part holds no U+001F (USG-271); the account list moves its page limit into range (USG-275).
-- **Open questions:** one, in the set and unchanged: the database roles of production.
+- **Open questions:** none.
 
 ## Scope
 
@@ -53,10 +53,13 @@
 
 | Lines         | Expected added | Expected removed | Actual added | Actual removed |
 | ------------- | -------------- | ---------------- | ------------ | -------------- |
-| Source        | 1500           | 1500             |              |                |
-| Tests         | 5000           | 5000             |              |                |
-| Documentation | 700            | 250              |              |                |
+| Source        | 1500           | 1500             | 2822         | 2291           |
+| Tests         | 5000           | 5000             | 12571        | 6655           |
+| Documentation | 700            | 250              | 624          | 205            |
 
 ## Progress
 
 - 2026-12-25: started.
+- 2026-12-25: under the strict lint the package had 1,106 departures; none is left.
+- 2026-12-25: independent review: accepted, with five Low findings, all corrected.
+- 2026-12-25: unit 817 and integration 120 passed on the code of `main`, and so did the unit and integration tests of Model Execution, Story Play, Admin and the API, and the unit tests of Billing, the Worker, the Admin pages and the operator scripts. The browser journeys were NOT RUN before the landing; CI runs them after it. Of 283 single changes tried in spending, reports and the fake, 95 were seen caught by a named case; for 185 the failing case was not identified, so they prove nothing.

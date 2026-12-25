@@ -554,6 +554,7 @@ The columns are in [the table declarations](src/db/tables/index.ts); the migrati
 | `LOCK_WAIT`                                  | 1 s                       | USG-48                 |
 | `MAX_ACTIVE_LIMITS`                          | 32                        | USG-67                 |
 | `MAX_ALLOCATIONS`                            | 8                         | USG-267                |
+| `MAX_ATTEMPTS`                               | 1,000                     | USG-264                |
 | `MIN_ELAPSED_MINUTES`, `MAX_ELAPSED_MINUTES` | 60, 527,040               | USG-268                |
 | `MAX_BIGINT`                                 | 9,223,372,036,854,775,807 | USG-265                |
 | `MAX_PAGE`                                   | 100                       | USG-65, USG-71, USG-73 |
@@ -589,7 +590,8 @@ None: every change is recorded or refused, every read answers from committed rec
 - Payments, invoices, refunds and renewing allowances: [Billing](../billing/README.md) and [Pricing](../pricing/README.md). A cost is never refunded.
 - Pausing a task when its account runs out and continuing when it is topped up: the [continuation design](../../../work/backlog/usage-exhaustion-continuation/PROPOSAL.md).
 - Reading a provider's record of an estimated call: [model execution](../../ai/model-execution/REQUIREMENTS.md) reads it and calls `correctAttempt` or `postponeReconciliation`. Usage keeps which estimates are due and applies the reported cost.
+- Database roles and grants for production: not selected ([financial integrity](../../../docs/system/financial-integrity.md#not-required)).
 
 ## Open questions
 
-- **Needs clarification:** which database roles and grants production has; none is selected ([financial integrity](../../../docs/system/financial-integrity.md#not-required)). Decides: the owner. Waits: USG-247, USG-248 in production.
+None: nothing in this set waits for a decision.
