@@ -117,6 +117,9 @@ const hasTable = (body: string, columns: readonly string[]): boolean =>
       (line) => line.replace(/\s*\|\s*/g, '|') === `|${columns.join('|')}|`,
     );
 
+const prefixOf = (text: string): string | undefined =>
+  /^- \*\*ID prefix:\*\* `([A-Z]{2,5})`$/m.exec(text)?.[1];
+
 function interfaceFindings(body: string): string[] {
   const parts = partsOf(body, '###');
   const expected = Object.keys(INTERFACE);
@@ -134,7 +137,15 @@ function interfaceFindings(body: string): string[] {
   });
 }
 
-function concernFindings(file: string): string[] {
+/** The set's own ID, or a linked one of another set. */
+function citesStatement(answer: string, prefix: string | undefined): boolean {
+  return [...answer.matchAll(/(\[?)\b([A-Z]{2,5})-\d+\b/g)].some(
+    ([, link, cited]) => link !== '' || cited === prefix,
+  );
+}
+
+function concernFindings(file: string, text: string): string[] {
+  const prefix = prefixOf(text);
   const rows = (sectionRows(file, 'Concerns') ?? []).map(({ cells }) => cells);
   if (rows.map(([name]) => name).join() !== CONCERNS.join()) {
     return ['Concerns does not have its rows in their order'];
@@ -142,7 +153,7 @@ function concernFindings(file: string): string[] {
   return rows
     .filter(
       ([, answer = '']) =>
-        !/\b[A-Z]{2,5}-\d+\b/.test(answer) &&
+        !citesStatement(answer, prefix) &&
         !REASON.test(answer) &&
         !answer.includes('](#open-questions)'),
     )
@@ -154,7 +165,7 @@ function concernFindings(file: string): string[] {
 
 /** The IDs with this set's prefix that a section cites and no statement has. */
 function citationFindings(text: string, sections: readonly Part[]): string[] {
-  const prefix = /^- \*\*ID prefix:\*\* `([A-Z]{2,5})`$/m.exec(text)?.[1];
+  const prefix = prefixOf(text);
   if (prefix === undefined) {
     return [];
   }
@@ -222,7 +233,7 @@ export function formatFindings({
       ...openingFindings(unit, text),
       ...sectionFindings(sections),
       ...(interfaceBody ? interfaceFindings(interfaceBody.body) : []),
-      ...(hasConcerns ? concernFindings(file) : []),
+      ...(hasConcerns ? concernFindings(file, text) : []),
       ...citationFindings(text, sections),
       ...ownedDataFindings(sections, tables),
       ...cellFindings(sections),
