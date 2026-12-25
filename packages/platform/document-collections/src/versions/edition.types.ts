@@ -7,6 +7,13 @@ export interface EditionRef {
   readonly edition: number;
 }
 
+/** The newest edition of a collection. */
+export interface CurrentEdition {
+  readonly edition: number;
+  readonly title: string;
+  readonly createdAt: string;
+}
+
 /**
  * Exact reads for trusted composition (archive, writer): run in the caller's transaction
  * after its own `authorize(tx)`, mode-agnostic (managed roots allowed), never falling back
@@ -34,6 +41,51 @@ export interface ExactDocument extends DocumentSummary {
   readonly digest: string;
 }
 
+/** One document live at an edition, with the stored text of its body. */
+export interface LiveDocument extends DocumentSummary {
+  readonly textId: string;
+}
+
+export interface VersionMetadata {
+  readonly documentId: string;
+  readonly versionId: string;
+  readonly title: string;
+  readonly labels: readonly string[];
+}
+
+/** One retained version of a document and the editions it was live at. */
+export interface RetainedVersion {
+  readonly documentId: string;
+  readonly versionId: string;
+  readonly fromEdition: number;
+  readonly toEdition: number | null;
+  readonly path: string;
+  readonly title: string;
+}
+
+/** What one edition changed about one document; a side is absent when it had no version there. */
+export interface ChangedDocument {
+  readonly documentId: string;
+  readonly beforeVersionId: string | null;
+  readonly beforePath: string | null;
+  readonly afterVersionId: string | null;
+  readonly afterPath: string | null;
+}
+
+/** A path of an edition as a file: its size and when the edition that brought it was made. */
+export interface FileRow {
+  readonly path: string;
+  readonly utf8Bytes: number;
+  readonly modifiedAt: string;
+}
+
+export interface FileBody {
+  readonly documentId: string;
+  readonly textId: string;
+  readonly utf8Bytes: number;
+  readonly modifiedAt: string;
+}
+
 export interface DocumentPage<Listed = DocumentSummary> {
   readonly kind: 'ok';
   readonly documents: readonly Listed[];
@@ -53,5 +105,5 @@ export type DocumentRead =
       readonly text: string;
       readonly utf16Length: number;
     })
-  | { readonly kind: 'invalid-range' }
+  | { readonly kind: 'invalid_range' }
   | NotAvailable;

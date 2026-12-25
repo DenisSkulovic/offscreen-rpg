@@ -1,6 +1,7 @@
-import { sql, type AnyColumn, type SQL } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
+import type { AnyColumn, SQL } from 'drizzle-orm';
 
-/** `column <> all(array[...]::uuid[])` over already normalized ids; undefined when none. */
+/** `column <> ALL (ARRAY[…]::uuid[])` over already normalized ids; undefined when none. */
 export function maskedOut(
   column: AnyColumn,
   ids: ReadonlySet<string>,
@@ -8,7 +9,7 @@ export function maskedOut(
   if (ids.size === 0) {
     return undefined;
   }
-  return sql`${column} <> all(array[${sql.join(
+  return sql`${column} <> ALL (ARRAY[${sql.join(
     [...ids].map((id) => sql`${id}`),
     sql`, `,
   )}]::uuid[])`;

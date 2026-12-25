@@ -7,7 +7,7 @@ export type BoundedMatchStop = 'deadline' | 'aborted' | 'resource';
 
 /** Why a scan stopped before the whole scope was examined. */
 export type IncompleteReason =
-  'scan-bytes' | 'statement-timeout' | 'aborted' | 'resource';
+  'scan_bytes' | 'statement_timeout' | 'aborted' | 'resource';
 
 /** The worker matcher of one grep operation, shared by every scan of that operation. */
 export type BodyMatcher = Pick<BoundedMatcher, 'matchBody'>;
@@ -18,12 +18,12 @@ export interface GrepEditionMatch {
   readonly versionId: string;
   /** Logical path in the edition. */
   readonly path: string;
-  readonly matches: GrepLineMatch[];
+  readonly matches: readonly GrepLineMatch[];
 }
 
 export interface GrepEditionResult {
   readonly kind: 'ok';
-  readonly results: GrepEditionMatch[];
+  readonly results: readonly GrepEditionMatch[];
   /** Set when a scan bound stopped the search. A caller-requested match cap is NOT incomplete. */
   readonly incomplete: IncompleteReason | undefined;
 }
@@ -51,6 +51,22 @@ export interface CandidateRow {
   readonly utf8Bytes: number;
   /** Set on a page's last row when the page byte cap (not the row limit) dropped later rows. */
   readonly byteCut?: boolean;
+}
+
+/** A page row before its text is known: the size and the stored text of its body. */
+export interface StoredPageRow {
+  readonly documentId: string;
+  readonly versionId: string;
+  readonly path: string;
+  readonly textId: string;
+  readonly utf8Bytes: number;
+  readonly byteCut: boolean;
+}
+
+/** A page row with the search text of its body and the digest that text must have. */
+export interface IndexedPageRow extends StoredPageRow {
+  readonly digest: string;
+  readonly text: string;
 }
 
 export interface PageCursor {

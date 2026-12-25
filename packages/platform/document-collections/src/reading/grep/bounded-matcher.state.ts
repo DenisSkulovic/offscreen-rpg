@@ -52,21 +52,21 @@ export class BoundedMatcher {
   }
 
   /** Rejects with `BoundedMatchStopped` once the deadline, the signal or a resource limit ended the worker. */
-  matchBody(text: string, bounds?: LineBounds): Promise<ExtractedLines> {
+  async matchBody(text: string, bounds?: LineBounds): Promise<ExtractedLines> {
     if (this.stopped !== undefined) {
-      return Promise.reject(new BoundedMatchStopped(this.stopped));
+      throw new BoundedMatchStopped(this.stopped);
     }
     if (this.failure !== undefined) {
-      return Promise.reject(this.failure);
+      throw this.failure;
     }
     if (performance.now() >= this.options.deadlineAt) {
       this.stop('deadline');
-      return Promise.reject(new BoundedMatchStopped('deadline'));
+      throw new BoundedMatchStopped('deadline');
     }
     if (this.pending !== undefined) {
-      return Promise.reject(new Error('one body at a time'));
+      throw new Error('one body at a time');
     }
-    return new Promise<ExtractedLines>((resolve, reject) => {
+    return await new Promise<ExtractedLines>((resolve, reject) => {
       this.nextId += 1;
       this.pending = { id: this.nextId, resolve, reject };
       this.worker.postMessage({
@@ -79,29 +79,40 @@ export class BoundedMatcher {
   }
 
   /** Terminates the worker and releases the permit; idempotent. */
-  close(): Promise<void> {
-    this.closed ??= this.worker
-      .terminate()
-      .then(
-        () => undefined,
-        () => undefined,
-      )
-      .finally(() => {
-        clearTimeout(this.timer);
-        this.options.signal?.removeEventListener('abort', this.onAbort);
-        this.release();
-      });
-    return this.closed;
+  async close(): Promise<void> {
+    this.closed ??= this.endWorker();
+    await this.closed;
   }
 
   private readonly onAbort = (): void => {
     this.stop('aborted');
   };
 
-  private listen(): void {
-    this.worker.on('message', (message: { id: number } & ExtractedLines) => {
-      this.receive(message);
+  private async endWorker(): Promise<void> {
+    clearTimeout(this.timer);
+    this.options.signal?.removeEventListener('abort', this.onAbort);
+    try {
+      await this.worker.terminate();
+    } finally {
+      this.release();
+    }
+  }
+
+  /** Ends the worker for a body nobody closes it after; a failure is kept for the next call. */
+  private endUnasked(): void {
+    this.close().catch((error: unknown) => {
+      this.failure ??=
+        error instanceof Error ? error : new Error(String(error));
     });
+  }
+
+  private listen(): void {
+    this.worker.on(
+      'message',
+      (message: { readonly id: number } & ExtractedLines) => {
+        this.receive(message);
+      },
+    );
     this.worker.on('error', (error) => {
       this.fail(error);
     });
@@ -112,7 +123,7 @@ export class BoundedMatcher {
     });
   }
 
-  private receive(message: { id: number } & ExtractedLines): void {
+  private receive(message: { readonly id: number } & ExtractedLines): void {
     if (this.pending?.id !== message.id) {
       return;
     }
@@ -136,7 +147,7 @@ export class BoundedMatcher {
     }
     this.failure = error instanceof Error ? error : new Error(String(error));
     this.settleWith(this.failure);
-    this.close().catch(() => undefined);
+    this.endUnasked();
   }
 
   private stop(reason: BoundedMatchStop): void {
@@ -145,7 +156,7 @@ export class BoundedMatcher {
     }
     this.stopped = reason;
     this.settleWith(new BoundedMatchStopped(reason));
-    this.close().catch(() => undefined);
+    this.endUnasked();
   }
 
   private settleWith(error: unknown): void {

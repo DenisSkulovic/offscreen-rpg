@@ -1,8 +1,12 @@
 export const MAX_PAGE = 100;
 
-/** A caller's page limit held to 1..MAX_PAGE; a whole page when it names none. */
-export function clampLimit(limit: number | undefined): number {
-  return Math.min(Math.max(limit ?? MAX_PAGE, 1), MAX_PAGE);
+/** A caller's page limit held to whole numbers in 1..MAX_PAGE; `usual` when it names none. */
+export function clampLimit(
+  limit: number | undefined,
+  usual = MAX_PAGE,
+): number {
+  const asked = Math.floor(limit ?? usual);
+  return Number.isNaN(asked) ? 1 : Math.min(Math.max(asked, 1), MAX_PAGE);
 }
 
 /**

@@ -6,16 +6,36 @@ import { UnsupportedGrepPatternError } from '@mastra/core/workspace';
  */
 export interface CandidatePredicate {
   /** Bind as the right operand of `body <operator> $n`. Begins with `(?n)`. */
-  source: string;
-  operator: '~' | '~*';
+  readonly source: string;
+  readonly operator: '~' | '~*';
   /** The exact matcher, built as Mastra builds it (`g` or `gi`). */
-  regex: RegExp;
+  readonly regex: RegExp;
 }
+
+/** Per open group, from the outside in: does its body hold an unbounded quantifier or an alternation? */
+type OpenGroups = boolean[];
+
+/** Reads the token at `at`, records its risk and returns the index of its last character. */
+type TokenRule = (pattern: string, at: number, groups: OpenGroups) => number;
 
 // ASCII punctuation escapes only; `\_` is excluded (alphanumeric-adjacent in ARE).
 const PUNCTUATION = '!"#$%&\'()*+,-./:;<=>?@[\\]^{|}~`';
+
 // PostgreSQL's repetition limit (RE_DUP_MAX).
 const MAX_REPEAT = 255;
+
+const TOKEN_RULES: Readonly<Record<string, TokenRule>> = {
+  '\\': escapeToken,
+  '[': skipBracket,
+  '(': openGroup,
+  ')': closeGroup,
+  '|': alternation,
+  '{': braceQuantifier,
+  '*': quantifier,
+  '+': quantifier,
+  '?': quantifier,
+  '}': (pattern) => refuse(pattern, 'literal brace'),
+};
 
 /**
  * Narrowing is applied to whole bodies and must never exclude a line the JS
@@ -53,160 +73,6 @@ export function toCandidateSql(
     operator: caseSensitive ? '~' : '~*',
     regex,
   };
-}
-
-function refuse(pattern: string, reason: string): never {
-  throw new UnsupportedGrepPatternError(pattern, reason);
-}
-
-/** Per open group, from the outside in: does its body hold an unbounded quantifier or an alternation? */
-type OpenGroups = boolean[];
-
-const markRisky = (groups: OpenGroups): void => {
-  if (groups.length > 0) {
-    groups[groups.length - 1] = true;
-  }
-};
-
-/** Reads the token at `at`, records its risk and returns the index of its last character. */
-type TokenRule = (pattern: string, at: number, groups: OpenGroups) => number;
-
-const escapeToken: TokenRule = (pattern, at, _groups) => {
-  const next = pattern[at + 1];
-  if (next === undefined || !PUNCTUATION.includes(next)) {
-    refuse(pattern, 'escape sequence');
-  }
-  return at + 1;
-};
-
-const openGroup: TokenRule = (pattern, at, groups) => {
-  if (pattern[at + 1] === '?') {
-    refuse(pattern, 'group modifier or lookaround');
-  }
-  groups.push(false);
-  return at;
-};
-
-const closeGroup: TokenRule = (pattern, at, groups) => {
-  const bodyRisky = groups.pop();
-  if (bodyRisky === undefined) {
-    refuse(pattern, 'unbalanced parenthesis');
-  }
-  if (bodyRisky) {
-    if (isRepeatedMoreThanOnce(pattern.slice(at + 1))) {
-      refuse(
-        pattern,
-        'nested quantifiers (quantified group containing *, +, {m,} or |)',
-      );
-    }
-    markRisky(groups);
-  }
-  return at;
-};
-
-const alternation: TokenRule = (_pattern, at, groups) => {
-  markRisky(groups);
-  return at;
-};
-
-const braceQuantifier: TokenRule = (pattern, at, groups) => {
-  const quant = /^\{(\d{1,3})(?:,(\d{0,3}))?\}/.exec(pattern.slice(at));
-  if (!quant) {
-    return refuse(pattern, 'literal brace');
-  }
-  const [text, min = '', max = ''] = quant;
-  if (Number(min) > MAX_REPEAT || Number(max) > MAX_REPEAT) {
-    refuse(pattern, 'repeat count');
-  }
-  const end = at + text.length - 1;
-  if (pattern[end + 1] === '?') {
-    refuse(pattern, 'lazy quantifier');
-  }
-  if (text.includes(',') && max === '') {
-    markRisky(groups);
-  }
-  return end;
-};
-
-const quantifier: TokenRule = (pattern, at, groups) => {
-  if (pattern[at + 1] === '?') {
-    refuse(pattern, 'lazy quantifier');
-  }
-  if (pattern[at] !== '?') {
-    markRisky(groups);
-  }
-  return at;
-};
-
-const TOKEN_RULES: Readonly<Record<string, TokenRule>> = {
-  '\\': escapeToken,
-  '[': (pattern, at) => skipBracket(pattern, at),
-  '(': openGroup,
-  ')': closeGroup,
-  '|': alternation,
-  '{': braceQuantifier,
-  '*': quantifier,
-  '+': quantifier,
-  '?': quantifier,
-  '}': (pattern) => refuse(pattern, 'literal brace'),
-};
-
-/** Refuses a pattern outside the dialect both engines read identically. */
-function checkPattern(pattern: string): void {
-  if (pattern.includes('\0')) {
-    refuse(pattern, 'NUL character');
-  }
-  const groups: OpenGroups = [];
-  for (let at = 0; at < pattern.length; at++) {
-    const rule = TOKEN_RULES[pattern.charAt(at)];
-    if (rule !== undefined) {
-      at = rule(pattern, at, groups);
-    }
-  }
-  if (groups.length > 0) {
-    refuse(pattern, 'unbalanced parenthesis');
-  }
-}
-
-/**
- * Whether the quantifier at the start of `rest` (just after a `)`) repeats the group more
- * than once: `*`, `+`, `{m,}` or `{m,n}` with n > 1. `?`, `{0,1}` and `{1}` do not.
- */
-function isRepeatedMoreThanOnce(rest: string): boolean {
-  const first = rest[0];
-  if (first === '*' || first === '+') {
-    return true;
-  }
-  const quant = /^\{(\d{1,3})(?:(,)(\d{0,3}))?\}/.exec(rest);
-  if (!quant) {
-    return false;
-  }
-  const [, min = '', comma, max = ''] = quant;
-  return comma === undefined ? Number(min) > 1 : max === '' || Number(max) > 1;
-}
-
-/** Returns the index of the closing `]`; refuses anything JS and ARE disagree on. */
-function skipBracket(pattern: string, open: number): number {
-  let i = open + 1;
-  if (pattern[i] === '^') {
-    i++;
-  }
-  if (pattern[i] === ']') {
-    refuse(pattern, 'empty or leading-] bracket expression');
-  }
-  for (; i < pattern.length; i++) {
-    const c = pattern.charAt(i);
-    if (c === ']') {
-      return i;
-    }
-    if (c === '\\') {
-      refuse(pattern, 'escape inside bracket expression');
-    }
-    if (c === '[') {
-      refuse(pattern, 'nested bracket or character class');
-    }
-  }
-  return refuse(pattern, 'unterminated bracket expression');
 }
 
 /**
@@ -252,4 +118,143 @@ export function isPgNarrowable(
     }
   }
   return true;
+}
+
+/** Refuses a pattern outside the dialect both engines read identically. */
+function checkPattern(pattern: string): void {
+  if (pattern.includes('\0')) {
+    refuse(pattern, 'NUL character');
+  }
+  const groups: OpenGroups = [];
+  for (let at = 0; at < pattern.length; at++) {
+    const rule = TOKEN_RULES[pattern.charAt(at)];
+    if (rule !== undefined) {
+      at = rule(pattern, at, groups);
+    }
+  }
+  if (groups.length > 0) {
+    refuse(pattern, 'unbalanced parenthesis');
+  }
+}
+
+function escapeToken(pattern: string, at: number): number {
+  const next = pattern[at + 1];
+  if (next === undefined || !PUNCTUATION.includes(next)) {
+    refuse(pattern, 'escape sequence');
+  }
+  return at + 1;
+}
+
+function openGroup(pattern: string, at: number, groups: OpenGroups): number {
+  if (pattern[at + 1] === '?') {
+    refuse(pattern, 'group modifier or lookaround');
+  }
+  groups.push(false);
+  return at;
+}
+
+function closeGroup(pattern: string, at: number, groups: OpenGroups): number {
+  const bodyRisky = groups.pop();
+  if (bodyRisky === undefined) {
+    refuse(pattern, 'unbalanced parenthesis');
+  }
+  if (bodyRisky) {
+    if (isRepeatedMoreThanOnce(pattern.slice(at + 1))) {
+      refuse(
+        pattern,
+        'nested quantifiers (quantified group containing *, +, {m,} or |)',
+      );
+    }
+    markRisky(groups);
+  }
+  return at;
+}
+
+function alternation(_pattern: string, at: number, groups: OpenGroups): number {
+  markRisky(groups);
+  return at;
+}
+
+function braceQuantifier(
+  pattern: string,
+  at: number,
+  groups: OpenGroups,
+): number {
+  const quant = /^\{(\d{1,3})(?:,(\d{0,3}))?\}/.exec(pattern.slice(at));
+  if (!quant) {
+    return refuse(pattern, 'literal brace');
+  }
+  const [text, min = '', max = ''] = quant;
+  if (Number(min) > MAX_REPEAT || Number(max) > MAX_REPEAT) {
+    refuse(pattern, 'repeat count');
+  }
+  const end = at + text.length - 1;
+  if (pattern[end + 1] === '?') {
+    refuse(pattern, 'lazy quantifier');
+  }
+  if (text.includes(',') && max === '') {
+    markRisky(groups);
+  }
+  return end;
+}
+
+function quantifier(pattern: string, at: number, groups: OpenGroups): number {
+  if (pattern[at + 1] === '?') {
+    refuse(pattern, 'lazy quantifier');
+  }
+  if (pattern[at] !== '?') {
+    markRisky(groups);
+  }
+  return at;
+}
+
+function refuse(pattern: string, reason: string): never {
+  throw new UnsupportedGrepPatternError(pattern, reason);
+}
+
+function markRisky(groups: OpenGroups): void {
+  if (groups.length > 0) {
+    groups[groups.length - 1] = true;
+  }
+}
+
+/**
+ * Whether the quantifier at the start of `rest` (just after a `)`) repeats the group more
+ * than once: `*`, `+`, `{m,}` or `{m,n}` with n > 1. `?`, `{0,1}` and `{1}` do not.
+ */
+function isRepeatedMoreThanOnce(rest: string): boolean {
+  const first = rest[0];
+  if (first === '*' || first === '+') {
+    return true;
+  }
+  const quant = /^\{(\d{1,3})(?:(,)(\d{0,3}))?\}/.exec(rest);
+  if (!quant) {
+    return false;
+  }
+  const [, min = '', comma, max = ''] = quant;
+  return comma === undefined ? Number(min) > 1 : max === '' || Number(max) > 1;
+}
+
+/** Returns the index of the closing `]`; refuses anything JS and ARE disagree on. */
+function skipBracket(pattern: string, open: number): number {
+  let i = open + 1;
+  if (pattern[i] === '^') {
+    i++;
+  }
+  if (pattern[i] === ']') {
+    refuse(pattern, 'empty or leading-] bracket expression');
+  }
+  for (; i < pattern.length; i++) {
+    const c = pattern.charAt(i);
+    if (c === ']') {
+      return i;
+    }
+    if (c === '\\') {
+      refuse(pattern, 'escape inside bracket expression');
+    }
+    if (c === '[') {
+      refuse(pattern, 'nested bracket or character class');
+    }
+  }
+  return refuse(pattern, 'unterminated bracket expression');
 }

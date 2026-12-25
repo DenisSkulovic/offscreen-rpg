@@ -1,11 +1,9 @@
 import type { Db, Tx } from '@offscreen/db';
-import {
-  NOT_AVAILABLE,
-  type Actor,
-  type NotAvailable,
-} from '../../operations/operation.types.js';
+import { NOT_AVAILABLE } from '../../operations/operation.types.js';
+import type { Actor, NotAvailable } from '../../operations/operation.types.js';
 import type { DocumentTextService } from '../../texts/document-text.service.js';
 import { windowUtf16 } from '../../texts/range.rules.js';
+import type { TextWindow } from '../../texts/range.rules.js';
 import {
   toDocumentPage,
   withoutDigests,
@@ -63,6 +61,17 @@ export interface PreviewDocumentInput {
   readonly end?: number | undefined;
 }
 
+/** One window of a document, and where the next one starts when text follows. */
+export type DocumentPreview =
+  | (Extract<TextWindow, { readonly kind: 'ok' }> &
+      EditionRef & {
+        readonly documentId: string;
+        readonly versionId: string;
+        readonly path: string;
+      })
+  | Exclude<TextWindow, { readonly kind: 'ok' }>
+  | NotAvailable;
+
 /** What a current member may see now, each read in a transaction that holds the member row. */
 export class MemberReadingService {
   constructor(
@@ -78,7 +87,7 @@ export class MemberReadingService {
     private readonly texts: Pick<DocumentTextService, 'readLive'>,
   ) {}
 
-  getCurrentEdition(
+  async readCurrentEdition(
     db: Db,
     actor: Actor,
     collectionId: string,
@@ -91,7 +100,7 @@ export class MemberReadingService {
       }
     | NotAvailable
   > {
-    return this.readAsMember(db, actor, collectionId, async (tx) => {
+    return await this.readAsMember(db, actor, collectionId, async (tx) => {
       const row = await this.editions.findCurrent(tx, collectionId);
       return row === undefined
         ? NOT_AVAILABLE
@@ -100,7 +109,7 @@ export class MemberReadingService {
   }
 
   /** A document's retained versions, newest first, keyset on `from_edition`. */
-  listDocumentHistory(
+  async listDocumentHistory(
     db: Db,
     actor: Actor,
     input: MemberHistoryInput,
@@ -113,7 +122,7 @@ export class MemberReadingService {
     | NotAvailable
   > {
     const { collectionId, documentId, beforeEdition } = input;
-    return this.readAsMember(db, actor, collectionId, async (tx) => {
+    return await this.readAsMember(db, actor, collectionId, async (tx) => {
       const limit = clampLimit(input.limit);
       const rows = await this.versions.listHistory(tx, {
         collectionId,
@@ -137,12 +146,12 @@ export class MemberReadingService {
   }
 
   /** Keyset page over the edition's documents, ordered by path (C collation). */
-  listDocuments(
+  async listDocuments(
     db: Db,
     actor: Actor,
     { ref, afterPath, limit }: DocumentListInput,
   ): Promise<DocumentPage | NotAvailable> {
-    return this.readAsMember(db, actor, ref.collectionId, async (tx) => {
+    return await this.readAsMember(db, actor, ref.collectionId, async (tx) => {
       if (!(await this.editions.exists(tx, ref))) {
         return NOT_AVAILABLE;
       }
@@ -152,17 +161,17 @@ export class MemberReadingService {
   }
 
   /** Full text, or a UTF-16 code-unit range `[start, end)`; never truncated silently. */
-  readDocument(
+  async readDocument(
     db: Db,
     actor: Actor,
     input: DocumentSelection & { readonly ref: EditionRef },
   ): Promise<DocumentRead> {
     const { ref } = input;
-    return this.readAsMember(db, actor, ref.collectionId, async (tx) => {
+    return await this.readAsMember(db, actor, ref.collectionId, async (tx) => {
       if (!(await this.editions.exists(tx, ref))) {
         return NOT_AVAILABLE;
       }
-      return this.texts.readLive(tx, ref, input);
+      return await this.texts.readLive(tx, ref, input);
     });
   }
 
@@ -179,14 +188,14 @@ export class MemberReadingService {
         readonly items: readonly DocumentSummary[];
         readonly nextCursor?: string;
       }
-    | { readonly kind: 'invalid-cursor' }
+    | { readonly kind: 'invalid_cursor' }
     | NotAvailable
   > {
     const view = [ref.collectionId, ref.edition];
     const afterPath =
       cursor === undefined ? undefined : decodePathCursor(view, cursor);
     if (cursor !== undefined && afterPath === undefined) {
-      return { kind: 'invalid-cursor' };
+      return { kind: 'invalid_cursor' };
     }
     const page = await this.listDocuments(db, actor, {
       ref,
@@ -207,7 +216,11 @@ export class MemberReadingService {
   }
 
   /** A bounded range of one document at an exact ordinary edition. */
-  async previewDocument(db: Db, actor: Actor, input: PreviewDocumentInput) {
+  async previewDocument(
+    db: Db,
+    actor: Actor,
+    input: PreviewDocumentInput,
+  ): Promise<DocumentPreview> {
     const { ref, documentId, versionId } = input;
     const read = await this.readDocument(db, actor, {
       ref,
@@ -234,17 +247,17 @@ export class MemberReadingService {
    * A current member's read: one read-committed transaction whose first act is the shared
    * member-row lock.
    */
-  private readAsMember<T>(
+  private async readAsMember<T>(
     db: Db,
     actor: Actor,
     collectionId: string,
     read: (tx: Tx) => Promise<T>,
   ): Promise<T | NotAvailable> {
-    return db.transaction(async (tx) => {
+    return await db.transaction(async (tx) => {
       if (!(await this.admits(tx, actor, collectionId))) {
         return NOT_AVAILABLE;
       }
-      return read(tx);
+      return await read(tx);
     });
   }
 

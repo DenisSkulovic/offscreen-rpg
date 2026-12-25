@@ -1,12 +1,17 @@
 import { storedText } from '@offscreen/text-versioning/db';
-import { and, eq, inArray, isNull, max, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, max } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
 import {
   collectionDocument,
   collectionDocumentVersion,
   collectionEdition,
 } from '../../db/index.js';
-import type { ChangedVersion, NewVersion, OpenVersion } from './edit.types.js';
+import type {
+  ChangedVersion,
+  NewVersion,
+  OpenedVersion,
+  OpenVersion,
+} from './edit.types.js';
 
 const versionColumns = {
   documentId: collectionDocumentVersion.documentId,
@@ -30,7 +35,7 @@ const versionBody = and(
  */
 export class EditionWriteRepository {
   async listOpen(tx: Tx, collectionId: string): Promise<OpenVersion[]> {
-    return tx
+    return await tx
       .select({
         ...versionColumns,
         versionId: collectionDocumentVersion.versionId,
@@ -65,7 +70,7 @@ export class EditionWriteRepository {
             : eq(collectionDocumentVersion.versionId, versionId),
         ),
       )
-      .orderBy(sql`${collectionDocumentVersion.fromEdition} desc`)
+      .orderBy(desc(collectionDocumentVersion.fromEdition))
       .limit(1);
     return row;
   }
@@ -141,11 +146,10 @@ export class EditionWriteRepository {
       .values(documentIds.map((id) => ({ id, collectionId })));
   }
 
-  async insertVersions(
-    tx: Tx,
-    rows: (typeof collectionDocumentVersion.$inferInsert)[],
-  ): Promise<void> {
-    await tx.insert(collectionDocumentVersion).values(rows);
+  async insertVersions(tx: Tx, rows: readonly OpenedVersion[]): Promise<void> {
+    await tx
+      .insert(collectionDocumentVersion)
+      .values(rows.map((row) => ({ ...row, labels: [...row.labels] })));
   }
 
   async listOpenedAt(
@@ -153,7 +157,7 @@ export class EditionWriteRepository {
     collectionId: string,
     edition: number,
   ): Promise<ChangedVersion[]> {
-    return tx
+    return await tx
       .select({
         documentId: collectionDocumentVersion.documentId,
         versionId: collectionDocumentVersion.versionId,
@@ -172,8 +176,8 @@ export class EditionWriteRepository {
     tx: Tx,
     collectionId: string,
     edition: number,
-  ): Promise<{ documentId: string }[]> {
-    return tx
+  ): Promise<{ readonly documentId: string }[]> {
+    return await tx
       .select({ documentId: collectionDocumentVersion.documentId })
       .from(collectionDocumentVersion)
       .where(

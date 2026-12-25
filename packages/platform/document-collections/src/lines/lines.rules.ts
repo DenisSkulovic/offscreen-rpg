@@ -15,26 +15,26 @@
  */
 export interface GrepLineMatch {
   /** 1-based line number. */
-  line: number;
+  readonly line: number;
   /** 0-based UTF-16 index of the match start within the line. */
-  column: number;
-  text: string;
-  before?: string[];
-  after?: string[];
+  readonly column: number;
+  readonly text: string;
+  readonly before?: readonly string[];
+  readonly after?: readonly string[];
 }
 
 export interface LineBounds {
   /** Matching lines allowed in this body. */
-  maxCountPerFile?: number;
+  readonly maxCountPerFile?: number;
   /** Remaining matching-line budget across the whole search. */
-  maxTotalMatches?: number;
-  contextLines?: number;
+  readonly maxTotalMatches?: number;
+  readonly contextLines?: number;
 }
 
 export interface ExtractedLines {
-  matches: GrepLineMatch[];
+  readonly matches: readonly GrepLineMatch[];
   /** Set when a further matching line existed beyond the named bound. */
-  truncatedBy?: 'maxCountPerFile' | 'maxTotalMatches';
+  readonly truncatedBy?: 'maxCountPerFile' | 'maxTotalMatches';
 }
 
 export function extractLines(
@@ -60,12 +60,17 @@ export function extractLines(
         truncatedBy: total <= perFile ? 'maxTotalMatches' : 'maxCountPerFile',
       };
     }
-    const match: GrepLineMatch = { line: i + 1, column: found.index, text };
-    if (context > 0) {
-      match.before = lines.slice(Math.max(0, i - context), i);
-      match.after = lines.slice(i + 1, i + 1 + context);
-    }
-    matches.push(match);
+    matches.push({
+      line: i + 1,
+      column: found.index,
+      text,
+      ...(context > 0
+        ? {
+            before: lines.slice(Math.max(0, i - context), i),
+            after: lines.slice(i + 1, i + 1 + context),
+          }
+        : {}),
+    });
   }
   return { matches };
 }

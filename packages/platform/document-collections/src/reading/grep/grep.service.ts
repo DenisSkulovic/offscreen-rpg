@@ -2,10 +2,8 @@ import { UnsupportedGrepPatternError } from '@mastra/core/workspace';
 import type { Tx } from '@offscreen/db';
 import { calculateDigest } from '@offscreen/text-versioning';
 import { normalizeMaskedIds } from '../../masks/mask.rules.js';
-import {
-  NOT_AVAILABLE,
-  type NotAvailable,
-} from '../../operations/operation.types.js';
+import { NOT_AVAILABLE } from '../../operations/operation.types.js';
+import type { NotAvailable } from '../../operations/operation.types.js';
 import { isStatementTimeout } from '../../operations/statement-timeout.rules.js';
 import type { DocumentTextService } from '../../texts/document-text.service.js';
 import type { EditionRepository } from '../../versions/edition.repository.js';
@@ -15,10 +13,8 @@ import type {
   BoundedMatchOptions,
 } from './bounded-matcher.state.js';
 import { isPgNarrowable, toCandidateSql } from './dialect.rules.js';
-import {
-  toScanOptions,
-  type GrepEditionOptions,
-} from './grep-options.mapper.js';
+import { toScanOptions } from './grep-options.mapper.js';
+import type { GrepEditionOptions } from './grep-options.mapper.js';
 import { buildCandidateWhere } from './grep-page.mapper.js';
 import type { GrepPageRepository } from './grep-page.repository.js';
 import { GrepTally } from './grep-tally.state.js';
@@ -40,13 +36,13 @@ import type {
 } from './grep.types.js';
 import type { MatchWorkerClient } from './match-worker.client.js';
 
-/** The longest accepted pattern (the dialect bound). */
-const MAX_GREP_PATTERN_LENGTH = 1000;
-
 type StoredRow = CandidateRow & {
   readonly textId: string;
   readonly digest: string;
 };
+
+/** The longest accepted pattern (the dialect bound). */
+const MAX_GREP_PATTERN_LENGTH = 1000;
 
 /**
  * Exact text search of one edition in the caller's snapshot: pages in a fixed order (path `C`,
@@ -62,7 +58,7 @@ export class GrepService {
     >,
     private readonly pages: Pick<
       GrepPageRepository,
-      'setStatementTimeout' | 'findIndexed' | 'findOnDemand'
+      'setStatementTimeout' | 'listIndexed' | 'listOnDemand'
     >,
     private readonly texts: Pick<DocumentTextService, 'readBodies'>,
     private readonly workers: Pick<MatchWorkerClient, 'startMatcher'>,
@@ -71,7 +67,7 @@ export class GrepService {
   /**
    * The caller holds the REPEATABLE READ transaction in which it authorized the read (one
    * snapshot, so a concurrent edit's prune can never hide an indexed text); any other
-   * isolation level is refused. An edition that does not exist is `not-available` (DC-57),
+   * isolation level is refused. An edition that does not exist is `not_available` (DC-57),
    * as in search. It reads nothing outside the edition scope (and the optional `path` under
    * it). An indexed edition is narrowed and read from `collection_search_text`; any other
    * edition is decoded page by page with no narrowing.
@@ -110,12 +106,15 @@ export class GrepService {
       deadlineAt: options.deadlineAt,
       signal: options.signal,
     };
-    return this.scanPages(this.fetcherFor(tx, scope), toScanOptions(options));
+    return await this.scanPages(
+      this.fetcherFor(tx, scope),
+      toScanOptions(options),
+    );
   }
 
   /** The matcher of one grep operation: a permit, then one worker thread. */
-  boundedMatch(options: BoundedMatchOptions): Promise<BoundedMatcher> {
-    return this.workers.startMatcher(options);
+  async boundedMatch(options: BoundedMatchOptions): Promise<BoundedMatcher> {
+    return await this.workers.startMatcher(options);
   }
 
   /** The bounded page loop over the pages `fetchPage` answers. */
@@ -153,10 +152,10 @@ export class GrepService {
     const level = await this.editions.readIsolationLevel(tx);
     if (level !== 'repeatable read') {
       throw new Error(
-        `grepEdition requires a REPEATABLE READ transaction, found ${level ?? 'unknown'}`,
+        `grepEdition requires a REPEATABLE READ transaction, found ${level}`,
       );
     }
-    return this.editions.exists(tx, ref);
+    return await this.editions.exists(tx, ref);
   }
 
   /**
@@ -182,8 +181,8 @@ export class GrepService {
   ): Promise<CandidateRow[]> {
     await this.budget(page, scope);
     return scope.source === 'indexed'
-      ? this.verify(page, scope, await this.pages.findIndexed(page, q))
-      : this.decode(page, scope, q);
+      ? await this.verify(page, scope, await this.pages.listIndexed(page, q))
+      : await this.decode(page, scope, q);
   }
 
   /** Whether the operation was aborted or its `performance.now()` deadline has passed. */
@@ -211,7 +210,7 @@ export class GrepService {
     scope: PageScope,
     q: PageQuery,
   ): Promise<CandidateRow[]> {
-    const rows = await this.pages.findOnDemand(page, q);
+    const rows = await this.pages.listOnDemand(page, q);
     const texts = new Map<string, string>();
     for (const batch of decodeBatches(rows)) {
       if (this.isOutOfTime(scope)) {
@@ -276,13 +275,13 @@ export class GrepService {
       return 'aborted';
     }
     if (performance.now() >= scan.deadlineAt) {
-      return 'statement-timeout';
+      return 'statement_timeout';
     }
     try {
       return await fetchPage(after, scan.pageSize, scan.pageMaxBytes);
     } catch (error) {
       if (isStatementTimeout(error)) {
-        return this.isAborted(scan.signal) ? 'aborted' : 'statement-timeout';
+        return this.isAborted(scan.signal) ? 'aborted' : 'statement_timeout';
       }
       throw error;
     }
@@ -301,7 +300,7 @@ export class GrepService {
   ): Promise<'done' | IncompleteReason | undefined> {
     for (const row of page) {
       if (!tally.admit(row)) {
-        return 'scan-bytes';
+        return 'scan_bytes';
       }
       const extracted = await this.matchRow(scan, row.text, tally);
       if (typeof extracted === 'string') {
@@ -322,7 +321,7 @@ export class GrepService {
       return await scan.matcher.matchBody(text, tally.nextBounds());
     } catch (error) {
       if (error instanceof BoundedMatchStopped) {
-        return error.reason === 'deadline' ? 'statement-timeout' : error.reason;
+        return error.reason === 'deadline' ? 'statement_timeout' : error.reason;
       }
       throw error;
     }

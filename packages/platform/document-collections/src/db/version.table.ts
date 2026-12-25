@@ -10,58 +10,15 @@ import {
   unique,
   uniqueIndex,
   uuid,
-  type AnyPgColumn,
+} from 'drizzle-orm/pg-core';
+import type {
+  AnyPgColumn,
+  CheckBuilder,
+  ForeignKeyBuilder,
 } from 'drizzle-orm/pg-core';
 import { storedText } from '@offscreen/text-versioning/db';
 import { collectionDocument, collectionEdition } from './edition.table.js';
 import { cText } from './columns.table.js';
-
-const versionForeignKeys = (
-  t: Record<
-    'collectionId' | 'documentId' | 'fromEdition' | 'toEdition' | 'bodyTextId',
-    AnyPgColumn
-  >,
-) => [
-  foreignKey({
-    name: 'collection_document_version_document_fkey',
-    columns: [t.collectionId, t.documentId],
-    foreignColumns: [collectionDocument.collectionId, collectionDocument.id],
-  }).onDelete('restrict'),
-  foreignKey({
-    name: 'collection_document_version_from_edition_fkey',
-    columns: [t.collectionId, t.fromEdition],
-    foreignColumns: [collectionEdition.collectionId, collectionEdition.edition],
-  }).onDelete('restrict'),
-  foreignKey({
-    name: 'collection_document_version_to_edition_fkey',
-    columns: [t.collectionId, t.toEdition],
-    foreignColumns: [collectionEdition.collectionId, collectionEdition.edition],
-  }).onDelete('restrict'),
-  foreignKey({
-    name: 'collection_document_version_collection_id_body_text_id_fkey',
-    columns: [t.collectionId, t.bodyTextId],
-    foreignColumns: [storedText.scopeId, storedText.id],
-  }).onDelete('restrict'),
-];
-
-const versionChecks = () => [
-  check(
-    'collection_document_version_interval_check',
-    sql`from_edition >= 1 and (to_edition is null or to_edition > from_edition)`,
-  ),
-  check(
-    'collection_document_version_path_check',
-    sql`octet_length(path) between 1 and 1024`,
-  ),
-  check(
-    'collection_document_version_title_check',
-    sql`char_length(title) between 1 and 200`,
-  ),
-  check(
-    'collection_document_version_media_type_check',
-    sql`char_length(media_type) between 1 and 255`,
-  ),
-];
 
 export const collectionDocumentVersion = pgTable(
   'collection_document_version',
@@ -107,3 +64,60 @@ export const collectionDocumentVersion = pgTable(
     ...versionChecks(),
   ],
 );
+
+function versionForeignKeys(
+  t: Record<
+    'collectionId' | 'documentId' | 'fromEdition' | 'toEdition' | 'bodyTextId',
+    AnyPgColumn
+  >,
+): ForeignKeyBuilder[] {
+  return [
+    foreignKey({
+      name: 'collection_document_version_document_fkey',
+      columns: [t.collectionId, t.documentId],
+      foreignColumns: [collectionDocument.collectionId, collectionDocument.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'collection_document_version_from_edition_fkey',
+      columns: [t.collectionId, t.fromEdition],
+      foreignColumns: [
+        collectionEdition.collectionId,
+        collectionEdition.edition,
+      ],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'collection_document_version_to_edition_fkey',
+      columns: [t.collectionId, t.toEdition],
+      foreignColumns: [
+        collectionEdition.collectionId,
+        collectionEdition.edition,
+      ],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'collection_document_version_collection_id_body_text_id_fkey',
+      columns: [t.collectionId, t.bodyTextId],
+      foreignColumns: [storedText.scopeId, storedText.id],
+    }).onDelete('restrict'),
+  ];
+}
+
+function versionChecks(): CheckBuilder[] {
+  return [
+    check(
+      'collection_document_version_interval_check',
+      sql`from_edition >= 1 and (to_edition is null or to_edition > from_edition)`,
+    ),
+    check(
+      'collection_document_version_path_check',
+      sql`octet_length(path) between 1 and 1024`,
+    ),
+    check(
+      'collection_document_version_title_check',
+      sql`char_length(title) between 1 and 200`,
+    ),
+    check(
+      'collection_document_version_media_type_check',
+      sql`char_length(media_type) between 1 and 255`,
+    ),
+  ];
+}

@@ -13,14 +13,14 @@ const PATH_WORDS: Record<
   NonNullable<ReturnType<typeof pathViolation>>,
   string
 > = {
-  'not-string': 'must be text',
-  'not-nfc': 'must use composed (NFC) characters',
-  'ill-formed': 'holds a broken character',
-  'too-long': `is too long: at most ${String(DOCUMENT_LIMITS.pathUnits)} characters and ${String(DOCUMENT_LIMITS.pathBytes)} bytes`,
-  'too-many-segments': `has too many parts: at most ${String(DOCUMENT_LIMITS.pathSegments)}`,
-  'empty-segment': SLASHES,
-  'dot-segment': 'must not contain a "." or ".." part',
-  'forbidden-character':
+  not_string: 'must be text',
+  not_nfc: 'must use composed (NFC) characters',
+  ill_formed: 'holds a broken character',
+  too_long: `is too long: at most ${String(DOCUMENT_LIMITS.pathUnits)} characters and ${String(DOCUMENT_LIMITS.pathBytes)} bytes`,
+  too_many_segments: `has too many parts: at most ${String(DOCUMENT_LIMITS.pathSegments)}`,
+  empty_segment: SLASHES,
+  dot_segment: 'must not contain a "." or ".." part',
+  forbidden_character:
     'must not contain a control character, a backslash or a colon',
 };
 

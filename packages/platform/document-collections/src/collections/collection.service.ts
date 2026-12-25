@@ -7,25 +7,15 @@ import {
   FORBIDDEN,
   NOT_AVAILABLE,
   RETIRED,
-  type Actor,
-  type GrantRole,
-  type InvalidInput,
-  type LockedRoot,
-  type OperationResultKind,
-  type Retired,
 } from '../operations/operation.types.js';
-import {
-  bindListCursor,
-  clampPageLimit,
-  decodeListCursor,
-  encodeListCursor,
-  validateNameQuery,
-} from './catalogue.rules.js';
 import type {
-  ListCollectionItem,
-  ListCollectionsOptions,
-  ListCollectionsResult,
-} from './catalogue.types.js';
+  Actor,
+  GrantRole,
+  InvalidInput,
+  LockedRoot,
+  OperationResultKind,
+  Retired,
+} from '../operations/operation.types.js';
 import type { CollectionRepository } from './collection.repository.js';
 import {
   createCollectionSchema,
@@ -50,16 +40,16 @@ import { toInvalidInput } from '../operations/invalid-input.mapper.js';
 import { decideOwnerReplay } from './owner-write.rules.js';
 import { decideCreationReplay } from './root-claim.rules.js';
 
-const LAST_OWNER: LastOwner = { kind: 'last-owner' };
-
 interface Member {
   readonly collectionId: string;
   readonly userId: string;
 }
 
+const LAST_OWNER: LastOwner = { kind: 'last_owner' };
+
 /**
  * The collections themselves: creating one, its memberships (Owner only, never the last
- * owner), retiring and restoring it and the catalogue of those a member can adopt.
+ * owner) and retiring and restoring it.
  */
 export class CollectionService {
   constructor(
@@ -73,7 +63,7 @@ export class CollectionService {
    * root carries the creation receipt (creator + operation id + digest), so a retry
    * resolves to the same collection.
    */
-  async create(
+  async createCollection(
     db: Db,
     actor: Actor,
     input: unknown,
@@ -90,7 +80,7 @@ export class CollectionService {
       mode: 'ordinary',
     } as const;
 
-    return db.transaction(async (tx) => {
+    return await db.transaction(async (tx) => {
       const claim = await this.claimRoot(tx, root, title);
       if (claim.kind === 'created' && !claim.replayed) {
         await this.collections.insertGrant(
@@ -116,7 +106,7 @@ export class CollectionService {
       userId,
       role,
     });
-    return this.writeMembership(
+    return await this.writeMembership(
       db,
       actor,
       { action: 'set-grant-role', collectionId, operationId, digest },
@@ -125,7 +115,7 @@ export class CollectionService {
   }
 
   /** Removes the current membership of `userId`. */
-  async revoke(db: Db, actor: Actor, input: unknown): Promise<GrantResult> {
+  async revokeRole(db: Db, actor: Actor, input: unknown): Promise<GrantResult> {
     const parsed = revokeGrantSchema.safeParse(input);
     if (!parsed.success) {
       return toInvalidInput(parsed.error);
@@ -135,7 +125,7 @@ export class CollectionService {
       collectionId,
       userId,
     });
-    return this.writeMembership(
+    return await this.writeMembership(
       db,
       actor,
       { action: 'revoke-grant', collectionId, operationId, digest },
@@ -147,49 +137,21 @@ export class CollectionService {
    * Retires an active collection (DC-8): reversible, nothing is deleted, and its editions,
    * members and visibility are kept. While retired only its Owners read it (DC-9).
    */
-  retire(db: Db, actor: Actor, input: unknown): Promise<RetireResult> {
-    return this.setRetired(db, actor, input, 'collection-retired');
+  async retireCollection(
+    db: Db,
+    actor: Actor,
+    input: unknown,
+  ): Promise<RetireResult> {
+    return await this.setRetired(db, actor, input, 'collection-retired');
   }
 
   /** Restores a retired collection with its editions, members and visibility (DC-8). */
-  restore(db: Db, actor: Actor, input: unknown): Promise<RestoreResult> {
-    return this.setRetired(db, actor, input, 'collection-restored');
-  }
-
-  /**
-   * Observational catalogue of adoptable collections at their current edition. Read-only: no
-   * root lock, no edition pin and no adoption side effects.
-   */
-  async list(
+  async restoreCollection(
     db: Db,
     actor: Actor,
-    options: ListCollectionsOptions,
-  ): Promise<ListCollectionsResult> {
-    const { scope } = options;
-    if (scope === 'public') {
-      return NOT_AVAILABLE;
-    }
-    const validated = validateNameQuery(options.q);
-    if (!validated.ok) {
-      return validated.result;
-    }
-    const binding = bindListCursor(actor, scope, validated.q);
-    const after =
-      options.cursor === undefined
-        ? undefined
-        : decodeListCursor(options.cursor, binding);
-    if (options.cursor !== undefined && after === undefined) {
-      return { kind: 'invalid-cursor' };
-    }
-    const limit = clampPageLimit(options.limit);
-    const rows = await this.collections.listAdoptable(db, {
-      userId: actor.userId,
-      scope,
-      name: validated.q,
-      after,
-      take: limit + 1,
-    });
-    return this.toPage(rows, limit, binding);
+    input: unknown,
+  ): Promise<RestoreResult> {
+    return await this.setRetired(db, actor, input, 'collection-restored');
   }
 
   /** Creates a root with its genesis edition 0, or resolves the creation that already did. */
@@ -198,7 +160,7 @@ export class CollectionService {
     // Claim the creation namespace; a concurrent identical creation waits on the unique
     // key and then falls through to the replay.
     if (!(await this.collections.insertRoot(tx, collectionId, root))) {
-      return this.resolveEarlierCreation(tx, root);
+      return await this.resolveEarlierCreation(tx, root);
     }
     await this.collections.insertGenesisEdition(tx, collectionId, title);
     return { kind: 'created', collectionId, replayed: false };
@@ -219,13 +181,13 @@ export class CollectionService {
     return decideCreationReplay(existing, root.creationDigest);
   }
 
-  private writeMembership(
+  private async writeMembership(
     db: Db,
     actor: Actor,
     write: Omit<OwnerWrite<GrantKind>, 'kinds'>,
     change: (tx: Tx) => Promise<GrantKind | LastOwner>,
   ): Promise<GrantResult> {
-    return db.transaction((tx) =>
+    return await db.transaction((tx) =>
       this.ownerWrite<GrantKind, Retired | LastOwner>(
         tx,
         actor,
@@ -242,7 +204,7 @@ export class CollectionService {
     { collectionId, userId }: Member,
     role: GrantRole,
   ): Promise<GrantKind | LastOwner> {
-    const current = await this.locks.readGrantRole(tx, collectionId, userId);
+    const current = await this.locks.findGrantRole(tx, collectionId, userId);
     const kind = decideRoleChange(current, role);
     if (kind === 'grant-added') {
       await this.collections.insertGrant(tx, collectionId, userId, role);
@@ -260,7 +222,7 @@ export class CollectionService {
     tx: Tx,
     { collectionId, userId }: Member,
   ): Promise<GrantKind | LastOwner> {
-    const current = await this.locks.readGrantRole(tx, collectionId, userId);
+    const current = await this.locks.findGrantRole(tx, collectionId, userId);
     if (current === undefined) {
       return 'grant-unchanged';
     }
@@ -299,7 +261,7 @@ export class CollectionService {
     const action = retire ? 'retire-collection' : 'restore-collection';
     const digest = canonicalDigest(action, actor, { collectionId });
     const kinds = [done, 'unchanged' as const];
-    return db.transaction((tx) =>
+    return await db.transaction((tx) =>
       this.ownerWrite<D | 'unchanged', never>(
         tx,
         actor,
@@ -325,7 +287,7 @@ export class CollectionService {
    */
   private async ownerWrite<
     K extends OperationResultKind,
-    R extends { kind: string },
+    R extends { readonly kind: string },
   >(
     tx: Tx,
     actor: Actor,
@@ -337,7 +299,7 @@ export class CollectionService {
     if (root?.mode !== 'ordinary') {
       return NOT_AVAILABLE;
     }
-    const role = await this.locks.readGrantRole(tx, collectionId, actor.userId);
+    const role = await this.locks.findGrantRole(tx, collectionId, actor.userId);
     if (role === undefined) {
       return NOT_AVAILABLE;
     }
@@ -365,28 +327,5 @@ export class CollectionService {
       resultKind: kind,
     });
     return { kind, replayed: false };
-  }
-
-  private toPage(
-    rows: readonly ListCollectionItem[],
-    limit: number,
-    binding: string,
-  ): ListCollectionsResult {
-    const items = rows.slice(0, limit).map((row) => ({
-      collectionId: row.collectionId,
-      edition: row.edition,
-      title: row.title,
-    }));
-    const last = items[items.length - 1];
-    return rows.length > limit && last !== undefined
-      ? {
-          kind: 'ok',
-          items,
-          nextCursor: encodeListCursor(binding, {
-            title: last.title,
-            collectionId: last.collectionId,
-          }),
-        }
-      : { kind: 'ok', items };
   }
 }

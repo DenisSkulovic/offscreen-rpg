@@ -65,7 +65,7 @@ export class SubmissionCheckService {
     private readonly library: Pick<LibraryService, 'listLive' | 'readText'>,
     private readonly managed: Pick<
       DocumentCollectionServices['managed'],
-      'getEdition'
+      'readCurrentEdition'
     >,
     private readonly access: Pick<
       StoryAccessService,
@@ -126,7 +126,7 @@ export class SubmissionCheckService {
     actorId: string,
   ): Promise<CurrentLibrary> {
     const { libraryId } = await this.access.readConfiguration(tx, storyId);
-    const current = await this.managed.getEdition(
+    const current = await this.managed.readCurrentEdition(
       tx,
       toManager(storyId, actorId),
       libraryId,

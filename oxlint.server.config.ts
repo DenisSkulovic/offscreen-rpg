@@ -18,6 +18,7 @@ const CONVERTED = [
   'packages/foundation/temporal-payloads',
   'packages/foundation/text-versioning',
   'packages/platform/authn',
+  'packages/platform/document-collections',
 ];
 /** Every server unit, converted or not. */
 const SERVER_CODE = [

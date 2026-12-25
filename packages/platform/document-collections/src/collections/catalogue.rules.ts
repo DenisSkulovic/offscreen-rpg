@@ -9,22 +9,6 @@ import type {
 } from './catalogue.types.js';
 import { isTitleWithinBounds } from './title.rules.js';
 
-const DEFAULT_LIMIT = 50;
-const MAX_LIMIT = 100;
-const MAX_NAME_QUERY_LENGTH = 200;
-
-export function clampPageLimit(limit: number | undefined): number {
-  return Math.min(
-    Math.max(Math.floor(limit ?? DEFAULT_LIMIT) || DEFAULT_LIMIT, 1),
-    MAX_LIMIT,
-  );
-}
-
-/** UTF-16 code unit count (JavaScript string length). */
-function utf16UnitLength(value: string): number {
-  return value.length;
-}
-
 type NameQueryValidation =
   | { readonly ok: true; readonly q: string }
   | {
@@ -32,15 +16,17 @@ type NameQueryValidation =
       readonly result: Exclude<ListCollectionsResult, { readonly kind: 'ok' }>;
     };
 
+const MAX_NAME_QUERY_LENGTH = 200;
+
 export function validateNameQuery(q: string | undefined): NameQueryValidation {
   if (q === undefined || q === '') {
     return { ok: true, q: '' };
   }
   if (q.includes('\0') || !q.isWellFormed()) {
-    return { ok: false, result: { kind: 'invalid-query', reason: 'nul' } };
+    return { ok: false, result: { kind: 'invalid_query', reason: 'nul' } };
   }
-  if (utf16UnitLength(q) > MAX_NAME_QUERY_LENGTH) {
-    return { ok: false, result: { kind: 'invalid-query', reason: 'too-long' } };
+  if (q.length > MAX_NAME_QUERY_LENGTH) {
+    return { ok: false, result: { kind: 'invalid_query', reason: 'too_long' } };
   }
   return { ok: true, q };
 }

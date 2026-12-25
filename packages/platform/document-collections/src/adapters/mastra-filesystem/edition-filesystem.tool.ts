@@ -1,10 +1,10 @@
-import {
-  PermissionError,
-  type FileEntry,
-  type FileStat,
-  type FilesystemInfo,
-  type ListOptions,
-  type WorkspaceFilesystem,
+import { PermissionError } from '@mastra/core/workspace';
+import type {
+  FileEntry,
+  FileStat,
+  FilesystemInfo,
+  ListOptions,
+  WorkspaceFilesystem,
 } from '@mastra/core/workspace';
 import type { Db, Tx } from '@offscreen/db';
 import type {
@@ -33,7 +33,7 @@ export interface EditionFilesystemOptions {
 }
 
 /**
- * Read-only Mastra `WorkspaceFilesystem` over one exact edition (LIB E2 §4). Paths are
+ * Read-only Mastra `WorkspaceFilesystem` over one exact edition. Paths are
  * mount-relative logical paths. There is no `resolveAbsolutePath`, `realpath` or `walk`,
  * and no host path is ever produced. There is no `grep`: Mastra's grep interface has no
  * channel for an incomplete result and falls back to its own unbounded walk on any error,
@@ -63,8 +63,9 @@ export class EditionFilesystem implements WorkspaceFilesystem {
     this.id = `edition:${collectionId}:${String(edition)}`;
   }
 
-  getInfo(): Promise<FilesystemInfo> {
-    return this.inReadTransaction(() => ({
+  /** The name is that of Mastra's contract. */
+  readonly getInfo = async (): Promise<FilesystemInfo> =>
+    await this.inReadTransaction(() => ({
       id: this.id,
       name: this.name,
       provider: this.provider,
@@ -72,7 +73,6 @@ export class EditionFilesystem implements WorkspaceFilesystem {
       readOnly: this.readOnly,
       metadata: { edition: this.mount.edition.edition },
     }));
-  }
 
   async readFile(path: string): Promise<string> {
     const read = await this.inReadTransaction((tx) =>
@@ -82,65 +82,67 @@ export class EditionFilesystem implements WorkspaceFilesystem {
     return read.text;
   }
 
-  exists(path: string): Promise<boolean> {
-    return this.inReadTransaction((tx) =>
+  async exists(path: string): Promise<boolean> {
+    return await this.inReadTransaction((tx) =>
       this.files.fileExists(tx, this.mount.edition, path),
     );
   }
 
-  stat(path: string): Promise<FileStat> {
-    return this.inReadTransaction((tx) =>
+  async stat(path: string): Promise<FileStat> {
+    return await this.inReadTransaction((tx) =>
       this.files.statFile(tx, this.mount.edition, path),
     );
   }
 
-  readdir(path: string, options?: ListOptions): Promise<FileEntry[]> {
-    return this.inReadTransaction((tx) =>
+  async readdir(path: string, options?: ListOptions): Promise<FileEntry[]> {
+    return await this.inReadTransaction((tx) =>
       this.files.readDirectory(tx, this.mount.edition, path, options),
     );
   }
 
-  writeFile(path?: string): Promise<never> {
-    return this.refuse('write', path);
+  async writeFile(path?: string): Promise<never> {
+    return await this.refuse('write', path);
   }
 
-  appendFile(path?: string): Promise<never> {
-    return this.refuse('write', path);
+  async appendFile(path?: string): Promise<never> {
+    return await this.refuse('write', path);
   }
 
-  deleteFile(path?: string): Promise<never> {
-    return this.refuse('delete', path);
+  async deleteFile(path?: string): Promise<never> {
+    return await this.refuse('delete', path);
   }
 
-  copyFile(path?: string): Promise<never> {
-    return this.refuse('copy', path);
+  async copyFile(path?: string): Promise<never> {
+    return await this.refuse('copy', path);
   }
 
-  moveFile(path?: string): Promise<never> {
-    return this.refuse('move', path);
+  async moveFile(path?: string): Promise<never> {
+    return await this.refuse('move', path);
   }
 
-  mkdir(path?: string): Promise<never> {
-    return this.refuse('mkdir', path);
+  async mkdir(path?: string): Promise<never> {
+    return await this.refuse('mkdir', path);
   }
 
-  rmdir(path?: string): Promise<never> {
-    return this.refuse('rmdir', path);
+  async rmdir(path?: string): Promise<never> {
+    return await this.refuse('rmdir', path);
   }
 
   /**
    * One read = one REPEATABLE READ transaction whose first act is `authorize(tx)` (which
    * may take share row locks, so it cannot be read-only). The read performs no mutation.
    */
-  private inReadTransaction<T>(read: (tx: Tx) => Promise<T> | T): Promise<T> {
-    return this.snapshots.readSnapshot(this.db, async (tx) => {
+  private async inReadTransaction<T>(
+    read: (tx: Tx) => Promise<T> | T,
+  ): Promise<T> {
+    return await this.snapshots.readSnapshot(this.db, async (tx) => {
       await this.mount.authorize(tx);
       await this.files.requireEdition(tx, this.mount.edition);
-      return read(tx);
+      return await read(tx);
     });
   }
 
-  private refuse(operation: string, path?: string): Promise<never> {
-    return Promise.reject(new PermissionError(path ?? '/', operation));
+  private async refuse(operation: string, path?: string): Promise<never> {
+    return await Promise.reject(new PermissionError(path ?? '/', operation));
   }
 }

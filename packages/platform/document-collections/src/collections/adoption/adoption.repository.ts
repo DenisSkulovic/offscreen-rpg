@@ -5,7 +5,11 @@ import type { AdoptableEdition, UnindexedText } from './adoption.types.js';
 
 /** What adoption reads of a source and the pin it records. */
 export class AdoptionRepository {
-  async findEdition(tx: Tx, collectionId: string, wanted: number | 'current') {
+  async findEdition(
+    tx: Tx,
+    collectionId: string,
+    wanted: number | 'current',
+  ): Promise<{ readonly edition: number; readonly title: string } | undefined> {
     const [edition] = await tx
       .select({
         edition: collectionEdition.edition,
@@ -27,16 +31,30 @@ export class AdoptionRepository {
 
   async listUnindexed(tx: Tx, pin: AdoptableEdition): Promise<UnindexedText[]> {
     const { rows } = await tx.execute<UnindexedText>(sql`
-      select distinct c.id as text_id, c.byte_length
-      from collection_document_version v
-      join stored_text c
-        on c.scope_id = v.collection_id and c.id = v.body_text_id
-      where v.collection_id = ${pin.collectionId}
-        and v.from_edition <= ${pin.edition}
-        and (v.to_edition is null or v.to_edition > ${pin.edition})
-        and not exists (
-          select 1 from collection_search_text t
-          where t.collection_id = c.scope_id and t.text_id = c.id)`);
+      SELECT DISTINCT
+        stored_text.id AS text_id,
+        stored_text.byte_length
+      FROM
+        collection_document_version AS adopted_version
+        INNER JOIN stored_text ON stored_text.scope_id = adopted_version.collection_id
+        AND stored_text.id = adopted_version.body_text_id
+      WHERE
+        adopted_version.collection_id = ${pin.collectionId}
+        AND adopted_version.from_edition <= ${pin.edition}
+        AND (
+          adopted_version.to_edition IS NULL
+          OR adopted_version.to_edition > ${pin.edition}
+        )
+        AND NOT EXISTS (
+          SELECT
+            1
+          FROM
+            collection_search_text
+          WHERE
+            collection_search_text.collection_id = stored_text.scope_id
+            AND collection_search_text.text_id = stored_text.id
+        )
+    `);
     return rows;
   }
 

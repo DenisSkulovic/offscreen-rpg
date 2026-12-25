@@ -1,9 +1,20 @@
 export type RangeSlice =
   | { readonly kind: 'ok'; readonly text: string }
-  | { readonly kind: 'invalid-range' };
+  | { readonly kind: 'invalid_range' };
 
-const isLowSurrogate = (unit: number) => unit >= 0xdc00 && unit <= 0xdfff;
-const isHighSurrogate = (unit: number) => unit >= 0xd800 && unit <= 0xdbff;
+export type TextWindow =
+  | {
+      readonly kind: 'ok';
+      readonly text: string;
+      readonly start: number;
+      readonly end: number;
+      /** Present exactly when text remains after `end`. */
+      readonly nextStart?: number;
+    }
+  | { readonly kind: 'invalid_range' };
+
+/** The most UTF-16 units one body response carries (at most 96 KiB of UTF-8). */
+export const MAX_WINDOW_UNITS = 32 * 1024;
 
 /**
  * Slices `[start, end)` in UTF-16 code units (the unit of JavaScript string indexes and
@@ -22,27 +33,13 @@ export function sliceUtf16(
     start <= end &&
     end <= text.length;
   if (!valid) {
-    return { kind: 'invalid-range' };
+    return { kind: 'invalid_range' };
   }
   if (splitsPair(text, start) || splitsPair(text, end)) {
-    return { kind: 'invalid-range' };
+    return { kind: 'invalid_range' };
   }
   return { kind: 'ok', text: text.slice(start, end) };
 }
-
-/** The most UTF-16 units one body response carries (at most 96 KiB of UTF-8). */
-export const MAX_WINDOW_UNITS = 32 * 1024;
-
-export type TextWindow =
-  | {
-      readonly kind: 'ok';
-      readonly text: string;
-      readonly start: number;
-      readonly end: number;
-      /** Present exactly when text remains after `end`. */
-      readonly nextStart?: number;
-    }
-  | { readonly kind: 'invalid-range' };
 
 /**
  * One bounded range of a body. An explicit `end` is exact or refused, never clipped; an
@@ -54,7 +51,7 @@ export function windowUtf16(text: string, start = 0, end?: number): TextWindow {
     stop -= 1;
   }
   if (stop - start > MAX_WINDOW_UNITS) {
-    return { kind: 'invalid-range' };
+    return { kind: 'invalid_range' };
   }
   const slice = sliceUtf16(text, start, stop);
   if (slice.kind !== 'ok') {
@@ -77,4 +74,12 @@ function splitsPair(text: string, boundary: number): boolean {
     isHighSurrogate(text.charCodeAt(boundary - 1)) &&
     isLowSurrogate(text.charCodeAt(boundary))
   );
+}
+
+function isHighSurrogate(unit: number): boolean {
+  return unit >= 0xd8_00 && unit <= 0xdb_ff;
+}
+
+function isLowSurrogate(unit: number): boolean {
+  return unit >= 0xdc_00 && unit <= 0xdf_ff;
 }

@@ -38,7 +38,7 @@ export class ManagedCollectionService {
     const parsed = createManagedSchema.safeParse(input);
     if (!trusted.success || !parsed.success) {
       return {
-        kind: 'invalid-input',
+        kind: 'invalid_input',
         issues: [
           ...(trusted.error
             ? toInvalidInput(trusted.error, ['manager']).issues
@@ -53,7 +53,7 @@ export class ManagedCollectionService {
       { userId: manager.actorId },
       { scopeId: manager.scopeId, title },
     );
-    return this.collections.claimRoot(
+    return await this.collections.claimRoot(
       tx,
       {
         creatorUserId: manager.actorId,
@@ -83,7 +83,7 @@ export class ManagedCollectionService {
     ) {
       return OPERATION_CONFLICT;
     }
-    return this.writing.commit(
+    return await this.writing.commit(
       tx,
       { userId: manager.actorId },
       {
@@ -97,9 +97,9 @@ export class ManagedCollectionService {
   /**
    * The current edition of a managed collection (DC-98). Only the holder of the collection's
    * manager scope is answered; an ordinary, missing or foreign-scope collection is
-   * `not-available`.
+   * `not_available`.
    */
-  async getEdition(
+  async readCurrentEdition(
     tx: Tx,
     manager: ManagerContext,
     collectionId: string,

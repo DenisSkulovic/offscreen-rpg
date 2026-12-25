@@ -1,4 +1,5 @@
-import { and, eq, isNull, or, type SQL } from 'drizzle-orm';
+import { and, eq, isNull, or } from 'drizzle-orm';
+import type { SQL } from 'drizzle-orm';
 import { collectionGrant, documentCollection } from '../db/index.js';
 import type { CatalogueScope } from './catalogue.types.js';
 

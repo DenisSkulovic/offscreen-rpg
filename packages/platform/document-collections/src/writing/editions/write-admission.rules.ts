@@ -2,9 +2,11 @@ import {
   FORBIDDEN,
   OPERATION_CONFLICT,
   RETIRED,
-  type GrantRole,
-  type LockedRoot,
-  type Receipt,
+} from '../../operations/operation.types.js';
+import type {
+  GrantRole,
+  LockedRoot,
+  Receipt,
 } from '../../operations/operation.types.js';
 import type { PreparedBatch } from './changes.types.js';
 import type { EditAccess, EditResult } from './edit.types.js';
@@ -18,7 +20,7 @@ export function decideReplay(
     return { result: OPERATION_CONFLICT };
   }
   if (receipt.resultKind === 'no-op') {
-    return { result: { kind: 'no-op', replayed: true } };
+    return { result: { kind: 'no_op', replayed: true } };
   }
   if (
     receipt.resultKind !== 'edition-created' ||
@@ -52,11 +54,11 @@ export function refuseFreshWrite(
       return RETIRED;
     }
   }
-  // Only a single existing-document edit may omit the base (LIB E1 §4). Checked after the
+  // Only a single existing-document edit may omit the base. Checked after the
   // receipt, so a baseless batch committed before this rule still replays.
   if (batch.baseEdition === undefined && !isSingleDocumentEdit(batch)) {
     return {
-      kind: 'invalid-input',
+      kind: 'invalid_input',
       issues: [
         'baseEdition: required unless the batch edits one existing document',
       ],

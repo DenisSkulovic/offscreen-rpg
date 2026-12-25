@@ -1,5 +1,5 @@
 import type { EditionRef } from '../../versions/edition.types.js';
-import { MAX_PAGE } from '../../versions/page.rules.js';
+import { clampLimit } from '../../versions/page.rules.js';
 import { cursorBinding, decodeCursor, encodeCursor } from './cursor.rules.js';
 import { normalizeMaskedIds } from '../../masks/mask.rules.js';
 import { validateQuery } from './query.rules.js';
@@ -12,9 +12,6 @@ import type {
   SearchResult,
 } from './search.types.js';
 
-// Policy of DC-89 (REQUIREMENTS.md). Export it if a caller must size its own deadline against it.
-const DEFAULT_SEARCH_TIMEOUT_MS = 10_000;
-
 /** A validated search, before any SQL. */
 export interface SearchPlan {
   readonly masked: ReadonlySet<string>;
@@ -23,6 +20,9 @@ export interface SearchPlan {
   readonly after: CursorKey | undefined;
   readonly timeoutMs: number;
 }
+
+// Policy of DC-89 (REQUIREMENTS.md). Export it if a caller must size its own deadline against it.
+const DEFAULT_SEARCH_TIMEOUT_MS = 10_000;
 
 export function planSearch(
   scope: EditionRef,
@@ -36,15 +36,15 @@ export function planSearch(
   }
   const normalized = normalizeMaskedIds(input.maskedDocumentIds);
   if (!normalized.ok) {
-    return { refused: { kind: 'invalid-query', reason: normalized.reason } };
+    return { refused: { kind: 'invalid_query', reason: normalized.reason } };
   }
-  const limit = Math.min(Math.max(Math.floor(input.limit) || 1, 1), MAX_PAGE);
+  const limit = clampLimit(input.limit);
   const binding = cursorBinding(scope, input.mode, input.query);
   let after: CursorKey | undefined;
   if (input.cursor !== undefined) {
     after = decodeCursor(input.cursor, binding, input.mode);
     if (after === undefined) {
-      return { refused: { kind: 'invalid-cursor' } };
+      return { refused: { kind: 'invalid_cursor' } };
     }
   }
   const timeoutMs = Math.max(

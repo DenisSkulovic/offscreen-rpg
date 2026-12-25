@@ -15,7 +15,7 @@ export interface ManagerContext {
 
 export type CreateManagedResult =
   | RootClaim
-  | { readonly kind: 'invalid-input'; readonly issues: readonly string[] };
+  | { readonly kind: 'invalid_input'; readonly issues: readonly string[] };
 
 /** A validated, hashed candidate; holds exact bodies and hashes for one exact base. */
 export interface PreparedManagedEdition {
@@ -28,7 +28,7 @@ export interface PreparedManagedEdition {
 
 export type PrepareManagedResult =
   | { readonly kind: 'ok'; readonly prepared: PreparedManagedEdition }
-  | { readonly kind: 'invalid-input'; readonly issues: readonly string[] };
+  | { readonly kind: 'invalid_input'; readonly issues: readonly string[] };
 
 export interface ManagedEdition {
   readonly edition: number;

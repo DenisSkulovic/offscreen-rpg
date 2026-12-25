@@ -8,7 +8,10 @@ export class ManagedCollectionRepository {
   async findRoot(
     tx: Tx,
     collectionId: string,
-  ): Promise<{ mode: string; managerScopeId: string | null } | undefined> {
+  ): Promise<
+    | { readonly mode: string; readonly managerScopeId: string | null }
+    | undefined
+  > {
     const [root] = await tx
       .select({
         mode: documentCollection.mode,

@@ -7,6 +7,13 @@ export interface Listed {
   readonly modifiedAt: string;
 }
 
+interface Listing {
+  readonly entries: Map<string, FileEntry>;
+  readonly extensions: readonly string[] | undefined;
+  readonly recursive: boolean;
+  readonly maxDepth: number;
+}
+
 /**
  * Maps a mount-relative path to a logical path: '' is the root, `undefined` is a path no
  * document can have (traversal, backslash, control characters, non-NFC...).
@@ -19,14 +26,22 @@ export function toLogicalPath(path: string): string | undefined {
   return pathViolation(trimmed) === undefined ? trimmed : undefined;
 }
 
-export const toBasename = (logical: string): string =>
-  logical === '' ? '/' : (logical.split('/').pop() ?? logical);
+export function toBasename(logical: string): string {
+  return logical === '' ? '/' : (logical.split('/').pop() ?? logical);
+}
 
-interface Listing {
-  readonly entries: Map<string, FileEntry>;
-  readonly extensions: readonly string[] | undefined;
-  readonly recursive: boolean;
-  readonly maxDepth: number;
+/** The entries of `directory` from the rows under it. */
+export function toFileEntries(
+  rows: readonly Listed[],
+  directory: string,
+  options?: ListOptions,
+): FileEntry[] {
+  const prefix = directory === '' ? '' : `${directory}/`;
+  const listing = toListing(options);
+  for (const row of rows) {
+    addRow(listing, row.path.slice(prefix.length).split('/'), row.utf8Bytes);
+  }
+  return [...listing.entries.values()];
 }
 
 function toListing(options: ListOptions | undefined): Listing {
@@ -62,18 +77,4 @@ function addRow(listing: Listing, segments: string[], size: number): void {
       entries.set(relative, { name, type: 'file', size });
     }
   }
-}
-
-/** The entries of `directory` from the rows under it. */
-export function toFileEntries(
-  rows: readonly Listed[],
-  directory: string,
-  options?: ListOptions,
-): FileEntry[] {
-  const prefix = directory === '' ? '' : `${directory}/`;
-  const listing = toListing(options);
-  for (const row of rows) {
-    addRow(listing, row.path.slice(prefix.length).split('/'), row.utf8Bytes);
-  }
-  return [...listing.entries.values()];
 }

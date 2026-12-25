@@ -13,6 +13,6 @@ export interface Adopted {
 
 /** A body of an edition that search text does not cover yet. */
 export interface UnindexedText extends Record<string, unknown> {
-  text_id: string;
-  byte_length: number;
+  readonly text_id: string;
+  readonly byte_length: number;
 }

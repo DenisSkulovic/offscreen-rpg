@@ -27,7 +27,7 @@ export class CollectionLockRepository {
   }
 
   /** The actor's current membership role, read fresh inside the caller's transaction. */
-  async readGrantRole(
+  async findGrantRole(
     executor: Executor,
     collectionId: string,
     userId: string,

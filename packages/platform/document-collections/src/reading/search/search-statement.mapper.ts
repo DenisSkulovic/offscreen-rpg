@@ -1,17 +1,11 @@
-import { storedText } from '@offscreen/text-versioning/db';
-import { sql, type SQL } from 'drizzle-orm';
-import {
-  collectionDocumentVersion,
-  collectionSearchChunk,
-  collectionSearchText,
-} from '../../db/index.js';
-import { liveAt } from '../../versions/edition-scope.mapper.js';
-import type { EditionRef } from '../../versions/edition.types.js';
+import { and, sql } from 'drizzle-orm';
+import type { SQL } from 'drizzle-orm';
+import { collectionDocumentVersion } from '../../db/index.js';
 import { maskedOut } from '../../masks/mask.mapper.js';
 import { likeContains } from '../../operations/like-pattern.rules.js';
+import { liveAt } from '../../versions/edition-scope.mapper.js';
+import type { EditionRef } from '../../versions/edition.types.js';
 import type { CursorKey, WorkingChunkRow } from './search.types.js';
-
-// Pure statement builders; tests render them with PgDialect.
 
 /** What a keyset page of hits takes: the mask, the position and how many rows to fetch. */
 export interface HitPage {
@@ -20,74 +14,73 @@ export interface HitPage {
   readonly fetch: number;
 }
 
-const cdv = collectionDocumentVersion;
-
-function maskPredicate(masked: ReadonlySet<string>): SQL | undefined {
-  return maskedOut(cdv.documentId, masked);
-}
-
-function where(parts: (SQL | undefined)[]): SQL {
-  return sql.join(
-    parts.filter((p): p is SQL => p !== undefined),
-    sql` and `,
-  );
-}
-
 /**
- * Indexed editions only. One native statement: scope members joined to their chunks by
- * (collection, body id), matched with
- * PostgreSQL's own query parser per chunk, masked documents excluded before ranking,
- * best chunk per document (max `ts_rank`), keyset over (score desc, path C, document id),
- * and only for the returned page the best chunk text and the newlines before it.
+ * Indexed editions only: the live versions joined to their search chunks, excluded documents
+ * left out before ranking, the best chunk of each document, and the next page in the order
+ * (score descending, path, document id). The chunk's text and the newlines before it are read
+ * for the returned page alone.
  */
 export function buildContentStatement(
   ref: EditionRef,
   query: string,
   { masked, after, fetch }: HitPage,
 ): SQL {
-  const keyset =
-    after?.score === undefined
-      ? sql`true`
-      : sql`(h.score < ${after.score}::float4 or (h.score = ${after.score}::float4 and (h.path collate "C", h.document_id) > (${after.path} collate "C", ${after.documentId}::uuid)))`;
   return sql`
-    with q as (select websearch_to_tsquery('simple', ${query}) as tsq),
-    h as (
-      select distinct on (${cdv.documentId})
-        ${cdv.documentId} as document_id, ${cdv.versionId} as version_id,
-        ${cdv.path} as path, ${cdv.bodyTextId} as body_text_id,
-        ${collectionSearchChunk.startCp} as start_cp, ${collectionSearchChunk.endCp} as end_cp,
-        ts_rank(${collectionSearchChunk.tsv}, q.tsq) as score
-      from ${cdv}
-      join ${collectionSearchChunk} on ${collectionSearchChunk.collectionId} = ${cdv.collectionId} and ${collectionSearchChunk.textId} = ${cdv.bodyTextId}
-      cross join q
-      where ${where([liveAt(ref), maskPredicate(masked)])}
-        and ${collectionSearchChunk.tsv} @@ q.tsq
-      order by ${cdv.documentId}, score desc, ${collectionSearchChunk.chunkOrdinal}
-    ),
-    page as (
-      select * from h where ${keyset}
-      order by h.score desc, h.path collate "C", h.document_id
-      limit ${fetch}
-    )
-    select page.document_id, page.version_id, page.path, page.score::text as score,
-      substr(${collectionSearchText.text}, page.start_cp + 1, page.end_cp - page.start_cp) as chunk_text,
-      length(pre.t) - length(replace(pre.t, E'\n', '')) as lines_before,
-      encode(sha256(convert_to(${collectionSearchText.text}, 'UTF8')), 'hex') = ${storedText.digest} as verified
-    from page
-    join ${collectionSearchText}
-      on ${collectionSearchText.collectionId} = ${ref.collectionId}::uuid
-      and ${collectionSearchText.textId} = page.body_text_id
-    join ${storedText}
-      on ${storedText.scopeId} = ${ref.collectionId}::uuid
-      and ${storedText.id} = page.body_text_id
-      and ${storedText.erasedAt} is null
-    cross join lateral (select left(${collectionSearchText.text}, page.start_cp) as t) pre
-    order by page.score desc, page.path collate "C", page.document_id`;
+    WITH
+      search_query AS (
+        SELECT
+          websearch_to_tsquery('simple', ${query}) AS terms
+      ),
+      best_chunk AS (${selectBestChunks(ref, masked)}),
+      page AS (
+        SELECT
+          *
+        FROM
+          best_chunk
+        WHERE
+          ${followsRankedHit(after)}
+        ORDER BY
+          best_chunk.score DESC,
+          best_chunk.path COLLATE "C",
+          best_chunk.document_id
+        LIMIT
+          ${fetch}
+      )
+    SELECT
+      page.document_id,
+      page.version_id,
+      page.path,
+      page.score::text AS score,
+      substr(
+        collection_search_text.text,
+        page.start_cp + 1,
+        page.end_cp - page.start_cp
+      ) AS chunk_text,
+      regexp_count (
+        left(collection_search_text.text, page.start_cp),
+        chr(10)
+      ) AS lines_before,
+      encode(
+        sha256(convert_to(collection_search_text.text, 'UTF8')),
+        'hex'
+      ) = stored_text.digest AS verified
+    FROM
+      page
+      INNER JOIN collection_search_text ON collection_search_text.collection_id = ${ref.collectionId}::uuid
+      AND collection_search_text.text_id = page.body_text_id
+      INNER JOIN stored_text ON stored_text.scope_id = ${ref.collectionId}::uuid
+      AND stored_text.id = page.body_text_id
+      AND stored_text.erased_at IS NULL
+    ORDER BY
+      page.score DESC,
+      page.path COLLATE "C",
+      page.document_id
+  `;
 }
 
 /**
- * On-demand ranked search, step 1: the in-scope versions in the deterministic order
- * (path `C`, document id) with their stored body size. The projection is never read.
+ * The first step of a ranking on demand: the live versions in path order with the stored size
+ * of their bodies. The search text is never read.
  */
 export function buildOnDemandSelection(
   ref: EditionRef,
@@ -95,49 +88,137 @@ export function buildOnDemandSelection(
   fetch: number,
 ): SQL {
   return sql`
-    select ${cdv.documentId} as document_id, ${cdv.versionId} as version_id,
-      ${cdv.path} as path, ${cdv.bodyTextId} as text_id,
-      ${storedText.byteLength} as byte_length
-    from ${cdv}
-    join ${storedText}
-      on ${storedText.scopeId} = ${cdv.collectionId}
-      and ${storedText.id} = ${cdv.bodyTextId}
-    where ${where([liveAt(ref), maskPredicate(masked)])}
-    order by ${cdv.path} collate "C", ${cdv.documentId}
-    limit ${fetch}`;
+    SELECT
+      collection_document_version.document_id,
+      collection_document_version.version_id,
+      collection_document_version.path,
+      collection_document_version.body_text_id AS text_id,
+      stored_text.byte_length
+    FROM
+      collection_document_version
+      INNER JOIN stored_text ON stored_text.scope_id = collection_document_version.collection_id
+      AND stored_text.id = collection_document_version.body_text_id
+    WHERE
+      ${allOf([liveAt(ref), isNotMasked(masked)])}
+    ORDER BY
+      collection_document_version.path COLLATE "C",
+      collection_document_version.document_id
+    LIMIT
+      ${fetch}
+  `;
 }
 
-/** Case-sensitive escaped LIKE over versioned path, title and any label. */
+/** The live versions whose path, title or a label contains the query, in the same letter case. */
 export function buildMetadataStatement(
   ref: EditionRef,
   query: string,
   { masked, after, fetch }: HitPage,
 ): SQL {
-  const pattern = likeContains(query);
-  const match = sql`(${cdv.path} like ${pattern} escape '\\' or ${cdv.title} like ${pattern} escape '\\' or exists (select 1 from unnest(${cdv.labels}) as label where label like ${pattern} escape '\\'))`;
-  const keyset =
-    after === undefined
-      ? undefined
-      : sql`(${cdv.path} collate "C", ${cdv.documentId}) > (${after.path} collate "C", ${after.documentId}::uuid)`;
   return sql`
-    select ${cdv.documentId} as document_id, ${cdv.versionId} as version_id, ${cdv.path} as path
-    from ${cdv}
-    where ${where([liveAt(ref), maskPredicate(masked), match, keyset])}
-    order by ${cdv.path} collate "C", ${cdv.documentId}
-    limit ${fetch}`;
+    SELECT
+      collection_document_version.document_id,
+      collection_document_version.version_id,
+      collection_document_version.path
+    FROM
+      collection_document_version
+    WHERE
+      ${allOf([
+        liveAt(ref),
+        isNotMasked(masked),
+        namesQuery(query),
+        followsPath(after),
+      ])}
+    ORDER BY
+      collection_document_version.path COLLATE "C",
+      collection_document_version.document_id
+    LIMIT
+      ${fetch}
+  `;
 }
 
-/** Same per-chunk expression as `searchDocuments`, over text not in the index. */
+/** The ranking of an indexed search over chunks that are not in the index. */
 export function buildWorkingStatement(
   rows: readonly WorkingChunkRow[],
   query: string,
 ): SQL {
   return sql`
-    with q as (select websearch_to_tsquery('simple', ${query}) as tsq)
-    select distinct on (t.id) t.id, ts_rank(v.vec, q.tsq)::text as score, t.ord as best_chunk
-    from jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) as t(id text, ord int, chunk text)
-    cross join lateral (select to_tsvector('simple', t.chunk) as vec) v
-    cross join q
-    where v.vec @@ q.tsq
-    order by t.id, ts_rank(v.vec, q.tsq) desc, t.ord`;
+    WITH
+      search_query AS (
+        SELECT
+          websearch_to_tsquery('simple', ${query}) AS terms
+      ),
+      ranked_chunk AS (
+        SELECT
+          working.id,
+          working.ord,
+          to_tsvector('simple', working.chunk) AS words
+        FROM
+          jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) AS working (id text, ord int, chunk text)
+      )
+    SELECT DISTINCT
+      ON (ranked_chunk.id) ranked_chunk.id,
+      ts_rank(ranked_chunk.words, search_query.terms)::text AS score,
+      ranked_chunk.ord AS best_chunk
+    FROM
+      ranked_chunk
+      CROSS JOIN search_query
+    WHERE
+      ranked_chunk.words @@ search_query.terms
+    ORDER BY
+      ranked_chunk.id,
+      ts_rank(ranked_chunk.words, search_query.terms) DESC,
+      ranked_chunk.ord
+  `;
+}
+
+/** The chunk that ranks best of each live document, from the statement's `search_query`. */
+function selectBestChunks(ref: EditionRef, masked: ReadonlySet<string>): SQL {
+  return sql`
+    SELECT DISTINCT
+      ON (collection_document_version.document_id) collection_document_version.document_id,
+      collection_document_version.version_id,
+      collection_document_version.path,
+      collection_document_version.body_text_id,
+      collection_search_chunk.start_cp,
+      collection_search_chunk.end_cp,
+      ts_rank(collection_search_chunk.tsv, search_query.terms) AS score
+    FROM
+      collection_document_version
+      INNER JOIN collection_search_chunk ON collection_search_chunk.collection_id = collection_document_version.collection_id
+      AND collection_search_chunk.text_id = collection_document_version.body_text_id
+      CROSS JOIN search_query
+    WHERE
+      ${allOf([liveAt(ref), isNotMasked(masked)])}
+      AND collection_search_chunk.tsv @@ search_query.terms
+    ORDER BY
+      collection_document_version.document_id,
+      score DESC,
+      collection_search_chunk.chunk_ordinal
+  `;
+}
+
+function allOf(conditions: readonly (SQL | undefined)[]): SQL {
+  return and(...conditions) ?? sql`true`;
+}
+
+function isNotMasked(masked: ReadonlySet<string>): SQL | undefined {
+  return maskedOut(collectionDocumentVersion.documentId, masked);
+}
+
+/** A ranked hit after the last one of the page before; the first page has none. */
+function followsRankedHit(after: CursorKey | undefined): SQL {
+  return after?.score === undefined
+    ? sql`true`
+    : sql`(best_chunk.score < ${after.score}::float4 OR (best_chunk.score = ${after.score}::float4 AND (best_chunk.path COLLATE "C", best_chunk.document_id) > (${after.path} COLLATE "C", ${after.documentId}::uuid)))`;
+}
+
+function followsPath(after: CursorKey | undefined): SQL | undefined {
+  return after === undefined
+    ? undefined
+    : sql`(collection_document_version.path COLLATE "C", collection_document_version.document_id) > (${after.path} COLLATE "C", ${after.documentId}::uuid)`;
+}
+
+function namesQuery(query: string): SQL {
+  const pattern = likeContains(query);
+  return sql`(collection_document_version.path LIKE ${pattern} ESCAPE '\\' OR collection_document_version.title LIKE ${pattern} ESCAPE '\\' OR EXISTS (SELECT 1 FROM unnest(collection_document_version.labels) AS label WHERE label LIKE ${pattern} ESCAPE '\\'))`;
 }

@@ -20,12 +20,12 @@ export function prepareManagedEdition(
   const base = exactBaseSchema.safeParse(input);
   if (!base.success) {
     return {
-      kind: 'invalid-input',
+      kind: 'invalid_input',
       issues: ['baseEdition: an exact base edition is required'],
     };
   }
   const result = prepareBatch(input, { allowEmpty: true });
-  if (result.kind === 'invalid-input') {
+  if (result.kind === 'invalid_input') {
     return result;
   }
   const baseEdition = base.data.baseEdition;

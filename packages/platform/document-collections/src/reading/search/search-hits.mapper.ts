@@ -47,7 +47,9 @@ export function metadataHits(rows: readonly MetadataRow[]): FoundHits {
 
 /** Working text ranked in the application, as the hits of its rows. */
 export function onDemandHits(
-  ordered: ReturnType<typeof orderHits<OnDemandRow & { byteLength: number }>>,
+  ordered: ReturnType<
+    typeof orderHits<OnDemandRow & { readonly byteLength: number }>
+  >,
 ): Pick<FoundHits, 'items' | 'keys'> {
   return {
     items: ordered.map(({ hit, row }) => ({

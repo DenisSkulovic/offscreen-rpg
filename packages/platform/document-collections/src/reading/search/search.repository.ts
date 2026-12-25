@@ -1,35 +1,45 @@
-import { sql, type SQL } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
+import type { SQL } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
 import type { ContentRow, MetadataRow, OnDemandRow } from './search.types.js';
 
 export interface RankedChunkRow extends Record<string, unknown> {
-  id: string;
-  score: string;
-  best_chunk: number;
+  readonly id: string;
+  readonly score: string;
+  readonly best_chunk: number;
 }
 
 /** Executes the search statements of `search-statement.mapper.ts`. */
 export class SearchRepository {
   /** Bounds the statements that follow in the transaction. */
   async setStatementTimeout(tx: Tx, ms: number): Promise<void> {
-    await tx.execute(
-      sql`select set_config('statement_timeout', ${String(Math.max(1, Math.floor(ms)))}, true)`,
-    );
+    await tx.execute(sql`
+      SELECT
+        set_config(
+          'statement_timeout',
+          ${String(Math.max(1, Math.floor(ms)))},
+          TRUE
+        )
+    `);
   }
 
-  async findContent(tx: Tx, statement: SQL): Promise<ContentRow[]> {
-    return (await tx.execute<ContentRow>(statement)).rows;
+  async listContent(tx: Tx, statement: SQL): Promise<ContentRow[]> {
+    const { rows } = await tx.execute<ContentRow>(statement);
+    return rows;
   }
 
-  async findMetadata(tx: Tx, statement: SQL): Promise<MetadataRow[]> {
-    return (await tx.execute<MetadataRow>(statement)).rows;
+  async listMetadata(tx: Tx, statement: SQL): Promise<MetadataRow[]> {
+    const { rows } = await tx.execute<MetadataRow>(statement);
+    return rows;
   }
 
-  async findOnDemand(tx: Tx, statement: SQL): Promise<OnDemandRow[]> {
-    return (await tx.execute<OnDemandRow>(statement)).rows;
+  async listOnDemand(tx: Tx, statement: SQL): Promise<OnDemandRow[]> {
+    const { rows } = await tx.execute<OnDemandRow>(statement);
+    return rows;
   }
 
   async rankChunks(tx: Tx, statement: SQL): Promise<RankedChunkRow[]> {
-    return (await tx.execute<RankedChunkRow>(statement)).rows;
+    const { rows } = await tx.execute<RankedChunkRow>(statement);
+    return rows;
   }
 }

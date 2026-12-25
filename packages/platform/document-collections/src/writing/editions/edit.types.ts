@@ -26,20 +26,20 @@ export type EditResult =
       /** Documents whose open interval ended at the new edition without a successor. */
       readonly removed: readonly string[];
     }
-  | { readonly kind: 'no-op'; readonly replayed: boolean }
+  | { readonly kind: 'no_op'; readonly replayed: boolean }
   | {
       readonly kind: 'conflict';
-      readonly reason: 'base-edition' | 'version' | 'not-removed';
+      readonly reason: 'base_edition' | 'version' | 'not_removed';
       readonly documentId?: string;
     }
-  | { readonly kind: 'path-conflict'; readonly collision: PathCollision }
-  | { readonly kind: 'invalid-input'; readonly issues: readonly string[] }
+  | { readonly kind: 'path_conflict'; readonly collision: PathCollision }
+  | { readonly kind: 'invalid_input'; readonly issues: readonly string[] }
   | NotAvailable
   | Forbidden
   | Retired
   | OperationConflict;
 
-export type EditConflict = Extract<EditResult, { kind: 'conflict' }>;
+export type EditConflict = Extract<EditResult, { readonly kind: 'conflict' }>;
 
 /** Who is writing: a named ordinary member, or a trusted manager of one managed scope. */
 export type EditAccess =
@@ -54,33 +54,46 @@ export interface EditionWrite {
 }
 
 export interface OpenVersion {
-  documentId: string;
-  versionId: string;
-  path: string;
-  title: string;
-  mediaType: string;
-  labels: string[];
-  bodyTextId: string;
-  bodyDigest: string;
+  readonly documentId: string;
+  readonly versionId: string;
+  readonly path: string;
+  readonly title: string;
+  readonly mediaType: string;
+  readonly labels: readonly string[];
+  readonly bodyTextId: string;
+  readonly bodyDigest: string;
 }
 
 /** A version to open; `bodyTextId` is absent while its body is not stored yet. */
 export interface NewVersion {
-  documentId: string;
-  path: string;
-  title: string;
-  mediaType: string;
-  labels: string[];
-  bodyDigest: string;
-  bodyTextId?: string;
+  readonly documentId: string;
+  readonly path: string;
+  readonly title: string;
+  readonly mediaType: string;
+  readonly labels: readonly string[];
+  readonly bodyDigest: string;
+  readonly bodyTextId?: string;
+}
+
+/** The row of a version that opens at an edition. */
+export interface OpenedVersion {
+  readonly collectionId: string;
+  readonly documentId: string;
+  readonly fromEdition: number;
+  readonly versionId: string;
+  readonly path: string;
+  readonly title: string;
+  readonly mediaType: string;
+  readonly labels: readonly string[];
+  readonly bodyTextId: string;
 }
 
 /** What one edition closes, opens and stores. */
 export interface EditPlan {
-  closes: OpenVersion[];
-  opens: NewVersion[];
-  creates: string[];
-  bodies: PlannedBody[];
+  readonly closes: readonly OpenVersion[];
+  readonly opens: readonly NewVersion[];
+  readonly creates: readonly string[];
+  readonly bodies: readonly PlannedBody[];
 }
 
 /** The receipted operation a write records. */
@@ -98,9 +111,13 @@ export type Admission =
   | { readonly kind: 'replayed'; readonly edition: number }
   | { readonly kind: 'answered'; readonly result: EditResult };
 
+/** What one change adds to the edition, or why it cannot. */
+export type PlannedChange =
+  { readonly kind: 'planned'; readonly plan: EditPlan } | EditConflict;
+
 export type ChangePlan =
   | {
-      readonly kind: 'plan';
+      readonly kind: 'planned';
       readonly plan: EditPlan;
       readonly open: ReadonlyMap<string, OpenVersion>;
     }

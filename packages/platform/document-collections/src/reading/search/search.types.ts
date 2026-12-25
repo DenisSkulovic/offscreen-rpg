@@ -3,20 +3,13 @@ import type { Tx } from '@offscreen/db';
 
 export type SearchMode = 'content' | 'metadata';
 
-type InvalidQueryReason =
-  | 'empty'
-  | 'too-long'
-  | 'nul'
-  | 'no-positive-terms'
-  | 'too-many-masked'
-  | 'invalid-masked-id';
-
 export interface InvalidQuery {
-  readonly kind: 'invalid-query';
+  readonly kind: 'invalid_query';
   readonly reason: InvalidQueryReason;
 }
+
 export interface InvalidCursor {
-  readonly kind: 'invalid-cursor';
+  readonly kind: 'invalid_cursor';
 }
 
 export interface SearchItem {
@@ -83,23 +76,25 @@ export interface WorkingBody {
   readonly id: string;
   readonly text: string;
 }
+
 export interface RankedWorkingBody {
   readonly id: string;
   readonly score: number;
   /** 1-based line of the first positive term in the best chunk, as the indexed search gives it. */
   readonly line: number | null;
 }
+
 export type RankWorkingResult =
   | { readonly kind: 'ok'; readonly ranked: readonly RankedWorkingBody[] }
   | InvalidQuery
   | {
-      readonly kind: 'invalid-bodies';
+      readonly kind: 'invalid_bodies';
       readonly reason:
-        | 'too-many'
-        | 'too-large'
-        | 'total-too-large'
-        | 'duplicate-id'
-        | 'ill-formed'
+        | 'too_many'
+        | 'too_large'
+        | 'total_too_large'
+        | 'duplicate_id'
+        | 'ill_formed'
         | 'nul';
     };
 
@@ -112,22 +107,30 @@ export interface WorkingChunkRow {
 
 /** The rows of the search statements. */
 export interface ContentRow extends Record<string, unknown> {
-  document_id: string;
-  version_id: string;
-  path: string;
-  score: string;
-  chunk_text: string | null;
-  lines_before: string | number | null;
-  verified: boolean;
+  readonly document_id: string;
+  readonly version_id: string;
+  readonly path: string;
+  readonly score: string;
+  readonly chunk_text: string | null;
+  readonly lines_before: string | number | null;
+  readonly verified: boolean;
 }
 
 export interface MetadataRow extends Record<string, unknown> {
-  document_id: string;
-  version_id: string;
-  path: string;
+  readonly document_id: string;
+  readonly version_id: string;
+  readonly path: string;
 }
 
 export interface OnDemandRow extends MetadataRow {
-  text_id: string;
-  byte_length: number | string;
+  readonly text_id: string;
+  readonly byte_length: number | string;
 }
+
+type InvalidQueryReason =
+  | 'empty'
+  | 'too_long'
+  | 'nul'
+  | 'no_positive_terms'
+  | 'too_many_masked'
+  | 'invalid_masked_id';

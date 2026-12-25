@@ -1,7 +1,7 @@
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
-import { collectionEdition, collectionIndexedEdition } from '../db/index.js';
-import type { EditionRef } from './edition.types.js';
+import { collectionEdition } from '../db/index.js';
+import type { CurrentEdition, EditionRef } from './edition.types.js';
 
 /** Reads edition rows, what is indexed of them and the snapshot they are read in. */
 export class EditionRepository {
@@ -18,7 +18,10 @@ export class EditionRepository {
     return row !== undefined;
   }
 
-  async findCurrent(tx: Tx, collectionId: string) {
+  async findCurrent(
+    tx: Tx,
+    collectionId: string,
+  ): Promise<CurrentEdition | undefined> {
     const [row] = await tx
       .select({
         edition: collectionEdition.edition,
@@ -67,26 +70,41 @@ export class EditionRepository {
    * (its bodies are open versions, hence indexed) or an edition adopted `eager`.
    */
   async isIndexed(tx: Tx, ref: EditionRef): Promise<boolean> {
-    const { rows } = await tx.execute<{ indexed: boolean }>(sql`
-      select (
-        ${ref.edition}::int = (
-          select max(${collectionEdition.edition}) from ${collectionEdition}
-          where ${collectionEdition.collectionId} = ${ref.collectionId}::uuid
-        )
-        or exists (
-          select 1 from ${collectionIndexedEdition}
-          where ${collectionIndexedEdition.collectionId} = ${ref.collectionId}::uuid
-            and ${collectionIndexedEdition.edition} = ${ref.edition}::int
-            and ${collectionIndexedEdition.mode} = 'eager'
-        )
-      ) as indexed`);
+    const { rows } = await tx.execute<{ readonly indexed: boolean }>(sql`
+      SELECT
+        (
+          ${ref.edition}::int = (
+            SELECT
+              max(edition)
+            FROM
+              collection_edition
+            WHERE
+              collection_id = ${ref.collectionId}::uuid
+          )
+          OR EXISTS (
+            SELECT
+              1
+            FROM
+              collection_indexed_edition
+            WHERE
+              collection_id = ${ref.collectionId}::uuid
+              AND edition = ${ref.edition}::int
+              AND mode = 'eager'
+          )
+        ) AS indexed
+    `);
     return rows[0]?.indexed === true;
   }
 
-  async readIsolationLevel(tx: Tx): Promise<string | undefined> {
-    const { rows } = await tx.execute<{ level: string }>(
-      sql`select current_setting('transaction_isolation') as level`,
-    );
-    return rows[0]?.level;
+  async readIsolationLevel(tx: Tx): Promise<string> {
+    const { rows } = await tx.execute<{ readonly level: string }>(sql`
+      SELECT
+        current_setting('transaction_isolation') AS level
+    `);
+    const [row] = rows;
+    if (row === undefined) {
+      throw new Error('The database named no isolation level');
+    }
+    return row.level;
   }
 }

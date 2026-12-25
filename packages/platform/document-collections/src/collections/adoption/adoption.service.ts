@@ -2,11 +2,8 @@ import type { Tx } from '@offscreen/db';
 import type { EditionRepository } from '../../versions/edition.repository.js';
 import type { CollectionLockRepository } from '../../operations/collection-lock.repository.js';
 import type { DocumentTextService } from '../../texts/document-text.service.js';
-import {
-  NOT_AVAILABLE,
-  type Actor,
-  type NotAvailable,
-} from '../../operations/operation.types.js';
+import { NOT_AVAILABLE } from '../../operations/operation.types.js';
+import type { Actor, NotAvailable } from '../../operations/operation.types.js';
 import type { AdoptionRepository } from './adoption.repository.js';
 import type { AdoptableEdition, Adopted } from './adoption.types.js';
 import { isAdoptableRoot } from './eligibility.rules.js';
@@ -30,24 +27,24 @@ export class AdoptionService {
     private readonly texts: Pick<DocumentTextService, 'ensureIndexed'>,
   ) {}
 
-  requireAdoptableEdition(
+  async requireAdoptableEdition(
     tx: Tx,
     actor: Actor,
     pin: AdoptableEdition,
   ): Promise<Adopted | NotAvailable> {
-    return this.admit(tx, actor, pin.collectionId, pin.edition);
+    return await this.admit(tx, actor, pin.collectionId, pin.edition);
   }
 
   /**
    * The same admission of the collection's current edition, read under the source root lock,
    * so the pin returned is the edition current when the lock was granted (DC-101).
    */
-  adoptCurrentEdition(
+  async adoptCurrentEdition(
     tx: Tx,
     actor: Actor,
     collectionId: string,
   ): Promise<Adopted | NotAvailable> {
-    return this.admit(tx, actor, collectionId, 'current');
+    return await this.admit(tx, actor, collectionId, 'current');
   }
 
   private async admit(
@@ -74,7 +71,7 @@ export class AdoptionService {
     actor: Actor,
     collectionId: string,
   ): Promise<boolean> {
-    const role = await this.locks.readGrantRole(tx, collectionId, actor.userId);
+    const role = await this.locks.findGrantRole(tx, collectionId, actor.userId);
     return role !== undefined;
   }
 
@@ -102,7 +99,7 @@ export class AdoptionService {
     const level = await this.editions.readIsolationLevel(tx);
     if (level !== 'read committed') {
       throw new Error(
-        `requireAdoptableEdition requires a READ COMMITTED transaction, found ${level ?? 'unknown'}`,
+        `requireAdoptableEdition requires a READ COMMITTED transaction, found ${level}`,
       );
     }
   }

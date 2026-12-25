@@ -3,10 +3,8 @@ import {
   FileNotFoundError,
   IsDirectoryError,
   NotDirectoryError,
-  type FileEntry,
-  type FileStat,
-  type ListOptions,
 } from '@mastra/core/workspace';
+import type { FileEntry, FileStat, ListOptions } from '@mastra/core/workspace';
 import type { Tx } from '@offscreen/db';
 import type { DocumentTextService } from '../../texts/document-text.service.js';
 import type { DocumentVersionRepository } from '../../versions/document-version.repository.js';
@@ -73,7 +71,7 @@ export class EditionFileService {
     if ((await this.findFile(tx, ref, logical)) !== undefined) {
       return true;
     }
-    return this.isDirectory(tx, ref, logical);
+    return await this.isDirectory(tx, ref, logical);
   }
 
   async statFile(tx: Tx, ref: EditionRef, path: string): Promise<FileStat> {
@@ -96,7 +94,7 @@ export class EditionFileService {
     if (!(await this.isDirectory(tx, ref, logical))) {
       throw new FileNotFoundError(path);
     }
-    return this.statDirectory(tx, ref, logical);
+    return await this.statDirectory(tx, ref, logical);
   }
 
   async readDirectory(
@@ -123,7 +121,7 @@ export class EditionFileService {
   private async findFile(tx: Tx, ref: EditionRef, logical: string) {
     return logical === ''
       ? undefined
-      : this.versions.findFile(tx, ref, logical);
+      : await this.versions.findFile(tx, ref, logical);
   }
 
   /** A directory exists when any document of the edition lies under it; the root always does. */
@@ -132,7 +130,8 @@ export class EditionFileService {
     ref: EditionRef,
     logical: string,
   ): Promise<boolean> {
-    return logical === '' || this.versions.hasUnder(tx, ref, `${logical}/`);
+    return await (logical === '' ||
+      this.versions.hasUnder(tx, ref, `${logical}/`));
   }
 
   private async statDirectory(

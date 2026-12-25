@@ -13,16 +13,14 @@ import {
   rankingPrefix,
   workingChunkRows,
 } from './ranking-bounds.rules.js';
+import type { RankingPrefix } from './ranking-bounds.rules.js';
 import {
   contentHits,
   metadataHits,
   onDemandHits,
 } from './search-hits.mapper.js';
-import {
-  planSearch,
-  searchPage,
-  type SearchPlan,
-} from './search-plan.rules.js';
+import { planSearch, searchPage } from './search-plan.rules.js';
+import type { SearchPlan } from './search-plan.rules.js';
 import {
   buildContentStatement,
   buildMetadataStatement,
@@ -50,10 +48,6 @@ export interface PlannedSearch {
   readonly startedAt: number;
 }
 
-type Candidate = OnDemandRow & { readonly byteLength: number };
-
-const OUT_OF_TIME: FoundHits = { items: [], keys: [], incomplete: true };
-
 /** One on-demand search: what is asked and the absolute `performance.now()` it must end by. */
 export interface OnDemandSearch {
   readonly scope: EditionRef;
@@ -62,10 +56,14 @@ export interface OnDemandSearch {
   readonly deadline: number;
 }
 
+type Candidate = OnDemandRow & { readonly byteLength: number };
+
+const OUT_OF_TIME: FoundHits = { items: [], keys: [], incomplete: true };
+
 /**
  * Ranked search of one exact edition inside a repeatable-read snapshot, and the same ranking of
- * a consumer's working text. Content of an edition whose text is not indexed is ranked on demand
- * (STOR-INV-1 §7.1): the in-scope bodies, taken as the deterministic path-ordered prefix within
+ * a consumer's working text. Content of an edition whose text is not indexed is ranked on demand:
+ * the in-scope bodies, taken as the deterministic path-ordered prefix within
  * the 500-body and 64 MiB working bounds, are decoded and ranked with the per-chunk expression
  * of indexed search; nothing is persisted. Any truncation, and the wall-clock deadline, set
  * `incomplete`. Every page ranks the same prefix, so `incomplete` repeats on every page.
@@ -92,11 +90,11 @@ export class SearchService {
       return planned.refused;
     }
     const startedAt = performance.now();
-    return this.snapshots.readSnapshot(
+    return await this.snapshots.readSnapshot(
       db,
       async (tx): Promise<SearchResult> => {
         await input.authorize(tx);
-        return this.rankInSnapshot(tx, {
+        return await this.rankInSnapshot(tx, {
           scope,
           input,
           plan: planned.plan,
@@ -124,10 +122,10 @@ export class SearchService {
     const level = await this.editions.readIsolationLevel(tx);
     if (level !== 'repeatable read') {
       throw new Error(
-        `searchDocumentsAt requires a REPEATABLE READ transaction, found ${level ?? 'unknown'}`,
+        `searchDocumentsAt requires a REPEATABLE READ transaction, found ${level}`,
       );
     }
-    return this.rankInSnapshot(tx, {
+    return await this.rankInSnapshot(tx, {
       scope,
       input,
       plan: planned.plan,
@@ -191,20 +189,20 @@ export class SearchService {
     }
   }
 
-  private findHits(
+  private async findHits(
     tx: Tx,
     { scope, input, plan, startedAt }: PlannedSearch,
     indexed: boolean,
   ): Promise<FoundHits> {
     const { query, mode } = input;
     if (mode === 'metadata') {
-      return this.findMetadata(tx, scope, query, plan);
+      return await this.findMetadata(tx, scope, query, plan);
     }
     if (indexed) {
-      return this.findContent(tx, scope, query, plan);
+      return await this.findContent(tx, scope, query, plan);
     }
     const deadline = startedAt + plan.timeoutMs;
-    return this.findOnDemand(tx, { scope, query, plan, deadline });
+    return await this.findOnDemand(tx, { scope, query, plan, deadline });
   }
 
   private async findContent(
@@ -213,7 +211,7 @@ export class SearchService {
     query: string,
     { masked, after, limit }: SearchPlan,
   ): Promise<FoundHits> {
-    const rows = await this.search.findContent(
+    const rows = await this.search.listContent(
       tx,
       buildContentStatement(scope, query, {
         masked,
@@ -233,7 +231,7 @@ export class SearchService {
     query: string,
     { masked, after, limit }: SearchPlan,
   ): Promise<FoundHits> {
-    const rows = await this.search.findMetadata(
+    const rows = await this.search.listMetadata(
       tx,
       buildMetadataStatement(scope, query, {
         masked,
@@ -264,8 +262,11 @@ export class SearchService {
     };
   }
 
-  private async selectCandidates(tx: Tx, { scope, plan }: OnDemandSearch) {
-    const rows = await this.search.findOnDemand(
+  private async selectCandidates(
+    tx: Tx,
+    { scope, plan }: OnDemandSearch,
+  ): Promise<RankingPrefix<Candidate>> {
+    const rows = await this.search.listOnDemand(
       tx,
       buildOnDemandSelection(scope, plan.masked, MAX_WORKING_BODIES + 1),
     );
@@ -326,7 +327,7 @@ export class SearchService {
 
   private locate(
     row: RankedChunkRow,
-    chunked: ReadonlyMap<string, string[]>,
+    chunked: ReadonlyMap<string, readonly string[]>,
     query: string,
   ): RankedWorkingBody {
     const chunks = chunked.get(row.id) ?? [];

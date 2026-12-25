@@ -11,7 +11,8 @@ import type {
   DocumentSelection,
   EditionRef,
 } from '../versions/edition.types.js';
-import { chunkBounds, chunkTexts, type PlannedBody } from './body.rules.js';
+import { chunkBounds, chunkTexts } from './body.rules.js';
+import type { PlannedBody } from './body.rules.js';
 import { sliceUtf16 } from './range.rules.js';
 import type { SearchTextRepository } from './search-text.repository.js';
 
@@ -19,8 +20,8 @@ import type { SearchTextRepository } from './search-text.repository.js';
 const CHUNK_INSERT_BATCH = 128;
 
 /**
- * The texts of documents: read back verified, stored, and kept as derived search text
- * (STOR-INV-1 §7.1 "Search"). A row of `collection_search_text` exists for a body (stored-text
+ * The texts of documents: read back verified, stored, and kept as derived search text.
+ * A row of `collection_search_text` exists for a body (stored-text
  * id) while an open version has it or a version with it covers an `eager` indexed edition; its
  * chunk rows are removed with it by CASCADE. Writers hold the collection root FOR UPDATE.
  */
@@ -28,8 +29,8 @@ export class DocumentTextService {
   constructor(
     private readonly searchTexts: Pick<
       SearchTextRepository,
-      | 'findIndexed'
-      | 'findPresent'
+      | 'listIndexed'
+      | 'listPresentIds'
       | 'insertText'
       | 'insertChunks'
       | 'deleteUnheld'
@@ -97,7 +98,7 @@ export class DocumentTextService {
       range === undefined
         ? ({ kind: 'ok', text } as const)
         : sliceUtf16(text, range.start, range.end);
-    if (slice.kind === 'invalid-range') {
+    if (slice.kind === 'invalid_range') {
       return slice;
     }
     const { textId: _, ...summary } = row;
@@ -152,7 +153,11 @@ export class DocumentTextService {
       return;
     }
     const ids = [...texts.keys()];
-    const present = await this.searchTexts.findPresent(tx, collectionId, ids);
+    const present = await this.searchTexts.listPresentIds(
+      tx,
+      collectionId,
+      ids,
+    );
     const missing = ids.filter((id) => !present.has(id)).sort();
     if (missing.length === 0) {
       return;
@@ -188,7 +193,7 @@ export class DocumentTextService {
     collectionId: string,
     wanted: readonly string[],
   ): Promise<Map<string, string>> {
-    const rows = await this.searchTexts.findIndexed(tx, collectionId, wanted);
+    const rows = await this.searchTexts.listIndexed(tx, collectionId, wanted);
     return new Map(
       rows
         .filter((row) => calculateDigest(row.text) === row.digest)

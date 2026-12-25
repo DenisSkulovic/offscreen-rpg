@@ -11,10 +11,10 @@ const WHAT_TO_DO: ReadonlyMap<string, string> = new Map([
     'No such Library; leave library out for your own, or name a reference listed under References.',
   ],
   [
-    'invalid-query',
+    'invalid_query',
     'Search for at least one ordinary word, and fewer of them if the query is long.',
   ],
-  ['invalid-cursor', 'Start again without a cursor.'],
+  ['invalid_cursor', 'Start again without a cursor.'],
 ]);
 
 export const refuse = (code: string): never => {

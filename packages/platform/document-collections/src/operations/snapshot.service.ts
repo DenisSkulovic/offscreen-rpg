@@ -14,11 +14,14 @@ export class SnapshotService {
       if (!isSerializationFailure(error)) {
         throw error;
       }
-      return this.openSnapshot(db, read);
+      return await this.openSnapshot(db, read);
     }
   }
 
-  private openSnapshot<T>(db: Db, read: (tx: Tx) => Promise<T>): Promise<T> {
-    return db.transaction(read, { isolationLevel: 'repeatable read' });
+  private async openSnapshot<T>(
+    db: Db,
+    read: (tx: Tx) => Promise<T>,
+  ): Promise<T> {
+    return await db.transaction(read, { isolationLevel: 'repeatable read' });
   }
 }

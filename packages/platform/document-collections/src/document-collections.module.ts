@@ -1,12 +1,12 @@
 import type { WorkspaceFilesystem } from '@mastra/core/workspace';
 import type { Db } from '@offscreen/db';
 import { createTextStore } from '@offscreen/text-versioning/store';
-import {
-  EditionFilesystem,
-  type EditionFilesystemOptions,
-} from './adapters/mastra-filesystem/edition-filesystem.tool.js';
+import { EditionFilesystem } from './adapters/mastra-filesystem/edition-filesystem.tool.js';
+import type { EditionFilesystemOptions } from './adapters/mastra-filesystem/edition-filesystem.tool.js';
 import { AdoptionRepository } from './collections/adoption/adoption.repository.js';
 import { AdoptionService } from './collections/adoption/adoption.service.js';
+import { CatalogueRepository } from './collections/catalogue.repository.js';
+import { CatalogueService } from './collections/catalogue.service.js';
 import { CollectionRepository } from './collections/collection.repository.js';
 import { CollectionService } from './collections/collection.service.js';
 import { EditionWriteRepository } from './writing/editions/edition-write.repository.js';
@@ -30,36 +30,34 @@ import { SearchTextRepository } from './texts/search-text.repository.js';
 import { DocumentVersionRepository } from './versions/document-version.repository.js';
 import { EditionRepository } from './versions/edition.repository.js';
 
+export interface DocumentCollectionServices extends SearchServices {
+  readonly collections: CollectionService;
+  readonly catalogue: CatalogueService;
+  readonly writing: EditionWritingService;
+  readonly managed: ManagedCollectionService;
+  readonly adoption: AdoptionService;
+  readonly reading: EditionReadingService;
+  readonly members: MemberReadingService;
+  /** A read-only Mastra view of one edition, for the consumer whose authorization it runs. */
+  readonly mountEdition: (
+    db: Db,
+    mount: EditionFilesystemOptions,
+  ) => WorkspaceFilesystem;
+}
+
+interface SearchServices {
+  readonly search: SearchService;
+  readonly grep: GrepService;
+}
+
 /** The cap on grep workers is one per process, whoever creates the services. */
 const matchWorkers = new MatchWorkerClient();
-
-/** Ranked and exact search over one edition. */
-function createSearchServices(
-  editions: EditionRepository,
-  texts: DocumentTextService,
-  snapshots: SnapshotService,
-) {
-  return {
-    search: new SearchService(
-      editions,
-      new SearchRepository(),
-      texts,
-      snapshots,
-    ),
-    grep: new GrepService(
-      editions,
-      new GrepPageRepository(),
-      texts,
-      matchWorkers,
-    ),
-  };
-}
 
 /**
  * Creates the services. None holds a database: an operation that opens a transaction takes it
  * first, every other one runs in the transaction its caller holds.
  */
-export function createDocumentCollectionServices() {
+export function createDocumentCollectionServices(): DocumentCollectionServices {
   const editions = new EditionRepository();
   const versions = new DocumentVersionRepository();
   const locks = new CollectionLockRepository();
@@ -85,6 +83,7 @@ export function createDocumentCollectionServices() {
   const snapshots = new SnapshotService();
   return {
     collections,
+    catalogue: new CatalogueService(new CatalogueRepository()),
     writing,
     managed: new ManagedCollectionService(
       collections,
@@ -105,15 +104,29 @@ export function createDocumentCollectionServices() {
       texts,
     ),
     ...createSearchServices(editions, texts, snapshots),
-    /** A read-only Mastra view of one edition, for the consumer whose authorization it runs. */
-    mountEdition: (
-      db: Db,
-      mount: EditionFilesystemOptions,
-    ): WorkspaceFilesystem =>
+    mountEdition: (db, mount) =>
       new EditionFilesystem(db, snapshots, files, mount),
   };
 }
 
-export type DocumentCollectionServices = ReturnType<
-  typeof createDocumentCollectionServices
->;
+/** Ranked and exact search over one edition. */
+function createSearchServices(
+  editions: EditionRepository,
+  texts: DocumentTextService,
+  snapshots: SnapshotService,
+): SearchServices {
+  return {
+    search: new SearchService(
+      editions,
+      new SearchRepository(),
+      texts,
+      snapshots,
+    ),
+    grep: new GrepService(
+      editions,
+      new GrepPageRepository(),
+      texts,
+      matchWorkers,
+    ),
+  };
+}

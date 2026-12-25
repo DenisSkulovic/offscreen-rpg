@@ -3,26 +3,6 @@ import type { InvalidQuery, SearchMode } from './search.types.js';
 
 export const MAX_QUERY_LENGTH = 1000;
 
-const words = (text: string): string[] => text.match(/[\p{L}\p{N}_]+/gu) ?? [];
-
-/** The end of the token or quoted phrase at `index`, and the words it contributes. */
-function readToken(
-  query: string,
-  index: number,
-): { readonly end: number; readonly terms: string[] } {
-  if (query[index] === '"') {
-    const close = query.indexOf('"', index + 1);
-    const end = close === -1 ? query.length : close;
-    return { end: end + 1, terms: words(query.slice(index + 1, end)) };
-  }
-  let end = index;
-  while (end < query.length && !/\s/u.test(query.charAt(end))) {
-    end += 1;
-  }
-  const token = query.slice(index, end);
-  return { end, terms: token.toLowerCase() === 'or' ? [] : words(token) };
-}
-
 /**
  * Positive terms of a `websearch_to_tsquery` string, in order, for line localization
  * only (PostgreSQL alone interprets the query). A term preceded by `-` at a token start
@@ -54,22 +34,19 @@ export function validateQuery(
   mode: SearchMode,
 ): InvalidQuery | undefined {
   if (typeof query !== 'string' || query.trim() === '') {
-    return { kind: 'invalid-query', reason: 'empty' };
+    return { kind: 'invalid_query', reason: 'empty' };
   }
   if (query.length > MAX_QUERY_LENGTH) {
-    return { kind: 'invalid-query', reason: 'too-long' };
+    return { kind: 'invalid_query', reason: 'too_long' };
   }
   if (query.includes('\0') || !query.isWellFormed()) {
-    return { kind: 'invalid-query', reason: 'nul' };
+    return { kind: 'invalid_query', reason: 'nul' };
   }
   if (mode === 'content' && positiveTerms(query).length === 0) {
-    return { kind: 'invalid-query', reason: 'no-positive-terms' };
+    return { kind: 'invalid_query', reason: 'no_positive_terms' };
   }
   return undefined;
 }
-
-const escapeRegExp = (text: string) =>
-  text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Line of the first positive term inside the best chunk, document-relative; else null. */
 export function localizeLine(
@@ -85,4 +62,30 @@ export function localizeLine(
     maxCountPerFile: 1,
   }).matches[0];
   return found === undefined ? null : linesBefore + found.line;
+}
+
+/** The end of the token or quoted phrase at `index`, and the words it contributes. */
+function readToken(
+  query: string,
+  index: number,
+): { readonly end: number; readonly terms: readonly string[] } {
+  if (query[index] === '"') {
+    const close = query.indexOf('"', index + 1);
+    const end = close === -1 ? query.length : close;
+    return { end: end + 1, terms: words(query.slice(index + 1, end)) };
+  }
+  let end = index;
+  while (end < query.length && !/\s/u.test(query.charAt(end))) {
+    end += 1;
+  }
+  const token = query.slice(index, end);
+  return { end, terms: token.toLowerCase() === 'or' ? [] : words(token) };
+}
+
+function words(text: string): string[] {
+  return text.match(/[\p{L}\p{N}_]+/gu) ?? [];
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }

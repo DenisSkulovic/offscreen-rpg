@@ -1,9 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readCursorPayload } from '../../cursors/cursor-payload.rules.js';
 
-const bindingOf = (parts: readonly (string | number)[]) =>
-  createHash('sha256').update(JSON.stringify(parts)).digest('hex').slice(0, 16);
-
 /** An opaque document-path keyset cursor bound to one exact view. Never authority. */
 export function encodePathCursor(
   view: readonly (string | number)[],
@@ -28,4 +25,11 @@ export function decodePathCursor(
   return h === bindingOf(view) && typeof p === 'string' && !p.includes('\0')
     ? p
     : undefined;
+}
+
+function bindingOf(parts: readonly (string | number)[]): string {
+  return createHash('sha256')
+    .update(JSON.stringify(parts))
+    .digest('hex')
+    .slice(0, 16);
 }

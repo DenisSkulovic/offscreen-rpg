@@ -4,11 +4,11 @@ import type { Db, Tx } from '@offscreen/db';
 import type { CollectionLockRepository } from '../../operations/collection-lock.repository.js';
 import { canonicalDigest } from '../../operations/operation-digest.rules.js';
 import type { OperationReceiptRepository } from '../../operations/operation-receipt.repository.js';
-import {
-  NOT_AVAILABLE,
-  type Actor,
-  type GrantRole,
-  type LockedRoot,
+import { NOT_AVAILABLE } from '../../operations/operation.types.js';
+import type {
+  Actor,
+  GrantRole,
+  LockedRoot,
 } from '../../operations/operation.types.js';
 import type { DocumentTextService } from '../../texts/document-text.service.js';
 import { prepareBatch } from './batch.rules.js';
@@ -17,6 +17,7 @@ import type { PreparedBatch, PreparedChange } from './changes.types.js';
 import {
   findPathCollision,
   isNoOpEdit,
+  joinPlans,
   notRemovedConflict,
   planCreate,
   planCurrent,
@@ -28,13 +29,13 @@ import type {
   Admission,
   ChangePlan,
   EditAccess,
-  EditConflict,
   EditionWrite,
   EditPlan,
   EditResult,
   NewEdition,
   NewVersion,
   OpenVersion,
+  PlannedChange,
   WriteOperation,
 } from './edit.types.js';
 import type { EditionWriteRepository } from './edition-write.repository.js';
@@ -63,12 +64,14 @@ export class EditionWritingService {
   async applyBatch(db: Db, actor: Actor, input: unknown): Promise<EditResult> {
     // Validate and hash outside any transaction.
     const prepared = prepareBatch(input);
-    if (prepared.kind === 'invalid-input') {
+    if (prepared.kind === 'invalid_input') {
       return prepared;
     }
     const { batch } = prepared;
     const digest = canonicalDigest('edit-batch', actor, batch.digestInput);
-    return db.transaction((tx) => this.commit(tx, actor, { batch, digest }));
+    return await db.transaction((tx) =>
+      this.commit(tx, actor, { batch, digest }),
+    );
   }
 
   /** Replaces one document's body, conflicting only on that document's version. */
@@ -83,7 +86,7 @@ export class EditionWritingService {
     }
     const { collectionId, operationId, documentId, expectedVersionId, body } =
       parsed.data;
-    return this.applyBatch(db, actor, {
+    return await this.applyBatch(db, actor, {
       collectionId,
       operationId,
       changes: [{ kind: 'update', documentId, expectedVersionId, body }],
@@ -113,14 +116,14 @@ export class EditionWritingService {
       return admission.result;
     }
     if (admission.kind === 'replayed') {
-      return this.readCommitted(
+      return await this.readCommitted(
         tx,
         operation.collectionId,
         admission.edition,
         true,
       );
     }
-    return this.writeAdmitted(tx, operation, batch);
+    return await this.writeAdmitted(tx, operation, batch);
   }
 
   /** Compare the base and each expected version, then write what the batch changes. */
@@ -132,7 +135,7 @@ export class EditionWritingService {
     const { collectionId } = operation;
     const head = (await this.editions.findHeadEdition(tx, collectionId)) ?? 0;
     if (batch.baseEdition !== undefined && batch.baseEdition !== head) {
-      return { kind: 'conflict', reason: 'base-edition' };
+      return { kind: 'conflict', reason: 'base_edition' };
     }
     const planned = await this.planChanges(tx, collectionId, batch.changes);
     if (planned.kind === 'conflict') {
@@ -141,13 +144,13 @@ export class EditionWritingService {
     const headTitle = await this.requireTitle(tx, collectionId, head);
     const title = batch.title ?? headTitle;
     if (isNoOpEdit(batch.changes.length, planned.plan, title !== headTitle)) {
-      return this.recordNoOp(tx, operation);
+      return await this.recordNoOp(tx, operation);
     }
     const collision = findPathCollision(planned.open, planned.plan);
     if (collision !== undefined) {
-      return { kind: 'path-conflict', collision };
+      return { kind: 'path_conflict', collision };
     }
-    return this.writeEdition(tx, operation, {
+    return await this.writeEdition(tx, operation, {
       edition: head + 1,
       title,
       plan: planned.plan,
@@ -194,7 +197,10 @@ export class EditionWritingService {
     tx: Tx,
     { collectionId, actor }: WriteOperation,
     access: EditAccess,
-  ): Promise<{ root: LockedRoot; role: GrantRole | undefined } | undefined> {
+  ): Promise<
+    | { readonly root: LockedRoot; readonly role: GrantRole | undefined }
+    | undefined
+  > {
     const root = await this.locks.lockRoot(tx, collectionId);
     if (root === undefined) {
       return undefined;
@@ -207,7 +213,7 @@ export class EditionWritingService {
     if (root.mode !== 'ordinary') {
       return undefined;
     }
-    const role = await this.locks.readGrantRole(tx, collectionId, actor.userId);
+    const role = await this.locks.findGrantRole(tx, collectionId, actor.userId);
     return role === undefined ? undefined : { root, role };
   }
 
@@ -237,37 +243,29 @@ export class EditionWritingService {
   ): Promise<ChangePlan> {
     const rows = await this.editions.listOpen(tx, collectionId);
     const open = new Map(rows.map((row) => [row.documentId, row]));
-    const plan: EditPlan = { closes: [], opens: [], creates: [], bodies: [] };
+    const plans: EditPlan[] = [];
     for (const change of changes) {
-      const conflict = await this.planChange(
-        tx,
-        { collectionId, open, plan },
-        change,
-      );
-      if (conflict !== undefined) {
-        return conflict;
+      const planned = await this.planChange(tx, collectionId, open, change);
+      if (planned.kind === 'conflict') {
+        return planned;
       }
+      plans.push(planned.plan);
     }
-    return { kind: 'plan', plan, open };
+    return { kind: 'planned', plan: joinPlans(plans), open };
   }
 
   private async planChange(
     tx: Tx,
-    planning: {
-      readonly collectionId: string;
-      readonly open: ReadonlyMap<string, OpenVersion>;
-      readonly plan: EditPlan;
-    },
+    collectionId: string,
+    open: ReadonlyMap<string, OpenVersion>,
     change: PreparedChange,
-  ): Promise<EditConflict | undefined> {
-    const { collectionId, open, plan } = planning;
+  ): Promise<PlannedChange> {
     if (change.kind === 'create') {
-      planCreate(plan, change, randomUUID());
-      return undefined;
+      return { kind: 'planned', plan: planCreate(change, randomUUID()) };
     }
     const current = open.get(change.documentId);
     if (change.kind !== 'restore') {
-      return planCurrent(plan, change, current);
+      return planCurrent(change, current);
     }
     if (current !== undefined) {
       return notRemovedConflict(change.documentId);
@@ -278,7 +276,7 @@ export class EditionWritingService {
       change.documentId,
       change.fromVersionId,
     );
-    return planRestore(plan, change, source);
+    return planRestore(change, source);
   }
 
   private async recordNoOp(
@@ -289,7 +287,7 @@ export class EditionWritingService {
       ...operation,
       resultKind: 'no-op',
     });
-    return { kind: 'no-op', replayed: false };
+    return { kind: 'no_op', replayed: false };
   }
 
   /** Bodies, receipt, edition, the closed then the opened intervals, then search text. */
@@ -317,7 +315,7 @@ export class EditionWritingService {
     }
     await this.openIntervals(tx, collectionId, edition, opens);
     await this.indexOpenedAndClosed(tx, collectionId, plan, opens);
-    return this.readCommitted(tx, collectionId, edition, false);
+    return await this.readCommitted(tx, collectionId, edition, false);
   }
 
   /** The result of an edition, read back identically for a fresh commit and a replay. */
@@ -402,11 +400,14 @@ export class EditionWritingService {
       plan.bodies.map(({ body }) => [body.sha256, body.text]),
     );
     const opened = new Map<string, string | undefined>(
-      opens.map((v) => [requireBodyTextId(v), texts.get(v.bodyDigest)]),
+      opens.map((version) => [
+        requireBodyTextId(version),
+        texts.get(version.bodyDigest),
+      ]),
     );
     await this.texts.ensureIndexed(tx, collectionId, opened);
     await this.texts.pruneIndexed(tx, collectionId, [
-      ...new Set(plan.closes.map((v) => v.bodyTextId)),
+      ...new Set(plan.closes.map((version) => version.bodyTextId)),
     ]);
   }
 }

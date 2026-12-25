@@ -82,7 +82,7 @@ export const collectionSearchChunk = pgTable(
   ],
 );
 
-/** Editions pinned by adoption; `mode` records whether their text was indexed eagerly (OD-W10-1). */
+/** Editions pinned by adoption; `mode` records whether their text was indexed eagerly. */
 export const collectionIndexedEdition = pgTable(
   'collection_indexed_edition',
   {

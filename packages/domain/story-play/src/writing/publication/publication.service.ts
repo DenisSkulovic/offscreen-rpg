@@ -220,10 +220,10 @@ export class PublicationService {
       manager,
       prepared.prepared,
     );
-    if (committed.kind !== 'committed' && committed.kind !== 'no-op') {
+    if (committed.kind !== 'committed' && committed.kind !== 'no_op') {
       throw new Error(`Library edition not committed: ${committed.kind}`);
     }
-    if (committed.kind === 'no-op') {
+    if (committed.kind === 'no_op') {
       return ref.edition;
     }
     await this.saveCreatedClasses(tx, ref.collectionId, {

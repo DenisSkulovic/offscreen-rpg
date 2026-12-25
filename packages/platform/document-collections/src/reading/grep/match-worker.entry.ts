@@ -2,7 +2,8 @@
 // JavaScript matcher is `extractLines`, so semantics are identical to the main thread. A
 // catastrophic pattern only ever blocks this thread; the owner terminates it.
 import { parentPort } from 'node:worker_threads';
-import { extractLines, type LineBounds } from '../../lines/lines.rules.js';
+import { extractLines } from '../../lines/lines.rules.js';
+import type { LineBounds } from '../../lines/lines.rules.js';
 
 export type WorkerRequest =
   | { readonly type: 'init'; readonly source: string; readonly flags: string }

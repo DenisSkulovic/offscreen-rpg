@@ -46,7 +46,7 @@ export type GrantKind =
   'grant-added' | 'grant-role-changed' | 'grant-unchanged' | 'grant-revoked';
 
 export interface LastOwner {
-  readonly kind: 'last-owner';
+  readonly kind: 'last_owner';
 }
 
 export type GrantResult =

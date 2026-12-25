@@ -95,14 +95,14 @@ function publishEntryProblems(
 /** What to do about each refusal of a published file's text. */
 const BODY_WORDS: ReadonlyMap<string, string> = new Map([
   ['nul', 'holds a NUL character; write the file again without it'],
-  ['ill-formed', 'holds a broken character; write the file again'],
-  ['too-large', 'is too large for one document; split it into several'],
+  ['ill_formed', 'holds a broken character; write the file again'],
+  ['too_large', 'is too large for one document; split it into several'],
 ]);
 
 /** A refusal of the edition's own rules, named by the proposal field it came from. */
 const toProposalIssue = (issue: string): string =>
   issue.replace(
-    /^changes\.(\d+)\.(title|body|path)(?:: (nul|ill-formed|too-large)$)?/,
+    /^changes\.(\d+)\.(title|body|path)(?:: (nul|ill_formed|too_large)$)?/,
     (_, index: string, part: string, reason?: string) => {
       if (part === 'body') {
         const words = BODY_WORDS.get(reason ?? '');

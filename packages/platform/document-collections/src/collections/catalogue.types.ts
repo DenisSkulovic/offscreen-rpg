@@ -19,8 +19,8 @@ export type ListCollectionsResult =
       readonly nextCursor?: string;
     }
   | NotAvailable
-  | { readonly kind: 'invalid-cursor' }
-  | { readonly kind: 'invalid-query'; readonly reason: 'too-long' | 'nul' };
+  | { readonly kind: 'invalid_cursor' }
+  | { readonly kind: 'invalid_query'; readonly reason: 'too_long' | 'nul' };
 
 export interface ListCollectionsOptions {
   readonly scope: ListCollectionsScope;

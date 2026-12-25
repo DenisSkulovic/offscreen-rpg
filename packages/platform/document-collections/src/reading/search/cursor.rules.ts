@@ -30,19 +30,6 @@ export function encodeCursor(binding: string, key: CursorKey): string {
   return Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
 }
 
-function readPosition(
-  p: unknown,
-  d: unknown,
-): { readonly path: string; readonly documentId: string } | undefined {
-  return typeof p === 'string' &&
-    p.length > 0 &&
-    p.length <= 320 &&
-    typeof d === 'string' &&
-    isUuid(d)
-    ? { path: p, documentId: d }
-    : undefined;
-}
-
 /** Returns the key, or undefined for any malformed, foreign or oversized cursor. */
 export function decodeCursor(
   cursor: string,
@@ -64,4 +51,17 @@ export function decodeCursor(
       : undefined;
   }
   return s === undefined ? position : undefined;
+}
+
+function readPosition(
+  p: unknown,
+  d: unknown,
+): { readonly path: string; readonly documentId: string } | undefined {
+  return typeof p === 'string' &&
+    p.length > 0 &&
+    p.length <= 320 &&
+    typeof d === 'string' &&
+    isUuid(d)
+    ? { path: p, documentId: d }
+    : undefined;
 }

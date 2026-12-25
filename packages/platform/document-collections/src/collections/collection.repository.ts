@@ -1,30 +1,16 @@
-import { and, asc, count, eq, gt, max, or, sql } from 'drizzle-orm';
-import type { Executor, Tx } from '@offscreen/db';
-import {
-  adoptableRootWhere,
-  catalogueScopeGrantWhere,
-} from './catalogue-filter.mapper.js';
+import { and, count, eq, sql } from 'drizzle-orm';
+import type { Tx } from '@offscreen/db';
 import {
   collectionEdition,
   collectionGrant,
   documentCollection,
 } from '../db/index.js';
 import type { GrantRole } from '../operations/operation.types.js';
-import { likeContains } from '../operations/like-pattern.rules.js';
-import type { CatalogueScope, CursorKey } from './catalogue.types.js';
 import type { NewRoot } from './collection.types.js';
 
-export interface CatalogueQuery {
-  readonly userId: string;
-  readonly scope: CatalogueScope;
-  readonly name: string;
-  readonly after: CursorKey | undefined;
-  readonly take: number;
-}
-
 /**
- * The collection roots and their genesis editions, the current memberships (changed under the
- * root lock) and the catalogue of one member's adoptable collections.
+ * The collection roots and their genesis editions, and the current memberships, changed under
+ * the root lock.
  */
 export class CollectionRepository {
   /** False when the creator's operation id already has a root. */
@@ -41,7 +27,7 @@ export class CollectionRepository {
     tx: Tx,
     creatorUserId: string,
     operationId: string,
-  ): Promise<{ id: string; digest: string } | undefined> {
+  ): Promise<{ readonly id: string; readonly digest: string } | undefined> {
     const [existing] = await tx
       .select({
         id: documentCollection.id,
@@ -130,62 +116,5 @@ export class CollectionRepository {
         ),
       );
     return row?.owners ?? 0;
-  }
-
-  listAdoptable(
-    executor: Executor,
-    { userId, scope, name, after, take }: CatalogueQuery,
-  ) {
-    const head = executor
-      .select({
-        collectionId: collectionEdition.collectionId,
-        edition: max(collectionEdition.edition).as('head_edition'),
-      })
-      .from(collectionEdition)
-      .groupBy(collectionEdition.collectionId)
-      .as('head');
-
-    return executor
-      .select({
-        collectionId: documentCollection.id,
-        edition: collectionEdition.edition,
-        title: collectionEdition.title,
-      })
-      .from(collectionGrant)
-      .innerJoin(
-        documentCollection,
-        eq(collectionGrant.collectionId, documentCollection.id),
-      )
-      .innerJoin(head, eq(head.collectionId, documentCollection.id))
-      .innerJoin(
-        collectionEdition,
-        and(
-          eq(collectionEdition.collectionId, head.collectionId),
-          eq(collectionEdition.edition, head.edition),
-        ),
-      )
-      .where(
-        and(
-          eq(collectionGrant.userId, userId),
-          adoptableRootWhere(),
-          catalogueScopeGrantWhere(scope),
-          name === ''
-            ? undefined
-            : sql`${collectionEdition.title} like ${likeContains(name)} escape '\\'`,
-          after === undefined ? undefined : this.keysetAfter(after),
-        ),
-      )
-      .orderBy(asc(collectionEdition.title), asc(documentCollection.id))
-      .limit(take);
-  }
-
-  private keysetAfter(key: CursorKey) {
-    return or(
-      gt(collectionEdition.title, key.title),
-      and(
-        eq(collectionEdition.title, key.title),
-        gt(documentCollection.id, key.collectionId),
-      ),
-    );
   }
 }

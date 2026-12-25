@@ -1,9 +1,7 @@
 import { Worker } from 'node:worker_threads';
 import path from 'node:path';
-import {
-  BoundedMatcher,
-  type BoundedMatchOptions,
-} from './bounded-matcher.state.js';
+import { BoundedMatcher } from './bounded-matcher.state.js';
+import type { BoundedMatchOptions } from './bounded-matcher.state.js';
 import { BoundedMatchStopped } from './grep.errors.js';
 import type { BoundedMatchStop } from './grep.types.js';
 
@@ -47,18 +45,18 @@ export class MatchWorkerClient {
     return new BoundedMatcher(worker, options, release);
   }
 
-  private acquirePermit(
+  private async acquirePermit(
     deadlineAt: number,
     signal: AbortSignal | undefined,
   ): Promise<void> {
     if (signal?.aborted === true) {
-      return Promise.reject(new BoundedMatchStopped('aborted'));
+      throw new BoundedMatchStopped('aborted');
     }
     if (this.active < MAX_GREP_WORKERS) {
       this.active += 1;
-      return Promise.resolve();
+      return;
     }
-    return this.wait(deadlineAt, signal);
+    await this.wait(deadlineAt, signal);
   }
 
   private releasePermit(): void {
@@ -66,11 +64,11 @@ export class MatchWorkerClient {
     this.waiters.shift()?.();
   }
 
-  private wait(
+  private async wait(
     deadlineAt: number,
     signal: AbortSignal | undefined,
   ): Promise<void> {
-    return new Promise<void>((resolve, reject) => {
+    await new Promise<void>((resolve, reject) => {
       const grant = (): void => {
         cleanup();
         this.active += 1;

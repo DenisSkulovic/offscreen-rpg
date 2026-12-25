@@ -5,7 +5,7 @@ import type {
   IncompleteReason,
   ScanOptions,
 } from './grep.types.js';
-import type { ExtractedLines } from '../../lines/lines.rules.js';
+import type { ExtractedLines, LineBounds } from '../../lines/lines.rules.js';
 
 /** What one scan has examined and found so far, against its two bounds. */
 export class GrepTally {
@@ -32,7 +32,7 @@ export class GrepTally {
   }
 
   /** The line bounds the next body is matched within. */
-  nextBounds() {
+  nextBounds(): LineBounds {
     const { maxCountPerFile, contextLines } = this.options;
     return {
       ...(maxCountPerFile === undefined ? {} : { maxCountPerFile }),

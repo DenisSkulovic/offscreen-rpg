@@ -137,10 +137,10 @@ export class StoryCreationService {
     const { input, request, storyId } = creation;
     const managed = await this.createLibrary(tx, actor, creation);
     // Both outcomes below precede this function's first write.
-    if (managed.kind === 'operation-conflict') {
+    if (managed.kind === 'operation_conflict') {
       return OPERATION_CONFLICT;
     }
-    if (managed.kind === 'invalid-input') {
+    if (managed.kind === 'invalid_input') {
       throw new Error(
         `managed collection input refused: ${managed.issues.join('; ')}`,
       );

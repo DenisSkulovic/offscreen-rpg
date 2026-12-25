@@ -67,7 +67,7 @@ export class CollectionsController {
       { userId: request.user.id },
       omit(query, 'usableAsStoryReference'),
     );
-    if (result.kind === 'not-available') {
+    if (result.kind === 'not_available') {
       throw new RefusalError('not_available');
     }
     if (result.kind !== 'ok') {
@@ -96,7 +96,7 @@ export class CollectionsController {
       { userId: request.user.id },
       { ...query, ref: { collectionId, edition } },
     );
-    if (result.kind === 'invalid-cursor') {
+    if (result.kind === 'invalid_cursor') {
       throw new RefusalError('invalid_request');
     }
     if (result.kind !== 'ok') {
@@ -124,7 +124,7 @@ export class CollectionsController {
       { userId: request.user.id },
       { ...query, ref: { collectionId, edition }, documentId },
     );
-    if (result.kind === 'invalid-range') {
+    if (result.kind === 'invalid_range') {
       throw new RefusalError('invalid_request');
     }
     if (result.kind !== 'ok') {

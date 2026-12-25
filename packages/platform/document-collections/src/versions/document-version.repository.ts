@@ -1,10 +1,20 @@
 import { and, asc, desc, eq, gt, inArray, lt, sql } from 'drizzle-orm';
+import type { SQL } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
 import { storedText } from '@offscreen/text-versioning/db';
 import { collectionDocumentVersion, collectionEdition } from '../db/index.js';
 import { maskedOut } from '../masks/mask.mapper.js';
 import { liveAt } from './edition-scope.mapper.js';
-import type { EditionRef } from './edition.types.js';
+import type {
+  ChangedDocument,
+  EditionRef,
+  ExactDocument,
+  FileBody,
+  FileRow,
+  LiveDocument,
+  RetainedVersion,
+  VersionMetadata,
+} from './edition.types.js';
 
 /** One history page request of one document. */
 export interface VersionPage {
@@ -49,8 +59,13 @@ const introducedBy = and(
 /** Reads of document versions: live at an exact edition, retained, or changed at one. */
 export class DocumentVersionRepository {
   /** At most `fetch` documents in path order, with each text's digest. */
-  listPage(tx: Tx, ref: EditionRef, filter: DocumentFilter, fetch: number) {
-    return tx
+  async listPage(
+    tx: Tx,
+    ref: EditionRef,
+    filter: DocumentFilter,
+    fetch: number,
+  ): Promise<ExactDocument[]> {
+    return await tx
       .select({ ...summaryColumns, digest: storedText.digest })
       .from(collectionDocumentVersion)
       .innerJoin(storedText, bodyOfVersion)
@@ -65,7 +80,7 @@ export class DocumentVersionRepository {
     ref: EditionRef,
     documentId: string,
     versionId: string | undefined,
-  ) {
+  ): Promise<LiveDocument | undefined> {
     const [row] = await tx
       .select({
         ...summaryColumns,
@@ -86,8 +101,12 @@ export class DocumentVersionRepository {
   }
 
   /** Title and labels of those of the versions that are live at the edition. */
-  listMetadata(tx: Tx, ref: EditionRef, versionIds: string[]) {
-    return tx
+  async listMetadata(
+    tx: Tx,
+    ref: EditionRef,
+    versionIds: readonly string[],
+  ): Promise<VersionMetadata[]> {
+    return await tx
       .select({
         documentId: collectionDocumentVersion.documentId,
         versionId: collectionDocumentVersion.versionId,
@@ -98,15 +117,15 @@ export class DocumentVersionRepository {
       .where(
         and(
           liveAt(ref),
-          inArray(collectionDocumentVersion.versionId, versionIds),
+          inArray(collectionDocumentVersion.versionId, [...versionIds]),
         ),
       );
   }
 
   /** At most `fetch` versions, newest first, before the cursor. */
-  listHistory(tx: Tx, page: VersionPage) {
+  async listHistory(tx: Tx, page: VersionPage): Promise<RetainedVersion[]> {
     const { upToEdition, beforeEdition } = page;
-    return tx
+    return await tx
       .select({
         documentId: collectionDocumentVersion.documentId,
         versionId: collectionDocumentVersion.versionId,
@@ -133,12 +152,12 @@ export class DocumentVersionRepository {
   }
 
   /** At most `fetch` changed documents after the cursor, in document-id order. */
-  listChanges(
+  async listChanges(
     tx: Tx,
     ref: EditionRef,
     afterDocumentId: string | undefined,
     fetch: number,
-  ) {
+  ): Promise<ChangedDocument[]> {
     // Intervals end exclusively: a version that ends at the edition is the "before" side,
     // a version that starts at it is the "after" side.
     const side = (column: 'toEdition' | 'fromEdition', name: string) =>
@@ -160,7 +179,7 @@ export class DocumentVersionRepository {
     const ended = side('toEdition', 'ended');
     const started = side('fromEdition', 'started');
     const documentId = sql<string>`coalesce(${ended.documentId}, ${started.documentId})`;
-    return tx
+    return await tx
       .with(ended, started)
       .select({
         documentId,
@@ -181,9 +200,13 @@ export class DocumentVersionRepository {
   }
 
   /** Rows of the edition whose logical path is under `directory` ('' = root). */
-  listUnder(tx: Tx, ref: EditionRef, directory: string) {
+  async listUnder(
+    tx: Tx,
+    ref: EditionRef,
+    directory: string,
+  ): Promise<FileRow[]> {
     const prefix = directory === '' ? '' : `${directory}/`;
-    return tx
+    return await tx
       .select({
         path: collectionDocumentVersion.path,
         utf8Bytes: storedText.byteLength,
@@ -207,7 +230,11 @@ export class DocumentVersionRepository {
     return rows.length > 0;
   }
 
-  async findFile(tx: Tx, ref: EditionRef, path: string) {
+  async findFile(
+    tx: Tx,
+    ref: EditionRef,
+    path: string,
+  ): Promise<FileBody | undefined> {
     const [row] = await tx
       .select({
         documentId: collectionDocumentVersion.documentId,
@@ -222,7 +249,7 @@ export class DocumentVersionRepository {
     return row;
   }
 
-  private narrowedBy(filter: DocumentFilter) {
+  private narrowedBy(filter: DocumentFilter): SQL | undefined {
     const { path, pathPrefix, afterPath, excluded } = filter;
     return and(
       excluded === undefined
@@ -236,7 +263,7 @@ export class DocumentVersionRepository {
     );
   }
 
-  private underPrefix(prefix: string) {
+  private underPrefix(prefix: string): SQL {
     return sql`starts_with(${collectionDocumentVersion.path}, ${prefix})`;
   }
 }

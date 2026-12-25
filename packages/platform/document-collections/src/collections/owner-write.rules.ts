@@ -1,8 +1,8 @@
-import {
-  OPERATION_CONFLICT,
-  type OperationConflict,
-  type OperationResultKind,
-  type Receipt,
+import { OPERATION_CONFLICT } from '../operations/operation.types.js';
+import type {
+  OperationConflict,
+  OperationResultKind,
+  Receipt,
 } from '../operations/operation.types.js';
 
 /** A receipt replays only for the same digest and a result kind of the same action. */

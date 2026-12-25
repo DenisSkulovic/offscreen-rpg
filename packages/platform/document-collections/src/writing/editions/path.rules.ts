@@ -1,81 +1,34 @@
-/** Logical-path envelope (LIB E1 §3): case-sensitive NFC, bounded, no ancestor/file collision. */
+/** Logical-path envelope: case-sensitive NFC, bounded, no ancestor/file collision. */
 import { DOCUMENT_LIMITS } from '../../schemas/limits.types.js';
 
 export type PathReason =
-  | 'not-string'
-  | 'not-nfc'
-  | 'ill-formed'
-  | 'too-long'
-  | 'too-many-segments'
-  | 'empty-segment'
-  | 'dot-segment'
-  | 'forbidden-character';
+  | 'not_string'
+  | 'not_nfc'
+  | 'ill_formed'
+  | 'too_long'
+  | 'too_many_segments'
+  | 'empty_segment'
+  | 'dot_segment'
+  | 'forbidden_character';
 
-/** C0, DEL and C1 controls, backslash and colon are refused. */
-function hasForbiddenCharacter(path: string): boolean {
-  for (const character of path) {
-    const code = character.codePointAt(0) ?? 0;
-    if (
-      code <= 0x1f ||
-      (code >= 0x7f && code <= 0x9f) ||
-      character === '\\' ||
-      character === ':'
-    ) {
-      return true;
-    }
-  }
-  return false;
+export interface PathCollision {
+  readonly path: string;
+  readonly kind: 'duplicate' | 'file_under_file';
+  readonly other: string;
 }
 
 /** Returns the first violated rule, or `undefined` for a valid path. Never normalizes. */
 export function pathViolation(path: string): PathReason | undefined {
   if (typeof path !== 'string') {
-    return 'not-string';
+    return 'not_string';
   }
   if (!path.isWellFormed()) {
-    return 'ill-formed';
+    return 'ill_formed';
   }
   if (path.normalize('NFC') !== path) {
-    return 'not-nfc';
+    return 'not_nfc';
   }
   return lengthViolation(path) ?? contentViolation(path);
-}
-
-function lengthViolation(path: string): PathReason | undefined {
-  if (path.length === 0) {
-    return 'empty-segment';
-  }
-  if (
-    path.length > DOCUMENT_LIMITS.pathUnits ||
-    Buffer.byteLength(path, 'utf8') > DOCUMENT_LIMITS.pathBytes
-  ) {
-    return 'too-long';
-  }
-  return undefined;
-}
-
-function contentViolation(path: string): PathReason | undefined {
-  if (hasForbiddenCharacter(path)) {
-    return 'forbidden-character';
-  }
-  const segments = path.split('/');
-  if (segments.length > DOCUMENT_LIMITS.pathSegments) {
-    return 'too-many-segments';
-  }
-  // An empty segment covers leading, trailing and doubled slashes.
-  if (segments.some((segment) => segment === '')) {
-    return 'empty-segment';
-  }
-  if (segments.some((segment) => segment === '.' || segment === '..')) {
-    return 'dot-segment';
-  }
-  return undefined;
-}
-
-export interface PathCollision {
-  readonly path: string;
-  readonly kind: 'duplicate' | 'file-under-file';
-  readonly other: string;
 }
 
 /**
@@ -101,9 +54,56 @@ export function pathSetCollision(
     ) {
       const ancestor = path.slice(0, slash);
       if (seen.has(ancestor)) {
-        return { path, kind: 'file-under-file', other: ancestor };
+        return { path, kind: 'file_under_file', other: ancestor };
       }
     }
   }
   return undefined;
+}
+
+function lengthViolation(path: string): PathReason | undefined {
+  if (path.length === 0) {
+    return 'empty_segment';
+  }
+  if (
+    path.length > DOCUMENT_LIMITS.pathUnits ||
+    Buffer.byteLength(path, 'utf8') > DOCUMENT_LIMITS.pathBytes
+  ) {
+    return 'too_long';
+  }
+  return undefined;
+}
+
+function contentViolation(path: string): PathReason | undefined {
+  if (hasForbiddenCharacter(path)) {
+    return 'forbidden_character';
+  }
+  const segments = path.split('/');
+  if (segments.length > DOCUMENT_LIMITS.pathSegments) {
+    return 'too_many_segments';
+  }
+  // An empty segment covers leading, trailing and doubled slashes.
+  if (segments.some((segment) => segment === '')) {
+    return 'empty_segment';
+  }
+  if (segments.some((segment) => segment === '.' || segment === '..')) {
+    return 'dot_segment';
+  }
+  return undefined;
+}
+
+/** C0, DEL and C1 controls, backslash and colon are refused. */
+function hasForbiddenCharacter(path: string): boolean {
+  for (const character of path) {
+    const code = character.codePointAt(0) ?? 0;
+    if (
+      code <= 0x1f ||
+      (code >= 0x7f && code <= 0x9f) ||
+      character === '\\' ||
+      character === ':'
+    ) {
+      return true;
+    }
+  }
+  return false;
 }

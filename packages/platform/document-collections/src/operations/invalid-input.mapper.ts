@@ -7,10 +7,10 @@ export function toInvalidInput(
   about: readonly string[] = [],
 ): InvalidInput {
   return {
-    kind: 'invalid-input',
-    issues: error.issues.map(
-      (issue) =>
-        `${[...about, ...issue.path].join('.') || '(input)'}: ${issue.message}`,
-    ),
+    kind: 'invalid_input',
+    issues: error.issues.map(({ path, message }) => {
+      const at = [...about, ...path];
+      return `${at.length === 0 ? '(input)' : at.join('.')}: ${message}`;
+    }),
   };
 }

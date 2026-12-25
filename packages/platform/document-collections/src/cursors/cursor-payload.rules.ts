@@ -16,7 +16,8 @@ export function readCursorPayload(
   try {
     value = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));
   } catch {
-    return undefined;
+    // Not JSON, so no object either.
+    value = undefined;
   }
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return undefined;

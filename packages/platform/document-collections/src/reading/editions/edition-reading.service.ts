@@ -1,12 +1,8 @@
 import type { Db, Tx } from '@offscreen/db';
-import {
-  NOT_AVAILABLE,
-  type NotAvailable,
-} from '../../operations/operation.types.js';
-import {
-  normalizeMaskedIds,
-  type MaskRefusal,
-} from '../../masks/mask.rules.js';
+import { NOT_AVAILABLE } from '../../operations/operation.types.js';
+import type { NotAvailable } from '../../operations/operation.types.js';
+import { normalizeMaskedIds } from '../../masks/mask.rules.js';
+import type { MaskRefusal } from '../../masks/mask.rules.js';
 import type { DocumentTextService } from '../../texts/document-text.service.js';
 import {
   toDocumentPage,
@@ -25,12 +21,8 @@ import type {
   ExactAuthorize,
   ExactDocument,
 } from '../../versions/edition.types.js';
-import { clampLimit, MAX_PAGE, splitPage } from '../../versions/page.rules.js';
-import {
-  clampHistoryLimit,
-  isHistoryCursor,
-  isReadableDocumentId,
-} from './history.rules.js';
+import { clampLimit, splitPage } from '../../versions/page.rules.js';
+import { isHistoryCursor, isReadableDocumentId } from './history.rules.js';
 
 export interface ExactListInput {
   readonly ref: EditionRef;
@@ -68,8 +60,8 @@ export type DocumentHistoryResult =
       readonly nextBeforeEdition?: number;
     }
   | NotAvailable
-  | { readonly kind: 'invalid-cursor' }
-  | { readonly kind: 'invalid-query'; readonly reason: MaskRefusal };
+  | { readonly kind: 'invalid_cursor' }
+  | { readonly kind: 'invalid_query'; readonly reason: MaskRefusal };
 
 export interface HistoryOptions {
   readonly authorize: ExactAuthorize;
@@ -77,12 +69,6 @@ export interface HistoryOptions {
   readonly limit?: number | undefined;
   /** A masked document is not available, exactly like a missing one (Story Play overlay). */
   readonly maskedDocumentIds?: ReadonlySet<string> | undefined;
-}
-
-/** One document version on either side of an edition boundary. */
-interface VersionAt {
-  readonly versionId: string;
-  readonly path: string;
 }
 
 /** A document whose version ended, started or was replaced at an edition. */
@@ -94,9 +80,6 @@ export interface EditionChange {
   readonly after: VersionAt | null;
 }
 
-/** At most this many versions per metadata lookup (the overlay mask bound). */
-const MAX_METADATA_VERSIONS = 5000;
-
 /** A document and the exact version of it the caller recorded. */
 export interface VersionOfDocument {
   readonly documentId: string;
@@ -107,8 +90,17 @@ export interface VersionOfDocument {
 export interface PinnedMetadata {
   readonly versionId: string;
   readonly title: string;
-  readonly labels: string[];
+  readonly labels: readonly string[];
 }
+
+/** One document version on either side of an edition boundary. */
+interface VersionAt {
+  readonly versionId: string;
+  readonly path: string;
+}
+
+/** At most this many versions per metadata lookup (the overlay mask bound). */
+const MAX_METADATA_VERSIONS = 5000;
 
 /**
  * A consumer's admitted reads of one exact edition, in the consumer's transaction: documents,
@@ -135,7 +127,7 @@ export class EditionReadingService {
     if (!(await this.editions.exists(tx, input.ref))) {
       return NOT_AVAILABLE;
     }
-    return this.texts.readLive(tx, input.ref, input);
+    return await this.texts.readLive(tx, input.ref, input);
   }
 
   async listDocumentsAt(
@@ -144,17 +136,17 @@ export class EditionReadingService {
   ): Promise<
     | DocumentPage<ExactDocument>
     | NotAvailable
-    | { readonly kind: 'invalid-query'; readonly reason: MaskRefusal }
+    | { readonly kind: 'invalid_query'; readonly reason: MaskRefusal }
   > {
     const masked = normalizeMaskedIds(input.maskedDocumentIds);
     if (!masked.ok) {
-      return { kind: 'invalid-query', reason: masked.reason };
+      return { kind: 'invalid_query', reason: masked.reason };
     }
     await input.authorize(tx);
     if (!(await this.editions.exists(tx, input.ref))) {
       return NOT_AVAILABLE;
     }
-    return this.listPage(
+    return await this.listPage(
       tx,
       input.ref,
       { afterPath: input.afterPath, excluded: masked.ids },
@@ -197,11 +189,11 @@ export class EditionReadingService {
   ): Promise<DocumentHistoryResult> {
     const { beforeEdition } = options;
     if (!isHistoryCursor(beforeEdition)) {
-      return { kind: 'invalid-cursor' };
+      return { kind: 'invalid_cursor' };
     }
     const masked = normalizeMaskedIds(options.maskedDocumentIds);
     if (!masked.ok) {
-      return { kind: 'invalid-query', reason: masked.reason };
+      return { kind: 'invalid_query', reason: masked.reason };
     }
     const read = async (tx: Tx): Promise<DocumentHistoryResult> => {
       await options.authorize(tx);
@@ -211,18 +203,18 @@ export class EditionReadingService {
       if (!isReadableDocumentId(documentId, masked.ids)) {
         return NOT_AVAILABLE;
       }
-      return this.readHistoryPage(tx, scope, documentId, options);
+      return await this.readHistoryPage(tx, scope, documentId, options);
     };
     return 'rollback' in executor
-      ? read(executor)
-      : executor.transaction((tx) => read(tx));
+      ? await read(executor)
+      : await executor.transaction((tx) => read(tx));
   }
 
   /**
    * The documents changed by `ref.edition` against the edition before it, in document-id order
    * after `afterDocumentId`, at most `limit` (1 to 100; ask one more than a page to learn
    * whether another follows). Ids and paths only. Runs in the caller's transaction, which has
-   * authorized the read; `not-available` when either edition does not exist.
+   * authorized the read; `not_available` when either edition does not exist.
    */
   async readEditionChanges(
     tx: Tx,
@@ -232,12 +224,13 @@ export class EditionReadingService {
       readonly limit: number;
     },
   ): Promise<
-    { readonly kind: 'ok'; readonly changes: EditionChange[] } | NotAvailable
+    | { readonly kind: 'ok'; readonly changes: readonly EditionChange[] }
+    | NotAvailable
   > {
     if (!(await this.editions.existsWithPredecessor(tx, ref))) {
       return NOT_AVAILABLE;
     }
-    const fetch = Math.min(Math.max(Math.floor(page.limit) || 1, 1), MAX_PAGE);
+    const fetch = clampLimit(page.limit);
     const rows = await this.versions.listChanges(
       tx,
       ref,
@@ -317,7 +310,7 @@ export class EditionReadingService {
     documentId: string,
     { beforeEdition, limit }: HistoryOptions,
   ): Promise<DocumentHistoryResult> {
-    const size = clampHistoryLimit(limit);
+    const size = clampLimit(limit);
     const rows = await this.versions.listHistory(tx, {
       collectionId: scope.collectionId,
       documentId,

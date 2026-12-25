@@ -1,17 +1,11 @@
 import { toInvalidInput } from '../../operations/invalid-input.mapper.js';
-import { prepareBody, type PreparedBody } from '../../texts/body.rules.js';
+import { prepareBody } from '../../texts/body.rules.js';
+import type { PreparedBody } from '../../texts/body.rules.js';
 import { MAX_BODY_BYTES } from '../../db/index.js';
-import {
-  batchSchema,
-  type BatchInput,
-  type ChangeInput,
-} from './changes.schema.js';
+import { batchSchema } from './changes.schema.js';
+import type { BatchInput, ChangeInput } from './changes.schema.js';
 import type { PreparedChange, PrepareResult } from './changes.types.js';
 import { pathViolation } from './path.rules.js';
-
-/** Capacity starting points (LIB E1 §3), enforced before any effect; not product quotas. */
-export const MAX_BATCH_CHANGES = 256;
-export const MAX_BATCH_BYTES = MAX_BODY_BYTES;
 
 /** One change with its body hashed; a create whose body is refused has no prepared form. */
 interface CheckedChange {
@@ -19,13 +13,18 @@ interface CheckedChange {
   readonly body: PreparedBody | undefined;
 }
 
+/** Capacity starting points, enforced before any effect; not product quotas. */
+export const MAX_BATCH_CHANGES = 256;
+
+export const MAX_BATCH_BYTES = MAX_BODY_BYTES;
+
 /**
  * Pure validation outside the transaction: shape, path envelope, one change per
  * document, batch bounds, then body size/hash. Never truncates; refuses before effects.
  */
 export function prepareBatch(
   input: unknown,
-  options: { allowEmpty?: boolean } = {},
+  options: { readonly allowEmpty?: boolean } = {},
 ): PrepareResult {
   const parsed = batchSchema.safeParse(input);
   if (!parsed.success) {
@@ -38,7 +37,7 @@ export function prepareBatch(
     issues.push(`changes: bodies exceed ${String(MAX_BATCH_BYTES)} bytes`);
   }
   if (issues.length > 0) {
-    return { kind: 'invalid-input', issues };
+    return { kind: 'invalid_input', issues };
   }
   return { kind: 'ok', batch: toPreparedBatch(data, checked) };
 }

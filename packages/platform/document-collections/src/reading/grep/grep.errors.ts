@@ -4,12 +4,12 @@ import type { BoundedMatchStop } from './grep.types.js';
 
 /**
  * Thrown before any query when `maskedDocumentIds` is over the cap or holds a non-UUID id:
- * search and history return the same reasons as an `invalid-query` refusal, grep has no
+ * search and history return the same reasons as an `invalid_query` refusal, grep has no
  * refusal channel, so it throws. A mask is never dropped or half applied.
  */
 export class GrepMaskError extends FilesystemError {
   constructor(
-    readonly reason: 'too-many-masked' | 'invalid-masked-id',
+    readonly reason: 'too_many_masked' | 'invalid_masked_id',
     path: string,
   ) {
     super(
@@ -23,7 +23,7 @@ export class GrepMaskError extends FilesystemError {
 
 /**
  * The time budget ran out while decoding on demand. It carries the statement-timeout code so
- * the page loop reports it on the existing `statement-timeout` channel: `statement_timeout`
+ * the page loop reports it on the existing `statement_timeout` channel: `statement_timeout`
  * bounds SQL only, and chain decoding runs in this process.
  */
 export class DecodeDeadlineError extends Error {

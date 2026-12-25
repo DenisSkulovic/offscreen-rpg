@@ -5,7 +5,7 @@ import {
 
 /**
  * An edition whose not-yet-indexed text fits the working bound (64 MiB, 500 bodies) is pinned
- * `eager`; a larger one is pinned `on-demand` and nothing is indexed (OD-W10-1).
+ * `eager`; a larger one is pinned `on-demand` and nothing is indexed.
  */
 export function choosePinMode(
   unindexed: readonly { readonly byte_length: number }[],

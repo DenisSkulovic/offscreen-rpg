@@ -3,7 +3,7 @@ const DECODE_BATCH_BYTES = 8 * 1024 * 1024;
 
 /** Page body ids in path order, grouped into batches of at most `DECODE_BATCH_BYTES` (at least one each). */
 export function decodeBatches(
-  rows: readonly { textId: string; utf8Bytes: number }[],
+  rows: readonly { readonly textId: string; readonly utf8Bytes: number }[],
 ): string[][] {
   const batches: string[][] = [];
   let current: string[] = [];
