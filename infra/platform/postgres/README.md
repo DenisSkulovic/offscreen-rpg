@@ -104,5 +104,5 @@ pnpm infra:postgres status --env release --owner <owner-id> --cluster <cluster-n
 ## Tests
 
 ```bash
-node --test infra/platform/postgres/tests/*.{test,integration}.mjs
+pnpm exec vitest run infra/platform/postgres/tests/*.{test,integration}.mjs
 ```

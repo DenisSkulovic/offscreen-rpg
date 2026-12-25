@@ -34,5 +34,5 @@ Render the manifests offline, and run the source checks:
 
 ```bash
 node infra/platform/common/cli.mjs render observability release all --format yaml
-node --test infra/platform/observability/tests/*.{test,integration}.mjs
+pnpm exec vitest run infra/platform/observability/tests/*.{test,integration}.mjs
 ```

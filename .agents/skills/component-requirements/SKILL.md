@@ -53,7 +53,7 @@ Every statement in the set must be traceable to the first three rows or to an ow
 
    Specify the public surface too: list each `package.json` `exports` entry with the names it exposes, state them in the set, and add the public-surface test ([verification](../../rules/verification.md#tests-are-specification)); a name designed for a consumer that does not exist yet is a `(not built)` statement with a `todo` surface test, and it is not exported until built.
 
-   Then write a specification test for every test-verified statement that has none. When the current code does not meet a statement, mark the statement `(not built)` and its test as an expected failure with the runner's native feature (`it.fails` in Vitest, the `todo` option in `node:test`) naming the statement; conformance work removes the mark. Run the unit's tests: everything else passes.
+   Then write a specification test for every test-verified statement that has none. When the current code does not meet a statement, mark the statement `(not built)` and its test as an expected failure with Vitest's `it.fails` naming the statement; conformance work removes the mark. Run the unit's tests: everything else passes.
 
 8. **Move, don't drop.** Content that is not a requirement goes to its home in the same change: the source map into the [file list](../../rules/service-structure.md#the-file-list), known gaps to the README, rationale to a code comment or decision record, operating steps to the README's operating section or a guide. Retire the old document only after every unique claim has a home.
 9. **Link the set** from the README's first lines: `Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).`

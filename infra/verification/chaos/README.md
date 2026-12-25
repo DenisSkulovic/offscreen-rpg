@@ -82,7 +82,7 @@ stdout is a single JSON object with schema `offscreen.chaos-plan.v1`:
 The unit tests mock kubectl and kind; no cluster is needed:
 
 ```bash
-node --test infra/verification/chaos/test/*.test.mjs
+pnpm exec vitest run infra/verification/chaos/test/*.test.mjs
 ```
 
 ## Known gaps

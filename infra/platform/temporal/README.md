@@ -47,5 +47,5 @@ Inspect the Helm release, the Deployment and Pod events, and the CloudNativePG r
 ### Tests
 
 ```bash
-node --test infra/platform/temporal/tests/*.{test,integration}.mjs infra/platform/postgres/tests/temporal-persistence.test.mjs
+pnpm exec vitest run infra/platform/temporal/tests/*.{test,integration}.mjs infra/platform/postgres/tests/temporal-persistence.test.mjs
 ```

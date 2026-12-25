@@ -52,21 +52,21 @@ pnpm infra:verify --suite source
 pnpm infra:verify --suite source --json
 ```
 
-`smoke` and `full` are not implemented yet (exit 2). The source suite invokes only `node --test` groups listed below.
+`smoke` and `full` are not implemented yet (exit 2). The source suite invokes only the Vitest groups listed below.
 
-- `node --test infra/environments/platform-plan.test.mjs infra/images/distribution/kind-image-loader.test.mjs`.
+- `pnpm exec vitest run infra/environments/platform-plan.test.mjs infra/images/distribution/kind-image-loader.test.mjs`.
 - `pnpm test:integration:root` (Helm and Helmfile required).
-- `node --test infra/environments/release/test/*.test.mjs`.
-- `node --test infra/platform/rabbitmq/tests/install.test.mjs infra/platform/rabbitmq/tests/inventory.test.mjs infra/platform/rabbitmq/tests/readiness.test.mjs infra/platform/rabbitmq/tests/lifecycle.integration.mjs` (`rabbitmq` source group).
+- `pnpm exec vitest run infra/environments/release/*.test.mjs`.
+- `pnpm exec vitest run infra/platform/rabbitmq/tests/install.test.mjs infra/platform/rabbitmq/tests/inventory.test.mjs infra/platform/rabbitmq/tests/readiness.test.mjs infra/platform/rabbitmq/tests/lifecycle.integration.mjs` (`rabbitmq` source group).
 - Service-specific live probes under smoke/{postgres,object-storage,redis,gateway}; operating steps are in each unit's README.
-- Native observability source proof: `node --test infra/platform/observability/tests/*.{test,integration}.mjs` (Helm required for render); diagnostic suite adds rows when `pnpm infra:verify --suite diagnostic --observability` is used.
+- Native observability source proof: `pnpm exec vitest run infra/platform/observability/tests/*.{test,integration}.mjs` (Helm required for render); diagnostic suite adds rows when `pnpm infra:verify --suite diagnostic --observability` is used.
 - Release acceptance under release-acceptance/; fault/chaos scenarios have independent authorization and oracles.
 
 Measure cold/warm wall time; report actual seconds, not arbitrary SLA. Run multi-replica cases only when implemented. Stop polishing when ordinary supported flows are proven; record failures as bounded corrective Changes.
 
 ## Workstation observability
 
-Python `unittest` discovery under `infra/monitoring/tests/test_*.py` and the `operation-event` Vitest suite are scheduled only by `pnpm infra:verify --suite diagnostic` (`source:monitoring-python` and `source:infra/monitoring/tests/operation-event.test.ts`). They are not part of the Node TAP `pnpm infra:verify --suite source` groups. A fixture-tier diagnostic PASS records source proof only; every row's live acceptance remains **NOT-RUN** until separately authorized install/activation and measured host observation. Canonical per-row module mapping is frozen in `infra/verification/verify.mjs` as `MON_FIXTURE_EVIDENCE`.
+Python `unittest` discovery under `infra/monitoring/tests/test_*.py` and the `operation-event` Vitest suite are scheduled only by `pnpm infra:verify --suite diagnostic` (`source:monitoring-python` and `source:infra/monitoring/tests/operation-event.test.ts`). They are not part of the `pnpm infra:verify --suite source` groups. A fixture-tier diagnostic PASS records source proof only; every row's live acceptance remains **NOT-RUN** until separately authorized install/activation and measured host observation. Canonical per-row module mapping is frozen in `infra/verification/verify.mjs` as `MON_FIXTURE_EVIDENCE`.
 
 | ID     | Capability                        | Required observation                                                                                         | Source fixture evidence (live NOT-RUN)                                                                                                                                     |
 | ------ | --------------------------------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
