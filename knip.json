@@ -39,5 +39,5 @@
       "includeEntryExports": false
     }
   },
-  "ignore": ["work/**"]
+  "ignore": ["work/**", "**/test/**"]
 }

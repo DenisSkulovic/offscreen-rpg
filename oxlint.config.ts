@@ -893,14 +893,6 @@ const overrides: OxlintOverride[] = [
         {
           ignoreVoid: false,
           checkThenables: true,
-          // node:test awaits the promises its own test(), it() and describe() return.
-          allowForKnownSafeCalls: [
-            {
-              from: 'package',
-              package: 'node:test',
-              name: ['test', 'it', 'describe', 'suite'],
-            },
-          ],
         },
       ],
       // Project conventions the presets leave off: exhaustive unions (code quality: unions over enum).
