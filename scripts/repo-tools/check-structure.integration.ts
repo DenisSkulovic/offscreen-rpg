@@ -86,6 +86,7 @@ importers:
 // Code-check controls the gate protects as whole files (one of each kind).
 const CONTROLS = [
   'eslint.config.mjs',
+  'eslint.server.config.mjs',
   '.dependency-cruiser.cjs',
   '.github/workflows/code.yml',
   'turbo.json',
