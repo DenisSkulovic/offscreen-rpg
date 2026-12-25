@@ -141,6 +141,7 @@ The HTTP host the browser talks to: it admits and authenticates each request, bo
 
 - **API-57** When shutdown begins (SIGTERM or SIGINT), readiness answers not ready from then on, and the listener stops accepting connections. Taking the pod out of routing before the signal is the workload's ([removed from routing before stopping (WL-16)](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#required-behavior)).
 - **API-58** Once the listener stops, admitted requests and admitted authentication and staff work drain, and new authentication work answers `503`. The database pools close only after that drain, and telemetry is flushed last.
+- **API-83** Closing the story services ends their Redis subscriptions, then closes the object storage, then the Temporal client; closing again changes nothing.
 - **API-59** A failed startup writes one fixed log record, closes whatever it had opened, flushes telemetry and exits nonzero.
 - **API-60** An unhandled rejection or uncaught exception writes one fixed log record and ends the process with a nonzero exit. There is no restart inside the process.
 

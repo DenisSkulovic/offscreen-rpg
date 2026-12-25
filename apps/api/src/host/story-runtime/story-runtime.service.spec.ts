@@ -135,7 +135,7 @@ test('API-59 an unreachable Temporal fails the open before any Redis connection 
   assert.deepEqual(done, []);
 });
 
-test('API-4 API-59 an open serves the starter release and Story Play, and closes its connections once, in order', async () => {
+test('API-4 API-59 API-83 an open serves the starter release and Story Play, and closes its connections once, in order', async () => {
   const { done, redis, release, read, connect } = dependencies();
   const { lines, logger } = recordingLogger();
   const opened = await new StoryRuntimeService(logger).open(ENV, redis, db);

@@ -109,7 +109,7 @@ A [unit test](../../../.agents/rules/verification.md#test-levels-and-who-runs-wh
 - **CFG-15** The Vitest command runs the workspace's Vitest configuration once and passes its arguments on.
 - **CFG-34** Whatever the configuration says, the Vitest command stops a waiting case at the limit, unless the case sets its own timeout, which does not save it (CFG-13).
 - **CFG-35** Under the Vitest command no case is tried again, whatever the configuration says.
-- **CFG-36** The Vitest command runs at most two workers, so that units tested side by side do not slow each other's cases. (inspection)
+- **CFG-36** Whatever the configuration says, the Vitest command runs at most two workers, so that units tested side by side do not slow each other's cases. (inspection)
 - **CFG-16** Under both commands, and in every project of a Vitest configuration, a test file that listens on a port, opens a connection or a datagram socket, starts a child process, or makes a temporary folder gets an error that names the operation.
 - **CFG-37** A run in which the guard refused an operation fails, also when the code catches the error: what needs the real thing is an integration test.
 - **CFG-38** A test that replaces a guarded function with its own stub is not refused.
@@ -162,12 +162,12 @@ The unit has no `src/`, so its files are listed here by their path in the packag
 - `typescript/node.json`, `typescript/web.json`, `typescript/scripts.json`: one preset each (CFG-2 to CFG-4, CFG-24); no loosened baseline setting.
 - `bin/tsc-build.ts`: the build command (CFG-6 to CFG-9); no compiler setting.
 - `bin/lint-deps.ts`: the dependency rules command (CFG-10, CFG-11, CFG-25 to CFG-27); no rule of its own.
-- `bin/unit-test.ts`: the `node --test` command (CFG-14, CFG-31 to CFG-33); no time of its own.
+- `bin/unit-test.ts`: the `node --test` command (CFG-14, CFG-32, CFG-33); no time of its own.
 - `bin/unit-test-vitest.ts`: the Vitest command (CFG-15, CFG-23, CFG-34 to CFG-36); no time of its own.
 - `unit-test/limit.ts`: the one limit and the report of cases over it (CFG-13, CFG-29); no runner.
 - `unit-test/node-reporter.ts`: measures cases under `node --test` (CFG-12, CFG-28); not the limit.
 - `unit-test/vitest-reporter.ts`: measures cases under Vitest and gives every project the guard (CFG-12, CFG-16); not the limit.
-- `unit-test/guard.ts`: refuses real effects in a unit test (CFG-16, CFG-37 to CFG-39); no stub.
+- `unit-test/guard.ts`: refuses real effects in a unit test (CFG-16, CFG-37 to CFG-39) and ends a waiting `node:test` process (CFG-31); no stub.
 - `unit-test/edited-files.ts`: `editFiles` (CFG-17, CFG-40 to CFG-43); no write to disk.
 - `unit-test/case-end.ts`: `atCaseEnd` (CFG-21, CFG-22); no check of its own.
 - `vitest/server.ts`: the server configuration (CFG-18 to CFG-20, CFG-23); no workspace's need.

@@ -134,7 +134,7 @@ The formats are the labels in [`src/payload.types.ts`](src/payload.types.ts), th
 - **TP-35** An object's key holds no content, identifier or key id ([no private data in keys](../../../docs/system/privacy-and-data-lifecycle.md#invariants)).
 - **TP-36** The package writes a stored object once and never changes or deletes it. (inspection)
 - **TP-18** A payload written in the documented format decodes: the encryption label, key id label and layout (nonce, ciphertext, tag), and the reference label and shape.
-- **TP-34** A persisted format is never changed in place: a new format gets a new label, and the old one stays decodable for as long as a history or object holds it. (inspection)
+- **TP-34** A persisted format, which is each of those TP-18 names, is never changed in place: a new format gets a new label, and the old one stays decodable for as long as a history or object holds it. (inspection)
 
 ## Invariants
 
