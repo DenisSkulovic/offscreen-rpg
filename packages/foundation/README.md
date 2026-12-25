@@ -25,8 +25,8 @@ Only populated directories exist in a given package; omit empty buckets.
 
 ## Test runner conventions
 
-- **Vitest in TypeScript** runs the unit and integration tests, with the shared configuration of `@offscreen/config/vitest/server` ([integration testing](../../.agents/rules/integration-testing.md)). `@offscreen/config`'s own tests still use Node's runner.
-- **Tests of a package's public surface** (`test/public/*.test.ts`) import the built package as a consumer does.
+- **Vitest in TypeScript** runs the unit and integration tests, with the shared configuration of `@offscreen/config/vitest/server` ([integration testing](../../.agents/rules/integration-testing.md)).
+- **Tests of a package's public surface** (`test/public/*.test.ts`) import the built package as a consumer does; `@offscreen/config` has no build, so its tests read its files.
 - **Public compiled output paths** stay as they are today (including `@offscreen/db` publishing under `dist/src/`).
 
 ## Packages

@@ -18,13 +18,16 @@ const SERVER = {
     'vitest run --project=integration --coverage.enabled --coverage.reportsDirectory=coverage-integration',
 };
 
+/** Config runs its own command from its source, with the same configuration. */
+const CONFIG_UNIT = 'node bin/unit-test-vitest.ts --project=unit';
+
 /** The permitted test scripts of a workspace. The ones after the comment serve one unit each. */
 const SCRIPTS: Readonly<Record<string, readonly string[]>> = {
   'test:unit': [
     SERVER.unit,
     VITEST,
     // Own needs: config, the design system and Web.
-    'node bin/unit-test-vitest.ts --project=unit',
+    CONFIG_UNIT,
     `${VITEST} --project=unit`,
   ],
   'test:integration': [
@@ -165,13 +168,9 @@ test('a unit with specs in its src/ runs them', () => {
       (file) => /^((?:apps|packages)\/.*?)\/src\/.*\.spec\./u.exec(file)?.[1],
     )
     .filter((unit) => unit !== undefined);
-  // Vitest takes its files from the test file lists of its configuration, the other script from
-  // its pattern.
+  // Vitest takes its files from the test file lists of its configuration.
   const runs = (unit: string): boolean => {
-    const script = scriptsOf(`${unit}/package.json`)['test:unit'] ?? '';
-    if (!script.includes('unit-test-vitest')) {
-      return script.includes('{spec,test}');
-    }
+    const script = scriptsOf(`${unit}/package.json`)['test:unit'];
     if (script === SERVER.unit) {
       return true;
     } // checked file by file below
@@ -194,7 +193,9 @@ const SERVER_TESTS =
 test('a server unit on Vitest has no test file that neither project runs', () => {
   const units = files
     .filter((file) => file.endsWith('/package.json'))
-    .filter((file) => scriptsOf(file)['test:unit'] === SERVER.unit)
+    .filter((file) =>
+      [SERVER.unit, CONFIG_UNIT].includes(scriptsOf(file)['test:unit'] ?? ''),
+    )
     .map((file) => path.dirname(file));
   const skipped = files.filter((file) => {
     const unit = units.find((each) => file.startsWith(`${each}/`));

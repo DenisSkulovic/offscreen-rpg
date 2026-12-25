@@ -1,8 +1,10 @@
 // The source suite of `pnpm infra:verify`: which files it runs, with what, and how it reads the answer.
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { test } from 'vitest';
 
-import { runSourceVerification } from './verify.mjs';
+import { REPO_ROOT, runSourceVerification } from './verify.mjs';
 
 /** Vitest's report of three passing cases and one planned case, with `last` as one more case. */
 const report = (...last) =>
@@ -27,11 +29,16 @@ const verify = (answer) => {
   return { ...result, asked };
 };
 
-test('every group has files, and Vitest runs them', () => {
+test('every group has files that exist, and Vitest runs them', () => {
   const { suites, asked } = verify({ stdout: report() });
 
   for (const { id, files } of suites) {
     assert.ok(files.length > 0, id);
+    // Vitest passes over a named file that is gone.
+    assert.deepEqual(
+      files.filter((file) => !existsSync(resolve(REPO_ROOT, file))),
+      [],
+    );
   }
   assert.equal(asked.length, suites.length);
   for (const [at, args] of asked.entries()) {

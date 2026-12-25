@@ -52,12 +52,15 @@ pnpm infra:verify --suite source
 pnpm infra:verify --suite source --json
 ```
 
-`smoke` and `full` are not implemented yet (exit 2). The source suite invokes only the Vitest groups listed below.
+`smoke` and `full` are not implemented yet (exit 2). The source suite runs four groups under Vitest; [verify.mjs](verify.mjs) (`SOURCE_SUITE_DEFINITIONS`) names their files:
 
-- `pnpm exec vitest run infra/environments/platform-plan.test.mjs infra/images/distribution/kind-image-loader.test.mjs`.
-- `pnpm test:integration:root` (Helm and Helmfile required).
-- `pnpm exec vitest run infra/environments/release/*.test.mjs`.
-- `pnpm exec vitest run infra/platform/rabbitmq/tests/install.test.mjs infra/platform/rabbitmq/tests/inventory.test.mjs infra/platform/rabbitmq/tests/readiness.test.mjs infra/platform/rabbitmq/tests/lifecycle.integration.mjs` (`rabbitmq` source group).
+- `platform-plan`: the platform plan, the image loader, and the Temporal, PostgreSQL and Redis installation tests.
+- `rabbitmq`: the RabbitMQ installation, inventory, readiness and lifecycle tests.
+- `workloads`: the tests of the Storyhand chart (Helm required).
+- `release`: the web artifact fixture and qualification tests.
+
+What else verifies the infrastructure, outside that suite:
+
 - Service-specific live probes under smoke/{postgres,object-storage,redis,gateway}; operating steps are in each unit's README.
 - Native observability source proof: `pnpm exec vitest run infra/platform/observability/tests/*.{test,integration}.mjs` (Helm required for render); diagnostic suite adds rows when `pnpm infra:verify --suite diagnostic --observability` is used.
 - Release acceptance under release-acceptance/; fault/chaos scenarios have independent authorization and oracles.

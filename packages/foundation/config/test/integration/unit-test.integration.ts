@@ -1,5 +1,5 @@
-// Specification tests of the unit test limit (CFG-12 to CFG-16): throwaway test files run by the real
-// Vitest through the command.
+// Specification tests of the unit test limit (CFG-12, CFG-13, CFG-15, CFG-16): throwaway test files run
+// by the real Vitest through the command.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
