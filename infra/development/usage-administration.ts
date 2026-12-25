@@ -41,8 +41,8 @@ export interface LimitChange extends Limit, Actor {
   readonly scope: Scope;
 }
 interface Refused {
-  readonly status: 'denied';
-  readonly reason: string;
+  readonly kind: 'refused';
+  readonly code: string;
 }
 
 /**
@@ -55,8 +55,8 @@ export interface UsageAdministration {
       db: OperatorDatabase,
       body: (tx: OperatorTransaction, fin: unknown) => Promise<T>,
     ): Promise<
-      | { readonly status: 'committed'; readonly value: T }
-      | { readonly status: 'conflict' | 'commitUnknown' }
+      | { readonly kind: 'committed'; readonly value: T }
+      | { readonly kind: 'conflict' | 'commit_unknown' }
       | Refused
     >;
   };
@@ -66,7 +66,7 @@ export interface UsageAdministration {
       fin: unknown,
       userId: string,
     ): Promise<
-      { readonly status: 'account'; readonly accountId: string } | Refused
+      { readonly kind: 'account'; readonly accountId: string } | Refused
     >;
   };
   readonly limits: {
@@ -75,7 +75,7 @@ export interface UsageAdministration {
       fin: unknown,
       change: LimitChange,
     ): Promise<
-      { readonly status: 'set' | 'retired' | 'existing' | 'conflict' } | Refused
+      { readonly kind: 'set' | 'retired' | 'existing' | 'conflict' } | Refused
     >;
   };
   readonly reports: {
@@ -92,6 +92,6 @@ export interface UsageAdministration {
     readAccountUsage(
       db: OperatorDatabase,
       input: { readonly userId: string; readonly mode: Mode },
-    ): Promise<{ readonly status: 'account' | 'account_missing' }>;
+    ): Promise<{ readonly kind: 'account' | 'account_missing' }>;
   };
 }

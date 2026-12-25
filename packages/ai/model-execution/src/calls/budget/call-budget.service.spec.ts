@@ -48,7 +48,7 @@ async function setup(options: Options = {}) {
   return { ...s, budget, row, call };
 }
 
-const conflict = { status: 'conflict' } as const;
+const conflict = { kind: 'conflict' } as const;
 
 /** What PostgreSQL answers when a lock is not granted in time. */
 const lockRefused = () =>
@@ -229,7 +229,7 @@ describe('the authorization', () => {
       world: { row: reserved() },
       input: { admit: () => Promise.resolve(false) },
       tell: (u) => {
-        u.answer('releaseAttempt', { status: 'not_reserved' });
+        u.answer('releaseAttempt', { kind: 'not_reserved' });
       },
     });
     assert.deepEqual(await s.budget.authorize(s.call, ATTEMPT), {
@@ -259,7 +259,7 @@ describe('the authorization', () => {
     const s = await setup({
       world: { row: reserved() },
       tell: (u) => {
-        u.answer('authorizeAttempt', { status: 'not_reserved' });
+        u.answer('authorizeAttempt', { kind: 'not_reserved' });
       },
     });
     assert.deepEqual(await s.budget.authorize(s.call, ATTEMPT), {
@@ -288,7 +288,7 @@ describe('the authorization', () => {
       world: { row: reserved() },
       tell: (u) => {
         u.answer('authorizeAttempt', refusal('operation_closed'));
-        u.answer('releaseAttempt', { status: 'not_reserved' });
+        u.answer('releaseAttempt', { kind: 'not_reserved' });
       },
     });
     assert.deepEqual(await s.budget.authorize(s.call, ATTEMPT), {
@@ -301,7 +301,7 @@ describe('the release', () => {
   it('MEX-8 a release counts, and moves the row from the state it left, only when Usage acknowledges it', async () => {
     for (const [answer, done, moved] of [
       [undefined, true, ['released']],
-      [{ status: 'not_reserved' } as const, false, []],
+      [{ kind: 'not_reserved' } as const, false, []],
     ] as const) {
       const s = await setup({
         world: { row: callRow({ state: 'reserved' }) },
@@ -401,7 +401,7 @@ describe('the settlement', () => {
         outcome: { costUsd: '0.000123', basis: 'reported', effectId: 'gen-1' },
       }),
     );
-    assert.equal(settled.status, 'settled');
+    assert.equal(settled.kind, 'settled');
     const [line, ...more] = log.lines();
     assert.deepEqual(more, []);
     for (const part of ['effect_claimed', ATTEMPT, 'gen-1', '0.000123']) {
@@ -493,7 +493,7 @@ describe('recovery of an operation', () => {
     assert.deepEqual(s.events.slice(0, 3), [
       'usage:financeTransaction',
       'scope-lock',
-      'usage:attemptClearance',
+      'usage:readAttemptClearance',
     ]);
     assert.deepEqual(states(s), ['settled', 'released']);
     assert.equal(s.seen.invoked, 0);
@@ -533,15 +533,15 @@ describe('recovery of an operation', () => {
         assert.equal(read.mock.calls[0]?.[1], tx);
       },
     );
-    assert.deepEqual(committed, { status: 'committed', value: undefined });
+    assert.deepEqual(committed, { kind: 'committed', value: undefined });
     assert.equal(issued(s.statements, 'begin').length, 1);
     assert.equal(issued(s.statements, 'update "model_call"').length, 1);
   });
 
   it('MEX-18 an attempt Usage does not have or does not settle is an error that changes nothing', async () => {
     for (const [name, answer] of [
-      ['attemptClearance', { status: 'absent' as const }],
-      ['attemptClearance', refusal('invalid_input')],
+      ['readAttemptClearance', { kind: 'absent' as const }],
+      ['readAttemptClearance', refusal('invalid_input')],
       ['settleAttempt', refusal('invalid_input')],
     ] as const) {
       const s = await setup({

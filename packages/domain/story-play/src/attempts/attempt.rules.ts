@@ -25,8 +25,8 @@ export function decideFailureReason(
   );
 }
 
-type StatusOf<T extends (...args: never[]) => Promise<{ status: string }>> =
-  Awaited<ReturnType<T>>['status'];
+type KindOf<T extends (...args: never[]) => Promise<{ kind: string }>> =
+  Awaited<ReturnType<T>>['kind'];
 
 /**
  * The answer of an attempt that is not publishing now: the passage its step already has (SP-82),
@@ -50,9 +50,9 @@ export function settledOutcome(
  * is not clear is a defect.
  */
 export function decideDelivery(
-  status: StatusOf<UsageServices['operations']['deliverability']>,
+  kind: KindOf<UsageServices['operations']['readDeliverability']>,
 ): 'publish' | 'cancel' {
-  switch (status) {
+  switch (kind) {
     case 'clear':
       return 'publish';
     case 'closed':
@@ -60,31 +60,31 @@ export function decideDelivery(
       return 'cancel';
     case 'blocked':
     case 'absent':
-    case 'denied':
-      throw new Error(`the operation of a sealed step is ${status}`);
+    case 'refused':
+      throw new Error(`the operation of a sealed step is ${kind}`);
   }
 }
 
 /** Whether the publication's own close stands; one that lost to another close undoes it all. */
 export function decideAfterClose(
-  status: StatusOf<UsageServices['operations']['closeOperation']>,
+  kind: KindOf<UsageServices['operations']['closeOperation']>,
 ): 'keep' | 'cancel' {
-  if (status === 'conflict') {
+  if (kind === 'conflict') {
     return 'cancel';
   }
-  if (status !== 'closed') {
-    throw new Error(`delivered close refused: ${status}`);
+  if (kind !== 'closed') {
+    throw new Error(`delivered close refused: ${kind}`);
   }
   return 'keep';
 }
 
 /** Why a publication did not commit; an unknown commit is safe to repeat (SP-82). */
 export const describeUncommitted = (
-  status: 'commitUnknown' | 'conflict' | 'denied',
+  kind: 'commit_unknown' | 'conflict' | 'refused',
 ): string =>
-  status === 'commitUnknown'
+  kind === 'commit_unknown'
     ? 'the publication outcome is unknown; publish again'
-    : `publication not committed: ${status}`;
+    : `publication not committed: ${kind}`;
 
 /** A step's stored kind: every step after the opening is a continuation. */
 export const toStepKind = (kind: string): StepKind =>

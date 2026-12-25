@@ -74,7 +74,7 @@ test('DEV-18 provisioning live sets the allowance again after it was retired', a
       ...ACTOR,
     }),
   );
-  assert.equal(retired.status, 'committed');
+  assert.equal(retired.kind, 'committed');
   await provisionLive(usage, db, userId, 2n * USD);
   assert.ok((await limits()).includes('live:account:lifetime=2000000'));
 });
@@ -93,7 +93,7 @@ test('DEV-21 a scripted limit someone changed survives provisioning again', asyn
       ...ACTOR,
     }),
   );
-  assert.equal(changed.status, 'committed');
+  assert.equal(changed.kind, 'committed');
   assert.equal(await provisionScripted(usage, db), 0);
   await provisionLive(usage, db, userId);
   assert.deepEqual(await limits(), [

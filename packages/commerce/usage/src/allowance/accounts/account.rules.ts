@@ -1,7 +1,7 @@
 import {
   conflict,
   type Conflict,
-  type DenyReason,
+  type RefusalCode,
 } from '../../transaction/refusal.rules.js';
 import type { SetFreezeInput } from './account.schema.js';
 
@@ -21,7 +21,7 @@ export function payerRefusal(payer: {
   readonly exists: boolean;
   /** Whether the account or the platform is frozen. */
   readonly frozen: boolean;
-}): DenyReason | undefined {
+}): RefusalCode | undefined {
   if (!payer.exists) {
     return 'payer_missing';
   }
@@ -37,7 +37,7 @@ export function replayedFreeze(
   recorded: RecordedFreeze | undefined,
   change: SetFreezeInput,
 ):
-  | { readonly status: 'existing'; readonly version: number }
+  | { readonly kind: 'existing'; readonly version: number }
   | Conflict
   | undefined {
   if (recorded === undefined) {
@@ -49,7 +49,7 @@ export function replayedFreeze(
     recorded.version === (change.expectedVersion ?? 0) + 1 &&
     recorded.operatorId === change.operatorId &&
     recorded.reason === change.reason;
-  return same ? { status: 'existing', version: recorded.version } : conflict;
+  return same ? { kind: 'existing', version: recorded.version } : conflict;
 }
 
 /** USG-69: why a new change is not recorded, if it is not. */
@@ -61,7 +61,7 @@ export function freezeRefusal(
     /** The version of the latest change; null where nothing was recorded. */
     readonly currentVersion: number | null;
   },
-): DenyReason | undefined {
+): RefusalCode | undefined {
   if (!facts.subjectExists) {
     return 'account_missing';
   }

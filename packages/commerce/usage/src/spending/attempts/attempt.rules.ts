@@ -5,9 +5,9 @@ import type {
 } from '../../allowance/meters/meter.rules.js';
 import {
   conflict,
-  denied,
+  refused,
   type Conflict,
-  type DenyReason,
+  type RefusalCode,
   type Refusal,
 } from '../../transaction/refusal.rules.js';
 import {
@@ -31,7 +31,7 @@ interface ReservedCall extends Route {
 }
 
 interface Existing {
-  readonly status: 'existing';
+  readonly kind: 'existing';
   readonly attemptId: string;
 }
 
@@ -50,7 +50,7 @@ export function replayedReservation(
     return undefined;
   }
   return sameCall(held, call)
-    ? { status: 'existing', attemptId: held.attemptId }
+    ? { kind: 'existing', attemptId: held.attemptId }
     : conflict;
 }
 
@@ -63,8 +63,8 @@ export function verifiedReservation(
   return held?.state === 'reserved' &&
     execution === call.execution &&
     sameCall(held, call)
-    ? { status: 'existing', attemptId: held.attemptId }
-    : denied('reservation_mismatch');
+    ? { kind: 'existing', attemptId: held.attemptId }
+    : refused('reservation_mismatch');
 }
 
 /** USG-16, USG-17: the allocation the call's amount is reserved in, or why it cannot be. */
@@ -75,52 +75,54 @@ export function allocationToReserve<Allocation extends AllocationMoney>(facts: {
   };
   /** The allocation of the call's route; undefined when the operation has none. */
   readonly allocation: Allocation | undefined;
-  readonly payer: DenyReason | undefined;
+  readonly payer: RefusalCode | undefined;
   readonly amountMicrousd: bigint;
 }): Allocation | Refusal {
   const { op, allocation, payer, amountMicrousd } = facts;
   if (allocation === undefined) {
-    return denied('route_mismatch');
+    return refused('route_mismatch');
   }
   const refusal = spendingRefusal(op, payer);
   if (refusal !== undefined) {
-    return denied(refusal);
+    return refused(refusal);
   }
   if (op.attemptCount >= op.maxAttempts) {
-    return denied('attempts_exhausted');
+    return refused('attempts_exhausted');
   }
   const unreserved =
     allocation.capMicrousd -
     allocation.settledMicrousd -
     allocation.reservedMicrousd;
-  return amountMicrousd > unreserved ? denied('envelope_exceeded') : allocation;
+  return amountMicrousd > unreserved
+    ? refused('envelope_exceeded')
+    : allocation;
 }
 
 /** USG-19, USG-20: the one transition that permits a send. */
 export function decideAuthorization(
   attempt: { readonly state: AttemptState },
   op: SpendingOperation,
-  payer: DenyReason | undefined,
-): Decided<{ readonly status: 'authorized' | 'not_reserved' } | Refusal> {
+  payer: RefusalCode | undefined,
+): Decided<{ readonly kind: 'authorized' | 'not_reserved' } | Refusal> {
   if (attempt.state !== 'reserved') {
-    return { answer: { status: 'not_reserved' }, write: false };
+    return { answer: { kind: 'not_reserved' }, write: false };
   }
   const refusal = spendingRefusal(op, payer);
   return refusal === undefined
-    ? { answer: { status: 'authorized' }, write: true }
-    : { answer: denied(refusal), write: false };
+    ? { answer: { kind: 'authorized' }, write: true }
+    : { answer: refused(refusal), write: false };
 }
 
 /** USG-21: an authorized attempt is released only on proof, and with no sign, of no send. */
 export function decideRelease(
   attempt: { readonly state: AttemptState; readonly effectId: string | null },
   notSent: boolean,
-): Decided<{ readonly status: 'released' | 'not_reserved' }> {
+): Decided<{ readonly kind: 'released' | 'not_reserved' }> {
   const unsent =
     attempt.state === 'authorized' && notSent && attempt.effectId === null;
   const releases = attempt.state === 'reserved' || unsent;
   return {
-    answer: { status: releases ? 'released' : 'not_reserved' },
+    answer: { kind: releases ? 'released' : 'not_reserved' },
     write: releases,
   };
 }
@@ -135,9 +137,9 @@ interface AttemptFacts {
 }
 
 export type AttemptClearance =
-  | { readonly status: 'absent' }
+  | { readonly kind: 'absent' }
   | (Pick<AttemptFacts, 'attemptId' | 'state' | 'amountMicrousd'> & {
-      readonly status: 'clear' | 'pending';
+      readonly kind: 'clear' | 'pending';
       /** The settled cost and the provider's effect identity; null until settled. */
       readonly settlement: {
         readonly costMicrousd: bigint;
@@ -150,11 +152,11 @@ export function decideAttemptClearance(
   attempt: AttemptFacts | undefined,
 ): AttemptClearance {
   if (attempt === undefined) {
-    return { status: 'absent' };
+    return { kind: 'absent' };
   }
   const { attemptId, state, amountMicrousd, costMicrousd, effectId } = attempt;
   return {
-    status: state === 'settled' ? 'clear' : 'pending',
+    kind: state === 'settled' ? 'clear' : 'pending',
     attemptId,
     state,
     amountMicrousd,

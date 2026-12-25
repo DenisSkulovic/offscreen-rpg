@@ -1,4 +1,4 @@
-import { denied, type CommitUnknown, type Refusal } from './refusal.rules.js';
+import { refused, type CommitUnknown, type Refusal } from './refusal.rules.js';
 
 /**
  * The SQLSTATE of a database failure: a five-character `code` on an error that also has
@@ -36,7 +36,7 @@ export interface TransactionProgress {
 /**
  * USG-44: what a failed finance transaction answers. A lock wait over its limit is `busy`;
  * another database failure before the body finished, including a lock timeout inside the body,
- * is `transaction_failed`; any failure after it finished is `commitUnknown`. Undefined: not a
+ * is `transaction_failed`; any failure after it finished is `commit_unknown`. Undefined: not a
  * database failure, so a defect that propagates.
  */
 export function decideFailure(
@@ -44,11 +44,11 @@ export function decideFailure(
   { locked, finished }: TransactionProgress,
 ): Refusal | CommitUnknown | undefined {
   if (finished) {
-    return { status: 'commitUnknown' };
+    return { kind: 'commit_unknown' };
   }
   const code = databaseCode(error);
   if (code === '55P03' && !locked) {
-    return denied('busy');
+    return refused('busy');
   }
-  return code === undefined ? undefined : denied('transaction_failed');
+  return code === undefined ? undefined : refused('transaction_failed');
 }

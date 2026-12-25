@@ -70,19 +70,19 @@ export class CallBudgetService {
   /** T1: reserve at the quoted amount, or only verify the stored reservation of a replay (MEX-5). */
   async reserve(call: Call, wire: PreparedWire): Promise<Reservation> {
     const result = await this.reserveAttempt(call, wire);
-    if (result.status === 'conflict') {
+    if (result.kind === 'conflict') {
       return { kind: 'held' };
     }
-    if (result.status !== 'denied') {
+    if (result.kind !== 'refused') {
       return { kind: 'reserved', usageAttemptId: result.attemptId };
     }
-    call.trace.noteRefusal(result.reason);
-    if (result.reason === 'route_mismatch') {
+    call.trace.noteRefusal(result.code);
+    if (result.code === 'route_mismatch') {
       return this.failMisconfiguredRoute(call);
     }
-    return result.reason === 'reservation_mismatch'
+    return result.code === 'reservation_mismatch'
       ? { kind: 'held' }
-      : toFinalRefusal(result.reason);
+      : toFinalRefusal(result.code);
   }
 
   /**
@@ -100,7 +100,7 @@ export class CallBudgetService {
         execution: call.input.execution,
         ...(from === 'authorized' ? { notSent: true as const } : {}),
       });
-      if (released.status !== 'released') {
+      if (released.kind !== 'released') {
         return false;
       }
       await this.rows.moveState(tx, call.row, from, { state: 'released' });
@@ -124,11 +124,11 @@ export class CallBudgetService {
       const granted = admitted
         ? await this.usage.attempts.authorizeAttempt(tx, fin, request)
         : undefined;
-      if (granted?.status === 'authorized') {
+      if (granted?.kind === 'authorized') {
         await this.rows.moveState(tx, row, 'reserved', { state: 'authorized' });
         return { kind: 'authorized' } as const;
       }
-      if (granted !== undefined && granted.status !== 'denied') {
+      if (granted !== undefined && granted.kind !== 'refused') {
         return { kind: 'unknown' } as const;
       }
       const released = await this.usage.attempts.releaseAttempt(
@@ -136,13 +136,13 @@ export class CallBudgetService {
         fin,
         request,
       );
-      if (released.status !== 'released') {
+      if (released.kind !== 'released') {
         return { kind: 'unreleased' } as const;
       }
       await this.rows.moveState(tx, row, 'reserved', { state: 'released' });
       return granted === undefined
         ? ({ kind: 'revoked' } as const)
-        : ({ kind: 'refused', reason: granted.reason } as const);
+        : ({ kind: 'refused', reason: granted.code } as const);
     });
   }
 
@@ -196,7 +196,7 @@ export class CallBudgetService {
     await this.transaction((tx, fin) =>
       this.usage.settlement.recordEffect(tx, fin, { attemptId, effectId }),
     ).then((result) => {
-      if (result.status !== 'committed' || result.value.status !== 'recorded') {
+      if (result.kind !== 'committed' || result.value.kind !== 'recorded') {
         dropped();
       }
     }, dropped);
@@ -213,7 +213,7 @@ export class CallBudgetService {
       fin,
       settlement,
     );
-    if (settled.status === 'settled' && settled.warnings.length > 0) {
+    if (settled.kind === 'settled' && settled.warnings.length > 0) {
       const { attemptId, outcome } = settlement;
       console.warn(toSettlementWarning(attemptId, outcome, settled.warnings));
     }
@@ -228,9 +228,7 @@ export class CallBudgetService {
     let result = await this.transaction(body);
     for (
       let tried = 1;
-      tried < BUSY_TRIES &&
-      result.status === 'denied' &&
-      result.reason === 'busy';
+      tried < BUSY_TRIES && result.kind === 'refused' && result.code === 'busy';
       tried += 1
     ) {
       result = await this.transaction(body);
@@ -275,7 +273,8 @@ export class CallBudgetService {
     fin: FinanceLock,
     reference: AttemptReference,
   ) {
-    const read = () => this.usage.attempts.attemptClearance(tx, fin, reference);
+    const read = () =>
+      this.usage.attempts.readAttemptClearance(tx, fin, reference);
     let found = await read();
     if ('state' in found && found.state === 'authorized') {
       await this.settle(tx, fin, {
@@ -304,7 +303,7 @@ export class CallBudgetService {
         amountMicrousd: input.quote(wire),
         ...(replay ? { expect: 'existing' as const } : {}),
       });
-      if (reserved.status === 'denied' || reserved.status === 'conflict') {
+      if (reserved.kind === 'refused' || reserved.kind === 'conflict') {
         return reserved;
       }
       await this.rows.moveState(tx, row, row.state, {
@@ -328,7 +327,7 @@ export class CallBudgetService {
   }
 
   private requireCommitted<T>(result: FinanceResult<T>, what: string): T {
-    if (result.status === 'committed') {
+    if (result.kind === 'committed') {
       return result.value;
     }
     throw new ModelCallUnacknowledged(what);

@@ -63,7 +63,7 @@ export class CostReconciliationService {
           claimSeconds: Math.ceil((budgetMs + CLAIM_MARGIN_MS) / 1000),
         }),
     );
-    return claim.status === 'committed' && claim.value.status === 'claimed'
+    return claim.kind === 'committed' && claim.value.kind === 'claimed'
       ? claim.value.attempts
       : [];
   }
@@ -123,7 +123,7 @@ export class CostReconciliationService {
     const answer = await this.inFinance((tx, fin) =>
       this.usage.settlement.correctAttempt(tx, fin, { attemptId, costUsd }),
     );
-    switch (answer.status) {
+    switch (answer.kind) {
       case 'corrected':
         if (answer.costMicrousd > due.amountMicrousd) {
           this.warn(due, 'the cost is above the reservation');
@@ -134,7 +134,7 @@ export class CostReconciliationService {
         return 'unchanged';
       case 'existing':
         return 'unchanged';
-      case 'denied':
+      case 'refused':
         // Such as a cost larger than Usage holds: read again later, and never after a day (USG-75).
         this.warn(due, 'the cost was refused');
         return this.postpone(due, false);
@@ -151,13 +151,13 @@ export class CostReconciliationService {
         ...(otherIdentity && { otherIdentity }),
       }),
     );
-    if (answer.status === 'denied') {
-      throw new Error(answer.reason);
+    if (answer.kind === 'refused') {
+      throw new Error(answer.code);
     }
     if (otherIdentity) {
       this.warn(due, 'the record is of another model or host');
     }
-    return answer.status;
+    return answer.kind;
   }
 
   /** A fixed text and the attempt's id, never a record or an error's text. */
@@ -170,8 +170,8 @@ export class CostReconciliationService {
     body: (tx: Tx, fin: FinanceLock) => Promise<T>,
   ): Promise<T> {
     const result = await this.usage.finance.financeTransaction(this.db, body);
-    if (result.status !== 'committed') {
-      throw new Error(`the transaction is ${result.status}`);
+    if (result.kind !== 'committed') {
+      throw new Error(`the transaction is ${result.kind}`);
     }
     return result.value;
   }

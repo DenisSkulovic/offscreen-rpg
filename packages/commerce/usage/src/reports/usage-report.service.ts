@@ -2,7 +2,7 @@ import type { Db, Executor } from '@offscreen/db';
 import type { AccountRepository } from '../allowance/accounts/account.repository.js';
 import type { FreezeState } from '../allowance/accounts/account.rules.js';
 import type { DatabaseClockRepository } from '../db/database-clock.repository.js';
-import { denied } from '../transaction/refusal.rules.js';
+import { refused } from '../transaction/refusal.rules.js';
 import { MAX_PAGE, type Mode } from '../input/input-value.schema.js';
 import type { LimitService } from '../allowance/limits/limit.service.js';
 import { canonicalDecimal, parseDecimal } from '../money/money.rules.js';
@@ -45,7 +45,7 @@ export class UsageReportService {
   ) {}
 
   /** USG-35: one operation by id or task key, with its attempts and totals. */
-  async readOperation(
+  async findOperation(
     db: Executor,
     by: OperationSelector,
   ): Promise<OperationView | undefined> {
@@ -104,7 +104,7 @@ export class UsageReportService {
   ): Promise<AccountSpending> {
     const parsed = spendingInput.safeParse(input);
     if (!parsed.success) {
-      return denied('invalid_input');
+      return refused('invalid_input');
     }
     return this.readSnapshot(db, (tx) => this.readScopePage(tx, parsed.data));
   }
@@ -124,7 +124,7 @@ export class UsageReportService {
   }
 
   /** USG-36: the platform's freeze alone. */
-  readPlatformFreeze(db: Db): Promise<FreezeState | null> {
+  findPlatformFreeze(db: Db): Promise<FreezeState | null> {
     return this.accounts.findLatestFreeze(db, null);
   }
 
@@ -194,12 +194,12 @@ export class UsageReportService {
   ): Promise<AccountUsage> {
     const account = await this.accounts.findByUser(db, userId);
     if (account === undefined) {
-      return { status: 'account_missing' };
+      return { kind: 'account_missing' };
     }
     const limits = await this.readLimits(db, mode, account.id);
     const provisional = await this.reports.readProvisional(db, [account.id]);
     return {
-      status: 'account',
+      kind: 'account',
       accountId: account.id,
       freeze: await this.accounts.findLatestFreeze(db, account.id),
       mode,
@@ -214,7 +214,7 @@ export class UsageReportService {
   ): Promise<AccountSpending> {
     const account = await this.accounts.findByUser(db, userId);
     if (account === undefined) {
-      return { status: 'account_missing' };
+      return { kind: 'account_missing' };
     }
     const meters = await this.reports.readMeterPage(db, {
       accountId: account.id,
@@ -223,7 +223,7 @@ export class UsageReportService {
       limit,
     });
     return {
-      status: 'page',
+      kind: 'page',
       scopes: meters.map((m) => ({
         source: m.source,
         provider: m.provider,

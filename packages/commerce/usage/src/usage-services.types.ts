@@ -12,14 +12,14 @@ export interface UsageServices {
   readonly accounts: Pick<AccountService, 'lockPayer'>;
   readonly operations: Pick<
     OperationService,
-    'openOperation' | 'bindExecution' | 'closeOperation' | 'deliverability'
+    'openOperation' | 'bindExecution' | 'closeOperation' | 'readDeliverability'
   >;
   readonly attempts: Pick<
     AttemptService,
     | 'reserveAttempt'
     | 'authorizeAttempt'
     | 'releaseAttempt'
-    | 'attemptClearance'
+    | 'readAttemptClearance'
   >;
   readonly settlement: Pick<
     SettlementService,
@@ -29,7 +29,7 @@ export interface UsageServices {
     | 'correctAttempt'
     | 'postponeReconciliation'
   >;
-  readonly reports: Pick<UsageReportService, 'readOperation'>;
+  readonly reports: Pick<UsageReportService, 'findOperation'>;
 }
 
 /** What `createUsageServices` returns: beyond what every consumer fakes, the headroom check (USG-12). */
@@ -40,7 +40,7 @@ export interface FundedWorkServices extends UsageServices {
 
 /** The read-only views (USG-52). */
 export interface UsageReadServices {
-  readonly reports: Pick<UsageReportService, 'readOperation'>;
+  readonly reports: Pick<UsageReportService, 'findOperation'>;
 }
 
 /** What an operator's services are (USG-53). */
@@ -50,12 +50,12 @@ export interface AdministrationServices {
   readonly limits: Pick<LimitService, 'setLimit' | 'retireLimit'>;
   readonly reports: Pick<
     UsageReportService,
-    | 'readOperation'
+    | 'findOperation'
     | 'listUsageAccounts'
     | 'readAccountUsage'
     | 'readAccountSpending'
     | 'readPlatformLimits'
-    | 'readPlatformFreeze'
+    | 'findPlatformFreeze'
   >;
 }
 

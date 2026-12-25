@@ -195,19 +195,19 @@ it('SP-31 SP-110 an attempt must start within its policy’s deadline, its opera
   assert.deepEqual(saved, [{ startDeadline: at(1), capMicrousd: Number(cap) }]);
 });
 
-const denied = <R extends string>(reason: R) =>
-  ({ status: 'denied', reason }) as const;
+const refusedWith = <R extends string>(code: R) =>
+  ({ kind: 'refused', code }) as const;
 
 it('SP-36: a payer Usage does not know is writing_unavailable', async () => {
   const refused = await refusalWhen((usage) => {
-    usage.answer('lockPayer', denied('payer_missing'));
+    usage.answer('lockPayer', refusedWith('payer_missing'));
   });
   assert.match(JSON.stringify(refused), /writing_unavailable/);
 });
 
 it('SP-36: without a payer the answer is writing_unavailable, also where no writer route is configured', async () => {
   const refused = await refusalWhen((usage) => {
-    usage.answer('lockPayer', denied('payer_missing'));
+    usage.answer('lockPayer', refusedWith('payer_missing'));
   }, {});
   assert.deepEqual(refused, new Refused({ refused: 'writing_unavailable' }));
 });
@@ -220,7 +220,7 @@ it('SP-36: a freeze is writing_paused, an allowance used up says so, and a platf
     ['payer_missing', /writing_unavailable/],
   ] as const) {
     const refused = await refusalWhen((usage) => {
-      usage.answer('openOperation', denied(reason));
+      usage.answer('openOperation', refusedWith(reason));
     });
     assert.match(JSON.stringify(refused), code);
   }
@@ -229,14 +229,14 @@ it('SP-36: a freeze is writing_paused, an allowance used up says so, and a platf
 it('SP-36: any other answer of Usage is a defect, never a refusal to the participant', async () => {
   const cases = [
     await refusalWhen((usage) => {
-      usage.answer('lockPayer', denied('invalid_input'));
+      usage.answer('lockPayer', refusedWith('invalid_input'));
     }),
     await refusalWhen((usage) => {
-      usage.answer('openOperation', denied('invalid_input'));
+      usage.answer('openOperation', refusedWith('invalid_input'));
     }),
     await refusalWhen((usage) => {
       usage.answer('openOperation', {
-        status: 'existing',
+        kind: 'existing',
         operationId: OPERATION,
       });
     }),

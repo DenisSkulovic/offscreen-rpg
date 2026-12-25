@@ -30,7 +30,7 @@ export class FinanceTransactionService {
         progress.finished = true;
         return result;
       });
-      return { status: 'committed', value };
+      return { kind: 'committed', value };
     } catch (error) {
       const failure = decideFailure(error, progress);
       if (failure === undefined) {

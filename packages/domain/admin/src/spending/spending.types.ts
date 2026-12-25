@@ -28,11 +28,11 @@ export interface FreezeChange {
 /** What Usage's change methods answer. */
 export type UsageAnswer =
   | {
-      readonly status: 'set' | 'existing' | 'retired';
+      readonly kind: 'set' | 'existing' | 'retired';
       readonly version: number;
     }
-  | { readonly status: 'denied'; readonly reason: string }
-  | { readonly status: 'conflict' };
+  | { readonly kind: 'refused'; readonly code: string }
+  | { readonly kind: 'conflict' };
 
 /** What Usage's transaction answers around that. */
 export type Written = FinanceResult<UsageAnswer>;

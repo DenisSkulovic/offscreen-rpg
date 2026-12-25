@@ -92,7 +92,7 @@ const spent = (source: string) => ({
 const scope = (source: string) => ({ source, provider: null, item: null });
 const page = (count: number) =>
   toSpendingPage(
-    { status: 'page', scopes: ['a', 'b', 'c'].slice(0, count).map(spent) },
+    { kind: 'page', scopes: ['a', 'b', 'c'].slice(0, count).map(spent) },
     2,
   );
 
@@ -125,7 +125,7 @@ const limit = {
   remainingMicrousd: -4n,
 };
 const usage = {
-  status: 'account' as const,
+  kind: 'account' as const,
   accountId: ID,
   freeze: state,
   mode: 'live' as const,
@@ -158,9 +158,9 @@ test('AD-11 every limit keeps its payer, scope, window, version, period and exac
 });
 
 test('AD-11 a mode without an account or a spending page has no figures', () => {
-  const missing = { status: 'account_missing' as const };
+  const missing = { kind: 'account_missing' as const };
   assert.equal(toModeFigures(missing, page(1)), undefined);
-  assert.equal(toModeFigures(usage, missing), undefined);
+  assert.equal(toModeFigures(usage, { status: 'account_missing' }), undefined);
 });
 
 test('AD-10 AD-11 both modes stay apart, and either one missing is missingAccount', () => {

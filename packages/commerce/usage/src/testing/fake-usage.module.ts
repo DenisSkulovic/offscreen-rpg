@@ -72,7 +72,10 @@ function createFakeServices(
       openOperation: gate.locked('openOperation', operations.openOperation),
       bindExecution: gate.locked('bindExecution', operations.bindExecution),
       closeOperation: gate.locked('closeOperation', operations.closeOperation),
-      deliverability: gate.locked('deliverability', operations.deliverability),
+      readDeliverability: gate.locked(
+        'readDeliverability',
+        operations.readDeliverability,
+      ),
     },
     attempts: {
       reserveAttempt: gate.locked('reserveAttempt', attempts.reserveAttempt),
@@ -81,9 +84,9 @@ function createFakeServices(
         attempts.authorizeAttempt,
       ),
       releaseAttempt: gate.locked('releaseAttempt', attempts.releaseAttempt),
-      attemptClearance: gate.locked(
-        'attemptClearance',
-        attempts.attemptClearance,
+      readAttemptClearance: gate.locked(
+        'readAttemptClearance',
+        attempts.readAttemptClearance,
       ),
     },
     settlement: {
@@ -100,8 +103,8 @@ function createFakeServices(
       ),
     },
     reports: {
-      readOperation: (_db, by) =>
-        gate.answered('readOperation', by, () => reports.readOperation(by)),
+      findOperation: (_db, by) =>
+        gate.answered('findOperation', by, () => reports.findOperation(by)),
     },
   };
 }
@@ -143,6 +146,6 @@ export function fakeUsage(options: FakeUsageOptions = {}): FakeUsage {
     },
     calls: answers.calls,
     inputsOf: (name) => answers.listInputs(name),
-    operation: (operationId) => reports.readOperation({ operationId }),
+    operation: (operationId) => reports.findOperation({ operationId }),
   };
 }

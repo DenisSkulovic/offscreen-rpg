@@ -45,18 +45,18 @@ it('SP-80 publication needs the operation clear: closed it is cancelled, anythin
   );
   assert.throws(() => decideDelivery('blocked'), /is blocked/);
   assert.throws(() => decideDelivery('absent'), /is absent/);
-  assert.throws(() => decideDelivery('denied'), /is denied/);
+  assert.throws(() => decideDelivery('refused'), /is refused/);
 });
 
 it('SP-80 SP-81 a publication stands only on its own close: one that lost to another is cancelled, a refused one is a defect', () => {
   assert.equal(decideAfterClose('closed'), 'keep');
   assert.equal(decideAfterClose('conflict'), 'cancel');
   assert.throws(
-    () => decideAfterClose('denied'),
-    /delivered close refused: denied/,
+    () => decideAfterClose('refused'),
+    /delivered close refused: refused/,
   );
   assert.match(
-    describeUncommitted('commitUnknown'),
+    describeUncommitted('commit_unknown'),
     /outcome is unknown; publish again/,
   );
 });

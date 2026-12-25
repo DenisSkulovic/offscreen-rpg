@@ -86,7 +86,7 @@ it('SP-131 a story that is gone has nothing erased, and is still announced', asy
 });
 
 it('SP-131 an erasure that cannot be recorded announces nothing', async () => {
-  const refusal = new Error('the erasure was not recorded: denied');
+  const refusal = new Error('the erasure was not recorded: refused');
   const { done, erase } = erasureOver({ refuse: refusal });
   await assert.rejects(erase(), refusal);
   assert.ok(!done.some((step) => step.startsWith('announce')));

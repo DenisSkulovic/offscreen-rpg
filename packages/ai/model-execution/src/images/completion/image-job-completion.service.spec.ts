@@ -247,7 +247,7 @@ it('MEX-36: a job with no Usage attempt fails as no_attempt and settles nothing'
 
 it('MEX-43: an image is delivered only when delivery is clear in Usage: an operation closed meanwhile delivers nothing', async () => {
   const usage = jobUsage();
-  usage.answer('deliverability', { status: 'closed' });
+  usage.answer('readDeliverability', { kind: 'closed' });
   const { statements, closed, failure, storage } = await finish(
     { kind: 'completed' },
     { usage },
@@ -368,7 +368,7 @@ it('MEX-43: a delivery that is not clear is closed failed and finished as failed
   const generator = generatorWith();
   const db = accepted(await requestIdOf(generator));
   const usage = jobUsage();
-  usage.answer('deliverability', { status: 'closed' });
+  usage.answer('readDeliverability', { kind: 'closed' });
   const deps = depsOf(db, generator, { usage });
   await complete(deps);
   assert.equal(closedAs(deps.funded), 'failed');

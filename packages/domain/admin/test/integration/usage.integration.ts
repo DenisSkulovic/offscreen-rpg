@@ -96,7 +96,7 @@ async function newPlayer(database = testDb) {
     database.db,
     (tx, fin) => usage.accounts.createAccount(tx, fin, targetUserId),
   );
-  assert.ok(opened.status === 'committed' && opened.value.status === 'account');
+  assert.ok(opened.kind === 'committed' && opened.value.kind === 'account');
   return { targetUserId, accountId: opened.value.accountId };
 }
 
@@ -130,7 +130,7 @@ beforeAll(async () => {
         reason: 'setup',
       }),
   );
-  assert.equal(platform.status, 'committed');
+  assert.equal(platform.kind, 'committed');
 });
 
 afterAll(async () => {

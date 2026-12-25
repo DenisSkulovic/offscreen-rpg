@@ -376,7 +376,7 @@ export class ModelCallService {
           attemptId: usageAttemptId,
           outcome: charge,
         });
-        return settled.status === 'settled'
+        return settled.kind === 'settled'
           ? this.closeRow(tx, call, { evidence, stopped, prepared })
           : ({ kind: 'usage-refused' } as const);
       },

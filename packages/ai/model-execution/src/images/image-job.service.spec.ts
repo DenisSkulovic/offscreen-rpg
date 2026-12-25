@@ -109,7 +109,7 @@ it('MEX-33: a job whose operation Usage does not bind to it fails its step, nami
   const deps = depsOf(serverOf({}).db, generatorWith(), {
     usage: jobUsage('none'),
   });
-  deps.funded.answer('bindExecution', { status: 'conflict' });
+  deps.funded.answer('bindExecution', { kind: 'conflict' });
   const records = hooked(deps);
   await assert.rejects(
     records.inJob(jobOf(), 'the reservation', async (scope) => {
@@ -123,8 +123,8 @@ it('MEX-33: a job whose operation Usage does not bind to it fails its step, nami
 
 it('MEX-43: a job whose attempt Usage does not release, or whose operation it does not close, does not end: the step fails and nobody is told', async () => {
   for (const [name, message] of [
-    ['releaseAttempt', /release was refused: denied/u],
-    ['closeOperation', /operation was not closed: denied/u],
+    ['releaseAttempt', /release was refused: refused/u],
+    ['closeOperation', /operation was not closed: refused/u],
   ] as const) {
     const deps = depsOf(serverOf(RECORDED).db, generatorWith());
     deps.funded.answer(name, refusal('invalid_input'));

@@ -1,7 +1,7 @@
 import type { Db, Tx } from '@offscreen/db';
 import type { FinanceLock } from '../transaction/finance-lock.state.js';
 import type { FinanceTransactionService } from '../transaction/finance-transaction.service.js';
-import { denied, type FinanceResult } from '../transaction/refusal.rules.js';
+import { refused, type FinanceResult } from '../transaction/refusal.rules.js';
 import type { FakeGateService } from './fake-gate.service.js';
 import type { FakeLedgerState } from './fake-ledger.state.js';
 
@@ -22,7 +22,7 @@ export class FakeTransactionService {
     const told = this.gate.take('financeTransaction', undefined);
     if (told !== undefined) {
       return this.gate.resolve<'financeTransaction'>(told, undefined, () =>
-        denied('busy'),
+        refused('busy'),
       );
     }
     const turn = this.last.then(() => this.restoringUnlessCommitted(db, body));
@@ -38,7 +38,7 @@ export class FakeTransactionService {
     let committed = false;
     try {
       const result = await this.finance.financeTransaction(db, body);
-      committed = result.status === 'committed';
+      committed = result.kind === 'committed';
       return result;
     } finally {
       if (!committed) {

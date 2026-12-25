@@ -2,7 +2,7 @@ import type { usageLimit } from '../../db/tables/index.js';
 import {
   conflict,
   type Conflict,
-  type DenyReason,
+  type RefusalCode,
 } from '../../transaction/refusal.rules.js';
 import type { Mode } from '../../input/input-value.schema.js';
 import {
@@ -72,7 +72,7 @@ export function replayedLimitChange(
   earlier: RecordedLimitChange | undefined,
   change: LimitChange,
 ):
-  | { readonly status: 'existing'; readonly version: number }
+  | { readonly kind: 'existing'; readonly version: number }
   | Conflict
   | undefined {
   if (earlier === undefined) {
@@ -87,7 +87,7 @@ export function replayedLimitChange(
     earlier.change.operatorId === change.operatorId &&
     earlier.change.reason === change.reason;
   return same
-    ? { status: 'existing', version: earlier.change.version }
+    ? { kind: 'existing', version: earlier.change.version }
     : conflict;
 }
 
@@ -112,7 +112,7 @@ export function limitChangeRefusal(
     /** The payer's active limits in the change's mode. */
     readonly activeLimits: number;
   },
-): DenyReason | undefined {
+): RefusalCode | undefined {
   const { payerExists, current, activeLimits } = facts;
   if (!payerExists) {
     return 'account_missing';
@@ -267,7 +267,7 @@ export function admissionRefusal(facts: {
   /** What the applicable ones of them count now. */
   readonly counted: readonly CountedLimit[];
   readonly allocations: readonly RequestedAllocation[];
-}): DenyReason | undefined {
+}): RefusalCode | undefined {
   const { activeLimits, counted, allocations } = facts;
   if (!activeLimits.some(isAllowance)) {
     return 'account_limit_exceeded';

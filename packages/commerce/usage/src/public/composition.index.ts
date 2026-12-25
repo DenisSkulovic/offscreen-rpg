@@ -13,7 +13,7 @@ export type { FinanceLock } from '../transaction/finance-lock.state.js';
 export type {
   CommitUnknown,
   Conflict,
-  DenyReason,
+  RefusalCode,
   FinanceResult,
   Refusal,
 } from '../transaction/refusal.rules.js';

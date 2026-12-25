@@ -66,7 +66,7 @@ export class ImageJobService {
         return work({ tx, fin, notice });
       },
     );
-    if (result.status !== 'committed') {
+    if (result.kind !== 'committed') {
       throw new ImageJobUnacknowledged(what);
     }
     if (notice.finished) {
@@ -96,7 +96,7 @@ export class ImageJobService {
 
   /** The job's one Usage attempt, once it is reserved. */
   async findAttempt(row: ImageJobRow): Promise<AttemptView | undefined> {
-    const operation = await this.usage.reports.readOperation(this.db, {
+    const operation = await this.usage.reports.findOperation(this.db, {
       operationId: row.operationId,
     });
     return operation?.attempts.find(
@@ -109,8 +109,8 @@ export class ImageJobService {
       operationId: row.operationId,
       execution: toJobExecution(row.id),
     });
-    if (bound.status !== 'bound') {
-      throw new Error(`the operation was not bound: ${bound.status}`);
+    if (bound.kind !== 'bound') {
+      throw new Error(`the operation was not bound: ${bound.kind}`);
     }
   }
 
@@ -128,7 +128,7 @@ export class ImageJobService {
       ...allocation,
       amountMicrousd: maxMicrousd,
     });
-    return reserved.status === 'reserved' || reserved.status === 'existing';
+    return reserved.kind === 'reserved' || reserved.kind === 'existing';
   }
 
   async authorize(
@@ -140,7 +140,7 @@ export class ImageJobService {
       attemptId: attempt.attemptId,
       execution: toJobExecution(row.id),
     });
-    return granted.status === 'authorized';
+    return granted.kind === 'authorized';
   }
 
   /** Settles what the job cost; true only when Usage took it (MEX-40). */
@@ -153,11 +153,11 @@ export class ImageJobService {
     const stated = toStatedOutcome(charge);
     if (stated !== undefined) {
       const settled = await this.settleAttempt(tx, fin, attemptId, stated);
-      if (settled.status === 'settled') {
+      if (settled.kind === 'settled') {
         return true;
       }
       console.error(
-        `usage attempt ${attemptId}: the stated cost was refused (${settled.reason}; USD ${stated.costUsd}, effect ${stated.effectId})`,
+        `usage attempt ${attemptId}: the stated cost was refused (${settled.code}; USD ${stated.costUsd}, effect ${stated.effectId})`,
       );
     }
     const settled = await this.settleAttempt(
@@ -166,7 +166,7 @@ export class ImageJobService {
       attemptId,
       toReservationOutcome(amountMicrousd),
     );
-    return settled.status === 'settled';
+    return settled.kind === 'settled';
   }
 
   /**
@@ -224,10 +224,10 @@ export class ImageJobService {
     { tx, fin }: JobScope,
     row: ImageJobRow,
   ): Promise<boolean> {
-    const ready = await this.usage.operations.deliverability(tx, fin, {
+    const ready = await this.usage.operations.readDeliverability(tx, fin, {
       operationId: row.operationId,
     });
-    return ready.status === 'clear';
+    return ready.kind === 'clear';
   }
 
   async closeDelivered(scope: JobScope, row: ImageJobRow): Promise<void> {
@@ -265,7 +265,7 @@ export class ImageJobService {
       attemptId,
       outcome,
     });
-    if (settled.status === 'settled' && settled.warnings.length > 0) {
+    if (settled.kind === 'settled' && settled.warnings.length > 0) {
       console.warn(toSettlementWarning(attemptId, outcome, settled.warnings));
     }
     return settled;
@@ -293,8 +293,8 @@ export class ImageJobService {
         ...(as === 'not_sent' && { notSent: true }),
       },
     );
-    if (released.status !== 'released') {
-      throw new Error(`the release was refused: ${released.status}`);
+    if (released.kind !== 'released') {
+      throw new Error(`the release was refused: ${released.kind}`);
     }
   }
 
@@ -310,8 +310,8 @@ export class ImageJobService {
       execution: toJobExecution(row.id),
       outcome,
     });
-    if (closed.status !== 'closed') {
-      throw new Error(`${refused}: ${closed.status}`);
+    if (closed.kind !== 'closed') {
+      throw new Error(`${refused}: ${closed.kind}`);
     }
   }
 

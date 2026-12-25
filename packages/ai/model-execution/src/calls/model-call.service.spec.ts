@@ -271,7 +271,7 @@ describe('dispatch', () => {
       world: { row: callRow() },
       input: { request },
       tell: (u) => {
-        u.answer('releaseAttempt', { status: 'not_reserved' });
+        u.answer('releaseAttempt', { kind: 'not_reserved' });
       },
     });
     assert.deepEqual(await runModelCall(held.deps, held.input), {
@@ -307,7 +307,7 @@ describe('the send', () => {
       world: { row: callRow() },
       script: { outcome: unsentOutcome(), skipPermit: true },
       tell: (u) => {
-        u.answer('releaseAttempt', { status: 'not_reserved' });
+        u.answer('releaseAttempt', { kind: 'not_reserved' });
       },
     });
     assert.deepEqual(await runModelCall(s.deps, s.input), { kind: 'held' });
@@ -1031,7 +1031,7 @@ describe('what stops a call before its send', () => {
     for (const [answer, expected] of [
       [refusal('route_mismatch'), { kind: 'failed', reason: 'model_failure' }],
       [refusal('reservation_mismatch'), { kind: 'held' }],
-      [{ status: 'conflict' } as const, { kind: 'held' }],
+      [{ kind: 'conflict' } as const, { kind: 'held' }],
       [refusal('envelope_exceeded'), { kind: 'failed', reason: 'work_limit' }],
     ] as const) {
       const s = await scenario({
@@ -1047,7 +1047,7 @@ describe('what stops a call before its send', () => {
   });
 
   it('MEX-6 MEX-8 MEX-26 a revoked, refused, unreleased or already given authorization ends the call unsent', async () => {
-    const released = { status: 'not_reserved' } as const;
+    const released = { kind: 'not_reserved' } as const;
     const cases: {
       tell?: NonNullable<Parameters<typeof scenario>[0]>['tell'];
       admit?: () => Promise<boolean>;

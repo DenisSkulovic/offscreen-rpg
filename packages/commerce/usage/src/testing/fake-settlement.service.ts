@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import { conflict, denied } from '../transaction/refusal.rules.js';
+import { conflict, refused } from '../transaction/refusal.rules.js';
 import { decidePostponement } from '../spending/settlement/reconciliation.rules.js';
 import {
   claimInput,
@@ -30,12 +30,12 @@ export class FakeSettlementService implements Rules<
   recordEffect: Rules['recordEffect'] = (input) => {
     const parsed = effectInput.safeParse(input);
     if (!parsed.success) {
-      return denied('invalid_input');
+      return refused('invalid_input');
     }
     const { attemptId, effectId } = parsed.data;
     const found = this.findReported(attemptId, effectId);
     if (found === undefined) {
-      return denied('attempt_missing');
+      return refused('attempt_missing');
     }
     const { answer, write } = decideEffect(found.attempt, found.effectClaimed);
     if (write) {
@@ -47,12 +47,12 @@ export class FakeSettlementService implements Rules<
   settleAttempt: Rules['settleAttempt'] = (input) => {
     const parsed = settleInput.safeParse(input);
     if (!parsed.success) {
-      return denied('invalid_input');
+      return refused('invalid_input');
     }
     const { attemptId, outcome } = parsed.data;
     const found = this.findReported(attemptId, outcome.effectId);
     if (found === undefined) {
-      return denied('attempt_missing');
+      return refused('attempt_missing');
     }
     const decided = decideSettlement(
       found.attempt,
@@ -60,48 +60,48 @@ export class FakeSettlementService implements Rules<
       found.effectClaimed,
     );
     if (decided.kind === 'refused') {
-      return denied(decided.reason);
+      return refused(decided.code);
     }
     this.keep(found.attempt, decided);
-    return { status: 'settled', warnings: decided.warnings };
+    return { kind: 'settled', warnings: decided.warnings };
   };
 
   claimReconciliations: Rules['claimReconciliations'] = (input) => {
     const parsed = claimInput.safeParse(input);
-    return parsed.success ? this.claim(parsed.data) : denied('invalid_input');
+    return parsed.success ? this.claim(parsed.data) : refused('invalid_input');
   };
 
   correctAttempt: Rules['correctAttempt'] = (input) => {
     const parsed = correctInput.safeParse(input);
     if (!parsed.success) {
-      return denied('invalid_input');
+      return refused('invalid_input');
     }
     const { attemptId, costUsd, measurements } = parsed.data;
     const attempt = this.findAttempt(attemptId);
     if (attempt === undefined) {
-      return denied('attempt_missing');
+      return refused('attempt_missing');
     }
     const decided = decideCorrection(attempt, costUsd);
     if (decided.kind === 'refused') {
-      return denied(decided.reason);
+      return refused(decided.code);
     }
     if (decided.kind !== 'corrected') {
-      return decided.kind === 'conflict' ? conflict : { status: 'existing' };
+      return decided.kind === 'conflict' ? conflict : { kind: 'existing' };
     }
     this.correctHeld(attempt, decided, measurements);
     const { costMicrousd, deltaMicrousd } = decided;
-    return { status: 'corrected', costMicrousd, deltaMicrousd };
+    return { kind: 'corrected', costMicrousd, deltaMicrousd };
   };
 
   postponeReconciliation: Rules['postponeReconciliation'] = (input) => {
     const parsed = postponeInput.safeParse(input);
     if (!parsed.success) {
-      return denied('invalid_input');
+      return refused('invalid_input');
     }
     const { attemptId, otherIdentity } = parsed.data;
     const attempt = this.findAttempt(attemptId);
     if (attempt === undefined) {
-      return denied('attempt_missing');
+      return refused('attempt_missing');
     }
     const { answer, write } = decidePostponement(attempt, {
       now: this.ledger.now().getTime(),
@@ -109,7 +109,7 @@ export class FakeSettlementService implements Rules<
     });
     if (write) {
       attempt.reconcileAfter =
-        answer.status === 'postponed' ? answer.readAfter : null;
+        answer.kind === 'postponed' ? answer.readAfter : null;
     }
     return answer;
   };
@@ -206,7 +206,7 @@ export class FakeSettlementService implements Rules<
         ...{ amountMicrousd, endedAt },
       };
     });
-    return { status: 'claimed', attempts } as const;
+    return { kind: 'claimed', attempts } as const;
   }
 
   /** Keeps in memory the reported cost that replaces the attempt's estimate (USG-74). */

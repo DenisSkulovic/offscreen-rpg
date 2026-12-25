@@ -1,4 +1,4 @@
-import { denied, type Refusal } from '../../transaction/refusal.rules.js';
+import { refused, type Refusal } from '../../transaction/refusal.rules.js';
 import type { Decided } from '../operations/operation.rules.js';
 import type { SettlingAttempt } from './settlement.rules.js';
 
@@ -22,9 +22,9 @@ function nextReadAt(endedAt: number, now: number): number | null {
 }
 
 export type Postponed =
-  | { readonly status: 'postponed'; readonly readAfter: string }
+  | { readonly kind: 'postponed'; readonly readAfter: string }
   /** No further read is due: the estimate stands. */
-  | { readonly status: 'ended' };
+  | { readonly kind: 'ended' };
 
 /** USG-75: when the attempt's record is read again, if it is. */
 export function decidePostponement(
@@ -39,10 +39,10 @@ export function decidePostponement(
   },
 ): Decided<Postponed | Refusal> {
   if (attempt.state !== 'settled' || attempt.endedAt === null) {
-    return { answer: denied('not_settled'), write: false };
+    return { answer: refused('not_settled'), write: false };
   }
   if (attempt.reconcileAfter === null) {
-    return { answer: { status: 'ended' }, write: false };
+    return { answer: { kind: 'ended' }, write: false };
   }
   const next = facts.otherIdentity
     ? null
@@ -50,8 +50,8 @@ export function decidePostponement(
   return {
     answer:
       next === null
-        ? { status: 'ended' }
-        : { status: 'postponed', readAfter: new Date(next).toISOString() },
+        ? { kind: 'ended' }
+        : { kind: 'postponed', readAfter: new Date(next).toISOString() },
     write: true,
   };
 }

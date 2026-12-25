@@ -19,9 +19,9 @@ export type UsageAnswers = {
 
 /** What each operation is asked: its last argument. */
 export type UsageInputs = {
-  [K in Exclude<Asked, 'readOperation'>]: Parameters<UsageOperations[K]>[2];
+  [K in Exclude<Asked, 'findOperation'>]: Parameters<UsageOperations[K]>[2];
 } & {
-  readOperation: Parameters<UsageOperations['readOperation']>[1];
+  findOperation: Parameters<UsageOperations['findOperation']>[1];
   financeTransaction: undefined;
 };
 

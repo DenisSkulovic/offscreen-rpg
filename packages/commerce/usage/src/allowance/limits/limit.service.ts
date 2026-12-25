@@ -3,7 +3,7 @@ import type { AccountRepository } from '../accounts/account.repository.js';
 import type { DatabaseClockRepository } from '../../db/database-clock.repository.js';
 import type { FinanceLock } from '../../transaction/finance-lock.state.js';
 import {
-  denied,
+  refused,
   type Conflict,
   type Refusal,
 } from '../../transaction/refusal.rules.js';
@@ -38,7 +38,7 @@ import {
 
 type LimitAnswer =
   | {
-      readonly status: 'set' | 'retired' | 'existing';
+      readonly kind: 'set' | 'retired' | 'existing';
       readonly version: number;
     }
   | Refusal
@@ -83,7 +83,7 @@ export class LimitService {
     fin.assertHolds(tx);
     const parsed = setLimitInput.safeParse(input);
     if (!parsed.success) {
-      return denied('invalid_input');
+      return refused('invalid_input');
     }
     return this.changeLimit(tx, { ...parsed.data, kind: 'set' });
   }
@@ -97,7 +97,7 @@ export class LimitService {
     fin.assertHolds(tx);
     const parsed = retireLimitInput.safeParse(input);
     if (!parsed.success) {
-      return denied('invalid_input');
+      return refused('invalid_input');
     }
     return this.changeLimit(tx, {
       ...parsed.data,
@@ -138,7 +138,7 @@ export class LimitService {
       applicableLimits(activeLimits, allocations),
     );
     const refusal = admissionRefusal({ activeLimits, counted, allocations });
-    return refusal === undefined ? { counted } : denied(refusal);
+    return refusal === undefined ? { counted } : refused(refusal);
   }
 
   private async changeLimit(tx: Tx, change: LimitChange): Promise<LimitAnswer> {
@@ -160,10 +160,10 @@ export class LimitService {
       activeLimits: await this.limits.readActiveCount(tx, change),
     });
     if (refusal !== undefined) {
-      return denied(refusal);
+      return refused(refusal);
     }
     const version = await this.writeLimit(tx, change, current);
-    return { status: change.kind === 'set' ? 'set' : 'retired', version };
+    return { kind: change.kind === 'set' ? 'set' : 'retired', version };
   }
 
   /**

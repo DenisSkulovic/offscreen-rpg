@@ -64,7 +64,7 @@ class FakeUsage {
     finance: {
       financeTransaction: async (db, body) => {
         assert.equal(db, this.db);
-        return { status: 'committed', value: await body(db, 'fin') };
+        return { kind: 'committed', value: await body(db, 'fin') };
       },
     },
     accounts: {
@@ -73,7 +73,7 @@ class FakeUsage {
         if (this.idOf(userId) === undefined) {
           this.accounts.push({ id: accountId, userId });
         }
-        return Promise.resolve({ status: 'account', accountId });
+        return Promise.resolve({ kind: 'account', accountId });
       },
     },
     limits: {
@@ -85,12 +85,12 @@ class FakeUsage {
         const known = this.limits.has(key) || this.retired.has(key);
         if (known !== (change.expectedVersion !== null)) {
           return Promise.resolve({
-            status: 'denied',
-            reason: 'version_mismatch',
+            kind: 'refused',
+            code: 'version_mismatch',
           });
         }
         this.limits.set(key, change.amountMicrousd);
-        return Promise.resolve({ status: 'set' });
+        return Promise.resolve({ kind: 'set' });
       },
     },
     reports: {
@@ -106,8 +106,7 @@ class FakeUsage {
         }),
       readAccountUsage: (_db, { userId }) =>
         Promise.resolve({
-          status:
-            this.idOf(userId) === undefined ? 'account_missing' : 'account',
+          kind: this.idOf(userId) === undefined ? 'account_missing' : 'account',
         }),
     },
   };

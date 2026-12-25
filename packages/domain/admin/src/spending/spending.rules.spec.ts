@@ -90,7 +90,7 @@ test('AD-15 AD-16 every Usage refusal has its answer for each kind of change', (
     ['freeze', 'frozen', 'outcome_unknown'],
   ] as const) {
     assert.deepEqual(
-      decideChangeResult(changes[kind], { status: 'denied', reason }),
+      decideChangeResult(changes[kind], { kind: 'refused', code: reason }),
       { ok: false, code: expected },
       `${kind} ${reason}`,
     );
@@ -104,34 +104,34 @@ test('AD-14 AD-15 a saved change, a replay, a conflict and an unknown commit', (
     ok: true,
     value: { status, version: '4' },
   });
-  assert.deepEqual(decide({ status: 'set', version: 4 }), receipt('applied'));
+  assert.deepEqual(decide({ kind: 'set', version: 4 }), receipt('applied'));
   assert.deepEqual(
     decide({
-      status: 'committed',
-      value: { status: 'existing', version: 4 },
+      kind: 'committed',
+      value: { kind: 'existing', version: 4 },
     }),
     receipt('sameCommand'),
   );
-  assert.deepEqual(decide({ status: 'retired', version: 4 }), {
+  assert.deepEqual(decide({ kind: 'retired', version: 4 }), {
     ok: false,
     code: 'outcome_unknown',
   });
-  assert.deepEqual(decide({ status: 'conflict' }), {
+  assert.deepEqual(decide({ kind: 'conflict' }), {
     ok: false,
     code: 'freeze_command_conflict',
   });
   assert.deepEqual(
-    decideChangeResult(changes.allowance, { status: 'conflict' }),
+    decideChangeResult(changes.allowance, { kind: 'conflict' }),
     { ok: false, code: 'allowance_command_conflict' },
   );
-  assert.deepEqual(decide({ status: 'commitUnknown' }), {
+  assert.deepEqual(decide({ kind: 'commit_unknown' }), {
     ok: false,
     code: 'outcome_unknown',
   });
 });
 
 test('AD-31 only busy, a failed transaction and an unknown commit are logged as failures', () => {
-  assert.equal(findFailureCode({ status: 'commitUnknown' }), 'commit_unknown');
+  assert.equal(findFailureCode({ kind: 'commit_unknown' }), 'commit_unknown');
   for (const [reason, logged] of [
     ['busy', 'busy'],
     ['transaction_failed', 'transaction_failed'],
@@ -139,13 +139,13 @@ test('AD-31 only busy, a failed transaction and an unknown commit are logged as 
     ['account_missing', undefined],
     ['invalid_input', undefined],
   ] as const) {
-    assert.equal(findFailureCode({ status: 'denied', reason }), logged);
+    assert.equal(findFailureCode({ kind: 'refused', code: reason }), logged);
   }
-  assert.equal(findFailureCode({ status: 'conflict' }), undefined);
+  assert.equal(findFailureCode({ kind: 'conflict' }), undefined);
   assert.equal(
     findFailureCode({
-      status: 'committed',
-      value: { status: 'conflict' },
+      kind: 'committed',
+      value: { kind: 'conflict' },
     }),
     undefined,
   );

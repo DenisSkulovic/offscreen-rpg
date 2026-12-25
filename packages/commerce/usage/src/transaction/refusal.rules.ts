@@ -1,5 +1,5 @@
-/** Every reason a Usage call refuses with. */
-export type DenyReason =
+/** Every code a Usage call refuses with. */
+export type RefusalCode =
   | 'invalid_input'
   | 'busy'
   | 'transaction_failed'
@@ -24,25 +24,25 @@ export type DenyReason =
 
 /** A refusal; nothing was written. */
 export interface Refusal {
-  readonly status: 'denied';
-  readonly reason: DenyReason;
+  readonly kind: 'refused';
+  readonly code: RefusalCode;
 }
 export interface Conflict {
-  readonly status: 'conflict';
+  readonly kind: 'conflict';
 }
 /** The body finished but the commit was not acknowledged: read back, never guess. */
 export interface CommitUnknown {
-  readonly status: 'commitUnknown';
+  readonly kind: 'commit_unknown';
 }
 
 export type FinanceResult<T> =
-  | { readonly status: 'committed'; readonly value: T }
+  | { readonly kind: 'committed'; readonly value: T }
   | Refusal
   | Conflict
   | CommitUnknown;
 
-export const denied = (reason: DenyReason): Refusal => ({
-  status: 'denied',
-  reason,
+export const refused = (code: RefusalCode): Refusal => ({
+  kind: 'refused',
+  code,
 });
-export const conflict: Conflict = { status: 'conflict' };
+export const conflict: Conflict = { kind: 'conflict' };

@@ -1,7 +1,7 @@
 import type { Tx } from '@offscreen/db';
 import type { FinanceLock } from '../../transaction/finance-lock.state.js';
 import {
-  denied,
+  refused,
   type Conflict,
   type Refusal,
 } from '../../transaction/refusal.rules.js';
@@ -35,7 +35,7 @@ import {
 } from './attempt.rules.js';
 
 type Reserved =
-  | { readonly status: 'reserved' | 'existing'; readonly attemptId: string }
+  | { readonly kind: 'reserved' | 'existing'; readonly attemptId: string }
   | Refusal
   | Conflict;
 
@@ -66,7 +66,7 @@ export class AttemptService {
     fin.assertHolds(tx);
     const parsed = reserveInput.safeParse(input);
     if (!parsed.success) {
-      return denied('invalid_input');
+      return refused('invalid_input');
     }
     const call = parsed.data;
     if (call.expect === 'existing') {
@@ -77,7 +77,7 @@ export class AttemptService {
       call.operationId,
       call.execution,
     );
-    if ('status' in op) {
+    if ('kind' in op) {
       return op;
     }
     // USG-18: the earlier reservation under this attempt key, if there is one.
@@ -94,21 +94,21 @@ export class AttemptService {
     tx: Tx,
     fin: FinanceLock,
     input: AttemptInput,
-  ): Promise<{ readonly status: 'authorized' | 'not_reserved' } | Refusal> {
+  ): Promise<{ readonly kind: 'authorized' | 'not_reserved' } | Refusal> {
     fin.assertHolds(tx);
     const parsed = attemptInput.safeParse(input);
     if (!parsed.success) {
-      return denied('invalid_input');
+      return refused('invalid_input');
     }
     const owned = await this.lockOwnAttempt(tx, parsed.data);
-    if ('status' in owned) {
+    if ('kind' in owned) {
       return owned;
     }
     const { attempt, op } = owned;
     const decided = decideAuthorization(
       attempt,
       op,
-      await this.accounts.readSpendingRefusal(tx, op.accountId),
+      await this.accounts.checkSpending(tx, op.accountId),
     );
     if (decided.write) {
       await this.attempts.markAuthorized(tx, attempt.id);
@@ -121,14 +121,14 @@ export class AttemptService {
     tx: Tx,
     fin: FinanceLock,
     input: ReleaseInput,
-  ): Promise<{ readonly status: 'released' | 'not_reserved' } | Refusal> {
+  ): Promise<{ readonly kind: 'released' | 'not_reserved' } | Refusal> {
     fin.assertHolds(tx);
     const parsed = releaseInput.safeParse(input);
     if (!parsed.success) {
-      return denied('invalid_input');
+      return refused('invalid_input');
     }
     const owned = await this.lockOwnAttempt(tx, parsed.data);
-    if ('status' in owned) {
+    if ('kind' in owned) {
       return owned;
     }
     const decided = decideRelease(owned.attempt, parsed.data.notSent === true);
@@ -139,7 +139,7 @@ export class AttemptService {
   }
 
   /** USG-56: whether one exact physical attempt is settled, and what is known of it. */
-  async attemptClearance(
+  async readAttemptClearance(
     tx: Tx,
     fin: FinanceLock,
     input: AttemptClearanceInput,
@@ -147,7 +147,7 @@ export class AttemptService {
     fin.assertHolds(tx);
     const parsed = attemptClearanceInput.safeParse(input);
     if (!parsed.success) {
-      return denied('invalid_input');
+      return refused('invalid_input');
     }
     return decideAttemptClearance(
       await this.attempts.findBoundAttempt(tx, parsed.data),
@@ -179,10 +179,10 @@ export class AttemptService {
     const allocation = allocationToReserve({
       op,
       allocation: await this.allocations.lockAllocation(tx, op.id, call),
-      payer: await this.accounts.readSpendingRefusal(tx, op.accountId),
+      payer: await this.accounts.checkSpending(tx, op.accountId),
       amountMicrousd: call.amountMicrousd,
     });
-    if ('status' in allocation) {
+    if ('kind' in allocation) {
       return allocation;
     }
     const attemptId = await this.attempts.insertReserved(tx, op, call);
@@ -190,7 +190,7 @@ export class AttemptService {
       reservedMicrousd: allocation.reservedMicrousd + call.amountMicrousd,
     });
     await this.operations.countAttempt(tx, op);
-    return { status: 'reserved', attemptId };
+    return { kind: 'reserved', attemptId };
   }
 
   /** The operation, when `execution` is its bound execution (USG-15). */
@@ -212,14 +212,14 @@ export class AttemptService {
   ): Promise<Owned | Refusal> {
     const attempt = await this.attempts.lockAttempt(tx, attemptId);
     if (attempt === undefined) {
-      return denied('attempt_missing');
+      return refused('attempt_missing');
     }
     const op = await this.lockBoundOperation(
       tx,
       attempt.operationId,
       execution,
     );
-    return 'status' in op ? op : { attempt, op };
+    return 'kind' in op ? op : { attempt, op };
   }
 
   private async returnReservation(

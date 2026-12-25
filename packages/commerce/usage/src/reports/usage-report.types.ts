@@ -48,11 +48,11 @@ export interface LimitUsage {
 }
 
 export type AccountUsage =
-  | { readonly status: 'account_missing' }
+  | { readonly kind: 'account_missing' }
   | {
-      readonly status: 'account';
+      readonly kind: 'account';
       readonly accountId: string;
-      /** The account's own latest freeze change; the platform's is `readPlatformFreeze`'s. */
+      /** The account's own latest freeze change; the platform's is `findPlatformFreeze`'s. */
       readonly freeze: FreezeState | null;
       readonly mode: Mode;
       /** What of the account's settled money is an estimate that may still be corrected. */
@@ -67,8 +67,8 @@ export interface ScopeSpending extends Scope {
 }
 
 export type AccountSpending =
-  | { readonly status: 'account_missing' }
-  | { readonly status: 'page'; readonly scopes: readonly ScopeSpending[] }
+  | { readonly kind: 'account_missing' }
+  | { readonly kind: 'page'; readonly scopes: readonly ScopeSpending[] }
   | Refusal;
 
 /* One operation (USG-35). */

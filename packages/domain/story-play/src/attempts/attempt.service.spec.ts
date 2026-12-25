@@ -220,24 +220,24 @@ it('SP-50 an attempt that could not be bound or committed is an error, and is no
     state: 'admitted',
     tell: (usage) => {
       usage.answer('bindExecution', {
-        status: 'denied',
-        reason: 'not_authorized',
+        kind: 'refused',
+        code: 'not_authorized',
       });
     },
   });
   await assert.rejects(
     unbound.service.begin(run, writer),
-    /the operation was not bound: denied/,
+    /the operation was not bound: refused/,
   );
   const busy = serviceOver({
     state: 'admitted',
     tell: (usage) => {
-      usage.answer('financeTransaction', { status: 'denied', reason: 'busy' });
+      usage.answer('financeTransaction', { kind: 'refused', code: 'busy' });
     },
   });
   await assert.rejects(
     busy.service.begin(run, writer),
-    /the attempt was not begun: denied/,
+    /the attempt was not begun: refused/,
   );
   const unstarted = serviceOver({ boundTo: 'run-1', startedAt: null });
   await assert.rejects(
@@ -386,14 +386,14 @@ it('SP-80 SP-204 an erased story, or an operation another end closed, cancels th
   assert.deepEqual(erased.outcome, { state: 'cancelled' });
   const closed = await publish({
     tell: (usage) => {
-      usage.answer('deliverability', { status: 'closed' });
+      usage.answer('readDeliverability', { kind: 'closed' });
     },
   });
   assert.deepEqual(closed.outcome, { state: 'cancelled' });
   assert.deepEqual([...erased.done, ...closed.done], []);
   const late = await publish({
     tell: (usage) => {
-      usage.answer('closeOperation', { status: 'conflict' });
+      usage.answer('closeOperation', { kind: 'conflict' });
     },
   });
   assert.deepEqual(late.outcome, { state: 'cancelled' });
@@ -403,18 +403,18 @@ it('SP-80 SP-204 an erased story, or an operation another end closed, cancels th
 it('SP-80 SP-82 a publication that did not commit, or a delivery or fence that fails, is an error', async () => {
   const busy = await publish({
     tell: (usage) => {
-      usage.answer('financeTransaction', { status: 'denied', reason: 'busy' });
+      usage.answer('financeTransaction', { kind: 'refused', code: 'busy' });
     },
   });
   assert.ok(busy.outcome instanceof Error);
-  assert.match(busy.outcome.message, /publication not committed: denied/);
+  assert.match(busy.outcome.message, /publication not committed: refused/);
   const broken = await publish({}, new Error('a defect'));
   assert.ok(broken.outcome instanceof Error);
   assert.match(broken.outcome.message, /a defect/);
   const unfenced = await publish({
     mayPlay: false,
     tell: (usage) => {
-      usage.answer('closeOperation', { status: 'conflict' });
+      usage.answer('closeOperation', { kind: 'conflict' });
     },
   });
   assert.ok(unfenced.outcome instanceof Error);
@@ -521,17 +521,17 @@ it('SP-46 SP-180 SP-224 a failure that was not recorded throws, and tells nobody
   const refused = serviceOver({ state: 'admitted', boundTo: 'other' });
   await assert.rejects(
     refused.service.fail(unbound, 'deadline'),
-    /failed close refused: denied/,
+    /failed close refused: refused/,
   );
   const busy = serviceOver({
     state: 'admitted',
     tell: (usage) => {
-      usage.answer('financeTransaction', { status: 'denied', reason: 'busy' });
+      usage.answer('financeTransaction', { kind: 'refused', code: 'busy' });
     },
   });
   await assert.rejects(
     busy.service.fail(unbound, 'deadline'),
-    /the failure was not recorded: denied/,
+    /the failure was not recorded: refused/,
   );
   assert.deepEqual([...refused.done, ...busy.done], []);
 });
@@ -647,7 +647,7 @@ it('SP-182 an attempt whose operation cannot be read gets no report and no error
   const { service, reports } = serviceOver({
     state: 'admitted',
     tell: (usage) => {
-      usage.answer('readOperation', new Error('unreadable'));
+      usage.answer('findOperation', new Error('unreadable'));
     },
   });
   assert.deepEqual(await service.fail(unbound, 'deadline'), {

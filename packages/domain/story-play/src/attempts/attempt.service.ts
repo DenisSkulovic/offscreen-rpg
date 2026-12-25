@@ -79,7 +79,7 @@ export class AttemptService {
 
     const otherState = await this.spending.inCommittedTransaction(
       (funding) => this.bindToExecution(funding, attemptId, executionRef),
-      (status) => `the attempt was not begun: ${status}`,
+      (kind) => `the attempt was not begun: ${kind}`,
     );
     return otherState === undefined
       ? await this.readRunning(attemptId, executionRef)
@@ -147,7 +147,7 @@ export class AttemptService {
   ): Promise<FailedAttempt> {
     const failed = await this.spending.inCommittedTransaction(
       (funding) => this.failInTransaction(funding, attempt, reason),
-      (status) => `the failure was not recorded: ${status}`,
+      (kind) => `the failure was not recorded: ${kind}`,
     );
     if (failed === 'other') {
       return failed;
@@ -174,7 +174,7 @@ export class AttemptService {
   ): Promise<void> {
     const ended = await this.spending.inCommittedTransaction(
       (funding) => this.endAllInTransaction(funding, storyId, eraseContent),
-      (status) => `the erasure was not recorded: ${status}`,
+      (kind) => `the erasure was not recorded: ${kind}`,
     );
     for (const { attemptId, reason } of ended) {
       await this.reportEnd(attemptId, { outcome: 'failed', reason });

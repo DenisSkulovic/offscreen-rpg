@@ -198,8 +198,8 @@ export function createDriver(env: DriverEnvironment) {
         if (refusesSettlement) {
           refusesSettlement = false;
           return Promise.resolve({
-            status: 'denied',
-            reason: 'not_authorized',
+            kind: 'refused',
+            code: 'not_authorized',
           });
         }
         return real.settlement.settleAttempt(...asked);

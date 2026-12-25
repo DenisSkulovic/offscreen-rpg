@@ -1,9 +1,9 @@
 import type { Tx } from '@offscreen/db';
 import type { FinanceLock } from '../../transaction/finance-lock.state.js';
 import {
-  denied,
+  refused,
   type Conflict,
-  type DenyReason,
+  type RefusalCode,
   type Refusal,
 } from '../../transaction/refusal.rules.js';
 import type { AccountRepository } from './account.repository.js';
@@ -19,19 +19,19 @@ import {
 } from './account.schema.js';
 
 export interface Payer {
-  readonly status: 'payer';
+  readonly kind: 'payer';
   readonly accountId: string;
 }
 
 export interface CreatedAccount {
-  readonly status: 'account';
+  readonly kind: 'account';
   readonly accountId: string;
 }
 
 type ParsedFreeze = ReturnType<typeof setFreezeInput.parse>;
 
 type FreezeAnswer =
-  | { readonly status: 'set' | 'existing'; readonly version: number }
+  | { readonly kind: 'set' | 'existing'; readonly version: number }
   | Refusal
   | Conflict;
 
@@ -50,12 +50,12 @@ export class AccountService {
   ): Promise<Payer | Refusal> {
     fin.assertHolds(tx);
     if (!userInput.safeParse(userId).success) {
-      return denied('invalid_input');
+      return refused('invalid_input');
     }
     const account = await this.accounts.lockByUser(tx, userId);
     return account === undefined
-      ? denied('payer_missing')
-      : { status: 'payer', accountId: account.id };
+      ? refused('payer_missing')
+      : { kind: 'payer', accountId: account.id };
   }
 
   /** USG-2: the user's account, created when there is none. */
@@ -66,14 +66,14 @@ export class AccountService {
   ): Promise<CreatedAccount | Refusal> {
     fin.assertHolds(tx);
     if (!userInput.safeParse(userId).success) {
-      return denied('invalid_input');
+      return refused('invalid_input');
     }
     await this.accounts.insertIfAbsent(tx, userId);
     const account = await this.accounts.findByUser(tx, userId);
     if (account === undefined) {
       throw new Error('the account was neither inserted nor found');
     }
-    return { status: 'account', accountId: account.id };
+    return { kind: 'account', accountId: account.id };
   }
 
   /** USG-69: records one freeze or unfreeze against the current freeze version. */
@@ -85,7 +85,7 @@ export class AccountService {
     fin.assertHolds(tx);
     const parsed = setFreezeInput.safeParse(input);
     if (!parsed.success) {
-      return denied('invalid_input');
+      return refused('invalid_input');
     }
     const change = parsed.data;
     const replay = replayedFreeze(
@@ -96,10 +96,10 @@ export class AccountService {
   }
 
   /** USG-13, USG-70: why the account cannot spend, or undefined when it can. */
-  async readSpendingRefusal(
+  async checkSpending(
     tx: Tx,
     accountId: string,
-  ): Promise<DenyReason | undefined> {
+  ): Promise<RefusalCode | undefined> {
     return payerRefusal({
       exists: await this.accounts.accountExists(tx, accountId),
       frozen: await this.isFrozen(tx, accountId),
@@ -119,7 +119,7 @@ export class AccountService {
       currentVersion: current?.version ?? null,
     });
     if (refusal !== undefined) {
-      return denied(refusal);
+      return refused(refusal);
     }
     const version = (current?.version ?? 0) + 1;
     await this.accounts.insertFreeze(tx, {
@@ -130,7 +130,7 @@ export class AccountService {
       operatorId,
       reason,
     });
-    return { status: 'set', version };
+    return { kind: 'set', version };
   }
 
   /** USG-70: whether the platform or the account is frozen, asked in that order. */

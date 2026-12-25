@@ -18,7 +18,7 @@ async function run<T>(
   body: (tx: Tx, fin: FinanceLock) => Promise<T>,
 ): Promise<T> {
   const result = await usage.finance.financeTransaction(db, body);
-  if (result.status !== 'committed') {
+  if (result.kind !== 'committed') {
     throw new Error(`usage call: ${JSON.stringify(result)}`);
   }
   return result.value;
@@ -73,7 +73,7 @@ export async function openFunded(
   const account = await run(fx.db, (tx, fin) =>
     seeding.accounts.createAccount(tx, fin, `user-${randomUUID()}`),
   );
-  if (account.status !== 'account') {
+  if (account.kind !== 'account') {
     throw new Error(`account: ${JSON.stringify(account)}`);
   }
   const { accountId } = account;
@@ -93,7 +93,7 @@ export async function openFunded(
       storyId: null,
     }),
   );
-  if (opened.status !== 'opened') {
+  if (opened.kind !== 'opened') {
     throw new Error(`open: ${JSON.stringify(opened)}`);
   }
   return opened.operationId;

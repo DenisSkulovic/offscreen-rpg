@@ -17,7 +17,7 @@ import type {
   InvokeContext,
 } from '@offscreen/models/execution';
 import { createTextStore } from '@offscreen/text-versioning/store';
-import type { DenyReason } from '@offscreen/usage/composition';
+import type { RefusalCode } from '@offscreen/usage/composition';
 import {
   fakeUsage,
   type FakeUsage,
@@ -515,5 +515,5 @@ export const field = (value: unknown, key: string): unknown =>
     : undefined;
 
 /** A refusal by Usage. */
-export const refusal = (reason: DenyReason) =>
-  ({ status: 'denied', reason }) as const;
+export const refusal = (code: RefusalCode) =>
+  ({ kind: 'refused', code }) as const;

@@ -79,7 +79,7 @@ export function toAccountPage(
 
 type FoundSpending = Exclude<
   AccountSpendingAnswer,
-  { status: 'denied' } | { status: 'account_missing' }
+  { kind: 'refused' } | { kind: 'account_missing' }
 >;
 
 /** Usage was asked for one scope more than the page, so `next` is set only when more exist. */
@@ -102,7 +102,7 @@ export function toModeFigures(
   usage: AccountUsageAnswer,
   spending: ReturnType<typeof toSpendingPage> | { status: 'account_missing' },
 ) {
-  if (usage.status === 'account_missing' || spending.status !== 'page') {
+  if (usage.kind === 'account_missing' || spending.status !== 'page') {
     return undefined;
   }
   const { scopes, next } = spending;

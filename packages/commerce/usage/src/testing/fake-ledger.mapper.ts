@@ -169,7 +169,7 @@ function sumUsd(costs: readonly string[]): string {
   );
 }
 
-/** USG-35: the operation as `readOperation` shows it. */
+/** USG-35: the operation as `findOperation` shows it. */
 export function describeOperation(op: HeldOperation): OperationView {
   const allocations = sortByRoute(
     op.allocations.map((allocation) =>

@@ -4,7 +4,7 @@ import type { ClosingOutcome } from '../../db/tables/column.table.js';
 import type { DatabaseClockRepository } from '../../db/database-clock.repository.js';
 import type { FinanceLock } from '../../transaction/finance-lock.state.js';
 import {
-  denied,
+  refused,
   type Conflict,
   type Refusal,
 } from '../../transaction/refusal.rules.js';
@@ -34,7 +34,7 @@ import {
 } from './operation.schema.js';
 
 type Opened =
-  | { readonly status: 'opened' | 'existing'; readonly operationId: string }
+  | { readonly kind: 'opened' | 'existing'; readonly operationId: string }
   | Refusal
   | Conflict;
 
@@ -47,7 +47,7 @@ export class OperationService {
   constructor(
     private readonly operations: OperationRepository,
     private readonly allocations: AllocationRepository,
-    private readonly accounts: Pick<AccountService, 'readSpendingRefusal'>,
+    private readonly accounts: Pick<AccountService, 'checkSpending'>,
     private readonly limits: Pick<LimitService, 'checkFit'>,
     private readonly clock: Pick<DatabaseClockRepository, 'readTime'>,
   ) {}
@@ -63,7 +63,7 @@ export class OperationService {
     const at = await this.clock.readTime(tx);
     const parsed = openInput.safeParse(input);
     if (!parsed.success) {
-      return denied('invalid_input');
+      return refused('invalid_input');
     }
     const open = parsed.data;
     const deadline = new Date(open.deadline).toISOString();
@@ -76,7 +76,7 @@ export class OperationService {
       return replay;
     }
     const admitted = await this.checkAdmission(tx, open, at);
-    if ('status' in admitted) {
+    if ('kind' in admitted) {
       return admitted;
     }
     const op = await this.operations.insertOperation(tx, open, {
@@ -85,7 +85,7 @@ export class OperationService {
       windows: windowsToJoin(admitted.counted, at),
     });
     await this.allocations.insertAllocations(tx, op, open.allocations);
-    return { status: 'opened', operationId: op.id };
+    return { kind: 'opened', operationId: op.id };
   }
 
   /** USG-12: whether an operation with these allocations would be admitted now. Writes nothing. */
@@ -93,15 +93,15 @@ export class OperationService {
     tx: Tx,
     fin: FinanceLock,
     input: HeadroomInput,
-  ): Promise<{ readonly status: 'ok' } | Refusal> {
+  ): Promise<{ readonly kind: 'ok' } | Refusal> {
     fin.assertHolds(tx);
     const at = await this.clock.readTime(tx);
     const parsed = headroomInput.safeParse(input);
     if (!parsed.success) {
-      return denied('invalid_input');
+      return refused('invalid_input');
     }
     const admitted = await this.checkAdmission(tx, parsed.data, at);
-    return 'status' in admitted ? admitted : { status: 'ok' };
+    return 'kind' in admitted ? admitted : { kind: 'ok' };
   }
 
   /** USG-14: binds an open operation to one execution, once. */
@@ -109,11 +109,11 @@ export class OperationService {
     tx: Tx,
     fin: FinanceLock,
     input: BindInput,
-  ): Promise<{ readonly status: 'bound' } | Refusal | Conflict> {
+  ): Promise<{ readonly kind: 'bound' } | Refusal | Conflict> {
     fin.assertHolds(tx);
     const parsed = bindInput.safeParse(input);
     if (!parsed.success) {
-      return denied('invalid_input');
+      return refused('invalid_input');
     }
     const { operationId, execution } = parsed.data;
     const decided = decideBinding(
@@ -131,11 +131,11 @@ export class OperationService {
     tx: Tx,
     fin: FinanceLock,
     input: CloseInput,
-  ): Promise<{ readonly status: 'closed' } | Refusal | Conflict> {
+  ): Promise<{ readonly kind: 'closed' } | Refusal | Conflict> {
     fin.assertHolds(tx);
     const parsed = closeInput.safeParse(input);
     if (!parsed.success) {
-      return denied('invalid_input');
+      return refused('invalid_input');
     }
     const { operationId, execution, outcome } = parsed.data;
     const decided = decideClosing(
@@ -149,7 +149,7 @@ export class OperationService {
   }
 
   /** USG-58: whether the operation's result may be delivered: nothing of it is reserved or authorized. */
-  async deliverability(
+  async readDeliverability(
     tx: Tx,
     fin: FinanceLock,
     input: DeliverabilityInput,
@@ -157,7 +157,7 @@ export class OperationService {
     fin.assertHolds(tx);
     const parsed = deliverabilityInput.safeParse(input);
     if (!parsed.success) {
-      return denied('invalid_input');
+      return refused('invalid_input');
     }
     return decideDeliverability(
       await this.operations.readDeliveryFacts(tx, parsed.data.operationId),
@@ -170,13 +170,10 @@ export class OperationService {
     asked: Parameters<LimitService['checkFit']>[1],
     at: string,
   ) {
-    const refusal = await this.accounts.readSpendingRefusal(
-      tx,
-      asked.accountId,
-    );
+    const refusal = await this.accounts.checkSpending(tx, asked.accountId);
     return refusal === undefined
       ? this.limits.checkFit(tx, asked, at)
-      : denied(refusal);
+      : refused(refusal);
   }
 
   private async releaseAndClose(

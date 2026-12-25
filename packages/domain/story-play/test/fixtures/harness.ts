@@ -482,7 +482,7 @@ async function run<T>(
   body: (tx: Tx, fin: FinanceLock) => Promise<T>,
 ): Promise<T> {
   const result = await usage.finance.financeTransaction(db, body);
-  if (result.status !== 'committed') {
+  if (result.kind !== 'committed') {
     throw new Error(`harness Usage call: ${JSON.stringify(result)}`);
   }
   return result.value;
@@ -514,7 +514,7 @@ async function setUsageLimit(
       reason: 'harness',
     }),
   );
-  if (result.status !== 'set') {
+  if (result.kind !== 'set') {
     throw new Error(`harness limit: ${JSON.stringify(result)}`);
   }
 }
@@ -527,7 +527,7 @@ async function newParticipant(
   const account = await run(money.runtime, (tx, fin) =>
     seeding.accounts.createAccount(tx, fin, userId),
   );
-  if (account.status !== 'account') {
+  if (account.kind !== 'account') {
     throw new Error(`harness account: ${JSON.stringify(account)}`);
   }
   const { accountId } = account;
@@ -555,7 +555,7 @@ async function newParticipant(
           reason: 'harness',
         }),
       );
-      if (result.status !== 'set') {
+      if (result.kind !== 'set') {
         throw new Error(`harness freeze: ${JSON.stringify(result)}`);
       }
     },
@@ -575,7 +575,7 @@ async function newParticipant(
           reason: 'harness',
         }),
       );
-      if (result.status !== 'retired') {
+      if (result.kind !== 'retired') {
         throw new Error(`harness retire: ${JSON.stringify(result)}`);
       }
     },
@@ -902,7 +902,7 @@ export async function provision(
         const row =
           link === undefined
             ? undefined
-            : await usage.reports.readOperation(fixture.db, {
+            : await usage.reports.findOperation(fixture.db, {
                 operationId: link.operation_id,
               });
         if (row === undefined) {

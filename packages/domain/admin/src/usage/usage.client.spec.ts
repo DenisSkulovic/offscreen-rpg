@@ -24,7 +24,7 @@ test('AD-30 a change’s transaction is bounded to 5 s before its body runs', as
     before = usage.statements.map((statement) => statement.text);
     return Promise.resolve('done');
   });
-  assert.deepEqual(answer, { status: 'committed', value: 'done' });
+  assert.deepEqual(answer, { kind: 'committed', value: 'done' });
   assert.equal(before.at(-1), "set local transaction_timeout = '5s'");
   assert.deepEqual(usage.control(), ['begin', 'commit']);
 });
@@ -32,7 +32,7 @@ test('AD-30 a change’s transaction is bounded to 5 s before its body runs', as
 test('AD-11 the account reads name the user and the mode', async () => {
   const { client, usage } = setup({ accounts: [accountRow('player')] });
   const read = await client.readAccountUsage('player', 'scripted');
-  assert.equal(read.status, 'account');
+  assert.equal(read.kind, 'account');
   const after = { source: 'a', provider: null, item: null };
   await client.readAccountSpending('player', 'live', after, 7);
   const page = usage.statements.find((s) =>
@@ -79,11 +79,11 @@ test('AD-12 AD-16 the account, the limit and the freeze are written inside the g
     }),
   ]);
   assert.deepEqual(answer, {
-    status: 'committed',
+    kind: 'committed',
     value: [
-      { status: 'account', accountId: ID },
-      { status: 'set', version: 1 },
-      { status: 'set', version: 1 },
+      { kind: 'account', accountId: ID },
+      { kind: 'set', version: 1 },
+      { kind: 'set', version: 1 },
     ],
   });
   for (const table of [

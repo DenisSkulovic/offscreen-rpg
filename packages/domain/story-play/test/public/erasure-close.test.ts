@@ -142,7 +142,7 @@ it('SP-131: a busy or failed close erases nothing and leaves the attempt open, a
       (usage: FakeUsage) => {
         usage.answer(
           'financeTransaction',
-          { status: 'denied', reason: 'busy' },
+          { kind: 'refused', code: 'busy' },
           1,
         );
       },

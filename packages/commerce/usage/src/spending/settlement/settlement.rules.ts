@@ -6,8 +6,8 @@ import {
   parseDecimal,
 } from '../../money/money.rules.js';
 import {
-  denied,
-  type DenyReason,
+  refused,
+  type RefusalCode,
   type Refusal,
 } from '../../transaction/refusal.rules.js';
 import type { Decided } from '../operations/operation.rules.js';
@@ -39,12 +39,12 @@ const toCostBasis = (outcome: Outcome) => outcome.basis ?? 'reported';
 export function decideEffect(
   attempt: Pick<SettlingAttempt, 'state'>,
   effectClaimed: boolean,
-): Decided<{ readonly status: 'recorded' | 'claimed' } | Refusal> {
+): Decided<{ readonly kind: 'recorded' | 'claimed' } | Refusal> {
   if (attempt.state !== 'authorized') {
-    return { answer: denied('not_authorized'), write: false };
+    return { answer: refused('not_authorized'), write: false };
   }
   return {
-    answer: { status: effectClaimed ? 'claimed' : 'recorded' },
+    answer: { kind: effectClaimed ? 'claimed' : 'recorded' },
     write: !effectClaimed,
   };
 }
@@ -55,7 +55,7 @@ export type EstimatedAttempt = Pick<
 >;
 
 export type CorrectionDecision =
-  | { readonly kind: 'refused'; readonly reason: DenyReason }
+  | { readonly kind: 'refused'; readonly code: RefusalCode }
   /** The cost was reported before and stays: the same one, or another. */
   | { readonly kind: 'existing' | 'conflict' }
   | {
@@ -76,7 +76,7 @@ export function decideCorrection(
     attempt.costUsd === null ||
     attempt.costMicrousd === null
   ) {
-    return { kind: 'refused', reason: 'not_settled' };
+    return { kind: 'refused', code: 'not_settled' };
   }
   const reported = parseDecimal(reportedUsd);
   const costUsd = canonicalDecimal(reported);
@@ -86,7 +86,7 @@ export function decideCorrection(
   }
   const costMicrousd = microusdCeil(reported);
   return costMicrousd > MAX_BIGINT
-    ? { kind: 'refused', reason: 'invalid_input' }
+    ? { kind: 'refused', code: 'invalid_input' }
     : {
         kind: 'corrected',
         costUsd,
@@ -109,7 +109,7 @@ interface Warned {
 }
 
 export type SettlementDecision =
-  | { readonly kind: 'refused'; readonly reason: DenyReason }
+  | { readonly kind: 'refused'; readonly code: RefusalCode }
   /** The cost is booked and the rest of the reservation returned. */
   | (Warned & {
       readonly kind: 'booked';
@@ -225,7 +225,7 @@ function decideBooked(
   const costUsd = toCostUsd(outcome);
   const costMicrousd = microusdCeil(parseDecimal(costUsd));
   if (costMicrousd > MAX_BIGINT) {
-    return { kind: 'refused', reason: 'invalid_input' };
+    return { kind: 'refused', code: 'invalid_input' };
   }
   // A settlement that names no identity keeps the one already recorded, unless it was
   // contradicted (USG-22).
@@ -266,6 +266,6 @@ export function decideSettlement(
         : decideRepeated(attempt, outcome, effectClaimed);
     case 'reserved':
     case 'released':
-      return { kind: 'refused', reason: 'not_authorized' };
+      return { kind: 'refused', code: 'not_authorized' };
   }
 }

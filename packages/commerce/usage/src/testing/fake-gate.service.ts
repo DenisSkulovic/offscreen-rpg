@@ -50,7 +50,7 @@ export class FakeGateService {
 
   /** An operation that runs only inside its own transaction (USG-45). */
   locked<
-    K extends Exclude<UsageCallName, 'financeTransaction' | 'readOperation'>,
+    K extends Exclude<UsageCallName, 'financeTransaction' | 'findOperation'>,
   >(name: K, own: (input: UsageInputs[K]) => UsageAnswers[K]) {
     return async (
       tx: Tx,

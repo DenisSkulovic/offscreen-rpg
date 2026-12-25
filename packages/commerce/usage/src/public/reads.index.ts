@@ -11,7 +11,7 @@ export type { Outcome } from '../spending/settlement/settlement.schema.js';
 export type {
   CommitUnknown,
   Conflict,
-  DenyReason,
+  RefusalCode,
   FinanceResult,
   Refusal,
 } from '../transaction/refusal.rules.js';

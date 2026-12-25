@@ -260,7 +260,7 @@ it('SP-212: a start or an announcement lost after the commit is logged and does 
 
 const refusedBy = (reason: 'account_limit_exceeded' | 'invalid_input') => {
   const usage = storyUsage();
-  usage.answer('openOperation', { status: 'denied', reason });
+  usage.answer('openOperation', { kind: 'refused', code: reason });
   return usage;
 };
 
@@ -275,7 +275,7 @@ it('SP-36: a payer with no allowance is allowance_used_up and nothing is opened'
 it('SP-36: any other answer of Usage to an illustration is a defect, never a refusal', async () => {
   const existing: FakeUsage = storyUsage();
   existing.answer('openOperation', {
-    status: 'existing',
+    kind: 'existing',
     operationId: OPERATION,
   });
   for (const usage of [refusedBy('invalid_input'), existing]) {

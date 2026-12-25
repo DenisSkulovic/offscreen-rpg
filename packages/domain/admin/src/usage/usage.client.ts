@@ -49,7 +49,7 @@ export class UsageClient {
   }
 
   readPlatformFreeze() {
-    return this.usage.reports.readPlatformFreeze(this.usageDb);
+    return this.usage.reports.findPlatformFreeze(this.usageDb);
   }
 
   listAccounts(after: string | null, limit: number) {

@@ -7,7 +7,7 @@ import type { DatabaseClockRepository } from '../../db/database-clock.repository
 import type { FinanceLock } from '../../transaction/finance-lock.state.js';
 import {
   conflict,
-  denied,
+  refused,
   type Conflict,
   type Refusal,
 } from '../../transaction/refusal.rules.js';
@@ -41,24 +41,24 @@ import {
 } from './settlement.schema.js';
 
 export interface Settled {
-  readonly status: 'settled';
+  readonly kind: 'settled';
   readonly warnings: readonly SettlementWarning[];
 }
 
 type Claimed =
   | {
-      readonly status: 'claimed';
+      readonly kind: 'claimed';
       readonly attempts: readonly DueReconciliation[];
     }
   | Refusal;
 
 type CorrectionAnswer =
   | {
-      readonly status: 'corrected';
+      readonly kind: 'corrected';
       readonly costMicrousd: bigint;
       readonly deltaMicrousd: bigint;
     }
-  | { readonly status: 'existing' }
+  | { readonly kind: 'existing' }
   | Conflict
   | Refusal;
 
@@ -82,16 +82,16 @@ export class SettlementService {
     tx: Tx,
     fin: FinanceLock,
     input: EffectInput,
-  ): Promise<{ readonly status: 'recorded' | 'claimed' } | Refusal> {
+  ): Promise<{ readonly kind: 'recorded' | 'claimed' } | Refusal> {
     fin.assertHolds(tx);
     const parsed = effectInput.safeParse(input);
     if (!parsed.success) {
-      return denied('invalid_input');
+      return refused('invalid_input');
     }
     const { attemptId, effectId } = parsed.data;
     const attempt = await this.attempts.lockAttempt(tx, attemptId);
     if (attempt === undefined) {
-      return denied('attempt_missing');
+      return refused('attempt_missing');
     }
     const decided = decideEffect(
       attempt,
@@ -112,12 +112,12 @@ export class SettlementService {
     fin.assertHolds(tx);
     const parsed = settleInput.safeParse(input);
     if (!parsed.success) {
-      return denied('invalid_input');
+      return refused('invalid_input');
     }
     const { attemptId, outcome } = parsed.data;
     const attempt = await this.attempts.lockAttempt(tx, attemptId);
     if (attempt === undefined) {
-      return denied('attempt_missing');
+      return refused('attempt_missing');
     }
     const decided = decideSettlement(
       attempt,
@@ -126,10 +126,10 @@ export class SettlementService {
         (await this.settlements.isEffectClaimed(tx, attempt, outcome.effectId)),
     );
     if (decided.kind === 'refused') {
-      return denied(decided.reason);
+      return refused(decided.code);
     }
     await this.writeDecision(tx, attempt, decided);
-    return { status: 'settled', warnings: decided.warnings };
+    return { kind: 'settled', warnings: decided.warnings };
   }
 
   /**
@@ -144,7 +144,7 @@ export class SettlementService {
     fin.assertHolds(tx);
     const parsed = claimInput.safeParse(input);
     if (!parsed.success) {
-      return denied('invalid_input');
+      return refused('invalid_input');
     }
     const { provider, limit, claimSeconds } = parsed.data;
     const attempts = await this.settlements.findDue(tx, provider, limit);
@@ -155,7 +155,7 @@ export class SettlementService {
         claimSeconds,
       );
     }
-    return { status: 'claimed', attempts };
+    return { kind: 'claimed', attempts };
   }
 
   /** USG-74: replaces an estimated cost with the one the provider reported. */
@@ -167,19 +167,19 @@ export class SettlementService {
     fin.assertHolds(tx);
     const parsed = correctInput.safeParse(input);
     if (!parsed.success) {
-      return denied('invalid_input');
+      return refused('invalid_input');
     }
     const { attemptId, measurements } = parsed.data;
     const attempt = await this.attempts.lockAttempt(tx, attemptId);
     if (attempt === undefined) {
-      return denied('attempt_missing');
+      return refused('attempt_missing');
     }
     const decided = decideCorrection(attempt, parsed.data.costUsd);
     if (decided.kind === 'refused') {
-      return denied(decided.reason);
+      return refused(decided.code);
     }
     if (decided.kind !== 'corrected') {
-      return decided.kind === 'conflict' ? conflict : { status: 'existing' };
+      return decided.kind === 'conflict' ? conflict : { kind: 'existing' };
     }
     const { costMicrousd, deltaMicrousd } = decided;
     const { effectId } = attempt;
@@ -189,7 +189,7 @@ export class SettlementService {
       { ...decided, effectId, measurements },
       { effectId },
     );
-    return { status: 'corrected', costMicrousd, deltaMicrousd };
+    return { kind: 'corrected', costMicrousd, deltaMicrousd };
   }
 
   /** USG-75: when the record is read again, after a read that gave no cost for this attempt. */
@@ -201,11 +201,11 @@ export class SettlementService {
     fin.assertHolds(tx);
     const parsed = postponeInput.safeParse(input);
     if (!parsed.success) {
-      return denied('invalid_input');
+      return refused('invalid_input');
     }
     const attempt = await this.attempts.lockAttempt(tx, parsed.data.attemptId);
     if (attempt === undefined) {
-      return denied('attempt_missing');
+      return refused('attempt_missing');
     }
     const { answer, write } = decidePostponement(attempt, {
       now: Date.parse(await this.clock.readTime(tx)),
@@ -215,7 +215,7 @@ export class SettlementService {
       await this.settlements.setNextRead(
         tx,
         attempt.id,
-        answer.status === 'postponed' ? answer.readAfter : null,
+        answer.kind === 'postponed' ? answer.readAfter : null,
       );
     }
     return answer;

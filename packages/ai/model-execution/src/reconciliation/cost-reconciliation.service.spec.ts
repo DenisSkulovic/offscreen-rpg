@@ -208,12 +208,12 @@ it('MEX-55 MEX-57 a row that fails leaves its attempt, logs no error text and do
   s.usage.answer('correctAttempt', new Error('secret text'), 1);
   s.usage.answer(
     'correctAttempt',
-    { status: 'denied', reason: 'attempt_missing' },
+    { kind: 'refused', code: 'attempt_missing' },
     1,
   );
   s.usage.answer(
     'postponeReconciliation',
-    { status: 'denied', reason: 'attempt_missing' },
+    { kind: 'refused', code: 'attempt_missing' },
     1,
   );
   await s.pass();
@@ -249,7 +249,7 @@ it('MEX-55 MEX-57 a cost Usage cannot hold is logged and postpones the reads', a
 
 it('MEX-55 a pass whose claim is refused reads nothing', async () => {
   const s = setup([estimate(1)], {});
-  s.usage.answer('financeTransaction', { status: 'denied', reason: 'busy' }, 1);
+  s.usage.answer('financeTransaction', { kind: 'refused', code: 'busy' }, 1);
   await s.pass();
   assert.deepEqual(s.events, ['financeTransaction']);
 });
@@ -263,7 +263,7 @@ it('MEX-57 a correction above the reservation and a contradicted cost are logged
   });
   const second = estimate(2).attemptId;
   s.usage.answer('correctAttempt', (input, proceed) =>
-    input.attemptId === second ? { status: 'conflict' } : proceed(),
+    input.attemptId === second ? { kind: 'conflict' } : proceed(),
   );
   await s.pass();
   assert.deepEqual(
@@ -325,7 +325,7 @@ it('MEX-57 a cost reported already is counted unchanged', async () => {
   const s = setup([estimate(1)], {
     'gen-1': () => record('gen-1', '0.0003'),
   });
-  s.usage.answer('correctAttempt', { status: 'existing' });
+  s.usage.answer('correctAttempt', { kind: 'existing' });
   await s.pass();
   assert.deepEqual(counted(), counts({ claimed: 1, unchanged: 1 }));
 });

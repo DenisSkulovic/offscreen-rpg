@@ -1,5 +1,5 @@
 import { payerRefusal } from '../allowance/accounts/account.rules.js';
-import { denied } from '../transaction/refusal.rules.js';
+import { refused } from '../transaction/refusal.rules.js';
 import {
   decideBinding,
   decideClosing,
@@ -17,14 +17,14 @@ import type { FakeLedgerState, Rules } from './fake-ledger.state.js';
 
 /** Opening, binding, closing and deliverability over the ledger in memory. */
 export class FakeOperationService implements Rules<
-  'openOperation' | 'bindExecution' | 'closeOperation' | 'deliverability'
+  'openOperation' | 'bindExecution' | 'closeOperation' | 'readDeliverability'
 > {
   constructor(private readonly ledger: FakeLedgerState) {}
 
   openOperation: Rules['openOperation'] = (input) => {
     const parsed = openInput.safeParse(input);
     if (!parsed.success) {
-      return denied('invalid_input');
+      return refused('invalid_input');
     }
     const asked = parsed.data;
     const { operations, accounts, frozen } = this.ledger.current;
@@ -46,7 +46,7 @@ export class FakeOperationService implements Rules<
       frozen,
     });
     if (refusal !== undefined) {
-      return denied(refusal);
+      return refused(refusal);
     }
     const operationId = this.ledger.newId();
     const openedAt = this.ledger.now().toISOString();
@@ -59,13 +59,13 @@ export class FakeOperationService implements Rules<
         })),
       }),
     );
-    return { status: 'opened', operationId };
+    return { kind: 'opened', operationId };
   };
 
   bindExecution: Rules['bindExecution'] = (input) => {
     const parsed = bindInput.safeParse(input);
     if (!parsed.success) {
-      return denied('invalid_input');
+      return refused('invalid_input');
     }
     const { operationId, execution } = parsed.data;
     const op = this.ledger.findOperation(operationId);
@@ -79,7 +79,7 @@ export class FakeOperationService implements Rules<
   closeOperation: Rules['closeOperation'] = (input) => {
     const parsed = closeInput.safeParse(input);
     if (!parsed.success) {
-      return denied('invalid_input');
+      return refused('invalid_input');
     }
     const { operationId, execution, outcome } = parsed.data;
     const op = this.ledger.findOperation(operationId);
@@ -96,10 +96,10 @@ export class FakeOperationService implements Rules<
     return answer;
   };
 
-  deliverability: Rules['deliverability'] = (input) => {
+  readDeliverability: Rules['readDeliverability'] = (input) => {
     const parsed = deliverabilityInput.safeParse(input);
     if (!parsed.success) {
-      return denied('invalid_input');
+      return refused('invalid_input');
     }
     const op = this.ledger.findOperation(parsed.data.operationId);
     return decideDeliverability(

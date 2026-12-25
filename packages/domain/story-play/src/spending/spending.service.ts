@@ -69,13 +69,13 @@ export class SpendingService {
       }
       throw error;
     }
-    switch (result.status) {
+    switch (result.kind) {
       case 'committed':
         return result.value;
-      case 'commitUnknown':
+      case 'commit_unknown':
         throw new StoryPlayOutcomeUnknown();
-      case 'denied':
-        throw new StoryPlayUnavailable(result.reason);
+      case 'refused':
+        throw new StoryPlayUnavailable(result.code);
       case 'conflict':
         throw new StoryPlayUnavailable('conflict');
     }
@@ -91,12 +91,12 @@ export class SpendingService {
       financeLock,
       actor.userId,
     );
-    if (payer.status !== 'denied') {
+    if (payer.kind !== 'refused') {
       return payer.accountId;
     }
-    const refusal = spendingRefusal(payer.reason);
+    const refusal = spendingRefusal(payer.code);
     if (refusal === undefined) {
-      throw new Error(`Usage refused the payer: ${payer.reason}`);
+      throw new Error(`Usage refused the payer: ${payer.code}`);
     }
     throw new Refused(refusal);
   }
@@ -111,15 +111,15 @@ export class SpendingService {
       financeLock,
       request,
     );
-    if (opened.status === 'denied') {
-      const refusal = spendingRefusal(opened.reason);
+    if (opened.kind === 'refused') {
+      const refusal = spendingRefusal(opened.code);
       if (refusal === undefined) {
-        throw new Error(`Usage refused the operation: ${opened.reason}`);
+        throw new Error(`Usage refused the operation: ${opened.code}`);
       }
       throw new Refused(refusal);
     }
-    if (opened.status !== 'opened') {
-      throw new Error(`unexpected operation outcome: ${opened.status}`);
+    if (opened.kind !== 'opened') {
+      throw new Error(`unexpected operation outcome: ${opened.kind}`);
     }
     return opened.operationId;
   }
@@ -128,21 +128,21 @@ export class SpendingService {
   async inCommittedTransaction<T>(
     work: (funding: FundedTransaction) => Promise<T>,
     describeFailure: (
-      status: Exclude<FinanceResult<T>['status'], 'committed'>,
+      kind: Exclude<FinanceResult<T>['kind'], 'committed'>,
     ) => string,
   ): Promise<T> {
     const result = await this.usage.finance.financeTransaction(
       this.db,
       (tx, financeLock) => work({ tx, financeLock }),
     );
-    if (result.status !== 'committed') {
-      throw new Error(describeFailure(result.status));
+    if (result.kind !== 'committed') {
+      throw new Error(describeFailure(result.kind));
     }
     return result.value;
   }
 
   async readOperation(attemptId: string, operationId: string) {
-    const operation = await this.usage.reports.readOperation(this.db, {
+    const operation = await this.usage.reports.findOperation(this.db, {
       operationId,
     });
     // The attempt's foreign key guarantees its operation; a missing one is a defect, never `live`.
@@ -162,8 +162,8 @@ export class SpendingService {
       operationId,
       execution,
     });
-    if (bound.status !== 'bound') {
-      throw new Error(`the operation was not bound: ${bound.status}`);
+    if (bound.kind !== 'bound') {
+      throw new Error(`the operation was not bound: ${bound.kind}`);
     }
   }
 
@@ -208,24 +208,24 @@ export class SpendingService {
     { tx, financeLock }: FundedTransaction,
     operationId: string,
   ) {
-    const { status } = await this.usage.operations.deliverability(
+    const { kind } = await this.usage.operations.readDeliverability(
       tx,
       financeLock,
       {
         operationId,
       },
     );
-    return status;
+    return kind;
   }
 
   /** Ends the spending; what a refused close means is the caller's to say. */
   async close({ tx, financeLock }: FundedTransaction, close: CloseInput) {
-    const { status } = await this.usage.operations.closeOperation(
+    const { kind } = await this.usage.operations.closeOperation(
       tx,
       financeLock,
       close,
     );
-    return status;
+    return kind;
   }
 
   /** The story is the scope of its calls' texts, and its lock comes before theirs. */

@@ -54,7 +54,7 @@ it('SP-39 a transaction Usage refused and a lost commit are told apart', async (
   const done = () => Promise.resolve('done');
   for (const reason of ['busy', 'transaction_failed'] as const) {
     const { config, usage } = configOver(scriptedDatabase().db);
-    usage.answer('financeTransaction', { status: 'denied', reason });
+    usage.answer('financeTransaction', { kind: 'refused', code: reason });
     await assert.rejects(spendingOver(config).inTransaction(done), {
       name: 'StoryPlayUnavailable',
       message: new RegExp(reason),
@@ -79,7 +79,7 @@ it('SP-36 a payer Usage refuses is refused in the participant’s words, or is a
     ['invalid_input', 'Usage refused the payer: invalid_input'],
   ] as const) {
     const usage = storyUsage();
-    usage.answer('lockPayer', { status: 'denied', reason });
+    usage.answer('lockPayer', { kind: 'refused', code: reason });
     const spending = spendingOver(
       configOver(scriptedDatabase().db, { usage }).config,
     );
@@ -97,8 +97,8 @@ it('SP-36 a payer Usage refuses is refused in the participant’s words, or is a
 it('SP-36 an operation Usage refuses for no participant reason is a defect', async () => {
   const usage = storyUsage();
   usage.answer('openOperation', {
-    status: 'denied',
-    reason: 'not_authorized',
+    kind: 'refused',
+    code: 'not_authorized',
   });
   const spending = spendingOver(
     configOver(scriptedDatabase().db, { usage }).config,
@@ -121,8 +121,8 @@ it('SP-30 an attempt’s operation that is missing, unbound or uncommitted is an
   );
   const usage = storyUsage({});
   usage.answer('bindExecution', {
-    status: 'denied',
-    reason: 'not_authorized',
+    kind: 'refused',
+    code: 'not_authorized',
   });
   const unbound = spendingOver(
     configOver(scriptedDatabase().db, { usage }).config,
@@ -130,17 +130,17 @@ it('SP-30 an attempt’s operation that is missing, unbound or uncommitted is an
   await assert.rejects(
     unbound.inCommittedTransaction(
       (funding) => unbound.bindExecution(funding, OPERATION, 'run-1'),
-      (status) => status,
+      (kind) => kind,
     ),
-    /the operation was not bound: denied/,
+    /the operation was not bound: refused/,
   );
-  usage.answer('financeTransaction', { status: 'denied', reason: 'busy' });
+  usage.answer('financeTransaction', { kind: 'refused', code: 'busy' });
   await assert.rejects(
     unbound.inCommittedTransaction(
       () => Promise.resolve(),
-      (status) => `not done: ${status}`,
+      (kind) => `not done: ${kind}`,
     ),
-    /not done: denied/,
+    /not done: refused/,
   );
 });
 

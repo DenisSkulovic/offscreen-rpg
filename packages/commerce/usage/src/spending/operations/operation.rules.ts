@@ -4,9 +4,9 @@ import type {
 } from '../../db/tables/column.table.js';
 import {
   conflict,
-  denied,
+  refused,
   type Conflict,
-  type DenyReason,
+  type RefusalCode,
   type Refusal,
 } from '../../transaction/refusal.rules.js';
 import type { CountedLimit } from '../../allowance/limits/limit.rules.js';
@@ -58,7 +58,7 @@ export function replayedOpening(
   held: OpenedOperation | undefined,
   asked: Opening,
 ):
-  | { readonly status: 'existing'; readonly operationId: string }
+  | { readonly kind: 'existing'; readonly operationId: string }
   | Conflict
   | undefined {
   if (held === undefined) {
@@ -73,9 +73,7 @@ export function replayedOpening(
     held.purpose === asked.purpose &&
     held.storyId === asked.storyId &&
     hasSameAllocations(held.allocations, asked.allocations);
-  return same
-    ? { status: 'existing', operationId: held.operationId }
-    : conflict;
+  return same ? { kind: 'existing', operationId: held.operationId } : conflict;
 }
 
 /** The window of an elapsed limit an admitted operation is counted in. */
@@ -125,44 +123,44 @@ export function boundTo<Operation extends Pick<OperationFacts, 'execution'>>(
   execution: string | null,
 ): Operation | Refusal {
   if (op === undefined) {
-    return denied('operation_missing');
+    return refused('operation_missing');
   }
-  return op.execution === execution ? op : denied('execution_mismatch');
+  return op.execution === execution ? op : refused('execution_mismatch');
 }
 
 /** USG-14: an open operation is bound to one execution, once. */
 export function decideBinding(
   op: OperationFacts | undefined,
   execution: string,
-): Decided<{ readonly status: 'bound' } | Refusal | Conflict> {
+): Decided<{ readonly kind: 'bound' } | Refusal | Conflict> {
   if (op === undefined) {
-    return answerWithoutWriting(denied('operation_missing'));
+    return answerWithoutWriting(refused('operation_missing'));
   }
   if (op.execution !== null) {
     return answerWithoutWriting(
-      op.execution === execution ? { status: 'bound' } : conflict,
+      op.execution === execution ? { kind: 'bound' } : conflict,
     );
   }
   return op.closedAt === null
-    ? { answer: { status: 'bound' }, write: true }
-    : answerWithoutWriting(denied('operation_closed'));
+    ? { answer: { kind: 'bound' }, write: true }
+    : answerWithoutWriting(refused('operation_closed'));
 }
 
 /** USG-33: an operation closes once, with one outcome. */
 export function decideClosing(
   op: OperationFacts | undefined,
   asked: Pick<OperationFacts, 'execution' | 'outcome'>,
-): Decided<{ readonly status: 'closed' } | Refusal | Conflict> {
+): Decided<{ readonly kind: 'closed' } | Refusal | Conflict> {
   const bound = boundTo(op, asked.execution);
-  if ('status' in bound) {
+  if ('kind' in bound) {
     return answerWithoutWriting(bound);
   }
   if (bound.closedAt !== null) {
     return answerWithoutWriting(
-      bound.outcome === asked.outcome ? { status: 'closed' } : conflict,
+      bound.outcome === asked.outcome ? { kind: 'closed' } : conflict,
     );
   }
-  return { answer: { status: 'closed' }, write: true };
+  return { answer: { kind: 'closed' }, write: true };
 }
 
 /** USG-33: what the released attempts of this route held. */
@@ -184,8 +182,8 @@ export interface SpendingOperation {
 /** USG-17, USG-20: why the operation takes no new reservation or authorization, if it does not. */
 export function spendingRefusal(
   op: SpendingOperation,
-  payer: DenyReason | undefined,
-): DenyReason | undefined {
+  payer: RefusalCode | undefined,
+): RefusalCode | undefined {
   if (op.closedAt !== null) {
     return 'operation_closed';
   }
@@ -193,9 +191,9 @@ export function spendingRefusal(
 }
 
 export type Deliverability =
-  | { readonly status: 'clear' | 'absent' | 'closed' }
+  | { readonly kind: 'clear' | 'absent' | 'closed' }
   | {
-      readonly status: 'blocked';
+      readonly kind: 'blocked';
       readonly reasons: readonly ('attempt_reserved' | 'attempt_authorized')[];
     };
 
@@ -206,15 +204,15 @@ export function decideDeliverability(
     | undefined,
 ): Deliverability {
   if (op === undefined) {
-    return { status: 'absent' };
+    return { kind: 'absent' };
   }
   if (op.closed) {
-    return { status: 'closed' };
+    return { kind: 'closed' };
   }
   const reasons = (['reserved', 'authorized'] as const)
     .filter((state) => op.states.includes(state))
     .map((state) => `attempt_${state}` as const);
   return reasons.length === 0
-    ? { status: 'clear' }
-    : { status: 'blocked', reasons };
+    ? { kind: 'clear' }
+    : { kind: 'blocked', reasons };
 }

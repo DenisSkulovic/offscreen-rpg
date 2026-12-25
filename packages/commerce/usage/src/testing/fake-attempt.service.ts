@@ -8,7 +8,7 @@ import {
   verifiedReservation,
   type Reservation,
 } from '../spending/attempts/attempt.rules.js';
-import { denied, type Refusal } from '../transaction/refusal.rules.js';
+import { refused, type Refusal } from '../transaction/refusal.rules.js';
 import {
   attemptClearanceInput,
   attemptInput,
@@ -28,22 +28,27 @@ import type { FakeLedgerState, Rules } from './fake-ledger.state.js';
 
 /** Provider calls over the ledger in memory, by the decisions the real ones make. */
 export class FakeAttemptService implements Rules<
-  'reserveAttempt' | 'authorizeAttempt' | 'releaseAttempt' | 'attemptClearance'
+  | 'reserveAttempt'
+  | 'authorizeAttempt'
+  | 'releaseAttempt'
+  | 'readAttemptClearance'
 > {
   constructor(private readonly ledger: FakeLedgerState) {}
 
   reserveAttempt: Rules['reserveAttempt'] = (input) => {
     const parsed = reserveInput.safeParse(input);
-    return parsed.success ? this.reserve(parsed.data) : denied('invalid_input');
+    return parsed.success
+      ? this.reserve(parsed.data)
+      : refused('invalid_input');
   };
 
   authorizeAttempt: Rules['authorizeAttempt'] = (input) => {
     const parsed = attemptInput.safeParse(input);
     if (!parsed.success) {
-      return denied('invalid_input');
+      return refused('invalid_input');
     }
     const found = this.findOwnAttempt(parsed.data);
-    if ('status' in found) {
+    if ('kind' in found) {
       return found;
     }
     const { op, payer } = this.spendingFacts(found.op);
@@ -57,11 +62,11 @@ export class FakeAttemptService implements Rules<
   releaseAttempt: Rules['releaseAttempt'] = (input) => {
     const parsed = releaseInput.safeParse(input);
     if (!parsed.success) {
-      return denied('invalid_input');
+      return refused('invalid_input');
     }
     const { notSent, ...asked } = parsed.data;
     const found = this.findOwnAttempt(asked);
-    if ('status' in found) {
+    if ('kind' in found) {
       return found;
     }
     const { answer, write } = decideRelease(found.attempt, notSent === true);
@@ -71,10 +76,10 @@ export class FakeAttemptService implements Rules<
     return answer;
   };
 
-  attemptClearance: Rules['attemptClearance'] = (input) => {
+  readAttemptClearance: Rules['readAttemptClearance'] = (input) => {
     const parsed = attemptClearanceInput.safeParse(input);
     if (!parsed.success) {
-      return denied('invalid_input');
+      return refused('invalid_input');
     }
     const asked = parsed.data;
     const op = this.ledger.findOperation(asked.operationId);
@@ -106,7 +111,7 @@ export class FakeAttemptService implements Rules<
       return verifiedReservation(used, held?.execution, call);
     }
     const op = boundTo(held, call.execution);
-    if ('status' in op) {
+    if ('kind' in op) {
       return op;
     }
     return replayedReservation(used, call) ?? this.reserveNew(op, call);
@@ -120,7 +125,7 @@ export class FakeAttemptService implements Rules<
       allocation: route && calculateAllocationSpending(op, route),
       amountMicrousd,
     });
-    if ('status' in allocation) {
+    if ('kind' in allocation) {
       return allocation;
     }
     const attemptId = this.ledger.newId();
@@ -130,7 +135,7 @@ export class FakeAttemptService implements Rules<
         ...{ source, provider, item, host: call.host ?? null },
       }),
     );
-    return { status: 'reserved', attemptId } as const;
+    return { kind: 'reserved', attemptId } as const;
   }
 
   /** The attempt and its operation, when `execution` is the operation's (USG-15). */
@@ -143,9 +148,9 @@ export class FakeAttemptService implements Rules<
       const attempt = op.attempts.find((a) => a.attemptId === attemptId);
       if (attempt !== undefined) {
         const bound = boundTo(op, execution);
-        return 'status' in bound ? bound : { op, attempt };
+        return 'kind' in bound ? bound : { op, attempt };
       }
     }
-    return denied('attempt_missing');
+    return refused('attempt_missing');
   }
 }

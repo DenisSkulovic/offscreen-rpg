@@ -283,11 +283,11 @@ export class AccountReadingService {
       after,
       PAGE_SIZE + 1,
     );
-    if (page.status === 'denied') {
-      throw new Error(`Usage refused the spending read: ${page.reason}`);
+    if (page.kind === 'refused') {
+      throw new Error(`Usage refused the spending read: ${page.code}`);
     }
-    return page.status === 'account_missing'
-      ? page
+    return page.kind === 'account_missing'
+      ? { status: 'account_missing' as const }
       : toSpendingPage(page, PAGE_SIZE);
   }
 }

@@ -114,8 +114,8 @@ export class SpendingControlService {
     // Still before Usage is called: a refusal or failure here saved nothing.
     if (!(await this.namesTheirAccount(change))) {
       return decideChangeResult(change, {
-        status: 'denied',
-        reason: 'account_missing',
+        kind: 'refused',
+        code: 'account_missing',
       });
     }
     try {
@@ -139,7 +139,7 @@ export class SpendingControlService {
       'account-lookup',
       this.usage.readAccountUsage(targetUserId, 'live'),
     );
-    return account.status === 'account' && account.accountId === accountId;
+    return account.kind === 'account' && account.accountId === accountId;
   }
 
   /** Usage's write and the receipt's release. Usage may have saved the change. */
@@ -158,7 +158,7 @@ export class SpendingControlService {
       }
       this.log.report(change.step, error);
       return this.releaseReceipt(caller, change, admitted, {
-        status: 'commitUnknown',
+        kind: 'commit_unknown',
       });
     }
     const failureCode = findFailureCode(written);
@@ -182,14 +182,14 @@ export class SpendingControlService {
         await this.requireCurrentGrant(tx, caller, permission);
         const answer = await change.write(tx, fin);
         await this.requireCurrentGrant(tx, caller, permission);
-        if (answer.status !== 'set' && answer.status !== 'existing') {
+        if (answer.kind !== 'set' && answer.kind !== 'existing') {
           throw new Rejected(answer);
         }
         return answer;
       });
     } catch (error) {
       if (error instanceof Rejected) {
-        return { status: 'committed', value: error.answer };
+        return { kind: 'committed', value: error.answer };
       }
       throw error;
     }
@@ -236,7 +236,7 @@ export class SpendingControlService {
         fin,
         command.targetUserId,
       );
-      if (account.status !== 'account') {
+      if (account.kind !== 'account') {
         return account;
       }
       accountId = account.accountId;

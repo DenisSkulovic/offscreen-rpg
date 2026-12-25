@@ -45,9 +45,9 @@ async function inTransaction<T>(
   body: (tx: OperatorTransaction, fin: unknown) => Promise<T>,
 ): Promise<T> {
   const result = await usage.finance.financeTransaction(db, body);
-  if (result.status !== 'committed') {
+  if (result.kind !== 'committed') {
     throw new Error(
-      `Usage transaction ${result.status}${result.status === 'denied' ? `: ${result.reason}` : ''}`,
+      `Usage transaction ${result.kind}${result.kind === 'refused' ? `: ${result.code}` : ''}`,
     );
   }
   return result.value;
@@ -78,7 +78,7 @@ type LimitAnswer = Awaited<ReturnType<typeof setLimit>>;
 
 const limitNotSet = (result: LimitAnswer) =>
   new Error(
-    `Usage setLimit: ${result.status === 'denied' ? result.reason : result.status}`,
+    `Usage setLimit: ${result.kind === 'refused' ? result.code : result.kind}`,
   );
 
 /** Sets a limit where its mode, scope and window has none. Returns whether it set one. */
@@ -88,11 +88,11 @@ async function setLimitIfAbsent(
   actor: Actor,
 ): Promise<boolean> {
   const result = await setLimit(open, limit, actor, null);
-  if (result.status === 'set') {
+  if (result.kind === 'set') {
     return true;
   }
   // An expected version of `null` asserts there is no limit yet; a mismatch means there is one.
-  if (result.status === 'denied' && result.reason === 'version_mismatch') {
+  if (result.kind === 'refused' && result.code === 'version_mismatch') {
     return false;
   }
   throw limitNotSet(result);
@@ -103,8 +103,8 @@ async function createAccount(
   userId: string,
 ): Promise<string> {
   const account = await usage.accounts.createAccount(tx, fin, userId);
-  if (account.status !== 'account') {
-    throw new Error(`Usage createAccount: ${account.reason}`);
+  if (account.kind !== 'account') {
+    throw new Error(`Usage createAccount: ${account.code}`);
   }
   return account.accountId;
 }
@@ -239,7 +239,7 @@ export async function provisionLive(
         amountMicrousd,
       } as const;
       const result = await setLimit(open, limit, LIVE_ACTOR, version);
-      if (result.status !== 'set') {
+      if (result.kind !== 'set') {
         throw limitNotSet(result);
       }
       limitsSet += 1;
@@ -254,6 +254,6 @@ export async function provisionLive(
     ) {
       limitsSet += 1;
     }
-    return { accountId, created: before.status !== 'account', limitsSet };
+    return { accountId, created: before.kind !== 'account', limitsSet };
   });
 }

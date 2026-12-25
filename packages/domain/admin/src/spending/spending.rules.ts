@@ -80,11 +80,11 @@ const RECEIPT_STATUS = {
 
 /** The code to log for an answer that is a failure, else undefined. */
 export function findFailureCode(written: Written): string | undefined {
-  if (written.status === 'commitUnknown') {
+  if (written.kind === 'commit_unknown') {
     return 'commit_unknown';
   }
-  return written.status === 'denied' && FAILURE_REASONS.has(written.reason)
-    ? written.reason
+  return written.kind === 'refused' && FAILURE_REASONS.has(written.code)
+    ? written.code
     : undefined;
 }
 
@@ -93,22 +93,22 @@ export function decideChangeResult(
   change: ChangeRefusals,
   answer: Written | UsageAnswer,
 ): AdminResult<Receipt> {
-  switch (answer.status) {
+  switch (answer.kind) {
     case 'committed':
       return decideChangeResult(change, answer.value);
     case 'set':
     case 'existing':
     case 'retired': {
-      const status = RECEIPT_STATUS[answer.status];
+      const status = RECEIPT_STATUS[answer.kind];
       return status
         ? succeeded({ status, version: String(answer.version) })
         : refused('outcome_unknown');
     }
-    case 'denied':
-      return refused(change.refusals.get(answer.reason) ?? 'outcome_unknown');
+    case 'refused':
+      return refused(change.refusals.get(answer.code) ?? 'outcome_unknown');
     case 'conflict':
       return refused(change.conflictCode);
-    case 'commitUnknown':
+    case 'commit_unknown':
       return refused('outcome_unknown');
   }
 }
