@@ -114,8 +114,8 @@ Its metrics carry the cache's name as `offscreen.cache.name`, and never a key or
 
 - **CA-44** A value found counts in `offscreen.cache.requests` with `offscreen.cache.outcome` `hit`, and each call of `keep` counts there as `miss`.
   A key that is not found counts nothing by itself, because only its consumer learns from the source whether the value may be kept.
-- **CA-45** Each call of `keep` records the seconds since `readStartedAt` in `offscreen.cache.load.duration`.
-- **CA-46** Each value removed to make room counts in `offscreen.cache.evictions`; one whose lifetime has passed does not.
+- **CA-45** Each call of `keep` records the seconds since `readStartedAt` in `offscreen.cache.load.duration`, in buckets from 1 ms to 10 s.
+- **CA-46** Each value removed to make room counts in `offscreen.cache.evictions`; one whose lifetime has passed does not, even when it is what makes the room.
 
 ### Public surface
 
