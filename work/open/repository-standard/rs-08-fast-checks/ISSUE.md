@@ -1,7 +1,7 @@
 # RS-08 | Unit tests, typecheck and build take seconds
 
 **Type:** Tooling
-**State:** In progress
+**State:** Done
 **Blocked:** no
 **Parent:** [Repository standard](../EPIC.md)
 **Target branch:** `main`
@@ -61,3 +61,4 @@ A coding agent waits seconds, not minutes, for the unit tests, the typecheck and
 - NOT RUN: the API and Web images.
 - 2026-12-25: a worker was replaced at each change between files with and without a browser environment: 22 processes for the 39 files of the web app. Grouped, it is 5, and its unit tests take 2.7 s instead of 5.7 s. Not done: faster polling of the testing library, which has no setting; it would save about 3 s over all web packages.
 - 2026-12-25: all suites with coverage and no cache, two at a time on four processors: 42 s in the usual order, 45 s in a random one. The slowest web spec looks for its result every 5 ms instead of 50: 0.5 s instead of 2 s.
+- 2026-12-25: closed. The remaining ideas for a shorter push (one format check, the structure gate) are not part of this outcome.

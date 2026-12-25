@@ -1,7 +1,7 @@
 # RS-09 | Sign-in follows the one format
 
 **Type:** Refactor
-**State:** In progress
+**State:** Done
 **Blocked:** no
 **Parent:** [Repository standard](../EPIC.md)
 **Target branch:** `main`
@@ -49,11 +49,12 @@
 
 | Lines         | Expected added | Expected removed | Actual added | Actual removed |
 | ------------- | -------------- | ---------------- | ------------ | -------------- |
-| Source        | 250            | 250              |              |                |
-| Tests         | 1100           | 1200             |              |                |
-| Documentation | 400            | 200              |              |                |
+| Source        | 250            | 250              | 375          | 294            |
+| Tests         | 1100           | 1200             | 1392         | 1082           |
+| Documentation | 400            | 200              | 410          | 232            |
 
 ## Progress
 
 - 2026-12-25: under the strict lint the package had 162 departures.
 - 2026-12-25: independent review: one High finding (AN-84 for OAuth state) and five Medium ones, all corrected, except that the warning of AN-84 names no cause.
+- 2026-12-25: on `main` as `c97a52cb41`. The browser journeys were NOT RUN before the landing; CI runs them after it.
