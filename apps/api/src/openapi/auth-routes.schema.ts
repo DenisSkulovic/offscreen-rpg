@@ -6,8 +6,15 @@ const TEXT = { type: 'string' as const };
 
 /** Their own refusals, beside the shared ones the document adds. */
 const REFUSES = { 'x-refusals': ['unavailable'] satisfies RefusalCode[] };
+const REFUSES_SIGN_OUT = {
+  'x-refusals': ['forbidden', 'unavailable'] satisfies RefusalCode[],
+};
 const REFUSES_SIGN_IN = {
-  'x-refusals': ['invalid_request', 'unavailable'] satisfies RefusalCode[],
+  'x-refusals': [
+    'invalid_request',
+    'forbidden',
+    'unavailable',
+  ] satisfies RefusalCode[],
 };
 
 /** Better Auth's own handler answers these three; `modules/auth/auth-routes.module.ts` mounts them. */
@@ -18,7 +25,7 @@ export const AUTH_PATHS: OpenAPIObject['paths'] = {
       operationId: 'signIn',
       summary: 'Starts signing in with GitHub',
       description:
-        'Answers the GitHub address to send the browser to. Better Auth checks the origin and answers its own refusals.',
+        'Answers the GitHub address to send the browser to. Better Auth checks the origin.',
       requestBody: {
         required: true,
         content: {
@@ -94,7 +101,7 @@ export const AUTH_PATHS: OpenAPIObject['paths'] = {
           },
         },
       },
-      ...REFUSES,
+      ...REFUSES_SIGN_OUT,
     },
   },
 };

@@ -7,7 +7,7 @@
         "security": [],
         "operationId": "signIn",
         "summary": "Starts signing in with GitHub",
-        "description": "Answers the GitHub address to send the browser to. Better Auth checks the origin and answers its own refusals.",
+        "description": "Answers the GitHub address to send the browser to. Better Auth checks the origin.",
         "requestBody": {
           "required": true,
           "content": {
@@ -55,6 +55,9 @@
           },
           "400": {
             "$ref": "#/components/responses/invalid_request"
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden"
           },
           "413": {
             "$ref": "#/components/responses/body_too_large"
@@ -142,6 +145,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "$ref": "#/components/responses/forbidden"
           },
           "429": {
             "$ref": "#/components/responses/rate_limited"

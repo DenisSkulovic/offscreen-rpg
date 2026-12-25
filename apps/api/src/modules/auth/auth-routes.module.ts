@@ -1,3 +1,4 @@
+import { HttpException } from '@nestjs/common';
 import express, {
   type Application,
   type RequestHandler,
@@ -30,7 +31,16 @@ export function mountAuthRoutes(
     problems: ProblemClient;
   }>,
 ): void {
-  const nativeHandler = toNodeHandler(auth);
+  const nativeHandler = toNodeHandler({
+    handler: async (request) => {
+      const answer = await auth.handler(request);
+      if (answer.status >= 400) {
+        // Only the status: the SDK's own code and message stay inside (API-41, API-42).
+        throw new HttpException({}, answer.status);
+      }
+      return answer;
+    },
+  });
   const handle = (request: Request, response: Response) => {
     let settled: Promise<unknown>;
     try {
