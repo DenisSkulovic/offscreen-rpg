@@ -1,43 +1,34 @@
 // The history guard on the repository's own migration history, read as if some files differed.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import type * as Fs from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import { beforeEach, test, vi } from 'vitest';
+import { test } from 'vitest';
 import { migrationsDir, validateHistory } from './check-history.ts';
 import { checkSchema } from './check-schema.ts';
 
-/** The content of each file changed for a case; `null` is a file that is not there. */
-type Edits = Readonly<Record<string, string | null>>;
+/** The content of each file that differs in a case, or is there beside the real ones. */
+type Edits = Readonly<Record<string, string>>;
 
-const edited = vi.hoisted(() => new Map<string, string | null>());
-vi.mock('node:fs', async (importOriginal) => {
-  const fs = await importOriginal<typeof Fs>();
-  return {
-    ...fs,
-    readFileSync: (file: string, encoding: BufferEncoding) =>
-      edited.get(file) ?? fs.readFileSync(file, encoding),
-    readdirSync: (folder: string) => [
-      ...fs
-        .readdirSync(folder)
-        .filter((name) => !edited.has(path.join(folder, name))),
-      ...[...edited]
-        .filter(
-          ([file, text]) => path.dirname(file) === folder && text !== null,
-        )
-        .map(([file]) => path.basename(file)),
-    ],
-  };
-});
-beforeEach(() => {
-  edited.clear();
-});
+/** The history in db's own test fixtures: a journal and its SQL, without any snapshot. */
+const NO_SNAPSHOT = path.join(migrationsDir, '../test/fixtures/migrations');
 
-function edit(edits: Edits): void {
-  for (const [name, text] of Object.entries(edits)) {
-    edited.set(path.join(migrationsDir, name), text);
-  }
-}
+/** The repository's history as if the named files held other text. */
+const filesWith = (edits: Edits) => ({
+  read: (file: string) =>
+    edits[path.relative(migrationsDir, file)] ?? readFileSync(file, 'utf8'),
+  list: (folder: string) => {
+    const edited = Object.keys(edits).map((name) =>
+      path.join(migrationsDir, name),
+    );
+    const inside = edited.filter((file) => path.dirname(file) === folder);
+    return [
+      ...new Set([
+        ...readdirSync(folder),
+        ...inside.map((file) => path.basename(file)),
+      ]),
+    ];
+  },
+});
 
 function read(name: string): object {
   const value: unknown = JSON.parse(
@@ -62,7 +53,6 @@ function journalOutOfOrder(): Edits {
 }
 
 const DAMAGED: readonly (readonly [string, Edits, RegExp])[] = [
-  ['missing terminal', { [terminal]: null }, /terminal snapshot/],
   ['malformed terminal', { [terminal]: '{' }, /JSON/],
   [
     'wrong terminal parent',
@@ -88,15 +78,17 @@ const DAMAGED: readonly (readonly [string, Edits, RegExp])[] = [
 ];
 
 test.each(DAMAGED)('history guard refuses %s', (_, edits, reason) => {
-  edit(edits);
-  assert.throws(() => validateHistory(migrationsDir), reason);
+  assert.throws(() => validateHistory(migrationsDir, filesWith(edits)), reason);
+});
+
+test('history guard refuses missing terminal', () => {
+  assert.throws(() => validateHistory(NO_SNAPSHOT), /terminal snapshot/);
 });
 
 test('missing terminal refuses before running Kit', async () => {
-  edit({ [terminal]: null });
   await assert.rejects(
     checkSchema({
-      folder: migrationsDir,
+      folder: NO_SNAPSHOT,
       kit: () => assert.fail('Kit does not run'),
     }),
     /terminal snapshot/,

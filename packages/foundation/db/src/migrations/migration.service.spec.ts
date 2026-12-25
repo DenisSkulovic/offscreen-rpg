@@ -41,6 +41,7 @@ const ENV = {
 async function setup(
   expected: readonly ExpectedStatement[] = [],
   reach = () => Promise.resolve(),
+  migrator = new MigratorClient(),
 ) {
   const { db, statements } = scriptedDatabase(expected);
   const server = await db.$client.connect();
@@ -52,7 +53,7 @@ async function setup(
   spyOnQuery(server.query.bind(server));
   return {
     MigrationService: new MigrationService(
-      new MigratorClient(),
+      migrator,
       new TargetDatabaseRepository(),
     ),
     statements,
@@ -111,12 +112,17 @@ test('DB-20 DB-21 an unreadable history is refused before connecting', async () 
 test.each([{ when: 1 }, { when: 0 }])(
   'DB-21 a second timestamp of $when does not increase and is refused before connecting',
   async ({ when }) => {
-    const first = must(new MigratorClient().readHistory(FIXTURE)[0]);
-    vi.spyOn(MigratorClient.prototype, 'readHistory').mockReturnValue([
+    const migrator = new MigratorClient();
+    const first = must(migrator.readHistory(FIXTURE)[0]);
+    vi.spyOn(migrator, 'readHistory').mockReturnValue([
       first,
       { ...first, folderMillis: when },
     ]);
-    const { MigrationService: migrations, connect } = await setup();
+    const { MigrationService: migrations, connect } = await setup(
+      [],
+      undefined,
+      migrator,
+    );
 
     const run = migrations.applyMigrations(TARGET, FIXTURE);
 

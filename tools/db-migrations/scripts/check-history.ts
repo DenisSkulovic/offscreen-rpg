@@ -52,6 +52,16 @@ interface SnapshotFile {
   readonly name: string;
 }
 
+/** How the check reads the text of a file and the names in a folder. */
+interface HistoryFiles {
+  readonly read: (file: string) => string;
+  readonly list: (folder: string) => string[];
+}
+const DISK: HistoryFiles = {
+  read: (file) => readFileSync(file, 'utf8'),
+  list: (folder) => readdirSync(folder),
+};
+
 function requireFact(ok: boolean, reason: string): asserts ok {
   if (!ok) {
     throw new Error(`migration metadata invalid: ${reason}`);
@@ -68,16 +78,16 @@ function requireShape<T>(
   return parsed.data;
 }
 
-function readJson(file: string): unknown {
+function readJson(files: HistoryFiles, file: string): unknown {
   requireFact(
     lstatSync(file).isFile(),
     `not a regular file: ${path.basename(file)}`,
   );
-  return JSON.parse(readFileSync(file, 'utf8'));
+  return JSON.parse(files.read(file));
 }
 
-function readJournalEntries(meta: string): JournalEntry[] {
-  const journal = readJson(path.join(meta, '_journal.json'));
+function readJournalEntries(files: HistoryFiles, meta: string): JournalEntry[] {
+  const journal = readJson(files, path.join(meta, '_journal.json'));
   requireShape(headerSchema, journal, 'journal header');
   const { entries } = requireShape(entriesSchema, journal, 'journal entries');
   const tags = new Set<string>();
@@ -102,10 +112,11 @@ function readJournalEntries(meta: string): JournalEntry[] {
 }
 
 function checkSqlInventory(
+  files: HistoryFiles,
   folder: string,
   entries: readonly JournalEntry[],
 ): void {
-  const sqlFiles = readdirSync(folder).filter((name) => name.endsWith('.sql'));
+  const sqlFiles = files.list(folder).filter((name) => name.endsWith('.sql'));
   deepStrictEqual(
     sqlFiles.sort(),
     entries.map(({ tag }) => `${tag}.sql`).sort(),
@@ -137,8 +148,13 @@ function checkLoadedMigrations(
   }
 }
 
-function listSnapshots(meta: string, entryCount: number): SnapshotFile[] {
-  const snapshots = readdirSync(meta)
+function listSnapshots(
+  files: HistoryFiles,
+  meta: string,
+  entryCount: number,
+): SnapshotFile[] {
+  const snapshots = files
+    .list(meta)
     .filter((name) => name.endsWith('_snapshot.json'))
     .map((name) => {
       const digits = /^(\d{4,})_snapshot\.json$/.exec(name)?.[1];
@@ -163,17 +179,18 @@ function listSnapshots(meta: string, entryCount: number): SnapshotFile[] {
 
 /** Follows the snapshots from the root, and returns the last one. */
 function checkSnapshotLineage(
+  files: HistoryFiles,
   meta: string,
-  files: readonly SnapshotFile[],
+  snapshots: readonly SnapshotFile[],
 ): { terminal: Snapshot; terminalName: string } {
   const ids = new Set([ROOT_ID]);
   let parent = ROOT_ID;
   let last: { terminal: Snapshot; terminalName: string } | undefined;
-  for (const { name } of files) {
+  for (const { name } of snapshots) {
     const reason = `snapshot shape or lineage ${name}`;
     const snapshot = requireShape(
       snapshotSchema,
-      readJson(path.join(meta, name)),
+      readJson(files, path.join(meta, name)),
       reason,
     );
     requireFact(!ids.has(snapshot.id) && snapshot.prevId === parent, reason);
@@ -187,7 +204,10 @@ function checkSnapshotLineage(
 
 // Offline metadata/inventory guard. The runtime migration runner retains its
 // own journal validation, applied-ledger checks and connection authority.
-export function validateHistory(folder: string): {
+export function validateHistory(
+  folder: string,
+  files = DISK,
+): {
   entries: JournalEntry[];
   terminal: Snapshot;
   terminalName: string;
@@ -197,11 +217,11 @@ export function validateHistory(folder: string): {
     lstatSync(folder).isDirectory() && lstatSync(meta).isDirectory(),
     'directory identity',
   );
-  const entries = readJournalEntries(meta);
-  checkSqlInventory(folder, entries);
+  const entries = readJournalEntries(files, meta);
+  checkSqlInventory(files, folder, entries);
   checkLoadedMigrations(folder, entries);
-  const snapshots = listSnapshots(meta, entries.length);
-  return { entries, ...checkSnapshotLineage(meta, snapshots) };
+  const snapshots = listSnapshots(files, meta, entries.length);
+  return { entries, ...checkSnapshotLineage(files, meta, snapshots) };
 }
 
 if (import.meta.main) {

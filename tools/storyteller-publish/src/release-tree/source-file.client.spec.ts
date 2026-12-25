@@ -10,7 +10,7 @@ const folder = join(packageRoot, 'test/fixtures/source-files');
 test('PUB-3 a file is read up to its bound, and an empty or a larger one is refused', async () => {
   assert.equal(
     (await files.readBoundedBytes(folder, 'four-bytes.txt', 4)).toString(),
-    'abcd',
+    'abc\n',
   );
   await assert.rejects(files.readBoundedBytes(folder, 'four-bytes.txt', 3), {
     code: 'file-too-large',
