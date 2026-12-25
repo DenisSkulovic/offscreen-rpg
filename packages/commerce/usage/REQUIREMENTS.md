@@ -249,7 +249,7 @@ None: the package reads no setting; its database arrives with each call, and its
 - **USG-169** Usage never derives a cost from measurements.
 - **USG-170** A settled attempt keeps its cost's basis.
 - **USG-68** An estimated attempt that has the provider's identity keeps the time its provider record is next to be read; no other attempt does.
-- **USG-171** No settlement waits for a provider.
+- **USG-171** No settlement waits for a provider. (inspection)
 
 ### Reconciling an estimate
 
@@ -498,14 +498,14 @@ The columns are in [the table declarations](src/db/tables/index.ts); the migrati
 - **USG-243** An operation without an allocation is closed, has no attempts, and holds and settled nothing.
 - **USG-39** Nothing in Usage expires or is deleted.
 - **USG-244** Limit changes, freeze changes, window attributions and settlement records are only ever added, and none is rewritten: a correction is a new record (USG-176), and an attempt shows its current cost.
-- **USG-245** A limit's identity is never reused for another limit.
-- **USG-246** When a story is erased or its user loses access, the records of its spending stay ([liabilities survive](../../../docs/system/financial-integrity.md#invariants)).
+- **USG-245** A limit's identity is never reused for another limit. (inspection)
+- **USG-246** When a story is erased or its user loses access, the records of its spending stay ([liabilities survive](../../../docs/system/financial-integrity.md#invariants)). (inspection)
 - **USG-247** The database role of the applications can delete nothing of Usage and can rewrite no record of USG-244 ([threat model](../../../docs/architecture/threat-model.md)).
 - **USG-248** The database role of the applications can neither write a limit or a limit change nor record a freeze ([AD-32](../../domain/admin/REQUIREMENTS.md#invariants)).
 - **USG-40** A settlement record holds only the provider's identity for the effect, the cost and its basis, the measurements, the price list, who reported it and when, never a prompt, a provider payload or a credential.
 - **USG-249** The settlement records that moved money are numbered from 1 in their attempt: the charge, then its correction.
 - **USG-250** Each numbered settlement record holds the micro-USD it added or took back, and those of an attempt add up to its cost.
-- **USG-251** A settlement record without a number is a report that moved no money.
+- **USG-251** A settlement record without a number is a report that moved no money. (inspection)
 - **USG-252** An attempt reads as settled by whoever reported its charge.
 
 ## Invariants
@@ -519,7 +519,7 @@ The columns are in [the table declarations](src/db/tables/index.ts); the migrati
 - **USG-255** Usage's lock is the first in the [lock order across units](../../../docs/system/data-integrity.md#invariants). (inspection)
 - **USG-256** If a commit is not acknowledged, `financeTransaction` answers `commit_unknown` instead of guessing.
 - **USG-257** If the database fails before the body has finished, `financeTransaction` refuses with `transaction_failed`, also when a lock timeout inside the body is the failure; only a lock timeout while it waits for Usage's own lock is `busy` (USG-48).
-- **USG-258** A database failure is an error that carries a PostgreSQL SQLSTATE, a five-character `code` on an error that also has the driver's `severity`, found on the error or its `cause` chain.
+- **USG-258** A database failure is an error that carries a PostgreSQL SQLSTATE, a five-character `code` on an error that also has the driver's `severity`, found on the error or on one of its first three causes.
 - **USG-259** The driver's error class is never tested, because duplicate copies of the driver would defeat it. (inspection)
 - **USG-260** If any other error is thrown, it propagates unchanged.
 - **USG-272** If a change names an operation that does not exist, it refuses with `operation_missing`; `readDeliverability` answers as USG-208 says.
@@ -531,16 +531,18 @@ The columns are in [the table declarations](src/db/tables/index.ts); the migrati
 
 ## Bounds
 
-- **USG-46** **Limit:** a key, source, provider, item, purpose, charge identity, user or execution reference has 1 to 256 UTF-8 bytes without a NUL character, which PostgreSQL cannot store.
+- **USG-46** **Limit:** a key, source, provider, item, purpose, story id, charge identity, user or execution reference has 1 to 256 UTF-8 bytes without a NUL character, which PostgreSQL cannot store.
+- **USG-277** **Limit:** the id of an account or an operation is a UUID.
 - **USG-263** **Limit:** the operator of a limit change or a freeze change has 1 to 256 UTF-8 bytes and its reason 1 to 1,024.
 - **USG-264** **Limit:** an operation allows 1 to 1,000 attempts.
 - **USG-265** **Limit:** amounts and caps are whole micro-USD from 0 to 2⁶³ − 1, and a cap is at least 1.
 - **USG-47** **Limit:** a settlement carries at most 20 measurements.
 - **USG-266** **Limit:** the text of a cost has at most 64 characters.
+- **USG-276** **Limit:** a cost has at most 32 digits before its exponent, and an exponent from −18 to 18.
 - **USG-267** **Limit:** an operation has 1 to 8 allocations.
 - **USG-268** **Limit:** the duration of an elapsed window is 60 to 527,040 minutes.
-- **USG-269** If a call is outside a limit of USG-46, USG-47, USG-263 to USG-268, it refuses with `invalid_input` and writes nothing.
-- **USG-271** If a source, provider or item holds the character U+001F, which separates the parts of a stored scope, the call refuses with `invalid_input`.
+- **USG-269** If a call is outside a limit of USG-46, USG-47, USG-263 to USG-268, USG-276, USG-277, it refuses with `invalid_input` and writes nothing.
+- **USG-271** If a source, provider or item of a scope or an allocation holds the character U+001F, which separates the parts of a stored scope, the call refuses with `invalid_input`.
 - **USG-67** **Limit:** at most 32 limits are active per mode for the platform and 32 per mode for each account; setting or reactivating one more refuses with `limit_bound` and writes nothing.
 - **USG-48** **Limit:** `financeTransaction` waits at most 1 s for Usage's lock, then refuses with `busy`.
 - **USG-270** **Limit:** opening, reserving, authorizing, settling and closing read and write a number of rows found by key that is bounded by the bounds on limits and allocations (USG-67, USG-267), whatever the number of past operations. (analysis)

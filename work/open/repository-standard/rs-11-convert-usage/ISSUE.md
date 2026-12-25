@@ -26,6 +26,9 @@
 - **In scope:** the package, and the consumers of what changes: Story Play, model execution, Admin, the provisioning scripts and the end-to-end support.
 - **Out of scope:** the values stored in Usage's tables, whose change needs a migration; the known gaps in the package's README.
 
+- **Found, not changed:** the time recorded with a freeze is the start of its transaction, up to the lock wait of one second before the freeze holds; the time of a limit change is read under the lock. The API still maps a thrown `status: 'commitUnknown'`, which nothing throws: for its own conversion.
+- **Removed or replaced:** the repository that both read and moved the meters, by one for each; exports that nothing imports; a second check of the length of a cost, which the money parser makes.
+
 ## Specification impact
 
 | Specification | Disposition | Evidence or decision                                                                                                            |
