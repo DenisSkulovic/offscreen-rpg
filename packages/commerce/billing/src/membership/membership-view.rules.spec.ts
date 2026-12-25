@@ -32,7 +32,7 @@ function makeFacts(changes: Partial<AccountFacts> = {}): AccountFacts {
   return {
     subscriptions: [],
     latestInvoice: undefined,
-    checkouts: [],
+    checkout: undefined,
     hasCustomer: false,
     ...changes,
   };
@@ -255,7 +255,7 @@ test.each([
 ] as const)(
   'BIL-102 whether a checkout that is $state until $expiresAt is in progress is $inProgress',
   ({ state, expiresAt, inProgress }) => {
-    const facts = makeFacts({ checkouts: [{ state, expiresAt }] });
+    const facts = makeFacts({ checkout: { state, expiresAt } });
 
     const view = accountView(facts, NOW);
 
@@ -265,7 +265,7 @@ test.each([
 
 test('BIL-102 no checkout is in progress for an account that may not subscribe', () => {
   const facts = makeFacts({
-    checkouts: [{ state: 'pending', expiresAt: null }],
+    checkout: { state: 'pending', expiresAt: null },
     subscriptions: [makeSubscription()],
   });
 

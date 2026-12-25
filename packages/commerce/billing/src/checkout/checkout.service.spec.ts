@@ -124,13 +124,14 @@ test.each([
   },
 );
 
-test('BIL-48 BIL-135 while the search may lag the operation stays pending and the checkout is retry_later', async () => {
-  const saved = { ageMs: 5 * MINUTE_MS - 1, errorCode: 'api_error' };
+test.each(given.makeSearches())(
+  'BIL-48 BIL-135 BIL-142 while the search $result the operation stays pending, and no create is sent',
+  async ({ script, fake, answer }) => {
+    const started = await start(script, fake);
 
-  const started = await start(given.makeResuming(saved));
-
-  expect(started).toStrictEqual([ANSWER.retryLater, CALL.search]);
-});
+    expect(started).toStrictEqual([answer, CALL.search]);
+  },
+);
 
 test('BIL-49 BIL-50 a resumed create that is not found after 5 minutes is abandoned, and no other is started', async () => {
   const { checkoutService, fake } = setup([moves('abandoned')]);

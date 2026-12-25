@@ -137,7 +137,7 @@ function setup(
   fake = new FakeStripe(),
 ) {
   const parts = billing(facts, fake);
-  const { db, records, client, projection, checkout, statements } = parts;
+  const { db, client, projection, checkout, statements } = parts;
   const repository = new EventRepository();
   const warnings: unknown[] = [];
   for (const path of failing) {
@@ -145,8 +145,6 @@ function setup(
   }
   return {
     membershipService: new MembershipService(
-      db,
-      records,
       projection,
       checkout,
       new StripeEventService(db, repository, client, projection, checkout),

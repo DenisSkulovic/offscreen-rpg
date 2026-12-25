@@ -311,3 +311,28 @@ export const UNKNOWN = [
   ticket,
   ...SYNCING,
 ];
+
+/** A search after a saved server error, whose code each failed search keeps. */
+export function makeSearches() {
+  const saved = { ageMs: 5 * MINUTE_MS - 1, errorCode: 'api_error' };
+  const kept = [...makeResuming(saved), keepsPending('api_error')];
+  return [
+    {
+      result: 'may lag',
+      script: makeResuming(saved),
+      answer: ANSWER.retryLater,
+    },
+    {
+      result: 'got no answer',
+      script: kept,
+      fake: makeFailing(CALL.search, 'drop_after_effect'),
+      answer: ANSWER.retryLater,
+    },
+    {
+      result: 'is refused',
+      script: kept,
+      fake: makeFailing(CALL.search, 'invalid_request'),
+      answer: ANSWER.refused,
+    },
+  ];
+}
