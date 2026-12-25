@@ -289,15 +289,22 @@ test('stubbed', async (t) => {
 }
 
 /** Shows how many files its process has run and how often it loaded the installed package. */
-const NEIGHBOR = `import { expect, test } from 'vitest';
+const NEIGHBOR = `import { metrics, trace } from '@opentelemetry/api';
+import { expect, test, vi } from 'vitest';
 import 'counted';
 import { state } from './state.mjs';
-const TELEMETRY = Symbol.for('opentelemetry.js.api.1');
 test('starts clean', () => {
   expect(state.changed).toBe(false);
-  expect(globalThis[TELEMETRY]).toBeUndefined();
+  expect(trace.getTracer('any').startSpan('any').isRecording()).toBe(false);
+  expect(metrics.getMeter('any')).not.toBe('left');
+  expect([globalThis.confirm, process.env.CFG_45]).toEqual([undefined, undefined]);
+  expect(vi.isFakeTimers()).toBe(false);
   state.changed = true;
-  globalThis[TELEMETRY] = {};
+  trace.setGlobalTracerProvider({ getTracer: () => ({ startSpan: () => ({ isRecording: () => true }) }) });
+  metrics.setGlobalMeterProvider({ getMeter: () => 'left' });
+  vi.stubGlobal('confirm', 'left');
+  vi.stubEnv('CFG_45', 'left');
+  vi.useFakeTimers();
   globalThis.files = (globalThis.files ?? 0) + 1;
   console.log('files', globalThis.files, 'loads', globalThis.loads);
 });
@@ -308,7 +315,11 @@ vi.mock('./state.mjs', () => ({ state: 'replaced' }));
 test('sees its own replacement', () => { expect(state).toBe('replaced'); });
 `;
 /** More files than the two workers, so that some follow another in one process. */
-function runNeighbors(name: string, added?: Record<string, string>) {
+function runNeighbors(
+  name: string,
+  added?: Record<string, string>,
+  project = ['--project=unit'],
+) {
   return spawnNode(
     files({
       'node_modules/counted/package.json':
@@ -324,7 +335,7 @@ function runNeighbors(name: string, added?: Record<string, string>) {
       'f.test.mjs': NEIGHBOR,
       'vitest.config.mjs': `export default { test: { projects: [{ test: { name: '${name}', include: ['*.test.mjs'] } }] } };\n`,
     }),
-    [vitest, '--project=unit'],
+    [vitest, ...project],
     added,
   );
 }
@@ -338,13 +349,15 @@ test('CFG-45 the files of a worker load a package once, and their own modules an
 });
 
 test('CFG-46 each file of the project unit-own-process has a process of its own', () => {
-  const run = runNeighbors('unit-own-process');
+  for (const project of [['--project=unit'], ['--project', 'unit']]) {
+    const run = runNeighbors('unit-own-process', {}, project);
 
-  assert.equal(run.status, 0, run.stdout + run.stderr);
-  assert.deepEqual(
-    run.stdout.match(/files \d+/g),
-    Array.from({ length: 4 }, () => 'files 1'),
-  );
+    assert.equal(run.status, 0, run.stdout + run.stderr);
+    assert.deepEqual(
+      run.stdout.match(/files \d+/g),
+      Array.from({ length: 4 }, () => 'files 1'),
+    );
+  }
 });
 
 test('CFG-47 in CI the files run in a random order whose seed is printed', () => {
