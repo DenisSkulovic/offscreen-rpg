@@ -7,9 +7,7 @@ import { expect, test } from 'vitest';
 
 /** Files whose tool or runner asks for JavaScript by name. */
 const REQUIRED = [
-  'eslint.config.mjs',
   'eslint.quality.config.mjs',
-  'eslint.server.config.mjs',
   '.dependency-cruiser.cjs',
   'packages/web/design-system/postcss.config.mjs',
   'apps/web/postcss.config.mjs',

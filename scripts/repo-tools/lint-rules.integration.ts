@@ -1,4 +1,4 @@
-// Witness: the rules this repository adds to ESLint refuse what they are for, and no more. Only the
+// Witness: the rules this repository adds to Oxlint refuse what they are for, and no more. Only the
 // text is linted; no file changes.
 import { spawnSync } from 'node:child_process';
 import {
@@ -10,20 +10,17 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { ESLint } from 'eslint';
-import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { afterAll, describe, expect, test, vi } from 'vitest';
+import { lint, ROOT } from './lint-fixtures.ts';
 
-const ROOT = path.resolve(import.meta.dirname, '../..');
-const eslint = new ESLint({ cwd: ROOT });
+// Oxlint starts once for all cases that wait together.
+vi.setConfig({ testTimeout: 60_000 });
 
 /** What the rule says about `text` as the content of the file. */
-async function found(rule: string, file: string, text: string) {
-  const results = await eslint.lintText(text, {
-    filePath: path.join(ROOT, file),
-  });
-  return results
-    .flatMap(({ messages }) => messages)
-    .filter(({ ruleId }) => ruleId === rule)
+async function found(name: string, file: string, text: string) {
+  const findings = await lint(file, text);
+  return findings
+    .filter(({ rule }) => rule === name)
     .map(({ message }) => message);
 }
 
@@ -32,19 +29,9 @@ const ANY_FILE = 'packages/foundation/cache/src/index.ts';
 const MODEL_EXECUTION = 'packages/ai/model-execution/src';
 const HOST_FILE = 'apps/web/app/error.tsx';
 
-// The first file of a package makes ESLint load that package's whole TypeScript program.
-beforeAll(async () => {
-  await found('', ANY_FILE, '');
-  await found('', `${MODEL_EXECUTION}/model-execution.module.ts`, '');
-});
-// The host's program is the largest, so it has a hook of its own.
-beforeAll(async () => {
-  await found('', HOST_FILE, '');
-});
-
-describe('double assertions', () => {
+describe.concurrent('double assertions', () => {
   const refusals = (text: string) =>
-    found('no-restricted-syntax', ANY_FILE, text);
+    found('offscreen/no-restricted-syntax', ANY_FILE, text);
 
   test.each(['unknown', 'any', 'never'])(
     'as %s as T is refused',
@@ -73,7 +60,7 @@ export const label = 'a' as string;
   });
 });
 
-describe('disabling a rule', () => {
+describe.concurrent('disabling a rule', () => {
   const refusals = (rule: string, code: string) =>
     found(
       '@eslint-community/eslint-comments/no-restricted-disable',
@@ -97,11 +84,32 @@ describe('disabling a rule', () => {
   });
 });
 
-describe('settling an attempt in Model Execution', () => {
+describe.concurrent('comments that switch lint off', () => {
+  test('a comment that names no rule is refused', async () => {
+    expect(
+      await found(
+        '@eslint-community/eslint-comments/no-unlimited-disable',
+        ANY_FILE,
+        `// eslint-disable-next-line\nconsole.log(1);\n`,
+      ),
+    ).toHaveLength(1);
+  });
+
+  test('an exception that excuses nothing is refused', async () => {
+    const text = `// eslint-disable-next-line no-console -- a reason\nexport const a = 1;\n`;
+    const findings = await lint(ANY_FILE, text);
+
+    expect(findings.map(({ message }) => message)).toContainEqual(
+      expect.stringMatching(/Unused eslint-disable directive/),
+    );
+  });
+});
+
+describe.concurrent('settling an attempt in Model Execution', () => {
   const settles =
     'export const settled = usage.settlement.settleAttempt(tx, fin);\n';
   const refusals = (file: string, text = settles) =>
-    found('no-restricted-syntax', `${MODEL_EXECUTION}/${file}`, text);
+    found('offscreen/no-restricted-syntax', `${MODEL_EXECUTION}/${file}`, text);
 
   test('another file of Model Execution may not settle an attempt', async () => {
     expect(await refusals('model-execution.module.ts')).toEqual([
@@ -122,15 +130,11 @@ describe('settling an attempt in Model Execution', () => {
   });
 });
 
-describe('web conventions', () => {
+describe.concurrent('web conventions', () => {
   const feature = 'packages/web/billing/src/index.ts';
   const view = 'packages/web/billing/src/screens/billing-screen.tsx';
   const syntax = 'offscreen-web/restricted-syntax';
   const imports = 'no-restricted-imports';
-
-  beforeAll(async () => {
-    await found('', feature, '');
-  });
 
   test.each([
     ['a Server Action', syntax, `'use server';\nexport const save = 1;\n`],
@@ -217,9 +221,9 @@ describe('web conventions', () => {
       `export const View = () => <p className="p-2 p-2" />;\n`,
     ],
     [
-      '@eslint-react/no-implicit-key',
+      '@typescript-eslint/strict-boolean-expressions',
       view,
-      `export const View = (p: { key: string }) => <p {...p} />;\n`,
+      `export const View = (p: { n: number }) => <p>{p.n && <b />}</p>;\n`,
     ],
     [
       'testing-library/await-async-queries',
@@ -248,7 +252,7 @@ describe('web conventions', () => {
   });
 });
 
-describe('what each kind of web file may hold', () => {
+describe.concurrent('what each kind of web file may hold', () => {
   const billing = 'packages/web/billing/src';
   const files = {
     screen: `${billing}/screens/billing-screen.tsx`,
@@ -272,12 +276,6 @@ describe('what each kind of web file may hold', () => {
   const globals = 'no-restricted-globals';
   const properties = 'no-restricted-properties';
   const classes = 'better-tailwindcss/no-restricted-classes';
-
-  beforeAll(async () => {
-    await found('', files.screen, '');
-    await found('', files.designSystem, '');
-    await found('', files.transport, '');
-  });
 
   const view = (markup: string) => `export const view = ${markup};\n`;
   const uses = (hook: string, module = 'react') =>

@@ -36,8 +36,8 @@ afterAll(() => {
 
 const SCRIPTS = {
   'check:structure': 'node gate.mjs',
-  lint: 'eslint .',
-  'lint:root': 'eslint a',
+  lint: 'oxlint .',
+  'lint:root': 'oxlint a',
 };
 const manifest = (scripts: Readonly<Record<string, string>>): string =>
   JSON.stringify({
@@ -85,8 +85,9 @@ importers:
 `;
 // Code-check controls the gate protects as whole files (one of each kind).
 const CONTROLS = [
-  'eslint.config.mjs',
-  'eslint.server.config.mjs',
+  'oxlint.config.ts',
+  'oxlint.server.config.ts',
+  'scripts/lint/offscreen.plugin.ts',
   '.dependency-cruiser.cjs',
   '.github/workflows/code.yml',
   'turbo.json',
@@ -159,7 +160,6 @@ function fixture({
   git('config', 'user.name', 'gate');
   write('eslint.quality.config.mjs', 'export default [];\n');
   write('knip.json', '{}\n');
-  write('eslint.code-suppressions.json', '{}\n');
   write('package.json', manifest(SCRIPTS));
   write(
     WORKSPACE,
@@ -257,6 +257,7 @@ describe('control changes without authorization', () => {
   });
 
   test.each([
+    'oxlint',
     'eslint',
     'eslint@10.10.0',
     'eslint@>=10',
@@ -284,8 +285,8 @@ describe('control changes without authorization', () => {
 
   test.each([
     ['test:unit', 'echo ok'],
-    ['lint', 'eslint . --quiet'],
-    ['lint:root', 'eslint a --quiet'],
+    ['lint', 'oxlint . --quiet'],
+    ['lint:root', 'oxlint a --quiet'],
   ])('refuses a change of the %s script', (name, script) => {
     const f = fixture();
     f.write('package.json', manifest({ ...SCRIPTS, [name]: script }));
@@ -298,16 +299,6 @@ describe('control changes without authorization', () => {
     f.git('commit', '-qam', 'two workspaces');
     f.edit(WORKSPACE, '  - other\n  - pkg\n', '  - pkg\n  - other\n');
     assert.match(f.gate(), /pnpm-workspace.yaml packages/);
-  });
-
-  test('refuses an entry in the ordinary lint suppression file before --prune writes', () => {
-    const f = fixture();
-    f.write('eslint.code-suppressions.json', '{"a.ts":{}}\n');
-    assert.match(
-      f.gate('--prune'),
-      /changed without an authorized tooling issue[\s\S]*eslint\.code-suppressions\.json/,
-    );
-    assert.equal(f.read(BASELINE), suppressions(3));
   });
 
   test('allows unrelated package.json edits and baseline shrinking', () => {
@@ -436,17 +427,6 @@ describe('control changes of a reviewed revision', () => {
     });
     f.suppress(3);
     assert.match(f.gateAuthorizedBy(reviewed), /grew/);
-  });
-
-  test('authorization never fills the ordinary lint suppression file', () => {
-    const f = fixture();
-    const reviewed = squashMerge(f, () => {
-      f.write('eslint.code-suppressions.json', '{"a.ts":{}}\n');
-    });
-    assert.match(
-      f.gateAuthorizedBy(reviewed),
-      /eslint.code-suppressions.json must stay empty/,
-    );
   });
 });
 

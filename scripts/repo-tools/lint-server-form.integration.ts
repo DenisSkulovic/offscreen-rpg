@@ -1,11 +1,11 @@
-// Witness: eslint.server.config.mjs refuses each form the rules in .agents/rules/{typescript,sql,
+// Witness: oxlint.server.config.ts refuses each form the rules in .agents/rules/{typescript,sql,
 // testing}.md forbid, and accepts the form they ask for. Only text is linted; no file changes.
-import path from 'node:path';
+import { expect, test, vi } from 'vitest';
 
-import { ESLint } from 'eslint';
-import { beforeAll, expect, test } from 'vitest';
+import { lint } from './lint-fixtures.ts';
 
-const ROOT = path.resolve(import.meta.dirname, '../..');
+// Oxlint starts once for all cases that wait together.
+vi.setConfig({ testTimeout: 60_000 });
 const PACKAGE = 'packages/foundation/cache';
 const SERVICE = `${PACKAGE}/src/command.client.ts`;
 const RULES = `${PACKAGE}/src/redis-config.rules.ts`;
@@ -13,7 +13,6 @@ const SPEC = `${PACKAGE}/src/redis-config.rules.spec.ts`;
 /** A unit outside `CONVERTED`; it takes the next one when this one is converted. */
 const UNCONVERTED =
   'packages/domain/story-play/src/attempts/attempt.service.ts';
-const eslint = new ESLint({ cwd: ROOT });
 
 interface Refused {
   readonly rule: string;
@@ -23,17 +22,9 @@ interface Refused {
 
 /** The rules that refuse `code` as the content of `file`, each once. */
 async function refusing(file: string, code: string): Promise<string[]> {
-  const results = await eslint.lintText(`${code}\n`, {
-    filePath: path.join(ROOT, file),
-  });
-  const messages = results.flatMap((result) => result.messages);
-  return [...new Set(messages.map(({ ruleId }) => ruleId ?? 'parse error'))];
+  const findings = await lint(file, `${code}\n`);
+  return [...new Set(findings.map(({ rule }) => rule))];
 }
-
-// The first file makes ESLint load the package's whole TypeScript program.
-beforeAll(async () => {
-  await refusing(SERVICE, '');
-});
 
 const FORM = 'offscreen-server/file-form';
 const SQL = 'offscreen-server/sql-words';
@@ -41,7 +32,7 @@ const CASE = 'offscreen-server/spec-form';
 const TEST = `import { expect, test } from 'vitest';\n`;
 const DECLARED = 'declare const sql: (text: TemplateStringsArray) => string;\n';
 
-test.each<Refused>([
+test.concurrent.each<Refused>([
   {
     rule: FORM,
     code: 'interface A { readonly a: 1 }\nexport interface B { readonly a: A }',
@@ -165,7 +156,7 @@ test.each<Refused>([
   expect(await refusing(file, code)).toContain(rule);
 });
 
-test.each<Refused>([
+test.concurrent.each<Refused>([
   {
     rule: 'no-restricted-imports',
     code: `import { describe } from 'vitest';\ndescribe('a', () => undefined);`,
@@ -219,7 +210,7 @@ test.each<Refused>([
     code: `${TEST}test.skipIf(true)('CA-1 a', () => { expect(1).toBe(1); });`,
   },
   {
-    rule: 'vitest/no-conditional-in-test',
+    rule: 'vitest-js/no-conditional-in-test',
     code: `${TEST}test('CA-1 a', () => { if (Number('1') > 0) { expect(1).toBe(1); } });`,
   },
   {
@@ -323,7 +314,7 @@ test('CA-1 CA-2 a sum is the two values together: always', () => {
   expect(add(1, 2)).toBe(3);
 });
 
-test.each([
+test.concurrent.each([
   { given: 'zero', value: 0 },
   { given: 'one', value: 1 },
 ])('CA-3 $given is kept', ({ value }) => {
@@ -333,7 +324,7 @@ test.each([
   expect(read()).toBe(value);
 });`;
 
-test.each([
+test.concurrent.each([
   {
     given: 'a repository in the written form',
     file: SERVICE,
@@ -440,7 +431,7 @@ interface Tx {
 }
 `;
 
-test.each<Refused>([
+test.concurrent.each<Refused>([
   {
     rule: 'offscreen-server/mistakes',
     code: `${DATABASE}export async function b(tx: Tx): Promise<void> { await tx.delete(a); }`,
@@ -474,6 +465,14 @@ test.each<Refused>([
     code: 'export const A = [1].map((a) => { void a; });',
   },
   {
+    rule: 'offscreen-server/ignored-result',
+    code: 'export function a(b: string[]): void { b.map((c) => c); }',
+  },
+  {
+    rule: 'offscreen/no-commented-code',
+    code: '// const old = list.map((x) => x.length);\n// if (old.length > 0) { return old; }\nexport const A = 1;',
+  },
+  {
     rule: '@typescript-eslint/require-array-sort-compare',
     code: 'export const A = [10, 9].toSorted();',
   },
@@ -497,8 +496,10 @@ test.each<Refused>([
   expect(await refusing(UNCONVERTED, code)).toContain(rule);
 });
 
-test('a write with a condition and a call with a deadline are accepted', async () => {
-  const code = `${DATABASE}
+test.concurrent(
+  'a write with a condition and a call with a deadline are accepted',
+  async () => {
+    const code = `${DATABASE}
 export async function b(tx: Tx): Promise<void> {
   await tx.delete(a).where('1');
   await tx.update(a).set({}).where('1');
@@ -512,10 +513,11 @@ export function forget(db: Map<string, string>): boolean {
   return db.delete('key');
 }`;
 
-  expect(await refusing(UNCONVERTED, code)).toStrictEqual([]);
-});
+    expect(await refusing(UNCONVERTED, code)).toStrictEqual([]);
+  },
+);
 
-test('a rule of form cannot be disabled in a file', async () => {
+test.concurrent('a rule of form cannot be disabled in a file', async () => {
   const code = `// eslint-disable-next-line offscreen-server/named-function -- shorter
 export const a = (): number => 1;`;
 
@@ -524,17 +526,20 @@ export const a = (): number => 1;`;
   );
 });
 
-test('no comment changes the lint of a file', async () => {
+test.concurrent('no comment changes the lint of a file', async () => {
   const code = `/* eslint offscreen-server/named-function: off -- shorter */
-export const a = 1;`;
+export const a = (): number => 1;`;
 
   expect(await refusing(SERVICE, code)).toContain(
     '@eslint-community/eslint-comments/no-use',
   );
 });
 
-test('a unit that is not converted yet keeps the lint it had', async () => {
-  expect(
-    await refusing(UNCONVERTED, 'export const A = (): number => 1;'),
-  ).toStrictEqual([]);
-});
+test.concurrent(
+  'a unit that is not converted yet keeps the lint it had',
+  async () => {
+    expect(
+      await refusing(UNCONVERTED, 'export const A = (): number => 1;'),
+    ).toStrictEqual([]);
+  },
+);

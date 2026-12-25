@@ -11,6 +11,8 @@ export default {
     restoreMocks: true,
     unstubGlobals: true,
     unstubEnvs: true,
+    // Only the lint cases run beside each other: as many as wait share one start of Oxlint.
+    maxConcurrency: 200,
     projects: [
       {
         extends: true,
