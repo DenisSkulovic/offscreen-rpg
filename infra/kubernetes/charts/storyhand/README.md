@@ -15,7 +15,7 @@ The chart is installed twice: as `storyhand-migration` with `component: migratio
 
 ## The billing repair
 
-`kubectl get jobs -l app.kubernetes.io/name=billing-repair` lists the last runs, and the log of a run's Pod is the report of what it took and what failed ([BIL-24](../../../../packages/commerce/billing/REQUIREMENTS.md#required-behavior)). `kubectl create job --from=cronjob/billing-repair <name>` starts one at once.
+`kubectl get jobs -l app.kubernetes.io/name=billing-repair` lists the last runs, and the log of a run's Pod is the report of what it took and what failed ([BIL-117](../../../../packages/commerce/billing/REQUIREMENTS.md#required-behavior)). `kubectl create job --from=cronjob/billing-repair <name>` starts one at once.
 
 ## Known gaps
 

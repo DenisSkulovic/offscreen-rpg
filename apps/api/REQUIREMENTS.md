@@ -83,8 +83,8 @@ The HTTP host the browser talks to: it admits and authenticates each request, bo
 
 **Provider events.** Constrained by [effect identity](../../docs/system/data-integrity.md#required-behavior) and [admitted work survives](../../docs/system/durability-and-recovery.md#required-behavior). The Worker claims recorded events ([WRK-9](../worker/REQUIREMENTS.md#required-behavior)).
 
-- **API-70** When a provider delivers an event by webhook, the API checks the delivery's signature with that provider's secret before anything else; a delivery with a missing or invalid signature is refused and nothing is recorded. Stripe is the one provider today (API-77, [BIL-11](../../packages/commerce/billing/REQUIREMENTS.md)).
-- **API-71** A verified event is recorded durably, once per provider event identity, by the package that owns the provider ([BIL-13](../../packages/commerce/billing/REQUIREMENTS.md) for Stripe), for that package to process. The API answers success only after the record commits, and a repeated delivery of a recorded event answers success without a second record.
+- **API-70** When a provider delivers an event by webhook, the API checks the delivery's signature with that provider's secret before anything else; a delivery with a missing or invalid signature is refused and nothing is recorded. Stripe is the one provider today (API-77, [BIL-11 and BIL-78](../../packages/commerce/billing/REQUIREMENTS.md)).
+- **API-71** A verified event is recorded durably, once per provider event identity, by the package that owns the provider ([BIL-13 and BIL-80](../../packages/commerce/billing/REQUIREMENTS.md) for Stripe), for that package to process. The API answers success only after the record commits, and a repeated delivery of a recorded event answers success without a second record.
 
 **Errors.** Constrained by [trust boundaries](../../docs/system/security-boundaries.md#trust-boundaries).
 

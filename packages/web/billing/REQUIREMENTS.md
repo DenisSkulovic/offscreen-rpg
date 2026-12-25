@@ -1,6 +1,6 @@
 # Billing web requirements
 
-Component requirements of `@offscreen/billing-web`, ID prefix `BLW`. **Owns:** the [membership page](../../../docs/product/experience/membership.md)'s screen, its loader and its two actions. **Does not own:** the route and its access boundary (`apps/web`), the view's schema and meaning ([Billing](../../commerce/billing/REQUIREMENTS.md) BIL-21, BIL-28), the API routes ([API-76](../../../apps/api/REQUIREMENTS.md)) or the transport ([web-http](../http/REQUIREMENTS.md)). The source map is [Files](#files).
+Component requirements of `@offscreen/billing-web`, ID prefix `BLW`. **Owns:** the [membership page](../../../docs/product/experience/membership.md)'s screen, its loader and its two actions. **Does not own:** the route and its access boundary (`apps/web`), the view's schema and meaning ([Billing](../../commerce/billing/REQUIREMENTS.md) BIL-21, BIL-22, BIL-28, BIL-98 to BIL-105), the API routes ([API-76](../../../apps/api/REQUIREMENTS.md)) or the transport ([web-http](../http/REQUIREMENTS.md)). The source map is [Files](#files).
 
 ## Purpose
 
