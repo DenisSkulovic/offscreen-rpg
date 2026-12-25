@@ -91,7 +91,19 @@ test('USG-71 accounts are listed by user identifier, a page at a time', async ()
       page = await listUsageAccounts(own.db, { after, limit: 2 });
       listed.push(...page.map((row) => row.userId));
     } while (page.length === 2);
-    assert.deepEqual([...listed].sort(), [...names].sort());
+    const stored = await own.admin.query<{ user_id: string }>(`
+      SELECT
+        user_id
+      FROM
+        usage_account
+      ORDER BY
+        user_id
+    `);
+    assert.deepEqual(
+      listed,
+      stored.rows.map((row) => row.user_id),
+    );
+    assert.equal(listed.length, names.length);
   } finally {
     await own.close();
   }
