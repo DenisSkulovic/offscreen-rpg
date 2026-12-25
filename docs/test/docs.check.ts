@@ -151,7 +151,7 @@ describe('Every page', () => {
         .filter(
           (value) =>
             /^[\w./-]+\.md(#[\w-]+)?$/.test(value) &&
-            !['README.md', 'REQUIREMENTS.md', 'CONTRACT.md'].includes(value) &&
+            !['README.md', 'REQUIREMENTS.md'].includes(value) &&
             resolves(page, value),
         )
         .map((value) => `${page}: ${value}`),

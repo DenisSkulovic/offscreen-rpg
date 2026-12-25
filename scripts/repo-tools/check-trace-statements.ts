@@ -4,7 +4,7 @@ import { dirname, relative } from 'node:path';
 
 import type { Finding } from './check-trace-sections.ts';
 
-const STATEMENT = /^\s*- \*\*([A-Z]{2,5}-\d+)\*\*/;
+export const STATEMENT = /^\s*- \*\*([A-Z]{2,5}-\d+)\*\*/;
 const METHOD = /\((inspection|analysis|demonstration)\)/;
 
 export type Statement = Readonly<{
@@ -16,12 +16,12 @@ export type Statement = Readonly<{
 }>;
 
 /** The statement's first line and the indented lines that continue it. */
-function textAt(lines: readonly string[], at: number): string {
+export function textAt(lines: readonly string[], at: number): string[] {
   let end = at + 1;
   while (/^\s+\S/.test(lines[end] ?? '') && !STATEMENT.test(lines[end] ?? '')) {
     end += 1;
   }
-  return lines.slice(at, end).join(' ');
+  return lines.slice(at, end);
 }
 
 /** Every statement by its ID, and a finding for each ID that is declared again. */
@@ -42,7 +42,7 @@ export function readStatements({
       if (statements.has(id)) {
         twice.push({ unit, text: `${id} is declared twice` });
       }
-      const text = textAt(lines, at);
+      const text = textAt(lines, at).join(' ');
       statements.set(id, {
         unit,
         notBuilt: /\(not built\b/.test(text),

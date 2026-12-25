@@ -10,6 +10,7 @@ import process from 'node:process';
 
 import { citationFindings } from './check-trace-citations.ts';
 import { fileListFindings } from './check-trace-files.ts';
+import { formatFindings } from './check-trace-format.ts';
 import { kindFindings } from './check-trace-kinds.ts';
 import { missingSections, type Finding } from './check-trace-sections.ts';
 import { serviceListFindings } from './check-trace-services.ts';
@@ -22,7 +23,7 @@ const targetAt = args.indexOf('--target');
 const target = targetAt >= 0 ? args.splice(targetAt, 2)[1] : undefined;
 const self = import.meta.filename;
 const root = args[0] ?? join(import.meta.dirname, '../..');
-const SET_NAMES = ['REQUIREMENTS.md', 'CONTRACT.md'];
+const SET_NAME = 'REQUIREMENTS.md';
 const SKIP = new Set([
   'node_modules',
   'dist',
@@ -62,9 +63,7 @@ const workspaceDirs = workspaceGlobs().flatMap((glob) => {
 
 const files = walk(root);
 const setFiles = files.filter(
-  (file) =>
-    !file.includes('/assets/') &&
-    SET_NAMES.includes(file.split('/').at(-1) ?? ''),
+  (file) => !file.includes('/assets/') && file.split('/').at(-1) === SET_NAME,
 );
 const infrastructureDirs = existsSync(join(root, 'infra'))
   ? readdirSync(join(root, 'infra'))
@@ -83,25 +82,22 @@ const units = [
 
 /** Rule 4: every unit has a set, and its README links the set in the first lines. */
 function unitFindings(): Finding[] {
-  const setOf = new Map(
-    setFiles.map((file) => [rel(dirname(file)), file.split('/').at(-1) ?? '']),
-  );
+  const withSet = new Set(setFiles.map((file) => rel(dirname(file))));
   return units.flatMap((unit) => {
     const readme = join(root, unit, 'README.md');
     if (unit === '.' || !(workspaceDirs.includes(unit) || existsSync(readme))) {
       return [];
     }
-    const set = setOf.get(unit);
-    if (set === undefined) {
+    if (!withSet.has(unit)) {
       return [{ unit, text: 'has no requirement set' }];
     }
     if (!existsSync(readme)) {
       return [];
     }
     const head = readFileSync(readme, 'utf8').split('\n').slice(0, 8);
-    return head.join('\n').includes(`](${set}`)
+    return head.join('\n').includes(`](${SET_NAME}`)
       ? []
-      : [{ unit, text: `README does not link ${set} in its first lines` }];
+      : [{ unit, text: `README does not link ${SET_NAME} in its first lines` }];
   });
 }
 
@@ -120,6 +116,7 @@ const findings = [
   ...ofRule(7, missingSections({ root, files, setFiles })),
   ...ofRule(8, specs.findings),
   ...ofRule(9, kindFindings({ root, files, units })),
+  ...ofRule(10, formatFindings({ root, files, setFiles })),
 ];
 
 const key = (f: (typeof findings)[number]): string =>
@@ -153,6 +150,7 @@ const TITLES = [
   'set without the `## Files` or `## Services` section',
   'file with logic without its spec beside it, or a unit test elsewhere',
   'server-side file without a kind, or that breaks its kind',
+  'requirement set that departs from the one format',
 ];
 const byName = <T>([a]: [string, T], [b]: [string, T]): number =>
   a < b ? -1 : 1;
