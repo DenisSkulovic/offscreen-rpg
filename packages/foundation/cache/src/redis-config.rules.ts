@@ -1,24 +1,26 @@
-// Non-empty, no whitespace or control character, no query or fragment delimiter (even an empty one).
-const plainUrlText = /^[^\s\p{Cc}?#]+$/u;
-const controlCharacter = /\p{Cc}/u;
-const schemes = ['redis:', 'rediss:'];
+export interface RedisConfig {
+  readonly url: string;
+}
 
-/**
- * Parse the Redis connection setting once, at the host. Only `undefined` means no Redis; any other
- * value must be an authenticated `redis:` or `rediss:` URL for database 0. Without a port the SDK uses
- * 6379. The original string is returned for the SDK; errors never carry the input or a cause.
- */
-export function readRedisConfig(env: {
+interface RedisEnv {
   readonly REDIS_URL?: string;
-}): { url: string } | undefined {
-  const raw = env.REDIS_URL;
-  if (raw === undefined) {
+}
+
+/** Not empty, and no whitespace, control character or start of a query or fragment. */
+const PLAIN_URL_TEXT = /^[^\s\p{Cc}?#]+$/u;
+const CONTROL_CHARACTER = /\p{Cc}/u;
+const PROTOCOLS = ['redis:', 'rediss:'];
+
+/** The Redis connection setting, which a host reads once; `undefined` means no Redis (CA-1). */
+export function findRedisConfig(env: RedisEnv): RedisConfig | undefined {
+  const url = env.REDIS_URL;
+  if (url === undefined) {
     return undefined;
   }
-  if (!plainUrlText.test(raw) || !isRedisUrl(raw)) {
+  if (!PLAIN_URL_TEXT.test(url) || !isRedisUrl(url)) {
     throw new Error('Invalid REDIS_URL configuration');
   }
-  return { url: raw };
+  return { url };
 }
 
 function isRedisUrl(text: string): boolean {
@@ -34,13 +36,13 @@ function isRedisUrl(text: string): boolean {
     return false;
   }
   return (
-    schemes.includes(url.protocol) &&
+    PROTOCOLS.includes(url.protocol) &&
     url.hostname !== '' &&
     url.port !== '0' &&
     (url.pathname === '' || url.pathname === '/0') &&
     user !== '' &&
     user !== 'default' &&
     password !== '' &&
-    !controlCharacter.test(user + password)
+    !CONTROL_CHARACTER.test(user + password)
   );
 }

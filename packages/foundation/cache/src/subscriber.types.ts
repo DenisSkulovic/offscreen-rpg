@@ -1,26 +1,24 @@
-/**
- * `message` is the published payload, or `null` after the connection came back: delivery is
- * at-most-once, so the listener re-reads its truth.
- */
-export type SubscriberListener = (message: string | null) => void;
+/** Called with each message, and with `undefined` when some may have been missed (CA-13). */
+export type SubscriberListener = (message: string | undefined) => void;
 
-/** A pattern listener also receives the channel; both are `null` after the connection came back. */
+/** Also receives the channel of the message (CA-33). */
 export type PatternListener = (
-  message: string | null,
-  channel: string | null,
+  message: string | undefined,
+  channel: string | undefined,
 ) => void;
 
+/** One process's own connection for subscriptions. */
 export interface RedisSubscriber {
-  connect(): Promise<void>;
-  /** Resolves once the server has the subscription; returns its release. Rejects at once when not connected. */
-  subscribe(
+  readonly connect: () => Promise<void>;
+  /** Resolves with the release of this one subscription. */
+  readonly subscribe: (
     channel: string,
     listener: SubscriberListener,
-  ): Promise<() => Promise<void>>;
-  /** Like `subscribe`, for every channel matching the glob `pattern`. */
-  subscribePattern(
+  ) => Promise<() => Promise<void>>;
+  /** As `subscribe`, for every channel that matches the glob `pattern`. */
+  readonly subscribePattern: (
     pattern: string,
     listener: PatternListener,
-  ): Promise<() => Promise<void>>;
-  close(): void;
+  ) => Promise<() => Promise<void>>;
+  readonly close: () => void;
 }

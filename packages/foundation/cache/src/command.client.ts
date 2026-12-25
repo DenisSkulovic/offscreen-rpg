@@ -1,6 +1,8 @@
 import { createClient } from 'redis';
 
-// Policy values; the requirements they serve are in REQUIREMENTS.md (CA-7, CA-17, CA-20 to CA-22).
+/** The official SDK's client type, as configured here; callers use its commands directly. */
+export type RedisClient = ReturnType<CommandClient['createDisconnected']>;
+
 const COMMAND_DEADLINE_MS = 100;
 const QUEUE_LIMIT = 256;
 const CONNECT_TIMEOUT_MS = 500;
@@ -10,12 +12,7 @@ const RECONNECT_JITTER_MS = 200;
 const HEARTBEAT_MS = 10_000;
 const IDLE_SOCKET_TIMEOUT_MS = 30_000;
 
-/**
- * The command client of one process. It fails fast: no offline queue, a bounded command queue, a
- * deadline on every command (sent or not) and capped, jittered reconnection. `report` runs
- * synchronously on SDK error events, without arguments, so no raw message or credential reaches it;
- * anything it throws is discarded.
- */
+/** Makes the command client of a process, which fails fast instead of waiting on Redis (CA-6 to CA-8). */
 export class CommandClient {
   constructor(
     private readonly url: string,
@@ -36,11 +33,7 @@ export class CommandClient {
       socket: {
         connectTimeout: CONNECT_TIMEOUT_MS,
         socketTimeout: IDLE_SOCKET_TIMEOUT_MS,
-        reconnectStrategy: (retries) =>
-          Math.min(
-            RECONNECT_BASE_MS * 2 ** Math.min(retries, 6),
-            RECONNECT_CAP_MS,
-          ) + Math.floor(Math.random() * RECONNECT_JITTER_MS),
+        reconnectStrategy: toReconnectDelay,
       },
     });
     client.on('error', () => {
@@ -54,5 +47,8 @@ export class CommandClient {
   }
 }
 
-/** The official SDK client type, as configured here. Callers use its commands directly. */
-export type RedisClient = ReturnType<CommandClient['createDisconnected']>;
+function toReconnectDelay(retries: number): number {
+  const grown = RECONNECT_BASE_MS * 2 ** Math.min(retries, 6);
+  const jitter = Math.floor(Math.random() * RECONNECT_JITTER_MS);
+  return Math.min(grown, RECONNECT_CAP_MS) + jitter;
+}

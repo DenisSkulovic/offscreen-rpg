@@ -10,13 +10,18 @@ export function toNoticeChannel(storyId: string): string {
 export interface NoticeSource {
   subscribePattern(
     pattern: string,
-    listener: (message: string | null, channel: string | null) => void,
+    listener: (
+      message: string | undefined,
+      channel: string | undefined,
+    ) => void,
   ): Promise<() => Promise<void>>;
 }
 
 const NOTICE_CHANNEL = /^story:([^:]+):hint$/;
 
 /** The story a notice channel names, if it is one. */
-export function readNoticeStory(channel: string | null): string | undefined {
+export function readNoticeStory(
+  channel: string | undefined,
+): string | undefined {
   return NOTICE_CHANNEL.exec(channel ?? '')?.[1];
 }

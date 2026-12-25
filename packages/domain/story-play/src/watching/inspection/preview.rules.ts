@@ -48,11 +48,11 @@ export function takeConsecutive(
  * message that cannot be read, which is a lost piece that the numbers show.
  */
 export function readPreviewMessage(
-  message: string | null,
-  channel: string | null,
+  message: string | undefined,
+  channel: string | undefined,
 ): { attemptId: string; batch: PreviewBatch } | undefined {
   const attemptId = PREVIEW_CHANNEL.exec(channel ?? '')?.[1];
-  if (message === null || attemptId === undefined) {
+  if (message === undefined || attemptId === undefined) {
     return undefined;
   }
   try {

@@ -1,4 +1,4 @@
-import { readRedisConfig } from '@offscreen/cache';
+import { findRedisConfig } from '@offscreen/cache';
 import type { ObjectStorageConfig } from '@offscreen/object-storage';
 import {
   inspectionConfigSchema,
@@ -26,7 +26,7 @@ const json = z.string().transform((value, context): unknown => {
 
 const redisUrl = z.string().transform((value, context) => {
   try {
-    const redis = readRedisConfig({ REDIS_URL: value });
+    const redis = findRedisConfig({ REDIS_URL: value });
     if (redis === undefined) {
       context.addIssue({ code: 'custom' });
       return z.NEVER;

@@ -1,5 +1,5 @@
 import { readBillingConfig } from '@offscreen/billing';
-import { readRedisConfig } from '@offscreen/cache';
+import { findRedisConfig } from '@offscreen/cache';
 import { readObjectStorageConfig } from '@offscreen/object-storage';
 import { inspectionConfigSchema } from '@offscreen/story-play/schemas';
 import type { z } from 'zod';
@@ -44,7 +44,7 @@ export function readStoryConfig(env: Record<string, string | undefined>) {
   }
   const data = parseEnv(storyEnvSchema, env);
   // The story routes publish and subscribe to hints on the process's Redis (`readConfig`).
-  if (readRedisConfig(env) === undefined) {
+  if (findRedisConfig(env) === undefined) {
     throw new Error('Invalid API configuration: REDIS_URL');
   }
   let objectStorage;
@@ -105,7 +105,7 @@ export function readPreviewSubscriberUrl(
   }
   let url: string;
   try {
-    const config = readRedisConfig({ REDIS_URL: raw });
+    const config = findRedisConfig({ REDIS_URL: raw });
     if (config === undefined) {
       return refuse();
     }
@@ -124,7 +124,7 @@ export function readConfig(env: Record<string, string | undefined>) {
     port: data.API_PORT,
     trustedProxyHops: data.API_TRUSTED_PROXY_HOPS,
     /** The process's one Redis: shared rate-limit counts and the story hints. Unset runs without. */
-    redisUrl: readRedisConfig(env)?.url,
+    redisUrl: findRedisConfig(env)?.url,
     /** The Stripe test-mode settings; null when billing is not configured (API-75). */
     billing: readBilling(env),
   };

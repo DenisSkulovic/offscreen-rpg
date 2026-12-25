@@ -5,16 +5,15 @@ import type {
   SubscriberListener,
 } from './subscriber.types.js';
 
+type Deliver = (message: string, channel: string) => void;
+
+/** How the SDK starts and ends one subscription. */
 interface Wire {
-  open(on: (message: string, channel?: string) => void): Promise<unknown>;
-  close(on: (message: string, channel?: string) => void): Promise<unknown>;
+  readonly open: (on: Deliver) => Promise<unknown>;
+  readonly close: (on: Deliver) => Promise<unknown>;
 }
 
-/**
- * One long-lived Pub/Sub connection per process, duplicated from a client built with the
- * subscriber's own ACL user URL. The cache command and socket timeouts do not apply to it: a quiet
- * subscription is healthy, and the inherited ping keeps the socket checked.
- */
+/** The one publish-and-subscribe connection of a process, and its listeners. */
 export class SubscriberClient implements RedisSubscriber {
   private readonly connection: RedisClient;
   // One entry per subscription, so releasing one never removes another of the same listener.
@@ -22,6 +21,7 @@ export class SubscriberClient implements RedisSubscriber {
   private connected = false;
 
   constructor(client: RedisClient, report: () => undefined) {
+    // A quiet subscription is healthy; the inherited ping still checks the socket (CA-17).
     const { socketTimeout: _ignored, ...socket } = client.options.socket ?? {};
     this.connection = client.duplicate({
       commandOptions: {},
@@ -44,21 +44,21 @@ export class SubscriberClient implements RedisSubscriber {
     await this.connection.connect();
   }
 
-  subscribe(
+  async subscribe(
     channel: string,
     listener: SubscriberListener,
   ): Promise<() => Promise<void>> {
-    return this.register(listener, {
+    return await this.register(listener, {
       open: (on) => this.connection.subscribe(channel, on),
       close: (on) => this.connection.unsubscribe(channel, on),
     });
   }
 
-  subscribePattern(
+  async subscribePattern(
     pattern: string,
     listener: PatternListener,
   ): Promise<() => Promise<void>> {
-    return this.register(listener, {
+    return await this.register(listener, {
       open: (on) => this.connection.pSubscribe(pattern, on),
       close: (on) => this.connection.pUnsubscribe(pattern, on),
     });
@@ -72,7 +72,7 @@ export class SubscriberClient implements RedisSubscriber {
   private restore(): void {
     if (this.connected) {
       for (const { listener } of [...this.subscriptions]) {
-        this.deliver(listener, null, null);
+        this.deliver(listener, undefined, undefined);
       }
     }
     this.connected = true;
@@ -87,8 +87,8 @@ export class SubscriberClient implements RedisSubscriber {
       throw new Error('Redis subscriber is not connected');
     }
     const subscription = { listener };
-    const on = (message: string, channel?: string) => {
-      this.deliver(listener, message, channel ?? null);
+    const on: Deliver = (message, channel) => {
+      this.deliver(listener, message, channel);
     };
     await wire.open(on);
     this.subscriptions.add(subscription);
@@ -101,8 +101,8 @@ export class SubscriberClient implements RedisSubscriber {
   /** One failing listener must not stop the others or reach the shared connection. */
   private deliver(
     listener: PatternListener,
-    message: string | null,
-    channel: string | null,
+    message: string | undefined,
+    channel: string | undefined,
   ): void {
     try {
       listener(message, channel);

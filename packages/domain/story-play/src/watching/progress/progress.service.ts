@@ -58,7 +58,7 @@ export class ProgressService implements StoryListener {
 
   /**
    * Announces each incoming notice to this process's subscribers and to whoever else listens in
-   * it. After the connection came back (a `null` message) notices may have been missed, so every
+   * it. After the connection came back (an `undefined` message) notices may have been missed, so every
    * open subscription is told. Resolves once the source has the subscription; returns its release.
    */
   async receiveNotices(
@@ -67,7 +67,7 @@ export class ProgressService implements StoryListener {
   ): Promise<() => Promise<void>> {
     const listeners: readonly StoryListener[] = [this, ...alsoTold];
     return await source.subscribePattern(NOTICE_PATTERN, (message, channel) => {
-      if (message === null) {
+      if (message === undefined) {
         for (const listener of listeners) {
           listener.announceAll();
         }

@@ -1,4 +1,4 @@
-export { readRedisConfig } from './redis-config.rules.js';
+export { findRedisConfig } from './redis-config.rules.js';
 export type { RedisClient } from './command.client.js';
 export { createRedisClient } from './command.module.js';
 export { createSubscriber } from './subscriber.module.js';
