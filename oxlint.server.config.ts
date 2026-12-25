@@ -17,6 +17,7 @@ const CONVERTED = [
   'packages/foundation/observability',
   'packages/foundation/temporal-payloads',
   'packages/foundation/text-versioning',
+  'packages/platform/authn',
 ];
 /** Every server unit, converted or not. */
 const SERVER_CODE = [

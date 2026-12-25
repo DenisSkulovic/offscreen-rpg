@@ -1,49 +1,51 @@
 import { createHmac, hkdfSync, timingSafeEqual } from 'node:crypto';
+
 import { OWNER_TAG_PATTERN } from '../schemas/current-user.schema.js';
+
+export interface TaggedSession {
+  readonly userId: string;
+  readonly sessionId: string;
+}
+
+export type OwnerTagRefusal = 'missing' | 'malformed' | 'changed';
 
 export const OWNER_TAG_HEADER = 'x-offscreen-owner';
 
-/** HKDF-SHA-256 over the Better Auth secret, empty salt, 32 bytes; derived once per auth instance. */
+/** The key of every tag under this secret. Derived once for each instance. */
 export function deriveOwnerTagKey(secret: string): Buffer {
   return Buffer.from(
     hkdfSync('sha256', secret, '', 'offscreen.owner-tag.v1', 32),
   );
 }
 
-/** Stable for one native session and different after re-login. */
 export function deriveOwnerTag(
   key: Buffer,
-  userId: string,
-  sessionId: string,
+  { userId, sessionId }: TaggedSession,
 ): string {
-  return `v1.player.${createHmac('sha256', key)
+  const digest = createHmac('sha256', key)
     .update(`v1|player|${userId}|${sessionId}`)
-    .digest('hex')}`;
+    .digest('hex');
+  return `v1.player.${digest}`;
 }
 
-export type OwnerTagCheck = 'missing' | 'malformed' | 'changed' | 'ok';
-
-/**
- * Compares the caller's header values with the tag derived from the verified session. More than
- * one value, or a comma-joined value, is malformed. Equal-length buffers feed `timingSafeEqual`.
- */
+/** Judges the tags a caller sent against the one of the verified session. */
 export function checkOwnerTag(
-  headerValues: readonly string[],
+  sent: readonly string[],
   expected: string,
-): OwnerTagCheck {
-  if (headerValues.length === 0) {
+): OwnerTagRefusal | undefined {
+  const [tag, ...others] = sent;
+  if (tag === undefined) {
     return 'missing';
   }
-  const [value] = headerValues;
-  if (headerValues.length > 1 || value === undefined) {
+  if (others.length > 0 || !OWNER_TAG_PATTERN.test(tag)) {
     return 'malformed';
   }
-  if (!OWNER_TAG_PATTERN.test(value)) {
-    return 'malformed';
-  }
-  const actual = Buffer.from(value);
+  return isSameTag(tag, expected) ? undefined : 'changed';
+}
+
+function isSameTag(tag: string, expected: string): boolean {
+  const actual = Buffer.from(tag);
   const wanted = Buffer.from(expected);
-  return actual.length === wanted.length && timingSafeEqual(actual, wanted)
-    ? 'ok'
-    : 'changed';
+  // The comparison itself throws on buffers of different lengths.
+  return actual.length === wanted.length && timingSafeEqual(actual, wanted);
 }

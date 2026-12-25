@@ -1,38 +1,33 @@
 import type { UserRepository } from './user.repository.js';
-import {
-  toUserSummary,
-  type UserSummaryForAdmin,
-} from './user-summary.mapper.js';
+import type { UserSummaryForAdmin } from './user-summary.mapper.js';
+import { toUserSummary } from './user-summary.mapper.js';
 
-/*
- * What AuthN tells local administration about users: ID, display name and sign-up
- * time. Nothing here decides who may ask; the Admin package checks that first.
- */
+/** What administration may know about users. Admin decides who may ask before it calls. */
 export class UserDirectoryService {
-  constructor(private readonly users: UserRepository) {}
+  constructor(
+    private readonly users: Pick<
+      UserRepository,
+      'listByIds' | 'findById' | 'findIdByEmail'
+    >,
+  ) {}
 
-  /** Only the listed users. Unknown IDs are left out; no IDs means no query. */
-  async readSummaries(
+  async listSummaries(
     userIds: readonly string[],
-  ): Promise<UserSummaryForAdmin[]> {
+  ): Promise<readonly UserSummaryForAdmin[]> {
     if (userIds.length === 0) {
       return [];
     }
-    const rows = await this.users.findByIds(userIds);
+    const rows = await this.users.listByIds(userIds);
     return rows.map(toUserSummary);
   }
 
-  async readSummary(userId: string): Promise<UserSummaryForAdmin | undefined> {
+  async findSummary(userId: string): Promise<UserSummaryForAdmin | undefined> {
     const row = await this.users.findById(userId);
-    return row && toUserSummary(row);
+    return row === undefined ? undefined : toUserSummary(row);
   }
 
-  /**
-   * For the offline local setup command only: the ID of the one user signed up with
-   * exactly this email.
-   */
+  /** Only for the local administration setup, which knows its operator by email. */
   async findUserIdByEmail(email: string): Promise<string | undefined> {
-    const rows = await this.users.findIdsByEmail(email);
-    return rows.length === 1 ? rows[0]?.id : undefined;
+    return await this.users.findIdByEmail(email);
   }
 }

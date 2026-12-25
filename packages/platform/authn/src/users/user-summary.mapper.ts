@@ -1,15 +1,19 @@
-export type UserSummaryForAdmin = Readonly<{
-  userId: string;
-  name: string;
-  createdAt: string;
-}>;
+export interface UserRow {
+  readonly id: string;
+  readonly name: string;
+  readonly createdAt: Date;
+}
 
-export const toUserSummary = (row: {
-  id: string;
-  name: string;
-  createdAt: Date;
-}): UserSummaryForAdmin => ({
-  userId: row.id,
-  name: row.name,
-  createdAt: row.createdAt.toISOString(),
-});
+export interface UserSummaryForAdmin {
+  readonly userId: string;
+  readonly name: string;
+  readonly createdAt: string;
+}
+
+export function toUserSummary(row: UserRow): UserSummaryForAdmin {
+  return {
+    userId: row.id,
+    name: row.name,
+    createdAt: row.createdAt.toISOString(),
+  };
+}

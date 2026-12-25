@@ -8,17 +8,14 @@ export type { Auth } from './better-auth/better-auth.client.js';
 export { readAuthConfig } from './config/auth-config.rules.js';
 export type { AuthConfig } from './config/auth-config.rules.js';
 export { SessionService } from './session/session.service.js';
-export type {
-  AuthenticatedUser,
-  SessionResolution,
-} from './session/session.types.js';
+export type { SessionResolution } from './session/session.types.js';
 export {
   OWNER_TAG_HEADER,
   checkOwnerTag,
   deriveOwnerTag,
   deriveOwnerTagKey,
 } from './session/owner-tag.rules.js';
-export type { OwnerTagCheck } from './session/owner-tag.rules.js';
+export type { OwnerTagRefusal } from './session/owner-tag.rules.js';
 export type { UserDirectoryService } from './users/user-directory.service.js';
 export type { UserSummaryForAdmin } from './users/user-summary.mapper.js';
 // The Better Auth pieces an HTTP host needs. Hosts take them from here, not from their own

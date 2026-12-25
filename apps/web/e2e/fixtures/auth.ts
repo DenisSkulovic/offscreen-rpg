@@ -39,6 +39,7 @@ export async function createSessions(
     authOptions: (
       db: unknown,
       config: Record<string, string>,
+      logger: { warn: () => void },
     ) => Record<string, unknown>;
   }>(authn, './dist/src/index.js', ['authOptions']);
   const { betterAuth } = await loadFrom<{
@@ -54,12 +55,16 @@ export async function createSessions(
 
   const database = await openDatabase(state.fixtureDatabaseUrl);
   const auth = betterAuth({
-    ...authOptions(database.db, {
-      origin: state.origin,
-      secret: state.authSecret,
-      githubClientId: 'e2e-unused',
-      githubClientSecret: 'e2e-unused',
-    }),
+    ...authOptions(
+      database.db,
+      {
+        origin: state.origin,
+        secret: state.authSecret,
+        githubClientId: 'e2e-unused',
+        githubClientSecret: 'e2e-unused',
+      },
+      { warn: () => undefined },
+    ),
     plugins: [testUtils()],
   });
 

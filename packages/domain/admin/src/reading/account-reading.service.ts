@@ -58,7 +58,7 @@ export class AccountReadingService {
     private readonly usage: UsageClient,
     private readonly users: Pick<
       UserDirectoryService,
-      'readSummary' | 'readSummaries'
+      'findSummary' | 'listSummaries'
     >,
   ) {}
 
@@ -92,7 +92,7 @@ export class AccountReadingService {
     );
     const accounts = await inStep(
       'account-lookup',
-      this.users.readSummaries([...summaryGrants.keys()]),
+      this.users.listSummaries([...summaryGrants.keys()]),
     );
     const response = adminAccountsSchema.parse({
       accounts,
@@ -121,7 +121,7 @@ export class AccountReadingService {
     }
     const account = await inStep(
       'account-lookup',
-      this.users.readSummary(targetUserId),
+      this.users.findSummary(targetUserId),
     );
     if (!account) {
       return this.access.refuseTarget(action, allowed.shell);

@@ -49,10 +49,10 @@ export class AuthGuard implements CanActivate {
       'auth.verify_session',
       () => this.checks.lookUp(request),
     );
-    if (resolution.status === 'unavailable') {
+    if (resolution.kind === 'unavailable') {
       throw new ServiceUnavailableException('Identity service unavailable');
     }
-    if (resolution.status !== 'authenticated') {
+    if (resolution.kind !== 'authenticated') {
       throw new UnauthorizedException();
     }
     Object.assign(request, { user: resolution.user });

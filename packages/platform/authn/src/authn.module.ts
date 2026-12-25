@@ -1,37 +1,65 @@
 import type { Db } from '@offscreen/db';
+import type { Logger } from '@offscreen/observability';
+import type { BetterAuthOptions } from 'better-auth';
+
+import type { Auth } from './better-auth/better-auth.client.js';
 import { BetterAuthClient } from './better-auth/better-auth.client.js';
 import type { AuthConfig } from './config/auth-config.rules.js';
 import { SessionRepository } from './session/session.repository.js';
 import { SessionService } from './session/session.service.js';
-import { UserDirectoryService } from './users/user-directory.service.js';
+import type { SessionSource } from './session/session.types.js';
 import { UserRepository } from './users/user.repository.js';
+import { UserDirectoryService } from './users/user-directory.service.js';
 
-export type AuthnServices = Readonly<{
-  auth: ReturnType<BetterAuthClient['createInstance']>;
-  sessions: SessionService;
-  users: UserDirectoryService;
-}>;
+export interface AuthnServices {
+  readonly auth: Auth;
+  readonly sessions: SessionService;
+  readonly users: UserDirectoryService;
+}
 
-/** For callers with no sign-in configuration: Admin and local setup. */
+/** For callers without a sign-in configuration: Admin and the local setup (AN-85). */
 export function createUserDirectory(db: Db): UserDirectoryService {
   return new UserDirectoryService(new UserRepository(db));
 }
 
 /** For the host that signs users in. */
-export function createAuthnServices(db: Db, config: AuthConfig): AuthnServices {
-  const sessions: SessionService = new SessionService(
-    () => auth,
-    new SessionRepository(db),
-  );
-  const auth = new BetterAuthClient(db, config, sessions).createInstance();
+export function createAuthnServices(
+  db: Db,
+  config: AuthConfig,
+  logger: Pick<Logger, 'warn'>,
+): AuthnServices {
+  const sessions = createSessions(db, () => auth, logger);
+  const auth: Auth = new BetterAuthClient(
+    db,
+    config,
+    sessions,
+  ).createInstance();
   return { auth, sessions, users: createUserDirectory(db) };
 }
 
-/** The fixed options, for schema generation and test fixtures that build their own instance. */
-export function authOptions(db: Db, config: AuthConfig) {
-  const sessions = new SessionService(() => {
-    // Only the request hook reads the instance, and options() carries none.
-    throw new Error('authOptions has no instance');
-  }, new SessionRepository(db));
+/** The options alone, for schema generation and for test fixtures with an instance of their own. */
+export function authOptions(
+  db: Db,
+  config: AuthConfig,
+  logger: Pick<Logger, 'warn'>,
+): BetterAuthOptions {
+  const noInstance = () => {
+    // Only the request hook asks for the instance, and the bare options have none.
+    throw new Error('the bare options have no instance');
+  };
+  const sessions = createSessions(db, noInstance, logger);
   return new BetterAuthClient(db, config, sessions).options();
+}
+
+function createSessions(
+  db: Db,
+  auth: () => SessionSource,
+  logger: Pick<Logger, 'warn'>,
+): SessionService {
+  return new SessionService(
+    auth,
+    new SessionRepository(db),
+    () => new Date(),
+    logger,
+  );
 }

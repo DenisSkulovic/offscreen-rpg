@@ -38,7 +38,7 @@ export class AccessService {
     private readonly now: () => Date,
     private readonly log: FailureLog,
     private readonly records: AccessRepository,
-    private readonly users: Pick<UserDirectoryService, 'readSummary'>,
+    private readonly users: Pick<UserDirectoryService, 'findSummary'>,
   ) {
     this.designation = trustGrants(designation);
   }
@@ -107,7 +107,7 @@ export class AccessService {
     }
     const found = await inStep(
       'account-lookup',
-      this.users.readSummary(targetUserId),
+      this.users.findSummary(targetUserId),
     );
     if (!found) {
       return this.refuseTarget(action, allowed.shell);

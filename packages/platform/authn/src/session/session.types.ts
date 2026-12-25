@@ -1,28 +1,34 @@
 import type { CurrentUser } from '../schemas/current-user.schema.js';
 
-export type AuthenticatedUser = Readonly<{ userId: string }>;
-
 export type SessionResolution =
-  | { status: 'authenticated'; actor: AuthenticatedUser; user: CurrentUser }
-  | { status: 'unauthenticated' }
-  | { status: 'unavailable' };
+  | { readonly kind: 'authenticated'; readonly user: CurrentUser }
+  | { readonly kind: 'unauthenticated' }
+  | { readonly kind: 'unavailable' };
 
-type SessionRead = Readonly<{
-  disableCookieCache: boolean;
-  disableRefresh: boolean;
-}>;
+/** A session as the SDK finds it, as far as this package reads it. */
+export interface FoundSession {
+  readonly user: {
+    readonly id: string;
+    readonly name: string;
+    readonly email: string;
+  };
+  readonly session: { readonly id: string; readonly token: string };
+}
 
-/** What the session service uses of the auth product. */
-export type SessionSource = Readonly<{
-  ownerTagKey: Buffer;
-  api: Readonly<{
-    getSession(input: { headers: Headers; query: SessionRead }): Promise<{
-      user: { id: string; name: string; email: string };
-      session: { id: string; token: string };
-    } | null>;
-    revokeSession(input: {
-      headers: Headers;
-      body: { token: string };
-    }): Promise<{ status: boolean }>;
-  }>;
-}>;
+/** What the session service uses of the Better Auth instance. */
+export interface SessionSource {
+  readonly ownerTagKey: Buffer;
+  readonly api: {
+    readonly getSession: (input: {
+      readonly headers: Headers;
+      readonly query: {
+        readonly disableCookieCache: boolean;
+        readonly disableRefresh: boolean;
+      };
+    }) => Promise<FoundSession | null>;
+    readonly revokeSession: (input: {
+      readonly headers: Headers;
+      readonly body: { readonly token: string };
+    }) => Promise<{ readonly status: boolean }>;
+  };
+}

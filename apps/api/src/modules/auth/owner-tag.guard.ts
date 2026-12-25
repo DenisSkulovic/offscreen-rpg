@@ -10,7 +10,7 @@ import type { Request } from 'express';
 import {
   OWNER_TAG_HEADER,
   checkOwnerTag,
-  type OwnerTagCheck,
+  type OwnerTagRefusal,
 } from '@offscreen/authn';
 import type { AuthenticatedRequest } from './auth.guard.js';
 
@@ -18,10 +18,7 @@ const REFUSALS = {
   missing: { status: 428, code: 'web_owner_required' },
   malformed: { status: 400, code: 'web_owner_malformed' },
   changed: { status: 409, code: 'web_owner_changed' },
-} as const satisfies Record<
-  Exclude<OwnerTagCheck, 'ok'>,
-  { status: number; code: string }
->;
+} as const satisfies Record<OwnerTagRefusal, { status: number; code: string }>;
 
 /** Raw header values: Node folds duplicates into one comma-joined string, so read `rawHeaders`. */
 function ownerHeaderValues(request: Request): string[] {
@@ -35,11 +32,11 @@ function ownerHeaderValues(request: Request): string[] {
 }
 
 function admit(request: AuthenticatedRequest, values: string[]): boolean {
-  const result = checkOwnerTag(values, request.user.ownerTag);
-  if (result === 'ok') {
+  const refusal = checkOwnerTag(values, request.user.ownerTag);
+  if (refusal === undefined) {
     return true;
   }
-  const { status, code } = REFUSALS[result];
+  const { status, code } = REFUSALS[refusal];
   throw new HttpException({ code }, status);
 }
 

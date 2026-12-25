@@ -33,8 +33,8 @@ export class SessionCheckService {
     const { id, ownerTag } = request.user;
     return async () => {
       const now = await this.lookUp(request);
-      if (now.status !== 'authenticated') {
-        return now.status;
+      if (now.kind !== 'authenticated') {
+        return now.kind;
       }
       return now.user.id === id && now.user.ownerTag === ownerTag
         ? 'current'

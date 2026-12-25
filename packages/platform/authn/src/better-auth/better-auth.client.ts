@@ -1,15 +1,24 @@
-import { betterAuth } from 'better-auth';
-import type { BetterAuthOptions } from 'better-auth';
-import { createAuthMiddleware } from 'better-auth/api';
 import { drizzleAdapter } from '@better-auth/drizzle-adapter';
 import type { Db } from '@offscreen/db';
+import type { BetterAuthOptions } from 'better-auth';
+import { betterAuth } from 'better-auth';
+import { createAuthMiddleware } from 'better-auth/api';
+
 import type { AuthConfig } from '../config/auth-config.rules.js';
 import * as schema from '../db/auth.table.js';
 import { deriveOwnerTagKey } from '../session/owner-tag.rules.js';
 import type { SessionService } from '../session/session.service.js';
 import { refuseSignInInput } from './sign-in.rules.js';
 
-/** Sign-in only proves who someone is; the GitHub API is never called, so no token is kept. */
+/** What a host needs of the instance. */
+export type Auth = Pick<
+  ReturnType<typeof betterAuth<BetterAuthOptions>>,
+  'handler' | 'api'
+> & { readonly ownerTagKey: Buffer };
+
+const SESSION_LIFETIME_SECONDS = 7 * 24 * 60 * 60;
+const RATE_LIMIT = { window: 60, max: 60 };
+/** Sign-in only proves who someone is: GitHub is not asked again, so no token is kept (AN-50). */
 const NO_TOKENS = {
   accessToken: null,
   refreshToken: null,
@@ -18,46 +27,48 @@ const NO_TOKENS = {
   refreshTokenExpiresAt: null,
 };
 
-/** The one native Better Auth instance: GitHub sign-in over database-backed cookie sessions. */
+/** Sets up the one Better Auth instance: GitHub sign-in over sessions stored in the database. */
 export class BetterAuthClient {
   constructor(
     private readonly db: Db,
     private readonly config: AuthConfig,
-    /** The hooks run only when a request or a write arrives. */
     private readonly sessions: Pick<
       SessionService,
       'revokeCurrentSession' | 'removeExpiredSessions'
     >,
   ) {}
 
-  /** The instance the host mounts, with the refusals that run before the native endpoints. */
-  createInstance() {
-    const auth = betterAuth({
+  /** The instance the host mounts, with the refusals that run before the SDK's own operations. */
+  createInstance(): Auth {
+    const { handler, api } = betterAuth<BetterAuthOptions>({
       ...this.options(),
       hooks: {
-        before: createAuthMiddleware(async (ctx): Promise<void> => {
-          if (ctx.path === '/sign-in/social') {
-            refuseSignInInput(ctx.body);
-          } else if (ctx.path === '/sign-out') {
-            await this.sessions.revokeCurrentSession(ctx.headers);
+        before: createAuthMiddleware(async (context) => {
+          if (context.path === '/sign-in/social') {
+            refuseSignInInput(context.body);
+          }
+          if (context.path === '/sign-out') {
+            await this.sessions.revokeCurrentSession(context.headers);
           }
         }),
       },
     });
-    return Object.assign(auth, {
+    return {
+      handler,
+      api,
       ownerTagKey: deriveOwnerTagKey(this.config.secret),
-    });
+    };
   }
 
-  /** The fixed options, without the request hook. */
-  options() {
+  /** The options of the instance, without the request hook (AN-86). */
+  options(): BetterAuthOptions {
+    const { origin, secret, cookiePrefix } = this.config;
     return {
-      appName: 'Offscreen RPG',
-      baseURL: this.config.origin,
+      baseURL: origin,
       basePath: '/api/auth',
-      secret: this.config.secret,
-      trustedOrigins: [this.config.origin],
-      // A first sign-in creates the user and its account in one transaction.
+      secret,
+      trustedOrigins: [origin],
+      // A first sign-in creates the user and its association in one transaction (AN-10).
       database: drizzleAdapter(this.db, {
         provider: 'pg',
         schema,
@@ -74,49 +85,41 @@ export class BetterAuthClient {
       databaseHooks: {
         account: {
           create: {
-            before: (account) =>
-              Promise.resolve({ data: { ...account, ...NO_TOKENS } }),
+            before: async (account) => await this.withoutTokens(account),
           },
           update: {
-            before: (account) =>
-              Promise.resolve({ data: { ...account, ...NO_TOKENS } }),
+            before: async (account) => await this.withoutTokens(account),
           },
         },
         session: {
           create: {
-            // Pruning is best effort: a failure never fails the sign-in that carried it.
             after: async () => {
-              await this.sessions
-                .removeExpiredSessions()
-                .catch(() => undefined);
+              await this.sessions.removeExpiredSessions();
             },
           },
         },
       },
       session: {
-        expiresIn: 60 * 60 * 24 * 7,
+        expiresIn: SESSION_LIFETIME_SECONDS,
         disableSessionRefresh: true,
         cookieCache: { enabled: false },
       },
       advanced: {
-        useSecureCookies: this.config.origin.startsWith('https://'),
+        useSecureCookies: origin.startsWith('https://'),
         ipAddress: { ipAddressHeaders: ['x-offscreen-client-ip'] },
-        ...(this.config.cookiePrefix
-          ? { cookiePrefix: this.config.cookiePrefix }
-          : {}),
+        ...(cookiePrefix === undefined ? {} : { cookiePrefix }),
       },
-      rateLimit: { enabled: true, storage: 'database', window: 60, max: 60 },
+      rateLimit: { enabled: true, storage: 'database', ...RATE_LIMIT },
       logger: { disabled: true },
       telemetry: { enabled: false },
-      // Typed API errors still become native responses; anything else reaches the host's
-      // sanitized error boundary instead of the SDK's console output.
+      // The SDK's refusals still become responses. Anything else reaches the host's sanitized
+      // error instead of the SDK's console output (AN-16, AN-44).
       onAPIError: { throw: true },
-    } satisfies BetterAuthOptions;
+    };
+  }
+  private async withoutTokens<Account extends object>(
+    account: Account,
+  ): Promise<{ readonly data: Account & typeof NO_TOKENS }> {
+    return await Promise.resolve({ data: { ...account, ...NO_TOKENS } });
   }
 }
-
-/** What the host needs from an instance; keeps option-specific generics out of its signatures. */
-export type Auth = Pick<
-  ReturnType<BetterAuthClient['createInstance']>,
-  'handler' | 'api' | 'ownerTagKey'
->;

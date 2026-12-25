@@ -134,7 +134,7 @@ export class ApiHostService {
     });
     opened.app = await createApp(
       database,
-      createAuthnServices(database.db, authConfig),
+      createAuthnServices(database.db, authConfig, this.logger),
       authConfig.origin,
       {
         logger: this.logger,

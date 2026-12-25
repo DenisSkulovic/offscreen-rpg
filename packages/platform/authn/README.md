@@ -1,58 +1,55 @@
-# `@offscreen/authn`: sign-in and sessions
+# @offscreen/authn
 
 Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
 
-Server-side authentication: one native Better Auth instance (GitHub sign-in, database-backed cookie sessions) over the `@offscreen/db` Drizzle client. The cross-package rules it serves are owned by [identity and access](../../../docs/system/identity-and-access.md) and the [API requirements](../../../apps/api/REQUIREMENTS.md#required-behavior).
+Who is making a request: sign-in with GitHub and sessions stored in the database, through one Better Auth instance. Why Better Auth: [ADR 0011](../../../docs/decisions/0011-better-auth-github.md).
 
-## Files and tests
+## Using it
 
-The services and every source file are listed in [REQUIREMENTS.md](REQUIREMENTS.md#files). `src/db/auth.table.ts` is generated: `pnpm --filter @offscreen/authn schema:generate` (offline, placeholder credentials).
+A host mounts the instance and asks the session service who is asking:
 
-The specification tests without a database (`test:unit`) are the specs beside their files in `src/` and `test/public/`. `test/integration/` holds the specification tests of the instance's own handler over a disposable PostgreSQL, with a GitHub stand-in on `fetch`.
+```ts
+import { createAuthnServices, readAuthConfig } from '@offscreen/authn';
 
-## Entries
+const { auth, sessions } = createAuthnServices(
+  db,
+  readAuthConfig(process.env),
+  logger,
+);
+const resolution = await sessions.resolveSession(headers);
+if (resolution.kind === 'authenticated') {
+  return resolution.user;
+}
+```
 
-| Entry                      | Exports                                                                                 | Consumers                                                                         |
-| -------------------------- | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `@offscreen/authn`         | `createAuthnServices` (`auth`, `sessions`, `users`), `readAuthConfig`, `SessionService` | API bootstrap and `AuthGuard`                                                     |
-|                            | `OWNER_TAG_HEADER`, `checkOwnerTag`                                                     | API `OwnerTagGuard`                                                               |
-|                            | `createUserDirectory` (`UserDirectoryService`)                                          | `@offscreen/admin`, `infra/development/admin-setup-database.ts`                           |
-|                            | `toNodeHandler`, `parseCookies` from Better Auth                                        | API HTTP host, which imports Better Auth only through this package (one SDK copy) |
-|                            | `authOptions`, `deriveOwnerTag`, `deriveOwnerTagKey`, `APIError`                        | Tests and test fixtures only (API tests, `apps/web/e2e`)                          |
-| `@offscreen/authn/schemas` | `currentUserSchema`, `CurrentUser`                                                      | API, the `apps/web` server session read, `@offscreen/authn-web`                   |
-| `@offscreen/authn/db`      | The five tables and relations                                                           | `tools/db-migrations`                                                             |
-
-The API mounts exactly three native operations: `POST /api/auth/sign-in/social`, `GET /api/auth/callback/github` and `POST /api/auth/sign-out`. The browser client in `@offscreen/authn-web` is a separate runtime and keeps its own `better-auth` dependency.
+The API mounts exactly three operations of the instance: the start of a sign-in, its callback and the sign-out. The browser client in [`@offscreen/authn-web`](../../web/authn/README.md) runs elsewhere and keeps its own `better-auth` dependency.
 
 ## How it is built
 
-Better Auth, its Drizzle adapter and CLI at 1.7.30:
+What the SDK does by itself, and where this package steps in. Better Auth, its Drizzle adapter and its command are pinned to one version.
 
-- The instance passes `transaction: true` to `drizzleAdapter`, so the native first sign-in creates the user and the account in one transaction over the patched Drizzle client.
-- `session.disableSessionRefresh` makes every native read non-renewing, whatever the caller passes; the cookie cache is off.
-- A `hooks.before` in `BetterAuthClient` refuses the caller fields `scopes`, `additionalParams`, `loginHint`, `idToken` and `additionalData`, and a redirect URL that Node would refuse as a `Location` header. That check matters because Better Call's Node adapter catches a refused header itself and answers a plain 500 with the error text, which never reaches the API boundary. The native origin check refuses an untrusted redirect URL.
-- Sign-out: Better Auth's router runs its trusted-origin and CSRF check before the endpoint. The hook then has `SessionService` read the current session through native `getSession` and revokes it through native `revokeSession`, which deletes the row and reads it back. Anything but a confirmed revocation, or a confirmed absent session, answers 503 with no `Set-Cookie`; native `/sign-out` then clears the cookie only after confirmation. Nested SDK calls keep their own response headers, so a failed nested call clears nothing.
-- `onAPIError.throw` and `logger.disabled`: typed SDK errors stay native responses, and any other failure rejects to the host. Nothing is printed.
-- `databaseHooks`: account writes replace every GitHub token with `null` (nothing calls the GitHub API after sign-in), and each new session deletes expired sessions, ignoring a failure. The SDK itself prunes expired OAuth state (at most once a minute per instance) and idle rate-limit counters.
-- `telemetry.enabled: false`, and `readAuthConfig` refuses a truthy `BETTER_AUTH_TELEMETRY`, which the SDK would otherwise honor over the configuration.
-- Rate limiting is the native database limiter, keyed by `x-offscreen-client-ip` and the path.
-- The provider deadline is an exact-version patch of `@better-auth/core@1.7.30` ([patches](../../../patches/README.md)), because no native option bounds the token exchange.
-- `SessionService.resolveSession` calls native `getSession` with `disableCookieCache` and `disableRefresh`, and maps the SDK's `FAILED_TO_GET_SESSION` error to `unavailable`.
-- `ownerTag = "v1.player." + hex(HMAC-SHA-256(key, "v1|player|" + userId + "|" + sessionId))`, with the key derived from `BETTER_AUTH_SECRET` by HKDF.
-- Provider-identity uniqueness is the generated `account_provider_identity_unique` index on `(providerId, accountId)`. Schema generation with the 1.7.30 CLI matches the declared tables except that index, which is kept.
+- **Start of a sign-in.** The SDK refuses an untrusted redirect URL itself. Our request hook also refuses a URL that Node would not send as a header: the SDK's Node adapter catches that later and answers a plain 500 with the error's text, which the API's error handling never sees.
+- **Sign-out.** The SDK checks the origin, then our hook has `SessionService` delete the session and confirm it, and only then does the SDK clear the cookie. By itself the SDK ignores a failed deletion. Calls inside the hook keep their own response headers, so one that fails clears nothing.
+- **Failures.** `onAPIError.throw` with a disabled logger: the SDK's refusals stay responses, and anything else rejects to the host.
+- **Telemetry.** The SDK obeys `BETTER_AUTH_TELEMETRY` over its own options, so `readAuthConfig` refuses a value that turns it on.
+- **Provider deadline.** No option of the SDK bounds the token exchange, so [`@better-auth/core` is patched](../../../patches/README.md).
+- **The tables.** `src/db/auth.table.ts` is generated with `pnpm --filter @offscreen/authn schema:generate`, which connects to nothing. Keep the index `account_provider_identity_unique` by hand: the generator does not write it.
 
 ## Development
 
+From this directory, with the workspace dependencies built:
+
 ```bash
-pnpm --filter @offscreen/authn build
-pnpm test:unit --filter=@offscreen/authn
-# needs the test services: docs/guides/testing.md
-pnpm test:integration --filter=@offscreen/authn
+pnpm run build
+pnpm run typecheck
+pnpm run test:unit
+pnpm run test:integration
 ```
 
-The API's own handling (mount, 503, sanitized 500, draining) is tested in [`apps/api`](../../../apps/api/test/integration/sign-in.integration.ts).
+The integration tests need PostgreSQL ([check and test a change](../../../docs/guides/testing.md)). They call the instance's own handler, with a stand-in for GitHub. The API's part is tested in [`apps/api`](../../../apps/api/test/integration/sign-in.integration.ts).
 
 ## Known gaps
 
-- **Paths outside the API.** API request logs and spans never record URLs, so the event-stream `?owner=` tag and the OAuth callback parameters do not reach API telemetry. Whether Next rewrites, the ingress or other telemetry record them is unproved; that proof belongs to the infrastructure owner.
-- **AN-46** (analysis) is exercised only through the API's shutdown test in `apps/api/test/integration/sign-in.integration.ts`.
+- **Display settings** are accepted and not built (AN-54 to AN-57, AN-70, AN-72).
+- **Paths outside the API.** The API never records URLs, so the tag in `?owner=` and the parameters of the callback do not reach its telemetry. Whether Web, the ingress or other telemetry record them is not proven.
+- **AN-46** is exercised only through the API's shutdown test.
