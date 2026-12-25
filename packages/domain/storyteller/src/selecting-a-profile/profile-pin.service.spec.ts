@@ -118,6 +118,51 @@ test('STL-21 STL-33 a captured revision that is missing or does not match its di
   );
 });
 
+/** The one read of names, which must ask for exactly these revisions and no body. */
+const named = (ids: readonly string[], answer: Record<string, string>[]) =>
+  scriptedDatabase([
+    {
+      statement:
+        /^select "id", "name" from "storyteller_profile_revision" where/,
+      values: ids,
+      times: 1,
+      answer,
+    },
+  ]);
+
+test('STL-46 the names of several revisions are one read, each revision asked for once', async () => {
+  const { db, queries } = named(
+    [id(2), id(3)],
+    [
+      { id: id(3), name: 'Dry wit' },
+      { id: id(2), name: 'Novelist' },
+    ],
+  );
+  const names = await pins.readNames(db, [id(2), id(3), id(2)]);
+  assert.deepEqual(
+    names,
+    new Map([
+      [id(3), 'Dry wit'],
+      [id(2), 'Novelist'],
+    ]),
+  );
+  assert.equal(queries().length, 1);
+});
+
+test('STL-46 no revisions are no read', async () => {
+  const { db, queries } = scriptedDatabase();
+  assert.deepEqual(await pins.readNames(db, []), new Map());
+  assert.deepEqual(queries(), []);
+});
+
+test('STL-47 a missing revision among them is an integrity failure', async () => {
+  const { db } = named([id(2), id(3)], [{ id: id(2), name: 'Novelist' }]);
+  await assert.rejects(
+    pins.readNames(db, [id(2), id(3)]),
+    /profile revision missing/,
+  );
+});
+
 test('STL-5 a revision number maps to its pin, or to nothing', async () => {
   const find = (answer: { id: string }[]) =>
     pins.findPin(

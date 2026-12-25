@@ -50,6 +50,7 @@ test('STL-1 the factory needs no database and creates the six services with thei
       'findDefault',
       'findPin',
       'openSkills',
+      'readNames',
       'readRevision',
       'requireSelectable',
     ],
