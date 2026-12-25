@@ -5,7 +5,7 @@ import { lstatSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
-import test from 'node:test';
+import { test } from 'vitest';
 import {
   readKindProfile,
   RELEASE_API_PORT,

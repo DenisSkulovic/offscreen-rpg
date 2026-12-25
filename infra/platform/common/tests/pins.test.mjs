@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import test from 'node:test';
+import { test } from 'vitest';
 import {
   POSTGRES_OPERATOR_PIN_KEYS,
   TEMPORAL_CHART_PIN_KEYS,

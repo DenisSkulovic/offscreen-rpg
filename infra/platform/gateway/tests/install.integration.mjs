@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import test from 'node:test';
+import { test } from 'vitest';
 import { parse, parseAllDocuments } from 'yaml';
 import { RELEASE_API_PORT } from '../../../clusters/kind/manager/config.mjs';
 import { RELEASE_BASELINE_NAMESPACE } from '../../common/commands.mjs';

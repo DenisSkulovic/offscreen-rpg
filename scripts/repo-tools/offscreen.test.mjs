@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { ENTRYPOINTS, REPO_ROOT, runOffscreenCli } from './offscreen.mjs';
 import { observeCluster } from './offscreen-inventory.mjs';
 

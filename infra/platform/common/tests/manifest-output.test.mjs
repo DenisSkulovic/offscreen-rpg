@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { isDeepStrictEqual } from 'node:util';
 import { parseAllDocuments } from 'yaml';
-import test from 'node:test';
+import { test } from 'vitest';
 import { formatManifestDocuments } from '../manifest-output.mjs';
 import { renderPlatformYaml } from '../render.mjs';
 

@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
-import test from 'node:test';
+import { test } from 'vitest';
 
 import { confinedPath } from '../confined-path.fixture.mjs';
 

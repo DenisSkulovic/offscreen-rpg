@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { describe, test } from 'node:test';
+import { describe, test } from 'vitest';
 
 import { computeObservedP95Ms, runBoundedLoad } from '../bounded-load.mjs';
 import { buildK8s10Report, K8S10_GAME_CHAOS_SCHEMA } from '../report.mjs';

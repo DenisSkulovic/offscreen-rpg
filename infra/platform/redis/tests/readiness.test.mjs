@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import test from 'node:test';
+import { test } from 'vitest';
 import { redisTargetFromProfile } from '../inventory.mjs';
 import {
   REDIS_CONFIG_HASH_ANNOTATION,

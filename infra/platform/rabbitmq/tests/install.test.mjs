@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import process from 'node:process';
-import test from 'node:test';
+import { test } from 'vitest';
 import {
   ensureRabbitmqInstall,
   planRabbitmqInstall,

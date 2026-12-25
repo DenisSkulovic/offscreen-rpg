@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { assessStackHealth, EXPECTED_IMPORT_ROOTS } from './stack-health.mjs';
 import { CONTEXT_NAME } from './stack-pins.mjs';
 

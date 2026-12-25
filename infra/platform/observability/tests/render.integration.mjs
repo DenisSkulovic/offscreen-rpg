@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import process from 'node:process';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import test from 'node:test';
+import { test } from 'vitest';
 import { parse as parseYaml } from 'yaml';
 
 const COPIED = ['clusters/kind', 'platform/common', 'platform/observability'];

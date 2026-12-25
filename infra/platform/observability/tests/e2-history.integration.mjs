@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'vitest';
 import { loadOperationalArtifactSet } from '../artifacts.mjs';
 import { ARTIFACT_HISTORY_ROWS } from '../artifact-history.mjs';
 import { classifyOperationalInventory } from '../readiness.mjs';

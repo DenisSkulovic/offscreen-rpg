@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'vitest';
 import { runPlatformCommand } from '../../common/commands.mjs';
 import { RELEASE_CNPG_CLUSTER } from '../config.mjs';
 import { renderOwnedPostgresCluster } from '../topology.mjs';

@@ -18,7 +18,7 @@ import process from 'node:process';
 import { performance } from 'node:perf_hooks';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath, URL } from 'node:url';
-import test from 'node:test';
+import { test } from 'vitest';
 
 import { ownedChildEnv, startOwnedChild } from '../forward.mjs';
 

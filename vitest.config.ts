@@ -3,6 +3,10 @@ import type { ViteUserConfig } from 'vitest/config';
 
 const FOLDERS = '{scripts,infra,work/test,docs/test,.agents/test,.cursor}';
 
+/** Two tests that write files, and so belong to the integration tests whatever their name says. */
+const MISNAMED =
+  'infra/environments/release/web-{artifact-fixture,e1-artifact-qualification}.test.mjs';
+
 export default {
   test: {
     environment: 'node',
@@ -16,14 +20,20 @@ export default {
     projects: [
       {
         extends: true,
-        test: { name: 'unit', include: [`${FOLDERS}/**/*.test.ts`] },
+        test: {
+          name: 'unit',
+          include: [`${FOLDERS}/**/*.test.{ts,mjs}`],
+          exclude: ['**/node_modules/**', MISNAMED],
+        },
       },
       {
         extends: true,
         test: {
           name: 'integration',
-          include: [`${FOLDERS}/**/*.integration.ts`],
+          include: [`${FOLDERS}/**/*.integration.{ts,mjs}`, MISNAMED],
           maxWorkers: 4,
+          // After the unit tests where a run has both: the two have different numbers of workers.
+          sequence: { groupOrder: 1 },
           testTimeout: 10_000,
           hookTimeout: 30_000,
         },

@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import test from 'node:test';
+import { test } from 'vitest';
 
 const gatewayDir = dirname(dirname(fileURLToPath(import.meta.url)));
 const pinsPath = join(gatewayDir, 'pins.json');

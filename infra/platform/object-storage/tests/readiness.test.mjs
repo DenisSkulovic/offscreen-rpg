@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'vitest';
 import { RELEASE_S3_NAMESPACE } from '../release-install.mjs';
 import { readPlatformProfile } from '../../common/profile.mjs';
 import { RELEASE_API_PORT } from '../../../clusters/kind/manager/config.mjs';

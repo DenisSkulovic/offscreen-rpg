@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'vitest';
 import { documentIdentity, parsePlatformDocuments } from '../render.mjs';
 
 test('parsePlatformDocuments rejects malformed, duplicate, Secret, foreign namespace, and cluster metadata', () => {

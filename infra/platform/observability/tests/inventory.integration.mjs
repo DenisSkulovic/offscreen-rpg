@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'vitest';
 import { readKindProfile } from '../../../clusters/kind/manager/config.mjs';
 import { collectInventory } from '../inventory.mjs';
 import { loadArtifacts } from '../artifacts.mjs';
