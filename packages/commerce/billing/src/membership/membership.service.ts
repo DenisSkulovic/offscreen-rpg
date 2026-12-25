@@ -1,6 +1,4 @@
-import type { Db } from '@offscreen/db';
 import type { Logger } from '@offscreen/observability';
-import type { CheckoutRepository } from '../checkout/checkout.repository.js';
 import type { CheckoutService } from '../checkout/checkout.service.js';
 import type { Operation } from '../checkout/checkout.types.js';
 import type { StripeEventService } from '../events/stripe-event.service.js';
@@ -25,8 +23,6 @@ const DEFAULT_LIMIT = 25;
  */
 export class MembershipService {
   constructor(
-    private readonly db: Db,
-    private readonly records: CheckoutRepository,
     private readonly projection: ProjectionService,
     private readonly checkout: CheckoutService,
     private readonly stripeEvents: StripeEventService,
@@ -45,9 +41,8 @@ export class MembershipService {
           invoiceId === undefined || invoiceId === null
             ? undefined
             : await this.projection.findInvoice({ userId, invoiceId }),
-        checkouts: await this.records.listInFlight(this.db, userId, 'checkout'),
-        hasCustomer:
-          (await this.records.findCustomerId(this.db, userId)) !== undefined,
+        checkout: await this.checkout.findCheckoutInFlight(userId),
+        hasCustomer: (await this.checkout.findCustomerId(userId)) !== undefined,
       },
       this.clock(),
     );
@@ -58,16 +53,12 @@ export class MembershipService {
    * (BIL-23).
    */
   async refreshAccount(userId: string): Promise<BillingView> {
-    const customer = await this.records.findCustomerId(this.db, userId);
+    const customer = await this.checkout.findCustomerId(userId);
     if (customer === undefined) {
       return await this.readBilling(userId);
     }
-    const syncedAt = await this.records.findSyncedAt(this.db, userId);
-    const checkout = await this.records.findInFlight(
-      this.db,
-      userId,
-      'checkout',
-    );
+    const syncedAt = await this.projection.findSyncedAt(userId);
+    const checkout = await this.checkout.findCheckoutInFlight(userId);
     // Written last when Stripe answered with the page; a pending one has no page yet (BIL-110).
     const checkoutOpenedAt =
       checkout?.state === 'open' ? checkout.updatedAt : undefined;
@@ -111,7 +102,7 @@ export class MembershipService {
 
   private async recoverOperations(limit: number): Promise<PhaseCount> {
     return await this.workThrough(
-      await this.records.listPending(this.db, limit),
+      await this.checkout.listPending(limit),
       (operation) =>
         operation.kind === 'customer'
           ? this.checkout.resumeCustomer(operation)
@@ -128,7 +119,7 @@ export class MembershipService {
 
   private async resolveExpiredCheckouts(limit: number): Promise<PhaseCount> {
     return await this.workThrough(
-      await this.records.listExpiredCheckouts(this.db, limit),
+      await this.checkout.listExpiredCheckouts(limit),
       (operation) => this.checkout.resolveSession(operation),
     );
   }

@@ -21,9 +21,11 @@ import type {
   CheckoutInput,
   CheckoutResult,
   CustomerResult,
+  ExpiredSession,
   Kind,
   Operation,
   PortalResult,
+  UnsettledCustomer,
 } from './checkout.types.js';
 import {
   customerNotFound,
@@ -31,15 +33,6 @@ import {
   ownCustomer,
 } from './customer.rules.js';
 import { operationFailure, pendingOperation } from './operation.rules.js';
-
-/** What a resumed Customer create came to, when it is not an answer to the account yet. */
-interface UnsettledCustomer {
-  readonly kind: 'abandoned' | 'awaiting_search';
-}
-
-interface ExpiredSession {
-  readonly kind: 'expired';
-}
 
 /** How a new operation is made, once nothing is in flight. */
 interface OperationPlan {
@@ -73,11 +66,7 @@ export class CheckoutService {
       if (await this.projection.hasUnendedSubscription(this.db, input.userId)) {
         return ALREADY_SUBSCRIBED;
       }
-      const operation = await this.records.findInFlight(
-        this.db,
-        input.userId,
-        'checkout',
-      );
+      const operation = await this.findCheckoutInFlight(input.userId);
       if (operation === undefined) {
         return await this.createCheckout(input, customer.customerId);
       }
@@ -91,7 +80,7 @@ export class CheckoutService {
 
   /** A Stripe-hosted Customer Portal session for the account's own Customer (BIL-10). */
   async openPortal(input: CheckoutInput): Promise<PortalResult> {
-    const customer = await this.records.findCustomerId(this.db, input.userId);
+    const customer = await this.findCustomerId(input.userId);
     if (customer === undefined) {
       return { kind: 'no_customer' };
     }
@@ -106,9 +95,25 @@ export class CheckoutService {
     }
   }
 
+  async findCustomerId(userId: string): Promise<string | undefined> {
+    return await this.records.findCustomerId(this.db, userId);
+  }
+
+  async findCheckoutInFlight(userId: string): Promise<Operation | undefined> {
+    return await this.records.findInFlight(this.db, userId, 'checkout');
+  }
+
+  async listPending(limit: number): Promise<readonly Operation[]> {
+    return await this.records.listPending(this.db, limit);
+  }
+
+  async listExpiredCheckouts(limit: number): Promise<readonly Operation[]> {
+    return await this.records.listExpiredCheckouts(this.db, limit);
+  }
+
   /** The account's one Customer, created with only our user id when it has none (BIL-3, BIL-44). */
   async ensureCustomer(userId: string): Promise<CustomerResult> {
-    const mapped = await this.records.findCustomerId(this.db, userId);
+    const mapped = await this.findCustomerId(userId);
     if (mapped !== undefined) {
       return { kind: 'customer', customerId: mapped };
     }
@@ -142,34 +147,11 @@ export class CheckoutService {
   async resumeCustomer(
     operation: Operation,
   ): Promise<CustomerResult | UnsettledCustomer> {
-    try {
-      if (
-        decideCustomerStep(operation, this.clock()) === 'replay' &&
-        'customer' in operation.request
-      ) {
-        const created = await this.stripe.createCustomer(
-          operation.request.customer,
-          operation.idempotencyKey,
-        );
-        return await this.recordCustomer(operation, created);
-      }
-      const found = ownCustomer(
-        await this.stripe.searchCustomersByUser(operation.userId),
-        operation.userId,
-      );
-      if (found !== undefined) {
-        return await this.recordCustomer(operation, found);
-      }
-    } catch (error) {
-      return await this.recordFailure(operation, error);
-    }
-    const kind = customerNotFound(operation, this.clock());
-    if (kind === 'abandoned') {
-      await this.records.setState(this.db, operation.id, {
-        state: 'abandoned',
-      });
-    }
-    return { kind };
+    const { request } = operation;
+    return decideCustomerStep(operation, this.clock()) === 'replay' &&
+      'customer' in request
+      ? await this.sendCustomer(operation, request.customer)
+      : await this.searchCustomer(operation);
   }
 
   /** Reuses, replays or settles a checkout in flight, so a new one may start (BIL-58, BIL-59, BIL-64, BIL-9). */
@@ -268,6 +250,45 @@ export class CheckoutService {
         }),
       );
     });
+  }
+
+  private async sendCustomer(
+    operation: Operation,
+    request: Stripe.CustomerCreateParams,
+  ): Promise<CustomerResult> {
+    let created: Stripe.Customer;
+    try {
+      created = await this.stripe.createCustomer(
+        request,
+        operation.idempotencyKey,
+      );
+    } catch (error) {
+      return await this.recordFailure(operation, error);
+    }
+    return await this.recordCustomer(operation, created);
+  }
+
+  private async searchCustomer(
+    operation: Operation,
+  ): Promise<CustomerResult | UnsettledCustomer> {
+    const { id, userId, errorCode } = operation;
+    let found: Stripe.Customer | undefined;
+    try {
+      const result = await this.stripe.searchCustomersByUser(userId);
+      found = ownCustomer(result, userId);
+    } catch (error) {
+      // The create's saved error is kept, so that the create is not sent again (BIL-142).
+      await this.records.recordAttempt(this.db, id, errorCode);
+      return toFailure(error);
+    }
+    if (found !== undefined) {
+      return await this.recordCustomer(operation, found);
+    }
+    const kind = customerNotFound(operation, this.clock());
+    if (kind === 'abandoned') {
+      await this.records.setState(this.db, id, { state: 'abandoned' });
+    }
+    return { kind };
   }
 
   /** Only a test-mode Customer is mapped (BIL-134). */

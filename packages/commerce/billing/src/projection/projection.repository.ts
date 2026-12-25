@@ -115,6 +115,14 @@ export class ProjectionRepository {
     return row?.userId;
   }
 
+  async findSyncedAt(db: Executor, userId: string): Promise<Date | undefined> {
+    const [mapping] = await db
+      .select({ syncedAt: billingCustomer.syncedAt })
+      .from(billingCustomer)
+      .where(eq(billingCustomer.userId, userId));
+    return mapping?.syncedAt ?? undefined;
+  }
+
   async markCustomerSynced(db: Executor, customerId: string): Promise<void> {
     await db
       .update(billingCustomer)

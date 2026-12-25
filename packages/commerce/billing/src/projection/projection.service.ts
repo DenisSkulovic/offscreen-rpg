@@ -65,6 +65,11 @@ export class ProjectionService {
     await this.projections.markCustomerSynced(this.db, customerId);
   }
 
+  /** When the account's Customer was last synced (BIL-108). */
+  async findSyncedAt(userId: string): Promise<Date | undefined> {
+    return await this.projections.findSyncedAt(this.db, userId);
+  }
+
   async listLeastRecentlySynced(
     limit: number,
   ): Promise<readonly CustomerReference[]> {

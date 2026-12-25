@@ -39,14 +39,6 @@ export class CheckoutRepository {
     return row?.id;
   }
 
-  async findSyncedAt(db: Executor, userId: string): Promise<Date | undefined> {
-    const [mapping] = await db
-      .select({ syncedAt: billingCustomer.syncedAt })
-      .from(billingCustomer)
-      .where(eq(billingCustomer.userId, userId));
-    return mapping?.syncedAt ?? undefined;
-  }
-
   async lockAccount(tx: Tx, userId: string): Promise<void> {
     // Serializes the account's starting of operations until the transaction ends (BIL-7).
     await tx.execute(sql`
@@ -55,12 +47,13 @@ export class CheckoutRepository {
     `);
   }
 
-  async listInFlight(
+  /** At most one is in flight for an account and kind (BIL-7). */
+  async findInFlight(
     db: Executor,
     userId: string,
     kind: Kind,
-  ): Promise<readonly Operation[]> {
-    return await db
+  ): Promise<Operation | undefined> {
+    const [operation] = await db
       .select()
       .from(billingOperation)
       .where(
@@ -70,14 +63,6 @@ export class CheckoutRepository {
           inArray(billingOperation.state, IN_FLIGHT),
         ),
       );
-  }
-
-  async findInFlight(
-    db: Executor,
-    userId: string,
-    kind: Kind,
-  ): Promise<Operation | undefined> {
-    const [operation] = await this.listInFlight(db, userId, kind);
     return operation;
   }
 
@@ -117,6 +102,18 @@ export class CheckoutRepository {
           inArray(billingOperation.state, IN_FLIGHT),
         ),
       );
+  }
+
+  /** The attempt's outcome is unknown: the state stays, its time and error are noted. */
+  async recordAttempt(
+    db: Executor,
+    id: string,
+    errorCode: string | null,
+  ): Promise<void> {
+    await db
+      .update(billingOperation)
+      .set({ errorCode, updatedAt: sql`now()` })
+      .where(eq(billingOperation.id, id));
   }
 
   async recordFailure(
@@ -179,17 +176,5 @@ export class CheckoutRepository {
         ),
       )
       .limit(limit);
-  }
-
-  /** The attempt's outcome is unknown: the state stays, its time and error are noted. */
-  private async recordAttempt(
-    db: Executor,
-    id: string,
-    errorCode: string | null,
-  ): Promise<void> {
-    await db
-      .update(billingOperation)
-      .set({ errorCode, updatedAt: sql`now()` })
-      .where(eq(billingOperation.id, id));
   }
 }

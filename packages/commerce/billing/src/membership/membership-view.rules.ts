@@ -21,8 +21,8 @@ export interface SyncMoments {
 export interface AccountFacts {
   readonly subscriptions: readonly Subscription[];
   readonly latestInvoice: Invoice | undefined;
-  /** Its checkout operations pending or open. */
-  readonly checkouts: readonly Pick<Operation, 'state' | 'expiresAt'>[];
+  /** Its checkout operation pending or open. */
+  readonly checkout: Pick<Operation, 'state' | 'expiresAt'> | undefined;
   readonly hasCustomer: boolean;
 }
 
@@ -68,12 +68,7 @@ export function accountView(facts: AccountFacts, now: Date): BillingView {
           currency: invoice.currency,
         }
       : null,
-    checkoutInProgress:
-      canSubscribe &&
-      facts.checkouts.some(
-        ({ state, expiresAt }) =>
-          state === 'pending' || (expiresAt?.getTime() ?? 0) > now.getTime(),
-      ),
+    checkoutInProgress: canSubscribe && isInProgress(facts.checkout, now),
     canSubscribe,
     canManage: facts.hasCustomer,
   };
@@ -89,4 +84,13 @@ function subscriptionView(
     cancelAtPeriodEnd: subscription.cancelAtPeriodEnd,
     endedAt: subscription.endedAt?.toISOString() ?? null,
   };
+}
+
+/** A checkout pending, or open and before its expiry (BIL-102). */
+function isInProgress(checkout: AccountFacts['checkout'], now: Date): boolean {
+  return (
+    checkout !== undefined &&
+    (checkout.state === 'pending' ||
+      (checkout.expiresAt?.getTime() ?? 0) > now.getTime())
+  );
 }

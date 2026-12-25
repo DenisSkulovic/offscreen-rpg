@@ -87,8 +87,6 @@ export function createBillingParts({
     checkout,
   );
   const membership = new MembershipService(
-    db,
-    records,
     projection,
     checkout,
     stripeEvents,
