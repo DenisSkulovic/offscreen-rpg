@@ -94,7 +94,7 @@ Act as a professional software engineer and the owner's co-author of the system,
   - the shape: the folder and file tree of each touched unit, with every file's size, kind, status (new, changed, moved, deleted) and purpose, so the owner can see the structure without opening the branch; for a large change, give it as a browsable page;
   - what was deleted, which contracts between units or persisted data changed, and the riskiest piece. A few test counts are not a status report.
 - **The owner's time is real; spend it like money.** An agent does not feel a wait, and the owner lives through every minute of it: a long run that buys little is the owner's evening gone, not a free safety margin. Time is a cost in every decision to run something, weighed the way a human engineer weighs it:
-  - Run the smallest check that can catch what the change can actually break, and skip what it cannot reach. During construction that is one test file or one unit's tests; before handoff the pre-push hook runs the admission checks, and the shared cache skips what nothing changed; the merge's push runs them on the merged commit, mostly from the cache. CI runs on `main` afterwards and nobody waits for it. Marginal extra confidence is not worth minutes of the owner's time.
+  - Run the smallest check that can catch what the change can actually break, and skip what it cannot reach. During construction that is one test file or one unit's tests; before handoff the pre-push hook runs the admission checks, and the shared cache skips what nothing changed; CI runs everything on the pull request while you go on with other work. Marginal extra confidence is not worth minutes of the owner's time.
   - Never rerun a check whose inputs have not changed, nor run by hand what a hook or CI runs anyway.
   - Before a run that takes more than about a minute, name the risk it covers that a cheaper check does not; when no such risk exists, do not run it.
   - Report how long the work and its waits took in real time, and treat a slow check as a defect to fix, not a cost to accept.
@@ -141,7 +141,7 @@ The reviewer reads the **resulting** mechanism, not only the diff and not the au
   - Never force-push or switch the primary checkout.
   - Never overwrite, stash away or discard work you did not create.
   - Each issue gets its own linked worktree, and closing the issue removes that worktree and deletes its branch ([lifetime](.agents/rules/git-lifecycle.md#worktree-and-branch-lifetime)). Keeping one needs a named, exceptional reason.
-  - Merges follow the [Git lifecycle](.agents/rules/git-lifecycle.md), including its merge lock.
+  - **`main` changes only through a pull request that the owner merges by hand on GitHub** ([procedure](.agents/rules/git-lifecycle.md#pull-request-to-main)). Open it, bring its CI to green, hand over the link. Never merge one, enable auto-merge, push to `main` or change its protection. Merges into an epic branch take its merge lock.
   - Read the [commit policy](.agents/rules/git-commits.md) before committing.
 - **Verify the exact target before changing anything.** Safe, bounded, provider-free local experiments are already allowed ([resource authority](.agents/rules/decision-rights.md#resource-authority-and-live-operations)).
 - **Report evidence exactly.** PASS, FAIL and NOT RUN are different claims, and so are a merge, verification at a checkpoint and owner acceptance.

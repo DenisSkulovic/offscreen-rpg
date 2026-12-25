@@ -93,12 +93,12 @@ Choose integration cadence and evidence by repository lifecycle, supported behav
 Four decisions are distinct: source integration, release to a particular dependent, final increment acceptance and operational exposure. A **main checkpoint** requires:
 
 1. a coherent reviewed increment consistent with the settled architecture;
-2. a green commit: the local admission checks admitted it;
+2. a green commit: the local admission checks and the pull request's CI passed on it;
 3. compatible interfaces, dependency wiring, migration history and supported build and runtime paths;
 4. no credible unresolved Critical or High defect or material uncertainty affecting the checkpoint or its consumers;
 5. safe containment of all unqualified functionality.
 
-A red admission check blocks a checkpoint: `main` takes only [green](../../docs/system/engineering-environment.md#engineering-system) commits, and a red CI run on `main` is fixed forward before anything else lands. A test that is red because its expectation is obsolete is reconciled with its requirement first and then changed; one that tests nothing required is deleted with its reason. A test that cannot yet pass because its statement is not built is an expected failure (`todo`, `it.fails`), not a red test. Never weaken assertions, change accepted behavior to appease tests, or treat a diagnosis as verification.
+A red check, local or in CI, blocks a checkpoint: `main` takes only [green](../../docs/system/engineering-environment.md#engineering-system) commits, and a red CI run on `main` is fixed forward before anything else lands. A test that is red because its expectation is obsolete is reconciled with its requirement first and then changed; one that tests nothing required is deleted with its reason. A test that cannot yet pass because its statement is not built is an expected failure (`todo`, `it.fails`), not a red test. Never weaken assertions, change accepted behavior to appease tests, or treat a diagnosis as verification.
 
 The tech lead and coordinator identify the smallest coherent increment and the downstream contracts it releases, and release eligible selected dependents as soon as their real prerequisites hold. Record the integrated and tested revisions, PASS/FAIL/NOT RUN, residual findings with their receiving owner and the final verification point in the epic plan. Final functional, safety, operational and performance verification remains required before final acceptance and exposure. A checkpoint changes scheduling, not scope, guarantees, live permissions or spending authority. [Git lifecycle](git-lifecycle.md#epic-integration-to-main) owns checkpoint custody.
 
@@ -135,7 +135,7 @@ Every check costs the owner real time ([engineering conduct](../../AGENTS.md#eng
 - **Useful local point:** one relevant normal case and, where it discriminates, one negative case, plus targeted lint or typecheck of touched files. Batch small edits into one check.
 - **Integration interface:** when Next SSR or auth, mutation receipts, forms or SSE become operationally connected, run one representative filtered build or real provider-free contract test before dependent work relies on it. Do not defer a security or idempotency negative that protects an exposed boundary until after exposure.
 - **Handoff:** `git push` runs the pre-push hook, the local admission checks: the structure gate; every unit's build, typecheck, lint and test from the shared cache, so only what changed runs; formatting of the changed files; the dependency rules; the documentation checks; and coverage. Do not run them by hand as well.
-- **Merge:** the locked join's push to `main` runs the same hook on the merged commit and admits it. CI then runs every job on `main` as detection, unwaited; a full uncached local run is for a cache defect, not for confidence.
+- **Merge:** CI runs every job on the [pull request](git-lifecycle.md#pull-request-to-main), and the owner merges it when it is green. Continue with other work while CI runs; a full uncached local run is for a cache defect, not for confidence.
 - **Qualification:** broad unit, lint, type and build checks and selected real browser or database checks at the planned point. Not an inner-loop default.
 - Inspect side effects, the actual target and available capacity before executable checks. Ordinary isolated native, browser or database checks are covered by [standing experiment authority](decision-rights.md#resource-authority-and-live-operations). A skipped or unassigned check is NOT RUN, never PASS. Source inspection is not a test result.
 

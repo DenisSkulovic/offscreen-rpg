@@ -49,7 +49,7 @@ Use `dependencies` (path → blob SHA) only when the edit would become wrong if 
 
 The commit message must pass `scripts/repo-tools/check-commit-message.ts` ([commit policy](.agents/rules/git-commits.md)). Show the full message in the response; the helper also prints it before publishing.
 
-**Two commands, both run from the primary checkout on `main`.**
+**Two commands, both run from the primary checkout.** The payload's `branch` is an issue branch that has a worktree, never `main`: GitHub refuses a push to `main`, and the published branch reaches it through a [pull request the owner merges](.agents/rules/git-lifecycle.md#pull-request-to-main).
 
 - **The helper finds the branch itself.** It locates the single existing checkout of the target branch through `git worktree list`, so the owner never runs `cd`, switches branch or fills placeholders. It refuses if the branch is not checked out exactly once.
 - **Use a unique filename per delivery,** for example `fsx-e1-candidate-2026-12-05a.py`. If a file of the same name is already in Downloads, the browser renames the new one and the command finds the old one.

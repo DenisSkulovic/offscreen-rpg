@@ -177,7 +177,7 @@ Classify by outcome, not by verb. "Test the Storyteller" may be a feature (add a
 
 **Definition of Ready.** The outcome is stated and falsifiable. The requirements it builds to are baselined and linked; for maintenance, the unchanged requirements are named. The affected source has been investigated at the current revision. Consequential semantics are decided, not left to the developer. Predecessors and shared resources are named. The verification plan says what must be proved and where. Ready is not authorization to start.
 
-**Definition of Done.** The outcome exists on its target branch, and on `main` the landed commit is green (the local admission checks admitted it); a red CI run on `main` afterwards reopens the work that caused it. The structure gate passed. The assigned verification passed, and anything NOT RUN is named with an owner. The independent review left no open Critical or High finding. Affected specifications, status and links are current. The issue record is Done; a top-level item is also archived, and a nested one stays inside its open epic until the epic closes. A passing subtask, a green test run or a merged commit is not Done by itself. An epic is Done when its increment passes acceptance; an initiative when its outcome is validated.
+**Definition of Done.** The outcome exists on its target branch, and on `main` the owner merged its pull request with green checks; a red CI run on `main` afterwards reopens the work that caused it. The structure gate passed. The assigned verification passed, and anything NOT RUN is named with an owner. The independent review left no open Critical or High finding. Affected specifications, status and links are current. The issue record is Done; a top-level item is also archived, and a nested one stays inside its open epic until the epic closes. A passing subtask, a green test run or a merged commit is not Done by itself. An epic is Done when its increment passes acceptance; an initiative when its outcome is validated.
 
 **Selection.** [work/QUEUE.md](work/QUEUE.md) names the currently selected work; the owner may also select a named issue or batch directly. Catalogs, Ready status and roadmap position never select anything, and selection never grants a permission that needs separate authority: spending, live systems, destructive operations.
 
@@ -213,7 +213,7 @@ Roles are responsibilities, not people, clients or models. One agent may hold se
 
 ## Branches and integration
 
-`main` is the trunk. Each issue has its own short-lived branch and linked worktree. An epic has an integration branch that its issues merge into, and that branch merges to `main` at coherent checkpoints. Merges to a shared branch are serialized under a lock and pass the structure gate taken from the target's own copy. [Git lifecycle](.agents/rules/git-lifecycle.md) owns the procedure.
+`main` is the trunk. Each issue has its own short-lived branch and linked worktree. An epic has an integration branch that its issues merge into, and that branch merges to `main` at coherent checkpoints. `main` changes only through a pull request that the owner merges by hand. Merges to an epic branch are serialized under a lock. Every merge passes the structure gate taken from the target's own copy. [Git lifecycle](.agents/rules/git-lifecycle.md) owns the procedure.
 
 ## Verification and validation
 
