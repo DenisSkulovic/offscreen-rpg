@@ -17,7 +17,7 @@ Consumers: the API, the Web server and `@offscreen/authn-web` (the projection), 
 
 | Name                                                                                                     | Kind      | Statements                                    |
 | -------------------------------------------------------------------------------------------------------- | --------- | --------------------------------------------- |
-| `readAuthConfig`, `AuthConfig`                                                                           | function  | AN-1 to AN-5, AN-61 to AN-64                  |
+| `readAuthConfig`, `AuthConfig`                                                                           | function  | AN-1 to AN-5, AN-61 to AN-64, AN-88           |
 | `createAuthnServices`, `AuthnServices`, `Auth`                                                           | function  | AN-78                                         |
 | `auth.handler`: `POST /sign-in/social`, `GET /callback/github`, `POST /sign-out`, all under `/api/auth`  | operation | AN-6 to AN-16, AN-26 to AN-30, AN-65 to AN-69 |
 | `sessions.resolveSession`, `SessionService`, `SessionResolution`                                         | method    | AN-17 to AN-21, AN-41                         |
@@ -32,31 +32,32 @@ Consumers: the API, the Web server and `@offscreen/authn-web` (the projection), 
 
 ### Errors
 
-| Error                                  | Means                                                             | What changed                                     | Statements            |
-| -------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------ | --------------------- |
-| `Error` from `readAuthConfig`          | A setting is missing or invalid                                   | Nothing                                          | AN-2 to AN-5          |
-| 400 `SIGN_IN_PARAMETER_REFUSED`        | The start request chose an OAuth input itself                     | Nothing                                          | AN-8                  |
-| 400 `INVALID_REDIRECT_URL`             | A redirect URL cannot be sent as a header                         | Nothing                                          | AN-66                 |
-| 403                                    | The redirect URL, or the origin of a sign-out, is not trusted     | Nothing                                          | AN-9, AN-30           |
-| 429                                    | The client address is over its limit                              | Nothing                                          | AN-83                 |
-| 302 with `error`                       | GitHub, the state or the provisioning refused the callback        | No session exists                                | AN-12 to AN-14, AN-49 |
-| 503 `SIGN_OUT_UNAVAILABLE`             | The end of the session is not confirmed                           | Unknown: the session may still stand             | AN-28                 |
-| A rejection of `auth.handler`          | A failure without a refusal of its own                            | No response, and possibly a user without session | AN-15, AN-16          |
-| `unauthenticated`                      | No valid session stands behind the request                        | Nothing                                          | AN-18                 |
-| `unavailable`                          | The identity store cannot answer                                  | Nothing                                          | AN-19                 |
-| `missing`, `malformed`, `changed`      | The caller's tag is absent, unreadable or that of another session | Nothing                                          | AN-25, AN-74, AN-75   |
-| The database's own error, from `users` | The identity store cannot answer                                  | Nothing                                          | AN-34                 |
+| Error                                  | Means                                                             | What changed                                     | Statements                        |
+| -------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------ | --------------------------------- |
+| `Error` from `readAuthConfig`          | A setting is missing or invalid                                   | Nothing                                          | AN-2 to AN-5, AN-62, AN-63, AN-88 |
+| 400 `SIGN_IN_PARAMETER_REFUSED`        | The start request chose an OAuth input itself                     | Nothing                                          | AN-8                              |
+| 400 `INVALID_REDIRECT_URL`             | A redirect URL cannot be sent as a header                         | Nothing                                          | AN-66                             |
+| 403                                    | The redirect URL, or the origin of a sign-out, is not trusted     | Nothing                                          | AN-9, AN-30                       |
+| 429                                    | The client address is over its limit                              | Nothing                                          | AN-83                             |
+| 302 with `error`                       | GitHub, the state or the provisioning refused the callback        | No session exists                                | AN-12 to AN-14, AN-49             |
+| 503 `SIGN_OUT_UNAVAILABLE`             | The end of the session is not confirmed                           | Unknown: the session may still stand             | AN-28                             |
+| A rejection of `auth.handler`          | A failure without a refusal of its own                            | No response, and possibly a user without session | AN-15, AN-16                      |
+| `unauthenticated`                      | No valid session stands behind the request                        | Nothing                                          | AN-18                             |
+| `unavailable`                          | The identity store cannot answer                                  | Nothing                                          | AN-19                             |
+| `missing`, `malformed`, `changed`      | The caller's tag is absent, unreadable or that of another session | Nothing                                          | AN-25, AN-74, AN-75               |
+| The database's own error, from `users` | The identity store cannot answer                                  | Nothing                                          | AN-34                             |
 
 ### Configuration
 
-| Setting                     | Required | Checked by       | Statements   |
-| --------------------------- | -------- | ---------------- | ------------ |
-| `APP_ORIGIN`                | Yes      | `readAuthConfig` | AN-1, AN-2   |
-| `BETTER_AUTH_SECRET`        | Yes      | `readAuthConfig` | AN-1, AN-3   |
-| `GITHUB_CLIENT_ID`          | Yes      | `readAuthConfig` | AN-1, AN-62  |
-| `GITHUB_CLIENT_SECRET`      | Yes      | `readAuthConfig` | AN-1, AN-62  |
-| `BETTER_AUTH_COOKIE_PREFIX` | No       | `readAuthConfig` | AN-63, AN-82 |
-| `BETTER_AUTH_TELEMETRY`     | No       | `readAuthConfig` | AN-5         |
+| Setting                                              | Required | Checked by       | Statements   |
+| ---------------------------------------------------- | -------- | ---------------- | ------------ |
+| `APP_ORIGIN`                                         | Yes      | `readAuthConfig` | AN-1, AN-2   |
+| `BETTER_AUTH_SECRET`                                 | Yes      | `readAuthConfig` | AN-1, AN-3   |
+| `GITHUB_CLIENT_ID`                                   | Yes      | `readAuthConfig` | AN-1, AN-62  |
+| `GITHUB_CLIENT_SECRET`                               | Yes      | `readAuthConfig` | AN-1, AN-62  |
+| `BETTER_AUTH_COOKIE_PREFIX`                          | No       | `readAuthConfig` | AN-63, AN-82 |
+| `BETTER_AUTH_TELEMETRY`                              | No       | `readAuthConfig` | AN-5         |
+| `BETTER_AUTH_TRUSTED_ORIGINS`, `BETTER_AUTH_SECRETS` | Refused  | `readAuthConfig` | AN-88        |
 
 ## Required behavior
 
@@ -71,6 +72,7 @@ Consumers: the API, the Web server and `@offscreen/authn-web` (the projection), 
 - **AN-4** The error of `readAuthConfig` names every invalid setting.
 - **AN-64** The error of `readAuthConfig` contains no value of the environment.
 - **AN-5** If `BETTER_AUTH_TELEMETRY` holds a value that would turn the SDK's telemetry on, `readAuthConfig` throws.
+- **AN-88** If the environment holds trusted origins or secrets of the SDK's own, which would count beside or before the configured ones, `readAuthConfig` throws.
 
 ### Starting a sign-in
 
@@ -79,9 +81,9 @@ Consumers: the API, the Web server and `@offscreen/authn-web` (the projection), 
 - **AN-65** The authorization URL asks for exactly the scopes `read:user` and `user:email`.
 - **AN-8** If a start request carries scopes, authorization parameters, a login hint, an ID token or additional data, it is refused with 400 `SIGN_IN_PARAMETER_REFUSED`.
   No OAuth state is stored and GitHub is not contacted.
-- **AN-9** If the callback, new-user or error URL of a start request is outside the trusted origin, the request is refused with 403.
+- **AN-9** If the callback, new-user or error URL of a start request is outside the trusted origin, or cannot be matched against it, the request is refused with 403.
   No OAuth state is stored.
-- **AN-66** If the callback, new-user or error URL of a start request is inside the trusted origin and cannot be sent as a `Location` header, the request is refused with 400 `INVALID_REDIRECT_URL`.
+- **AN-66** If the callback, new-user or error URL of a start request passes AN-9 and cannot be sent as a `Location` header, the request is refused with 400 `INVALID_REDIRECT_URL`.
   No OAuth state is stored.
 
 ### Completing a sign-in
@@ -162,10 +164,10 @@ Consumers: the API, the Web server and `@offscreen/authn-web` (the projection), 
 
 A statement no row names is met by the Better Auth instance, which `BetterAuthClient` sets up.
 
-| Service                | Responsible for                                                                                          | Statements                                                 | May call | Not its job                               |
-| ---------------------- | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | -------- | ----------------------------------------- |
-| `SessionService`       | Who is asking: verifies the session, confirms its end before sign-out, removes the sessions that expired | AN-17 to AN-23, AN-26 to AN-29, AN-41, AN-51, AN-73, AN-84 | none     | Setting up sign-in, which is the client's |
-| `UserDirectoryService` | What Admin may know about users: name and sign-up time, and the user with an exact email                 | AN-31 to AN-34, AN-77                                      | none     | Deciding who may ask, which is Admin's    |
+| Service                | Responsible for                                                                                                          | Statements                                                        | May call | Not its job                               |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- | -------- | ----------------------------------------- |
+| `SessionService`       | Who is asking: verifies the session, confirms its end before sign-out, removes the sessions and OAuth state that expired | AN-17 to AN-23, AN-26 to AN-29, AN-41, AN-51, AN-52, AN-73, AN-84 | none     | Setting up sign-in, which is the client's |
+| `UserDirectoryService` | What Admin may know about users: name and sign-up time, and the user with an exact email                                 | AN-31 to AN-34, AN-77                                             | none     | Deciding who may ask, which is Admin's    |
 
 ## Files
 
@@ -184,11 +186,11 @@ A statement no row names is met by the Better Auth instance, which `BetterAuthCl
 | `index.ts`                          | The `.` entry: the names of AN-58 and their types                                                                 | Wiring (`authn.module.ts`)                                                    |
 | `authn.module.ts`                   | Creates the services, the user directory alone, and the bare options (AN-78, AN-85, AN-86)                        | An option of the instance (`better-auth/better-auth.client.ts`)               |
 | `schemas/current-user.schema.ts`    | Declares the projection and the tag format (AN-22, AN-71)                                                         | Deriving a tag (`session/owner-tag.rules.ts`)                                 |
-| `config/auth-config.schema.ts`      | Declares the settings and what each may hold (AN-2, AN-3, AN-5, AN-62, AN-63)                                     | The error and the returned shape (`config/auth-config.rules.ts`)              |
+| `config/auth-config.schema.ts`      | Declares the settings and what each may hold (AN-2, AN-3, AN-5, AN-62, AN-63, AN-88)                              | The error and the returned shape (`config/auth-config.rules.ts`)              |
 | `config/auth-config.rules.ts`       | `readAuthConfig`: the configuration, or an error that names settings and no value (AN-1, AN-4, AN-61, AN-64)      | Reading the process environment (its caller passes it)                        |
 | `db/auth.table.ts`                  | Declares the five identity tables and their relations, the `./db` entry (AN-35 to AN-39). Generated               | Queries (the repositories)                                                    |
-| `session/session.service.ts`        | `SessionService`: the verified read, the confirmed end before a sign-out and the removal of expired sessions      | Which request calls it (`better-auth/better-auth.client.ts`)                  |
-| `session/session.repository.ts`     | Deletes the sessions that expired before an instant                                                               | Revoking a session, which the SDK does (`session/session.service.ts` asks it) |
+| `session/session.service.ts`        | `SessionService`: the verified read, the confirmed end before a sign-out and the removal of what expired          | Which request calls it (`better-auth/better-auth.client.ts`)                  |
+| `session/session.repository.ts`     | Deletes the sessions and the OAuth state that expired before an instant                                           | Revoking a session, which the SDK does (`session/session.service.ts` asks it) |
 | `session/session.types.ts`          | The outcomes of a read, and what the service uses of the instance                                                 | The projection (`schemas/current-user.schema.ts`)                             |
 | `session/owner-tag.rules.ts`        | Derives the key and the tag of a session, and checks a caller's tag (AN-23 to AN-25, AN-73 to AN-76)              | The HTTP answer to each refusal (the API)                                     |
 | `users/user-directory.service.ts`   | `UserDirectoryService`: the three identity reads (AN-31 to AN-33, AN-77)                                          | The queries (`users/user.repository.ts`)                                      |
@@ -201,13 +203,13 @@ A statement no row names is met by the Better Auth instance, which `BetterAuthCl
 
 The columns are in [the table declarations](src/db/auth.table.ts); the migrations are in [`@offscreen/db`](../../foundation/db/README.md).
 
-| Data           | Kept until                                                 | Erased by                                 | Statements                 |
-| -------------- | ---------------------------------------------------------- | ----------------------------------------- | -------------------------- |
-| `user`         | [Not settled](#open-questions)                             | [Not settled](#open-questions)            | AN-36, AN-37               |
-| `account`      | Its user is removed                                        | The database, with the user               | AN-38, AN-39, AN-50, AN-79 |
-| `session`      | Sign-out, or the first sign-in after it expired            | Sign-out; the removal of expired sessions | AN-26, AN-39, AN-51, AN-79 |
-| `verification` | The callback, or a later one after it expired              | The SDK                                   | AN-13, AN-52               |
-| `rate_limit`   | A restarted window, once it is idle for the longest window | The SDK                                   | AN-48, AN-53               |
+| Data           | Kept until                                                 | Erased by                                 | Statements                        |
+| -------------- | ---------------------------------------------------------- | ----------------------------------------- | --------------------------------- |
+| `user`         | [Not settled](#open-questions)                             | [Not settled](#open-questions)            | AN-36, AN-37                      |
+| `account`      | Its user is removed                                        | The database, with the user               | AN-38, AN-39, AN-50, AN-79        |
+| `session`      | Sign-out, or the first sign-in after it expired            | Sign-out; the removal of what expired     | AN-26, AN-39, AN-51, AN-79, AN-89 |
+| `verification` | The callback, or the first sign-in after it expired        | The callback; the removal of what expired | AN-13, AN-52                      |
+| `rate_limit`   | A restarted window, once it is idle for the longest window | The SDK                                   | AN-48, AN-53                      |
 
 - **AN-35** `@offscreen/authn/db` declares every table, column and constraint the instance uses. (inspection)
 - **AN-36** The package is the only reader and writer of its tables; no other unit joins or references them. (inspection)
@@ -215,6 +217,7 @@ The columns are in [the table declarations](src/db/auth.table.ts); the migration
 - **AN-38** A GitHub identity is associated with at most one local user, also after concurrent first sign-ins.
 - **AN-39** The store refuses an association or a session without an existing user.
 - **AN-79** When a user is removed, its associations and sessions are removed with it.
+- **AN-89** A session's client address and user agent are stored only with the session, and go with it. (inspection)
 - **AN-50** The store holds no GitHub access, refresh or ID token.
 - **AN-57** Display settings belong to exactly one user and are removed with it. (not built)
 
@@ -234,7 +237,7 @@ The columns are in [the table declarations](src/db/auth.table.ts); the migration
 
 - **AN-47** **Limit:** a session authenticates for at most its lifetime from issue; no operation extends it.
 - **AN-48** **Limit:** requests are counted in the store for each client address and path, so that one limit holds across all instances.
-  The host supplies the address in `x-offscreen-client-ip` ([API](../../../apps/api/REQUIREMENTS.md#files)).
+  The host supplies the address in `x-offscreen-client-ip` ([API-84](../../../apps/api/REQUIREMENTS.md#required-behavior)).
 - **AN-83** **Limit:** a request over the limit is answered 429 and does nothing.
 - **AN-49** **Limit:** each GitHub call of a callback ends within the provider deadline and is not repeated.
   A callback whose call reaches the deadline issues no session.
@@ -245,16 +248,16 @@ The columns are in [the table declarations](src/db/auth.table.ts); the migration
 | `RATE_LIMIT`                                                                      | 60 requests in 60 s                      | AN-48  |
 | Starts of a sign-in: the SDK's own rule                                           | 3 requests in 10 s                       | AN-48  |
 | Provider deadline: the [patch](../../../patches/README.md) of `@better-auth/core` | 5 s                                      | AN-49  |
-| Removal of expired OAuth state: the SDK's own rule                                | At most once a minute for each instance  | AN-52  |
 | Registration                                                                      | Open: every GitHub identity may register | AN-10  |
 
 ## Best effort
 
 - **AN-51** Each sign-in deletes the sessions that have expired ([privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md)).
-- **AN-84** If deleting the expired sessions fails, the sign-in succeeds and the host's logger receives one warning.
-  The expired sessions stay until a later sign-in and authenticate nobody.
-- **AN-52** A callback deletes the OAuth state that has expired.
+- **AN-52** Each sign-in deletes the OAuth state that has expired.
+- **AN-84** If deleting what expired fails, the sign-in succeeds and the host's logger receives one warning.
+  What expired stays until a later sign-in, and is accepted from nobody.
 - **AN-53** When the window of a rate-limit counter restarts, the counters idle for longer than the longest window are deleted.
+- **AN-87** If deleting the idle counters fails, the request is answered as if it had not.
 
 ## Concerns
 
@@ -265,10 +268,10 @@ The columns are in [the table declarations](src/db/auth.table.ts); the migration
 | Secrets and personal data | AN-22, AN-24, AN-43, AN-44, AN-50, AN-64, AN-80                                                                              |
 | Concurrent calls          | AN-29, AN-38, AN-48                                                                                                          |
 | Repetition and retry      | AN-13, AN-27, AN-28, AN-69                                                                                                   |
-| A dependency fails        | AN-13 to AN-16, AN-19, AN-28, AN-34, AN-49, AN-84                                                                            |
+| A dependency fails        | AN-13 to AN-16, AN-19, AN-28, AN-34, AN-49, AN-84, AN-87                                                                     |
 | Atomicity                 | AN-10, AN-14, AN-15                                                                                                          |
 | Retention and erasure     | AN-51 to AN-53, AN-79 and the [open question](#open-questions)                                                               |
-| Telemetry                 | AN-44, AN-45, AN-84; the API records each request and the database package each query                                        |
+| Telemetry                 | AN-44, AN-45, AN-84; the API records each request                                                                            |
 | Paid or external calls    | AN-49: GitHub is called only during a callback, and nothing costs money                                                      |
 
 ## Not required
@@ -279,6 +282,7 @@ The columns are in [the table declarations](src/db/auth.table.ts); the migration
 - Rendering the display settings: [Web](../../../apps/web/REQUIREMENTS.md) and the [design system](../../web/design-system/README.md#display-settings-interface).
 - Authenticating durable work: it carries the admitted user, never a session ([story membership](../../../docs/system/identity-and-access.md#story-membership)).
 - The connection pool and its lifecycle: [db](../../foundation/db/REQUIREMENTS.md).
+- Closing registration: an owner decision of its own ([ADR 0011](../../../docs/decisions/0011-better-auth-github.md)).
 - Refreshing the display name or email from GitHub after the first sign-in.
 - Operator step-up and paired devices: intended, not built ([identity and access](../../../docs/system/identity-and-access.md#not-required)).
 - Email and password, other providers, account linking, session listing or management, a public session read, a separate authentication service, custom credential or session handling.

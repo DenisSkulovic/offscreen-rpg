@@ -15,13 +15,14 @@
 ## Requirements
 
 - **Kind of change:** requirements change, small. Everything not listed here is maintenance against [the set](../../../../packages/platform/authn/REQUIREMENTS.md).
-- **Changed:** a failed removal of expired sessions is reported to the host's logger (AN-84); an equal tag is no refusal instead of `ok` (AN-76); the session read names the user once (AN-17); the reads for administration are named by what they promise (AN-31, AN-32).
+- **Changed:** a failed removal of what expired is reported to the host's logger, and expired OAuth state is removed at a sign-in instead of at any callback (AN-52, AN-84); a session read answers by `kind`; a failed sign-out promises no more that the session still stands (AN-28); an equal tag is no refusal instead of `ok` (AN-76); the session read names the user once (AN-17); the reads for administration are named by what they promise (AN-31, AN-32).
 - **Open questions:** the erasure of accounts, as before.
 
 ## Scope
 
 - **In scope:** the package, and the consumers of what changes: API, Admin and the end-to-end sign-in fixture.
 - **Out of scope:** the display settings, which stay intended and not built; the generated table file.
+- **Found by the review and fixed here:** a failed removal of expired OAuth state refused a valid sign-in (AN-84); two settings of the SDK could add trusted origins or replace the secret (AN-88); the rule that the API discards a caller's address header had no statement (API-84).
 - **Removed or replaced:** the actor beside the user in a session read; the handling of several users with one email, which the unique column excludes; the option `appName`, which only the SDK's unused second factor reads.
 
 ## Specification impact
@@ -55,3 +56,4 @@
 ## Progress
 
 - 2026-12-25: under the strict lint the package had 162 departures.
+- 2026-12-25: independent review: one High finding (AN-84 for OAuth state) and five Medium ones, all corrected, except that the warning of AN-84 names no cause.
