@@ -1,30 +1,52 @@
 import { isHeld } from './feature.rules.js';
-import {
-  FEATURES,
-  type ChangeRecord,
-  type Feature,
-  type FeatureView,
-  type State,
+import type {
+  ChangeRecord,
+  Feature,
+  FeatureKind,
+  State,
 } from './feature.types.js';
+import { FEATURES } from './feature.types.js';
 
-/** ENT-10: one catalog feature of an account, with where its state comes from. */
+export interface FeatureView {
+  readonly feature: Feature;
+  readonly kind: FeatureKind;
+  readonly held: boolean;
+  readonly source: 'default' | 'operator';
+  readonly version: number | null;
+  readonly lastChange: {
+    readonly operator: string;
+    readonly reason: string;
+    readonly at: Date;
+  } | null;
+}
+
+/** A feature's state with the change that made it. */
+export interface ChangedFeature {
+  readonly state: State;
+  readonly change: ChangeRecord;
+}
+
 export function toFeatureView(
   name: Feature,
-  row: { readonly state: State; readonly change: ChangeRecord } | undefined,
+  changed: ChangedFeature | undefined,
 ): FeatureView {
-  return {
+  const feature = {
     feature: name,
     kind: FEATURES[name].kind,
-    held: isHeld(name, row?.state ?? null),
-    source: row === undefined ? 'default' : 'operator',
-    version: row?.state.version ?? null,
-    lastChange:
-      row === undefined
-        ? null
-        : {
-            operator: row.change.operatorId,
-            reason: row.change.reason,
-            at: row.change.changedAt.toISOString(),
-          },
+    held: isHeld(name, changed?.state),
+  };
+  if (changed === undefined) {
+    return { ...feature, source: 'default', version: null, lastChange: null };
+  }
+  const { state, change } = changed;
+  return {
+    ...feature,
+    source: 'operator',
+    version: state.version,
+    lastChange: {
+      operator: change.operatorId,
+      reason: change.reason,
+      at: change.changedAt,
+    },
   };
 }

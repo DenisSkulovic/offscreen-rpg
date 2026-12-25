@@ -9,8 +9,8 @@
       "default": "./dist/src/index.js"
     },
     "./db": {
-      "types": "./dist/src/db/tables/entitlements.table.d.ts",
-      "default": "./dist/src/db/tables/entitlements.table.js"
+      "types": "./dist/src/db/tables/index.d.ts",
+      "default": "./dist/src/db/tables/index.js"
     }
   },
   "scripts": {

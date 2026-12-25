@@ -1,8 +1,14 @@
 import { z } from 'zod';
+
 import { boundedText } from './feature.rules.js';
 import { FEATURE_NAMES } from './feature.types.js';
 
-/* Input bounds (ENT-17) of every call. */
+export type Change = z.output<typeof changeSchema>;
+
+/** `feature` is any name: one outside the catalog is refused, not a type error (ENT-22). */
+export type SetFeatureInput = Readonly<
+  Omit<z.input<typeof changeSchema>, 'feature'> & { feature: string }
+>;
 
 const userId = boundedText(256);
 const feature = z.enum(FEATURE_NAMES);
@@ -14,15 +20,8 @@ export const changeSchema = z.strictObject({
   userId,
   feature,
   held: z.boolean(),
-  /** The feature's current version, or null for a feature never changed. */
+  /** The feature's current version, or `null` for a feature never changed. */
   expectedVersion: z.int().min(1).nullable(),
   operator: boundedText(256),
   reason: boundedText(1000),
 });
-
-export type Change = z.output<typeof changeSchema>;
-
-/** `feature` is any name: one outside the catalog refuses with `invalid_input` (ENT-1). */
-export type SetFeatureInput = Omit<z.input<typeof changeSchema>, 'feature'> & {
-  readonly feature: string;
-};

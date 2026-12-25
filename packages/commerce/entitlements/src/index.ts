@@ -1,13 +1,12 @@
-export { FEATURES, type Feature, type FeatureKind } from './feature.types.js';
-export {
-  createEntitlementServices,
-  type EntitlementServices,
-} from './entitlements.module.js';
-export type { FeatureService } from './feature.service.js';
+export type { EntitlementServices } from './entitlements.module.js';
+export { createEntitlementServices } from './entitlements.module.js';
+export type { FeatureView } from './feature-view.mapper.js';
 export type { SetFeatureInput } from './feature.schema.js';
 export type {
-  FeatureCheck,
+  FeatureLookup,
+  FeatureService,
   FeaturesRead,
-  FeatureView,
   SetFeatureResult,
-} from './feature.types.js';
+} from './feature.service.js';
+export type { Feature, FeatureKind, FeatureRefusal } from './feature.types.js';
+export { FEATURES } from './feature.types.js';

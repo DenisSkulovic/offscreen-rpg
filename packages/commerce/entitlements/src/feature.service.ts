@@ -1,176 +1,163 @@
 import type { Executor, Tx } from '@offscreen/db';
-import { toFeatureView } from './feature-view.mapper.js';
-import type { FeatureRepository } from './feature.repository.js';
-import { denied, isHeld, isSameChange } from './feature.rules.js';
-import {
-  accountSchema,
-  changeSchema,
-  lookupSchema,
-  type Change,
-  type SetFeatureInput,
-} from './feature.schema.js';
-import {
-  FEATURE_NAMES,
-  FEATURES,
-  type FeatureCheck,
-  type FeaturesRead,
-  type SetFeatureResult,
-  type State,
-} from './feature.types.js';
 
-/** Thrown inside the savepoint to undo the state move when the change identity is taken. */
-class ChangeIdTaken extends Error {}
+import type { FeatureView } from './feature-view.mapper.js';
+import { toFeatureView } from './feature-view.mapper.js';
+import { ChangeIdTakenError } from './feature.errors.js';
+import type { FeatureRepository } from './feature.repository.js';
+import {
+  calculateVersion,
+  isHeld,
+  isSameChange,
+  toRefusal,
+} from './feature.rules.js';
+import type { Change, SetFeatureInput } from './feature.schema.js';
+import { accountSchema, changeSchema, lookupSchema } from './feature.schema.js';
+import type { FeatureRefusal, State } from './feature.types.js';
+import { FEATURE_NAMES } from './feature.types.js';
+
+export interface FeatureLookup {
+  readonly userId: string;
+  readonly feature: string;
+}
+
+export type FeaturesRead =
+  | { readonly kind: 'features'; readonly features: readonly FeatureView[] }
+  | FeatureRefusal<'invalid_input'>;
+
+export type SetFeatureResult =
+  | { readonly kind: 'updated' | 'existing'; readonly version: number }
+  | { readonly kind: 'conflict' }
+  | FeatureRefusal<'version_mismatch' | 'invalid_input'>;
+
+type StateMove =
+  | { readonly kind: 'moved'; readonly previous: State | undefined }
+  | FeatureRefusal<'version_mismatch'>;
 
 /**
- * Which features an account holds, and operators' changes to them (ENT-2, ENT-6, ENT-7,
- * ENT-9, ENT-10, ENT-12, ENT-16). Every read runs on the caller's executor and no database
- * error is caught, so an unreadable state fails the caller's transaction instead of
- * answering from a default (ENT-14).
+ * Which features an account holds, and operators' changes to them. Every call runs on the
+ * caller's database or transaction and catches no database error, so a state that cannot be
+ * read is never answered from a default (ENT-14).
  */
 export class FeatureService {
   constructor(private readonly features: FeatureRepository) {}
 
-  /** ENT-2: whether the account holds the feature. */
   async checkFeature(
     db: Executor,
-    input: { readonly userId: string; readonly feature: string },
-  ): Promise<FeatureCheck> {
-    const parsed = lookupSchema.safeParse(input);
-    if (!parsed.success) {
-      return denied('invalid_input');
+    input: FeatureLookup,
+  ): Promise<FeatureRefusal | undefined> {
+    const lookup = lookupSchema.safeParse(input);
+    if (!lookup.success) {
+      return toRefusal('invalid_input');
     }
-    const { userId, feature } = parsed.data;
-    const state = await this.features.findState(db, userId, feature);
-    return isHeld(feature, state)
-      ? { status: 'held' }
-      : denied('feature_not_held');
+    const state = await this.features.findState(db, lookup.data);
+    return isHeld(lookup.data.feature, state)
+      ? undefined
+      : toRefusal('feature_not_held');
   }
 
-  /** ENT-10: every catalog feature of one account. */
   async readFeatures(
     db: Executor,
     input: { readonly userId: string },
   ): Promise<FeaturesRead> {
-    const parsed = accountSchema.safeParse(input);
-    if (!parsed.success) {
-      return denied('invalid_input');
+    const account = accountSchema.safeParse(input);
+    if (!account.success) {
+      return toRefusal('invalid_input');
     }
-    const rows = await this.features.listWithLastChange(db, parsed.data.userId);
-    const byFeature = new Map(rows.map((row) => [row.state.feature, row]));
-    return {
-      status: 'features',
-      features: FEATURE_NAMES.map((name) =>
-        toFeatureView(name, byFeature.get(name)),
+    const changed = await this.features.listChangedFeatures(
+      db,
+      account.data.userId,
+    );
+    const features = FEATURE_NAMES.map((name) =>
+      toFeatureView(
+        name,
+        changed.find(({ state }) => state.feature === name),
       ),
-    };
+    );
+    return { kind: 'features', features };
   }
 
-  /**
-   * ENT-6, ENT-7, ENT-9: records one operator's change. A change identity already recorded
-   * answers for itself, also when a concurrent call recorded it while this one ran; otherwise
-   * a stale version changes nothing.
-   */
   async setFeature(tx: Tx, input: SetFeatureInput): Promise<SetFeatureResult> {
     const parsed = changeSchema.safeParse(input);
     if (!parsed.success) {
-      return denied('invalid_input');
+      return toRefusal('invalid_input');
     }
     const change = parsed.data;
-    const version = (change.expectedVersion ?? 0) + 1;
-    const earlier = await this.answerRecorded(tx, change, version);
-    if (earlier !== null) {
-      return earlier;
+    const repeated = await this.findRepeatAnswer(tx, change);
+    if (repeated !== undefined) {
+      return repeated;
     }
-    const outcome = await this.moveAndRecord(tx, change, version);
-    if (outcome === 'updated') {
-      return { status: 'updated', version };
+    const result = await this.moveAndRecord(tx, change);
+    if (result.kind === 'updated') {
+      return result;
     }
-    return (
-      (await this.answerRecorded(tx, change, version)) ??
-      (outcome === 'taken'
-        ? { status: 'conflict' }
-        : denied('version_mismatch'))
-    );
+    // A concurrent call may have recorded this change identity while this one waited (ENT-28).
+    return (await this.findRepeatAnswer(tx, change)) ?? result;
   }
 
-  /** ENT-7: the answer for a change identity already recorded, if it is. */
-  private async answerRecorded(
+  /** The answer for a change identity that is already recorded (ENT-7, ENT-27). */
+  private async findRepeatAnswer(
     tx: Tx,
     change: Change,
-    version: number,
-  ): Promise<SetFeatureResult | null> {
-    const recorded = await this.features.findChange(tx, change.changeId);
-    if (recorded === null) {
-      return null;
+  ): Promise<SetFeatureResult | undefined> {
+    const record = await this.features.findChange(tx, change.changeId);
+    if (record === undefined) {
+      return undefined;
     }
-    return isSameChange(recorded, change, version)
-      ? { status: 'existing', version }
-      : { status: 'conflict' };
+    return isSameChange(record, change)
+      ? { kind: 'existing', version: record.version }
+      : { kind: 'conflict' };
   }
 
-  /**
-   * Moves the state and records the change together, in a savepoint, so a change identity
-   * taken by a concurrent call leaves no state moved without its record.
-   */
+  /** In a savepoint, so that a taken change identity leaves no state without its record (ENT-12). */
   private async moveAndRecord(
     tx: Tx,
     change: Change,
-    version: number,
-  ): Promise<'updated' | 'mismatch' | 'taken'> {
+  ): Promise<SetFeatureResult> {
     try {
       return await tx.transaction(async (savepoint) => {
-        const moved = await this.moveState(savepoint, change, version);
-        if (moved === 'mismatch') {
-          return 'mismatch';
+        const move = await this.moveState(savepoint, change);
+        if (move.kind === 'refused') {
+          return move;
         }
-        await this.recordChange(savepoint, change, version, moved.previous);
-        return 'updated';
+        return await this.recordChange(savepoint, change, move.previous);
       });
     } catch (error) {
-      if (error instanceof ChangeIdTaken) {
-        return 'taken';
+      if (error instanceof ChangeIdTakenError) {
+        return { kind: 'conflict' };
       }
       throw error;
     }
   }
 
-  /**
-   * ENT-6, ENT-16: moves the state from the named version to `version`. Returns the state it
-   * replaced (none for a first change), or `mismatch` when the named version is not current;
-   * the row lock makes concurrent changes of one version wait and then refuse.
-   */
-  private async moveState(
-    tx: Tx,
-    change: Change,
-    version: number,
-  ): Promise<{ readonly previous: State | null } | 'mismatch'> {
+  /** The row lock makes concurrent changes of one version wait, and then refuses them (ENT-16). */
+  private async moveState(tx: Tx, change: Change): Promise<StateMove> {
     if (change.expectedVersion === null) {
-      const first = await this.features.insertFirstState(tx, change, version);
-      return first ? { previous: null } : 'mismatch';
+      const isFirst = await this.features.insertFirstState(tx, change);
+      return isFirst
+        ? { kind: 'moved', previous: undefined }
+        : toRefusal('version_mismatch');
     }
     const current = await this.features.lockState(tx, change);
     if (current?.version !== change.expectedVersion) {
-      return 'mismatch';
+      return toRefusal('version_mismatch');
     }
-    await this.features.updateState(tx, change, version);
-    return { previous: current };
+    await this.features.updateState(tx, change, calculateVersion(change));
+    return { kind: 'moved', previous: current };
   }
 
-  /** ENT-12, ENT-13: a first change records the default it replaced. */
   private async recordChange(
     tx: Tx,
     change: Change,
-    version: number,
-    previous: State | null,
-  ): Promise<void> {
-    const added = await this.features.insertChange(
-      tx,
-      change,
+    previous: State | undefined,
+  ): Promise<SetFeatureResult> {
+    const version = calculateVersion(change);
+    const isRecorded = await this.features.insertChange(tx, change, {
       version,
-      previous?.held ?? FEATURES[change.feature].heldByDefault,
-    );
-    if (!added) {
-      throw new ChangeIdTaken();
+      previousHeld: isHeld(change.feature, previous),
+    });
+    if (!isRecorded) {
+      throw new ChangeIdTakenError();
     }
+    return { kind: 'updated', version };
   }
 }

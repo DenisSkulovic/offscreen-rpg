@@ -1,28 +1,33 @@
-import { and, eq, sql } from 'drizzle-orm';
 import type { Executor, Tx } from '@offscreen/db';
-import {
-  entitlementChange,
-  entitlementFeature,
-} from './db/tables/entitlements.table.js';
+import type { SQL } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
+
+import { entitlementChange, entitlementFeature } from './db/tables/index.js';
+import type { ChangedFeature } from './feature-view.mapper.js';
 import type { Change } from './feature.schema.js';
 import type { ChangeRecord, Feature, State } from './feature.types.js';
 
+export interface FeatureKey {
+  readonly userId: string;
+  readonly feature: Feature;
+}
+
+/** The rows of both Entitlements tables. */
 export class FeatureRepository {
-  async findState(
-    db: Executor,
-    userId: string,
-    name: Feature,
-  ): Promise<State | null> {
-    const [row] = await db
+  async findState(db: Executor, key: FeatureKey): Promise<State | undefined> {
+    const [state] = await db
       .select()
       .from(entitlementFeature)
-      .where(this.matchFeature(userId, name));
-    return row ?? null;
+      .where(this.matchFeature(key));
+    return state;
   }
 
   /** Every changed feature of the account, each with its last change. */
-  listWithLastChange(db: Executor, userId: string) {
-    return db
+  async listChangedFeatures(
+    db: Executor,
+    userId: string,
+  ): Promise<readonly ChangedFeature[]> {
+    return await db
       .select({ state: entitlementFeature, change: entitlementChange })
       .from(entitlementFeature)
       .innerJoin(
@@ -36,55 +41,53 @@ export class FeatureRepository {
       .where(eq(entitlementFeature.userId, userId));
   }
 
-  async lockState(tx: Tx, change: Change): Promise<State | null> {
-    const [row] = await tx
+  async lockState(tx: Tx, key: FeatureKey): Promise<State | undefined> {
+    const [state] = await tx
       .select()
       .from(entitlementFeature)
-      .where(this.matchFeature(change.userId, change.feature))
+      .where(this.matchFeature(key))
       .for('update');
-    return row ?? null;
+    return state;
   }
 
-  /** False when the feature already has a state. */
-  async insertFirstState(
-    tx: Tx,
-    change: Change,
-    version: number,
-  ): Promise<boolean> {
+  /** Returns false when the feature already has a state. */
+  async insertFirstState(tx: Tx, change: Change): Promise<boolean> {
     const inserted = await tx
       .insert(entitlementFeature)
       .values({
         userId: change.userId,
         feature: change.feature,
         held: change.held,
-        version,
+        version: 1,
       })
       .onConflictDoNothing()
       .returning({ version: entitlementFeature.version });
-    return inserted.length > 0;
+    return inserted.length === 1;
   }
 
   async updateState(tx: Tx, change: Change, version: number): Promise<void> {
     await tx
       .update(entitlementFeature)
       .set({ held: change.held, version, updatedAt: sql`now()` })
-      .where(this.matchFeature(change.userId, change.feature));
+      .where(this.matchFeature(change));
   }
 
-  async findChange(tx: Tx, changeId: string): Promise<ChangeRecord | null> {
-    const [row] = await tx
+  async findChange(
+    tx: Tx,
+    changeId: string,
+  ): Promise<ChangeRecord | undefined> {
+    const [record] = await tx
       .select()
       .from(entitlementChange)
       .where(eq(entitlementChange.id, changeId));
-    return row ?? null;
+    return record;
   }
 
-  /** ENT-12, ENT-13: records are only added. False when the change identity is taken. */
+  /** Returns false when the change identity is taken. */
   async insertChange(
     tx: Tx,
     change: Change,
-    version: number,
-    previousHeld: boolean,
+    result: Pick<ChangeRecord, 'version' | 'previousHeld'>,
   ): Promise<boolean> {
     const inserted = await tx
       .insert(entitlementChange)
@@ -92,8 +95,8 @@ export class FeatureRepository {
         id: change.changeId,
         userId: change.userId,
         feature: change.feature,
-        version,
-        previousHeld,
+        version: result.version,
+        previousHeld: result.previousHeld,
         held: change.held,
         operatorId: change.operator,
         reason: change.reason,
@@ -103,10 +106,10 @@ export class FeatureRepository {
     return inserted.length === 1;
   }
 
-  private matchFeature(userId: string, name: Feature) {
+  private matchFeature({ userId, feature }: FeatureKey): SQL | undefined {
     return and(
       eq(entitlementFeature.userId, userId),
-      eq(entitlementFeature.feature, name),
+      eq(entitlementFeature.feature, feature),
     );
   }
 }
