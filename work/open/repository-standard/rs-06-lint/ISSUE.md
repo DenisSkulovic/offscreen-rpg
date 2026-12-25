@@ -1,12 +1,12 @@
-# RS-06 | Lint and the trace check hold the new rules
+# RS-06 | Lint holds the new rules
 
 **Type:** Tooling
-**State:** Proposed
-**Blocked:** yes, on the owner's yes to change protected quality controls
+**State:** In progress
+**Blocked:** no
 **Parent:** [Repository standard](../EPIC.md)
 **Target branch:** `main`
 **Branch:** `change/rs-standard`
-**Selected by:** owner, 2026-12-25, with the epic
+**Selected by:** owner, 2026-12-25, with a yes to change the protected quality controls as listed under Scope
 
 ## Outcome
 
@@ -15,7 +15,7 @@ What a tool can judge in the SQL, TypeScript, file-order and unit-test rules, a 
 ## Requirements
 
 - **Kind of change:** maintenance (perfective) of the quality controls. The rules are already binding.
-- **Open questions:** the owner's yes to the changes under Scope. They touch files that only an authorized tooling issue may change.
+- **Open questions:** none.
 
 ## Scope
 
@@ -25,7 +25,7 @@ What a tool can judge in the SQL, TypeScript, file-order and unit-test rules, a 
   - the TypeScript rules marked "take" in the [TypeScript study](../evidence/backend-typescript.md#4-lint), with `no-console` among them;
   - the test rules marked "take" in the [unit test study](../evidence/unit-tests.md#5-lint);
   - at most 400 lines for a unit spec, a new threshold: 31 of 599 are longer today;
-  - `*.interceptor.ts` as a file kind of `check:trace`, the suffix NestJS itself uses.
+  - messages that tell a coding agent what to write instead, and a ban on disabling the rules of form ([study of lint for agents](../evidence/lint-for-agents.md)).
 - **Out of scope:** any rule that needs a list of inherited violations; web files, which the [frontend standard](../../frontend-standard/EPIC.md) decided.
 - **Removed or replaced:** nothing is loosened.
 
@@ -40,7 +40,7 @@ What a tool can judge in the SQL, TypeScript, file-order and unit-test rules, a 
 
 ## Plan
 
-1. The plugins and the rules, for the units that already follow them: Pricing and Entitlements.
+1. The plugins and the rules, for the units converted so far: Pricing, Entitlements and Cache.
 2. One line in each later conversion adds its unit.
 
 ## Verification plan
@@ -57,4 +57,4 @@ What a tool can judge in the SQL, TypeScript, file-order and unit-test rules, a 
 
 ## Progress
 
-Studied and measured outside the repository. Nothing is changed.
+The rules stand in `eslint.server.config.mjs`, which the gate protects like the other lint files. They found 18 departures in the three units already called converted; those are corrected. `@vitest/eslint-plugin` is 1.6.28 because 1.6.29 was hours old and pnpm holds back so new a release.

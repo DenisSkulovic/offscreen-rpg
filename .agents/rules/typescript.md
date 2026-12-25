@@ -6,6 +6,8 @@
 
 Every sentence is a project default (**D**) unless marked **B** ([tiers](code-quality.md#convention-tiers)). Where the file is silent, follow the [Google TypeScript Style Guide](https://google.github.io/styleguide/tsguide.html).
 
+**Lint holds** the order of a file and of a class, `readonly` members, named functions and their return types, `async` and `return await`, explicit conditions, the words not used, `find` without `null`, `switch` without a gap, the place of error classes, a failure answered with nothing, fixed log messages, `console`, hidden clocks and `process.env`. **Review keeps** the promise behind each verb, the shape of outcomes, what a comment is worth and whether an error is handled rightly.
+
 ## The order of a file
 
 1. Imports.

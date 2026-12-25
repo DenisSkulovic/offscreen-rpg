@@ -65,6 +65,16 @@ Unmarked guidance is advisory. An approved design's specific contract wins over 
 
 [TypeScript](typescript.md) owns how a file, a function, an outcome and an error are written, and what the compiler must be left to check.
 
+## Lint
+
+**What a tool can judge, lint refuses; a written rule alone is not enough.** An agent reads a rule once and drifts from it. A refusal reaches every agent at the moment of the mistake.
+
+- **Lint each file as you finish it:** `pnpm exec eslint --fix <file>`, in the folder of its unit. It takes a few seconds and lays out the SQL for you. The commit hook lints every staged file, so a mistake found there only costs you more.
+- **Read the message and do what it says.** It names what is wrong, what to write instead and the rule that says why. Change the design it points at, not the spelling that trips it: a swallowed error does not become right when it is caught more narrowly.
+- **When a message is wrong, the rule is corrected** in a tooling issue, with the case it misjudged as its test. The code is not bent and the rule is not disabled around it.
+- **`eslint.server.config.mjs` holds the form of server code:** [TypeScript](typescript.md), [SQL](sql.md) and [the form of a test file](testing.md#the-form-of-a-test-file). Its `CONVERTED` list names the units that have the whole form. Converting a unit adds its line, and no line is ever removed.
+- **A mistake found twice in review becomes a lint rule** when a tool can see it: a message that instructs, one case it refuses and one it accepts.
+
 ## Dependencies
 
 - **(D)** Prefer the platform (Node, Web APIs, framework), then one established, maintained, typed library per job, then a small local function. Before adding, check maintenance, license, security record, runtime cost and whether it is already in the lockfile. One library per job across the repository (Zod for validation, Pino for logging, Drizzle for SQL, `redis` for Redis); a second needs a stated reason.
@@ -105,7 +115,7 @@ Temporary coexistence needs a concrete obligation (a live consumer, a data migra
 
 **Quality controls are owner-controlled.** The gate refuses a change to any of them without an authorized tooling issue (`CONTROL_FILES` and `settings()` in the gate):
 
-- **Whole files:** `eslint.quality.config.mjs`, `eslint.config.mjs`, `.dependency-cruiser.cjs`, `knip.json`, the empty `eslint.code-suppressions.json`, `scripts/repo-tools/check-structure.mjs`, `.githooks/pre-push`, `.github/workflows/structure.yml` and `code.yml`, `turbo.json`, `.prettierrc.json`, `.prettierignore`, `.node-version`, `.npmrc`, and `packages/foundation/config` (`typescript/` and `package.json`).
+- **Whole files:** `eslint.quality.config.mjs`, `eslint.config.mjs`, `eslint.server.config.mjs`, `.dependency-cruiser.cjs`, `knip.json`, the empty `eslint.code-suppressions.json`, `scripts/repo-tools/check-structure.mjs`, `.githooks/pre-push`, `.github/workflows/structure.yml` and `code.yml`, `turbo.json`, `.prettierrc.json`, `.prettierignore`, `.node-version`, `.npmrc`, and `packages/foundation/config` (`typescript/` and `package.json`).
 - **Fields:** the root `check:structure`, `lint`, `lint:root`, `lint:deps`, `format:check`, `typecheck`, `typecheck:root`, `build`, `test:unit`, `test:integration` and `test:e2e` scripts; root `packageManager` and `engines`; the `packages` globs of `pnpm-workspace.yaml`; and how ESLint and its plugins, `globals`, typescript-eslint, Knip, dependency-cruiser, Prettier, TypeScript, Turborepo and `yaml` are declared (root manifest, catalogs, overrides, patches) and resolved in `pnpm-lock.yaml`, compared as parsed content. A pnpm selector counts when it names a tool at any position, so an override of a tool's own dependency is a control too.
 - **Effective compiler strictness:** every `tsconfig*.json`, new ones included, must resolve through TypeScript's own `extends` handling with every member of TypeScript's strict family in effect (`noImplicitAny`, `strictNullChecks`, `useUnknownInCatchVariables` and the rest, whether set by `strict` or individually) and `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes` and `noImplicitOverride` on; a configuration that cannot be resolved is refused, and one that compiles nothing (a solution file, or no sources yet) is judged once it has inputs. A conventional new workspace extending the shared configuration needs no authorization.
 - **The allowances** in `eslint-suppressions.json` and `knip-inherited.json` may only shrink, as above. The Knip list holds exact workspace directories, sorted and unique; no issue may add one, and authorization never restores a retired entry.
