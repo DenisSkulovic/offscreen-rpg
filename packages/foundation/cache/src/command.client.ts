@@ -33,7 +33,7 @@ export class CommandClient {
       socket: {
         connectTimeout: CONNECT_TIMEOUT_MS,
         socketTimeout: IDLE_SOCKET_TIMEOUT_MS,
-        reconnectStrategy: toReconnectDelay,
+        reconnectStrategy: (retries) => this.toReconnectDelay(retries),
       },
     });
     client.on('error', () => {
@@ -45,10 +45,10 @@ export class CommandClient {
     });
     return client;
   }
-}
 
-function toReconnectDelay(retries: number): number {
-  const grown = RECONNECT_BASE_MS * 2 ** Math.min(retries, 6);
-  const jitter = Math.floor(Math.random() * RECONNECT_JITTER_MS);
-  return Math.min(grown, RECONNECT_CAP_MS) + jitter;
+  private toReconnectDelay(retries: number): number {
+    const grown = RECONNECT_BASE_MS * 2 ** Math.min(retries, 6);
+    const jitter = Math.floor(Math.random() * RECONNECT_JITTER_MS);
+    return Math.min(grown, RECONNECT_CAP_MS) + jitter;
+  }
 }

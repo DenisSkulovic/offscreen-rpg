@@ -3,6 +3,7 @@ import { EventEmitter } from 'node:events';
 import { expect, test, vi } from 'vitest';
 
 import { createRedisClient } from './command.module.js';
+import { SubscriberClient } from './subscriber.client.js';
 import { createSubscriber } from './subscriber.module.js';
 
 type Deliver = (message: string, channel: string) => void;
@@ -81,7 +82,7 @@ function setup({
     client,
     connection,
     duplicate,
-    subscriber: createSubscriber(client, report),
+    subscriber: new SubscriberClient(client, report),
   };
 }
 
@@ -95,6 +96,9 @@ async function setupConnected(given?: { report?: () => undefined }) {
 test('CA-10 CA-29 creating a subscriber opens no connection', () => {
   const { client, connection } = setup();
 
+  const subscriber = createSubscriber(client, () => undefined);
+
+  expect(subscriber).toBeInstanceOf(SubscriberClient);
   expect(connection.isReady).toBe(false);
   expect(client.isOpen).toBe(false);
 });
