@@ -378,6 +378,40 @@ test('API-30 with one trusted hop each forwarded address is its own caller', asy
   );
 });
 
+test('API-85 a client that rotates through its IPv6 /64 network is refused, and the next network is not', async () => {
+  await withApi(
+    async ({ call }) => {
+      const rotating = await signOuts(
+        call,
+        (n) => `2001:db8:1:2::${n.toString(16)}`,
+        31,
+      );
+      assert.ok(!rotating.slice(0, 30).includes(429), String(rotating));
+      assert.equal(rotating.at(-1), 429);
+      const [next] = await signOuts(call, () => '2001:db8:1:3::1', 1);
+      assert.notEqual(next, 429);
+    },
+    { trustedProxyHops: 1 },
+  );
+});
+
+test('API-27 API-85 the 61st story work from one IPv6 /64 network is refused, whatever the account', async () => {
+  await withApi(
+    async ({ call }) => {
+      const statuses = await statusesOf(61, (index) =>
+        startStory(
+          call,
+          COOKIES[Math.floor(index / 20)] ?? '',
+          `2001:db8:1:2::${index.toString(16)}`,
+        ),
+      );
+      assert.ok(!statuses.slice(0, 60).includes(429), String(statuses));
+      assert.equal(statuses[60], 429);
+    },
+    { story: {}, trustedProxyHops: 1 },
+  );
+});
+
 test('API-65 work still running at the drain deadline is abandoned and reported as forced', async () => {
   let reach: () => void = () => undefined;
   const reached = new Promise<void>((resolve) => (reach = resolve));

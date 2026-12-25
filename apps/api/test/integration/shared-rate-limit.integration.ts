@@ -77,9 +77,9 @@ async function withTwoApis(
   url: string,
   run: (first: StartStory, second: StartStory) => Promise<void>,
 ) {
-  // An account and an address no other run has counted.
+  // An account and an IPv6 network no other run has counted.
   const id = randomUUID();
-  const address = `2001:db8::${id.slice(0, 4)}:${id.slice(4, 8)}`;
+  const address = `2001:db8:${id.slice(0, 4)}:${id.slice(4, 8)}::1`;
   const lookup: Lookup = () =>
     Promise.resolve({ user: { ...SIGNED_IN.user, id }, session: { id } });
   const api = async (use: (start: StartStory) => Promise<void>) =>
