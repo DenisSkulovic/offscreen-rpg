@@ -14,5 +14,6 @@ Two units of the same kind differ only in what they are for. Each kind of artifa
 | Issue                                  | Outcome                                                                                   | Depends on |
 | -------------------------------------- | ----------------------------------------------------------------------------------------- | ---------- |
 | [RS-01](rs-01-precision-rule/ISSUE.md) | The owner's standard of precision is a binding rule, with an index of the one format each | none       |
+| [RS-02](rs-02-sql/ISSUE.md)            | Every SQL statement has one layout and one wording, and lint holds it                     | RS-01      |
 
 The studies of current practice decide the further issues. They are written to `evidence/` first, and the issues are planned from them.

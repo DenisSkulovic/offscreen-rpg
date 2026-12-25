@@ -30,6 +30,7 @@ Root [`AGENTS.md`](../AGENTS.md) is the only always-loaded instruction; it state
 | [web-data](rules/web-data.md) | Reading from the API, commands, streams, refusals and contract changes in web code |
 | [web-interface](rules/web-interface.md) | Design system use, styling, forms, accessibility, wording, browser storage and performance |
 | [stack-data](rules/stack-data.md), [stack-server](rules/stack-server.md) | Stack conventions by kind of work |
+| [sql](rules/sql.md) | The one layout and wording of every SQL statement |
 | [design](rules/design.md)                                  | Requirements analysis, design, prototypes and design review                       |
 | [decision-rights](rules/decision-rights.md)                | Roles, simplification authority, selection, stop conditions, resource permissions |
 | [review-policy](rules/review-policy.md)                    | Review types, severity, what every review checks, plan review                     |
