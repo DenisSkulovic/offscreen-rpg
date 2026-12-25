@@ -9,8 +9,8 @@ test('ENT-10 a feature never changed comes from the default, with no version and
     kind: 'boolean',
     held: false,
     source: 'default',
-    version: null,
-    lastChange: null,
+    version: undefined,
+    lastChange: undefined,
   });
 });
 

@@ -12,12 +12,14 @@ export interface FeatureView {
   readonly kind: FeatureKind;
   readonly held: boolean;
   readonly source: 'default' | 'operator';
-  readonly version: number | null;
-  readonly lastChange: {
-    readonly operator: string;
-    readonly reason: string;
-    readonly at: Date;
-  } | null;
+  readonly version: number | undefined;
+  readonly lastChange:
+    | {
+        readonly operator: string;
+        readonly reason: string;
+        readonly at: Date;
+      }
+    | undefined;
 }
 
 /** A feature's state with the change that made it. */
@@ -36,7 +38,12 @@ export function toFeatureView(
     held: isHeld(name, changed?.state),
   };
   if (changed === undefined) {
-    return { ...feature, source: 'default', version: null, lastChange: null };
+    return {
+      ...feature,
+      source: 'default',
+      version: undefined,
+      lastChange: undefined,
+    };
   }
   const { state, change } = changed;
   return {

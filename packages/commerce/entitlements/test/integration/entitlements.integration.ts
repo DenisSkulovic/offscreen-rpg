@@ -234,6 +234,8 @@ test('ENT-16 of two first changes at once only one is recorded', async () => {
     { kind: 'refused', code: 'version_mismatch' },
   ]);
   expect(await listRecords(userId)).toHaveLength(1);
+  // The refused call would have granted the feature.
+  expect(await checkFeature(userId)).toStrictEqual(NOT_HELD);
 });
 
 test('ENT-16 of two later changes at once that name the same version only one is recorded', async () => {

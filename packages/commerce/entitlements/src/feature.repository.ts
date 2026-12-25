@@ -41,6 +41,7 @@ export class FeatureRepository {
       .where(eq(entitlementFeature.userId, userId));
   }
 
+  /** Serializes the changes to one account's feature (ENT-16). */
   async lockState(tx: Tx, key: FeatureKey): Promise<State | undefined> {
     const [state] = await tx
       .select()

@@ -161,8 +161,8 @@ test('ENT-10 ENT-24 an account never changed sees the catalog from the default, 
         kind: 'boolean',
         held: false,
         source: 'default',
-        version: null,
-        lastChange: null,
+        version: undefined,
+        lastChange: undefined,
       },
     ],
   });
@@ -215,7 +215,7 @@ test('ENT-14 a read whose state cannot be read rejects', async () => {
   await expect(read).rejects.toMatchObject({ cause: LOST });
 });
 
-test('ENT-6 ENT-12 a first change adds the state and records the default it replaced', async () => {
+test('ENT-6 ENT-12 ENT-32 a first change adds the state and records the default it replaced', async () => {
   const { setFeature, listStatements } = setup([
     NO_RECORD,
     makeFirstState([{ version: 1 }]),

@@ -10,15 +10,14 @@ test.each([
   { field: 'operator', most: 256 },
   { field: 'reason', most: 1000 },
 ])('ENT-17 $field has 1 to $most UTF-8 bytes', ({ field, most }) => {
-  const lengths = [0, 1, most, most + 1];
+  const accepts = (bytes: number) =>
+    changeSchema.safeParse({ ...makeChange(), [field]: 'x'.repeat(bytes) })
+      .success;
 
-  const accepted = lengths.map(
-    (length) =>
-      changeSchema.safeParse({ ...makeChange(), [field]: 'x'.repeat(length) })
-        .success,
-  );
-
-  expect(accepted).toStrictEqual([false, true, true, false]);
+  expect(accepts(0)).toBe(false);
+  expect(accepts(1)).toBe(true);
+  expect(accepts(most)).toBe(true);
+  expect(accepts(most + 1)).toBe(false);
 });
 
 test.each([
