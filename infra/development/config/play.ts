@@ -7,8 +7,8 @@ import { readRole } from './role.ts';
 import { otherOptionalPorts } from './optional-ports.ts';
 import {
   PLAY_FILE,
-  PLAY_KEYS,
   playConfigured,
+  readPlay,
   readPlayProviderKey,
   readPlayWriterRoutes,
 } from './play-files.ts';
@@ -60,10 +60,7 @@ export function setupPlay(
 /** The story settings the API and Worker must agree on; every value is derived from role files. */
 function playShared(root: string) {
   const compose = readCompose(root);
-  const play = readPrivateNamed(root, PLAY_FILE, PLAY_KEYS, [
-    // A line that earlier checkouts still carry.
-    ['MODELS_TRANSPORT'],
-  ]);
+  const play = readPlay(root);
   const temporal = readRole(root, 'temporalPorts');
   const objects = readRole(root, 'objectsPorts');
   const keys = readPrivateNamed(root, OBJECTS_FILE, OBJECTS_KEYS);
@@ -85,6 +82,9 @@ function playShared(root: string) {
     OBJECT_STORAGE_FORCE_PATH_STYLE: 'true',
     AWS_ACCESS_KEY_ID: keys.OBJECT_STORAGE_ACCESS_KEY_ID,
     AWS_SECRET_ACCESS_KEY: keys.OBJECT_STORAGE_SECRET_ACCESS_KEY,
+    ...(play.STORYTELLER_REVISION_CACHE !== undefined && {
+      STORYTELLER_REVISION_CACHE: play.STORYTELLER_REVISION_CACHE,
+    }),
   };
   return { play, live: writerRoutes.live !== undefined, env };
 }

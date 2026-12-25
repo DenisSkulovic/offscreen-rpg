@@ -8,6 +8,11 @@ export interface MemoryCacheOptions {
   readonly lifetimeMs: number;
 }
 
+/** In seconds: from a read of one row to one that hangs. */
+const LOAD_BOUNDARIES = [
+  0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10,
+];
+
 /** Values that never change, kept in this process's memory until they expire or make room. */
 export class MemoryCacheService<Value extends object> {
   private readonly entries: LRUCache<string, Value>;
@@ -23,6 +28,7 @@ export class MemoryCacheService<Value extends object> {
     });
     this.loads = meter.createHistogram('offscreen.cache.load.duration', {
       unit: 's',
+      advice: { explicitBucketBoundaries: LOAD_BOUNDARIES },
     });
     const evictions = meter.createCounter('offscreen.cache.evictions', {
       unit: '{entry}',
@@ -34,8 +40,9 @@ export class MemoryCacheService<Value extends object> {
       // Two bytes are the most a character takes in memory.
       sizeCalculation: (value, key) =>
         2 * (key.length + JSON.stringify(value).length),
-      dispose: (_value, _key, reason) => {
-        if (reason === 'evict') {
+      dispose: (_value, key, reason) => {
+        // An expired value that nobody asked for again also leaves as `evict`.
+        if (reason === 'evict' && this.entries.getRemainingTTL(key) > 0) {
           evictions.add(1, this.labels);
         }
       },

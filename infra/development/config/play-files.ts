@@ -8,7 +8,7 @@ import { port } from './values.ts';
 /** Local scripted story play. `.env.play` present means the whole story set is supplied. */
 export const PLAY_FILE = '.env.play';
 
-export const PLAY_KEYS = [
+const PLAY_KEYS = [
   'WORKER_HEALTH_PORT',
   'PAYLOAD_CODEC_KEY',
   'STORY_QUOTE_KEY',
@@ -31,12 +31,20 @@ export function playConfigured(root: string): boolean {
   return exists(join(root, PLAY_FILE));
 }
 
+/** The story-play secrets, with the lines a developer may add. */
+export function readPlay(root: string) {
+  return readPrivateNamed(root, PLAY_FILE, PLAY_KEYS, [
+    // A line that earlier checkouts still carry.
+    ['MODELS_TRANSPORT'],
+    ['STORYTELLER_REVISION_CACHE'],
+  ]);
+}
+
 export function configuredWorkerHealthPort(root: string): number | undefined {
   if (!playConfigured(root)) {
     return undefined;
   }
-  const play = readPrivateNamed(root, PLAY_FILE, PLAY_KEYS);
-  return port(play.WORKER_HEALTH_PORT, 'WORKER_HEALTH_PORT');
+  return port(readPlay(root).WORKER_HEALTH_PORT, 'WORKER_HEALTH_PORT');
 }
 
 /** Private OpenRouter credential for the live Worker transport only. */
