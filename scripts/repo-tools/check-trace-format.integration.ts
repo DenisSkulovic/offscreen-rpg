@@ -215,6 +215,30 @@ test.each<[string, string, string, RegExp]>([
     /DM-1 has two sentences on one line/,
   ],
   [
+    'two sentences on one line after a link',
+    ' asks.',
+    '. The rest follows.',
+    /DM-1 has two sentences on one line/,
+  ],
+  [
+    'two sentences on one line after a quotation',
+    'It is exact,',
+    'It answers "no." Then it ends,',
+    /DM-1 has two sentences on one line/,
+  ],
+  [
+    'a concern answered with a word that only looks like an ID',
+    '| Atomicity | DM-1 |',
+    '| Atomicity | The text is UTF-8. |',
+    /the concern Atomicity names no statement/,
+  ],
+  [
+    'a test result',
+    'It adds two numbers.',
+    'It adds two numbers (NOT RUN).',
+    /holds history: "NOT RUN"/,
+  ],
+  [
     'a table cell of more than 200 characters',
     '| function |',
     `| ${words(50)} |`,
@@ -245,6 +269,32 @@ test.each<[string, string, string, RegExp]>([
     found.some((text) => expected.test(text)),
     found.join('\n'),
   );
+});
+
+test.each<[string, string, string]>([
+  [
+    'a rule about something that is not run',
+    'It is exact,',
+    'A step that is not run is refused,',
+  ],
+  [
+    'a version that is written as a date',
+    'It is exact,',
+    'It speaks version `2025-08-27`,',
+  ],
+  [
+    'an abbreviation before a name in code',
+    'It is exact,',
+    'It takes digits, e.g. `7`, exactly,',
+  ],
+  [
+    'a concern answered with a statement of another set',
+    '| Atomicity | DM-1 |',
+    '| Atomicity | [ADD-3](https://example.invalid/REQUIREMENTS.md) |',
+  ],
+])('rule 10 accepts %s', (_, from, to) => {
+  assert.equal(GOOD.split(from).length, 2, `"${from}" stands once in the set`);
+  assert.deepEqual(findings(check(GOOD.replace(from, to))), []);
 });
 
 test('rule 10 names a unit that declares tables and says that it owns no data', () => {
