@@ -144,7 +144,7 @@ test.each(cases.ACCEPTED)(
 );
 
 test.each(cases.REJECTED)(
-  'MOD-14 MOD-36 MOD-52 MOD-55 MOD-101 MOD-105 MOD-106 MOD-109 a reply $given is not accepted, as $result.code, and keeps its facts',
+  'MOD-14 MOD-36 MOD-52 MOD-55 MOD-105 MOD-106 MOD-109 MOD-123 MOD-175 a reply $given is not accepted, as $result.code, and keeps its facts',
   async ({ respond, request, result, finishReason }) => {
     const outcome = await invoke(setup(respond), request);
 

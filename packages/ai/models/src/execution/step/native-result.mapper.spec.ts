@@ -110,16 +110,29 @@ test.each([{ cleanup: 'confirmed' }, { cleanup: 'unconfirmed' }])(
 );
 
 test.each([
-  { finishReason: 'stop', carried: { object: { label: 'ok' } }, texts: ['t'] },
-  { finishReason: 'tool-calls', carried: {}, texts: [] },
+  {
+    finishReason: 'stop',
+    rawFinishReason: 'stop',
+    carried: { object: { label: 'ok' } },
+    texts: ['t'],
+  },
+  {
+    finishReason: 'tool-calls',
+    rawFinishReason: 'tool_calls',
+    carried: {},
+    texts: [],
+  },
 ])(
   'MOD-51 a step that finishes with $finishReason carries $carried, parsed from $texts',
-  async ({ finishReason, carried, texts }) => {
+  async ({ finishReason, rawFinishReason, carried, texts }) => {
     const { request, parsed } = makeParsing(
       async () => await Promise.resolve({ label: 'ok' }),
     );
 
-    const result = await map({ step: makeStep({ finishReason }) }, request);
+    const result = await map(
+      { step: makeStep({ finishReason, rawFinishReason }) },
+      request,
+    );
 
     expect(result).toStrictEqual({ ...COMPLETED, finishReason, ...carried });
     expect(parsed).toStrictEqual(texts);

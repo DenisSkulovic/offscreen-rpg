@@ -131,8 +131,43 @@ export const REJECTED: readonly {
       completion('done', {
         message: { tool_calls: [call('c1', 'read_record', '{"id":')] },
       }),
-    result: { kind: 'failed', code: 'invalid_input' },
+    result: { kind: 'failed', code: 'calls_on_stop' },
     finishReason: 'stop',
+  },
+  {
+    given: 'that stops after a call with empty input',
+    respond: () =>
+      completion('done', {
+        message: { tool_calls: [call('c1', 'read_record', '')] },
+      }),
+    result: { kind: 'failed', code: 'calls_on_stop' },
+    finishReason: 'stop',
+  },
+  {
+    given: 'whose call names a prototype',
+    respond: () =>
+      toolCalls(call('c1', 'read_record', '{"id":"a","__proto__":{}}')),
+    result: { kind: 'failed', code: 'invalid_input' },
+    finishReason: 'tool-calls',
+  },
+  {
+    given: 'whose call names the prototype of a constructor',
+    respond: () =>
+      toolCalls(call('c1', 'read_record', '{"constructor":{"prototype":{}}}')),
+    result: { kind: 'failed', code: 'invalid_input' },
+    finishReason: 'tool-calls',
+  },
+  {
+    given: 'with a whole call that ends in an error',
+    respond: () => finishedCall('error'),
+    result: { kind: 'failed', code: 'unexpected_finish' },
+    finishReason: 'other',
+  },
+  {
+    given: 'with a whole call and an unknown end',
+    respond: () => finishedCall('banana'),
+    result: { kind: 'failed', code: 'unexpected_finish' },
+    finishReason: 'other',
   },
   {
     given: 'without text',
@@ -300,6 +335,13 @@ export function readModuleGraph(
     }
   }
   return seen;
+}
+
+async function finishedCall(finish: string): Promise<Response> {
+  return await completion(null, {
+    finish,
+    message: { tool_calls: [call('c1', 'read_record', '{"id":"a"}')] },
+  });
 }
 
 function proposed(toolName: string, input: object) {
