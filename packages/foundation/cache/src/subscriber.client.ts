@@ -17,7 +17,9 @@ interface Wire {
 export class SubscriberClient implements RedisSubscriber {
   private readonly connection: RedisClient;
   // One entry per subscription, so releasing one never removes another of the same listener.
-  private readonly subscriptions = new Set<{ listener: PatternListener }>();
+  private readonly subscriptions = new Set<{
+    readonly listener: PatternListener;
+  }>();
   private connected = false;
 
   constructor(client: RedisClient, report: () => undefined) {

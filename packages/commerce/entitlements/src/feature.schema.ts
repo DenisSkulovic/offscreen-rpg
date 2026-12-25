@@ -7,7 +7,7 @@ export type Change = z.output<typeof changeSchema>;
 
 /** `feature` is any name: one outside the catalog is refused, not a type error (ENT-22). */
 export type SetFeatureInput = Readonly<
-  Omit<z.input<typeof changeSchema>, 'feature'> & { feature: string }
+  Omit<z.input<typeof changeSchema>, 'feature'> & { readonly feature: string }
 >;
 
 const userId = boundedText(256);

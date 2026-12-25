@@ -745,6 +745,18 @@ export default ts.config(
       '@eslint-community/eslint-comments/require-description': 'error',
       // ESLint's reportUnusedDisableDirectives owns unused directives, `eslint-enable` included.
       '@eslint-community/eslint-comments/no-unused-enable': 'off',
+      // Only a disable with its reason: a comment that configures rules would pass by the list below.
+      '@eslint-community/eslint-comments/no-use': [
+        'error',
+        {
+          allow: [
+            'eslint-disable',
+            'eslint-disable-line',
+            'eslint-disable-next-line',
+            'eslint-enable',
+          ],
+        },
+      ],
       // Correctness-boundary rules cannot be silenced in source. A finding of that
       // kind is fixed in the code or decided in this configuration.
       '@eslint-community/eslint-comments/no-restricted-disable': [
