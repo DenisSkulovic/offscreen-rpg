@@ -1,5 +1,6 @@
 import { createDocumentCollectionServices } from '@offscreen/document-collections';
 import { createStorytellerServices } from '@offscreen/storyteller';
+import type { ProfilePinService } from '@offscreen/storyteller';
 import { AdmissionCaptureService } from './configuration/admission-capture.service.js';
 import { ConfigurationChoiceService } from './configuration/configuration-choice.service.js';
 import { ConfigurationRepository } from './configuration/configuration.repository.js';
@@ -21,12 +22,16 @@ export interface StoryServices {
   readonly stories: StoryReadingService;
 }
 
-/** Creates the services of Stories, once per process. */
-export function createStoryServices(): StoryServices {
+/**
+ * Creates the services of Stories, once per process. A host that has Storyteller's pins gives
+ * them, so that the process reads every pinned revision through one instance.
+ */
+export function createStoryServices(
+  pins: ProfilePinService = createStorytellerServices().pins,
+): StoryServices {
   const stories = new StoryRepository();
   const members = new MemberRepository();
   const configurations = new ConfigurationRepository();
-  const storyteller = createStorytellerServices();
   const collections = createDocumentCollectionServices();
   const receipts = new RequestReceiptService(
     new ReceiptRepository(),
@@ -35,7 +40,7 @@ export function createStoryServices(): StoryServices {
   );
   const settings = new ConfigurationService(
     receipts,
-    new ConfigurationChoiceService(storyteller.pins, collections.adoption),
+    new ConfigurationChoiceService(pins, collections.adoption),
     configurations,
     stories,
   );
@@ -48,11 +53,7 @@ export function createStoryServices(): StoryServices {
     ),
     receipts,
     configurations: settings,
-    captures: new AdmissionCaptureService(
-      stories,
-      configurations,
-      storyteller.pins,
-    ),
+    captures: new AdmissionCaptureService(stories, configurations, pins),
     members: new MembershipService(stories, members),
     stories: new StoryReadingService(stories),
   };
