@@ -1,0 +1,42 @@
+# RS-01 | The owner's standard of precision is a binding rule, with an index of the one format each
+
+**Type:** Documentation
+**State:** In progress
+**Blocked:** no
+**Parent:** [Repository standard](../EPIC.md)
+**Target branch:** `main`
+**Branch:** `change/rs-standard`
+**Selected by:** owner, 2026-12-25
+
+## Outcome
+
+Every coding agent reads at session start that this repository is built like a microwave: one strict specification, one format, identical units. The [engineering precision rule](../../../../.agents/rules/engineering-precision.md) says what follows from it and where the one format of each kind of artifact is.
+
+## Requirements
+
+- **Kind of change:** requirements change of the harness: AH-36 in the [harness requirements](../../../../.agents/REQUIREMENTS.md).
+- **Open questions:** none. The owner ordered the analogy recorded on 2026-12-25.
+
+## Scope
+
+- **In scope:** the rule, its place in `AGENTS.md` and the file index, and its check.
+- **Out of scope:** the formats themselves. The other issues of the epic change those and update the index.
+- **Removed or replaced:** the analogy in passing in the requirements law of `AGENTS.md`.
+
+## Specification impact
+
+| Specification | Disposition | Evidence or decision             |
+| ------------- | ----------- | -------------------------------- |
+| Product       | Unchanged   | No behavior changes              |
+| System        | Unchanged   | No guarantee changes             |
+| Component     | Changed     | AH-36 is added                   |
+| Related pages | Changed     | `AGENTS.md`, `.agents/README.md` |
+
+## Verification plan
+
+- **Acceptance criteria:** the harness check for AH-36 fails before the rule exists and passes after; `AGENTS.md` stays within AH-33.
+- **Checks:** `pnpm docs:check`.
+
+## Progress
+
+The requirement is written; the check and the rule follow.
