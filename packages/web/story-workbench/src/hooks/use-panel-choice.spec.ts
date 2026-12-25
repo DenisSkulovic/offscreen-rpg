@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { ALL_OPEN } from '../panels';
 import { usePanelChoice } from './use-panel-choice';
 
@@ -40,8 +40,15 @@ describe('usePanelChoice', () => {
     const blocked = () => {
       throw new Error('blocked');
     };
-    vi.spyOn(window.localStorage, 'getItem').mockImplementation(blocked);
-    vi.spyOn(window.localStorage, 'setItem').mockImplementation(blocked);
+    const spies = (['getItem', 'setItem'] as const).map((method) =>
+      vi.spyOn(window.localStorage, method).mockImplementation(blocked),
+    );
+    // Vitest does not undo a stub on the storage of happy-dom by itself.
+    onTestFinished(() => {
+      for (const spy of spies) {
+        spy.mockRestore();
+      }
+    });
     const result = choice(false);
     expect(result.current.open).toEqual(ALL_CLOSED);
     act(() => {
