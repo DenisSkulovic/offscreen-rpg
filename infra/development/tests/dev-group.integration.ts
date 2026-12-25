@@ -269,6 +269,21 @@ test('OBG-37 a Storyteller attempt’s records and whole trace are admitted', as
   }
 });
 
+describe.each(['game-api', 'game-worker'])(
+  'OBG-39 what the memory caches of %s report',
+  (service) => {
+    test.each([
+      'offscreen_cache_requests_total{offscreen_cache_outcome="hit",',
+      'offscreen_cache_load_duration_seconds_count{',
+      'offscreen_cache_evictions_total{',
+    ])('is admitted: %s', async (metric) => {
+      await group.measured(
+        `${metric}offscreen_cache_name="probe",service_name="${service}"}`,
+      );
+    });
+  },
+);
+
 test('OBG-37 an attempt record with an undeclared key is dropped', async () => {
   await group.arrived(`{service_name="game-worker"} | storyId="${worker}"`);
   assert.deepEqual(

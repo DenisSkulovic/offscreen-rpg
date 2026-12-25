@@ -162,6 +162,22 @@ function sendWebReports(route: string): void {
   }
 }
 
+/** What a memory cache reports (CA-44 to CA-46). */
+function sendCacheUse(): void {
+  const meter = metrics.getMeter('offscreen.cache');
+  const name = { 'offscreen.cache.name': 'probe' };
+  const requests = meter.createCounter('offscreen.cache.requests', {
+    unit: '{request}',
+  });
+  requests.add(1, { ...name, 'offscreen.cache.outcome': 'hit' });
+  meter
+    .createHistogram('offscreen.cache.load.duration', { unit: 's' })
+    .record(0.01, name);
+  meter
+    .createCounter('offscreen.cache.evictions', { unit: '{entry}' })
+    .add(1, name);
+}
+
 const TOOL_CALL: Attributes = {
   'gen_ai.operation.name': 'execute_tool',
   'gen_ai.tool.name': 'read_file',
@@ -315,6 +331,9 @@ if (service === 'game-web') {
 }
 if (service === 'game-worker') {
   sendAttempt();
+}
+if (service === 'game-api' || service === 'game-worker') {
+  sendCacheUse();
 }
 sendRequest();
 await telemetry.shutdown();
