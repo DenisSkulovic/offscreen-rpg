@@ -43,7 +43,8 @@ export interface JobsOptions {
   /** False: the composition offers no illustration. */
   readonly offered?: boolean;
   readonly pending?: { jobId: string; subject: string }[];
-  readonly image?: 'not_found' | { bytes: Uint8Array; contentType: string };
+  readonly image?:
+    'not_found' | 'unavailable' | { bytes: Uint8Array; contentType: string };
 }
 
 export function fakeJobs(options: JobsOptions = {}) {

@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { buffer } from 'node:stream/consumers';
 import { StreamableFile } from '@nestjs/common';
-import type { StoryPlay } from '@offscreen/story-play';
+import { StoryPlayUnavailable, type StoryPlay } from '@offscreen/story-play';
 import { declared } from '../../../test/fixtures/controller-route.js';
 import { operations } from '../../../test/fixtures/controller-replies.js';
 import { stub } from '../../../test/fixtures/stub.js';
+import { classifyProblem } from '../../http/problems/problem.rules.js';
 import { RefusalError } from '../../http/problems/refusal.errors.js';
 import type { AuthenticatedRequest } from '../auth/auth.guard.js';
 import { StoryIllustrationController } from './story-illustration.controller.js';
@@ -52,6 +53,23 @@ test('API-79 what Story Play does not find is the refusal of a missing story', a
     controller.illustration(request, STORY, 2),
     refusal('not_found'),
   );
+});
+
+test('API-87 an image that cannot be read for now is answered 503, never 404', async () => {
+  const controller = new StoryIllustrationController(
+    stub<StoryPlay>({
+      illustrations: stub<StoryPlay['illustrations']>({
+        readImage: () => Promise.reject(new StoryPlayUnavailable('image')),
+      }),
+    }),
+  );
+  await assert.rejects(controller.illustration(request, STORY, 2), (error) => {
+    assert.deepEqual(classifyProblem(error), {
+      status: 503,
+      code: 'unavailable',
+    });
+    return true;
+  });
 });
 
 test('API-4 without Story Play an illustration answers unavailable', async () => {

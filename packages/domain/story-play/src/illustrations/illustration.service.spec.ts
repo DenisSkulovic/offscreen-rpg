@@ -1,5 +1,5 @@
 // Specification: a participant's request, a passage's offer and image, the restart of pending
-// illustrations and the discarding of a story's records (SP-208 to SP-213, SP-217, SP-218, SP-221).
+// illustrations and the discarding of a story's records (SP-208 to SP-213, SP-217, SP-218, SP-221, SP-240).
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import { fakeUsage, type FakeUsage } from '@offscreen/usage/testing';
@@ -380,6 +380,13 @@ it('SP-217, SP-99: an invalid address, a story the actor cannot read, an erased 
 it('SP-217: an image the job does not give answers not_found', async () => {
   const run = await readOver({ jobs: { image: 'not_found' } });
   assert.deepEqual(run.result, { refused: 'not_found' });
+});
+
+it('SP-240: an image the job cannot read for now is unavailable, never not_found', async () => {
+  await assert.rejects(readOver({ jobs: { image: 'unavailable' } }), {
+    name: 'StoryPlayUnavailable',
+    code: 'unavailable',
+  });
 });
 
 const PENDING = [

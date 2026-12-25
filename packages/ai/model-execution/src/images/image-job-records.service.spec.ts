@@ -1,9 +1,10 @@
-// Specification: what a consumer asks of its jobs' records (MEX-28, MEX-46, MEX-47, MEX-50), with
+// Specification: what a consumer asks of its jobs' records (MEX-28, MEX-46, MEX-47, MEX-50, MEX-59), with
 // the database scripted.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { it, onTestFinished } from 'vitest';
 import type { Db } from '@offscreen/db';
+import { ObjectStorageError } from '@offscreen/object-storage';
 import { MemoryObjectStorage } from '@offscreen/object-storage/testing';
 import { modelImageJob } from '../db/index.js';
 import {
@@ -224,19 +225,27 @@ it('MEX-47: no job to dispose of asks nothing of the database', async () => {
   );
 });
 
-it('MEX-46: the read asks the storage for no more than the recorded size, and logs no error text', async () => {
-  const log = captureLog('error');
-  onTestFinished(log.restore);
-  const storage = new MemoryObjectStorage();
-  const asked: unknown[] = [];
-  storage.get = (key, max) => {
-    asked.push([key, max]);
-    return Promise.reject(new Error('secret'));
-  };
-  const { db } = serverOf({ model_image_job: [delivered()] });
-  assert.equal(await recordsWith(db, {}, storage).read(JOB), 'not_found');
-  assert.deepEqual(asked, [[KEY, 3]]);
-  assert.deepEqual(log.lines(), [
-    `image job: the image of ${JOB} could not be read`,
-  ]);
-});
+it.each([
+  { failing: new ObjectStorageError('missing'), answer: 'not_found' },
+  { failing: new ObjectStorageError('too-large'), answer: 'not_found' },
+  { failing: new ObjectStorageError('unavailable'), answer: 'unavailable' },
+  { failing: new Error('secret'), answer: 'unavailable' },
+])(
+  'MEX-46, MEX-59: a storage that fails with $failing.message is $answer, asked for no more than the recorded size, and its text is not logged',
+  async ({ failing, answer }) => {
+    const log = captureLog('error');
+    onTestFinished(log.restore);
+    const storage = new MemoryObjectStorage();
+    const asked: unknown[] = [];
+    storage.get = (key, max) => {
+      asked.push([key, max]);
+      return Promise.reject(failing);
+    };
+    const { db } = serverOf({ model_image_job: [delivered()] });
+    assert.equal(await recordsWith(db, {}, storage).read(JOB), answer);
+    assert.deepEqual(asked, [[KEY, 3]]);
+    assert.deepEqual(log.lines(), [
+      `image job: the image of ${JOB} could not be read`,
+    ]);
+  },
+);
