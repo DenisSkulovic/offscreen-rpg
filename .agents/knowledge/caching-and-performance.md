@@ -25,7 +25,7 @@ A high cache hit ratio can hide a severe hot-key stampede. A 100-ms endpoint can
 | Cost           | Cache instances, network calls, bytes, extra queries, invalidation complexity | A faster read may cost more infrastructure/human work |
 | Evolution      | Dataset size, cardinality, hot keys and version churn?                        | Prefetch/write-through can become wasteful            |
 
-Set _representative scenarios_ before numeric targets. Judge capacity by the planning load of the [caching rule](../rules/caching.md#the-load-a-cache-is-judged-by), not by a quiet local run. If the requirement is unspecified, measure first and propose a conditional budget.
+Set _representative scenarios_ before numeric targets. Judge capacity by the [design load](../../docs/system/performance-and-capacity.md#design-load), not by a quiet local run. If the requirement is unspecified, measure first and propose a conditional budget.
 
 **Useful distinction:** latency per request vs throughput vs saturation vs user-perceived response. A system can have low CPU and awful latency due to I/O, DB locks or downstream queueing. The bottleneck may move after the first optimization.
 
@@ -134,7 +134,7 @@ Don't conflate these. A stale search result may be acceptable; a stale financial
 
 **Failure policy:** if Redis disappears, can the application safely read SQL (slower), return a stale public value, or must it reject an operation that depends on a limit? Choice is an **availability-versus-correctness** decision, not a universal “fail open gracefully.”
 
-An extra cache increases remote traffic on every miss/hit and introduces new credentials, version/serialization concerns, connection pools and monitoring. Use it where the sum of the [caching rule](../rules/caching.md) shows that it removes more load than it adds.
+An extra cache increases remote traffic on every miss/hit and introduces new credentials, version/serialization concerns, connection pools and monitoring. Use it where the [caching rule](../rules/caching.md) calls for it.
 
 ## 6. Performance is more than caching
 

@@ -7,7 +7,7 @@ description: 'Use when a path is slow or expensive, or someone proposes a cache,
 
 **Trigger:** reported slowdown, DB/Redis query load, stale read problem, new cache/projection, hot key, request waterfall, resource saturation or performance refactor with meaningful trade-offs. Not a generic instruction to optimize all code.
 
-The binding policy, with the sum a cache is judged by: [caching](../../rules/caching.md).
+The binding policy, with worked examples: [caching](../../rules/caching.md).
 
 1. Define the actual **user-observable performance goal** and workload. Distinguish latency percentiles, throughput, concurrent occupancy, data size and staleness semantics. Ask for a measurement plan when no baseline exists; do not invent SLOs.
 2. Consult the relevant section of [Caching and performance](../../knowledge/caching-and-performance.md). Map alternatives: no cache + query/index improvement, in-process, Redis, HTTP/CDN, client query cache, materialized view and durable async; choose by access patterns and consistency.
