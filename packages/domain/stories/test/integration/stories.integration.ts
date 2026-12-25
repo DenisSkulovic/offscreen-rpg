@@ -499,7 +499,7 @@ test('7 a member who is no administrator does not make the last administrator re
   );
 });
 
-test('STY-8 STY-22 STY-23 an admitted revision is captured whole after later saves', async () => {
+test('STY-8 STY-22 STY-23 STY-50 an admitted revision is captured whole after later saves', async () => {
   const pin = await newProfile('alice');
   const src = await newSource(alice, 'Atlas');
   const s = await made(alice, input(pin));
@@ -521,7 +521,12 @@ test('STY-8 STY-22 STY-23 an admitted revision is captured whole after later sav
     configurationRevision: 2,
     direction: 'Admitted.',
     storytellerPrompt: null,
-    profile: { ...pin, revision: 1, skillVersionIds: [] },
+    profile: {
+      ...pin,
+      revision: 1,
+      body: content().body,
+      skillVersionIds: [],
+    },
     references: [
       {
         adoptionId: `${src.collectionId}@0`,
@@ -534,6 +539,10 @@ test('STY-8 STY-22 STY-23 an admitted revision is captured whole after later sav
   const current = await captured(s.storyId);
   assert.equal(current.configurationRevision, 3);
   assert.equal(current.direction, 'Later.');
+  assert.equal(
+    await storyServices.stories.readConfigurationRevision(db, s.storyId),
+    3,
+  );
 });
 
 test('STY-23 a newer revision of the profile does not reach the configuration that pins an older one', async () => {
@@ -547,7 +556,9 @@ test('STY-23 a newer revision of the profile does not reach the configuration th
     content: content('Another body.'),
   });
   assert.equal(later.status, 'applied');
-  assert.equal((await captured(s.storyId)).profile.revisionId, pin.revisionId);
+  const { profile } = await captured(s.storyId);
+  assert.equal(profile.revisionId, pin.revisionId);
+  assert.equal(profile.body, content().body);
 });
 
 test('STY-14 a caller rollback after a successful creation leaves no rows', async () => {

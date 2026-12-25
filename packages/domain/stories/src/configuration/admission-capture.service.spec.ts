@@ -60,7 +60,7 @@ const references = (revision: number): ExpectedStatement => ({
   answer: [{ collectionId: id(9), edition: 0, alias: 'the-bell' }],
 });
 
-test('STY-23 STY-45 STY-46 a capture is the current revision exactly, with its pinned skills and each adoption identity', async () => {
+test('STY-23 STY-45 STY-46 a capture is the current revision exactly, with the pinned profile’s body and skills and each adoption identity', async () => {
   pinned.length = 0;
   const { db, statements } = scriptedDatabase([
     storyRoot,
@@ -79,6 +79,7 @@ test('STY-23 STY-45 STY-46 a capture is the current revision exactly, with its p
         profileId: id(4),
         revisionId: id(5),
         revision: 6,
+        body: 'Write.',
         skillVersionIds: [id(20), id(21)],
       },
       references: [

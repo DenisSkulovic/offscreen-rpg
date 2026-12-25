@@ -134,6 +134,17 @@ test('STY-7 the Library id of a story, and nothing for a missing story, without 
   assert.equal(await libraryId([]), undefined);
 });
 
+test('STY-50 the current configuration revision of a story, and nothing for a missing story, without a lock', async () => {
+  const revision = async (answer: Record<string, unknown>[]) => {
+    const { db, statements } = ofStory(answer);
+    const found = await service.readConfigurationRevision(db, id(1));
+    assert.deepEqual(steps(statements), ['select story']);
+    return found;
+  };
+  assert.equal(await revision([{ revision: 3 }]), 3);
+  assert.equal(await revision([]), undefined);
+});
+
 test('STY-41 the story root is locked for no key update, and a missing story locks nothing', async () => {
   const lock = async (revision?: number) => {
     const { db, statements } = scriptedDatabase([root(revision)]);

@@ -35,6 +35,7 @@ test('STY-1 the factory holds exactly the operations', () => {
     'receipts.readCreation',
     'stories.listForMember',
     'stories.lockRoot',
+    'stories.readConfigurationRevision',
     'stories.readLibraryId',
     'stories.readTitle',
   ];
