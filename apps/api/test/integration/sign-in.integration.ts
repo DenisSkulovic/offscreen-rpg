@@ -139,13 +139,8 @@ const post = (
     body: JSON.stringify(body),
   });
 
-/** Lifts the native sign-in limit for this test client's own address only. */
-const clearOwnRateLimit = () =>
-  rows(inspect, `DELETE FROM rate_limit WHERE key LIKE '127.0.0.1|%'`);
-
 /** Native sign-in start: answers the GitHub authorization URL; nothing reaches GitHub. */
 async function startSignIn(jar: Jar, body: Record<string, unknown> = {}) {
-  await clearOwnRateLimit();
   const response = await post(
     '/api/auth/sign-in/social',
     { provider: 'github', callbackURL: '/library', ...body },
@@ -350,7 +345,6 @@ test('API-41 API-42 an unexpected SDK failure on the raw mount is a sanitized Pr
     'CREATE TRIGGER fail BEFORE INSERT ON verification FOR EACH ROW EXECUTE FUNCTION fail_verification()',
   );
   try {
-    await clearOwnRateLimit();
     const { result, output } = await captureOutput(async () => {
       const response = await post('/api/auth/sign-in/social', {
         provider: 'github',

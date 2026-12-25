@@ -34,12 +34,10 @@ const AUTH_TABLE_EXPORTS = [
   'session',
   'account',
   'verification',
-  'rateLimit',
 ] as const;
 
 const AUTH_TERMINAL_TABLES = [
   'public.account',
-  'public.rate_limit',
   'public.session',
   'public.user',
   'public.verification',
@@ -394,7 +392,7 @@ test('duplicate, omitted, unexpected and shadowed table exports are refused', ()
   }, /root export object identity/);
 });
 
-test('auth tables in the registry are exactly the five Better Auth tables', () => {
+test('auth tables in the registry are exactly the four Better Auth tables', () => {
   const partitionTables = collectTables(auth);
   assert.equal(partitionTables.size, AUTH_TABLE_EXPORTS.length);
   assert.deepEqual(

@@ -32,7 +32,6 @@ test('AN-60 the db entry exports exactly the tables and their relations', () => 
   expect(Object.keys(db).sort()).toStrictEqual([
     'account',
     'accountRelations',
-    'rateLimit',
     'session',
     'sessionRelations',
     'user',

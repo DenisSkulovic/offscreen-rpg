@@ -124,7 +124,6 @@ export function client(
     });
 
   async function startSignIn(jar: Jar, body: Record<string, unknown> = {}) {
-    await clearRateLimit(address);
     const response = await post(
       '/sign-in/social',
       { provider: 'github', callbackURL: '/library', ...body },
@@ -199,9 +198,6 @@ export async function sessions(token: string): Promise<number> {
   return await count(
     `SELECT count(*)::int AS n FROM session WHERE token = '${token}'`,
   );
-}
-export async function clearRateLimit(address: string): Promise<void> {
-  await sql(`DELETE FROM rate_limit WHERE key LIKE '${address}|%'`);
 }
 /** The session token inside a signed cookie value. */
 export function tokenOf(jar: Jar, name = SESSION_COOKIE): string {

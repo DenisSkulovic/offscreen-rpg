@@ -34,8 +34,7 @@ async function onEach(
     | 'INSERT ON account'
     | 'INSERT ON session'
     | 'DELETE ON session'
-    | 'DELETE ON verification'
-    | 'DELETE ON rate_limit',
+    | 'DELETE ON verification',
   effect: string,
 ) {
   await sql(
@@ -133,34 +132,4 @@ test('AN-84 a sign-in succeeds with one warning when expired OAuth state cannot 
   const { jar } = await client(auth).signIn(person);
   assert.equal(await kindOf(jar), 'authenticated');
   assert.deepEqual(warnings, [[{}, 'expired sign-in records not removed']]);
-});
-
-test('AN-87 a request whose limit window restarts is answered when idle counters cannot be deleted', async () => {
-  const hourAgo = Date.now() - 3_600_000;
-  await sql(
-    `
-  INSERT INTO
-    rate_limit (id, key, count, last_request)
-  VALUES
-    (
-      'idle',
-      '127.0.0.8|/sign-out',
-      1,
-      ${String(hourAgo)}
-    ),
-    (
-      'restart',
-      '127.0.0.9|/sign-out',
-      1,
-      ${String(hourAgo)}
-    )
-`,
-  );
-  await onEach('DELETE ON rate_limit', RAISE);
-  const restarted = client(auth, { address: '127.0.0.9' });
-  assert.equal((await restarted.signOut(new Jar())).status, 200);
-  assert.equal(
-    await count(`SELECT count(*)::int AS n FROM rate_limit WHERE id = 'idle'`),
-    1,
-  );
 });

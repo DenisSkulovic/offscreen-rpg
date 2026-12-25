@@ -365,15 +365,15 @@ test('AN-21 AN-47 a session lasts seven days, is never extended and never read f
   });
 });
 
-test('AN-48 sixty requests a minute are counted in the store for each address the host supplies', () => {
+test('AN-90 the limiter of the SDK, which is on by itself in production, is off', () => {
   const options = setup().client.options();
 
-  expect(options.rateLimit).toStrictEqual({
-    enabled: true,
-    storage: 'database',
-    window: 60,
-    max: 60,
-  });
+  expect(options.rateLimit).toStrictEqual({ enabled: false });
+});
+
+test('AN-91 the client address is read from the header the host sets', () => {
+  const options = setup().client.options();
+
   expect(options.advanced?.ipAddress).toStrictEqual({
     ipAddressHeaders: ['x-offscreen-client-ip'],
   });

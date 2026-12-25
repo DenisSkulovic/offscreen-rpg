@@ -45,15 +45,11 @@ export function makeSessionCookie(secret = CONFIG.secret): string {
 }
 
 /**
- * Requests through an instance's own handler, as its host passes them. The store takes the count of
- * each request and answers `script`; it refuses any other statement.
+ * Requests through an instance's own handler, as its host passes them. The store
+ * answers `script` and refuses any other statement.
  */
 export function makeRequests(script: readonly ExpectedStatement[] = []) {
-  const { db, queries } = scriptedDatabase([
-    { statement: 'from "rate_limit"', optional: true },
-    { statement: 'insert into "rate_limit"', optional: true },
-    ...script,
-  ]);
+  const { db, queries } = scriptedDatabase(script);
   const { auth } = createAuthnServices(db, CONFIG, SILENT);
   const send = async (path: string, init: RequestInit) => {
     const headers = new Headers(init.headers);
@@ -67,8 +63,8 @@ export function makeRequests(script: readonly ExpectedStatement[] = []) {
     );
   };
   return {
-    /** What was asked of the store beside the count. */
-    asked: () => queries().filter(({ text }) => !text.includes('"rate_limit"')),
+    /** What was asked of the store. */
+    asked: queries,
     get: async (path: string, headers: Record<string, string> = {}) =>
       await send(path, { headers }),
     post: async (

@@ -1,4 +1,4 @@
-// The identity store's integrity, the administration reads, rate limits and outbound traffic.
+// The identity store's integrity, the administration reads, the client address and outbound traffic.
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { z } from 'zod';
@@ -8,7 +8,6 @@ import {
   Jar,
   client,
   instance,
-  must,
   runtimeStore,
   rowsOf,
   sql,
@@ -161,61 +160,33 @@ test('AN-31 AN-32 AN-33 AN-85 the administration reads return exactly the reques
   assert.equal(await users.findUserIdByEmail('nobody@example.test'), undefined);
 });
 
-// ---- Rate limits -----------------------------------------------------------------------------
+// ---- Requests from one address ----------------------------------------------------------------
 
-test('AN-48 AN-83 limits are counted per address and path in the store, across instances', async () => {
-  const replicas = [
-    client(auth, { address: '127.0.0.2' }),
-    client(instance(), { address: '127.0.0.2' }),
-  ];
-  const burst = async (
-    from: Client[],
-    path: string,
-    n: number,
-    body: unknown,
-  ) => {
-    const statuses = await Promise.all(
-      Array.from({ length: n }, (_, i) =>
-        must(from[i % from.length]).post(path, body),
-      ),
-    );
-    const counts: Record<number, number> = {};
-    for (const { status } of statuses) {
-      counts[status] = (counts[status] ?? 0) + 1;
-    }
-    return counts;
+test('AN-90 no number of requests from one address is refused', async () => {
+  const from = client(auth, { address: '127.0.0.2' });
+  const repeat = async (times: number, request: () => Promise<Response>) => {
+    const answers = await Promise.all(Array.from({ length: times }, request));
+    return new Set(answers.map(({ status }) => status));
   };
-  const before = await rowsOf(
-    'SELECT count(*)::int n FROM verification',
-    countRow,
-  );
-  assert.deepEqual(
-    await burst(replicas, '/sign-in/social', 8, {
-      provider: 'github',
-      callbackURL: '/library',
-    }),
-    { 200: 3, 429: 5 },
-  );
-  const after = await rowsOf(
-    'SELECT count(*)::int n FROM verification',
-    countRow,
-  );
-  assert.equal(
-    Number(after[0]?.n) - Number(before[0]?.n),
-    3,
-    'a limited start stores no state',
-  );
-  const signOuts = [
-    client(auth, { address: '127.0.0.3' }),
-    client(instance(), { address: '127.0.0.3' }),
-  ];
-  assert.deepEqual(await burst(signOuts, '/sign-out', 70, {}), {
-    200: 60,
-    429: 10,
+
+  const starts = await repeat(8, () => from.startSignIn(new Jar()));
+  const signOuts = await repeat(70, () => from.signOut(new Jar()));
+
+  assert.deepEqual([starts, signOuts], [new Set([200]), new Set([200])]);
+});
+
+test('AN-91 a session is stored with the client address its host supplies', async () => {
+  await client(auth, { address: '127.0.0.3' }).signIn({
+    id: 411,
+    email: 'a411@example.test',
   });
-  // Per address and path: neither burst limited the other address or path.
-  assert.deepEqual(await burst(replicas, '/sign-out', 1, {}), { 200: 1 });
-  assert.equal((await github.signOut(new Jar())).status, 200);
+
+  const stored = await rowsOf(
+    `SELECT ip_address AS address FROM session WHERE user_id = '${await userIdFor(411)}'`,
+    z.object({ address: z.string() }),
+  );
+
+  assert.deepEqual(stored, [{ address: '127.0.0.3' }]);
 });
 
 // ---- Pruning ---------------------------------------------------------------------------------
@@ -283,36 +254,6 @@ test('AN-52 a sign-in deletes expired OAuth state', async () => {
   assert.ok(
     await eventually(
       async () => (await rowsWhere('verification', `id = 'stale-state'`)) === 0,
-    ),
-  );
-});
-
-test('AN-53 a restarted rate-limit window deletes counters idle past the longest window', async () => {
-  const hourAgo = Date.now() - 3_600_000;
-  await sql(
-    `
-  INSERT INTO
-    rate_limit (id, key, count, last_request)
-  VALUES
-    (
-      'idle',
-      '127.0.0.8|/sign-out',
-      1,
-      ${String(hourAgo)}
-    ),
-    (
-      'restart',
-      '127.0.0.9|/sign-out',
-      1,
-      ${String(hourAgo)}
-    )
-`,
-  );
-  const restarted = client(auth, { address: '127.0.0.9' });
-  assert.equal((await restarted.signOut(new Jar())).status, 200);
-  assert.ok(
-    await eventually(
-      async () => (await rowsWhere('rate_limit', `id = 'idle'`)) === 0,
     ),
   );
 });
