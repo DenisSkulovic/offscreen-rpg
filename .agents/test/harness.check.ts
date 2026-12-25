@@ -121,6 +121,32 @@ describe('Entry', () => {
     );
   });
 
+  test('AH-36 AGENTS.md states the standard of precision under its own heading and links its rule', () => {
+    assert.match(
+      sectionOf('## Built like a microwave') ?? '',
+      /\(\.agents\/rules\/engineering-precision\.md[)#]/,
+    );
+  });
+
+  test('AH-36 the precision rule names an owner and a check for the format of every kind of artifact', () => {
+    const file = '.agents/rules/engineering-precision.md';
+    assert.ok(existsSync(path.join(ROOT, file)), `${file} does not exist`);
+    const index = source(file)
+      .split(/^## /m)
+      .find((section) => section.startsWith('The one format of each artifact'));
+    const rows = (index?.match(/^\|.*\|$/gm) ?? [])
+      .slice(2)
+      .map((row) => row.split('|').map((cell) => cell.trim()));
+    assert.ok(rows.length > 0, 'the index has no rows');
+    assert.deepEqual(
+      rows.filter(
+        ([, artifact, owner, check]) =>
+          !artifact || !/\]\([^)]+\)/.test(owner ?? '') || !check,
+      ),
+      [],
+    );
+  });
+
   test('AH-2 every client receives AGENTS.md at session start', () => {
     assert.match(source('CLAUDE.md'), /^@AGENTS\.md$/m);
     assert.match(source('.github/copilot-instructions.md'), /AGENTS\.md/);
