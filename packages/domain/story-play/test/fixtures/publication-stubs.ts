@@ -86,6 +86,7 @@ export interface Case {
   readonly files?: Error;
   readonly fileState?: 'erased' | 'missing' | 'corrupt' | 'present';
   readonly noRevision?: boolean;
+  readonly noStory?: boolean;
   readonly publishedGone?: boolean;
   readonly live?: Map<string, LiveDocument>;
   readonly commit?: Awaited<ReturnType<Managed['commitEdition']>>;
@@ -98,6 +99,8 @@ export function stubbed(given: Case = {}) {
   const saved: unknown[] = [];
   const classed: unknown[] = [];
   const committed: unknown[] = [];
+  /** How often the story's captured configuration was read (SP-235). */
+  const captured = { count: 0 };
   const row = given.row ?? sealedRow();
   const { db } = scriptedDatabase();
   const records: Pick<PublicationRepository, keyof PublicationRepository> = {
@@ -176,8 +179,10 @@ export function stubbed(given: Case = {}) {
   };
   const access: Access = {
     inTransaction: (work) => db.transaction(work),
-    readConfiguration: () =>
-      Promise.resolve({
+    readLibraryId: () => Promise.resolve(given.noStory ? undefined : LIBRARY),
+    readConfiguration: () => {
+      captured.count += 1;
+      return Promise.resolve({
         storyId: STORY,
         configurationRevision: 1,
         storytellerPrompt: 'Narrate.',
@@ -185,12 +190,14 @@ export function stubbed(given: Case = {}) {
           profileId: 'profile',
           revision: 4,
           revisionId: 'revision',
+          body: 'The profile.',
           skillVersionIds: [],
         },
         libraryId: LIBRARY,
         direction: 'A lighthouse.',
         references: [],
-      }),
+      });
+    },
   };
   const library: Pick<LibraryService, 'listLive' | 'readText'> = {
     listLive: () => Promise.resolve(given.live ?? new Map()),
@@ -200,6 +207,7 @@ export function stubbed(given: Case = {}) {
     saved,
     classed,
     committed,
+    captured,
     row,
     db,
     records,

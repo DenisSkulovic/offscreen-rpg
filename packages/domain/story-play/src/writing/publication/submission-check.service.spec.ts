@@ -25,9 +25,10 @@ const submission = {
 };
 const policy = { steps: 1, toolCalls: 1, tokens: 1 };
 /** The check over stubs of what it reads. */
-const checkOver = (given: Case) => {
-  const parts = stubbed(given);
-  return new SubmissionCheckService(
+const checkOver = (given: Case) => checkOfParts(stubbed(given));
+
+const checkOfParts = (parts: ReturnType<typeof stubbed>) =>
+  new SubmissionCheckService(
     parts.records,
     parts.store,
     parts.workspace,
@@ -35,7 +36,6 @@ const checkOver = (given: Case) => {
     parts.managed,
     parts.access,
   );
-};
 
 const problemsOf = async (
   given: Case,
@@ -48,6 +48,24 @@ const problemsOf = async (
   );
   return checked.ok ? [] : checked.problems;
 };
+
+it('SP-235 a check reads the captured configuration once, and only for a proposal it can judge', async () => {
+  for (const [input, reads] of [
+    [proposal, 1],
+    [{ ...proposal, options: 'none' }, 0],
+  ] as const) {
+    const parts = stubbed({ held: [] });
+    await checkOfParts(parts).check(submission, policy, input);
+    assert.equal(parts.captured.count, reads);
+  }
+});
+
+it('SP-62 the check of a story that is not there is an error', async () => {
+  await assert.rejects(
+    problemsOf({ noStory: true }, proposal),
+    /story not found/,
+  );
+});
 
 it('SP-231 a document at hand counts with the text the Library will hold after this publication', async () => {
   const atHand = { ...proposal, atHand: ['a.md'] };

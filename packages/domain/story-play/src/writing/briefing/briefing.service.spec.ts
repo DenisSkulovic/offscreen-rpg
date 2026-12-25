@@ -42,7 +42,7 @@ interface Case {
   readonly ownPrompt?: false;
 }
 
-function serviceOver(given: Case = {}) {
+function serviceOver(given: Case = {}, captured = { count: 0 }) {
   const records: Pick<BriefingRepository, keyof BriefingRepository> = {
     findStep: () =>
       Promise.resolve(
@@ -94,27 +94,15 @@ function serviceOver(given: Case = {}) {
         ),
     },
     {
-      readRevision: () =>
-        Promise.resolve({
-          profileId: 'profile',
-          revisionId: 'revision',
-          revision: 1,
-          body: 'The profile.',
-          name: 'Narrator',
-          description: '',
-          bodySha256: 'digest',
-          presentation: {},
-          skillVersionIds: [],
-        }),
-    },
-    {
       readAtHand: () =>
         Promise.resolve([{ path: 'world/a.md', text: 'Harbour.' }]),
     },
     {
       inTransaction: (work) => db.transaction(work),
-      readConfiguration: () =>
-        Promise.resolve({
+      readConfigurationRevision: () => Promise.resolve(7),
+      readConfiguration: () => {
+        captured.count += 1;
+        return Promise.resolve({
           storyId: 'story',
           configurationRevision: 7,
           libraryId: 'library',
@@ -125,10 +113,12 @@ function serviceOver(given: Case = {}) {
             profileId: 'profile',
             revisionId: 'revision',
             revision: 1,
+            body: 'The profile.',
             skillVersionIds: ['skill'],
           },
           references: [],
-        }),
+        });
+      },
     },
     policy,
   );
@@ -140,6 +130,16 @@ it('SP-52 a step stands on the configuration it was admitted on', async () => {
     await serviceOver({ revision: 6 }).matchesAdmitted(attempt),
     false,
   );
+});
+
+it('SP-234 the captured configuration is read once, for the briefing alone', async () => {
+  const captured = { count: 0 };
+  const service = serviceOver({}, captured);
+  await service.matchesAdmitted(attempt);
+  await service.readToolScope(attempt);
+  assert.equal(captured.count, 0);
+  await service.compose(attempt);
+  assert.equal(captured.count, 1);
 });
 
 it('SP-54 the tools see the Library as of the base passage, the references and the skills', async () => {

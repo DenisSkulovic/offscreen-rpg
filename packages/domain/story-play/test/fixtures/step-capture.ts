@@ -8,6 +8,7 @@ export const capture = {
     profileId: 'p',
     revisionId: 'r',
     revision: 1,
+    body: 'Narrate plainly.',
     skillVersionIds: [],
   },
   references: [],

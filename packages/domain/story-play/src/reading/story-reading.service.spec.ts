@@ -72,26 +72,37 @@ interface Given {
   readonly pending?: AttemptRow;
   readonly text?: TextRead;
   readonly published?: boolean;
+  /** How many stories the actor's page holds, or none of them with an opening step. */
+  readonly stories?: number;
+  readonly unopened?: boolean;
 }
 
 const capture = { profile: { profileId: 'profile', revision: 1 } };
 
-const revision = {
-  profileId: STORY,
-  revisionId: STEP,
-  revision: 1,
-  name: 'Teller',
-  description: '',
-  body: '',
-  bodySha256: '',
-  presentation: {},
-  skillVersionIds: [],
-};
+const storyIds = (count: number) =>
+  Array.from(
+    { length: count },
+    (_, i) => `00000000-0000-4000-8000-0000000001${String(i).padStart(2, '0')}`,
+  );
 
-function readingOver(given: Given = {}) {
+function readingOver(given: Given = {}, reads: string[] = []) {
   const rows = given.passages ?? [];
   const records: ConstructorParameters<typeof StoryReadingService>[1] = {
     findLatestPassage: () => Promise.resolve(rows[0]),
+    listOpenings: (_tx: Tx, ids: readonly string[]) => {
+      reads.push('openings');
+      return Promise.resolve(
+        given.unopened
+          ? []
+          : ids.toReversed().map((storyId) => ({
+              storyId,
+              capture: { profile: { profileId: STORY, revisionId: STEP } },
+              publishedPassage: given.published ? 1 : null,
+              mode: 'scripted' as const,
+              attempt: given.pending ?? null,
+            })),
+      );
+    },
     findPendingStep: () =>
       Promise.resolve(given.pending && step('continuation', null)),
     findLatestAttempt: () => Promise.resolve(given.pending),
@@ -127,14 +138,12 @@ function readingOver(given: Given = {}) {
             ? { kind: 'invalid-cursor' }
             : {
                 kind: 'ok',
-                items: [
-                  {
-                    storyId: STORY,
-                    title: 'Lamp',
-                    canRead: true,
-                    canPlay: true,
-                  },
-                ],
+                items: storyIds(given.stories ?? 1).map((storyId) => ({
+                  storyId,
+                  title: 'Lamp',
+                  canRead: true,
+                  canPlay: true,
+                })),
               },
         ),
     },
@@ -157,7 +166,12 @@ function readingOver(given: Given = {}) {
       readMaximum: () => '500',
       readStartOffer: (mode) => ({ maximum: String(mode) }),
     },
-    { readRevision: () => Promise.resolve(revision) },
+    {
+      readNames: (_db, ids) => {
+        reads.push('names');
+        return Promise.resolve(new Map(ids.map((id) => [id, 'Teller'])));
+      },
+    },
   );
 }
 
@@ -239,6 +253,26 @@ it('SP-97 the list shows the opening state, the profile name and the retry of a 
   assert.deepEqual(await readingOver().listStories(actor, 'bad'), {
     refused: 'invalid_request',
   });
+});
+
+it('SP-233 a page of stories asks for its openings and its profile names once each', async () => {
+  for (const stories of [1, 20]) {
+    const reads: string[] = [];
+    const page = await readingOver({ stories }, reads).listStories(actor);
+    assert.ok(!('refused' in page));
+    assert.deepEqual(
+      page.items.map((item) => item.storyId),
+      storyIds(stories),
+    );
+    assert.deepEqual(reads, ['openings', 'names']);
+  }
+});
+
+it('SP-97 a listed story without its opening step is an error', async () => {
+  await assert.rejects(
+    readingOver({ unopened: true }).listStories(actor),
+    /story has no opening step/,
+  );
 });
 
 it('SP-93 passages come a page of 20 at a time, the next cursor the last number shown', async () => {

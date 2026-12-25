@@ -64,6 +64,7 @@ const submissionCheck = new SubmissionCheckService(
   {
     inTransaction: untouched('access'),
     readConfiguration: untouched('access'),
+    readLibraryId: untouched('access'),
   },
 );
 

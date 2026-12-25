@@ -154,6 +154,25 @@ it('SP-33 a captured configuration is read from Stories in the caller’s transa
   ]);
 });
 
+it('SP-234 the current configuration revision is read from Stories alone, without the configuration', async () => {
+  const { db, queries } = serverOf({
+    story: [storyRow({ current_configuration_revision: 3 })],
+  });
+  const access = new StoryAccessService(
+    db,
+    stories,
+    members,
+    captures,
+    receipts,
+    new StorySettingRepository(),
+  );
+  const revision = await access.inTransaction((tx) =>
+    access.readConfigurationRevision(tx, STORY),
+  );
+  assert.equal(revision, 3);
+  assert.equal(queries().length, 1);
+});
+
 it('SP-18 the receipt of a start is read from Stories for the actor and client key', async () => {
   const asked: unknown[] = [];
   const { db } = scriptedDatabase();

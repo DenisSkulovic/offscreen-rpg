@@ -103,20 +103,26 @@ it('SP-55 a path, a version or an edition that is not there is refused to the St
   }
 });
 
-it('SP-55 a search answers the matching line of each document, and says when it is incomplete', async () => {
-  const hit = (id: string, line: number | null) => ({
+it('SP-55 SP-56 a search answers each match as the search found it, and says when it is incomplete', async () => {
+  const hit = (id: string, line: number | null, excerpt: string) => ({
     documentId: id,
     versionId: `${id}@${id === 'bell' ? '2' : '9'}`,
     path: `${id}.md`,
     line,
+    excerpt,
   });
-  const items = [hit('bell', 3), hit('bell', null), hit('map', 1)];
+  // None of these words is in the documents: a search that read them again would answer others.
+  const items = [
+    hit('bell', 3, 'Found.'),
+    hit('bell', null, 'Its lead.'),
+    hit('map', 1, 'Gone.'),
+  ];
   const searching = storytellerOver({ kind: 'ok', items });
   assert.deepEqual(await searching.searchDocuments(scope, { query: 'bell' }), {
     matches: [
-      { path: 'bell.md', version: 'bell@2', line: 3, excerpt: 'Twice.' },
-      { path: 'bell.md', version: 'bell@2', line: null, excerpt: 'It rings.' },
-      { path: 'map.md', version: 'map@9', line: 1, excerpt: '' },
+      { path: 'bell.md', version: 'bell@2', line: 3, excerpt: 'Found.' },
+      { path: 'bell.md', version: 'bell@2', line: null, excerpt: 'Its lead.' },
+      { path: 'map.md', version: 'map@9', line: 1, excerpt: 'Gone.' },
     ],
   });
   const stopped = storytellerOver({

@@ -1,12 +1,11 @@
-// Specification: which Library a call reads, which version of a document, what a search match shows
-// and where a version is placed (SP-55, SP-56, SP-96, SP-147).
+// Specification: which Library a call reads, which version of a document and where a version is
+// placed (SP-55, SP-96, SP-147).
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import {
   allowRead,
   chooseLibrary,
   chooseVersion,
-  cutExcerpt,
   placeVersions,
   toPublishedChanges,
 } from './library.rules.js';
@@ -29,13 +28,6 @@ it('SP-55 the latest version is read unless a call names one of the history', ()
   assert.equal(chooseVersion(versions)?.versionId, 'b');
   assert.equal(chooseVersion(versions, 'a')?.versionId, 'a');
   assert.equal(chooseVersion(versions, 'c'), undefined);
-});
-
-it('SP-56 a match shows its line, or the first line with words, bounded', () => {
-  assert.equal(cutExcerpt('\none\ntwo', 3), 'two');
-  assert.equal(cutExcerpt('\none\ntwo', null), 'one');
-  assert.equal(cutExcerpt('x'.repeat(300), 1).length, 200);
-  assert.equal(cutExcerpt('one', 9), '');
 });
 
 it('SP-96 a version is placed at the first passage published with it, or at 0', () => {

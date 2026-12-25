@@ -24,6 +24,7 @@ export const captureAnswer = (): Promise<Capture> =>
       profileId: STORY,
       revisionId: STORY,
       revision: 1,
+      body: 'Narrate plainly.',
       skillVersionIds: [],
     },
     references: [],

@@ -25,7 +25,7 @@ const TALLY = { toolCalls: 2, refusedCalls: 1 };
 async function publish(given: Case = {}) {
   const tallies: unknown[] = [];
   const parts = stubbed(given);
-  const { saved, classed, committed, row, db } = parts;
+  const { saved, classed, committed, captured, row, db } = parts;
   let delivered: unknown;
   const service = new PublicationService(
     {
@@ -63,6 +63,7 @@ async function publish(given: Case = {}) {
     saved,
     classed,
     committed,
+    captured,
     tallies,
     delivered: () => delivered,
     service,
@@ -90,6 +91,12 @@ it('SP-80 SP-81 SP-83 a sealed proposal becomes the next passage of its story, w
       stepId: 'step',
     },
   ]);
+});
+
+it('SP-235 publishing does not read the captured configuration', async () => {
+  const { captured, saved } = await publish();
+  assert.equal(saved.length, 1);
+  assert.equal(captured.count, 0);
 });
 
 it('SP-204 nothing is written for a story that was erased, before or under the lock', async () => {

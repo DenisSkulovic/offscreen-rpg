@@ -165,7 +165,8 @@ type Values = Record<string, unknown>;
 export const rowOf = (table: Table, values: Values): Values =>
   storedRow(table, values);
 
-export const storyRow = () => rowOf(story, { id: STORY });
+export const storyRow = (patch: object = {}) =>
+  rowOf(story, { id: STORY, ...patch });
 export const memberRow = (canPlay: boolean) =>
   rowOf(storyMember, {
     id: 'member-1',
