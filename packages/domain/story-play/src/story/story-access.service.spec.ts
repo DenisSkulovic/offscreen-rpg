@@ -154,7 +154,7 @@ it('SP-33 a captured configuration is read from Stories in the caller’s transa
   ]);
 });
 
-it('SP-234 the current configuration revision is read from Stories alone, without the configuration', async () => {
+it('SP-236 the current configuration revision is read from Stories alone, without the configuration', async () => {
   const { db, queries } = serverOf({
     story: [storyRow({ current_configuration_revision: 3 })],
   });

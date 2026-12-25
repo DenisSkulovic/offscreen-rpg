@@ -99,7 +99,7 @@ export function stubbed(given: Case = {}) {
   const saved: unknown[] = [];
   const classed: unknown[] = [];
   const committed: unknown[] = [];
-  /** How often the story's captured configuration was read (SP-235). */
+  /** How often the story's captured configuration was read (SP-235, SP-237). */
   const captured = { count: 0 };
   const row = given.row ?? sealedRow();
   const { db } = scriptedDatabase();

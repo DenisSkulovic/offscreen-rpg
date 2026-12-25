@@ -93,7 +93,7 @@ it('SP-80 SP-81 SP-83 a sealed proposal becomes the next passage of its story, w
   ]);
 });
 
-it('SP-235 publishing does not read the captured configuration', async () => {
+it('SP-237 publishing does not read the captured configuration', async () => {
   const { captured, saved } = await publish();
   assert.equal(saved.length, 1);
   assert.equal(captured.count, 0);

@@ -268,10 +268,10 @@ it('SP-233 a page of stories asks for its openings and its profile names once ea
   }
 });
 
-it('SP-97 a listed story without its opening step is an error', async () => {
+it('SP-97 a listed story without its opening step or its setting is an error', async () => {
   await assert.rejects(
     readingOver({ unopened: true }).listStories(actor),
-    /story has no opening step/,
+    /story has no opening step or no setting/,
   );
 });
 

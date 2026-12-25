@@ -519,6 +519,32 @@ describe('the story list', () => {
   });
 });
 
+describe('the story list and retries', () => {
+  it('SP-97 SP-233 an opening that was retried is listed by its latest attempt, with the name of its profile', async () => {
+    const owner = await h.participant();
+    const { storyId, attemptId } = await begin(owner);
+    const listed = async () => {
+      const { items } = granted(await h.play.listStories(owner));
+      assert.deepEqual(
+        items.map((item) => [item.storyId, item.profileName]),
+        [[storyId, 'The Novelist']],
+      );
+      return items[0];
+    };
+    await h.runAttempt(attemptId, h.storyteller([MODEL_FAILURE]));
+    const first = await listed();
+    assert.equal(first?.retry?.attemptId, attemptId);
+
+    granted(await h.play.retry(owner, { storyId, ...first.retry }));
+    const again = lastAttempt();
+    assert.notEqual(again, attemptId);
+    assert.equal((await listed())?.state, 'being_started');
+
+    await h.runAttempt(again, h.storyteller([MODEL_FAILURE]));
+    assert.equal((await listed())?.retry?.attemptId, again);
+  });
+});
+
 describe('the story list pages', () => {
   it('SP-97 lists newest membership first and refuses a malformed cursor', async () => {
     const owner = await h.participant();

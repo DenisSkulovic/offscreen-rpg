@@ -65,6 +65,25 @@ describe('content search', () => {
     assert.deepEqual(await excerpts(), best);
   });
 
+  test('DC-157 DC-158 the excerpt of a long document is of the piece that matched best', async () => {
+    const filler = 'Dust settles.\n'.repeat(400);
+    const { ref } = await editionOf({
+      'late.md': `# Title\n${filler}\nAn old lantern.\n`,
+      'one-line.md': `Once ${'dust '.repeat(1000)}lantern`,
+    });
+    const { items } = await search(ref, 'lantern');
+    const shown = new Map(items.map((i) => [i.path, i]));
+    assert.partialDeepStrictEqual(shown.get('late.md'), {
+      line: 403,
+      excerpt: 'An old lantern.',
+    });
+    // The line is longer than a piece, so its start is in another piece.
+    const { line, excerpt } = must(shown.get('one-line.md'));
+    assert.equal(line, 1);
+    assert.equal(excerpt?.length, 200);
+    assert.ok(excerpt.startsWith('dust '));
+  });
+
   test('DC-50 pages through documents of equal score lose and repeat none', async () => {
     // In the byte order of the cursor, which is not the order of any language.
     const tied = ['A.md', 'B.md', 'Z/x.md', '_u.md', 'a.md', 'ab.md', 'é.md'];
