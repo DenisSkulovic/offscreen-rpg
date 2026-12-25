@@ -14,7 +14,7 @@ The Storyteller's work costs real money. Every provider charge must stay within 
 - The server resolves the payer as the actor's single payer account. None or several refuses.
 - Nothing the Storyteller writes, no prompt, model output, tool result, profile, Story Prompt, setting or client field selects the payer, the amount or the limit, or widens what may be spent ([only accounts decide spending](../product/policies/charges-and-spending.md#invariants)).
 - The account's allowance is what permits spending: without one nothing is admitted. A platform ceiling is optional; one that is set applies to every admission independently of any account's allowance. Either may be limited as a whole and per kind of usage, supplier or model.
-- A frozen account, or a frozen platform, admits, reserves and authorizes nothing; a send authorized before the freeze may still be made and is settled ([USG-70](../../packages/commerce/usage/REQUIREMENTS.md#required-behavior)).
+- A frozen account, or a frozen platform, admits, reserves and authorizes nothing; a send authorized before the freeze may still be made and is settled ([USG-70, USG-196](../../packages/commerce/usage/REQUIREMENTS.md#freezing-spending)).
 - Scripted and live spending have separate limits. Neither reads, consumes or stands in for the other, and scripted spending never spends real money ([reading spending](../product/experience/operator-accounts-and-spending.md#reading-spending)).
 
 **Admission.**

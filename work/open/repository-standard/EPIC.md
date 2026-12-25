@@ -23,5 +23,6 @@ Two units of the same kind differ only in what they are for. Each kind of artifa
 | [RS-08](rs-08-fast-checks/ISSUE.md)                  | Unit tests, typecheck and build take seconds                                              | RS-07        |
 | [RS-09](rs-09-convert-authn/ISSUE.md)                | Sign-in follows the one format                                                            | RS-08        |
 | [RS-10](rs-10-convert-document-collections/ISSUE.md) | Document collections follow the one format                                                | RS-09        |
+| [RS-11](rs-11-convert-usage/ISSUE.md)                | Usage follows the one format                                                              | RS-10        |
 
 The studies of current practice are in `evidence/`. The issues after these convert the units, providers first, each with its requirement set, SQL, tests and code in one issue.
