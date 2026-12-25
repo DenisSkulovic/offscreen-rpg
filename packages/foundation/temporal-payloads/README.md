@@ -16,7 +16,7 @@ The files under `src/`, and what each is for, are listed in [Files](REQUIREMENTS
 
 `createDataConverter` returns `payloadCodecs: [encryption, claim check]` and `failureConverterPath`. The SDK encodes through the codecs in array order and decodes in reverse, so the claim check only sees ciphertext. Encryption seals the serialized `Payload` with AES-256-GCM: 12-byte random nonce, then ciphertext, then 16-byte tag, with the key id as associated data. The claim check measures the encrypted payload; above `CLAIM_THRESHOLD_BYTES` it calls `putIfAbsent` and leaves `{ sha256, size }` in history. The failure converter is the SDK's `DefaultFailureConverter` with `encodeCommonAttributes: true`. It is passed by path because it runs inside the workflow sandbox, so it imports nothing from Node. A prebuilt workflow bundle must be built with the same `failureConverterPath`.
 
-The SDK's own `externalStorage` (1.24) does what the claim check does but is marked experimental. Revisit when it is stable: a driver over `ObjectStorage` could then replace `claim-check.ts`.
+The SDK's own `externalStorage` (1.24) does what the claim check does but is marked experimental. Revisit when it is stable: a driver over `ObjectStorage` could then replace `claim-check.codec.ts`.
 
 A decode error is non-retryable because the key ring is fixed for the life of a process: retrying the same bytes with the same keys cannot succeed. A missing object is permanent; any other storage failure is retried.
 

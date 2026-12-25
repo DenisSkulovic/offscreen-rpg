@@ -160,12 +160,12 @@ What this section is: [service list](../../../.agents/rules/service-structure.md
 
 What this section is: [file list](../../../.agents/rules/service-structure.md#the-file-list).
 
-| Folder      | Holds                                                                 | May import from |
-| ----------- | --------------------------------------------------------------------- | --------------- |
-| `./`        | The root entry and the codec's wiring                                 | `encoding/`     |
-| `public/`   | The entry that has no folder of its own                               | `store/`        |
-| `encoding/` | Frames: digest, compression, decoding, chain policy, the permit       | none            |
-| `store/`    | Stored texts in PostgreSQL, built on the root codec, and their wiring | `./`            |
+| Folder      | Holds                                                                 | May import from   |
+| ----------- | --------------------------------------------------------------------- | ----------------- |
+| `./`        | The root entry and the codec's wiring                                 | `encoding/`       |
+| `public/`   | The entry that has no folder of its own                               | `store/`          |
+| `encoding/` | Frames: digest, compression, decoding, chain policy, the permit       | none              |
+| `store/`    | Stored texts in PostgreSQL, built on the root codec, and their wiring | `./`, `encoding/` |
 
 | File                                | Its job                                                                                             | Must not hold                                                                         |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |

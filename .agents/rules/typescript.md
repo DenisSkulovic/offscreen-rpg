@@ -69,7 +69,7 @@ The first word is a promise to the caller. The words below mean only this:
 
 - **A named function is a `function` declaration.** Arrow functions are for callbacks.
 - **Exported functions and public methods write their return type.** Local types are inferred.
-- **A function that returns a promise is `async`,** and returns another promise with `return await`, so that its stack trace and its `try` hold.
+- **A function that returns a promise is `async`,** and returns another promise with `return await`, so that its stack trace and its `try` hold. One that must answer the same promise on each call is an arrow property: `async` makes a new promise every time, also when `eslint --fix` adds it.
 - **`tx` or `db` is the first parameter** and never optional. After it come at most two more. Two values of the same primitive type go into one input interface, because the compiler cannot see them swapped.
 - **A cancellation signal** is the field `signal` of the input, or else the last parameter, named `signal`.
 - **Guard clauses first, then the normal path.** No nested ternary and no `else` after a `return`.
