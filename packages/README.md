@@ -4,7 +4,7 @@ Navigation for `packages/`: the package families, the workspace inventory and th
 
 ## Internal package shape (binding)
 
-Every package follows the fixed vocabulary in [architecture boundaries](../.agents/rules/architecture-boundaries.md#packages--standard-internal-shape): `src/index.ts` curated public API; `src/<feature>/` behavior named by domain meaning; `src/schemas/` runtime validators; `src/db/tables/` owned tables, with queries in the feature's `*.repository.ts`; `src/workflows/` deterministic Temporal workflows and `src/activities/` thin side-effecting adapters (separate `exports` subpaths); `src/adapters/` named integrations; `test/`. Each package's requirement set names its services, folders and files ([file list](../.agents/rules/service-structure.md#the-file-list)). Create a directory only when it holds real code. No `utils`/`helpers`/`common`/`shared`/`core`/`services`/`types`/`internal` dumping grounds. Apps import packages, never the reverse. Existing layouts that predate the rule are debt; new and materially edited areas conform.
+Every package follows the fixed vocabulary in [architecture boundaries](../.agents/rules/architecture-boundaries.md#packages--standard-internal-shape): its entries, folders and root files are listed there and nowhere else. Each package's requirement set names its services, folders and files ([file list](../.agents/rules/service-structure.md#the-file-list)). Create a directory only when it holds real code. No `utils`/`helpers`/`common`/`shared`/`core`/`services`/`types`/`internal` dumping grounds. Apps import packages, never the reverse. Existing layouts that predate the rule are debt; new and materially edited areas conform.
 
 ## Families
 

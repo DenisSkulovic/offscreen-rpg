@@ -53,7 +53,7 @@ Explicit column names (rather than Drizzle's `casing` option) keep declarations 
 ## Transactions and concurrency
 
 - **(B)** The outermost service opens the transaction with `db.transaction(async (tx) => …)` and passes `tx` to the repository methods and services that take part. None of them opens or commits its own. A native savepoint (`tx.transaction`) is the exception where atomicity needs it. No network/provider call inside an open transaction.
-- **(D)** Expected business outcomes are typed results ([errors](code-quality.md#typescript-conventions)). When a refusal arises after a provisional write, throw a dedicated exception that carries the outcome so the transaction rolls back, and turn it back into a result at the boundary that opened the transaction.
+- **(D)** Expected business outcomes are typed results ([outcomes](typescript.md#outcomes)). When a refusal arises after a provisional write, throw a dedicated exception that carries the outcome so the transaction rolls back, and turn it back into a result at the boundary that opened the transaction.
 - **(D)** Number the phases of a transaction whose ordering matters ([narration](code-quality.md#design-and-human-readability)).
 - **(B)** Concurrent updates are explicit: an optimistic `revision` column checked in the `UPDATE … WHERE revision = $expected` (0 rows → conflict result), or `SELECT … FOR UPDATE` (`.for('update')`) on the row that serializes the decision, or a unique constraint that makes the duplicate fail. State which one in a comment.
 - **(B)** Idempotency for retried commands is a unique key in the database (`operation_id`), not an in-memory check. Money/spend uses the existing usage fences ([spending](spending.md)).

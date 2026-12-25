@@ -1,6 +1,6 @@
 # Service structure | named services, injected dependencies, one kind per file
 
-**Owns:** the one structure all server-side logic has: the lists of a package's services and files, the kinds of file, what each may do, how a service is written and wired, how things are named, and what an agent does with code that does not comply. **Does not own:** which package or app a responsibility belongs to ([architecture boundaries](architecture-boundaries.md)), general TypeScript and naming craft ([code quality](code-quality.md)), queries and tables ([stack data](stack-data.md)), Nest and Temporal mechanics ([stack server](stack-server.md)), or test kinds and stubs ([testing](testing.md)).
+**Owns:** the one structure all server-side logic has: the lists of a package's services and files, the kinds of file, what each may do, how a service is written and wired, how things are named, and what an agent does with code that does not comply. **Does not own:** which package or app a responsibility belongs to ([architecture boundaries](architecture-boundaries.md)), how the code inside a file is written ([TypeScript](typescript.md)), queries and tables ([stack data](stack-data.md)), Nest and Temporal mechanics ([stack server](stack-server.md)), or test kinds and stubs ([testing](testing.md)).
 
 **This is not negotiable.** It is a binding owner decision for every package and for `apps/worker` logic: new code, changed code, any client, any role, any size of change. "The code next to it does it differently", "it is only a small function" and "a function is simpler here" are not reasons. A violation in new or changed code is a **High** finding. Only the owner grants an exception, for a named file.
 
@@ -22,7 +22,7 @@ The `## Services` section of `REQUIREMENTS.md` holds one row per service:
 | May call        | The services it may be given through its constructor, or `none`; never in a circle |
 | Not its job     | The nearest thing a reader might expect of it                                      |
 
-- **One to four services is normal.** More needs its reason in the section's first lines: a different consumer, a different transaction, or a size no reader could hold. "The constructor had too many parameters" is not one.
+- **As few services as the responsibilities allow.** Each beyond the first has a reason a reader can check: a different consumer, a different transaction, or a size no reader could hold. "The constructor had too many parameters" is not one. **A package with more than eight says in the section's first lines why it is still one package.**
 - **A service with five or six constructor dependencies says why,** in one line below the table: what each extra one is for and why nothing else should own it.
 - **A service is a responsibility, not an operation.** `AttemptService` reserves, authorizes and releases. A class with one public method that another service calls is a private method, a rule or a query of its caller, unless it is a real boundary such as a transaction runner.
 - **The owner approves the list and every change to it,** before the code. Adding, splitting, merging or renaming a service starts with an edit to this section. `pnpm check:trace` refuses a service file no row names.
@@ -108,11 +108,12 @@ export class AttemptService {
     private readonly accounts: AccountService,
   ) {}
 
-  async reserve(tx: Tx, call: ProviderCall): Promise<Reserved | Refusal> {
+  async reserve(tx: Tx, call: ProviderCall): Promise<Reservation> {
     const operation = await this.operations.lockOperation(tx, call.operationId);
     const earlier = await this.attempts.findByKey(tx, call.attemptKey);
     return (
-      replayedReservation(earlier, call) ?? this.reserveNew(tx, operation, call)
+      toReplayedReservation(earlier, call) ??
+      (await this.reserveNew(tx, operation, call))
     );
   }
 
@@ -138,13 +139,13 @@ export class AttemptService {
 
 **Decisions are rules.** A decision with more than one outcome lives in `*.rules.ts` as a pure function from facts to a result, and the service acts on it ([separate deciding from fetching](testing.md#separate-deciding-from-fetching)). These are functions because they have no dependencies to inject; they are grouped by topic in a named file, never scattered one per file. A rule takes values: never `tx`, a service or a callback. A function that returns an object of closures is a class in disguise and is written as one.
 
-**Wiring.** Each package has one `create…` function in its `*.module.ts` that constructs its services with `new`, in dependency order, from what the application supplies (database, clock, other packages' services). Where the API and the Worker supply different things, each has its own `create…` function there, and one more creates the parts both use. It returns the services that are the package's public surface. Packages use no container and import nothing from Nest, because the Worker uses them too. `apps/api` binds the result to Nest providers; `apps/worker` hands it to its activities.
+**Wiring.** Each package has one `create<Package>Services` function in its `<package>.module.ts` that returns `<Package>Services` and constructs its services with `new`, in dependency order, from what the application supplies (database, clock, other packages' services). Where the API and the Worker supply different things, each has its own `create…` function there, and one more creates the parts both use. It returns the services that are the package's public surface. Packages use no container and import nothing from Nest, because the Worker uses them too. `apps/api` binds the result to Nest providers; `apps/worker` hands it to its activities.
 
 ## Names
 
 The [tired-engineer test](code-quality.md#the-tired-engineer-test) applies. In addition:
 
-- **A class is a noun with its kind:** `StoryRepository`, `AttemptService`. **A method is a verb phrase:** `openFirstStep`, `findStoryForPlayer`. **A decision reads as one:** `decideRetry`, `canPublish`.
+- **A class is a noun with its kind:** `StoryRepository`, `AttemptService`. **A method is a verb phrase** whose first word keeps its [promise](typescript.md#the-first-word-of-a-function): `openFirstStep`, `findStoryForPlayer`. **A decision reads as one:** `decideRetry`, `canPublish`.
 - **Banned as names of functions, methods and files,** because alone they say nothing (`runAttempt` is fine, `run` is not): `body`, `run`, `handle`, `process`, `execute`, `who`, `it`, `shared`, `common`, `misc`, `stuff`, `util(s)`, `helper(s)`. A Temporal or SDK contract that demands such a name is the exception.
 - **No `somethingOf`.** `allocationOf(config, mode)` hides whether it reads, computes or converts. Write `readAllocation`, `calculateAllocation` or `toAllocation`.
 - **The same thing has the same name everywhere,** and two different things never share one.

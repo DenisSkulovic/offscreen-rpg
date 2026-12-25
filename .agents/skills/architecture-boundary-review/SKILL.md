@@ -23,7 +23,7 @@ For a nontrivial change, review the needed section in [architecture decision spa
 | Domain packages (`packages/domain/*`)                                           | An opaque catch-all; each operation owns its admission, SQL fences and atomic use case           |
 | `packages/domain/storyteller`                                                   | The authority for dice, effects, committed time or published facts                               |
 | `packages/platform/document-collections`, `packages/foundation/text-versioning` | A second live command ledger; immutable bodies are committed under the owning operation's fences |
-| Temporal workflows (`src/workflows/` of the owning package)                     | Business-state truth independent of the owning operation's database rechecks                     |
+| Temporal workflows (`src/worker/` of the owning package)                        | Business-state truth independent of the owning operation's database rechecks                     |
 | `apps/web`, `packages/web/*`                                                    | A local simulation of authoritative mechanics inferred from presentation                         |
 
 ## Questions that discriminate good designs

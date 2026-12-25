@@ -1,6 +1,6 @@
 # Code quality | readable, strongly typed and safe implementation
 
-**Owns:** how code, public types, schemas, queries and tests are written once placed: readability, convention tiers, TypeScript, dependencies and the structure gate. **Does not own:** the construction rules and who decides ([AGENTS.md](../../AGENTS.md)), where code lives ([architecture boundaries](architecture-boundaries.md)), proof ([verification](verification.md)), or what the quality system as a whole must guarantee ([engineering environment](../../docs/system/engineering-environment.md)).
+**Owns:** the readability bar, the tiers of a convention, dependencies, replacing code before production and the structure gate. **Does not own:** how TypeScript is written ([TypeScript](typescript.md)), the construction rules and who decides ([AGENTS.md](../../AGENTS.md)), where code lives ([architecture boundaries](architecture-boundaries.md)), proof ([verification](verification.md)), or what the quality system as a whole must guarantee ([engineering environment](../../docs/system/engineering-environment.md)).
 
 Clean formatting, a passing compiler or green tests are not a readability or security review.
 
@@ -26,7 +26,7 @@ Any "no" means the work is not finished. Fix it with, in order: a better name, a
 | Makes the reader squint                                                               | Reads at once                                              | Why                                  |
 | ------------------------------------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------ |
 | `processData(payload)`, `handle(ctx)`                                                 | `chargeForScene(sceneUsage)`                               | Says what happens to what.           |
-| `resolveCurrentDisposition(op)`                                                       | `getRefundStatus(payment)`                                 | Everyday words for an everyday idea. |
+| `resolveCurrentDisposition(op)`                                                       | `readRefundStatus(payment)`                                | Everyday words for an everyday idea. |
 | `authority`, `fence`, `projection` used alone                                         | `canEditStory`, `expectedRevision`, `storyListRow`         | Name the actual thing.               |
 | `flag`, `ok`, `status2`                                                               | `isPublished`, `hasEnoughBalance`                          | A boolean reads as a question.       |
 | `timeout`, `amount`, `hash`                                                           | `timeoutMs`, `amountCents`, `draftContentHash`             | Unit, and which one.                 |
@@ -42,7 +42,7 @@ if (!r) return null;
 
 // Reads at once.
 const story = await findStoryForOwner(userId, storyId);
-if (!story) return { kind: 'not-found' };
+if (!story) return { kind: 'not_found' };
 ```
 
 **What the test does not ask for.** Not "dumb it down" and not "short files". Established framework, SQL, security and money terms (`transaction`, `idempotency key`, `optimistic lock`) are expected: the reader can look them up, unlike a word we invented. Hard problems should show their difficulty where it happens. Never remove a guarantee or check to make code read easier.
@@ -63,21 +63,7 @@ Unmarked guidance is advisory. An approved design's specific contract wins over 
 
 ## TypeScript conventions
 
-- **(D) Files and folders:** `kebab-case`, except framework-mandated names (`page.tsx`, `route.ts`, `*.module.ts`).
-- **(D) Identifiers:** `PascalCase` for types, interfaces, classes, React components and Storybook story exports; `camelCase` for functions, variables and members; `SCREAMING_SNAKE` only for module-level immutable constants and env names. A key keeps the spelling of the database column, JSON field or provider field it copies, including this repository's own published JSON. The linter allows those spellings on object and type keys because it cannot tell a copied key from an invented one; a key this repository invents stays `camelCase`, and review holds that. An unused binding may be `_` or `_name`. No `I`/`T` prefixes (generics may be `T`, `TItem`). Acronyms as words: `userId`, `httpUrl`, `ApiClient`. Booleans read as predicates. Zod: `storySchema` beside `type Story = z.infer<typeof storySchema>`.
-- **(D) Program entries:** a file executed as a program may start with a Node shebang and may call `process.exit` to set its status. A library does not. The process hosts (`apps/api` lifecycle, `apps/worker` main, `apps/web` instrumentation) are programs for this rule.
-- **(D) Exports:** named exports; default exports only where a framework requires them. No `export *` from a package entry point.
-- **(B) Services and kinds of file:** server-side logic is written as named service classes with injected dependencies, and every file is one kind named by its suffix ([service structure](service-structure.md)). Pure rules and mappers are functions, grouped by topic. No static-only classes.
-- **(D) Unions over `enum`:** string-literal unions or `as const` objects with a derived type; no `enum` or `namespace`. A `switch` over a union ends with an exhaustiveness check (`const unreachable: never = value`).
-- **(B) Errors:** throw `Error` instances (subclasses with a `name`, and `{ cause }` when wrapping), never strings or plain objects. Catch variables are `unknown`. Expected business outcomes (refused, conflict, not found, limit reached) are returned as discriminated results; unexpected failures throw. Do not swallow an error to return `null` or `[]`; log once where it is handled, not at every layer.
-- **(D) Absence:** `undefined` for optional values; `null` where the data model or JSON contract uses it. Never both for one field.
-- **(D) Time and money:** `Date` in code, ISO-8601 UTC strings across JSON; integer minor units or decimal strings for money, never `number` arithmetic on currency.
-- **(D) Imports:** `import type` for type-only imports; package names, never relative paths, across packages ([P5](../../docs/architecture/solution-strategy.md#p5-public-surfaces-are-deliberate)).
-- **(B) The compiler is a correctness boundary.** Do not weaken `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes` or `noImplicitOverride`, and do not use `@ts-ignore`, `any`, `!`, unchecked `as` or `eslint-disable` to silence a design problem. Disabling a correctness-boundary rule is itself an error (`@typescript-eslint/no-explicit-any`, `no-non-null-assertion`, `no-unsafe-*`, `ban-ts-comment`, `no-deprecated`, and `n/no-unsupported-features/*`). A double assertion (`x as unknown as T`, also through `any` or `never`) and `x as never` are lint errors: it tells the compiler nothing it can check. Narrow with a guard or validator, or give the dependency the narrow type the code uses; a test fake satisfies that type structurally. A demonstrably necessary exception to a project-default (D) rule is scoped to the smallest site, explained and tested.
-- **(B) External values are `unknown` until validated:** provider and LLM JSON, tool requests, HTTP bodies, stored and migrated JSON. Parse at the trust boundary with the existing validators, then pass typed values inward. A type assertion is not validation.
-- **(D) Model states so invalid combinations are hard to build:** discriminated unions for accepted, refused, held, conflict and uncertain outcomes, not strings and boolean combinations. Infer obvious local types.
-- **(B) Authority stays visible.** Reads and writes keep caller permissions, tenant and story scope, locks, idempotency, retries and spend limits. A helper named like authorization is not proof of it; trace inputs to the actual enforcement and its negative tests.
-- Async, SDK and timeout rules: [stack server](stack-server.md#async-typescript-and-external-sdks). Where this file is silent, follow the [Google TypeScript Style Guide](https://google.github.io/styleguide/tsguide.html).
+[TypeScript](typescript.md) owns how a file, a function, an outcome and an error are written, and what the compiler must be left to check.
 
 ## Dependencies
 

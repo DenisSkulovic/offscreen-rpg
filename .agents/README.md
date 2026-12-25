@@ -26,7 +26,8 @@ Root [`AGENTS.md`](../AGENTS.md) is the only always-loaded instruction; it state
 | [architecture-boundaries](rules/architecture-boundaries.md) | Responsibility allocation and its gate, the laws for apps (`web`, `api`, `worker`) and package shape |
 | [requirement-sets](rules/requirement-sets.md) | The one format of a unit's requirement set: sections, tables and statements |
 | [service-structure](rules/service-structure.md) | The one structure of server-side logic: services with injected dependencies, the kinds of file, names, and what to do with code that does not comply |
-| [code-quality](rules/code-quality.md)                      | TypeScript, tests, dependencies, conventions and the structure gate               |
+| [typescript](rules/typescript.md) | How a server-side file is written: its order, types, functions, verbs, outcomes, errors, logging, time and comments |
+| [code-quality](rules/code-quality.md)                      | The readability bar, convention tiers, dependencies, retiring code and the structure gate |
 | [stack-web](rules/stack-web.md) | Route files, web packages, components, hooks, client state and web tests |
 | [web-data](rules/web-data.md) | Reading from the API, commands, streams, refusals and contract changes in web code |
 | [web-interface](rules/web-interface.md) | Design system use, styling, forms, accessibility, wording, browser storage and performance |

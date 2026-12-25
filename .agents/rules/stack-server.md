@@ -1,6 +1,6 @@
 # Server stack conventions | Nest, HTTP, authorization, async, SDKs, Temporal, configuration, observability
 
-**Owns:** the repository's conventions for server-side TypeScript: `apps/api`, `apps/worker`, Node packages, HTTP contracts, Temporal workflows and activities, external SDK integrations and process configuration; load it when writing, planning or reviewing any of those. **Does not own:** placement ([architecture boundaries](architecture-boundaries.md)), general TypeScript and test craft ([code quality](code-quality.md)), persistence and Redis ([stack data](stack-data.md)), or the specific contracts in the [system requirements](../../docs/system/README.md), which win over the defaults here.
+**Owns:** the repository's conventions for server-side TypeScript: `apps/api`, `apps/worker`, Node packages, HTTP contracts, Temporal workflows and activities, external SDK integrations and process configuration; load it when writing, planning or reviewing any of those. **Does not own:** placement ([architecture boundaries](architecture-boundaries.md)), how a file is written ([TypeScript](typescript.md)), tests ([testing](testing.md)), persistence and Redis ([stack data](stack-data.md)), or the specific contracts in the [system requirements](../../docs/system/README.md), which win over the defaults here.
 
 **Tiers** ([definitions](code-quality.md#convention-tiers)): **B** binding invariant (violation is a finding at the severity its consequence earns), **D** selected project default (deviate only with a stated reason in the design proposal, issue record or PR), **A** advisory pattern.
 
@@ -11,10 +11,12 @@
 ```text
 apps/api/src/
   main.ts                    # telemetry then server bootstrap
+  start-api.ts, start-release-api.ts, dev-main.ts, admin-dev-main.ts   # the other ways to start it
   app.ts / app.module.ts     # createApp() and dynamic root module for tests/hosts
   config/                    # env schema, host TLS, telemetry
   host/                      # the process: start, connections, drain and exit
   observation/               # request logs, metrics and traces
+  openapi/                   # the generated description of the API
   health/
   http/                      # middleware and its order, pipes; problems/ and limits/
   modules/<capability>/      # one folder per product capability, not per technical layer
@@ -46,6 +48,7 @@ A handler should be understandable from its decorators and function body alone.
 - **(D)** Resource-oriented paths, plural nouns, kebab-case segments, camelCase JSON fields, ISO-8601 UTC timestamps, string IDs. Status codes carry meaning: 201 + `Location` for creation, 204 for empty success, 400 malformed, 401 unauthenticated, 403 authenticated but forbidden, 404 for both absent and not-visible-to-caller resources when existence is private, 409 state conflict, 412/428 for revision preconditions when used, 422 only if the contract distinguishes semantic validation, 429 limits, 503 dependency unavailable.
 - **(D)** Error bodies use **RFC 9457 Problem Details** (`application/problem+json`, `type`, `title`, `status`, `detail`, plus a stable machine `code` extension) produced by one global exception filter. Never return stack traces, SQL, provider messages or internal identifiers in `detail`.
 - **(B)** Every request body, query and param is parsed at the boundary; size limits are explicit; unknown keys in mutation bodies are rejected (`.strict()`) unless the contract says otherwise.
+- **(B)** A route that changes state says in its requirement what a repeat of the same request does.
 - **(D)** Lists are bounded: `limit` with a server maximum and an opaque cursor (see [stack data](stack-data.md#queries)). Mutations that a client may retry carry an idempotency key or a natural idempotent identity (`PUT` to a client-chosen UUID).
 - **(D)** OpenAPI is generated from the code, not hand-maintained: describe a route with `@DescribeRoute`, then rewrite `apps/api/openapi.json`, which is also where to look a route up ([study and try the API](../../docs/guides/api.md)). Deeper API decisions: [api-contract-design](../skills/api-contract-design/SKILL.md) skill.
 
@@ -63,13 +66,15 @@ A handler should be understandable from its decorators and function body alone.
 
 - **(B)** No floating promises: every promise is awaited, returned, or explicitly handled (`void task.catch(log)` only for true fire-and-forget with a logged failure). No `async` callbacks where the caller ignores the promise (`array.forEach(async …)`, event emitters).
 - **(B)** Every outbound network call has a deadline: `AbortSignal.timeout(ms)` or the SDK's native timeout option, and propagates the caller's `AbortSignal` when one exists. No unbounded retries; retry only idempotent operations, with capped exponential backoff and jitter, preferably the SDK's native retry setting rather than a local loop.
+- **(B)** A response or a unit of work with no natural end ends when the process begins to drain, and a test drains with one open.
+- **(B)** Every edge states its time limit and its size limit in the [Bounds](requirement-sets.md) of the unit that owns it: a server, a pool, a client, a provider. A library's default that we rely on is written down as our limit.
 - **(D)** Independent awaits run together (`Promise.all`); unbounded fan-out over user-sized input is chunked. Use `Promise.allSettled` only when partial success is the contract.
 - **(D)** Use the vendor SDK directly from the owning package (`@temporalio/*`, `@aws-sdk/client-s3`, `redis`, `pg`, provider SDKs). Wrap it only to enforce a real application invariant (authorization, spend fence, idempotency, redaction) in a `*.client.ts` class that exposes only the operations we need; no facade over the whole SDK, no wrapper solely for mocking. Tests fake at the network boundary or use the SDK's own test utilities.
 - **(B)** A paid or side-effecting provider call is preceded by its spend/idempotency fence and its outcome is recorded even when the result is ambiguous ([spending](spending.md)).
 
 ## Temporal, messaging and background work
 
-- **(B)** Workflows are deterministic: no I/O, `node:*`, DOM or package SQL/provider imports; activities are imported as types only (`proxyActivities<typeof activities>`); use `@temporalio/workflow` APIs (`sleep`, `condition`, `uuid4`, `patched`). Workflows live in `src/workflows/` behind a `./workflows` export; the worker uses `workflowsPath` in development and a prebuilt `bundleWorkflowCode` bundle in production.
+- **(B)** Workflows are deterministic: no I/O, `node:*`, DOM or package SQL/provider imports; activities are imported as types only (`proxyActivities<typeof activities>`); use `@temporalio/workflow` APIs (`sleep`, `condition`, `uuid4`, `patched`). Workflows live in the package's `src/worker/` behind a `./workflows` export; the worker uses `workflowsPath` in development and a prebuilt `bundleWorkflowCode` bundle in production.
 - **(B)** Activities are idempotent or guarded by the operation's own idempotency key (Temporal's guidance: workflow run ID + activity ID, enforced by the service the activity calls); each calls one method of an injected package service, and they carry explicit `startToCloseTimeout` and retry policy. Business logic never lives only inside an activity.
 - **(D)** Use the SDK directly (`Client`, `NativeConnection`, `Worker.create`, `worker.run()`). Workflow IDs are meaningful business keys (`story-<id>-generate-<operationId>`) so duplicate starts are rejected natively. Version workflow changes with `patched`/worker versioning, never by editing in-flight logic.
 - **(D)** No message broker until a real consumer exists. When one does, use the broker's native client and semantics (consumer groups, ack after commit, dead-letter) from the owning package; publish from the database transaction through an outbox only when the publish must be atomic with a state change. No universal job/envelope/bus layer.
@@ -87,7 +92,8 @@ A handler should be understandable from its decorators and function body alone.
 
 ## Observability
 
-- **(D)** One shared Pino logger and OpenTelemetry setup per process ([observability package](../../packages/foundation/observability/REQUIREMENTS.md)). Log structured objects with a stable message (`logger.info({ storyId, durationMs }, 'story created')`); never interpolate data into the message string.
+- **(B)** One shared Pino logger and OpenTelemetry setup per process ([observability package](../../packages/foundation/observability/REQUIREMENTS.md)). A package reports through the logger its host gives it, never through `console`: such a line has no service, no trace and no redaction, and reaches no log store. [How a log call is written](typescript.md#logging).
+- **(D)** Names: a tracer or meter is `offscreen.<area>`, a metric or attribute `offscreen.<area>.<name>` unless a semantic convention names it, a span `{verb} {object}` in lowercase.
 - **(B)** Never log secrets, tokens, cookies, full prompts, provider payloads, participant-authored text or personal data; redact at the logger configuration. Metric labels are low-cardinality (no user/story IDs).
 - **(D)** Log at boundaries and decisions, not every function: request completion (pino-http), job start/finish, refused authorization, retries, and unexpected errors with `err`. Expected domain refusals are `info`/`warn`, not `error`.
 - Depth: [observability-design-review](../skills/observability-design-review/SKILL.md).
