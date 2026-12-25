@@ -1,93 +1,173 @@
-# Authentication requirements
+# packages/platform/authn requirements
 
-Component requirements of `@offscreen/authn`, ID prefix `AN`. **Owns:** sign-in with GitHub, the database-backed session and its verification, sign-out, the browser-safe projection of the signed-in user with its session incarnation tag, each user's display settings, the identity reads Admin uses, and the identity tables. **Does not own:** which operations a host exposes, its HTTP refusals and draining ([API](../../../apps/api/REQUIREMENTS.md#required-behavior)), the browser's session fencing and sign-in screens ([authn-web](../../web/authn/REQUIREMENTS.md)), any authorization, or the database pool ([db](../../foundation/db/REQUIREMENTS.md)). The files are listed under [Files](#files); development notes and known gaps are in the [README](README.md).
+- **ID prefix:** `AN`
+- **Kind:** server package
+- **Owns:** sign-in with GitHub, the stored session and its verification, sign-out, the browser-safe projection of the signed-in user, the tag of a session, each user's display settings, the identity reads Admin uses, and the identity tables.
+- **Does not own:** which operations a host exposes, its HTTP refusals and draining ([API](../../../apps/api/REQUIREMENTS.md#required-behavior)), the browser's session fencing and sign-in screens ([authn-web](../../web/authn/REQUIREMENTS.md)), any authorization, the database pool ([db](../../foundation/db/REQUIREMENTS.md)).
 
 ## Purpose
 
-Establish who is making a request: a stable local user behind a verified, database-backed session that only a GitHub sign-in creates ([authentication](../../../docs/system/identity-and-access.md#authentication)). It grants nothing; each owner authorizes its own resources. Consumers: the API (its composition, session guard, owner-tag guard, the auth operations it mounts and `GET /api/me`), the Web server's session read and `@offscreen/authn-web` (the projection), `@offscreen/admin` and the local administration setup (identity reads), and `tools/db-migrations` (the table declarations).
+Establish who is making a request: a stable local user behind a verified, stored session that only a GitHub sign-in creates ([authentication](../../../docs/system/identity-and-access.md#authentication)).
+It grants nothing; each owner authorizes its own resources.
+Consumers: the API, the Web server and `@offscreen/authn-web` (the projection), `@offscreen/admin` and the local administration setup (identity reads), `tools/db-migrations` (the tables).
+
+## Interface
+
+### Offers
+
+| Name                                                                                                     | Kind      | Statements                                    |
+| -------------------------------------------------------------------------------------------------------- | --------- | --------------------------------------------- |
+| `readAuthConfig`, `AuthConfig`                                                                           | function  | AN-1 to AN-5, AN-61 to AN-64                  |
+| `createAuthnServices`, `AuthnServices`, `Auth`                                                           | function  | AN-78                                         |
+| `auth.handler`: `POST /sign-in/social`, `GET /callback/github`, `POST /sign-out`, all under `/api/auth`  | operation | AN-6 to AN-16, AN-26 to AN-30, AN-65 to AN-69 |
+| `sessions.resolveSession`, `SessionService`, `SessionResolution`                                         | method    | AN-17 to AN-21, AN-41                         |
+| `users.listSummaries`, `users.findSummary`, `users.findUserIdByEmail`, `UserDirectoryService`            | method    | AN-31 to AN-34, AN-77                         |
+| `createUserDirectory`, `UserSummaryForAdmin`                                                             | function  | AN-85                                         |
+| `checkOwnerTag`, `OwnerTagRefusal`, `OWNER_TAG_HEADER`                                                   | function  | AN-25, AN-74 to AN-76                         |
+| `deriveOwnerTag`, `deriveOwnerTagKey`                                                                    | function  | AN-23, AN-24, AN-73                           |
+| `authOptions`: the options of the instance, for schema generation and test fixtures                      | function  | AN-86                                         |
+| `APIError`, `parseCookies`, `toNodeHandler`: Better Auth's own, so that a host loads one copy of the SDK | re-export | AN-58                                         |
+| `./schemas`: `currentUserSchema`, `CurrentUser`, `OWNER_TAG_PATTERN`                                     | schema    | AN-22, AN-59, AN-71                           |
+| `./db`: the five identity tables and their relations                                                     | tables    | AN-35, AN-60                                  |
+
+### Errors
+
+| Error                                  | Means                                                             | What changed                                     | Statements            |
+| -------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------ | --------------------- |
+| `Error` from `readAuthConfig`          | A setting is missing or invalid                                   | Nothing                                          | AN-2 to AN-5          |
+| 400 `SIGN_IN_PARAMETER_REFUSED`        | The start request chose an OAuth input itself                     | Nothing                                          | AN-8                  |
+| 400 `INVALID_REDIRECT_URL`             | A redirect URL cannot be sent as a header                         | Nothing                                          | AN-66                 |
+| 403                                    | The redirect URL, or the origin of a sign-out, is not trusted     | Nothing                                          | AN-9, AN-30           |
+| 429                                    | The client address is over its limit                              | Nothing                                          | AN-83                 |
+| 302 with `error`                       | GitHub, the state or the provisioning refused the callback        | No session exists                                | AN-12 to AN-14, AN-49 |
+| 503 `SIGN_OUT_UNAVAILABLE`             | The end of the session is not confirmed                           | Unknown: the session may still stand             | AN-28                 |
+| A rejection of `auth.handler`          | A failure without a refusal of its own                            | No response, and possibly a user without session | AN-15, AN-16          |
+| `unauthenticated`                      | No valid session stands behind the request                        | Nothing                                          | AN-18                 |
+| `unavailable`                          | The identity store cannot answer                                  | Nothing                                          | AN-19                 |
+| `missing`, `malformed`, `changed`      | The caller's tag is absent, unreadable or that of another session | Nothing                                          | AN-25, AN-74, AN-75   |
+| The database's own error, from `users` | The identity store cannot answer                                  | Nothing                                          | AN-34                 |
+
+### Configuration
+
+| Setting                     | Required | Checked by       | Statements   |
+| --------------------------- | -------- | ---------------- | ------------ |
+| `APP_ORIGIN`                | Yes      | `readAuthConfig` | AN-1, AN-2   |
+| `BETTER_AUTH_SECRET`        | Yes      | `readAuthConfig` | AN-1, AN-3   |
+| `GITHUB_CLIENT_ID`          | Yes      | `readAuthConfig` | AN-1, AN-62  |
+| `GITHUB_CLIENT_SECRET`      | Yes      | `readAuthConfig` | AN-1, AN-62  |
+| `BETTER_AUTH_COOKIE_PREFIX` | No       | `readAuthConfig` | AN-63, AN-82 |
+| `BETTER_AUTH_TELEMETRY`     | No       | `readAuthConfig` | AN-5         |
 
 ## Required behavior
 
-**Configuration.** Constrained by [secrets and credentials](../../../docs/system/security-boundaries.md#secrets-and-credentials) and [development and release separation](../../../docs/system/security-boundaries.md#development-and-release-separation). The interface specification is the variable schema in [`src/config/auth-config.schema.ts`](src/config/auth-config.schema.ts).
+### Configuration
 
-- **AN-1** `readAuthConfig(env)` returns the origin, the secret, the GitHub client credentials and the optional cookie prefix from `APP_ORIGIN`, `BETTER_AUTH_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` and `BETTER_AUTH_COOKIE_PREFIX`. It reads only the `env` it is given.
+- **AN-1** `readAuthConfig` returns the origin, the secret, the GitHub client credentials and the optional cookie prefix ([secrets and credentials](../../../docs/system/security-boundaries.md#secrets-and-credentials)).
+- **AN-61** `readAuthConfig` reads only the environment it is given.
 - **AN-2** If `APP_ORIGIN` is not a bare origin served over HTTPS, or over HTTP on `localhost` or `127.0.0.1`, `readAuthConfig` throws.
-- **AN-3** If the secret is shorter than 32 characters, a GitHub credential is missing or empty, or the cookie prefix is not one lowercase DNS label, `readAuthConfig` throws.
-- **AN-4** Every error `readAuthConfig` throws names each invalid variable and contains none of the values.
+- **AN-3** If the secret is missing or shorter than 32 characters, `readAuthConfig` throws.
+- **AN-62** If a GitHub credential is missing or empty, `readAuthConfig` throws.
+- **AN-63** If a cookie prefix is given that is not one lowercase DNS label, `readAuthConfig` throws.
+- **AN-4** The error of `readAuthConfig` names every invalid setting.
+- **AN-64** The error of `readAuthConfig` contains no value of the environment.
 - **AN-5** If `BETTER_AUTH_TELEMETRY` holds a value that would turn the SDK's telemetry on, `readAuthConfig` throws.
 
-**Sign-in.** Constrained by [authentication](../../../docs/system/identity-and-access.md#authentication) and [signing in](../../../docs/product/experience/first-contact.md#signing-in). `createAuthnServices(db, config)` returns, as `auth`, the instance whose handler serves the operations below under `/api/auth`, with the services `sessions` and `users`.
+### Starting a sign-in
 
-- **AN-6** GitHub is the only way to sign in: a request to sign in with email and password, with another provider or anonymously creates no session.
-- **AN-7** Starting a GitHub sign-in from the trusted origin answers the GitHub authorization URL, carrying a single-use state and a PKCE challenge, and asking for exactly the profile and email read scopes (`read:user`, `user:email`).
-- **AN-8** If a start request carries caller-chosen scopes, authorization parameters, a login hint, an ID token or additional data, it is refused with 400 `SIGN_IN_PARAMETER_REFUSED`. No OAuth state is stored and GitHub is not contacted.
-- **AN-9** If a start request's callback, new-user or error URL is outside the trusted origin, it is refused with 403; if the URL cannot be sent as a `Location` header, with 400 `INVALID_REDIRECT_URL`. No OAuth state is stored.
-- **AN-10** When the callback completes for a GitHub identity seen for the first time, the instance creates one local user and its GitHub association in one atomic step, then issues a session and redirects to the callback URL with the session cookie.
-- **AN-11** When the callback completes for a GitHub identity already associated, the instance issues a new session for the same local user. The user's existing sessions stay valid.
-- **Policy:** registration is open: the first sign-in of any GitHub identity that can reach the deployment provisions a local user.
-- **AN-12** If the GitHub account's email already belongs to another local user, the callback redirects to the error URL without a session. No user or association is created or changed: an email never links two identities.
-- **AN-13** If GitHub refuses the code or answers with an error, or the state is missing, unknown or already used, the callback redirects to the error URL with an `error` code, issues no session and creates no user. `@offscreen/authn-web` relies on the redirect to show what went wrong.
+- **AN-6** GitHub is the only way to sign in: a request with email and password, with another provider or anonymously creates no session ([authentication](../../../docs/system/identity-and-access.md#authentication)).
+- **AN-7** When a sign-in starts from the trusted origin, the answer is the GitHub authorization URL with a single-use state and a PKCE challenge ([signing in](../../../docs/product/experience/first-contact.md#signing-in)).
+- **AN-65** The authorization URL asks for exactly the scopes `read:user` and `user:email`.
+- **AN-8** If a start request carries scopes, authorization parameters, a login hint, an ID token or additional data, it is refused with 400 `SIGN_IN_PARAMETER_REFUSED`.
+  No OAuth state is stored and GitHub is not contacted.
+- **AN-9** If the callback, new-user or error URL of a start request is outside the trusted origin, the request is refused with 403.
+  No OAuth state is stored.
+- **AN-66** If the callback, new-user or error URL of a start request is inside the trusted origin and cannot be sent as a `Location` header, the request is refused with 400 `INVALID_REDIRECT_URL`.
+  No OAuth state is stored.
+
+### Completing a sign-in
+
+- **AN-10** When a callback completes for a GitHub identity seen for the first time, one local user and its GitHub association are created in one atomic step.
+- **AN-67** When a callback completes, it issues a session and redirects to the callback URL with the session cookie.
+- **AN-11** When a callback completes for a GitHub identity already associated, the session is one of the same local user, whatever its email is now.
+- **AN-68** A new sign-in leaves the user's existing sessions valid.
+- **AN-12** If the email of the GitHub account belongs to another local user, the callback redirects to the error URL without a session.
+  No user or association is created or changed.
+- **AN-13** If GitHub refuses the code or answers with an error, or the state is missing, unknown or already used, the callback redirects to the error URL with an `error` code.
+  It issues no session and creates no user.
 - **AN-14** If provisioning fails, the callback issues no session and leaves no user and no association.
-- **AN-15** If issuing the session fails after provisioning, the callback issues no session. The provisioned user remains, and a later sign-in reaches it.
-- **AN-16** If the handler meets a failure it has no typed refusal for (a store error, an unparseable GitHub profile), it rejects with that failure and has produced no response, cookie or redirect, so the host answers it with its own [sanitized error](../../../apps/api/REQUIREMENTS.md#required-behavior).
+- **AN-15** If issuing the session fails after provisioning, the callback issues no session.
+  The provisioned user remains.
+- **AN-69** When a user whose first callback ended without a session signs in again, the sign-in reaches that same user.
+- **AN-16** If the handler meets a failure it has no refusal for, such as a store error or an unreadable GitHub profile, it rejects with that failure.
+  It has produced no response, cookie or redirect.
 
-**Session read.** `SessionService`. Constrained by [authentication](../../../docs/system/identity-and-access.md#authentication).
+### Reading the session
 
-- **AN-17** `resolveSession(headers)` returns `authenticated`, with the session's user id as the actor and the browser-safe projection, when `headers` carry the cookie of a stored session that has not expired and was not revoked.
-- **AN-18** It returns `unauthenticated` when `headers` carry no session cookie, or one whose signature fails or whose session is unknown, expired or revoked.
-- **AN-19** It returns `unavailable` when the identity store cannot answer.
-- **AN-20** If any other failure occurs, or the session's user does not fit the projection, it rejects. It never returns `authenticated` on a failure.
-- **AN-21** Every read verifies the session in the database: no cached session is used and no read extends the session's expiry, on whichever instance it runs.
+- **AN-17** When the headers carry the cookie of a stored session that has not expired and was not revoked, `resolveSession` returns `authenticated` with the projection of the session's user.
+- **AN-18** When the headers carry no session cookie, or one whose signature fails or whose session is unknown, expired or revoked, `resolveSession` returns `unauthenticated`.
+- **AN-19** If the identity store cannot answer, `resolveSession` returns `unavailable`.
+- **AN-20** If any other failure occurs, or the session's user does not fit the projection, `resolveSession` rejects.
+- **AN-21** Every read verifies the session in the database, on whichever instance it runs; no cached session is used.
 
-**Browser-safe projection.** The interface specification is `currentUserSchema` in [`src/schemas/current-user.schema.ts`](src/schemas/current-user.schema.ts).
+### The projection of the user
 
-- **AN-22** The projection is exactly the user id, display name, email, session incarnation tag and display settings (AN-54), and `currentUserSchema` refuses any other field. It never carries a session id, session token, cookie, provider token or secret. (not built: the display settings)
+- **AN-22** The projection is exactly the user's id, display name, email, session tag and, once built, display settings (AN-70).
+- **AN-71** `currentUserSchema` refuses a projection with any other field, or without one of its fields.
+- **AN-70** The projection carries the user's stored display settings. (not built)
 
-**Display settings.** Constrained by [personal settings](../../../docs/product/experience/settings.md#personal-settings), which follow the account and take effect from the first paint, and by the design system's [root settings](../../web/design-system/README.md#display-settings-interface), which Web renders from them.
+### Display settings
 
-- **AN-54** Each local user has display settings: color scheme, text size, contrast, motion, sound and art. Each is either one of its allowed values or unset, and a new user has every setting unset. (not built)
-- **AN-55** Updating display settings for the verified actor stores exactly the given values for that user only and returns them; the next session read returns them. (not built)
-- **AN-56** If an update names a setting or a value outside the allowed set, it is refused and no setting changes. (not built)
+- **AN-54** Each local user has display settings for color scheme, text size, contrast, motion, sound and art, each with one of its allowed values or unset ([personal settings](../../../docs/product/experience/settings.md#personal-settings)). (not built)
+- **AN-72** A new user has every display setting unset. (not built)
+- **AN-55** When the verified user changes display settings, exactly the given values are stored for that user only, and returned. (not built)
+- **AN-56** If a change names a setting or a value outside the allowed set, it is refused and no setting changes. (not built)
 
-**Session incarnation tag.** Constrained by [authentication](../../../docs/system/identity-and-access.md#authentication) (the marker that detects a changed session) and used by the API as its [session incarnation](../../../apps/api/REQUIREMENTS.md#required-behavior). The interface specification is the tag format and header name in [`src/schemas/current-user.schema.ts`](src/schemas/current-user.schema.ts) and [`src/session/owner-tag.rules.ts`](src/session/owner-tag.rules.ts).
+### The tag of a session
 
-- **AN-23** A session's tag is the same at every read on every instance configured with the same secret. It differs for every other session, including a new sign-in of the same user, and under another secret.
-- **AN-24** The tag is a keyed one-way derivation of the user and session under a key derived from the secret, so it reveals neither the session id nor the secret. (analysis)
-- **AN-25** `checkOwnerTag(values, expected)` returns `missing` for no value, `malformed` for more than one value or a value not in the tag format, `changed` for a well-formed value unequal to `expected`, and `ok` for an equal one.
+- **AN-23** A session's tag is the same at every read, on every instance configured with the same secret.
+- **AN-73** Another session has another tag, also after a new sign-in of the same user, and so has the same session under another secret.
+- **AN-24** The tag reveals neither the session id nor the secret: it is a keyed one-way derivation, under a key derived from the secret. (analysis)
+- **AN-25** When a caller sends no tag, `checkOwnerTag` returns `missing`.
+- **AN-74** When a caller sends more than one tag, or a value that is not in the tag format, `checkOwnerTag` returns `malformed`.
+- **AN-75** When a caller sends a well-formed tag that is not the expected one, `checkOwnerTag` returns `changed`.
+- **AN-76** When a caller sends the expected tag, `checkOwnerTag` returns no refusal.
 
-**Sign-out.** Constrained by [authentication](../../../docs/system/identity-and-access.md#authentication).
+### Signing out
 
-- **AN-26** When a sign-out from the trusted origin carries a valid session, the instance deletes that session and confirms it is gone before it answers success and clears the session cookie. The old cookie no longer authenticates.
+- **AN-26** When a sign-out from the trusted origin carries a valid session, the session is deleted and confirmed gone before the answer is success and clears the cookie.
 - **AN-27** When a sign-out carries no session, or an unknown or expired one, it succeeds and clears the cookie.
-- **AN-28** If the deletion fails or cannot be confirmed, the sign-out answers 503 `SIGN_OUT_UNAVAILABLE` with no `Set-Cookie`. The session stays valid, so a retry can succeed.
-- **AN-29** A sign-out revokes only the session it carries; the user's other sessions stay valid.
-- **AN-30** If a cookie-carrying sign-out comes from an untrusted origin or names no origin, it is refused with 403 before anything is revoked or cleared.
+- **AN-28** If the deletion fails or cannot be confirmed, the sign-out answers 503 `SIGN_OUT_UNAVAILABLE` without a `Set-Cookie`, so that the browser can try again.
+- **AN-29** A sign-out ends only the session it carries; the user's other sessions stay valid.
+- **AN-30** If a sign-out with a cookie comes from an untrusted origin or names no origin, it is refused with 403.
+  Nothing is revoked or cleared.
 
-**Identity reads for administration.** For `@offscreen/admin`, which authorizes its caller first, and the offline local administration setup (`infra/development/admin-setup-database.ts`). `UserDirectoryService` answers them, and `createUserDirectory(db)` returns it where no sign-in is configured.
+### Identity reads for administration
 
-- **AN-31** `readSummaries(userIds)` returns the user id, display name and creation time of exactly the existing users among `userIds`. Unknown ids are omitted, and an empty list returns an empty result without reading the store.
-- **AN-32** `readSummary(userId)` returns that user's record, or `undefined` when no user has that id.
-- **AN-33** `findUserIdByEmail(email)` returns the id of the user whose email is exactly `email`, or `undefined` when none matches.
+- **AN-31** `listSummaries` returns the user id, display name and sign-up time of exactly the existing users among the given ids; unknown ids are left out.
+- **AN-77** When `listSummaries` is given no id, it returns an empty list without reading the store.
+- **AN-32** `findSummary` returns the same three facts of one user, or `undefined` when no user has that id.
+- **AN-33** `findUserIdByEmail` returns the id of the user whose email is exactly the given one, or `undefined` when there is none.
 - **AN-34** If the store fails, each of these reads rejects with the store's error.
 
-**Public surface.** The declared exports of `package.json`; a runtime name not listed here is not exported.
+### Public surface
 
 - **AN-58** `@offscreen/authn` exports at runtime exactly `APIError`, `OWNER_TAG_HEADER`, `SessionService`, `authOptions`, `checkOwnerTag`, `createAuthnServices`, `createUserDirectory`, `deriveOwnerTag`, `deriveOwnerTagKey`, `parseCookies`, `readAuthConfig` and `toNodeHandler`.
 - **AN-59** `@offscreen/authn/schemas` exports at runtime exactly `OWNER_TAG_PATTERN` and `currentUserSchema`.
 - **AN-60** `@offscreen/authn/db` exports at runtime exactly the tables `account`, `rateLimit`, `session`, `user` and `verification` and the relations `accountRelations`, `sessionRelations` and `userRelations`.
+- **AN-78** The created services are exactly `auth`, `sessions` and `users`.
+- **AN-85** `createUserDirectory` returns the identity reads without any sign-in configuration.
+- **AN-86** `authOptions` returns the options of the created instance, without the request hook that refuses inputs and ends sessions. (inspection)
 
 ## Services
 
-Authn is these two services ([what this section is](../../../.agents/rules/service-structure.md#the-service-list)). A statement no row names holds for the package as a whole: configuration and sign-in are carried out by the Better Auth instance, which `BetterAuthClient` sets up.
+A statement no row names is met by the Better Auth instance, which `BetterAuthClient` sets up.
 
-| Service                | Responsible for                                                                                                                | Statements                                   | May call | Not its job                               |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------- | -------- | ----------------------------------------- |
-| `SessionService`       | Who is asking: reads and verifies the session and its owner tag, confirms revocation before sign-out, removes expired sessions | AN-17 to AN-21, AN-23 to AN-29, AN-41, AN-51 | none     | Setting up sign-in, which is the client's |
-| `UserDirectoryService` | What Admin may know about users: name and sign-up time, and the one user with an exact email                                   | AN-31 to AN-34                               | none     | Deciding who may ask, which is Admin's    |
+| Service                | Responsible for                                                                                          | Statements                                                 | May call | Not its job                               |
+| ---------------------- | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | -------- | ----------------------------------------- |
+| `SessionService`       | Who is asking: verifies the session, confirms its end before sign-out, removes the sessions that expired | AN-17 to AN-23, AN-26 to AN-29, AN-41, AN-51, AN-73, AN-84 | none     | Setting up sign-in, which is the client's |
+| `UserDirectoryService` | What Admin may know about users: name and sign-up time, and the user with an exact email                 | AN-31 to AN-34, AN-77                                      | none     | Deciding who may ask, which is Admin's    |
 
 ## Files
-
-Authn is exactly these files ([what this section is](../../../.agents/rules/service-structure.md#the-file-list)). The folder column counts type-only imports.
 
 | Folder         | Holds                                              | May import from              |
 | -------------- | -------------------------------------------------- | ---------------------------- |
@@ -99,74 +179,110 @@ Authn is exactly these files ([what this section is](../../../.agents/rules/serv
 | `better-auth/` | Setting up the Better Auth instance                | `config/`, `db/`, `session/` |
 | `./`           | The package entry and the wiring                   | every folder                 |
 
-| File                                | Its job                                                                                                                                          | Must not hold                                                                 |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
-| `index.ts`                          | The package entry: the create functions, the two services, the owner-tag rules, the types and the three Better Auth pieces a host needs (AN-58). | Wiring (`authn.module.ts`)                                                    |
-| `authn.module.ts`                   | `createAuthnServices`, `createUserDirectory` and `authOptions`, which gives the fixed options to schema generation and test fixtures.            | Any option of the instance (`better-auth/better-auth.client.ts`)              |
-| `schemas/current-user.schema.ts`    | Declares the projection of the signed-in user and the tag format (AN-22).                                                                        | Deriving a tag (`session/owner-tag.rules.ts`)                                 |
-| `config/auth-config.schema.ts`      | Declares the environment variables and what each may hold (AN-2, AN-3, AN-5).                                                                    | The error and the returned shape (`config/auth-config.rules.ts`)              |
-| `config/auth-config.rules.ts`       | `readAuthConfig`: returns the configuration or refuses it, naming variables and no value (AN-1, AN-4).                                           | Reading the process environment (the caller passes it)                        |
-| `db/auth.table.ts`                  | Declares the five identity tables and their relations, the `./db` entry (AN-35 to AN-39). Generated.                                             | Queries (the repositories)                                                    |
-| `session/session.service.ts`        | `SessionService`: the verified session read, the confirmed revocation before sign-out and the pruning of expired sessions.                       | Which request paths call it (`better-auth/better-auth.client.ts`)             |
-| `session/session.repository.ts`     | `SessionRepository`: deletes the sessions that have expired.                                                                                     | Revoking a session, which the SDK does (`session/session.service.ts` asks it) |
-| `session/session.types.ts`          | Declares the actor, the outcomes of a read and what the service uses of the instance.                                                            | The projection (`schemas/current-user.schema.ts`)                             |
-| `session/owner-tag.rules.ts`        | Derives the tag key and a session's tag, and classifies a caller's header values (AN-23 to AN-25).                                               | The HTTP refusal for each outcome (the API)                                   |
-| `users/user-directory.service.ts`   | `UserDirectoryService`: an empty list reads nothing, and an email names a user only if exactly one has it (AN-31 to AN-33).                      | The queries (`users/user.repository.ts`)                                      |
-| `users/user.repository.ts`          | `UserRepository`: selects id, name and sign-up time, or ids by email.                                                                            | Deciding what a result means (`users/user-directory.service.ts`)              |
-| `users/user-summary.mapper.ts`      | Converts a user row to the summary Admin receives.                                                                                               | Selecting columns (`users/user.repository.ts`)                                |
-| `better-auth/better-auth.client.ts` | `BetterAuthClient`: the fixed options, the account and session hooks and the request hook of the instance (AN-6, AN-7, AN-42, AN-48, AN-50).     | What refuses a sign-in input (`better-auth/sign-in.rules.ts`)                 |
-| `better-auth/sign-in.rules.ts`      | Refuses caller-chosen OAuth inputs and a redirect URL that no header can carry (AN-8, AN-9).                                                     | Revoking at sign-out (`session/session.service.ts`)                           |
+| File                                | Its job                                                                                                           | Must not hold                                                                 |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `index.ts`                          | The `.` entry: the names of AN-58 and their types                                                                 | Wiring (`authn.module.ts`)                                                    |
+| `authn.module.ts`                   | Creates the services, the user directory alone, and the bare options (AN-78, AN-85, AN-86)                        | An option of the instance (`better-auth/better-auth.client.ts`)               |
+| `schemas/current-user.schema.ts`    | Declares the projection and the tag format (AN-22, AN-71)                                                         | Deriving a tag (`session/owner-tag.rules.ts`)                                 |
+| `config/auth-config.schema.ts`      | Declares the settings and what each may hold (AN-2, AN-3, AN-5, AN-62, AN-63)                                     | The error and the returned shape (`config/auth-config.rules.ts`)              |
+| `config/auth-config.rules.ts`       | `readAuthConfig`: the configuration, or an error that names settings and no value (AN-1, AN-4, AN-61, AN-64)      | Reading the process environment (its caller passes it)                        |
+| `db/auth.table.ts`                  | Declares the five identity tables and their relations, the `./db` entry (AN-35 to AN-39). Generated               | Queries (the repositories)                                                    |
+| `session/session.service.ts`        | `SessionService`: the verified read, the confirmed end before a sign-out and the removal of expired sessions      | Which request calls it (`better-auth/better-auth.client.ts`)                  |
+| `session/session.repository.ts`     | Deletes the sessions that expired before an instant                                                               | Revoking a session, which the SDK does (`session/session.service.ts` asks it) |
+| `session/session.types.ts`          | The outcomes of a read, and what the service uses of the instance                                                 | The projection (`schemas/current-user.schema.ts`)                             |
+| `session/owner-tag.rules.ts`        | Derives the key and the tag of a session, and checks a caller's tag (AN-23 to AN-25, AN-73 to AN-76)              | The HTTP answer to each refusal (the API)                                     |
+| `users/user-directory.service.ts`   | `UserDirectoryService`: the three identity reads (AN-31 to AN-33, AN-77)                                          | The queries (`users/user.repository.ts`)                                      |
+| `users/user.repository.ts`          | Reads id, name and sign-up time by id, and an id by email                                                         | The shape Admin receives (`users/user-summary.mapper.ts`)                     |
+| `users/user-summary.mapper.ts`      | A user's row as the summary Admin receives                                                                        | Selecting columns (`users/user.repository.ts`)                                |
+| `better-auth/better-auth.client.ts` | `BetterAuthClient`: the options, the write hooks and the request hook of the instance (AN-6, AN-42, AN-48, AN-50) | What refuses a sign-in input (`better-auth/sign-in.rules.ts`)                 |
+| `better-auth/sign-in.rules.ts`      | Refuses OAuth inputs a caller chose, and a redirect URL that no header can carry (AN-8, AN-66)                    | Ending a session at sign-out (`session/session.service.ts`)                   |
 
 ## Owned data
 
-Constrained by the [information view](../../../docs/architecture/information.md) and [privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md). The interface specification is [`src/db/auth.table.ts`](src/db/auth.table.ts), exported as `@offscreen/authn/db` for [`tools/db-migrations`](../../../tools/db-migrations/README.md), and the migrations generated from it.
+The columns are in [the table declarations](src/db/auth.table.ts); the migrations are in [`@offscreen/db`](../../foundation/db/README.md).
 
-- **AN-35** `@offscreen/authn/db` declares every table, column and constraint the instance uses, so the migrations generated from it give the instance a complete store. (inspection)
-- **AN-36** The package is the only reader and writer of its tables. Other units use the exports above; none joins or references them. (inspection)
-- **AN-37** A local user is identified by an opaque id issued at provisioning. It never changes, and it depends on neither the email nor the display name.
-- **AN-38** A GitHub identity is associated with at most one local user. The store refuses a second association, also under concurrent first sign-ins.
-- **AN-39** Every association and session belongs to an existing user: the store refuses one without, and removing a user removes its associations and sessions.
-- **AN-50** The store holds no GitHub access, refresh or ID token: they are discarded once the profile is read.
+| Data           | Kept until                                                 | Erased by                                 | Statements                 |
+| -------------- | ---------------------------------------------------------- | ----------------------------------------- | -------------------------- |
+| `user`         | [Not settled](#open-questions)                             | [Not settled](#open-questions)            | AN-36, AN-37               |
+| `account`      | Its user is removed                                        | The database, with the user               | AN-38, AN-39, AN-50, AN-79 |
+| `session`      | Sign-out, or the first sign-in after it expired            | Sign-out; the removal of expired sessions | AN-26, AN-39, AN-51, AN-79 |
+| `verification` | The callback, or a later one after it expired              | The SDK                                   | AN-13, AN-52               |
+| `rate_limit`   | A restarted window, once it is idle for the longest window | The SDK                                   | AN-48, AN-53               |
+
+- **AN-35** `@offscreen/authn/db` declares every table, column and constraint the instance uses. (inspection)
+- **AN-36** The package is the only reader and writer of its tables; no other unit joins or references them. (inspection)
+- **AN-37** A local user is identified by an opaque id that never changes and depends on neither the email nor the display name.
+- **AN-38** A GitHub identity is associated with at most one local user, also after concurrent first sign-ins.
+- **AN-39** The store refuses an association or a session without an existing user.
+- **AN-79** When a user is removed, its associations and sessions are removed with it.
+- **AN-50** The store holds no GitHub access, refresh or ID token.
 - **AN-57** Display settings belong to exactly one user and are removed with it. (not built)
-
-Retention: an expired session, expired OAuth state and an idle rate-limit counter are removed by the best-effort pruning below; a session's recorded client address and user agent go with it. Account erasure waits for the [data lifecycle policy](../../../docs/system/privacy-and-data-lifecycle.md#not-required).
 
 ## Invariants
 
-- **AN-41** Only the verified session establishes the actor: no header, field, query value or tag a caller sends names or changes the user `SessionService.resolveSession` returns.
-- **AN-42** The session cookie is HttpOnly and SameSite=Lax, Secure when the origin is HTTPS, and its name starts with the configured prefix where one is set.
-- **AN-43** The session token appears only in the session cookie: never in a response body, a URL or a redirect location.
-- **AN-44** The instance writes nothing to standard output or standard error, and no response it produces contains GitHub's error text, a store error, a token or the secret.
-- **AN-45** The instance contacts no network party but GitHub and the store it is given: it sends no telemetry, whatever the environment holds.
+- **AN-41** Only the verified session decides the user `resolveSession` returns: no other header, field or tag a caller sends names or changes it.
+- **AN-42** The session cookie is `HttpOnly` and `SameSite=Lax`.
+- **AN-81** The session cookie is `Secure` exactly when the origin is served over HTTPS.
+- **AN-82** Where a cookie prefix is configured, the name of the session cookie begins with it.
+- **AN-43** The session token appears only in the session cookie, never in a response body, a URL or a redirect.
+- **AN-44** The package writes nothing to standard output or standard error.
+- **AN-80** No response contains GitHub's error text, a store error, a token or the secret.
+- **AN-45** The instance contacts no network party but GitHub and its store.
 - **AN-46** Every operation settles only after its own store and GitHub work has finished, so a host that awaits it may close the store afterwards. (analysis)
 
 ## Bounds
 
 - **AN-47** **Limit:** a session authenticates for at most its lifetime from issue; no operation extends it.
-- **Policy:** 7 days: `session.expiresIn` in [`src/better-auth/better-auth.client.ts`](src/better-auth/better-auth.client.ts).
-- **AN-48** **Limit:** requests to the instance are counted per client network address and path in the store, so a limit holds across instances. A request over the limit is answered 429 and does nothing. The host supplies the client address in `x-offscreen-client-ip` and never passes on a caller's value.
-- **Policy:** 60 requests per 60 s: `rateLimit` in [`src/better-auth/better-auth.client.ts`](src/better-auth/better-auth.client.ts); sign-in start 3 per 10 s: the SDK's built-in rule, not overridden.
-- **AN-49** **Limit:** each GitHub call during a callback settles within the provider deadline, without retry. A callback whose call reaches it issues no session.
-- **Policy:** 5 s: the exact-version patch of `@better-auth/core` ([patches](../../../patches/README.md)); no native option bounds the token exchange.
+- **AN-48** **Limit:** requests are counted in the store for each client address and path, so that one limit holds across all instances.
+  The host supplies the address in `x-offscreen-client-ip` ([API](../../../apps/api/REQUIREMENTS.md#files)).
+- **AN-83** **Limit:** a request over the limit is answered 429 and does nothing.
+- **AN-49** **Limit:** each GitHub call of a callback ends within the provider deadline and is not repeated.
+  A callback whose call reaches the deadline issues no session.
+
+| Policy value                                                                      | Value                                    | Serves |
+| --------------------------------------------------------------------------------- | ---------------------------------------- | ------ |
+| `SESSION_LIFETIME_SECONDS`                                                        | 7 days                                   | AN-47  |
+| `RATE_LIMIT`                                                                      | 60 requests in 60 s                      | AN-48  |
+| Starts of a sign-in: the SDK's own rule                                           | 3 requests in 10 s                       | AN-48  |
+| Provider deadline: the [patch](../../../patches/README.md) of `@better-auth/core` | 5 s                                      | AN-49  |
+| Removal of expired OAuth state: the SDK's own rule                                | At most once a minute for each instance  | AN-52  |
+| Registration                                                                      | Open: every GitHub identity may register | AN-10  |
 
 ## Best effort
 
-Constrained by [privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md): records that no longer serve anyone are not kept. A failed pruning never fails the request that carried it.
+- **AN-51** Each sign-in deletes the sessions that have expired ([privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md)).
+- **AN-84** If deleting the expired sessions fails, the sign-in succeeds and the host's logger receives one warning.
+  The expired sessions stay until a later sign-in and authenticate nobody.
+- **AN-52** A callback deletes the OAuth state that has expired.
+- **AN-53** When the window of a rate-limit counter restarts, the counters idle for longer than the longest window are deleted.
 
-- **AN-51** Each sign-in deletes every session that has expired.
-- **AN-52** A sign-in callback deletes expired OAuth state.
-- **Policy:** at most once a minute per instance: the SDK's built-in verification cleanup.
-- **AN-53** When a rate-limit counter's window restarts, counters idle for longer than the longest window are deleted.
+## Concerns
+
+| Concern                   | Answer                                                                                                                       |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Authorization             | None: the package says who is asking. Admin decides who may use the identity reads, and the API which operations are served. |
+| Untrusted input           | AN-8, AN-9, AN-18, AN-30, AN-41, AN-66, AN-74                                                                                |
+| Secrets and personal data | AN-22, AN-24, AN-43, AN-44, AN-50, AN-64, AN-80                                                                              |
+| Concurrent calls          | AN-29, AN-38, AN-48                                                                                                          |
+| Repetition and retry      | AN-13, AN-27, AN-28, AN-69                                                                                                   |
+| A dependency fails        | AN-13 to AN-16, AN-19, AN-28, AN-34, AN-49, AN-84                                                                            |
+| Atomicity                 | AN-10, AN-14, AN-15                                                                                                          |
+| Retention and erasure     | AN-51 to AN-53, AN-79 and the [open question](#open-questions)                                                               |
+| Telemetry                 | AN-44, AN-45, AN-84; the API records each request and the database package each query                                        |
+| Paid or external calls    | AN-49: GitHub is called only during a callback, and nothing costs money                                                      |
 
 ## Not required
 
 - Authorization, membership, operator grants, eligibility and spending: the owning domains ([authorization](../../../docs/system/identity-and-access.md#authorization), [financial integrity](../../../docs/system/financial-integrity.md)).
-- Choosing which auth operations are reachable, request body limits, answering `unauthenticated` with 401 and `unavailable` with 503, the HTTP error boundary and draining operations at shutdown: the [API](../../../apps/api/REQUIREMENTS.md#required-behavior).
+- Choosing which operations are reachable, limits on a request body, the HTTP answers to `unauthenticated` and `unavailable`, sanitized errors and draining: the [API](../../../apps/api/REQUIREMENTS.md#required-behavior).
 - Fencing browser state when the session changes, and the sign-in and sign-out screens: [authn-web](../../web/authn/REQUIREMENTS.md).
-- Authenticating durable work: it carries the admitted actor, never a session ([story membership](../../../docs/system/identity-and-access.md#story-membership)).
+- Rendering the display settings: [Web](../../../apps/web/REQUIREMENTS.md) and the [design system](../../web/design-system/README.md#display-settings-interface).
+- Authenticating durable work: it carries the admitted user, never a session ([story membership](../../../docs/system/identity-and-access.md#story-membership)).
 - The connection pool and its lifecycle: [db](../../foundation/db/REQUIREMENTS.md).
-- Account deletion, export and correction: undecided ([privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md#not-required)); no unit exposes erasure yet.
 - Refreshing the display name or email from GitHub after the first sign-in.
-- Closing registration or exposing the product publicly: separate owner decisions this package does not imply. Closing registration would use the SDK's native sign-up switch.
 - Operator step-up and paired devices: intended, not built ([identity and access](../../../docs/system/identity-and-access.md#not-required)).
-- Email and password, other providers, account linking, session listing or management, a public session read, a user directory, a separate authentication service, custom credential or session handling.
+- Email and password, other providers, account linking, session listing or management, a public session read, a separate authentication service, custom credential or session handling.
+
+## Open questions
+
+- **Needs clarification:** what deletes, exports and corrects an account, and when. Decides: the owner, with [privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md#not-required). Waits: the retention of `user`.
