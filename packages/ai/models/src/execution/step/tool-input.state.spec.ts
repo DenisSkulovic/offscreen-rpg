@@ -94,6 +94,29 @@ test.each([
   },
 );
 
+test.each([
+  { first: '', second: '{"text":"b"}', other: 'call-1', others: true },
+  { first: '{"id":"a"}', second: '', other: 'call-1', others: true },
+  { first: '{"id":', second: '"a"}', other: 'call-0', others: false },
+])(
+  'MOD-175 the inputs $first and $second at one place, the second as $other, are other calls: $others',
+  async ({ first, second, other, others }) => {
+    const again = {
+      index: 0,
+      id: other,
+      type: 'function',
+      function: { name: 'write_note', arguments: second },
+    };
+
+    const { toolInputState } = await readReply(
+      given.inputChunk(first, { index: 0, name: 'read_record' }),
+      chunk({ tool_calls: [again] }, 'tool_calls', { usage: USAGE }),
+    );
+
+    expect(toolInputState.hasOtherCalls()).toBe(others);
+  },
+);
+
 test('MOD-128 only the input that is whole is ended', async () => {
   const { types } = await readReply(
     given.inputChunk('{"id":"a"}', { index: 0, name: 'read_record' }),

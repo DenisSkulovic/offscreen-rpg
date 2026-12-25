@@ -9,7 +9,7 @@ function frame(...calls: object[]): object {
   return { choices: [{ delta: { tool_calls: calls } }] };
 }
 
-test('MOD-175 the pieces of a frame are the input of each of its calls, with the id and place it names', () => {
+test('MOD-175 the pieces of a frame are the input of each of its calls, with the id and place it names and whether it names a tool', () => {
   const pieces = findInputPieces(
     frame(
       { index: 1, id: 'c2', function: { name: 'read', arguments: '{' } },
@@ -19,9 +19,9 @@ test('MOD-175 the pieces of a frame are the input of each of its calls, with the
   );
 
   expect(pieces).toStrictEqual([
-    { index: 1, id: 'c2', text: '{' },
-    { index: undefined, id: undefined, text: '}' },
-    { index: 0, id: undefined, text: '' },
+    { index: 1, id: 'c2', named: true, text: '{' },
+    { index: undefined, id: undefined, named: false, text: '}' },
+    { index: 0, id: undefined, named: false, text: '' },
   ]);
 });
 
