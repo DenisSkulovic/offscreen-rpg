@@ -5,7 +5,7 @@
 **Blocked:** no
 **Parent:** [Repository standard](../EPIC.md)
 **Target branch:** `main`
-**Branch:** `change/fast-checks`
+**Branch:** none open; the first part is merged
 **Selected by:** owner, 2026-12-25, with a yes to change the protected quality controls listed under Scope
 
 ## Outcome
