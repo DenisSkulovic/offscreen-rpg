@@ -70,6 +70,25 @@ export const exact = (n: number, patch: object = {}): ExpectedStatement => ({
   values: [profileId, id(n)],
   answer: storedRows([revisionRow(n, patch)]),
 });
+/** The one read of a pinned revision, with the kind of its profile. */
+export const pinned = (
+  n: number,
+  {
+    kind = 'custom',
+    ...patch
+  }: { kind?: string; [column: string]: unknown } = {},
+): ExpectedStatement => ({
+  statement:
+    /from "storyteller_profile_revision" inner join "storyteller_profile" on/,
+  values: [profileId, id(n)],
+  times: 1,
+  answer: storedRows([{ ...revisionRow(n, patch), kind }]),
+});
+export const missingPinned = (n: number): ExpectedStatement => ({
+  statement:
+    /from "storyteller_profile_revision" inner join "storyteller_profile" on/,
+  values: [profileId, id(n)],
+});
 export const missing = (n: number): ExpectedStatement => ({
   statement: 'from "storyteller_profile_revision" where',
   values: [profileId, id(n)],

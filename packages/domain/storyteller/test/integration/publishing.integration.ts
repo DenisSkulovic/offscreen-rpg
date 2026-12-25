@@ -3,7 +3,10 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test, vi } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
-import { builtinReleaseDigest } from '../../src/index.js';
+import {
+  builtinReleaseDigest,
+  createStorytellerServices,
+} from '../../src/index.js';
 import { skillVersion } from '../../src/db/tables/index.js';
 import { builtin } from '../fixtures/builtin-content.js';
 import {
@@ -187,6 +190,34 @@ test('STL-30 the same digest gives the same tree and bytes through PostgresBlobS
     sql`select count(*)::int as n from skill_blob where hash = ${must(Object.values(prepared.skill.tree.entries)[0]).blobHash}`,
   );
   assert.equal(blobs.rows[0]?.n, 1);
+});
+
+test('STL-48 STL-49 a published built-in is answered from memory as the database holds it, a custom profile never', async () => {
+  const { pins } = createStorytellerServices({ cacheBuiltins: true });
+  const release = await world.services.builtins.publish(
+    world.db,
+    OPERATOR,
+    novelist,
+  );
+  assert.ok(release.status === 'published');
+  const { profileId, revisionId } = release;
+  const custom = await world.newProfile('alice');
+  const stored = await world.services.pins.readRevision(world.db, {
+    profileId,
+    revisionId,
+  });
+  await world.db.transaction(async (tx) => {
+    await pins.readRevision(tx, { profileId, revisionId });
+    await pins.readRevision(tx, custom);
+  });
+  const closed = world.database.openDatabase('runtime');
+  await closed.close();
+
+  assert.deepEqual(
+    await pins.readRevision(closed.db, { profileId, revisionId }),
+    stored,
+  );
+  await assert.rejects(pins.readRevision(closed.db, custom));
 });
 
 test('STL-32 the runtime login can neither change nor delete a revision, a skill or a release', async () => {

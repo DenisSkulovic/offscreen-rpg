@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
 import { scriptedDatabase, storedRow, storedRows } from '@offscreen/db/testing';
 import {
   body,
   exact,
   id,
   missing,
+  missingPinned,
   noRoot,
+  pinned,
   profileId,
   roleOf,
   root,
@@ -19,6 +21,7 @@ import { ProfileRepository } from '../profiles/profile.repository.js';
 import { RevisionRepository } from '../profiles/revision.repository.js';
 import { CatalogueRepository } from '../reading-a-profile/catalogue.repository.js';
 import { SkillRepository } from '../skills/skill.repository.js';
+import { createStorytellerServices } from '../storyteller.module.js';
 import { ProfilePinService } from './profile-pin.service.js';
 
 const pins = new ProfilePinService(
@@ -80,7 +83,7 @@ test('STL-20 a malformed pin is refused before any query', async () => {
 
 test('STL-21 a pinned revision is read exactly, with its skills, without asking who owns or may see it', async () => {
   const { db, queries } = scriptedDatabase([
-    exact(2, { presentation: { accent: 'red' }, name: 'Then' }),
+    pinned(2, { presentation: { accent: 'red' }, name: 'Then' }),
     {
       ...skillLinks,
       values: [id(2)],
@@ -103,12 +106,12 @@ test('STL-21 a pinned revision is read exactly, with its skills, without asking 
 
 test('STL-21 STL-33 a captured revision that is missing or does not match its digest is an integrity failure', async () => {
   await assert.rejects(
-    pins.readRevision(scriptedDatabase([missing(2)]).db, pin),
+    pins.readRevision(scriptedDatabase([missingPinned(2)]).db, pin),
     /profile revision missing/,
   );
   await assert.rejects(
     pins.readRevision(
-      scriptedDatabase([exact(2, { body_sha256: 'f'.repeat(64) })]).db,
+      scriptedDatabase([pinned(2, { body_sha256: 'f'.repeat(64) })]).db,
       pin,
     ),
     (error) =>
@@ -116,6 +119,121 @@ test('STL-21 STL-33 a captured revision that is missing or does not match its di
       error.message.includes('does not match its digest') &&
       !error.message.includes(body),
   );
+});
+
+const linked = {
+  ...skillLinks,
+  values: [id(2)],
+  times: 1,
+  answer: [{ revisionId: id(2), id: 's' }],
+};
+
+/** Pins whose built-ins are kept in memory. */
+function remembering(): ProfilePinService {
+  return createStorytellerServices({ cacheBuiltins: true }).pins;
+}
+
+test('STL-48 a built-in revision is read once and then answered without a statement', async () => {
+  const { db, queries } = scriptedDatabase([
+    pinned(2, { kind: 'builtin', name: 'The Novelist' }),
+    linked,
+  ]);
+  const service = remembering();
+
+  const read = await service.readRevision(db, pin);
+  const again = await service.readRevision(db, pin);
+
+  assert.equal(read.name, 'The Novelist');
+  assert.deepEqual(read.skillVersionIds, ['s']);
+  assert.deepEqual(again, read);
+  assert.equal(queries().length, 2);
+});
+
+test('STL-48 a built-in revision is read again once its hour has passed', async () => {
+  vi.useFakeTimers({ now: 0, toFake: ['performance'] });
+  vi.advanceTimersByTime(1000);
+  const service = remembering();
+  const answers = () =>
+    scriptedDatabase([pinned(2, { kind: 'builtin' }), linked]);
+  await service.readRevision(answers().db, pin);
+
+  vi.advanceTimersByTime(60 * 60 * 1000 + 1);
+  const later = answers();
+  await service.readRevision(later.db, pin);
+
+  assert.equal(later.queries().length, 2);
+});
+
+test('STL-49 a custom revision is read from the database every time', async () => {
+  const service = remembering();
+  const reads = [1, 2].map(() => scriptedDatabase([pinned(2), linked]));
+
+  await Promise.all(reads.map(({ db }) => service.readRevision(db, pin)));
+  const third = scriptedDatabase([pinned(2), linked]);
+  await service.readRevision(third.db, pin);
+
+  assert.equal(third.queries().length, 2);
+});
+
+test('STL-50 a kept revision does not answer a pin that names another profile', async () => {
+  const service = remembering();
+  await service.readRevision(
+    scriptedDatabase([pinned(2, { kind: 'builtin' }), linked]).db,
+    pin,
+  );
+
+  await assert.rejects(
+    service.readRevision(
+      scriptedDatabase([{ ...missingPinned(2), values: [id(7), id(2)] }]).db,
+      { profileId: id(7), revisionId: id(2) },
+    ),
+    /profile revision missing/,
+  );
+});
+
+test.each(['builtin', 'custom'])(
+  'STL-51 no caller can change a %s revision it was given',
+  async (kind) => {
+    const read = await remembering().readRevision(
+      scriptedDatabase([pinned(2, { kind }), linked]).db,
+      pin,
+    );
+
+    assert.throws(() => Object.assign(read, { body: 'x' }), TypeError);
+    assert.throws(
+      () => Object.assign(read.presentation, { a: 'x' }),
+      TypeError,
+    );
+    assert.throws(() => Object.assign(read.skillVersionIds, ['x']), TypeError);
+  },
+);
+
+test('STL-33 STL-48 a built-in revision that fails its digest is not kept', async () => {
+  const service = remembering();
+  const broken = pinned(2, { kind: 'builtin', body_sha256: 'f'.repeat(64) });
+  await assert.rejects(
+    service.readRevision(scriptedDatabase([broken]).db, pin),
+  );
+
+  const { db, queries } = scriptedDatabase([
+    pinned(2, { kind: 'builtin' }),
+    linked,
+  ]);
+  await service.readRevision(db, pin);
+
+  assert.equal(queries().length, 2);
+});
+
+test('STL-52 a built-in revision is read every time unless the cache is on', async () => {
+  const { pins: service } = createStorytellerServices();
+  const answers = () =>
+    scriptedDatabase([pinned(2, { kind: 'builtin' }), linked]);
+  await service.readRevision(answers().db, pin);
+
+  const again = answers();
+  await service.readRevision(again.db, pin);
+
+  assert.equal(again.queries().length, 2);
 });
 
 /** The one read of names, which must ask for exactly these revisions and no body. */
