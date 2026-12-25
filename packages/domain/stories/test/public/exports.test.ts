@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
+import { scriptedDatabase, storedRow, storedRows } from '@offscreen/db/testing';
+import { createStorytellerServices } from '@offscreen/storyteller';
 import * as root from '@offscreen/stories';
 import * as db from '@offscreen/stories/db';
 import * as schemas from '@offscreen/stories/schemas';
@@ -106,5 +108,29 @@ test('STY-25 AuthorityDenied is an error that carries the marker Agents reads', 
   assert.equal(
     Reflect.get(error, Symbol.for('offscreen.authority-denied')),
     true,
+  );
+});
+
+test('STY-1 a pinned revision is read through the pins the host gives', async () => {
+  const read = new Error('read through the given pins');
+  const { pins } = createStorytellerServices();
+  vi.spyOn(pins, 'readRevision').mockRejectedValue(read);
+  const { captures } = root.createStoryServices(pins);
+  const scripted = scriptedDatabase([
+    {
+      statement: 'from "story" where',
+      answer: [{ currentConfigurationRevision: 3, libraryId: 'l' }],
+    },
+    {
+      statement: 'from "story_configuration" where',
+      answer: storedRows([
+        storedRow(db.storyConfiguration, { direction: '"Begin."' }),
+      ]),
+    },
+  ]);
+
+  await assert.rejects(
+    scripted.db.transaction((tx) => captures.readForAdmission(tx, 's')),
+    read,
   );
 });
