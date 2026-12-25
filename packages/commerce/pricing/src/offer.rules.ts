@@ -1,10 +1,4 @@
-/*
- * The catalogue: one monthly membership (PRC-1). Its amount and currency live on the
- * Stripe Price; Storyhand holds only which Price is the offer in this environment (PRC-2).
- */
-
-export const MEMBERSHIP_OFFER_ID = 'membership-monthly';
-
+/** The monthly membership, bound to the Stripe Price that holds its amount (PRC-1, PRC-5). */
 export interface MembershipOffer {
   readonly offerId: typeof MEMBERSHIP_OFFER_ID;
   readonly interval: 'month';
@@ -12,23 +6,25 @@ export interface MembershipOffer {
   readonly stripePriceId: string;
 }
 
+export const MEMBERSHIP_OFFER_ID = 'membership-monthly';
+
 const PRICE_ID = /^price_[A-Za-z0-9_]{1,250}$/;
 
-/** The offer bound to `STRIPE_MEMBERSHIP_PRICE_ID`, or null when it is unset (PRC-2, PRC-3). */
-export function readMembershipOffer(
+/** Throws when the setting holds something else than a Price ID, without quoting it (PRC-3). */
+export function findMembershipOffer(
   env: Readonly<Record<string, string | undefined>>,
-): MembershipOffer | null {
-  const value = env.STRIPE_MEMBERSHIP_PRICE_ID;
-  if (value === undefined || value === '') {
-    return null;
+): MembershipOffer | undefined {
+  const stripePriceId = env.STRIPE_MEMBERSHIP_PRICE_ID;
+  if (stripePriceId === undefined || stripePriceId === '') {
+    return undefined;
   }
-  if (!PRICE_ID.test(value)) {
+  if (!PRICE_ID.test(stripePriceId)) {
     throw new Error('STRIPE_MEMBERSHIP_PRICE_ID is not a Stripe Price ID');
   }
   return {
     offerId: MEMBERSHIP_OFFER_ID,
     interval: 'month',
     quantity: 1,
-    stripePriceId: value,
+    stripePriceId,
   };
 }

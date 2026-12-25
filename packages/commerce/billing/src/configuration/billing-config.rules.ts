@@ -1,4 +1,5 @@
-import { readMembershipOffer, type MembershipOffer } from '@offscreen/pricing';
+import type { MembershipOffer } from '@offscreen/pricing';
+import { findMembershipOffer } from '@offscreen/pricing';
 
 export interface BillingConfig {
   readonly secretKey: string;
@@ -15,16 +16,16 @@ export function readBillingConfig(
 ): BillingConfig | null {
   const secretKey = env.STRIPE_SECRET_KEY ?? '';
   const webhookSecret = env.STRIPE_WEBHOOK_SECRET ?? '';
-  const offer = readMembershipOffer(env);
+  const offer = findMembershipOffer(env);
   const absent = [
     secretKey === '' ? ['STRIPE_SECRET_KEY'] : [],
     webhookSecret === '' ? ['STRIPE_WEBHOOK_SECRET'] : [],
-    offer === null ? ['STRIPE_MEMBERSHIP_PRICE_ID'] : [],
+    offer === undefined ? ['STRIPE_MEMBERSHIP_PRICE_ID'] : [],
   ].flat();
   if (absent.length === 3) {
     return null;
   }
-  if (offer === null || absent.length > 0) {
+  if (offer === undefined || absent.length > 0) {
     throw new Error(`Billing settings missing: ${absent.join(', ')}`);
   }
   checkKeys(secretKey, webhookSecret);
