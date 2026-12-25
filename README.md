@@ -38,7 +38,8 @@ flowchart LR
     C --> T["Specification tests<br/><i>written first, seen to fail</i>"]
     T --> I["Implementation<br/><i>simplest code that passes</i>"]
     I --> G{"CI gates<br/>types · lint · tests ·<br/>dependency rules ·<br/>structure · docs"}
-    G -->|green| M[main]
+    G -->|green| O["Pull request<br/><i>merged by the owner</i>"]
+    O --> M[main]
     G -->|red| I
 ```
 

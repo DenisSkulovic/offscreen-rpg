@@ -64,4 +64,4 @@ These show the thinking and the steps. Their product details are illustrations, 
 
 - Brief every subtask with its statements and this cycle, and require the three commits and the failing run in its record.
 - Size subtasks so the whole cycle fits the agent's budget. An agent that runs out of turns mid-way is a planning defect, not a reason to accept a shortened cycle.
-- Before merge, check the branch's history: requirement commits, then test commits with failing evidence, then code commits, unit by unit. Land it as a fast-forward so that history reaches the target.
+- Before merge, check the branch's history: requirement commits, then test commits with failing evidence, then code commits, unit by unit. It lands with a merge commit, never squashed, so that history reaches the target.
