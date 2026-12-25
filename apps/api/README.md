@@ -45,7 +45,7 @@ Public package exports: `@offscreen/api/app` and `@offscreen/api/config`.
 2. The global guards, in order: `AuthGuard` (every route not marked `@Public()`), then `RateLimitGuard` (`http/limits/rate-limit.guard.ts`); then the controller's `OwnerTagGuard`.
 3. `Query` / `Param` parsing via `VALIDATE` and package Zod schemas where applicable.
 4. The controller calls Story Play's `reading.listStories` with `{ userId }`.
-5. Return value maps directly to JSON; errors become RFC 9457 Problem Details through `ProblemDetailsFilter`. The raw Better Auth mount, which Nest filters do not reach, keeps the SDK's typed responses and renders any other failure with the same `sendProblem`.
+5. Return value maps directly to JSON; errors become RFC 9457 Problem Details through `ProblemDetailsFilter`. The raw Better Auth mount, which Nest filters do not reach, keeps the SDK's successes and redirects and gives its refusals and failures to the same renderer, `ProblemClient`.
 
 Same pattern elsewhere: authorize → parse → delegate to owning package → map refusals or success to HTTP.
 
