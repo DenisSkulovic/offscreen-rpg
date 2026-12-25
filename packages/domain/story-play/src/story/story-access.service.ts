@@ -110,7 +110,7 @@ export class StoryAccessService {
     return await this.captures.readForAdmission(tx, storyId, revision);
   }
 
-  /** The number of the story's current configuration revision, without the configuration (SP-234). */
+  /** The number of the story's current configuration revision, without the configuration (SP-236). */
   async readConfigurationRevision(
     tx: Tx,
     storyId: string,

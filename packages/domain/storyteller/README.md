@@ -41,7 +41,7 @@ The custom profile lifecycle (create, save, restore, copy, members, archive, vis
 
 - Built-in publication, integrity refusals, truthful outcomes, exact recovery and archive/restore: [`storyteller-publish`](../../../tools/storyteller-publish/README.md).
 - New story selection, exact pins and captured-revision reads (`pins.requireSelectable`, `pins.readRevision`, `profilePinSchema`): Stories creation, configuration save and admission captures. The names of pinned revisions (`pins.readNames`): Story Play's story list.
-- The selectable catalogue and the default (`reading.listSelectable`, `pins.findDefault`): `apps/api` stories catalogue, Story Play quotes.
+- The selectable catalogue and the default (`reading.listSelectable`, `pins.findDefault`): `apps/api` stories catalogue; the default also for a new story in Stories.
 - Pinned skills for the writer (`pins.openSkills`): Story Play.
 
 **2. Built and tested at package scope, not yet connected to production code**
