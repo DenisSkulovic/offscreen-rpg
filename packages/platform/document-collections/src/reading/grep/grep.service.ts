@@ -234,7 +234,7 @@ export class GrepService {
   }
 
   /**
-   * Indexed text is derived, never the authority for returned text (DC-67): a text that does
+   * Indexed text is derived, never the authority for returned text (DC-145, DC-146): a text that does
    * not hash to its digest is replaced by its committed body, decoded and verified by
    * the body reader (DC-76), and counted at its own size against the scan budget (DC-90).
    */

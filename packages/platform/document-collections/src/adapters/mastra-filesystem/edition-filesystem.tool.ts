@@ -2,7 +2,6 @@ import { PermissionError } from '@mastra/core/workspace';
 import type {
   FileEntry,
   FileStat,
-  FilesystemInfo,
   ListOptions,
   WorkspaceFilesystem,
 } from '@mastra/core/workspace';
@@ -34,7 +33,8 @@ export interface EditionFilesystemOptions {
 
 /**
  * Read-only Mastra `WorkspaceFilesystem` over one exact edition. Paths are
- * mount-relative logical paths. There is no `resolveAbsolutePath`, `realpath` or `walk`,
+ * mount-relative logical paths. There is no `getInfo`: Mastra then takes the fields
+ * below, at no cost of a transaction. There is no `resolveAbsolutePath`, `realpath` or `walk`,
  * and no host path is ever produced. There is no `grep`: Mastra's grep interface has no
  * channel for an incomplete result and falls back to its own unbounded walk on any error,
  * so grep is the direct `grepEdition` route, bound by its caller's deadline and matcher.
@@ -62,17 +62,6 @@ export class EditionFilesystem implements WorkspaceFilesystem {
     const { collectionId, edition } = mount.edition;
     this.id = `edition:${collectionId}:${String(edition)}`;
   }
-
-  /** The name is that of Mastra's contract. */
-  readonly getInfo = async (): Promise<FilesystemInfo> =>
-    await this.inReadTransaction(() => ({
-      id: this.id,
-      name: this.name,
-      provider: this.provider,
-      status: this.status,
-      readOnly: this.readOnly,
-      metadata: { edition: this.mount.edition.edition },
-    }));
 
   async readFile(path: string): Promise<string> {
     const read = await this.inReadTransaction((tx) =>

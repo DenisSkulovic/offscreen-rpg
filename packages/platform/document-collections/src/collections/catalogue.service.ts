@@ -1,7 +1,7 @@
 import type { Db } from '@offscreen/db';
 import { NOT_AVAILABLE } from '../operations/operation.types.js';
 import type { Actor } from '../operations/operation.types.js';
-import { clampLimit } from '../versions/page.rules.js';
+import { clampLimit, splitPage } from '../versions/page.rules.js';
 import type { CatalogueRepository } from './catalogue.repository.js';
 import {
   bindListCursor,
@@ -60,21 +60,16 @@ export class CatalogueService {
     limit: number,
     binding: string,
   ): ListCollectionsResult {
-    const items = rows.slice(0, limit).map((row) => ({
-      collectionId: row.collectionId,
-      edition: row.edition,
-      title: row.title,
-    }));
-    const last = items[items.length - 1];
-    return rows.length > limit && last !== undefined
-      ? {
+    const { page, continueAfter } = splitPage(rows, limit);
+    return continueAfter === undefined
+      ? { kind: 'ok', items: page }
+      : {
           kind: 'ok',
-          items,
+          items: page,
           nextCursor: encodeListCursor(binding, {
-            title: last.title,
-            collectionId: last.collectionId,
+            title: continueAfter.title,
+            collectionId: continueAfter.collectionId,
           }),
-        }
-      : { kind: 'ok', items };
+        };
   }
 }

@@ -36,7 +36,7 @@ export interface DocumentSummary {
   readonly utf8Bytes: number;
 }
 
-/** A consumer's listing also names each text by its digest (DC-47). */
+/** A consumer's listing also names each text by its digest (DC-135). */
 export interface ExactDocument extends DocumentSummary {
   readonly digest: string;
 }

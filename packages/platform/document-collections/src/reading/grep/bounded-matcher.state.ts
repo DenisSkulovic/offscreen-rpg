@@ -78,7 +78,10 @@ export class BoundedMatcher {
     });
   }
 
-  /** Terminates the worker and releases the permit; idempotent. */
+  /**
+   * Terminates the worker and releases the permit; idempotent. It never rejects: a worker that
+   * cannot be ended must not cost the caller what was already found.
+   */
   async close(): Promise<void> {
     this.closed ??= this.endWorker();
     await this.closed;
@@ -91,19 +94,8 @@ export class BoundedMatcher {
   private async endWorker(): Promise<void> {
     clearTimeout(this.timer);
     this.options.signal?.removeEventListener('abort', this.onAbort);
-    try {
-      await this.worker.terminate();
-    } finally {
-      this.release();
-    }
-  }
-
-  /** Ends the worker for a body nobody closes it after; a failure is kept for the next call. */
-  private endUnasked(): void {
-    this.close().catch((error: unknown) => {
-      this.failure ??=
-        error instanceof Error ? error : new Error(String(error));
-    });
+    await Promise.allSettled([this.worker.terminate()]);
+    this.release();
   }
 
   private listen(): void {
@@ -147,7 +139,7 @@ export class BoundedMatcher {
     }
     this.failure = error instanceof Error ? error : new Error(String(error));
     this.settleWith(this.failure);
-    this.endUnasked();
+    this.closed ??= this.endWorker();
   }
 
   private stop(reason: BoundedMatchStop): void {
@@ -156,7 +148,7 @@ export class BoundedMatcher {
     }
     this.stopped = reason;
     this.settleWith(new BoundedMatchStopped(reason));
-    this.endUnasked();
+    this.closed ??= this.endWorker();
   }
 
   private settleWith(error: unknown): void {
