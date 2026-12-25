@@ -1,6 +1,6 @@
-// What the one send of a step did, as its ports saw it.
 import type { InvokeContext } from './step.types.js';
 
+/** What the one send of a step did, as its ports saw it (MOD-17, MOD-20). */
 export class SendRecordState {
   asked = false;
   refused = false;
@@ -14,7 +14,9 @@ export class SendRecordState {
 
   readonly consume = (bytes: Uint8Array): boolean => {
     this.asked = true;
-    this.refused = !this.ctx.consume(bytes);
+    // The port may answer outside its type: only the value `true` permits (MOD-43).
+    const permit: unknown = this.ctx.consume(bytes);
+    this.refused = permit !== true;
     return !this.refused;
   };
 
@@ -28,7 +30,7 @@ export class SendRecordState {
     }
   };
 
-  /** Takes the first non-empty `response-metadata` id of the stream, without touching or delaying the part. */
+  /** Takes the first non-empty `response-metadata` id of the stream, without touching or delaying the part (MOD-60). */
   readonly readStreamPart = (part: {
     readonly type: string;
     readonly id?: unknown;
@@ -45,18 +47,19 @@ export class SendRecordState {
     this.onEffectId(part.id);
   };
 
-  /** Off the consumer path: a slow or failing port never reaches the step. */
+  /** Off the consumer path: a slow or failing port never reaches the step (MOD-62). */
   private reportToCaller(id: string): void {
     const port = this.ctx.onEffectId;
     if (port === undefined) {
       return;
     }
     queueMicrotask(() => {
-      try {
-        void Promise.resolve(port(id)).catch(() => undefined);
-      } catch {
-        // an effect-id port failure never reaches the step
-      }
+      const report = async (): Promise<void> => {
+        await port(id);
+      };
+      report().catch(() => {
+        void 0;
+      });
     });
   }
 }

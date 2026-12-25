@@ -1,13 +1,8 @@
-// What a native result's values are taken for: plain JSON, and a quantity and cost that are not trusted as typed.
 import type {
   NativeCost,
   PlainJson,
   NativeQuantity,
 } from './step-result.types.js';
-
-function observedQuantity(q: unknown): q is number {
-  return typeof q === 'number' && Number.isSafeInteger(q) && q >= 0;
-}
 
 export function isPlainJson(value: unknown, depth = 0): value is PlainJson {
   if (depth > 32) {
@@ -27,6 +22,44 @@ export function isPlainJson(value: unknown, depth = 0): value is PlainJson {
   return children?.every((child) => isPlainJson(child, depth + 1)) === true;
 }
 
+export function sanitizeQuantity(quantity: unknown): NativeQuantity {
+  if (
+    typeof quantity !== 'object' ||
+    quantity === null ||
+    !('state' in quantity)
+  ) {
+    return { state: 'unresolved' };
+  }
+  if (quantity.state === 'absent') {
+    return { state: 'absent' };
+  }
+  if (
+    quantity.state === 'known' &&
+    'value' in quantity &&
+    isQuantity(quantity.value)
+  ) {
+    return { state: 'known', value: quantity.value };
+  }
+  return { state: 'unresolved' };
+}
+
+export function sanitizeCost(cost: unknown): NativeCost {
+  if (typeof cost !== 'object' || cost === null || !('state' in cost)) {
+    return { state: 'unresolved' };
+  }
+  if (cost.state === 'absent') {
+    return { state: 'absent' };
+  }
+  if (
+    cost.state === 'known' &&
+    'value' in cost &&
+    typeof cost.value === 'string'
+  ) {
+    return { state: 'known', value: cost.value };
+  }
+  return { state: 'unresolved' };
+}
+
 function jsonChildren(value: unknown): readonly unknown[] | undefined {
   if (Array.isArray(value)) {
     return value as unknown[];
@@ -42,27 +75,6 @@ function isPlainObject(value: unknown): value is object {
   return proto === Object.prototype || proto === null;
 }
 
-export function sanitizeQuantity(q: unknown): NativeQuantity {
-  if (typeof q !== 'object' || q === null || !('state' in q)) {
-    return { state: 'unresolved' };
-  }
-  if (q.state === 'absent') {
-    return { state: 'absent' };
-  }
-  if (q.state === 'known' && 'value' in q && observedQuantity(q.value)) {
-    return { state: 'known', value: q.value };
-  }
-  return { state: 'unresolved' };
-}
-export function sanitizeCost(c: unknown): NativeCost {
-  if (typeof c !== 'object' || c === null || !('state' in c)) {
-    return { state: 'unresolved' };
-  }
-  if (c.state === 'absent') {
-    return { state: 'absent' };
-  }
-  if (c.state === 'known' && 'value' in c && typeof c.value === 'string') {
-    return { state: 'known', value: c.value };
-  }
-  return { state: 'unresolved' };
+function isQuantity(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }

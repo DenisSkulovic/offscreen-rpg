@@ -1,12 +1,7 @@
-// Bounded, non-blocking preview handoff (LWP §8). The single native stream consumer offers chunks
-// synchronously and never awaits the publisher. A full queue, a publisher failure or a publisher
-// refusal turns preview off for good; generation is unaffected. The publisher drain is bounded and
-// never part of the generation's cleanup or terminal state.
-
 export interface PreviewHandoffOptions<C> {
-  /** Maximum chunks waiting for the publisher; one more turns preview off. */
+  /** Chunks waiting for the publisher; one more turns preview off. */
   readonly maxChunks: number;
-  /** Maximum bytes waiting for the publisher; more turns preview off. */
+  /** Bytes waiting for the publisher; more turns preview off. */
   readonly maxBytes: number;
   /** Delivers one chunk. A rejection or a resolved `false` (refusal) turns preview off. */
   readonly publish: (chunk: C) => Promise<unknown>;
@@ -16,8 +11,14 @@ export interface PreviewHandoffOptions<C> {
   readonly sleep?: (ms: number, signal: AbortSignal) => Promise<boolean>;
 }
 
+interface QueuedChunk<C> {
+  readonly chunk: C;
+  readonly bytes: number;
+}
+
+/** The bounded queue between the one reader of a stream and a publisher it never waits for (MOD-83 to MOD-85, MOD-87). */
 export class PreviewHandoffState<C> {
-  private queue: { chunk: C; bytes: number }[] = [];
+  private queue: QueuedChunk<C>[] = [];
   private queuedBytes = 0;
   private off = false;
   private pump: Promise<void> | undefined;
@@ -89,8 +90,11 @@ export class PreviewHandoffState<C> {
     timer.abort();
   }
 
-  private sleepOnTimer(ms: number, signal: AbortSignal): Promise<boolean> {
-    return new Promise((resolve) => {
+  private async sleepOnTimer(
+    ms: number,
+    signal: AbortSignal,
+  ): Promise<boolean> {
+    return await new Promise((resolve) => {
       const timer = setTimeout(() => {
         resolve(true);
       }, ms);

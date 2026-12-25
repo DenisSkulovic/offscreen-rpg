@@ -9,9 +9,22 @@ export interface ChargedCall {
 export type ChargeRecord =
   | { readonly kind: 'cost'; readonly costUsd: string }
   /** The record names another model or host than the call's. */
-  | { readonly kind: 'other_identity'; readonly reason: 'model' | 'host' }
+  | { readonly kind: 'other_identity'; readonly code: 'model' | 'host' }
   | {
       readonly kind: 'unavailable';
-      /** A fixed label, or `http-` and the status. */
-      readonly reason: string;
+      readonly code: 'http_error';
+      readonly status: number;
+    }
+  | {
+      readonly kind: 'unavailable';
+      readonly code:
+        | 'no_provider'
+        | 'read_failed'
+        | 'too_large'
+        | 'malformed'
+        | 'incomplete'
+        | 'other_record'
+        | 'byok'
+        | 'no_cost'
+        | 'invalid_cost';
     };

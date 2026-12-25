@@ -4,4 +4,7 @@ import type { ChargeRecordService } from '@offscreen/models/execution';
 export const RECONCILIATION_BUDGET_MS = 30_000;
 
 /** A supplier whose records can be read: those of the transport its calls were sent through. */
-export type CostSupplier = Pick<ChargeRecordService, 'supplier' | 'readCharge'>;
+export type CostSupplier = Pick<
+  ChargeRecordService,
+  'supplier' | 'resolveCharge'
+>;

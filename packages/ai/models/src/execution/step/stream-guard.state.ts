@@ -1,19 +1,14 @@
-// The linear cap guard of one native streamed generation (MOD-29, MOD-30): a `wrapStream` middleware that calls its
-// supplied `doStream` at most once and checks hard caps before each part is handed to the SDK. Type-only SDK import.
 import type {
   LanguageModelV4Middleware,
   LanguageModelV4StreamPart,
   LanguageModelV4StreamResult,
 } from '@ai-sdk/provider';
-import {
-  StreamGuardError,
-  type StreamGuardReason,
-} from './stream-guard.errors.js';
+import { StreamGuardError } from './stream-guard.errors.js';
+import type { StreamGuardReason } from './stream-guard.errors.js';
 import {
   chargePart,
   isAllowedPart,
   measureValue,
-  requireStreamCaps,
 } from './stream-guard.rules.js';
 import type {
   StreamGuardCaps,
@@ -22,6 +17,7 @@ import type {
 
 type Part = LanguageModelV4StreamPart;
 
+/** The caps of one stream, checked before each part is handed to the SDK; it opens the source at most once (MOD-11, MOD-29). */
 export class StreamGuardState {
   readonly middleware: LanguageModelV4Middleware = {
     specificationVersion: 'v4',
@@ -45,7 +41,6 @@ export class StreamGuardState {
     /** Called with each part before admission, so a refused part still reports its effect id. It must not throw or block. */
     private readonly onPart?: (part: Part) => void,
   ) {
-    requireStreamCaps(caps);
     this.limits = { ...caps };
   }
 
@@ -57,7 +52,7 @@ export class StreamGuardState {
     }
     this.rawBytes += bytes;
     if (this.rawBytes > this.limits.rawBytes) {
-      this.halt('raw-body-limit');
+      this.halt('raw_body_limit');
     }
   }
 
@@ -66,7 +61,7 @@ export class StreamGuardState {
     this.halt(reason);
   }
 
-  /** The one tracked source cancellation, if any; resolves when the source acknowledged it. */
+  /** The one source cancellation, if any; resolves when the source acknowledged it (MOD-124). */
   sourceCancellation(): Promise<void> | undefined {
     return this.cancellation;
   }
@@ -99,7 +94,7 @@ export class StreamGuardState {
 
   private takeTheOneInvocation(): void {
     if (this.doStreamCalls > 0) {
-      throw new StreamGuardError('second-invocation');
+      throw new StreamGuardError('second_invocation');
     }
     if (this.stopReason !== undefined) {
       throw new StreamGuardError(this.stopReason);
@@ -112,7 +107,7 @@ export class StreamGuardState {
     const late = this.state().stopReason;
     if (late !== undefined) {
       const error = this.halt(late);
-      await this.cancellation?.catch(() => undefined);
+      await Promise.allSettled([this.cancellation]);
       throw error;
     }
   }
@@ -123,7 +118,7 @@ export class StreamGuardState {
         this.addMeasured(headers);
       }
     } catch (error) {
-      await this.cancellation?.catch(() => undefined);
+      await Promise.allSettled([this.cancellation]);
       throw error;
     }
   }
@@ -174,30 +169,30 @@ export class StreamGuardState {
     this.countEvent(part);
     const charge = chargePart(part, this.textId);
     if (charge === undefined) {
-      throw this.halt('unsupported-part');
+      throw this.halt('unsupported_part');
     }
     this.textId = charge.textId;
     this.textUnits += charge.textUnits;
     if (this.textUnits > this.limits.textUnits) {
-      throw this.halt('text-limit');
+      throw this.halt('text_limit');
     }
     this.addMeasured(charge.measured);
   }
 
   private countEvent(part: Part): void {
     if (!isAllowedPart(part)) {
-      throw this.halt('unsupported-part');
+      throw this.halt('unsupported_part');
     }
     this.events += 1;
     if (this.events > this.limits.events) {
-      throw this.halt('event-limit');
+      throw this.halt('event_limit');
     }
   }
 
   private addMeasured(value: unknown): void {
     this.metadataBytes += this.measure(value);
     if (this.metadataBytes > this.limits.metadataBytes) {
-      throw this.halt('metadata-limit');
+      throw this.halt('metadata_limit');
     }
   }
 
@@ -212,10 +207,10 @@ export class StreamGuardState {
   private halt(code: StreamGuardReason): StreamGuardError {
     this.stopReason ??= code;
     const error = new StreamGuardError(this.stopReason);
-    const cancel = this.cancelSource(error);
-    if (cancel !== undefined) {
-      void cancel.catch(() => undefined);
-    }
+    // Whether the source acknowledged is asked later, through `sourceCancellation`.
+    this.cancelSource(error)?.catch(() => {
+      void 0;
+    });
     return error;
   }
 

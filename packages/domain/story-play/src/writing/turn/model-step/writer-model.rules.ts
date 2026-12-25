@@ -1,4 +1,7 @@
-import { openRouterRouting, quoteMicrousd } from '@offscreen/models/execution';
+import {
+  buildOpenRouterRouting,
+  quoteMicrousd,
+} from '@offscreen/models/execution';
 import { toUsageRoute } from '../../../schemas/writer-route.rules.js';
 import {
   type WriterRoute,
@@ -64,7 +67,7 @@ export function providerRouting(
   found: WriterRoute,
   mode: Mode,
 ): Readonly<Record<string, unknown>> {
-  return openRouterRouting(
+  return buildOpenRouterRouting(
     found.providerId,
     mode === 'live' ? found.unitPrices : undefined,
   );

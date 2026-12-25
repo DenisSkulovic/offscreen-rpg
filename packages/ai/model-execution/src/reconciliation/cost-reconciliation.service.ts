@@ -87,7 +87,7 @@ export class CostReconciliationService {
         break;
       }
       const { effectId, item: model, host } = due;
-      const record = await supplier.readCharge(
+      const record = await supplier.resolveCharge(
         { effectId, model, host },
         until,
       );

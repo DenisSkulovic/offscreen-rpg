@@ -1,10 +1,7 @@
 import type { TransportRefusal } from './transport.errors.js';
 import type { TransportBounds } from './transport.types.js';
 
-const isBound = (n: unknown): n is number =>
-  typeof n === 'number' && Number.isSafeInteger(n) && n > 0;
-
-/** MOD-1. Callers outside the type system (plain JavaScript) may pass any kind or endpoint path. */
+/** Callers outside the type system (plain JavaScript) may pass any kind or endpoint path (MOD-1, MOD-142 to MOD-145). */
 export function requireTransportConfig(
   config: Omit<TransportBounds, 'endpointPath'> & {
     readonly kind: string;
@@ -28,10 +25,11 @@ export function requireTransportConfig(
   }
 }
 
-export const toEndpointUrl = (base: string, path: string): string =>
-  base.replace(/\/+$/, '') + path;
+export function toEndpointUrl(base: string, path: string): string {
+  return base.replace(/\/+$/, '') + path;
+}
 
-/** MOD-2: why a request may not be sent to the pinned endpoint, if it may not; its size is judged apart. */
+/** Why a request may not be sent to the pinned endpoint, if it may not; its size is judged apart (MOD-2, MOD-148). */
 export function findPinRefusal(
   request: Pick<Request, 'url' | 'method'>,
   expectedUrl: string,
@@ -42,16 +40,20 @@ export function findPinRefusal(
   return request.method === 'POST' ? undefined : 'method';
 }
 
-/** The generation id in the first of the configured headers that carries one. */
+/** The generation id in the first of the configured headers that carries one (MOD-60). */
 export function findEffectId(
   headers: Headers,
   names: readonly string[],
 ): string | undefined {
   for (const name of names) {
     const value = headers.get(name.toLowerCase())?.trim();
-    if (value) {
+    if (value !== undefined && value !== '') {
       return value;
     }
   }
   return undefined;
+}
+
+function isBound(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
 }

@@ -2,6 +2,7 @@ import { ChargeRecordService } from './charge/charge-record.service.js';
 import { ProviderModelClient } from './step/provider-model.client.js';
 import { StepInvocationService } from './step/step-invocation.service.js';
 import type { StepTimeout } from './step/step.types.js';
+import { requireStreamCaps } from './step/stream-guard.rules.js';
 import type { StreamGuardCaps } from './step/stream-guard.types.js';
 import { GuardedTransportClient } from './transport/guarded-transport.client.js';
 import { OpenRouterClient } from './transport/openrouter.client.js';
@@ -31,12 +32,13 @@ export interface ModelServices {
 
 const CLEANUP_MS = 2000;
 
-/** One provider route: its transport, the step it sends and the records of what was sent. */
+/** One provider route: its transport, the step it sends and the records of what was sent; a configuration that cannot hold throws here (MOD-78, MOD-147). */
 export function createModelServices(
   config: ModelServicesConfig,
 ): ModelServices {
   const { transport: settings, caps } = config;
   requireTransportConfig(settings);
+  requireStreamCaps(caps);
   const endpoint =
     settings.kind === 'live'
       ? new OpenRouterClient(settings)
@@ -51,6 +53,7 @@ export function createModelServices(
     provider,
     caps,
     config.cleanupMs ?? CLEANUP_MS,
+    () => new Date(),
     config.timeout,
   );
   return {

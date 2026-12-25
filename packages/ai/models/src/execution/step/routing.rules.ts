@@ -1,11 +1,10 @@
 import type { UnitPrices } from './quote.rules.js';
 
-/** MOD-40: OpenRouter's provider routing for exactly one provider, with an optional price cap. */
-export function openRouterRouting(
+/** OpenRouter's provider routing for exactly one provider, with an optional price cap (MOD-40, MOD-65, MOD-159, MOD-160). */
+export function buildOpenRouterRouting(
   providerId: string,
   maxPrice?: UnitPrices,
 ): Readonly<Record<string, unknown>> {
-  const usdPerMillion = (microusd: string): number => Number(microusd) / 1e6;
   return {
     only: [providerId],
     allow_fallbacks: false,
@@ -14,19 +13,15 @@ export function openRouterRouting(
     zdr: true,
     ...(maxPrice && {
       max_price: {
-        prompt: usdPerMillion(maxPrice.inputMicrousdPerMillionTokens),
-        completion: usdPerMillion(maxPrice.outputMicrousdPerMillionTokens),
+        prompt: toUsd(maxPrice.inputMicrousdPerMillionTokens),
+        completion: toUsd(maxPrice.outputMicrousdPerMillionTokens),
         request: 0,
       },
     }),
   };
 }
 
-/**
- * Spend safety (MOD-9): a funded step must never let the provider fall back to another route. Fallbacks must be
- * disabled, parameters required, data collection denied, zero data retention required and the provider allowlist
- * non-empty.
- */
+/** A funded step must never let the provider fall back to another route or keep its data (MOD-9, MOD-153 to MOD-156). */
 export function requireStrictRouting(
   routing: Readonly<Record<string, unknown>>,
 ): void {
@@ -43,4 +38,8 @@ export function requireStrictRouting(
       'step invoker routing must set allow_fallbacks: false, require_parameters: true, data_collection: deny, zdr: true and a non-empty only list',
     );
   }
+}
+
+function toUsd(microusd: string): number {
+  return Number(microusd) / 1e6;
 }

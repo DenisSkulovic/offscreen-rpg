@@ -1,20 +1,19 @@
-// The supplier's record of one earlier call: one bounded read, taken as
-// its cost only when the record is of that call, its model and its host.
 import type { GuardedTransportClient } from '../transport/guarded-transport.client.js';
-import { judgeRecord, unavailable } from './charge-record.rules.js';
+import { judgeRecord } from './charge-record.rules.js';
 import type { ChargedCall, ChargeRecord } from './charge-record.types.js';
 
-/** Bounds of one read (MOD-31). */
+/** Bounds of one read (MOD-31, MOD-81). */
 const RECORD_BYTES = 64 * 1024;
-const REQUEST_MS = 5_000;
+const REQUEST_MS = 5000;
 
 const utf8 = new TextDecoder('utf-8', { fatal: true });
 
+/** Reads what the supplier recorded an earlier call cost (MOD-22, MOD-24). */
 export class ChargeRecordService {
   constructor(
     private readonly transport: Pick<
       GuardedTransportClient,
-      'supplier' | 'readGeneration'
+      'supplier' | 'findGeneration'
     >,
   ) {}
 
@@ -23,44 +22,47 @@ export class ChargeRecordService {
     return this.transport.supplier;
   }
 
-  /** MOD-22, MOD-24: reads the supplier's record of an earlier call once; it never throws. */
-  async readCharge(
+  /** Reads the supplier's record of an earlier call once; it never throws (MOD-24, MOD-75). */
+  async resolveCharge(
     call: ChargedCall,
     signal: AbortSignal,
   ): Promise<ChargeRecord> {
     let text: string | undefined;
     try {
-      const response = await this.transport.readGeneration(
+      const response = await this.transport.findGeneration(
         call.effectId,
         AbortSignal.any([signal, AbortSignal.timeout(REQUEST_MS)]),
       );
       if (response === undefined) {
-        return unavailable('no-provider');
+        return { kind: 'unavailable', code: 'no_provider' };
       }
       if (!response.ok) {
         return this.refuseRecord(response);
       }
       text = await this.readBounded(response);
     } catch (error) {
-      // The decoder's own error; a failed or aborted read is any other.
-      return unavailable(
-        error instanceof TypeError &&
-          'code' in error &&
-          error.code === 'ERR_ENCODING_INVALID_ENCODED_DATA'
-          ? 'malformed'
-          : 'read-failed',
-      );
+      return {
+        kind: 'unavailable',
+        code: this.isDecodingError(error) ? 'malformed' : 'read_failed',
+      };
     }
     return text === undefined
-      ? unavailable('too-large')
+      ? { kind: 'unavailable', code: 'too_large' }
       : judgeRecord(text, call);
   }
 
   private refuseRecord(response: Response): ChargeRecord {
     if (response.body !== null) {
-      void response.body.cancel().catch(() => undefined);
+      // The answer is decided: how the unread body ends changes nothing.
+      response.body.cancel().catch(() => {
+        void 0;
+      });
     }
-    return unavailable(`http-${String(response.status)}`);
+    return {
+      kind: 'unavailable',
+      code: 'http_error',
+      status: response.status,
+    };
   }
 
   /** The response text, or undefined when it is larger than the record bound. */
@@ -78,5 +80,14 @@ export class ChargeRecordService {
       parts.push(chunk);
     }
     return utf8.decode(Buffer.concat(parts));
+  }
+
+  /** Text that is no UTF-8, as against a read that failed or was stopped (MOD-135, MOD-136). */
+  private isDecodingError(error: unknown): boolean {
+    return (
+      error instanceof TypeError &&
+      'code' in error &&
+      error.code === 'ERR_ENCODING_INVALID_ENCODED_DATA'
+    );
   }
 }

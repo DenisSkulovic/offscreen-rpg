@@ -3,7 +3,7 @@ import type {
   ScriptedTransportConfig,
 } from './transport.types.js';
 
-/** A scripted provider in OpenRouter's place; nothing reaches a network. */
+/** A scripted provider in OpenRouter's place; nothing reaches a network (MOD-45, MOD-152). */
 export class ScriptedProviderClient implements ProviderEndpoint {
   readonly supplier = 'scripted';
   readonly apiKey = 'scripted-not-a-key';
@@ -27,11 +27,11 @@ export class ScriptedProviderClient implements ProviderEndpoint {
     return response;
   }
 
-  readGeneration(
+  async findGeneration(
     generationId: string,
     signal: AbortSignal,
-  ): Promise<Response> | undefined {
+  ): Promise<Response | undefined> {
     const { generation } = this.config;
-    return generation && Promise.resolve(generation(generationId, signal));
+    return await generation?.(generationId, signal);
   }
 }

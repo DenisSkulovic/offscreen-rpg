@@ -76,7 +76,6 @@ export function toCallInput(
       maxOutputTokens: request.remaining.outputTokens,
       instructions: request.instructions,
       messages: [...request.messages],
-      toolChoice: 'auto',
       tools: source.toolsFor(request.exposure),
       abortSignal: source.signal,
     },

@@ -1,71 +1,80 @@
-// The outcome of one step from what happened: the precedence that makes any uncertain exposure unknown (MOD-18),
-// and the facts of what may have been spent.
 import { readResult } from './classify.rules.js';
 import type {
   Cause,
+  NativeCost,
   NativeResult,
-  StepObservation,
   NativeTokens,
+  ReadResult,
   Sent,
+  StepObservation,
 } from './step-result.types.js';
-import type {
-  StepEvidence,
-  StepOutcome,
-  StepRequest,
-  StepTokens,
-} from './step.types.js';
+import type { StepEvidence, StepOutcome, StepRequest } from './step.types.js';
 
-export const stepFailure = (
-  kind: 'refused' | 'failed' | 'unknown' | 'cancelled',
-  code: string,
-): { readonly kind: typeof kind; readonly code: string } => ({ kind, code });
-
-type Read = ReturnType<typeof readResult>;
-
-/** MOD-18: why the reply's exposure cannot be classified, if it cannot. */
-function unknownCode(
-  { verdict, quantity, cleanup }: Read,
-  complete: boolean,
-): string | undefined {
-  if (verdict.kind === 'unknown') {
-    return verdict.code;
-  }
-  if (quantity.state !== 'known' && !complete) {
-    return 'quantity-invalid';
-  }
-  return cleanup === 'unconfirmed' ? 'cleanup-unconfirmed' : undefined;
+export interface SentStep {
+  readonly sent: Sent | 'hung';
+  readonly effectIds: readonly string[];
+  readonly cause: Cause | undefined;
 }
 
-export function toStepObservation(
-  read: Read,
+/** Why a step is refused before the permit is asked, if it is (MOD-57, MOD-110). */
+export function findRefusalBeforeSend(
+  aborted: boolean,
+  deadlineAt: number,
+  now: number,
+): StepObservation | undefined {
+  if (aborted) {
+    return { kind: 'cancelled', code: 'caller_abort' };
+  }
+  return deadlineAt > now
+    ? undefined
+    : { kind: 'refused', code: 'deadline_exhausted' };
+}
+
+/** Why a step proven unsent has no result (MOD-110, MOD-111, MOD-114). */
+export function describeUnsent(
   cause: Cause | undefined,
+  asked: boolean,
 ): StepObservation {
-  const { verdict } = read;
-  const complete = verdict.kind === 'accepted' && cause === undefined;
-  // A complete, accepted reply stands without its token count (MOD-18).
-  const unclassified = unknownCode(read, complete);
-  if (unclassified !== undefined) {
-    return stepFailure('unknown', unclassified);
+  switch (cause) {
+    case 'caller_abort':
+      return { kind: 'cancelled', code: cause };
+    case 'deadline_exhausted':
+      return { kind: 'refused', code: cause };
+    case undefined:
+      return { kind: 'refused', code: asked ? 'permit_refused' : 'not_sent' };
   }
-  if (cause !== undefined) {
-    return stepFailure(
-      cause === 'caller-abort' ? 'cancelled' : 'failed',
-      cause,
-    );
-  }
-  if (verdict.kind === 'error') {
-    return stepFailure('failed', verdict.code);
-  }
-  if (verdict.kind === 'rejected') {
-    return stepFailure(verdict.outcome, verdict.code);
-  }
-  // An unknown verdict has already returned above.
-  return verdict.kind === 'accepted'
-    ? verdict.observation
-    : stepFailure('unknown', verdict.code);
 }
 
-/** An accepted observation with the step's reported token counts (MOD-37); a count not reported is not carried. */
+export function toUnsentOutcome(result: StepObservation): StepOutcome {
+  return { result, possiblySent: false, cleanup: 'confirmed' };
+}
+
+export function toSentOutcome(
+  request: Pick<StepRequest, 'tools' | 'output'>,
+  { sent, effectIds, cause }: SentStep,
+): StepOutcome {
+  const read = readResult(
+    {
+      finalOnly: request.tools === undefined,
+      terminal: request.output === undefined ? 'text' : 'object',
+    },
+    sent,
+  );
+  const native = sent !== 'hung' && !sent.threw ? sent.native : undefined;
+  const tokens = native?.tokens ?? {};
+  return {
+    result: withUsage(toStepObservation(read, cause), tokens),
+    possiblySent: true,
+    evidence: {
+      effectIds,
+      usage: tokens,
+      ...toStatedFacts(read.cost, native),
+    },
+    cleanup: read.cleanup,
+  };
+}
+
+/** An accepted observation with the step's reported token counts; a count not reported is not carried (MOD-37). */
 export function withUsage(
   observation: StepObservation,
   tokens: NativeTokens,
@@ -80,77 +89,66 @@ export function withUsage(
   return {
     ...observation,
     usage: {
-      ...(input === undefined ? {} : { inputTokens: input }),
-      ...(output === undefined ? {} : { outputTokens: output }),
+      ...(input !== undefined && { inputTokens: input }),
+      ...(output !== undefined && { outputTokens: output }),
     },
   };
 }
 
-export const toUnsentOutcome = (result: StepObservation): StepOutcome => ({
-  result,
-  possiblySent: false,
-  cleanup: 'confirmed',
-});
-
-/** MOD-16: why a step is refused before the permit is asked, if it is. */
-export function findRefusalBeforeSend(
-  aborted: boolean,
-  deadlineAt: number,
-  now: number,
-) {
-  if (aborted) {
-    return stepFailure('cancelled', 'caller-abort');
+/** What cannot be told decides first, then what stopped the step, then the reply (MOD-58, MOD-115). */
+function toStepObservation(
+  read: ReadResult,
+  cause: Cause | undefined,
+): StepObservation {
+  const { verdict } = read;
+  if (verdict.kind === 'unknown') {
+    return { kind: 'unknown', code: verdict.code };
   }
-  return deadlineAt > now
-    ? undefined
-    : stepFailure('refused', 'deadline-exhausted');
+  const untold = findUntold(read, cause);
+  if (untold !== undefined) {
+    return { kind: 'unknown', code: untold };
+  }
+  if (cause !== undefined) {
+    return cause === 'caller_abort'
+      ? { kind: 'cancelled', code: cause }
+      : { kind: 'failed', code: cause };
+  }
+  switch (verdict.kind) {
+    case 'accepted':
+      return verdict.observation;
+    case 'error':
+      return { kind: 'failed', code: verdict.code };
+    case 'rejected':
+      return verdict.outcome === 'refused'
+        ? { kind: 'refused', code: verdict.code }
+        : { kind: 'failed', code: verdict.code };
+  }
 }
 
-/** MOD-17: why a step proven unsent has no result. */
-export const describeUnsent = (cause: Cause | undefined, asked: boolean) =>
-  cause === undefined
-    ? stepFailure('refused', asked ? 'permit-refused' : 'not-sent')
-    : stepFailure(cause === 'caller-abort' ? 'cancelled' : 'refused', cause);
+/** What of a readable reply cannot be told, if anything (MOD-18, MOD-116). */
+function findUntold(
+  { verdict, quantity, cleanup }: ReadResult,
+  cause: Cause | undefined,
+): 'quantity_invalid' | 'cleanup_unconfirmed' | undefined {
+  // A complete, accepted reply stands without its token count (MOD-59).
+  const complete = verdict.kind === 'accepted' && cause === undefined;
+  if (quantity.state !== 'known' && !complete) {
+    return 'quantity_invalid';
+  }
+  return cleanup === 'unconfirmed' ? 'cleanup_unconfirmed' : undefined;
+}
 
-/** What the reply stated, for the step's evidence (MOD-21). */
-function toStepEvidence(
-  effectIds: readonly string[],
-  cost: ReturnType<typeof readResult>['cost'],
+/** The cost, status and finish reason, each only where the reply stated it (MOD-21, MOD-121 to MOD-123). */
+function toStatedFacts(
+  cost: NativeCost,
   native: NativeResult | undefined,
-  usage: StepTokens,
-): StepEvidence {
+): Pick<StepEvidence, 'cost' | 'status' | 'finishReason'> {
   return {
-    effectIds,
-    usage,
     ...(cost.state === 'known' && { cost: cost.value }),
     ...(native?.kind === 'error' &&
       native.status !== undefined && { status: native.status }),
-    ...(native?.kind === 'ok' && { finishReason: native.finishReason }),
-  };
-}
-
-export function toSentOutcome(
-  request: StepRequest,
-  step: {
-    readonly sent: Sent | 'hung';
-    readonly effectIds: readonly string[];
-    readonly cause: Cause | undefined;
-  },
-): StepOutcome {
-  const { sent, effectIds } = step;
-  const read = readResult(
-    {
-      finalOnly: request.tools === undefined,
-      terminal: request.output === undefined ? 'text' : 'object',
-    },
-    sent,
-  );
-  const native = sent !== 'hung' && !sent.threw ? sent.native : undefined;
-  const tokens = native?.tokens ?? {};
-  return {
-    result: withUsage(toStepObservation(read, step.cause), tokens),
-    possiblySent: true,
-    evidence: toStepEvidence(effectIds, read.cost, native, tokens),
-    cleanup: read.cleanup,
+    ...(native?.finishReason !== undefined && {
+      finishReason: native.finishReason,
+    }),
   };
 }

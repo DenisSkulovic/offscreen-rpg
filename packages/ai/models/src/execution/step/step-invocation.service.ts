@@ -1,6 +1,3 @@
-// One bounded generation step: the permit-gated send, a validated result,
-// and the facts of what may have been spent. The caller runs the step's
-// lifecycle (reserve, authorize, settle) around it.
 import { createHash } from 'node:crypto';
 import { toNativeResult } from './native-result.mapper.js';
 import { PreviewHandoffState } from './preview-handoff.state.js';
@@ -24,10 +21,12 @@ import type {
 } from './step.types.js';
 import { StreamGuardState } from './stream-guard.state.js';
 import type { StreamGuardCaps } from './stream-guard.types.js';
+import { ToolInputState } from './tool-input.state.js';
 
-/** Preview queue policy: beyond these waiting for the publisher, preview turns off. */
-const PREVIEW = { maxChunks: 1024, maxBytes: 256 * 1024, drainMs: 1_000 };
+/** Preview queue policy: beyond these waiting for the publisher, preview turns off (MOD-84, MOD-87). */
+const PREVIEW = { maxChunks: 1024, maxBytes: 256 * 1024, drainMs: 1000 };
 
+/** One bounded generation step: the permit-gated send, a validated result and the facts of what may have been spent. */
 export class StepInvocationService {
   constructor(
     private readonly provider: Pick<
@@ -37,10 +36,11 @@ export class StepInvocationService {
     private readonly caps: StreamGuardCaps,
     /** Bounded wait for the source cancellation acknowledgement after a stop. */
     private readonly cleanupMs: number,
+    private readonly clock: () => Date,
     private readonly timeout: StepTimeout | undefined,
   ) {}
 
-  /** Serializes the request exactly as it would be sent, without any send, permit or network call. */
+  /** Serializes the request exactly as it would be sent, without any send, permit or network call (MOD-7, MOD-47, MOD-90). */
   async prepareWire(request: StepRequest): Promise<PreparedWire> {
     const guard = new StreamGuardState(this.caps);
     const bytes = await this.provider.captureWire(request, guard);
@@ -51,17 +51,21 @@ export class StepInvocationService {
     };
   }
 
-  /** One bounded, validated step with its exposure facts and the supplier's charge. */
+  /** One bounded, validated step with its exposure facts and what the supplier stated (MOD-11). */
   async invoke(request: StepRequest, ctx: InvokeContext): Promise<StepOutcome> {
     const early = findRefusalBeforeSend(
       request.abortSignal.aborted,
       ctx.deadlineAt,
-      Date.now(),
+      this.clock().getTime(),
     );
     if (early !== undefined) {
       return toUnsentOutcome(early);
     }
-    const cutoff = new StepCutoffState(request.abortSignal, ctx.deadlineAt);
+    const cutoff = new StepCutoffState(
+      request.abortSignal,
+      ctx.deadlineAt,
+      this.clock,
+    );
     const record = new SendRecordState(ctx);
     const sent = await this.sendOnce(request, ctx, cutoff, record);
     const cause = cutoff.causeNow();
@@ -92,7 +96,10 @@ export class StepInvocationService {
       );
     } finally {
       cutoff.clear();
-      preview?.drain().catch(() => undefined);
+      // Not awaited: the drain is no part of the step's cleanup, and it never rejects (MOD-129).
+      preview?.drain().catch(() => {
+        void 0;
+      });
     }
   }
 
@@ -107,18 +114,25 @@ export class StepInvocationService {
   ): Promise<NativeResult> {
     const guard = new StreamGuardState(this.caps, record.readStreamPart);
     let step: CompletedStep | undefined;
-    const errors: unknown[] = [];
+    const inputs = new ToolInputState();
     const reader = this.provider.openStream(request, record, guard, {
       ...(this.timeout && { timeout: this.timeout }),
+      inputs,
       onStepEnd: (event) => {
         step = event;
       },
-      onError: (error) => void errors.push(error),
+      // The stream carries the same error as a part; without this port the SDK would log it.
+      onError: () => undefined,
     });
     const stream = new StepStreamState(reader, guard);
-    const streamError = await stream.readAll(request.abortSignal, preview);
+    const failure = await stream.readAll(request.abortSignal, preview);
     const cleanup = await stream.confirmCancellation(this.cleanupMs);
-    const failure = streamError ?? errors[0];
-    return toNativeResult(request, { step, failure, cleanup });
+    const cutOffInput = inputs.hasCutOff();
+    return await toNativeResult(request, {
+      step,
+      failure,
+      cleanup,
+      cutOffInput,
+    });
   }
 }

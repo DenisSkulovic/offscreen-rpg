@@ -15,29 +15,27 @@ export interface TransportBounds {
   /** Response header names, in order of preference, that may carry the provider generation id. */
   readonly effectIdHeaders: readonly string[];
 }
-export type LiveTransportConfig = TransportBounds & {
+export interface LiveTransportConfig extends TransportBounds {
   readonly kind: 'live';
   readonly apiKey: string;
-};
-export type ScriptedTransportConfig = TransportBounds & {
+}
+export interface ScriptedTransportConfig extends TransportBounds {
   readonly kind: 'scripted';
   readonly script: WireScript;
-  /** The scripted provider's generation record for an effect id; without it `readCharge` finds no provider to ask. */
+  /** The scripted provider's generation record for an effect id; without it there is no provider to ask (MOD-133). */
   readonly generation?: GenerationScript;
-};
+}
 export type TransportConfig = LiveTransportConfig | ScriptedTransportConfig;
 
-export interface WireCapture {
-  bytes?: Uint8Array;
-}
 export interface SendContext {
-  /** Synchronous permit port: called with the exact request bytes; `false` means send nothing. */
+  /** Synchronous permit port: called with the exact request bytes; anything but `true` sends nothing (MOD-43). */
   readonly consume: (bytes: Uint8Array) => boolean;
   /** Never awaited, and must not throw: it is called on the consumer path. */
   readonly onEffectId: (id: string) => void | Promise<void>;
   readonly signal: AbortSignal;
-  readonly guard?: { recordRawBytes(bytes: number): void };
-  readonly capture?: WireCapture;
+  readonly guard?: { readonly recordRawBytes: (bytes: number) => void };
+  /** Takes the request bytes in place of a permit and a send. */
+  readonly onCapture?: (bytes: Uint8Array) => void;
 }
 
 /** The one external endpoint a transport sends to: OpenRouter, or a script standing in for it. */
@@ -46,14 +44,14 @@ export interface ProviderEndpoint {
   readonly supplier: 'openrouter' | 'scripted';
   /** For the provider's own `Authorization` header only. */
   readonly apiKey: string;
-  postWire(
+  readonly postWire: (
     wire: Uint8Array<ArrayBuffer>,
     request: Request,
     signal: AbortSignal,
-  ): Promise<Response>;
+  ) => Promise<Response>;
   /** GET of the provider's record of one generation; undefined when there is no provider to ask. */
-  readGeneration(
+  readonly findGeneration: (
     generationId: string,
     signal: AbortSignal,
-  ): Promise<Response> | undefined;
+  ) => Promise<Response | undefined>;
 }

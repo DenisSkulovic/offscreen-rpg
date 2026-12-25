@@ -1,6 +1,6 @@
-// When one step must stop: a caller abort or its deadline, and how long a stopped call is still waited for.
 import type { Cause, NativeResult, Sent } from './step-result.types.js';
 
+/** When one step must stop, and how long a stopped call is still waited for (MOD-16, MOD-30, MOD-56). */
 export class StepCutoffState {
   /** One stop signal for a caller abort or the deadline. */
   readonly stop: AbortSignal;
@@ -10,10 +10,11 @@ export class StepCutoffState {
   constructor(
     private readonly caller: AbortSignal,
     private readonly deadlineAt: number,
+    private readonly clock: () => Date,
   ) {
     this.timer = setTimeout(() => {
       this.expiry.abort();
-    }, deadlineAt - Date.now());
+    }, deadlineAt - clock().getTime());
     this.stop = AbortSignal.any([caller, this.expiry.signal]);
   }
 
@@ -21,17 +22,18 @@ export class StepCutoffState {
     clearTimeout(this.timer);
   }
 
-  /** Why the step must stop now; a caller abort wins. */
+  /** Why the step must stop now; a caller abort wins (MOD-112). */
   causeNow(): Cause | undefined {
     if (this.caller.aborted) {
-      return 'caller-abort';
+      return 'caller_abort';
     }
-    return this.expiry.signal.aborted || Date.now() >= this.deadlineAt
-      ? 'deadline-exhausted'
+    return this.expiry.signal.aborted ||
+      this.clock().getTime() >= this.deadlineAt
+      ? 'deadline_exhausted'
       : undefined;
   }
 
-  /** Waits for the call; once the step is told to stop, at most `cleanupMs` more, after which the call is hung. */
+  /** Waits for the call; once the step is told to stop, at most `cleanupMs` more, after which the call is hung (MOD-30). */
   async waitFor(
     work: Promise<NativeResult>,
     cleanupMs: number,

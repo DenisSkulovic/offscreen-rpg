@@ -1,6 +1,6 @@
 // What a sent call cost, stated at once from its reply (MEX-13, MEX-14).
 import {
-  chargeOf,
+  decideCharge,
   type StepOutcome,
   type StepTokens,
   type UnitPrices,
@@ -41,7 +41,7 @@ export function chargeFor(
   };
   const conflicting = effectIds.length > 1;
   const effectId = readSoleEffectId(effectIds);
-  const { costUsd, basis } = chargeOf(
+  const { costUsd, basis } = decideCharge(
     prices,
     reservedMicrousd,
     conflicting

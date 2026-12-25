@@ -1,14 +1,14 @@
-// The one stream of a step being read: its stop, its first failure and whether its source acknowledged a cancel.
 import type { PreviewHandoffState } from './preview-handoff.state.js';
 import type { StepStreamReader } from './provider-model.client.js';
 import type { StreamGuardState } from './stream-guard.state.js';
 
-const utf8 = new TextEncoder();
-
 type Cleanup = 'confirmed' | 'unconfirmed';
 
+const utf8 = new TextEncoder();
+
+/** The one stream of a step being read: its stop, its first failure and whether its source acknowledged a cancel. */
 export class StepStreamState {
-  private cancelled: Promise<void> | undefined;
+  private cancelled: Promise<unknown> | undefined;
 
   constructor(
     private readonly reader: StepStreamReader,
@@ -37,7 +37,7 @@ export class StepStreamState {
   }
 
   /**
-   * Only a resolved source cancel confirms; a rejected one does not. The outer SDK reader's own cancel is read for
+   * Only a resolved source cancel confirms; a rejected one does not (MOD-80). The outer SDK reader's own cancel is read for
    * completion only: it rejects on an already-errored stream, which says nothing about the source.
    */
   async confirmCancellation(cleanupMs: number): Promise<Cleanup> {
@@ -84,7 +84,7 @@ export class StepStreamState {
 
   private stop(): void {
     this.guard.stop('stopped');
-    this.cancelled ??= this.reader.cancel().catch(() => undefined);
+    this.cancelled ??= Promise.allSettled([this.reader.cancel()]);
   }
 
   private async readParts(

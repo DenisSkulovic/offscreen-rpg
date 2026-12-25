@@ -1,12 +1,11 @@
-// What one step is asked, what its ports are and what it answers.
 import type { ModelMessage, OutputInterface, ToolSet } from 'ai';
+
 import type { StepObservation } from './step-result.types.js';
 
 export interface StepRequest {
   readonly instructions: string;
   readonly messages: readonly ModelMessage[];
-  /** `none` and no `tools` key for a final-only step. */
-  readonly toolChoice: 'auto' | 'none';
+  /** The tools offered; a final-only step has no such key (MOD-50, MOD-97). */
   readonly tools?: ToolSet;
   readonly output?: OutputInterface;
   readonly abortSignal: AbortSignal;
@@ -23,9 +22,9 @@ export interface StepTimeout {
 export interface InvokeContext {
   /** The step's absolute deadline, epoch milliseconds. */
   readonly deadlineAt: number;
-  /** Synchronous permit port: the exact request bytes; anything but `true` sends nothing. */
+  /** Synchronous permit port: the exact request bytes; anything but `true` sends nothing (MOD-3, MOD-43). */
   readonly consume: (bytes: Uint8Array) => boolean;
-  /** Called once with the provider effect id, as soon as it is seen. Never awaited. */
+  /** Called once with the provider effect id, as soon as it is seen (MOD-20, MOD-119). Never awaited. */
   readonly onEffectId?: (id: string) => void | Promise<void>;
   /** Best-effort preview of the reply's text and tool-call inputs (MOD-32). Never awaited; `false` or a rejection turns preview off. */
   readonly preview?: (text: string) => Promise<unknown>;
@@ -33,7 +32,7 @@ export interface InvokeContext {
 
 /** The ports of the one native call of a step. */
 export interface StepContext {
-  /** Synchronous permit port: the exact request bytes; `false` sends nothing. */
+  /** Synchronous permit port: the exact request bytes; anything but `true` sends nothing (MOD-43). */
   readonly consume: (bytes: Uint8Array) => boolean;
   /** Effect id sink for the header id; may be called with an id already seen. Never awaited, must not throw. */
   readonly onEffectId: (id: string) => void | Promise<void>;
@@ -47,25 +46,25 @@ export interface StepTokens {
 }
 
 /**
- * What the reply itself stated about the step, whether or not its output validated (MOD-21, MOD-36). `effectIds`
- * are the first effect id and, if the stream named a different one, that one too; `usage` is the stream's token
- * counts. None of it creates financial authority.
+ * What the reply itself stated about the step, whether or not its output validated (MOD-21, MOD-36). None of it
+ * creates financial authority (MOD-76).
  */
 export interface StepEvidence {
+  /** The first effect id and, if the stream named a different one, that one too (MOD-61, MOD-120). */
   readonly effectIds: readonly string[];
   readonly usage: StepTokens;
-  /** The supplier's stated cost, as text. */
+  /** The supplier's stated cost, as text (MOD-88). */
   readonly cost?: string;
-  /** The HTTP status of a refused or failed response. */
+  /** The HTTP status of a refused or failed response (MOD-121). */
   readonly status?: number;
-  /** Why the provider stopped, as it named it (MOD-41). */
+  /** Why the provider stopped, as it named it (MOD-123). */
   readonly finishReason?: string;
 }
 
 export interface StepOutcome {
   /** The validated output (an answer or proposals), or why the step has none. */
   readonly result: StepObservation;
-  /** False only when the request was proven unsent: the permit was never asked, or refused. */
+  /** False only when the request was proven unsent: the permit was never asked, or refused (MOD-17, MOD-113). */
   readonly possiblySent: boolean;
   /** Present exactly when the step was possibly sent. */
   readonly evidence?: StepEvidence;

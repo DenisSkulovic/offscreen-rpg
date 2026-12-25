@@ -1,5 +1,3 @@
-// MOD-42: what a possibly sent step cost, stated at once from the reply and the route's prices. Nothing is read from
-// the supplier; an estimate is corrected later from its record.
 import type { UnitPrices } from '../step/quote.rules.js';
 import { validateUsdDecimalLexeme } from './usd-decimal.rules.js';
 
@@ -22,16 +20,46 @@ export interface Charge {
   readonly basis: 'reported' | 'estimated';
 }
 
-/** Statuses with which the supplier refuses a request before doing any work. */
+type Standing = 'within' | 'above' | 'unusable';
+
+/** Statuses with which the supplier refuses a request before doing any work (MOD-66). */
 const REFUSED = new Set([400, 401, 402, 403, 404, 413, 422, 429]);
 
 /** Prices are micro-USD per million tokens, so tokens times price counts 10^-12 USD. */
 const SCALE = 12;
 
-const usd = (units: bigint): string => {
-  const digits = units.toString().padStart(SCALE + 1, '0');
-  return `${digits.slice(0, -SCALE)}.${digits.slice(-SCALE)}`;
-};
+/** What a possibly sent step cost, stated at once; an estimate is corrected later from the supplier's record (MOD-42, MOD-161). */
+export function decideCharge(
+  prices: UnitPrices,
+  reservedMicrousd: bigint,
+  supplier: SupplierReply,
+): Charge {
+  if (supplier.status !== undefined && REFUSED.has(supplier.status)) {
+    return {
+      costUsd: '0',
+      basis: supplier.effectId === undefined ? 'reported' : 'estimated',
+    };
+  }
+  const rated = rateTokens(prices, supplier.usage);
+  const stated =
+    supplier.cost === undefined
+      ? 'unusable'
+      : judgeCost(supplier.cost, reservedMicrousd, isFree(prices));
+  if (supplier.cost !== undefined && stated === 'within') {
+    return { costUsd: supplier.cost, basis: 'reported' };
+  }
+  const costUsd = estimateCost(rated, reservedMicrousd, stated);
+  return { costUsd, basis: 'estimated' };
+}
+
+/** A step that used nothing costs nothing only where nothing is priced (MOD-163). */
+function isFree(prices: UnitPrices): boolean {
+  return [
+    prices.inputMicrousdPerMillionTokens,
+    prices.outputMicrousdPerMillionTokens,
+    prices.cachedInputMicrousdPerMillionTokens ?? '0',
+  ].every((price) => BigInt(price) === 0n);
+}
 
 /**
  * Where a stated cost stands against the reservation: `unusable` when it is not a USD decimal, or
@@ -41,7 +69,7 @@ function judgeCost(
   cost: string,
   reservedMicrousd: bigint,
   free: boolean,
-): 'within' | 'above' | 'unusable' {
+): Standing {
   try {
     validateUsdDecimalLexeme(cost);
   } catch {
@@ -62,7 +90,8 @@ function judgeCost(
   return coefficient > 0n || free ? 'within' : 'unusable';
 }
 
-function rate(
+/** The tokens at the prices, or undefined when a count is missing (MOD-69, MOD-164, MOD-165). */
+function rateTokens(
   prices: UnitPrices,
   { input, output, cachedInput = 0 }: SupplierReply['usage'],
 ): string | undefined {
@@ -75,49 +104,27 @@ function rate(
     prices.cachedInputMicrousdPerMillionTokens ??
       prices.inputMicrousdPerMillionTokens,
   );
-  return usd(
+  return toUsd(
     (BigInt(input) - cached) * inputPrice +
       cached * cachedPrice +
       BigInt(output) * BigInt(prices.outputMicrousdPerMillionTokens),
   );
 }
 
-/** A step that used nothing costs nothing only where nothing is priced. */
-const isFree = (prices: UnitPrices) =>
-  BigInt(prices.inputMicrousdPerMillionTokens) === 0n &&
-  BigInt(prices.outputMicrousdPerMillionTokens) === 0n;
-
-/** The estimate where no stated cost is taken; it never exceeds what was reserved. */
-const estimateCost = (
+/** The estimate where no stated cost is taken; it never exceeds what was reserved (MOD-68, MOD-70, MOD-166). */
+function estimateCost(
   rated: string | undefined,
   reservedMicrousd: bigint,
-  stated: ReturnType<typeof judgeCost>,
-): string =>
-  stated !== 'above' &&
-  rated !== undefined &&
-  judgeCost(rated, reservedMicrousd, true) === 'within'
+  stated: Standing,
+): string {
+  return stated !== 'above' &&
+    rated !== undefined &&
+    judgeCost(rated, reservedMicrousd, true) === 'within'
     ? rated
-    : usd(reservedMicrousd * 1_000_000n);
+    : toUsd(reservedMicrousd * 1_000_000n);
+}
 
-export function chargeOf(
-  prices: UnitPrices,
-  reservedMicrousd: bigint,
-  reply: SupplierReply,
-): Charge {
-  if (reply.status !== undefined && REFUSED.has(reply.status)) {
-    return {
-      costUsd: '0',
-      basis: reply.effectId === undefined ? 'reported' : 'estimated',
-    };
-  }
-  const rated = rate(prices, reply.usage);
-  const stated =
-    reply.cost === undefined
-      ? 'unusable'
-      : judgeCost(reply.cost, reservedMicrousd, isFree(prices));
-  if (reply.cost !== undefined && stated === 'within') {
-    return { costUsd: reply.cost, basis: 'reported' };
-  }
-  const costUsd = estimateCost(rated, reservedMicrousd, stated);
-  return { costUsd, basis: 'estimated' };
+function toUsd(units: bigint): string {
+  const digits = units.toString().padStart(SCALE + 1, '0');
+  return `${digits.slice(0, -SCALE)}.${digits.slice(-SCALE)}`;
 }

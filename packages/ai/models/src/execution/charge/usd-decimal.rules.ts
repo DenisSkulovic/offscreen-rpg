@@ -1,8 +1,3 @@
-/**
- * Exact decimal USD lexeme validation (same rules as `@offscreen/usage` money).
- * Used for supplier `total_cost` text before any arithmetic.
- */
-
 import { DecimalLexemeError } from './usd-decimal.errors.js';
 
 const DECIMAL_PATTERN = /^[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?$/;
@@ -10,7 +5,7 @@ const MAX_LEXEME_LENGTH = 64;
 const MAX_MANTISSA_DIGITS = 32;
 const MAX_EXPONENT = 18;
 
-/** Returns the validated lexeme unchanged; never derives from a number. */
+/** Returns the validated lexeme unchanged; never derives from a number (MOD-130, MOD-167). */
 export function validateUsdDecimalLexeme(lexeme: string): string {
   if (lexeme.length === 0 || lexeme.length > MAX_LEXEME_LENGTH) {
     throw new DecimalLexemeError('length');

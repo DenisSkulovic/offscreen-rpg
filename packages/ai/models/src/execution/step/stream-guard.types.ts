@@ -1,13 +1,13 @@
 import type { StreamGuardReason } from './stream-guard.errors.js';
 
 export interface StreamGuardCaps {
-  /** N: native events of every kind. */
+  /** Native events of every kind. */
   readonly events: number;
-  /** T: cumulative text UTF-16 code units. */
+  /** Cumulative text UTF-16 code units. */
   readonly textUnits: number;
-  /** M: non-text metadata and response-header bytes (UTF-8 JSON). */
+  /** Non-text metadata and response-header bytes (UTF-8 JSON). */
   readonly metadataBytes: number;
-  /** B: raw transport body bytes, reported by the transport through `recordRawBytes`. */
+  /** Raw transport body bytes, reported by the transport through `recordRawBytes`. */
   readonly rawBytes: number;
 }
 

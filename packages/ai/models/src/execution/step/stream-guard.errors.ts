@@ -1,20 +1,18 @@
 export type StreamGuardReason =
-  | 'invalid-caps'
-  | 'second-invocation'
+  | 'second_invocation'
   | 'stopped'
-  | 'event-limit'
-  | 'text-limit'
-  | 'metadata-limit'
-  | 'raw-body-limit'
-  | 'unsupported-part'
+  | 'event_limit'
+  | 'text_limit'
+  | 'metadata_limit'
+  | 'raw_body_limit'
+  | 'unsupported_part'
   | 'unmeasurable'
   | 'cancelled';
 
 export class StreamGuardError extends Error {
-  readonly code: StreamGuardReason;
-  constructor(code: StreamGuardReason, detail?: string) {
-    super(detail === undefined ? code : `${code}: ${detail}`);
-    this.name = 'StreamGuardError';
-    this.code = code;
+  override readonly name = 'StreamGuardError';
+
+  constructor(readonly code: StreamGuardReason) {
+    super(code);
   }
 }

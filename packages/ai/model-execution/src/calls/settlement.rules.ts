@@ -35,7 +35,7 @@ function toUnusedResult(
   }
   const late =
     cutOff ||
-    ('code' in outcome.result && outcome.result.code === 'deadline-exhausted');
+    ('code' in outcome.result && outcome.result.code === 'deadline_exhausted');
   return { kind: 'failed', reason: late ? 'deadline' : 'model_failure' };
 }
 

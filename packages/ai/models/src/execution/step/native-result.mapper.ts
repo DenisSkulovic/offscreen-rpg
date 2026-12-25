@@ -1,5 +1,4 @@
-// The AI SDK's one completed step, or its failure, as the structural native result: usage, cost, tool calls and content.
-import { APICallError, NoObjectGeneratedError } from 'ai';
+import { APICallError } from 'ai';
 import type {
   LanguageModelUsage,
   ProviderMetadata,
@@ -22,101 +21,41 @@ export interface ReadStep {
   /** The stream's first error, if it had one. */
   readonly failure: unknown;
   readonly cleanup: 'confirmed' | 'unconfirmed';
+  readonly cutOffInput?: boolean | undefined;
 }
 
-/** An object failure keeps its usage; a retryable API failure is transient. */
-function toNativeFailure(error: unknown): NativeResult {
-  if (NoObjectGeneratedError.isInstance(error) && error.usage !== undefined) {
-    return {
-      kind: 'error',
-      transient: false,
-      quantity: quantityFromUsage(error.usage),
-      tokens: tokensFromUsage(error.usage),
-      cost: { state: 'absent' },
-      cleanup: 'confirmed',
-    };
-  }
-  return {
-    kind: 'error',
-    transient: APICallError.isInstance(error) && error.isRetryable,
-    ...(APICallError.isInstance(error) &&
-      error.statusCode !== undefined && { status: error.statusCode }),
-    quantity: { state: 'absent' },
-    cost: { state: 'absent' },
-    cleanup: 'confirmed',
-  };
-}
+type StatedUsage =
+  | (Pick<LanguageModelUsage, 'totalTokens' | 'raw'> & {
+      readonly inputTokenDetails?: Pick<
+        LanguageModelUsage['inputTokenDetails'],
+        'noCacheTokens'
+      >;
+    })
+  | undefined;
 
-async function toCompleted(
-  request: StepRequest,
-  step: CompletedStep,
-  cleanup: ReadStep['cleanup'],
-): Promise<NativeResult> {
-  const parsed = request.output !== undefined && step.finishReason === 'stop';
-  const object: unknown = parsed
-    ? await request.output.parseCompleteOutput(
-        { text: step.text },
-        {
-          response: step.response,
-          usage: step.usage,
-          finishReason: step.finishReason,
-        },
-      )
-    : undefined;
-  return {
-    kind: 'ok',
-    finishReason: step.finishReason,
-    toolCalls: toNativeToolCalls(step.toolCalls),
-    content: toNativeContent(step.content),
-    responseMessages: step.response.messages,
-    ...(parsed ? { object } : {}),
-    quantity: quantityFromUsage(step.usage),
-    tokens: tokensFromUsage(step.usage),
-    cost: costFromMetadata(step.providerMetadata),
-    cleanup,
-  };
-}
-
+/** The completed step or its failure; what a completed step stated of its cost and tokens holds either way (MOD-36). */
 export async function toNativeResult(
   request: StepRequest,
-  { step, failure, cleanup }: ReadStep,
+  { step, failure, cleanup, cutOffInput }: ReadStep,
 ): Promise<NativeResult> {
-  if (failure !== undefined || step === undefined) {
+  if (step === undefined) {
     return { ...toNativeFailure(failure), cleanup };
   }
+  if (failure !== undefined) {
+    return toFailedAfterReply(step, failure, cleanup);
+  }
   try {
-    return await toCompleted(request, step, cleanup);
+    return await toCompleted(request, step, { cleanup, cutOffInput });
   } catch (error) {
-    // The reply arrived: what it stated of its cost and tokens still holds.
-    return {
-      ...toNativeFailure(error),
-      cost: costFromMetadata(step.providerMetadata),
-      tokens: tokensFromUsage(step.usage),
-      cleanup,
-    };
+    return toFailedAfterReply(step, error, cleanup);
   }
 }
 
 /**
- * The ONE usage to quantity mapping. Only present, finite SDK usage is counted:
- * - `totalTokens` a finite nonnegative safe integer: known;
- * - `totalTokens` undefined (provider omitted usage): absent, never zero;
- * - `totalTokens` present but NaN, infinite, negative, fractional or unsafe: unresolved;
- * - a bare zero total with no raw provider usage and no token detail is the real OpenRouter adapter's default for
- *   an omitted usage block (observed at the pinned version), not an observation: absent, never zero. An explicit
- *   provider zero carries `raw` and/or detail counts and stays known 0.
- * No sum or fallback is inferred from the other fields.
+ * The total token count, when it is usable (MOD-116). A bare zero with no raw provider usage and no token detail is the
+ * OpenRouter adapter's default for an omitted usage block, so it is absent and not an observed zero (MOD-117).
  */
-export function quantityFromUsage(
-  usage:
-    | (Pick<LanguageModelUsage, 'totalTokens' | 'raw'> & {
-        readonly inputTokenDetails?: Pick<
-          LanguageModelUsage['inputTokenDetails'],
-          'noCacheTokens'
-        >;
-      })
-    | undefined,
-): NativeQuantity {
+export function quantityFromUsage(usage: StatedUsage): NativeQuantity {
   const total = usage?.totalTokens;
   if (total === undefined) {
     return { state: 'absent' };
@@ -130,57 +69,29 @@ export function quantityFromUsage(
   return { state: 'known', value: total };
 }
 
-const isAdapterZero = (
-  total: number,
-  usage: Parameters<typeof quantityFromUsage>[0],
-): boolean =>
-  total === 0 &&
-  usage?.raw === undefined &&
-  usage?.inputTokenDetails?.noCacheTokens === undefined;
-
 /**
  * Input and output counts from the provider's own usage block (`raw`). The SDK's `inputTokens`/`outputTokens` are not
- * read: the adapter defaults them to zero when the provider reports nothing. No sum, difference or estimate.
+ * read: the adapter defaults them to zero when the provider reports nothing. No sum, difference or estimate (MOD-19, MOD-118).
  */
 export function tokensFromUsage(
   usage: Pick<LanguageModelUsage, 'raw'> | undefined,
 ): NativeTokens {
   const raw: unknown = usage?.raw;
-  const prompt = fieldOf(raw, 'prompt_tokens_details');
-  const completion = fieldOf(raw, 'completion_tokens_details');
+  const prompt = findField(raw, 'prompt_tokens_details');
+  const completion = findField(raw, 'completion_tokens_details');
   return {
-    ...counted('input', countAt(raw, 'prompt_tokens')),
-    ...counted('output', countAt(raw, 'completion_tokens')),
-    ...counted('cachedInput', countAt(prompt, 'cached_tokens')),
-    ...counted('reasoning', countAt(completion, 'reasoning_tokens')),
+    ...toCount('input', findCount(raw, 'prompt_tokens')),
+    ...toCount('output', findCount(raw, 'completion_tokens')),
+    ...toCount('cachedInput', findCount(prompt, 'cached_tokens')),
+    ...toCount('reasoning', findCount(completion, 'reasoning_tokens')),
   };
 }
 
-const counted = (
-  name: keyof NativeTokens,
-  count: number | undefined,
-): NativeTokens => (count === undefined ? {} : { [name]: count });
-
-const fieldOf = (source: unknown, key: string): unknown =>
-  typeof source === 'object' && source !== null
-    ? Object.entries(source).find(([name]) => name === key)?.[1]
-    : undefined;
-
-function countAt(source: unknown, key: string): number | undefined {
-  const value = fieldOf(source, key);
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
-    ? value
-    : undefined;
-}
-
-/**
- * The cost mapping. Only a present, finite, nonnegative provider-reported cost is known; a missing cost is
- * absent (never zero), a present malformed cost is unresolved.
- */
+/** The cost the reply stated: known when finite and nonnegative, absent when missing, unresolved when malformed (MOD-122). */
 export function costFromMetadata(
   metadata: ProviderMetadata | undefined,
 ): NativeCost {
-  const cost = statedCost(metadata?.openrouter?.usage);
+  const cost = findStatedCost(metadata?.openrouter?.usage);
   if (cost === undefined || cost === null) {
     return { state: 'absent' };
   }
@@ -188,11 +99,6 @@ export function costFromMetadata(
     return { state: 'known', value: String(cost) };
   }
   return { state: 'unresolved' };
-}
-
-/** The cost field of the adapter's usage block, if the block states one. */
-function statedCost(usage: unknown): unknown {
-  return Array.isArray(usage) ? undefined : fieldOf(usage, 'cost');
 }
 
 /** Native tool calls to the step's structural calls. Never reads a result, approval or output. */
@@ -227,4 +133,103 @@ export function toNativeContent(
         }
       : {}),
   }));
+}
+
+/** The reply had arrived: what it stated is kept, and its output is not used (MOD-21, MOD-52, MOD-116, MOD-168). */
+function toFailedAfterReply(
+  step: CompletedStep,
+  failure: unknown,
+  cleanup: ReadStep['cleanup'],
+): NativeResult {
+  return {
+    ...toNativeFailure(failure),
+    finishReason: findFinishReason(step),
+    quantity: quantityFromUsage(step.usage),
+    cost: costFromMetadata(step.providerMetadata),
+    tokens: tokensFromUsage(step.usage),
+    cleanup,
+  };
+}
+
+/** A retryable API failure is transient; a failure states no counts and no cost. */
+function toNativeFailure(error: unknown): NativeResult {
+  return {
+    kind: 'error',
+    transient: APICallError.isInstance(error) && error.isRetryable,
+    ...(APICallError.isInstance(error) &&
+      error.statusCode !== undefined && { status: error.statusCode }),
+    quantity: { state: 'absent' },
+    cost: { state: 'absent' },
+    cleanup: 'confirmed',
+  };
+}
+
+async function toCompleted(
+  request: StepRequest,
+  step: CompletedStep,
+  { cleanup, cutOffInput }: Pick<ReadStep, 'cleanup' | 'cutOffInput'>,
+): Promise<NativeResult> {
+  const finishReason = findFinishReason(step);
+  const parsed = request.output !== undefined && finishReason === 'stop';
+  const object: unknown = parsed
+    ? await request.output.parseCompleteOutput(
+        { text: step.text },
+        {
+          response: step.response,
+          usage: step.usage,
+          finishReason: step.finishReason,
+        },
+      )
+    : undefined;
+  return {
+    kind: 'ok',
+    finishReason,
+    toolCalls: toNativeToolCalls(step.toolCalls),
+    content: toNativeContent(step.content),
+    responseMessages: step.response.messages,
+    ...(parsed ? { object } : {}),
+    ...(cutOffInput === true && { cutOffInput }),
+    quantity: quantityFromUsage(step.usage),
+    tokens: tokensFromUsage(step.usage),
+    cost: costFromMetadata(step.providerMetadata),
+    cleanup,
+  };
+}
+
+/** The adapter puts a reason of its own where the provider stated none (MOD-123). */
+function findFinishReason(step: CompletedStep): string | undefined {
+  return step.rawFinishReason === undefined ? undefined : step.finishReason;
+}
+
+function isAdapterZero(total: number, usage: StatedUsage): boolean {
+  return (
+    total === 0 &&
+    usage?.raw === undefined &&
+    usage?.inputTokenDetails?.noCacheTokens === undefined
+  );
+}
+
+function toCount(
+  name: keyof NativeTokens,
+  count: number | undefined,
+): NativeTokens {
+  return count === undefined ? {} : { [name]: count };
+}
+
+function findCount(source: unknown, key: string): number | undefined {
+  const value = findField(source, key);
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+    ? value
+    : undefined;
+}
+
+/** The cost field of the adapter's usage block, if the block states one. */
+function findStatedCost(usage: unknown): unknown {
+  return Array.isArray(usage) ? undefined : findField(usage, 'cost');
+}
+
+function findField(source: unknown, key: string): unknown {
+  return typeof source === 'object' && source !== null
+    ? Object.entries(source).find(([name]) => name === key)?.[1]
+    : undefined;
 }

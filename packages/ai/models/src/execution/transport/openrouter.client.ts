@@ -4,7 +4,7 @@ import type {
   ProviderEndpoint,
 } from './transport.types.js';
 
-/** OpenRouter itself. A redirect is never followed. */
+/** OpenRouter itself. A redirect is never followed (MOD-4, MOD-151). */
 export class OpenRouterClient implements ProviderEndpoint {
   readonly supplier = 'openrouter';
   readonly apiKey: string;
@@ -13,13 +13,13 @@ export class OpenRouterClient implements ProviderEndpoint {
     this.apiKey = config.apiKey;
   }
 
-  postWire(
+  async postWire(
     wire: Uint8Array<ArrayBuffer>,
     request: Request,
     signal: AbortSignal,
   ): Promise<Response> {
     const { baseURL, endpointPath } = this.config;
-    return fetch(toEndpointUrl(baseURL, endpointPath), {
+    return await fetch(toEndpointUrl(baseURL, endpointPath), {
       method: 'POST',
       headers: request.headers,
       body: wire,
@@ -28,10 +28,13 @@ export class OpenRouterClient implements ProviderEndpoint {
     });
   }
 
-  readGeneration(generationId: string, signal: AbortSignal): Promise<Response> {
+  async findGeneration(
+    generationId: string,
+    signal: AbortSignal,
+  ): Promise<Response> {
     const url = new URL(toEndpointUrl(this.config.baseURL, '/generation'));
     url.searchParams.set('id', generationId);
-    return fetch(url, {
+    return await fetch(url, {
       method: 'GET',
       headers: { authorization: `Bearer ${this.apiKey}` },
       redirect: 'error',

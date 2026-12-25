@@ -1,8 +1,7 @@
-// The closed transport of one provider exchange. `fetchFor(ctx)` returns a `fetch` for the AI SDK provider: before any
-// I/O it pins the URL and method, bounds the request, offers the exact bytes to the caller's synchronous permit port and
-// sends nothing when refused. It never follows a redirect, bounds the response and reports the provider effect id of the
-// response headers.
-import { TransportRefused, WireCaptured } from './transport.errors.js';
+import {
+  TransportRefusedError,
+  WireCapturedError,
+} from './transport.errors.js';
 import {
   findEffectId,
   findPinRefusal,
@@ -14,6 +13,7 @@ import type {
   TransportBounds,
 } from './transport.types.js';
 
+/** The closed transport of one provider exchange, as the `fetch` the AI SDK provider sends through (MOD-2 to MOD-5). */
 export class GuardedTransportClient {
   constructor(
     private readonly bounds: TransportBounds,
@@ -29,15 +29,16 @@ export class GuardedTransportClient {
     return { baseURL: this.bounds.baseURL, apiKey: this.provider.apiKey };
   }
 
-  readGeneration(
+  async findGeneration(
     generationId: string,
     signal: AbortSignal,
-  ): Promise<Response> | undefined {
-    return this.provider.readGeneration(generationId, signal);
+  ): Promise<Response | undefined> {
+    return await this.provider.findGeneration(generationId, signal);
   }
 
-  fetchFor(ctx: SendContext): typeof fetch {
-    return (input, init) => this.sendOnce(ctx, new Request(input, init));
+  buildFetch(ctx: SendContext): typeof fetch {
+    return async (input, init) =>
+      await this.sendOnce(ctx, new Request(input, init));
   }
 
   private async sendOnce(
@@ -63,23 +64,25 @@ export class GuardedTransportClient {
       toEndpointUrl(baseURL, endpointPath),
     );
     if (refusal !== undefined) {
-      throw new TransportRefused(refusal);
+      throw new TransportRefusedError(refusal);
     }
     const wire = new Uint8Array(await request.arrayBuffer());
     if (wire.byteLength > maxRequestBytes) {
-      throw new TransportRefused('request-size');
+      throw new TransportRefusedError('request_size');
     }
     return wire;
   }
 
-  /** MOD-3: a capture stores the bytes and sends nothing; otherwise the permit port decides. */
+  /** A capture takes the bytes and sends nothing; otherwise the permit port decides (MOD-3, MOD-43, MOD-90). */
   private takePermit(ctx: SendContext, wire: Uint8Array): void {
-    if (ctx.capture !== undefined) {
-      ctx.capture.bytes = wire;
-      throw new WireCaptured();
+    if (ctx.onCapture !== undefined) {
+      ctx.onCapture(wire);
+      throw new WireCapturedError();
     }
-    if (!ctx.consume(wire)) {
-      throw new TransportRefused('permit');
+    // The port may answer outside its type: only the value `true` permits, never a promise.
+    const permit: unknown = ctx.consume(wire);
+    if (permit !== true) {
+      throw new TransportRefusedError('permit');
     }
   }
 
@@ -93,7 +96,10 @@ export class GuardedTransportClient {
   private reportEffectId(ctx: SendContext, response: Response): void {
     const id = findEffectId(response.headers, this.bounds.effectIdHeaders);
     if (id !== undefined) {
-      Promise.resolve(ctx.onEffectId(id)).catch(() => undefined);
+      // A failing port never changes the exchange (MOD-62).
+      Promise.resolve(ctx.onEffectId(id)).catch(() => {
+        void 0;
+      });
     }
   }
 
@@ -107,7 +113,10 @@ export class GuardedTransportClient {
 
   private discard(response: Response): void {
     if (response.body !== null) {
-      void response.body.cancel().catch(() => undefined);
+      // The response is refused: how its unread body ends changes nothing.
+      response.body.cancel().catch(() => {
+        void 0;
+      });
     }
   }
 
@@ -123,7 +132,7 @@ export class GuardedTransportClient {
           received += chunk.byteLength;
           ctx.guard?.recordRawBytes(chunk.byteLength);
           if (received > maxResponseBytes) {
-            controller.error(new TransportRefused('response-size'));
+            controller.error(new TransportRefusedError('response_size'));
             return;
           }
           controller.enqueue(chunk);

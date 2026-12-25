@@ -8,6 +8,7 @@ import type { OxlintOverride } from 'oxlint';
 
 /** Units whose code has the whole form. Converting a unit adds its line; the list only grows. */
 const CONVERTED = [
+  'packages/ai/models',
   'packages/commerce/billing',
   'packages/commerce/entitlements',
   'packages/commerce/pricing',
