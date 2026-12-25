@@ -15,6 +15,7 @@ import { uuidParam, VALIDATE } from '../../http/validation.pipe.js';
 import type { AuthenticatedRequest } from '../auth/auth.guard.js';
 import { RequireOwnerQueryTag } from '../auth/owner-tag.guard.js';
 import { SessionCheckService } from '../auth/session-check.service.js';
+import { EventStreamDrain } from './event-stream-drain.state.js';
 import { EventStream } from './event-stream.state.js';
 import { requireStoryPlay, served } from './refusal.mapper.js';
 import { STORY_PLAY } from './story-play.providers.js';
@@ -31,6 +32,7 @@ export class StoryEventsController {
   constructor(
     @Inject(STORY_PLAY) private readonly storyPlay: StoryPlay | undefined,
     private readonly checks: SessionCheckService,
+    private readonly drain: EventStreamDrain,
   ) {}
 
   /** Authorization and the subscription limits are decided before any header is written. */
@@ -68,6 +70,7 @@ export class StoryEventsController {
     const stream = new EventStream({
       response,
       abort,
+      drain: this.drain.signal,
       stillCurrent: this.checks.stillStands(request),
     });
     return stream.messages(notices, ({ storyId: id }) => ({ storyId: id }));

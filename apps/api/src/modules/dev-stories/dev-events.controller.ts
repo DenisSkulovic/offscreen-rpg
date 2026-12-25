@@ -17,6 +17,7 @@ import { uuidParam, VALIDATE } from '../../http/validation.pipe.js';
 import type { AuthenticatedRequest } from '../auth/auth.guard.js';
 import { RequireOwnerQueryTag } from '../auth/owner-tag.guard.js';
 import { SessionCheckService } from '../auth/session-check.service.js';
+import { EventStreamDrain } from '../story-play/event-stream-drain.state.js';
 import { EventStream } from '../story-play/event-stream.state.js';
 import { served } from '../story-play/refusal.mapper.js';
 import { DevFrames } from './dev-frames.state.js';
@@ -42,6 +43,7 @@ export class DevEventsController {
   constructor(
     @Inject(DEV_INSPECTION) private readonly dev: DevInspection,
     private readonly checks: SessionCheckService,
+    private readonly drain: EventStreamDrain,
   ) {}
 
   @Sse(':storyId/events')
@@ -91,6 +93,7 @@ export class DevEventsController {
     const stream = new EventStream({
       response,
       abort,
+      drain: this.drain.signal,
       stillCurrent: this.checks.stillStands(request),
     });
     return stream.messages(

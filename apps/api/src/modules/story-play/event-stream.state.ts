@@ -3,12 +3,20 @@ import type { MessageEvent } from '@nestjs/common';
 import type { Response } from 'express';
 import { Observable } from 'rxjs';
 
-/** One open event stream of one request. */
+/**
+ * A comment is no event to a browser. It sends the headers of a stream that has sent nothing
+ * yet: without them the answer is not an event stream, and a browser would not reconnect.
+ */
+const STREAM_END: MessageEvent = { comment: '' };
+
+/** One open event stream of one request, which its route has already authorized. */
 export class EventStream {
   constructor(
     private readonly connection: Readonly<{
       response: Response;
       abort: AbortController;
+      /** Fires when the process begins to drain: its response would never finish by itself. */
+      drain: AbortSignal;
       stillCurrent: () => Promise<boolean>;
     }>,
   ) {}
@@ -18,8 +26,21 @@ export class EventStream {
     items: AsyncIterable<T>,
     data: (item: T) => string | object,
   ): Observable<MessageEvent> {
-    const { response, abort, stillCurrent } = this.connection;
+    const { response, abort, drain, stillCurrent } = this.connection;
     return new Observable((subscriber) => {
+      const end = () => {
+        subscriber.next(STREAM_END);
+        subscriber.complete();
+      };
+      subscriber.add(() => {
+        drain.removeEventListener('abort', end);
+        abort.abort();
+      });
+      if (drain.aborted) {
+        end();
+        return;
+      }
+      drain.addEventListener('abort', end, { once: true });
       void (async () => {
         for await (const item of items) {
           if (!(await stillCurrent())) {
@@ -40,9 +61,6 @@ export class EventStream {
           subscriber.complete();
         }
       });
-      return () => {
-        abort.abort();
-      };
     });
   }
 }

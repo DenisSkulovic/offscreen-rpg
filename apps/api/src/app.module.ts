@@ -1,13 +1,12 @@
 import 'reflect-metadata';
 import { Module, type DynamicModule } from '@nestjs/common';
-import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { APP_GUARD } from '@nestjs/core';
 import type { RedisClient } from '@offscreen/cache';
 import type { Database } from '@offscreen/db';
 import type { SessionService } from '@offscreen/authn';
 import type { Logger } from '@offscreen/observability';
 import { DATABASE, LOCAL_ADMIN, PROCESS_REDIS } from './host/host.providers.js';
 import { DatabaseLifecycle } from './host/database.providers.js';
-import { EventStreamDrain } from './host/event-stream-drain.providers.js';
 import { ProcessRedisLifecycle } from './host/redis.client.js';
 import { OperationTraceClient } from './observation/operation-trace.client.js';
 import { AuthOperationsModule } from './modules/auth/auth-operations.module.js';
@@ -101,7 +100,6 @@ export function buildAppModule(input: BuildAppModuleInput): DynamicModule {
     providers: [
       { provide: APP_GUARD, useClass: AuthGuard },
       { provide: APP_GUARD, useClass: RateLimitGuard },
-      { provide: APP_INTERCEPTOR, useClass: EventStreamDrain },
       OperationTraceClient,
       DatabaseLifecycle,
       { provide: DATABASE, useValue: input.database },
