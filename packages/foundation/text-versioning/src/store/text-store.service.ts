@@ -1,6 +1,7 @@
 import type { Executor, Tx } from '@offscreen/db';
-import { calculateDigest, CorruptContentError } from '../index.js';
-import type { TextEncodingService } from '../index.js';
+import { calculateDigest } from '../encoding/content.rules.js';
+import { CorruptContentError } from '../encoding/encoding.errors.js';
+import type { TextEncodingService } from '../encoding/text-encoding.service.js';
 import { decideChain, keepsDelta } from './chain.rules.js';
 import { ReadMemoState } from './read-memo.state.js';
 import {
@@ -10,14 +11,14 @@ import {
   toStoredRow,
 } from './stored-row.mapper.js';
 import type { StoredTextRepository } from './stored-text.repository.js';
-import {
-  MAX_CHAIN_ROWS,
-  type ChainRow,
-  type NewStoredText,
-  type PreparedText,
-  type PutResult,
-  type ReadText,
-  type StoredBase,
+import { MAX_CHAIN_ROWS } from './store.types.js';
+import type {
+  ChainRow,
+  NewStoredText,
+  PreparedText,
+  PutResult,
+  ReadText,
+  StoredBase,
 } from './store.types.js';
 
 /**
@@ -27,7 +28,10 @@ import {
 export class TextStoreService {
   constructor(
     private readonly texts: StoredTextRepository,
-    private readonly encoding: TextEncodingService,
+    private readonly encoding: Pick<
+      TextEncodingService,
+      'encodeFull' | 'encodeDelta' | 'decodeChain' | 'decodeFrom'
+    >,
   ) {}
 
   /**
@@ -88,8 +92,8 @@ export class TextStoreService {
   }
 
   /** Whether the scope is erased; a scope never written is not. */
-  isScopeErased(executor: Executor, scopeId: string): Promise<boolean> {
-    return this.texts.isScopeErased(executor, scopeId);
+  async isScopeErased(executor: Executor, scopeId: string): Promise<boolean> {
+    return await this.texts.isScopeErased(executor, scopeId);
   }
 
   /**
@@ -236,7 +240,7 @@ export class TextStoreService {
     const pending: ChainRow[] = [];
     let text: string | undefined;
     for (const row of chain.toReversed()) {
-      text = memo.get(row.id);
+      text = memo.find(row.id);
       if (text !== undefined) {
         break;
       }

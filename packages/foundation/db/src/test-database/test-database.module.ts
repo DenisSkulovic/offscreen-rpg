@@ -3,10 +3,8 @@ import { findPackageJSON } from 'node:module';
 import { dirname, join } from 'node:path';
 import { createMigrationService } from '../migrations/migration.module.js';
 import { MigrationHistoryClient } from './migration-history.client.js';
-import {
-  TestDatabaseClient,
-  type TestDatabase,
-} from './test-database.client.js';
+import { TestDatabaseClient } from './test-database.client.js';
+import type { TestDatabase } from './test-database.client.js';
 import { TestServerClient } from './test-server.client.js';
 import { TestServerRepository } from './test-server.repository.js';
 import { readServerUrl, toLoginUrls } from './test-server.rules.js';
@@ -22,6 +20,7 @@ export async function createTestDatabase({
   /** The tag of the last migration it holds; the whole history when left out. */
   readonly upTo?: string;
 } = {}): Promise<TestDatabase> {
+  // eslint-disable-next-line no-restricted-properties -- a test asks for a database without configuring one (DB-54)
   const serverUrl = readServerUrl(process.env);
   const name = `test_${randomBytes(6).toString('hex')}`;
   const database = new TestDatabaseClient(

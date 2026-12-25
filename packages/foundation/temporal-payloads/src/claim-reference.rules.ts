@@ -4,13 +4,13 @@ import { PayloadDecodeError } from './payload.errors.js';
 const sha256Pattern = /^[0-9a-f]{64}$/;
 
 export function parseClaim(data: Uint8Array | null | undefined): {
-  sha256: string;
-  size: number;
+  readonly sha256: string;
+  readonly size: number;
 } {
   try {
     const claim: unknown = JSON.parse(Buffer.from(data ?? []).toString('utf8'));
-    const sha256 = fieldOf(claim, 'sha256');
-    const size = fieldOf(claim, 'size');
+    const sha256 = readField(claim, 'sha256');
+    const size = readField(claim, 'size');
     if (
       typeof sha256 === 'string' &&
       sha256Pattern.test(sha256) &&
@@ -28,7 +28,7 @@ export function parseClaim(data: Uint8Array | null | undefined): {
 }
 
 /** A property of a parsed value; undefined when the value is not an object. */
-function fieldOf(value: unknown, name: string): unknown {
+function readField(value: unknown, name: string): unknown {
   return typeof value === 'object' && value !== null
     ? Reflect.get(value, name)
     : undefined;

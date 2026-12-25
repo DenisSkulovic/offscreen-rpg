@@ -1,20 +1,38 @@
 import type { Executor, Tx } from '@offscreen/db';
 import { sql } from 'drizzle-orm';
 import { storedText } from './stored-text.table.js';
-import type { ChainRow, NewStoredText, StoredBaseRow } from './store.types.js';
+import type {
+  ChainRow,
+  NewStoredText,
+  StoredBaseRow,
+  StoredDigestRow,
+} from './store.types.js';
 
 /** Every statement on `text_scope` and `stored_text`, on the caller's executor or transaction. */
 export class StoredTextRepository {
   async insertScope(tx: Tx, scopeId: string): Promise<void> {
     await tx.execute(
-      sql`insert into text_scope (id) values (${scopeId}) on conflict do nothing`,
+      sql`
+        INSERT INTO
+          text_scope (id)
+        VALUES
+          (${scopeId})
+        ON CONFLICT DO NOTHING
+      `,
     );
   }
 
   /** Whether the scope is erased; a scope never written is not. */
   async isScopeErased(executor: Executor, scopeId: string): Promise<boolean> {
-    const { rows } = await executor.execute<{ erased: boolean }>(
-      sql`select erased_at is not null as erased from text_scope where id = ${scopeId}`,
+    const { rows } = await executor.execute<{ readonly erased: boolean }>(
+      sql`
+        SELECT
+          erased_at IS NOT NULL AS erased
+        FROM
+          text_scope
+        WHERE
+          id = ${scopeId}
+      `,
     );
     return rows[0]?.erased ?? false;
   }
@@ -22,16 +40,30 @@ export class StoredTextRepository {
   /** Marks the scope erased, creating it if needed. */
   async markScopeErased(tx: Tx, scopeId: string): Promise<void> {
     await tx.execute(sql`
-    insert into text_scope (id, erased_at) values (${scopeId}, now())
-    on conflict (id) do update set erased_at = excluded.erased_at
-    where text_scope.erased_at is null`);
+    INSERT INTO
+      text_scope (id, erased_at)
+    VALUES
+      (${scopeId}, now())
+    ON CONFLICT (id) DO UPDATE
+    SET
+      erased_at = excluded.erased_at
+    WHERE
+      text_scope.erased_at IS NULL
+  `);
   }
 
   /** Removes the frame and base of every live text of the scope. */
   async removeContent(tx: Tx, scopeId: string): Promise<void> {
     await tx.execute(sql`
-    update stored_text set payload = null, base_id = null, erased_at = now()
-    where scope_id = ${scopeId} and erased_at is null`);
+    UPDATE stored_text
+    SET
+      payload = NULL,
+      base_id = NULL,
+      erased_at = now()
+    WHERE
+      scope_id = ${scopeId}
+      AND erased_at IS NULL
+  `);
   }
 
   /** The earliest stored live text of each digest (by creation, then id). */
@@ -39,14 +71,22 @@ export class StoredTextRepository {
     executor: Executor,
     scopeId: string,
     digests: readonly string[],
-  ) {
-    const { rows } = await executor.execute<{
-      digest: string;
-      id: string;
-    }>(sql`
-    select distinct on (digest) digest, id from stored_text
-    where scope_id = ${scopeId} and erased_at is null and digest = any(${sql.param([...digests])}::text[])
-    order by digest, created_at, id`);
+  ): Promise<StoredDigestRow[]> {
+    const { rows } = await executor.execute<StoredDigestRow>(sql`
+    SELECT DISTINCT
+      ON (digest) digest,
+      id
+    FROM
+      stored_text
+    WHERE
+      scope_id = ${scopeId}
+      AND erased_at IS NULL
+      AND digest = any (${sql.param([...digests])}::text[])
+    ORDER BY
+      digest,
+      created_at,
+      id
+  `);
     return rows;
   }
 
@@ -54,14 +94,34 @@ export class StoredTextRepository {
    * The live texts of the scope among `ids`, with their live dependents. No row lock: the caller's
    * lock serializes every writer and eraser of the scope.
    */
-  async findLiveBases(tx: Tx, scopeId: string, ids: readonly string[]) {
+  async findLiveBases(
+    tx: Tx,
+    scopeId: string,
+    ids: readonly string[],
+  ): Promise<StoredBaseRow[]> {
     const { rows } = await tx.execute<StoredBaseRow>(sql`
-    select b.id, b.digest, b.depth, b.chain_bytes,
-      (select count(*) from stored_text d
-        where d.scope_id = b.scope_id and d.base_id = b.id and d.erased_at is null) as live_dependents
-    from stored_text b
-    where b.scope_id = ${scopeId} and b.erased_at is null
-      and b.id = any(${sql.param(ids)}::uuid[])`);
+      SELECT
+        base.id,
+        base.digest,
+        base.depth,
+        base.chain_bytes,
+        (
+          SELECT
+            count(*)
+          FROM
+            stored_text AS dependent
+          WHERE
+            dependent.scope_id = base.scope_id
+            AND dependent.base_id = base.id
+            AND dependent.erased_at IS NULL
+        ) AS live_dependents
+      FROM
+        stored_text AS base
+      WHERE
+        base.scope_id = ${scopeId}
+        AND base.erased_at IS NULL
+        AND base.id = any (${sql.param(ids)}::uuid[])
+    `);
     return rows;
   }
 
@@ -69,20 +129,68 @@ export class StoredTextRepository {
   async findChains(
     executor: Executor,
     scopeId: string,
-    { ids, maxRows }: { ids: readonly string[]; maxRows: number },
-  ) {
+    {
+      ids,
+      maxRows,
+    }: { readonly ids: readonly string[]; readonly maxRows: number },
+  ): Promise<ChainRow[]> {
     const { rows } = await executor.execute<ChainRow>(sql`
-    with recursive c(target, id, digest, base_id, encoding, payload, erased_at, lvl) as (
-      select t.id, t.id, t.digest, t.base_id, t.encoding, t.payload, t.erased_at, 0
-      from stored_text t
-      where t.scope_id = ${scopeId} and t.id = any(${sql.param([...ids])}::uuid[])
-      union all
-      select c.target, t.id, t.digest, t.base_id, t.encoding, t.payload, t.erased_at, c.lvl + 1
-      from c join stored_text t on t.scope_id = ${scopeId} and t.id = c.base_id
-      where c.lvl < ${maxRows - 1}
-    )
-    select target, id, digest, base_id, encoding, payload, erased_at
-    from c order by target, lvl desc`);
+      WITH RECURSIVE
+        chain (
+          target,
+          id,
+          digest,
+          base_id,
+          encoding,
+          payload,
+          erased_at,
+          lvl
+        ) AS (
+          SELECT
+            wanted.id,
+            wanted.id,
+            wanted.digest,
+            wanted.base_id,
+            wanted.encoding,
+            wanted.payload,
+            wanted.erased_at,
+            0
+          FROM
+            stored_text AS wanted
+          WHERE
+            wanted.scope_id = ${scopeId}
+            AND wanted.id = any (${sql.param([...ids])}::uuid[])
+          UNION ALL
+          SELECT
+            chain.target,
+            base.id,
+            base.digest,
+            base.base_id,
+            base.encoding,
+            base.payload,
+            base.erased_at,
+            chain.lvl + 1
+          FROM
+            chain
+            INNER JOIN stored_text AS base ON base.scope_id = ${scopeId}
+            AND base.id = chain.base_id
+          WHERE
+            chain.lvl < ${maxRows - 1}
+        )
+      SELECT
+        target,
+        id,
+        digest,
+        base_id,
+        encoding,
+        payload,
+        erased_at
+      FROM
+        chain
+      ORDER BY
+        target,
+        lvl DESC
+    `);
     return rows;
   }
 

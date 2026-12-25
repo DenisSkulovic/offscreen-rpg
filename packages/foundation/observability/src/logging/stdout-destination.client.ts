@@ -3,8 +3,9 @@ import type { DestinationStream } from 'pino';
 /** Largest amount of serialized log data allowed to wait on a blocked stdout. */
 const MAX_PENDING_BYTES = 64 * 1024;
 
-/** One failed flag and one permanent error listener per stream, however many loggers exist. */
-const sinkStates = new WeakMap<NodeJS.WriteStream, { failed: boolean }>();
+/** One permanent error listener and one failure mark per stream, however many loggers exist. */
+const watchedStreams = new WeakSet<NodeJS.WriteStream>();
+const failedStreams = new WeakSet<NodeJS.WriteStream>();
 
 /**
  * Write-only Pino destination backed by a native stdout stream. When the stream
@@ -12,15 +13,13 @@ const sinkStates = new WeakMap<NodeJS.WriteStream, { failed: boolean }>();
  * growing memory or throwing into business code. No retry, queue or flush.
  */
 export class StdoutDestination implements DestinationStream {
-  private readonly state: { failed: boolean };
-
   constructor(private readonly stream: NodeJS.WriteStream) {
-    this.state = this.shareSinkState(stream);
+    this.watchErrors(stream);
   }
 
   write(line: string): void {
-    const { state, stream } = this;
-    if (state.failed || stream.writableNeedDrain) {
+    const { stream } = this;
+    if (failedStreams.has(stream) || stream.writableNeedDrain) {
       return;
     }
     if (stream.writableLength + Buffer.byteLength(line) > MAX_PENDING_BYTES) {
@@ -29,20 +28,16 @@ export class StdoutDestination implements DestinationStream {
     try {
       stream.write(line);
     } catch {
-      state.failed = true;
+      failedStreams.add(stream);
     }
   }
 
-  private shareSinkState(stream: NodeJS.WriteStream): { failed: boolean } {
-    let state = sinkStates.get(stream);
-    if (!state) {
-      const created = { failed: false };
+  private watchErrors(stream: NodeJS.WriteStream): void {
+    if (!watchedStreams.has(stream)) {
+      watchedStreams.add(stream);
       stream.on('error', () => {
-        created.failed = true;
+        failedStreams.add(stream);
       });
-      sinkStates.set(stream, created);
-      state = created;
     }
-    return state;
   }
 }

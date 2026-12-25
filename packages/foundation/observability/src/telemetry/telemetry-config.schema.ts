@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+export type TelemetryEnv = z.infer<typeof telemetryEnvSchema>;
+
 export const telemetryEnvSchema = z.object({
   LOG_LEVEL: z
     .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace'])

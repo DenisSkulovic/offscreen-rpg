@@ -12,18 +12,16 @@ import {
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { CHAIN_POLICY, MAX_TEXT_BYTES } from '../index.js';
+import { CHAIN_POLICY } from '../encoding/chain-policy.rules.js';
+import { MAX_TEXT_BYTES } from '../encoding/frame.types.js';
 
-/*
- * The store's two tables. The grants, the guard triggers that admit only live -> erased and a
- * scope's null -> set, and `SET STORAGE EXTERNAL` on `payload` are hand-written SQL in the
- * migration; Drizzle does not model them.
- */
+const bytea = customType<{ readonly data: Buffer }>({
+  dataType: () => 'bytea',
+});
 
-const ts = (name: string) =>
-  timestamp(name, { withTimezone: true, mode: 'string' });
-
-const bytea = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
+// The grants, the guard triggers that admit only live -> erased and a scope's null -> set, and
+// `SET STORAGE EXTERNAL` on `payload` are hand-written SQL in the migration; Drizzle does not
+// model them.
 
 /** A consumer's entity (a story, a collection) that owns texts; its id is the consumer's own. */
 export const textScope = pgTable('text_scope', {
@@ -92,3 +90,7 @@ export const storedText = pgTable(
     ),
   ],
 );
+
+function ts(name: string) {
+  return timestamp(name, { withTimezone: true, mode: 'string' });
+}

@@ -6,6 +6,9 @@ import { createDatabase } from '../connection/database.module.js';
 import type { TestServerClient } from './test-server.client.js';
 import type { LoginUrls, TestLogin } from './test-server.rules.js';
 
+/** What a test receives: the database is already open. */
+export type TestDatabase = Omit<TestDatabaseClient, 'open'>;
+
 const POOL_MAX = '8';
 const BLOCKED_WITHIN_MS = 5000;
 const LOOK_EVERY_MS = 10;
@@ -21,12 +24,22 @@ export class TestDatabaseClient {
   private readonly pools: Database[] = [];
   private readonly clients: Client[] = [];
   private closing: Promise<void> | undefined;
+  private readonly server: Pick<
+    TestServerClient,
+    | 'connect'
+    | 'createCopy'
+    | 'applyHistory'
+    | 'countBlocked'
+    | 'dropCopy'
+    | 'close'
+  >;
 
   constructor(
     private readonly name: string,
     readonly urls: LoginUrls,
-    private readonly server: TestServerClient,
+    server: TestDatabaseClient['server'],
   ) {
+    this.server = server;
     this.db = this.openDatabase('runtime').db;
     this.owner = this.openDatabase('owner').db;
     this.admin = this.addClient('admin');
@@ -40,14 +53,14 @@ export class TestDatabaseClient {
       await this.admin.connect();
     } catch (error) {
       // The first failure is the one to report.
-      await this.close().catch(() => undefined);
+      await Promise.allSettled([this.close()]);
       throw error;
     }
   }
 
   /** Applies the rest of the history, or the part through `upTo`, as a deployment does. */
-  migrate(upTo?: string): Promise<void> {
-    return this.server.applyHistory(this.name, upTo);
+  async migrate(upTo?: string): Promise<void> {
+    await this.server.applyHistory(this.name, upTo);
   }
 
   /** A further session of its own, for a race; `close` ends it. */
@@ -85,10 +98,10 @@ export class TestDatabaseClient {
   }
 
   /** Ends every connection opened here and drops the database. */
-  close(): Promise<void> {
+  close = (): Promise<void> => {
     this.closing ??= this.release();
     return this.closing;
-  }
+  };
 
   private addClient(login: TestLogin): Client {
     const client = new Client({ connectionString: this.urls[login] });
@@ -113,6 +126,3 @@ export class TestDatabaseClient {
     await Promise.all(ending);
   }
 }
-
-/** What a test receives: the database is already open. */
-export type TestDatabase = Omit<TestDatabaseClient, 'open'>;

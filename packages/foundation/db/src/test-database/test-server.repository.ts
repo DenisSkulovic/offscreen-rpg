@@ -9,17 +9,36 @@ const PREPARATION_LOCK = 7_140_926;
  */
 export class TestServerRepository {
   async lock(server: Client): Promise<void> {
-    await server.query('SELECT pg_advisory_lock($1)', [PREPARATION_LOCK]);
+    await server.query(
+      `
+        SELECT
+          pg_advisory_lock($1)
+      `,
+      [PREPARATION_LOCK],
+    );
   }
 
   async unlock(server: Client): Promise<void> {
-    await server.query('SELECT pg_advisory_unlock($1)', [PREPARATION_LOCK]);
+    await server.query(
+      `
+        SELECT
+          pg_advisory_unlock($1)
+      `,
+      [PREPARATION_LOCK],
+    );
   }
 
   /** Those of the two shared roles that exist. */
-  async listRoles(server: Client): Promise<string[]> {
-    const { rows } = await server.query<{ rolname: string }>(
-      'SELECT rolname FROM pg_roles WHERE rolname = ANY($1)',
+  async listRoles(server: Client): Promise<readonly string[]> {
+    const { rows } = await server.query<{ readonly rolname: string }>(
+      `
+        SELECT
+          rolname
+        FROM
+          pg_roles
+        WHERE
+          rolname = ANY ($1)
+      `,
       [[MIGRATOR, RUNTIME]],
     );
     return rows.map(({ rolname }) => rolname);
@@ -71,7 +90,15 @@ export class TestServerRepository {
 
   async isFinished(server: Client, template: string): Promise<boolean> {
     const { rowCount } = await server.query(
-      'SELECT 1 FROM pg_database WHERE datname = $1 AND NOT datallowconn',
+      `
+        SELECT
+          1
+        FROM
+          pg_database
+        WHERE
+          datname = $1
+          AND NOT datallowconn
+      `,
       [template],
     );
     return rowCount === 1;
@@ -80,7 +107,15 @@ export class TestServerRepository {
   /** How many sessions of the database `name` wait for a lock another session holds. */
   async countBlocked(server: Client, name: string): Promise<number> {
     const { rowCount } = await server.query(
-      `SELECT 1 FROM pg_stat_activity WHERE datname = $1 AND wait_event_type = 'Lock'`,
+      `
+        SELECT
+          1
+        FROM
+          pg_stat_activity
+        WHERE
+          datname = $1
+          AND wait_event_type = 'Lock'
+      `,
       [name],
     );
     return rowCount ?? 0;

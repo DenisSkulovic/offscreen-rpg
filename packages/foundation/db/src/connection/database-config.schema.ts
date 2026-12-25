@@ -1,5 +1,17 @@
 import { z } from 'zod';
 
+export interface DatabaseConfig {
+  readonly connectionString: string;
+  readonly max: number;
+  readonly connectionTimeoutMillis: number;
+  readonly statement_timeout: number;
+  readonly idle_in_transaction_session_timeout: number;
+  readonly query_timeout: number;
+  readonly idleTimeoutMillis: number;
+  readonly maxLifetimeSeconds: number;
+  readonly application_name?: string;
+}
+
 const digits = z.string().regex(/^\d+$/).transform(Number);
 
 export const databaseEnvSchema = z.object({
@@ -17,24 +29,12 @@ export const databaseEnvSchema = z.object({
   }),
   DB_POOL_MAX: digits.pipe(z.number().int().min(1).max(100)).prefault('5'),
   DB_CONNECT_TIMEOUT_MS: digits
-    .pipe(z.number().int().min(1).max(60000))
+    .pipe(z.number().int().min(1).max(60_000))
     .prefault('2000'),
   DB_STATEMENT_TIMEOUT_MS: digits
-    .pipe(z.number().int().min(1).max(300000))
+    .pipe(z.number().int().min(1).max(300_000))
     .prefault('10000'),
   DB_IDLE_TRANSACTION_TIMEOUT_MS: digits
-    .pipe(z.number().int().min(1).max(300000))
+    .pipe(z.number().int().min(1).max(300_000))
     .prefault('10000'),
 });
-
-export interface DatabaseConfig {
-  connectionString: string;
-  max: number;
-  connectionTimeoutMillis: number;
-  statement_timeout: number;
-  idle_in_transaction_session_timeout: number;
-  query_timeout: number;
-  idleTimeoutMillis: number;
-  maxLifetimeSeconds: number;
-  application_name?: string;
-}

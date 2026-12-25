@@ -14,14 +14,14 @@ import type {
 export class MemoryObjectStorage implements ObjectStorage {
   private readonly objects = new Map<string, Uint8Array>();
 
-  putIfAbsent(
+  async putIfAbsent(
     key: string,
     bytes: Uint8Array,
     contentType: string,
     signal?: AbortSignal,
   ): Promise<PutIfAbsentResult> {
     // Synchronous work, reported through a promise as the port requires.
-    return Promise.resolve().then(() => {
+    return await Promise.resolve().then(() => {
       assertObject(bytes, contentType);
       assertObjectKey(key);
       assertNotAborted(signal);
@@ -33,12 +33,12 @@ export class MemoryObjectStorage implements ObjectStorage {
     });
   }
 
-  get(
+  async get(
     key: string,
     maxBytes: number,
     signal?: AbortSignal,
   ): Promise<Uint8Array> {
-    return Promise.resolve().then(() => {
+    return await Promise.resolve().then(() => {
       assertReadLimit(maxBytes);
       assertObjectKey(key);
       assertNotAborted(signal);
@@ -53,8 +53,8 @@ export class MemoryObjectStorage implements ObjectStorage {
     });
   }
 
-  delete(key: string, signal?: AbortSignal): Promise<void> {
-    return Promise.resolve().then(() => {
+  async delete(key: string, signal?: AbortSignal): Promise<void> {
+    await Promise.resolve().then(() => {
       assertObjectKey(key);
       assertNotAborted(signal);
       this.objects.delete(key);

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
-import type { Frame } from '../index.js';
+import type { Frame } from '../encoding/frame.types.js';
 import type {
   ChainRow,
   NewStoredText,
@@ -41,10 +41,10 @@ export function toStoredRow(
     frame,
     ...chain
   }: {
-    frame: Frame;
-    baseId: string | null;
-    depth: number;
-    chainBytes: number;
+    readonly frame: Frame;
+    readonly baseId: string | null;
+    readonly depth: number;
+    readonly chainBytes: number;
   },
 ): NewStoredText {
   return {

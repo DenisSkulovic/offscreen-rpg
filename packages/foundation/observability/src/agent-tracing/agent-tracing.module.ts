@@ -37,6 +37,7 @@ export function startAgentTracing(
       // A failing diagnostic callback changes nothing.
     }
   };
+  // eslint-disable-next-line no-restricted-properties -- the exporter reads its headers from this process's environment
   const decision = decideAgentTracing(options, process.env);
   if (decision.kind !== 'start') {
     if (decision.kind === 'refused') {

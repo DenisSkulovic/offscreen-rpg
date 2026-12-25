@@ -3,8 +3,8 @@ import type { Payload, PayloadCodec } from '@temporalio/common';
 import {
   maximumObjectBytes,
   ObjectStorageError,
-  type ObjectStorage,
 } from '@offscreen/object-storage';
+import type { ObjectStorage } from '@offscreen/object-storage';
 import { parseClaim } from './claim-reference.rules.js';
 import { PayloadDecodeError, PayloadTooLargeError } from './payload.errors.js';
 import {
@@ -34,10 +34,6 @@ export class ClaimCheckCodec implements PayloadCodec {
         'Claim check namespace must be 1-128 characters of [A-Za-z0-9._-]',
       );
     }
-  }
-
-  private keyFor(hash: string) {
-    return `temporal/${this.namespace}/${hash}`;
   }
 
   async encode(payloads: Payload[]): Promise<Payload[]> {
@@ -96,6 +92,10 @@ export class ClaimCheckCodec implements PayloadCodec {
       out.push(decodePayload(bytes));
     }
     return out;
+  }
+
+  private keyFor(hash: string) {
+    return `temporal/${this.namespace}/${hash}`;
   }
 
   private hashContent(bytes: Uint8Array): string {

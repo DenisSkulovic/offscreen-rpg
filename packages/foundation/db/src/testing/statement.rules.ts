@@ -8,16 +8,20 @@ const TRANSACTION_CONTROL =
   /^(begin|commit|rollback|savepoint|release savepoint)\b/i;
 
 /** Runs of white space count as one space. */
-export const plain = (text: string) => text.trim().replace(/\s+/g, ' ');
+export function plain(text: string): string {
+  return text.trim().replace(/\s+/g, ' ');
+}
 
-export const isTransactionControl = ({ text }: Statement) =>
-  TRANSACTION_CONTROL.test(plain(text));
+export function isTransactionControl({ text }: Statement): boolean {
+  return TRANSACTION_CONTROL.test(plain(text));
+}
 
-export const described = (
+export function described(
   text: string | RegExp,
   values: readonly unknown[] = [],
-) =>
-  `${typeof text === 'string' ? plain(text) : String(text)}${values.length > 0 ? ` ${inspect(values, { breakLength: Infinity })}` : ''}`;
+): string {
+  return `${typeof text === 'string' ? plain(text) : String(text)}${values.length > 0 ? ` ${inspect(values, { breakLength: Infinity })}` : ''}`;
+}
 
 export function fits(
   expected: ExpectedStatement,

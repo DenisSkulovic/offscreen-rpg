@@ -11,18 +11,15 @@ import { BatchLogRecordProcessor } from '@opentelemetry/sdk-logs';
 import {
   AggregationType,
   PeriodicExportingMetricReader,
-  type ViewOptions,
 } from '@opentelemetry/sdk-metrics';
+import type { ViewOptions } from '@opentelemetry/sdk-metrics';
 import { NodeSDK } from '@opentelemetry/sdk-node';
 import { TraceIdRatioBasedSampler } from '@opentelemetry/sdk-trace-base';
 import { BoundedShutdown } from '../shutdown/bounded-shutdown.state.js';
 import { PostgresMetricsClient } from './postgres-metrics.client.js';
 import { SpanExportClient } from './span-export.client.js';
-import {
-  BATCH,
-  type Telemetry,
-  type TelemetryOptions,
-} from './telemetry.types.js';
+import { BATCH } from './telemetry.types.js';
+import type { Telemetry, TelemetryOptions } from './telemetry.types.js';
 
 const METRIC_INTERVAL_MS = 15_000;
 
@@ -45,6 +42,16 @@ export class NodeSdkClient implements Telemetry {
     private readonly url: string,
     private readonly ratio: number,
   ) {}
+
+  /** An own property, so a host may pass it on by itself. */
+  readonly shutdown = (): Promise<void> => {
+    this.stopped ??= new BoundedShutdown(
+      () => this.sdk?.shutdown() ?? Promise.resolve(),
+    )
+      .finished()
+      .then(() => undefined);
+    return this.stopped;
+  };
 
   /** A start that fails leaves export off and the host running. */
   start(): Telemetry {
@@ -110,23 +117,14 @@ export class NodeSdkClient implements Telemetry {
     this.sdk = sdk;
   }
 
-  /** An own property, so a host may pass it on by itself. */
-  readonly shutdown = (): Promise<void> => {
-    this.stopped ??= new BoundedShutdown(
-      () => this.sdk?.shutdown() ?? Promise.resolve(),
-    )
-      .finished()
-      .then(() => undefined);
-    return this.stopped;
-  };
-
   /** The service, a new instance id and the deployment: every signal's only resource attributes. */
   private identity() {
+    const { serviceName, deployment } = this.options;
     return resourceFromAttributes({
-      'service.name': this.options.serviceName,
+      'service.name': serviceName,
       'service.instance.id': randomUUID(),
-      ...(this.options.deployment
-        ? { 'deployment.environment.name': this.options.deployment }
+      ...(deployment !== undefined && deployment !== ''
+        ? { 'deployment.environment.name': deployment }
         : {}),
     });
   }

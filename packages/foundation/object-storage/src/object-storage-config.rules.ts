@@ -1,11 +1,11 @@
 /** Where objects are stored. Credentials are not part of it: the SDK's default provider chain supplies them. */
-export type ObjectStorageConfig = Readonly<{
-  bucket: string;
-  region: string;
-  endpoint?: string;
-  prefix?: string;
-  forcePathStyle: boolean;
-}>;
+export interface ObjectStorageConfig {
+  readonly bucket: string;
+  readonly region: string;
+  readonly endpoint?: string;
+  readonly prefix?: string;
+  readonly forcePathStyle: boolean;
+}
 
 /** Reads the setting from the `OBJECT_STORAGE_*` variables; throws naming the setting, never its value. */
 export function readObjectStorageConfig(
@@ -31,15 +31,18 @@ export function readObjectStorageConfig(
   };
 }
 
-function required(env: Record<string, string | undefined>, name: string) {
+function required(
+  env: Record<string, string | undefined>,
+  name: string,
+): string {
   const value = env[name];
-  if (!value) {
+  if (value === undefined || value === '') {
     throw invalid(name);
   }
   return value;
 }
 
-function isHttpUrl(value: string) {
+function isHttpUrl(value: string): boolean {
   try {
     const { protocol } = new URL(value);
     return protocol === 'http:' || protocol === 'https:';
@@ -48,6 +51,6 @@ function isHttpUrl(value: string) {
   }
 }
 
-function invalid(name: string) {
+function invalid(name: string): Error {
   return new Error(`Object storage setting ${name} is missing or invalid`);
 }

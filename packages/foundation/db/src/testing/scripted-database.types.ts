@@ -47,5 +47,5 @@ export interface ScriptedDatabase {
   /** Every statement in order, including BEGIN, COMMIT, ROLLBACK and SAVEPOINT. */
   readonly statements: readonly Statement[];
   /** The statements so far without transaction control. */
-  readonly queries: () => Statement[];
+  readonly queries: () => readonly Statement[];
 }

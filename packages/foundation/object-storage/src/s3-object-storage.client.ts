@@ -2,27 +2,23 @@ import {
   DeleteObjectCommand,
   GetObjectCommand,
   PutObjectCommand,
-  type S3Client,
 } from '@aws-sdk/client-s3';
+import type { S3Client } from '@aws-sdk/client-s3';
 import { CallDeadline } from './call-deadline.state.js';
 import { ObjectBody } from './object-body.state.js';
 import { ObjectStorageError } from './object-storage.errors.js';
 import {
   assertNotAborted,
   assertObject,
-  assertObjectKey,
   assertReadLimit,
-  isObjectKey,
+  assertStorageNames,
+  toStoredKey,
 } from './object-storage.rules.js';
 import type {
   OwnedObjectStorage,
   PutIfAbsentResult,
 } from './object-storage.types.js';
 import { httpStatus, isNoSuchKey } from './s3-error.rules.js';
-
-const maximumStoredKeyBytes = 1024;
-/** Amazon S3 general purpose bucket naming: 3 to 63 lowercase letters, digits, `.` and `-`. */
-const bucketName = /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/;
 
 /**
  * Immutable bytes in one S3-compatible bucket. Three operations only: conditional create, bounded read and delete.
@@ -35,12 +31,7 @@ export class S3ObjectStorage implements OwnedObjectStorage {
     private readonly bucket: string,
     private readonly prefix?: string,
   ) {
-    if (!bucketName.test(bucket)) {
-      throw new TypeError('S3 object storage bucket name is invalid');
-    }
-    if (prefix !== undefined && !isObjectKey(prefix)) {
-      throw new TypeError('S3 object storage prefix is invalid');
-    }
+    assertStorageNames(bucket, prefix);
   }
 
   async putIfAbsent(
@@ -50,7 +41,7 @@ export class S3ObjectStorage implements OwnedObjectStorage {
     signal?: AbortSignal,
   ): Promise<PutIfAbsentResult> {
     assertObject(bytes, contentType);
-    const storedKey = this.storageKey(key);
+    const storedKey = toStoredKey(key, this.prefix);
     assertNotAborted(signal);
     const deadline = new CallDeadline(signal);
     try {
@@ -85,7 +76,7 @@ export class S3ObjectStorage implements OwnedObjectStorage {
     signal?: AbortSignal,
   ): Promise<Uint8Array> {
     assertReadLimit(maxBytes);
-    const storedKey = this.storageKey(key);
+    const storedKey = toStoredKey(key, this.prefix);
     assertNotAborted(signal);
     const deadline = new CallDeadline(signal);
     try {
@@ -113,7 +104,7 @@ export class S3ObjectStorage implements OwnedObjectStorage {
   }
 
   async delete(key: string, signal?: AbortSignal): Promise<void> {
-    const storedKey = this.storageKey(key);
+    const storedKey = toStoredKey(key, this.prefix);
     assertNotAborted(signal);
     const deadline = new CallDeadline(signal);
     try {
@@ -135,14 +126,5 @@ export class S3ObjectStorage implements OwnedObjectStorage {
   /** Closes the SDK client's open connections. */
   destroy(): void {
     this.client.destroy();
-  }
-
-  private storageKey(key: string) {
-    assertObjectKey(key);
-    const stored = this.prefix === undefined ? key : `${this.prefix}/${key}`;
-    if (Buffer.byteLength(stored, 'utf8') > maximumStoredKeyBytes) {
-      throw new ObjectStorageError('invalid-key');
-    }
-    return stored;
   }
 }

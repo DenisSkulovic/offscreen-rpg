@@ -9,8 +9,8 @@ export class BoundedShutdown {
    * Runs `stop` and resolves within the shutdown bound: `true` when it finished, `false`
    * when it failed or timed out. Never rejects.
    */
-  finished(): Promise<boolean> {
-    return new Promise((resolve) => {
+  async finished(): Promise<boolean> {
+    return await new Promise((resolve) => {
       const timer = setTimeout(() => {
         resolve(false);
       }, SHUTDOWN_TIMEOUT_MS);

@@ -1,8 +1,5 @@
-import {
-  PoolReportClient,
-  type PoolCounts,
-  type PoolName,
-} from './pool-report.client.js';
+import { PoolReportClient } from './pool-report.client.js';
+import type { PoolCounts, PoolName } from './pool-report.client.js';
 
 export type { PoolCounts, PoolName } from './pool-report.client.js';
 
@@ -17,14 +14,15 @@ export type { PoolCounts, PoolName } from './pool-report.client.js';
 export function withPoolMetrics<
   Database extends {
     readonly db: { readonly $client: PoolCounts };
-    close(): Promise<void>;
+    readonly close: () => Promise<void>;
   },
 >(database: Database, poolName: PoolName): Database {
   const report = new PoolReportClient(database.db.$client, poolName);
   const stop = report.startReporting();
   return {
     ...database,
-    close(): Promise<void> {
+    // An arrow: the caller gets the promise of the original `close` itself (OBS-20).
+    close: (): Promise<void> => {
       stop();
       return database.close();
     },

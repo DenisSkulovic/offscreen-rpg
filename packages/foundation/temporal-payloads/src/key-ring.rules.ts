@@ -1,4 +1,5 @@
-import { keyRingSchema, type PayloadKey } from './key-ring.schema.js';
+import { keyRingSchema } from './key-ring.schema.js';
+import type { PayloadKey } from './key-ring.schema.js';
 
 const keyBytes = 32;
 const keyIdPattern = /^[A-Za-z0-9._-]{1,64}$/;
@@ -9,7 +10,10 @@ export class KeyRing {
   readonly previous: readonly PayloadKey[];
   private readonly byId = new Map<string, PayloadKey>();
 
-  constructor(ring: { current: PayloadKey; previous?: readonly PayloadKey[] }) {
+  constructor(ring: {
+    readonly current: PayloadKey;
+    readonly previous?: readonly PayloadKey[];
+  }) {
     this.current = ring.current;
     this.previous = ring.previous ?? [];
     for (const entry of [this.current, ...this.previous]) {

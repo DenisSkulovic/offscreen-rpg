@@ -1,9 +1,9 @@
-import {
-  metrics,
-  type Attributes,
-  type BatchObservableCallback,
-  type BatchObservableResult,
-  type ObservableUpDownCounter,
+import { metrics } from '@opentelemetry/api';
+import type {
+  Attributes,
+  BatchObservableCallback,
+  BatchObservableResult,
+  ObservableUpDownCounter,
 } from '@opentelemetry/api';
 
 /** The counts of a native `pg` Pool that are read here. Reading them runs no SQL. */

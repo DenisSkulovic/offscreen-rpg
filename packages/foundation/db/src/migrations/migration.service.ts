@@ -3,8 +3,8 @@ import type { Client } from 'pg';
 import {
   describeMigrationFailure,
   readMigrationTarget,
-  type MigrateOutcome,
 } from './migrate-command.rules.js';
+import type { MigrateOutcome } from './migrate-command.rules.js';
 import {
   MigrationRefusedError,
   MigrationUnconfirmedError,

@@ -1,21 +1,10 @@
 import type { FieldDef, QueryResult } from 'pg';
 import type { Row, ScriptedAnswer } from './scripted-database.types.js';
 
-/** Row-returning commands report their row count; others report what the handler said. */
-function commandOf(text: string): string {
-  return (text.trim().split(/\s+/)[0] ?? '').toUpperCase();
-}
-
-function fieldsOf(row: Row | undefined): FieldDef[] {
-  return Object.keys(row ?? {}).map((name) => ({
-    name,
-    tableID: 0,
-    columnID: 0,
-    dataTypeID: 0,
-    dataTypeSize: 0,
-    dataTypeModifier: 0,
-    format: 'text',
-  }));
+interface DriverQuery {
+  readonly text: string;
+  readonly values?: readonly unknown[];
+  readonly rowMode?: string;
 }
 
 export function toResult(
@@ -34,10 +23,39 @@ export function toResult(
   };
 }
 
-interface DriverQuery {
+export function readQuery(
+  config: unknown,
+  values: unknown,
+): {
   readonly text: string;
-  readonly values?: readonly unknown[];
-  readonly rowMode?: string;
+  readonly values: readonly unknown[];
+  readonly arrayMode: boolean;
+} {
+  const query: DriverQuery = isDriverQuery(config)
+    ? config
+    : { text: typeof config === 'string' ? config : '' };
+  return {
+    text: query.text,
+    values: Array.isArray(values) ? values : (query.values ?? []),
+    arrayMode: query.rowMode === 'array',
+  };
+}
+
+/** Row-returning commands report their row count; others report what the handler said. */
+function commandOf(text: string): string {
+  return (text.trim().split(/\s+/)[0] ?? '').toUpperCase();
+}
+
+function fieldsOf(row: Row | undefined): FieldDef[] {
+  return Object.keys(row ?? {}).map((name) => ({
+    name,
+    tableID: 0,
+    columnID: 0,
+    dataTypeID: 0,
+    dataTypeSize: 0,
+    dataTypeModifier: 0,
+    format: 'text',
+  }));
 }
 
 function isDriverQuery(value: unknown): value is DriverQuery {
@@ -47,18 +65,4 @@ function isDriverQuery(value: unknown): value is DriverQuery {
     'text' in value &&
     typeof value.text === 'string'
   );
-}
-
-export function readQuery(
-  config: unknown,
-  values: unknown,
-): { text: string; values: readonly unknown[]; arrayMode: boolean } {
-  const query: DriverQuery = isDriverQuery(config)
-    ? config
-    : { text: typeof config === 'string' ? config : '' };
-  return {
-    text: query.text,
-    values: Array.isArray(values) ? values : (query.values ?? []),
-    arrayMode: query.rowMode === 'array',
-  };
 }

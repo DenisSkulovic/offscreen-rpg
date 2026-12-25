@@ -1,10 +1,8 @@
 import { Client } from 'pg';
 import type { MigrationService } from '../migrations/migration.service.js';
 import type { MigrationHistoryClient } from './migration-history.client.js';
-import {
-  nameTemplate,
-  type MigrationHistory,
-} from './migration-history.rules.js';
+import { nameTemplate } from './migration-history.rules.js';
+import type { MigrationHistory } from './migration-history.rules.js';
 import type { TestServerRepository } from './test-server.repository.js';
 import { MIGRATOR, RUNTIME, toLoginUrls } from './test-server.rules.js';
 
@@ -18,7 +16,10 @@ export class TestServerClient {
   constructor(
     private readonly url: string,
     private readonly catalogue: TestServerRepository,
-    private readonly histories: MigrationHistoryClient,
+    private readonly histories: Pick<
+      MigrationHistoryClient,
+      'read' | 'lendAsFolder'
+    >,
     private readonly migrations: Pick<MigrationService, 'applyMigrations'>,
   ) {
     this.session = new Client({ connectionString: url });
@@ -44,12 +45,12 @@ export class TestServerClient {
   }
 
   /** Brings the database `name` to the history through `upTo`, with the migrator's own login. */
-  applyHistory(name: string, upTo?: string): Promise<void> {
-    return this.migrate(name, this.histories.read(upTo));
+  async applyHistory(name: string, upTo?: string): Promise<void> {
+    await this.migrate(name, this.histories.read(upTo));
   }
 
-  countBlocked(name: string): Promise<number> {
-    return this.catalogue.countBlocked(this.session, name);
+  async countBlocked(name: string): Promise<number> {
+    return await this.catalogue.countBlocked(this.session, name);
   }
 
   async dropCopy(name: string): Promise<void> {
@@ -96,13 +97,16 @@ export class TestServerClient {
     }
   }
 
-  private migrate(name: string, history: MigrationHistory): Promise<void> {
+  private async migrate(
+    name: string,
+    history: MigrationHistory,
+  ): Promise<void> {
     const target = {
       connectionString: toLoginUrls(this.url, name).owner,
       expectedDatabase: name,
       expectedRole: MIGRATOR,
     };
-    return this.histories.lendAsFolder(history, (folder) =>
+    await this.histories.lendAsFolder(history, (folder) =>
       this.migrations.applyMigrations(target, folder),
     );
   }

@@ -9,11 +9,8 @@ import {
 import { calculateBytesDigest, measureText } from './content.rules.js';
 import { CodecBusyError, CorruptContentError } from './encoding.errors.js';
 import { decideFrameDecoding, isMeteredReconstruction } from './frame.rules.js';
-import {
-  MAX_TEXT_BYTES,
-  type AdmissionLimits,
-  type Frame,
-} from './frame.types.js';
+import { MAX_TEXT_BYTES } from './frame.types.js';
+import type { AdmissionLimits, Frame } from './frame.types.js';
 
 const compress = promisify(zstdCompress);
 const decompress = promisify(zstdDecompress);
@@ -38,7 +35,7 @@ export class TextEncodingService {
 
   /** Compresses the text alone; falls back to the raw bytes when zstd does not make them smaller. */
   async encodeFull(text: string): Promise<Frame> {
-    return this.admit(measureText(text), async (): Promise<Frame> => {
+    return await this.admit(measureText(text), async (): Promise<Frame> => {
       const bytes = Buffer.from(text, 'utf8');
       const packed = await compress(bytes, { params: fullFrameParams() });
       return packed.length < bytes.length
@@ -66,7 +63,7 @@ export class TextEncodingService {
     framesRootFirst: readonly Frame[],
     expectedDigest: string,
   ): Promise<string> {
-    return this.admitReconstruction(framesRootFirst, 0, () =>
+    return await this.admitReconstruction(framesRootFirst, 0, () =>
       this.replay(undefined, framesRootFirst, expectedDigest),
     );
   }
@@ -77,7 +74,7 @@ export class TextEncodingService {
     framesAfterBase: readonly Frame[],
     expectedDigest: string,
   ): Promise<string> {
-    return this.admitReconstruction(
+    return await this.admitReconstruction(
       framesAfterBase,
       measureText(baseText),
       () =>
@@ -90,14 +87,17 @@ export class TextEncodingService {
   }
 
   /** Runs `job`, holding a permit when `inputBytes` exceeds the threshold. */
-  private admit<T>(inputBytes: number, job: () => Promise<T>): Promise<T> {
+  private async admit<T>(
+    inputBytes: number,
+    job: () => Promise<T>,
+  ): Promise<T> {
     return inputBytes <= this.limits.thresholdBytes
-      ? job()
-      : this.holdPermit(job);
+      ? await job()
+      : await this.holdPermit(job);
   }
 
   /** One permit covers a whole reconstruction. */
-  private admitReconstruction(
+  private async admitReconstruction(
     frames: readonly Frame[],
     baseBytes: number,
     job: () => Promise<string>,
@@ -107,7 +107,7 @@ export class TextEncodingService {
       baseBytes,
       this.limits.thresholdBytes,
     );
-    return metered ? this.holdPermit(job) : job();
+    return metered ? await this.holdPermit(job) : await job();
   }
 
   private async replay(
@@ -149,8 +149,8 @@ export class TextEncodingService {
         maxOutputLength: MAX_TEXT_BYTES,
         params: decodeParams(),
       });
-    } catch (cause) {
-      throw new CorruptContentError('frame does not decode', { cause });
+    } catch (error) {
+      throw new CorruptContentError('frame does not decode', { cause: error });
     }
   }
 
@@ -164,15 +164,15 @@ export class TextEncodingService {
     }
   }
 
-  private acquire(): Promise<void> {
+  private async acquire(): Promise<void> {
     if (this.available > 0) {
       this.available -= 1;
-      return Promise.resolve();
+      return;
     }
     if (this.waiters.length >= this.limits.maxWaiters) {
-      return Promise.reject(new CodecBusyError());
+      throw new CodecBusyError();
     }
-    return new Promise((resolve) => this.waiters.push(resolve));
+    await new Promise<void>((resolve) => this.waiters.push(resolve));
   }
 
   private release(): void {

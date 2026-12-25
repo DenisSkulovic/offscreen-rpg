@@ -1,4 +1,5 @@
-import { pino, type DestinationStream, type Logger } from 'pino';
+import { pino } from 'pino';
+import type { DestinationStream, Logger } from 'pino';
 import { StdoutDestination } from './stdout-destination.client.js';
 
 export interface LoggerOptions {

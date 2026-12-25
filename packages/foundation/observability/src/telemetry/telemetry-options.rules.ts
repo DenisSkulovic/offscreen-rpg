@@ -1,8 +1,24 @@
 import type { TelemetryOptions } from './telemetry.types.js';
 
+/**
+ * `undefined` while telemetry is not enabled; otherwise what it starts with. An enabled but
+ * unacceptable configuration throws.
+ */
+export function decideTelemetry(
+  options: Pick<TelemetryOptions, 'enabled' | 'endpoint' | 'sampleRatio'>,
+): { readonly origin: string; readonly ratio: number } | undefined {
+  if (options.enabled !== true) {
+    return undefined;
+  }
+  return {
+    origin: readEndpointOrigin(options.endpoint),
+    ratio: readSampleRatio(options.sampleRatio),
+  };
+}
+
 /** The endpoint's origin; a missing or non-HTTP endpoint is refused without echoing it. */
 function readEndpointOrigin(configured: string | undefined): string {
-  if (!configured) {
+  if (configured === undefined || configured === '') {
     throw new Error('Telemetry is enabled without an endpoint.');
   }
   let endpoint: URL;
@@ -24,20 +40,4 @@ function readSampleRatio(configured: number | undefined): number {
     throw new Error('Telemetry sample ratio must be within 0..1.');
   }
   return ratio;
-}
-
-/**
- * `undefined` while telemetry is not enabled; otherwise what it starts with. An enabled but
- * unacceptable configuration throws.
- */
-export function decideTelemetry(
-  options: Pick<TelemetryOptions, 'enabled' | 'endpoint' | 'sampleRatio'>,
-): { readonly origin: string; readonly ratio: number } | undefined {
-  if (options.enabled !== true) {
-    return undefined;
-  }
-  return {
-    origin: readEndpointOrigin(options.endpoint),
-    ratio: readSampleRatio(options.sampleRatio),
-  };
 }

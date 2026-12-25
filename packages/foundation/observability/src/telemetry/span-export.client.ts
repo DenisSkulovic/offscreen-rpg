@@ -1,11 +1,12 @@
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-grpc';
-import {
-  BatchSpanProcessor,
-  type ReadableSpan,
-  type SpanProcessor,
+import { BatchSpanProcessor } from '@opentelemetry/sdk-trace-base';
+import type {
+  ReadableSpan,
+  SpanProcessor,
 } from '@opentelemetry/sdk-trace-base';
 import { withOnly } from './span.mapper.js';
-import { BATCH, type TelemetryOptions } from './telemetry.types.js';
+import { BATCH } from './telemetry.types.js';
+import type { TelemetryOptions } from './telemetry.types.js';
 
 /**
  * Queues each ended span `admitSpan` accepts (a span it throws on is dropped), reduced to the
@@ -37,12 +38,12 @@ export class SpanExportClient implements SpanProcessor {
     }
   }
 
-  forceFlush(): Promise<void> {
-    return this.batch.forceFlush();
+  async forceFlush(): Promise<void> {
+    await this.batch.forceFlush();
   }
 
-  shutdown(): Promise<void> {
-    return this.batch.shutdown();
+  async shutdown(): Promise<void> {
+    await this.batch.shutdown();
   }
 
   private isAdmitted(span: ReadableSpan): boolean {

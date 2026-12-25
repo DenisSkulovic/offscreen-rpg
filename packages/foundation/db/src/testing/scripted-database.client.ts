@@ -1,4 +1,5 @@
-import { Client, Pool, type QueryResult } from 'pg';
+import { Client, Pool } from 'pg';
+import type { QueryResult } from 'pg';
 import { readQuery, toResult } from './query-result.mapper.js';
 import type { Script } from './script.state.js';
 
@@ -31,11 +32,15 @@ export class ScriptedPool extends Pool {
     super();
   }
 
-  override query(config: unknown, values?: unknown): Promise<QueryResult> {
-    return new ScriptedClient(this.script).query(config, values);
+  override async query(
+    config: unknown,
+    values?: unknown,
+  ): Promise<QueryResult> {
+    return await new ScriptedClient(this.script).query(config, values);
   }
 
-  override connect(): Promise<ScriptedClient> {
-    return Promise.resolve(new ScriptedClient(this.script));
+  // eslint-disable-next-line @typescript-eslint/require-await -- the pool it stands for answers a promise
+  override async connect(): Promise<ScriptedClient> {
+    return new ScriptedClient(this.script);
   }
 }

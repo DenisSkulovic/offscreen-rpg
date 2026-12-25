@@ -2,8 +2,8 @@ import { PgInstrumentation } from '@opentelemetry/instrumentation-pg';
 import {
   AggregationType,
   createAllowListAttributesProcessor,
-  type ViewOptions,
 } from '@opentelemetry/sdk-metrics';
+import type { ViewOptions } from '@opentelemetry/sdk-metrics';
 import {
   AlwaysOffSampler,
   BasicTracerProvider,

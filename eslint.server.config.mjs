@@ -16,6 +16,12 @@ const CONVERTED = [
   'packages/commerce/entitlements',
   'packages/commerce/pricing',
   'packages/foundation/cache',
+  'packages/foundation/config',
+  'packages/foundation/db',
+  'packages/foundation/object-storage',
+  'packages/foundation/observability',
+  'packages/foundation/temporal-payloads',
+  'packages/foundation/text-versioning',
 ];
 /** Every server unit, converted or not. */
 const SERVER_CODE = [
@@ -91,7 +97,7 @@ const FILE_FORM = [
     "Put the values into fields and keep the message fixed: logger.warn({ id }, 'what happened') (typescript.md: logging).",
   ),
   refuse(
-    "NewExpression[callee.name='Promise'] CallExpression[callee.name='setTimeout']",
+    "NewExpression[callee.name='Promise'] :matches(ExpressionStatement, ArrowFunctionExpression) > CallExpression[callee.name='setTimeout']",
     'Wait with `setTimeout` of node:timers/promises and the caller’s signal (typescript.md: time and waiting).',
   ),
   refuse(
@@ -241,8 +247,8 @@ const EACH_CASE =
 const CASES = `:matches(${CASE}, ${EACH_CASE})`;
 const SPEC_FORM = [
   refuse(
-    'CallExpression > MemberExpression.callee[object.name="test"][property.name!="each"]',
-    'A case is `test` or `test.each`, and always runs (testing.md: cases).',
+    'CallExpression > MemberExpression.callee[object.name="test"][property.name!=/^(each|todo)$/]',
+    'A case is `test` or `test.each`, and always runs; `test.todo` is for a statement not built yet (testing.md: cases).',
   ),
   refuse(
     `Program > ExpressionStatement:has(> ${CASES}) ~ :not(ExpressionStatement)`,
@@ -423,11 +429,18 @@ export default [
           requireDefaultForNonUnion: true,
         },
       ],
-      'no-console': 'error',
       'no-param-reassign': 'error',
       'unicorn/catch-error-name': 'error',
       'unicorn/error-message': 'error',
       'unicorn/prefer-type-error': 'error',
+    },
+  },
+  {
+    // The entry of a program reads its environment and may write before a logger exists.
+    files: under('src/**/*.ts'),
+    ignores: ['**/*.spec.ts', '**/*.entry.ts'],
+    rules: {
+      'no-console': 'error',
       'no-restricted-properties': [
         'error',
         {

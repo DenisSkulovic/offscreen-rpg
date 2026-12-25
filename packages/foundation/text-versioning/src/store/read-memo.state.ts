@@ -6,7 +6,7 @@ export class ReadMemoState {
   private readonly entries = new Map<string, string>();
   private bytes = 0;
 
-  get(id: string): string | undefined {
+  find(id: string): string | undefined {
     return this.entries.get(id);
   }
 

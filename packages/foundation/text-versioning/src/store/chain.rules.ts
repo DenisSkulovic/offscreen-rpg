@@ -1,4 +1,4 @@
-import { acceptDelta, deltaAllowed } from '../index.js';
+import { acceptDelta, deltaAllowed } from '../encoding/chain-policy.rules.js';
 import type { ChainRow, PreparedText, StoredBase } from './store.types.js';
 
 /** Whether the prepared delta is kept: its base is live, matches and the policy accepts it. */

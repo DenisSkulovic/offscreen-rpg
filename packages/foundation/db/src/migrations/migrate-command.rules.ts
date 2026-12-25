@@ -4,6 +4,12 @@ import {
 } from './migration.errors.js';
 import type { MigrationTarget } from './migration.types.js';
 
+/** What one run of the migrate command did, and the one line it prints. */
+export interface MigrateOutcome {
+  readonly applied: boolean;
+  readonly line: string;
+}
+
 /** The explicit migrator target: nothing is inferred from runtime credentials or defaults. */
 const VARIABLES = [
   'DATABASE_URL',
@@ -11,23 +17,24 @@ const VARIABLES = [
   'DB_MIGRATE_EXPECTED_ROLE',
 ] as const;
 
-/** What one run of the migrate command did, and the one line it prints. */
-export interface MigrateOutcome {
-  applied: boolean;
-  line: string;
-}
-
 /** The target the three variables name, or the outcome that names the missing ones. */
 export function readMigrationTarget(
   env: Readonly<Record<string, string | undefined>>,
-): { target: MigrationTarget } | { refused: MigrateOutcome } {
+): { readonly target: MigrationTarget } | { readonly refused: MigrateOutcome } {
   const {
     DATABASE_URL: connectionString,
     DB_MIGRATE_EXPECTED_DATABASE: expectedDatabase,
     DB_MIGRATE_EXPECTED_ROLE: expectedRole,
   } = env;
-  if (!connectionString || !expectedDatabase || !expectedRole) {
-    const missing = VARIABLES.filter((name) => !env[name]);
+  if (
+    connectionString === undefined ||
+    connectionString === '' ||
+    expectedDatabase === undefined ||
+    expectedDatabase === '' ||
+    expectedRole === undefined ||
+    expectedRole === ''
+  ) {
+    const missing = VARIABLES.filter((name) => (env[name] ?? '') === '');
     return {
       refused: {
         applied: false,

@@ -32,7 +32,7 @@ export interface TelemetryOptions {
 
 export interface Telemetry {
   /** Idempotent: repeated calls return the same promise. */
-  shutdown: () => Promise<void>;
+  readonly shutdown: () => Promise<void>;
 }
 
 /** Queue, batch and export timeout of every signal. */

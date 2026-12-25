@@ -7,10 +7,8 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import {
-  cutJournal,
-  type MigrationHistory,
-} from './migration-history.rules.js';
+import { cutJournal } from './migration-history.rules.js';
+import type { MigrationHistory } from './migration-history.rules.js';
 
 const JOURNAL = 'meta/_journal.json';
 

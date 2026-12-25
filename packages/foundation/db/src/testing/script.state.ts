@@ -43,12 +43,6 @@ export class Script {
     }
   }
 
-  /** The code under test may catch the error, so the case is told again when it ends. */
-  private refuse(error: Error): Error {
-    this.refused.push(error.message);
-    return error;
-  }
-
   /** Fails the case that asked for something else than it expected. */
   verify(): void {
     const missed = this.expected.flatMap((e) => {
@@ -67,5 +61,11 @@ export class Script {
     if (problems.length > 0) {
       throw new Error(`scripted database:\n  ${problems.join('\n  ')}`);
     }
+  }
+
+  /** The code under test may catch the error, so the case is told again when it ends. */
+  private refuse(error: Error): Error {
+    this.refused.push(error.message);
+    return error;
   }
 }

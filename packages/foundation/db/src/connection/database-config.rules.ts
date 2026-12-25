@@ -1,7 +1,5 @@
-import {
-  databaseEnvSchema,
-  type DatabaseConfig,
-} from './database-config.schema.js';
+import { databaseEnvSchema } from './database-config.schema.js';
+import type { DatabaseConfig } from './database-config.schema.js';
 
 /** A query that has had no answer this long after the statement timeout rejects, and its connection is discarded. */
 const QUERY_DEADLINE_MARGIN_MS = 1000;
@@ -27,7 +25,7 @@ export function readDatabaseConfig(
       parsed.data.DB_IDLE_TRANSACTION_TIMEOUT_MS,
     query_timeout:
       parsed.data.DB_STATEMENT_TIMEOUT_MS + QUERY_DEADLINE_MARGIN_MS,
-    idleTimeoutMillis: 30000,
+    idleTimeoutMillis: 30_000,
     maxLifetimeSeconds: MAX_LIFETIME_SECONDS,
     ...(applicationName === undefined
       ? {}

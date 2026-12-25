@@ -1,9 +1,7 @@
 import type { PgInsertValue } from 'drizzle-orm/pg-core';
-import type { DeltaBase, ContentEncoding, Frame } from '../index.js';
+import type { DeltaBase } from '../encoding/chain-policy.rules.js';
+import type { ContentEncoding, Frame } from '../encoding/frame.types.js';
 import type { storedText } from './stored-text.table.js';
-
-/** A target plus up to 32 bases, the deepest chain the policy has ever allowed. */
-export const MAX_CHAIN_ROWS = 33;
 
 /** A text encoded before the transaction, so no codec work runs under a lock. */
 export interface PreparedText {
@@ -31,7 +29,7 @@ export interface PutResult {
   /** The scope is erased: every text was stored already erased and is not a live result. */
   readonly erased: boolean;
   /** The new ids, in input order. */
-  readonly ids: string[];
+  readonly ids: readonly string[];
 }
 
 export type NewStoredText = PgInsertValue<typeof storedText> & {
@@ -49,6 +47,11 @@ export interface StoredBaseRow extends Record<string, unknown> {
   readonly live_dependents: string | number;
 }
 
+export interface StoredDigestRow extends Record<string, unknown> {
+  readonly digest: string;
+  readonly id: string;
+}
+
 export interface ChainRow extends Record<string, unknown> {
   readonly target: string;
   readonly id: string;
@@ -58,3 +61,6 @@ export interface ChainRow extends Record<string, unknown> {
   readonly payload: Buffer | null;
   readonly erased_at: string | null;
 }
+
+/** A target plus up to 32 bases, the deepest chain the policy has ever allowed. */
+export const MAX_CHAIN_ROWS = 33;

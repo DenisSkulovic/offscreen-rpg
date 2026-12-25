@@ -20,9 +20,9 @@ const text = new TextEncoder();
 export class EncryptionCodec implements PayloadCodec {
   constructor(private readonly keyRing: KeyRing) {}
 
-  encode(payloads: Payload[]): Promise<Payload[]> {
+  async encode(payloads: Payload[]): Promise<Payload[]> {
     const { id, key } = this.keyRing.current;
-    return Promise.resolve(payloads).then((items) =>
+    return await Promise.resolve(payloads).then((items) =>
       items.map((payload) => {
         const iv = randomBytes(ivBytes);
         const cipher = createCipheriv('aes-256-gcm', key, iv);
@@ -42,8 +42,8 @@ export class EncryptionCodec implements PayloadCodec {
     );
   }
 
-  decode(payloads: Payload[]): Promise<Payload[]> {
-    return Promise.resolve(payloads).then((items) =>
+  async decode(payloads: Payload[]): Promise<Payload[]> {
+    return await Promise.resolve(payloads).then((items) =>
       items.map((payload) => {
         if (metadataString(payload, encodingKey) !== encryptedEncoding) {
           return payload;

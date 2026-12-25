@@ -15,8 +15,8 @@ export const failureConverterPath = fileURLToPath(
  * so object storage only ever holds ciphertext.
  */
 export function createDataConverter(options: {
-  keyRing: KeyRing;
-  claimCheck: ClaimCheckOptions;
+  readonly keyRing: KeyRing;
+  readonly claimCheck: ClaimCheckOptions;
 }): DataConverter {
   return {
     payloadCodecs: [

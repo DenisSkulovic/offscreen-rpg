@@ -8,7 +8,7 @@ import {
 } from './object-storage.rules.js';
 
 type Settlement =
-  Readonly<{ ok: true }> | Readonly<{ ok: false; error: unknown }>;
+  { readonly ok: true } | { readonly ok: false; readonly error: unknown };
 
 /**
  * One native Node response body being read into one zero-initialized destination. Chunks are
@@ -25,7 +25,7 @@ export class ObjectBody {
   ) {}
 
   static async read(
-    response: { Body?: unknown; ContentLength?: unknown },
+    response: { readonly Body?: unknown; readonly ContentLength?: unknown },
     maxBytes: number,
     signal: AbortSignal,
   ): Promise<Uint8Array> {
@@ -33,7 +33,7 @@ export class ObjectBody {
     if (!(body instanceof Readable)) {
       throw toUnavailableError('unsupported-object-body');
     }
-    return new ObjectBody(body, maxBytes, signal).collect(
+    return await new ObjectBody(body, maxBytes, signal).collect(
       response.ContentLength,
     );
   }

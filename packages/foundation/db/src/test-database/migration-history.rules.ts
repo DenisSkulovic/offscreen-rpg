@@ -12,7 +12,7 @@ const journalSchema = z.looseObject({
 export function cutJournal(
   journal: string,
   upTo?: string,
-): { text: string; tags: string[] } {
+): { readonly text: string; readonly tags: readonly string[] } {
   const { entries, ...rest } = journalSchema.parse(JSON.parse(journal));
   const last = entries.findIndex(({ tag }) => tag === upTo);
   if (upTo !== undefined && last < 0) {

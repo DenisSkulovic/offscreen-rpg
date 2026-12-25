@@ -5,14 +5,14 @@ export interface Frame {
   readonly payload: Buffer;
 }
 
-export const MAX_TEXT_BYTES = 8_388_608;
-
 export interface AdmissionLimits {
   /** Inputs strictly larger than this many bytes need a permit. */
   readonly thresholdBytes: number;
   readonly permits: number;
   readonly maxWaiters: number;
 }
+
+export const MAX_TEXT_BYTES = 8_388_608;
 
 export const DEFAULT_ADMISSION: AdmissionLimits = {
   thresholdBytes: 1_048_576,

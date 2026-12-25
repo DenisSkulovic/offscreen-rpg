@@ -9,13 +9,6 @@ export interface ChainPolicy {
   readonly maxDependents: number;
 }
 
-export const CHAIN_POLICY: ChainPolicy = {
-  maxDepth: 32,
-  maxReconstructionBytes: 134_217_728,
-  maxChainFactor: 2,
-  maxDependents: 16,
-};
-
 export interface DeltaBase {
   readonly depth: number;
   readonly chainBytes: number;
@@ -28,6 +21,13 @@ export interface DeltaSizes {
   readonly deltaBytes: number;
   readonly fullBytes?: number | undefined;
 }
+
+export const CHAIN_POLICY: ChainPolicy = {
+  maxDepth: 32,
+  maxReconstructionBytes: 134_217_728,
+  maxChainFactor: 2,
+  maxDependents: 16,
+};
 
 /** Whether a new row may be written as a delta against this (live) base. */
 export function deltaAllowed(

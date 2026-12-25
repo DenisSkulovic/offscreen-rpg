@@ -2,6 +2,14 @@ import type { MigrationMeta } from 'drizzle-orm/migrator';
 import { MigrationRefusedError } from './migration.errors.js';
 import type { LedgerRow, MigrationTarget } from './migration.types.js';
 
+/** What the target's session says about itself. */
+export interface SessionIdentity {
+  readonly session_user: string;
+  readonly current_user: string;
+  readonly db: string;
+  readonly recovery: boolean;
+}
+
 /** URL parameters that cannot change the role, database, schema or the run's own bounds. */
 const ALLOWED_URL_PARAMS = new Set([
   'sslmode',
@@ -45,14 +53,6 @@ export function assertOrderedHistory(history: readonly MigrationMeta[]): void {
     }
     previous = migration.folderMillis;
   });
-}
-
-/** What the target's session says about itself. */
-export interface SessionIdentity {
-  session_user: string;
-  current_user: string;
-  db: string;
-  recovery: boolean;
 }
 
 /** The connection is the expected role on the expected writable database. */

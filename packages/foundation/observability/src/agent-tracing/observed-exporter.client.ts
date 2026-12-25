@@ -21,12 +21,12 @@ export class ObservedExporter implements SpanExporter {
     });
   }
 
-  shutdown(): Promise<void> {
-    return this.exporter.shutdown();
+  async shutdown(): Promise<void> {
+    await this.exporter.shutdown();
   }
 
-  forceFlush(): Promise<void> {
-    return this.exporter.forceFlush?.() ?? Promise.resolve();
+  async forceFlush(): Promise<void> {
+    await (this.exporter.forceFlush?.() ?? Promise.resolve());
   }
 
   failed(): boolean {

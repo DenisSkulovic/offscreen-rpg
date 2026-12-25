@@ -29,8 +29,8 @@ export interface MetadataRecord {
 }
 
 export interface AgentTracing {
-  record(record: MetadataRecord): void;
-  shutdown(): Promise<void>;
+  readonly record: (record: MetadataRecord) => void;
+  readonly shutdown: () => Promise<void>;
 }
 
 export interface StartAgentTracingOptions {

@@ -1,6 +1,14 @@
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { Pool, type QueryConfig } from 'pg';
+import { Pool } from 'pg';
+import type { QueryConfig } from 'pg';
 import type { DatabaseConfig } from './database-config.schema.js';
+
+export type Database = DatabaseClient;
+/** The native Drizzle client and its native transaction; no wrapper. */
+export type Db = Database['db'];
+export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
+/** Either of the two. A function that must be atomic asks for `Tx`. */
+export type Executor = Db | Tx;
 
 /** The read-only readiness probe must answer within this time or the connection is discarded. */
 const PROBE_TIMEOUT_MS = 1000;
@@ -38,7 +46,7 @@ export class DatabaseClient {
 
   checkConnection = async (): Promise<void> => {
     // node-postgres supports a per-query `query_timeout`; its typings omit it.
-    const probe: QueryConfig & { query_timeout: number } = {
+    const probe: QueryConfig & { readonly query_timeout: number } = {
       text: 'SELECT 1',
       query_timeout: PROBE_TIMEOUT_MS,
     };
@@ -51,11 +59,3 @@ export class DatabaseClient {
     return this.closing;
   };
 }
-
-export type Database = DatabaseClient;
-
-/** The native Drizzle client and its native transaction; no wrapper. */
-export type Db = Database['db'];
-export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
-/** Either of the two. A function that must be atomic asks for `Tx`. */
-export type Executor = Db | Tx;

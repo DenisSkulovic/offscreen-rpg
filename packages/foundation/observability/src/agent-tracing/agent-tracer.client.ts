@@ -1,4 +1,5 @@
-import { SpanStatusCode, type Tracer } from '@opentelemetry/api';
+import { SpanStatusCode } from '@opentelemetry/api';
+import type { Tracer } from '@opentelemetry/api';
 import type { BasicTracerProvider } from '@opentelemetry/sdk-trace-base';
 import { BoundedShutdown } from '../shutdown/bounded-shutdown.state.js';
 import type {
@@ -26,6 +27,18 @@ export class AgentTracer implements AgentTracing {
     this.tracer = provider.getTracer('offscreen-agent-metadata');
   }
 
+  /** An arrow, so that every call answers the same promise (OBS-28). */
+  readonly shutdown = (): Promise<void> => {
+    this.stopped ??= new BoundedShutdown(() => this.provider.shutdown())
+      .finished()
+      .then((finished) => {
+        if (!finished || this.exporter.failed()) {
+          this.report('agent_tracing_shutdown_failed');
+        }
+      });
+    return this.stopped;
+  };
+
   record(record: MetadataRecord): void {
     if (this.stopped) {
       return;
@@ -45,17 +58,6 @@ export class AgentTracer implements AgentTracing {
     } catch {
       // Recording never affects the caller.
     }
-  }
-
-  shutdown(): Promise<void> {
-    this.stopped ??= new BoundedShutdown(() => this.provider.shutdown())
-      .finished()
-      .then((finished) => {
-        if (!finished || this.exporter.failed()) {
-          this.report('agent_tracing_shutdown_failed');
-        }
-      });
-    return this.stopped;
   }
 
   private reportFirstRejection(): void {

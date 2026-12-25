@@ -1,3 +1,7 @@
+/** Who connects: the application, the migrator that owns its tables, or the server's superuser. */
+export type TestLogin = 'runtime' | 'owner' | 'admin';
+export type LoginUrls = Readonly<Record<TestLogin, string>>;
+
 export const MIGRATOR = 'game_migrate';
 export const RUNTIME = 'game_runtime';
 /** The shared roles exist only on a disposable server of this machine. */
@@ -5,16 +9,12 @@ export const PASSWORD = 'disposable';
 
 const LOOPBACK = ['127.0.0.1', 'localhost', '[::1]'];
 
-/** Who connects: the application, the migrator that owns its tables, or the server's superuser. */
-export type TestLogin = 'runtime' | 'owner' | 'admin';
-export type LoginUrls = Readonly<Record<TestLogin, string>>;
-
 /** The superuser URL of the disposable server, or a refusal that never shows the value. */
 export function readServerUrl(
   env: Readonly<Record<string, string | undefined>>,
 ): string {
   const value = env.DB_TEST_ADMIN_URL;
-  if (!value) {
+  if (value === undefined || value === '') {
     throw new Error(
       'DB_TEST_ADMIN_URL is not set. Start the disposable services: eval "$(scripts/test-services.sh start)"',
     );
