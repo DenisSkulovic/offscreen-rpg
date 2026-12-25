@@ -153,7 +153,7 @@ Constrained by [schema changes](../../../docs/system/compatibility-and-delivery.
 `createTestDatabase(options?)` gives an integration test a private, ready database on the disposable server of `scripts/test-services.sh`, under the [integration standard](../../../.agents/rules/integration-testing.md#a-real-private-dependency). The interface specification is `TestDatabase` in [`src/test-database/test-database.client.ts`](src/test-database/test-database.client.ts).
 
 - **DB-52** Without arguments the call returns a new database that holds this package's whole history and no application rows.
-  Its runtime login may do what a deployment's may and nothing more: it reads and writes rows, and creates no table, temporary table or schema and assumes no other role.
+  Its runtime login may do what a deployment's may and nothing more: it reads and writes rows, takes the next value of a sequence, and creates no table, temporary table or schema, sets no sequence and assumes no other role.
 - **DB-53** Each database is private: what is done in one is not seen in another, and any number of files and processes may create theirs at once on one server.
 - **DB-54** The server is the one `DB_TEST_ADMIN_URL` names.
   If the variable is unset, the error names the command that starts the services.

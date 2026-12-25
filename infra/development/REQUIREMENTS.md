@@ -25,6 +25,7 @@ Let a developer run the whole system from one checkout: the API, Web and Worker 
 **Database.**
 
 - **DEV-9** When the database volume is empty, first start creates the application database with a migration role and a runtime role; the bootstrap credential reaches no application.
+  The runtime role reads and writes rows and takes the next value of a sequence; it sets no sequence and creates nothing, temporary tables included.
 - **DEV-10** The schema is applied only by the migrate command ([schema changes](../../docs/system/compatibility-and-delivery.md#schema-changes)). (inspection)
 
 **Looking at the data.** For the developer and for coding agents, on this checkout's own database.
