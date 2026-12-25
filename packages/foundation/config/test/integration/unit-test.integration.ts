@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import process from 'node:process';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -37,18 +37,25 @@ function files(contents: Record<string, string>) {
   const root = mkdtempSync(join(parent, 'unit-test-'));
   roots.push(root);
   for (const [name, text] of Object.entries(contents)) {
+    mkdirSync(dirname(join(root, name)), { recursive: true });
     writeFileSync(join(root, name), text);
   }
   return root;
 }
 // The runner's own variables would make a nested \`node --test\` report to this one.
 const { NODE_TEST_CONTEXT: _, ...env } = process.env;
+// Only the case about CI runs as in CI.
+Reflect.deleteProperty(env, 'CI');
 // `timeout` ends the whole process group: a runner that is only killed itself leaves its files running.
-function spawnNode(cwd: string, args: string[]) {
+function spawnNode(
+  cwd: string,
+  args: string[],
+  added: Record<string, string> = {},
+) {
   return spawnSync(
     'timeout',
     ['--signal=KILL', '30', process.execPath, ...args],
-    { cwd, env, encoding: 'utf8' },
+    { cwd, env: { ...env, ...added }, encoding: 'utf8' },
   );
 }
 function runNode(body: string, ...options: string[]) {
@@ -280,3 +287,70 @@ test('stubbed', async (t) => {
     );
   });
 }
+
+/** Shows how many files its process has run and how often it loaded the installed package. */
+const NEIGHBOR = `import { expect, test } from 'vitest';
+import 'counted';
+import { state } from './state.mjs';
+const TELEMETRY = Symbol.for('opentelemetry.js.api.1');
+test('starts clean', () => {
+  expect(state.changed).toBe(false);
+  expect(globalThis[TELEMETRY]).toBeUndefined();
+  state.changed = true;
+  globalThis[TELEMETRY] = {};
+  globalThis.files = (globalThis.files ?? 0) + 1;
+  console.log('files', globalThis.files, 'loads', globalThis.loads);
+});
+`;
+const REPLACED = `import { expect, test, vi } from 'vitest';
+import { state } from './state.mjs';
+vi.mock('./state.mjs', () => ({ state: 'replaced' }));
+test('sees its own replacement', () => { expect(state).toBe('replaced'); });
+`;
+/** More files than the two workers, so that some follow another in one process. */
+function runNeighbors(name: string, added?: Record<string, string>) {
+  return spawnNode(
+    files({
+      'node_modules/counted/package.json':
+        '{ "name": "counted", "type": "module", "exports": "./index.js" }',
+      'node_modules/counted/index.js':
+        'globalThis.loads = (globalThis.loads ?? 0) + 1;\n',
+      'state.mjs': 'export const state = { changed: false };\n',
+      'a.test.mjs': NEIGHBOR,
+      'b.test.mjs': REPLACED,
+      'c.test.mjs': NEIGHBOR,
+      'd.test.mjs': NEIGHBOR,
+      'e.test.mjs': REPLACED,
+      'f.test.mjs': NEIGHBOR,
+      'vitest.config.mjs': `export default { test: { projects: [{ test: { name: '${name}', include: ['*.test.mjs'] } }] } };\n`,
+    }),
+    [vitest, '--project=unit'],
+    added,
+  );
+}
+
+test('CFG-45 the files of a worker load a package once, and their own modules anew', () => {
+  const run = runNeighbors('unit');
+
+  assert.equal(run.status, 0, run.stdout + run.stderr);
+  assert.match(run.stdout, /files [2-4] loads 1/);
+  assert.doesNotMatch(run.stdout, /loads [2-9]/);
+});
+
+test('CFG-46 each file of the project unit-own-process has a process of its own', () => {
+  const run = runNeighbors('unit-own-process');
+
+  assert.equal(run.status, 0, run.stdout + run.stderr);
+  assert.deepEqual(
+    run.stdout.match(/files \d+/g),
+    Array.from({ length: 4 }, () => 'files 1'),
+  );
+});
+
+test('CFG-47 in CI the files run in a random order whose seed is printed', () => {
+  assert.match(
+    runNeighbors('unit', { CI: 'true' }).stdout,
+    /tests with seed "\d+"/,
+  );
+  assert.doesNotMatch(runNeighbors('unit').stdout, /with seed/);
+});

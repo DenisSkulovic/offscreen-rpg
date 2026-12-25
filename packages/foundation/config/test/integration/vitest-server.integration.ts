@@ -186,3 +186,24 @@ test('has the real clock', () => { expect(vi.isFakeTimers()).toBe(false); });
   const { status, stdout, stderr } = run(root, 'unit');
   assert.equal(status, 0, stdout + stderr);
 });
+
+test('CFG-46 a file named to serverWithOwnProcess runs in that project alone', () => {
+  const root = workspace({
+    'vitest.config.ts':
+      "import { serverWithOwnProcess } from '../../vitest/server.ts';\nexport default serverWithOwnProcess(['src/own.spec.ts']);\n",
+    'src/own.spec.ts': passing('own'),
+    'src/other.spec.ts': passing('other'),
+    'test/a.integration.ts': passing('integration'),
+  });
+
+  const projects = {
+    'unit-own-process': 'own',
+    unit: 'other',
+    integration: 'integration',
+  };
+  for (const [project, title] of Object.entries(projects)) {
+    const { status, stdout, stderr } = run(root, project);
+    assert.equal(status, 0, stdout + stderr);
+    assert.deepEqual(casesOf(root), [title]);
+  }
+});
