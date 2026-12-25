@@ -1,11 +1,10 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 
-import { changeRow, stateRow } from '../test/fixtures/rows.js';
+import { makeRecord, makeState } from '../test/fixtures/rows.js';
 import { boundedText, isHeld, isSameChange } from './feature.rules.js';
 import type { Change } from './feature.schema.js';
 
-const change: Change = {
+const CHANGE: Change = {
   changeId: '00000000-0000-4000-8000-000000000001',
   userId: 'user-1',
   feature: 'live_writing',
@@ -15,39 +14,43 @@ const change: Change = {
   reason: 'closed access',
 };
 
-test('ENT-2 the last change decides; a feature never changed is held by no account', () => {
-  assert.equal(isHeld('live_writing', stateRow({ held: true })), true);
-  assert.equal(isHeld('live_writing', stateRow({ held: false })), false);
-  assert.equal(isHeld('live_writing', null), false);
+test.each([
+  { after: 'a granting change', state: makeState({ held: true }), held: true },
+  {
+    after: 'a revoking change',
+    state: makeState({ held: false }),
+    held: false,
+  },
+  { after: 'no change', state: undefined, held: false },
+])('ENT-2 ENT-23 a feature after $after is held: $held', ({ state, held }) => {
+  expect(isHeld('live_writing', state)).toBe(held);
 });
 
 test('ENT-7 the record of this input at this version is the same change', () => {
-  assert.equal(isSameChange(changeRow(), change, 1), true);
+  expect(isSameChange(makeRecord(), CHANGE)).toBe(true);
 });
 
-test('ENT-7 a record that differs in any part of the input or the version is another change', () => {
-  for (const values of [
-    { userId: 'user-2' },
-    { feature: 'daily_steps' },
-    { version: 2 },
-    { held: false },
-    { operatorId: 'operator-2' },
-    { reason: 'other' },
-  ]) {
-    assert.equal(
-      isSameChange(changeRow(values), change, 1),
-      false,
-      JSON.stringify(values),
-    );
-  }
+test.each([
+  { field: 'user', record: makeRecord({ userId: 'user-2' }) },
+  { field: 'feature', record: makeRecord({ feature: 'other' }) },
+  { field: 'version', record: makeRecord({ version: 2 }) },
+  { field: 'state', record: makeRecord({ held: false }) },
+  { field: 'operator', record: makeRecord({ operatorId: 'operator-2' }) },
+  { field: 'reason', record: makeRecord({ reason: 'other' }) },
+])('ENT-27 a record with another $field is another change', ({ record }) => {
+  expect(isSameChange(record, CHANGE)).toBe(false);
 });
 
-test('ENT-17 a text is 1 to the maximum in UTF-8 bytes', () => {
-  const text = boundedText(4);
-  for (const value of ['x', 'xxxx', 'éé']) {
-    assert.equal(text.safeParse(value).success, true, value);
-  }
-  for (const value of ['', 'xxxxx', 'ééx']) {
-    assert.equal(text.safeParse(value).success, false, value);
-  }
-});
+test.each([
+  { value: '', accepted: false },
+  { value: 'x', accepted: true },
+  { value: 'xxxx', accepted: true },
+  { value: 'xxxxx', accepted: false },
+  { value: 'éé', accepted: true },
+  { value: 'ééx', accepted: false },
+])(
+  'ENT-17 "$value" as a text of 1 to 4 UTF-8 bytes is accepted: $accepted',
+  ({ value, accepted }) => {
+    expect(boundedText(4).safeParse(value).success).toBe(accepted);
+  },
+);

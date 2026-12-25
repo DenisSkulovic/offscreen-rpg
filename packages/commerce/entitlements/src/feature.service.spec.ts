@@ -1,396 +1,160 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import type { ExpectedStatement, ScriptedAnswer } from '@offscreen/db/testing';
+import { scriptedDatabase } from '@offscreen/db/testing';
+import { expect, test } from 'vitest';
 
-import {
-  scriptedDatabase,
-  type ExpectedStatement,
-  type ScriptedAnswer,
-} from '@offscreen/db/testing';
-
+import { CHANGE_ID, makeChange } from '../test/fixtures/rows.js';
 import { FeatureRepository } from './feature.repository.js';
-import { FeatureService } from './feature.service.js';
 import type { SetFeatureInput } from './feature.schema.js';
+import { FeatureService } from './feature.service.js';
 
-// The service over its real repository and a scripted database: which rows are written, in
-// what order, and what each call answers. The locks are in test/integration.
-const features = new FeatureService(new FeatureRepository());
+const LOOKUP = { userId: 'user-1', feature: 'live_writing' };
+const MOMENT = '2026-12-01T00:00:00Z';
+const LOST = new Error('connection lost');
+const NO_RECORD = makeRecordRead([]);
+const STATE_LOCK = /^select .* from "entitlement_feature" where .* for update/;
 
-const CHANGE_ID = '00000000-0000-4000-8000-000000000001';
-const input: SetFeatureInput = {
-  changeId: CHANGE_ID,
-  userId: 'user-1',
-  feature: 'live_writing',
-  held: true,
-  expectedVersion: null,
-  operator: 'operator-1',
-  reason: 'closed access',
-};
-const lookup = { userId: 'user-1' };
-const invalid = { status: 'denied', reason: 'invalid_input' };
-
-/** The call is answered without a statement of its own inside the transaction. */
-const outside: readonly (readonly [string, Record<string, unknown>])[] = [
-  ['a change identity that is not a UUID', { changeId: 'change-1' }],
-  ['an empty user', { userId: '' }],
-  ['a user over 256 bytes', { userId: 'é'.repeat(129) }],
-  ['an empty operator', { operator: '' }],
-  ['a reason over 1,000 bytes', { reason: 'x'.repeat(1001) }],
-  ['a version below 1', { expectedVersion: 0 }],
-  ['the retired daily_steps feature', { feature: 'daily_steps' }],
-  ['an unknown field', { dailyLimit: 200 }],
-];
-
-for (const [what, change] of outside) {
-  test(`ENT-17 ENT-1 ${what} is invalid_input before the transaction is used`, async () => {
-    const { db, statements } = scriptedDatabase();
-    const result = await db.transaction((tx) =>
-      features.setFeature(tx, { ...input, ...change }),
-    );
-    assert.deepEqual(result, invalid);
-    assert.deepEqual(
-      statements.map((s) => s.text),
-      ['begin', 'commit'],
-    );
-  });
+/** The stored state of the feature, as the database returns it. */
+function makeStateRow(changes: Record<string, unknown> = {}) {
+  return {
+    user_id: 'user-1',
+    feature: 'live_writing',
+    held: true,
+    version: 1,
+    updated_at: MOMENT,
+    ...changes,
+  };
 }
 
-const recordedRow = (values: Record<string, unknown> = {}) => ({
-  id: CHANGE_ID,
-  user_id: 'user-1',
-  feature: 'live_writing',
-  version: 1,
-  previous_held: false,
-  held: true,
-  operator_id: 'operator-1',
-  reason: 'closed access',
-  changed_at: '2026-12-01T00:00:00Z',
-  ...values,
-});
-
-const unrecorded = (times = 1) => ({
-  statement: /^select .* from "entitlement_change" where/,
-  times,
-});
-const recorded = (values?: Record<string, unknown>) => ({
-  statement: /^select .* from "entitlement_change" where/,
-  answer: [recordedRow(values)],
-  times: 1,
-});
-const firstState = (inserted: boolean) => ({
-  statement: /^insert into "entitlement_feature".*on conflict do nothing/,
-  answer: inserted ? [{ version: 1 }] : [],
-  times: 1,
-});
-const lockedState = (version: number | null) => ({
-  statement: /^select .* from "entitlement_feature" where .* for update/,
-  answer:
-    version === null
-      ? []
-      : [
-          {
-            user_id: 'user-1',
-            feature: 'live_writing',
-            held: true,
-            version,
-            updated_at: '2026-12-01T00:00:00Z',
-          },
-        ],
-  times: 1,
-});
-/** Each statement as its verb and table, to show the order of effects. */
-const effects = (texts: readonly string[]) =>
-  texts.map((text) => {
-    const table = /"entitlement_[a-z]+"(?!\.)/.exec(
-      text.replace(/^select .*? from /, 'select '),
-    )?.[0];
-    return table === undefined
-      ? text.replace(/ sp\d+$/, '')
-      : `${text.split(' ')[0] ?? ''} ${table}`;
-  });
-const moved = {
-  statement: /^update "entitlement_feature" set/,
-  values: [false, 2, 'user-1', 'live_writing'],
-  times: 1,
-};
-const record = (previousHeld: boolean, added = true) => ({
-  statement:
-    /^insert into "entitlement_change".*on conflict \("id"\) do nothing/,
-  values: [CHANGE_ID, 'user-1', previousHeld, 'operator-1', 'closed access'],
-  answer: added ? [{ id: CHANGE_ID }] : [],
-  times: 1,
-});
-
-async function set(
-  expected: readonly ExpectedStatement[],
-  change: SetFeatureInput = input,
-) {
-  const { db, statements } = scriptedDatabase(expected);
-  const result = await db.transaction((tx) => features.setFeature(tx, change));
-  return { result, texts: statements.map((s) => s.text) };
+/** The stored record of `makeChange()`, as the database returns it. */
+function makeRecordRow(changes: Record<string, unknown> = {}) {
+  return {
+    id: CHANGE_ID,
+    user_id: 'user-1',
+    feature: 'live_writing',
+    version: 1,
+    previous_held: false,
+    held: true,
+    operator_id: 'operator-1',
+    reason: 'closed access',
+    changed_at: MOMENT,
+    ...changes,
+  };
 }
 
-test('ENT-6 ENT-12 a first change inserts the state and records the default it replaced', async () => {
-  const { result, texts } = await set([
-    unrecorded(),
-    firstState(true),
-    record(false),
-  ]);
-  assert.deepEqual(result, { status: 'updated', version: 1 });
-  assert.deepEqual(effects(texts), [
-    'begin',
-    'select "entitlement_change"',
-    'savepoint',
-    'insert "entitlement_feature"',
-    'insert "entitlement_change"',
-    'release savepoint',
-    'commit',
-  ]);
-});
-
-test('ENT-6 ENT-16 a later change locks the state, moves it and records what it replaced', async () => {
-  const { result, texts } = await set(
-    [unrecorded(), lockedState(1), moved, record(true)],
-    { ...input, held: false, expectedVersion: 1 },
-  );
-  assert.deepEqual(result, { status: 'updated', version: 2 });
-  assert.ok(texts.some((t) => t.startsWith('savepoint')));
-  assert.deepEqual(effects(texts), [
-    'begin',
-    'select "entitlement_change"',
-    'savepoint',
-    'select "entitlement_feature"',
-    'update "entitlement_feature"',
-    'insert "entitlement_change"',
-    'release savepoint',
-    'commit',
-  ]);
-});
-
-for (const [what, expected, change] of [
-  [
-    'a feature already changed',
-    [unrecorded(2), firstState(false)],
-    { ...input },
-  ],
-  [
-    'a stale version',
-    [unrecorded(2), lockedState(3)],
-    { ...input, expectedVersion: 1 },
-  ],
-  [
-    'a version above the current one',
-    [unrecorded(2), lockedState(1)],
-    { ...input, expectedVersion: 7 },
-  ],
-  [
-    'a version of a feature never changed',
-    [unrecorded(2), lockedState(null)],
-    { ...input, expectedVersion: 1 },
-  ],
-] as const) {
-  test(`ENT-6 ${what} is version_mismatch and writes no record`, async () => {
-    const { result } = await set(expected, change);
-    assert.deepEqual(result, { status: 'denied', reason: 'version_mismatch' });
-  });
+/** The look for a record of the change identity. */
+function makeRecordRead(answer: ScriptedAnswer, times = 1): ExpectedStatement {
+  return {
+    statement: /^select .* from "entitlement_change" where/,
+    answer,
+    times,
+  };
 }
 
-test('ENT-7 a repeated change identity answers existing without moving the state', async () => {
-  const { result } = await set([recorded()]);
-  assert.deepEqual(result, { status: 'existing', version: 1 });
-});
-
-for (const [what, values] of [
-  ['user', { user_id: 'user-2' }],
-  ['feature', { feature: 'daily_steps' }],
-  ['version', { version: 2 }],
-  ['state', { held: false }],
-  ['operator', { operator_id: 'operator-2' }],
-  ['reason', { reason: 'other' }],
-] as const) {
-  test(`ENT-7 a change identity reused with a different ${what} is conflict`, async () => {
-    const { result } = await set([recorded(values)]);
-    assert.deepEqual(result, { status: 'conflict' });
-  });
+function makeStateRead(answer: ScriptedAnswer): ExpectedStatement {
+  return {
+    statement: /^select .* from "entitlement_feature" where/,
+    values: ['user-1', 'live_writing'],
+    answer,
+    times: 1,
+  };
 }
 
-test('ENT-7 a repeat recorded while this call ran gives that call’s answer', async () => {
-  const { result } = await set([unrecorded(), firstState(false), recorded()]);
-  assert.deepEqual(result, { status: 'existing', version: 1 });
+function makeFeaturesRead(answer: ScriptedAnswer): ExpectedStatement {
+  return {
+    statement: /from "entitlement_feature" inner join "entitlement_change"/,
+    values: ['user-1'],
+    answer,
+    times: 1,
+  };
+}
+
+/** The first state of the feature; no row comes back when another call made one. */
+function makeFirstState(answer: ScriptedAnswer): ExpectedStatement {
+  return {
+    statement: /^insert into "entitlement_feature".*on conflict do nothing/,
+    answer,
+    times: 1,
+  };
+}
+
+/** The record of a change; no row comes back when the change identity is taken. */
+function makeRecordInsert(
+  previousHeld: boolean,
+  answer: ScriptedAnswer = [{ id: CHANGE_ID }],
+): ExpectedStatement {
+  return {
+    statement:
+      /^insert into "entitlement_change".*on conflict \("id"\) do nothing/,
+    values: [CHANGE_ID, 'user-1', previousHeld, 'operator-1', 'closed access'],
+    answer,
+    times: 1,
+  };
+}
+
+function setup(script: readonly ExpectedStatement[] = []) {
+  const { db, statements } = scriptedDatabase(script);
+  const featureService = new FeatureService(new FeatureRepository());
+  return {
+    featureService,
+    db,
+    listStatements: () =>
+      statements.map(({ text }) => text.replace(/ sp\d+$/, '')),
+    setFeature: async (change: SetFeatureInput) =>
+      await db.transaction(
+        async (tx) => await featureService.setFeature(tx, change),
+      ),
+  };
+}
+
+test('ENT-2 ENT-24 a feature the last change granted gets no refusal, from one read', async () => {
+  const { featureService, db } = setup([makeStateRead([makeStateRow()])]);
+
+  const refusal = await featureService.checkFeature(db, LOOKUP);
+
+  expect(refusal).toBeUndefined();
 });
 
-test('ENT-7 ENT-12 a change identity taken meanwhile rolls the state back and answers from the record', async () => {
-  const { result, texts } = await set([
-    unrecorded(),
-    firstState(true),
-    record(false, false),
-    recorded({ reason: 'other' }),
-  ]);
-  assert.deepEqual(result, { status: 'conflict' });
-  assert.ok(texts.some((t) => t.startsWith('rollback to savepoint')));
+test.each([
+  { when: 'the last change revoked it', rows: [makeStateRow({ held: false })] },
+  { when: 'it was never changed', rows: [] },
+])('ENT-23 a feature is refused when $when', async ({ rows }) => {
+  const { featureService, db } = setup([makeStateRead(rows)]);
+
+  const refusal = await featureService.checkFeature(db, LOOKUP);
+
+  expect(refusal).toStrictEqual({ kind: 'refused', code: 'feature_not_held' });
 });
 
-test('ENT-7 a taken change identity with no readable record is conflict', async () => {
-  const { result } = await set([
-    unrecorded(2),
-    firstState(true),
-    record(false, false),
-  ]);
-  assert.deepEqual(result, { status: 'conflict' });
+test.each([
+  { field: 'feature', lookup: { ...LOOKUP, feature: 'other' } },
+  { field: 'user', lookup: { ...LOOKUP, userId: '' } },
+])(
+  'ENT-17 ENT-22 a check with a $field outside its bounds is refused before any read',
+  async ({ lookup }) => {
+    const { featureService, db, listStatements } = setup();
+
+    const refusal = await featureService.checkFeature(db, lookup);
+
+    expect(refusal).toStrictEqual({ kind: 'refused', code: 'invalid_input' });
+    expect(listStatements()).toStrictEqual([]);
+  },
+);
+
+test('ENT-14 a check whose state cannot be read rejects', async () => {
+  const { featureService, db } = setup([makeStateRead(LOST)]);
+
+  const check = featureService.checkFeature(db, LOOKUP);
+
+  await expect(check).rejects.toMatchObject({ cause: LOST });
 });
 
-test('a database error inside the change rejects the call', async () => {
-  const broken = new Error('lost');
-  const { db, statements } = scriptedDatabase([
-    unrecorded(),
-    { ...firstState(true), answer: broken },
-  ]);
-  await assert.rejects(
-    db.transaction((tx) => features.setFeature(tx, input)),
-    causedBy(broken),
-  );
-  assert.equal(statements.at(-1)?.text, 'rollback');
-});
+test('ENT-10 ENT-24 an account never changed sees the catalog from the default, from one read', async () => {
+  const { featureService, db } = setup([makeFeaturesRead([])]);
 
-test('ENT-10 an account’s own change shows its operator, reason and time', async () => {
-  const { db } = scriptedDatabase([
-    {
-      statement: /from "entitlement_feature" inner join "entitlement_change"/,
-      values: ['user-1'],
-      answer: [
-        // A joined row, in select order: the five state columns, then the nine change columns.
-        Object.fromEntries(
-          [
-            'user-1',
-            'live_writing',
-            true,
-            2,
-            '2026-12-02T00:00:00Z',
-            CHANGE_ID,
-            'user-1',
-            'live_writing',
-            2,
-            false,
-            true,
-            'operator-1',
-            'closed access',
-            '2026-12-02T00:00:00Z',
-          ].map((value, index) => [`c${String(index)}`, value]),
-        ),
-      ],
-      times: 1,
-    },
-  ]);
-  assert.deepEqual(await features.readFeatures(db, lookup), {
-    status: 'features',
-    features: [
-      {
-        feature: 'live_writing',
-        kind: 'boolean',
-        held: true,
-        source: 'operator',
-        version: 2,
-        lastChange: {
-          operator: 'operator-1',
-          reason: 'closed access',
-          at: '2026-12-02T00:00:00.000Z',
-        },
-      },
-    ],
-  });
-});
+  const read = await featureService.readFeatures(db, { userId: 'user-1' });
 
-const causedBy = (cause: Error) => (error: unknown) =>
-  error instanceof Error && error.cause === cause;
-
-const unreadable = new Error('state unreadable');
-
-/** The account's one state row, or the failure to read it. */
-const stateRead = (answer: ScriptedAnswer): ExpectedStatement => ({
-  statement: /^select .* from "entitlement_feature" where/,
-  values: ['user-1', 'live_writing'],
-  answer,
-  times: 1,
-});
-const listRead = (answer: ScriptedAnswer): ExpectedStatement => ({
-  statement: /from "entitlement_feature" inner join "entitlement_change"/,
-  values: ['user-1'],
-  answer,
-  times: 1,
-});
-
-test('ENT-14 a feature check whose state cannot be read rejects instead of answering from the default', async () => {
-  const { db } = scriptedDatabase([stateRead(unreadable)]);
-  await assert.rejects(
-    features.checkFeature(db, { ...lookup, feature: 'live_writing' }),
-    causedBy(unreadable),
-  );
-});
-
-test('ENT-14 a features read that cannot read the state rejects', async () => {
-  const { db } = scriptedDatabase([listRead(unreadable)]);
-  await assert.rejects(features.readFeatures(db, lookup), causedBy(unreadable));
-});
-
-test('ENT-2 a feature never changed is answered from the catalog default', async () => {
-  const { db } = scriptedDatabase([stateRead([])]);
-  assert.deepEqual(
-    await features.checkFeature(db, { ...lookup, feature: 'live_writing' }),
-    { status: 'denied', reason: 'feature_not_held' },
-  );
-});
-
-test('ENT-2 a granting last change holds the feature', async () => {
-  const { db } = scriptedDatabase([
-    stateRead([
-      {
-        user_id: 'user-1',
-        feature: 'live_writing',
-        held: true,
-        version: 1,
-        updated_at: '2026-12-01T00:00:00Z',
-      },
-    ]),
-  ]);
-  assert.deepEqual(
-    await features.checkFeature(db, { ...lookup, feature: 'live_writing' }),
-    { status: 'held' },
-  );
-});
-
-test('ENT-1 daily_steps is retired: naming it is invalid_input before any read', async () => {
-  const { db, statements } = scriptedDatabase();
-  assert.deepEqual(
-    await features.checkFeature(db, { ...lookup, feature: 'daily_steps' }),
-    { status: 'denied', reason: 'invalid_input' },
-  );
-  assert.deepEqual(statements, []);
-});
-
-test('ENT-1 ENT-17 a feature outside the catalog or a user outside the bounds is invalid_input before any read', async () => {
-  const { db, statements } = scriptedDatabase();
-  assert.deepEqual(
-    await features.checkFeature(db, { ...lookup, feature: 'unknown' }),
-    invalid,
-  );
-  assert.deepEqual(
-    await features.checkFeature(db, { userId: '', feature: 'live_writing' }),
-    invalid,
-  );
-  assert.deepEqual(
-    await features.checkFeature(db, {
-      userId: 'x'.repeat(257),
-      feature: 'live_writing',
-    }),
-    invalid,
-  );
-  assert.deepEqual(await features.readFeatures(db, { userId: '' }), invalid);
-  assert.deepEqual(statements, []);
-});
-
-test('ENT-10 an account never changed shows the catalog from the default with no version or last change', async () => {
-  const { db } = scriptedDatabase([listRead([])]);
-  assert.deepEqual(await features.readFeatures(db, lookup), {
-    status: 'features',
+  expect(read).toStrictEqual({
+    kind: 'features',
     features: [
       {
         feature: 'live_writing',
@@ -403,3 +167,229 @@ test('ENT-10 an account never changed shows the catalog from the default with no
     ],
   });
 });
+
+test('ENT-10 a changed feature shows its state and its last change', async () => {
+  const joined = [
+    ...Object.values(makeStateRow({ version: 2 })),
+    ...Object.values(makeRecordRow({ version: 2 })),
+  ].map((value, column) => [`c${String(column)}`, value]);
+  const { featureService, db } = setup([
+    makeFeaturesRead([Object.fromEntries(joined)]),
+  ]);
+
+  const read = await featureService.readFeatures(db, { userId: 'user-1' });
+
+  expect(read).toStrictEqual({
+    kind: 'features',
+    features: [
+      {
+        feature: 'live_writing',
+        kind: 'boolean',
+        held: true,
+        source: 'operator',
+        version: 2,
+        lastChange: {
+          operator: 'operator-1',
+          reason: 'closed access',
+          at: new Date(MOMENT),
+        },
+      },
+    ],
+  });
+});
+
+test('ENT-17 a read for a user outside the bounds is refused before any read', async () => {
+  const { featureService, db, listStatements } = setup();
+
+  const read = await featureService.readFeatures(db, { userId: '' });
+
+  expect(read).toStrictEqual({ kind: 'refused', code: 'invalid_input' });
+  expect(listStatements()).toStrictEqual([]);
+});
+
+test('ENT-14 a read whose state cannot be read rejects', async () => {
+  const { featureService, db } = setup([makeFeaturesRead(LOST)]);
+
+  const read = featureService.readFeatures(db, { userId: 'user-1' });
+
+  await expect(read).rejects.toMatchObject({ cause: LOST });
+});
+
+test('ENT-6 ENT-12 a first change adds the state and records the default it replaced', async () => {
+  const { setFeature, listStatements } = setup([
+    NO_RECORD,
+    makeFirstState([{ version: 1 }]),
+    makeRecordInsert(false),
+  ]);
+
+  const result = await setFeature(makeChange());
+
+  expect(result).toStrictEqual({ kind: 'updated', version: 1 });
+  expect(listStatements()).toStrictEqual([
+    'begin',
+    expect.stringMatching(/^select .* from "entitlement_change"/),
+    'savepoint',
+    expect.stringMatching(/^insert into "entitlement_feature"/),
+    expect.stringMatching(/^insert into "entitlement_change"/),
+    'release savepoint',
+    'commit',
+  ]);
+});
+
+test('ENT-6 ENT-12 ENT-16 a later change locks the state, moves it and records what it replaced', async () => {
+  const { setFeature, listStatements } = setup([
+    NO_RECORD,
+    { statement: STATE_LOCK, answer: [makeStateRow()], times: 1 },
+    {
+      statement: /^update "entitlement_feature" set/,
+      values: [false, 2, 'user-1', 'live_writing'],
+      times: 1,
+    },
+    makeRecordInsert(true),
+  ]);
+
+  const result = await setFeature(
+    makeChange({ held: false, expectedVersion: 1 }),
+  );
+
+  expect(result).toStrictEqual({ kind: 'updated', version: 2 });
+  expect(listStatements()).toStrictEqual([
+    'begin',
+    expect.stringMatching(/^select .* from "entitlement_change"/),
+    'savepoint',
+    expect.stringMatching(STATE_LOCK),
+    expect.stringMatching(/^update "entitlement_feature"/),
+    expect.stringMatching(/^insert into "entitlement_change"/),
+    'release savepoint',
+    'commit',
+  ]);
+});
+
+test.each([
+  {
+    when: 'none, of a feature already changed',
+    expectedVersion: null,
+    state: makeFirstState([]),
+  },
+  {
+    when: 'an earlier one',
+    expectedVersion: 1,
+    state: {
+      statement: STATE_LOCK,
+      answer: [makeStateRow({ version: 3 })],
+      times: 1,
+    },
+  },
+  {
+    when: 'a later one',
+    expectedVersion: 7,
+    state: { statement: STATE_LOCK, answer: [makeStateRow()], times: 1 },
+  },
+  {
+    when: 'one of a feature never changed',
+    expectedVersion: 1,
+    state: { statement: STATE_LOCK, answer: [], times: 1 },
+  },
+])(
+  'ENT-25 a change that names $when is refused and records nothing',
+  async ({ expectedVersion, state }) => {
+    const { setFeature } = setup([makeRecordRead([], 2), state]);
+
+    const result = await setFeature(makeChange({ expectedVersion }));
+
+    expect(result).toStrictEqual({ kind: 'refused', code: 'version_mismatch' });
+  },
+);
+
+test('ENT-7 a repeated change gets the version it gave, and moves nothing', async () => {
+  const { setFeature } = setup([makeRecordRead([makeRecordRow()])]);
+
+  const result = await setFeature(makeChange());
+
+  expect(result).toStrictEqual({ kind: 'existing', version: 1 });
+});
+
+test.each([
+  { field: 'user', record: { user_id: 'user-2' } },
+  { field: 'version', record: { version: 2 } },
+  { field: 'state', record: { held: false } },
+  { field: 'operator', record: { operator_id: 'operator-2' } },
+  { field: 'reason', record: { reason: 'other' } },
+])(
+  'ENT-27 a change identity recorded with another $field is a conflict',
+  async ({ record }) => {
+    const { setFeature } = setup([makeRecordRead([makeRecordRow(record)])]);
+
+    const result = await setFeature(makeChange());
+
+    expect(result).toStrictEqual({ kind: 'conflict' });
+  },
+);
+
+test('ENT-28 a repeat recorded while this call ran gets the answer of a repeat', async () => {
+  const { setFeature } = setup([
+    NO_RECORD,
+    makeFirstState([]),
+    makeRecordRead([makeRecordRow()]),
+  ]);
+
+  const result = await setFeature(makeChange());
+
+  expect(result).toStrictEqual({ kind: 'existing', version: 1 });
+});
+
+test('ENT-12 ENT-27 a change identity taken meanwhile undoes the state and answers from its record', async () => {
+  const { setFeature, listStatements } = setup([
+    NO_RECORD,
+    makeFirstState([{ version: 1 }]),
+    makeRecordInsert(false, []),
+    makeRecordRead([makeRecordRow({ reason: 'other' })]),
+  ]);
+
+  const result = await setFeature(makeChange());
+
+  expect(result).toStrictEqual({ kind: 'conflict' });
+  expect(listStatements()).toContain('rollback to savepoint');
+});
+
+test('ENT-27 a taken change identity whose record cannot be seen is a conflict', async () => {
+  const { setFeature } = setup([
+    makeRecordRead([], 2),
+    makeFirstState([{ version: 1 }]),
+    makeRecordInsert(false, []),
+  ]);
+
+  const result = await setFeature(makeChange());
+
+  expect(result).toStrictEqual({ kind: 'conflict' });
+});
+
+test('ENT-14 a change whose state cannot be written rejects and rolls back', async () => {
+  const { setFeature, listStatements } = setup([
+    NO_RECORD,
+    makeFirstState(LOST),
+  ]);
+
+  await expect(setFeature(makeChange())).rejects.toMatchObject({ cause: LOST });
+
+  expect(listStatements().at(-1)).toBe('rollback');
+});
+
+test.each([
+  { field: 'change identity', part: { changeId: 'change-1' } },
+  { field: 'user', part: { userId: 'é'.repeat(129) } },
+  { field: 'operator', part: { operator: '' } },
+  { field: 'reason', part: { reason: 'x'.repeat(1001) } },
+  { field: 'version', part: { expectedVersion: 0 } },
+  { field: 'feature', part: { feature: 'other' } },
+])(
+  'ENT-17 ENT-22 a change with a $field outside its bounds is refused before any statement',
+  async ({ part }) => {
+    const { setFeature, listStatements } = setup();
+
+    const result = await setFeature(makeChange(part));
+
+    expect(result).toStrictEqual({ kind: 'refused', code: 'invalid_input' });
+    expect(listStatements()).toStrictEqual(['begin', 'commit']);
+  },
+);

@@ -1,23 +1,28 @@
-import assert from 'node:assert/strict';
 import * as root from '@offscreen/entitlements';
 import * as tables from '@offscreen/entitlements/db';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 
-// The built package, as a consumer resolves it.
-
-test('ENT-19 the root exposes exactly the catalog and the services', () => {
-  assert.deepEqual(Object.keys(root).sort(), [
+test('ENT-19 the package exports exactly the catalog and the function that creates its services', () => {
+  expect(Object.keys(root).sort()).toStrictEqual([
     'FEATURES',
     'createEntitlementServices',
   ]);
 });
 
-test('ENT-19 the services are the feature service', () => {
-  assert.deepEqual(Object.keys(root.createEntitlementServices()), ['features']);
+test('ENT-1 the catalog holds live_writing alone, held by no account by default', () => {
+  expect(root.FEATURES).toStrictEqual({
+    live_writing: { kind: 'boolean', heldByDefault: false },
+  });
 });
 
-test('ENT-20 the db entry exposes exactly the two tables', () => {
-  assert.deepEqual(Object.keys(tables).sort(), [
+test('ENT-31 the services are exactly the features', () => {
+  expect(Object.keys(root.createEntitlementServices())).toStrictEqual([
+    'features',
+  ]);
+});
+
+test('ENT-20 the db entry exports exactly the two tables', () => {
+  expect(Object.keys(tables).sort()).toStrictEqual([
     'entitlementChange',
     'entitlementFeature',
   ]);

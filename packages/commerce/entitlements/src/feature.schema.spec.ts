@@ -1,66 +1,66 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 
+import { makeChange } from '../test/fixtures/rows.js';
 import { accountSchema, changeSchema, lookupSchema } from './feature.schema.js';
 
-const lookup = { userId: 'user-1', feature: 'live_writing' };
-const change = {
-  ...lookup,
-  changeId: '00000000-0000-4000-8000-000000000001',
-  held: true,
-  expectedVersion: null,
-  operator: 'operator-1',
-  reason: 'closed access',
-};
+const LOOKUP = { userId: 'user-1', feature: 'live_writing' };
 
-const accepts = (values: Record<string, unknown>) =>
-  changeSchema.safeParse({ ...change, ...values }).success;
+test.each([
+  { field: 'userId', most: 256 },
+  { field: 'operator', most: 256 },
+  { field: 'reason', most: 1000 },
+])('ENT-17 $field has 1 to $most UTF-8 bytes', ({ field, most }) => {
+  const lengths = [0, 1, most, most + 1];
 
-test('ENT-17 a user or operator is 1 to 256 bytes and a reason 1 to 1,000', () => {
-  for (const [field, most] of [
-    ['userId', 256],
-    ['operator', 256],
-    ['reason', 1000],
-  ] as const) {
-    assert.equal(accepts({ [field]: 'x' }), true, field);
-    assert.equal(accepts({ [field]: 'é'.repeat(most / 2) }), true, field);
-    assert.equal(accepts({ [field]: '' }), false, field);
-    assert.equal(accepts({ [field]: 'x'.repeat(most + 1) }), false, field);
-  }
+  const accepted = lengths.map(
+    (length) =>
+      changeSchema.safeParse({ ...makeChange(), [field]: 'x'.repeat(length) })
+        .success,
+  );
+
+  expect(accepted).toStrictEqual([false, true, true, false]);
 });
 
-test('ENT-17 ENT-6 a change identity is a UUID, held a boolean and the version null or a whole number from 1', () => {
-  assert.equal(accepts({}), true);
-  assert.equal(accepts({ expectedVersion: 1 }), true);
-  for (const values of [
-    { changeId: 'change-1' },
-    { held: 'true' },
-    { expectedVersion: 0 },
-    { expectedVersion: 1.5 },
-    { expectedVersion: undefined },
-  ]) {
-    assert.equal(accepts(values), false, JSON.stringify(values));
-  }
+test.each([
+  { what: 'an identity that is no UUID', part: { changeId: 'change-1' } },
+  { what: 'a state that is no boolean', part: { held: 'true' } },
+  { what: 'a version below 1', part: { expectedVersion: 0 } },
+  { what: 'a version that is not whole', part: { expectedVersion: 1.5 } },
+  { what: 'no named version', part: { expectedVersion: undefined } },
+])('ENT-17 a change with $what is refused', ({ part }) => {
+  const change = { ...makeChange(), ...part };
+
+  expect(changeSchema.safeParse(change).success).toBe(false);
 });
 
-test('ENT-17 ENT-1 every call refuses an unknown field, a user out of bounds and a feature outside the catalog', () => {
-  for (const [schema, input] of [
-    [accountSchema, { userId: 'user-1' }],
-    [lookupSchema, lookup],
-    [changeSchema, change],
-  ] as const) {
-    assert.equal(schema.safeParse(input).success, true);
-    assert.equal(schema.safeParse({ ...input, extra: 1 }).success, false);
-    assert.equal(
-      schema.safeParse({ ...input, userId: 'x'.repeat(257) }).success,
-      false,
-    );
-  }
-  for (const schema of [lookupSchema, changeSchema]) {
-    const input = schema === lookupSchema ? lookup : change;
-    assert.equal(
-      schema.safeParse({ ...input, feature: 'daily_steps' }).success,
-      false,
-    );
-  }
+test.each([{ expectedVersion: null }, { expectedVersion: 1 }])(
+  'ENT-6 a change may name the version $expectedVersion',
+  ({ expectedVersion }) => {
+    const change = makeChange({ expectedVersion });
+
+    expect(changeSchema.safeParse(change).success).toBe(true);
+  },
+);
+
+test.each([
+  { call: 'read', schema: accountSchema, input: { userId: 'user-1' } },
+  { call: 'check', schema: lookupSchema, input: LOOKUP },
+  { call: 'change', schema: changeSchema, input: makeChange() },
+])('ENT-17 a $call with an unknown field is refused', ({ schema, input }) => {
+  const known = schema.safeParse(input).success;
+  const unknown = schema.safeParse({ ...input, extra: 1 }).success;
+
+  expect({ known, unknown }).toStrictEqual({ known: true, unknown: false });
 });
+
+test.each([
+  { call: 'check', schema: lookupSchema, input: LOOKUP },
+  { call: 'change', schema: changeSchema, input: makeChange() },
+])(
+  'ENT-22 a $call of a feature outside the catalog is refused',
+  ({ schema, input }) => {
+    const outside = { ...input, feature: 'other' };
+
+    expect(schema.safeParse(outside).success).toBe(false);
+  },
+);
