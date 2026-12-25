@@ -153,6 +153,7 @@ export function buildDiagnosticChecks({
   repoRoot,
   definitions,
   resolveFiles,
+  testArguments,
   parseCounts,
   run = runCommand,
   rabbitmq = false,
@@ -175,7 +176,7 @@ export function buildDiagnosticChecks({
         if (outcome.status !== 'PASS')
           return {
             ...outcome,
-            ...(options.isNodeTest
+            ...(options.isTestFile
               ? { counts: parseCounts(result.stdout ?? '') }
               : {}),
           };
@@ -221,36 +222,30 @@ export function buildDiagnosticChecks({
       },
     },
   );
-  function addNodeTest(file, requires = [], capability = undefined) {
-    add(
-      'source:' + file,
-      'SOURCE',
-      node,
-      ['--test', '--test-reporter=tap', '--test-concurrency=1', file],
-      {
-        requires,
-        capability,
-        isNodeTest: true,
-        timeoutMs: 120000,
-        evaluate: (result) => {
-          const counts = parseCounts(result.stdout);
-          if (
-            !counts.complete ||
-            counts.fail !== 0 ||
-            counts.tests <= 0 ||
-            counts.pass !== counts.tests ||
-            counts.skipped !== 0
-          )
-            return {
-              status: 'FAIL',
-              reason: 'incomplete, failed or skipped TAP',
-              counts,
-              detail: diagnosticExcerpt(result.stdout),
-            };
-          return { status: 'PASS', counts };
-        },
+  function addTestFile(file, requires = [], capability = undefined) {
+    add('source:' + file, 'SOURCE', node, testArguments([file]), {
+      requires,
+      capability,
+      isTestFile: true,
+      timeoutMs: 120000,
+      evaluate: (result) => {
+        const counts = parseCounts(result.stdout);
+        if (
+          !counts.complete ||
+          counts.fail !== 0 ||
+          counts.tests <= 0 ||
+          counts.pass !== counts.tests ||
+          counts.skipped !== 0
+        )
+          return {
+            status: 'FAIL',
+            reason: 'incomplete, failed or skipped TAP',
+            counts,
+            detail: diagnosticExcerpt(result.stdout),
+          };
+        return { status: 'PASS', counts };
       },
-    );
+    });
   }
   const sourceSuiteFiles = new Set();
   for (const definition of definitions) {
@@ -263,7 +258,7 @@ export function buildDiagnosticChecks({
       });
     for (const file of files) {
       sourceSuiteFiles.add(file);
-      addNodeTest(file, definition.requiresHelm ? ['host.helm'] : []);
+      addTestFile(file, definition.requiresHelm ? ['host.helm'] : []);
     }
   }
   for (const file of [
@@ -273,7 +268,7 @@ export function buildDiagnosticChecks({
     'infra/clusters/kind/manager/lifecycle.test.mjs',
     'infra/platform/common/tests/commands.test.mjs',
   ])
-    addNodeTest(file);
+    addTestFile(file);
   const operationTest = 'infra/monitoring/tests/operation-event.test.ts';
   add(
     'source:' + operationTest,
@@ -287,7 +282,7 @@ export function buildDiagnosticChecks({
     if (sourceSuiteFiles.has(file)) {
       continue;
     }
-    addNodeTest(file, requiresHelm ? ['host.helm'] : []);
+    addTestFile(file, requiresHelm ? ['host.helm'] : []);
   }
   add(
     'source:monitoring-python',
@@ -363,6 +358,7 @@ export async function runDiagnostic({
   repoRoot,
   definitions,
   resolveFiles,
+  testArguments,
   parseCounts,
   catalogIds,
   checkCapabilityLinks = {},
@@ -411,6 +407,7 @@ export async function runDiagnostic({
     repoRoot,
     definitions,
     resolveFiles,
+    testArguments,
     parseCounts,
     run,
     observability,

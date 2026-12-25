@@ -132,7 +132,7 @@ export const SCENARIO_SOURCE_SUITE_MAP = Object.freeze({
 
 /**
  * Workstation observability catalog rows proved by diagnostic fixture checks,
- * not the Node TAP source suite. Fixture PASS does not imply live acceptance.
+ * not the source suite. Fixture PASS does not imply live acceptance.
  */
 export const MON_FIXTURE_EVIDENCE = Object.freeze({
   'MON-01': Object.freeze({
@@ -316,7 +316,8 @@ export function expandTestGlob(repoRoot, relativeDir) {
   return entries
     .filter(
       (entry) =>
-        entry.isFile() && /\.(?:test|integration)\.mjs$/u.test(entry.name),
+        entry.isFile() &&
+        /\.(?:test|integration)\.(?:mjs|ts)$/u.test(entry.name),
     )
     .map((entry) => join(relativeDir, entry.name).replace(/\\/g, '/'))
     .sort((left, right) => left.localeCompare(right));
@@ -337,37 +338,52 @@ export function resolveSuiteFiles(repoRoot, definition) {
 }
 
 /**
+ * The arguments with which node runs these test files, from the repository root.
+ * @param {readonly string[]} files
+ */
+export function testArguments(files) {
+  return [
+    'node_modules/vitest/vitest.mjs',
+    'run',
+    '--project=unit',
+    '--project=integration',
+    '--reporter=tap-flat',
+    ...files,
+  ];
+}
+
+/**
+ * Counts the cases of a flat TAP report; planned (`TODO`) cases are left out.
  * @param {string} text
  * @returns {TapCounts}
  */
 export function parseTapCounts(text) {
-  /** @type {TapCounts} */
-  const counts = {
-    tests: null,
-    pass: null,
-    fail: null,
-    skipped: null,
-    complete: false,
-  };
-
+  const counts = { tests: 0, pass: 0, fail: 0, skipped: 0 };
+  let planned = 0;
+  let seen = 0;
   for (const line of text.split(/\r?\n/)) {
-    const trimmed = line.trim();
-    const match = /^#\s+(tests|pass|fail|skipped)\s+(\d+)/.exec(trimmed);
-    if (!match) continue;
-    const key = match[1];
-    const value = Number.parseInt(match[2], 10);
-    if (key === 'tests') counts.tests = value;
-    if (key === 'pass') counts.pass = value;
-    if (key === 'fail') counts.fail = value;
-    if (key === 'skipped') counts.skipped = value;
+    planned = Number(/^1\.\.(\d+)$/.exec(line)?.[1] ?? planned);
+    const [, failed, number, directive] =
+      /^(not )?ok (\d+) - .*?(?: # (SKIP|TODO))?$/.exec(line) ?? [];
+    // An error's text may hold such a line too: only the next number is a case.
+    if (Number(number) !== seen + 1) continue;
+    seen += 1;
+    if (directive === 'TODO') continue;
+    counts.tests += 1;
+    if (failed) counts.fail += 1;
+    else if (directive === 'SKIP') counts.skipped += 1;
+    else counts.pass += 1;
   }
-
-  counts.complete =
-    counts.tests !== null &&
-    counts.pass !== null &&
-    counts.fail !== null &&
-    counts.skipped !== null;
-  return counts;
+  if (planned === 0 || seen !== planned) {
+    return {
+      tests: null,
+      pass: null,
+      fail: null,
+      skipped: null,
+      complete: false,
+    };
+  }
+  return { ...counts, complete: true };
 }
 
 /**
@@ -459,12 +475,7 @@ export function runSourceVerification(options = {}) {
 
   for (const definition of SOURCE_SUITE_DEFINITIONS) {
     const files = resolveSuiteFiles(repoRoot, definition);
-    const command = [
-      process.execPath,
-      '--test',
-      '--test-reporter=tap',
-      ...files,
-    ];
+    const command = [process.execPath, ...testArguments(files)];
     const started = now();
 
     if (files.length === 0) {
@@ -507,17 +518,13 @@ export function runSourceVerification(options = {}) {
       continue;
     }
 
-    const result = run(
-      process.execPath,
-      ['--test', '--test-reporter=tap', ...files],
-      {
-        cwd: repoRoot,
-        encoding: 'utf8',
-        timeout: timeoutMs,
-        maxBuffer: 64 * 1024 * 1024,
-        shell: false,
-      },
-    );
+    const result = run(process.execPath, testArguments(files), {
+      cwd: repoRoot,
+      encoding: 'utf8',
+      timeout: timeoutMs,
+      maxBuffer: 64 * 1024 * 1024,
+      shell: false,
+    });
 
     const durationMs = now() - started;
     const stdout = result.stdout ?? '';
@@ -641,6 +648,7 @@ if (IS_CLI_MAIN) {
         repoRoot: REPO_ROOT,
         definitions: SOURCE_SUITE_DEFINITIONS,
         resolveFiles: resolveSuiteFiles,
+        testArguments,
         parseCounts: parseTapCounts,
         catalogIds: CATALOG_SCENARIO_IDS,
         checkCapabilityLinks: DIAGNOSTIC_CHECK_CAPABILITY_LINKS,
