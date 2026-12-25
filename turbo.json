@@ -6,7 +6,7 @@
     "pnpm-workspace.yaml",
     "tsconfig*.json",
     "packages/foundation/config/typescript/*.json",
-    "packages/foundation/config/bin/unit-test.ts",
+    "packages/foundation/config/bin/unit-test-vitest.ts",
     "packages/foundation/config/unit-test/*",
     "patches/**"
   ],

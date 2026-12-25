@@ -1,6 +1,3 @@
-import { after } from 'node:test';
-import process from 'node:process';
-
 /** Where the setup file of `@offscreen/config/vitest/server` leaves Vitest's own hooks. */
 const VITEST_HOOKS = Symbol.for('@offscreen/config/case-end');
 
@@ -10,16 +7,10 @@ const VITEST_HOOKS = Symbol.for('@offscreen/config/case-end');
  * @public Stubs of other packages use it.
  */
 export function atCaseEnd(check: () => void): void {
-  if (process.env.VITEST === undefined) {
-    after(() => {
-      check();
-    });
-    return;
-  }
   const register: unknown = Reflect.get(globalThis, VITEST_HOOKS);
   if (typeof register !== 'function') {
     throw new Error(
-      'atCaseEnd: Vitest runs without the configuration @offscreen/config/vitest/server, so this check would never run',
+      'atCaseEnd: this check runs only under Vitest with the configuration @offscreen/config/vitest/server',
     );
   }
   Reflect.apply(register, undefined, [check]);
