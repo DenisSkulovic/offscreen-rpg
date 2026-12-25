@@ -46,6 +46,10 @@ function files(contents: Record<string, string>) {
 const { NODE_TEST_CONTEXT: _, ...env } = process.env;
 // Only the case about CI runs as in CI.
 Reflect.deleteProperty(env, 'CI');
+// The cases read the output as text. Vitest colours it in CI, though not in a coding agent's shell,
+// and node ignores NO_COLOR beside FORCE_COLOR.
+Reflect.deleteProperty(env, 'FORCE_COLOR');
+env.NO_COLOR = '1';
 // `timeout` ends the whole process group: a runner that is only killed itself leaves its files running.
 function spawnNode(
   cwd: string,
