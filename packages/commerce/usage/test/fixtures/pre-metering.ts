@@ -30,7 +30,12 @@ export interface OldOperation {
 export async function seedAccount(db: Client): Promise<string> {
   const id = randomUUID();
   await db.query(
-    'insert into usage_account (id, user_id, enabled) values ($1, $2, true)',
+    `
+      INSERT INTO
+        usage_account (id, user_id, enabled)
+      VALUES
+        ($1, $2, true)
+    `,
     [id, `user-${id}`],
   );
   return id;
@@ -48,10 +53,50 @@ export async function seedOperation(
     .reduce((n, a) => n + a.amount, 0n);
   const operationId = randomUUID();
   await db.query(
-    `insert into usage_operation (id, task_key, mode, account_id, cap_microusd, max_attempts, deadline, actor_id,
-       purpose, story_id, opened_at, opened_day, closed_at, outcome, settled_microusd, reserved_microusd, attempt_count)
-     values ($1, $2, $3, $4, $5, 5, '2030-01-01', 'actor', 'opening', 'story-1', now(), $6,
-       case when $7 then now() end, $8, $9, $10, $11)`,
+    `
+      INSERT INTO
+        usage_operation (
+          id,
+          task_key,
+          mode,
+          account_id,
+          cap_microusd,
+          max_attempts,
+          deadline,
+          actor_id,
+          purpose,
+          story_id,
+          opened_at,
+          opened_day,
+          closed_at,
+          outcome,
+          settled_microusd,
+          reserved_microusd,
+          attempt_count
+        )
+      VALUES
+        (
+          $1,
+          $2,
+          $3,
+          $4,
+          $5,
+          5,
+          '2030-01-01',
+          'actor',
+          'opening',
+          'story-1',
+          now(),
+          $6,
+          CASE
+            WHEN $7 THEN now()
+          END,
+          $8,
+          $9,
+          $10,
+          $11
+        )
+    `,
     [
       operationId,
       `task/${operationId}`,
@@ -71,9 +116,25 @@ export async function seedOperation(
     const id = randomUUID();
     attemptIds.push(id);
     await db.query(
-      `insert into usage_attempt (id, operation_id, attempt_key, source, provider, item, amount_microusd, state,
-         effect_id, cost_usd, cost_microusd, measurements)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+      `
+        INSERT INTO
+          usage_attempt (
+            id,
+            operation_id,
+            attempt_key,
+            source,
+            provider,
+            item,
+            amount_microusd,
+            state,
+            effect_id,
+            cost_usd,
+            cost_microusd,
+            measurements
+          )
+        VALUES
+          ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+      `,
       [
         id,
         operationId,
@@ -91,13 +152,36 @@ export async function seedOperation(
     );
     const records = [
       { cost: a.keptCost, reporter: 'runtime', hoursAgo: 1 },
-      { cost: a.cost, reporter: a.keptCost ? 'operator' : 'runtime' },
+      {
+        cost: a.cost,
+        reporter: a.keptCost === undefined ? 'runtime' : 'operator',
+      },
     ];
     for (const { cost, reporter, hoursAgo = 0 } of records) {
       if (cost !== undefined) {
         await db.query(
-          `insert into usage_settlement (id, attempt_id, kind, effect_id, cost_usd, reporter, recorded_at)
-           values ($1, $2, 'charged', $3, $4, $5, now() - make_interval(hours => $6))`,
+          `
+            INSERT INTO
+              usage_settlement (
+                id,
+                attempt_id,
+                kind,
+                effect_id,
+                cost_usd,
+                reporter,
+                recorded_at
+              )
+            VALUES
+              (
+                $1,
+                $2,
+                'charged',
+                $3,
+                $4,
+                $5,
+                now() - make_interval(hours => $6)
+              )
+          `,
           [
             randomUUID(),
             id,
@@ -111,7 +195,12 @@ export async function seedOperation(
     }
     if (a.flag !== undefined) {
       await db.query(
-        'insert into usage_flag (attempt_id, kind) values ($1, $2)',
+        `
+          INSERT INTO
+            usage_flag (attempt_id, kind)
+          VALUES
+            ($1, $2)
+        `,
         [id, a.flag],
       );
     }
@@ -122,23 +211,73 @@ export async function seedOperation(
 /** The old running totals of every operation, by the formula the old code applied. */
 export async function seedOldTotals(db: Client): Promise<void> {
   await db.query(`
-    insert into usage_total (mode, account_id, day, settled_microusd, held_microusd)
-    select o.mode, v.account_id, v.day, sum(v.settled), sum(v.held)
-    from (
-      select mode, account_id, opened_day, settled_microusd,
-        case when outcome = 'failed' then 0 else settled_microusd end as account_settled,
-        case when closed_at is null
-          then greatest(cap_microusd - settled_microusd - reserved_microusd, 0) + reserved_microusd
-          else reserved_microusd end as op_held
-      from usage_operation
-    ) o,
-    lateral (values
-      (null::uuid, null::date, o.settled_microusd, o.op_held),
-      (null::uuid, o.opened_day, o.settled_microusd, 0::bigint),
-      (o.account_id, null::date, o.account_settled, o.op_held),
-      (o.account_id, o.opened_day, o.account_settled, 0::bigint)
-    ) as v(account_id, day, settled, held)
-    group by o.mode, v.account_id, v.day`);
+    INSERT INTO
+      usage_total (
+        mode,
+        account_id,
+        day,
+        settled_microusd,
+        held_microusd
+      )
+    SELECT
+      o.mode,
+      payer_day.account_id,
+      payer_day.day,
+      sum(payer_day.settled),
+      sum(payer_day.held)
+    FROM
+      (
+        SELECT
+          mode,
+          account_id,
+          opened_day,
+          settled_microusd,
+          CASE
+            WHEN outcome = 'failed' THEN 0
+            ELSE settled_microusd
+          END AS account_settled,
+          CASE
+            WHEN closed_at IS NULL THEN greatest(
+              cap_microusd - settled_microusd - reserved_microusd,
+              0
+            ) + reserved_microusd
+            ELSE reserved_microusd
+          END AS op_held
+        FROM
+          usage_operation
+      ) o,
+      lateral (
+        VALUES
+          (
+            NULL::uuid,
+            NULL::date,
+            o.settled_microusd,
+            o.op_held
+          ),
+          (
+            NULL::uuid,
+            o.opened_day,
+            o.settled_microusd,
+            0::bigint
+          ),
+          (
+            o.account_id,
+            NULL::date,
+            o.account_settled,
+            o.op_held
+          ),
+          (
+            o.account_id,
+            o.opened_day,
+            o.account_settled,
+            0::bigint
+          )
+      ) AS payer_day (account_id, day, settled, held)
+    GROUP BY
+      o.mode,
+      payer_day.account_id,
+      payer_day.day
+  `);
 }
 
 /** A platform and an account limit with one recorded change each. */
@@ -150,13 +289,37 @@ export async function seedLimits(db: Client, accountId: string): Promise<void> {
   ] as const) {
     const id = randomUUID();
     await db.query(
-      `insert into usage_limit (id, mode, account_id, "window", amount_microusd, version)
-       values ($1, 'scripted', $2, $3, $4, 2)`,
+      `
+        INSERT INTO
+          usage_limit (
+            id,
+            mode,
+            account_id,
+            "window",
+            amount_microusd,
+            version
+          )
+        VALUES
+          ($1, 'scripted', $2, $3, $4, 2)
+      `,
       [id, account, window, amount],
     );
     await db.query(
-      `insert into usage_limit_change (change_id, limit_id, version, previous_microusd, amount_microusd, operator_id, reason)
-       values ($1, $2, 1, null, 1, 'op', 'first'), ($3, $2, 2, 1, $4, 'op', 'raised')`,
+      `
+        INSERT INTO
+          usage_limit_change (
+            change_id,
+            limit_id,
+            version,
+            previous_microusd,
+            amount_microusd,
+            operator_id,
+            reason
+          )
+        VALUES
+          ($1, $2, 1, NULL, 1, 'op', 'first'),
+          ($3, $2, 2, 1, $4, 'op', 'raised')
+      `,
       [randomUUID(), id, randomUUID(), amount],
     );
   }

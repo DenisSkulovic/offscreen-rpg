@@ -3,21 +3,23 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { Client } from 'pg';
 import type { Db, Tx } from '@offscreen/db';
-import { createAccount, setLimit } from './administration.js';
+import { createAccount, readAccountUsage, setLimit } from './administration.js';
+import { must } from './must.js';
 import {
   authorizeAttempt,
   bindExecution,
   financeTransaction,
   openOperation,
   reserveAttempt,
-  type FinanceLock,
-  type Mode,
 } from './funded.js';
+import type { AccountUsage } from './administration.js';
+import type { FinanceLock, Mode, OpenInput } from './funded.js';
 
-export const show = (value: unknown): string =>
-  JSON.stringify(value, (_key, v: unknown) =>
+export function show(value: unknown): string {
+  return JSON.stringify(value, (_key, v: unknown) =>
     typeof v === 'bigint' ? `${String(v)}n` : v,
   );
+}
 
 /** The id of an opened (or already open) operation; fails the test for any refusal. */
 export function operationIdOf(
@@ -41,7 +43,9 @@ export async function run<T>(
 }
 
 export const DAY = 86_400_000;
-export const tomorrow = () => new Date(Date.now() + DAY).toISOString();
+export function tomorrow(): string {
+  return new Date(Date.now() + DAY).toISOString();
+}
 
 export interface Funding {
   readonly mode?: Mode;
@@ -58,7 +62,16 @@ export async function setPlatformLimit(
   amountMicrousd: bigint,
 ): Promise<void> {
   const { rows } = await admin.query<{ version: number }>(
-    'select version from usage_limit where mode = $1 and account_id is null and "window" = $2',
+    `
+      SELECT
+        version
+      FROM
+        usage_limit
+      WHERE
+        mode = $1
+        AND account_id IS NULL
+        AND "window" = $2
+    `,
     [mode, window],
   );
   const result = await run(owner, (tx, fin) =>
@@ -120,9 +133,16 @@ export async function fundedAccount(
 }
 
 /** One allocation on the default route (`llm`, `openrouter`, `model-a`) for `cap`. */
-export const defaultAllocations = (cap: bigint) => [
-  { source: 'llm', provider: 'openrouter', item: 'model-a', maxMicrousd: cap },
-];
+export function defaultAllocations(cap: bigint): OpenInput['allocations'] {
+  return [
+    {
+      source: 'llm',
+      provider: 'openrouter',
+      item: 'model-a',
+      maxMicrousd: cap,
+    },
+  ];
+}
 
 export interface OpenOptions {
   readonly mode?: Mode;
@@ -152,7 +172,7 @@ export async function openBound(
       mode: options.mode ?? 'scripted',
       accountId,
       allocations:
-        options.allocations ?? defaultAllocations(options.cap ?? 1_000n),
+        options.allocations ?? defaultAllocations(options.cap ?? 1000n),
       maxAttempts: options.maxAttempts ?? 3,
       deadline: options.deadline ?? tomorrow(),
       actorId: 'actor',
@@ -214,4 +234,29 @@ export async function authorized(
   );
   assert.equal(result.kind, 'authorized', show(result));
   return attemptId;
+}
+
+/** What the account read shows of an account that exists. */
+export async function usageOf(
+  { db, admin }: { readonly db: Db; readonly admin: Client },
+  accountId: string,
+  mode: Mode,
+): Promise<Extract<AccountUsage, { kind: 'account' }>> {
+  const { rows } = await admin.query<{ user_id: string }>(
+    `
+      SELECT
+        user_id
+      FROM
+        usage_account
+      WHERE
+        id = $1
+    `,
+    [accountId],
+  );
+  const usage = await readAccountUsage(db, {
+    userId: must(rows[0]).user_id,
+    mode,
+  });
+  assert.ok(usage.kind === 'account', show(usage));
+  return usage;
 }

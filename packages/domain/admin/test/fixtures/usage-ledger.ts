@@ -108,7 +108,7 @@ export function usageLedger(facts: LedgerFacts = {}, events: string[] = []) {
         return [{ current: grantCurrent[checks - 1] ?? grantCurrent.at(-1) }];
       },
     },
-    { statement: ') as at', answer: [{ at: AT }] },
+    { statement: ') AS at', answer: [{ at: AT }] },
     {
       statement: '"usage_freeze_change"."change_id" = $1',
       answer: recordedFreeze ? [recordedFreeze] : [],
@@ -148,7 +148,7 @@ export function usageLedger(facts: LedgerFacts = {}, events: string[] = []) {
     { statement: 'insert into "usage_limit_change"' },
     { statement: 'insert into "usage_limit"' },
     { statement: 'order by "usage_meter"."scope_key"', answer: meters },
-    { statement: 'from usage_meter where' },
+    { statement: 'FROM usage_meter WHERE' },
     { statement: 'from "usage_meter" where' },
     {
       statement: 'from "usage_attempt" inner join "usage_operation"',

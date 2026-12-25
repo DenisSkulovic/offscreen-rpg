@@ -1,144 +1,300 @@
-// A ledger over a scripted driver: the rows the services read, and what Usage asks in every case.
-import assert from 'node:assert/strict';
-import type { Tx } from '@offscreen/db';
+import { storedRow, storedRows } from '@offscreen/db/testing';
+import type { ExpectedStatement, Statement } from '@offscreen/db/testing';
 import {
-  scriptedDatabase,
-  storedRow,
-  storedRows,
-  type ExpectedStatement,
-  type Statement,
-} from '@offscreen/db/testing';
-import {
-  usageAccount,
   usageAllocation,
   usageAttempt,
-  usageFreezeChange,
   usageOperation,
 } from '../../src/db/tables/index.js';
-import { financeTransaction, type FinanceLock } from './funded.js';
+import { listWrites } from './written-rows.js';
+
+/** What spending reads and writes, each statement once, with the rows a case answers it with. */
+
+type Row = Readonly<Record<string, unknown>>;
+
+/** What a statement added to a payer's totals; null: the platform's. */
+interface MovedMoney {
+  readonly to: string | null;
+  readonly settled: unknown;
+  readonly held?: unknown;
+}
+
+/** What stands in the way of a call, and the code it is refused with. */
+export interface StandingInTheWay {
+  readonly code: string;
+  readonly operation?: Parameters<typeof makeOperationLock>[0];
+  readonly allocation?: Parameters<typeof makeAllocationLock>[0];
+  readonly frozen?: Parameters<typeof makePayerReads>[0];
+  readonly amountMicrousd?: bigint;
+}
 
 export const ATTEMPT = '00000000-0000-4000-8000-0000000000a1';
 export const OPERATION = '00000000-0000-4000-8000-0000000000a2';
 export const ACCOUNT = '00000000-0000-4000-8000-0000000000a3';
-export const METER = '00000000-0000-4000-8000-0000000000a4';
 export const AT = '2026-12-22T10:00:00.000000Z';
+export const DAY = '2026-12-22';
+export const DEADLINE = '2026-12-23T10:00:00.000Z';
 export const EXECUTION = 'exec-1';
-export const route = { source: 'llm', provider: 'openrouter', item: 'model' };
+export const ROUTE = { source: 'llm', provider: 'openrouter', item: 'model' };
+const METER = '00000000-0000-4000-8000-0000000000a4';
+const ROUTE_PARTS = Object.values(ROUTE);
+const FREEZES =
+  'order by "usage_freeze_change"."version" desc limit $' as const;
 
-type Values = Readonly<Record<string, unknown>>;
-
-export const operationRow = (values: Values = {}) => ({
-  ...storedRow(usageOperation, {
-    id: OPERATION,
-    task_key: 'task-1',
-    account_id: ACCOUNT,
-    mode: 'scripted',
-    execution: EXECUTION,
-    opened_day: '2026-12-22',
-    max_attempts: 3,
-    attempt_count: 1,
-    ...Object.fromEntries(
-      Object.entries(values).filter(([name]) => name !== 'expired'),
-    ),
-  }),
-  '"deadline" <= now()': values.expired === true,
-});
-
-export const allocationRow = (values: Values = {}) =>
-  storedRow(usageAllocation, {
-    operation_id: OPERATION,
-    ...route,
-    cap_microusd: '1000',
-    settled_microusd: '100',
-    reserved_microusd: '200',
-    ...values,
-  });
-
-export const attemptRow = (values: Values = {}) =>
-  storedRow(usageAttempt, {
-    id: ATTEMPT,
-    operation_id: OPERATION,
-    attempt_key: 'call-1',
-    ...route,
-    amount_microusd: '200',
-    state: 'reserved',
-    ...values,
-  });
-
-/** One statement answered with stored rows. */
-export const reads = (
-  table: string,
-  values: readonly unknown[],
-  rows: readonly Values[],
-): ExpectedStatement => ({
-  statement: ` from "${table}"`,
-  values,
-  answer: storedRows(rows),
-});
-
-export const LOCK: readonly ExpectedStatement[] = [
-  { statement: 'lock_timeout', answer: [{ previous: '0' }] },
-  { statement: 'pg_advisory_xact_lock' },
-];
-
-export const CLOCK: ExpectedStatement = {
+export const CLOCK_READ: ExpectedStatement = {
   statement: 'clock_timestamp()',
   answer: [{ at: AT }],
+  times: 1,
 };
 
-/** The payer exists; `frozen`: whether a freeze is in force. */
-export const payerFacts = (frozen = false): readonly ExpectedStatement[] => [
-  reads(
-    'usage_account',
-    [ACCOUNT],
-    [storedRow(usageAccount, { id: ACCOUNT, user_id: 'user-1' })],
-  ),
-  reads(
-    'usage_freeze_change',
-    [],
-    frozen ? [storedRow(usageFreezeChange, { frozen: true, version: 1 })] : [],
-  ),
-];
+/** The columns of an attempt that its reservation leaves to the database. */
+export const UNSAID_BY_RESERVATION = {
+  effect_id: 'default',
+  cost_usd: 'default',
+  cost_microusd: 'default',
+  measurements: 'default',
+  cost_basis: 'default',
+  reconcile_after: 'default',
+  created_at: 'default',
+  authorized_at: 'default',
+  ended_at: 'default',
+};
 
-/** The meters of the platform and the payer take what is held. */
-export const METERS: readonly ExpectedStatement[] = [
-  { statement: 'insert into usage_meter (', values: [ACCOUNT] },
-  {
-    statement: /^update usage_meter m .*account_id is null/,
-    answer: [{ id: METER, settled: '0' }],
-  },
-  {
-    statement: /^update usage_meter m .*m.account_id = \$/,
-    values: [ACCOUNT],
-    answer: [{ id: METER, settled: '0' }],
-  },
-];
+/** The one update of the attempt, found by its id. */
+export const ATTEMPT_UPDATE = makeWrite('update "usage_attempt"');
+export const ATTEMPT_INSERT = makeWrite('insert into "usage_attempt"');
+export const OPERATION_UPDATE = makeWrite('update "usage_operation"');
+export const SETTLEMENT_INSERT = makeWrite('insert into "usage_settlement"');
 
-/** Runs `body` under Usage's lock over exactly the expected statements; its answer and its writes. */
-export async function under<T>(
-  expected: readonly ExpectedStatement[],
-  body: (tx: Tx, fin: FinanceLock) => Promise<T>,
-): Promise<{ readonly answer: T; readonly writes: readonly Statement[] }> {
-  const { db, queries } = scriptedDatabase([...LOCK, ...expected]);
-  const result = await financeTransaction(db, body);
-  assert.ok(result.kind === 'committed');
+/**
+ * The meters, days and windows take what they are told. Which of them a case moves is asserted by
+ * `listMoves`, so here each may go unasked.
+ */
+export const METER_WRITES: readonly ExpectedStatement[] = [
+  { statement: 'INSERT INTO usage_meter (' },
+  {
+    statement: 'UPDATE usage_meter AS meter',
+    // The first of the five scopes: its key, what was settled and what is held.
+    answer: ({ values }: Statement) => [
+      { id: METER, settled: String(values[1]) },
+    ],
+  },
+  { statement: 'INSERT INTO usage_meter_day' },
+  { statement: 'UPDATE usage_meter_day' },
+  { statement: 'UPDATE usage_limit_window' },
+].map((statement) => ({ ...statement, optional: true }));
+
+/** An open operation of the account, bound to `EXECUTION`, that made one attempt of three. */
+export function makeOperationRow({
+  expired = false,
+  ...changes
+}: Row = {}): Row {
   return {
-    answer: result.value,
-    writes: queries().filter(({ text }) => /^\s*(insert|update) /i.test(text)),
+    ...storedRow(usageOperation, {
+      id: OPERATION,
+      task_key: 'task-1',
+      account_id: ACCOUNT,
+      mode: 'scripted',
+      cap_microusd: '1000',
+      execution: EXECUTION,
+      opened_day: DAY,
+      max_attempts: 3,
+      attempt_count: 1,
+      ...changes,
+    }),
+    '"deadline" <= now()': expired,
   };
 }
 
-/** What the update of `table` sets `column` to by parameter. */
-export function writtenTo(
+/** 1,000 allocated, of which 100 is settled and 200 reserved. */
+export function makeAllocationRow(changes: Row = {}): Row {
+  return storedRow(usageAllocation, {
+    operation_id: OPERATION,
+    ...ROUTE,
+    cap_microusd: '1000',
+    settled_microusd: '100',
+    reserved_microusd: '200',
+    ...changes,
+  });
+}
+
+/** A call that reserved 200. */
+export function makeAttemptRow(changes: Row = {}): Row {
+  return storedRow(usageAttempt, {
+    id: ATTEMPT,
+    operation_id: OPERATION,
+    attempt_key: 'call-1',
+    ...ROUTE,
+    amount_microusd: '200',
+    state: 'reserved',
+    ...changes,
+  });
+}
+
+/** The operation, held until the transaction ends; none when the case names none. */
+export function makeOperationLock(
+  changes: Row | 'none' = {},
+): ExpectedStatement {
+  return makeRead(
+    /from "usage_operation" where "usage_operation"."id" = \$1 for update$/,
+    [OPERATION],
+    changes === 'none' ? [] : [makeOperationRow(changes)],
+  );
+}
+
+/** The look for the attempt of the key `call-1`. */
+export function makeAttemptKeyRead(found: 'found' | 'none'): ExpectedStatement {
+  return makeRead(
+    /from "usage_attempt" where \(.*"attempt_key" = \$2\)$/,
+    [OPERATION, 'call-1'],
+    found === 'found' ? [makeAttemptRow()] : [],
+  );
+}
+
+/** The attempt found by its operation, its key and its operation's execution. */
+export function makeClearanceRead(rows: readonly Row[]): ExpectedStatement {
+  return makeRead(
+    /from "usage_attempt" inner join "usage_operation" on .* where \(.*"operation_id" = \$1 and .*"attempt_key" = \$2 and .*"execution" = \$3\)$/,
+    [OPERATION, 'call-1', EXECUTION],
+    rows,
+  );
+}
+
+export function makeAttemptLock(changes: Row | 'none' = {}): ExpectedStatement {
+  return makeRead(
+    /from "usage_attempt" where "usage_attempt"."id" = \$1 for update$/,
+    [ATTEMPT],
+    changes === 'none' ? [] : [makeAttemptRow(changes)],
+  );
+}
+
+/** The allocation of `ROUTE`, held as the operation is. */
+export function makeAllocationLock(
+  changes: Row | 'none' = {},
+): ExpectedStatement {
+  return makeRead(
+    /from "usage_allocation" where \(.*"item" = \$4\) for update$/,
+    [OPERATION, ...ROUTE_PARTS],
+    changes === 'none' ? [] : [makeAllocationRow(changes)],
+  );
+}
+
+/** The change of an allocation's money, which answers the row as it then stands. */
+export function makeAllocationUpdate(changes: Row = {}): ExpectedStatement {
+  return {
+    statement: 'update "usage_allocation"',
+    values: [OPERATION, ...ROUTE_PARTS],
+    answer: (statement) => {
+      const [written] = listWrites([statement]);
+      const row = { ...makeAllocationRow(changes), ...written?.row };
+      return storedRows([row])(statement);
+    },
+    times: 1,
+  };
+}
+
+/** Whether the payer exists and may spend: the platform's latest freeze, then the account's own. It may, unless `refused` says what is in its way. */
+export function makePayerReads(
+  refused?: 'platform' | 'account' | 'missing',
+): readonly ExpectedStatement[] {
+  const latest = (is: boolean): readonly Row[] => [
+    {
+      change_id: null,
+      account_id: null,
+      version: 1,
+      frozen: is,
+      operator_id: 'operator',
+      reason: 'why',
+      changed_at: AT,
+    },
+  ];
+  const platform = makeRead(
+    `"account_id" is null ${FREEZES}`,
+    [1],
+    latest(refused === 'platform'),
+  );
+  const own = makeRead(
+    `"account_id" = $1 ${FREEZES}`,
+    [ACCOUNT, 1],
+    latest(refused === 'account'),
+  );
+  return [
+    makeRead(
+      'from "usage_account" where "usage_account"."id" = $1',
+      [ACCOUNT],
+      refused === 'missing' ? [] : [{ id: ACCOUNT }],
+    ),
+    platform,
+    ...(refused === 'platform' ? [] : [own]),
+  ];
+}
+
+/** What the meters, days and elapsed windows were moved by, in order. */
+export function listMoves(
   statements: readonly Statement[],
-  table: string,
-  column: string,
-): string | undefined {
-  const update = statements.find((s) => s.text.startsWith(`update "${table}"`));
-  const place = new RegExp(`"${column}" = \\$(\\d+)`).exec(
-    update?.text ?? '',
-  )?.[1];
-  return place === undefined
-    ? undefined
-    : String(update?.values[Number(place) - 1]);
+): readonly MovedMoney[] {
+  return statements.flatMap(({ text, values }): readonly MovedMoney[] => {
+    if (text.includes('UPDATE usage_meter AS meter')) {
+      const to = text.includes('account_id IS NULL') ? null : ACCOUNT;
+      return [{ to, settled: values[1], held: values[2] }];
+    }
+    if (text.includes('UPDATE usage_meter_day')) {
+      return [{ to: `day ${String(values.at(-1))}`, settled: values[1] }];
+    }
+    return text.includes('UPDATE usage_limit_window')
+      ? [{ to: `windows of ${String(values[1])}`, settled: values[0] }]
+      : [];
+  });
+}
+
+/** The moves of a cost: both payers, then, when money was settled, the operation's own day and windows. */
+export function makeSettledMoves({
+  settled,
+  held,
+}: {
+  readonly settled: bigint;
+  readonly held: bigint;
+}): readonly MovedMoney[] {
+  if (settled === 0n) {
+    return held === 0n ? [] : makeHeldMoves({ held });
+  }
+  return [
+    { to: null, settled, held },
+    { to: ACCOUNT, settled, held },
+    // The days of all meters move in one statement.
+    { to: `day ${DAY}`, settled },
+    { to: `windows of ${OPERATION}`, settled },
+  ];
+}
+
+/** The moves of both payers' meters alone. */
+export function makeHeldMoves({
+  held,
+}: {
+  readonly held: bigint;
+}): readonly MovedMoney[] {
+  return [
+    { to: null, settled: 0n, held },
+    { to: ACCOUNT, settled: 0n, held },
+  ];
+}
+
+/** What is read of an attempt the caller may not act on. */
+export function makeDisownedReads(
+  code: 'execution_mismatch' | 'attempt_missing',
+): readonly ExpectedStatement[] {
+  return code === 'attempt_missing'
+    ? [makeAttemptLock('none')]
+    : [makeAttemptLock(), makeOperationLock({ execution: 'other' })];
+}
+
+export function makeRead(
+  statement: string | RegExp,
+  values: readonly unknown[],
+  rows: readonly Row[],
+): ExpectedStatement {
+  return { statement, values, answer: storedRows(rows), times: 1 };
+}
+
+function makeWrite(statement: string): ExpectedStatement {
+  return { statement, times: 1 };
 }

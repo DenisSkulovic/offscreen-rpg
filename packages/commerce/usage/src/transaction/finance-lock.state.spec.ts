@@ -1,25 +1,43 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
 import { scriptedDatabase } from '@offscreen/db/testing';
+import { expect, test } from 'vitest';
 import { FinanceLock } from './finance-lock.state.js';
 
-const OUTSIDE = /outside its financeTransaction/;
+const OUTSIDE = 'Usage call outside its financeTransaction';
 
-test('USG-44 the proof holds for its own transaction only, and no longer once closed', async () => {
-  await scriptedDatabase().db.transaction(async (tx) => {
-    const fin = FinanceLock.open(tx);
-    assert.doesNotThrow(() => {
-      fin.assertHolds(tx);
-    });
-    await scriptedDatabase().db.transaction((other) => {
-      assert.throws(() => {
-        fin.assertHolds(other);
-      }, OUTSIDE);
-      return Promise.resolve();
-    });
-    FinanceLock.close(fin);
-    assert.throws(() => {
-      fin.assertHolds(tx);
-    }, OUTSIDE);
+test('USG-44 the proof holds for its own transaction', async () => {
+  const { db } = scriptedDatabase();
+
+  const holding = db.transaction((tx) => {
+    FinanceLock.open(tx).assertHolds(tx);
+    return Promise.resolve('held');
   });
+
+  await expect(holding).resolves.toBe('held');
+});
+
+test('USG-44 the proof does not hold for another transaction', async () => {
+  const { db } = scriptedDatabase();
+  const other = scriptedDatabase().db;
+
+  const using = db.transaction((tx) =>
+    other.transaction((another) => {
+      FinanceLock.open(tx).assertHolds(another);
+      return Promise.resolve();
+    }),
+  );
+
+  await expect(using).rejects.toThrow(OUTSIDE);
+});
+
+test('USG-44 the proof no longer holds once it is closed', async () => {
+  const { db } = scriptedDatabase();
+
+  const using = db.transaction((tx) => {
+    const proof = FinanceLock.open(tx);
+    FinanceLock.close(proof);
+    proof.assertHolds(tx);
+    return Promise.resolve();
+  });
+
+  await expect(using).rejects.toThrow(OUTSIDE);
 });

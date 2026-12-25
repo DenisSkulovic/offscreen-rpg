@@ -1,37 +1,27 @@
-// Specification tests of the metering statements about limits and their reads: scopes
-// (USG-62), setting and retiring limits (USG-4, USG-61), bounds (USG-67), the account reads
-// (USG-36, USG-65) and the scope key (USG-38).
-// Needs DB_TEST_ADMIN_URL (a disposable PostgreSQL only).
+// Setting and retiring limits on the real database: their identity, versions and  their bound,
+// and the scope key. Needs DB_TEST_ADMIN_URL (a disposable PostgreSQL only).
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, test } from 'vitest';
-import {
-  createTestDatabase,
-  type TestDatabase,
-} from '@offscreen/db/test-database';
+import { createTestDatabase } from '@offscreen/db/test-database';
+import type { TestDatabase } from '@offscreen/db/test-database';
 import {
   ROUTE_A,
   alloc,
   count,
   entries,
-  fillLimits,
-  insertMeter,
-  later,
   open,
   opening,
-  openBoundTo,
   operation,
-  records,
   retireScoped,
   rows,
-  scopeParts,
   setScoped,
   spend,
-  type Route,
 } from '../fixtures/provisional.js';
-import { must } from '../fixtures/must.js';
+import { fillLimits } from '../fixtures/seeded-rows.js';
+import type { Route } from '../fixtures/provisional.js';
 import { assertReconciled } from '../fixtures/reconcile.js';
-import { fundedAccount, show } from '../fixtures/usage.js';
+import { fundedAccount } from '../fixtures/usage.js';
 
 let t: TestDatabase;
 beforeAll(async () => {
@@ -44,7 +34,7 @@ afterAll(async () => {
 const ROUTE: Route = ROUTE_A;
 const SEPARATOR = '\u001f';
 
-test('USG-4 a limit is named by its scope and its duration too: another of either is another limit', async () => {
+test('USG-85 a limit is named by its scope and its duration too: another of either is another limit', async () => {
   const { accountId } = await fundedAccount(t);
   const provider = { provider: 'openrouter' };
   const set = (
@@ -62,33 +52,45 @@ test('USG-4 a limit is named by its scope and its duration too: another of eithe
       expectedVersion,
     });
   const first = { kind: 'set', version: 1 };
-  assert.deepEqual(await set(provider, 300, 5_000n), first);
-  assert.deepEqual(await set(provider, 60, 1_000n), first);
-  assert.deepEqual(await set({ source: 'llm' }, 300, 2_000n), first);
-  assert.deepEqual(await set(provider, 300, 7_000n, 1), {
+  assert.deepEqual(await set(provider, 300, 5000n), first);
+  assert.deepEqual(await set(provider, 60, 1000n), first);
+  assert.deepEqual(await set({ source: 'llm' }, 300, 2000n), first);
+  assert.deepEqual(await set(provider, 300, 7000n, 1), {
     kind: 'set',
     version: 2,
   });
   assert.deepEqual(
     await rows(
       t.admin,
-      `select provider, duration_minutes as minutes, amount_microusd::int as amount, version from usage_limit
-       where account_id = $1 and "window" = 'elapsed' order by amount`,
+      `
+        SELECT
+          provider,
+          duration_minutes AS minutes,
+          amount_microusd::int AS amount,
+          version
+        FROM
+          usage_limit
+        WHERE
+          account_id = $1
+          AND "window" = 'elapsed'
+        ORDER BY
+          amount
+      `,
       [accountId],
     ),
     [
-      { provider: 'openrouter', minutes: 60, amount: 1_000, version: 1 },
-      { provider: null, minutes: 300, amount: 2_000, version: 1 },
-      { provider: 'openrouter', minutes: 300, amount: 7_000, version: 2 },
+      { provider: 'openrouter', minutes: 60, amount: 1000, version: 1 },
+      { provider: null, minutes: 300, amount: 2000, version: 1 },
+      { provider: 'openrouter', minutes: 300, amount: 7000, version: 2 },
     ],
   );
 });
 
-test('USG-4 a change of a limit is recorded once, however often it is repeated', async () => {
-  const { accountId } = await fundedAccount(t, { account: 1_000n });
+test('USG-4 USG-86 USG-88 a change of a limit is recorded once, however often it is repeated', async () => {
+  const { accountId } = await fundedAccount(t, { account: 1000n });
   const change = {
     accountId,
-    amountMicrousd: 6_000n,
+    amountMicrousd: 6000n,
     expectedVersion: 1,
     changeId: randomUUID(),
     operatorId: 'operator-1',
@@ -105,16 +107,29 @@ test('USG-4 a change of a limit is recorded once, however often it is repeated',
   assert.deepEqual(
     await rows(
       t.admin,
-      `select c.version, c.kind, c.previous_microusd::int as previous, c.amount_microusd::int as amount, c.operator_id, c.reason
-       from usage_limit_change c join usage_limit l on l.id = c.limit_id where l.account_id = $1 and c.version > 1`,
+      `
+        SELECT
+          change.version,
+          change.kind,
+          change.previous_microusd::int AS previous,
+          change.amount_microusd::int AS amount,
+          change.operator_id,
+          change.reason
+        FROM
+          usage_limit_change AS change
+          INNER JOIN usage_limit AS spending_limit ON spending_limit.id = change.limit_id
+        WHERE
+          spending_limit.account_id = $1
+          AND change.version > 1
+      `,
       [accountId],
     ),
     [
       {
         version: 2,
         kind: 'set',
-        previous: 1_000,
-        amount: 6_000,
+        previous: 1000,
+        amount: 6000,
         operator_id: 'operator-1',
         reason: 'a larger budget',
       },
@@ -122,7 +137,7 @@ test('USG-4 a change of a limit is recorded once, however often it is repeated',
   );
 });
 
-test('USG-61 a retired limit refuses nothing, and setting it again keeps its identity', async () => {
+test('USG-61 USG-93 USG-94 USG-95 USG-97 a retired limit refuses nothing, and setting it again keeps its identity', async () => {
   operation(entries.administration, 'retireLimit');
   const { accountId } = await fundedAccount(t, { account: 100_000n });
   const sourceLimit = {
@@ -163,7 +178,14 @@ test('USG-61 a retired limit refuses nothing, and setting it again keeps its ide
   );
   const [change] = await rows<{ kind: string }>(
     t.admin,
-    'select kind from usage_limit_change where change_id = $1',
+    `
+      SELECT
+        kind
+      FROM
+        usage_limit_change
+      WHERE
+        change_id = $1
+    `,
     [changeId],
   );
   assert.equal(change?.kind, 'retire');
@@ -184,7 +206,7 @@ test('USG-61 a retired limit refuses nothing, and setting it again keeps its ide
   assert.equal(
     await count(
       t.admin,
-      'from usage_limit where account_id = $1 and source = $2 and "window" = $3',
+      'FROM usage_limit WHERE account_id = $1 AND source = $2 AND "window" = $3',
       [accountId, 'llm', 'lifetime'],
     ),
     1,
@@ -192,7 +214,7 @@ test('USG-61 a retired limit refuses nothing, and setting it again keeps its ide
   await assertReconciled(t.admin);
 });
 
-test('USG-61 a retired platform cap refuses nothing, and a retired allowance admits nothing', async () => {
+test('USG-10 USG-95 USG-117 a retired platform cap refuses nothing, and a retired allowance admits nothing', async () => {
   const own = await createTestDatabase();
   try {
     const { accountId } = await fundedAccount(own, { platformDay: 10n });
@@ -229,14 +251,14 @@ test('USG-61 a retired platform cap refuses nothing, and a retired allowance adm
   }
 });
 
-test('USG-61 retiring and setting an elapsed limit again inside its current window does not reset what the window counts', async () => {
+test('USG-98 retiring and setting an elapsed limit again inside its current window does not reset what the window counts', async () => {
   operation(entries.administration, 'retireLimit');
   const { accountId } = await fundedAccount(t, { account: 100_000n });
   const elapsed = {
     accountId,
     window: 'elapsed',
     durationMinutes: 300,
-    amountMicrousd: 1_000n,
+    amountMicrousd: 1000n,
   };
   assert.equal((await setScoped(t.owner, elapsed)).kind, 'set');
   await spend(t.db, accountId, ROUTE, 600n);
@@ -264,7 +286,7 @@ test('USG-67 a payer has at most 32 active limits in one mode; retired ones, the
   const other = await fundedAccount(t);
   // With the lifetime limit it is funded by, 31 are active.
   await fillLimits(t.admin, accountId, 30);
-  const month = { accountId, window: 'month', amountMicrousd: 1_000n };
+  const month = { accountId, window: 'month', amountMicrousd: 1000n };
   const set = { kind: 'set', version: 1 };
   assert.deepEqual(await setScoped(t.owner, month), set);
   const week = { ...month, window: 'week' };
@@ -279,121 +301,6 @@ test('USG-67 a payer has at most 32 active limits in one mode; retired ones, the
   );
 });
 
-test('USG-36 an account’s limits are read with their current period and what they count in it', async () => {
-  const { userId, accountId } = await fundedAccount(t);
-  const amountMicrousd = 2_000n;
-  const scope = { source: 'llm' };
-  const day = { accountId, scope, window: 'day', amountMicrousd };
-  const elapsed = { accountId, window: 'elapsed', durationMinutes: 60 };
-  await setScoped(t.owner, day);
-  await setScoped(t.owner, { ...elapsed, amountMicrousd });
-  const first = await spend(t.db, accountId, ROUTE, 300n);
-  await openBoundTo(t.db, accountId, [alloc(ROUTE, 200n)]);
-  const usage = await operation(entries.administration, 'readAccountUsage')(
-    t.db,
-    { userId, mode: 'scripted' },
-  );
-  const limits = records(usage.limits).filter((l) => l.accountId !== null);
-  const periodOf = (window: string) => {
-    const limit = must(limits.find((l) => l.window === window));
-    return {
-      start: new Date(String(limit.periodStart)),
-      end: new Date(String(limit.periodEnd)),
-      counted: [
-        limit.settledMicrousd,
-        limit.heldMicrousd,
-        limit.remainingMicrousd,
-      ],
-    };
-  };
-  const [periods] = await rows<Record<'opened' | 'midnight' | 'next', Date>>(
-    t.admin,
-    `select opened_at as opened, opened_day::timestamp at time zone 'Europe/Vilnius' as midnight,
-       (opened_day + 1)::timestamp at time zone 'Europe/Vilnius' as next from usage_operation where id = $1`,
-    [first],
-  );
-  const { opened, midnight, next } = must(periods);
-  const counted = [300n, 200n, 1_500n];
-  assert.deepEqual(periodOf('day'), { start: midnight, end: next, counted });
-  assert.deepEqual(periodOf('elapsed'), {
-    start: opened,
-    end: later(opened, 60),
-    counted,
-  });
-});
-
-test("USG-36 readPlatformLimits reports the platform's limits alone, as the account read reports them", async () => {
-  const readAccountUsage = operation(
-    entries.administration,
-    'readAccountUsage',
-  );
-  const readPlatformLimits = operation(
-    entries.administration,
-    'readPlatformLimits',
-  );
-  const { userId } = await fundedAccount(t);
-  const platform = await readPlatformLimits(t.db, { mode: 'scripted' });
-  const limits = records(Reflect.get(platform, 'limits'));
-  assert.ok(limits.length >= 2, show(platform));
-  assert.ok(
-    limits.every((l) => l.accountId === null),
-    'only platform limits',
-  );
-  const usage = await readAccountUsage(t.db, { userId, mode: 'scripted' });
-  assert.equal(usage.kind, 'account', show(usage));
-  assert.deepEqual(
-    limits,
-    records(usage.limits).filter((l) => l.accountId === null),
-    "the same figures as the account read's platform part",
-  );
-  await assertReconciled(t.admin);
-});
-
-test('USG-65 pages of an account’s spending go on after the last scope and return each scope once, in one order', async () => {
-  const { userId, accountId } = await fundedAccount(t);
-  // Three of them read alike to a language's order, which passes over the separator of the parts.
-  const scopes = [
-    {},
-    { source: 'ab' },
-    { provider: 'ab' },
-    { source: 'a', provider: 'b' },
-    { source: 'a', provider: 'b', item: 'i' },
-    { source: 'a' },
-  ];
-  for (const scope of scopes) {
-    await insertMeter(t.admin, accountId, 'scripted', scope);
-  }
-  await insertMeter(t.admin, accountId, 'live', { source: 'c' });
-  const read = async (after: unknown, limit: number) => {
-    const page = await operation(entries.administration, 'readAccountSpending')(
-      t.db,
-      { userId, mode: 'scripted', after, limit },
-    );
-    return records(page.scopes);
-  };
-  const all = await read(null, 100);
-  const byText = (list: readonly unknown[]) => list.map(show).sort();
-  assert.deepEqual(
-    byText(all),
-    byText(
-      scopes.map((scope) => ({
-        ...scopeParts(scope),
-        settledMicrousd: 7n,
-        heldMicrousd: 3n,
-      })),
-    ),
-  );
-  const paged: Record<string, unknown>[] = [];
-  let page;
-  do {
-    const last = paged.at(-1);
-    const { source, provider, item } = last ?? {};
-    page = await read(last ? { source, provider, item } : null, 2);
-    paged.push(...page);
-  } while (page.length === 2);
-  assert.deepEqual(paged, all);
-});
-
 test('USG-38 distinct scopes never share a scope key: a part holding the separator U+001F is refused by the database', async () => {
   const { accountId } = await fundedAccount(t);
   const meter = (
@@ -402,8 +309,21 @@ test('USG-38 distinct scopes never share a scope key: a part holding the separat
     item: string | null,
   ) =>
     t.admin.query(
-      `insert into usage_meter (id, mode, account_id, source, provider, item, settled_microusd, held_microusd)
-         values ($1, 'scripted', $2, $3, $4, $5, 0, 0)`,
+      `
+        INSERT INTO
+          usage_meter (
+            id,
+            mode,
+            account_id,
+            source,
+            provider,
+            item,
+            settled_microusd,
+            held_microusd
+          )
+        VALUES
+          ($1, 'scripted', $2, $3, $4, $5, 0, 0)
+      `,
       [randomUUID(), accountId, source, provider, item],
     );
   const limit = (
@@ -412,8 +332,22 @@ test('USG-38 distinct scopes never share a scope key: a part holding the separat
     item: string | null,
   ) =>
     t.admin.query(
-      `insert into usage_limit (id, mode, account_id, source, provider, item, "window", amount_microusd, version)
-         values ($1, 'scripted', $2, $3, $4, $5, 'lifetime', 1, 1)`,
+      `
+        INSERT INTO
+          usage_limit (
+            id,
+            mode,
+            account_id,
+            source,
+            provider,
+            item,
+            "window",
+            amount_microusd,
+            version
+          )
+        VALUES
+          ($1, 'scripted', $2, $3, $4, $5, 'lifetime', 1, 1)
+      `,
       [randomUUID(), accountId, source, provider, item],
     );
   await meter('a', 'b', null);
@@ -433,7 +367,14 @@ test('USG-38 distinct scopes never share a scope key: a part holding the separat
   }
   const keys = await rows<{ scope_key: string }>(
     t.admin,
-    'select scope_key from usage_meter where account_id = $1',
+    `
+      SELECT
+        scope_key
+      FROM
+        usage_meter
+      WHERE
+        account_id = $1
+    `,
     [accountId],
   );
   assert.equal(keys.length, 1);

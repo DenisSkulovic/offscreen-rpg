@@ -4,10 +4,8 @@ import { afterAll, afterEach, beforeAll, test } from 'vitest';
 import { createAccount, setLimit } from '../fixtures/administration.js';
 import { financeTransaction, openOperation } from '../fixtures/funded.js';
 import { assertReconciled } from '../fixtures/reconcile.js';
-import {
-  createTestDatabase,
-  type TestDatabase,
-} from '@offscreen/db/test-database';
+import { createTestDatabase } from '@offscreen/db/test-database';
+import type { TestDatabase } from '@offscreen/db/test-database';
 import { defaultAllocations, run, tomorrow } from '../fixtures/usage.js';
 
 // A database of its own: it has no platform limit until a test sets one.
@@ -20,8 +18,8 @@ afterAll(async () => {
 });
 afterEach(() => assertReconciled(t.admin));
 
-const openLive = (accountId: string) =>
-  financeTransaction(t.db, (tx, fin) =>
+async function openLive(accountId: string) {
+  return await financeTransaction(t.db, (tx, fin) =>
     openOperation(tx, fin, {
       taskKey: `task/${randomUUID()}`,
       mode: 'live',
@@ -34,8 +32,9 @@ const openLive = (accountId: string) =>
       storyId: null,
     }),
   );
+}
 
-test('USG-2 USG-10 a new account with an allowance and no platform limit can spend live', async () => {
+test('USG-2 USG-10 USG-117 a new account with an allowance and no platform limit can spend live', async () => {
   const userId = `user-${randomUUID()}`;
   const account = await run(t.db, (tx, fin) => createAccount(tx, fin, userId));
   assert.ok(account.kind === 'account');

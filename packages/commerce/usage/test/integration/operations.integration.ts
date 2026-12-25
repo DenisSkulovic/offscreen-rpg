@@ -1,15 +1,10 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, test } from 'vitest';
-import {
-  financeTransaction,
-  openOperation,
-  type OpenInput,
-} from '../fixtures/funded.js';
-import {
-  createTestDatabase,
-  type TestDatabase,
-} from '@offscreen/db/test-database';
+import { financeTransaction, openOperation } from '../fixtures/funded.js';
+import type { OpenInput } from '../fixtures/funded.js';
+import { createTestDatabase } from '@offscreen/db/test-database';
+import type { TestDatabase } from '@offscreen/db/test-database';
 import { assertReconciled } from '../fixtures/reconcile.js';
 import {
   defaultAllocations,
@@ -27,32 +22,45 @@ afterAll(async () => {
 });
 afterEach(() => assertReconciled(t.admin));
 
-const opening = (
+function opening(
   accountId: string,
   overrides: Partial<OpenInput> = {},
-): OpenInput => ({
-  taskKey: `task/${randomUUID()}`,
-  mode: 'scripted',
-  accountId,
-  allocations: defaultAllocations(1_000n),
-  maxAttempts: 2,
-  deadline: tomorrow(),
-  actorId: 'actor',
-  purpose: 'opening',
-  storyId: 'story-1',
-  ...overrides,
-});
+): OpenInput {
+  return {
+    taskKey: `task/${randomUUID()}`,
+    mode: 'scripted',
+    accountId,
+    allocations: defaultAllocations(1000n),
+    maxAttempts: 2,
+    deadline: tomorrow(),
+    actorId: 'actor',
+    purpose: 'opening',
+    storyId: 'story-1',
+    ...overrides,
+  };
+}
 
-const held = async (accountId: string) =>
-  (
+async function held(accountId: string): Promise<string | undefined> {
+  return (
     await t.admin.query<{ held: string }>(
-      'select held_microusd::text as held from usage_meter where account_id = $1 and source is null and provider is null and item is null',
+      `
+        SELECT
+          held_microusd::text AS held
+        FROM
+          usage_meter
+        WHERE
+          account_id = $1
+          AND source IS NULL
+          AND provider IS NULL
+          AND item IS NULL
+      `,
       [accountId],
     )
   ).rows[0]?.held;
+}
 
 test('USG-43 concurrent openings never exceed a limit', async () => {
-  const { accountId } = await fundedAccount(t, { account: 1_000n });
+  const { accountId } = await fundedAccount(t, { account: 1000n });
   const results = await Promise.all(
     Array.from({ length: 10 }, () =>
       financeTransaction(t.db, (tx, fin) =>
@@ -75,7 +83,10 @@ test('USG-44 USG-48 a caller waiting longer than the lock wait is refused with b
   const blocker = await t.openClient('admin');
   try {
     await blocker.query('begin');
-    await blocker.query('select pg_advisory_xact_lock(714092631)');
+    await blocker.query(`
+      SELECT
+        pg_advisory_xact_lock(714092631)
+    `);
     const started = Date.now();
     const result = await financeTransaction(t.db, () => Promise.resolve('ran'));
     assert.deepEqual(result, { kind: 'refused', code: 'busy' });

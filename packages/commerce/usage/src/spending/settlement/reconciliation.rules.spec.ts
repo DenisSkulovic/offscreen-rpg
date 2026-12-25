@@ -1,70 +1,94 @@
-// Specification: when the provider record of an estimated cost is read again (USG-75), decided from
-// plain values.
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 import { decidePostponement } from './reconciliation.rules.js';
 
-const HOUR = 3_600_000;
-
-const ENDED = Date.parse('2026-06-01T00:00:00.000Z');
-
-const waiting = {
-  state: 'settled' as const,
-  endedAt: '2026-06-01T00:00:00.000Z',
+const HOUR_MS = 3_600_000;
+const ENDED_AT = '2026-06-01T00:00:00.000Z';
+/** An estimate whose record is due one hour after its attempt ended. */
+const DUE = {
+  state: 'settled',
+  endedAt: ENDED_AT,
   reconcileAfter: '2026-06-01T01:00:00.000Z',
-};
+} as const;
 
-test('USG-75 the next read is at twice the time since the attempt ended, at most 24 hours after it, and none after that', () => {
-  const next = (since: number) => {
-    const { answer } = decidePostponement(waiting, {
-      now: ENDED + since,
-      otherIdentity: false,
+/** The time `sinceMs` after the attempt ended. */
+function makeFacts(sinceMs: number) {
+  return { now: Date.parse(ENDED_AT) + sinceMs, otherIdentity: false };
+}
+
+test.each([
+  { since: '1 second', sinceMs: 1000, readAfter: '2026-06-01T00:00:02.000Z' },
+  { since: '1 hour', sinceMs: HOUR_MS, readAfter: '2026-06-01T02:00:00.000Z' },
+  {
+    since: '3 hours',
+    sinceMs: 3 * HOUR_MS,
+    readAfter: '2026-06-01T06:00:00.000Z',
+  },
+  {
+    since: '12 hours',
+    sinceMs: 12 * HOUR_MS,
+    readAfter: '2026-06-02T00:00:00.000Z',
+  },
+  {
+    since: '20 hours',
+    sinceMs: 20 * HOUR_MS,
+    readAfter: '2026-06-02T00:00:00.000Z',
+  },
+  {
+    since: '1 ms less than 24 hours',
+    sinceMs: 24 * HOUR_MS - 1,
+    readAfter: '2026-06-02T00:00:00.000Z',
+  },
+])(
+  'USG-75 a read postponed $since after the end is due at $readAfter, twice that time and at most 24 hours after the end',
+  ({ sinceMs, readAfter }) => {
+    const decided = decidePostponement(DUE, makeFacts(sinceMs));
+
+    expect(decided).toStrictEqual({
+      answer: { kind: 'postponed', readAfter },
+      write: true,
     });
-    return answer.kind === 'postponed'
-      ? Date.parse(answer.readAfter) - ENDED
-      : answer.kind;
-  };
-  assert.equal(next(1_000), 2_000);
-  assert.equal(next(3 * HOUR), 6 * HOUR);
-  assert.equal(next(12 * HOUR), 24 * HOUR);
-  assert.equal(next(20 * HOUR), 24 * HOUR);
-  assert.equal(next(24 * HOUR - 1), 24 * HOUR);
-  assert.equal(next(24 * HOUR), 'ended');
-  assert.equal(next(72 * HOUR), 'ended');
+  },
+);
+
+test.each([{ hours: 24 }, { hours: 72 }])(
+  'USG-186 no read is due any more $hours hours after the end',
+  ({ hours }) => {
+    const decided = decidePostponement(DUE, makeFacts(hours * HOUR_MS));
+
+    expect(decided).toStrictEqual({ answer: { kind: 'ended' }, write: true });
+  },
+);
+
+test('USG-187 a record of another model or host ends the reads at once', () => {
+  const facts = { ...makeFacts(HOUR_MS), otherIdentity: true };
+
+  const decided = decidePostponement(DUE, facts);
+
+  expect(decided).toStrictEqual({ answer: { kind: 'ended' }, write: true });
 });
 
-const ended = { kind: 'ended' } as const;
+test('USG-188 a settled attempt without a read due gets none, and is not written', () => {
+  const attempt = { ...DUE, reconcileAfter: null };
 
-test('USG-75 a postponed read has its time; a late one, or one of another identity, ends the reads', () => {
-  const now = ENDED + HOUR;
-  assert.deepEqual(decidePostponement(waiting, { now, otherIdentity: false }), {
-    answer: { kind: 'postponed', readAfter: '2026-06-01T02:00:00.000Z' },
-    write: true,
-  });
-  assert.deepEqual(decidePostponement(waiting, { now, otherIdentity: true }), {
-    answer: ended,
-    write: true,
-  });
-  assert.deepEqual(
-    decidePostponement(waiting, {
-      now: ENDED + 24 * HOUR,
-      otherIdentity: false,
-    }),
-    { answer: ended, write: true },
-  );
+  const decided = decidePostponement(attempt, makeFacts(HOUR_MS));
+
+  expect(decided).toStrictEqual({ answer: { kind: 'ended' }, write: false });
 });
 
-test('USG-75 an attempt with no read due gets none back, and one that is not settled is refused', () => {
-  const facts = { now: ENDED + HOUR, otherIdentity: false };
-  assert.deepEqual(
-    decidePostponement({ ...waiting, reconcileAfter: null }, facts),
-    { answer: ended, write: false },
-  );
-  assert.deepEqual(
-    decidePostponement(
-      { state: 'authorized', endedAt: null, reconcileAfter: null },
-      facts,
-    ),
-    { answer: { kind: 'refused', code: 'not_settled' }, write: false },
-  );
-});
+test.each([
+  { state: 'reserved' },
+  { state: 'authorized' },
+  { state: 'released' },
+] as const)(
+  'USG-189 a read of an attempt that is $state is refused, and not written',
+  ({ state }) => {
+    const attempt = { ...DUE, state };
+
+    const decided = decidePostponement(attempt, makeFacts(HOUR_MS));
+
+    expect(decided).toStrictEqual({
+      answer: { kind: 'refused', code: 'not_settled' },
+      write: false,
+    });
+  },
+);

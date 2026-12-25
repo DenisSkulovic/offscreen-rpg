@@ -1,36 +1,51 @@
-// The input bounds of one page of an account's scopes (USG-46, USG-62, USG-65). Pure parsing: no
-// database.
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 import { spendingInput } from './usage-report.schema.js';
 
-const page = (over: Record<string, unknown> = {}) =>
-  spendingInput.safeParse({
+const SCOPE = { source: 'llm', provider: 'openrouter', item: 'model' };
+
+/** Whether the page is accepted; what a case does not say is a first page of one scope. */
+function isAccepted(changes: Record<string, unknown>): boolean {
+  return spendingInput.safeParse({
     userId: 'user-1',
     mode: 'live',
     after: null,
     limit: 1,
-    ...over,
+    ...changes,
   }).success;
+}
 
-test('USG-65 a page asks for 1 to 100 whole scopes', () => {
-  for (const [limit, accepted] of [
-    [0, false],
-    [1, true],
-    [100, true],
-    [101, false],
-    [1.5, false],
-  ] as const) {
-    assert.equal(page({ limit }), accepted, String(limit));
-  }
-});
+test.each([
+  { limit: 0, accepted: false },
+  { limit: 1, accepted: true },
+  { limit: 100, accepted: true },
+  { limit: 101, accepted: false },
+  { limit: 1.5, accepted: false },
+])(
+  'USG-65 whether a page of $limit scopes may be asked for: $accepted',
+  ({ limit, accepted }) => {
+    expect(isAccepted({ limit })).toBe(accepted);
+  },
+);
 
-test('USG-46 USG-62 a page names a user within bounds and, to go on, a whole scope', () => {
-  assert.equal(page({ userId: 'x'.repeat(256) }), true);
-  assert.equal(page({ userId: 'x'.repeat(257) }), false);
-  assert.equal(page({ userId: '' }), false);
-  const scope = { source: 'llm', provider: 'openrouter', item: 'm' };
-  assert.equal(page({ after: scope }), true);
-  assert.equal(page({ after: { ...scope, source: null } }), false);
-  assert.equal(page({ after: undefined }), false);
-});
+test.each([
+  { bytes: 0, accepted: false },
+  { bytes: 256, accepted: true },
+  { bytes: 257, accepted: false },
+])(
+  'USG-46 USG-269 whether a page may name a user of $bytes bytes: $accepted',
+  ({ bytes, accepted }) => {
+    expect(isAccepted({ userId: 'x'.repeat(bytes) })).toBe(accepted);
+  },
+);
+
+test.each([
+  { after: null, accepted: true },
+  { after: SCOPE, accepted: true },
+  { after: { ...SCOPE, source: null }, accepted: false },
+  { after: undefined, accepted: false },
+])(
+  'USG-65 USG-84 whether a page may start after $after: $accepted',
+  ({ after, accepted }) => {
+    expect(isAccepted({ after })).toBe(accepted);
+  },
+);

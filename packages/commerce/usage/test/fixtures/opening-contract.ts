@@ -1,0 +1,147 @@
+import { randomUUID } from 'node:crypto';
+import { expect, test } from 'vitest';
+import {
+  ALLOCATIONS,
+  ContractCase,
+  FUTURE,
+  IMAGE,
+  refused,
+  ROUTE,
+  STORY,
+} from './contract-case.js';
+import type { StartCase } from './contract-case.js';
+
+/** Finding the payer, opening an operation and binding it. */
+export function openingContract(start: StartCase): void {
+  test('USG-234 USG-1 USG-76 a payer is found by its user, and an unknown one is refused', async () => {
+    const c = await start();
+    const { accounts } = c.subject.usage;
+
+    const payers = [
+      await c.run((tx, fin) => accounts.lockPayer(tx, fin, c.payer.userId)),
+      await c.run((tx, fin) => accounts.lockPayer(tx, fin, randomUUID())),
+    ];
+
+    expect(payers).toStrictEqual([
+      { kind: 'payer', accountId: c.accountId },
+      refused('payer_missing'),
+    ]);
+  });
+
+  test('USG-234 USG-9 USG-113 USG-114 USG-211 an opened operation has the facts it was opened with and holds all its allocations', async () => {
+    const c = await start();
+    const taskKey = randomUUID();
+
+    const operationId = await c.opened({ taskKey, bound: false });
+
+    const view = await c.read(operationId);
+    expect(view).toMatchObject({
+      operationId,
+      taskKey,
+      mode: 'scripted',
+      accountId: c.accountId,
+      actorId: 'actor',
+      purpose: 'purpose',
+      storyId: STORY,
+      execution: null,
+      capMicrousd: 1500n,
+      maxAttempts: 3,
+      closedAt: null,
+      outcome: null,
+      settledUsd: '0',
+      settledMicrousd: 0n,
+      reservedMicrousd: 0n,
+      unreservedMicrousd: 1500n,
+      heldMicrousd: 1500n,
+      allocations: [
+        { ...IMAGE, capMicrousd: 500n },
+        { ...ROUTE, capMicrousd: 1000n },
+      ],
+      attempts: [],
+    });
+    expect(Date.parse(view?.deadline ?? '')).toBe(Date.parse(FUTURE));
+  });
+
+  test('USG-234 USG-11 USG-121 USG-122 a task opens one operation: the same request finds it, another one conflicts, and neither changes money', async () => {
+    const c = await start();
+    const taskKey = randomUUID();
+    const operationId = await c.opened({ taskKey });
+
+    const again = [
+      await c.open({ taskKey }),
+      await c.open({ taskKey, allocations: ALLOCATIONS.toReversed() }),
+      await c.open({ taskKey, maxAttempts: 4 }),
+      await c.open({ taskKey, allocations: ALLOCATIONS.slice(1) }),
+    ];
+
+    expect(again).toStrictEqual([
+      { kind: 'existing', operationId },
+      { kind: 'existing', operationId },
+      { kind: 'conflict' },
+      { kind: 'conflict' },
+    ]);
+    await expect(c.readMoney(operationId)).resolves.toStrictEqual({
+      settled: 0n,
+      reserved: 0n,
+      unreserved: 1500n,
+      held: 1500n,
+    });
+  });
+
+  test('USG-234 USG-13 USG-120 USG-264 USG-267 USG-269 an unknown payer and an input out of bounds open nothing', async () => {
+    const c = await start();
+    const taskKey = randomUUID();
+    const unknown = new ContractCase(c.subject, {
+      userId: 'nobody',
+      accountId: randomUUID(),
+    });
+
+    const answers = [
+      await unknown.open({ taskKey }),
+      await c.open({ taskKey, maxAttempts: 0 }),
+      await c.open({ taskKey, allocations: [] }),
+    ];
+
+    expect(answers).toStrictEqual([
+      refused('payer_missing'),
+      refused('invalid_input'),
+      refused('invalid_input'),
+    ]);
+    const { db, usage } = c.subject;
+    await expect(
+      usage.reports.findOperation(db, { taskKey }),
+    ).resolves.toBeUndefined();
+  });
+
+  test('USG-234 USG-14 USG-125 USG-126 USG-272 an operation is bound to one execution, once', async () => {
+    const c = await start();
+    const operationId = await c.opened({ bound: false });
+
+    const answers = [
+      await c.bind(operationId),
+      await c.bind(operationId),
+      await c.bind(operationId, 'other'),
+      await c.bind(randomUUID()),
+    ];
+
+    expect(answers).toStrictEqual([
+      { kind: 'bound' },
+      { kind: 'bound' },
+      { kind: 'conflict' },
+      refused('operation_missing'),
+    ]);
+    await expect(c.read(operationId)).resolves.toMatchObject({
+      execution: 'exec-1',
+    });
+  });
+
+  test('USG-234 USG-14 a closed operation is bound no more', async () => {
+    const c = await start();
+    const operationId = await c.opened({ bound: false });
+    await c.close(operationId, 'failed', null);
+
+    const answer = await c.bind(operationId);
+
+    expect(answer).toStrictEqual(refused('operation_closed'));
+  });
+}

@@ -1,349 +1,392 @@
-// Specification: what opening, checking headroom, binding, closing and clearing an operation read,
-// write and refuse (USG-9 to USG-14, USG-33, USG-58, USG-64, USG-70), over a scripted driver.
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
-import { scriptedDatabase, storedRow } from '@offscreen/db/testing';
-import { usageLimit } from '../../db/tables/index.js';
-import { MeterRepository } from '../../allowance/meters/meter.repository.js';
-import { refused } from '../../transaction/refusal.rules.js';
-import { AllocationRepository } from './allocation.repository.js';
-import { OperationRepository } from './operation.repository.js';
-import { OperationService } from './operation.service.js';
+import type { ExpectedStatement } from '@offscreen/db/testing';
+import { expect, test } from 'vitest';
 import {
-  bindExecution,
-  checkHeadroom,
-  closeOperation,
-  readDeliverability,
-  financeTransaction,
-  openOperation,
-} from '../../../test/fixtures/funded.js';
-import { LIMIT_ACCOUNT } from '../../../test/fixtures/limit-row.js';
+  ELAPSED,
+  makeClosing,
+  makeDeliveryRead,
+  makeLimitReads,
+  makeStatesRead,
+  makeTaskRead,
+  OPENING_WRITES,
+  WINDOW_INSERT,
+} from '../../../test/fixtures/operation-statements.js';
 import {
   ACCOUNT,
   AT,
-  CLOCK,
+  CLOCK_READ,
+  DEADLINE,
   EXECUTION,
-  LOCK,
-  METERS,
+  makeAllocationRow,
+  makeAttemptRow,
+  makeHeldMoves,
+  makeOperationLock,
+  makeOperationRow,
+  makePayerReads,
+  makeRead,
   OPERATION,
-  allocationRow,
-  attemptRow,
-  operationRow,
-  payerFacts,
-  reads,
-  route,
-  under,
-  writtenTo,
+  OPERATION_UPDATE,
+  ROUTE,
 } from '../../../test/fixtures/scripted-ledger.js';
+import {
+  callOperations,
+  makeOperationParts,
+  openLedger,
+} from '../../../test/fixtures/spending-calls.js';
+import { afterLock, underLock } from '../../../test/fixtures/under-lock.js';
+import { OperationService } from './operation.service.js';
 
-const DEADLINE = '2026-12-23T10:00:00.000Z';
-
-const SAME_DEADLINE = '"deadline" = $1::timestamptz';
-
-const opening = {
-  taskKey: 'task-1',
-  mode: 'scripted' as const,
-  accountId: ACCOUNT,
-  allocations: [{ ...route, maxMicrousd: 1_000n }],
-  maxAttempts: 3,
-  deadline: DEADLINE,
-  actorId: 'actor',
-  purpose: 'opening',
-  storyId: null,
+const NEW_ALLOCATION = {
+  operation_id: OPERATION,
+  settled_microusd: 0n,
+  reserved_microusd: 0n,
 };
+const MISSING = { kind: 'refused', code: 'operation_missing' } as const;
 
-const headroom = {
-  accountId: ACCOUNT,
-  mode: 'scripted' as const,
-  allocations: opening.allocations,
-};
-
-const LIMIT = '00000000-0000-4000-8000-0000000000b1';
-
-const ELAPSED = '00000000-0000-4000-8000-0000000000b2';
-
-const limit = (values = {}) =>
-  storedRow(usageLimit, {
-    id: LIMIT,
-    mode: 'scripted',
-    account_id: ACCOUNT,
-    window: 'lifetime',
-    amount_microusd: '5000',
-    version: 1,
-    ...values,
-  });
-
-const limits = (rows: ReturnType<typeof limit>[]) =>
-  reads('usage_limit', [ACCOUNT, 'scripted'], rows);
-
-const meters = {
-  statement: 'from usage_meter where',
-  values: ['scripted', ACCOUNT],
-  answer: [
-    {
-      id: 'm1',
-      account_id: ACCOUNT,
-      scope_key: '\u001f\u001f',
-      settled: '4000',
-      held: '0',
-    },
-  ],
-};
-
-const heldTask = (rows: Record<string, unknown>[]) =>
-  reads('usage_operation', ['task-1'], rows);
-
-const anOpenOperation = {
-  ...reads('usage_operation', [], [operationRow()]),
-  statement: 'insert into "usage_operation"',
-};
-
-test('USG-9 USG-64 an admitted operation is written with its allocations, windows and holds', async () => {
-  const { answer, writes } = await under(
-    [
-      CLOCK,
-      heldTask([]),
-      ...payerFacts(),
-      limits([
-        limit(),
-        limit({
-          id: ELAPSED,
-          window: 'elapsed',
-          duration_minutes: 60,
-          amount_microusd: '1000',
-        }),
-      ]),
-      meters,
-      { statement: 'from usage_limit_window', values: [AT, ELAPSED] },
-      anOpenOperation,
-      {
-        statement: 'insert into "usage_allocation"',
-        values: [...Object.values(route)],
-      },
-      {
-        statement: 'insert into usage_limit_window',
-        values: [ELAPSED, AT, 60],
-      },
-      {
-        statement: 'insert into "usage_operation_window"',
-        values: [ELAPSED, AT],
-      },
-      ...METERS,
-    ],
-    (tx, fin) => openOperation(tx, fin, opening),
-  );
-  assert.deepEqual(answer, { kind: 'opened', operationId: OPERATION });
-  const held = writes.filter(({ text }) =>
-    text.includes('update usage_meter m'),
-  );
-  assert.equal(held.length, 2);
-  assert.ok(held.every(({ values }) => values.map(String).includes('1000')));
-});
-
-test('USG-10 USG-12 an operation over a limit, or of a frozen payer, is refused and writes nothing', async () => {
-  const over = await under(
-    [
-      CLOCK,
-      heldTask([]),
-      ...payerFacts(),
-      limits([limit({ amount_microusd: '4999' })]),
-      meters,
-    ],
-    (tx, fin) => openOperation(tx, fin, opening),
-  );
-  assert.deepEqual(over.answer, refused('account_limit_exceeded'));
-  assert.deepEqual(over.writes, []);
-  const check = await under(
-    [CLOCK, ...payerFacts(), limits([limit()]), meters],
-    (tx, fin) => checkHeadroom(tx, fin, headroom),
-  );
-  assert.deepEqual(check.answer, { kind: 'ok' });
-  assert.deepEqual(check.writes, []);
-});
-
-test('USG-11 a used task key answers its operation, or conflicts when the request differs', async () => {
-  const held = {
-    ...operationRow({
-      actor_id: 'actor',
-      purpose: 'opening',
-      deadline: DEADLINE,
-    }),
-    [SAME_DEADLINE]: true,
+function setup(script: readonly ExpectedStatement[] = []) {
+  const { db, ...ledger } = openLedger(script);
+  const service = new OperationService(...makeOperationParts());
+  return {
+    ...ledger,
+    operationService: callOperations({ service, db, lock: underLock }),
+    afterItsLock: callOperations({ service, db, lock: afterLock }),
   };
-  const ask = (maxAttempts: number) =>
-    under(
-      [
-        CLOCK,
-        heldTask([held]),
-        reads('usage_allocation', [OPERATION], [allocationRow()]),
-      ],
-      (tx, fin) => openOperation(tx, fin, { ...opening, maxAttempts }),
-    );
-  const same = await ask(3);
-  assert.deepEqual(same.answer, { kind: 'existing', operationId: OPERATION });
-  const other = await ask(4);
-  assert.equal(other.answer.kind, 'conflict');
-  assert.deepEqual([...same.writes, ...other.writes], []);
+}
+
+test('USG-9 USG-63 USG-64 USG-103 USG-106 USG-113 USG-114 an admitted operation is written with its allocations, the window it starts and its holds, as of the one admission time', async () => {
+  const { operationService, queries, writes, moves } = setup([
+    CLOCK_READ,
+    makeTaskRead('none'),
+    ...makePayerReads(),
+    ...makeLimitReads(),
+    WINDOW_INSERT,
+    ...OPENING_WRITES,
+  ]);
+
+  const answer = await operationService.openOperation();
+
+  expect(answer).toStrictEqual({ kind: 'opened', operationId: OPERATION });
+  expect(queries()[0]?.text).toContain('clock_timestamp()');
+  const id = writes()[0]?.row.id;
+  expect(id).toMatch(/^[\da-f-]{36}$/);
+  expect(writes()).toStrictEqual([
+    {
+      write: 'insert usage_operation',
+      row: {
+        id,
+        task_key: 'task-1',
+        mode: 'scripted',
+        account_id: ACCOUNT,
+        cap_microusd: 1000n,
+        max_attempts: 3,
+        attempt_count: 0,
+        execution: 'default',
+        deadline: DEADLINE,
+        opened_at: AT,
+        opened_day: `(${AT}::timestamptz AT TIME ZONE Europe/Vilnius)::date`,
+        closed_at: 'default',
+        outcome: 'default',
+        actor_id: 'actor',
+        purpose: 'opening',
+        story_id: null,
+      },
+    },
+    {
+      write: 'insert usage_operation_window',
+      row: { operation_id: OPERATION, limit_id: ELAPSED, starts_at: AT },
+    },
+    {
+      write: 'insert usage_allocation',
+      row: { ...NEW_ALLOCATION, ...ROUTE, cap_microusd: 1000n },
+    },
+  ]);
+  expect(moves()).toStrictEqual(makeHeldMoves({ held: 1000n }));
 });
 
-test('USG-14 an open operation is bound once', async () => {
-  const bind = (execution: string | null, writes: boolean) =>
-    under(
-      [
-        reads('usage_operation', [OPERATION], [operationRow({ execution })]),
-        ...(writes
-          ? [{ statement: 'update "usage_operation"', values: [OPERATION] }]
-          : []),
-      ],
-      (tx, fin) =>
-        bindExecution(tx, fin, {
-          operationId: OPERATION,
-          execution: EXECUTION,
-        }),
-    );
-  const first = await bind(null, true);
-  assert.deepEqual(first.answer, { kind: 'bound' });
-  assert.equal(
-    writtenTo(first.writes, 'usage_operation', 'execution'),
-    EXECUTION,
-  );
-  assert.deepEqual((await bind(EXECUTION, false)).answer, { kind: 'bound' });
-  assert.equal((await bind('other', false)).answer.kind, 'conflict');
-});
+test('USG-9 USG-64 USG-106 an operation joins the window that is current, and every allocation of it is written and held', async () => {
+  const started = '2026-12-22T09:30:00.000000Z';
+  const other = { ...ROUTE, item: 'another-model' };
+  const { operationService, writes, moves } = setup([
+    CLOCK_READ,
+    makeTaskRead('none'),
+    ...makePayerReads(),
+    ...makeLimitReads({ window: started }),
+    ...OPENING_WRITES,
+  ]);
 
-const closing = {
-  operationId: OPERATION,
-  execution: EXECUTION,
-  outcome: 'failed' as const,
-};
-
-test('USG-33 closing releases what was never sent and gives back all that was held', async () => {
-  const { answer, writes } = await under(
-    [
-      reads('usage_operation', [OPERATION], [operationRow()]),
-      {
-        ...reads('usage_attempt', [OPERATION], [attemptRow()]),
-        statement: 'update "usage_attempt"',
-      },
-      reads('usage_allocation', [OPERATION], [allocationRow()]),
-      {
-        ...reads(
-          'usage_operation',
-          [OPERATION],
-          [operationRow({ closed_at: AT })],
-        ),
-        statement: 'update "usage_operation"',
-      },
-      {
-        ...reads(
-          'usage_allocation',
-          [],
-          [allocationRow({ reserved_microusd: '0' })],
-        ),
-        statement: 'update "usage_allocation"',
-      },
-      ...METERS,
+  const answer = await operationService.openOperation({
+    allocations: [
+      { ...ROUTE, maxMicrousd: 600n },
+      { ...other, maxMicrousd: 400n },
     ],
-    (tx, fin) => closeOperation(tx, fin, closing),
-  );
-  assert.deepEqual(answer, { kind: 'closed' });
-  assert.equal(writtenTo(writes, 'usage_operation', 'outcome'), 'failed');
-  assert.equal(writtenTo(writes, 'usage_allocation', 'reserved_microusd'), '0');
-  // The cap of 1,000 less the 100 settled was held; nothing is after the close.
-  const held = writes.filter(({ text }) =>
-    text.includes('update usage_meter m'),
-  );
-  assert.ok(held.every(({ values }) => values.map(String).includes('-900')));
-});
-
-test('USG-33 a closed operation answers the same outcome again and writes nothing', async () => {
-  const { answer, writes } = await under(
-    [
-      reads(
-        'usage_operation',
-        [OPERATION],
-        [operationRow({ closed_at: AT, outcome: 'failed' })],
-      ),
-    ],
-    (tx, fin) => closeOperation(tx, fin, closing),
-  );
-  assert.deepEqual(answer, { kind: 'closed' });
-  assert.deepEqual(writes, []);
-});
-
-test('USG-58 a result is deliverable only while nothing of its operation is reserved or authorized', async () => {
-  const ask = (states: string[]) =>
-    under(
-      [
-        reads('usage_operation', [OPERATION], [operationRow()]),
-        reads(
-          'usage_attempt',
-          [OPERATION],
-          states.map((state) => attemptRow({ state })),
-        ),
-      ],
-      (tx, fin) => readDeliverability(tx, fin, { operationId: OPERATION }),
-    );
-  assert.deepEqual((await ask(['settled'])).answer, { kind: 'clear' });
-  assert.deepEqual((await ask(['settled', 'authorized'])).answer, {
-    kind: 'blocked',
-    reasons: ['attempt_authorized'],
   });
-  const absent = await under(
-    [reads('usage_operation', [OPERATION], [])],
-    (tx, fin) => readDeliverability(tx, fin, { operationId: OPERATION }),
-  );
-  assert.deepEqual(absent.answer, { kind: 'absent' });
+
+  expect(answer).toStrictEqual({ kind: 'opened', operationId: OPERATION });
+  expect(writes().slice(1)).toStrictEqual([
+    {
+      write: 'insert usage_operation_window',
+      row: { operation_id: OPERATION, limit_id: ELAPSED, starts_at: started },
+    },
+    {
+      write: 'insert usage_allocation',
+      row: { ...NEW_ALLOCATION, ...other, cap_microusd: 400n },
+    },
+    {
+      write: 'insert usage_allocation',
+      row: { ...NEW_ALLOCATION, ...ROUTE, cap_microusd: 600n },
+    },
+  ]);
+  expect(moves()).toStrictEqual([
+    ...makeHeldMoves({ held: 400n }),
+    ...makeHeldMoves({ held: 600n }),
+  ]);
 });
 
-test('USG-9 input that is not valid is refused before a row is read', async () => {
-  const operationId = 'not-an-id';
+test.each([
+  { code: 'payer_missing', reads: makePayerReads('missing') },
+  { code: 'frozen', reads: makePayerReads('account') },
+  { code: 'frozen', reads: makePayerReads('platform') },
+  {
+    code: 'account_limit_exceeded',
+    reads: [...makePayerReads(), ...makeLimitReads({ allowance: 4999 })],
+  },
+])(
+  'USG-10 USG-12 USG-13 USG-70 USG-104 USG-118 USG-120 USG-124 an opening and a check of headroom refused with $code write nothing',
+  async ({ code, reads }) => {
+    const opening = setup([CLOCK_READ, makeTaskRead('none'), ...reads]);
+    const headroom = setup([CLOCK_READ, ...reads]);
+
+    const answers = [
+      await opening.operationService.openOperation(),
+      await headroom.operationService.checkHeadroom(),
+    ];
+
+    const refusal = { kind: 'refused', code };
+    expect(answers).toStrictEqual([refusal, refusal]);
+    expect([...opening.writes(), ...headroom.writes()]).toStrictEqual([]);
+  },
+);
+
+test('USG-12 USG-104 USG-124 allocations that fit have headroom, which only reads', async () => {
+  const { operationService, queries } = setup([
+    CLOCK_READ,
+    ...makePayerReads(),
+    ...makeLimitReads(),
+  ]);
+
+  const answer = await operationService.checkHeadroom();
+
+  expect(answer).toStrictEqual({ kind: 'ok' });
+  expect(
+    queries().map(({ text }) => text.trim().slice(0, 6).toLowerCase()),
+  ).toStrictEqual(Array(7).fill('select'));
+});
+
+test.each([
+  {
+    asked: {},
+    sameDeadline: true,
+    expected: { kind: 'existing', operationId: OPERATION },
+  },
+  {
+    asked: { maxAttempts: 4 },
+    sameDeadline: true,
+    expected: { kind: 'conflict' },
+  },
+  { asked: {}, sameDeadline: false, expected: { kind: 'conflict' } },
+])(
+  'USG-11 USG-104 USG-121 USG-122 USG-197 a used task key asked with $asked, its deadline the same: $sameDeadline, is $expected.kind, also under a freeze, and writes nothing',
+  async ({ asked, sameDeadline, expected }) => {
+    // Neither the payer nor a limit is read.
+    const { operationService, writes } = setup([
+      CLOCK_READ,
+      makeTaskRead({ sameDeadline }),
+      makeRead(
+        /from "usage_allocation" where "usage_allocation"."operation_id" = \$1$/,
+        [OPERATION],
+        [makeAllocationRow()],
+      ),
+    ]);
+
+    const answer = await operationService.openOperation(asked);
+
+    expect(answer).toStrictEqual(expected);
+    expect(writes()).toStrictEqual([]);
+  },
+);
+
+test('USG-14 an open operation is bound to the execution it is given', async () => {
+  const { operationService, writes } = setup([
+    makeOperationLock({ execution: null }),
+    OPERATION_UPDATE,
+  ]);
+
+  const answer = await operationService.bindExecution();
+
+  expect(answer).toStrictEqual({ kind: 'bound' });
+  expect(writes()).toStrictEqual([
+    {
+      write: 'update usage_operation',
+      row: { id: OPERATION, execution: EXECUTION },
+    },
+  ]);
+});
+
+/** 1,000 was allocated and 100 is settled, so 900 was held; what stays held is reserved. */
+test.each([
+  {
+    outcome: 'failed',
+    released: [makeAttemptRow()],
+    reserved: [0n],
+    held: -900n,
+  },
+  { outcome: 'delivered', released: [], reserved: [], held: -700n },
+] as const)(
+  'USG-33 USG-197 USG-199 USG-200 an operation closed as $outcome releases its reserved attempts alone and holds only what is authorized',
+  async ({ outcome, released, reserved, held }) => {
+    const { operationService, writes, moves } = setup(
+      makeClosing(outcome, released),
+    );
+
+    const answer = await operationService.closeOperation({ outcome });
+
+    expect(answer).toStrictEqual({ kind: 'closed' });
+    expect(writes()).toStrictEqual([
+      {
+        write: 'update usage_attempt',
+        row: {
+          operation_id: OPERATION,
+          'was state': 'reserved',
+          state: 'released',
+          ended_at: 'now()',
+        },
+      },
+      {
+        write: 'update usage_operation',
+        row: { id: OPERATION, closed_at: 'now()', outcome },
+      },
+      ...reserved.map((amount) => ({
+        write: 'update usage_allocation',
+        row: { operation_id: OPERATION, ...ROUTE, reserved_microusd: amount },
+      })),
+    ]);
+    expect(moves()).toStrictEqual(makeHeldMoves({ held }));
+  },
+);
+
+test.each([
+  { method: 'bindExecution', operation: {}, expected: { kind: 'bound' } },
+  {
+    method: 'bindExecution',
+    operation: { execution: 'other' },
+    expected: { kind: 'conflict' },
+  },
+  {
+    method: 'bindExecution',
+    operation: { execution: null, closed_at: AT },
+    expected: { kind: 'refused', code: 'operation_closed' },
+  },
+  { method: 'bindExecution', operation: 'none', expected: MISSING },
+  {
+    method: 'closeOperation',
+    operation: { closed_at: AT, outcome: 'failed' },
+    expected: { kind: 'closed' },
+  },
+  {
+    method: 'closeOperation',
+    operation: { closed_at: AT, outcome: 'delivered' },
+    expected: { kind: 'conflict' },
+  },
+  {
+    method: 'closeOperation',
+    operation: { execution: 'other' },
+    expected: { kind: 'refused', code: 'execution_mismatch' },
+  },
+  {
+    method: 'closeOperation',
+    operation: { execution: null },
+    expected: { kind: 'refused', code: 'execution_mismatch' },
+  },
+  { method: 'closeOperation', operation: 'none', expected: MISSING },
+] as const)(
+  'USG-14 USG-125 USG-126 USG-127 USG-201 USG-202 USG-272 $method of the operation $operation is answered $expected and writes nothing',
+  async ({ method, operation, expected }) => {
+    const { operationService, writes } = setup([makeOperationLock(operation)]);
+
+    const answer = await operationService[method]();
+
+    expect(answer).toStrictEqual(expected);
+    expect(writes()).toStrictEqual([]);
+  },
+);
+
+test.each([
+  {
+    closed_at: null,
+    states: ['settled', 'released'],
+    expected: { kind: 'clear' },
+  },
+  {
+    closed_at: null,
+    states: ['settled', 'authorized', 'reserved'],
+    expected: {
+      kind: 'blocked',
+      reasons: ['attempt_reserved', 'attempt_authorized'],
+    },
+  },
+  { closed_at: AT, states: ['authorized'], expected: { kind: 'closed' } },
+])(
+  'USG-58 USG-197 USG-206 USG-207 USG-209 an operation closed at $closed_at with attempts $states is $expected.kind, and neither a freeze nor a cost is read',
+  async ({ closed_at, states, expected }) => {
+    const { operationService } = setup([
+      makeDeliveryRead([makeOperationRow({ closed_at })]),
+      makeStatesRead(states),
+    ]);
+
+    const answer = await operationService.readDeliverability();
+
+    expect(answer).toStrictEqual(expected);
+  },
+);
+
+test('USG-208 an operation that does not exist is absent', async () => {
+  const { operationService } = setup([makeDeliveryRead([])]);
+
+  const answer = await operationService.readDeliverability();
+
+  expect(answer).toStrictEqual({ kind: 'absent' });
+});
+
+test('USG-46 USG-120 USG-269 input that is not valid is refused before a row is read', async () => {
+  const { operationService, queries } = setup([{ ...CLOCK_READ, times: 2 }]);
+
   const answers = [
-    await under([CLOCK], (tx, fin) =>
-      openOperation(tx, fin, { ...opening, allocations: [] }),
-    ),
-    await under([CLOCK], (tx, fin) =>
-      checkHeadroom(tx, fin, { ...headroom, allocations: [] }),
-    ),
-    await under([], (tx, fin) =>
-      bindExecution(tx, fin, { operationId, execution: EXECUTION }),
-    ),
-    await under([], (tx, fin) =>
-      closeOperation(tx, fin, { ...closing, operationId }),
-    ),
-    await under([], (tx, fin) => readDeliverability(tx, fin, { operationId })),
+    await operationService.openOperation({ allocations: [] }),
+    await operationService.checkHeadroom({ allocations: [] }),
+    await operationService.bindExecution({ operationId: 'not-an-id' }),
+    await operationService.closeOperation({ operationId: 'not-an-id' }),
+    await operationService.readDeliverability({ operationId: 'not-an-id' }),
   ];
-  for (const { answer } of answers) {
-    assert.deepEqual(answer, refused('invalid_input'));
-  }
+
+  const invalid = { kind: 'refused', code: 'invalid_input' };
+  expect(answers).toStrictEqual([invalid, invalid, invalid, invalid, invalid]);
+  // The time of the opening and of the check.
+  expect(queries()).toHaveLength(2);
 });
 
-const TEXT = { source: 'llm', provider: 'openrouter', item: 'model-a' };
+test.each([
+  { method: 'openOperation' },
+  { method: 'checkHeadroom' },
+  { method: 'bindExecution' },
+  { method: 'closeOperation' },
+  { method: 'readDeliverability' },
+] as const)(
+  'USG-44 $method outside its finance transaction is a defect and asks nothing',
+  async ({ method }) => {
+    const { afterItsLock, queries } = setup();
 
-const alloc = (route: typeof TEXT, maxMicrousd: bigint) => ({
-  ...route,
-  maxMicrousd,
-});
+    const call = afterItsLock[method]();
 
-test('USG-13 USG-70 a payer that cannot spend is refused before any limit', async () => {
-  for (const payer of ['payer_missing', 'frozen'] as const) {
-    const operations = new OperationService(
-      new OperationRepository(),
-      new AllocationRepository(new MeterRepository()),
-      { checkSpending: () => Promise.resolve(payer) },
-      { checkFit: () => Promise.reject(new Error('a limit was looked at')) },
-      { readTime: () => Promise.resolve('2026-12-22T10:00:00.000000Z') },
-    );
-    const answer = await financeTransaction(
-      scriptedDatabase([...LOCK]).db,
-      (tx, fin) =>
-        operations.checkHeadroom(tx, fin, {
-          accountId: LIMIT_ACCOUNT,
-          mode: 'scripted',
-          allocations: [alloc(TEXT, 1n)],
-        }),
-    );
-    assert.ok(answer.kind === 'committed');
-    assert.deepEqual(answer.value, refused(payer));
-  }
-});
+    await expect(call).rejects.toThrow('outside its financeTransaction');
+    expect(queries()).toStrictEqual([]);
+  },
+);

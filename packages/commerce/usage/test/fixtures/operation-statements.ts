@@ -1,0 +1,173 @@
+import { storedRow, storedRows } from '@offscreen/db/testing';
+import type { ExpectedStatement } from '@offscreen/db/testing';
+import { usageLimit } from '../../src/db/tables/index.js';
+import {
+  ACCOUNT,
+  AT,
+  DEADLINE,
+  makeAllocationRow,
+  makeAllocationUpdate,
+  makeAttemptRow,
+  makeOperationLock,
+  makeOperationRow,
+  makeRead,
+  METER_WRITES,
+  OPERATION,
+  OPERATION_UPDATE,
+} from './scripted-ledger.js';
+
+/** What opening, closing and delivering an operation read and write, beside the clock and the payer. */
+
+const ALLOWANCE = '00000000-0000-4000-8000-0000000000b1';
+export const ELAPSED = '00000000-0000-4000-8000-0000000000b2';
+/** The window of an hour that starts at the admission. */
+export const WINDOW_INSERT: ExpectedStatement = {
+  statement: /INSERT INTO usage_limit_window .*make_interval\(mins => /,
+  values: [ELAPSED, AT, 60],
+  times: 1,
+};
+
+/** The operation the task key has; `sameDeadline`: whether it ends at the instant asked. */
+export function makeTaskRead(
+  held: 'none' | { readonly sameDeadline: boolean },
+): ExpectedStatement {
+  const row =
+    held === 'none'
+      ? []
+      : [
+          {
+            ...makeOperationRow({ actor_id: 'actor', purpose: 'opening' }),
+            '"deadline" = $1::timestamptz': held.sameDeadline,
+          },
+        ];
+  return makeRead(
+    /from "usage_operation" where "usage_operation"."task_key" = \$2$/,
+    [DEADLINE, 'task-1'],
+    row,
+  );
+}
+
+/**
+ * The limits of the account in scope everything, of which 4,000 is settled: its allowance, and one
+ * of 1,000 each hour. `window`: the start of the hour that is current.
+ */
+export function makeLimitReads({
+  allowance = 5000,
+  window,
+}: {
+  readonly allowance?: number;
+  readonly window?: string | undefined;
+} = {}): readonly ExpectedStatement[] {
+  const limit = { mode: 'scripted', account_id: ACCOUNT, version: 1 };
+  return [
+    {
+      statement: /from "usage_limit" where .*"retired_at" is null/,
+      values: ['scripted', ACCOUNT],
+      answer: storedRows([
+        storedRow(usageLimit, {
+          ...limit,
+          id: ALLOWANCE,
+          window: 'lifetime',
+          amount_microusd: String(allowance),
+        }),
+        storedRow(usageLimit, {
+          ...limit,
+          id: ELAPSED,
+          window: 'elapsed',
+          duration_minutes: 60,
+          amount_microusd: '1000',
+        }),
+      ]),
+      times: 1,
+    },
+    {
+      statement: 'FROM usage_meter WHERE',
+      values: ['scripted', ACCOUNT],
+      answer: [
+        {
+          id: 'meter-1',
+          account_id: ACCOUNT,
+          scope_key: '\u001F\u001F',
+          settled: '4000',
+          held: '0',
+        },
+      ],
+      times: 1,
+    },
+    {
+      statement: 'FROM usage_limit_window',
+      values: [AT, ELAPSED],
+      answer:
+        window === undefined
+          ? []
+          : [
+              {
+                limit_id: ELAPSED,
+                starts_at: window,
+                ends_at: 'window-end',
+                settled: '0',
+                current: true,
+              },
+            ],
+      times: 1,
+    },
+  ];
+}
+
+/** What an admitted opening writes, beside the window it may start. */
+export const OPENING_WRITES: readonly ExpectedStatement[] = [
+  {
+    statement: 'insert into "usage_operation" ',
+    answer: storedRows([makeOperationRow()]),
+    times: 1,
+  },
+  { statement: 'insert into "usage_operation_window"', times: 1 },
+  { statement: 'insert into "usage_allocation"', times: 1 },
+  ...METER_WRITES,
+];
+
+/** Whether the operation is there, and closed. */
+export function makeDeliveryRead(
+  rows: readonly ReturnType<typeof makeOperationRow>[],
+): ExpectedStatement {
+  return makeRead(
+    /^select "closed_at" from "usage_operation" where "usage_operation"."id" = \$1$/,
+    [OPERATION],
+    rows,
+  );
+}
+
+/** The distinct states of the operation's attempts. */
+export function makeStatesRead(states: readonly string[]): ExpectedStatement {
+  return makeRead(
+    /^select distinct "state" from "usage_attempt" where "usage_attempt"."operation_id" = \$1$/,
+    [OPERATION],
+    states.map((state) => makeAttemptRow({ state })),
+  );
+}
+
+/** What closing an operation as `outcome` reads and writes; `released`: the attempts it releases. */
+export function makeClosing(
+  outcome: string,
+  released: readonly ReturnType<typeof makeAttemptRow>[],
+): readonly ExpectedStatement[] {
+  return [
+    makeOperationLock(),
+    {
+      statement: 'update "usage_attempt"',
+      answer: storedRows(released),
+      times: 1,
+    },
+    makeRead(
+      /from "usage_allocation" where "usage_allocation"."operation_id" = \$1 for update$/,
+      [OPERATION],
+      [makeAllocationRow()],
+    ),
+    {
+      ...OPERATION_UPDATE,
+      answer: storedRows([makeOperationRow({ closed_at: AT, outcome })]),
+    },
+    ...released.map(() => makeAllocationUpdate()),
+    ...METER_WRITES,
+  ];
+}

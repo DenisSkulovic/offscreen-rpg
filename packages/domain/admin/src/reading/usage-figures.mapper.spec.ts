@@ -40,7 +40,7 @@ const users = (count: number) =>
 
 test('AD-16 a freeze is shown with a text version and an ISO instant, none as null', () => {
   assert.deepEqual(toFreeze(state), wired);
-  assert.equal(toFreeze(null), null);
+  assert.equal(toFreeze(undefined), null);
 });
 
 test('AD-17 the account list shows exact decimal totals and only these fields', () => {

@@ -1,8 +1,10 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 import { conflict, refused } from './refusal.rules.js';
 
-test('a refusal names its code and a conflict is told apart from it', () => {
-  assert.deepEqual(refused('frozen'), { kind: 'refused', code: 'frozen' });
-  assert.deepEqual(conflict, { kind: 'conflict' });
+test('USG-70 a refusal names its code', () => {
+  expect(refused('frozen')).toStrictEqual({ kind: 'refused', code: 'frozen' });
+});
+
+test('USG-89 USG-193 a conflict is told apart from a refusal', () => {
+  expect(conflict).toStrictEqual({ kind: 'conflict' });
 });

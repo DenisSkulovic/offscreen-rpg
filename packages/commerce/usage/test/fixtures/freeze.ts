@@ -10,10 +10,17 @@ export async function freeze(
   frozen = true,
 ) {
   const { rows } = await t.admin.query<{ version: number | null }>(
-    'select max(version) as version from usage_freeze_change where account_id is not distinct from $1',
+    `
+      SELECT
+        max(version) AS version
+      FROM
+        usage_freeze_change
+      WHERE
+        account_id IS NOT DISTINCT FROM $1
+    `,
     [accountId],
   );
-  return run(t.owner, (tx, fin) =>
+  return await run(t.owner, (tx, fin) =>
     setFreeze(tx, fin, {
       changeId: randomUUID(),
       accountId,

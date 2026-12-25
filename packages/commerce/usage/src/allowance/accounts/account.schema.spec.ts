@@ -1,37 +1,60 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 import { setFreezeInput, userInput } from './account.schema.js';
 
-const change = {
-  changeId: '00000000-0000-4000-8000-000000000002',
-  accountId: '00000000-0000-4000-8000-000000000001',
-  frozen: true,
-  expectedVersion: null,
-  operatorId: 'operator',
-  reason: 'why',
-};
-const accepts = (over: Record<string, unknown>) =>
-  setFreezeInput.safeParse({ ...change, ...over }).success;
+function makeInput(changes: Record<string, unknown> = {}) {
+  return {
+    changeId: '00000000-0000-4000-8000-000000000002',
+    accountId: '00000000-0000-4000-8000-000000000001',
+    frozen: true,
+    expectedVersion: null,
+    operatorId: 'operator',
+    reason: 'why',
+    ...changes,
+  };
+}
 
-test('USG-69 a freeze is of an account or the platform, against no version or a positive whole one', () => {
-  assert.equal(accepts({}), true);
-  assert.equal(accepts({ accountId: null }), true);
-  assert.equal(accepts({ accountId: undefined }), false);
-  assert.equal(accepts({ expectedVersion: 1 }), true);
-  for (const expectedVersion of [0, 1.5, undefined]) {
-    assert.equal(accepts({ expectedVersion }), false);
-  }
+test.each([
+  { of: 'an account against no version', change: {} },
+  { of: 'the platform', change: { accountId: null } },
+  { of: 'an account against version 1', change: { expectedVersion: 1 } },
+  { of: 'an account that ends its freeze', change: { frozen: false } },
+])('USG-69 a freeze change of $of is accepted', ({ change }) => {
+  expect(setFreezeInput.safeParse(makeInput(change)).success).toBe(true);
 });
 
-test('USG-46 USG-69 a freeze names a UUID change, its operator and reason, and nothing more', () => {
-  assert.equal(accepts({ changeId: 'change-1' }), false);
-  assert.equal(accepts({ operatorId: '' }), false);
-  assert.equal(accepts({ reason: '' }), false);
-  assert.equal(accepts({ note: 'more' }), false);
+test.each([
+  { fault: 'no word on whose freeze it is', change: { accountId: undefined } },
+  { fault: 'no word on the version', change: { expectedVersion: undefined } },
+  { fault: 'version 0', change: { expectedVersion: 0 } },
+  { fault: 'a version that is not whole', change: { expectedVersion: 1.5 } },
+  { fault: 'no word on the state', change: { frozen: undefined } },
+  { fault: 'a field that nothing reads', change: { note: 'more' } },
+])('USG-69 a freeze change with $fault is refused', ({ change }) => {
+  expect(setFreezeInput.safeParse(makeInput(change)).success).toBe(false);
 });
 
-test('USG-46 a user is named by 1 to 256 bytes', () => {
-  assert.equal(userInput.safeParse('u'.repeat(256)).success, true);
-  assert.equal(userInput.safeParse('u'.repeat(257)).success, false);
-  assert.equal(userInput.safeParse('').success, false);
+test('USG-46 a freeze change whose identity is not a UUID is refused', () => {
+  const change = makeInput({ changeId: 'change-1' });
+
+  expect(setFreezeInput.safeParse(change).success).toBe(false);
 });
+
+test.each([
+  { fault: 'no operator', change: { operatorId: '' } },
+  { fault: 'a long operator', change: { operatorId: 'o'.repeat(257) } },
+  { fault: 'no reason', change: { reason: '' } },
+  { fault: 'a long reason', change: { reason: 'r'.repeat(1025) } },
+])('USG-263 a freeze change with $fault is refused', ({ change }) => {
+  expect(setFreezeInput.safeParse(makeInput(change)).success).toBe(false);
+});
+
+test.each([
+  { bytes: 0, user: '', accepted: false },
+  { bytes: 256, user: 'u'.repeat(256), accepted: true },
+  { bytes: 257, user: 'u'.repeat(257), accepted: false },
+])(
+  'USG-46 whether a user of $bytes bytes is accepted: $accepted',
+  ({ user, accepted }) => {
+    expect(userInput.safeParse(user).success).toBe(accepted);
+  },
+);

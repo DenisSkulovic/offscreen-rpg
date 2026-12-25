@@ -1,10 +1,8 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, test } from 'vitest';
-import {
-  createTestDatabase,
-  type TestDatabase,
-} from '@offscreen/db/test-database';
+import { createTestDatabase } from '@offscreen/db/test-database';
+import type { TestDatabase } from '@offscreen/db/test-database';
 import { assertReconciled } from '../fixtures/reconcile.js';
 import { fundedAccount, openBound, reserved } from '../fixtures/usage.js';
 
@@ -20,28 +18,54 @@ afterEach(() => assertReconciled(t.admin));
 test('USG-37 the schema keeps one account per user and one attempt per key in an operation', async () => {
   const { userId, accountId } = await fundedAccount(t);
   await assert.rejects(
-    t.admin.query('insert into usage_account (id, user_id) values ($1, $2)', [
-      randomUUID(),
-      userId,
-    ]),
+    t.admin.query(
+      `
+      INSERT INTO
+        usage_account (id, user_id)
+      VALUES
+        ($1, $2)
+    `,
+      [randomUUID(), userId],
+    ),
     /usage_account_user_unique/,
   );
   const operationId = await openBound(t.db, accountId);
   await reserved(t.db, operationId, 10n, 'call-1');
   await assert.rejects(
     t.admin.query(
-      `insert into usage_attempt (id, operation_id, attempt_key, source, provider, item, amount_microusd, state)
-       values ($1, $2, 'call-1', 'llm', 'p', 'i', 1, 'reserved')`,
+      `
+        INSERT INTO
+          usage_attempt (
+            id,
+            operation_id,
+            attempt_key,
+            source,
+            provider,
+            item,
+            amount_microusd,
+            state
+          )
+        VALUES
+          ($1, $2, 'call-1', 'llm', 'p', 'i', 1, 'reserved')
+      `,
       [randomUUID(), operationId],
     ),
     /usage_attempt_key_unique/,
   );
 });
 
-test('USG-39 the runtime login can delete nothing of Usage and rewrite none of its records of change', async () => {
+test('USG-244 USG-247 USG-248 the runtime login can delete nothing of Usage and rewrite none of its records of change', async () => {
   const tables = (
     await t.admin.query<{ name: string }>(
-      "select tablename as name from pg_tables where schemaname = 'public' and tablename like 'usage\\_%'",
+      `
+        SELECT
+          tablename AS name
+        FROM
+          pg_tables
+        WHERE
+          schemaname = 'public'
+          AND tablename like 'usage\\_%'
+      `,
     )
   ).rows.map((row) => row.name);
   assert.ok(tables.includes('usage_settlement'));

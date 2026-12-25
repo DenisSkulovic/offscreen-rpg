@@ -1,94 +1,106 @@
-import assert from 'node:assert/strict';
 import * as root from '@offscreen/usage';
 import * as administration from '@offscreen/usage/administration';
 import * as composition from '@offscreen/usage/composition';
 import * as tables from '@offscreen/usage/db';
 import * as testing from '@offscreen/usage/testing';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 
-// The built package, as a consumer resolves it.
 /** The services an entry returns, by property: the class each one is. */
-const classesOf = (services: object) =>
-  Object.fromEntries(
+function listClasses(services: object): Readonly<Record<string, string>> {
+  return Object.fromEntries(
     Object.entries(services).map(([name, service]: [string, object]) => [
       name,
       service.constructor.name,
     ]),
   );
+}
 
-test('USG-52 the root exposes exactly the one runtime name', () => {
-  assert.deepEqual(Object.keys(root).sort(), ['createUsageReadServices']);
-});
+test.each([
+  {
+    entry: '@offscreen/usage',
+    module: root,
+    names: ['createUsageReadServices'],
+  },
+  {
+    entry: '@offscreen/usage/administration',
+    module: administration,
+    names: ['createAdministrationServices'],
+  },
+  {
+    entry: '@offscreen/usage/composition',
+    module: composition,
+    names: ['createUsageServices'],
+  },
+  {
+    entry: '@offscreen/usage/db',
+    module: tables,
+    names: [
+      'ATTEMPT_STATES',
+      'MODES',
+      'WINDOWS',
+      'usageAccount',
+      'usageAllocation',
+      'usageAttempt',
+      'usageFreezeChange',
+      'usageLimit',
+      'usageLimitChange',
+      'usageLimitWindow',
+      'usageMeter',
+      'usageMeterDay',
+      'usageOperation',
+      'usageOperationWindow',
+      'usageSettlement',
+    ],
+  },
+  {
+    entry: '@offscreen/usage/testing',
+    module: testing,
+    names: ['createSeedingServices', 'fakeUsage'],
+  },
+])(
+  'USG-52 USG-53 USG-54 USG-55 USG-60 $entry exports at runtime exactly its own names',
+  ({ module, names }) => {
+    expect(Object.keys(module).sort()).toStrictEqual(names);
+  },
+);
 
-test('USG-53 the administration entry exposes exactly the one runtime name', () => {
-  assert.deepEqual(Object.keys(administration).sort(), [
-    'createAdministrationServices',
-  ]);
-});
+test('USG-228 the root returns the reports', () => {
+  const services = root.createUsageReadServices();
 
-test('USG-54 the composition entry exposes exactly the one runtime name', () => {
-  assert.deepEqual(Object.keys(composition).sort(), ['createUsageServices']);
-});
-
-test('USG-55 the db entry exposes exactly its constants and tables', () => {
-  assert.deepEqual(Object.keys(tables).sort(), [
-    'ATTEMPT_STATES',
-    'MODES',
-    'WINDOWS',
-    'usageAccount',
-    'usageAllocation',
-    'usageAttempt',
-    'usageFreezeChange',
-    'usageLimit',
-    'usageLimitChange',
-    'usageLimitWindow',
-    'usageMeter',
-    'usageMeterDay',
-    'usageOperation',
-    'usageOperationWindow',
-    'usageSettlement',
-  ]);
-});
-
-test('USG-60 the testing entry exposes exactly the fake and the seeding services', () => {
-  assert.deepEqual(Object.keys(testing).sort(), [
-    'createSeedingServices',
-    'fakeUsage',
-  ]);
-});
-
-const REPORTS = { reports: 'UsageReportService' };
-const FINANCE = { finance: 'FinanceTransactionService' };
-const ACCOUNTS = { accounts: 'AccountService' };
-const LIMITS = { limits: 'LimitService' };
-
-test('USG-52 the root returns the reports', () => {
-  assert.deepEqual(classesOf(root.createUsageReadServices()), REPORTS);
-});
-
-test('USG-53 administration returns the finance, account, limit and report services', () => {
-  assert.deepEqual(classesOf(administration.createAdministrationServices()), {
-    ...FINANCE,
-    ...ACCOUNTS,
-    ...LIMITS,
-    ...REPORTS,
+  expect(listClasses(services)).toStrictEqual({
+    reports: 'UsageReportService',
   });
 });
 
-test('USG-54 composition returns each service funded work calls, under its own name', () => {
-  assert.deepEqual(classesOf(composition.createUsageServices()), {
-    ...FINANCE,
-    ...ACCOUNTS,
+test('USG-229 administration returns the finance, account, limit and report services', () => {
+  const services = administration.createAdministrationServices();
+
+  expect(listClasses(services)).toStrictEqual({
+    finance: 'FinanceTransactionService',
+    accounts: 'AccountService',
+    limits: 'LimitService',
+    reports: 'UsageReportService',
+  });
+});
+
+test('USG-230 composition returns each service that funded work calls, under its own name', () => {
+  const services = composition.createUsageServices();
+
+  expect(listClasses(services)).toStrictEqual({
+    finance: 'FinanceTransactionService',
+    accounts: 'AccountService',
     operations: 'OperationService',
     attempts: 'AttemptService',
     settlement: 'SettlementService',
-    ...REPORTS,
+    reports: 'UsageReportService',
   });
 });
 
-test('USG-60 seeding returns the account and limit services', () => {
-  assert.deepEqual(classesOf(testing.createSeedingServices()), {
-    ...ACCOUNTS,
-    ...LIMITS,
+test('USG-232 seeding returns the account and the limit service', () => {
+  const services = testing.createSeedingServices();
+
+  expect(listClasses(services)).toStrictEqual({
+    accounts: 'AccountService',
+    limits: 'LimitService',
   });
 });

@@ -4,10 +4,8 @@
 // Needs DB_TEST_ADMIN_URL (a disposable PostgreSQL only).
 import assert from 'node:assert/strict';
 import { afterAll, afterEach, beforeAll, test } from 'vitest';
-import {
-  createTestDatabase,
-  type TestDatabase,
-} from '@offscreen/db/test-database';
+import { createTestDatabase } from '@offscreen/db/test-database';
+import type { TestDatabase } from '@offscreen/db/test-database';
 import { must } from '../fixtures/must.js';
 import {
   ROUTE_A,
@@ -37,7 +35,7 @@ afterEach(() => assertReconciled(t.admin));
 
 const openOperation = operation(entries.composition, 'openOperation');
 
-test('USG-63 an opening that began first and waited for the lock joins the window the lock holder opened, and settles into it', async () => {
+test('USG-63 USG-64 an opening that began first and waited for the lock joins the window the lock holder opened, and settles into it', async () => {
   const { accountId } = await fundedAccount(t, { account: 100_000n });
   assert.equal(
     (
@@ -62,7 +60,11 @@ test('USG-63 an opening that began first and waited for the lock joins the windo
   const a = run(t.db, async (tx, fin) => {
     aHolds();
     await bWaits;
-    return openOperation(tx, fin, opening(accountId, [alloc(ROUTE_A, 100n)]));
+    return await openOperation(
+      tx,
+      fin,
+      opening(accountId, [alloc(ROUTE_A, 100n)]),
+    );
   });
   await holding;
   // B begins now, before A's window exists, and waits for the lock.
@@ -76,13 +78,29 @@ test('USG-63 an opening that began first and waited for the lock joins the windo
   const idB = operationIdOf(second);
   const [window] = await rows<{ starts_at: Date; settled: string }>(
     t.admin,
-    `select w.starts_at, w.settled_microusd::text as settled from usage_limit_window w
-     join usage_limit l on l.id = w.limit_id where l.account_id = $1`,
+    `
+      SELECT
+        limit_window.starts_at,
+        limit_window.settled_microusd::text AS settled
+      FROM
+        usage_limit_window AS limit_window
+        INNER JOIN usage_limit AS spending_limit ON spending_limit.id = limit_window.limit_id
+      WHERE
+        spending_limit.account_id = $1
+    `,
     [accountId],
   );
   const windows = await rows(
     t.admin,
-    `select count(*)::int as n from usage_limit_window w join usage_limit l on l.id = w.limit_id where l.account_id = $1`,
+    `
+      SELECT
+        count(*)::int AS n
+      FROM
+        usage_limit_window AS limit_window
+        INNER JOIN usage_limit AS spending_limit ON spending_limit.id = limit_window.limit_id
+      WHERE
+        spending_limit.account_id = $1
+    `,
     [accountId],
   );
   assert.deepEqual(
@@ -96,8 +114,17 @@ test('USG-63 an opening that began first and waited for the lock joins the windo
     window_start: Date;
   }>(
     t.admin,
-    `select o.id, o.opened_at, ow.starts_at as window_start from usage_operation o
-     join usage_operation_window ow on ow.operation_id = o.id where o.id in ($1, $2)`,
+    `
+      SELECT
+        operation.id,
+        operation.opened_at,
+        recorded.starts_at AS window_start
+      FROM
+        usage_operation AS operation
+        INNER JOIN usage_operation_window AS recorded ON recorded.operation_id = operation.id
+      WHERE
+        operation.id IN ($1, $2)
+    `,
     [idA, idB],
   );
   const at = (id: string) =>
@@ -120,8 +147,15 @@ test('USG-63 an opening that began first and waited for the lock joins the windo
   assert.equal((await settleCost(t.db, attemptId, usd(70n))).kind, 'settled');
   const [after] = await rows<{ settled: string }>(
     t.admin,
-    `select w.settled_microusd::text as settled from usage_limit_window w
-     join usage_limit l on l.id = w.limit_id where l.account_id = $1`,
+    `
+      SELECT
+        limit_window.settled_microusd::text AS settled
+      FROM
+        usage_limit_window AS limit_window
+        INNER JOIN usage_limit AS spending_limit ON spending_limit.id = limit_window.limit_id
+      WHERE
+        spending_limit.account_id = $1
+    `,
     [accountId],
   );
   assert.equal(after?.settled, '70');

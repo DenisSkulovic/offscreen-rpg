@@ -1,243 +1,309 @@
-// Specification: what the reads for people and consumers answer (USG-35, USG-36, USG-65, USG-69,
-// USG-71), over a scripted driver.
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { scriptedDatabase } from '@offscreen/db/testing';
+import type { ExpectedStatement } from '@offscreen/db/testing';
+import { expect, test } from 'vitest';
+import { makeLimitReads } from '../../test/fixtures/operation-statements.js';
 import {
-  scriptedDatabase,
-  storedRow,
-  storedRow as row,
-  storedRows,
-} from '@offscreen/db/testing';
-import { AccountRepository } from '../allowance/accounts/account.repository.js';
-import { DatabaseClockRepository } from '../db/database-clock.repository.js';
-import {
-  usageAccount,
-  usageAllocation,
-  usageAttempt,
-  usageMeter,
-  usageOperation,
-} from '../db/tables/index.js';
-import { LimitRepository } from '../allowance/limits/limit.repository.js';
-import { LimitService } from '../allowance/limits/limit.service.js';
-import { MeterRepository } from '../allowance/meters/meter.repository.js';
-import { UsageReportRepository } from './usage-report.repository.js';
-import { UsageReportService } from './usage-report.service.js';
-import {
-  listUsageAccounts,
-  readAccountUsage,
-  findOperation,
-  findPlatformFreeze,
-} from '../../test/fixtures/administration.js';
+  CHANGED_AT,
+  listEffects,
+  makeFreezeRead,
+  EMPTY_TOTALS,
+  makeOperationParts,
+  makeOperationRead,
+  makeUsageReportParts,
+  makePageRead,
+  makePlatformReads,
+  makeProvisionalRead,
+  makeStoredAccount,
+  makeStoredScope,
+  makeTotalReads,
+  makeUserRead,
+  SNAPSHOT,
+} from '../../test/fixtures/report-statements.js';
 import {
   ACCOUNT,
   AT,
-  recorded,
-  server,
-  type Rows,
-} from '../../test/fixtures/freeze-ledger.js';
+  CLOCK_READ,
+  makeOperationRow,
+  makeRead,
+  OPERATION,
+  ROUTE,
+} from '../../test/fixtures/scripted-ledger.js';
+import { UsageReportService } from './usage-report.service.js';
 
-const OPERATION = '00000000-0000-4000-8000-000000000001';
+const USER = { userId: 'user-1', mode: 'live' } as const;
+const FROZEN = {
+  frozen: true,
+  version: 7,
+  operatorId: 'operator',
+  reason: 'why',
+  changedAt: CHANGED_AT,
+};
+const NOTHING = {
+  allowanceMicrousd: null,
+  spentMicrousd: 0n,
+  provisionalMicrousd: 0n,
+};
 
-const STATED = '00000000-0000-4000-8000-000000000002';
+function setup(script: readonly ExpectedStatement[] = []) {
+  const { db, queries, statements } = scriptedDatabase(script);
+  return {
+    usageReportService: new UsageReportService(...makeUsageReportParts()),
+    db,
+    queries,
+    start: () => statements[0]?.text,
+    effects: () => listEffects(queries()),
+  };
+}
 
-const RATED = '00000000-0000-4000-8000-000000000003';
-
-const OPEN = '00000000-0000-4000-8000-000000000004';
-
-const ROUTE = { source: 'live', provider: 'openrouter', item: 'writer' };
-
-const attempt = (id: string, values: Record<string, unknown>) =>
-  row(usageAttempt, {
-    id,
-    operation_id: OPERATION,
-    attempt_key: id,
-    ...ROUTE,
-    amount_microusd: 100,
-    ...values,
-  });
-
-test("an operation tells each cost's basis, who booked it and what is still held (USG-35)", async () => {
-  const { db } = scriptedDatabase([
-    {
-      statement: 'from "usage_operation" where "usage_operation"."task_key"',
-      values: ['task/1'],
-      answer: [
-        row(usageOperation, {
-          id: OPERATION,
-          task_key: 'task/1',
-          mode: 'live',
-          cap_microusd: 300,
-        }),
-      ],
-    },
-    {
-      statement: 'from "usage_attempt" where "usage_attempt"."operation_id"',
-      values: [OPERATION],
-      answer: storedRows([
-        attempt(STATED, {
-          state: 'settled',
-          cost_microusd: 40,
-          cost_basis: 'reported',
-        }),
-        attempt(RATED, {
-          state: 'settled',
-          cost_microusd: 30,
-          cost_basis: 'estimated',
-        }),
-        attempt(OPEN, { state: 'reserved' }),
-      ]),
-      times: 1,
-    },
-    {
-      statement: 'from "usage_settlement" inner join "usage_attempt"',
-      values: [OPERATION, 1],
-      answer: [
-        { attemptId: STATED, reporter: 'runtime' },
-        { attemptId: RATED, reporter: 'runtime' },
-      ],
-    },
-    {
-      statement: 'sum("cost_usd")::text',
-      values: [OPERATION],
-      answer: [{ total: '0.000070' }],
-    },
-    {
-      statement: 'from "usage_allocation"',
-      values: [OPERATION],
-      answer: [
-        row(usageAllocation, {
-          operation_id: OPERATION,
-          ...ROUTE,
-          cap_microusd: 300,
-          settled_microusd: 70,
-          reserved_microusd: 100,
-        }),
-      ],
-    },
-  ]);
-  const read = await findOperation(db, { taskKey: 'task/1' });
-  assert.deepEqual(
-    read?.attempts.map((a) => [a.attemptId, a.costBasis, a.settledBy]),
-    [
-      [STATED, 'reported', 'runtime'],
-      [RATED, 'estimated', 'runtime'],
-      [OPEN, null, null],
-    ],
-  );
-  assert.equal(read.settledUsd, '0.00007');
-  assert.deepEqual(
-    [read.settledMicrousd, read.reservedMicrousd, read.unreservedMicrousd],
-    [70n, 100n, 130n],
-  );
-});
-
-test('an unknown operation is absent (USG-35)', async () => {
-  const { db } = scriptedDatabase([
-    { statement: 'from "usage_operation"', values: [OPERATION] },
-  ]);
-  assert.equal(await findOperation(db, { operationId: OPERATION }), undefined);
-});
-
-test('an operation without a settled cost has spent nothing (USG-35)', async () => {
-  const { db } = scriptedDatabase([
-    {
-      statement: 'from "usage_operation"',
-      values: [OPERATION],
-      answer: [row(usageOperation, { id: OPERATION, mode: 'live' })],
-    },
-    { statement: 'sum("cost_usd")::text', answer: [{ total: null }] },
-    { statement: 'from "usage_settlement" inner join', values: [OPERATION] },
-    { statement: 'from "usage_attempt"', values: [OPERATION] },
-    { statement: 'from "usage_allocation"', values: [OPERATION] },
-  ]);
-  const read = await findOperation(db, { operationId: OPERATION });
-  assert.deepEqual([read?.settledUsd, read?.attempts], ['0', []]);
-});
-
-test('USG-36 a user without an account reads as having none, and no limit is counted', async () => {
-  const { db } = scriptedDatabase([
-    {
-      statement: 'from "usage_account" where "usage_account"."user_id" = $1',
-      values: ['user-1'],
-    },
-  ]);
-  assert.deepEqual(
-    await readAccountUsage(db, { userId: 'user-1', mode: 'live' }),
-    { kind: 'account_missing' },
-  );
-});
-
-test('USG-69 the platform’s freeze is read alone: none with no record, else its latest change', async () => {
-  assert.equal(await findPlatformFreeze(server().db), null);
-  assert.deepEqual(
-    await findPlatformFreeze(
-      server({ latest: [recorded({ account_id: null })] }).db,
+test('USG-35 USG-210 USG-211 USG-212 USG-252 an operation tells each cost with its basis and who booked it, and what is settled, reserved and still held', async () => {
+  const { usageReportService, db, effects } = setup([
+    makeRead(
+      /from "usage_operation" where "usage_operation"."task_key" = \$1$/,
+      ['task-1'],
+      [makeOperationRow()],
     ),
-    {
-      frozen: true,
-      version: 1,
-      operatorId: 'operator',
-      reason: 'why',
-      changedAt: AT,
-    },
-  );
+    ...makeOperationParts({
+      attempts: [
+        { id: 'stated', state: 'settled', cost_basis: 'reported' },
+        { id: 'rated', state: 'settled', cost_basis: 'estimated' },
+        { id: 'open', state: 'reserved' },
+      ],
+      reporters: [
+        { attemptId: 'rated', reporter: 'runtime' },
+        { attemptId: 'stated', reporter: 'operator-1' },
+      ],
+      costUsd: '0.000070',
+      allocations: [
+        { cap_microusd: 300, settled_microusd: 70, reserved_microusd: 100 },
+      ],
+    }),
+  ]);
+
+  const read = await usageReportService.findOperation(db, {
+    taskKey: 'task-1',
+  });
+
+  expect(read).toMatchObject({
+    operationId: OPERATION,
+    taskKey: 'task-1',
+    accountId: ACCOUNT,
+    settledUsd: '0.00007',
+    settledMicrousd: 70n,
+    reservedMicrousd: 100n,
+    unreservedMicrousd: 130n,
+    heldMicrousd: 230n,
+    allocations: [ROUTE],
+    attempts: [
+      { attemptId: 'stated', costBasis: 'reported', settledBy: 'operator-1' },
+      { attemptId: 'rated', costBasis: 'estimated', settledBy: 'runtime' },
+      { attemptId: 'open', costBasis: null, settledBy: null },
+    ],
+  });
+  expect(effects()).toStrictEqual([]);
 });
 
-test('USG-36 the account read returns the account’s own latest freeze change, not the platform’s', async () => {
-  const read = async (latest: Rows) => {
-    const usage = await readAccountUsage(
-      server({
-        accounts: [row(usageAccount, { id: ACCOUNT, user_id: 'user-1' })],
-        latest,
-      }).db,
-      { userId: 'user-1', mode: 'live' },
-    );
-    assert.ok(usage.kind === 'account');
-    return usage.freeze;
-  };
-  const platform = recorded({ account_id: null, version: 7 });
-  assert.equal(await read([platform]), null);
-  assert.deepEqual(await read([platform, recorded()]), {
-    frozen: true,
-    version: 1,
-    operatorId: 'operator',
-    reason: 'why',
-    changedAt: AT,
+test('USG-35 USG-211 a closed operation found by its id, without a settled cost, has spent and holds nothing', async () => {
+  const { usageReportService, db } = setup([
+    makeOperationRead([makeOperationRow({ closed_at: AT })]),
+    ...makeOperationParts({
+      attempts: [],
+      reporters: [],
+      costUsd: null,
+      allocations: [
+        { cap_microusd: 300, settled_microusd: 0, reserved_microusd: 0 },
+      ],
+    }),
+  ]);
+
+  const read = await usageReportService.findOperation(db, {
+    operationId: OPERATION,
+  });
+
+  expect(read).toMatchObject({
+    settledUsd: '0',
+    unreservedMicrousd: 0n,
+    heldMicrousd: 0n,
+    attempts: [],
   });
 });
 
-test('USG-36 the account read returns what of the asked mode’s settled money is provisional', async () => {
-  const provisional = async (mode: 'live' | 'scripted'): Promise<unknown> => {
-    const { db } = server({
-      accounts: [row(usageAccount, { id: ACCOUNT, user_id: 'user-1' })],
-    });
-    const usage = await readAccountUsage(db, { userId: 'user-1', mode });
-    assert.ok(usage.kind === 'account');
-    return usage.provisionalMicrousd;
-  };
-  assert.equal(await provisional('live'), 40n);
-  assert.equal(await provisional('scripted'), 0n);
+test('USG-35 an operation that is not found is absent', async () => {
+  const { usageReportService, db } = setup([makeOperationRead([])]);
+
+  const read = await usageReportService.findOperation(db, {
+    operationId: OPERATION,
+  });
+
+  expect(read).toBeUndefined();
 });
 
-test('USG-71 a page lists each account with its freeze, allowance, settled money and what of it is provisional', async () => {
-  const stored = {
-    accounts: [
-      row(usageAccount, { id: ACCOUNT, user_id: 'user-1', created_at: AT }),
-    ],
-    latest: [recorded()],
+test('USG-36 USG-212 USG-213 USG-214 USG-219 USG-220 an account is read as of one moment, with its own freeze, what is provisional in the asked mode, and its limits', async () => {
+  const { usageReportService, db, start, effects } = setup([
+    makeUserRead('found'),
+    CLOCK_READ,
+    ...makeLimitReads(),
+    makeProvisionalRead(
+      [ACCOUNT],
+      [
+        { accountId: ACCOUNT, mode: 'live', microusd: '9' },
+        { accountId: ACCOUNT, mode: 'scripted', microusd: '40' },
+      ],
+    ),
+    makeFreezeRead(ACCOUNT, { frozen: true }),
+  ]);
+
+  const usage = await usageReportService.readAccountUsage(db, {
+    userId: 'user-1',
+    mode: 'scripted',
+  });
+
+  const limit = {
+    accountId: ACCOUNT,
+    scope: { source: null, provider: null, item: null },
+    version: 1,
+    periodStart: null,
+    periodEnd: null,
+    heldMicrousd: 0n,
+    remainingMicrousd: 1000n,
   };
-  const { db, statements } = server(stored);
-  assert.deepEqual(await listUsageAccounts(db, { after: null, limit: 500 }), [
+  expect(usage).toStrictEqual({
+    kind: 'account',
+    accountId: ACCOUNT,
+    freeze: FROZEN,
+    mode: 'scripted',
+    provisionalMicrousd: 40n,
+    limits: [
+      {
+        ...limit,
+        window: 'lifetime',
+        durationMinutes: null,
+        limitMicrousd: 5000n,
+        countedMicrousd: 4000n,
+        settledMicrousd: 4000n,
+      },
+      {
+        ...limit,
+        window: 'elapsed',
+        durationMinutes: 60,
+        limitMicrousd: 1000n,
+        countedMicrousd: 0n,
+        settledMicrousd: 0n,
+      },
+    ],
+  });
+  expect(start()).toBe(SNAPSHOT);
+  expect(effects()).toStrictEqual([]);
+});
+
+test('USG-219 USG-220 an account without a freeze change shows none, nor an estimate still to be read of the other mode', async () => {
+  const { usageReportService, db } = setup([
+    makeUserRead('found'),
+    CLOCK_READ,
+    { statement: 'from "usage_limit"', values: ['live', ACCOUNT], times: 1 },
+    makeProvisionalRead(
+      [ACCOUNT],
+      [{ accountId: ACCOUNT, mode: 'scripted', microusd: '6' }],
+    ),
+    makeFreezeRead(ACCOUNT),
+  ]);
+
+  const usage = await usageReportService.readAccountUsage(db, USER);
+
+  expect(usage).toMatchObject({ freeze: undefined, provisionalMicrousd: 0n });
+});
+
+test('USG-218 USG-224 a user without an account has neither usage nor spending, and nothing more is read', async () => {
+  const { usageReportService, db } = setup([
+    { ...makeUserRead('none'), times: 2 },
+  ]);
+
+  const usage = await usageReportService.readAccountUsage(db, USER);
+  const spending = await usageReportService.readAccountSpending(db, {
+    ...USER,
+    after: null,
+    limit: 1,
+  });
+
+  expect(usage).toStrictEqual({ kind: 'account_missing' });
+  expect(spending).toStrictEqual({ kind: 'account_missing' });
+});
+
+test('USG-212 USG-213 USG-217 the platform’s limits are read alone, before any account exists', async () => {
+  const { usageReportService, db, start, effects } = setup([
+    CLOCK_READ,
+    ...makePlatformReads(),
+  ]);
+
+  const mode = 'scripted';
+  const read = await usageReportService.readPlatformLimits(db, { mode });
+
+  expect(read).toStrictEqual({
+    mode: 'scripted',
+    limits: [
+      {
+        accountId: null,
+        scope: { source: null, provider: null, item: null },
+        window: 'lifetime',
+        durationMinutes: null,
+        limitMicrousd: 1000n,
+        version: 3,
+        periodStart: null,
+        periodEnd: null,
+        countedMicrousd: 350n,
+        settledMicrousd: 300n,
+        heldMicrousd: 50n,
+        remainingMicrousd: 650n,
+      },
+    ],
+  });
+  expect(start()).toBe(SNAPSHOT);
+  expect(effects()).toStrictEqual([]);
+});
+
+test.each([
+  { latest: undefined, expected: undefined },
+  { latest: { frozen: true }, expected: FROZEN },
+])(
+  'USG-212 USG-221 the platform’s freeze is its latest change, or none: $latest',
+  async ({ latest, expected }) => {
+    const { usageReportService, db, effects } = setup([
+      makeFreezeRead(null, latest),
+    ]);
+
+    const freeze = await usageReportService.findPlatformFreeze(db);
+
+    expect(freeze).toStrictEqual(expected);
+    expect(effects()).toStrictEqual([]);
+  },
+);
+
+test('USG-71 USG-212 USG-213 USG-225 USG-226 a page lists each account with its freeze and, for each mode, its allowance, settled money and what of that is provisional', async () => {
+  const { usageReportService, db, start, effects } = setup([
+    makePageRead('the first', 2, [
+      makeStoredAccount(),
+      makeStoredAccount({ id: 'account-2', user_id: 'user-2' }),
+    ]),
+    ...makeTotalReads([ACCOUNT, 'account-2']),
+    makeProvisionalRead(
+      [ACCOUNT, 'account-2'],
+      [{ accountId: ACCOUNT, mode: 'live', microusd: '40' }],
+    ),
+    makeFreezeRead(ACCOUNT, { frozen: true }),
+    makeFreezeRead('account-2', { frozen: false }),
+  ]);
+
+  const page = await usageReportService.listUsageAccounts(db, {
+    after: null,
+    limit: 2,
+  });
+
+  expect(page).toStrictEqual([
     {
       userId: 'user-1',
-      createdAt: AT,
+      createdAt: CHANGED_AT,
       frozen: true,
       modes: {
-        scripted: {
-          allowanceMicrousd: null,
-          spentMicrousd: 0n,
-          provisionalMicrousd: 0n,
-        },
+        scripted: NOTHING,
         live: {
           allowanceMicrousd: 5_000_000n,
           spentMicrousd: 250n,
@@ -245,83 +311,90 @@ test('USG-71 a page lists each account with its freeze, allowance, settled money
         },
       },
     },
+    {
+      userId: 'user-2',
+      createdAt: CHANGED_AT,
+      frozen: false,
+      modes: { scripted: NOTHING, live: NOTHING },
+    },
   ]);
-  assert.ok(
-    statements.some((s) => s.values.includes(100)),
-    'the page size is bounded',
-  );
-  assert.ok(
-    !statements.some((s) => /^\s*(insert|update|delete)/i.test(s.text)),
-  );
-  const [never] = await listUsageAccounts(
-    server({ accounts: stored.accounts }).db,
-    { after: null, limit: 1 },
-  );
-  assert.equal(never?.frozen, false, 'with no record it is not frozen');
-  const later = server();
-  assert.deepEqual(
-    await listUsageAccounts(later.db, { after: 'user-1', limit: 10 }),
-    [],
-  );
+  expect(start()).toBe(SNAPSHOT);
+  expect(effects()).toStrictEqual([]);
 });
 
-test('USG-65 spending is refused for invalid input, missing without an account, else a page', async () => {
-  const account = storedRows([
-    storedRow(usageAccount, { id: ACCOUNT, user_id: 'user-1' }),
-  ]);
-  const meters = storedRows([
-    storedRow(usageMeter, {
-      account_id: ACCOUNT,
-      mode: 'live',
-      source: 'llm',
-      settled_microusd: '3',
-      held_microusd: '1',
-    }),
-  ]);
-  const accounts = new AccountRepository();
-  const clock = new DatabaseClockRepository();
-  const service = new UsageReportService(
-    new UsageReportRepository(),
-    accounts,
-    new LimitService(
-      new LimitRepository(),
-      new MeterRepository(),
-      accounts,
-      clock,
-    ),
-    clock,
-  );
-  const read = (userId: string, limit: number) =>
-    service.readAccountSpending(
-      scriptedDatabase([
+test.each([
+  { limit: 101, size: 100 },
+  { limit: 100, size: 100 },
+  { limit: 2.9, size: 2 },
+  { limit: 0, size: 1 },
+  { limit: -5, size: 1 },
+])(
+  'USG-71 USG-275 a page after user-1 of at most $limit accounts asks for $size, strictly after that user',
+  async ({ limit, size }) => {
+    const { usageReportService, db } = setup([
+      makePageRead('user-1', size, []),
+      ...EMPTY_TOTALS,
+    ]);
+
+    const page = await usageReportService.listUsageAccounts(db, {
+      after: 'user-1',
+      limit,
+    });
+
+    expect(page).toStrictEqual([]);
+  },
+);
+
+test.each([
+  { after: null, where: '', values: ['live', ACCOUNT, 5] },
+  {
+    after: { source: 'llm', provider: null, item: null },
+    where: ' and "usage_meter"."scope_key" > $3',
+    values: ['live', ACCOUNT, 'llm\u001F\u001F', 5],
+  },
+])(
+  'USG-65 USG-212 USG-213 USG-222 a page of at most 5 scopes after $after is in scope order, with what each settled and holds',
+  async ({ after, where, values }) => {
+    const { usageReportService, db, queries, start, effects } = setup([
+      makeUserRead('found'),
+      makeRead('from "usage_meter"', values, [makeStoredScope()]),
+    ]);
+
+    const page = await usageReportService.readAccountSpending(db, {
+      ...USER,
+      after,
+      limit: 5,
+    });
+
+    expect(page).toStrictEqual({
+      kind: 'page',
+      scopes: [
         {
-          statement: 'from "usage_account"',
-          answer: userId === 'user-1' ? account : [],
-          optional: true,
+          source: 'llm',
+          provider: null,
+          item: null,
+          settledMicrousd: 3n,
+          heldMicrousd: 1n,
         },
-        {
-          statement: 'from "usage_meter"',
-          answer: meters,
-          optional: true,
-        },
-      ]).db,
-      { userId, mode: 'live', after: null, limit },
+      ],
+    });
+    expect(queries()[1]?.text).toContain(
+      `where ("usage_meter"."mode" = $1 and "usage_meter"."account_id" = $2${where}) order by "usage_meter"."scope_key" asc limit $`,
     );
-  assert.deepEqual(await read('user-1', 101), {
-    kind: 'refused',
-    code: 'invalid_input',
+    expect(start()).toBe(SNAPSHOT);
+    expect(effects()).toStrictEqual([]);
+  },
+);
+
+test('USG-65 USG-269 a page of more than 100 scopes is refused before anything is asked', async () => {
+  const { usageReportService, db, start } = setup();
+
+  const page = await usageReportService.readAccountSpending(db, {
+    ...USER,
+    after: null,
+    limit: 101,
   });
-  assert.deepEqual(await read('nobody', 1), { kind: 'account_missing' });
-  assert.deepEqual(await read('user-1', 1), {
-    kind: 'page',
-    scopes: [
-      {
-        source: 'llm',
-        provider: null,
-        item: null,
-        settledMicrousd: 3n,
-        heldMicrousd: 1n,
-      },
-    ],
-  });
+
+  expect(page).toStrictEqual({ kind: 'refused', code: 'invalid_input' });
+  expect(start()).toBeUndefined();
 });

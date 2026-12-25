@@ -3,10 +3,8 @@
 // the wall clock. Needs DB_TEST_ADMIN_URL (a disposable PostgreSQL only).
 import assert from 'node:assert/strict';
 import { afterAll, afterEach, beforeAll, test } from 'vitest';
-import {
-  createTestDatabase,
-  type TestDatabase,
-} from '@offscreen/db/test-database';
+import { createTestDatabase } from '@offscreen/db/test-database';
+import type { TestDatabase } from '@offscreen/db/test-database';
 import { DatabaseClockRepository } from '../../src/db/database-clock.repository.js';
 import {
   ROUTE_A,
@@ -20,6 +18,7 @@ import {
   operation,
   opening,
   rows,
+  retireScoped,
   setScoped,
   settleCost,
   spend,
@@ -38,7 +37,10 @@ afterAll(async () => {
 afterEach(() => assertReconciled(t.admin));
 
 const ROUTE = ROUTE_A;
-const at = (instant: string) => new Date(instant);
+
+function at(instant: string): Date {
+  return new Date(instant);
+}
 
 // Midnight in Vilnius is 21:00Z in summer (UTC+3) and 22:00Z in winter (UTC+2).
 test.each([
@@ -98,29 +100,41 @@ const T0 = at('2026-06-14T10:00:00Z');
 
 /** An account of 5,000 with an elapsed limit of 1,000 for 300 minutes, and the windows it has had. */
 async function elapsedAccount() {
-  const { userId, accountId } = await fundedAccount(t, { account: 5_000n });
+  const { userId, accountId } = await fundedAccount(t, { account: 5000n });
   await setScoped(t.owner, {
     accountId,
     window: 'elapsed',
     durationMinutes: 300,
-    amountMicrousd: 1_000n,
+    amountMicrousd: 1000n,
   });
   const windows = () =>
     rows(
       t.admin,
-      `select w.starts_at as start, w.ends_at as end from usage_limit_window w join usage_limit l on l.id = w.limit_id
-       where l.account_id = $1 order by w.starts_at`,
+      `
+        SELECT
+          limit_window.starts_at AS start,
+          limit_window.ends_at AS "end"
+        FROM
+          usage_limit_window AS limit_window
+          INNER JOIN usage_limit AS spending_limit ON spending_limit.id = limit_window.limit_id
+        WHERE
+          spending_limit.account_id = $1
+        ORDER BY
+          limit_window.starts_at
+      `,
       [accountId],
     );
   return { userId, accountId, windows };
 }
 
-const windowFrom = (start: Date) => ({ start, end: later(start, 300) });
+function windowFrom(start: Date): { start: Date; end: Date } {
+  return { start, end: later(start, 300) };
+}
 
-test('USG-64 a refused opening, a headroom check and a read start no window', async () => {
+test('USG-104 a refused opening, a headroom check and a read start no window', async () => {
   const { userId, accountId, windows } = await elapsedAccount();
   assert.deepEqual(
-    await open(t.db, opening(accountId, [alloc(ROUTE, 1_001n)]), T0),
+    await open(t.db, opening(accountId, [alloc(ROUTE, 1001n)]), T0),
     { kind: 'refused', code: 'account_limit_exceeded' },
   );
   const allocations = [alloc(ROUTE, 100n)];
@@ -135,7 +149,7 @@ test('USG-64 a refused opening, a headroom check and a read start no window', as
   assert.deepEqual(await windows(), []);
 });
 
-test('USG-64 an admission opens a window at its own time, later ones join it, and the first after its end opens the next', async () => {
+test('USG-64 USG-105 USG-106 an admission opens a window at its own time, later ones join it, and the first after its end opens the next', async () => {
   const { accountId, windows } = await elapsedAccount();
   const admit = (minutes: number) =>
     openBoundTo(t.db, accountId, [alloc(ROUTE, 100n)], {}, later(T0, minutes));
@@ -146,8 +160,16 @@ test('USG-64 an admission opens a window at its own time, later ones join it, an
   ]);
   const joined = await rows<{ starts_at: Date }>(
     t.admin,
-    `select starts_at from usage_operation_window where operation_id = any($1::uuid[])
-     order by array_position($1::uuid[], operation_id)`,
+    `
+      SELECT
+        starts_at
+      FROM
+        usage_operation_window
+      WHERE
+        operation_id = any ($1::uuid[])
+      ORDER BY
+        array_position($1::uuid[], operation_id)
+    `,
     [admitted],
   );
   assert.deepEqual(
@@ -156,7 +178,7 @@ test('USG-64 an admission opens a window at its own time, later ones join it, an
   );
 });
 
-test('USG-64 the replay of an opening starts no window, though its own has ended', async () => {
+test('USG-104 USG-122 the replay of an opening starts no window, though its own has ended', async () => {
   const { accountId, windows } = await elapsedAccount();
   const first = opening(accountId, [alloc(ROUTE, 400n)]);
   await open(t.db, first, T0);
@@ -165,7 +187,54 @@ test('USG-64 the replay of an opening starts no window, though its own has ended
   assert.deepEqual(await windows(), [windowFrom(T0)]);
 });
 
-test('USG-6 an elapsed limit counts the settled cost of its current window and every hold, whatever window it was admitted in', async () => {
+test('USG-99 an operation opened while an elapsed limit is retired is in none of its windows, also after the limit is set again', async () => {
+  const { accountId } = await elapsedAccount();
+  const limit = {
+    accountId,
+    window: 'elapsed',
+    durationMinutes: 300,
+    amountMicrousd: 1000n,
+  };
+  await spend(t.db, accountId, ROUTE, 100n, T0);
+  await retireScoped(t.owner, { ...limit, expectedVersion: 1 });
+  const operationId = await openBoundTo(
+    t.db,
+    accountId,
+    [alloc(ROUTE, 300n)],
+    {},
+    later(T0, 10),
+  );
+  const again = await setScoped(t.owner, { ...limit, expectedVersion: 2 });
+  const attemptId = await authorizeRoute(t.db, operationId, ROUTE, 300n);
+  await settleCost(t.db, attemptId, usd(300n));
+
+  const windows = await rows(
+    t.admin,
+    `
+      SELECT
+        limit_window.settled_microusd::int AS settled,
+        (
+          SELECT
+            count(*)::int
+          FROM
+            usage_operation_window AS recorded
+          WHERE
+            recorded.operation_id = $2
+        ) AS recorded
+      FROM
+        usage_limit_window AS limit_window
+        INNER JOIN usage_limit AS spending_limit ON spending_limit.id = limit_window.limit_id
+      WHERE
+        spending_limit.account_id = $1
+    `,
+    [accountId, operationId],
+  );
+
+  assert.deepEqual(again, { kind: 'set', version: 3 });
+  assert.deepEqual(windows, [{ settled: 100, recorded: 0 }]);
+});
+
+test('USG-6 USG-107 USG-109 an elapsed limit counts the settled cost of its current window and every hold, whatever window it was admitted in', async () => {
   const { accountId } = await fundedAccount(t, { account: 100_000n });
   assert.equal(
     (
@@ -173,7 +242,7 @@ test('USG-6 an elapsed limit counts the settled cost of its current window and e
         accountId,
         window: 'elapsed',
         durationMinutes: 60,
-        amountMicrousd: 1_000n,
+        amountMicrousd: 1000n,
       })
     ).kind,
     'set',
@@ -205,9 +274,9 @@ test('USG-6 an elapsed limit counts the settled cost of its current window and e
   );
 });
 
-test('USG-6 a calendar limit counts the settled cost admitted in its current period, and a hold stays counted when its period ends', async () => {
+test('USG-6 USG-101 USG-109 a calendar limit counts the settled cost admitted in its current period, and a hold stays counted when its period ends', async () => {
   const { accountId } = await fundedAccount(t, { account: 100_000n });
-  const amountMicrousd = 1_000n;
+  const amountMicrousd = 1000n;
   await setScoped(t.owner, { accountId, window: 'day', amountMicrousd });
   const openAt = (instant: string, cap: bigint) =>
     open(t.db, opening(accountId, [alloc(ROUTE, cap)]), at(instant));
@@ -216,7 +285,7 @@ test('USG-6 a calendar limit counts the settled cost admitted in its current per
   await spend(t.db, accountId, ROUTE, 600n, at('2026-06-14T21:00:00Z'));
   assert.deepEqual(await openAt('2026-06-15T20:59:59Z', 401n), refused);
   // The next day counts none of the 600.
-  const next = await openAt('2026-06-15T21:00:00Z', 1_000n);
+  const next = await openAt('2026-06-15T21:00:00Z', 1000n);
   assert.equal(next.kind, 'opened');
   // That hold counts on every later day.
   assert.deepEqual(await openAt('2026-06-18T10:00:00Z', 1n), refused);

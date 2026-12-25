@@ -1,293 +1,394 @@
-// Specification: what reserving, authorizing, releasing and clearing one provider call read, write
-// and refuse (USG-16 to USG-21, USG-56, USG-57), over a scripted driver; `attempt.rules.spec`
-// proves the decisions.
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import type { ExpectedStatement } from '@offscreen/db/testing';
+import { expect, test } from 'vitest';
+import {
+  AT,
+  ATTEMPT,
+  ATTEMPT_INSERT,
+  ATTEMPT_UPDATE,
+  makeAllocationLock,
+  makeAllocationUpdate,
+  makeAttemptKeyRead,
+  makeAttemptLock,
+  makeAttemptRow,
+  makeClearanceRead,
+  makeDisownedReads,
+  makeOperationLock,
+  makePayerReads,
+  OPERATION,
+  OPERATION_UPDATE,
+  ROUTE,
+  UNSAID_BY_RESERVATION,
+} from '../../../test/fixtures/scripted-ledger.js';
+import type { StandingInTheWay } from '../../../test/fixtures/scripted-ledger.js';
+import {
+  callAttempts,
+  openLedger,
+} from '../../../test/fixtures/spending-calls.js';
+import { afterLock, underLock } from '../../../test/fixtures/under-lock.js';
 import { AccountRepository } from '../../allowance/accounts/account.repository.js';
 import { AccountService } from '../../allowance/accounts/account.service.js';
-import { MeterRepository } from '../../allowance/meters/meter.repository.js';
+import { MeterMovementRepository } from '../../allowance/meters/meter-movement.repository.js';
 import { AllocationRepository } from '../operations/allocation.repository.js';
 import { OperationRepository } from '../operations/operation.repository.js';
-import { refused } from '../../transaction/refusal.rules.js';
 import { AttemptRepository } from './attempt.repository.js';
 import { AttemptService } from './attempt.service.js';
-import {
-  ATTEMPT,
-  EXECUTION,
-  OPERATION,
-  allocationRow,
-  attemptRow,
-  operationRow,
-  payerFacts,
-  reads,
-  route,
-  under,
-  writtenTo,
-} from '../../../test/fixtures/scripted-ledger.js';
 
-const service = new AttemptService(
-  new AttemptRepository(),
-  new OperationRepository(),
-  new AllocationRepository(new MeterRepository()),
-  new AccountService(new AccountRepository()),
-);
-const reserveAttempt = service.reserveAttempt.bind(service);
-const authorizeAttempt = service.authorizeAttempt.bind(service);
-const releaseAttempt = service.releaseAttempt.bind(service);
-const readAttemptClearance = service.readAttemptClearance.bind(service);
+const MISMATCH = { kind: 'refused', code: 'reservation_mismatch' };
 
-const call = {
-  operationId: OPERATION,
-  execution: EXECUTION,
-  attemptKey: 'call-1',
-  ...route,
-  amountMicrousd: 200n,
-};
-
-const own = { attemptId: ATTEMPT, execution: EXECUTION };
-
-const theOperation = (values = {}) =>
-  reads('usage_operation', [OPERATION], [operationRow(values)]);
-
-const theAllocation = (values = {}) =>
-  reads(
-    'usage_allocation',
-    [OPERATION, ...Object.values(route)],
-    [allocationRow(values)],
+/** No meter is scripted: a reservation and a release leave what the operation holds as it is. */
+function setup(script: readonly ExpectedStatement[] = []) {
+  const { db, ...ledger } = openLedger(script);
+  const service = new AttemptService(
+    new AttemptRepository(),
+    new OperationRepository(),
+    new AllocationRepository(new MeterMovementRepository()),
+    new AccountService(new AccountRepository()),
   );
+  return {
+    ...ledger,
+    attemptService: callAttempts({ service, db, lock: underLock }),
+    afterItsLock: callAttempts({ service, db, lock: afterLock }),
+  };
+}
 
-const theAttempt = (values = {}) =>
-  reads('usage_attempt', [ATTEMPT], [attemptRow(values)]);
+test.each([
+  { host: 'host-a', stored: 'host-a' },
+  { host: undefined, stored: null },
+])(
+  'USG-16 USG-128 USG-129 a call on the host $host is recorded with its route and quote, held in its allocation and counted',
+  async ({ host, stored }) => {
+    const { attemptService, writes } = setup([
+      makeOperationLock(),
+      makeAttemptKeyRead('none'),
+      makeAllocationLock(),
+      ...makePayerReads(),
+      ATTEMPT_INSERT,
+      makeAllocationUpdate(),
+      OPERATION_UPDATE,
+    ]);
 
-const heldUnderKey = (rows: ReturnType<typeof attemptRow>[]) =>
-  reads('usage_attempt', [OPERATION, 'call-1'], rows);
+    const answer = await attemptService.reserveAttempt({ host });
 
-const movedAllocation = (reserved: string) => ({
-  ...reads(
-    'usage_allocation',
-    [],
-    [allocationRow({ reserved_microusd: reserved })],
-  ),
-  statement: 'update "usage_allocation"',
-});
-
-test('USG-16 a reservation inserts its attempt, takes its amount from the allocation and is counted', async () => {
-  const { answer, writes } = await under(
-    [
-      heldUnderKey([]),
-      theOperation(),
-      theAllocation(),
-      ...payerFacts(),
+    const attemptId = writes()[0]?.row.id;
+    expect(attemptId).toMatch(/^[\da-f-]{36}$/);
+    expect(answer).toStrictEqual({ kind: 'reserved', attemptId });
+    expect(writes()).toStrictEqual([
       {
-        statement: 'insert into "usage_attempt"',
-        values: [OPERATION, 'call-1', 'reserved'],
+        write: 'insert usage_attempt',
+        row: {
+          id: attemptId,
+          operation_id: OPERATION,
+          attempt_key: 'call-1',
+          ...ROUTE,
+          host: stored,
+          amount_microusd: 200n,
+          state: 'reserved',
+          ...UNSAID_BY_RESERVATION,
+        },
       },
-      movedAllocation('400'),
-      { statement: 'update "usage_operation"', values: [OPERATION] },
-    ],
-    (tx, fin) => reserveAttempt(tx, fin, call),
-  );
-  assert.equal(answer.kind, 'reserved');
-  assert.equal(
-    writtenTo(writes, 'usage_allocation', 'reserved_microusd'),
-    '400',
-  );
-  assert.equal(writtenTo(writes, 'usage_operation', 'attempt_count'), '2');
+      {
+        write: 'update usage_allocation',
+        row: { operation_id: OPERATION, ...ROUTE, reserved_microusd: 400n },
+      },
+      {
+        write: 'update usage_operation',
+        row: { id: OPERATION, attempt_count: 2 },
+      },
+    ]);
+  },
+);
+
+test.each([
+  {
+    code: 'execution_mismatch',
+    read: makeOperationLock({ execution: 'other' }),
+  },
+  { code: 'execution_mismatch', read: makeOperationLock({ execution: null }) },
+  { code: 'operation_missing', read: makeOperationLock('none') },
+  {
+    code: 'reservation_mismatch',
+    asked: { expect: 'existing' as const },
+    read: makeAttemptKeyRead('none'),
+  },
+])(
+  'USG-15 USG-136 USG-138 USG-272 a reservation that its first read refuses with $code writes nothing',
+  async ({ code, asked = {}, read }) => {
+    const { attemptService, writes } = setup([read]);
+
+    const answer = await attemptService.reserveAttempt(asked);
+
+    expect(answer).toStrictEqual({ kind: 'refused', code });
+    expect(writes()).toStrictEqual([]);
+  },
+);
+
+test.each<StandingInTheWay>([
+  { code: 'route_mismatch', allocation: 'none' },
+  { code: 'operation_closed', operation: { closed_at: AT } },
+  { code: 'operation_expired', operation: { expired: true } },
+  { code: 'frozen', frozen: 'account' },
+  { code: 'frozen', frozen: 'platform' },
+  { code: 'attempts_exhausted', operation: { attempt_count: 3 } },
+  { code: 'envelope_exceeded', amountMicrousd: 701n },
+])(
+  'USG-17 USG-70 USG-131 USG-133 USG-134 USG-135 USG-136 a reservation refused with $code writes nothing',
+  async ({ code, operation, allocation, frozen, amountMicrousd = 200n }) => {
+    const { attemptService, writes } = setup([
+      makeOperationLock(operation),
+      makeAttemptKeyRead('none'),
+      makeAllocationLock(allocation),
+      ...makePayerReads(frozen),
+    ]);
+
+    const answer = await attemptService.reserveAttempt({
+      amountMicrousd,
+    });
+
+    expect(answer).toStrictEqual({ kind: 'refused', code });
+    expect(writes()).toStrictEqual([]);
+  },
+);
+
+test.each([
+  { amountMicrousd: 200n, expected: { kind: 'existing', attemptId: ATTEMPT } },
+  { amountMicrousd: 201n, expected: { kind: 'conflict' } },
+])(
+  'USG-18 USG-137 USG-197 a used key asked for $amountMicrousd is answered from its attempt, also under a freeze, and writes nothing',
+  async ({ amountMicrousd, expected }) => {
+    // Nothing that a freeze could refuse is read.
+    const { attemptService, writes } = setup([
+      makeOperationLock(),
+      makeAttemptKeyRead('found'),
+    ]);
+
+    const answer = await attemptService.reserveAttempt({ amountMicrousd });
+
+    expect(answer).toStrictEqual(expected);
+    expect(writes()).toStrictEqual([]);
+  },
+);
+
+test.each([
+  { attempt: {}, expected: { kind: 'existing', attemptId: ATTEMPT } },
+  { attempt: { state: 'authorized' }, expected: MISMATCH },
+  { operation: { execution: 'other' }, expected: MISMATCH },
+])(
+  'USG-57 USG-138 an expected attempt $attempt of the operation $operation is answered $expected.kind, and nothing is allocated',
+  async ({ attempt = {}, operation = {}, expected }) => {
+    const { attemptService, writes } = setup([
+      makeAttemptKeyRead('found'),
+      makeAttemptLock(attempt),
+      makeOperationLock(operation),
+    ]);
+
+    const answer = await attemptService.reserveAttempt({ expect: 'existing' });
+
+    expect(answer).toStrictEqual(expected);
+    expect(writes()).toStrictEqual([]);
+  },
+);
+
+test('USG-19 an authorization moves the reserved attempt to authorized and moves no money', async () => {
+  const { attemptService, writes } = setup([
+    makeAttemptLock(),
+    makeOperationLock(),
+    ...makePayerReads(),
+    ATTEMPT_UPDATE,
+  ]);
+
+  const answer = await attemptService.authorizeAttempt();
+
+  expect(answer).toStrictEqual({ kind: 'authorized' });
+  expect(writes()).toStrictEqual([
+    {
+      write: 'update usage_attempt',
+      row: { id: ATTEMPT, state: 'authorized', authorized_at: 'now()' },
+    },
+  ]);
 });
 
-test('USG-17 a refused reservation writes nothing', async () => {
-  const cases = [
-    [[theAllocation()], { execution: 'other' }, 'execution_mismatch', false],
-    [[theAllocation(), ...payerFacts()], {}, 'envelope_exceeded', true],
-    [[theAllocation(), ...payerFacts(true)], {}, 'frozen', false],
-  ] as const;
-  for (const [facts, operation, code, tooMuch] of cases) {
-    const bound = code !== 'execution_mismatch';
-    const { answer, writes } = await under(
-      [theOperation(operation), ...(bound ? [heldUnderKey([]), ...facts] : [])],
-      (tx, fin) =>
-        reserveAttempt(tx, fin, {
-          ...call,
-          ...(tooMuch && { amountMicrousd: 701n }),
-        }),
-    );
-    assert.deepEqual(answer, refused(code));
-    assert.deepEqual(writes, []);
-  }
+test.each<StandingInTheWay>([
+  { code: 'operation_expired', operation: { expired: true } },
+  { code: 'operation_closed', operation: { closed_at: AT } },
+  { code: 'frozen', frozen: 'account' },
+  { code: 'frozen', frozen: 'platform' },
+])(
+  'USG-20 USG-70 USG-141 USG-142 USG-196 an authorization refused with $code leaves the attempt reserved',
+  async ({ code, operation, frozen }) => {
+    const { attemptService, writes } = setup([
+      makeAttemptLock(),
+      makeOperationLock(operation),
+      ...makePayerReads(frozen),
+    ]);
+
+    const answer = await attemptService.authorizeAttempt();
+
+    expect(answer).toStrictEqual({ kind: 'refused', code });
+    expect(writes()).toStrictEqual([]);
+  },
+);
+
+test('USG-139 a second authorization is answered not_reserved and writes nothing', async () => {
+  const { attemptService, writes } = setup([
+    makeAttemptLock({ state: 'authorized' }),
+    makeOperationLock(),
+    ...makePayerReads(),
+  ]);
+
+  const answer = await attemptService.authorizeAttempt();
+
+  expect(answer).toStrictEqual({ kind: 'not_reserved' });
+  expect(writes()).toStrictEqual([]);
 });
 
-test('USG-18 a used attempt key answers its attempt again, or conflicts when the call differs', async () => {
-  for (const [amountMicrousd, kind] of [
-    [200n, 'existing'],
-    [201n, 'conflict'],
-  ] as const) {
-    const { answer, writes } = await under(
-      [heldUnderKey([attemptRow()]), theOperation()],
-      (tx, fin) => reserveAttempt(tx, fin, { ...call, amountMicrousd }),
-    );
-    assert.equal(answer.kind, kind);
-    assert.deepEqual(writes, []);
-  }
+test.each([
+  { state: 'reserved', input: {} },
+  { state: 'authorized', input: { notSent: true } },
+] as const)(
+  'USG-21 USG-143 USG-144 USG-197 the release of a $state attempt with $input returns its amount to its operation, whatever a freeze says',
+  async ({ state, input }) => {
+    const { attemptService, writes } = setup([
+      makeAttemptLock({ state }),
+      makeOperationLock(),
+      ATTEMPT_UPDATE,
+      makeAllocationLock(),
+      makeAllocationUpdate(),
+    ]);
+
+    const answer = await attemptService.releaseAttempt(input);
+
+    expect(answer).toStrictEqual({ kind: 'released' });
+    expect(writes()).toStrictEqual([
+      {
+        write: 'update usage_attempt',
+        row: { id: ATTEMPT, state: 'released', ended_at: 'now()' },
+      },
+      {
+        write: 'update usage_allocation',
+        row: { operation_id: OPERATION, ...ROUTE, reserved_microusd: 0n },
+      },
+    ]);
+  },
+);
+
+test.each([
+  { attempt: { state: 'authorized' }, input: {} },
+  {
+    attempt: { state: 'authorized', effect_id: 'gen-1' },
+    input: { notSent: true },
+  },
+  { attempt: { state: 'released' }, input: { notSent: true } },
+] as const)(
+  'USG-145 USG-146 an attempt $attempt is not released with $input, and nothing is written',
+  async ({ attempt, input }) => {
+    const { attemptService, writes } = setup([
+      makeAttemptLock(attempt),
+      makeOperationLock(),
+    ]);
+
+    const answer = await attemptService.releaseAttempt(input);
+
+    expect(answer).toStrictEqual({ kind: 'not_reserved' });
+    expect(writes()).toStrictEqual([]);
+  },
+);
+
+test.each([
+  { method: 'authorizeAttempt', code: 'execution_mismatch' },
+  { method: 'releaseAttempt', code: 'execution_mismatch' },
+  { method: 'authorizeAttempt', code: 'attempt_missing' },
+  { method: 'releaseAttempt', code: 'attempt_missing' },
+] as const)(
+  'USG-15 USG-273 $method refused with $code writes nothing',
+  async ({ method, code }) => {
+    const { attemptService, writes } = setup(makeDisownedReads(code));
+
+    const answer = await attemptService[method]();
+
+    expect(answer).toStrictEqual({ kind: 'refused', code });
+    expect(writes()).toStrictEqual([]);
+  },
+);
+
+test('USG-260 the release of an attempt whose allocation is lost is a defect, and its transaction is rolled back', async () => {
+  const { attemptService, lastStatement } = setup([
+    makeAttemptLock(),
+    makeOperationLock(),
+    ATTEMPT_UPDATE,
+    makeAllocationLock('none'),
+  ]);
+
+  const release = attemptService.releaseAttempt();
+
+  await expect(release).rejects.toThrow('without its allocation');
+  expect(lastStatement()).toBe('rollback');
 });
 
-test('USG-57 verifying answers the reserved attempt, refuses a missing one and never allocates', async () => {
-  const verify = (rows: ReturnType<typeof attemptRow>[]) =>
-    under(
-      [
-        heldUnderKey(rows),
-        ...(rows.length > 0 ? [theAttempt(), theOperation()] : []),
-      ],
-      (tx, fin) => reserveAttempt(tx, fin, { ...call, expect: 'existing' }),
-    );
-  const found = await verify([attemptRow()]);
-  assert.deepEqual(found.answer, { kind: 'existing', attemptId: ATTEMPT });
-  assert.deepEqual(found.writes, []);
-  const missing = await verify([]);
-  assert.deepEqual(missing.answer, refused('reservation_mismatch'));
+test('USG-46 USG-269 USG-136 input that is not valid is refused before anything is asked', async () => {
+  const { attemptService, queries } = setup();
+
+  const answers = [
+    await attemptService.reserveAttempt({ attemptKey: '' }),
+    await attemptService.authorizeAttempt({ execution: '' }),
+    await attemptService.releaseAttempt({ execution: '' }),
+    await attemptService.readAttemptClearance({ operationId: 'not-an-id' }),
+  ];
+
+  const invalid = { kind: 'refused', code: 'invalid_input' };
+  expect(answers).toStrictEqual([invalid, invalid, invalid, invalid]);
+  expect(queries()).toStrictEqual([]);
 });
 
-test('USG-19 an authorization marks a reserved attempt once', async () => {
-  const first = await under(
-    [
-      theAttempt(),
-      theOperation(),
-      ...payerFacts(),
-      { statement: 'update "usage_attempt"', values: [ATTEMPT] },
-    ],
-    (tx, fin) => authorizeAttempt(tx, fin, own),
-  );
-  assert.deepEqual(first.answer, { kind: 'authorized' });
-  assert.equal(writtenTo(first.writes, 'usage_attempt', 'state'), 'authorized');
-  const again = await under(
-    [theAttempt({ state: 'authorized' }), theOperation(), ...payerFacts()],
-    (tx, fin) => authorizeAttempt(tx, fin, own),
-  );
-  assert.deepEqual(again.answer, { kind: 'not_reserved' });
-  assert.deepEqual(again.writes, []);
-});
-
-test('USG-20 no send is authorized after the deadline, under a freeze or for an unknown attempt', async () => {
-  const expired = await under(
-    [theAttempt(), theOperation({ expired: true }), ...payerFacts()],
-    (tx, fin) => authorizeAttempt(tx, fin, own),
-  );
-  assert.deepEqual(expired.answer, refused('operation_expired'));
-  const frozen = await under(
-    [theAttempt(), theOperation(), ...payerFacts(true)],
-    (tx, fin) => authorizeAttempt(tx, fin, own),
-  );
-  assert.deepEqual(frozen.answer, refused('frozen'));
-  const unknown = await under(
-    [reads('usage_attempt', [ATTEMPT], [])],
-    (tx, fin) => authorizeAttempt(tx, fin, own),
-  );
-  assert.deepEqual(unknown.answer, refused('attempt_missing'));
-  assert.deepEqual(
-    [...expired.writes, ...frozen.writes, ...unknown.writes],
-    [],
-  );
-});
-
-test('USG-21 a release returns the amount to the allocation; an authorized call needs proof of no send', async () => {
-  const released = await under(
-    [
-      theAttempt(),
-      theOperation(),
-      theAllocation(),
-      { statement: 'update "usage_attempt"', values: [ATTEMPT] },
-      movedAllocation('0'),
-    ],
-    (tx, fin) => releaseAttempt(tx, fin, own),
-  );
-  assert.deepEqual(released.answer, { kind: 'released' });
-  assert.equal(
-    writtenTo(released.writes, 'usage_attempt', 'state'),
-    'released',
-  );
-  assert.equal(
-    writtenTo(released.writes, 'usage_allocation', 'reserved_microusd'),
-    '0',
-  );
-  const sent = await under(
-    [theAttempt({ state: 'authorized' }), theOperation()],
-    (tx, fin) => releaseAttempt(tx, fin, own),
-  );
-  assert.deepEqual(sent.answer, { kind: 'not_reserved' });
-  assert.deepEqual(sent.writes, []);
-  const foreign = await under(
-    [theAttempt(), theOperation({ execution: 'other' })],
-    (tx, fin) => releaseAttempt(tx, fin, own),
-  );
-  assert.deepEqual(foreign.answer, refused('execution_mismatch'));
-});
-
-test('USG-38 an attempt whose allocation is lost fails as a whole', async () => {
-  await assert.rejects(
-    under(
-      [
-        theAttempt(),
-        theOperation(),
-        reads('usage_allocation', [OPERATION], []),
-        { statement: 'update "usage_attempt"', values: [ATTEMPT] },
-      ],
-      (tx, fin) => releaseAttempt(tx, fin, own),
-    ),
-    /without its allocation/,
-  );
-});
-
-test('USG-16 input that is not valid is refused before anything is read', async () => {
-  for (const ask of [
-    under([], (tx, fin) =>
-      reserveAttempt(tx, fin, { ...call, attemptKey: '' }),
-    ),
-    under([], (tx, fin) =>
-      authorizeAttempt(tx, fin, { ...own, execution: '' }),
-    ),
-    under([], (tx, fin) => releaseAttempt(tx, fin, { ...own, execution: '' })),
-  ]) {
-    assert.deepEqual((await ask).answer, refused('invalid_input'));
-  }
-});
-
-test('USG-56 one attempt is clear once settled, found by its key and its operation’s execution', async () => {
-  const { answer } = await under(
-    [
-      reads(
-        'usage_attempt',
-        [OPERATION, 'call-1', EXECUTION],
-        [
-          attemptRow({
-            state: 'settled',
-            cost_microusd: '150',
-            effect_id: 'gen-1',
-          }),
-        ],
-      ),
-    ],
-    (tx, fin) =>
-      readAttemptClearance(tx, fin, {
-        operationId: OPERATION,
-        attemptKey: 'call-1',
-        binding: EXECUTION,
-      }),
-  );
-  assert.deepEqual(answer, {
-    kind: 'clear',
-    attemptId: ATTEMPT,
+test.each([
+  {
     state: 'settled',
-    amountMicrousd: 200n,
+    kind: 'clear',
+    cost: { cost_microusd: '150', effect_id: 'gen-1' },
     settlement: { costMicrousd: 150n, effectId: 'gen-1' },
-  });
+  },
+  { state: 'authorized', kind: 'pending', cost: {}, settlement: null },
+])(
+  'USG-56 USG-197 USG-203 USG-205 a $state attempt is $kind, found by its operation, key and binding, and neither the payer nor the closure is read',
+  async ({ state, kind, cost, settlement }) => {
+    const { attemptService, queries } = setup([
+      makeClearanceRead([makeAttemptRow({ state, ...cost })]),
+    ]);
+
+    const answer = await attemptService.readAttemptClearance();
+
+    expect(answer).toStrictEqual({
+      kind,
+      attemptId: ATTEMPT,
+      state,
+      amountMicrousd: 200n,
+      settlement,
+    });
+    expect(queries()).toHaveLength(1);
+    expect(queries()[0]?.text).not.toContain('closed_at');
+  },
+);
+
+test('USG-204 an attempt that is not found is absent', async () => {
+  const { attemptService } = setup([makeClearanceRead([])]);
+
+  const answer = await attemptService.readAttemptClearance();
+
+  expect(answer).toStrictEqual({ kind: 'absent' });
 });
 
-test('USG-56 a clearance read of input that is not valid is refused before anything is read', async () => {
-  const { answer } = await under([], (tx, fin) =>
-    readAttemptClearance(tx, fin, {
-      operationId: 'not-an-id',
-      attemptKey: 'call-1',
-      binding: EXECUTION,
-    }),
-  );
-  assert.deepEqual(answer, refused('invalid_input'));
-});
+test.each([
+  { method: 'reserveAttempt' },
+  { method: 'authorizeAttempt' },
+  { method: 'releaseAttempt' },
+  { method: 'readAttemptClearance' },
+] as const)(
+  'USG-44 $method outside its finance transaction is a defect and asks nothing',
+  async ({ method }) => {
+    const { afterItsLock, queries } = setup();
+
+    const call = afterItsLock[method]();
+
+    await expect(call).rejects.toThrow('outside its financeTransaction');
+    expect(queries()).toStrictEqual([]);
+  },
+);

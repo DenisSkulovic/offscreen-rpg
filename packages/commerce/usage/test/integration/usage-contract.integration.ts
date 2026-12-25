@@ -5,10 +5,8 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll } from 'vitest';
 import { setFreeze } from '../fixtures/administration.js';
 import { services } from '../fixtures/funded.js';
-import {
-  createTestDatabase,
-  type TestDatabase,
-} from '@offscreen/db/test-database';
+import { createTestDatabase } from '@offscreen/db/test-database';
+import type { TestDatabase } from '@offscreen/db/test-database';
 import { assertReconciled } from '../fixtures/reconcile.js';
 import { fundedAccount, run } from '../fixtures/usage.js';
 import { usageContract } from '../fixtures/usage-contract.js';

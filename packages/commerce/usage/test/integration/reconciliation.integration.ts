@@ -14,10 +14,8 @@ import {
   correctAttempt,
   settleAttempt,
 } from '../fixtures/funded.js';
-import {
-  createTestDatabase,
-  type TestDatabase,
-} from '@offscreen/db/test-database';
+import { createTestDatabase } from '@offscreen/db/test-database';
+import type { TestDatabase } from '@offscreen/db/test-database';
 import {
   ROUTE_A,
   alloc,
@@ -44,31 +42,79 @@ afterAll(async () => {
 });
 afterEach(() => assertReconciled(t.admin));
 
-const estimate = (attemptId: string, effectId: string | null) =>
-  run(t.db, (tx, fin) =>
+async function estimate(
+  attemptId: string,
+  effectId: string | null,
+): ReturnType<typeof settleAttempt> {
+  return await run(t.db, (tx, fin) =>
     settleAttempt(tx, fin, {
       attemptId,
-      outcome: {
-        costUsd: '0.0002',
-        effectId,
-        basis: 'estimated',
-      },
+      outcome: { costUsd: '0.0002', effectId, basis: 'estimated' },
     }),
   );
-const correct = (attemptId: string, costUsd: string) =>
-  run(t.db, (tx, fin) => correctAttempt(tx, fin, { attemptId, costUsd }));
-const entriesOf = (attemptId: string) =>
-  rows(
+}
+
+async function correct(
+  attemptId: string,
+  costUsd: string,
+): ReturnType<typeof correctAttempt> {
+  return await run(t.db, (tx, fin) =>
+    correctAttempt(tx, fin, { attemptId, costUsd }),
+  );
+}
+
+/** Claims the reads due for a minute, and returns their attempts. */
+async function claim(limit: number): Promise<string[]> {
+  const claimed = await run(t.db, (tx, fin) =>
+    claimReconciliations(tx, fin, {
+      provider: 'openrouter',
+      limit,
+      claimSeconds: 60,
+    }),
+  );
+  assert.ok(claimed.kind === 'claimed');
+  return claimed.attempts.map((a) => a.attemptId);
+}
+
+/** Moves an attempt's next read to `seconds` ago, as only time can. */
+async function makeDue(attemptId: string, seconds: number): Promise<void> {
+  await t.admin.query(
+    `
+      UPDATE usage_attempt
+      SET
+        reconcile_after = now() - make_interval(secs => $2)
+      WHERE
+        id = $1
+    `,
+    [attemptId, seconds],
+  );
+}
+
+async function entriesOf(attemptId: string): Promise<object[]> {
+  return await rows(
     t.admin,
-    `select seq, cost_usd::text as cost, delta_microusd::text as delta, basis, effect_id as "effectId"
-     from usage_settlement where attempt_id = $1 order by seq`,
+    `
+      SELECT
+        seq,
+        cost_usd::text AS cost,
+        delta_microusd::text AS delta,
+        basis,
+        effect_id AS "effectId"
+      FROM
+        usage_settlement
+      WHERE
+        attempt_id = $1
+      ORDER BY
+        seq
+    `,
     [attemptId],
   );
+}
 
-test('USG-73 two claims at once share the due reads, the longest due first, and never return one twice', async () => {
+test('USG-73 USG-173 two claims at once share the due reads, the longest due first, and never return one twice', async () => {
   const { accountId } = await fundedAccount(t);
   const operationId = await openBound(t.db, accountId, {
-    cap: 2_000n,
+    cap: 2000n,
     maxAttempts: 6,
   });
   const due: string[] = [];
@@ -76,25 +122,11 @@ test('USG-73 two claims at once share the due reads, the longest due first, and 
   for (const minutes of [10, 20, 30, 40, -10]) {
     const attemptId = await authorized(t.db, operationId, 200n);
     await estimate(attemptId, randomUUID());
-    await t.admin.query(
-      'update usage_attempt set reconcile_after = now() - make_interval(mins => $2) where id = $1',
-      [attemptId, minutes],
-    );
+    await makeDue(attemptId, minutes * 60);
     if (minutes > 0) {
       due.unshift(attemptId);
     }
   }
-  const claim = async (limit: number) => {
-    const claimed = await run(t.db, (tx, fin) =>
-      claimReconciliations(tx, fin, {
-        provider: 'openrouter',
-        limit,
-        claimSeconds: 60,
-      }),
-    );
-    assert.ok(claimed.kind === 'claimed');
-    return claimed.attempts.map((a) => a.attemptId);
-  };
   const both = await Promise.all([claim(2), claim(2)]);
   assert.deepEqual(
     both.sort(([a = ''], [b = '']) => due.indexOf(a) - due.indexOf(b)),
@@ -103,13 +135,48 @@ test('USG-73 two claims at once share the due reads, the longest due first, and 
   assert.deepEqual(await claim(100), []);
   const [held] = await rows<{ seconds: number }>(
     t.admin,
-    'select extract(epoch from reconcile_after - now())::int as seconds from usage_attempt where id = $1',
+    `
+      SELECT
+        extract(
+          epoch
+          FROM
+            reconcile_after - now()
+        )::int AS seconds
+      FROM
+        usage_attempt
+      WHERE
+        id = $1
+    `,
     [due[0]],
   );
   assert.ok(held && held.seconds > 50 && held.seconds <= 60);
 });
 
-test('USG-36 USG-71 only the account’s estimates of the mode whose record is still to be read are provisional', async () => {
+test('USG-174 a claim whose caller stopped is due again once its time has passed', async () => {
+  const { accountId } = await fundedAccount(t);
+  const operationId = await openBound(t.db, accountId);
+  const attemptId = await authorized(t.db, operationId, 200n);
+  await estimate(attemptId, randomUUID());
+  await makeDue(attemptId, 1);
+  assert.ok((await claim(100)).includes(attemptId));
+
+  // The minute of the claim passes, and its caller never reported.
+  await t.admin.query(
+    `
+      UPDATE usage_attempt
+      SET
+        reconcile_after = reconcile_after - interval '60 seconds'
+      WHERE
+        id = $1
+    `,
+    [attemptId],
+  );
+
+  assert.ok((await claim(100)).includes(attemptId));
+  assert.ok(!(await claim(100)).includes(attemptId));
+});
+
+test('USG-219 USG-226 only the account’s estimates of the mode whose record is still to be read are provisional', async () => {
   const { userId, accountId } = await fundedAccount(t);
   // Only for the platform's limits in the other mode.
   await fundedAccount(t, { mode: 'live' });
@@ -118,7 +185,7 @@ test('USG-36 USG-71 only the account’s estimates of the mode whose record is s
     await estimate(attemptId, effectId);
     return attemptId;
   };
-  const cap = { cap: 2_000n, maxAttempts: 6 };
+  const cap = { cap: 2000n, maxAttempts: 6 };
   const operationId = await openBound(t.db, accountId, cap);
   await estimated(operationId, randomUUID());
   await correct(await estimated(operationId, randomUUID()), '0.00015');
@@ -127,7 +194,7 @@ test('USG-36 USG-71 only the account’s estimates of the mode whose record is s
   const other = await fundedAccount(t);
   const elsewhere = await openBound(t.db, other.accountId, cap);
   await estimated(elsewhere, randomUUID());
-  const amountMicrousd = 1_000n;
+  const amountMicrousd = 1000n;
   await setScoped(t.owner, { accountId, mode: 'live', amountMicrousd });
   const live = await openBound(t.db, accountId, { mode: 'live' });
   await estimated(live, randomUUID());
@@ -147,7 +214,7 @@ test('USG-36 USG-71 only the account’s estimates of the mode whose record is s
   }
 });
 
-test('USG-74 USG-38 USG-64 a correction of an old, closed operation moves the day and window it was counted in, up and down', async () => {
+test('USG-178 USG-179 USG-180 a correction of an old, closed operation moves the day and window it was counted in, up and down', async () => {
   const { accountId } = await fundedAccount(t);
   const limit = await setScoped(t.owner, {
     accountId,
@@ -160,7 +227,7 @@ test('USG-74 USG-38 USG-64 a correction of an old, closed operation moves the da
   const operationId = await openBoundTo(
     t.db,
     accountId,
-    [alloc(ROUTE_A, 1_000n)],
+    [alloc(ROUTE_A, 1000n)],
     {},
     old,
   );
@@ -181,20 +248,50 @@ test('USG-74 USG-38 USG-64 a correction of an old, closed operation moves the da
   const totals = async () => ({
     all: await rows(
       t.admin,
-      `select settled_microusd::int as n, held_microusd::int as held from usage_meter
-       where account_id = $1 and source is null and provider is null`,
+      `
+        SELECT
+          settled_microusd::int AS n,
+          held_microusd::int AS held
+        FROM
+          usage_meter
+        WHERE
+          account_id = $1
+          AND source IS NULL
+          AND provider IS NULL
+      `,
       [accountId],
     ),
     days: await rows(
       t.admin,
-      `select d.day::text, d.settled_microusd::int as n from usage_meter_day d join usage_meter m on m.id = d.meter_id
-       where m.account_id = $1 and m.source is null and m.provider is null order by d.day`,
+      `
+        SELECT
+          meter_day.day::text,
+          meter_day.settled_microusd::int AS n
+        FROM
+          usage_meter_day AS meter_day
+          INNER JOIN usage_meter AS meter ON meter.id = meter_day.meter_id
+        WHERE
+          meter.account_id = $1
+          AND meter.source IS NULL
+          AND meter.provider IS NULL
+        ORDER BY
+          meter_day.day
+      `,
       [accountId],
     ),
     windows: await rows(
       t.admin,
-      `select w.settled_microusd::int as n from usage_limit_window w join usage_limit l on l.id = w.limit_id
-       where l.account_id = $1 order by w.starts_at`,
+      `
+        SELECT
+          limit_window.settled_microusd::int AS n
+        FROM
+          usage_limit_window AS limit_window
+          INNER JOIN usage_limit AS spending_limit ON spending_limit.id = limit_window.limit_id
+        WHERE
+          spending_limit.account_id = $1
+        ORDER BY
+          limit_window.starts_at
+      `,
       [accountId],
     ),
   });
@@ -214,7 +311,7 @@ test('USG-74 USG-38 USG-64 a correction of an old, closed operation moves the da
   assert.deepEqual(await totals(), expected(550));
 });
 
-test('USG-40 USG-74 the ledger numbers a charge and its correction, and refuses a number twice', async () => {
+test('USG-176 USG-249 USG-250 the ledger numbers a charge and its correction, and refuses a number twice', async () => {
   const { accountId } = await fundedAccount(t);
   const operationId = await openBound(t.db, accountId);
   const attemptId = await authorized(t.db, operationId, 200n);
@@ -227,15 +324,27 @@ test('USG-40 USG-74 the ledger numbers a charge and its correction, and refuses 
   ]);
   await assert.rejects(
     t.admin.query(
-      `insert into usage_settlement (id, attempt_id, cost_usd, basis, seq, delta_microusd, reporter)
-       values ($1, $2, 0, 'reported', 2, 0, 'runtime')`,
+      `
+        INSERT INTO
+          usage_settlement (
+            id,
+            attempt_id,
+            cost_usd,
+            basis,
+            seq,
+            delta_microusd,
+            reporter
+          )
+        VALUES
+          ($1, $2, 0, 'reported', 2, 0, 'runtime')
+      `,
       [randomUUID(), attemptId],
     ),
     /usage_settlement_seq_unique/,
   );
 });
 
-test('USG-74 USG-43 corrections racing each other and a repeated settlement book the reported cost once', async () => {
+test('USG-74 USG-163 USG-183 corrections racing each other and a repeated settlement book the reported cost once', async () => {
   const { accountId } = await fundedAccount(t);
   const operationId = await openBound(t.db, accountId);
   const attemptId = await authorized(t.db, operationId, 200n);
@@ -253,7 +362,16 @@ test('USG-74 USG-43 corrections racing each other and a repeated settlement book
   assert.equal((await entriesOf(attemptId)).length, 2);
   const [stored] = await rows(
     t.admin,
-    'select cost_microusd::int as cost, cost_basis, reconcile_after from usage_attempt where id = $1',
+    `
+      SELECT
+        cost_microusd::int AS cost,
+        cost_basis,
+        reconcile_after
+      FROM
+        usage_attempt
+      WHERE
+        id = $1
+    `,
     [attemptId],
   );
   assert.deepEqual(stored, {

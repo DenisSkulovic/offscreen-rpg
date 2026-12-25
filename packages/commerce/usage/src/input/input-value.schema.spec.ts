@@ -1,25 +1,44 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 import { z } from 'zod';
 import { mode, operatorRecord, uuid } from './input-value.schema.js';
 
-test('USG-46 an operator is named in at most 256 bytes and gives a reason of at most 1,024', () => {
-  const record = z.strictObject(operatorRecord);
-  const accepts = (operatorId: string, reason: string) =>
-    record.safeParse({ operatorId, reason }).success;
-  assert.equal(accepts('o'.repeat(256), 'r'.repeat(1_024)), true);
-  assert.equal(accepts('o'.repeat(257), 'why'), false);
-  assert.equal(accepts('operator', 'r'.repeat(1_025)), false);
-  assert.equal(accepts('operator', ''), false);
-});
+test.each([
+  { of: '256 bytes and 1,024', operator: 256, reason: 1024, accepted: true },
+  { of: '257 bytes and 3', operator: 257, reason: 3, accepted: false },
+  { of: '8 bytes and 1,025', operator: 8, reason: 1025, accepted: false },
+  { of: '8 bytes and none', operator: 8, reason: 0, accepted: false },
+  { of: 'no byte and 3', operator: 0, reason: 3, accepted: false },
+])(
+  'USG-263 whether an operator and a reason of $of are accepted: $accepted',
+  ({ operator, reason, accepted }) => {
+    const record = {
+      operatorId: 'o'.repeat(operator),
+      reason: 'r'.repeat(reason),
+    };
 
-test('USG-46 an identity is a UUID and a mode is scripted or live', () => {
-  assert.equal(
-    uuid.safeParse('00000000-0000-4000-8000-000000000001').success,
-    true,
-  );
-  assert.equal(uuid.safeParse('account-1').success, false);
-  assert.equal(mode.safeParse('scripted').success, true);
-  assert.equal(mode.safeParse('live').success, true);
-  assert.equal(mode.safeParse('test').success, false);
-});
+    const parsed = z.strictObject(operatorRecord).safeParse(record);
+
+    expect(parsed.success).toBe(accepted);
+  },
+);
+
+test.each([
+  { value: '00000000-0000-4000-8000-000000000001', accepted: true },
+  { value: 'account-1', accepted: false },
+])(
+  'USG-46 whether $value is accepted as an identity: $accepted',
+  ({ value, accepted }) => {
+    expect(uuid.safeParse(value).success).toBe(accepted);
+  },
+);
+
+test.each([
+  { value: 'scripted', accepted: true },
+  { value: 'live', accepted: true },
+  { value: 'test', accepted: false },
+])(
+  'USG-3 whether $value is accepted as a mode: $accepted',
+  ({ value, accepted }) => {
+    expect(mode.safeParse(value).success).toBe(accepted);
+  },
+);

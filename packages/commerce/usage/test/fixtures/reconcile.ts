@@ -4,33 +4,8 @@
 // calls it after each scenario. It reads with a superuser session and writes nothing.
 import assert from 'node:assert/strict';
 import type { Client } from 'pg';
+import { sameKey, scoped } from './reconcile-statements.js';
 import { show } from './usage.js';
-
-/** One row per allocation and payer-scope the allocation puts money into. */
-const POSITIONS = `
-  select o.mode, o.id as operation_id, o.account_id, o.opened_day, o.outcome,
-         a.source, a.provider, a.item, a.settled_microusd as settled,
-         case when o.closed_at is not null then a.reserved_microusd
-              else greatest(a.cap_microusd - a.settled_microusd - a.reserved_microusd, 0) + a.reserved_microusd end as held
-  from usage_allocation a join usage_operation o on o.id = a.operation_id`;
-
-/** History closed before failed work counted: a failed operation's cost is on no account meter. */
-const scoped = (accountSettled: string) => `
-  select p.mode, payer.account_id, p.opened_day, k.source, k.provider, k.item, payer.settled, p.held
-  from (${POSITIONS}) p
-  cross join lateral (values
-    (null::uuid, p.settled),
-    (p.account_id, ${accountSettled})
-  ) as payer(account_id, settled)
-  cross join lateral (values
-    (null::text, null::text, null::text), (p.source, null, null), (null, p.provider, null),
-    (p.source, p.provider, null), (p.source, p.provider, p.item)
-  ) as k(source, provider, item)`;
-
-const sameKey = (a: string, b: string) =>
-  `${a}.mode = ${b}.mode and ${a}.account_id is not distinct from ${b}.account_id
-   and ${a}.source is not distinct from ${b}.source and ${a}.provider is not distinct from ${b}.provider
-   and ${a}.item is not distinct from ${b}.item`;
 
 async function mismatches(admin: Client, text: string): Promise<unknown[]> {
   return (await admin.query<object>(text)).rows;
@@ -42,8 +17,8 @@ export async function assertReconciled(
 ): Promise<void> {
   const scopedRows = scoped(
     migratedHistory
-      ? "case when p.outcome = 'failed' then 0::bigint else p.settled end"
-      : 'p.settled',
+      ? "CASE WHEN spent.outcome = 'failed' THEN 0::bigint ELSE spent.settled END"
+      : 'spent.settled',
   );
   const problems: Record<string, unknown[]> = {};
   const check = async (name: string, text: string) => {
@@ -55,95 +30,329 @@ export async function assertReconciled(
 
   await check(
     'meters',
-    `with expected as (
-       select mode, account_id, source, provider, item, sum(settled) as settled, sum(held) as held
-       from (${scopedRows}) s group by 1, 2, 3, 4, 5)
-     select e.*, m.settled_microusd as actual_settled, m.held_microusd as actual_held
-     from expected e full join usage_meter m on ${sameKey('e', 'm')}
-     where coalesce(e.settled, 0) <> coalesce(m.settled_microusd, 0)
-        or coalesce(e.held, 0) <> coalesce(m.held_microusd, 0)`,
+    `
+      WITH
+        expected AS (
+          SELECT
+            mode,
+            account_id,
+            source,
+            provider,
+            item,
+            sum(settled) AS settled,
+            sum(held) AS held
+          FROM
+            (${scopedRows}) AS scoped
+          GROUP BY
+            1,
+            2,
+            3,
+            4,
+            5
+        )
+      SELECT
+        expected.*,
+        meter.settled_microusd AS actual_settled,
+        meter.held_microusd AS actual_held
+      FROM
+        expected
+        FULL JOIN usage_meter AS meter ON ${sameKey('expected', 'meter')}
+      WHERE
+        coalesce(expected.settled, 0) <> coalesce(meter.settled_microusd, 0)
+        OR coalesce(expected.held, 0) <> coalesce(meter.held_microusd, 0)
+    `,
   );
   await check(
     'meter days',
-    `with expected as (
-       select mode, account_id, source, provider, item, opened_day as day, sum(settled) as settled
-       from (${scopedRows}) s group by 1, 2, 3, 4, 5, 6),
-     actual as (
-       select m.mode, m.account_id, m.source, m.provider, m.item, d.day, d.settled_microusd as settled
-       from usage_meter_day d join usage_meter m on m.id = d.meter_id)
-     select e.*, a.settled as actual_settled
-     from expected e full join actual a on ${sameKey('e', 'a')} and e.day = a.day
-     where coalesce(e.settled, 0) <> coalesce(a.settled, 0)`,
+    `
+      WITH
+        expected AS (
+          SELECT
+            mode,
+            account_id,
+            source,
+            provider,
+            item,
+            opened_day AS day,
+            sum(settled) AS settled
+          FROM
+            (${scopedRows}) AS scoped
+          GROUP BY
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+        ),
+        actual AS (
+          SELECT
+            meter.mode,
+            meter.account_id,
+            meter.source,
+            meter.provider,
+            meter.item,
+            meter_day.day,
+            meter_day.settled_microusd AS settled
+          FROM
+            usage_meter_day AS meter_day
+            INNER JOIN usage_meter AS meter ON meter.id = meter_day.meter_id
+        )
+      SELECT
+        expected.*,
+        actual.settled AS actual_settled
+      FROM
+        expected
+        FULL JOIN actual ON ${sameKey('expected', 'actual')}
+        AND expected.day = actual.day
+      WHERE
+        coalesce(expected.settled, 0) <> coalesce(actual.settled, 0)
+    `,
   );
   await check(
     'windows',
-    `with expected as (
-       select ow.limit_id, ow.starts_at, coalesce(sum(a.settled_microusd), 0) as settled
-       from usage_operation_window ow
-       join usage_limit l on l.id = ow.limit_id
-       join usage_operation o on o.id = ow.operation_id
-       left join usage_allocation a on a.operation_id = o.id
-         and (l.source is null or l.source = a.source) and (l.provider is null or l.provider = a.provider)
-         and (l.item is null or l.item = a.item)
-       group by 1, 2)
-     select w.limit_id, w.starts_at, w.settled_microusd as actual, e.settled as expected
-     from usage_limit_window w left join expected e on e.limit_id = w.limit_id and e.starts_at = w.starts_at
-     where w.settled_microusd <> coalesce(e.settled, 0)`,
+    `
+      WITH
+        expected AS (
+          SELECT
+            recorded.limit_id,
+            recorded.starts_at,
+            coalesce(sum(allocation.settled_microusd), 0) AS settled
+          FROM
+            usage_operation_window AS recorded
+            INNER JOIN usage_limit AS spending_limit ON spending_limit.id = recorded.limit_id
+            INNER JOIN usage_operation AS operation ON operation.id = recorded.operation_id
+            LEFT JOIN usage_allocation AS allocation ON allocation.operation_id = operation.id
+            AND (
+              spending_limit.source IS NULL
+              OR spending_limit.source = allocation.source
+            )
+            AND (
+              spending_limit.provider IS NULL
+              OR spending_limit.provider = allocation.provider
+            )
+            AND (
+              spending_limit.item IS NULL
+              OR spending_limit.item = allocation.item
+            )
+          GROUP BY
+            1,
+            2
+        )
+      SELECT
+        limit_window.limit_id,
+        limit_window.starts_at,
+        limit_window.settled_microusd AS actual,
+        expected.settled AS expected
+      FROM
+        usage_limit_window AS limit_window
+        LEFT JOIN expected ON expected.limit_id = limit_window.limit_id
+        AND expected.starts_at = limit_window.starts_at
+      WHERE
+        limit_window.settled_microusd <> coalesce(expected.settled, 0)
+    `,
   );
   // The stored row is the attribution (USG-64); whether the operation's wall-clock admission time
   // lies inside the window is not checked, because a backward clock step may legitimately place it
   // just before the window's start (PROPOSAL, "Why this is deterministic").
   await check(
     'window attributions',
-    `select ow.operation_id, ow.limit_id from usage_operation_window ow
-     join usage_operation o on o.id = ow.operation_id
-     join usage_limit l on l.id = ow.limit_id
-     join usage_limit_window w on w.limit_id = ow.limit_id and w.starts_at = ow.starts_at
-     where o.account_id is distinct from l.account_id or o.mode <> l.mode
-        or not exists (select 1 from usage_allocation a where a.operation_id = o.id
-             and (l.source is null or l.source = a.source) and (l.provider is null or l.provider = a.provider)
-             and (l.item is null or l.item = a.item))`,
+    `
+      SELECT
+        recorded.operation_id,
+        recorded.limit_id
+      FROM
+        usage_operation_window AS recorded
+        INNER JOIN usage_operation AS operation ON operation.id = recorded.operation_id
+        INNER JOIN usage_limit AS spending_limit ON spending_limit.id = recorded.limit_id
+        INNER JOIN usage_limit_window AS limit_window ON limit_window.limit_id = recorded.limit_id
+        AND limit_window.starts_at = recorded.starts_at
+      WHERE
+        operation.account_id IS DISTINCT FROM spending_limit.account_id
+        OR operation.mode <> spending_limit.mode
+        OR NOT EXISTS (
+          SELECT
+            1
+          FROM
+            usage_allocation AS allocation
+          WHERE
+            allocation.operation_id = operation.id
+            AND (
+              spending_limit.source IS NULL
+              OR spending_limit.source = allocation.source
+            )
+            AND (
+              spending_limit.provider IS NULL
+              OR spending_limit.provider = allocation.provider
+            )
+            AND (
+              spending_limit.item IS NULL
+              OR spending_limit.item = allocation.item
+            )
+        )
+    `,
   );
   await check(
     'windows overlap',
-    `select a.limit_id, a.starts_at from usage_limit_window a join usage_limit_window b
-       on a.limit_id = b.limit_id and a.starts_at < b.starts_at and a.ends_at > b.starts_at`,
+    `
+      SELECT
+        earlier.limit_id,
+        earlier.starts_at
+      FROM
+        usage_limit_window AS earlier
+        INNER JOIN usage_limit_window AS later ON earlier.limit_id = later.limit_id
+        AND earlier.starts_at < later.starts_at
+        AND earlier.ends_at > later.starts_at
+    `,
   );
   await check(
     'recorded windows complete',
-    // A limit set before an operation was admitted records the window the operation was counted in.
-    `select o.id as operation_id, l.id as limit_id
-     from usage_operation o join usage_limit l
-       on l.mode = o.mode and l.account_id = o.account_id and l."window" = 'elapsed'
-       and l.retired_at is null
-       and (select min(changed_at) from usage_limit_change c where c.limit_id = l.id) < o.opened_at
-     where exists (select 1 from usage_allocation a where a.operation_id = o.id
-         and (l.source is null or l.source = a.source) and (l.provider is null or l.provider = a.provider)
-         and (l.item is null or l.item = a.item))
-       and not exists (select 1 from usage_operation_window ow where ow.operation_id = o.id and ow.limit_id = l.id)`,
+    // A limit that was active when an operation was admitted records the window it was counted in.
+    `
+      SELECT
+        operation.id AS operation_id,
+        spending_limit.id AS limit_id
+      FROM
+        usage_operation AS operation
+        INNER JOIN usage_limit AS spending_limit ON spending_limit.mode = operation.mode
+        AND spending_limit.account_id = operation.account_id
+        AND spending_limit."window" = 'elapsed'
+        AND spending_limit.retired_at IS NULL
+        AND (
+          SELECT
+            change.kind
+          FROM
+            usage_limit_change AS change
+          WHERE
+            change.limit_id = spending_limit.id
+            AND change.changed_at < operation.opened_at
+          ORDER BY
+            change.version DESC
+          LIMIT
+            1
+        ) = 'set'
+      WHERE
+        EXISTS (
+          SELECT
+            1
+          FROM
+            usage_allocation AS allocation
+          WHERE
+            allocation.operation_id = operation.id
+            AND (
+              spending_limit.source IS NULL
+              OR spending_limit.source = allocation.source
+            )
+            AND (
+              spending_limit.provider IS NULL
+              OR spending_limit.provider = allocation.provider
+            )
+            AND (
+              spending_limit.item IS NULL
+              OR spending_limit.item = allocation.item
+            )
+        )
+        AND NOT EXISTS (
+          SELECT
+            1
+          FROM
+            usage_operation_window AS recorded
+          WHERE
+            recorded.operation_id = operation.id
+            AND recorded.limit_id = spending_limit.id
+        )
+    `,
   );
   await check(
     'allocations',
-    `select a.operation_id, a.source, a.provider, a.item
-     from usage_allocation a
-     where a.reserved_microusd <> coalesce((select sum(t.amount_microusd) from usage_attempt t
-         where t.operation_id = a.operation_id and t.source = a.source and t.provider = a.provider
-           and t.item = a.item and t.state in ('reserved', 'authorized')), 0)
-        or a.settled_microusd <> coalesce((select sum(t.cost_microusd) from usage_attempt t
-         where t.operation_id = a.operation_id and t.source = a.source and t.provider = a.provider
-           and t.item = a.item and t.state = 'settled'), 0)`,
+    `
+      SELECT
+        allocation.operation_id,
+        allocation.source,
+        allocation.provider,
+        allocation.item
+      FROM
+        usage_allocation AS allocation
+      WHERE
+        allocation.reserved_microusd <> coalesce(
+          (
+            SELECT
+              sum(attempt.amount_microusd)
+            FROM
+              usage_attempt AS attempt
+            WHERE
+              attempt.operation_id = allocation.operation_id
+              AND attempt.source = allocation.source
+              AND attempt.provider = allocation.provider
+              AND attempt.item = allocation.item
+              AND attempt.state IN ('reserved', 'authorized')
+          ),
+          0
+        )
+        OR allocation.settled_microusd <> coalesce(
+          (
+            SELECT
+              sum(attempt.cost_microusd)
+            FROM
+              usage_attempt AS attempt
+            WHERE
+              attempt.operation_id = allocation.operation_id
+              AND attempt.source = allocation.source
+              AND attempt.provider = allocation.provider
+              AND attempt.item = allocation.item
+              AND attempt.state = 'settled'
+          ),
+          0
+        )
+    `,
   );
   await check(
     'settlement ledger',
-    `select t.id, t.cost_microusd from usage_attempt t
-     where coalesce(t.cost_microusd, 0) <> coalesce((select sum(s.delta_microusd) from usage_settlement s
-         where s.attempt_id = t.id), 0)`,
+    `
+      SELECT
+        attempt.id,
+        attempt.cost_microusd
+      FROM
+        usage_attempt AS attempt
+      WHERE
+        coalesce(attempt.cost_microusd, 0) <> coalesce(
+          (
+            SELECT
+              sum(settlement.delta_microusd)
+            FROM
+              usage_settlement AS settlement
+            WHERE
+              settlement.attempt_id = attempt.id
+          ),
+          0
+        )
+    `,
   );
   await check(
     'operation caps',
-    `select o.id from usage_operation o
-     where exists (select 1 from usage_allocation a where a.operation_id = o.id)
-       and o.cap_microusd <> (select sum(a.cap_microusd) from usage_allocation a where a.operation_id = o.id)`,
+    `
+      SELECT
+        operation.id
+      FROM
+        usage_operation AS operation
+      WHERE
+        EXISTS (
+          SELECT
+            1
+          FROM
+            usage_allocation AS allocation
+          WHERE
+            allocation.operation_id = operation.id
+        )
+        AND operation.cap_microusd <> (
+          SELECT
+            sum(allocation.cap_microusd)
+          FROM
+            usage_allocation AS allocation
+          WHERE
+            allocation.operation_id = operation.id
+        )
+    `,
   );
   assert.deepEqual(problems, {}, `not reconciled: ${show(problems)}`);
 }

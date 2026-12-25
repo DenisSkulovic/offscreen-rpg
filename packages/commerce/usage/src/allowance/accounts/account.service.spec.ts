@@ -1,135 +1,335 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
-import { storedRow as row } from '@offscreen/db/testing';
+import { scriptedDatabase } from '@offscreen/db/testing';
+import type { ExpectedStatement } from '@offscreen/db/testing';
+import { expect, test } from 'vitest';
+import {
+  FREEZE_INSERT,
+  HELD,
+  makeAccountFreezeRead,
+  makeAccountRead,
+  makeCreation,
+  makePayerLock,
+  makePlatformFreezeRead,
+  makeRecordRead,
+} from '../../../test/fixtures/account-statements.js';
 import {
   ACCOUNT,
   CHANGE,
   recorded,
-  server,
-  type Rows,
-  type Stored,
 } from '../../../test/fixtures/freeze-ledger.js';
-import { financeTransaction } from '../../../test/fixtures/funded.js';
-import { usageAccount } from '../../db/tables/index.js';
+import { afterLock, underLock } from '../../../test/fixtures/under-lock.js';
+import { listWrites } from '../../../test/fixtures/written-rows.js';
 import { AccountRepository } from './account.repository.js';
+import type { SetFreezeInput } from './account.schema.js';
 import { AccountService } from './account.service.js';
 
-const service = new AccountService(new AccountRepository());
-const setFreeze = service.setFreeze.bind(service);
-const lockPayer = service.lockPayer.bind(service);
-const createAccount = service.createAccount.bind(service);
-
-const input = {
-  changeId: CHANGE,
-  accountId: ACCOUNT,
-  frozen: true,
-  expectedVersion: null,
-  operatorId: 'operator',
-  reason: 'why',
-};
-
-async function freeze(stored: Stored, change: object = {}) {
-  const { db, statements } = server(stored);
-  const result = await financeTransaction(db, (tx, fin) =>
-    setFreeze(tx, fin, { ...input, ...change }),
-  );
-  assert.ok(result.kind === 'committed');
-  const inserted = statements.filter((s) =>
-    s.text.startsWith('insert into "usage_freeze_change"'),
-  ).length;
-  return { answer: result.value, inserted };
+function makeFreeze(changes: Partial<SetFreezeInput> = {}): SetFreezeInput {
+  return {
+    changeId: CHANGE,
+    accountId: ACCOUNT,
+    frozen: true,
+    expectedVersion: null,
+    operatorId: 'operator',
+    reason: 'why',
+    ...changes,
+  };
 }
 
-test('USG-69 a change gets the next version of the account or the platform', async () => {
-  const account = { accounts: [row(usageAccount, { id: ACCOUNT })] };
-  assert.deepEqual(await freeze(account), {
-    answer: { kind: 'set', version: 1 },
-    inserted: 1,
+function setup(script: readonly ExpectedStatement[] = []) {
+  const { db, queries } = scriptedDatabase(script);
+  const accountService = new AccountService(new AccountRepository());
+  return { accountService, db, queries, writes: () => listWrites(queries()) };
+}
+
+test('USG-1 USG-77 the payer is the account of the user, locked until the transaction ends, whatever a freeze says', async () => {
+  const { accountService, db } = setup([makePayerLock(HELD)]);
+
+  const payer = await underLock(db, (tx, fin) =>
+    accountService.lockPayer(tx, fin, 'user-1'),
+  );
+
+  expect(payer).toStrictEqual({ kind: 'payer', accountId: ACCOUNT });
+});
+
+test('USG-76 a user without a paying account is refused as payer', async () => {
+  const { accountService, db } = setup([makePayerLock([])]);
+
+  const payer = await underLock(db, (tx, fin) =>
+    accountService.lockPayer(tx, fin, 'user-1'),
+  );
+
+  expect(payer).toStrictEqual({ kind: 'refused', code: 'payer_missing' });
+});
+
+test('USG-2 USG-78 USG-79 USG-261 an account is added unless the user has one, no freeze is written, and the user’s account is answered', async () => {
+  const { accountService, db, writes } = setup(makeCreation(HELD));
+
+  const created = await underLock(db, (tx, fin) =>
+    accountService.createAccount(tx, fin, 'user-1'),
+  );
+
+  expect(created).toStrictEqual({ kind: 'account', accountId: ACCOUNT });
+  expect(writes()).toHaveLength(1);
+  expect(writes()[0]).toMatchObject({
+    write: 'insert usage_account',
+    row: { user_id: 'user-1' },
   });
-  assert.deepEqual(
-    await freeze(
-      { latest: [recorded({ version: 3, account_id: null })] },
-      { accountId: null, frozen: false, expectedVersion: 3 },
-    ),
-    { answer: { kind: 'set', version: 4 }, inserted: 1 },
+});
+
+test('USG-2 an account that is neither added nor found is a defect', async () => {
+  const { accountService, db } = setup(makeCreation([]));
+
+  const creating = underLock(db, (tx, fin) =>
+    accountService.createAccount(tx, fin, 'user-1'),
+  );
+
+  await expect(creating).rejects.toThrow(
+    'the account was neither inserted nor found',
   );
 });
 
-test('USG-69 a repeated change identity answers as before, or conflicts with a different input', async () => {
-  const stored = { replay: [recorded()] };
-  assert.deepEqual(await freeze(stored), {
-    answer: { kind: 'existing', version: 1 },
-    inserted: 0,
-  });
-  const other = await freeze(stored, { reason: 'another' });
-  assert.equal(other.answer.kind, 'conflict');
-  assert.equal(other.inserted, 0);
-});
+test.each([{ method: 'lockPayer' }, { method: 'createAccount' }] as const)(
+  'USG-46 USG-269 $method refuses a user outside the bounds before any statement',
+  async ({ method }) => {
+    const { accountService, db, queries } = setup();
 
-test('USG-69 a missing account, a stale version and an invalid input write nothing', async () => {
-  const cases: [Stored, object, string][] = [
-    [{}, {}, 'account_missing'],
-    [
-      {
-        accounts: [row(usageAccount, { id: ACCOUNT })],
-        latest: [recorded()],
+    const answer = await underLock(
+      db,
+      async (tx, fin) => await accountService[method](tx, fin, ''),
+    );
+
+    expect(answer).toStrictEqual({ kind: 'refused', code: 'invalid_input' });
+    expect(queries()).toStrictEqual([]);
+  },
+);
+
+test('USG-69 USG-190 the first freeze of an account gets version 1 and is recorded with who froze it and why', async () => {
+  const { accountService, db, writes } = setup([
+    makeRecordRead([]),
+    makeAccountRead(HELD),
+    makeAccountFreezeRead([]),
+    FREEZE_INSERT,
+  ]);
+
+  const answer = await underLock(db, (tx, fin) =>
+    accountService.setFreeze(tx, fin, makeFreeze()),
+  );
+
+  expect(answer).toStrictEqual({ kind: 'set', version: 1 });
+  expect(writes()).toStrictEqual([
+    {
+      write: 'insert usage_freeze_change',
+      row: {
+        change_id: CHANGE,
+        account_id: ACCOUNT,
+        version: 1,
+        frozen: true,
+        operator_id: 'operator',
+        reason: 'why',
+        changed_at: 'default',
       },
-      {},
-      'version_mismatch',
-    ],
-    [{}, { reason: '' }, 'invalid_input'],
-  ];
-  for (const [stored, change, code] of cases) {
-    const { answer, inserted } = await freeze(stored, change);
-    assert.deepEqual(answer, { kind: 'refused', code });
-    assert.equal(inserted, 0);
-  }
+    },
+  ]);
 });
 
-test('USG-69, USG-70 with no record spending is not frozen; a latest frozen change says it is', async () => {
+test('USG-69 USG-190 a later change of the platform’s freeze gets the next version and is recorded for no account', async () => {
+  const { accountService, db, writes } = setup([
+    makeRecordRead([]),
+    makePlatformFreezeRead([recorded({ version: 3, account_id: null })]),
+    FREEZE_INSERT,
+  ]);
+
+  const answer = await underLock(db, (tx, fin) =>
+    accountService.setFreeze(
+      tx,
+      fin,
+      makeFreeze({ accountId: null, frozen: false, expectedVersion: 3 }),
+    ),
+  );
+
+  expect(answer).toStrictEqual({ kind: 'set', version: 4 });
+  expect(writes()).toStrictEqual([
+    {
+      write: 'insert usage_freeze_change',
+      row: {
+        change_id: CHANGE,
+        account_id: null,
+        version: 4,
+        frozen: false,
+        operator_id: 'operator',
+        reason: 'why',
+        changed_at: 'default',
+      },
+    },
+  ]);
+});
+
+test('USG-192 USG-261 a repeated freeze change answers with its version and writes nothing', async () => {
+  const { accountService, db, writes } = setup([makeRecordRead([recorded()])]);
+
+  const answer = await underLock(db, (tx, fin) =>
+    accountService.setFreeze(tx, fin, makeFreeze()),
+  );
+
+  expect(answer).toStrictEqual({ kind: 'existing', version: 1 });
+  expect(writes()).toStrictEqual([]);
+});
+
+test('USG-193 a freeze change identity recorded with another input is a conflict and writes nothing', async () => {
+  const { accountService, db, writes } = setup([makeRecordRead([recorded()])]);
+
+  const answer = await underLock(db, (tx, fin) =>
+    accountService.setFreeze(tx, fin, makeFreeze({ reason: 'another' })),
+  );
+
+  expect(answer).toStrictEqual({ kind: 'conflict' });
+  expect(writes()).toStrictEqual([]);
+});
+
+test('USG-194 a freeze of an account that does not exist is refused and writes nothing', async () => {
+  const { accountService, db, writes } = setup([
+    makeRecordRead([]),
+    makeAccountRead([]),
+    makeAccountFreezeRead([]),
+  ]);
+
+  const answer = await underLock(db, (tx, fin) =>
+    accountService.setFreeze(tx, fin, makeFreeze()),
+  );
+
+  expect(answer).toStrictEqual({ kind: 'refused', code: 'account_missing' });
+  expect(writes()).toStrictEqual([]);
+});
+
+test('USG-191 a freeze change against a version that is not the latest is refused and writes nothing', async () => {
+  const { accountService, db, writes } = setup([
+    makeRecordRead([]),
+    makeAccountRead(HELD),
+    makeAccountFreezeRead([recorded()]),
+  ]);
+
+  const answer = await underLock(db, (tx, fin) =>
+    accountService.setFreeze(tx, fin, makeFreeze()),
+  );
+
+  expect(answer).toStrictEqual({ kind: 'refused', code: 'version_mismatch' });
+  expect(writes()).toStrictEqual([]);
+});
+
+test('USG-263 USG-269 a freeze change outside the bounds is refused before any statement', async () => {
+  const { accountService, db, queries } = setup();
+
+  const answer = await underLock(db, (tx, fin) =>
+    accountService.setFreeze(tx, fin, makeFreeze({ reason: '' })),
+  );
+
+  expect(answer).toStrictEqual({ kind: 'refused', code: 'invalid_input' });
+  expect(queries()).toStrictEqual([]);
+});
+
+test('USG-195 a payer may spend while no freeze was ever recorded', async () => {
+  const { accountService, db } = setup([
+    makeAccountRead(HELD),
+    makePlatformFreezeRead([]),
+    makeAccountFreezeRead([]),
+  ]);
+
+  const refusal = await underLock(db, (tx) =>
+    accountService.checkSpending(tx, ACCOUNT),
+  );
+
+  expect(refusal).toBeUndefined();
+});
+
+test('USG-70 a payer may spend while the latest changes say that neither freeze holds', async () => {
   const lifted = { version: 2, frozen: false };
-  const cases: [Rows, boolean][] = [
-    [[], false],
-    [[recorded()], true],
-    [[recorded({ account_id: null })], true],
-    [[recorded(lifted), recorded({ account_id: null })], true],
-    [[recorded(), recorded({ ...lifted, account_id: null })], true],
-    [[recorded(lifted), recorded({ ...lifted, account_id: null })], false],
-  ];
-  for (const [latest, expected] of cases) {
-    const { db } = server({
-      accounts: [row(usageAccount, { id: ACCOUNT })],
-      latest,
-    });
-    const refusal = await financeTransaction(db, (tx) =>
-      service.checkSpending(tx, ACCOUNT),
-    );
-    assert.ok(refusal.kind === 'committed');
-    assert.equal(refusal.value, expected ? 'frozen' : undefined);
-  }
+  const { accountService, db } = setup([
+    makeAccountRead(HELD),
+    makePlatformFreezeRead([recorded({ ...lifted, account_id: null })]),
+    makeAccountFreezeRead([recorded(lifted)]),
+  ]);
+
+  const refusal = await underLock(db, (tx) =>
+    accountService.checkSpending(tx, ACCOUNT),
+  );
+
+  expect(refusal).toBeUndefined();
 });
 
-test('USG-1, USG-2 the payer is the user’s account, created when there is none', async () => {
-  const held = [row(usageAccount, { id: ACCOUNT, user_id: 'user-1' })];
-  const answers = async (accounts: Rows, userId: string) => {
-    const result = await financeTransaction(
-      server({ accounts }).db,
-      async (tx, fin) => [
-        await lockPayer(tx, fin, userId),
-        await createAccount(tx, fin, userId).catch(() => 'not found'),
-      ],
+test.each([
+  { platform: 'was never frozen', latest: [] },
+  {
+    platform: 'is no longer frozen',
+    latest: [recorded({ version: 2, frozen: false, account_id: null })],
+  },
+])(
+  'USG-70 a payer whose account is frozen is refused when the platform $platform',
+  async ({ latest }) => {
+    const { accountService, db } = setup([
+      makeAccountRead(HELD),
+      makePlatformFreezeRead(latest),
+      makeAccountFreezeRead([recorded()]),
+    ]);
+
+    const refusal = await underLock(db, (tx) =>
+      accountService.checkSpending(tx, ACCOUNT),
     );
-    assert.ok(result.kind === 'committed');
-    return result.value;
-  };
-  assert.deepEqual(await answers(held, 'user-1'), [
-    { kind: 'payer', accountId: ACCOUNT },
-    { kind: 'account', accountId: ACCOUNT },
+
+    expect(refusal).toBe('frozen');
+  },
+);
+
+test('USG-70 a payer is refused while the platform is frozen, before its own freeze is read', async () => {
+  const { accountService, db } = setup([
+    makeAccountRead(HELD),
+    makePlatformFreezeRead([recorded({ account_id: null })]),
   ]);
-  assert.deepEqual(await answers([], 'user-1'), [
-    { kind: 'refused', code: 'payer_missing' },
-    'not found',
+
+  const refusal = await underLock(db, (tx) =>
+    accountService.checkSpending(tx, ACCOUNT),
+  );
+
+  expect(refusal).toBe('frozen');
+});
+
+test('USG-13 a payer without a stored account is refused', async () => {
+  const { accountService, db } = setup([
+    makeAccountRead([]),
+    makePlatformFreezeRead([]),
+    makeAccountFreezeRead([]),
   ]);
-  const refused = { kind: 'refused', code: 'invalid_input' };
-  assert.deepEqual(await answers([], ''), [refused, refused]);
+
+  const refusal = await underLock(db, (tx) =>
+    accountService.checkSpending(tx, ACCOUNT),
+  );
+
+  expect(refusal).toBe('payer_missing');
+});
+
+test.each([
+  { method: 'lockPayer', input: 'user-1' },
+  { method: 'createAccount', input: 'user-1' },
+] as const)(
+  'USG-44 $method outside its finance transaction is a defect and asks nothing',
+  async ({ method, input }) => {
+    const { accountService, db, queries } = setup();
+
+    const call = afterLock(
+      db,
+      async (tx, fin) => await accountService[method](tx, fin, input),
+    );
+
+    await expect(call).rejects.toThrow('outside its financeTransaction');
+    expect(queries()).toStrictEqual([]);
+  },
+);
+
+test('USG-44 a freeze change outside its finance transaction is a defect and asks nothing', async () => {
+  const { accountService, db, queries } = setup();
+
+  const call = afterLock(db, (tx, fin) =>
+    accountService.setFreeze(tx, fin, makeFreeze()),
+  );
+
+  await expect(call).rejects.toThrow('outside its financeTransaction');
+  expect(queries()).toStrictEqual([]);
 });

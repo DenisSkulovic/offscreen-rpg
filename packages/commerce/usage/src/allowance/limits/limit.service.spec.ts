@@ -1,315 +1,394 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { scriptedDatabase } from '@offscreen/db/testing';
+import type { ExpectedStatement } from '@offscreen/db/testing';
+import { expect, test } from 'vitest';
+import { makeAllocation } from '../../../test/fixtures/limit-facts.js';
 import {
-  scriptedDatabase,
-  type ExpectedStatement,
-} from '@offscreen/db/testing';
-import { limitRow } from '../../../test/fixtures/limit-row.js';
-import { AccountRepository } from '../accounts/account.repository.js';
+  makeRetirement,
+  makeSetting,
+} from '../../../test/fixtures/limit-inputs.js';
+import { LIMIT_ACCOUNT } from '../../../test/fixtures/limit-row.js';
+import {
+  AT,
+  CALENDAR_READ,
+  CHANGE_WRITES,
+  DAYS_READ,
+  LIMIT,
+  listReadTables,
+  makeChangeFacts,
+  makeChangeRead,
+  makeLimitsRead,
+  makeRecord,
+  makeStoredLimit,
+  METER_READ,
+  WINDOW_READ,
+} from '../../../test/fixtures/limit-statements.js';
+import { afterLock, underLock } from '../../../test/fixtures/under-lock.js';
+import { listWrites } from '../../../test/fixtures/written-rows.js';
 import { DatabaseClockRepository } from '../../db/database-clock.repository.js';
+import { AccountRepository } from '../accounts/account.repository.js';
 import { MeterRepository } from '../meters/meter.repository.js';
-import { buildScopeKey } from '../meters/meter.rules.js';
-import { FinanceTransactionService } from '../../transaction/finance-transaction.service.js';
 import { LimitRepository } from './limit.repository.js';
-import type { Limit } from './limit.rules.js';
+import type { RetireLimitInput, SetLimitInput } from './limit.schema.js';
 import { LimitService } from './limit.service.js';
 
-const finance = new FinanceTransactionService({
-  takeLock: () => Promise.resolve(),
-});
+const PAYER = { mode: 'live', accountId: LIMIT_ACCOUNT } as const;
+const COUNT = { ...PAYER, at: AT };
+const RETIRED_AT = '2026-12-01T10:00:00.000000Z';
 
-const ACCOUNT = '00000000-0000-4000-8000-000000000001';
-const CHANGE = '00000000-0000-4000-8000-000000000002';
-const AT = '2026-12-22T10:00:00.000000Z';
+/** One route of the account, with the most it asks to spend. */
+function makeAsked(maxMicrousd: bigint) {
+  return { ...PAYER, allocations: [makeAllocation({ maxMicrousd })] };
+}
 
-const change = {
-  changeId: CHANGE,
-  mode: 'live' as const,
-  accountId: ACCOUNT,
-  window: 'lifetime' as const,
-  operatorId: 'operator',
-  reason: 'why',
-};
-
-function limits(current?: Partial<Limit>) {
-  const written: string[] = [];
-  const stored: Limit | undefined = current && limitRow(current);
-  const service = new LimitService(
-    {
-      readActiveLimits: () => Promise.resolve([]),
-      readNewestWindows: () => Promise.resolve(new Map()),
-      findChange: () => Promise.resolve(undefined),
-      findNamed: () => Promise.resolve(stored),
-      readActiveCount: () => Promise.resolve(0),
-      insert: () => {
-        written.push('insert');
-        return Promise.resolve('new');
-      },
-      update: () => {
-        written.push('update');
-        return Promise.resolve();
-      },
-      insertChange: (_tx, _change, { limitId, version }) => {
-        written.push(`change ${limitId} ${String(version)}`);
-        return Promise.resolve();
-      },
-    },
+function setup(script: readonly ExpectedStatement[] = []) {
+  const { db, queries } = scriptedDatabase(script);
+  const limitService = new LimitService(
+    new LimitRepository(),
     new MeterRepository(),
-    { accountExists: () => Promise.resolve(true) },
-    {
-      readTime: () => Promise.resolve(AT),
-      readCalendar: () => Promise.reject(new Error('no calendar is read')),
-    },
+    new AccountRepository(),
+    new DatabaseClockRepository(),
   );
-  /** One call inside its own finance transaction. */
-  const call = async <T>(
-    body: Parameters<typeof finance.financeTransaction<T>>[1],
-  ): Promise<T> => {
-    const result = await finance.financeTransaction(
-      scriptedDatabase([]).db,
-      body,
-    );
-    assert.ok(result.kind === 'committed');
-    return result.value;
-  };
   return {
-    set: (input: Parameters<LimitService['setLimit']>[2]) =>
-      call((tx, fin) => service.setLimit(tx, fin, input)),
-    retire: (input: Parameters<LimitService['retireLimit']>[2]) =>
-      call((tx, fin) => service.retireLimit(tx, fin, input)),
-    written,
+    limitService,
+    db,
+    queries,
+    writes: () => listWrites(queries()),
+    listReads: () => listReadTables(queries()),
+    setLimit: async (input: SetLimitInput) =>
+      await underLock(db, (tx, fin) => limitService.setLimit(tx, fin, input)),
+    retireLimit: async (input: RetireLimitInput) =>
+      await underLock(db, (tx, fin) =>
+        limitService.retireLimit(tx, fin, input),
+      ),
   };
 }
 
-test('USG-4 a first set inserts version 1; a set of an existing limit updates it', async () => {
-  const first = limits();
-  assert.deepEqual(
-    await first.set({
-      ...change,
-      amountMicrousd: 5n,
-      expectedVersion: null,
-    }),
-    { kind: 'set', version: 1 },
-  );
-  assert.deepEqual(first.written, ['insert', 'change new 1']);
+test('USG-4 USG-86 USG-92 the first setting adds the limit as version 1 and records it with who set it and why', async () => {
+  const { setLimit, writes } = setup([
+    ...makeChangeFacts(undefined),
+    ...CHANGE_WRITES,
+  ]);
 
-  const next = limits({ id: 'old', version: 2, retiredAt: null });
-  assert.deepEqual(
-    await next.set({
-      ...change,
-      amountMicrousd: 5n,
-      expectedVersion: 2,
-    }),
-    { kind: 'set', version: 3 },
-  );
-  assert.deepEqual(next.written, ['update', 'change old 3']);
-});
+  const answer = await setLimit(makeSetting());
 
-test('USG-4, USG-61 an invalid or stale change writes nothing; a retirement answers retired', async () => {
-  const stale = limits({ id: 'old', version: 2, retiredAt: null });
-  assert.deepEqual(
-    await stale.retire({
-      ...change,
-      expectedVersion: 1,
-    }),
-    { kind: 'refused', code: 'version_mismatch' },
-  );
-  const invalid = { kind: 'refused', code: 'invalid_input' };
-  assert.deepEqual(
-    await stale.retire({
-      ...change,
-      reason: '',
-      expectedVersion: 2,
-    }),
-    invalid,
-  );
-  assert.deepEqual(
-    await stale.set({
-      ...change,
-      amountMicrousd: -1n,
-      expectedVersion: 2,
-    }),
-    invalid,
-  );
-  assert.deepEqual(stale.written, []);
-  assert.deepEqual(
-    await stale.retire({
-      ...change,
-      expectedVersion: 2,
-    }),
-    { kind: 'retired', version: 3 },
-  );
-});
-
-const clock = new DatabaseClockRepository();
-
-/** The service whose active limits are exactly `active`; everything else is read from the database. */
-const counting = (active: Limit[]) =>
-  new LimitService(
-    Object.assign(new LimitRepository(), {
-      readActiveLimits: () => Promise.resolve(active),
-    }),
-    new MeterRepository(),
-    new AccountRepository(),
-    clock,
-  );
-
-const METER = '00000000-0000-4000-8000-000000000003';
-const limit = limitRow;
-const LIMIT = limit().id;
-const everything = buildScopeKey({ source: null, provider: null, item: null });
-
-/** Usage's reads by their table, each asked for this account, meter or limit; `asked` lists them. */
-function reads() {
-  const asked: string[] = [];
-  const read = (
-    statement: string,
-    values: readonly unknown[],
-    row: Record<string, unknown>,
-  ): ExpectedStatement => ({
-    statement,
-    values,
-    optional: true,
-    answer: () => {
-      asked.push(statement);
-      return [row];
+  const [limit, record, ...others] = writes();
+  expect(answer).toStrictEqual({ kind: 'set', version: 1 });
+  expect(limit?.row.id).toMatch(/^[\da-f-]{36}$/);
+  expect(limit).toStrictEqual({
+    write: 'insert usage_limit',
+    row: {
+      id: limit?.row.id,
+      mode: 'live',
+      account_id: LIMIT_ACCOUNT,
+      source: null,
+      provider: null,
+      item: null,
+      window: 'lifetime',
+      duration_minutes: null,
+      amount_microusd: 5n,
+      version: 1,
+      retired_at: 'default',
+      updated_at: AT,
     },
   });
-  const { db } = scriptedDatabase([
-    read('from usage_meter where', ['live', ACCOUNT, everything], {
-      id: METER,
-      account_id: ACCOUNT,
-      scope_key: everything,
-      settled: '300',
-      held: '50',
+  expect(record).toStrictEqual({
+    write: 'insert usage_limit_change',
+    row: makeRecord({
+      limit_id: limit?.row.id,
+      version: 1,
+      kind: 'set',
+      previous_microusd: null,
+      amount_microusd: 5n,
     }),
-    read('from usage_meter_day', [METER], {
-      meter_id: METER,
-      day_total: '10',
-      week_total: '20',
-      month_total: '30',
-    }),
-    read('from usage_limit_window', [LIMIT, AT], {
-      limit_id: LIMIT,
-      starts_at: 's',
-      ends_at: 'e',
-      settled: '70',
-      current: true,
-    }),
-    read('date_trunc', [AT], {
-      day: '2026-12-22',
-      week_start: '2026-12-21',
-      month_start: '2026-12-01',
-      day_start: 'day-start',
-      day_end: 'day-end',
-      week_begin: 'week-start',
-      week_end: 'week-end',
-      month_begin: 'month-start',
-      month_end: 'month-end',
-    }),
-  ]);
-  return { db, asked };
-}
-
-const live = { mode: 'live', accountId: ACCOUNT, at: AT } as const;
-
-test('USG-6 USG-63 each limit is counted from what its own window needs, and nothing else is read', async () => {
-  const counts = async (...limits: Limit[]) => {
-    const { db, asked } = reads();
-    const counted = await counting(limits).countActiveLimits(db, live);
-    return { counted: counted.map((c) => c.countedMicrousd), asked };
-  };
-  const day = limit({ window: 'day' });
-  const elapsed = limit({ window: 'elapsed', durationMinutes: 60 });
-  assert.deepEqual(await counts(), { counted: [], asked: [] });
-  assert.deepEqual(await counts(limit()), {
-    counted: [350n],
-    asked: ['from usage_meter where'],
   });
-  assert.deepEqual(await counts(day), {
-    counted: [60n],
-    asked: ['from usage_meter where', 'date_trunc', 'from usage_meter_day'],
-  });
-  assert.deepEqual(await counts(limit(), day, elapsed), {
-    counted: [350n, 60n, 120n],
-    asked: [
-      'from usage_meter where',
-      'date_trunc',
-      'from usage_meter_day',
-      'from usage_limit_window',
-    ],
-  });
+  expect(others).toStrictEqual([]);
 });
 
-test('USG-4 a repeated change identity answers with its version, before anything else is read', async () => {
-  const service = new LimitService(
-    Object.assign(new LimitRepository(), {
-      findChange: () =>
-        Promise.resolve({
-          limit: {
-            mode: 'live' as const,
-            accountId: ACCOUNT,
-            source: null,
-            provider: null,
-            item: null,
-            window: 'lifetime' as const,
-            durationMinutes: null,
-          },
-          change: {
-            kind: 'set' as const,
-            amountMicrousd: 5n,
-            version: 1,
-            operatorId: 'operator',
-            reason: 'why',
-          },
-        }),
-    }),
-    new MeterRepository(),
-    new AccountRepository(),
-    clock,
-  );
-  const { db, statements } = scriptedDatabase([]);
-  const answer = await finance.financeTransaction(db, (tx, fin) =>
-    service.setLimit(tx, fin, {
-      ...change,
-      amountMicrousd: 5n,
-      expectedVersion: null,
-    }),
-  );
-  assert.deepEqual(answer, {
-    kind: 'committed',
-    value: { kind: 'existing', version: 1 },
-  });
-  assert.ok(!statements.some((s) => /^(select|insert|update)/i.test(s.text)));
-});
+test.each([
+  { limit: 'an active', retiredAt: null },
+  { limit: 'a retired', retiredAt: RETIRED_AT },
+])(
+  'USG-4 USG-86 USG-92 USG-97 setting $limit limit moves that limit alone to its next version, active, and records both amounts',
+  async ({ retiredAt }) => {
+    const { setLimit, writes } = setup([
+      ...makeChangeFacts({ version: 2, retired_at: retiredAt }),
+      ...CHANGE_WRITES,
+    ]);
 
-test('USG-9 USG-12 a fit counts only the limits that apply, and answers them or why not', async () => {
-  const allowance = limitRow();
-  const image = limitRow({ id: 'image', source: 'image' });
-  const fit = async (maxMicrousd: bigint) => {
-    const { db } = reads();
-    return db.transaction((tx) =>
-      counting([allowance, image]).checkFit(
-        tx,
-        {
-          accountId: ACCOUNT,
-          mode: 'live',
-          allocations: [
-            { source: 'llm', provider: 'openrouter', item: 'm', maxMicrousd },
-          ],
+    const answer = await setLimit(makeSetting({ expectedVersion: 2 }));
+
+    expect(answer).toStrictEqual({ kind: 'set', version: 3 });
+    expect(writes()).toStrictEqual([
+      {
+        write: 'update usage_limit',
+        row: {
+          id: LIMIT,
+          amount_microusd: 5n,
+          version: 3,
+          retired_at: null,
+          updated_at: AT,
         },
-        AT,
-      ),
-    );
-  };
-  const within = await fit(650n);
-  assert.ok('counted' in within);
-  assert.deepEqual(
-    within.counted.map((c) => c.limit.id),
-    [allowance.id],
+      },
+      {
+        write: 'insert usage_limit_change',
+        row: makeRecord({
+          version: 3,
+          kind: 'set',
+          previous_microusd: 1000n,
+          amount_microusd: 5n,
+        }),
+      },
+    ]);
+  },
+);
+
+test('USG-61 USG-94 USG-96 retiring a limit marks it and records the retirement, and touches nothing else', async () => {
+  const { retireLimit, writes } = setup([
+    ...makeChangeFacts({ version: 2 }),
+    ...CHANGE_WRITES,
+  ]);
+
+  const answer = await retireLimit(makeRetirement());
+
+  expect(answer).toStrictEqual({ kind: 'retired', version: 3 });
+  expect(writes()).toStrictEqual([
+    {
+      write: 'update usage_limit',
+      row: {
+        id: LIMIT,
+        amount_microusd: 1000n,
+        version: 3,
+        retired_at: AT,
+        updated_at: AT,
+      },
+    },
+    {
+      write: 'insert usage_limit_change',
+      row: makeRecord({
+        version: 3,
+        kind: 'retire',
+        previous_microusd: 1000n,
+        amount_microusd: null,
+      }),
+    },
+  ]);
+});
+
+test.each([
+  {
+    of: 'the same input',
+    amount: 5n,
+    expected: { kind: 'existing', version: 1 },
+  },
+  { of: 'another input', amount: 6n, expected: { kind: 'conflict' } },
+])(
+  'USG-88 USG-89 a recorded change identity with $of is answered from its record, and nothing else is read or written',
+  async ({ amount, expected }) => {
+    const { setLimit, listReads } = setup([makeChangeRead('used')]);
+
+    const answer = await setLimit(makeSetting({ amountMicrousd: amount }));
+
+    expect(answer).toStrictEqual(expected);
+    expect(listReads()).toStrictEqual(['usage_limit_change']);
+  },
+);
+
+test('USG-93 a change identity recorded for a setting is a conflict for a retirement, which writes nothing', async () => {
+  const { retireLimit, writes } = setup([makeChangeRead('used')]);
+
+  const answer = await retireLimit(makeRetirement());
+
+  expect(answer).toStrictEqual({ kind: 'conflict' });
+  expect(writes()).toStrictEqual([]);
+});
+
+test('USG-87 USG-93 a change that names an earlier version is refused and writes nothing', async () => {
+  const setting = setup(makeChangeFacts({ version: 2 }));
+  const retirement = setup(makeChangeFacts({ version: 2 }));
+
+  const set = await setting.setLimit(makeSetting({ expectedVersion: 1 }));
+  const retired = await retirement.retireLimit(
+    makeRetirement({ expectedVersion: 1 }),
   );
-  assert.deepEqual(await fit(651n), {
+
+  const refusal = { kind: 'refused', code: 'version_mismatch' };
+  expect([set, retired]).toStrictEqual([refusal, refusal]);
+  expect(setting.writes()).toStrictEqual([]);
+  expect(retirement.writes()).toStrictEqual([]);
+});
+
+test('USG-90 USG-93 a change for an account that does not exist is refused and writes nothing', async () => {
+  const facts = makeChangeFacts(undefined, { payerExists: false });
+  const setting = setup(facts);
+  const retirement = setup(facts);
+
+  const set = await setting.setLimit(makeSetting());
+  const retired = await retirement.retireLimit(makeRetirement());
+
+  const refusal = { kind: 'refused', code: 'account_missing' };
+  expect([set, retired]).toStrictEqual([refusal, refusal]);
+  expect(setting.writes()).toStrictEqual([]);
+  expect(retirement.writes()).toStrictEqual([]);
+});
+
+test('USG-67 setting a 33rd active limit is refused and writes nothing', async () => {
+  const { setLimit, writes } = setup(
+    makeChangeFacts(undefined, { activeLimits: 32 }),
+  );
+
+  const answer = await setLimit(makeSetting());
+
+  expect(answer).toStrictEqual({ kind: 'refused', code: 'limit_bound' });
+  expect(writes()).toStrictEqual([]);
+});
+
+test.each([
+  { fault: 'an amount below zero', change: { amountMicrousd: -1n } },
+  { fault: 'no reason', change: { reason: '' } },
+  {
+    fault: 'an item without its source',
+    change: { scope: { source: null, provider: 'openrouter', item: 'm' } },
+  },
+  {
+    fault: 'an elapsed window of the platform',
+    change: { accountId: null, window: 'elapsed', durationMinutes: 60 },
+  },
+  {
+    fault: 'an elapsed window of 59 minutes',
+    change: { window: 'elapsed', durationMinutes: 59 },
+  },
+] as const)(
+  'USG-84 USG-91 USG-269 setting a limit with $fault is refused before any statement',
+  async ({ change }) => {
+    const { setLimit, queries } = setup();
+
+    const answer = await setLimit(makeSetting(change));
+
+    expect(answer).toStrictEqual({ kind: 'refused', code: 'invalid_input' });
+    expect(queries()).toStrictEqual([]);
+  },
+);
+
+test('USG-269 retiring a limit without a reason is refused before any statement', async () => {
+  const { retireLimit, queries } = setup();
+
+  const answer = await retireLimit(makeRetirement({ reason: '' }));
+
+  expect(answer).toStrictEqual({ kind: 'refused', code: 'invalid_input' });
+  expect(queries()).toStrictEqual([]);
+});
+
+test('USG-44 a change of a limit outside its finance transaction is a defect and asks nothing', async () => {
+  const { limitService, db, queries } = setup();
+
+  const setting = afterLock(db, (tx, fin) =>
+    limitService.setLimit(tx, fin, makeSetting()),
+  );
+  const retiring = afterLock(db, (tx, fin) =>
+    limitService.retireLimit(tx, fin, makeRetirement()),
+  );
+
+  await expect(setting).rejects.toThrow('outside its financeTransaction');
+  await expect(retiring).rejects.toThrow('outside its financeTransaction');
+  expect(queries()).toStrictEqual([]);
+});
+
+test('USG-6 without an active limit nothing is counted and nothing more is read', async () => {
+  const { limitService, db, listReads } = setup([makeLimitsRead([])]);
+
+  const counted = await limitService.countActiveLimits(db, COUNT);
+
+  expect(counted).toStrictEqual([]);
+  expect(listReads()).toStrictEqual(['usage_limit']);
+});
+
+test.each([
+  {
+    limit: 'a lifetime limit from its meter alone',
+    rows: [makeStoredLimit()],
+    script: [METER_READ],
+    counted: [350n],
+    reads: ['usage_limit', 'usage_meter'],
+  },
+  {
+    limit: 'a day limit from the days of the calendar around the moment',
+    rows: [makeStoredLimit({ window: 'day' })],
+    script: [METER_READ, CALENDAR_READ, DAYS_READ],
+    counted: [60n],
+    reads: ['usage_limit', 'usage_meter', 'local_day', 'usage_meter_day'],
+  },
+  {
+    limit: 'limits of every kind from one read of each',
+    rows: [
+      makeStoredLimit(),
+      makeStoredLimit({ window: 'day' }),
+      makeStoredLimit({ window: 'elapsed', duration_minutes: 60 }),
+    ],
+    script: [METER_READ, CALENDAR_READ, DAYS_READ, WINDOW_READ],
+    counted: [350n, 60n, 120n],
+    reads: [
+      'usage_limit',
+      'usage_meter',
+      'local_day',
+      'usage_meter_day',
+      'usage_limit_window',
+    ],
+  },
+])(
+  'USG-6 USG-103 at one moment the service counts $limit',
+  async ({ rows, script, counted, reads }) => {
+    const { limitService, db, listReads } = setup([
+      makeLimitsRead(rows),
+      ...script,
+    ]);
+
+    const answer = await limitService.countActiveLimits(db, COUNT);
+
+    expect(answer.map(({ countedMicrousd }) => countedMicrousd)).toStrictEqual(
+      counted,
+    );
+    expect(listReads()).toStrictEqual(reads);
+  },
+);
+
+test('USG-274 a count whose limits cannot be read rejects with the database’s error', async () => {
+  const lost = new Error('connection lost');
+  const { limitService, db } = setup([{ ...makeLimitsRead([]), answer: lost }]);
+
+  const counting = limitService.countActiveLimits(db, COUNT);
+
+  await expect(counting).rejects.toMatchObject({ cause: lost });
+});
+
+test('USG-6 USG-9 an amount that just fits is answered with the limits that apply, and those alone', async () => {
+  const { limitService, db } = setup([
+    makeLimitsRead([
+      makeStoredLimit(),
+      makeStoredLimit({ id: 'image', source: 'image' }),
+    ]),
+    METER_READ,
+  ]);
+
+  const fit = await underLock(db, (tx) =>
+    limitService.checkFit(tx, makeAsked(650n), AT),
+  );
+
+  expect(fit).toMatchObject({ counted: [{ limit: { id: LIMIT } }] });
+});
+
+test('USG-118 an amount above the room of a limit is refused, and nothing is written', async () => {
+  const { limitService, db, writes } = setup([
+    makeLimitsRead([makeStoredLimit()]),
+    METER_READ,
+  ]);
+
+  const fit = await underLock(db, (tx) =>
+    limitService.checkFit(tx, makeAsked(651n), AT),
+  );
+
+  expect(fit).toStrictEqual({
     kind: 'refused',
     code: 'account_limit_exceeded',
   });
+  expect(writes()).toStrictEqual([]);
 });

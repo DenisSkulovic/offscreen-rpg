@@ -54,25 +54,30 @@ export const ROUTE_IMAGE: Route = {
   provider: 'openrouter',
   item: 'image-1',
 };
-export const alloc = (route: Route, maxMicrousd: bigint): Allocation => ({
-  ...route,
-  maxMicrousd,
-});
+export function alloc(route: Route, maxMicrousd: bigint): Allocation {
+  return { ...route, maxMicrousd };
+}
 
 /** The five scopes of a route, widest first: everything, source, provider, source and provider, item. */
-export const scopesOf = (route: Route): readonly Partial<Route>[] => [
-  {},
-  { source: route.source },
-  { provider: route.provider },
-  { source: route.source, provider: route.provider },
-  route,
-];
+export function scopesOf(route: Route): readonly Partial<Route>[] {
+  return [
+    {},
+    { source: route.source },
+    { provider: route.provider },
+    { source: route.source, provider: route.provider },
+    route,
+  ];
+}
 
-export const scopeParts = (scope: Partial<Route> = {}) => ({
-  source: scope.source ?? null,
-  provider: scope.provider ?? null,
-  item: scope.item ?? null,
-});
+export function scopeParts(
+  scope: Partial<Route> = {},
+): Record<keyof Route, string | null> {
+  return {
+    source: scope.source ?? null,
+    provider: scope.provider ?? null,
+    item: scope.item ?? null,
+  };
+}
 
 export interface LimitSpec {
   readonly accountId: string | null;
@@ -103,16 +108,19 @@ export function limitInput(spec: LimitSpec): Record<string, unknown> {
   };
 }
 
-export const setScoped = (owner: Db, spec: LimitSpec): Promise<Result> => {
+export async function setScoped(owner: Db, spec: LimitSpec): Promise<Result> {
   const setLimit = operation(administration, 'setLimit');
-  return run(owner, (tx, fin) => setLimit(tx, fin, limitInput(spec)));
-};
+  return await run(owner, (tx, fin) => setLimit(tx, fin, limitInput(spec)));
+}
 
-export const retireScoped = (owner: Db, spec: LimitSpec): Promise<Result> => {
+export async function retireScoped(
+  owner: Db,
+  spec: LimitSpec,
+): Promise<Result> {
   const retireLimit = operation(administration, 'retireLimit');
   const { amountMicrousd: _amount, ...named } = limitInput(spec);
-  return run(owner, (tx, fin) => retireLimit(tx, fin, named));
-};
+  return await run(owner, (tx, fin) => retireLimit(tx, fin, named));
+}
 
 /** PROVISIONAL input of `openOperation`: allocations replace the single cap. */
 export function opening(
@@ -156,7 +164,7 @@ export async function financeAt(
   at: Date,
 ): Promise<Result> {
   const step = await admissionStep(name);
-  return run(db, (tx, fin) => step(tx, fin, input, at.toISOString()));
+  return await run(db, (tx, fin) => step(tx, fin, input, at.toISOString()));
 }
 
 /** The records of a provisional list result. */
@@ -251,8 +259,9 @@ export async function authorizeRoute(
 }
 
 /** Whole micro-USD as the provider's decimal USD (below one dollar). */
-export const usd = (microusd: bigint): string =>
-  `0.${microusd.toString().padStart(6, '0')}`;
+export function usd(microusd: bigint): string {
+  return `0.${microusd.toString().padStart(6, '0')}`;
+}
 
 export function settleCost(
   db: Db,
@@ -297,61 +306,24 @@ export async function rows<T extends object>(
   return (await admin.query<T>(text, [...params])).rows;
 }
 
-export const count = async (
+/** How many rows the rest of the statement, from its `FROM` on, finds. */
+export async function count(
   admin: Client,
   text: string,
   params: readonly unknown[] = [],
-): Promise<number> =>
-  Number(
-    (
-      await rows<{ n: string }>(
-        admin,
-        `select count(*)::text as n ${text}`,
-        params,
-      )
-    )[0]?.n,
+): Promise<number> {
+  const [found] = await rows<{ n: string }>(
+    admin,
+    `
+      SELECT
+        count(*)::text AS n ${text}
+    `,
+    params,
   );
+  return Number(found?.n);
+}
 
 /** An instant `minutes` after `base`. */
-export const later = (base: Date, minutes: number): Date =>
-  new Date(base.getTime() + minutes * 60_000);
-
-/** Moves an operation's deadline into the past, as only time can. */
-export async function expire(
-  admin: Client,
-  operationId: string,
-): Promise<void> {
-  await admin.query(
-    "update usage_operation set deadline = now() - interval '1 second' where id = $1",
-    [operationId],
-  );
-}
-
-/** Gives an account `active` elapsed limits at once, of 100 minutes and up, and one retired. */
-export async function fillLimits(
-  admin: Client,
-  accountId: string,
-  active: number,
-): Promise<void> {
-  await admin.query(
-    `insert into usage_limit (id, mode, account_id, "window", duration_minutes, amount_microusd, version, retired_at)
-     select gen_random_uuid(), 'scripted', $1, 'elapsed', 100 + n, 1000, 1, case when n = 0 then now() end
-     from generate_series(0, $2::int) n`,
-    [accountId, active],
-  );
-}
-
-/** A meter of one scope with 7 settled and 3 held. */
-export async function insertMeter(
-  admin: Client,
-  accountId: string,
-  mode: 'scripted' | 'live',
-  scope: Partial<Route>,
-): Promise<void> {
-  const { source, provider, item } = scopeParts(scope);
-  await admin.query(
-    `insert into usage_meter (id, mode, account_id, source, provider, item, settled_microusd, held_microusd)
-     values (gen_random_uuid(), $1, $2, $3, $4, $5, 7, 3)`,
-    [mode, accountId, source, provider, item],
-  );
+export function later(base: Date, minutes: number): Date {
+  return new Date(base.getTime() + minutes * 60_000);
 }

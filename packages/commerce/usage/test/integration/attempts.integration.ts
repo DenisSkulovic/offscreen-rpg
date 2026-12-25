@@ -6,12 +6,10 @@ import {
   financeTransaction,
   findOperation,
   settleAttempt,
-  type Outcome,
 } from '../fixtures/funded.js';
-import {
-  createTestDatabase,
-  type TestDatabase,
-} from '@offscreen/db/test-database';
+import type { OperationView, Outcome } from '../fixtures/funded.js';
+import { createTestDatabase } from '@offscreen/db/test-database';
+import type { TestDatabase } from '@offscreen/db/test-database';
 import { assertReconciled } from '../fixtures/reconcile.js';
 import { must } from '../fixtures/must.js';
 import {
@@ -32,12 +30,24 @@ afterAll(async () => {
 });
 afterEach(() => assertReconciled(t.admin));
 
-const effect = () => `gen-${randomUUID()}`;
-const settle = (attemptId: string, outcome: Outcome) =>
-  run(t.db, (tx, fin) => settleAttempt(tx, fin, { attemptId, outcome }));
-const view = async (operationId: string) =>
-  must(await findOperation(t.db, { operationId }));
-test('USG-19 only one call authorizes an attempt, however many race', async () => {
+function effect(): string {
+  return `gen-${randomUUID()}`;
+}
+
+async function settle(
+  attemptId: string,
+  outcome: Outcome,
+): ReturnType<typeof settleAttempt> {
+  return await run(t.db, (tx, fin) =>
+    settleAttempt(tx, fin, { attemptId, outcome }),
+  );
+}
+
+async function view(operationId: string): Promise<OperationView> {
+  return must(await findOperation(t.db, { operationId }));
+}
+
+test('USG-19 USG-139 only one call authorizes an attempt, however many race', async () => {
   const { accountId } = await fundedAccount(t);
   const operationId = await openBound(t.db, accountId);
   const attemptId = await reserved(t.db, operationId, 100n);
@@ -63,7 +73,7 @@ test('USG-19 only one call authorizes an attempt, however many race', async () =
   );
 });
 
-test('USG-29 measurements are stored and reported as given, and never change the cost', async () => {
+test('USG-29 USG-47 USG-169 measurements are stored and reported as given, and never change the cost', async () => {
   const { accountId } = await fundedAccount(t);
   const operationId = await openBound(t.db, accountId, {
     allocations: [

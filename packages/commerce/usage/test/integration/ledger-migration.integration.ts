@@ -1,11 +1,10 @@
 // Migration 0019 on the rows of the schema before it (USG-39). The cases only read what it left.
 import assert from 'node:assert/strict';
 import { afterAll, beforeAll, test } from 'vitest';
-import {
-  createTestDatabase,
-  type TestDatabase,
-} from '@offscreen/db/test-database';
-import { seedOldLedger, type OldLedger } from '../fixtures/pre-ledger.js';
+import { createTestDatabase } from '@offscreen/db/test-database';
+import type { TestDatabase } from '@offscreen/db/test-database';
+import { seedOldLedger } from '../fixtures/pre-ledger.js';
+import type { OldLedger } from '../fixtures/pre-ledger.js';
 import { rows } from '../fixtures/provisional.js';
 
 let t: TestDatabase;
@@ -22,13 +21,51 @@ afterAll(async () => {
 test('USG-39 migration 0019 keeps every old record in the archive', async () => {
   const kept = await rows(
     t.admin,
-    `select (select count(*)::int from usage_archive.usage_account) as accounts,
-       (select count(*)::int from usage_archive.usage_lane) as lanes,
-       (select count(*)::int from usage_archive.usage_policy_revision) as policies,
-       (select count(*)::int from usage_archive.usage_operation) as operations,
-       (select count(*)::int from usage_archive.usage_attempt) as attempts,
-       (select count(*)::int from usage_archive.usage_observation) as observations,
-       (select count(*)::int from usage_archive.usage_admin_action) as actions`,
+    `
+      SELECT
+        (
+          SELECT
+            count(*)::int
+          FROM
+            usage_archive.usage_account
+        ) AS accounts,
+        (
+          SELECT
+            count(*)::int
+          FROM
+            usage_archive.usage_lane
+        ) AS lanes,
+        (
+          SELECT
+            count(*)::int
+          FROM
+            usage_archive.usage_policy_revision
+        ) AS policies,
+        (
+          SELECT
+            count(*)::int
+          FROM
+            usage_archive.usage_operation
+        ) AS operations,
+        (
+          SELECT
+            count(*)::int
+          FROM
+            usage_archive.usage_attempt
+        ) AS attempts,
+        (
+          SELECT
+            count(*)::int
+          FROM
+            usage_archive.usage_observation
+        ) AS observations,
+        (
+          SELECT
+            count(*)::int
+          FROM
+            usage_archive.usage_admin_action
+        ) AS actions
+    `,
   );
   assert.deepEqual(kept, [
     {
@@ -46,8 +83,19 @@ test('USG-39 migration 0019 keeps every old record in the archive', async () => 
 test('USG-39 migration 0019 carries the latest limits of the platform and the account, and none of a single route', async () => {
   const limits = await rows(
     t.admin,
-    `select mode, account_id, "window", amount_microusd::text as amount, version
-     from usage_limit order by account_id nulls first, "window"`,
+    `
+      SELECT
+        mode,
+        account_id,
+        "window",
+        amount_microusd::text AS amount,
+        version
+      FROM
+        usage_limit
+      ORDER BY
+        account_id NULLS FIRST,
+        "window"
+    `,
   );
   const live = { mode: 'live', version: 1 };
   const platform = { ...live, account_id: null };
@@ -66,8 +114,22 @@ test('USG-39 migration 0019 carries the latest limits of the platform and the ac
 test('USG-39 migration 0019 carries every operation with what it spent and still reserves', async () => {
   const operations = await rows(
     t.admin,
-    `select id, account_id, mode, task_key, execution, opened_day::text as day, outcome,
-       settled_microusd::int as settled, reserved_microusd::int as reserved from usage_operation order by settled`,
+    `
+      SELECT
+        id,
+        account_id,
+        mode,
+        task_key,
+        execution,
+        opened_day::text AS day,
+        outcome,
+        settled_microusd::int AS settled,
+        reserved_microusd::int AS reserved
+      FROM
+        usage_operation
+      ORDER BY
+        settled
+    `,
   );
   const common = {
     account_id: old.accountId,
@@ -98,8 +160,19 @@ test('USG-39 migration 0019 carries every operation with what it spent and still
 test('USG-39 migration 0019 carries every call with its cost, and one of unknown outcome stays authorized', async () => {
   const attempts = await rows<{ id: string }>(
     t.admin,
-    `select id, state, effect_id, cost_usd::text as usd, cost_microusd::int as cost, measurements
-     from usage_attempt where operation_id = $1`,
+    `
+      SELECT
+        id,
+        state,
+        effect_id,
+        cost_usd::text AS usd,
+        cost_microusd::int AS cost,
+        measurements
+      FROM
+        usage_attempt
+      WHERE
+        operation_id = $1
+    `,
     [old.openId],
   );
   const unsettled = {
@@ -133,8 +206,18 @@ test('USG-39 migration 0019 carries every call with its cost, and one of unknown
 test('USG-39 migration 0019 totals the settled and held money of the platform and the account', async () => {
   const totals = await rows(
     t.admin,
-    `select account_id, day::text, settled_microusd::int as settled, held_microusd::int as held
-     from usage_total order by account_id nulls first, day nulls first`,
+    `
+      SELECT
+        account_id,
+        day::text,
+        settled_microusd::int AS settled,
+        held_microusd::int AS held
+      FROM
+        usage_total
+      ORDER BY
+        account_id NULLS FIRST,
+        day NULLS FIRST
+    `,
   );
   // 124 and 500 are settled; the open operation holds the 876 left of its cap of 1,000.
   const lifetime = { day: null, settled: 624, held: 876 };

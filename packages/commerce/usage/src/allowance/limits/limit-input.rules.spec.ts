@@ -1,19 +1,42 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 import { hasValidDuration } from './limit-input.rules.js';
 
-test('USG-67 an elapsed window of an account has 60 to 527,040 minutes, no other window any', () => {
-  const valid = (
-    window: string,
-    accountId: string | null,
-    durationMinutes: number | null,
-  ) => hasValidDuration({ window, accountId, durationMinutes });
-  assert.equal(valid('elapsed', 'account', 60), true);
-  assert.equal(valid('elapsed', 'account', 527_040), true);
-  assert.equal(valid('elapsed', 'account', 59), false);
-  assert.equal(valid('elapsed', 'account', 527_041), false);
-  assert.equal(valid('elapsed', 'account', null), false);
-  assert.equal(valid('elapsed', null, 60), false);
-  assert.equal(valid('day', null, null), true);
-  assert.equal(valid('day', 'account', 60), false);
+test.each([
+  { minutes: 59, valid: false },
+  { minutes: 60, valid: true },
+  { minutes: 527_040, valid: true },
+  { minutes: 527_041, valid: false },
+  { minutes: null, valid: false },
+])(
+  'USG-268 whether an elapsed window of an account may last $minutes minutes: $valid',
+  ({ minutes, valid }) => {
+    const window = {
+      window: 'elapsed',
+      accountId: 'account',
+      durationMinutes: minutes,
+    };
+
+    expect(hasValidDuration(window)).toBe(valid);
+  },
+);
+
+test('USG-91 the platform has no elapsed window', () => {
+  const window = { window: 'elapsed', accountId: null, durationMinutes: 60 };
+
+  expect(hasValidDuration(window)).toBe(false);
 });
+
+test.each([
+  { window: 'lifetime', accountId: null },
+  { window: 'day', accountId: null },
+  { window: 'week', accountId: 'account' },
+  { window: 'month', accountId: 'account' },
+])(
+  'USG-85 a $window limit has no duration and is refused with one',
+  ({ window, accountId }) => {
+    const without = { window, accountId, durationMinutes: null };
+
+    expect(hasValidDuration(without)).toBe(true);
+    expect(hasValidDuration({ ...without, durationMinutes: 60 })).toBe(false);
+  },
+);

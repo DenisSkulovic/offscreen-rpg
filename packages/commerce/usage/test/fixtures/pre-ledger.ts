@@ -19,11 +19,12 @@ export interface OldLedger {
   readonly reservedId: string;
 }
 
-const lifetime = (key: string, limitMicrousd: string) => ({
-  key,
-  limitMicrousd,
-  window: { kind: 'lifetime' },
-});
+function lifetime(
+  key: string,
+  limitMicrousd: string,
+): { key: string; limitMicrousd: string; window: { kind: string } } {
+  return { key, limitMicrousd, window: { kind: 'lifetime' } };
+}
 
 /** The platform's latest policy: a lifetime and a day limit, and one of a single route. */
 const PLATFORM_RULES = [
@@ -49,8 +50,22 @@ async function seedPolicy(
     ['story', 'story-1', 1, account],
   ] as const) {
     await db.query(
-      `insert into usage_policy_revision (lane_id, scope_kind, scope_key, revision, rules, digest, actor_id, evidence_digest, created_at)
-       values ($1, $2, $3, $4, $5, $6, 'operator', $6, $7)`,
+      `
+        INSERT INTO
+          usage_policy_revision (
+            lane_id,
+            scope_kind,
+            scope_key,
+            revision,
+            rules,
+            digest,
+            actor_id,
+            evidence_digest,
+            created_at
+          )
+        VALUES
+          ($1, $2, $3, $4, $5, $6, 'operator', $6, $7)
+      `,
       [laneId, kind, key, revision, JSON.stringify(rules), DIGEST, CREATED],
     );
   }
@@ -64,13 +79,78 @@ async function seedOperation(
 ): Promise<string> {
   const id = randomUUID();
   await db.query(
-    `insert into usage_operation (id, task_namespace, task_id, account_id, lane_id, actor_id, beneficiary_user_id, purpose, story_id,
-       capability, route_id, route_version, provider_id, model_id, price_digest, admission_digest, scope_revisions, execution_binding,
-       cap_microusd, max_physical_dispatches, expires_at, created_at, closed_to_new_at, close_reason, close_digest,
-       run_binding_version, run_namespace, run_workflow_id, run_id, run_bound_at)
-     values ($1::uuid, 'story-play', $1::text, $2, $3, 'user-1', 'user-1', 'opening', 'story-1', 'play', 'route', '1', 'openrouter',
-       'model-a', $4, $4, '[]', '{}', 1000, 3, '2030-01-01', $5, $6::timestamptz,
-       case when $6 is not null then 'done' end, case when $6 is not null then $4 end, 1, 'default', 'wf', 'run', $5)`,
+    `
+      INSERT INTO
+        usage_operation (
+          id,
+          task_namespace,
+          task_id,
+          account_id,
+          lane_id,
+          actor_id,
+          beneficiary_user_id,
+          purpose,
+          story_id,
+          capability,
+          route_id,
+          route_version,
+          provider_id,
+          model_id,
+          price_digest,
+          admission_digest,
+          scope_revisions,
+          execution_binding,
+          cap_microusd,
+          max_physical_dispatches,
+          expires_at,
+          created_at,
+          closed_to_new_at,
+          close_reason,
+          close_digest,
+          run_binding_version,
+          run_namespace,
+          run_workflow_id,
+          run_id,
+          run_bound_at
+        )
+      VALUES
+        (
+          $1::uuid,
+          'story-play',
+          $1::text,
+          $2,
+          $3,
+          'user-1',
+          'user-1',
+          'opening',
+          'story-1',
+          'play',
+          'route',
+          '1',
+          'openrouter',
+          'model-a',
+          $4,
+          $4,
+          '[]',
+          '{}',
+          1000,
+          3,
+          '2030-01-01',
+          $5,
+          $6::timestamptz,
+          CASE
+            WHEN $6 IS NOT NULL THEN 'done'
+          END,
+          CASE
+            WHEN $6 IS NOT NULL THEN $4
+          END,
+          1,
+          'default',
+          'wf',
+          'run',
+          $5
+        )
+    `,
     [id, of.accountId, of.laneId, DIGEST, CREATED, closed ? CREATED : null],
   );
   return id;
@@ -86,9 +166,46 @@ async function seedAttempt(
   const id = randomUUID();
   const sentAt = outcome === 'reserved' ? null : CREATED;
   await db.query(
-    `insert into usage_attempt (id, operation_id, lane_id, logical_attempt_id, physical_dispatch_key, execution_binding, wire_digest,
-       quote_digest, quote_evidence, reserved_microusd, ordinal, created_at, quote_expires_at, state, dispatch_committed_at, permit_expires_at)
-     values ($1::uuid, $2, $3, '1', $1::text, '{}', $4, $4, '{}', 300, $5, $6, $6, $7, $8, $8)`,
+    `
+      INSERT INTO
+        usage_attempt (
+          id,
+          operation_id,
+          lane_id,
+          logical_attempt_id,
+          physical_dispatch_key,
+          execution_binding,
+          wire_digest,
+          quote_digest,
+          quote_evidence,
+          reserved_microusd,
+          ordinal,
+          created_at,
+          quote_expires_at,
+          state,
+          dispatch_committed_at,
+          permit_expires_at
+        )
+      VALUES
+        (
+          $1::uuid,
+          $2,
+          $3,
+          '1',
+          $1::text,
+          '{}',
+          $4,
+          $4,
+          '{}',
+          300,
+          $5,
+          $6,
+          $6,
+          $7,
+          $8,
+          $8
+        )
+    `,
     [
       id,
       of.operationId,
@@ -107,13 +224,48 @@ async function seedAttempt(
       { state: 'unavailable', name: 'output_tokens' },
     ];
     await db.query(
-      `insert into usage_observation (id, attempt_id, kind, evidence, digest, actor_id, source, observed_at, requires_hold)
-       values ($1, $2, 'final_charge', $3, $4, 'worker', 'runtime', $5, false)`,
+      `
+        INSERT INTO
+          usage_observation (
+            id,
+            attempt_id,
+            kind,
+            evidence,
+            digest,
+            actor_id,
+            source,
+            observed_at,
+            requires_hold
+          )
+        VALUES
+          (
+            $1,
+            $2,
+            'final_charge',
+            $3,
+            $4,
+            'worker',
+            'runtime',
+            $5,
+            false
+          )
+      `,
       [observationId, id, JSON.stringify({ measurements }), DIGEST, CREATED],
     );
     await db.query(
-      `update usage_attempt set state = 'settled', actual_usd = $2, final_observation_id = $3, finalized_at = $4,
-         effect_issuer = 'openrouter', billing_namespace = 'acct', provider_effect_id = 'gen-' || id where id = $1`,
+      `
+        UPDATE usage_attempt
+        SET
+          state = 'settled',
+          actual_usd = $2,
+          final_observation_id = $3,
+          finalized_at = $4,
+          effect_issuer = 'openrouter',
+          billing_namespace = 'acct',
+          provider_effect_id = 'gen-' || id
+        WHERE
+          id = $1
+      `,
       [id, outcome.usd, observationId, CREATED],
     );
   }
@@ -125,13 +277,48 @@ export async function seedOldLedger(db: Client): Promise<OldLedger> {
   const laneId = randomUUID();
   const accountId = randomUUID();
   await db.query(
-    `insert into usage_lane (id, issuer, billing_namespace, transport, mode, revision, last_resume_revision, route_approvals, changed_at)
-     values ($1, 'openrouter', 'acct', 'live', 'live_enabled', 1, 0, '[]', $2)`,
+    `
+      INSERT INTO
+        usage_lane (
+          id,
+          issuer,
+          billing_namespace,
+          transport,
+          mode,
+          revision,
+          last_resume_revision,
+          route_approvals,
+          changed_at
+        )
+      VALUES
+        (
+          $1,
+          'openrouter',
+          'acct',
+          'live',
+          'live_enabled',
+          1,
+          0,
+          '[]',
+          $2
+        )
+    `,
     [laneId, CREATED],
   );
   await db.query(
-    `insert into usage_account (id, account_key, owner_user_id, enabled, revision, created_at)
-     values ($1, 'key', 'user-1', true, 1, $2)`,
+    `
+      INSERT INTO
+        usage_account (
+          id,
+          account_key,
+          owner_user_id,
+          enabled,
+          revision,
+          created_at
+        )
+      VALUES
+        ($1, 'key', 'user-1', true, 1, $2)
+    `,
     [accountId, CREATED],
   );
   await seedPolicy(db, laneId, accountId);

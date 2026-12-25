@@ -1,5 +1,4 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 import {
   buildMeterKey,
   buildRouteKey,
@@ -8,61 +7,107 @@ import {
   describePosition,
   listScopes,
 } from './meter.rules.js';
+import type { AllocationMoney } from './meter.rules.js';
 
-const route = { source: 'llm', provider: 'openrouter', item: 'model-a' };
+const ROUTE = { source: 'llm', provider: 'openrouter', item: 'model-a' };
+const OPEN = { closed: false };
+const CLOSED = { closed: true };
 
-test('USG-62 a route belongs to five scopes, widest first', () => {
-  assert.deepEqual(listScopes(route), [
+/** An allocation of 1,000 of which 100 is settled and 200 reserved for attempts. */
+function makeMoney(changes: Partial<AllocationMoney> = {}): AllocationMoney {
+  return {
+    capMicrousd: 1000n,
+    settledMicrousd: 100n,
+    reservedMicrousd: 200n,
+    ...changes,
+  };
+}
+
+test('USG-62 a route belongs to exactly five scopes, widest first', () => {
+  expect(listScopes(ROUTE)).toStrictEqual([
     { source: null, provider: null, item: null },
     { source: 'llm', provider: null, item: null },
     { source: null, provider: 'openrouter', item: null },
     { source: 'llm', provider: 'openrouter', item: null },
-    route,
+    ROUTE,
   ]);
 });
 
-test('USG-62 no two scopes share a key, also when a source and a provider have one name', () => {
-  const same = { source: 'x', provider: 'x', item: 'x' };
-  const keys = listScopes(same).map(buildScopeKey);
-  assert.equal(new Set(keys).size, 5);
-  assert.equal(keys[0], '\u001f\u001f');
+test('USG-62 no two scopes of a route share a key, also when its three parts have one name', () => {
+  const scopes = listScopes({ source: 'x', provider: 'x', item: 'x' });
+
+  expect(scopes.map(buildScopeKey)).toStrictEqual([
+    '\u001F\u001F',
+    'x\u001F\u001F',
+    '\u001Fx\u001F',
+    'x\u001Fx\u001F',
+    'x\u001Fx\u001Fx',
+  ]);
 });
 
-test('routes and meters are looked up by keys their parts cannot run together in', () => {
-  assert.notEqual(
-    buildRouteKey({ source: 'a b', provider: 'c', item: 'd' }),
-    buildRouteKey({ source: 'a', provider: 'b c', item: 'd' }),
-  );
-  assert.equal(buildRouteKey({ ...route }), buildRouteKey(route));
-  const scope = buildScopeKey(route);
-  assert.notEqual(buildMeterKey(null, scope), buildMeterKey('account', scope));
+test('USG-82 equal routes have one key', () => {
+  expect(buildRouteKey({ ...ROUTE })).toBe(buildRouteKey(ROUTE));
 });
 
-const money = (settled: bigint, reserved: bigint) => ({
-  capMicrousd: 1_000n,
-  settledMicrousd: settled,
-  reservedMicrousd: reserved,
+test.each([
+  { differs: 'source', route: { ...ROUTE, source: 'image' } },
+  { differs: 'provider', route: { ...ROUTE, provider: 'fal' } },
+  { differs: 'item', route: { ...ROUTE, item: 'model-b' } },
+])(
+  'USG-82 routes that differ in their $differs have different keys',
+  ({ route }) => {
+    expect(buildRouteKey(route)).not.toBe(buildRouteKey(ROUTE));
+  },
+);
+
+test('USG-82 a route key keeps apart parts that would read alike when joined', () => {
+  const one = buildRouteKey({ source: 'a b', provider: 'c', item: 'd' });
+  const other = buildRouteKey({ source: 'a', provider: 'b c', item: 'd' });
+
+  expect(one).not.toBe(other);
 });
 
-test('USG-38 an open allocation holds what is reserved and the unreserved rest, never less than what is reserved', () => {
-  const open = { closed: false };
-  assert.deepEqual(describePosition(open, money(100n, 200n)), {
-    held: 900n,
-    settled: 100n,
-  });
-  assert.deepEqual(describePosition(open, money(1_500n, 200n)), {
-    held: 200n,
-    settled: 1_500n,
-  });
-  assert.deepEqual(describeNewPosition(1_000n), {
-    held: 1_000n,
+test('USG-241 the platform and an account have different meters of one scope', () => {
+  const scope = buildScopeKey(ROUTE);
+
+  expect(buildMeterKey(null, scope)).not.toBe(buildMeterKey('account', scope));
+});
+
+test('USG-9 a new allocation holds its whole cap', () => {
+  expect(describeNewPosition(1000n)).toStrictEqual({
+    held: 1000n,
     settled: 0n,
   });
 });
 
-test('USG-33 USG-38 a closed allocation holds only what is still reserved', () => {
-  assert.deepEqual(describePosition({ closed: true }, money(100n, 200n)), {
+test('USG-38 USG-110 an open allocation holds what is reserved and the unreserved rest', () => {
+  expect(describePosition(OPEN, makeMoney())).toStrictEqual({
+    held: 900n,
+    settled: 100n,
+  });
+});
+
+test('USG-38 USG-160 an allocation with an overrun holds only what is reserved, never less', () => {
+  const money = makeMoney({ settledMicrousd: 1500n });
+
+  expect(describePosition(OPEN, money)).toStrictEqual({
     held: 200n,
+    settled: 1500n,
+  });
+});
+
+test('USG-7 USG-38 USG-199 USG-200 a closed allocation holds only what is still reserved and keeps what it settled', () => {
+  expect(describePosition(CLOSED, makeMoney())).toStrictEqual({
+    held: 200n,
+    settled: 100n,
+  });
+});
+
+test('USG-111 a reservation of a closed allocation that was released leaves nothing held and adds no cost', () => {
+  const money = makeMoney({ reservedMicrousd: 0n });
+
+  expect(describePosition(CLOSED, money)).toStrictEqual({
+    held: 0n,
     settled: 100n,
   });
 });

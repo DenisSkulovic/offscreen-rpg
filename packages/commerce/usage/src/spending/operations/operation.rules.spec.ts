@@ -1,246 +1,361 @@
-// Specification: what may be done with an operation (USG-11, USG-14, USG-15, USG-17, USG-20,
-// USG-33, USG-58, USG-64), decided from plain values.
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
-import type { CountedLimit } from '../../allowance/limits/limit.rules.js';
-import type { RefusalCode } from '../../transaction/refusal.rules.js';
+import { expect, test } from 'vitest';
+import {
+  LARGE,
+  makeCounted,
+  makeWindow,
+  SCOPE as TEXT,
+} from '../../../test/fixtures/limit-facts.js';
+import { LIMIT_ACCOUNT as ACCOUNT } from '../../../test/fixtures/limit-row.js';
 import {
   boundTo,
   decideBinding,
   decideClosing,
   decideDeliverability,
+  releasedOnRoute,
   replayedOpening,
   spendingRefusal,
   windowsToJoin,
-  type OperationFacts,
+} from './operation.rules.js';
+import type {
+  JoinedWindow,
+  OpenedOperation,
+  OperationFacts,
 } from './operation.rules.js';
 import { openInput } from './operation.schema.js';
-import {
-  LIMIT_ACCOUNT as ACCOUNT,
-  limitRow,
-} from '../../../test/fixtures/limit-row.js';
 
-const refused = (code: RefusalCode) => ({ kind: 'refused', code });
-
-const only = (answer: object) => ({ answer, write: false });
-
-const write = (answer: object) => ({ answer, write: true });
-
-const CLOSED = '2026-12-22T10:00:00.000Z';
-
-const operation = (values: Partial<OperationFacts> = {}): OperationFacts => ({
-  execution: null,
-  closedAt: null,
-  outcome: null,
-  ...values,
-});
-
-test('USG-14 an open operation is bound to one execution, once', () => {
-  const bound = { kind: 'bound' };
-  assert.deepEqual(decideBinding(operation(), 'exec-1'), write(bound));
-  const held = operation({ execution: 'exec-1' });
-  assert.deepEqual(decideBinding(held, 'exec-1'), only(bound));
-  assert.deepEqual(decideBinding(held, 'exec-2'), only({ kind: 'conflict' }));
-  assert.deepEqual(
-    decideBinding(undefined, 'exec-1'),
-    only(refused('operation_missing')),
-  );
-  assert.deepEqual(
-    decideBinding(operation({ closedAt: CLOSED }), 'exec-1'),
-    only(refused('operation_closed')),
-  );
-  // A repeated binding is answered after the closure as before it.
-  assert.deepEqual(
-    decideBinding({ ...held, closedAt: CLOSED }, 'exec-1'),
-    only(bound),
-  );
-});
-
-test('USG-15 only the bound execution acts on an operation; one never bound answers to none', () => {
-  const bound = operation({ execution: 'exec-1' });
-  const mismatch = refused('execution_mismatch');
-  assert.equal(boundTo(bound, 'exec-1'), bound);
-  assert.deepEqual(boundTo(bound, 'exec-2'), mismatch);
-  assert.deepEqual(boundTo(bound, null), mismatch);
-  assert.deepEqual(boundTo(operation(), 'exec-1'), mismatch);
-  assert.deepEqual(boundTo(operation(), null), operation());
-  assert.deepEqual(boundTo(undefined, 'exec-1'), refused('operation_missing'));
-});
-
-test('USG-33 an operation closes once, under its own execution, with one outcome', () => {
-  const closed = { kind: 'closed' };
-  const ask = { execution: 'exec-1', outcome: 'failed' } as const;
-  const held = operation({ execution: 'exec-1' });
-  assert.deepEqual(decideClosing(held, ask), write(closed));
-  assert.deepEqual(
-    decideClosing(operation(), { ...ask, execution: null }),
-    write(closed),
-  );
-  assert.deepEqual(
-    decideClosing(held, { ...ask, execution: 'exec-2' }),
-    only(refused('execution_mismatch')),
-  );
-  assert.deepEqual(
-    decideClosing(undefined, ask),
-    only(refused('operation_missing')),
-  );
-  const done = { ...held, closedAt: CLOSED, outcome: 'failed' } as const;
-  assert.deepEqual(decideClosing(done, ask), only(closed));
-  assert.deepEqual(
-    decideClosing(done, { ...ask, outcome: 'delivered' }),
-    only({ kind: 'conflict' }),
-  );
-});
-
-test('USG-17 USG-20 a closed operation, a passed deadline and the payer refuse spending, in that order', () => {
-  const op = { closedAt: null, expired: false };
-  assert.equal(spendingRefusal(op, undefined), undefined);
-  assert.equal(spendingRefusal(op, 'frozen'), 'frozen');
-  assert.equal(
-    spendingRefusal({ ...op, expired: true }, 'frozen'),
-    'operation_expired',
-  );
-  assert.equal(
-    spendingRefusal({ closedAt: CLOSED, expired: true }, 'frozen'),
-    'operation_closed',
-  );
-});
-
-test('USG-58 an open operation is deliverable with nothing reserved or authorized, and every reason is named', () => {
-  for (const [states, reasons] of [
-    [[], []],
-    [['settled', 'released'], []],
-    [['reserved'], ['attempt_reserved']],
-    [['settled', 'authorized'], ['attempt_authorized']],
-    [
-      ['authorized', 'reserved'],
-      ['attempt_reserved', 'attempt_authorized'],
-    ],
-  ] as const) {
-    assert.deepEqual(
-      decideDeliverability({ closed: false, states }),
-      reasons.length === 0 ? { kind: 'clear' } : { kind: 'blocked', reasons },
-    );
-    assert.deepEqual(decideDeliverability({ closed: true, states }), {
-      kind: 'closed',
-    });
-  }
-  assert.deepEqual(decideDeliverability(undefined), { kind: 'absent' });
-});
-
-const TEXT = { source: 'llm', provider: 'openrouter', item: 'model-a' };
-
-const LARGE = { ...TEXT, item: 'model-b' };
-
+const AT = '2026-12-22T10:00:00.000000Z';
+const STORY = '00000000-0000-4000-8000-000000000009';
 const IMAGE = { source: 'image', provider: 'openrouter', item: 'image-a' };
-
-const alloc = (route: typeof TEXT, maxMicrousd: bigint) => ({
-  ...route,
-  maxMicrousd,
-});
-
-const counted = (
-  limit: ReturnType<typeof limitRow>,
-  remainingMicrousd: bigint,
-  newestWindow: CountedLimit['newestWindow'] = null,
-): CountedLimit => ({
-  limit,
-  settledMicrousd: 0n,
-  heldMicrousd: 0n,
-  countedMicrousd: 0n,
-  remainingMicrousd,
-  periodStart: null,
-  periodEnd: null,
-  newestWindow,
-});
-
-const allowance = limitRow();
-
-const asked = openInput.parse({
+const TEXT_HELD = { ...TEXT, capMicrousd: 300n };
+const LARGE_HELD = { ...LARGE, capMicrousd: 200n };
+/** The first request for the task that `makeOpened()` answers. */
+const ASKED = openInput.parse({
   taskKey: 'task',
   mode: 'scripted',
   accountId: ACCOUNT,
-  allocations: [alloc(TEXT, 300n), alloc(LARGE, 200n)],
+  allocations: [
+    { ...TEXT, maxMicrousd: 300n },
+    { ...LARGE, maxMicrousd: 200n },
+  ],
   maxAttempts: 2,
   deadline: '2030-01-01T00:00:00.000Z',
   actorId: 'actor',
   purpose: 'opening',
-  storyId: 'story-1',
+  storyId: STORY,
 });
 
-const stored = {
-  operationId: 'operation',
-  mode: 'scripted',
-  accountId: ACCOUNT,
-  maxAttempts: 2,
-  sameDeadline: true,
-  actorId: 'actor',
-  purpose: 'opening',
-  storyId: 'story-1',
-  allocations: [
-    { ...LARGE, capMicrousd: 200n },
-    { ...TEXT, capMicrousd: 300n },
-  ],
-} as const;
+function makeOperation(changes: Partial<OperationFacts> = {}): OperationFacts {
+  return { execution: null, closedAt: null, outcome: null, ...changes };
+}
+
+function makeOpened(changes: Partial<OpenedOperation> = {}): OpenedOperation {
+  return {
+    operationId: 'operation',
+    mode: 'scripted',
+    accountId: ACCOUNT,
+    maxAttempts: 2,
+    sameDeadline: true,
+    actorId: 'actor',
+    purpose: 'opening',
+    storyId: STORY,
+    allocations: [LARGE_HELD, TEXT_HELD],
+    ...changes,
+  };
+}
+
+test('USG-14 an open operation without an execution is bound to the one named', () => {
+  const decided = decideBinding(makeOperation(), 'exec-1');
+
+  expect(decided).toStrictEqual({ answer: { kind: 'bound' }, write: true });
+});
+
+test.each([
+  { when: 'open', closedAt: null },
+  { when: 'closed', closedAt: AT },
+])(
+  'USG-125 a repeated binding of an operation that is $when is answered and not written',
+  ({ closedAt }) => {
+    const operation = makeOperation({ execution: 'exec-1', closedAt });
+
+    const decided = decideBinding(operation, 'exec-1');
+
+    expect(decided).toStrictEqual({ answer: { kind: 'bound' }, write: false });
+  },
+);
+
+test('USG-126 a binding to another execution is a conflict and not written', () => {
+  const operation = makeOperation({ execution: 'exec-1' });
+
+  const decided = decideBinding(operation, 'exec-2');
+
+  expect(decided).toStrictEqual({ answer: { kind: 'conflict' }, write: false });
+});
+
+test.each([
+  { of: 'no operation', operation: undefined, code: 'operation_missing' },
+  {
+    of: 'a closed operation never bound',
+    operation: makeOperation({ closedAt: AT }),
+    code: 'operation_closed',
+  },
+])(
+  'USG-14 USG-272 a binding of $of is refused with $code',
+  ({ operation, code }) => {
+    const decided = decideBinding(operation, 'exec-1');
+
+    expect(decided).toStrictEqual({
+      answer: { kind: 'refused', code },
+      write: false,
+    });
+  },
+);
+
+test.each([
+  { bound: 'exec-1', named: 'exec-1' },
+  { bound: null, named: null },
+])(
+  'USG-15 USG-127 an operation bound to $bound answers to $named',
+  ({ bound, named }) => {
+    const operation = makeOperation({ execution: bound });
+
+    const answer = boundTo(operation, named);
+
+    expect(answer).toBe(operation);
+  },
+);
+
+test.each([
+  { bound: 'exec-1', named: 'exec-2' },
+  { bound: 'exec-1', named: null },
+  { bound: null, named: 'exec-1' },
+])(
+  'USG-15 USG-127 an operation bound to $bound refuses a caller that names $named',
+  ({ bound, named }) => {
+    const answer = boundTo(makeOperation({ execution: bound }), named);
+
+    expect(answer).toStrictEqual({
+      kind: 'refused',
+      code: 'execution_mismatch',
+    });
+  },
+);
+
+test('USG-272 a call for an operation that does not exist is refused', () => {
+  const answer = boundTo(undefined, 'exec-1');
+
+  expect(answer).toStrictEqual({ kind: 'refused', code: 'operation_missing' });
+});
+
+test.each([
+  { of: 'its execution', execution: 'exec-1', outcome: 'failed' },
+  { of: 'its execution', execution: 'exec-1', outcome: 'delivered' },
+  { of: 'no execution, never bound', execution: null, outcome: 'failed' },
+] as const)(
+  'USG-33 an open operation closes as $outcome in the name of $of',
+  ({ execution, outcome }) => {
+    const operation = makeOperation({ execution });
+
+    const decided = decideClosing(operation, { execution, outcome });
+
+    expect(decided).toStrictEqual({ answer: { kind: 'closed' }, write: true });
+  },
+);
+
+test.each([
+  {
+    of: 'another execution',
+    operation: makeOperation({ execution: 'exec-1' }),
+    code: 'execution_mismatch',
+  },
+  { of: 'no operation', operation: undefined, code: 'operation_missing' },
+])(
+  'USG-127 USG-272 a closure of $of is refused with $code',
+  ({ operation, code }) => {
+    const decided = decideClosing(operation, {
+      execution: 'exec-2',
+      outcome: 'failed',
+    });
+
+    expect(decided).toStrictEqual({
+      answer: { kind: 'refused', code },
+      write: false,
+    });
+  },
+);
+
+test.each([
+  { outcome: 'failed', kind: 'closed' },
+  { outcome: 'delivered', kind: 'conflict' },
+] as const)(
+  'USG-201 USG-202 an operation closed as failed answers $kind when it is closed as $outcome, and is not written',
+  ({ outcome, kind }) => {
+    const operation = makeOperation({
+      execution: 'exec-1',
+      closedAt: AT,
+      outcome: 'failed',
+    });
+
+    const decided = decideClosing(operation, { execution: 'exec-1', outcome });
+
+    expect(decided).toStrictEqual({ answer: { kind }, write: false });
+  },
+);
+
+test('USG-199 a route gets back what its own attempts held, and nothing of another route', () => {
+  const released = [
+    { ...TEXT, amount: 100n },
+    { ...LARGE, amount: 7n },
+    { ...TEXT, amount: 20n },
+  ];
+
+  const amounts = [TEXT, LARGE, IMAGE].map((route) =>
+    releasedOnRoute(route, released),
+  );
+
+  expect(amounts).toStrictEqual([120n, 7n, 0n]);
+});
+
+test.each([
+  { closedAt: null, expired: false, payer: undefined, code: undefined },
+  { closedAt: null, expired: false, payer: 'frozen', code: 'frozen' },
+  { closedAt: null, expired: true, payer: 'frozen', code: 'operation_expired' },
+  { closedAt: AT, expired: true, payer: 'frozen', code: 'operation_closed' },
+] as const)(
+  'USG-20 USG-70 USG-134 USG-135 USG-141 spending is refused with $code while closed at $closedAt, expired $expired and the payer $payer',
+  ({ closedAt, expired, payer, code }) => {
+    const refusal = spendingRefusal({ closedAt, expired }, payer);
+
+    expect(refusal).toBe(code);
+  },
+);
+
+test.each([
+  { states: [], holding: 'no attempt' },
+  { states: ['settled', 'released'], holding: 'nothing' },
+] as const)(
+  'USG-58 the result of an open operation that holds $holding may be delivered',
+  ({ states }) => {
+    const answer = decideDeliverability({ closed: false, states });
+
+    expect(answer).toStrictEqual({ kind: 'clear' });
+  },
+);
+
+test.each([
+  { states: ['reserved'], reasons: ['attempt_reserved'] },
+  { states: ['settled', 'authorized'], reasons: ['attempt_authorized'] },
+  {
+    states: ['authorized', 'reserved'],
+    reasons: ['attempt_reserved', 'attempt_authorized'],
+  },
+] as const)(
+  'USG-206 the delivery of an open operation with attempts $states is blocked by $reasons',
+  ({ states, reasons }) => {
+    const answer = decideDeliverability({ closed: false, states });
+
+    expect(answer).toStrictEqual({ kind: 'blocked', reasons });
+  },
+);
+
+test.each([
+  { states: [] },
+  { states: ['settled', 'released'] },
+  { states: ['reserved'] },
+  { states: ['settled', 'authorized'] },
+  { states: ['authorized', 'reserved'] },
+] as const)(
+  'USG-207 a closed operation with attempts $states answers closed',
+  ({ states }) => {
+    const answer = decideDeliverability({ closed: true, states });
+
+    expect(answer).toStrictEqual({ kind: 'closed' });
+  },
+);
+
+test('USG-208 the delivery of an operation that does not exist is absent', () => {
+  const answer = decideDeliverability(undefined);
+
+  expect(answer).toStrictEqual({ kind: 'absent' });
+});
+
+test('USG-11 a task key never used has no earlier answer', () => {
+  const answer = replayedOpening(undefined, ASKED);
+
+  expect(answer).toBeUndefined();
+});
 
 test('USG-11 a used task key answers with its operation, its allocations compared as a set', () => {
-  assert.equal(replayedOpening(undefined, asked), undefined);
-  assert.deepEqual(replayedOpening(stored, asked), {
-    kind: 'existing',
-    operationId: 'operation',
-  });
+  const answer = replayedOpening(makeOpened(), ASKED);
+
+  expect(answer).toStrictEqual({ kind: 'existing', operationId: 'operation' });
 });
 
-test('USG-11 a used task key conflicts when any opening input differs', () => {
-  const [large, text] = stored.allocations;
-  for (const change of [
-    { mode: 'live' },
-    { accountId: 'another' },
-    { maxAttempts: 3 },
-    { sameDeadline: false },
-    { actorId: 'another' },
-    { purpose: 'another' },
-    { storyId: null },
-    { allocations: [large] },
-    { allocations: [large, { ...text, capMicrousd: 301n }] },
-    { allocations: [large, { ...text, item: 'model-c' }] },
-    { allocations: [large, text, { ...IMAGE, capMicrousd: 1n }] },
-  ] as const) {
-    assert.deepEqual(
-      replayedOpening({ ...stored, ...change }, asked),
-      { kind: 'conflict' },
-      Object.keys(change).join(),
-    );
-  }
-});
+test.each<{
+  readonly difference: string;
+  readonly change: Partial<OpenedOperation>;
+}>([
+  { difference: 'mode', change: { mode: 'live' } },
+  { difference: 'account', change: { accountId: 'another' } },
+  { difference: 'number of attempts', change: { maxAttempts: 3 } },
+  { difference: 'deadline', change: { sameDeadline: false } },
+  { difference: 'actor', change: { actorId: 'another' } },
+  { difference: 'purpose', change: { purpose: 'another' } },
+  { difference: 'story', change: { storyId: null } },
+  { difference: 'missing route', change: { allocations: [LARGE_HELD] } },
+  {
+    difference: 'amount',
+    change: { allocations: [LARGE_HELD, { ...TEXT_HELD, capMicrousd: 301n }] },
+  },
+  {
+    difference: 'item',
+    change: { allocations: [LARGE_HELD, { ...TEXT_HELD, item: 'model-c' }] },
+  },
+  {
+    difference: 'further route',
+    change: {
+      allocations: [LARGE_HELD, TEXT_HELD, { ...IMAGE, capMicrousd: 1n }],
+    },
+  },
+])(
+  'USG-121 a used task key with another $difference is a conflict',
+  ({ change }) => {
+    const answer = replayedOpening(makeOpened(change), ASKED);
 
-test('USG-64 an operation joins each elapsed limit’s current window, or opens one at its admission time', () => {
-  const at = '2026-12-22T10:00:00.000000Z';
-  const window = {
-    startsAt: '2026-12-22T09:30:00.000000Z',
-    endsAt: '2026-12-22T10:30:00.000000Z',
-    settledMicrousd: 0n,
-  };
-  const elapsed = (id: string, current?: boolean) =>
-    counted(
-      limitRow({ id, window: 'elapsed', durationMinutes: 60 }),
+    expect(answer).toStrictEqual({ kind: 'conflict' });
+  },
+);
+
+test.each<{
+  readonly when: string;
+  readonly newestWindow: ReturnType<typeof makeWindow> | undefined;
+  readonly joined: Pick<JoinedWindow, 'startsAt' | 'opensMinutes'>;
+}>([
+  {
+    when: 'is current is counted in it',
+    newestWindow: makeWindow(),
+    joined: { startsAt: 'window-start', opensMinutes: null },
+  },
+  {
+    when: 'has ended opens the next one at its admission time',
+    newestWindow: makeWindow({ current: false }),
+    joined: { startsAt: AT, opensMinutes: 60 },
+  },
+  {
+    when: 'never opened opens the first at its admission time',
+    newestWindow: undefined,
+    joined: { startsAt: AT, opensMinutes: 60 },
+  },
+])(
+  'USG-64 USG-103 USG-106 an operation under an elapsed limit whose window $when',
+  ({ newestWindow, joined }) => {
+    const elapsed = makeCounted(
+      { id: 'elapsed', window: 'elapsed', durationMinutes: 60 },
       1n,
-      current === undefined ? null : { ...window, current },
     );
-  assert.deepEqual(
-    windowsToJoin(
-      [
-        counted(allowance, 1n),
-        elapsed('current', true),
-        elapsed('ended', false),
-        elapsed('never'),
-      ],
-      at,
-    ),
-    [
-      { limitId: 'current', startsAt: window.startsAt, opensMinutes: null },
-      { limitId: 'ended', startsAt: at, opensMinutes: 60 },
-      { limitId: 'never', startsAt: at, opensMinutes: 60 },
-    ],
-  );
-});
+    const counted = [makeCounted({}, 1n), { ...elapsed, newestWindow }];
+
+    const windows = windowsToJoin(counted, AT);
+
+    expect(windows).toStrictEqual([{ limitId: 'elapsed', ...joined }]);
+  },
+);
