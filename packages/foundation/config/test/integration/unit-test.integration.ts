@@ -367,3 +367,33 @@ test('CFG-47 in CI the files run in a random order whose seed is printed', () =>
   );
   assert.doesNotMatch(runNeighbors('unit').stdout, /with seed/);
 });
+
+test('CFG-48 files of one environment follow each other, so a worker is not replaced for each file', () => {
+  const file = (environment: string) =>
+    `// @vitest-environment ${environment}
+import { test } from 'vitest';
+test('runs', () => { console.log('process', process.pid); });
+`;
+  const contents: Record<string, string> = {
+    'node_modules/vitest-environment-other/package.json':
+      '{ "name": "vitest-environment-other", "type": "module", "exports": "./index.js" }',
+    'node_modules/vitest-environment-other/index.js':
+      "export default { name: 'other', viteEnvironment: 'ssr', setup: () => ({ teardown: () => {} }) };\n",
+    'vitest.config.mjs': CONFIG,
+  };
+  for (const name of 'abcdefghijkl') {
+    contents[`${name}.test.mjs`] = file(
+      'acegik'.includes(name) ? 'node ' : 'other',
+    );
+  }
+
+  for (const added of [{}, { CI: 'true' }]) {
+    const run = spawnNode(files(contents), [vitest], added);
+
+    assert.equal(run.status, 0, run.stdout + run.stderr);
+    const processes = run.stdout.match(/process \d+/g) ?? [];
+    assert.equal(processes.length, 12);
+    // At most the two workers for each of the two environments.
+    assert.ok(new Set(processes).size <= 4, run.stdout);
+  }
+});
