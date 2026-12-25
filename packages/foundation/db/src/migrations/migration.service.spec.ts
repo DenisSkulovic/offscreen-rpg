@@ -169,19 +169,6 @@ test('DB-25 a held migration lock refuses the run at once', async () => {
   expect(end.mock.calls).toHaveLength(1);
 });
 
-test('DB-28 a foreign owner or an invalid index is refused before the ledger is read', async () => {
-  const { MigrationService: migrations, end } = await setup([
-    identity(),
-    ...ACCEPTED.slice(0, 4),
-    answered('nspowner', { found: 1 }),
-  ]);
-
-  const run = migrations.applyMigrations(TARGET, FIXTURE);
-
-  await expect(run).rejects.toThrow(refusal('ownership'));
-  expect(end.mock.calls).toHaveLength(1);
-});
-
 test('DB-26 a ledger that is not a prefix of the history is refused', async () => {
   const { MigrationService: migrations, end } = await setup([
     identity(),
@@ -198,7 +185,7 @@ test('DB-26 a ledger that is not a prefix of the history is refused', async () =
 test('DB-27 relations without a ledger are refused', async () => {
   const { MigrationService: migrations, end } = await setup([
     identity(),
-    ...ACCEPTED.slice(0, 5),
+    ...ACCEPTED.slice(0, 4),
     answered('to_regclass', { ledger: null }),
     answered('LIMIT 1', { found: 1 }),
   ]);
@@ -242,7 +229,6 @@ test('DB-29 DB-32 DB-38 an empty database takes the whole history, which its led
     "set_config('search_path'",
     'pg_try_advisory_lock',
     "set_config('lock_timeout'",
-    'nspowner',
     'to_regclass',
     'limit',
     'create schema',
@@ -354,7 +340,7 @@ test('DB-31 DB-32 a failed command says so in one line that carries no URL, cred
 
   expect(run).toStrictEqual({
     applied: false,
-    line: 'Migration failed before applying anything: the database could not be reached or did not answer.',
+    line: 'Migration failed before applying anything: the database could not be reached, did not answer or refused a check.',
   });
 });
 

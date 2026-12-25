@@ -52,7 +52,6 @@ export const ACCEPTED = [
   answered("set_config('search_path'"),
   answered('pg_try_advisory_lock', { acquired: true }),
   answered("set_config('lock_timeout'"),
-  answered('nspowner'),
   answered('to_regclass', { ledger: 'drizzle.__drizzle_migrations' }),
 ];
 
@@ -60,7 +59,7 @@ export const ACCEPTED = [
 export function emptyDatabase(): ExpectedStatement[] {
   return [
     identity(),
-    ...ACCEPTED.slice(0, 5),
+    ...ACCEPTED.slice(0, 4),
     { ...answered('to_regclass', { ledger: null }), times: 1 },
     answered('LIMIT 1'),
     answered('CREATE SCHEMA IF NOT EXISTS'),

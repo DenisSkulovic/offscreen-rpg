@@ -97,6 +97,6 @@ test('DB-32 a driver failure is described by a fixed line', () => {
   const line = describeMigrationFailure(failure);
 
   expect(line).toBe(
-    'Migration failed before applying anything: the database could not be reached or did not answer.',
+    'Migration failed before applying anything: the database could not be reached, did not answer or refused a check.',
   );
 });

@@ -49,12 +49,10 @@ test.each([
     rows: FOUND,
     is: true,
   },
-  { statement: 'nspowner', ask: 'hasForeignObjects', rows: [], is: false },
-  { statement: 'nspowner', ask: 'hasForeignObjects', rows: FOUND, is: true },
   { statement: 'LIMIT 1', ask: 'isOccupied', rows: [], is: false },
   { statement: 'LIMIT 1', ask: 'isOccupied', rows: FOUND, is: true },
 ] as const)(
-  'DB-24 DB-27 DB-28 $ask is $is by whether any row is answered',
+  'DB-24 DB-27 $ask is $is by whether any row is answered',
   async ({ statement, ask, rows, is }) => {
     const { TargetDatabaseRepository: repository, client } = await setup([
       { statement, answer: rows },

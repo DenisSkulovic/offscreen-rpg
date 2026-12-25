@@ -335,52 +335,60 @@ test('DB-20 DB-24 a role holding any forbidden attribute, directly or through me
   await assertUntouched(f.target.connectionString);
 });
 
-test('DB-20 DB-28 a foreign-owned schema or relation and an invalid index are refused', async () => {
-  const asSuperuser = (db: string, statement: string) =>
-    withClient(urlFor('postgres', new URL(adminUrl).password, db), (c) =>
-      c.query(statement),
-    );
-
-  const schema = await provision();
-  await asSuperuser(schema.db, 'CREATE SCHEMA drizzle');
-  await assert.rejects(
-    migrations.applyMigrations(schema.target, FIXTURE),
-    refused('ownership'),
+/** `statement` run in the database of `f` by the server's superuser, another role than its migrator. */
+function asSuperuser(f: Fixture, statement: string) {
+  return withClient(urlFor('postgres', new URL(adminUrl).password, f.db), (c) =>
+    c.query(statement),
   );
-  await asSuperuser(schema.db, 'DROP SCHEMA drizzle');
-  await assertUntouched(schema.target.connectionString);
+}
 
-  const relation = await provision();
-  await migrations.applyMigrations(relation.target, FIXTURE);
-  await asSuperuser(relation.db, 'CREATE TABLE public.alien (id int)');
+test('DB-18 an object of another role that no migration touches does not stop the run', async () => {
+  const f = await provision();
+  await migrations.applyMigrations(f.target, FIXTURE);
+  await asSuperuser(f, 'CREATE TABLE public.alien (id int)');
+
+  await migrations.applyMigrations(f.target, historyPlus(APPEND_NOTE));
+
+  assert.equal(await ledgerCount(f.target.connectionString), 2);
+});
+
+test('DB-19 DB-30 a migration of a table that another role owns changes nothing', async () => {
+  const f = await provision();
+  await migrations.applyMigrations(f.target, FIXTURE);
+  await asSuperuser(f, 'ALTER TABLE db_component_fixture OWNER TO postgres');
+
   await assert.rejects(
-    migrations.applyMigrations(relation.target, historyPlus(APPEND_NOTE)),
-    refused('ownership'),
-  );
-  assert.equal(await ledgerCount(relation.target.connectionString), 1);
-
-  const index = await provision();
-  await migrations.applyMigrations(index.target, FIXTURE);
-  await withClient(index.target.connectionString, async (c) => {
-    await c.query(`
-  INSERT INTO
-    db_component_fixture
-  VALUES
-    (1, 7),
-    (2, 7)
-`);
-    // A failed concurrent build leaves an invalid index behind.
-    await assert.rejects(
-      c.query(
-        'CREATE UNIQUE INDEX CONCURRENTLY fixture_amount ON db_component_fixture (amount)',
+    migrations.applyMigrations(
+      f.target,
+      historyPlus(
+        `CREATE TABLE half_done (id int);\n--> statement-breakpoint\n${APPEND_NOTE}`,
       ),
-    );
-  });
-  await assert.rejects(
-    migrations.applyMigrations(index.target, historyPlus(APPEND_NOTE)),
-    refused('ownership'),
+    ),
+    (error: unknown) => error instanceof MigrationUnconfirmedError,
   );
-  assert.equal(await ledgerCount(index.target.connectionString), 1);
+
+  assert.equal(await ledgerCount(f.target.connectionString), 1);
+  const { rows } = await asSuperuser(
+    f,
+    "SELECT to_regclass('public.half_done') AS found",
+  );
+  assert.deepEqual(rows, [{ found: null }]);
+});
+
+test('DB-19 a ledger schema that another role owns leaves the database empty', async () => {
+  const f = await provision();
+  await asSuperuser(f, 'CREATE SCHEMA drizzle');
+
+  await assert.rejects(
+    migrations.applyMigrations(f.target, FIXTURE),
+    /permission denied for schema drizzle/,
+  );
+
+  const { rows } = await asSuperuser(
+    f,
+    "SELECT to_regclass('public.db_component_fixture') AS found",
+  );
+  assert.deepEqual(rows, [{ found: null }]);
 });
 
 test("DB-31 the migrate command applies this package's history, exits 0, and exits 0 again with nothing pending", async () => {
