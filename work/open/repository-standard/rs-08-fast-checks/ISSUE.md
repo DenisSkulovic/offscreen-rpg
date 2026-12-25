@@ -46,8 +46,8 @@ A coding agent waits seconds, not minutes, for the unit tests, the typecheck and
 
 | Lines              | Expected added | Expected removed | Actual added | Actual removed |
 | ------------------ | -------------- | ---------------- | ------------ | -------------- |
-| Tool configuration | 150            | 80               |              |                |
-| Tests              | 150            | 20               |              |                |
+| Tool configuration | 150            | 80               | 143          | 20             |
+| Tests              | 150            | 20               | 155          | 7              |
 
 ## Progress
 
@@ -55,3 +55,7 @@ A coding agent waits seconds, not minutes, for the unit tests, the typecheck and
 - 2026-12-25: files share a process. All suites pass in four random orders; all of them with coverage take 58 to 81 s, two at a time on four processors, against 140 s in the push before.
 - 2026-12-25: TypeScript 7. Nine kinds of planted mistakes in copies of three packages gave the same number of errors with both compilers in all 27 runs, about 5,700 errors; two were placed on another line. A build of everything takes 14 s and a typecheck of everything 15 s. Both name what 5.9 took from a neighbor: `node` types in two packages, CSS imports in the design system, one inferred return type.
 - 2026-12-25: RS-07 had set `noEmit` for the API, and the release build of the API image inherited it and wrote nothing. Corrected, with a test of that build (API-2).
+- 2026-12-25: independent review of f628230a39 asked for changes. A tracer, stub or fake clock of one file could reach the next; corrected with a test through the real OpenTelemetry API. The guide's command for one file, the gate's list and the short form `--project unit` are corrected too.
+- 2026-12-25: six more random orders, ten in all. One web spec left the browser's storage blocked and failed another file in three of them; corrected, and that package passes in five orders. The JavaScript of all 26 units is the same byte for byte with both compilers.
+- 2026-12-25: Bun 1.5.0 compared for every package. It passes all tests of 18 of 36 without changes and is two to five times faster there. The web packages need a browser environment it does not get from our configuration. Not adopted here.
+- NOT RUN: the API and Web images.
