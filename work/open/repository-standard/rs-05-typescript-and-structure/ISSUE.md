@@ -5,7 +5,7 @@
 **Blocked:** no
 **Parent:** [Repository standard](../EPIC.md)
 **Target branch:** `main`
-**Branch:** `change/rs-standard`
+**Branch:** none open; the first part is merged
 **Selected by:** owner, 2026-12-25, with the epic
 
 ## Outcome
@@ -53,6 +53,8 @@ Write the rules, then ask for the lint rules, then convert unit by unit, provide
 The rules are written, and the example compiles with strict settings. Pricing, Cache and Entitlements are the first units in the new form: rules only, a connection, and a database.
 
 Promises the conversion added because the code already kept them and nothing said so: MOD-88 (a cost in evidence is text), TV-81 (a database error reaches the caller), CA-35 (a message published during a gap is lost). The time of a feature's last change is now a `Date` and no longer text. One was corrected to the code: Text Versioning's TV-28 had promised a full frame beside every delta, and a small delta has none (TV-79).
+
+The first part, with the foundation packages, is on `main` since 2026-12-25 (6e612a624c). The issue stays in progress until the remaining units are converted.
 
 ## Verification record
 

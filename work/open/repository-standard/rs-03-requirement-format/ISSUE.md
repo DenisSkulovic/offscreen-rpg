@@ -5,7 +5,7 @@
 **Blocked:** no
 **Parent:** [Repository standard](../EPIC.md)
 **Target branch:** `main`
-**Branch:** `change/rs-standard`
+**Branch:** none open; the first part is merged
 **Selected by:** owner, 2026-12-25, with the epic
 
 ## Outcome
@@ -53,6 +53,8 @@ The requirement and the format, then the check with a refused case for each depa
 ## Progress
 
 The rule, the check and four sets are built. 55 sets had 1,696 departures when the check was written; they are reported and do not block, and a new one is refused.
+
+The first part, with the foundation packages, is on `main` since 2026-12-25 (6e612a624c). The issue stays in progress until the remaining units are converted.
 
 ## Verification record
 

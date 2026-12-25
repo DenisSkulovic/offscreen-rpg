@@ -5,7 +5,7 @@
 **Blocked:** no
 **Parent:** [Repository standard](../EPIC.md)
 **Target branch:** `main`
-**Branch:** `change/rs-standard`
+**Branch:** none open; the first part is merged
 **Selected by:** owner, 2026-12-25, with the epic
 
 ## Outcome
@@ -57,3 +57,5 @@ The table declarations are converted too, though the [study](../evidence/sql-and
 ## Progress
 
 The rule is written. Its four examples pass the formatter unchanged.
+
+The first part, with the foundation packages, is on `main` since 2026-12-25 (6e612a624c). The issue stays in progress until the remaining units are converted.

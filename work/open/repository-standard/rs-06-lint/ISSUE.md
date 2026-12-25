@@ -5,7 +5,7 @@
 **Blocked:** no
 **Parent:** [Repository standard](../EPIC.md)
 **Target branch:** `main`
-**Branch:** `change/rs-standard`
+**Branch:** none open; the first part is merged
 **Selected by:** owner, 2026-12-25, with a yes to change the protected quality controls as listed under Scope
 
 ## Outcome
@@ -60,6 +60,8 @@ What a tool can judge in the SQL, TypeScript, file-order and unit-test rules, a 
 The rules stand in `eslint.server.config.mjs`, which the gate protects like the other lint files. They found 18 departures in the three units already called converted; those are corrected. `@vitest/eslint-plugin` is 1.6.28 because 1.6.29 was hours old and pnpm holds back so new a release.
 
 It stays in progress until every server unit stands in `CONVERTED`. The configuration is larger than planned because each refusal carries its instruction, and because the words of SQL needed a rule of their own.
+
+The first part, with the foundation packages, is on `main` since 2026-12-25 (6e612a624c). The issue stays in progress until the remaining units are converted.
 
 ## Verification record
 

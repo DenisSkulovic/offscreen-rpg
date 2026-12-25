@@ -1,7 +1,7 @@
 # RS-07 | The same lint runs in Oxlint
 
 **Type:** Tooling
-**State:** In progress
+**State:** Done
 **Blocked:** no
 **Parent:** [Repository standard](../EPIC.md)
 **Target branch:** `main`
@@ -57,6 +57,7 @@ Everyday lint, the commit hook, the push checks and CI run Oxlint. It refuses wh
 - 2026-12-25: running every unit's lint at once froze the owner's workstation. Lint now uses two threads and two compiler or lint tasks run at once; two threads are as fast as four.
 - 2026-12-25: the gate refused the foundation conversion below this branch: two methods were too long in the new SQL layout, and exports that only the requirements name (TV-11, TV-12, TV-25) looked unused. The statements are judged by DB-20, DB-28 and the store's integration cases, which pass (db 30, text-versioning 19).
 - 2026-12-25: independent review of the built result: two High findings, both ways to switch lint off unseen (comments in other spellings; configuration and ignore files in a folder). `lint-exceptions.check.ts` refuses both, and the gate protects it. The configuration package now has a lint task.
+- 2026-12-25: on `main` (6e612a624c). It had also set `noEmit` for the API's release build; corrected with a test in [RS-08](../rs-08-fast-checks/ISSUE.md).
 
 ## Verification record
 

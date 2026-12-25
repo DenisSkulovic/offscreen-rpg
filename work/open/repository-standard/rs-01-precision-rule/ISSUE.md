@@ -1,7 +1,7 @@
 # RS-01 | The owner's standard of precision is a binding rule, with an index of the one format each
 
 **Type:** Documentation
-**State:** In progress
+**State:** Done
 **Blocked:** no
 **Parent:** [Repository standard](../EPIC.md)
 **Target branch:** `main`
@@ -51,7 +51,7 @@ The harness requirement, its failing check, then the rule, one commit each.
 
 ## Progress
 
-Built. It lands with the epic's first landing.
+Built, and on `main` since 2026-12-25 (6e612a624c).
 
 ## Verification record
 

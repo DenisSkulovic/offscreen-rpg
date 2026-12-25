@@ -1,7 +1,7 @@
 # RS-04 | A release does not cut the live streams of its readers
 
 **Type:** Bug
-**State:** In progress
+**State:** Done
 **Blocked:** no
 **Parent:** [Repository standard](../EPIC.md)
 **Target branch:** `main`
@@ -52,7 +52,7 @@ The file's row, the failing cases on a real socket, then the signal.
 
 ## Progress
 
-Built. The first version was an interceptor that ended a stream before its route could refuse it; the independent review found it, and the signal replaced it. It lands with the epic's first landing.
+Built. The first version was an interceptor that ended a stream before its route could refuse it; the independent review found it, and the signal replaced it. On `main` since 2026-12-25 (6e612a624c). The browser that reconnects is NOT RUN; the coordinator owes it before the epic's acceptance.
 
 ## Verification record
 
