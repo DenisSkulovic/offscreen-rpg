@@ -72,6 +72,18 @@ test.each<Refused>([
     code: 'export async function a(b: Promise<void>): Promise<void> { await b.catch(() => undefined); }',
   },
   {
+    rule: FORM,
+    code: 'export async function a(b: Promise<number[]>): Promise<number[]> { return await b.catch(() => { return []; }); }',
+  },
+  {
+    rule: FORM,
+    code: 'export async function a(b: Promise<number>): Promise<number | undefined> { return await b.then((c) => c, () => undefined); }',
+  },
+  {
+    rule: FORM,
+    code: 'export interface A { readonly b: string[] | undefined }',
+  },
+  {
     rule: 'offscreen-server/error-place',
     code: 'export class A extends Error {}',
   },
@@ -283,6 +295,15 @@ export function buildRows(ids: string, zone: string): string {
   \`;
 }`;
 
+const GOOD_TEXT = [
+  'declare const sql: (text: TemplateStringsArray) => string;',
+  'export const A = sql`$$do not touch this and that$$`;',
+  'export const B = sql`$note$not on file$note$`;',
+  String.raw`export const C = sql${'`'}E'it\\'s not on file and ok'${'`'};`,
+  'export const D = sql`/* not on file */ a::interval`;',
+  'export const E = sql`a::timestamp with time zone`;',
+].join('\n');
+
 const GOOD_SPEC = `import { expect, test } from 'vitest';
 
 interface Setup {
@@ -339,6 +360,26 @@ export function findEnd(a: Date): { readonly endedAt: Date | null } | undefined 
 }`,
   },
   {
+    given: 'a catch that ends the function, and a result that is dropped',
+    file: SERVICE,
+    code: `export async function a(run: () => Promise<number>, log: () => void): Promise<void> {
+  try { await run(); } catch { log(); return; }
+  await run().then(() => undefined);
+}`,
+  },
+  {
+    given: 'a query that is not SQL',
+    file: SERVICE,
+    code: `export function a(index: { readonly query: (text: string) => string }): string {
+  return index.query(\`what to do for the party and why not\`);
+}`,
+  },
+  {
+    given: 'SQL with every kind of quoted text and type',
+    file: SERVICE,
+    code: GOOD_TEXT,
+  },
+  {
     given: 'an error class with a constructor of its own',
     file: 'packages/commerce/entitlements/src/feature.errors.ts',
     code: `/** A notice. */
@@ -364,24 +405,34 @@ export class NoticeError extends Error {
   expect(await refusing(file, code)).toStrictEqual([]);
 });
 
-const DATABASE = `interface Statement extends Promise<void> {
+const DATABASE = `declare const a: object;
+interface Statement extends Promise<void> {
   readonly where: (id: string) => Statement;
   readonly set: (row: object) => Statement;
+  readonly returning: () => Statement;
 }
 interface Tx {
-  readonly delete: (table: string) => Statement;
-  readonly update: (table: string) => Statement;
+  readonly delete: (table: object) => Statement;
+  readonly update: (table: object) => Statement;
 }
 `;
 
 test.each<Refused>([
   {
     rule: 'offscreen-server/mistakes',
-    code: `${DATABASE}export async function a(tx: Tx): Promise<void> { await tx.delete('a'); }`,
+    code: `${DATABASE}export async function b(tx: Tx): Promise<void> { await tx.delete(a); }`,
   },
   {
     rule: 'offscreen-server/mistakes',
-    code: `${DATABASE}export async function a(tx: Tx): Promise<void> { await tx.update('a').set({}); }`,
+    code: `${DATABASE}export async function b(tx: Tx): Promise<void> { await tx.update(a).set({}); }`,
+  },
+  {
+    rule: 'offscreen-server/mistakes',
+    code: `${DATABASE}export async function b(tx: Tx): Promise<void> { await tx.delete(a).returning(); }`,
+  },
+  {
+    rule: 'offscreen-server/mistakes',
+    code: `${DATABASE}export async function b(tx: Tx): Promise<void> { await tx.update(a).set({}).returning(); }`,
   },
   {
     rule: 'offscreen-server/mistakes',
@@ -427,10 +478,17 @@ test.each<Refused>([
 
 test('a write with a condition and a call with a deadline are accepted', async () => {
   const code = `${DATABASE}
-export async function a(tx: Tx): Promise<void> {
-  await tx.delete('a').where('1');
-  await tx.update('a').set({}).where('1');
+export async function b(tx: Tx): Promise<void> {
+  await tx.delete(a).where('1');
+  await tx.update(a).set({}).where('1');
   await fetch('https://a.test', { signal: AbortSignal.timeout(1000) });
+}
+export async function send(url: string, request: Request, toInit: () => RequestInit): Promise<void> {
+  await fetch(request);
+  await fetch(url, toInit());
+}
+export function forget(db: Map<string, string>): boolean {
+  return db.delete('key');
 }`;
 
   expect(
