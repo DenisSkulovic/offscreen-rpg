@@ -99,10 +99,6 @@ export class MigrationService {
     connection: Client,
     history: readonly MigrationMeta[],
   ): Promise<void> {
-    // Ownership first: a foreign-owned ledger schema would otherwise fail the ledger read.
-    if (await this.target.hasForeignObjects(connection)) {
-      throw new MigrationRefusedError('ownership');
-    }
     const applied = await this.target.readLedger(connection);
     assertLedgerPrefix(history, applied);
     if (applied.length === 0 && (await this.target.isOccupied(connection))) {

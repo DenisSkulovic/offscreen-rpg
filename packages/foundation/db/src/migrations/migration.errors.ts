@@ -7,8 +7,7 @@ export type MigrationRefusal =
   | 'privileged-role'
   | 'lock-busy'
   | 'ledger-mismatch'
-  | 'occupied-without-ledger'
-  | 'ownership';
+  | 'occupied-without-ledger';
 
 /** The run stopped before applying anything; the database is unchanged. */
 export class MigrationRefusedError extends Error {

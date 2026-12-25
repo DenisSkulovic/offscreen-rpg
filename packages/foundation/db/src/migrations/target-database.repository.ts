@@ -73,53 +73,6 @@ export class TargetDatabaseRepository {
     );
   }
 
-  /** Something in the application or ledger schema belongs to another role or is an invalid index. */
-  async hasForeignObjects(client: Client): Promise<boolean> {
-    const foreign = await client.query(
-      `
-        SELECT
-          1
-        FROM
-          pg_class AS relation
-          INNER JOIN pg_namespace AS namespace ON namespace.oid = relation.relnamespace
-        WHERE
-          namespace.nspname IN ('public', 'drizzle')
-          AND relation.relkind IN ('r', 'p', 'v', 'm', 'S', 'f')
-          AND pg_get_userbyid(relation.relowner) <> current_user
-        UNION ALL
-        SELECT
-          1
-        FROM
-          pg_namespace AS namespace
-        WHERE
-          namespace.nspname IN ('public', 'drizzle')
-          AND pg_get_userbyid(namespace.nspowner) <> current_user
-          AND NOT (
-            pg_get_userbyid(namespace.nspowner) = 'pg_database_owner'
-            AND (
-              SELECT
-                pg_get_userbyid(datdba)
-              FROM
-                pg_database
-              WHERE
-                datname = current_database()
-            ) = current_user
-          )
-        UNION ALL
-        SELECT
-          1
-        FROM
-          pg_index AS indexed
-          INNER JOIN pg_class AS relation ON relation.oid = indexed.indrelid
-          INNER JOIN pg_namespace AS namespace ON namespace.oid = relation.relnamespace
-        WHERE
-          namespace.nspname IN ('public', 'drizzle')
-          AND NOT indexed.indisvalid
-      `,
-    );
-    return foreign.rowCount !== 0;
-  }
-
   async readLedger(client: Client): Promise<LedgerRow[]> {
     const exists = await client.query<{ readonly ledger: string | null }>(
       `

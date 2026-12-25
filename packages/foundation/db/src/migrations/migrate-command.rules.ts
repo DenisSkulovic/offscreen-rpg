@@ -53,5 +53,5 @@ export function describeMigrationFailure(error: unknown): string {
   if (error instanceof MigrationUnconfirmedError) {
     return error.message;
   }
-  return 'Migration failed before applying anything: the database could not be reached or did not answer.';
+  return 'Migration failed before applying anything: the database could not be reached, did not answer or refused a check.';
 }
