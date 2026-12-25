@@ -1,7 +1,7 @@
 # RS-12 | Billing follows the one format
 
 **Type:** Refactor
-**State:** In progress
+**State:** Done
 **Blocked:** no
 **Parent:** [Repository standard](../EPIC.md)
 **Target branch:** `main`
@@ -50,10 +50,12 @@
 
 | Lines         | Expected added | Expected removed | Actual added | Actual removed |
 | ------------- | -------------- | ---------------- | ------------ | -------------- |
-| Source        | 500            | 500              |              |                |
-| Tests         | 1500           | 1500             |              |                |
-| Documentation | 450            | 120              |              |                |
+| Source        | 500            | 500              | 1008         | 714            |
+| Tests         | 1500           | 1500             | 4085         | 2907           |
+| Documentation | 450            | 120              | 400          | 110            |
 
 ## Progress
 
 - 2026-12-25: started.
+- 2026-12-25: the set has 142 statements where it had 35. Strict lint of the package 0. Billing 349 unit and 32 integration cases, the API 285 and 98, the membership page 67: all PASS. Of 35 deliberate breaks the tests caught 34 at once, and the last after a new assertion.
+- 2026-12-25: independent review: accept, no Critical or High finding; its three Medium and four Low findings are corrected. Browser tests NOT RUN here, CI runs them; the Stripe sandbox NOT RUN.
