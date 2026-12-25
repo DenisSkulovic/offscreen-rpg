@@ -250,7 +250,9 @@ test('USG-71 a page lists each account with its freeze, allowance, settled money
     statements.some((s) => s.values.includes(100)),
     'the page size is bounded',
   );
-  assert.ok(!statements.some((s) => /^(insert|update|delete)/.test(s.text)));
+  assert.ok(
+    !statements.some((s) => /^\s*(insert|update|delete)/i.test(s.text)),
+  );
   const [never] = await listUsageAccounts(
     server({ accounts: stored.accounts }).db,
     { after: null, limit: 1 },

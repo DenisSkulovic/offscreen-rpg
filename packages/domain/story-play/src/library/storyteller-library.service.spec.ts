@@ -161,5 +161,5 @@ it('SP-55 a call naming a Library the step does not have is refused before anyth
     scripted.listDocuments(scope, { library: 'nowhere' }),
     /unknown-library/,
   );
-  assert.ok(statements.every((s) => !s.text.startsWith('select')));
+  assert.ok(statements.every((s) => !/^\s*select/i.test(s.text)));
 });

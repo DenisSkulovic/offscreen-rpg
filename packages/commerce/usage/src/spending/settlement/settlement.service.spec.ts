@@ -330,7 +330,7 @@ test('USG-27 a report that contradicts or repeats a settled attempt writes nothi
       { attempt: settled({ cost_basis: basis, effect_id: effect }) },
       charged({ costUsd }),
     );
-    assert.ok(!statements.some((s) => /^(update|insert)/.test(s.text)));
+    assert.ok(!statements.some((s) => /^\s*(update|insert)/i.test(s.text)));
   }
 });
 

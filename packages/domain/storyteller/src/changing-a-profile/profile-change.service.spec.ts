@@ -222,7 +222,7 @@ test('STL-36 every field of a change is part of its request', async () => {
           exact(1),
           exact(7),
           skillLinks,
-          { statement: /^(insert|update|delete)/, answer: [{ id: id(9) }] },
+          { statement: /^(insert|update|delete)/i, answer: [{ id: id(9) }] },
         ].map((each) => ({ ...each, optional: true })),
       );
       await run(script.db);

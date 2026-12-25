@@ -477,7 +477,7 @@ it('SP-140 a published attempt shows its call, tool call and files, and a text t
       values: [STORY],
       answer: [{ number: 1, library_edition: 5 }],
     },
-    { statement: 'from stored_text', values: [STORY], answer: [] },
+    { statement: 'FROM stored_text', values: [STORY], answer: [] },
   ]);
   assert.ok(!('refused' in steps));
   const [step] = steps;

@@ -274,5 +274,5 @@ it('SP-99 SP-96 a person who may not read the story finds none of its Library', 
   ]) {
     assert.deepEqual(answer, { refused: 'not_found' });
   }
-  assert.ok(statements.every((s) => !s.text.startsWith('select')));
+  assert.ok(statements.every((s) => !/^\s*select/i.test(s.text)));
 });

@@ -38,9 +38,9 @@ export type Extra = readonly ExpectedStatement[];
 
 /** The story's text scope, and what an erasure issues as raw SQL. */
 const BACKGROUND: Extra = [
-  { statement: 'from text_scope where id = $1', values: [STORY] },
-  { statement: 'insert into text_scope', values: [STORY] },
-  { statement: 'update stored_text set payload = null', values: [STORY] },
+  { statement: 'FROM text_scope WHERE id = $1', values: [STORY] },
+  { statement: 'INSERT INTO text_scope', values: [STORY] },
+  { statement: 'UPDATE stored_text SET payload = NULL', values: [STORY] },
   { statement: /^update story_attempt set .*story_id = \$1/, values: [STORY] },
 ];
 
@@ -154,7 +154,7 @@ export function serverOf(tables: Tables, extra: Extra = []) {
 
 /** The story's text scope, erased: whatever a case does must ask for it. */
 export const erasedScope: ExpectedStatement = {
-  statement: 'from text_scope where id = $1',
+  statement: 'FROM text_scope WHERE id = $1',
   values: [STORY],
   answer: [{ erased: true }],
 };
@@ -206,7 +206,7 @@ export async function passageOf(
     },
     extra: [
       {
-        statement: 'with recursive c(',
+        statement: 'WITH RECURSIVE chain AS (',
         values: [STORY, [TEXT]],
         answer: [chain],
         optional: true,

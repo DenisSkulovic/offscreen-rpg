@@ -72,7 +72,8 @@ it('SP-212: the status, cancel and finish of a job that is gone read it once and
   );
   assert.equal(lookups(statements).length, 3);
   assert.equal(
-    statements.filter((s) => /^(insert|update|delete)/u.test(s.text)).length,
+    statements.filter((s) => /^\s*(insert|update|delete)/iu.test(s.text))
+      .length,
     0,
   );
 });

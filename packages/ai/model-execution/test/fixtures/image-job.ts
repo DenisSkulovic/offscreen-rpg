@@ -369,4 +369,4 @@ export const found = (row: ImageJobRow): ExpectedStatement =>
 
 /** The statements that write; reading the job's record is not one. */
 export const written = (statements: readonly Statement[]) =>
-  statements.filter((s) => !s.text.startsWith('select'));
+  statements.filter((s) => !/^\s*select/i.test(s.text));

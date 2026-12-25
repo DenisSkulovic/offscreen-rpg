@@ -55,7 +55,8 @@ const writes = (fake: ScriptedDatabase) =>
   fake
     .queries()
     .map(
-      ({ text }) => /^(insert into|update|delete from) "(\w+)"/.exec(text)?.[2],
+      ({ text }) =>
+        /^\s*(insert into|update|delete from) "?(\w+)/i.exec(text)?.[2],
     )
     .filter((table) => table !== undefined);
 

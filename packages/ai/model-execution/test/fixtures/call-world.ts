@@ -124,15 +124,15 @@ function scopeTexts(
   chain: Awaited<ReturnType<typeof chainRow>> | undefined,
 ): ExpectedStatement[] {
   return [
-    { statement: 'insert into text_scope', values: [SCOPE], optional: true },
+    { statement: 'INSERT INTO text_scope', values: [SCOPE], optional: true },
     {
-      statement: 'from text_scope where id = $1',
+      statement: 'FROM text_scope WHERE id = $1',
       values: [SCOPE],
       answer: [{ erased: world.erased }],
       optional: !world.erased,
     },
     {
-      statement: 'with recursive c(',
+      statement: 'WITH RECURSIVE chain AS (',
       values: [SCOPE, [RESULT_TEXT]],
       answer: chain === undefined ? [] : [chain],
       optional: true,

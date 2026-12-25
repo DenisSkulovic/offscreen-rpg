@@ -51,7 +51,7 @@ export const storedChains = (
   textIds: readonly string[],
   rows: Rows,
 ): ExpectedStatement => ({
-  statement: 'with recursive',
+  statement: 'WITH RECURSIVE',
   values: [collectionId, textIds],
   answer: rows,
 });
@@ -110,9 +110,9 @@ export const storingTexts = (
   collectionId: string,
   erased = false,
 ): ExpectedStatement[] => [
-  { statement: 'insert into text_scope', values: [collectionId] },
+  { statement: 'INSERT INTO text_scope', values: [collectionId] },
   {
-    statement: 'from text_scope',
+    statement: 'FROM text_scope',
     values: [collectionId],
     answer: [{ erased }],
   },
@@ -130,7 +130,7 @@ export const liveTexts = (
   digests: readonly string[],
   rows: Rows,
 ): ExpectedStatement => ({
-  statement: 'select distinct on (digest)',
+  statement: 'SELECT DISTINCT ON (digest)',
   values: [collectionId, digests],
   answer: rows,
 });

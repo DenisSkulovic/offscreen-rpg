@@ -109,7 +109,7 @@ test('DC-67 a body edited from a readable base is stored as a delta of it', asyn
       storedChains(COLLECTION, [ID_B], [await chainRow(ID_B, base)]),
       ...storingTexts(COLLECTION),
       {
-        statement: 'from stored_text b',
+        statement: 'FROM stored_text AS base',
         values: [COLLECTION, [ID_B]],
         answer: [
           {
