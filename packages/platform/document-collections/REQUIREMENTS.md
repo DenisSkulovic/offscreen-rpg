@@ -15,24 +15,24 @@ Consumers: `@offscreen/stories` (managed creation, adoption), `@offscreen/story-
 
 ### Offers
 
-| Name                                                                                                         | Kind      | Statements                                   |
-| ------------------------------------------------------------------------------------------------------------ | --------- | -------------------------------------------- |
-| `createDocumentCollectionServices`, `DocumentCollectionServices`                                             | function  | DC-125                                       |
-| `collections`: `createCollection`, `setRole`, `revokeRole`, `retireCollection`, `restoreCollection`          | methods   | DC-1 to DC-9, DC-104 to DC-107               |
-| `catalogue.listCollections`                                                                                  | method    | DC-48, DC-113                                |
-| `writing`: `applyBatch`, `editDocument`                                                                      | methods   | DC-16 to DC-28, DC-108, DC-127 to DC-131     |
-| `managed`: `createCollection`, `commitEdition`, `readCurrentEdition`; `prepareManagedEdition`                | methods   | DC-32 to DC-38, DC-98, DC-111                |
-| `adoption`: `requireAdoptableEdition`, `adoptCurrentEdition`                                                 | methods   | DC-63 to DC-65, DC-101, DC-121               |
-| `reading`: `readDocumentAt`, `listDocumentsAt`, `listDocumentsByPathAt`                                      | methods   | DC-39 to DC-41, DC-47, DC-100, DC-102        |
-| `reading`: `readDocumentHistory`, `readEditionChanges`, `readVersionMetadata`                                | methods   | DC-42 to DC-45, DC-47, DC-99                 |
-| `members`: `readCurrentEdition`, `listDocuments`, `readDocument`, `listDocumentHistory`, the two previews    | methods   | DC-29, DC-40 to DC-42, DC-46, DC-92          |
-| `search`: `searchDocuments`, `searchDocumentsAt`, `rankWorkingBodies`; `rankingPrefix`, `MAX_WORKING_BODIES` | methods   | DC-50 to DC-53, DC-58, DC-59, DC-114, DC-115 |
-| `grep`: `grepEdition`, `boundedMatch`                                                                        | methods   | DC-54 to DC-58, DC-118                       |
-| `mountEdition`: a read-only filesystem over one edition                                                      | function  | DC-60 to DC-62, DC-119, DC-120               |
-| `pathViolation`, `pathSetCollision`, `MAX_BATCH_CHANGES`, `MAX_BATCH_BYTES`                                  | functions | DC-85, DC-103                                |
-| `windowUtf16`, `encodePathCursor`, `decodePathCursor`                                                        | functions | DC-40, DC-92                                 |
-| `./schemas`: the request and response shapes of the collection routes, `DOCUMENT_LIMITS`                     | schemas   | DC-86, DC-96                                 |
-| `./db`: the nine tables and their value lists                                                                | tables    | DC-71, DC-97                                 |
+| Name                                                                                                         | Kind      | Statements                                           |
+| ------------------------------------------------------------------------------------------------------------ | --------- | ---------------------------------------------------- |
+| `createDocumentCollectionServices`, `DocumentCollectionServices`                                             | function  | DC-125                                               |
+| `collections`: `createCollection`, `setRole`, `revokeRole`, `retireCollection`, `restoreCollection`          | methods   | DC-1 to DC-9, DC-104 to DC-107                       |
+| `catalogue.listCollections`                                                                                  | method    | DC-48, DC-113                                        |
+| `writing`: `applyBatch`, `editDocument`                                                                      | methods   | DC-16 to DC-28, DC-108, DC-127 to DC-131             |
+| `managed`: `createCollection`, `commitEdition`, `readCurrentEdition`; `prepareManagedEdition`                | methods   | DC-32 to DC-38, DC-98, DC-111                        |
+| `adoption`: `requireAdoptableEdition`, `adoptCurrentEdition`                                                 | methods   | DC-63 to DC-65, DC-101, DC-121                       |
+| `reading`: `readDocumentAt`, `listDocumentsAt`, `listDocumentsByPathAt`                                      | methods   | DC-39 to DC-41, DC-47, DC-100, DC-102                |
+| `reading`: `readDocumentHistory`, `readEditionChanges`, `readVersionMetadata`                                | methods   | DC-42 to DC-45, DC-47, DC-99                         |
+| `members`: `readCurrentEdition`, `listDocuments`, `readDocument`, `listDocumentHistory`, the two previews    | methods   | DC-29, DC-40 to DC-42, DC-46, DC-92                  |
+| `search`: `searchDocuments`, `searchDocumentsAt`, `rankWorkingBodies`; `rankingPrefix`, `MAX_WORKING_BODIES` | methods   | DC-50 to DC-53, DC-58, DC-59, DC-114, DC-115, DC-157 |
+| `grep`: `grepEdition`, `boundedMatch`                                                                        | methods   | DC-54 to DC-58, DC-118                               |
+| `mountEdition`: a read-only filesystem over one edition                                                      | function  | DC-60 to DC-62, DC-119, DC-120                       |
+| `pathViolation`, `pathSetCollision`, `MAX_BATCH_CHANGES`, `MAX_BATCH_BYTES`                                  | functions | DC-85, DC-103                                        |
+| `windowUtf16`, `encodePathCursor`, `decodePathCursor`                                                        | functions | DC-40, DC-92                                         |
+| `./schemas`: the request and response shapes of the collection routes, `DOCUMENT_LIMITS`                     | schemas   | DC-86, DC-96                                         |
+| `./db`: the nine tables and their value lists                                                                | tables    | DC-71, DC-97                                         |
 
 ### Errors
 
@@ -193,6 +193,7 @@ None: the package reads no setting; its database arrives with each call.
 
 - **DC-50** A content search ranks the documents live at an exact edition by their lexical relevance to the query, by score, then path, then document id, a page at a time ([working from the sources](../../../docs/product/storyteller/memory-and-research.md#working-from-the-storys-sources)).
 - **DC-114** Each hit of a content search carries its score and, where one is found, the 1-based line of its best match.
+- **DC-157** Each hit of a content search carries an excerpt of at most 200 UTF-16 code units: its best line, or, where none is found, the first line with words of the text that matched best.
 - **DC-51** A metadata search returns the documents live at an exact edition whose path, title or a label contains the query in the same letter case, in path then document-id order.
 - **DC-52** A search answers for every retained edition with the same kind of result, whether or not its text is indexed.
 - **DC-53** If a query is empty, too long, contains NUL or has no positive term, the search returns `invalid_query`.
@@ -253,7 +254,7 @@ A statement no row names holds for the package as a whole.
 | `EditionReadingService`    | A fixed edition in the caller's transaction: documents, history, changes and metadata | DC-39 to DC-45, DC-47, DC-99, DC-100, DC-102, DC-112, DC-133 to DC-135     | `DocumentTextService`                        | Admitting a member                     |
 | `EditionFileService`       | A fixed edition as files and directories                                              | DC-60 to DC-62, DC-119, DC-120                                             | `DocumentTextService`                        | Opening a transaction or authorizing   |
 | `MemberReadingService`     | What a member may see now: the current edition, documents, history and previews       | DC-11, DC-29, DC-46, DC-92                                                 | `DocumentTextService`                        | A consumer's reads of a pinned edition |
-| `SearchService`            | Ranked search, in a transaction it opens or the caller's                              | DC-50 to DC-53, DC-59, DC-114, DC-115                                      | `SnapshotService`, `DocumentTextService`     | Exact text search                      |
+| `SearchService`            | Ranked search, in a transaction it opens or the caller's                              | DC-50 to DC-53, DC-59, DC-114, DC-115, DC-157                              | `SnapshotService`, `DocumentTextService`     | Exact text search                      |
 | `GrepService`              | Exact text search, with its bounded matchers and the one cap on workers per process   | DC-54 to DC-57, DC-137                                                     | `DocumentTextService`                        | Ranking                                |
 | `DocumentTextService`      | Stores, reads and indexes the texts of documents                                      | DC-66, DC-76, DC-94, DC-138 to DC-141, DC-145                              | none                                         | Deciding who may read                  |
 | `SnapshotService`          | One repeatable-read transaction for a read, tried again once when it cannot serialize | DC-77                                                                      | none                                         | What is read in it                     |
@@ -364,7 +365,7 @@ A statement no row names holds for the package as a whole.
 | `reading/search/search.types.ts`                        | The shapes of search requests, statement rows, hits and results                                                                    | Planning (`reading/search/search-plan.rules.ts`)                                                      |
 | `reading/search/search-plan.rules.ts`                   | A request validated into a plan, and a page from its hits                                                                          | Cursor encoding (`reading/search/cursor.rules.ts`)                                                    |
 | `reading/search/cursor.rules.ts`                        | The search cursor bound to edition, mode and query                                                                                 | Path cursors (`reading/members/path-cursor.rules.ts`)                                                 |
-| `reading/search/query.rules.ts`                         | Query validation, literal patterns and the best line                                                                               | Hit ordering (`reading/search/ranked-hits.rules.ts`)                                                  |
+| `reading/search/query.rules.ts`                         | Query validation, literal patterns, the best line and its excerpt                                                                  | Hit ordering (`reading/search/ranked-hits.rules.ts`)                                                  |
 | `reading/search/ranked-hits.rules.ts`                   | The order and page of ranked hits                                                                                                  | Scoring (`reading/search/search-statement.mapper.ts`)                                                 |
 | `reading/search/ranking-bounds.rules.ts`                | The bounded prefix and batches of unindexed or working text                                                                        | Decoding (`texts/document-text.service.ts`)                                                           |
 | `reading/grep/grep.service.ts`                          | `GrepService`: admission of a grep, its pages within the deadline, the page loop and its matchers                                  | The worker threads (`reading/grep/match-worker.client.ts`)                                            |

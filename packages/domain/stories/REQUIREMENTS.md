@@ -23,6 +23,7 @@ Stories owns a story's persistent identity, who may administer, read or play it,
 - **STY-5** A creation refused as `not-available` names what was not available: the `profile`, or a `reference` with its position in the request. A removed member's replay names neither. Its consumer is Story Play's refusal mapping ([SP-12, SP-39](../story-play/REQUIREMENTS.md#starting-a-story)).
 - **STY-6** `stories.readTitle(tx, storyId)` answers, inside the caller's transaction, the story's title (a blank title reads as `Untitled story`) or `undefined` when no such story exists. It decides no authority: the caller checks current participation first (see Participation). Its consumer is Story Play's story view ([SP-90](../story-play/REQUIREMENTS.md#reading-a-story)), which gives the story's title.
 - **STY-7** `stories.readLibraryId(tx, storyId)` answers, inside the caller's transaction, the id of the story's Library (its managed collection) or `undefined` when no such story exists. It takes no lock and decides no authority: the caller checks current participation first (see Participation). Its consumer is Story Play's Library reads ([SP-96](../story-play/REQUIREMENTS.md#reading-a-story)), which find the Library to read and answer not found for a story erased meanwhile.
+- **STY-50** `stories.readConfigurationRevision(tx, storyId)` answers the number of the story's current configuration revision, or `undefined` when no such story exists, in the caller's transaction, without a lock and without deciding authority ([SP-234](../story-play/REQUIREMENTS.md#the-storytellers-step)).
 
 **Configuration revisions.**
 
@@ -42,7 +43,7 @@ Stories owns a story's persistent identity, who may administer, read or play it,
 - **STY-23** Inside a Story Play transaction that already holds the story's serialization, Stories returns the exact configuration of the current revision or of a named admitted revision:
 
   - the direction verbatim;
-  - the profile revision with exactly its skill versions;
+  - the profile revision with its body and exactly its skill versions;
   - the storyteller prompt, or that there is none;
   - the story's Library id, the managed collection that holds its documents;
   - each reference with its edition, alias and adoption identity.
@@ -79,7 +80,7 @@ Stories owns a story's persistent identity, who may administer, read or play it,
 **Public surface.**
 
 - **STY-1** `@offscreen/stories` exports at runtime exactly `AuthorityDenied`, `StoryCreationRefused` and `createStoryServices`. Nothing else is exported. The operations are methods of the services `createStoryServices()` creates, none of which holds a database:
-  - in a transaction or on a client the caller holds: `creation.createInTransaction`, `receipts.readCreation`, `captures.readForAdmission`, `members.requireCurrentLocked` and `members.requireCurrent`, `stories.lockRoot`, `stories.readTitle`, `stories.readLibraryId` and `stories.listForMember`;
+  - in a transaction or on a client the caller holds: `creation.createInTransaction`, `receipts.readCreation`, `captures.readForAdmission`, `members.requireCurrentLocked` and `members.requireCurrent`, `stories.lockRoot`, `stories.readTitle`, `stories.readLibraryId`, `stories.readConfigurationRevision` and `stories.listForMember`;
   - in a transaction of their own, on the database given as their first argument: `creation.create`, `configurations.save`, `members.remove` and `members.setCapabilities`.
 - **STY-2** `@offscreen/stories/db` exports at runtime exactly the tables `story`, `storyConfiguration`, `storyConfigurationReference`, `storyMember` and `storyReceipt`, and the constants `MAX_DIRECTION_UNITS`, `MAX_ENCODED_DIRECTION_CHARS`, `RECEIPT_ACTIONS` and `STORY_LIFECYCLES`. Nothing else is exported.
 - **STY-3** `@offscreen/stories/schemas` exports at runtime exactly `STORY_LIMITS`, `STORY_LIST_LIMITS`, `UNTITLED_STORY_TITLE`, `listStoriesQuerySchema`, `memberStoryPageSchema` and `memberStorySchema`. Nothing else is exported.
@@ -88,16 +89,16 @@ Stories owns a story's persistent identity, who may administer, read or play it,
 
 Stories is these seven services, and an eighth when drafts are built ([what this section is](../../../.agents/rules/service-structure.md#the-service-list)). More than four, because different consumers call them in different transactions: Story Play's launch creates a story inside its own transaction (`StoryCreationService`), its start asks about an earlier creation before anything is resolved (`RequestReceiptService`), admission captures settings while it holds the story (`AdmissionCaptureService`), every command and read checks membership (`MembershipService`) and reads or locks the story (`StoryReadingService`), and a settings save has a transaction of its own (`ConfigurationService`) and shares the choice of exact versions with creation (`ConfigurationChoiceService`). A statement no row names holds for the package as a whole, as do the bounds.
 
-| Service                      | Responsible for                                                     | Statements                            | May call                                              | Not its job                   |
-| ---------------------------- | ------------------------------------------------------------------- | ------------------------------------- | ----------------------------------------------------- | ----------------------------- |
-| `StoryCreationService`       | Creating a story, all or nothing                                    | STY-11 to STY-14                      | `RequestReceiptService`, `ConfigurationService`       | Later configuration changes   |
-| `RequestReceiptService`      | Recognising a repeated request and returning its first result       | STY-4, STY-17, STY-29 to STY-32       | none                                                  | Writing a story or a revision |
-| `ConfigurationService`       | Saving a story's settings as a new revision, the first one included | STY-8 to STY-10, STY-18, STY-20       | `RequestReceiptService`, `ConfigurationChoiceService` | Creating the story            |
-| `ConfigurationChoiceService` | Turning the chosen profile and references into exact versions       | STY-5, STY-15, STY-16, STY-19, STY-21 | none                                                  | Writing the revision          |
-| `AdmissionCaptureService`    | Giving a turn the exact settings it runs with                       | STY-22, STY-23                        | none                                                  | Choosing or changing settings |
-| `MembershipService`          | Who may administer, read or play                                    | STY-24 to STY-27                      | none                                                  | Invitations                   |
-| `StoryReadingService`        | A story's title, Library, story list and lock                       | STY-6, STY-7, STY-28                  | none                                                  | Deciding who may read         |
-| `DraftService` (not built)   | Unfinished Story Prompts                                            | STY-33 to STY-38                      | none                                                  | Started stories               |
+| Service                      | Responsible for                                                               | Statements                            | May call                                              | Not its job                   |
+| ---------------------------- | ----------------------------------------------------------------------------- | ------------------------------------- | ----------------------------------------------------- | ----------------------------- |
+| `StoryCreationService`       | Creating a story, all or nothing                                              | STY-11 to STY-14                      | `RequestReceiptService`, `ConfigurationService`       | Later configuration changes   |
+| `RequestReceiptService`      | Recognising a repeated request and returning its first result                 | STY-4, STY-17, STY-29 to STY-32       | none                                                  | Writing a story or a revision |
+| `ConfigurationService`       | Saving a story's settings as a new revision, the first one included           | STY-8 to STY-10, STY-18, STY-20       | `RequestReceiptService`, `ConfigurationChoiceService` | Creating the story            |
+| `ConfigurationChoiceService` | Turning the chosen profile and references into exact versions                 | STY-5, STY-15, STY-16, STY-19, STY-21 | none                                                  | Writing the revision          |
+| `AdmissionCaptureService`    | Giving a turn the exact settings it runs with                                 | STY-22, STY-23                        | none                                                  | Choosing or changing settings |
+| `MembershipService`          | Who may administer, read or play                                              | STY-24 to STY-27                      | none                                                  | Invitations                   |
+| `StoryReadingService`        | A story's title, Library, current configuration revision, story list and lock | STY-6, STY-7, STY-28, STY-50          | none                                                  | Deciding who may read         |
+| `DraftService` (not built)   | Unfinished Story Prompts                                                      | STY-33 to STY-38                      | none                                                  | Started stories               |
 
 Whole package: STY-1 to STY-3 and STY-39 to STY-49.
 
@@ -123,7 +124,7 @@ Stories is exactly these files ([what this section is](../../../.agents/rules/se
 | `db/stories.table.ts`                           | The five tables, their constraints and persisted constants                                                                | Queries, which are the repositories                                                     |
 | `schemas/stories.schema.ts`                     | Story limits, the fallback title and the story list shapes, Zod only                                                      | Server request shapes, which are `story/operation.schema.ts`                            |
 | `story/story.repository.ts`                     | The story root rows with their current revision, the owner row written with a new root, and the member's story list query | Changes to members, which are `members/member.repository.ts`                            |
-| `story/story-reading.service.ts`                | `StoryReadingService`: title, Library id, root lock and story list                                                        | Deciding who may read, which is `members/membership.service.ts`                         |
+| `story/story-reading.service.ts`                | `StoryReadingService`: title, Library id, current configuration revision, root lock and story list                        | Deciding who may read, which is `members/membership.service.ts`                         |
 | `story/list-cursor.rules.ts`                    | The opaque list position bound to its actor                                                                               | The page query, which is `story/story.repository.ts`                                    |
 | `story/story-title.rules.ts`                    | What title a blank one reads as                                                                                           | Title limits, which are `story/operation.schema.ts`                                     |
 | `story/well-formed.rules.ts`                    | Whether text is well-formed Unicode, and without NUL                                                                      | Length bounds, which are `story/operation.schema.ts`                                    |
