@@ -2,7 +2,6 @@ import { metrics } from '@opentelemetry/api';
 import { CallDeadline } from './call-deadline.state.js';
 import { ObjectStorageError } from './object-storage.errors.js';
 import { assertNotAborted } from './object-storage.rules.js';
-import { isNoSuchKey } from './s3-error.rules.js';
 
 /** In seconds: from an object nearby to the call deadline. */
 const DURATION_BOUNDARIES = [
@@ -33,7 +32,10 @@ export class StorageCalls {
       assertNotAborted(deadline.signal);
       return answer;
     } catch (error) {
-      const failure = this.toStorageError(error, deadline.signal);
+      const failure =
+        error instanceof ObjectStorageError
+          ? error
+          : new ObjectStorageError('unavailable', { cause: error });
       outcome = signal?.aborted === true ? 'cancelled' : failure.code;
       throw failure;
     } finally {
@@ -43,18 +45,5 @@ export class StorageCalls {
         'offscreen.object_storage.outcome': outcome,
       });
     }
-  }
-
-  private toStorageError(
-    error: unknown,
-    signal: AbortSignal,
-  ): ObjectStorageError {
-    if (error instanceof ObjectStorageError) {
-      return error;
-    }
-    const isMissing = !signal.aborted && isNoSuchKey(error);
-    return new ObjectStorageError(isMissing ? 'missing' : 'unavailable', {
-      cause: error,
-    });
   }
 }

@@ -5,6 +5,7 @@ import {
 } from '@aws-sdk/client-s3';
 import type { S3Client } from '@aws-sdk/client-s3';
 import { ObjectBody } from './object-body.state.js';
+import { ObjectStorageError } from './object-storage.errors.js';
 import {
   assertObject,
   assertReadLimit,
@@ -15,7 +16,7 @@ import type {
   OwnedObjectStorage,
   PutIfAbsentResult,
 } from './object-storage.types.js';
-import { httpStatus } from './s3-error.rules.js';
+import { httpStatus, isNoSuchKey } from './s3-error.rules.js';
 import { StorageCalls } from './storage-call.client.js';
 
 /**
@@ -72,8 +73,15 @@ export class S3ObjectStorage implements OwnedObjectStorage {
       Key: toStoredKey(key, this.prefix),
     });
     return await this.calls.run('get', signal, async (abortSignal) => {
-      const response = await this.client.send(command, { abortSignal });
-      return await ObjectBody.read(response, maxBytes, abortSignal);
+      try {
+        const response = await this.client.send(command, { abortSignal });
+        return await ObjectBody.read(response, maxBytes, abortSignal);
+      } catch (error) {
+        if (!abortSignal.aborted && isNoSuchKey(error)) {
+          throw new ObjectStorageError('missing', { cause: error });
+        }
+        throw error;
+      }
     });
   }
 
