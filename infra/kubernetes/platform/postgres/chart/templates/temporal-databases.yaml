@@ -13,6 +13,10 @@ spec:
   name: {{ $name }}
   owner: temporal
   ensure: present
+  # Only its owner may connect (PG-16).
+  permissions:
+    connect:
+      - {name: public, type: revoke}
   databaseReclaimPolicy: retain
   cluster:
     name: postgres

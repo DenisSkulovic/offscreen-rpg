@@ -11,6 +11,13 @@ spec:
   name: {{ .Values.database }}
   owner: game_migrate
   ensure: present
+  # Who may use the database (PG-16, PG-17); its owner always may.
+  permissions:
+    connect:
+      - {name: public, type: revoke}
+      - {name: game_runtime, type: grant}
+    temporary:
+      - {name: public, type: revoke}
   databaseReclaimPolicy: retain
   cluster:
     name: postgres
