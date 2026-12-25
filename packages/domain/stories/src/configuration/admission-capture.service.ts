@@ -16,6 +16,8 @@ export interface ConfigurationCapture {
     readonly profileId: string;
     readonly revisionId: string;
     readonly revision: number;
+    /** What writes the story when it has no storyteller prompt of its own. */
+    readonly body: string;
     /** Exactly the skill versions of the captured revision, as Storyteller exposes them. */
     readonly skillVersionIds: readonly string[];
   };
@@ -82,6 +84,7 @@ export class AdmissionCaptureService {
       profileId: profile.profileId,
       revisionId: profile.revisionId,
       revision: profile.revision,
+      body: profile.body,
       skillVersionIds: profile.skillVersionIds,
     };
   }

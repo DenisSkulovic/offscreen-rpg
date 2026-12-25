@@ -40,6 +40,17 @@ export class StoryRepository {
     return row;
   }
 
+  async findConfigurationRevision(
+    tx: Db | Tx,
+    storyId: string,
+  ): Promise<number | undefined> {
+    const [row] = await tx
+      .select({ revision: story.currentConfigurationRevision })
+      .from(story)
+      .where(eq(story.id, storyId));
+    return row?.revision;
+  }
+
   async findTitle(tx: Db | Tx, storyId: string): Promise<string | undefined> {
     const [row] = await tx
       .select({ title: story.title })

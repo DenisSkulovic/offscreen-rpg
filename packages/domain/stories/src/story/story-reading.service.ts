@@ -23,7 +23,11 @@ export class StoryReadingService {
   constructor(
     private readonly stories: Pick<
       StoryRepository,
-      'lock' | 'findTitle' | 'findLibraryId' | 'listReadable'
+      | 'lock'
+      | 'findTitle'
+      | 'findLibraryId'
+      | 'findConfigurationRevision'
+      | 'listReadable'
     >,
   ) {}
 
@@ -55,6 +59,14 @@ export class StoryReadingService {
     storyId: string,
   ): Promise<string | undefined> {
     return await this.stories.findLibraryId(tx, storyId);
+  }
+
+  /** STY-50: the story's current configuration revision, or `undefined` when no such story exists. Takes no lock. */
+  async readConfigurationRevision(
+    tx: Db | Tx,
+    storyId: string,
+  ): Promise<number | undefined> {
+    return await this.stories.findConfigurationRevision(tx, storyId);
   }
 
   /**
