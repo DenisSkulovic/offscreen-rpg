@@ -358,23 +358,19 @@ export function testArguments(files) {
  * @returns {TapCounts}
  */
 export function parseTapCounts(text) {
-  const counts = { tests: 0, pass: 0, fail: 0, skipped: 0 };
-  let planned = 0;
-  let seen = 0;
-  for (const line of text.split(/\r?\n/)) {
-    planned = Number(/^1\.\.(\d+)$/.exec(line)?.[1] ?? planned);
-    const [, failed, number, directive] =
-      /^(not )?ok (\d+) - .*?(?: # (SKIP|TODO))?$/.exec(line) ?? [];
+  const lines = text.split(/\r?\n/);
+  const planned = Number(
+    lines.map((line) => /^1\.\.(\d+)$/.exec(line)?.[1]).find(Boolean) ?? 0,
+  );
+  /** @type {string[]} */
+  const cases = [];
+  for (const line of lines) {
     // An error's text may hold such a line too: only the next number is a case.
-    if (Number(number) !== seen + 1) continue;
-    seen += 1;
-    if (directive === 'TODO') continue;
-    counts.tests += 1;
-    if (failed) counts.fail += 1;
-    else if (directive === 'SKIP') counts.skipped += 1;
-    else counts.pass += 1;
+    if (new RegExp(`^(not )?ok ${cases.length + 1} - `).test(line)) {
+      cases.push(line);
+    }
   }
-  if (planned === 0 || seen !== planned) {
+  if (planned === 0 || cases.length !== planned) {
     return {
       tests: null,
       pass: null,
@@ -383,7 +379,18 @@ export function parseTapCounts(text) {
       complete: false,
     };
   }
-  return { ...counts, complete: true };
+  const run = cases.filter((line) => !line.endsWith(' # TODO'));
+  const fail = run.filter((line) => line.startsWith('not ')).length;
+  const skipped = run.filter(
+    (line) => line.startsWith('ok ') && line.endsWith(' # SKIP'),
+  ).length;
+  return {
+    tests: run.length,
+    pass: run.length - fail - skipped,
+    fail,
+    skipped,
+    complete: true,
+  };
 }
 
 /**
