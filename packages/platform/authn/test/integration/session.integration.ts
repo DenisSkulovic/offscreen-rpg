@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { z } from 'zod';
+import type { SessionResolution } from '../../src/index.js';
+import type { Client, Instance } from './fixture.js';
 import {
   Jar,
   SESSION_COOKIE,
@@ -13,8 +15,6 @@ import {
   sql,
   tokenOf,
   useNativeStore,
-  type Client,
-  type Instance,
 } from './fixture.js';
 
 let auth: Instance;
@@ -24,19 +24,22 @@ useNativeStore(() => {
   github = client(auth);
 });
 
-const read = (
+async function read(
   jar: Jar,
   extra: Record<string, string> = {},
   on: Instance = auth,
-) =>
-  on.sessions.resolveSession(new Headers({ cookie: jar.header(), ...extra }));
-const expiry = async (token: string) =>
-  (
-    await rowsOf(
-      `SELECT expires_at::text e FROM session WHERE token = '${token}'`,
-      z.object({ e: z.string() }),
-    )
-  )[0]?.e;
+): Promise<SessionResolution> {
+  return await on.sessions.resolveSession(
+    new Headers({ cookie: jar.header(), ...extra }),
+  );
+}
+async function expiry(token: string): Promise<string | undefined> {
+  const [row] = await rowsOf(
+    `SELECT expires_at::text AS e FROM session WHERE token = '${token}'`,
+    z.object({ e: z.string() }),
+  );
+  return row?.e;
+}
 
 // ---- Session read ----------------------------------------------------------------------------
 
@@ -48,14 +51,13 @@ test('AN-17 AN-41 a stored session authenticates its own user, whatever else the
     z.object({ id: z.string() }),
   );
   const otherRead = await read(other.jar);
-  assert.ok(otherRead.status === 'authenticated');
+  assert.ok(otherRead.kind === 'authenticated');
   const result = await read(jar, {
-    'x-user-id': otherRead.actor.userId,
+    'x-user-id': otherRead.user.id,
     'x-offscreen-owner': otherRead.user.ownerTag,
     authorization: `Bearer ${tokenOf(other.jar)}`,
   });
-  assert.ok(result.status === 'authenticated');
-  assert.deepEqual(result.actor, { userId: id });
+  assert.ok(result.kind === 'authenticated');
   assert.equal(result.user.id, id);
   assert.equal(result.user.email, 'a301@example.test');
 });
@@ -63,7 +65,7 @@ test('AN-17 AN-41 a stored session authenticates its own user, whatever else the
 test('AN-18 an unknown, an expired and a revoked session are unauthenticated', async () => {
   const { jar } = await github.signIn({ id: 303, email: 'a303@example.test' });
   const token = tokenOf(jar);
-  const unauthenticated = { status: 'unauthenticated' };
+  const unauthenticated = { kind: 'unauthenticated' };
   assert.deepEqual(await read(Jar.with('unknown.signature')), unauthenticated);
   await sql(
     `UPDATE session SET expires_at = now() - interval '1 second' WHERE token = '${token}'`,
@@ -89,7 +91,7 @@ test('AN-21 AN-47 reads verify the store on every instance and never extend the 
   const was = await expiry(token);
   const replica = instance();
   for (const on of [auth, replica, auth]) {
-    assert.equal((await read(jar, {}, on)).status, 'authenticated');
+    assert.equal((await read(jar, {}, on)).kind, 'authenticated');
   }
   // A native read without the per-call flags does not renew either.
   assert.ok(
@@ -100,7 +102,7 @@ test('AN-21 AN-47 reads verify the store on every instance and never extend the 
   assert.equal(await expiry(token), was);
   // A revocation through one instance holds at the next read on another.
   assert.equal((await github.signOut(jar)).status, 200);
-  assert.equal((await read(jar, {}, replica)).status, 'unauthenticated');
+  assert.equal((await read(jar, {}, replica)).kind, 'unauthenticated');
 });
 
 // ---- Sign-out --------------------------------------------------------------------------------
@@ -114,9 +116,9 @@ test('AN-26 sign-out deletes the session, clears the cookie, and the old cookie 
   const cleared = response.headers
     .getSetCookie()
     .find((line) => line.startsWith(`${SESSION_COOKIE}=`));
-  assert.ok(cleared && /Max-Age=0/i.test(cleared));
+  assert.match(cleared ?? '', /Max-Age=0/i);
   assert.equal(await sessions(token), 0);
-  assert.equal((await read(old)).status, 'unauthenticated');
+  assert.equal((await read(old)).kind, 'unauthenticated');
 });
 
 test('AN-27 sign-out with an expired session succeeds and clears the cookie', async () => {
@@ -144,6 +146,6 @@ test('AN-29 repeated and concurrent sign-outs revoke only their own session', as
   assert.ok(responses.some((response) => response.status === 200));
   assert.equal(await sessions(tokenOf(current.jar)), 0);
   assert.equal((await github.signOut(current.jar)).status, 200);
-  assert.equal((await read(other.jar)).status, 'authenticated');
+  assert.equal((await read(other.jar)).kind, 'authenticated');
   assert.equal(await sessions(tokenOf(other.jar)), 1);
 });

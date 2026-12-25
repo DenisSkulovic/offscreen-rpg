@@ -1,5 +1,5 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
+
 import {
   checkOwnerTag,
   deriveOwnerTag,
@@ -8,50 +8,63 @@ import {
 } from './owner-tag.rules.js';
 
 const SECRET = 'owner-tag-placeholder-secret-1234567890ab';
-const key = deriveOwnerTagKey(SECRET);
-const tag = deriveOwnerTag(key, 'u1', 's1');
-
-test('AN-23 one session has one tag; another session, user or secret has another', () => {
-  // Another instance configured with the same secret derives the same tag.
-  assert.equal(deriveOwnerTag(deriveOwnerTagKey(SECRET), 'u1', 's1'), tag);
-  for (const other of [
-    deriveOwnerTag(key, 'u1', 's2'),
-    deriveOwnerTag(key, 'u2', 's1'),
-    deriveOwnerTag(
-      deriveOwnerTagKey('a-different-placeholder-secret-1234567890'),
-      'u1',
-      's1',
-    ),
-  ]) {
-    assert.notEqual(other, tag);
-  }
+const SESSION = { userId: 'user-1', sessionId: 'session-1' };
+const TAG = deriveOwnerTag(deriveOwnerTagKey(SECRET), SESSION);
+const OTHER_TAG = deriveOwnerTag(deriveOwnerTagKey(SECRET), {
+  ...SESSION,
+  sessionId: 'session-2',
 });
 
-test('AN-23 a tag has the format of the interface and travels in x-offscreen-owner', () => {
-  assert.match(tag, /^v1\.player\.[0-9a-f]{64}$/);
-  assert.equal(OWNER_TAG_HEADER, 'x-offscreen-owner');
-});
+test('AN-23 a session has one fixed tag under one secret, whichever instance derives it', () => {
+  const tag = deriveOwnerTag(deriveOwnerTagKey(SECRET), SESSION);
 
-test('AN-25 the check classifies a missing, malformed, changed and matching tag', () => {
-  assert.equal(checkOwnerTag([], tag), 'missing');
-  for (const values of [
-    ['nope'],
-    [tag, tag],
-    [`${tag}, ${tag}`],
-    [tag.toUpperCase()],
-    [''],
-  ]) {
-    assert.equal(
-      checkOwnerTag(values, tag),
-      'malformed',
-      JSON.stringify(values),
-    );
-  }
-  assert.equal(
-    checkOwnerTag([deriveOwnerTag(key, 'u1', 's2')], tag),
-    'changed',
+  expect(tag).toBe(
+    'v1.player.1f100fd963c2644dae498d5aa7e9e49b1315b3c097165a252d6f48849859ac74',
   );
-  assert.equal(checkOwnerTag([tag], tag), 'ok');
-  // A value in the format against an expected value of another length.
-  assert.equal(checkOwnerTag([tag], `${tag}0`), 'changed');
+});
+
+test.each([
+  { other: 'session', session: { ...SESSION, sessionId: 'session-2' } },
+  { other: 'user', session: { ...SESSION, userId: 'user-2' } },
+])('AN-73 another $other has another tag', ({ session }) => {
+  const tag = deriveOwnerTag(deriveOwnerTagKey(SECRET), session);
+
+  expect(tag).not.toBe(TAG);
+});
+
+test('AN-73 the same session has another tag under another secret', () => {
+  const key = deriveOwnerTagKey('a-different-placeholder-secret-1234567890');
+
+  const tag = deriveOwnerTag(key, SESSION);
+
+  expect(tag).not.toBe(TAG);
+});
+
+test('AN-25 the tag travels in x-offscreen-owner', () => {
+  expect(OWNER_TAG_HEADER).toBe('x-offscreen-owner');
+});
+
+test('AN-25 no value is missing', () => {
+  expect(checkOwnerTag([], TAG)).toBe('missing');
+});
+
+test.each([
+  { given: 'an empty value', values: [''] },
+  { given: 'a value outside the format', values: ['nope'] },
+  { given: 'the tag in capitals', values: [TAG.toUpperCase()] },
+  { given: 'the tag twice', values: [TAG, TAG] },
+  { given: 'the tag twice in one value', values: [`${TAG}, ${TAG}`] },
+])('AN-74 $given is malformed', ({ values }) => {
+  expect(checkOwnerTag(values, TAG)).toBe('malformed');
+});
+
+test.each([
+  { given: 'the tag of another session', expected: OTHER_TAG },
+  { given: 'a tag of another length', expected: `${TAG}0` },
+])('AN-75 $given is changed', ({ expected }) => {
+  expect(checkOwnerTag([TAG], expected)).toBe('changed');
+});
+
+test('AN-76 the expected tag is not refused', () => {
+  expect(checkOwnerTag([TAG], TAG)).toBeUndefined();
 });

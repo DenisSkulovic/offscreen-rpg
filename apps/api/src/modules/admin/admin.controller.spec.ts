@@ -169,11 +169,10 @@ test("API-25 Admin is handed a fresh look at the request's own session", async (
   assert.ok(isCaller(caller));
   assert.equal(session.lookups, 0);
   assert.equal(await caller.recheckSession(), 'current');
-  session.now = { status: 'unauthenticated' };
+  session.now = { kind: 'unauthenticated' };
   assert.equal(await caller.recheckSession(), 'unauthenticated');
   session.now = {
-    status: 'authenticated',
-    actor: { userId: USER.id },
+    kind: 'authenticated',
     user: { ...USER, ownerTag: 'another-session' },
   };
   assert.equal(await caller.recheckSession(), 'changed');

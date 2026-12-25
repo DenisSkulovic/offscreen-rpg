@@ -1,69 +1,96 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import type { ScriptedAnswer } from '@offscreen/db/testing';
 import { scriptedDatabase } from '@offscreen/db/testing';
-import { UserDirectoryService } from './user-directory.service.js';
+import { expect, test } from 'vitest';
+
 import { UserRepository } from './user.repository.js';
+import { UserDirectoryService } from './user-directory.service.js';
 
-const row = { id: 'u1', name: 'Ada', createdAt: '2026-01-02 03:04:05.000' };
-const directory = (db: ReturnType<typeof scriptedDatabase>['db']) =>
-  new UserDirectoryService(new UserRepository(db));
-const users = (rows: Record<string, unknown>[], values: string[] = []) =>
-  directory(
-    scriptedDatabase([{ statement: 'from "user"', values, answer: rows }]).db,
-  );
+const LOST = new Error('connection lost');
+const ADA = {
+  userId: 'user-1',
+  name: 'Ada',
+  createdAt: '2026-01-02T03:04:05.000Z',
+};
 
-test('AN-31 an empty id list returns nothing without reading the store', async () => {
-  const { db, statements } = scriptedDatabase();
-  assert.deepEqual(await directory(db).readSummaries([]), []);
-  assert.deepEqual(statements, []);
-});
-
-test('AN-34 a store failure rejects each administration read with the store error', async () => {
-  const failure = new Error('the store cannot answer');
-  const down = () =>
-    directory(
-      scriptedDatabase([{ statement: 'from "user"', answer: failure }]).db,
-    );
-  for (const read of [
-    down().readSummaries(['u1']),
-    down().readSummary('u1'),
-    down().findUserIdByEmail('a@example.test'),
-  ]) {
-    await assert.rejects(read, (error: Error) => error.cause === failure);
-  }
-});
-
-test('AN-32 a summary carries exactly the id, the name and the sign-up time', async () => {
-  const summary = {
-    userId: 'u1',
+/** A user, as the database returns it. */
+function makeUserRow(changes: Record<string, unknown> = {}) {
+  return {
+    id: 'user-1',
     name: 'Ada',
-    createdAt: new Date('2026-01-02T03:04:05.000Z').toISOString(),
+    createdAt: '2026-01-02 03:04:05.000',
+    ...changes,
   };
-  assert.deepEqual(await users([row]).readSummaries(['u1']), [summary]);
-  assert.deepEqual(await users([row]).readSummary('u1'), summary);
-  assert.equal(await users([]).readSummary('u2'), undefined);
+}
+
+/** A directory whose store is asked once, for `values`. */
+function setup(given: { values: string[]; answer: ScriptedAnswer }) {
+  const { db } = scriptedDatabase([{ statement: 'from "user"', ...given }]);
+  return { directory: new UserDirectoryService(new UserRepository(db)) };
+}
+
+test('AN-31 the summaries are those of the users that exist', async () => {
+  const { directory } = setup({
+    values: ['user-1', 'gone', 'user-2'],
+    answer: [makeUserRow(), makeUserRow({ id: 'user-2' })],
+  });
+
+  const summaries = await directory.listSummaries(['user-1', 'gone', 'user-2']);
+
+  expect(summaries).toStrictEqual([ADA, { ...ADA, userId: 'user-2' }]);
 });
 
-test('AN-31 AN-32 the reads ask for exactly the given users', async () => {
-  const listed = await users(
-    [row, { ...row, id: 'u2' }],
-    ['u1', 'u2', 'gone'],
-  ).readSummaries(['u1', 'u2', 'gone']);
-  assert.deepEqual(
-    listed.map((summary) => summary.userId),
-    ['u1', 'u2'],
-  );
-  assert.ok(await users([row], ['u1']).readSummary('u1'));
+test('AN-77 no id gives no summary, and the store is not read', async () => {
+  const { db, queries } = scriptedDatabase();
+  const directory = new UserDirectoryService(new UserRepository(db));
+
+  const summaries = await directory.listSummaries([]);
+
+  expect(summaries).toStrictEqual([]);
+  expect(queries()).toStrictEqual([]);
 });
 
-test('AN-33 an email names a user only when exactly one has it', async () => {
-  assert.equal(
-    await users([{ id: 'u1' }], ['a@b.test']).findUserIdByEmail('a@b.test'),
-    'u1',
-  );
-  assert.equal(await users([]).findUserIdByEmail('a@b.test'), undefined);
-  assert.equal(
-    await users([{ id: 'u1' }, { id: 'u2' }]).findUserIdByEmail('a@b.test'),
-    undefined,
-  );
+test.each([
+  { found: 'an existing', answer: [makeUserRow()], summary: ADA },
+  { found: 'an unknown', answer: [], summary: undefined },
+])('AN-32 the summary of $found user', async ({ answer, summary }) => {
+  const { directory } = setup({ values: ['user-1'], answer });
+
+  const found = await directory.findSummary('user-1');
+
+  expect(found).toStrictEqual(summary);
+});
+
+test.each([
+  { found: 'one user has', answer: [{ id: 'user-1' }], userId: 'user-1' },
+  { found: 'nobody has', answer: [], userId: undefined },
+])('AN-33 the id for an email that $found', async ({ answer, userId }) => {
+  const { directory } = setup({ values: ['ada@example.com'], answer });
+
+  const found = await directory.findUserIdByEmail('ada@example.com');
+
+  expect(found).toBe(userId);
+});
+
+test('AN-34 a failed store rejects the list with its error', async () => {
+  const { directory } = setup({ values: ['user-1'], answer: LOST });
+
+  await expect(directory.listSummaries(['user-1'])).rejects.toMatchObject({
+    cause: LOST,
+  });
+});
+
+test('AN-34 a failed store rejects the search by id with its error', async () => {
+  const { directory } = setup({ values: ['user-1'], answer: LOST });
+
+  await expect(directory.findSummary('user-1')).rejects.toMatchObject({
+    cause: LOST,
+  });
+});
+
+test('AN-34 a failed store rejects the search by email with its error', async () => {
+  const { directory } = setup({ values: ['ada@example.com'], answer: LOST });
+
+  await expect(
+    directory.findUserIdByEmail('ada@example.com'),
+  ).rejects.toMatchObject({ cause: LOST });
 });

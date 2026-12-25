@@ -3,7 +3,8 @@
 // stand-in; real undici reads the headers and bodies. A deadline passes once the stand-in has the
 // stalled request, and has answered as much as it will. No request leaves the machine.
 import assert from 'node:assert/strict';
-import { createServer, type ServerResponse } from 'node:http';
+import type { ServerResponse } from 'node:http';
+import { createServer } from 'node:http';
 import { afterAll, beforeAll, test } from 'vitest';
 import { github } from 'better-auth/social-providers';
 import { holdDeadlines } from './fixture.js';
@@ -43,7 +44,7 @@ const server = createServer((request, response) => {
     request.headers.authorization?.replace(/^Bearer /i, '') ??
     request.headers['x-scenario'];
   const scenario = typeof key === 'string' ? scenarios.get(key) : undefined;
-  if (!call || !scenario) {
+  if (call === undefined || scenario === undefined) {
     response.writeHead(404).end();
     return;
   }
@@ -89,7 +90,7 @@ beforeAll(async () => {
         ? init.body
         : '',
     ).get('code');
-    if (code) {
+    if (code !== null) {
       headers.set('x-scenario', code);
     }
     const key = headers.get('authorization')?.replace(/^Bearer /i, '') ?? code;
@@ -154,7 +155,7 @@ for (const call of ['token', 'user', 'emails'] as const) {
       // No token set and no profile: the callback can never reach authenticated success.
       assert.equal(await outcome.catch(() => null), null);
       assert.ok(expired, 'the call ended before its deadline');
-      assert.deepEqual([...new Set(deadlines.asked)], [5_000]);
+      assert.deepEqual([...new Set(deadlines.asked)], [5000]);
       assert.equal(scenario.requests[call], 1, 'retried');
       // The provider's request was actually torn down, not abandoned.
       await closed;

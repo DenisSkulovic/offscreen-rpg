@@ -1,236 +1,259 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import type { ScriptedAnswer } from '@offscreen/db/testing';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { APIError } from 'better-auth/api';
+import { expect, test } from 'vitest';
+
 import {
-  config,
-  refusal,
-  signedCookie,
-  storeDown,
-  unread,
+  CONFIG,
+  FAILED_SESSION_READ,
+  makeServices,
+  makeSessionCookie,
 } from '../../test/fixtures/instance.js';
 import { deriveOwnerTag, deriveOwnerTagKey } from './owner-tag.rules.js';
 import { SessionRepository } from './session.repository.js';
 import { SessionService } from './session.service.js';
 import type { SessionSource } from './session.types.js';
 
-// What a real store cannot produce: an unexpected SDK failure, a user that does not fit the
-// projection, and a read that must not touch the store at all. Reads against a real store are in
-// test/integration.
-const key = deriveOwnerTagKey('session-test-placeholder-secret-1234567');
-const headers = new Headers({ cookie: 'session=1' });
-
-type Api = SessionSource['api'];
-const found = {
-  user: { id: 'u1', name: 'Ada', email: 'ada@example.com' },
-  session: { id: 's1', token: 'session-token' },
+const KEY = deriveOwnerTagKey('session-test-placeholder-secret-1234567');
+const HEADERS = new Headers({ cookie: 'session=1' });
+const NOW = new Date('2026-12-01T00:00:00Z');
+const LOST = new Error('connection lost');
+const FOUND = {
+  user: { id: 'user-1', name: 'Ada', email: 'ada@example.com' },
+  session: { id: 'session-1', token: 'secret-token' },
+};
+const SIGN_OUT_UNAVAILABLE = {
+  statusCode: 503,
+  body: {
+    code: 'SIGN_OUT_UNAVAILABLE',
+    message: 'Sign-out could not be confirmed',
+  },
 };
 
-function sessionsOver(
-  api: Partial<Api>,
-  database = scriptedDatabase().db,
-): SessionService {
-  return new SessionService(
-    () => ({
-      api: {
-        getSession: () => Promise.resolve(found),
-        revokeSession: () => Promise.resolve({ status: false }),
-        ...api,
+type Api = SessionSource['api'];
+
+/** The service over what the SDK finds and confirms, and over the answer to the removal. */
+function setup(given: {
+  found?: () => Awaited<ReturnType<Api['getSession']>>;
+  revoked?: () => boolean;
+  removal?: ScriptedAnswer;
+}) {
+  const reads: unknown[] = [];
+  const revocations: unknown[] = [];
+  const warnings: unknown[] = [];
+  const { db, queries } = scriptedDatabase(
+    given.removal === undefined
+      ? []
+      : [{ statement: 'delete from "session"', answer: given.removal }],
+  );
+  const source: SessionSource = {
+    api: {
+      getSession: async (input) => {
+        reads.push(input);
+        return await Promise.resolve().then(given.found ?? (() => FOUND));
       },
-      ownerTagKey: key,
-    }),
-    new SessionRepository(database),
-  );
-}
-const sessionsReturning = (getSession: Api['getSession']) =>
-  sessionsOver({ getSession });
-
-test('AN-19 AN-18 the read answers unavailable when the store cannot answer and unauthenticated without a cookie', async () => {
-  const cookie = new Headers({ cookie: signedCookie() });
-  assert.deepEqual(await storeDown().sessions.resolveSession(cookie), {
-    status: 'unavailable',
-  });
-  assert.deepEqual(await unread().sessions.resolveSession(new Headers()), {
-    status: 'unauthenticated',
-  });
-});
-
-test('AN-18 a cookie whose signature fails is unauthenticated and the store is not read', async () => {
-  const forged = new Headers({
-    cookie: signedCookie(`${config.secret}-other`),
-  });
-  assert.deepEqual(await unread().sessions.resolveSession(forged), {
-    status: 'unauthenticated',
-  });
-});
-
-test('AN-17 AN-18 a session read answers authenticated for a session and unauthenticated for none', async () => {
-  assert.deepEqual(
-    await sessionsReturning(() => Promise.resolve(null)).resolveSession(
-      new Headers(),
-    ),
-    { status: 'unauthenticated' },
-  );
-  const read = await sessionsOver({}).resolveSession(new Headers());
-  assert.ok(read.status === 'authenticated');
-  assert.equal(read.actor.userId, 'u1');
-});
-
-test('AN-20 an unexpected failure or a user that does not fit the projection rejects', async () => {
-  await assert.rejects(
-    sessionsReturning(() => Promise.reject(new Error('boom'))).resolveSession(
-      headers,
-    ),
-    { message: 'boom' },
-  );
-  await assert.rejects(
-    sessionsReturning(() =>
-      Promise.resolve({
-        user: { id: '', name: 'n', email: 'e' },
-        session: { id: 's', token: 't' },
-      }),
-    ).resolveSession(headers),
-  );
-});
-
-test('AN-19 AN-20 only the failure to get a session is unavailable; another API error rejects', async () => {
-  const failing = (code: string) =>
-    sessionsReturning(() =>
-      Promise.reject(new APIError('INTERNAL_SERVER_ERROR', { code })),
-    ).resolveSession(headers);
-  assert.deepEqual(await failing('FAILED_TO_GET_SESSION'), {
-    status: 'unavailable',
-  });
-  await assert.rejects(failing('SOMETHING_ELSE'), APIError);
-  // The same code on an error that is not the SDK's is not the SDK saying its store is down.
-  await assert.rejects(
-    sessionsReturning(() =>
-      Promise.reject(
-        Object.assign(new Error('x'), {
-          body: { code: 'FAILED_TO_GET_SESSION' },
-        }),
-      ),
-    ).resolveSession(headers),
-    { message: 'x' },
-  );
-});
-
-test('AN-21 AN-41 every read asks the database for the caller headers, with no cache and no refresh', async () => {
-  const asked: unknown[] = [];
-  const sessions = sessionsReturning((input) => {
-    asked.push(input);
-    return Promise.resolve(found);
-  });
-  await sessions.resolveSession(headers);
-  await sessions.resolveSession(headers);
-  const read = {
-    headers,
-    query: { disableCookieCache: true, disableRefresh: true },
+      revokeSession: async (input) => {
+        revocations.push(input);
+        return await Promise.resolve().then(() => ({
+          status: given.revoked?.() ?? true,
+        }));
+      },
+    },
+    ownerTagKey: KEY,
   };
-  assert.deepEqual(asked, [read, read]);
-});
-
-test('AN-22 the projection is exactly id, name, email and tag', async () => {
-  const result = await sessionsReturning(() =>
-    Promise.resolve({
-      user: { id: 'u1', name: 'Ada', email: 'ada@example.com', image: 'x' },
-      session: { id: 's1', token: 'secret-token' },
-    }),
-  ).resolveSession(headers);
-  assert.ok(result.status === 'authenticated');
-  assert.deepEqual(result.user, {
-    id: 'u1',
-    name: 'Ada',
-    email: 'ada@example.com',
-    ownerTag: deriveOwnerTag(key, 'u1', 's1'),
-  });
-  const serialized = JSON.stringify(result);
-  assert.ok(!serialized.includes('secret-token'));
-  assert.ok(!serialized.includes('"s1"'));
-});
-
-test('AN-28 a sign-out whose session cannot be confirmed revoked answers 503 SIGN_OUT_UNAVAILABLE', async () => {
-  const down = await refusal(
-    storeDown().auth.api.signOut({
-      headers: new Headers({
-        origin: config.origin,
-        cookie: signedCookie(),
-      }),
-    }),
+  const sessions = new SessionService(
+    () => source,
+    new SessionRepository(db),
+    () => NOW,
+    { warn: (...call: unknown[]) => warnings.push(call) },
   );
-  assert.equal(down.statusCode, 503);
-  assert.equal(down.body?.code, 'SIGN_OUT_UNAVAILABLE');
-});
+  return { sessions, reads, revocations, warnings, queries };
+}
 
-test('AN-28 missing headers, a failed lookup, a failed deletion and an unconfirmed one each answer 503', async () => {
-  const failures: [string, SessionService, Headers | undefined][] = [
-    ['no headers', sessionsOver({}), undefined],
-    [
-      'lookup fails',
-      sessionsReturning(() => Promise.reject(new Error('down'))),
-      headers,
-    ],
-    [
-      'deletion fails',
-      sessionsOver({
-        revokeSession: () => Promise.reject(new Error('down')),
+function fail(error: Error): () => never {
+  return () => {
+    throw error;
+  };
+}
+
+test('AN-17 AN-22 a found session is authenticated, with exactly the id, name, email and tag of its user', async () => {
+  const { sessions } = setup({
+    found: () => ({ ...FOUND, user: { ...FOUND.user, image: 'x' } }),
+  });
+
+  const resolution = await sessions.resolveSession(HEADERS);
+
+  expect(resolution).toStrictEqual({
+    kind: 'authenticated',
+    user: {
+      id: 'user-1',
+      name: 'Ada',
+      email: 'ada@example.com',
+      ownerTag: deriveOwnerTag(KEY, {
+        userId: 'user-1',
+        sessionId: 'session-1',
       }),
-      headers,
-    ],
-    ['not confirmed', sessionsOver({}), headers],
-  ];
-  for (const [name, sessions, given] of failures) {
-    const error = await refusal(sessions.revokeCurrentSession(given));
-    assert.equal(error.statusCode, 503, name);
-    assert.equal(error.body?.code, 'SIGN_OUT_UNAVAILABLE', name);
-  }
-});
-
-test('AN-26 AN-29 a sign-out revokes the session it carries, by the token the server resolved', async () => {
-  const revoked: unknown[] = [];
-  const sessions = sessionsOver({
-    revokeSession: (input) => {
-      revoked.push(input);
-      return Promise.resolve({ status: true });
     },
   });
-  await sessions.revokeCurrentSession(headers);
-  assert.deepEqual(revoked, [{ headers, body: { token: 'session-token' } }]);
 });
 
-test('AN-27 a sign-out that carries no session succeeds and revokes nothing', async () => {
-  let revocations = 0;
-  const sessions = sessionsOver({
-    getSession: () => Promise.resolve(null),
-    revokeSession: () => {
-      revocations += 1;
-      return Promise.resolve({ status: false });
-    },
-  });
-  await assert.doesNotReject(sessions.revokeCurrentSession(headers));
-  assert.equal(revocations, 0);
+test('AN-18 no found session is unauthenticated', async () => {
+  const { sessions } = setup({ found: () => null });
+
+  const resolution = await sessions.resolveSession(HEADERS);
+
+  expect(resolution).toStrictEqual({ kind: 'unauthenticated' });
 });
 
-test('AN-51 removing expired sessions deletes from the session table and reports a store failure', async () => {
-  const { db, queries } = scriptedDatabase([
-    { statement: 'delete from "session" where "session"."expires_at" < $1' },
-  ]);
-  await sessionsOver({}, db).removeExpiredSessions();
-  assert.equal(queries().length, 1);
-  const failure = new Error('the store cannot answer');
-  await assert.rejects(
-    sessionsOver(
-      {},
-      scriptedDatabase([{ statement: 'delete from', answer: failure }]).db,
-    ).removeExpiredSessions(),
-    (error: Error) => error.cause === failure,
-  );
-});
+test.each([
+  { given: 'no cookie', headers: new Headers() },
+  {
+    given: 'a cookie signed with another secret',
+    headers: new Headers({
+      cookie: makeSessionCookie(`${CONFIG.secret}-other`),
+    }),
+  },
+])(
+  'AN-18 $given is unauthenticated, and the store is not read',
+  async ({ headers }) => {
+    const { sessions } = makeServices();
 
-// (not built) Display settings: the projection carries them, and Authn stores and updates them.
-test.todo('AN-22 AN-54 the projection carries the user display settings');
-test.todo(
-  'AN-55 an update stores exactly the given settings for the actor only',
+    const resolution = await sessions.resolveSession(headers);
+
+    expect(resolution).toStrictEqual({ kind: 'unauthenticated' });
+  },
 );
-test.todo('AN-56 an update outside the allowed settings changes nothing');
+
+test('AN-19 a store that cannot answer is unavailable', async () => {
+  const { sessions } = makeServices([FAILED_SESSION_READ]);
+
+  const resolution = await sessions.resolveSession(
+    new Headers({ cookie: makeSessionCookie() }),
+  );
+
+  expect(resolution).toStrictEqual({ kind: 'unavailable' });
+});
+
+test.each([
+  { failure: 'an error', error: LOST },
+  {
+    failure: 'another refusal of the SDK',
+    error: new APIError('INTERNAL_SERVER_ERROR', { code: 'SOMETHING_ELSE' }),
+  },
+  {
+    // Not the SDK saying that its store is down.
+    failure: 'an error that only looks like the SDK',
+    error: Object.assign(new Error('x'), {
+      body: { code: 'FAILED_TO_GET_SESSION' },
+    }),
+  },
+])('AN-20 $failure rejects the read', async ({ error }) => {
+  const { sessions } = setup({ found: fail(error) });
+
+  await expect(sessions.resolveSession(HEADERS)).rejects.toBe(error);
+});
+
+test('AN-20 a user that does not fit the projection rejects the read', async () => {
+  const { sessions } = setup({
+    found: () => ({ ...FOUND, user: { ...FOUND.user, id: '' } }),
+  });
+
+  await expect(sessions.resolveSession(HEADERS)).rejects.toMatchObject({
+    issues: [{ path: ['id'] }],
+  });
+});
+
+test('AN-21 AN-41 AN-47 a read hands over the caller headers, without a cache or a refresh', async () => {
+  const { sessions, reads } = setup({});
+
+  await sessions.resolveSession(HEADERS);
+
+  expect(reads).toStrictEqual([
+    {
+      headers: HEADERS,
+      query: { disableCookieCache: true, disableRefresh: true },
+    },
+  ]);
+});
+
+test('AN-26 AN-29 a sign-out ends the session it carries, by the token the server found', async () => {
+  const { sessions, revocations } = setup({});
+
+  await sessions.revokeCurrentSession(HEADERS);
+
+  expect(revocations).toStrictEqual([
+    { headers: HEADERS, body: { token: 'secret-token' } },
+  ]);
+});
+
+test('AN-27 a sign-out that carries no session succeeds and ends nothing', async () => {
+  const { sessions, revocations } = setup({ found: () => null });
+
+  await sessions.revokeCurrentSession(HEADERS);
+
+  expect(revocations).toStrictEqual([]);
+});
+
+test.each([
+  { failure: 'a failed search', given: { found: fail(LOST) } },
+  { failure: 'a failed deletion', given: { revoked: fail(LOST) } },
+  { failure: 'an unconfirmed deletion', given: { revoked: () => false } },
+])('AN-28 $failure refuses the sign-out with 503', async ({ given }) => {
+  const { sessions } = setup(given);
+
+  await expect(sessions.revokeCurrentSession(HEADERS)).rejects.toMatchObject(
+    SIGN_OUT_UNAVAILABLE,
+  );
+});
+
+test('AN-28 a sign-out without headers is refused with 503', async () => {
+  const { sessions } = setup({});
+
+  await expect(sessions.revokeCurrentSession(undefined)).rejects.toMatchObject(
+    SIGN_OUT_UNAVAILABLE,
+  );
+});
+
+test('AN-28 the instance refuses a sign-out with 503 when its store cannot answer', async () => {
+  const { auth } = makeServices([FAILED_SESSION_READ]);
+  const headers = new Headers({
+    origin: CONFIG.origin,
+    cookie: makeSessionCookie(),
+  });
+
+  await expect(auth.api.signOut({ headers })).rejects.toMatchObject(
+    SIGN_OUT_UNAVAILABLE,
+  );
+});
+
+test('AN-51 the sessions that expired before now are deleted', async () => {
+  const { sessions, queries, warnings } = setup({ removal: [] });
+
+  await sessions.removeExpiredSessions();
+
+  expect(queries()).toMatchObject([
+    {
+      text: 'delete from "session" where "session"."expires_at" < $1',
+      values: ['2026-12-01T00:00:00.000Z'],
+    },
+  ]);
+  expect(warnings).toStrictEqual([]);
+});
+
+test('AN-84 a failed removal of expired sessions is one warning and no error', async () => {
+  const { sessions, warnings } = setup({ removal: LOST });
+
+  await sessions.removeExpiredSessions();
+
+  expect(warnings).toStrictEqual([[{}, 'expired sessions not removed']]);
+});
+
+// (not built) Display settings: the projection carries them, and Authn stores and changes them.
+test.todo('AN-54 a user has display settings');
+test.todo(
+  'AN-55 a change stores exactly the given settings, for its user only',
+);
+test.todo('AN-56 a change outside the allowed settings changes nothing');
 test.todo('AN-57 display settings are removed with their user');
+test.todo('AN-70 the projection carries the display settings of the user');
+test.todo('AN-72 a new user has every display setting unset');

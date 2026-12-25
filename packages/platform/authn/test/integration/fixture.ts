@@ -4,16 +4,12 @@ import assert from 'node:assert/strict';
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest';
 import { z } from 'zod';
 import type { Database } from '@offscreen/db';
-import {
-  createTestDatabase,
-  type TestDatabase,
-} from '@offscreen/db/test-database';
-import { createAuthnServices, type AuthConfig } from '../../src/index.js';
-import {
-  answerAsGitHub,
-  authorizationCode,
-  type Identity,
-} from '../fixtures/github.js';
+import type { TestDatabase } from '@offscreen/db/test-database';
+import { createTestDatabase } from '@offscreen/db/test-database';
+import type { AuthConfig } from '../../src/index.js';
+import { createAuthnServices } from '../../src/index.js';
+import type { Identity } from '../fixtures/github.js';
+import { answerAsGitHub, authorizationCode } from '../fixtures/github.js';
 
 /** The value, or a descriptive failure when a test premise does not hold. */
 export function must<T>(value: T | null | undefined, what = 'value'): T {
@@ -181,8 +177,9 @@ export async function rowsOf<S extends z.ZodType>(query: string, row: S) {
   return (await sql(query)).map((value) => row.parse(value));
 }
 const countRow = z.object({ n: z.coerce.number() });
-export const count = async (query: string) =>
-  Number((await rowsOf(query, countRow))[0]?.n);
+export async function count(query: string): Promise<number> {
+  return Number((await rowsOf(query, countRow))[0]?.n);
+}
 const urlBody = z.object({ url: z.string() });
 const codeBody = z.object({ code: z.string() });
 /** The `url` of a sign-in start response. */
@@ -193,20 +190,36 @@ export async function urlOf(response: Response) {
 export async function codeOf(response: Response) {
   return codeBody.parse(await response.json()).code;
 }
-export const users = (email: string) =>
-  count(`SELECT count(*)::int n FROM "user" WHERE email = '${email}'`);
-export const sessions = (token: string) =>
-  count(`SELECT count(*)::int n FROM session WHERE token = '${token}'`);
-export const clearRateLimit = (address: string) =>
-  sql(`DELETE FROM rate_limit WHERE key LIKE '${address}|%'`);
+export async function users(email: string): Promise<number> {
+  return await count(
+    `SELECT count(*)::int AS n FROM "user" WHERE email = '${email}'`,
+  );
+}
+export async function sessions(token: string): Promise<number> {
+  return await count(
+    `SELECT count(*)::int AS n FROM session WHERE token = '${token}'`,
+  );
+}
+export async function clearRateLimit(address: string): Promise<void> {
+  await sql(`DELETE FROM rate_limit WHERE key LIKE '${address}|%'`);
+}
 /** The session token inside a signed cookie value. */
-export const tokenOf = (jar: Jar, name = SESSION_COOKIE) =>
-  decodeURIComponent(jar.get(name) ?? '').split('.')[0] ?? '';
-export const sessionCookieSet = (response: Response, name = SESSION_COOKIE) =>
-  response.headers.getSetCookie().some((line) => line.startsWith(`${name}=`));
+export function tokenOf(jar: Jar, name = SESSION_COOKIE): string {
+  return decodeURIComponent(jar.get(name) ?? '').split('.')[0] ?? '';
+}
+export function sessionCookieSet(
+  response: Response,
+  name = SESSION_COOKIE,
+): boolean {
+  return response.headers
+    .getSetCookie()
+    .some((line) => line.startsWith(`${name}=`));
+}
 
 /** The test database itself, for a race. */
-export const testStore = () => must(database, 'the test database');
+export function testStore(): TestDatabase {
+  return must(database, 'the test database');
+}
 
 /** A runtime-role store, as an application process holds it. Closed by the fixture. */
 export function runtimeStore(): Database {
@@ -219,7 +232,9 @@ export function instance(config: Partial<AuthConfig> = {}) {
 }
 
 export function instanceOver(db: Database['db'], config: AuthConfig) {
-  const { auth, sessions } = createAuthnServices(db, config);
+  const { auth, sessions } = createAuthnServices(db, config, {
+    warn: () => undefined,
+  });
   return Object.assign(auth, { sessions });
 }
 

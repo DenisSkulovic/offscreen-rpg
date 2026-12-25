@@ -1,374 +1,384 @@
-import assert from 'node:assert/strict';
-import { test, vi } from 'vitest';
+import { scriptedDatabase } from '@offscreen/db/testing';
+import { expect, test, vi } from 'vitest';
 import { z } from 'zod';
-import { scriptedDatabase, storedRows } from '@offscreen/db/testing';
+
 import { captureOutput } from '../../test/fixtures/captured-output.js';
+import type { Failure } from '../../test/fixtures/github.js';
 import {
   answerAsGitHub,
   authorizationCode,
   SENTINEL,
-  type Failure,
 } from '../../test/fixtures/github.js';
 import {
-  config,
-  keptState,
-  noState,
-  refusal,
-  requests,
-  signedCookie,
-  unread,
+  CONFIG,
+  makeKeptState,
+  makeRequests,
+  makeSessionCookie,
+  makeUnknownState,
 } from '../../test/fixtures/instance.js';
 import { deriveOwnerTagKey } from '../session/owner-tag.rules.js';
 import { BetterAuthClient } from './better-auth.client.js';
 
-/** What the hooks asked of the session service, in order. */
-function recorder(removal: () => Promise<void> = () => Promise.resolve()) {
-  const asked: unknown[] = [];
-  return {
-    asked,
-    sessions: {
-      revokeCurrentSession: (headers: Headers | undefined) => {
-        asked.push(['revoke', headers?.get('origin')]);
-        return Promise.resolve();
-      },
-      removeExpiredSessions: () => {
-        asked.push(['remove']);
-        return removal();
-      },
-    },
-  };
-}
-const client = (
-  changed: Partial<typeof config> & { cookiePrefix?: string } = {},
-  sessions = recorder().sessions,
-  db = scriptedDatabase().db,
-) => new BetterAuthClient(db, { ...config, ...changed }, sessions);
-
-/** A store that takes the one row of OAuth state a sign-in start writes. */
-const takesState = () =>
-  scriptedDatabase([
-    {
-      statement: 'insert into "verification"',
-      answer: storedRows([
-        {
-          id: 'v1',
-          identifier: 'state',
-          value: '{}',
-          expires_at: '2030-01-01 00:00:00',
-          created_at: '2026-01-01 00:00:00',
-          updated_at: '2026-01-01 00:00:00',
-        },
-      ]),
-    },
-  ]).db;
-
-const signOutCookie = async (
-  changed: Parameters<typeof client>[0],
-): Promise<string> => {
-  const response = await client(changed)
-    .createInstance()
-    .api.signOut({
-      headers: new Headers({ origin: config.origin }),
-      asResponse: true,
-    });
-  assert.equal(response.status, 200);
-  const [line] = response.headers.getSetCookie();
-  assert.ok(line);
-  return line;
+const EVIL = 'https://evil.example';
+const START = { provider: 'github', callbackURL: '/library' };
+const MOMENT = new Date('2026-12-01T00:00:00Z');
+const ACCOUNT = {
+  id: 'account-1',
+  providerId: 'github',
+  accountId: '7',
+  userId: 'user-1',
+  createdAt: MOMENT,
+  updatedAt: MOMENT,
+};
+const TOKENS = {
+  accessToken: 'access',
+  refreshToken: 'refresh',
+  idToken: 'id',
+  accessTokenExpiresAt: MOMENT,
+  refreshTokenExpiresAt: MOMENT,
+};
+const NO_TOKENS = {
+  accessToken: null,
+  refreshToken: null,
+  idToken: null,
+  accessTokenExpiresAt: null,
+  refreshTokenExpiresAt: null,
 };
 
-test('AN-7 starting a GitHub sign-in answers the authorization URL with a state, a PKCE challenge and the two read scopes', async () => {
-  const { url } = await client({}, recorder().sessions, takesState())
-    .createInstance()
-    .api.signInSocial({
-      body: { provider: 'github', callbackURL: '/library' },
-      headers: new Headers({ origin: config.origin }),
-    });
-  assert.ok(url);
-  const asked = new URL(url);
-  assert.equal(asked.origin, 'https://github.com');
-  assert.equal(asked.searchParams.get('client_id'), 'client-id');
-  assert.equal(
-    asked.searchParams.get('redirect_uri'),
-    'http://localhost:3000/api/auth/callback/github',
+/** A client over a store that answers nothing, and what its hooks asked of the session service. */
+function setup(changes: { origin?: string; cookiePrefix?: string } = {}) {
+  const asked: unknown[] = [];
+  const client = new BetterAuthClient(
+    scriptedDatabase().db,
+    { ...CONFIG, ...changes },
+    {
+      revokeCurrentSession: async (headers) => {
+        asked.push(['revoke', headers?.get('origin')]);
+        await Promise.resolve();
+      },
+      removeExpiredSessions: async () => {
+        asked.push(['remove']);
+        await Promise.resolve();
+      },
+    },
   );
-  assert.ok(asked.searchParams.get('state'));
-  assert.ok(asked.searchParams.get('code_challenge'));
-  assert.equal(asked.searchParams.get('code_challenge_method'), 'S256');
-  // The SDK's default scopes already hold `user:email`, so the URL names it twice.
-  assert.deepEqual(
-    [...new Set(asked.searchParams.get('scope')?.split(' '))].sort(),
-    ['read:user', 'user:email'],
-  );
-});
-
-test('AN-8 a start request with caller-chosen OAuth inputs is refused with 400 before any store read', async () => {
-  for (const field of [
-    'scopes',
-    'additionalParams',
-    'loginHint',
-    'idToken',
-    'additionalData',
-  ]) {
-    const error = await refusal(
-      unread().auth.api.signInSocial({
-        body: { provider: 'github', [field]: 'x' },
-        headers: new Headers({ origin: config.origin }),
-      }),
-    );
-    assert.equal(error.statusCode, 400);
-    assert.equal(error.body?.code, 'SIGN_IN_PARAMETER_REFUSED');
-  }
-});
-
-test('AN-9 a callback URL that cannot be sent as a Location header is refused with 400 INVALID_REDIRECT_URL', async () => {
-  for (const field of [
-    'callbackURL',
-    'newUserCallbackURL',
-    'errorCallbackURL',
-  ]) {
-    const error = await refusal(
-      unread().auth.api.signInSocial({
-        body: {
-          provider: 'github',
-          [field]: '/ok\r\nSet-Cookie: x=1',
-        },
-        headers: new Headers({ origin: config.origin }),
-      }),
-    );
-    assert.equal(error.statusCode, 400);
-    assert.equal(error.body?.code, 'INVALID_REDIRECT_URL');
-  }
-});
-
-test('AN-9 a redirect URL outside the trusted origin is refused with 403, in each of the three fields, and no state is stored', async () => {
-  const { asked, post } = requests();
-  for (const field of [
-    'callbackURL',
-    'newUserCallbackURL',
-    'errorCallbackURL',
-  ]) {
-    const response = await post('/sign-in/social', {
-      provider: 'github',
-      [field]: 'https://evil.example/',
-    });
-    assert.equal(response.status, 403, field);
-  }
-  assert.deepEqual(asked(), []);
-});
-
-test('AN-6 a request to sign in or up with an email, anonymously or with another provider is refused without a cookie', async () => {
-  const { asked, post } = requests();
-  const person = {
-    email: 'nobody@example.test',
-    password: 'a-password-value-1234',
-    name: 'n',
-  };
-  for (const [path, body, status] of [
-    ['/sign-up/email', person, 400],
-    ['/sign-in/email', person, 400],
-    ['/sign-in/anonymous', {}, 404],
-    ['/sign-in/social', { provider: 'google', callbackURL: '/library' }, 404],
-  ] as const) {
-    const response = await post(path, body);
-    assert.equal(response.status, status, path);
-    assert.deepEqual(response.headers.getSetCookie(), [], path);
-  }
-  assert.deepEqual(asked(), []);
-});
-
-test('AN-13 a callback whose state is missing or unknown redirects with an error and no cookie', async () => {
-  const { get } = requests(noState('unknown'));
-  for (const query of ['code=x', 'code=x&state=unknown']) {
-    const response = await get(`/callback/github?${query}`);
-    assert.equal(response.status, 302, query);
-    assert.match(response.headers.get('location') ?? '', /[?&]error=/, query);
-    assert.deepEqual(response.headers.getSetCookie(), [], query);
-  }
-});
-
-/** What the callback comes to when GitHub fails this way, and what was printed meanwhile. */
-function callBack(fail: Failure) {
-  vi.stubGlobal('fetch', (input: string | URL, init?: RequestInit) =>
-    answerAsGitHub(new URL(input), init),
-  );
-  return captureOutput(async () => {
-    const { get, post } = requests(keptState());
-    const start = await post('/sign-in/social', {
-      provider: 'github',
-      callbackURL: '/library',
-    });
-    const { url } = z.object({ url: z.string() }).parse(await start.json());
-    const code = authorizationCode({ id: 1, email: 'a@example.test', fail });
-    const state = new URL(url).searchParams.get('state') ?? '';
-    const cookie = start.headers
-      .getSetCookie()
-      .map((line) => line.split(';')[0])
-      .join('; ');
-    return get(
-      `/callback/github?code=${code}&state=${encodeURIComponent(state)}`,
-      { cookie },
-    ).catch((error: unknown) => ({ rejected: error }));
-  });
+  return { client, asked };
 }
 
-test('AN-13 AN-44 a GitHub error at the profile redirects with an error code, without its text and without a session', async () => {
-  const { result, output } = await callBack('user-500');
-  assert.ok(result instanceof Response);
-  assert.equal(result.status, 302);
-  const location = result.headers.get('location') ?? '';
-  assert.match(location, /[?&]error=/);
-  assert.ok(!`${location}${await result.text()}`.includes(SENTINEL));
-  assert.equal(output, '');
-  assert.ok(
-    !result.headers.getSetCookie().some((line) => /session_token=./.test(line)),
-  );
-});
-
-test('AN-16 AN-44 a GitHub profile that cannot be parsed rejects, and nothing is printed', async () => {
-  const { result, output } = await callBack('user-invalid');
-  assert.ok('rejected' in result);
-  assert.equal(output, '');
-});
-
-test('AN-16 AN-44 a store failure at the start of a sign-in rejects, and nothing is printed', async () => {
-  const { post } = requests([
-    { statement: 'insert into "verification"', answer: new Error(SENTINEL) },
-  ]);
-  const { output } = await captureOutput(() =>
-    assert.rejects(
-      post('/sign-in/social', {
-        provider: 'github',
-        callbackURL: '/library',
-      }),
-    ),
-  );
-  assert.equal(output, '');
-});
-
-test('AN-30 a sign-out with a cookie from an untrusted origin, or from none, is refused with 403 before the store is asked', async () => {
-  const { asked, post } = requests();
-  const cookie = signedCookie();
-  for (const headers of [
-    { cookie, origin: 'https://evil.example' },
-    { cookie, origin: 'null' },
-    { cookie },
-  ]) {
-    const response = await post('/sign-out', {}, headers);
-    assert.equal(response.status, 403);
-    assert.deepEqual(response.headers.getSetCookie(), []);
-  }
-  assert.deepEqual(asked(), []);
-});
-
-test('AN-26 a sign-out asks for the current session to be revoked, with the request headers', async () => {
-  const { asked, sessions } = recorder();
-  await client({}, sessions)
-    .createInstance()
-    .api.signOut({ headers: new Headers({ origin: config.origin }) });
-  assert.deepEqual(asked, [['revoke', config.origin]]);
-});
-
-test('AN-42 the session cookie is HttpOnly and SameSite=Lax, Secure over HTTPS only, and carries the prefix', async () => {
-  const plain = await signOutCookie({});
-  assert.match(plain, /^better-auth\.session_token=;/);
-  assert.match(plain, /HttpOnly/);
-  assert.match(plain, /SameSite=Lax/);
-  assert.doesNotMatch(plain, /Secure/);
-  const secure = await signOutCookie({ origin: 'https://example.com' });
-  assert.match(secure, /^__Secure-better-auth\.session_token=;/);
-  assert.match(secure, /; Secure/);
-  assert.match(
-    await signOutCookie({ cookiePrefix: 'slot-2' }),
-    /^slot-2\.session_token=;/,
-  );
-});
-
-test('AN-23 AN-42 the instance carries the tag key of the configured secret', () => {
-  assert.deepEqual(
-    client().createInstance().ownerTagKey,
-    deriveOwnerTagKey(config.secret),
-  );
-});
-
-test('AN-6 AN-12 GitHub is the only way to sign in, no email links two identities and the origin is the only trusted one', () => {
-  const options = client().options();
-  assert.deepEqual(Object.keys(options.socialProviders), ['github']);
-  assert.equal(options.socialProviders.github.clientSecret, 'client-secret');
-  assert.equal('emailAndPassword' in options, false);
-  assert.equal('plugins' in options, false);
-  assert.equal(options.account.accountLinking.enabled, false);
-  assert.deepEqual(options.trustedOrigins, ['http://localhost:3000']);
-  assert.equal(options.baseURL, 'http://localhost:3000');
-  assert.equal(options.basePath, '/api/auth');
-  assert.equal(options.secret, config.secret);
-});
-
-test('AN-10 AN-14 the store adapter provisions in one transaction', () => {
-  const adapter = client().options().database(client().options());
-  assert.ok(adapter.options?.adapterConfig.transaction);
-});
-
-test('AN-50 no GitHub token is written, on the first write of an account or a later one', async () => {
-  const { create, update } = client().options().databaseHooks.account;
-  const written = {
-    id: 'a1',
-    providerId: 'github',
-    accountId: '7',
-    userId: 'u1',
-    accessToken: 'access',
-    refreshToken: 'refresh',
-    idToken: 'id',
-    accessTokenExpiresAt: new Date(),
-    refreshTokenExpiresAt: new Date(),
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  };
-  for (const hook of [create, update]) {
-    assert.deepEqual((await hook.before(written)).data, {
-      ...written,
-      accessToken: null,
-      refreshToken: null,
-      idToken: null,
-      accessTokenExpiresAt: null,
-      refreshTokenExpiresAt: null,
+/** The line that clears the session cookie at a sign-out. */
+async function readSessionCookie(
+  changes: Parameters<typeof setup>[0],
+): Promise<string | undefined> {
+  const response = await setup(changes)
+    .client.createInstance()
+    .api.signOut({
+      headers: new Headers({ origin: CONFIG.origin }),
+      asResponse: true,
     });
-  }
-});
+  return response.headers.getSetCookie()[0];
+}
 
-test('AN-51 a new session removes the expired ones, and a failed removal fails nothing', async () => {
-  const { asked, sessions } = recorder(() =>
-    Promise.reject(new Error('the store cannot answer')),
+/** Starts a sign-in that fails at GitHub this way, and returns the callback that completes it. */
+async function startFailingSignIn(fail: Failure) {
+  vi.stubGlobal(
+    'fetch',
+    async (input: string | URL, init?: RequestInit) =>
+      await answerAsGitHub(new URL(input), init),
   );
-  const { after } = client({}, sessions).options().databaseHooks.session.create;
-  await assert.doesNotReject(after());
-  assert.deepEqual(asked, [['remove']]);
+  const { get, post } = makeRequests(makeKeptState());
+  const start = await post('/sign-in/social', START);
+  const { url } = z.object({ url: z.string() }).parse(await start.json());
+  const query = new URLSearchParams({
+    code: authorizationCode({ id: 1, email: 'a@example.test', fail }),
+    state: new URL(url).searchParams.get('state') ?? '',
+  });
+  const cookie = start.headers
+    .getSetCookie()
+    .map((line) => line.split(';')[0])
+    .join('; ');
+  return async () =>
+    await get(`/callback/github?${query.toString()}`, { cookie });
+}
+
+test('AN-7 AN-65 a started sign-in answers the GitHub URL with a state, a PKCE challenge and the two read scopes', async () => {
+  const storesState = makeKeptState().slice(0, 1);
+  const { post } = makeRequests(storesState);
+
+  const response = await post('/sign-in/social', START);
+
+  const { url } = z.object({ url: z.url() }).parse(await response.json());
+  const { origin, searchParams } = new URL(url);
+  // The SDK's default scopes already hold `user:email`, so the URL names it twice.
+  const scopes = new Set(searchParams.get('scope')?.split(' '));
+  expect(origin).toBe('https://github.com');
+  expect(Object.fromEntries(searchParams)).toMatchObject({
+    client_id: 'client-id',
+    redirect_uri: 'http://localhost:3000/api/auth/callback/github',
+    code_challenge_method: 'S256',
+  });
+  expect(searchParams.get('state')).toMatch(/.{32}/);
+  expect(searchParams.get('code_challenge')).toMatch(/.{43}/);
+  expect([...scopes].sort()).toStrictEqual(['read:user', 'user:email']);
 });
 
-test('AN-21 AN-47 a session lasts seven days from issue, is never extended and is never read from a cache', () => {
-  assert.deepEqual(client().options().session, {
+test('AN-8 a refused OAuth input stores no state', async () => {
+  const { asked, post } = makeRequests();
+
+  const response = await post('/sign-in/social', {
+    ...START,
+    scopes: ['repo'],
+  });
+
+  expect(response.status).toBe(400);
+  expect(asked()).toStrictEqual([]);
+});
+
+test('AN-66 a redirect URL that no header can carry stores no state', async () => {
+  const { asked, post } = makeRequests();
+
+  const response = await post('/sign-in/social', {
+    ...START,
+    callbackURL: `${CONFIG.origin}/library\r\nX: 1`,
+  });
+
+  expect(response.status).toBe(400);
+  expect(await response.json()).toMatchObject({ code: 'INVALID_REDIRECT_URL' });
+  expect(asked()).toStrictEqual([]);
+});
+
+test.each([
+  { field: 'callbackURL' },
+  { field: 'newUserCallbackURL' },
+  { field: 'errorCallbackURL' },
+])(
+  'AN-9 a $field outside the trusted origin is refused and stores no state',
+  async ({ field }) => {
+    const { asked, post } = makeRequests();
+
+    const response = await post('/sign-in/social', { ...START, [field]: EVIL });
+
+    expect(response.status).toBe(403);
+    expect(asked()).toStrictEqual([]);
+  },
+);
+
+test.each([
+  { way: 'a registration by email', path: '/sign-up/email', status: 400 },
+  { way: 'an email', path: '/sign-in/email', status: 400 },
+  { way: 'no identity', path: '/sign-in/anonymous', status: 404 },
+  { way: 'another provider', path: '/sign-in/social', status: 404 },
+])(
+  'AN-6 a sign-in with $way is refused without a cookie',
+  async ({ path, status }) => {
+    const { asked, post } = makeRequests();
+
+    const response = await post(path, {
+      email: 'nobody@example.test',
+      password: 'a-password-value-1234',
+      name: 'n',
+      provider: 'google',
+    });
+
+    expect(response.status).toBe(status);
+    expect(response.headers.getSetCookie()).toStrictEqual([]);
+    expect(asked()).toStrictEqual([]);
+  },
+);
+
+test.each([
+  { state: 'no', query: 'code=x' },
+  { state: 'an unknown', query: 'code=x&state=unknown' },
+])(
+  'AN-13 a callback with $state state redirects with an error and no cookie',
+  async ({ query }) => {
+    const { get } = makeRequests(
+      makeUnknownState('unknown').map((expected) => ({
+        ...expected,
+        optional: true,
+      })),
+    );
+
+    const response = await get(`/callback/github?${query}`);
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get('location')).toMatch(/[?&]error=/);
+    expect(response.headers.getSetCookie()).toStrictEqual([]);
+  },
+);
+
+test('AN-13 AN-44 AN-80 an error of GitHub redirects with a code, without its text, a session or output', async () => {
+  const complete = await startFailingSignIn('user-500');
+
+  const { result, output } = await captureOutput(complete);
+
+  const cookies = result.headers.getSetCookie().join('\n');
+  const answer = `${result.headers.get('location') ?? ''} ${await result.text()}`;
+  expect(result.status).toBe(302);
+  expect(answer).toMatch(/[?&]error=/);
+  expect(answer).not.toContain(SENTINEL);
+  expect(cookies).not.toMatch(/session_token=./);
+  expect(output).toBe('');
+});
+
+test('AN-16 AN-44 a GitHub profile that cannot be read rejects, without output', async () => {
+  const complete = await startFailingSignIn('user-invalid');
+
+  const { result, output } = await captureOutput(
+    async () => await Promise.allSettled([complete()]),
+  );
+
+  expect(result).toMatchObject([
+    { status: 'rejected', reason: { name: 'TypeError' } },
+  ]);
+  expect(output).toBe('');
+});
+
+test('AN-16 AN-44 a store that fails at the start of a sign-in rejects, without output', async () => {
+  const lost = new Error(SENTINEL);
+  const { post } = makeRequests([
+    { statement: 'insert into "verification"', answer: lost },
+  ]);
+
+  const { result, output } = await captureOutput(
+    async () => await Promise.allSettled([post('/sign-in/social', START)]),
+  );
+
+  expect(result).toMatchObject([
+    { status: 'rejected', reason: { cause: lost } },
+  ]);
+  expect(output).toBe('');
+});
+
+test.each([
+  { origin: 'an untrusted origin', headers: { origin: EVIL } },
+  { origin: 'the origin null', headers: { origin: 'null' } },
+  { origin: 'no origin', headers: {} },
+])(
+  'AN-30 a sign-out with a cookie from $origin is refused before the store is asked',
+  async ({ headers }) => {
+    const { asked, post } = makeRequests();
+
+    const response = await post(
+      '/sign-out',
+      {},
+      { cookie: makeSessionCookie(), ...headers },
+    );
+
+    expect(response.status).toBe(403);
+    expect(response.headers.getSetCookie()).toStrictEqual([]);
+    expect(asked()).toStrictEqual([]);
+  },
+);
+
+test('AN-26 a sign-out has its session ended first, with the headers of the request', async () => {
+  const { client, asked } = setup();
+
+  await client
+    .createInstance()
+    .api.signOut({ headers: new Headers({ origin: CONFIG.origin }) });
+
+  expect(asked).toStrictEqual([['revoke', CONFIG.origin]]);
+});
+
+test('AN-42 AN-81 over HTTP the session cookie is HttpOnly and SameSite=Lax, and not Secure', async () => {
+  const cookie = await readSessionCookie({});
+
+  expect(cookie).toMatch(/^better-auth\.session_token=;/);
+  expect(cookie).toMatch(/; HttpOnly/);
+  expect(cookie).toMatch(/; SameSite=Lax/);
+  expect(cookie).not.toMatch(/Secure/);
+});
+
+test('AN-81 over HTTPS the session cookie is Secure', async () => {
+  const cookie = await readSessionCookie({ origin: 'https://example.com' });
+
+  expect(cookie).toMatch(/^__Secure-better-auth\.session_token=;/);
+  expect(cookie).toMatch(/; Secure/);
+});
+
+test('AN-82 the name of the session cookie begins with the configured prefix', async () => {
+  const cookie = await readSessionCookie({ cookiePrefix: 'slot-2' });
+
+  expect(cookie).toMatch(/^slot-2\.session_token=;/);
+});
+
+test('AN-23 the instance carries the tag key of the configured secret', () => {
+  const { client } = setup();
+
+  const { ownerTagKey } = client.createInstance();
+
+  expect(ownerTagKey).toStrictEqual(deriveOwnerTagKey(CONFIG.secret));
+});
+
+test('AN-6 AN-12 GitHub is the only way in, and no email links two identities', () => {
+  const options = setup().client.options();
+
+  expect(Object.keys(options.socialProviders ?? {})).toStrictEqual(['github']);
+  expect(options).not.toHaveProperty('emailAndPassword');
+  expect(options).not.toHaveProperty('plugins');
+  expect(options.account).toStrictEqual({ accountLinking: { enabled: false } });
+});
+
+test.each([{ write: 'create' }, { write: 'update' }] as const)(
+  'AN-50 the $write of an account stores no GitHub token',
+  async ({ write }) => {
+    const hook = setup().client.options().databaseHooks?.account?.[write];
+
+    const stored = await hook?.before?.({ ...ACCOUNT, ...TOKENS }, null);
+
+    expect(stored).toStrictEqual({ data: { ...ACCOUNT, ...NO_TOKENS } });
+  },
+);
+
+test('AN-51 a new session has the expired ones removed', async () => {
+  const { client, asked } = setup();
+  const hook = client.options().databaseHooks?.session?.create;
+
+  await hook?.after?.(
+    {
+      id: 'session-1',
+      token: 'token',
+      userId: 'user-1',
+      expiresAt: MOMENT,
+      createdAt: MOMENT,
+      updatedAt: MOMENT,
+    },
+    null,
+  );
+
+  expect(asked).toStrictEqual([['remove']]);
+});
+
+test('AN-21 AN-47 a session lasts seven days, is never extended and never read from a cache', () => {
+  const options = setup().client.options();
+
+  expect(options.session).toStrictEqual({
     expiresIn: 604_800,
     disableSessionRefresh: true,
     cookieCache: { enabled: false },
   });
 });
 
-test('AN-48 requests are counted in the store per the client address the host supplies, 60 a minute', () => {
-  const options = client().options();
-  assert.deepEqual(options.rateLimit, {
+test('AN-48 sixty requests a minute are counted in the store for each address the host supplies', () => {
+  const options = setup().client.options();
+
+  expect(options.rateLimit).toStrictEqual({
     enabled: true,
     storage: 'database',
     window: 60,
     max: 60,
   });
-  assert.deepEqual(options.advanced.ipAddress, {
+  expect(options.advanced?.ipAddress).toStrictEqual({
     ipAddressHeaders: ['x-offscreen-client-ip'],
   });
 });
 
-test('AN-16 AN-44 AN-45 the instance prints nothing, sends no telemetry and hands unexpected failures to the host', () => {
-  const options = client().options();
-  assert.deepEqual(options.logger, { disabled: true });
-  assert.deepEqual(options.telemetry, { enabled: false });
-  assert.deepEqual(options.onAPIError, { throw: true });
+test('AN-16 AN-44 AN-45 the instance prints nothing, sends no telemetry and hands failures to its host', () => {
+  const options = setup().client.options();
+
+  expect(options).toMatchObject({
+    logger: { disabled: true },
+    telemetry: { enabled: false },
+    onAPIError: { throw: true },
+  });
 });

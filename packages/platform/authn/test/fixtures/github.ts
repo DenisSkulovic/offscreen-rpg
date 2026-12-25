@@ -6,11 +6,11 @@ export const SENTINEL = 'sentinel-c4e1-do-not-print';
 
 export type Failure = 'stall' | 'token-error' | 'user-invalid' | 'user-500';
 export interface Identity {
-  id: number;
-  email: string;
-  fail?: Failure;
+  readonly id: number;
+  readonly email: string;
+  readonly fail?: Failure;
   /** Told once a request that will never be answered has arrived, with its signal. */
-  onStalled?: (signal: AbortSignal | null | undefined) => void;
+  readonly onStalled?: (signal: AbortSignal | null | undefined) => void;
 }
 const identities = new Map<string, Identity>(); // authorization code -> identity
 
@@ -21,11 +21,12 @@ export function authorizationCode(identity: Identity): string {
   return code;
 }
 
-const json = (value: unknown, status = 200) =>
-  new Response(JSON.stringify(value), {
+function json(value: unknown, status = 200): Response {
+  return new Response(JSON.stringify(value), {
     status,
     headers: { 'content-type': 'application/json' },
   });
+}
 
 export function answerAsGitHub(
   url: URL,

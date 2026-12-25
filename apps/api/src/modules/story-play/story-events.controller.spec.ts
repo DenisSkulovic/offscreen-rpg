@@ -85,7 +85,7 @@ test("API-20 API-38 a player stream subscribes as the session's user and names o
 
 test('API-25 a player stream ends when its session no longer stands', async () => {
   const { opened, session } = events();
-  session.now = { status: 'unauthenticated' };
+  session.now = { kind: 'unauthenticated' };
   const { sent, ended } = await read(opened());
   assert.deepEqual(sent, []);
   assert.equal(ended.complete, true);

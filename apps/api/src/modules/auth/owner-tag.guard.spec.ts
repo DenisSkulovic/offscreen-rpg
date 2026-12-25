@@ -9,7 +9,8 @@ import type { AuthenticatedRequest } from './session-check.service.js';
 
 const KEY = deriveOwnerTagKey('owner-tag-placeholder-secret-1234567890ab');
 const USER = { id: 'user-1', name: 'Ada', email: 'ada@example.com' };
-const tag = (session: string) => deriveOwnerTag(KEY, USER.id, session);
+const tag = (sessionId: string) =>
+  deriveOwnerTag(KEY, { userId: USER.id, sessionId });
 const good = tag('session-1');
 
 function admits(

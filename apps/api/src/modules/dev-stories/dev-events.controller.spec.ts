@@ -149,7 +149,7 @@ test('API-74 a refused preview is one preview-unavailable frame, not a refused s
 test('API-25 a developer stream sends nothing and ends by its next heartbeat once its session no longer stands', async () => {
   mockTimeouts();
   const { open, session, signals } = developer();
-  session.now = { status: 'unauthenticated' };
+  session.now = { kind: 'unauthenticated' };
   const sent: MessageEvent['data'][] = [];
   const ended = { complete: false };
   (await open()).subscribe({
@@ -175,7 +175,7 @@ test('API-25 a developer stream whose session ends while its source waits ends a
   });
   await turn();
   assert.equal(sent.length, 2);
-  session.now = { status: 'unauthenticated' };
+  session.now = { kind: 'unauthenticated' };
   // Bounded: a stream that does not end fails here instead of waiting for ever.
   for (let heartbeat = 0; heartbeat < 3; heartbeat += 1) {
     vi.advanceTimersByTime(15_000);

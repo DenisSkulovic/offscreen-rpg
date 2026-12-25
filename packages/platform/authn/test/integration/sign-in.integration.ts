@@ -1,6 +1,7 @@
 // Sign-in through the instance's own handler, over real PostgreSQL and a GitHub stand-in.
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
+import type { Client, Instance } from './fixture.js';
 import {
   Jar,
   SESSION_COOKIE,
@@ -15,8 +16,6 @@ import {
   tokenOf,
   useNativeStore,
   users,
-  type Client,
-  type Instance,
 } from './fixture.js';
 
 let auth: Instance;
@@ -26,16 +25,17 @@ useNativeStore(() => {
   github = client(auth);
 });
 
-const accounts = (githubId: number) =>
-  count(
-    `SELECT count(*)::int n FROM account WHERE provider_id = 'github' AND account_id = '${String(githubId)}'`,
+async function accounts(githubId: number): Promise<number> {
+  return await count(
+    `SELECT count(*)::int AS n FROM account WHERE provider_id = 'github' AND account_id = '${String(githubId)}'`,
   );
-const userIdOf = async (jar: Jar) => {
+}
+async function userIdOf(jar: Jar): Promise<string> {
   const read = await auth.sessions.resolveSession(
     new Headers({ cookie: jar.header() }),
   );
-  return read.status === 'authenticated' ? read.actor.userId : read.status;
-};
+  return read.kind === 'authenticated' ? read.user.id : read.kind;
+}
 /** A callback that ended without a session: an error redirect and no session cookie. */
 function assertErrorRedirect(response: Response) {
   assert.equal(response.status, 302);
@@ -43,7 +43,7 @@ function assertErrorRedirect(response: Response) {
   assert.ok(!sessionCookieSet(response));
 }
 
-test('AN-10 AN-42 AN-43 a first sign-in provisions one user and association, then a session in an HttpOnly cookie', async () => {
+test('AN-10 AN-42 AN-43 AN-67 a first sign-in provisions one user and association, then a session in an HttpOnly cookie', async () => {
   const { jar, response, setCookies } = await github.signIn({
     id: 101,
     email: 'a101@example.test',
@@ -53,7 +53,7 @@ test('AN-10 AN-42 AN-43 a first sign-in provisions one user and association, the
   const cookie = setCookies.find((line) =>
     line.startsWith(`${SESSION_COOKIE}=`),
   );
-  assert.ok(cookie);
+  assert.ok(cookie !== undefined);
   assert.match(cookie, /HttpOnly/i);
   assert.match(cookie, /SameSite=Lax/i);
   assert.doesNotMatch(cookie, /Secure/i);
@@ -65,7 +65,7 @@ test('AN-10 AN-42 AN-43 a first sign-in provisions one user and association, the
   assert.equal(await response.text(), '');
 });
 
-test('AN-11 AN-37 a later sign-in reaches the same user, whatever the email is now, and the first session stays valid', async () => {
+test('AN-11 AN-37 AN-68 a later sign-in reaches the same user, whatever the email is now, and the first session stays valid', async () => {
   const first = await github.signIn({ id: 102, email: 'a102@example.test' });
   const second = await github.signIn({
     id: 102,
@@ -181,7 +181,7 @@ test('AN-49 a GitHub call that stalls settles at its deadline with an error redi
     jar,
   );
   const response = await github.callback(jar, callbackPath);
-  assert.deepEqual(deadlines.asked, [5_000]);
+  assert.deepEqual(deadlines.asked, [5000]);
   assertErrorRedirect(response);
   assert.equal(await users('a109@example.test'), 0);
 });

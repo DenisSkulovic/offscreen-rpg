@@ -18,6 +18,7 @@ const ORIGIN = 'http://localhost:3000';
 const SECRET = 'native-auth-placeholder-secret-1234567890';
 const SESSION_COOKIE = 'better-auth.session_token';
 const SENTINEL = 'sentinel-c4e1-do-not-print';
+const SILENT = { warn: () => undefined };
 
 type Sql = ReturnType<typeof createDatabase>;
 const connect = (url: string) =>
@@ -231,12 +232,16 @@ async function replica() {
     endings.push('db.close');
     await close();
   };
-  const authn = createAuthnServices(database.db, {
-    origin: ORIGIN,
-    secret: SECRET,
-    githubClientId: 'synthetic-client',
-    githubClientSecret: 'synthetic-secret',
-  });
+  const authn = createAuthnServices(
+    database.db,
+    {
+      origin: ORIGIN,
+      secret: SECRET,
+      githubClientId: 'synthetic-client',
+      githubClientSecret: 'synthetic-secret',
+    },
+    SILENT,
+  );
   const instance = await createApp(database, authn, ORIGIN);
   await instance.listen(0, '127.0.0.1');
   return { instance, url: await instance.getUrl() };
@@ -258,12 +263,16 @@ beforeAll(async () => {
     return realFetch(input, init);
   };
   const database = connect(store.urls.runtime);
-  const authn = createAuthnServices(database.db, {
-    origin: ORIGIN,
-    secret: SECRET,
-    githubClientId: 'synthetic-client',
-    githubClientSecret: 'synthetic-secret',
-  });
+  const authn = createAuthnServices(
+    database.db,
+    {
+      origin: ORIGIN,
+      secret: SECRET,
+      githubClientId: 'synthetic-client',
+      githubClientSecret: 'synthetic-secret',
+    },
+    SILENT,
+  );
   app = await createApp(database, authn, ORIGIN);
   await app.listen(0, '127.0.0.1');
   base = await app.getUrl();
@@ -308,12 +317,16 @@ test('API-10 API-18 API-22 through the API mount, sign-in gives /api/me the sess
 test('API-18 an unreachable identity store answers 503, not unauthenticated', async () => {
   const { jar } = await signIn({ id: 105, email: 'a105@example.test' });
   const down = connect('postgresql://game_runtime:x@127.0.0.1:1/none');
-  const downAuthn = createAuthnServices(down.db, {
-    origin: ORIGIN,
-    secret: SECRET,
-    githubClientId: 'c',
-    githubClientSecret: 's',
-  });
+  const downAuthn = createAuthnServices(
+    down.db,
+    {
+      origin: ORIGIN,
+      secret: SECRET,
+      githubClientId: 'c',
+      githubClientSecret: 's',
+    },
+    SILENT,
+  );
   const downApp = await createApp(down, downAuthn, ORIGIN);
   try {
     await downApp.listen(0, '127.0.0.1');

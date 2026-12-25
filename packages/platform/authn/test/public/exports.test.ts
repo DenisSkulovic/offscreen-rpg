@@ -1,14 +1,11 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
-
 import * as root from '@offscreen/authn';
 import * as db from '@offscreen/authn/db';
 import * as schemas from '@offscreen/authn/schemas';
+import { scriptedDatabase } from '@offscreen/db/testing';
+import { expect, test } from 'vitest';
 
-// Post-build check of the public surface through the package's own export map.
-
-test('AN-58 the root exposes exactly the declared runtime names', () => {
-  assert.deepEqual(Object.keys(root).sort(), [
+test('AN-58 the root exports exactly the declared runtime names', () => {
+  expect(Object.keys(root).sort()).toStrictEqual([
     'APIError',
     'OWNER_TAG_HEADER',
     'SessionService',
@@ -24,15 +21,15 @@ test('AN-58 the root exposes exactly the declared runtime names', () => {
   ]);
 });
 
-test('AN-59 ./schemas exposes exactly the declared runtime names', () => {
-  assert.deepEqual(Object.keys(schemas).sort(), [
+test('AN-59 the schemas entry exports exactly the projection and the tag format', () => {
+  expect(Object.keys(schemas).sort()).toStrictEqual([
     'OWNER_TAG_PATTERN',
     'currentUserSchema',
   ]);
 });
 
-test('AN-60 ./db exposes exactly the declared tables and relations', () => {
-  assert.deepEqual(Object.keys(db).sort(), [
+test('AN-60 the db entry exports exactly the tables and their relations', () => {
+  expect(Object.keys(db).sort()).toStrictEqual([
     'account',
     'accountRelations',
     'rateLimit',
@@ -41,5 +38,24 @@ test('AN-60 ./db exposes exactly the declared tables and relations', () => {
     'user',
     'userRelations',
     'verification',
+  ]);
+});
+
+test('AN-78 the services are exactly the instance, the sessions and the users', () => {
+  const services = root.createAuthnServices(
+    scriptedDatabase().db,
+    {
+      origin: 'http://localhost:3000',
+      secret: 'exports-test-placeholder-secret-1234567',
+      githubClientId: 'client-id',
+      githubClientSecret: 'client-secret',
+    },
+    { warn: () => undefined },
+  );
+
+  expect(Object.keys(services).sort()).toStrictEqual([
+    'auth',
+    'sessions',
+    'users',
   ]);
 });

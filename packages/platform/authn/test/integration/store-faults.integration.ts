@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { captureOutput } from '../fixtures/captured-output.js';
 import { SENTINEL } from '../fixtures/github.js';
+import type { Client, Instance } from './fixture.js';
 import {
   client,
   codeOf,
@@ -15,8 +16,6 @@ import {
   tokenOf,
   useNativeStore,
   users,
-  type Client,
-  type Instance,
 } from './fixture.js';
 
 let auth: Instance;
@@ -44,9 +43,12 @@ async function onEach(
 }
 const RAISE = `RAISE EXCEPTION '${SENTINEL}'`;
 const person = { id: 110, email: 'a110@example.test' };
-const statusOf = async (jar: Jar) =>
-  (await auth.sessions.resolveSession(new Headers({ cookie: jar.header() })))
-    .status;
+async function kindOf(jar: Jar): Promise<string> {
+  const read = await auth.sessions.resolveSession(
+    new Headers({ cookie: jar.header() }),
+  );
+  return read.kind;
+}
 
 test('AN-14 AN-44 when the association cannot be stored, neither it nor the user is, and nothing is printed', async () => {
   await onEach('INSERT ON account', RAISE);
@@ -60,7 +62,7 @@ test('AN-14 AN-44 when the association cannot be stored, neither it nor the user
   assert.equal(await count('SELECT count(*)::int n FROM session'), 0);
 });
 
-test('AN-15 AN-16 AN-44 when the session cannot be stored the callback rejects in silence, and the next sign-in reaches the user it made', async () => {
+test('AN-15 AN-16 AN-44 AN-69 when the session cannot be stored the callback rejects in silence, and the next sign-in reaches the user it made', async () => {
   const repair = await onEach('INSERT ON session', RAISE);
   const jar = new Jar();
   const { callbackPath } = await github.authorize(person, jar);
@@ -71,7 +73,7 @@ test('AN-15 AN-16 AN-44 when the session cannot be stored the callback rejects i
   assert.equal(await users(person.email), 1);
   await repair();
   const later = await github.signIn(person);
-  assert.equal(await statusOf(later.jar), 'authenticated');
+  assert.equal(await kindOf(later.jar), 'authenticated');
   assert.equal(await users(person.email), 1);
 });
 
@@ -83,7 +85,7 @@ test('AN-28 a sign-out whose session is still there answers 503 and keeps the co
   assert.equal(refused.status, 503);
   assert.equal(await codeOf(refused), 'SIGN_OUT_UNAVAILABLE');
   assert.deepEqual(refused.headers.getSetCookie(), []);
-  assert.equal(await statusOf(jar), 'authenticated');
+  assert.equal(await kindOf(jar), 'authenticated');
   await repair();
   assert.equal((await github.signOut(jar)).status, 200);
   assert.equal(await sessions(tokenOf(jar)), 0);

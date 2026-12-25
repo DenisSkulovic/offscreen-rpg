@@ -31,6 +31,8 @@ function guardFor(getSession: Source['api']['getSession']) {
   const sessions = new SessionService(
     () => source,
     stub<ConstructorParameters<typeof SessionService>[1]>({}),
+    () => new Date('2026-12-01T00:00:00Z'),
+    { warn: () => undefined },
   );
   return new AuthGuard(
     new SessionCheckService(sessions, new AuthOperations()),
@@ -113,7 +115,10 @@ test('API-19 API-20 a Better Auth session is the authenticated user and only the
     id: 'github-user',
     name: 'GitHub Player',
     email: 'player@example.com',
-    ownerTag: deriveOwnerTag(KEY, 'github-user', 'native-session'),
+    ownerTag: deriveOwnerTag(KEY, {
+      userId: 'github-user',
+      sessionId: 'native-session',
+    }),
   });
   assert.deepEqual([...(seen?.headers.keys() ?? [])], ['cookie']);
   assert.deepEqual(seen?.query, {

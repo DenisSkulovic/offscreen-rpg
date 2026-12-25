@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { z } from 'zod';
 import { createUserDirectory } from '../../src/index.js';
+import type { Client, Instance } from './fixture.js';
 import {
   Jar,
   client,
@@ -12,8 +13,6 @@ import {
   rowsOf,
   sql,
   useNativeStore,
-  type Client,
-  type Instance,
 } from './fixture.js';
 
 let auth: Instance;
@@ -23,13 +22,13 @@ useNativeStore(() => {
   github = client(auth);
 });
 
-const userIdFor = async (githubId: number) =>
-  (
-    await rowsOf(
-      `SELECT user_id id FROM account WHERE account_id = '${String(githubId)}'`,
-      z.object({ id: z.string() }),
-    )
-  )[0]?.id ?? '';
+async function userIdFor(githubId: number): Promise<string> {
+  const [row] = await rowsOf(
+    `SELECT user_id AS id FROM account WHERE account_id = '${String(githubId)}'`,
+    z.object({ id: z.string() }),
+  );
+  return row?.id ?? '';
+}
 
 const countRow = z.object({ n: z.coerce.number() });
 const errorCode = z.object({
@@ -37,20 +36,21 @@ const errorCode = z.object({
   cause: z.object({ code: z.string().optional() }).optional(),
 });
 /** The SQLSTATE of a refused statement, on the error or on its cause. */
-const pgCode = (error: unknown) => {
+function pgCode(error: unknown): string | undefined {
   const parsed = errorCode.safeParse(error);
   return parsed.success
     ? (parsed.data.cause?.code ?? parsed.data.code)
     : undefined;
-};
+}
 
-const refused = (query: string) =>
-  assert.rejects(sql(query), (error: unknown) => {
+async function refused(query: string): Promise<void> {
+  await assert.rejects(sql(query), (error: unknown) => {
     const code = pgCode(error);
     // unique_violation, foreign_key_violation
     assert.ok(['23505', '23503'].includes(code ?? ''), String(code));
     return true;
   });
+}
 
 // ---- Owned data ------------------------------------------------------------------------------
 
@@ -59,26 +59,72 @@ test('AN-38 the store refuses a second association of one GitHub identity', asyn
   await github.signIn({ id: 402, email: 'a402@example.test' });
   const other = await userIdFor(402);
   await refused(
-    `INSERT INTO account (id, account_id, provider_id, user_id, updated_at)
-     VALUES ('dup-401', '401', 'github', '${other}', now())`,
+    `
+  INSERT INTO
+    account (id, account_id, provider_id, user_id, updated_at)
+  VALUES
+    (
+      'dup-401',
+      '401',
+      'github',
+      '${other}',
+      now()
+    )
+`,
   );
 });
 
-test('AN-39 an association or session needs an existing user, and removing the user removes them', async () => {
+test('AN-39 AN-79 an association or session needs an existing user, and removing the user removes them', async () => {
   await refused(
-    `INSERT INTO account (id, account_id, provider_id, user_id, updated_at)
-     VALUES ('orphan-a', '499', 'github', 'no-such-user', now())`,
+    `
+  INSERT INTO
+    account (id, account_id, provider_id, user_id, updated_at)
+  VALUES
+    (
+      'orphan-a',
+      '499',
+      'github',
+      'no-such-user',
+      now()
+    )
+`,
   );
   await refused(
-    `INSERT INTO session (id, token, expires_at, user_id, updated_at)
-     VALUES ('orphan-s', 'orphan-token', now() + interval '1 day', 'no-such-user', now())`,
+    `
+  INSERT INTO
+    session (id, token, expires_at, user_id, updated_at)
+  VALUES
+    (
+      'orphan-s',
+      'orphan-token',
+      now() + interval '1 day',
+      'no-such-user',
+      now()
+    )
+`,
   );
   await github.signIn({ id: 403, email: 'a403@example.test' });
   const id = await userIdFor(403);
   await sql(`DELETE FROM "user" WHERE id = '${id}'`);
   const left = await rowsOf(
-    `SELECT (SELECT count(*) FROM account WHERE user_id = '${id}')
-          + (SELECT count(*) FROM session WHERE user_id = '${id}') AS n`,
+    `
+  SELECT
+    (
+      SELECT
+        count(*)
+      FROM
+        account
+      WHERE
+        user_id = '${id}'
+    ) + (
+      SELECT
+        count(*)
+      FROM
+        session
+      WHERE
+        user_id = '${id}'
+    ) AS n
+`,
     countRow,
   );
   assert.equal(Number(left[0]?.n), 0);
@@ -86,12 +132,12 @@ test('AN-39 an association or session needs an existing user, and removing the u
 
 // ---- Identity reads for administration -------------------------------------------------------
 
-test('AN-31 AN-32 AN-33 the administration reads return exactly the requested, existing users', async () => {
+test('AN-31 AN-32 AN-33 AN-85 the administration reads return exactly the requested, existing users', async () => {
   await github.signIn({ id: 404, email: 'a404@example.test' });
   await github.signIn({ id: 405, email: 'a405@example.test' });
   const [a, b] = [await userIdFor(404), await userIdFor(405)];
   const users = createUserDirectory(runtimeStore().db);
-  const listed = await users.readSummaries([a, 'no-such-user']);
+  const listed = await users.listSummaries([a, 'no-such-user']);
   assert.equal(listed.length, 1);
   const [record] = listed;
   assert.deepEqual(Object.keys(record ?? {}).sort(), [
@@ -103,13 +149,13 @@ test('AN-31 AN-32 AN-33 the administration reads return exactly the requested, e
   assert.equal(record.name, 'User 404');
   assert.ok(!Number.isNaN(Date.parse(record.createdAt)));
   assert.deepEqual(
-    (await users.readSummaries([a, b])).map((row) => row.userId).sort(),
+    (await users.listSummaries([a, b])).map((row) => row.userId).sort(),
     [a, b].sort(),
   );
-  assert.deepEqual(await users.readSummary(b), {
-    ...(await users.readSummaries([b]))[0],
+  assert.deepEqual(await users.findSummary(b), {
+    ...(await users.listSummaries([b]))[0],
   });
-  assert.equal(await users.readSummary('no-such-user'), undefined);
+  assert.equal(await users.findSummary('no-such-user'), undefined);
   assert.equal(await users.findUserIdByEmail('a404@example.test'), a);
   assert.equal(await users.findUserIdByEmail('A404@example.test'), undefined);
   assert.equal(await users.findUserIdByEmail('nobody@example.test'), undefined);
@@ -117,7 +163,7 @@ test('AN-31 AN-32 AN-33 the administration reads return exactly the requested, e
 
 // ---- Rate limits -----------------------------------------------------------------------------
 
-test('AN-48 limits are counted per address and path in the store, across instances', async () => {
+test('AN-48 AN-83 limits are counted per address and path in the store, across instances', async () => {
   const replicas = [
     client(auth, { address: '127.0.0.2' }),
     client(instance(), { address: '127.0.0.2' }),
@@ -174,21 +220,19 @@ test('AN-48 limits are counted per address and path in the store, across instanc
 
 // ---- Pruning ---------------------------------------------------------------------------------
 
-const rowsWhere = async (table: string, where: string) =>
-  Number(
-    (
-      await rowsOf(
-        `SELECT count(*)::int n FROM ${table} WHERE ${where}`,
-        countRow,
-      )
-    )[0]?.n,
+async function rowsWhere(table: string, where: string): Promise<number> {
+  const [row] = await rowsOf(
+    `SELECT count(*)::int AS n FROM ${table} WHERE ${where}`,
+    countRow,
   );
+  return Number(row?.n);
+}
 /** Background pruning may finish after the response; wait a bounded time for it. */
-async function eventually(check: () => Promise<boolean>) {
+async function eventually(check: () => Promise<boolean>): Promise<boolean> {
   for (let i = 0; i < 50 && !(await check()); i += 1) {
     await new Promise((done) => setTimeout(done, 20));
   }
-  return check();
+  return await check();
 }
 
 test('AN-51 a sign-in deletes expired sessions', async () => {
@@ -196,8 +240,18 @@ test('AN-51 a sign-in deletes expired sessions', async () => {
   const id = await userIdFor(407);
   const insertExpired = (token: string) =>
     sql(
-      `INSERT INTO session (id, token, expires_at, user_id, updated_at)
-       VALUES ('${token}', '${token}', now() - interval '1 minute', '${id}', now())`,
+      `
+  INSERT INTO
+    session (id, token, expires_at, user_id, updated_at)
+  VALUES
+    (
+      '${token}',
+      '${token}',
+      now() - interval '1 minute',
+      '${id}',
+      now()
+    )
+`,
     );
   await insertExpired('expired-407');
   await github.signIn({ id: 408, email: 'a408@example.test' });
@@ -211,8 +265,18 @@ test('AN-51 a sign-in deletes expired sessions', async () => {
 
 test('AN-52 a callback deletes expired OAuth state', async () => {
   await sql(
-    `INSERT INTO verification (id, identifier, value, expires_at, updated_at)
-     VALUES ('stale-state', 'stale-state', 'x', now() - interval '1 minute', now())`,
+    `
+  INSERT INTO
+    verification (id, identifier, value, expires_at, updated_at)
+  VALUES
+    (
+      'stale-state',
+      'stale-state',
+      'x',
+      now() - interval '1 minute',
+      now()
+    )
+`,
   );
   // A fresh instance has not pruned yet.
   await client(instance()).signIn({ id: 410, email: 'a410@example.test' });
@@ -226,9 +290,23 @@ test('AN-52 a callback deletes expired OAuth state', async () => {
 test('AN-53 a restarted rate-limit window deletes counters idle past the longest window', async () => {
   const hourAgo = Date.now() - 3_600_000;
   await sql(
-    `INSERT INTO rate_limit (id, key, count, last_request) VALUES
-       ('idle', '127.0.0.8|/sign-out', 1, ${String(hourAgo)}),
-       ('restart', '127.0.0.9|/sign-out', 1, ${String(hourAgo)})`,
+    `
+  INSERT INTO
+    rate_limit (id, key, count, last_request)
+  VALUES
+    (
+      'idle',
+      '127.0.0.8|/sign-out',
+      1,
+      ${String(hourAgo)}
+    ),
+    (
+      'restart',
+      '127.0.0.9|/sign-out',
+      1,
+      ${String(hourAgo)}
+    )
+`,
   );
   const restarted = client(auth, { address: '127.0.0.9' });
   assert.equal((await restarted.signOut(new Jar())).status, 200);

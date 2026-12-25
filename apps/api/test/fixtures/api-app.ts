@@ -40,12 +40,16 @@ export const database = (parts: Partial<Database> = {}): Database =>
 
 /** The real sign-in services; `lookup` replaces their read of the stored session. */
 export function authnOver(db: Database['db'], lookup?: Lookup): AuthnServices {
-  const services = createAuthnServices(db, {
-    origin: ORIGIN,
-    secret: 'api-integration-only-placeholder-secret-12',
-    githubClientId: 'test',
-    githubClientSecret: 'test',
-  });
+  const services = createAuthnServices(
+    db,
+    {
+      origin: ORIGIN,
+      secret: 'api-integration-only-placeholder-secret-12',
+      githubClientId: 'test',
+      githubClientSecret: 'test',
+    },
+    { warn: () => undefined },
+  );
   if (lookup) {
     const sessions: {
       getSession(asked: { headers: Headers }): Promise<Found | null>;
@@ -58,7 +62,11 @@ export function authnOver(db: Database['db'], lookup?: Lookup): AuthnServices {
 export const ownerTag = (
   { auth }: AuthnServices,
   { user, session }: Found = SIGNED_IN,
-): string => deriveOwnerTag(auth.ownerTagKey, user.id, session.id);
+): string =>
+  deriveOwnerTag(auth.ownerTagKey, {
+    userId: user.id,
+    sessionId: session.id,
+  });
 
 export type Served = Client &
   Readonly<{ app: NestExpressApplication; owner: string }>;

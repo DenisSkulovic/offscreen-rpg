@@ -1,16 +1,19 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
+
 import { toUserSummary } from './user-summary.mapper.js';
 
-test('AN-32 a row becomes the id, the name and the sign-up time in ISO 8601, and nothing else', () => {
+test('AN-31 AN-32 a summary is the id, the name and the sign-up time, and nothing else', () => {
   const row = {
-    id: 'u1',
+    id: 'user-1',
     name: 'Ada',
-    createdAt: new Date(Date.UTC(2026, 0, 2, 3, 4, 5, 6)),
+    createdAt: new Date('2026-01-02T03:04:05.006Z'),
     email: 'ada@example.com',
   };
-  assert.deepEqual(toUserSummary(row), {
-    userId: 'u1',
+
+  const summary = toUserSummary(row);
+
+  expect(summary).toStrictEqual({
+    userId: 'user-1',
     name: 'Ada',
     createdAt: '2026-01-02T03:04:05.006Z',
   });

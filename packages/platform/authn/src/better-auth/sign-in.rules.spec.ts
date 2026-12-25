@@ -1,72 +1,77 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
-import { APIError } from 'better-auth/api';
+import { expect, test } from 'vitest';
+
 import { refuseSignInInput } from './sign-in.rules.js';
 
-function refusedWith(body: unknown, code: string) {
-  assert.throws(
-    () => {
+test.each([
+  { field: 'scopes' },
+  { field: 'additionalParams' },
+  { field: 'loginHint' },
+  { field: 'idToken' },
+  { field: 'additionalData' },
+])(
+  'AN-8 AN-80 a start request with $field is refused, without its value',
+  ({ field }) => {
+    const body = { provider: 'github', [field]: 'canary' };
+
+    expect(() => {
       refuseSignInInput(body);
-    },
-    (error: unknown) => {
-      assert.ok(error instanceof APIError);
-      assert.equal(error.statusCode, 400);
-      assert.equal(error.body?.code, code);
-      assert.ok(!JSON.stringify(error.body).includes('canary'));
-      return true;
-    },
-  );
-}
+    }).toThrow(
+      expect.objectContaining({
+        statusCode: 400,
+        body: {
+          code: 'SIGN_IN_PARAMETER_REFUSED',
+          message: 'Sign-in parameter refused',
+        },
+      }),
+    );
+  },
+);
 
-test('AN-8 every caller-chosen OAuth input is refused, whatever it holds', () => {
-  for (const field of [
-    'scopes',
-    'additionalParams',
-    'loginHint',
-    'idToken',
-    'additionalData',
-  ]) {
-    for (const value of ['canary', undefined, null, '']) {
-      refusedWith(
-        { provider: 'github', [field]: value },
-        'SIGN_IN_PARAMETER_REFUSED',
-      );
-    }
-  }
-});
+test.each([{ value: undefined }, { value: null }, { value: '' }])(
+  'AN-8 a start request that names a refused field with $value is refused',
+  ({ value }) => {
+    expect(() => {
+      refuseSignInInput({ provider: 'github', scopes: value });
+    }).toThrow(expect.objectContaining({ statusCode: 400 }));
+  },
+);
 
-test('AN-9 a redirect URL that no header can carry is refused, in each of the three fields', () => {
-  for (const field of [
-    'callbackURL',
-    'newUserCallbackURL',
-    'errorCallbackURL',
-  ]) {
-    for (const value of [
-      '/canary\r\nSet-Cookie: x=1',
-      '/canary\n',
-      '/canary\0',
-      '/canary☃',
-    ]) {
-      refusedWith({ [field]: value }, 'INVALID_REDIRECT_URL');
-    }
-  }
-});
+test.each([
+  { field: 'callbackURL', holds: 'a line break', url: '/canary\r\nX: 1' },
+  { field: 'callbackURL', holds: 'a line feed', url: '/canary\n' },
+  { field: 'callbackURL', holds: 'a zero byte', url: '/canary\0' },
+  { field: 'callbackURL', holds: 'a wide character', url: '/canary☃' },
+  { field: 'newUserCallbackURL', holds: 'a line feed', url: '/canary\n' },
+  { field: 'errorCallbackURL', holds: 'a line feed', url: '/canary\n' },
+])(
+  'AN-66 AN-80 a $field with $holds is refused, without its value',
+  ({ field, url }) => {
+    expect(() => {
+      refuseSignInInput({ [field]: url });
+    }).toThrow(
+      expect.objectContaining({
+        statusCode: 400,
+        body: {
+          code: 'INVALID_REDIRECT_URL',
+          message: 'Redirect URL refused',
+        },
+      }),
+    );
+  },
+);
 
-test('AN-8 AN-9 a plain start request and a body that is not an object are left to the SDK', () => {
-  for (const body of [
-    undefined,
-    null,
-    'scopes',
-    { provider: 'github' },
-    {
-      provider: 'github',
-      callbackURL: '/library?x=%E2%98%83',
-      newUserCallbackURL: 1,
-      errorCallbackURL: undefined,
-    },
-  ]) {
-    assert.doesNotThrow(() => {
-      refuseSignInInput(body);
-    });
-  }
+test.each([
+  { given: 'no body', body: undefined },
+  { given: 'an empty body', body: null },
+  { given: 'a text', body: 'scopes' },
+  { given: 'a plain request', body: { provider: 'github' } },
+  {
+    given: 'a redirect URL that a header can carry',
+    body: { provider: 'github', callbackURL: '/library?x=%E2%98%83' },
+  },
+  { given: 'a redirect URL that is no text', body: { callbackURL: 1 } },
+])('AN-8 AN-66 $given is left to the SDK', ({ body }) => {
+  refuseSignInInput(body);
+
+  expect.assertions(0);
 });

@@ -1,72 +1,65 @@
 // Instances over a scripted store, for refusals and answers that need no real store: they happen
 // before the store is read, or when it cannot answer. The flows against a real store are in
 // test/integration.
-import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
-import {
-  scriptedDatabase,
-  storedRows,
-  type ExpectedStatement,
-} from '@offscreen/db/testing';
-import { APIError } from 'better-auth/api';
+
+import type { ExpectedStatement } from '@offscreen/db/testing';
+import { scriptedDatabase, storedRows } from '@offscreen/db/testing';
+
 import { createAuthnServices } from '../../src/authn.module.js';
 
-export const config = {
+export const CONFIG = {
   origin: 'http://localhost:3000',
   secret: 'refusals-test-placeholder-secret-123456',
   githubClientId: 'client-id',
   githubClientSecret: 'client-secret',
 };
-export const TOKEN = 'unknown-session-token';
+export const SILENT = { warn: () => undefined };
+const TOKEN = 'unknown-session-token';
 
-/** An instance whose store must not be read. */
-export const unread = () => createAuthnServices(scriptedDatabase().db, config);
+/** Each lookup of a state also removes the expired ones, without waiting for it. */
+const SWEEP: readonly ExpectedStatement[] = [
+  {
+    statement: /from "verification" where .*"expires_at" </,
+    optional: true,
+  },
+  { statement: 'delete from "verification"', optional: true },
+];
 
-/** An instance whose store fails the read of the cookie's session. */
-export const storeDown = () =>
-  createAuthnServices(
-    scriptedDatabase([
-      {
-        statement: 'from "session" where "session"."token" = $1',
-        values: [TOKEN],
-        answer: new Error('the store cannot answer'),
-      },
-    ]).db,
-    config,
-  );
-
-/** A cookie the instance accepts as correctly signed, for a session the store never answers for. */
-export const signedCookie = (secret = config.secret) => {
-  const signature = createHmac('sha256', secret).update(TOKEN).digest('base64');
-  return `better-auth.session_token=${encodeURIComponent(`${TOKEN}.${signature}`)}`;
+/** The read of the session `makeSessionCookie` names, which fails. */
+export const FAILED_SESSION_READ: ExpectedStatement = {
+  statement: 'from "session" where "session"."token" = $1',
+  values: [TOKEN],
+  answer: new Error('the store cannot answer'),
 };
 
-export async function refusal(promise: Promise<unknown>) {
-  try {
-    await promise;
-  } catch (error) {
-    assert.ok(error instanceof APIError);
-    return error;
-  }
-  return assert.fail('the request was not refused');
+/** The services over a store that takes the statements of `script` and no other. */
+export function makeServices(script: readonly ExpectedStatement[] = []) {
+  return createAuthnServices(scriptedDatabase(script).db, CONFIG, SILENT);
+}
+
+/** A cookie the instance accepts as correctly signed, for a session the store never answers for. */
+export function makeSessionCookie(secret = CONFIG.secret): string {
+  const signature = createHmac('sha256', secret).update(TOKEN).digest('base64');
+  return `better-auth.session_token=${encodeURIComponent(`${TOKEN}.${signature}`)}`;
 }
 
 /**
  * Requests through an instance's own handler, as its host passes them. The store takes the count of
  * each request and answers `script`; it refuses any other statement.
  */
-export function requests(script: readonly ExpectedStatement[] = []) {
+export function makeRequests(script: readonly ExpectedStatement[] = []) {
   const { db, queries } = scriptedDatabase([
     { statement: 'from "rate_limit"', optional: true },
     { statement: 'insert into "rate_limit"', optional: true },
     ...script,
   ]);
-  const { auth } = createAuthnServices(db, config);
-  const send = (path: string, init: RequestInit) => {
+  const { auth } = createAuthnServices(db, CONFIG, SILENT);
+  const send = async (path: string, init: RequestInit) => {
     const headers = new Headers(init.headers);
     headers.set('x-offscreen-client-ip', '127.0.0.1');
-    return auth.handler(
-      new Request(`${config.origin}/api/auth${path}`, {
+    return await auth.handler(
+      new Request(`${CONFIG.origin}/api/auth${path}`, {
         ...init,
         headers,
         redirect: 'manual',
@@ -76,14 +69,14 @@ export function requests(script: readonly ExpectedStatement[] = []) {
   return {
     /** What was asked of the store beside the count. */
     asked: () => queries().filter(({ text }) => !text.includes('"rate_limit"')),
-    get: (path: string, headers: Record<string, string> = {}) =>
-      send(path, { headers }),
-    post: (
+    get: async (path: string, headers: Record<string, string> = {}) =>
+      await send(path, { headers }),
+    post: async (
       path: string,
       body: unknown,
-      headers: Record<string, string> = { origin: config.origin },
+      headers: Record<string, string> = { origin: CONFIG.origin },
     ) =>
-      send(path, {
+      await send(path, {
         method: 'POST',
         headers: { 'content-type': 'application/json', ...headers },
         body: JSON.stringify(body),
@@ -91,26 +84,19 @@ export function requests(script: readonly ExpectedStatement[] = []) {
   };
 }
 
-/** Each lookup of a state also removes the expired ones, without waiting for it. */
-const sweep: ExpectedStatement[] = [
-  {
-    statement: /from "verification" where .*"expires_at" </,
-    optional: true,
-  },
-  { statement: 'delete from "verification"', optional: true },
-];
-
 /** A store that has no OAuth state of this value. */
-export const noState = (state: string): ExpectedStatement[] => [
-  {
-    statement: '"verification"."identifier" = $1 order by',
-    values: [`auth-state:${state}`],
-  },
-  ...sweep,
-];
+export function makeUnknownState(state: string): readonly ExpectedStatement[] {
+  return [
+    {
+      statement: '"verification"."identifier" = $1 order by',
+      values: [`auth-state:${state}`],
+    },
+    ...SWEEP,
+  ];
+}
 
 /** The statements that keep one OAuth state from the start of a sign-in to its callback. */
-export function keptState(): ExpectedStatement[] {
+export function makeKeptState(): readonly ExpectedStatement[] {
   let kept: Record<string, unknown> = {};
   return [
     {
@@ -131,6 +117,6 @@ export function keptState(): ExpectedStatement[] {
       statement: /^select .* where "verification"\."identifier" = \$1 /,
       answer: (statement) => storedRows([kept])(statement),
     },
-    ...sweep,
+    ...SWEEP,
   ];
 }

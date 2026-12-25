@@ -16,7 +16,7 @@ export const USER = {
 
 export function sessionCheck() {
   const session: { now: Resolution; lookups: number } = {
-    now: { status: 'authenticated', actor: { userId: USER.id }, user: USER },
+    now: { kind: 'authenticated', user: USER },
     lookups: 0,
   };
   const checks = new SessionCheckService(

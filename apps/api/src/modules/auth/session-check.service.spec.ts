@@ -11,8 +11,7 @@ import {
 type Resolution = Awaited<ReturnType<SessionService['resolveSession']>>;
 
 const authenticated = (id: string, ownerTag: string): Resolution => ({
-  status: 'authenticated',
-  actor: { userId: id },
+  kind: 'authenticated',
   user: { id, name: 'Ada', email: 'ada@example.com', ownerTag },
 });
 
@@ -48,7 +47,7 @@ test('API-18 API-19 API-25 a session is looked up by cookie alone and rechecked 
   session.now = authenticated('u', 'other');
   assert.equal(await recheck(), 'changed');
   assert.equal(await stands(), false);
-  session.now = { status: 'unavailable' };
+  session.now = { kind: 'unavailable' };
   assert.equal(await recheck(), 'unavailable');
   assert.deepEqual(seen[0], [['cookie', 'c=1']]);
 });
@@ -58,7 +57,7 @@ test('API-25 another user or no session no longer stands', async () => {
   const recheck = checks.recheck(request);
   session.now = authenticated('other', 't');
   assert.equal(await recheck(), 'changed');
-  session.now = { status: 'unauthenticated' };
+  session.now = { kind: 'unauthenticated' };
   assert.equal(await recheck(), 'unauthenticated');
   assert.equal(await checks.stillStands(request)(), false);
 });

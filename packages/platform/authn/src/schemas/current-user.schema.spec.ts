@@ -1,42 +1,58 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
+
 import { currentUserSchema, OWNER_TAG_PATTERN } from './current-user.schema.js';
 
-const user = {
-  id: 'u1',
+const HEX = '0f'.repeat(32);
+const USER = {
+  id: 'user-1',
   name: 'Ada',
   email: 'ada@example.com',
-  ownerTag: `v1.player.${'0f'.repeat(32)}`,
+  ownerTag: `v1.player.${HEX}`,
 };
-const accepts = (value: unknown) => currentUserSchema.safeParse(value).success;
 
-test('AN-22 the projection refuses any other field', () => {
-  assert.equal(accepts(user), true);
-  for (const field of ['x', 'image', 'sessionId', 'token']) {
-    assert.equal(accepts({ ...user, [field]: 1 }), false, field);
-  }
+function accepts(changes: Record<string, unknown>): boolean {
+  return currentUserSchema.safeParse({ ...USER, ...changes }).success;
+}
+
+test('AN-22 the projection is an id, a name, an email and a tag', () => {
+  expect(currentUserSchema.parse(USER)).toStrictEqual(USER);
 });
 
-test('AN-22 the projection needs an id, name, email and tag', () => {
-  assert.equal(accepts({ ...user, id: '' }), false);
-  for (const field of ['id', 'name', 'email', 'ownerTag']) {
-    assert.equal(accepts({ ...user, [field]: undefined }), false, field);
-  }
+test.each([
+  { field: 'image' },
+  { field: 'sessionId' },
+  { field: 'token' },
+  { field: 'anything' },
+])('AN-71 a projection with the field $field is refused', ({ field }) => {
+  expect(accepts({ [field]: 'x' })).toBe(false);
 });
 
-test('AN-22 AN-25 a tag is v1.player. and 64 lowercase hex digits', () => {
-  const hex = 'a'.repeat(64);
-  assert.equal(OWNER_TAG_PATTERN.test(`v1.player.${hex}`), true);
-  for (const tag of [
-    `v1.player.${hex.slice(1)}`,
-    `v1.player.${hex}a`,
-    `v1.player.${'A'.repeat(64)}`,
-    `v2.player.${hex}`,
-    `v1xplayerx${hex}`,
-    ` v1.player.${hex}`,
-    `v1.player.${hex} `,
-  ]) {
-    assert.equal(OWNER_TAG_PATTERN.test(tag), false, tag);
-    assert.equal(accepts({ ...user, ownerTag: tag }), false, tag);
-  }
+test.each([
+  { field: 'id' },
+  { field: 'name' },
+  { field: 'email' },
+  { field: 'ownerTag' },
+])('AN-71 a projection without the field $field is refused', ({ field }) => {
+  expect(accepts({ [field]: undefined })).toBe(false);
+});
+
+test('AN-71 a projection with an empty id is refused', () => {
+  expect(accepts({ id: '' })).toBe(false);
+});
+
+test('AN-74 a tag of the format is accepted', () => {
+  expect(`v1.player.${HEX}`).toMatch(OWNER_TAG_PATTERN);
+});
+
+test.each([
+  { tag: `v1.player.${HEX.slice(1)}` },
+  { tag: `v1.player.${HEX}a` },
+  { tag: `v1.player.${HEX.toUpperCase()}` },
+  { tag: `v2.player.${HEX}` },
+  { tag: `v1xplayerx${HEX}` },
+  { tag: ` v1.player.${HEX}` },
+  { tag: `v1.player.${HEX} ` },
+])('AN-71 AN-74 the tag "$tag" is not in the format', ({ tag }) => {
+  expect(tag).not.toMatch(OWNER_TAG_PATTERN);
+  expect(accepts({ ownerTag: tag })).toBe(false);
 });
