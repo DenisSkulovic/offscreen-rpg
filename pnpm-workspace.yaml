@@ -42,6 +42,8 @@ allowBuilds:
   msw: true
   # Reports installs of Swagger UI to a third party; nothing needs it.
   '@scarf/scarf': false
+  # Only runs `npx only-allow pnpm`; a dependency of eslint-plugin-sql.
+  multiline-ts: false
 patchedDependencies:
   '@better-auth/core@1.7.30': patches/@better-auth__core@1.7.30.patch
   drizzle-orm@0.45.2: patches/drizzle-orm@0.45.2.patch

@@ -2,9 +2,8 @@ import {
   createRedisClient,
   createSubscriber,
   findRedisConfig,
-  type RedisClient,
-  type RedisSubscriber,
 } from '@offscreen/cache';
+import type { RedisClient, RedisSubscriber } from '@offscreen/cache';
 
 export function verifyPublicTypes(env: {
   REDIS_URL?: string;

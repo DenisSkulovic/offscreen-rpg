@@ -42,17 +42,26 @@ async function until(done: () => boolean | Promise<boolean>): Promise<void> {
 }
 
 /** Holds back the server's answers to writes. */
-const pauseWrites = () =>
-  admin.sendCommand(['CLIENT', 'PAUSE', '5000', 'WRITE']);
-const unpause = () => admin.sendCommand(['CLIENT', 'UNPAUSE']);
+async function pauseWrites(): Promise<void> {
+  await admin.sendCommand(['CLIENT', 'PAUSE', '5000', 'WRITE']);
+}
+
+async function unpause(): Promise<void> {
+  await admin.sendCommand(['CLIENT', 'UNPAUSE']);
+}
+
 /** Drops every connection of the suite's user. */
-const dropConnections = () =>
-  admin.sendCommand(['CLIENT', 'KILL', 'USER', user]);
+async function dropConnections(): Promise<void> {
+  await admin.sendCommand(['CLIENT', 'KILL', 'USER', user]);
+}
+
 /** Whether the server has read an INCR of the suite's user. */
-const incrementReceived = async () =>
-  (await admin.clientList()).some(
+async function hasReceivedIncrement(): Promise<boolean> {
+  const connections = await admin.clientList();
+  return connections.some(
     (connection) => connection.user === user && connection.cmd === 'incr',
   );
+}
 
 async function client(): Promise<RedisClient> {
   const created = createRedisClient(url, () => undefined);
@@ -175,7 +184,7 @@ test('CA-8 CA-27 a dropped connection rejects its waiting command, does not send
     const refused = expect(redis.incr(`${keys}dropped`)).rejects.toThrow(
       'Socket closed unexpectedly',
     );
-    await until(incrementReceived);
+    await until(hasReceivedIncrement);
     await dropConnections();
     await refused;
     await ready;

@@ -1,9 +1,8 @@
-import assert from 'node:assert/strict';
-import * as root from '@offscreen/pricing';
-import { test } from 'vitest';
+import * as pricing from '@offscreen/pricing';
+import { expect, test } from 'vitest';
 
-test('PRC-4 the root exposes exactly the offer id and the function that finds the offer', () => {
-  assert.deepEqual(Object.keys(root).sort(), [
+test('PRC-4 the package exports exactly the offer ID and the function that finds the offer', () => {
+  expect(Object.keys(pricing).sort()).toStrictEqual([
     'MEMBERSHIP_OFFER_ID',
     'findMembershipOffer',
   ]);

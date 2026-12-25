@@ -13,7 +13,6 @@ import {
 } from 'drizzle-orm/pg-core';
 
 const FEATURE_CHECK = sql.raw(`feature in ('live_writing')`);
-const ts = (name: string) => timestamp(name, { withTimezone: true });
 
 /** One account's current state of one feature: its last change (ENT-11, ENT-12). */
 export const entitlementFeature = pgTable(
@@ -23,7 +22,9 @@ export const entitlementFeature = pgTable(
     feature: text('feature').notNull(),
     held: boolean('held').notNull(),
     version: integer('version').notNull(),
-    updatedAt: ts('updated_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (t) => [
     primaryKey({
@@ -47,7 +48,9 @@ export const entitlementChange = pgTable(
     held: boolean('held').notNull(),
     operatorId: text('operator_id').notNull(),
     reason: text('reason').notNull(),
-    changedAt: ts('changed_at').notNull().defaultNow(),
+    changedAt: timestamp('changed_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (t) => [
     unique('entitlement_change_version_key').on(t.userId, t.feature, t.version),

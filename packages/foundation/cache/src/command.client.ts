@@ -20,6 +20,7 @@ export class CommandClient {
   ) {}
 
   /** A disconnected SDK client: the host connects it, checks `isReady` and destroys it. */
+  // eslint-disable-next-line @typescript-eslint/explicit-module-boundary-types -- RedisClient is this inferred type
   createDisconnected() {
     const client = createClient({
       url: this.url,

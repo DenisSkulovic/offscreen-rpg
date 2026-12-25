@@ -85,6 +85,7 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/eslint.config.mjs",
+        "$TURBO_ROOT$/eslint.server.config.mjs",
         "$TURBO_ROOT$/apps/web/app/globals.css",
         "$TURBO_ROOT$/packages/web/design-system/src/styles/*.css",
         "$TURBO_ROOT$/eslint.quality.config.mjs",
@@ -128,6 +129,7 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/eslint.config.mjs",
+        "$TURBO_ROOT$/eslint.server.config.mjs",
         "$TURBO_ROOT$/eslint.quality.config.mjs",
         "$TURBO_ROOT$/eslint.code-suppressions.json",
         "$TURBO_ROOT$/apps/*/package.json",
@@ -269,6 +271,7 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/eslint.config.mjs",
+        "$TURBO_ROOT$/eslint.server.config.mjs",
         "$TURBO_ROOT$/eslint.quality.config.mjs",
         "$TURBO_ROOT$/eslint.code-suppressions.json",
         "$TURBO_ROOT$/apps/*/package.json",

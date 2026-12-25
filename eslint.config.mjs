@@ -19,6 +19,7 @@ import testingLibrary from 'eslint-plugin-testing-library';
 import jestDom from 'eslint-plugin-jest-dom';
 import { builtinRules } from 'eslint/use-at-your-own-risk';
 import eslintComments from '@eslint-community/eslint-plugin-eslint-comments/configs';
+import serverForm from './eslint.server.config.mjs';
 
 const TYPESCRIPT = ['**/*.{ts,tsx,mts,cts}'];
 const JAVASCRIPT = ['**/*.{js,mjs,cjs}'];
@@ -756,6 +757,10 @@ export default ts.config(
         // A value the effect must see without restarting goes in useEffectEvent (stack web).
         'react-hooks/exhaustive-deps',
         'n/no-unsupported-features/*',
+        // The form of server code: a wrong message is corrected in eslint.server.config.mjs.
+        'offscreen-server/*',
+        'sql/*',
+        'vitest/*',
       ],
     },
   },
@@ -1134,4 +1139,5 @@ export default ts.config(
       ],
     },
   },
+  ...serverForm,
 );
