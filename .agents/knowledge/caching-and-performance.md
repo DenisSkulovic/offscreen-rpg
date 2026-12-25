@@ -59,7 +59,7 @@ Work backward from an actual slow end-to-end path:
 | Approach                                   | Fit                                                               | Trade-offs                                                                  |
 | ------------------------------------------ | ----------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | No cache, indexed SQL/query improvement    | Small/medium data or correctness-sensitive reads                  | DB work stays visible; may already meet target                              |
-| Per-process memory                         | Repeated local immutable/static metadata, single instance         | Restart/scale-out incoherence, unbounded heap unless limited                |
+| Per-process memory                         | Repeated local immutable/static values, a copy in each process    | Restart/scale-out incoherence, unbounded heap unless limited                |
 | Redis shared cache-aside                   | Repeated expensive reads across instances, rebuildable values     | Extra service/network, invalidation, stampede, staleness, tenant-key safety |
 | HTTP browser/proxy/CDN                     | Public or immutable representations, repeat consumers             | Cache keys, Vary, private data leaks, invalidation and client age           |
 | Server-side Next fetch/request memoization | Repeated reads within rendering/request lifetime                  | Version/framework semantics, scope and authenticated cache safety           |

@@ -2,7 +2,7 @@
 
 - **ID prefix:** `CA`
 - **Kind:** server package
-- **Owns:** the Redis connection setting, a command client that fails fast, and a publish-and-subscribe connection of its own, for each process that uses Redis.
+- **Owns:** the Redis connection setting, a command client that fails fast, and a publish-and-subscribe connection of its own, for each process that uses Redis; and the two caches of a server, one in process memory and one in Redis (not built).
 - **Does not own:** what is cached, under which key and for how long ([caching rule](../../../.agents/rules/caching.md)), the channels and messages ([Story Play](../../domain/story-play/REQUIREMENTS.md#best-effort)), the Redis server and its users ([development Redis](../../../infra/development/README.md#optional-redis-service), [Redis platform](../../../infra/kubernetes/platform/redis/REQUIREMENTS.md)).
 
 ## Purpose
@@ -152,7 +152,7 @@ None: the package writes no key; each consumer owns the keys and channels it use
 
 ## Not required
 
-- A cache helper that wraps reading, falling back and expiry, and in-process caches: the consuming package writes both itself ([caching rule](../../../.agents/rules/caching.md)).
+- A cache for browsers or web packages ([caching rule](../../../.agents/rules/caching.md#where-it-lives)).
 - Channel names, message content and when to publish: [Story Play](../../domain/story-play/REQUIREMENTS.md#best-effort).
 - Connecting at startup, readiness and draining before `destroy()`: the hosts ([API](../../../apps/api/REQUIREMENTS.md#required-behavior)).
 - Retrying a failed command: the caller, which knows whether it may run twice ([retries](../../../docs/system/durability-and-recovery.md#required-behavior)).
@@ -160,4 +160,5 @@ None: the package writes no key; each consumer owns the keys and channels it use
 
 ## Open questions
 
+- What is the interface of the two caches, in memory and in Redis? What they must guarantee is in the [caching rule](../../../.agents/rules/caching.md#how-it-is-built). Decides: the tech lead, together with the first cache that passes the rule. Waits: every cached read; no package writes its own cache meanwhile.
 - Which command deadline and queue limit does a real cache need? Today's values are estimates. Decides: the owner, when the first consumer that caches has measured its load ([capacity](../../../docs/system/performance-and-capacity.md#required-behavior)). Waits: nothing until then.

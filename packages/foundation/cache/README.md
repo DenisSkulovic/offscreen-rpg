@@ -2,7 +2,7 @@
 
 Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
 
-A thin layer over the official `redis` SDK (node-redis) for every process that uses Redis: the validated `REDIS_URL` setting, a command client that fails fast, and one dedicated publish-and-subscribe connection. Cache policy belongs to the consuming capability, which writes its cache-aside inline under the [caching rule](../../../.agents/rules/caching.md). No capability caches through it yet; today the API and Worker use it to carry Story Play's progress hints and development previews ([0009](../../../docs/decisions/0009-redis-progress-hints.md)).
+A thin layer over the official `redis` SDK (node-redis) for every process that uses Redis: the validated `REDIS_URL` setting, a command client that fails fast, and one dedicated publish-and-subscribe connection. What is cached, and under which key, belongs to the unit that owns the data, under the [caching rule](../../../.agents/rules/caching.md). The two caches this package will offer, in process memory and in Redis, are not built yet. Today the API and Worker use Redis for the shared rate limits, Story Play's progress hints and development previews ([0009](../../../docs/decisions/0009-redis-progress-hints.md)).
 
 ## Source map
 
@@ -18,25 +18,7 @@ The files under `src/`, and what each is for, are listed in [Files](REQUIREMENTS
 
 The host parses the setting once, creates the client disconnected, calls `connect()` with a rejection handler, checks `isReady` when it needs to, and calls `destroy()` after it has stopped admitting work. A subscriber is created from a client built with the subscriber's own user URL; that client itself is never connected. A listener receives `undefined` after a reconnect, because messages may have been missed, and re-reads its truth.
 
-Every command already has the deadline; a timed-out command may still have run on the server, so retry only an idempotent one. An inline cache-aside read looks like this:
-
-```ts
-const key = `library:document:v1:${tenantId}:${documentId}:${revisionId}`; // at most 256 bytes
-await authorize(actor, documentId); // before any lookup
-const hit = await redis.get(key).catch(() => null); // a failure is a miss
-const parsed =
-  hit === null || hit.length > 65_536
-    ? undefined
-    : schema.safeParse(JSON.parse(hit));
-if (parsed?.success) return parsed.data;
-const fresh = await loadFromPostgres(documentId, revisionId); // an origin failure propagates
-await redis
-  .set(key, JSON.stringify(fresh), { expiration: { type: 'EX', value: 300 } })
-  .catch(() => undefined); // a failed SET never masks a valid origin result
-return fresh;
-```
-
-Mutable data commits to PostgreSQL first and then deletes the key. That does not fence a delayed reader, so freshness comes from the expiry; an exact read resolves the authoritative revision or bypasses the cache. A miss followed by a `SET` can add two command deadlines to a request. An expiry is never extended on read. While Redis is slow or down, every read reaches PostgreSQL, so protecting PostgreSQL from that load is part of the consumer's design.
+Every command already has the deadline; a timed-out command may still have run on the server, so retry only an idempotent one.
 
 ## Development
 
