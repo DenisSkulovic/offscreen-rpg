@@ -175,19 +175,29 @@ test('AN-90 no number of requests from one address is refused', async () => {
   assert.deepEqual([starts, signOuts], [new Set([200]), new Set([200])]);
 });
 
-test('AN-91 a session is stored with the client address its host supplies', async () => {
-  await client(auth, { address: '127.0.0.3' }).signIn({
-    id: 411,
-    email: 'a411@example.test',
-  });
+test.each([
+  { address: '127.0.0.3', kept: '127.0.0.3', id: 411 },
+  {
+    address: '2001:db8:1:2:3:4:5:6',
+    kept: '2001:0db8:0001:0002:0000:0000:0000:0000',
+    id: 412,
+  },
+])(
+  'AN-91 a session from $address is stored with $kept',
+  async ({ address, kept, id }) => {
+    await client(auth, { address }).signIn({
+      id,
+      email: `a${String(id)}@example.test`,
+    });
 
-  const stored = await rowsOf(
-    `SELECT ip_address AS address FROM session WHERE user_id = '${await userIdFor(411)}'`,
-    z.object({ address: z.string() }),
-  );
+    const stored = await rowsOf(
+      `SELECT ip_address AS address FROM session WHERE user_id = '${await userIdFor(id)}'`,
+      z.object({ address: z.string() }),
+    );
 
-  assert.deepEqual(stored, [{ address: '127.0.0.3' }]);
-});
+    assert.deepEqual(stored, [{ address: kept }]);
+  },
+);
 
 // ---- Pruning ---------------------------------------------------------------------------------
 

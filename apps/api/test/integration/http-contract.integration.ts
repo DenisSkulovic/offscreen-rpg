@@ -329,6 +329,31 @@ async function signOuts(
   return statuses;
 }
 
+test.each([
+  { method: 'POST', path: '/api/auth/sign-in/social' },
+  { method: 'GET', path: '/api/auth/callback/github' },
+  { method: 'POST', path: '/api/auth/sign-out' },
+])(
+  'API-28 the 31st $method $path of a minute from one address is refused',
+  async ({ method, path }) => {
+    await withApi(async ({ call }) => {
+      const statuses: number[] = [];
+      for (let sent = 0; sent < 31; sent += 1) {
+        const response = await call(path, {
+          method,
+          headers: { origin: ORIGIN, 'content-type': 'application/json' },
+          ...(method === 'POST' && { body: '{}' }),
+        });
+        await response.arrayBuffer();
+        statuses.push(response.status);
+      }
+
+      assert.ok(!statuses.slice(0, 30).includes(429));
+      assert.equal(statuses.at(-1), 429);
+    });
+  },
+);
+
 test('API-30 without a trusted hop every request counts under the address of its connection', async () => {
   await withApi(async ({ call }) => {
     const statuses = await signOuts(call, (n) => `198.51.100.${String(n)}`, 31);
