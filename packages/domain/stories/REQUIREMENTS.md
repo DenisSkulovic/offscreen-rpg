@@ -79,7 +79,7 @@ Stories owns a story's persistent identity, who may administer, read or play it,
 
 **Public surface.**
 
-- **STY-1** `@offscreen/stories` exports at runtime exactly `AuthorityDenied`, `StoryCreationRefused` and `createStoryServices`. Nothing else is exported. The operations are methods of the services `createStoryServices()` creates, none of which holds a database:
+- **STY-1** `@offscreen/stories` exports at runtime exactly `AuthorityDenied`, `StoryCreationRefused` and `createStoryServices`. Nothing else is exported. The operations are methods of the services `createStoryServices()` creates, none of which holds a database; a host that gives it Storyteller's `pins` has every pinned revision read through them:
   - in a transaction or on a client the caller holds: `creation.createInTransaction`, `receipts.readCreation`, `captures.readForAdmission`, `members.requireCurrentLocked` and `members.requireCurrent`, `stories.lockRoot`, `stories.readTitle`, `stories.readLibraryId`, `stories.readConfigurationRevision` and `stories.listForMember`;
   - in a transaction of their own, on the database given as their first argument: `creation.create`, `configurations.save`, `members.remove` and `members.setCapabilities`.
 - **STY-2** `@offscreen/stories/db` exports at runtime exactly the tables `story`, `storyConfiguration`, `storyConfigurationReference`, `storyMember` and `storyReceipt`, and the constants `MAX_DIRECTION_UNITS`, `MAX_ENCODED_DIRECTION_CHARS`, `RECEIPT_ACTIONS` and `STORY_LIFECYCLES`. Nothing else is exported.

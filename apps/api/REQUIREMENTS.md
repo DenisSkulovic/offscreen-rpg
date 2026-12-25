@@ -21,6 +21,7 @@ The HTTP host the browser talks to: it admits and authenticates each request, bo
 - **API-5** Configuration is read from the process environment and validated once, at startup. If any setting is invalid, startup fails before the listener opens.
 - **API-6** A configuration failure names the invalid settings, never their values or file contents.
 - **API-7** The settings of one capability are all absent or all valid. A partial set refuses startup.
+- **API-86** The story setting `STORYTELLER_REVISION_CACHE`, `on` unless it says `off`, decides whether the process keeps built-in storytellers in memory ([SP-239](../../packages/domain/story-play/REQUIREMENTS.md#storytellers-in-memory)); any other value is refused.
 - **API-8** A retired setting that is present refuses startup.
 - **API-9** Where the local TLS certificate and key are configured, the API serves HTTPS with them; where neither is configured, plain HTTP. One without the other, or an unreadable pair, refuses startup.
 

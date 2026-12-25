@@ -176,6 +176,13 @@ Constrained by [scripted and live spending are separate](../../../docs/system/fi
 - **SP-121** In both modes every mechanism is the real one (authorization, admission, durable execution, reservation, dispatch, settlement, publication); only the model transport differs.
 - **SP-122** Scripted mode is available only in the development deployment with a scripted transport configured. A mode that is not configured is refused with `mode_unavailable`, never substituted.
 
+### Storytellers in memory
+
+Constrained by the [caching rule](../../../.agents/rules/caching.md#how-it-is-built).
+
+- **SP-238** Within one process every pinned storyteller, for a step's settings too, is read through one Storyteller instance.
+- **SP-239** That instance keeps built-in storytellers in memory ([STL-48](../storyteller/REQUIREMENTS.md#required-behavior)) exactly when the host's `cacheBuiltinStorytellers` is on.
+
 ### Erasure
 
 Constrained by [erasure](../../../docs/system/privacy-and-data-lifecycle.md#erasure).
