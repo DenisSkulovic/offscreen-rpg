@@ -69,7 +69,7 @@ export class SubmissionCheckService {
     >,
     private readonly access: Pick<
       StoryAccessService,
-      'inTransaction' | 'readConfiguration'
+      'inTransaction' | 'readConfiguration' | 'readLibraryId'
     >,
   ) {}
 
@@ -125,7 +125,10 @@ export class SubmissionCheckService {
     storyId: string,
     actorId: string,
   ): Promise<CurrentLibrary> {
-    const { libraryId } = await this.access.readConfiguration(tx, storyId);
+    const libraryId = await this.access.readLibraryId(tx, storyId);
+    if (libraryId === undefined) {
+      throw new Error('story not found');
+    }
     const current = await this.managed.readCurrentEdition(
       tx,
       toManager(storyId, actorId),

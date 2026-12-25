@@ -147,14 +147,13 @@ function createWritePassage(
 ) {
   const { attempts, publication, host, models } = writing;
   const { db, clock } = config;
-  const { access, profiles, library, texts } = shared;
+  const { access, library, texts } = shared;
   const toolCalls = createToolCalls(shared, db, writing);
   return new WritePassageService(
     attempts,
     new BriefingService(
       new BriefingRepository(db),
       texts,
-      profiles,
       library,
       access,
       config.policy,

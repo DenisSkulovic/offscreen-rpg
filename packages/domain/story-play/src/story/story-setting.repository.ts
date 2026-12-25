@@ -9,7 +9,7 @@ export interface StorySetting {
   readonly inspect: boolean;
 }
 
-/** The one read of the setting a story's start recorded. */
+/** The setting one story's start recorded. */
 export class StorySettingRepository {
   async findSetting(
     tx: Executor,

@@ -1,16 +1,49 @@
-import { and, asc, desc, eq, isNull, lt, ne } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, lt, ne } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
 import {
   storyAttempt,
   storyChoice,
   storyPassage,
+  storySetting,
   storyStep,
 } from '../db/tables/progression.table.js';
 import { storyToolCall } from '../db/tables/record.table.js';
-import type { PassageRow } from './story-view.mapper.js';
+import type { OpeningRow, PassageRow } from './story-view.mapper.js';
 
 /** The selects of the story view, lists, passages and a start's state. */
 export class StoryReadingRepository {
+  /** The opening step of each story, with its latest attempt while no passage is published from it. */
+  async listOpenings(
+    tx: Tx,
+    storyIds: readonly string[],
+  ): Promise<OpeningRow[]> {
+    return await tx
+      .selectDistinctOn([storyStep.storyId], {
+        storyId: storyStep.storyId,
+        capture: storyStep.capture,
+        publishedPassage: storyStep.publishedPassage,
+        mode: storySetting.mode,
+        attempt: {
+          id: storyAttempt.id,
+          state: storyAttempt.state,
+          failureReason: storyAttempt.failureReason,
+        },
+      })
+      .from(storyStep)
+      .innerJoin(storySetting, eq(storySetting.storyId, storyStep.storyId))
+      .leftJoin(
+        storyAttempt,
+        and(
+          eq(storyAttempt.stepId, storyStep.id),
+          isNull(storyStep.publishedPassage),
+        ),
+      )
+      .where(
+        and(inArray(storyStep.storyId, [...storyIds]), eq(storyStep.base, 0)),
+      )
+      .orderBy(storyStep.storyId, desc(storyAttempt.number));
+  }
+
   /** The story's unpublished step, if one exists. */
   async findPendingStep(tx: Tx, storyId: string) {
     const [pending] = await tx

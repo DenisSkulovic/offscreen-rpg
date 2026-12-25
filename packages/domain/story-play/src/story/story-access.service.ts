@@ -20,7 +20,11 @@ export class StoryAccessService {
     private readonly db: Db,
     private readonly stories: Pick<
       StoryReadingService,
-      'lockRoot' | 'readTitle' | 'readLibraryId' | 'listForMember'
+      | 'lockRoot'
+      | 'readTitle'
+      | 'readLibraryId'
+      | 'readConfigurationRevision'
+      | 'listForMember'
     >,
     private readonly members: Pick<MembershipService, 'requireCurrent'>,
     private readonly captures: Pick<
@@ -104,6 +108,14 @@ export class StoryAccessService {
   /** The story's captured configuration, of the revision asked for or else the current one. */
   async readConfiguration(tx: Tx, storyId: string, revision?: number) {
     return await this.captures.readForAdmission(tx, storyId, revision);
+  }
+
+  /** The number of the story's current configuration revision, without the configuration (SP-234). */
+  async readConfigurationRevision(
+    tx: Tx,
+    storyId: string,
+  ): Promise<number | undefined> {
+    return await this.stories.readConfigurationRevision(tx, storyId);
   }
 
   /** What an earlier start under this client key created. */

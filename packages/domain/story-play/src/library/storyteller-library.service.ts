@@ -2,12 +2,7 @@ import type { Tx } from '@offscreen/db';
 import type { EditionRef } from '@offscreen/document-collections';
 import type { StoryAccessService } from '../story/story-access.service.js';
 import { refuse } from '../tools/tool-refusal.rules.js';
-import {
-  allowRead,
-  chooseLibrary,
-  chooseVersion,
-  cutExcerpt,
-} from './library.rules.js';
+import { allowRead, chooseLibrary, chooseVersion } from './library.rules.js';
 import type { LibraryService } from './library.service.js';
 import type {
   LibraryReading,
@@ -114,12 +109,13 @@ export class StorytellerLibraryService {
       if (result.kind !== 'ok') {
         return refuse(result.kind);
       }
-      const matches = [];
-      for (const item of result.items) {
-        matches.push(await this.describeMatch(tx, ref, item));
-      }
       return {
-        matches,
+        matches: result.items.map((item) => ({
+          path: item.path,
+          version: item.versionId,
+          line: item.line,
+          excerpt: item.excerpt ?? '',
+        })),
         ...(result.incomplete === true ? { incomplete: true as const } : {}),
       };
     });
@@ -169,29 +165,5 @@ export class StorytellerLibraryService {
       (await this.library.findEditionVersions(tx, ref, documentId)) ??
       refuse('not-found')
     );
-  }
-
-  private async describeMatch(
-    tx: Tx,
-    ref: EditionRef,
-    item: {
-      readonly documentId: string;
-      readonly versionId: string;
-      readonly path: string;
-      readonly line: number | null;
-    },
-  ) {
-    const read = await this.reading.readDocumentAt(tx, {
-      ref,
-      documentId: item.documentId,
-      versionId: item.versionId,
-      authorize: allowRead,
-    });
-    return {
-      path: item.path,
-      version: item.versionId,
-      line: item.line,
-      excerpt: read.kind === 'ok' ? cutExcerpt(read.text, item.line) : '',
-    };
   }
 }

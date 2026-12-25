@@ -1,7 +1,4 @@
-import {
-  composeOrientation,
-  type ProfilePinService,
-} from '@offscreen/storyteller';
+import { composeOrientation } from '@offscreen/storyteller';
 import type { TextStoreService } from '@offscreen/text-versioning/store';
 import type { LibraryService } from '../../library/library.service.js';
 import type { RunningAttempt } from '../../story/running-attempt.types.js';
@@ -25,11 +22,10 @@ export class BriefingService {
       keyof BriefingRepository
     >,
     private readonly texts: Pick<TextStoreService, 'readTexts'>,
-    private readonly profiles: Pick<ProfilePinService, 'readRevision'>,
     private readonly library: Pick<LibraryService, 'readAtHand'>,
     private readonly access: Pick<
       StoryAccessService,
-      'inTransaction' | 'readConfiguration'
+      'inTransaction' | 'readConfiguration' | 'readConfigurationRevision'
     >,
     private readonly policy: ExecutionPolicy,
   ) {}
@@ -41,9 +37,9 @@ export class BriefingService {
   }: Pick<RunningAttempt, 'storyId' | 'stepId'>): Promise<boolean> {
     const step = await this.records.findStep(stepId);
     const current = await this.access.inTransaction((tx) =>
-      this.access.readConfiguration(tx, storyId),
+      this.access.readConfigurationRevision(tx, storyId),
     );
-    return step?.revision === current.configurationRevision;
+    return step !== undefined && step.revision === current;
   }
 
   /**
@@ -77,10 +73,7 @@ export class BriefingService {
     const capture = await this.access.inTransaction((tx) =>
       this.access.readConfiguration(tx, storyId, step.revision),
     );
-    const { profileId, revisionId } = capture.profile;
-    const profile = await this.access.inTransaction((tx) =>
-      this.profiles.readRevision(tx, { profileId, revisionId }),
-    );
+    const { profile } = capture;
     const limits = this.policy[kind][mode];
     const continuation =
       kind === 'opening' ? null : await this.readContinuation(storyId);

@@ -21,6 +21,15 @@ const PREVIEW_UNITS = 160;
 export type AttemptRow = typeof storyAttempt.$inferSelect;
 export type PassageRow = typeof storyPassage.$inferSelect;
 
+/** A story's opening step with its story's mode and, while unpublished, its latest attempt. */
+export interface OpeningRow {
+  readonly storyId: string;
+  readonly capture: unknown;
+  readonly publishedPassage: number | null;
+  readonly mode: string;
+  readonly attempt: Pick<AttemptRow, 'id' | 'state' | 'failureReason'> | null;
+}
+
 /** A step that is still being written shows what its recorded calls say it is doing (SP-92). */
 export const isWriting = ({ state }: Pick<AttemptRow, 'state'>): boolean =>
   state !== 'published' && state !== 'failed' && state !== 'fenced';

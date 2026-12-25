@@ -9,8 +9,6 @@ import type {
   PublishedChanges,
 } from './library.types.js';
 
-const EXCERPT_UNITS = 200;
-
 /** The Library a call names: the story's own, or a reference by collection id or alias; none is unknown. */
 export function chooseLibrary(
   scope: LibraryScope,
@@ -40,14 +38,6 @@ export function isLiveAt(
   edition: number,
 ): boolean {
   return version.toEdition === null || version.toEdition > edition;
-}
-
-/** The matching line (or the first line of a lead) of a document, bounded. */
-export function cutExcerpt(text: string, line: number | null): string {
-  const lines = text.split('\n');
-  const chosen =
-    line === null ? lines.find((l) => l.trim() !== '') : lines[line - 1];
-  return (chosen ?? '').slice(0, EXCERPT_UNITS);
 }
 
 /** Each version at the first passage published with it, or at 0 before the first passage (SP-96). */

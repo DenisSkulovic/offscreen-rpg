@@ -30,6 +30,7 @@ import {
   toPassageSummary,
   toStepState,
   type AttemptRow,
+  type OpeningRow,
   type PassageRow,
 } from './story-view.mapper.js';
 
@@ -43,10 +44,6 @@ export interface IllustrationOffer {
     at: { readonly storyId: string; readonly number: number },
   ): Promise<Illustration | undefined>;
 }
-
-type OpeningStep = NonNullable<
-  Awaited<ReturnType<StepAdmissionService['findOpeningStep']>>
->;
 
 /** A participant's reads of a story, each authorized first. */
 export class StoryReadingService {
@@ -71,7 +68,7 @@ export class StoryReadingService {
       StepAdmissionService,
       'findOpeningStep' | 'readMaximum' | 'readStartOffer'
     >,
-    private readonly profiles: Pick<ProfilePinService, 'readRevision'>,
+    private readonly profiles: Pick<ProfilePinService, 'readNames'>,
   ) {}
 
   async readStory(actor: Actor, storyId: string): Promise<Result<StoryView>> {
@@ -115,10 +112,7 @@ export class StoryReadingService {
       if (page.kind === 'invalid-cursor') {
         return { refused: 'invalid_request' as const };
       }
-      const items: StorySummary[] = [];
-      for (const row of page.items) {
-        items.push(await this.summarize(tx, row));
-      }
+      const items = await this.summarize(tx, page.items);
       return page.nextCursor === undefined
         ? { items }
         : { items, next: page.nextCursor };
@@ -241,32 +235,53 @@ export class StoryReadingService {
       : { items };
   }
 
+  /** One read of the openings and one of the profile names, however many stories there are (SP-233). */
   private async summarize(
     tx: Tx,
-    row: { readonly storyId: string; readonly title: string },
-  ): Promise<StorySummary> {
-    const step = await this.steps.findOpeningStep(tx, row.storyId);
-    if (step === undefined) {
-      throw new Error('story has no opening step');
-    }
-    return {
-      storyId: row.storyId,
-      title: row.title,
-      ...(await this.readOpeningState(tx, row.storyId, step)),
-      profileName: await this.readProfileName(tx, step),
-    };
+    stories: readonly { readonly storyId: string; readonly title: string }[],
+  ): Promise<StorySummary[]> {
+    const openings = await this.records.listOpenings(
+      tx,
+      stories.map(({ storyId }) => storyId),
+    );
+    const byStory = new Map(
+      openings.map((opening) => [
+        opening.storyId,
+        {
+          revisionId: pinnedCaptureSchema.parse(opening.capture).profile
+            .revisionId,
+          state: this.toOpeningState(opening),
+        },
+      ]),
+    );
+    const names = await this.profiles.readNames(
+      tx,
+      [...byStory.values()].map(({ revisionId }) => revisionId),
+    );
+    return stories.map(({ storyId, title }) => {
+      const opening = byStory.get(storyId);
+      const profileName = opening && names.get(opening.revisionId);
+      if (opening === undefined || profileName === undefined) {
+        throw new Error('story has no opening step');
+      }
+      return { storyId, title, ...opening.state, profileName };
+    });
   }
 
   /** The opening step's state (SP-97). */
-  private async readOpeningState(
-    tx: Tx,
-    storyId: string,
-    step: OpeningStep,
-  ): Promise<Pick<StorySummary, 'state' | 'retry'>> {
-    if (step.publishedPassage !== null) {
+  private toOpeningState({
+    publishedPassage,
+    mode,
+    attempt,
+  }: OpeningRow): Pick<StorySummary, 'state' | 'retry'> {
+    if (publishedPassage !== null) {
       return { state: 'playable' };
     }
-    const shown = await this.readOpeningAttempt(tx, storyId, step.id);
+    const maximum = this.steps.readMaximum(
+      'opening',
+      mode === 'live' ? 'live' : 'scripted',
+    );
+    const shown = attempt && toStepState(attempt, maximum, []);
     return shown?.state === 'failed'
       ? { state: 'opening_failed', retry: shown.retry }
       : { state: 'being_started' };
@@ -283,18 +298,6 @@ export class StoryReadingService {
     }
     const mode = await this.access.readMode(tx, storyId);
     return await this.readStepState(tx, { kind: 'opening', mode }, attempt);
-  }
-
-  /** The name of the profile the opening step captured. */
-  private async readProfileName(tx: Tx, step: OpeningStep): Promise<string> {
-    const { profileId, revisionId } = pinnedCaptureSchema.parse(
-      step.capture,
-    ).profile;
-    const revision = await this.profiles.readRevision(tx, {
-      profileId,
-      revisionId,
-    });
-    return revision.name;
   }
 
   private async readStartIn(
