@@ -1,7 +1,7 @@
 import {
   createRedisClient,
   createSubscriber,
-  readRedisConfig,
+  findRedisConfig,
   type RedisClient,
   type RedisSubscriber,
 } from '@offscreen/cache';
@@ -9,7 +9,7 @@ import {
 export function verifyPublicTypes(env: {
   REDIS_URL?: string;
 }): Promise<string | null> {
-  const url = readRedisConfig(env)?.url ?? 'redis://cache:pw@127.0.0.1';
+  const url = findRedisConfig(env)?.url ?? 'redis://cache:pw@127.0.0.1';
   const client: RedisClient = createRedisClient(url, () => undefined);
   // @ts-expect-error async reporters violate the synchronous reporter contract
   createRedisClient(url, () => Promise.resolve(undefined));

@@ -1,13 +1,10 @@
-import assert from 'node:assert/strict';
-import * as root from '@offscreen/cache';
-import { test } from 'vitest';
+import * as cache from '@offscreen/cache';
+import { expect, test } from 'vitest';
 
-// The built package, as a consumer resolves it.
-
-test('CA-23 the root exposes exactly the three runtime names', () => {
-  assert.deepEqual(Object.keys(root).sort(), [
+test('CA-23 the package exports exactly its three functions', () => {
+  expect(Object.keys(cache).sort()).toStrictEqual([
     'createRedisClient',
     'createSubscriber',
-    'readRedisConfig',
+    'findRedisConfig',
   ]);
 });

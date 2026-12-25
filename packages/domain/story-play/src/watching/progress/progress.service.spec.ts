@@ -66,7 +66,7 @@ async function composed() {
     return opened[Symbol.asyncIterator]();
   };
   const notice = () => listeners[0]?.('1', `story:${STORY}:hint`);
-  const reconnect = () => listeners[0]?.(null, null);
+  const reconnect = () => listeners[0]?.(undefined, undefined);
   return { play, rights, open, notice, reconnect };
 }
 
@@ -142,8 +142,8 @@ function fakeCache() {
   };
   return {
     source,
-    publish: (channel: string | null) => listener?.('1', channel),
-    reconnect: () => listener?.(null, null),
+    publish: (channel: string | undefined) => listener?.('1', channel),
+    reconnect: () => listener?.(undefined, undefined),
     pattern: () => pattern,
     released: () => released,
   };
@@ -179,7 +179,7 @@ it('SP-180 receiveNotices announces the story named by a hint channel', async ()
   assert.equal(cache.pattern(), 'story:*:hint');
   cache.publish('story:abc:hint');
   cache.publish('story:other:thing');
-  cache.publish(null);
+  cache.publish(undefined);
   assert.deepEqual(announced, ['abc']);
 });
 

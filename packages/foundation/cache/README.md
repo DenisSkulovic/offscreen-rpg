@@ -8,15 +8,15 @@ A thin layer over the official `redis` SDK (node-redis) for every process that u
 
 The files under `src/`, and what each is for, are listed in [Files](REQUIREMENTS.md#files). Beside it:
 
-| Path                                                                  | Holds                                                                                          |
-| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `src/**/*.spec.ts`                                                    | Unit tests beside their files, with the SDK connection stubbed                                 |
-| `test/integration/redis.integration.ts`                               | What the SDK and a real Redis do on a connection: refusals, late replies, drops, subscriptions |
-| `test/public/`                                                        | Post-build checks of the export map and public declarations                                    |
+| Path                                    | Holds                                                                                          |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `src/**/*.spec.ts`                      | Unit tests beside their files, with the SDK connection stubbed                                 |
+| `test/integration/redis.integration.ts` | What the SDK and a real Redis do on a connection: refusals, late replies, drops, subscriptions |
+| `test/public/`                          | Post-build checks of the export map and public declarations                                    |
 
 ## Using it
 
-The host parses the setting once, creates the client disconnected, calls `connect()` with a rejection handler, checks `isReady` when it needs to, and calls `destroy()` after it has stopped admitting work. A subscriber is created from a client built with the subscriber's own user URL; that client itself is never connected. A listener receives `null` after a reconnect, because messages may have been missed, and re-reads its truth.
+The host parses the setting once, creates the client disconnected, calls `connect()` with a rejection handler, checks `isReady` when it needs to, and calls `destroy()` after it has stopped admitting work. A subscriber is created from a client built with the subscriber's own user URL; that client itself is never connected. A listener receives `undefined` after a reconnect, because messages may have been missed, and re-reads its truth.
 
 Every command already has the deadline; a timed-out command may still have run on the server, so retry only an idempotent one. An inline cache-aside read looks like this:
 
@@ -50,5 +50,4 @@ CACHE_TEST_ADMIN_URL=redis://127.0.0.1:<port> pnpm test:integration --filter=@of
 
 ## Known gaps
 
-- The API validates its own `REDIS_URL` with a plain URL check ([`apps/api/src/config/env.schema.ts`](../../../apps/api/src/config/env.schema.ts)), not with `readRedisConfig`, so it accepts a URL without a user or password that the Worker refuses. Owner: the API.
 - The [Redis platform](../../../infra/kubernetes/platform/redis/REQUIREMENTS.md) instance has no authentication, and this package refuses a URL without a user and password, so no application can use that instance until it gets authentication.

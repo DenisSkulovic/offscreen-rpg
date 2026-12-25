@@ -438,7 +438,10 @@ interface PreviewIntake {
   receivePreviews(source: {
     subscribePattern(
       pattern: string,
-      listener: (message: string | null, channel: string | null) => void,
+      listener: (
+        message: string | undefined,
+        channel: string | undefined,
+      ) => void,
     ): Promise<() => Promise<void>>;
   }): Promise<() => Promise<void>>;
 }

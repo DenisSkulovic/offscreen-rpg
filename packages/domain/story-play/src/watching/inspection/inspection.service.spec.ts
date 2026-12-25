@@ -59,8 +59,10 @@ const turn = () => new Promise((resolve) => setImmediate(resolve));
 
 /** The receiving side of the preview channels, subscribed; the result delivers one raw message. */
 async function messagesInto(inspection: InspectionService) {
-  let deliver: (message: string | null, channel: string | null) => void = () =>
-    assert.fail('not subscribed');
+  let deliver: (
+    message: string | undefined,
+    channel: string | undefined,
+  ) => void = () => assert.fail('not subscribed');
   await inspection.receivePreviews({
     subscribePattern: (pattern, listener) => {
       assert.equal(pattern, PREVIEW_PATTERN);
@@ -68,7 +70,7 @@ async function messagesInto(inspection: InspectionService) {
       return Promise.resolve(() => Promise.resolve());
     },
   });
-  return (message: string | null, channel: string): void => {
+  return (message: string | undefined, channel: string): void => {
     deliver(message, channel);
   };
 }
@@ -170,7 +172,7 @@ describe('preview batches', () => {
     const { signal } = new AbortController();
     const batches = await previewOf(hub, 'a', signal);
     const piece = (n: number) => JSON.stringify({ from: n, to: n, text: 'x' });
-    for (const message of [piece(1), 'not a batch', null, piece(3)]) {
+    for (const message of [piece(1), 'not a batch', undefined, piece(3)]) {
       deliver(message, 'preview:a');
     }
     assert.deepEqual((await batches.next()).value, {

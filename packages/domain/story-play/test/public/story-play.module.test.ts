@@ -40,7 +40,7 @@ it("SP-180, SP-148 another process's notice, and a reconnect, reach the change s
     },
   });
   listeners[0]?.('1', `story:${STORY}:hint`);
-  listeners[0]?.(null, null);
+  listeners[0]?.(undefined, undefined);
   assert.deepEqual(told, [STORY, 'every story']);
 });
 

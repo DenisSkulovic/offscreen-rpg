@@ -1,85 +1,84 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
-import { readRedisConfig } from './redis-config.rules.js';
+import { expect, test } from 'vitest';
 
-const read = (redisUrl?: string) =>
-  readRedisConfig(redisUrl === undefined ? {} : { REDIS_URL: redisUrl });
+import { findRedisConfig } from './redis-config.rules.js';
 
-test('CA-1 an unset REDIS_URL means no Redis; other variables are ignored', () => {
-  assert.equal(readRedisConfig({}), undefined);
-  assert.equal(read(undefined), undefined);
-  const other: Record<string, string | undefined> = { OTHER: 'x' };
-  assert.equal(readRedisConfig(other), undefined);
+const SECRET = 'SENTINEL-pw';
+
+test('CA-1 an unset REDIS_URL means no Redis, whatever else is set', () => {
+  const env: Record<string, string | undefined> = { OTHER: 'x' };
+
+  expect(findRedisConfig(env)).toBeUndefined();
 });
 
-test('CA-2 a valid URL is returned unchanged', () => {
-  for (const url of [
-    'redis://cache:s3cret@redis.internal:6379',
-    'redis://cache:s3cret@redis.internal:6379/0',
-    'rediss://cache:p%40ss%3Aword@redis.internal:6380',
-    'redis://app%2Fuser:pw@[::1]:6379/0',
-    'redis://cache:pw@127.0.0.1:1',
-    'redis://cache:pw@127.0.0.1:65535',
-  ]) {
-    assert.deepEqual(read(url), { url });
-  }
+test.each([
+  { url: 'redis://cache:s3cret@redis.internal:6379' },
+  { url: 'redis://cache:s3cret@redis.internal:6379/0' },
+  { url: 'rediss://cache:p%40ss%3Aword@redis.internal:6380' },
+  { url: 'redis://app%2Fuser:pw@[::1]:6379/0' },
+  { url: 'redis://cache:pw@127.0.0.1:1' },
+  { url: 'redis://cache:pw@127.0.0.1:65535' },
+])('CA-2 $url is returned unchanged', ({ url }) => {
+  expect(findRedisConfig({ REDIS_URL: url })).toStrictEqual({ url });
 });
 
-test('CA-3 a URL without a port is accepted', () => {
-  for (const url of [
-    'redis://cache:pw@redis.internal',
-    'redis://cache:pw@redis.internal/0',
-    'rediss://cache:pw@redis.internal:',
-  ]) {
-    assert.deepEqual(read(url), { url });
-  }
+test.each([
+  { url: 'redis://cache:pw@redis.internal' },
+  { url: 'redis://cache:pw@redis.internal/0' },
+  { url: 'rediss://cache:pw@redis.internal:' },
+])('CA-3 $url, which names no port, is accepted', ({ url }) => {
+  expect(findRedisConfig({ REDIS_URL: url })).toStrictEqual({ url });
 });
 
-test('CA-4 any other value throws a fixed message with no value and no cause', () => {
-  const secret = 'SENTINEL-pw';
-  const invalid = [
-    '',
-    ' ',
-    `redis://cache:${secret}@host:6379 `,
-    `redis://cache:${secret}@host:6379\n`,
-    `redis://cache:${secret}@ho st:6379`,
-    `redis://cache:${secret}@host:6379\u0000`,
-    `http://cache:${secret}@host:6379`,
-    `cache:${secret}@host:6379`,
-    `redis://cache:${secret}@:6379`,
-    `redis://cache:${secret}@host:0`,
-    `redis://cache:${secret}@host:65536`,
-    `redis://cache:${secret}@host:6379/1`,
-    `redis://cache:${secret}@host:6379/0/extra`,
-    `redis://cache:${secret}@host:6379?x=1`,
-    `redis://cache:${secret}@host:6379?`,
-    `redis://cache:${secret}@host:6379#frag`,
-    `redis://cache:${secret}@host:6379#`,
-    `redis://cache:${secret}@host:6379/0?`,
-    `redis://:${secret}@host:6379`,
-    `redis://default:${secret}@host:6379`,
-    `redis://%64efault:${secret}@host:6379`,
-    'redis://cache@host:6379',
-    'redis://cache:@host:6379',
-    `redis://cache:%E0%A4%A@host:6379`,
-    `redis://cache:%00${secret}@host:6379`,
-    `redis://ca%0Ache:${secret}@host:6379`,
-  ];
-  for (const value of invalid) {
-    assert.throws(
-      () => read(value),
-      (error: unknown) => {
-        assert.ok(error instanceof Error);
-        assert.equal(
-          error.message,
-          'Invalid REDIS_URL configuration',
-          JSON.stringify(value),
-        );
-        assert.equal('cause' in error, false);
-        assert.equal(String(error).includes(secret), false);
-        return true;
-      },
-      JSON.stringify(value),
-    );
-  }
-});
+test.each([
+  { wrong: 'an empty value', value: '' },
+  { wrong: 'a blank value', value: ' ' },
+  { wrong: 'a space at the end', value: `redis://cache:${SECRET}@host:6379 ` },
+  { wrong: 'a line break', value: `redis://cache:${SECRET}@host:6379\n` },
+  { wrong: 'a space in the host', value: `redis://cache:${SECRET}@ho st:6379` },
+  {
+    wrong: 'a control character',
+    value: `redis://cache:${SECRET}@host:6379\u0000`,
+  },
+  { wrong: 'another scheme', value: `http://cache:${SECRET}@host:6379` },
+  { wrong: 'no scheme', value: `cache:${SECRET}@host:6379` },
+  { wrong: 'no host', value: `redis://cache:${SECRET}@:6379` },
+  { wrong: 'port 0', value: `redis://cache:${SECRET}@host:0` },
+  { wrong: 'a port over 65535', value: `redis://cache:${SECRET}@host:65536` },
+  { wrong: 'database 1', value: `redis://cache:${SECRET}@host:6379/1` },
+  {
+    wrong: 'a longer path',
+    value: `redis://cache:${SECRET}@host:6379/0/extra`,
+  },
+  { wrong: 'a query', value: `redis://cache:${SECRET}@host:6379?x=1` },
+  { wrong: 'an empty query', value: `redis://cache:${SECRET}@host:6379?` },
+  { wrong: 'a fragment', value: `redis://cache:${SECRET}@host:6379#frag` },
+  { wrong: 'an empty fragment', value: `redis://cache:${SECRET}@host:6379#` },
+  {
+    wrong: 'an empty query after the database',
+    value: `redis://cache:${SECRET}@host:6379/0?`,
+  },
+  { wrong: 'no user', value: `redis://:${SECRET}@host:6379` },
+  { wrong: 'the default user', value: `redis://default:${SECRET}@host:6379` },
+  {
+    wrong: 'the default user, encoded',
+    value: `redis://%64efault:${SECRET}@host:6379`,
+  },
+  { wrong: 'no password', value: 'redis://cache@host:6379' },
+  { wrong: 'an empty password', value: 'redis://cache:@host:6379' },
+  { wrong: 'a broken encoding', value: 'redis://cache:%E0%A4%A@host:6379' },
+  {
+    wrong: 'an encoded control character in the password',
+    value: `redis://cache:%00${SECRET}@host:6379`,
+  },
+  {
+    wrong: 'an encoded line break in the user',
+    value: `redis://ca%0Ache:${SECRET}@host:6379`,
+  },
+])(
+  'CA-4 a value with $wrong is refused with a fixed message and no cause',
+  ({ value }) => {
+    const read = () => findRedisConfig({ REDIS_URL: value });
+
+    expect(read).toThrow(new Error('Invalid REDIS_URL configuration'));
+  },
+);

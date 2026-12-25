@@ -1,13 +1,12 @@
-import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { afterAll, beforeAll, test } from 'vitest';
-import {
-  createRedisClient,
-  createSubscriber,
-  readRedisConfig,
-  type RedisClient,
-  type RedisSubscriber,
-} from '../../src/index.js';
+
+import { afterAll, beforeAll, expect, test } from 'vitest';
+
+import { createRedisClient } from '../../src/command.module.js';
+import type { RedisClient } from '../../src/command.client.js';
+import { findRedisConfig } from '../../src/redis-config.rules.js';
+import { createSubscriber } from '../../src/subscriber.module.js';
+import type { RedisSubscriber } from '../../src/subscriber.types.js';
 import { must } from '../fixtures/must.js';
 
 // The client and subscriber statements that depend on what Redis and the SDK do on a connection.
@@ -16,15 +15,13 @@ import { must } from '../fixtures/must.js';
 // channels and never prints a URL.
 
 const adminUrl = process.env.CACHE_TEST_ADMIN_URL;
-assert.ok(
-  adminUrl,
-  'CACHE_TEST_ADMIN_URL is required for the integration suite',
-);
+if (adminUrl === undefined) {
+  throw new Error('CACHE_TEST_ADMIN_URL is required for the integration suite');
+}
 const target = new URL(adminUrl);
-assert.ok(
-  target.hostname === '127.0.0.1' || target.hostname === '[::1]',
-  'integration suite connects to loopback only',
-);
+if (target.hostname !== '127.0.0.1' && target.hostname !== '[::1]') {
+  throw new Error('integration suite connects to loopback only');
+}
 
 const suffix = randomBytes(4).toString('hex');
 const user = `cache-test-${suffix}`;
@@ -37,7 +34,9 @@ const opened: { destroy?: () => void; close?: () => void }[] = [];
 async function until(done: () => boolean | Promise<boolean>): Promise<void> {
   const deadline = Date.now() + 5000;
   while (!(await done())) {
-    assert.ok(Date.now() < deadline, 'timed out');
+    if (Date.now() >= deadline) {
+      throw new Error('timed out');
+    }
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
 }
@@ -100,7 +99,7 @@ beforeAll(async () => {
   ]);
   const port = target.port === '' ? '' : `:${target.port}`;
   url = must(
-    readRedisConfig({
+    findRedisConfig({
       REDIS_URL: `redis://${user}:${password}@${target.hostname}${port}`,
     }),
   ).url;
@@ -119,10 +118,11 @@ afterAll(async () => {
 test('CA-2 a configured user connects and runs commands', async () => {
   const redis = await client();
   await redis.set(`${keys}a`, 'one', { expiration: { type: 'EX', value: 30 } });
-  assert.equal(await redis.get(`${keys}a`), 'one');
+
+  expect(await redis.get(`${keys}a`)).toBe('one');
 });
 
-test('CA-6 a command while not connected is rejected at once and never sent', async () => {
+test('CA-6 CA-27 a command while not connected rejects at once and is never sent, and a dropped client reconnects', async () => {
   const redis = createRedisClient(url, () => undefined);
   opened.push({
     destroy: () => {
@@ -132,46 +132,49 @@ test('CA-6 a command while not connected is rejected at once and never sent', as
     },
   });
   const key = `${keys}offline`;
-  await assert.rejects(redis.incr(key), /closed/);
+  await expect(redis.incr(key)).rejects.toThrow('closed');
   await redis.connect();
 
   const reconnecting = new Promise<void>((resolve, reject) => {
     redis.once('reconnecting', () => {
-      assert.rejects(redis.incr(key), /offline/).then(resolve, reject);
+      expect(redis.incr(key)).rejects.toThrow('offline').then(resolve, reject);
     });
   });
   const ready = new Promise((resolve) => redis.once('ready', resolve));
   await dropConnections();
   await reconnecting;
   await ready;
-  assert.equal(await redis.get(key), null);
+  expect(await redis.get(key)).toBeNull();
 
   redis.destroy();
-  await assert.rejects(redis.incr(key), /closed/);
-  assert.equal(await admin.get(key), null);
+  await expect(redis.incr(key)).rejects.toThrow('closed');
+  expect(await admin.get(key)).toBeNull();
 });
 
-test('CA-7 a sent command without a reply within the deadline rejects, and its late reply reaches no one', async () => {
+test('CA-7 CA-26 a sent command without a reply within the deadline rejects, and its late reply reaches no one', async () => {
   const redis = await client();
   await redis.set(`${keys}own`, 'own', {
     expiration: { type: 'EX', value: 30 },
   });
   await pauseWrites();
   try {
-    await assert.rejects(redis.incr(`${keys}late`), /timed out/);
+    await expect(redis.incr(`${keys}late`)).rejects.toThrow('timed out');
   } finally {
     await unpause();
   }
-  assert.equal(await redis.get(`${keys}own`), 'own');
-  assert.equal(await redis.get(`${keys}late`), '1', 'the late command ran');
+  expect(await redis.get(`${keys}own`)).toBe('own');
+  // The late command ran.
+  expect(await redis.get(`${keys}late`)).toBe('1');
 });
 
-test('CA-8 a dropped connection rejects its waiting command, does not send it again and reconnects', async () => {
+test('CA-8 CA-27 a dropped connection rejects its waiting command, does not send it again and reconnects', async () => {
   const redis = await client();
   const ready = new Promise((resolve) => redis.once('ready', resolve));
   await pauseWrites();
   try {
-    const refused = assert.rejects(redis.incr(`${keys}dropped`));
+    const refused = expect(redis.incr(`${keys}dropped`)).rejects.toThrow(
+      'Socket closed unexpectedly',
+    );
     await until(incrementReceived);
     await dropConnections();
     await refused;
@@ -179,10 +182,10 @@ test('CA-8 a dropped connection rejects its waiting command, does not send it ag
   } finally {
     await unpause();
   }
-  assert.equal(await redis.incr(`${keys}dropped`), 1);
+  expect(await redis.incr(`${keys}dropped`)).toBe(1);
 });
 
-test('CA-20 a full queue rejects a further command at once', async () => {
+test('CA-20 a command beyond the queue limit of 256 rejects at once', async () => {
   const redis = await client();
   await pauseWrites();
   try {
@@ -194,68 +197,71 @@ test('CA-20 a full queue rejects a further command at once', async () => {
         ),
       ),
     );
-    const full = refusals.map((refusal) => refusal.includes('queue is full'));
-    assert.equal(full.indexOf(true), 256);
-    assert.equal(full.filter(Boolean).length, 300 - 256);
+    const refusedAt = refusals.flatMap((refusal, index) =>
+      refusal.includes('queue is full') ? [index] : [],
+    );
+    expect(refusedAt).toStrictEqual(
+      Array.from({ length: 44 }, (_, index) => 256 + index),
+    );
   } finally {
     await unpause();
   }
 });
 
-test('CA-11 a subscription receives each message as published', async () => {
+test('CA-11 CA-30 a subscription receives each message as published', async () => {
   const listening = await subscriber();
   const publisher = await client();
-  const seen: (string | null)[] = [];
+  const seen: (string | undefined)[] = [];
   await listening.subscribe(`${channels}a`, (message) => seen.push(message));
-  assert.equal(await publisher.publish(`${channels}a`, 'é one'), 1);
+  expect(await publisher.publish(`${channels}a`, 'é one')).toBe(1);
   await until(() => seen.length === 1);
-  assert.deepEqual(seen, ['é one']);
+  expect(seen).toStrictEqual(['é one']);
 });
 
-test('CA-12 a subscription the server refuses rejects with its error', async () => {
+test('CA-31 a subscription the server refuses rejects with its error', async () => {
   const listening = await subscriber();
-  await assert.rejects(
-    listening.subscribe('other-channel', () => undefined),
-    /NOPERM/,
-  );
+
+  const refused = listening.subscribe('other-channel', () => undefined);
+
+  await expect(refused).rejects.toThrow('NOPERM');
 });
 
-test('CA-13 after a dropped connection the subscription returns, then the listener gets null once', async () => {
+test('CA-13 after a dropped connection the subscription returns, then the listener is told once', async () => {
   const listening = await subscriber();
   const publisher = await client();
-  const seen: (string | null)[] = [];
+  const seen: (string | undefined)[] = [];
   await listening.subscribe(`${channels}b`, (message) => seen.push(message));
   await dropConnections();
-  await until(() => seen.includes(null));
+  await until(() => seen.includes(undefined));
   await until(() => publisher.isReady);
-  assert.equal(await publisher.publish(`${channels}b`, 'after'), 1);
+  expect(await publisher.publish(`${channels}b`, 'after')).toBe(1);
   await until(() => seen.includes('after'));
-  assert.equal(seen.filter((message) => message === null).length, 1);
+  expect(seen).toStrictEqual([undefined, 'after']);
 });
 
 test('CA-14 releasing one listener leaves the others of its channel subscribed', async () => {
   const listening = await subscriber();
   const publisher = await client();
   const channel = `${channels}shared`;
-  const released: (string | null)[] = [];
-  const kept: (string | null)[] = [];
+  const released: (string | undefined)[] = [];
+  const kept: (string | undefined)[] = [];
   const release = await listening.subscribe(channel, (m) => released.push(m));
   await listening.subscribe(channel, (m) => kept.push(m));
   await release();
   await publisher.publish(channel, 'after release');
   await until(() => kept.length === 1);
   await dropConnections();
-  await until(() => kept.includes(null));
-  assert.deepEqual(kept, ['after release', null]);
-  assert.deepEqual(released, []);
+  await until(() => kept.includes(undefined));
+  expect(kept).toStrictEqual(['after release', undefined]);
+  expect(released).toStrictEqual([]);
 });
 
-test('CA-24 a pattern delivers matching channels with their name, returns after a drop, and is released alone', async () => {
+test('CA-14 CA-24 CA-33 CA-34 a pattern delivers matching channels with their name, returns after a drop, and is released alone', async () => {
   const listening = await subscriber();
   const publisher = await client();
   const pattern = `${channels}*:hint`;
-  const released: (string | null)[] = [];
-  const kept: [string | null, string | null][] = [];
+  const released: (string | undefined)[] = [];
+  const kept: [string | undefined, string | undefined][] = [];
   const release = await listening.subscribePattern(pattern, (m) =>
     released.push(m),
   );
@@ -267,12 +273,12 @@ test('CA-24 a pattern delivers matching channels with their name, returns after 
   await dropConnections();
   await until(() => kept.length === 2);
   await until(() => publisher.isReady);
-  assert.equal(await publisher.publish(`${channels}b:hint`, '2'), 1);
+  expect(await publisher.publish(`${channels}b:hint`, '2')).toBe(1);
   await until(() => kept.length === 3);
-  assert.deepEqual(kept, [
+  expect(kept).toStrictEqual([
     ['1', `${channels}a:hint`],
-    [null, null],
+    [undefined, undefined],
     ['2', `${channels}b:hint`],
   ]);
-  assert.deepEqual(released, ['1']);
+  expect(released).toStrictEqual(['1']);
 });

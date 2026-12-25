@@ -6,7 +6,7 @@ import { readNoticeStory, toNoticeChannel } from './notice.rules.js';
 it('SP-180 only a story hint channel, whole, names a story', () => {
   assert.equal(readNoticeStory('story:abc:hint'), 'abc');
   for (const channel of [
-    null,
+    undefined,
     'preview:abc',
     'story::hint',
     'story:a:b:hint',

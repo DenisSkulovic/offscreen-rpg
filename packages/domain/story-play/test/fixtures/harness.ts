@@ -783,7 +783,7 @@ export async function provision(
     }
     /** The preview channel between the writer and every inspection made below. */
     const previewFeeds = new Set<
-      (message: string | null, channel: string | null) => void
+      (message: string | undefined, channel: string | undefined) => void
     >();
     const previewCounts = new Map<string, number>();
     const previewed: string[] = [];

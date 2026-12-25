@@ -12,8 +12,8 @@ describe('preview across processes', () => {
   /** A cache with pattern subscription, in memory. */
   function fakeCache() {
     const listeners: ((
-      message: string | null,
-      channel: string | null,
+      message: string | undefined,
+      channel: string | undefined,
     ) => void)[] = [];
     return {
       async publish(channel: string, message: string) {
@@ -24,7 +24,10 @@ describe('preview across processes', () => {
       },
       subscribePattern(
         pattern: string,
-        listener: (message: string | null, channel: string | null) => void,
+        listener: (
+          message: string | undefined,
+          channel: string | undefined,
+        ) => void,
       ) {
         assert.equal(pattern, PREVIEW_PATTERN);
         listeners.push(listener);

@@ -26,8 +26,8 @@ it('SP-181 a message of an attempt’s channel is read; a reconnect, another cha
     batch,
   });
   for (const [given, channel] of [
-    [null, null],
-    [null, 'preview:a1'],
+    [undefined, undefined],
+    [undefined, 'preview:a1'],
     [message, 'not-a-preview-channel'],
     [message, 'story:preview:a1'],
     [message, 'preview:a1:more'],
