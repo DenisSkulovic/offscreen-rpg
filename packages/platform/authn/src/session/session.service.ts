@@ -52,11 +52,11 @@ export class SessionService {
   }
 
   /** Never rejects: the sign-in that carries the removal succeeds without it (AN-84). */
-  async removeExpiredSessions(): Promise<void> {
+  async removeExpired(): Promise<void> {
     try {
       await this.sessions.deleteExpired(this.clock());
     } catch {
-      this.logger.warn({}, 'expired sessions not removed');
+      this.logger.warn({}, 'expired sign-in records not removed');
     }
   }
 

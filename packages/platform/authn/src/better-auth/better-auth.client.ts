@@ -34,7 +34,7 @@ export class BetterAuthClient {
     private readonly config: AuthConfig,
     private readonly sessions: Pick<
       SessionService,
-      'revokeCurrentSession' | 'removeExpiredSessions'
+      'revokeCurrentSession' | 'removeExpired'
     >,
   ) {}
 
@@ -94,11 +94,13 @@ export class BetterAuthClient {
         session: {
           create: {
             after: async () => {
-              await this.sessions.removeExpiredSessions();
+              await this.sessions.removeExpired();
             },
           },
         },
       },
+      // The SDK's own removal fails the callback that carries it; ours does not (AN-84).
+      verification: { disableCleanup: true },
       session: {
         expiresIn: SESSION_LIFETIME_SECONDS,
         disableSessionRefresh: true,

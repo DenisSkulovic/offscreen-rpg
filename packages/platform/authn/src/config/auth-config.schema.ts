@@ -19,6 +19,9 @@ const cookiePrefixField = z
   .regex(/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/)
   .optional();
 
+// The SDK takes these from the environment beside or before what it is configured with (AN-88).
+const unsetField = z.literal('').optional();
+
 export const authEnvSchema = z.object({
   APP_ORIGIN: originField,
   BETTER_AUTH_SECRET: z.string().min(32),
@@ -30,4 +33,6 @@ export const authEnvSchema = z.object({
     .string()
     .refine((value) => ['', '0', 'false'].includes(value.toLowerCase()))
     .optional(),
+  BETTER_AUTH_TRUSTED_ORIGINS: unsetField,
+  BETTER_AUTH_SECRETS: unsetField,
 });
