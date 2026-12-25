@@ -23,11 +23,11 @@ Storyteller profiles: reusable creative instructions a story is written with, an
 
 | Export                           | Content                                                               | Callers in production code                                                                                                                                                                                                                                                                                                    |
 | -------------------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@offscreen/storyteller`         | Profile operations and reads, selection, built-in publication, skills | `apps/api` stories catalogue (`reading.listSelectable`, `pins.findDefault`); Stories story creation and configuration save (`pins.requireSelectable`, `pins.readRevision`); Story Play quotes, story list and writer context (`builtins.resolveRelease`, `pins.readRevision`, `pins.openSkills`); `tools/storyteller-publish` |
+| `@offscreen/storyteller`         | Profile operations and reads, selection, built-in publication, skills | `apps/api` stories catalogue (`reading.listSelectable`, `pins.findDefault`); Stories story creation and configuration save (`pins.requireSelectable`, `pins.readRevision`); Stories admission captures (`pins.readRevision`); Story Play starts (`pins.findPin`), story list (`pins.readNames`) and writer skills (`pins.openSkills`); `tools/storyteller-publish` |
 | `@offscreen/storyteller/db`      | Drizzle tables                                                        | `tools/db-migrations`; read-only joins below                                                                                                                                                                                                                                                                                  |
 | `@offscreen/storyteller/schemas` | Browser-safe schema: `profilePinSchema`                               | Stories and Story Play schemas                                                                                                                                                                                                                                                                                                |
 
-The custom profile lifecycle (create, save, restore, copy, members, archive, visibility, profile reads and history) has no caller in production code yet; only tests use it. `builtins.setArchived` is called by `storyteller-publish archive` and `restore`.
+The custom profile lifecycle (create, save, restore, copy, members, archive, visibility, profile reads and history) has no caller in production code yet, and neither has `builtins.resolveRelease`; only tests use them. `builtins.setArchived` is called by `storyteller-publish archive` and `restore`.
 
 **Documented read-only joins:**
 
@@ -40,9 +40,9 @@ The custom profile lifecycle (create, save, restore, copy, members, archive, vis
 **1. Built, tested at package scope, and connected to production code**
 
 - Built-in publication, integrity refusals, truthful outcomes, exact recovery and archive/restore: [`storyteller-publish`](../../../tools/storyteller-publish/README.md).
-- New story selection, exact pins and captured-revision reads (`pins.requireSelectable`, `pins.readRevision`, `profilePinSchema`): Stories creation and configuration save, Story Play quotes, story list and writer context.
+- New story selection, exact pins and captured-revision reads (`pins.requireSelectable`, `pins.readRevision`, `profilePinSchema`): Stories creation, configuration save and admission captures. The names of pinned revisions (`pins.readNames`): Story Play's story list.
 - The selectable catalogue and the default (`reading.listSelectable`, `pins.findDefault`): `apps/api` stories catalogue, Story Play quotes.
-- Exact built-in release resolution (`builtins.resolveRelease`) and pinned skills for the writer (`pins.openSkills`): Story Play.
+- Pinned skills for the writer (`pins.openSkills`): Story Play.
 
 **2. Built and tested at package scope, not yet connected to production code**
 
