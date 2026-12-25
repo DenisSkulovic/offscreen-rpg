@@ -39,7 +39,7 @@ const CODE =
   ':matches(ClassDeclaration, FunctionDeclaration, ExportNamedDeclaration[declaration.type=/^(Class|Function)Declaration$/])';
 /** `undefined`, `null` or `[]` as the `field` of a node. */
 const nothing = (field) =>
-  `[${field}.type='Identifier'][${field}.name='undefined'], [${field}.raw='null'], [${field}.type='ArrayExpression'][${field}.elements.length=0]`;
+  `[${field}.type='Identifier'][${field}.name='undefined'], [${field}.type='Literal'][${field}.raw='null'], [${field}.type='ArrayExpression'][${field}.elements.length=0]`;
 const FIND =
   'MethodDefinition[key.name=/^find/], FunctionDeclaration[id.name=/^find/], TSPropertySignature[key.name=/^find/]';
 /** `null` as an answer itself, not inside the thing that is answered. */
@@ -71,7 +71,7 @@ const FILE_FORM = [
     'Write `readonly` before this member: a shape that is passed around is never changed in place (typescript.md: types).',
   ),
   refuse(
-    'TSPropertySignature > TSTypeAnnotation > TSArrayType',
+    'TSPropertySignature > TSTypeAnnotation :matches(TSArrayType:not(TSTypeOperator[operator="readonly"] > TSArrayType))',
     'Write `readonly Item[]`: a list that is passed around is never changed in place (typescript.md: types).',
   ),
   refuse(
@@ -98,9 +98,14 @@ const FILE_FORM = [
     `CatchClause > BlockStatement > ReturnStatement:matches(${nothing('argument')})`,
     'Do not answer a failure with nothing: the caller takes it for "there is none". Let the error rise, or return a named outcome (typescript.md: errors).',
   ),
-  refuse(
-    `CallExpression[callee.property.name=/^(catch|then)$/] > :matches(ArrowFunctionExpression, FunctionExpression):matches(${nothing('body')}, [body.type='BlockStatement'][body.body.length=0], [body.callee.object.name='Promise'][body.callee.property.name='resolve'])`,
-    'Do not drop an error: handle it where it can be answered, or let it rise (typescript.md: errors).',
+  ...[
+    "[callee.property.name='catch'] > .arguments",
+    "[callee.property.name='then'] > .arguments:nth-child(2)",
+  ].map((handler) =>
+    refuse(
+      `CallExpression${handler}:matches(${nothing('body')}, [body.type='BlockStatement'][body.body.length=0], [body.callee.object.name='Promise'][body.callee.property.name='resolve'], [body.body.0.type='ReturnStatement']:matches(${nothing('body.body.0.argument')}))`,
+      'Do not drop an error: handle it where it can be answered, or let it rise (typescript.md: errors).',
+    ),
   ),
 ];
 const NAMED_FUNCTION = refuse(
@@ -129,7 +134,7 @@ const NO_HIDDEN_CHANCE = refuse(
 // sql.md. `sql/format` lays a statement out; `sql-words` holds its words, also in a fragment.
 // The formatter is not given the words: it would write `uuid[]` as `UUID[]`.
 const KEYWORDS =
-  /(?<![\w."$])(?:select|from|where|and|or|not|null|is|in|exists|insert|into|values|update|set|delete|returning|join|inner|left|cross|on|as|order|group|by|having|limit|offset|between|union|all|distinct|with|case|when|then|else|end|conflict|do|nothing|asc|desc|for|over|partition|filter|interval|at time zone)(?![\w"(])|(?<![\w."$])(?:in|values|exists|and|or|not|over|filter|as|on|any)(?=\()/giu;
+  /(?<![\w."$])(?:select|from|where|and|or|not|null|is|in|exists|insert|into|values|update|set|delete|returning|join|inner|left|cross|on|as|order|group|by|having|limit|offset|between|union|all|distinct|with(?!\s+(?:time|timezone)\b)|case|when|then|else|end|conflict|do|nothing|asc|desc|for|over|partition|filter|at time zone)(?![\w"(])|(?<![\w."$])(?:in|values|exists|and|or|not|over|filter|as|on|any)(?=\()/giu;
 const TYPES =
   /\b(?:UUID|TEXT|BIGINT|INTEGER|INT|BOOLEAN|JSONB?|TIMESTAMPTZ|NUMERIC)\b/gu;
 const WORDS = [
@@ -170,6 +175,9 @@ const WORDS = [
       'A whole statement starts on the line after the backtick, one clause a line; then run `eslint --fix` (sql.md: layout).',
   },
 ];
+// Comments, `$tag$…$tag$`, `E'…'` with its escapes (doubled in a template), '…' and "…".
+const QUOTED =
+  /--[^\n]*|\/\*[^]*?\*\/|(\$\w*\$)[^]*?\1|\bE'(?:\\\\[^]|''|[^'])*'|'(?:[^']|'')*'|"[^"\n]*"/giu;
 const blank = (text) => text.replaceAll(/[^\n]/gu, ' ');
 
 /** The SQL of a template with its values, comments, quoted text and quoted names blanked, each word in its place. */
@@ -180,7 +188,7 @@ function toBareSql(template, source) {
     const [from, to] = range.map((place) => place - start);
     text = text.slice(0, from) + blank(text.slice(from, to)) + text.slice(to);
   }
-  return text.replaceAll(/--[^\n]*|'(?:[^']|'')*'|"[^"\n]*"/gu, blank);
+  return text.replaceAll(QUOTED, blank);
 }
 
 const sqlWords = {
@@ -212,7 +220,8 @@ const sqlWords = {
     }
     return {
       'TaggedTemplateExpression[tag.name="sql"] > TemplateLiteral': check,
-      'CallExpression[callee.property.name="query"] > TemplateLiteral': check,
+      'CallExpression[callee.property.name="query"] > TemplateLiteral[quasis.0.value.raw=/^\\s*(--.*\\s+)*(SELECT|INSERT|UPDATE|DELETE|WITH)\\s/i]':
+        check,
       'CallExpression[callee.property.name="query"] > Literal[value=/^\\s*(SELECT|INSERT|UPDATE|DELETE|WITH)\\s/i]':
         (node) => {
           context.report({
@@ -270,17 +279,22 @@ const NO_CHANCE = refuse(
 );
 
 // Mistakes that are wrong in any form, so these hold in every server unit.
+const WHOLE_TABLE = [
+  "CallExpression[callee.object.name=/^(db|tx|savepoint)$/][callee.property.name='delete'][arguments.0.type!='Literal']",
+  "CallExpression[callee.property.name='set'][callee.object.callee.property.name='update']",
+];
 const MISTAKES = [
-  refuse(
-    'AwaitExpression > CallExpression[callee.object.name=/^(db|tx|savepoint)$/][callee.property.name="delete"]',
-    'This deletes every row of the table: add `.where(…)`.',
+  ...WHOLE_TABLE.flatMap((write) => [
+    `:matches(AwaitExpression, ReturnStatement) > ${write}`,
+    `MemberExpression[property.name='returning'] > ${write}`,
+  ]).map((write) =>
+    refuse(
+      write,
+      'This deletes or changes every row of the table: add `.where(…)`.',
+    ),
   ),
   refuse(
-    'AwaitExpression > CallExpression[callee.property.name="set"][callee.object.callee.property.name="update"]',
-    'This changes every row of the table: add `.where(…)`.',
-  ),
-  refuse(
-    "CallExpression[callee.name='fetch']:not(:has(Property[key.name='signal'])):not(:has(SpreadElement)):not([arguments.1.type='Identifier'])",
+    "CallExpression[callee.name='fetch']:matches([arguments.length=1][arguments.0.name!='request'], [arguments.1.type='ObjectExpression']:not(:has(Property[key.name='signal'])):not(:has(SpreadElement)))",
     'A call to another system has a deadline: pass `signal: AbortSignal.timeout(ms)`, joined to the caller’s signal (stack-server.md).',
   ),
 ];
