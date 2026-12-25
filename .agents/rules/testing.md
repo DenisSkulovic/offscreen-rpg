@@ -1,6 +1,6 @@
 # Testing | three kinds of test, never mixed
 
-**Owns:** what each kind of test is, which one a case must be, where its file sits, and how dependencies are replaced. **Does not own:** what to verify and when ([verification](verification.md)) or the order of work ([test-driven development](test-driven-development.md)).
+**Owns:** what each kind of test is, which one a case must be, where its file sits, how it is written, and how dependencies are replaced. **Does not own:** what to verify and when ([verification](verification.md)) or the order of work ([test-driven development](test-driven-development.md)).
 
 ## The three kinds
 
@@ -66,10 +66,76 @@ A case that uses a real dependency to prove logic is **misfiled**. Reshape it in
 
 - **One spec, one file.** A spec imports the file it is named after and tests that file's work. A case about another file belongs in that file's spec, also when both are reached through one call.
 - **Only through what the file already exports.** Never export a function, or open a private method, for a test. A private step is proven by the public method that uses it.
-- **A case is named for a behavior and its statement, not for a method.** One method may need ten cases and a small file one. Do not write a case per function, and do not write one that only repeats the code: if a file has nothing to get wrong, ask whether it should be a file.
+- **One method may need ten cases and a small file one.** Do not write a case per function, and do not write one that only repeats the code: if a file has nothing to get wrong, ask whether it should be a file.
 - **A service's spec replaces its collaborators only at the package's edge** (the database, another package). Its own rules and schemas run for real, so moving a decision between them breaks no test. It does not repeat the variants their specs prove.
 - **Shared builders and data** stay in `test/fixtures/`. They hold no cases.
 - **A package changes over whole.** Once one spec sits in its `src/`, `pnpm check:trace` refuses a listed kind of file without its spec, a spec without its file or that does not import it, and any other `*.spec.*` or `*.test.*` file outside `test/public/` and `e2e/`. Its `test:unit` script must run the specs. Packages not changed over keep `*.test.*` files and are named by the check; new unit tests there follow the package's present layout until its turn.
+
+## The form of a test file
+
+Two specs differ in what they prove, never in how they are built. A server-side `*.spec.ts` has these parts in this order; integration tests take the sections on assertions, time and names too.
+
+1. Imports.
+2. Values several cases share.
+3. `make<Noun>(changes)` builders: a complete, valid thing, with what the case changes.
+4. One `setup(given)` function, when there is something to construct. It returns an object with the subject under the name of its class and every stand-in a case may ask.
+5. Cases, and nothing after the first case but more cases.
+
+### Cases
+
+- **`test` from `vitest`,** and no `it`, no `describe`, no hooks: one file has one subject and its name says which.
+- **The title is the statement IDs, separated by spaces, then the behavior** in the present tense: who or what does what, when. No colon after the IDs, no method name, no issue name.
+- **Every case of a unit with a requirement set cites a statement.** An edge worth holding belongs to a promise; when none covers it, the statement is missing.
+- **Three blocks with an empty line between them:** arrange, act, assert. No comment names them. The act is one statement. A case with nothing to arrange has two blocks.
+- **No `if`, `switch`, `try` or loop in a case.** Variants of one behavior are one `test.each` over objects, whose title names the field that differs. A row carries data, never a flag that changes what is asserted. `test` is never called in a loop.
+- **A value that decides the outcome is written in the case.** One that does not is the builder's default.
+- **Nothing a case can change is shared.** Each case calls `setup` itself.
+
+```ts
+import { expect, test } from 'vitest';
+
+import { clampLimit, splitPage } from './page.rules.js';
+
+test.each([
+  { asked: undefined, held: 100 },
+  { asked: 0, held: 1 },
+  { asked: 100, held: 100 },
+  { asked: 101, held: 100 },
+])('DC-87 a page limit of $asked is held to $held', ({ asked, held }) => {
+  expect(clampLimit(asked)).toBe(held);
+});
+
+test('DC-40 a page with a row beyond its limit continues after its last row', () => {
+  const rows = ['first', 'second', 'third'];
+
+  const split = splitPage(rows, 2);
+
+  expect(split).toStrictEqual({
+    page: ['first', 'second'],
+    continueAfter: 'second',
+  });
+});
+```
+
+### Assertions
+
+- **`expect` is the one assertion library.** `toBe` for a primitive or an identity, `toStrictEqual` for everything else, `toMatchObject` for a part of an error or a log record, `toContain` and `toMatch` for text. Never `toBe(true)` over a comparison: when it fails, it shows nothing.
+- **Expected values are written out.** Never copied from the answer, and never calculated the way the code does it.
+- **A refusal is compared whole. A thrown error is named** by its class and its code or message. A matcher for "some error" passes on a typing mistake.
+- **That something does not throw** is shown by calling it.
+- **Absence is proven beside presence:** a case that finds no secret in a log record also finds the record.
+- **No snapshots.** A generated file of record is compared with the file.
+
+### Time, identifiers and stand-ins
+
+- **An instant is a constant** and reaches the code through its clock. **An identifier is a fixed string.** No real clock, no chance, no waiting.
+- **`vi.spyOn` only on a global of the platform,** never on the subject or on a module of this repository. No `vi.mock`.
+- **A call is asserted only when the call is the effect:** a message, a paid call, a write. Then the whole list of calls is compared.
+- **No type assertion makes a stand-in fit.** The constructor's `Pick` is satisfied by an object of that shape.
+
+### Strength
+
+Coverage shows which lines ran, not whether anything was checked. In the review of money, permission, paging and limit rules, change one condition or bound in the code and see a case fail. Where an inverse or a second way to the answer exists (encode and decode, totals that must balance), one property test stands beside the examples, with a fixed seed.
 
 ## Separate deciding from fetching
 

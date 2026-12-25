@@ -11,7 +11,7 @@ A unit's specification has two parts: its [requirement set](documentation.md#req
 | Kind of test            | What it proves                                                    | Rules                                                                                                                                                                                                                                                                                          |
 | ----------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Specification test**  | One or more statements of a requirement set, named by their IDs   | Its title begins with the IDs it proves ([naming](code-quality.md#tests-barrels-and-productiontest-boundaries)). It goes through the unit's public contract: its exports, HTTP, CLI or the real database boundary, never a private helper. It changes only when one of its statements changes. |
-| **Implementation test** | A hard internal algorithm or edge the developer wants to pin down | No ID. Disposable: rewritten or deleted with the code it tests. Never the only verification of a statement.                                                                                                                                                                                    |
+| **Implementation test** | A hard internal algorithm or edge the developer wants to pin down | No ID, and only in a unit without a requirement set. Elsewhere the edge belongs to a statement, and a missing statement is written first ([cases](testing.md#cases)).                                                                                                                          |
 
 A [unit spec beside its file](testing.md#where-a-test-file-sits) may call what that file exports to the rest of its package, such as a service's methods or a [decision function](testing.md#separate-deciding-from-fetching), when an integration case proves that the package's public operation uses it. What a file does not export stays off limits.
 
@@ -25,7 +25,7 @@ A [unit spec beside its file](testing.md#where-a-test-file-sits) may call what t
 
 **What a specification test asserts:** the observable result its statement names: the returned value, the error and the state left unchanged, rows read back through the unit's contract, the emitted event, the HTTP response. Not mock call counts, internal structure or log text, unless the statement is about them.
 
-**Untraced tests.** When a unit's requirement set is written or renewed, each existing test is mapped to the statements it proves. A test with no statement that is not plainly an implementation test is either evidence of behavior someone relies on (a missing statement, raised with the owner) or noise (deleted).
+**Untraced tests.** When a unit's requirement set is written or renewed, each existing test is mapped to the statements it proves. A test with no statement is either evidence of behavior someone relies on (a missing statement, raised with the owner) or noise (deleted).
 
 ## Test levels and who runs what
 

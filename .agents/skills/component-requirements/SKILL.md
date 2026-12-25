@@ -9,7 +9,7 @@ Use this skill to write or refine **one unit's** specification: its requirement 
 
 - [The format of a requirement set](../../rules/requirement-sets.md): the opening, the sections and their order, the tables, and how a statement is written.
 - [What a requirement is and where it comes from](../../rules/documentation.md#requirement-sets), with the vocabulary (limit, objective, policy, best effort).
-- [Tests are specification](../../rules/verification.md#tests-are-specification): specification tests versus implementation tests, and what a specification test asserts.
+- [Tests are specification](../../rules/verification.md#tests-are-specification): what a specification test asserts and how it names its statements.
 - [Technical documentation](../../rules/technical-documentation.md): the type boundaries (type 2 component requirements, type 3 interface specification, type 6 README) and the compliance audit.
 - [Where requirements live](../../../REPOSITORY-STRUCTURE.md#where-requirements-live): placement.
 
@@ -48,7 +48,7 @@ Every statement in the set must be traceable to the first three rows or to an ow
 6. **Write** the set from the [template](assets/REQUIREMENTS.md), in its [format](../../rules/requirement-sets.md) and following [statement practice](#statement-practice). Fill Interface from the export map, the errors consumers handle and the settings the source reads. Answer every row of Concerns: a question no source answers goes under Open questions, never an invented answer. Group required behavior by capability. Open each group with its source when it is not the unit's own purpose ("Constrained by …"). Give each statement its ID and, when it is not verified by a test, its verification method. Approved proposals go in; unapproved ones stay in the issue record.
 7. **Specify in tests.** Map every existing test to the IDs it proves:
    - a test that proves statements becomes a specification test: retitle it with the IDs, and rewrite it against the public contract when it asserts internals;
-   - a test of a hard internal algorithm stays as an implementation test, without an ID;
+   - a test of a hard internal algorithm names the statement whose promise the algorithm keeps;
    - a test with no statement is listed for the owner (a missing requirement) or deleted (noise), and the handoff says which.
 
    Specify the public surface too: list each `package.json` `exports` entry with the names it exposes, state them in the set, and add the public-surface test ([verification](../../rules/verification.md#tests-are-specification)); a name designed for a consumer that does not exist yet is a `(not built)` statement with a `todo` surface test, and it is not exported until built.
@@ -116,7 +116,7 @@ Before handing off, check each item and fix every failure. `pnpm check:trace` en
 12. Every statement has a verification method: a specification test whose title names its ID, or `(inspection)`, `(analysis)` or `(demonstration)`.
 13. The set states the declared public surface, and a public-surface test proves it against the built export map; a designed but withheld name is `(not built)` with a `todo` test, not a comment.
 14. Every mechanism in the unit is exercised by a specification test or listed as a lead (unexercised, with its disposition: missing test, missing statement or removal).
-15. Every specification test names only IDs that exist; every other test is an implementation test or is listed as untraced; the unit's tests pass apart from the marked expected failures of `(not built)` statements.
+15. Every specification test names only IDs that exist; every other test is listed as untraced; the unit's tests pass apart from the marked expected failures of `(not built)` statements.
 16. A unit that persists state has Owned data, and its schema is linked, not copied.
 17. A unit with server-side logic has Services: every service file has a row, every statement of required behavior one owner, no calls in a circle, and more than four services their reason.
 18. A package or app has Files: every source file one row, every folder its allowed imports without a circle, every job distinct from its neighbours', and every "Must not hold" naming the real temptation and where it belongs. Test it: could another engineer, given only this set, arrive at the same files?
