@@ -4,7 +4,7 @@
 
 Every sentence is binding. The layout is what `sql-formatter` produces for PostgreSQL. **Do not align by hand, and do not invent a nicer layout for one statement.** Someone who has read one statement of this repository can read them all.
 
-**Lint holds** the layout, the case of keywords, typed joins, one-letter aliases after `AS`, `NOT IN` with a query, `BETWEEN` and `OFFSET`; `eslint --fix` lays a whole statement out. **Review keeps** `AS` itself, qualified columns, `SELECT *`, the names, comments and whether the query is right.
+**Lint holds** the layout, the case of keywords and types, typed joins, one-letter aliases after `AS`, `NOT IN` with a query, `BETWEEN` and `OFFSET`; `eslint --fix` lays a whole statement out. **Review keeps** `AS` itself, qualified columns, `SELECT *`, the names, comments and whether the query is right.
 
 ## Words
 
@@ -13,7 +13,7 @@ Every sentence is binding. The layout is what `sql-formatter` produces for Postg
 - **Every join says its type:** `INNER JOIN`, `LEFT JOIN`, `CROSS JOIN`. No `RIGHT JOIN`, and no tables joined by a comma.
 - **An alias or a CTE name says what its rows are:** `spent`, `latest_version`, `chunk`. Never one letter, never `t1`.
 - **With more than one table, every column is qualified.**
-- **A column whose name is also a keyword stands in double quotes:** `"day"`.
+- **A column whose name is also one of these keywords stands in double quotes:** `"values"`.
 
 ## Layout
 

@@ -72,6 +72,7 @@ Unmarked guidance is advisory. An approved design's specific contract wins over 
 - **Lint each file as you finish it:** `pnpm exec eslint --fix <file>`, in the folder of its unit. It takes a few seconds and lays out the SQL for you. The commit hook lints every staged file, so a mistake found there only costs you more.
 - **Read the message and do what it says.** It names what is wrong, what to write instead and the rule that says why. Change the design it points at, not the spelling that trips it: a swallowed error does not become right when it is caught more narrowly.
 - **When a message is wrong, the rule is corrected** in a tooling issue, with the case it misjudged as its test. The code is not bent and the rule is not disabled around it.
+- **The rules of form cannot be disabled,** and no comment configures a rule. A project default may be disabled on one line with its reason.
 - **`eslint.server.config.mjs` holds the form of server code:** [TypeScript](typescript.md), [SQL](sql.md) and [the form of a test file](testing.md#the-form-of-a-test-file). Its `CONVERTED` list names the units that have the whole form. Converting a unit adds its line, and no line is ever removed.
 - **A mistake found twice in review becomes a lint rule** when a tool can see it: a message that instructs, one case it refuses and one it accepts.
 

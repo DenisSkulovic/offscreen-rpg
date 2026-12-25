@@ -22,7 +22,18 @@ JUDGMENT, each from the facts above:
 5. **Lint does not prove an error is handled well.** That stays with the specification tests and the review.
 6. **Automatic correction where it is safe,** so the agent spends nothing on layout.
 
+7. **Rules against plain mistakes hold in every server unit at once,** because they found nothing to correct: a delete or update without `where`, a `fetch` without a deadline, a regular expression that can hang, copied branches, dead stores, misused promises and collections.
+
+## What the rules find today
+
+Measured 2026-12-25 with every server unit treated as converted: 9,430 departures in 22 units, 2,882 of them corrected by `--fix`. The most frequent are arrow functions at the top of a file, members without `readonly`, SQL keywords in lowercase, `type` inside braces, loops in cases and `node:assert` in unit specs. Linting all server code took 79 seconds in two lanes.
+
+## What the review corrected
+
+The first version refused good code: `uuid[]`, words inside an SQL comment, a nullable column in what `find…` answers, a callback inside a `catch`, a case that shows that nothing is thrown. A comment `/* eslint rule: off */` also passed the ban on disabling. Each is now a case. The formatter no longer decides upper and lower case, because it writes `uuid[]` as `UUID[]`; a rule of our own does, and corrects it.
+
 ## What we leave
 
 - **A hook after every edit.** Measured: 2.3 s for a file of Cache, 4.2 s and 1.2 GB for one of Story Play. It would run on half-finished files and on tests that must fail first, for one client of five, and miss edits made through the shell. The commit hook already checks every file for every client.
 - **Oxlint in place of ESLint.** Faster, with 59 of typescript-eslint's 61 type-aware rules ([Oxc](https://oxc.rs/blog/2026-07-22-type-aware-linting-stable)). Our rules of form are selectors and plugins of ESLint. Not measured here.
+- **More plugins.** Temporal: the sandbox and our dependency rule already hold it, and the plugin has 4 stars. Drizzle: its last release is of 2023, and two selectors do the same. Promise: typescript-eslint covers the bugs. Security: 112 hits, none a defect. Nest: its rules expect decorators we do not use. Regular expressions: `sonarjs/slow-regex` covers the hang. Alphabetical order (perfectionist): 3,001 changes and no defect.

@@ -73,7 +73,7 @@ A case that uses a real dependency to prove logic is **misfiled**. Reshape it in
 
 ## The form of a test file
 
-**Lint holds** what a title begins with, `test` and `expect` alone, no loop, branch or shared hook, exact matchers, a named failure, no clock, no chance, no replaced module, no type assertion, and at most 400 lines. **Review keeps** the three blocks, whether a case proves its statement, and the builders.
+**Lint holds** what a title begins with, `test` and `expect` alone, no loop, branch, skipped case or shared hook, exact matchers, a named failure, no clock, no chance, no replaced module, no type assertion, and at most 400 lines. **Review keeps** the three blocks, whether a case proves its statement, and the builders.
 
 Two specs differ in what they prove, never in how they are built. A server-side `*.spec.ts` has these parts in this order; integration tests take the sections on assertions, time and names too.
 
