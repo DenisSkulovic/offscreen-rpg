@@ -5,13 +5,17 @@ import { z } from 'zod';
 export interface InputPiece {
   readonly index: number | undefined;
   readonly id: string | undefined;
+  /** It names a tool, as the first piece of a call does. */
+  readonly named: boolean;
   readonly text: string;
 }
 
 const callSchema = z.object({
   index: z.number().nullish(),
   id: z.string().nullish(),
-  function: z.object({ arguments: z.string().nullish() }).nullish(),
+  function: z
+    .object({ name: z.string().nullish(), arguments: z.string().nullish() })
+    .nullish(),
 });
 const frameSchema = z.object({
   choices: z.array(
@@ -28,6 +32,7 @@ export function findInputPieces(frame: unknown): readonly InputPiece[] {
   return calls.map((call) => ({
     index: call.index ?? undefined,
     id: call.id ?? undefined,
+    named: typeof call.function?.name === 'string',
     text: call.function?.arguments ?? '',
   }));
 }

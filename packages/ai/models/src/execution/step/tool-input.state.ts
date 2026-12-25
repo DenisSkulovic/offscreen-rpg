@@ -28,11 +28,13 @@ export class ToolInputState {
 
   private readonly inputs = new Map<number, Pick<InputPiece, 'id' | 'text'>>();
   private readonly handed: string[] = [];
+  /** Two calls came at one place, which the adapter makes one of. */
+  private isMixed = false;
 
   /** Whether the calls handed over so far are not those the provider sent. */
   hasOtherCalls(): boolean {
     const sent = [...this.inputs.values()].map(({ text }) => text);
-    return !isSameInputs(sent, this.handed);
+    return this.isMixed || !isSameInputs(sent, this.handed);
   }
 
   /** The source without its raw frames, and without the end of an input that was cut off (MOD-128). */
@@ -82,9 +84,11 @@ export class ToolInputState {
   }
 
   /** A piece without a place belongs to the last call, as the adapter reads it. */
-  private addPiece({ index, id, text }: InputPiece): void {
+  private addPiece({ index, id, named, text }: InputPiece): void {
     const place = index ?? Math.max(-1, ...this.inputs.keys());
     const before = this.inputs.get(place);
+    this.isMixed ||=
+      named && before !== undefined && id !== undefined && id !== before.id;
     this.inputs.set(
       place,
       before === undefined
