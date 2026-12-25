@@ -47,11 +47,11 @@ test('OBJ-45 OBJ-46 OBJ-47 a call that returned records its seconds, by operatio
 });
 
 test.each([
-  { thrown: failure('NoSuchKey', 404), outcome: 'missing' },
+  { thrown: new ObjectStorageError('missing'), outcome: 'missing' },
   { thrown: new ObjectStorageError('too-large'), outcome: 'too-large' },
   { thrown: failure('InternalError', 500), outcome: 'unavailable' },
 ])(
-  'OBJ-18 OBJ-39 OBJ-47 a call that fails as $outcome counts as $outcome',
+  'OBJ-39 OBJ-47 a call that fails as $outcome counts as $outcome',
   async ({ thrown, outcome }) => {
     const { calls, collect } = setup();
 

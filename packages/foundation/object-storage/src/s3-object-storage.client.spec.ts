@@ -142,6 +142,7 @@ test('OBJ-10 OBJ-11 OBJ-16 a first put stores the bytes and content type, and a 
 
 test.each([
   { operation: 'putIfAbsent', thrown: failure('Conflict', 409) },
+  { operation: 'putIfAbsent', thrown: failure('NoSuchKey', 404) },
   { operation: 'putIfAbsent', thrown: failure('AccessDenied', 403) },
   { operation: 'putIfAbsent', thrown: failure('InternalError', 500) },
   { operation: 'putIfAbsent', thrown: failure('SlowDown', 503) },
@@ -153,6 +154,7 @@ test.each([
   { operation: 'get', thrown: 'NoSuchKey' },
   { operation: 'get', thrown: undefined },
   { operation: 'delete', thrown: failure('InternalError', 500) },
+  { operation: 'delete', thrown: failure('NoSuchKey', 404) },
 ] as const)(
   'OBJ-13 OBJ-18 OBJ-25 OBJ-34 OBJ-39 OBJ-41 OBJ-43 a $operation that fails with $thrown is unavailable after one attempt and keeps it as the cause',
   async ({ operation, thrown }) => {
