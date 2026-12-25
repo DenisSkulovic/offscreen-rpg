@@ -15,7 +15,6 @@
     "./unit-test/reporter": "./unit-test/node-reporter.ts",
     "./unit-test/vitest-reporter": "./unit-test/vitest-reporter.ts",
     "./unit-test/guard": "./unit-test/guard.ts",
-    "./edited-files": "./unit-test/edited-files.ts",
     "./vitest/server": "./vitest/server.ts",
     "./case-end": "./unit-test/case-end.ts"
   },
