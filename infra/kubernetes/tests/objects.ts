@@ -270,7 +270,16 @@ export const DATABASE_CLUSTER = {
 export const DATABASE = {
   name: 'Database',
   group: CNPG,
-  spec: z.object({ name: z.string(), owner: z.string() }),
+  spec: z.object({
+    name: z.string(),
+    owner: z.string(),
+    permissions: z
+      .record(
+        z.string(),
+        z.array(z.object({ name: z.string(), type: z.string() })),
+      )
+      .default({}),
+  }),
 };
 export const SCHEDULED_BACKUP = {
   name: 'ScheduledBackup',

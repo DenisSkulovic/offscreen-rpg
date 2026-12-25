@@ -72,47 +72,53 @@ test('PG-5 databases are owned by their consumer roles', () => {
   });
 });
 
-/** The statements that say what everyone and the runtime role may do in the application database. */
-function runtimeRights(statements: readonly string[], database: string) {
-  return statements
+/** The statements on what everyone and the runtime role may do in the application database. */
+const runtimeRights = (statements: readonly string[]) =>
+  statements
     .map((statement) => statement.replaceAll(/\s+/g, ' ').trim())
     .filter((statement) => /(FROM PUBLIC|TO game_runtime)$/.test(statement))
     .filter((statement) => !/ON DATABASE (postgres|template1) /.test(statement))
-    .map((statement) => statement.replace(`DATABASE ${database} `, 'DATABASE '))
     .sort();
-}
+
+/** What the operator grants and revokes on each database, by its name. */
+const databasePermissions = () =>
+  Object.fromEntries(
+    ofKind(postgres(WITH_TEMPORAL), DATABASE).map(({ spec }) => [
+      spec.name,
+      spec.permissions,
+    ]),
+  );
+const closed = { name: 'public', type: 'revoke' };
 
 test('PG-17 the runtime role gets the rights it has in a development database', () => {
-  const development = readFileSync(
-    join(root, '../development/postgres-init.sh'),
-    'utf8',
-  ).replaceAll(/^\s*(--|#).*$/gm, '');
-  const expected = runtimeRights(development.split(';'), 'game');
-  // Everyone's rights on the database and the schema; then those of the runtime role on the
-  // database, the schema, tables and sequences.
-  assert.equal(expected.length, 6);
+  const development = runtimeRights(
+    readFileSync(join(root, '../development/postgres-init.sh'), 'utf8')
+      .replaceAll(/^\s*(--|#).*$/gm, '')
+      .split(';'),
+  );
+  // On the database itself the operator keeps the rights; the first SQL sets those inside it.
+  const onDatabase = [
+    'GRANT CONNECT ON DATABASE game TO game_runtime',
+    'REVOKE CONNECT, TEMPORARY ON DATABASE game FROM PUBLIC',
+  ];
   const { postInitApplicationSQL } = clusterOf().bootstrap.initdb;
   assert.deepEqual(
-    runtimeRights(postInitApplicationSQL, 'storyhand'),
-    expected,
+    [...onDatabase, ...runtimeRights(postInitApplicationSQL)].sort(),
+    development,
   );
+  assert.deepEqual(databasePermissions().storyhand, {
+    connect: [closed, { name: 'game_runtime', type: 'grant' }],
+    temporary: [closed],
+  });
 });
 
-test('PG-16 no application role reaches a Temporal database, nor Temporal the application database', () => {
-  const { bootstrap, postgresql } = clusterOf(WITH_TEMPORAL);
-  const refused = ['0.0.0.0/0', '::/0'].map(
-    (network) =>
-      `host temporal,temporal_visibility game_migrate,game_runtime ${network} reject`,
-  );
-  for (const rule of refused) {
-    assert.ok(postgresql.pg_hba.includes(rule), rule);
-  }
-  // Only the owner and the roles granted it may connect once everyone may not (PG-17).
-  assert.ok(
-    bootstrap.initdb.postInitApplicationSQL.includes(
-      'REVOKE CONNECT, TEMPORARY ON DATABASE storyhand FROM PUBLIC',
-    ),
-  );
+test('PG-16 only its owner, and the runtime role where granted, may connect to a database', () => {
+  const { storyhand, ...temporal } = databasePermissions();
+  assert.deepEqual(storyhand?.connect?.[0], closed);
+  assert.deepEqual(temporal, {
+    temporal: { connect: [closed] },
+    temporal_visibility: { connect: [closed] },
+  });
 });
 
 /** The programs of the applications that the policy admits. */
