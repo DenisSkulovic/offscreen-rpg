@@ -1,158 +1,186 @@
-import assert from 'node:assert/strict';
-import { onTestFinished, test, vi } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { Worker } from 'node:worker_threads';
-import {
-  BoundedMatcher,
-  type BoundedMatchOptions,
-} from './bounded-matcher.state.js';
+import { BoundedMatcher } from './bounded-matcher.state.js';
+import type { BoundedMatchOptions } from './bounded-matcher.state.js';
 import { BoundedMatchStopped } from './grep.errors.js';
 
 const match = { line: 1, column: 0, text: 'x' };
+const DEADLINE = new BoundedMatchStopped('deadline');
+const ABORTED = new BoundedMatchStopped('aborted');
 
-/** A worker that starts no thread: the case plays the thread's side by hand. */
-function fakeWorker() {
-  const value: unknown = Object.create(Worker.prototype);
-  assert.ok(value instanceof Worker);
+/** A worker that starts no thread: the case plays the side of the thread by hand. */
+function makeWorker() {
+  const worker: unknown = Object.create(Worker.prototype);
+  expect.assert(worker instanceof Worker);
   const posted: unknown[] = [];
-  value.postMessage = (message: unknown) => {
+  worker.postMessage = (message: unknown) => {
     posted.push(message);
   };
   const terminate = vi.fn(() => Promise.resolve(0));
-  value.terminate = terminate;
-  return { worker: value, posted, terminate };
+  worker.terminate = terminate;
+  return { worker, posted, terminate };
 }
 
-function start(over: Partial<BoundedMatchOptions> = {}) {
+/** A matcher 300 ms before its deadline. */
+function setup(given: Partial<BoundedMatchOptions> = {}) {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-  onTestFinished(() => void vi.useRealTimers());
-  let now = 1000;
-  vi.spyOn(performance, 'now').mockImplementation(() => now);
-  const thread = fakeWorker();
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(1000);
+  const thread = makeWorker();
   const release = vi.fn();
   const matcher = new BoundedMatcher(
     thread.worker,
-    { source: 'x', flags: 'g', deadlineAt: 1300, ...over },
+    { source: 'x', flags: 'g', deadlineAt: 1300, ...given },
     release,
   );
-  return {
-    ...thread,
-    matcher,
-    release,
-    pass: (ms: number) => {
-      now += ms;
-    },
-  };
+  return { ...thread, matcher, release, clock };
 }
 
-const stopped = (reason: string) => (error: unknown) =>
-  error instanceof BoundedMatchStopped && error.reason === reason;
+test('DC-56 a thread is given the pattern, then each body with its bounds', async () => {
+  const { matcher, worker, posted } = setup();
+  const found = matcher.matchBody('one', { maxCountPerFile: 2 });
 
-test('DC-56 the thread is given the pattern, then one body at a time with its bounds', async () => {
-  const { matcher, worker, posted } = start();
-  const first = matcher.matchBody('one', { maxCountPerFile: 2 });
-  await assert.rejects(matcher.matchBody('two'), /one body at a time/);
-  worker.emit('message', { id: 99, matches: [] });
   worker.emit('message', {
     id: 1,
     matches: [match],
     truncatedBy: 'maxCountPerFile',
   });
-  assert.deepEqual(await first, {
+
+  expect(await found).toStrictEqual({
     matches: [match],
     truncatedBy: 'maxCountPerFile',
   });
-  const second = matcher.matchBody('two');
-  worker.emit('message', { id: 2, matches: [] });
-  assert.deepEqual(await second, { matches: [] });
-  assert.deepEqual(posted, [
+  expect(posted).toStrictEqual([
     { type: 'init', source: 'x', flags: 'g' },
     { type: 'body', id: 1, text: 'one', bounds: { maxCountPerFile: 2 } },
-    { type: 'body', id: 2, text: 'two', bounds: {} },
   ]);
 });
 
-test('DC-56 DC-90 the deadline ends the thread, fails the waiting body and releases the permit once', async () => {
-  const { matcher, terminate, release } = start();
-  const pending = matcher.matchBody('a');
+test('DC-56 an answer to another body is not taken for the one asked', async () => {
+  const { matcher, worker } = setup();
+  const found = matcher.matchBody('one');
+
+  worker.emit('message', { id: 99, matches: [match] });
+  worker.emit('message', { id: 1, matches: [] });
+
+  expect(await found).toStrictEqual({ matches: [] });
+});
+
+test('DC-56 a second body is refused while one is being matched', async () => {
+  const { matcher, worker } = setup();
+  const first = matcher.matchBody('one');
+
+  const second = matcher.matchBody('two');
+
+  await expect(second).rejects.toThrow('one body at a time');
+  worker.emit('message', { id: 1, matches: [] });
+  expect(await first).toStrictEqual({ matches: [] });
+});
+
+test('DC-56 DC-90 before its deadline a matcher keeps its thread', () => {
+  const { terminate } = setup();
+
   vi.advanceTimersByTime(299);
-  assert.equal(terminate.mock.calls.length, 0);
-  vi.advanceTimersByTime(1);
-  await assert.rejects(pending, stopped('deadline'));
-  await assert.rejects(matcher.matchBody('b'), stopped('deadline'));
-  await matcher.close();
-  await matcher.close();
-  assert.equal(terminate.mock.calls.length, 1);
-  assert.equal(release.mock.calls.length, 1);
+
+  expect(terminate).not.toHaveBeenCalled();
 });
 
-test('DC-56 a body asked for at the deadline is refused and never sent', async () => {
-  const { matcher, posted, pass } = start();
-  pass(300);
-  await assert.rejects(matcher.matchBody('a'), stopped('deadline'));
-  assert.equal(posted.length, 1);
+test('DC-56 DC-90 the deadline ends the thread and refuses the waiting body and later ones', async () => {
+  const { matcher, terminate } = setup();
+  const waiting = matcher.matchBody('a');
+
+  vi.advanceTimersByTime(300);
+
+  await expect(waiting).rejects.toThrow(DEADLINE);
+  await expect(matcher.matchBody('b')).rejects.toThrow(DEADLINE);
+  expect(terminate).toHaveBeenCalledTimes(1);
 });
 
-test('DC-56 an abort ends the thread and later bodies are refused with the same reason', async () => {
+test('DC-56 a matcher that is stopped and closed twice ends its thread and gives back its permit once', async () => {
+  const { matcher, terminate, release } = setup();
+  vi.advanceTimersByTime(300);
+
+  await Promise.all([matcher.close(), matcher.close()]);
+
+  expect(terminate).toHaveBeenCalledTimes(1);
+  expect(release).toHaveBeenCalledTimes(1);
+});
+
+test('DC-56 DC-90 a body asked for at the deadline is refused and not sent', async () => {
+  const { matcher, posted, clock } = setup();
+  clock.mockReturnValue(1300);
+
+  const asked = matcher.matchBody('a');
+
+  await expect(asked).rejects.toThrow(DEADLINE);
+  expect(posted).toStrictEqual([{ type: 'init', source: 'x', flags: 'g' }]);
+});
+
+test('DC-56 an abort ends the thread and refuses the waiting body and later ones', async () => {
   const controller = new AbortController();
-  const { matcher, terminate } = start({ signal: controller.signal });
-  const pending = matcher.matchBody('a');
+  const { matcher, terminate } = setup({ signal: controller.signal });
+  const waiting = matcher.matchBody('a');
+
   controller.abort();
-  await assert.rejects(pending, stopped('aborted'));
-  await assert.rejects(matcher.matchBody('b'), stopped('aborted'));
-  assert.equal(terminate.mock.calls.length, 1);
+
+  await expect(waiting).rejects.toThrow(ABORTED);
+  await expect(matcher.matchBody('b')).rejects.toThrow(ABORTED);
+  expect(terminate).toHaveBeenCalledTimes(1);
 });
 
-test('DC-56 a matcher started with an aborted signal is stopped at once', async () => {
-  const { matcher, terminate } = start({ signal: AbortSignal.abort() });
-  await assert.rejects(matcher.matchBody('a'), stopped('aborted'));
-  assert.equal(terminate.mock.calls.length, 1);
+test('DC-56 a matcher of an operation that is already aborted ends its thread at once', async () => {
+  const { matcher, terminate } = setup({ signal: AbortSignal.abort() });
+
+  const asked = matcher.matchBody('a');
+
+  await expect(asked).rejects.toThrow(ABORTED);
+  expect(terminate).toHaveBeenCalledTimes(1);
 });
 
-test('DC-56 an exit, a stack overflow or a thread out of memory is a resource stop', async () => {
-  const ends: [string, (worker: Worker) => void][] = [
-    ['exit', (worker) => worker.emit('exit', 1)],
-    ['stack', (worker) => worker.emit('error', new RangeError('stack'))],
-    [
-      'memory',
-      (worker) =>
-        worker.emit(
-          'error',
-          Object.assign(new Error('oom'), {
-            code: 'ERR_WORKER_OUT_OF_MEMORY',
-          }),
-        ),
-    ],
-  ];
-  let first = true;
-  for (const [label, end] of ends) {
-    if (!first) {
-      vi.useRealTimers();
-    }
-    first = false;
-    const { matcher, worker } = start();
-    const pending = matcher.matchBody('a');
-    end(worker);
-    await assert.rejects(pending, stopped('resource'), label);
-  }
-});
+test.each([
+  { name: 'exits', event: 'exit', cause: 1 },
+  {
+    name: 'overflows its stack',
+    event: 'error',
+    cause: new RangeError('stack'),
+  },
+  {
+    name: 'runs out of memory',
+    event: 'error',
+    cause: Object.assign(new Error('memory'), {
+      code: 'ERR_WORKER_OUT_OF_MEMORY',
+    }),
+  },
+])(
+  'DC-56 a thread that $name is a stop for want of resources',
+  async ({ event, cause }) => {
+    const { matcher, worker } = setup();
+    const waiting = matcher.matchBody('a');
 
-test('DC-56 any other thread error reaches the caller, for the waiting body and later ones', async () => {
-  const { matcher, worker, terminate } = start();
-  const pending = matcher.matchBody('a');
+    worker.emit(event, cause);
+
+    await expect(waiting).rejects.toThrow(new BoundedMatchStopped('resource'));
+  },
+);
+
+test('DC-56 any other error of the thread reaches the caller, for the waiting body and later ones', async () => {
+  const { matcher, worker, terminate } = setup();
   const broken = new Error('broken');
+  const refusal = matcher.matchBody('a').catch((error: unknown) => error);
+
   worker.emit('error', broken);
   worker.emit('exit', 1);
-  await assert.rejects(pending, (error: unknown) => error === broken);
-  await assert.rejects(
-    matcher.matchBody('b'),
-    (error: unknown) => error === broken,
-  );
-  assert.equal(terminate.mock.calls.length, 1);
+
+  expect(await refusal).toBe(broken);
+  await expect(matcher.matchBody('b')).rejects.toBe(broken);
+  expect(terminate).toHaveBeenCalledTimes(1);
 });
 
-test('DC-56 closing releases the permit even when ending the thread fails', async () => {
-  const { matcher, release, worker } = start();
-  worker.terminate = () => Promise.reject(new Error('no'));
-  await matcher.close();
-  assert.equal(release.mock.calls.length, 1);
+test('DC-56 a thread that cannot be ended is an error of the close, and the permit is given back', async () => {
+  const { matcher, terminate, release } = setup();
+  terminate.mockRejectedValue(new Error('not ended'));
+
+  const closing = matcher.close();
+
+  await expect(closing).rejects.toThrow('not ended');
+  expect(release).toHaveBeenCalledTimes(1);
 });

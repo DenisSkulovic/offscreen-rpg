@@ -4,10 +4,8 @@ import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, test } from 'vitest';
 import type { Client } from 'pg';
-import {
-  createTestDatabase,
-  type TestDatabase,
-} from '@offscreen/db/test-database';
+import { createTestDatabase } from '@offscreen/db/test-database';
+import type { TestDatabase } from '@offscreen/db/test-database';
 import {
   alice,
   allow,
@@ -17,16 +15,6 @@ import {
 } from '../fixtures/collections.js';
 import { must } from '../fixtures/must.js';
 
-const sha = (text: string) =>
-  createHash('sha256').update(text, 'utf8').digest('hex');
-
-const mine = randomUUID();
-const other = randomUUID();
-const LAST_EDITION = new Map<string, number>([
-  [mine, 3],
-  [other, 1],
-]);
-
 interface OldVersion {
   readonly collectionId: string;
   readonly documentId: string;
@@ -35,8 +23,20 @@ interface OldVersion {
   readonly path: string;
   readonly body: string;
 }
+
+const mine = randomUUID();
+
+const other = randomUUID();
+
+const LAST_EDITION = new Map<string, number>([
+  [mine, 3],
+  [other, 1],
+]);
+
 const edited = { collectionId: mine, documentId: randomUUID(), path: 'e.md' };
+
 const common = { from: 1, to: null, path: 'c.md', body: 'common text' };
+
 /** One document edited, one removed, and one body that both collections hold. */
 const VERSIONS: readonly OldVersion[] = [
   { ...edited, from: 1, to: 2, body: 'legacy one' },
@@ -53,17 +53,42 @@ const VERSIONS: readonly OldVersion[] = [
   { ...common, collectionId: other, documentId: randomUUID() },
 ];
 
+let made: TestDatabase | undefined;
+
+beforeAll(async () => {
+  made = await createTestDatabase({ upTo: '0004_stories' });
+  const client = await made.openClient('admin');
+  try {
+    await seed(client);
+  } finally {
+    await client.end();
+  }
+  await made.migrate();
+});
+
+afterAll(() => made?.close());
+
+function sha(text: string): string {
+  return createHash('sha256').update(text, 'utf8').digest('hex');
+}
+
 /** Rows as the schema of 0004 held them, with a Story that uses edition 1 of `mine`. */
 async function seed(client: Client) {
   const insert = (table: string, row: Record<string, unknown>) => {
     const columns = Object.keys(row);
     const places = columns.map((_, at) => `$${String(at + 1)}`);
     return client.query(
-      `insert into ${table} (${columns.join(', ')}) values (${places.join(', ')}) on conflict do nothing`,
+      `
+        INSERT INTO
+          ${table} (${columns.join(', ')})
+        VALUES
+          (${places.join(', ')})
+        ON CONFLICT DO NOTHING
+      `,
       Object.values(row),
     );
   };
-  await client.query('set session_replication_role = replica');
+  await client.query('SET session_replication_role = replica');
   for (const [id, last] of LAST_EDITION) {
     await insert('document_collection', {
       id,
@@ -125,19 +150,9 @@ async function seed(client: Client) {
   });
 }
 
-let made: TestDatabase | undefined;
-beforeAll(async () => {
-  made = await createTestDatabase({ upTo: '0004_stories' });
-  const client = await made.openClient('admin');
-  try {
-    await seed(client);
-  } finally {
-    await client.end();
-  }
-  await made.migrate();
-});
-afterAll(() => made?.close());
-const upgraded = () => must(made, 'the upgraded database');
+function upgraded(): TestDatabase {
+  return must(made, 'the upgraded database');
+}
 
 test('after migration 0005 every edition reads its texts as before', async () => {
   for (const { collectionId, documentId, from, to, body } of VERSIONS) {
@@ -153,7 +168,16 @@ test('after migration 0005 every edition reads its texts as before', async () =>
 
 test('migration 0005 stores a body that two collections shared once in each', async () => {
   const { rows } = await upgraded().admin.query<{ scope_id: string }>(
-    'select scope_id from stored_text where digest = $1 order by scope_id',
+    `
+      SELECT
+        scope_id
+      FROM
+        stored_text
+      WHERE
+        digest = $1
+      ORDER BY
+        scope_id
+    `,
     [sha(common.body)],
   );
   assert.deepEqual(
@@ -167,9 +191,25 @@ test('migration 0005 indexes the current texts and those of the edition a Story 
     text: string;
     chunks: number;
   }>(
-    `select text, (select count(*)::int from collection_search_chunk c
-       where c.collection_id = t.collection_id and c.text_id = t.text_id) chunks
-     from collection_search_text t where collection_id = $1 order by text`,
+    `
+      SELECT
+        collection_search_text.text,
+        (
+          SELECT
+            count(*)::int
+          FROM
+            collection_search_chunk
+          WHERE
+            collection_search_chunk.collection_id = collection_search_text.collection_id
+            AND collection_search_chunk.text_id = collection_search_text.text_id
+        ) AS chunks
+      FROM
+        collection_search_text
+      WHERE
+        collection_search_text.collection_id = $1
+      ORDER BY
+        collection_search_text.text
+    `,
     [mine],
   );
   assert.deepEqual(rows, [

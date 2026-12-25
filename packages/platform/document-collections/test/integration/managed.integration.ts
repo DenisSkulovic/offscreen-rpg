@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { test } from 'vitest';
 import { sql } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
+import type { EditResult } from '../../src/index.js';
 import {
   alice,
   allow,
@@ -21,11 +22,14 @@ import { must } from '../fixtures/must.js';
 const store = useDatabase();
 const manager = { scopeId: 'story-1', actorId: 'play' };
 
-const publish = (
+function publish(
   edition: ReturnType<typeof prepared>,
   as: typeof manager = manager,
-) =>
-  store.db.transaction((tx) => services.managed.commitEdition(tx, as, edition));
+): Promise<EditResult> {
+  return store.db.transaction((tx) =>
+    services.managed.commitEdition(tx, as, edition),
+  );
+}
 
 /** The consumer's transaction, which fails after `work`. */
 async function rolledBack(work: (tx: Tx) => Promise<unknown>) {
@@ -46,7 +50,7 @@ test('DC-32 a managed collection is gone with the consumer transaction that made
   );
   assert.equal(
     await store.count(
-      sql`document_collection where creation_operation_id = ${operationId}`,
+      sql`document_collection WHERE creation_operation_id = ${operationId}`,
     ),
     0,
   );
@@ -59,11 +63,11 @@ test('DC-34 a managed edition is gone with the consumer transaction that made it
     committed(await services.managed.commitEdition(tx, manager, edition)),
   );
   assert.equal(
-    await store.count(sql`collection_edition where collection_id = ${id}`),
+    await store.count(sql`collection_edition WHERE collection_id = ${id}`),
     1, // the genesis edition
   );
   assert.equal(
-    await store.count(sql`collection_search_text where collection_id = ${id}`),
+    await store.count(sql`collection_search_text WHERE collection_id = ${id}`),
     0,
   );
   assert.equal(committed(await publish(edition)).edition, 1);
@@ -106,7 +110,7 @@ test('DC-35 DC-47 a consumer reads its managed edition, and every ordinary opera
   const { members, writing, collections, adoption } = services;
   const operationId = randomUUID();
   for (const refused of [
-    await members.getCurrentEdition(store.db, alice, id),
+    await members.readCurrentEdition(store.db, alice, id),
     await members.listDocuments(store.db, alice, { ref }),
     await members.readDocument(store.db, alice, { ref, documentId }),
     await writing.applyBatch(store.db, alice, {

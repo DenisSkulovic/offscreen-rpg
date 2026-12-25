@@ -7,7 +7,9 @@ import { test } from 'vitest';
 
 const snapshot = createDocumentCollectionServices();
 
-const soon = (ms: number): number => performance.now() + ms;
+function soon(ms: number): number {
+  return performance.now() + ms;
+}
 
 test('DC-56 smoke: the emitted worker file exists beside match-worker.client.js and answers one match', async () => {
   const dist = path.join(import.meta.dirname, '../../dist/src/reading/grep');

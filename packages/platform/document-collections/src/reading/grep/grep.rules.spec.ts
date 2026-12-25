@@ -1,9 +1,9 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 import { decodeBatches } from './grep.rules.js';
 
-test('DC-90 on-demand decode batches hold at most 8 MiB each, keep path order and never split a body', () => {
-  const MiB = 1024 * 1024;
+const MiB = 1024 * 1024;
+
+test('DC-90 bodies are decoded in path order, in batches of at most 8 MiB, and one larger body alone', () => {
   const rows = [
     { textId: 'a', utf8Bytes: 5 * MiB },
     { textId: 'b', utf8Bytes: 3 * MiB },
@@ -11,6 +11,12 @@ test('DC-90 on-demand decode batches hold at most 8 MiB each, keep path order an
     { textId: 'd', utf8Bytes: 8 * MiB },
     { textId: 'e', utf8Bytes: 9 * MiB },
   ];
-  assert.deepEqual(decodeBatches(rows), [['a', 'b'], ['c'], ['d'], ['e']]);
-  assert.deepEqual(decodeBatches([]), []);
+
+  const batches = decodeBatches(rows);
+
+  expect(batches).toStrictEqual([['a', 'b'], ['c'], ['d'], ['e']]);
+});
+
+test('DC-90 no body gives no batch', () => {
+  expect(decodeBatches([])).toStrictEqual([]);
 });

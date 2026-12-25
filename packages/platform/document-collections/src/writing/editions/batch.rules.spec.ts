@@ -1,5 +1,4 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 import {
   MAX_BATCH_BYTES,
   MAX_BATCH_CHANGES,
@@ -7,100 +6,137 @@ import {
 } from './batch.rules.js';
 
 const uuid = '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
-const create = (path: string, body = 'x') => ({
-  kind: 'create',
-  path,
-  title: 'T',
-  mediaType: 'text/markdown',
-  body,
-});
-const batch = (changes: unknown[]) => ({
-  collectionId: uuid,
-  operationId: uuid,
-  changes,
-});
-const kindOf = (input: unknown) => prepareBatch(input).kind;
+const existing = { documentId: uuid, expectedVersionId: uuid };
+const HALF = 'a'.repeat(4 * 1024 * 1024);
 
-test('DC-27 DC-85 two changes to one document, an empty batch or more than 256 changes is invalid-input', () => {
-  assert.equal(kindOf(batch([create('a.md'), create('b.md')])), 'ok');
-  assert.equal(
-    kindOf(
-      batch([
-        { kind: 'remove', documentId: uuid, expectedVersionId: uuid },
-        {
-          kind: 'rename',
-          documentId: uuid,
-          expectedVersionId: uuid,
-          path: 'z',
-        },
-      ]),
-    ),
-    'invalid-input',
-  );
-  assert.equal(kindOf(batch([])), 'invalid-input');
-  assert.equal(prepareBatch(batch([]), { allowEmpty: true }).kind, 'ok');
-  assert.equal(MAX_BATCH_CHANGES, 256);
-  const creates = (n: number) =>
-    batch(Array.from({ length: n }, (_, i) => create(`f${String(i)}`)));
-  assert.equal(kindOf(creates(256)), 'ok');
-  assert.equal(kindOf(creates(257)), 'invalid-input');
+function makeCreate(path: string, body = 'x'): Record<string, unknown> {
+  return { kind: 'create', path, title: 'T', mediaType: 'text/markdown', body };
+}
+
+function makeCreates(count: number): Record<string, unknown>[] {
+  return Array.from({ length: count }, (_, i) => makeCreate(`f${String(i)}`));
+}
+
+function makeBatch(
+  changes: readonly unknown[],
+  fields: object = {},
+): Record<string, unknown> {
+  return { collectionId: uuid, operationId: uuid, changes, ...fields };
+}
+
+test.each([
+  { name: '256 changes', changes: makeCreates(256) },
+  {
+    name: 'bodies of 8 MiB together',
+    changes: [makeCreate('a', HALF), makeCreate('b', HALF)],
+  },
+])('DC-85 a batch with $name is accepted', ({ changes }) => {
+  expect(prepareBatch(makeBatch(changes)).kind).toBe('ok');
 });
 
-test('DC-85 the bodies of one batch hold at most 8 MiB together', () => {
-  assert.equal(MAX_BATCH_BYTES, 8_388_608);
-  const half = 'a'.repeat(4 * 1024 * 1024);
-  assert.equal(kindOf(batch([create('a', half), create('b', half)])), 'ok');
-  assert.equal(
-    kindOf(batch([create('a', half), create('b', `${half}a`)])),
-    'invalid-input',
-  );
+test.each([
+  {
+    name: 'two changes to one document',
+    changes: [
+      { kind: 'remove', ...existing },
+      { kind: 'rename', ...existing, path: 'z' },
+    ],
+    issue: 'changes.1: second change to one document',
+  },
+  {
+    name: 'no change',
+    changes: [],
+    issue: 'changes: at least one change is required',
+  },
+  {
+    name: '257 changes',
+    changes: makeCreates(257),
+    issue: 'changes: more than 256',
+  },
+  {
+    name: 'bodies over 8 MiB together',
+    changes: [makeCreate('a', HALF), makeCreate('b', `${HALF}a`)],
+    issue: 'changes: bodies exceed 8388608 bytes',
+  },
+])(
+  'DC-27 DC-85 DC-149 DC-150 a batch with $name is refused whole',
+  ({ changes, issue }) => {
+    expect(prepareBatch(makeBatch(changes))).toStrictEqual({
+      kind: 'invalid_input',
+      issues: [issue],
+    });
+  },
+);
+
+test('DC-85 a batch holds at most 256 changes and 8 MiB of bodies', () => {
+  expect(MAX_BATCH_CHANGES).toBe(256);
+  expect(MAX_BATCH_BYTES).toBe(8_388_608);
 });
 
-test('DC-17 DC-19 a bad path or body is invalid-input and names its change, never its text', () => {
-  const result = prepareBatch(
-    batch([create('a', 'secret-body\ud800'), create('a/../b', 'secret-two')]),
-  );
-  assert.ok(result.kind === 'invalid-input');
-  assert.deepEqual(result.issues, [
-    'changes.0.body: ill-formed',
-    'changes.1.path: dot-segment',
+test('DC-33 a batch without changes is accepted where a caller may record an empty edition', () => {
+  const prepared = prepareBatch(makeBatch([]), { allowEmpty: true });
+
+  expect(prepared.kind).toBe('ok');
+});
+
+test('DC-17 DC-19 DC-83 DC-129 DC-149 a bad body or path is named with its change, never with its text', () => {
+  const batch = makeBatch([
+    makeCreate('a', 'secret-body\ud800'),
+    makeCreate('a/../b', 'secret-two'),
   ]);
-});
 
-test('DC-83 a refused shape names fields and rules, never document text', () => {
-  const result = prepareBatch({ ...batch([create('a', 'secret')]), x: 1 });
-  assert.ok(result.kind === 'invalid-input');
-  assert.match(result.issues[0] ?? '', /^\(input\): /);
-  assert.doesNotMatch(JSON.stringify(result), /secret/);
-});
+  const refusal = prepareBatch(batch);
 
-test('DC-30 the batch digest input holds body hashes, not bodies, and is stable across retries', () => {
-  const first = prepareBatch(batch([create('a.md', 'secret body')]));
-  const second = prepareBatch(batch([create('a.md', 'secret body')]));
-  assert.ok(first.kind === 'ok' && second.kind === 'ok');
-  assert.ok(!JSON.stringify(first.batch.digestInput).includes('secret body'));
-  assert.deepEqual(first.batch.digestInput, second.batch.digestInput);
-});
-
-test('DC-20 a rename is prepared as an update of the path alone, a create without labels has none', () => {
-  const result = prepareBatch({
-    ...batch([
-      { kind: 'rename', documentId: uuid, expectedVersionId: uuid, path: 'z' },
-      create('n.md'),
-    ]),
-    baseEdition: 2,
-    title: 'Name',
+  expect(refusal).toStrictEqual({
+    kind: 'invalid_input',
+    issues: ['changes.0.body: ill_formed', 'changes.1.path: dot_segment'],
   });
-  assert.ok(result.kind === 'ok');
-  assert.equal(result.batch.baseEdition, 2);
-  assert.equal(result.batch.title, 'Name');
-  const [renamed, created] = result.batch.changes;
-  assert.deepEqual(renamed, {
-    kind: 'update',
-    documentId: uuid,
-    expectedVersionId: uuid,
-    path: 'z',
+});
+
+test('DC-83 DC-149 an unknown field is refused without any text of a document', () => {
+  const batch = makeBatch([makeCreate('a', 'secret')], { x: 1 });
+
+  const refusal = prepareBatch(batch);
+
+  expect(refusal).toStrictEqual({
+    kind: 'invalid_input',
+    issues: [expect.stringMatching(/^\(input\): (?!.*secret)/)],
   });
-  assert.ok(created?.kind === 'create');
-  assert.deepEqual(created.labels, []);
+});
+
+test('DC-30 the input of a digest names a body by its digest and is the same for a repeated batch', () => {
+  const batch = makeBatch([makeCreate('a.md', '')]);
+
+  const [first, second] = [prepareBatch(batch), prepareBatch(batch)];
+
+  expect.assert(first.kind === 'ok' && second.kind === 'ok');
+  expect(first.batch.digestInput).toMatchObject({
+    changes: [
+      {
+        body: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+      },
+    ],
+  });
+  expect(second.batch.digestInput).toStrictEqual(first.batch.digestInput);
+});
+
+test('DC-20 DC-24 a batch keeps its base and title, a rename changes the path alone, and a document has no labels unless named', () => {
+  const batch = makeBatch(
+    [{ kind: 'rename', ...existing, path: 'z' }, makeCreate('n.md')],
+    { baseEdition: 2, title: 'Name' },
+  );
+
+  const prepared = prepareBatch(batch);
+
+  expect(prepared).toMatchObject({
+    kind: 'ok',
+    batch: {
+      baseEdition: 2,
+      title: 'Name',
+      changes: [
+        { kind: 'update', ...existing, path: 'z' },
+        { kind: 'create', path: 'n.md', labels: [] },
+      ],
+    },
+  });
 });

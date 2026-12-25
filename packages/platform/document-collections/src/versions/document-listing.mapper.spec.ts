@@ -1,38 +1,52 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 import { toDocumentPage, withoutDigests } from './document-listing.mapper.js';
+import type { DocumentSummary, ExactDocument } from './edition.types.js';
 
-const row = (path: string) => ({
-  documentId: path,
-  versionId: `v-${path}`,
-  path,
-  title: path,
-  mediaType: 'text/markdown',
-  labels: [],
-  utf8Bytes: 1,
-  digest: `digest-${path}`,
-});
+function makeSummary(path: string): DocumentSummary {
+  return {
+    documentId: path,
+    versionId: `v-${path}`,
+    path,
+    title: path,
+    mediaType: 'text/markdown',
+    labels: [],
+    utf8Bytes: 1,
+  };
+}
 
-test('DC-40 a list page ends at its limit and continues after its last path', () => {
-  assert.deepEqual(toDocumentPage([row('a'), row('b'), row('c')], 2), {
+function makeRow(path: string): ExactDocument {
+  return { ...makeSummary(path), digest: `digest-${path}` };
+}
+
+test('DC-40 a page with a row beyond its limit ends there and continues after its last path', () => {
+  const rows = [makeRow('a'), makeRow('b'), makeRow('c')];
+
+  const page = toDocumentPage(rows, 2);
+
+  expect(page).toStrictEqual({
     kind: 'ok',
-    documents: [row('a'), row('b')],
+    documents: [makeRow('a'), makeRow('b')],
     nextAfterPath: 'b',
   });
-  assert.deepEqual(toDocumentPage([row('a')], 2), {
+});
+
+test('DC-40 DC-135 the last page has no continuation, and gives the digest of each text', () => {
+  expect(toDocumentPage([makeRow('a')], 2)).toStrictEqual({
     kind: 'ok',
-    documents: [row('a')],
+    documents: [makeRow('a')],
   });
 });
 
-test('DC-47 the listing for members leaves the text digests out and keeps the continuation', () => {
-  const { digest: _, ...summary } = row('a');
-  assert.deepEqual(
-    withoutDigests({
-      kind: 'ok',
-      documents: [row('a')],
-      nextAfterPath: 'a',
-    }),
-    { kind: 'ok', documents: [summary], nextAfterPath: 'a' },
-  );
+test('DC-47 DC-135 the listing for members leaves the digests out and keeps the continuation', () => {
+  const page = withoutDigests({
+    kind: 'ok',
+    documents: [makeRow('a')],
+    nextAfterPath: 'a',
+  });
+
+  expect(page).toStrictEqual({
+    kind: 'ok',
+    documents: [makeSummary('a')],
+    nextAfterPath: 'a',
+  });
 });

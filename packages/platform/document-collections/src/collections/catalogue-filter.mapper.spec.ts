@@ -1,6 +1,5 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
-import type { SQL } from 'drizzle-orm';
+import { expect, test } from 'vitest';
+import type { QueryWithTypings, SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { must } from '../../test/fixtures/must.js';
 import {
@@ -9,23 +8,30 @@ import {
 } from './catalogue-filter.mapper.js';
 
 const dialect = new PgDialect();
-const render = (fragment: SQL | undefined) =>
-  dialect.sqlToQuery(must(fragment, 'SQL fragment'));
 
-test('DC-48 the catalogue keeps active ordinary roots only', () => {
+function render(fragment: SQL | undefined): QueryWithTypings {
+  return dialect.sqlToQuery(must(fragment, 'SQL fragment'));
+}
+
+test('DC-48 DC-104 the catalogue keeps active ordinary roots only', () => {
   const { sql, params } = render(adoptableRootWhere());
-  assert.match(
-    sql,
+
+  expect(sql).toMatch(
     /"mode" = \$1 and "document_collection"\."retired_at" is null/,
   );
-  assert.deepEqual(params, ['ordinary']);
+  expect(params).toStrictEqual(['ordinary']);
 });
 
-test('DC-48 mine is the owner grant and shared the editor or reader grants', () => {
-  const mine = render(catalogueScopeGrantWhere('mine'));
-  assert.match(mine.sql, /"collection_grant"\."role" = \$1/);
-  assert.deepEqual(mine.params, ['owner']);
-  const shared = render(catalogueScopeGrantWhere('shared'));
-  assert.match(shared.sql, /"role" = \$1 or .*"role" = \$2/);
-  assert.deepEqual(shared.params, ['editor', 'reader']);
+test('DC-48 the collections of an actor are those of the owner grant', () => {
+  const { sql, params } = render(catalogueScopeGrantWhere('mine'));
+
+  expect(sql).toMatch(/"collection_grant"\."role" = \$1/);
+  expect(params).toStrictEqual(['owner']);
+});
+
+test('DC-48 the collections shared with an actor are those of an editor or reader grant', () => {
+  const { sql, params } = render(catalogueScopeGrantWhere('shared'));
+
+  expect(sql).toMatch(/"role" = \$1 or .*"role" = \$2/);
+  expect(params).toStrictEqual(['editor', 'reader']);
 });

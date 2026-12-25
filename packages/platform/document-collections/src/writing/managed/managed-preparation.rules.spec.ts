@@ -1,97 +1,133 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 import { prepareManagedEdition } from './managed-preparation.rules.js';
 
 const uuid = '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
 const manager = { scopeId: 'story-1', actorId: 'play' };
-const input = (extra: object) => ({
-  collectionId: uuid,
-  operationId: uuid,
-  changes: [],
-  ...extra,
-});
-const create = (path: string, body = 'b') => ({
-  kind: 'create',
-  path,
-  title: 'T',
-  mediaType: 'text/markdown',
-  body,
-});
+const HALF = 'a'.repeat(4 * 1024 * 1024);
 
-test('DC-33 a managed candidate requires an exact base; there is no latest fallback', () => {
-  for (const extra of [{}, { baseEdition: -1 }, { baseEdition: 1.5 }]) {
-    assert.deepEqual(prepareManagedEdition(manager, input(extra)), {
-      kind: 'invalid-input',
+function makeInput(changes: object = {}): Record<string, unknown> {
+  return {
+    collectionId: uuid,
+    operationId: uuid,
+    baseEdition: 0,
+    changes: [],
+    ...changes,
+  };
+}
+
+function makeCreate(path: string, body = 'b'): Record<string, unknown> {
+  return { kind: 'create', path, title: 'T', mediaType: 'text/markdown', body };
+}
+
+function makeCreates(count: number): Record<string, unknown>[] {
+  return Array.from({ length: count }, (_, i) => makeCreate(`f${String(i)}`));
+}
+
+function digestOf(changes: {
+  readonly scopeId?: string;
+  readonly actorId?: string;
+  readonly input?: object;
+}): string {
+  const { input, ...by } = changes;
+  const prepared = prepareManagedEdition(
+    { ...manager, ...by },
+    makeInput(input),
+  );
+  expect.assert(prepared.kind === 'ok');
+  return prepared.prepared.digest;
+}
+
+test.each([
+  { baseEdition: undefined },
+  { baseEdition: -1 },
+  { baseEdition: 1.5 },
+])(
+  'DC-33 a candidate with the base edition $baseEdition is refused, and no latest one is taken instead',
+  ({ baseEdition }) => {
+    const input = makeInput({ baseEdition });
+
+    expect(prepareManagedEdition(manager, input)).toStrictEqual({
+      kind: 'invalid_input',
       issues: ['baseEdition: an exact base edition is required'],
     });
-  }
+  },
+);
+
+test('DC-33 a candidate without changes on an exact base is accepted as a checkpoint', () => {
+  const input = makeInput({ baseEdition: 3 });
+
+  const result = prepareManagedEdition(manager, input);
+
+  expect(result).toMatchObject({
+    kind: 'ok',
+    prepared: {
+      ...manager,
+      baseEdition: 3,
+      batch: { baseEdition: 3, changes: [] },
+    },
+  });
 });
 
-test('DC-33 an empty candidate against an exact base is valid (an intentional checkpoint)', () => {
-  const result = prepareManagedEdition(manager, input({ baseEdition: 3 }));
-  assert.ok(result.kind === 'ok');
-  assert.equal(result.prepared.baseEdition, 3);
-  assert.equal(result.prepared.scopeId, 'story-1');
-  assert.equal(result.prepared.actorId, 'play');
-  assert.equal(result.prepared.batch.baseEdition, 3);
-  assert.equal(result.prepared.batch.changes.length, 0);
+test.each([
+  {
+    name: 'an invalid path',
+    changes: [makeCreate('../x')],
+    issue: 'changes.0.path: dot_segment',
+  },
+  {
+    name: 'an ill-formed body',
+    changes: [makeCreate('a', 'b\ud800')],
+    issue: 'changes.0.body: ill_formed',
+  },
+  {
+    name: '257 changes',
+    changes: makeCreates(257),
+    issue: 'changes: more than 256',
+  },
+  {
+    name: 'bodies over 8 MiB together',
+    changes: [makeCreate('a', HALF), makeCreate('b', `${HALF}a`)],
+    issue: 'changes: bodies exceed 8388608 bytes',
+  },
+])(
+  'DC-17 DC-19 DC-33 DC-85 a candidate with $name is refused',
+  ({ changes, issue }) => {
+    const input = makeInput({ changes });
+
+    expect(prepareManagedEdition(manager, input)).toStrictEqual({
+      kind: 'invalid_input',
+      issues: [issue],
+    });
+  },
+);
+
+test('DC-85 a candidate of 256 changes is accepted', () => {
+  const input = makeInput({ changes: makeCreates(256) });
+
+  expect(prepareManagedEdition(manager, input).kind).toBe('ok');
 });
 
-test('DC-33 DC-17 DC-19 an invalid path, an ill-formed body or an empty manager scope is invalid-input', () => {
-  for (const changes of [[create('../x')], [create('a', 'b\ud800')]]) {
-    assert.equal(
-      prepareManagedEdition(manager, input({ baseEdition: 0, changes })).kind,
-      'invalid-input',
-      JSON.stringify(changes),
-    );
-  }
-  const refused = prepareManagedEdition(
-    { scopeId: '', actorId: 'p' },
-    input({ baseEdition: 0 }),
-  );
-  assert.ok(refused.kind === 'invalid-input');
-  assert.match(refused.issues[0] ?? '', /^manager\.scopeId: /);
-  assert.equal(
-    prepareManagedEdition(
-      manager,
-      input({ baseEdition: 0, changes: [create('a')] }),
-    ).kind,
-    'ok',
-  );
+test('DC-33 DC-149 an issue of the manager begins with manager', () => {
+  const by = { ...manager, scopeId: '' };
+
+  const refusal = prepareManagedEdition(by, makeInput());
+
+  expect(refusal).toStrictEqual({
+    kind: 'invalid_input',
+    issues: [expect.stringMatching(/^manager\.scopeId: ./)],
+  });
 });
 
-test('DC-85 a managed candidate holds at most 256 changes and 8 MiB of bodies', () => {
-  const kindOf = (changes: unknown[]) =>
-    prepareManagedEdition(manager, input({ baseEdition: 0, changes })).kind;
-  const creates = (n: number) =>
-    Array.from({ length: n }, (_, i) => create(`f${String(i)}`));
-  assert.equal(kindOf(creates(256)), 'ok');
-  assert.equal(kindOf(creates(257)), 'invalid-input');
-  const half = 'a'.repeat(4 * 1024 * 1024);
-  assert.equal(
-    kindOf([create('a', half), create('b', `${half}a`)]),
-    'invalid-input',
-  );
+test('DC-30 a repeated candidate has the same digest', () => {
+  expect(digestOf({})).toMatch(/^[0-9a-f]{64}$/);
+  expect(digestOf({})).toBe(digestOf({}));
 });
 
-test('DC-30 the digest binds the scope, the actor, the base edition and the changes', () => {
-  const digest = (
-    scopeId: string,
-    baseEdition: number,
-    actorId = 'play',
-    changes: unknown[] = [],
-  ) => {
-    const result = prepareManagedEdition(
-      { scopeId, actorId },
-      input({ baseEdition, changes }),
-    );
-    assert.ok(result.kind === 'ok');
-    return result.prepared.digest;
-  };
-  assert.match(digest('a', 0), /^[0-9a-f]{64}$/);
-  assert.notEqual(digest('a', 0), digest('b', 0));
-  assert.notEqual(digest('a', 0), digest('a', 1));
-  assert.notEqual(digest('a', 0), digest('a', 0, 'other'));
-  assert.notEqual(digest('a', 0), digest('a', 0, 'play', [create('x')]));
-  assert.equal(digest('a', 0), digest('a', 0));
+test.each([
+  { name: 'scope', changes: { scopeId: 'story-2' } },
+  { name: 'actor', changes: { actorId: 'other' } },
+  { name: 'base edition', changes: { input: { baseEdition: 1 } } },
+  { name: 'change', changes: { input: { changes: [makeCreate('x')] } } },
+])('DC-30 DC-105 another $name gives another digest', ({ changes }) => {
+  expect(digestOf(changes)).not.toBe(digestOf({}));
 });

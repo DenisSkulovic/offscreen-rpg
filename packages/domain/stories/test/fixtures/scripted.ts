@@ -256,7 +256,7 @@ export const adoptable = (
     answer: [{ edition, title }],
   },
   {
-    statement: 'from collection_document_version',
+    statement: 'FROM collection_document_version',
     values: [collectionId, edition],
   },
   {

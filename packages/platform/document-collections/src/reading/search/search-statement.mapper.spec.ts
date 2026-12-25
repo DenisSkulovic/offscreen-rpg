@@ -1,5 +1,5 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
+import type { SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import {
   buildContentStatement,
@@ -7,121 +7,134 @@ import {
   buildOnDemandSelection,
   buildWorkingStatement,
 } from './search-statement.mapper.js';
+import type { HitPage } from './search-statement.mapper.js';
 
-const ref = {
-  collectionId: '00000000-0000-4000-8000-000000000001',
-  edition: 3,
-};
+const COLLECTION = '00000000-0000-4000-8000-000000000001';
 const ID = '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
-const M1 = 'aaaaaaaa-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
-const M2 = 'bbbbbbbb-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
-const dialect = new PgDialect();
-const render = (query: Parameters<PgDialect['sqlToQuery']>[0]) =>
-  dialect.sqlToQuery(query);
+const EXCLUDED = 'aaaaaaaa-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
+const ref = { collectionId: COLLECTION, edition: 3 };
 
-test('DC-50 DC-58 the content statement is scoped, masked before ranking, per chunk and keyset ordered', () => {
-  const { sql: text, params } = render(
-    buildContentStatement(ref, 'dragon', {
-      masked: new Set([M1, M2]),
-      after: { score: '0.5', path: 'a', documentId: ID },
-      fetch: 11,
-    }),
+function makePage(changes: Partial<HitPage> = {}): HitPage {
+  return { masked: new Set(), after: undefined, fetch: 6, ...changes };
+}
+
+/** The statement on one line, and its parameters. */
+function render(statement: SQL): { text: string; params: unknown[] } {
+  const { sql, params } = new PgDialect().sqlToQuery(statement);
+  return { text: sql.replaceAll(/\s+/g, ' ').trim(), params };
+}
+
+test('DC-50 DC-58 a content search leaves excluded documents out before it ranks the best chunk of each', () => {
+  const page = makePage({ masked: new Set([EXCLUDED]), fetch: 11 });
+
+  const { text, params } = render(buildContentStatement(ref, 'dragon', page));
+
+  expect(text).toMatch(/websearch_to_tsquery\('simple', \$1\) AS terms/);
+  expect(text).toMatch(
+    /best_chunk AS \( SELECT DISTINCT ON \(collection_document_version\.document_id\) .*<> ALL \(ARRAY\[\$\d+\]::uuid\[\]\).* AND collection_search_chunk\.tsv @@ search_query\.terms ORDER BY collection_document_version\.document_id, score DESC, collection_search_chunk\.chunk_ordinal \), page AS/,
   );
-  assert.match(text, /websearch_to_tsquery\('simple', \$\d+\)/);
-  assert.match(text, /"collection_search_chunk"\."tsv" @@ q\.tsq/);
-  assert.match(text, /ts_rank\("collection_search_chunk"\."tsv", q\.tsq\)/);
-  assert.match(text, /distinct on/);
-  assert.match(text, /"from_edition" < \$\d+/);
-  assert.match(text, /"document_id" <> all\(array\[/);
-  assert.ok(
-    text.indexOf('<> all(') < text.indexOf('limit'),
-    'mask precedes limit',
-  );
-  assert.ok(text.includes('"to_edition" is null'));
-  assert.match(
-    text,
-    /order by page\.score desc, page\.path collate "C", page\.document_id/,
-  );
-  assert.match(text, /h\.score < \$\d+::float4/);
-  assert.ok(
-    params.includes('dragon') && params.includes(M1) && params.includes(M2),
-  );
-  assert.ok(params.includes(11) && params.includes('0.5'));
-  // body text is only touched for the page, never inside the per-chunk scan
-  assert.ok(
-    text.indexOf('"collection_search_text"') > text.indexOf('page as ('),
-  );
-  assert.match(
-    text,
-    /"collection_search_chunk"\."collection_id" = "collection_document_version"\."collection_id" and "collection_search_chunk"\."text_id" = "collection_document_version"\."body_text_id"/,
-  );
-  assert.match(text, /"stored_text"\."erased_at" is null/);
+  expect(params).toStrictEqual([
+    'dragon',
+    COLLECTION,
+    4,
+    3,
+    EXCLUDED,
+    11,
+    COLLECTION,
+    COLLECTION,
+  ]);
 });
 
-test('DC-50 a first content page has no position and no mask condition', () => {
-  const { sql: text } = render(
-    buildContentStatement(ref, 'dragon', {
-      masked: new Set(),
-      after: undefined,
-      fetch: 2,
-    }),
+test('DC-50 a content search reads body text for the hits of its page alone, and not of an erased body', () => {
+  const { text } = render(buildContentStatement(ref, 'dragon', makePage()));
+
+  expect(text.split(') SELECT page.document_id')[0]).not.toContain(
+    'collection_search_text',
   );
-  assert.match(text, /select \* from h where true/);
-  assert.doesNotMatch(text, /<> all/);
+  expect(text).toMatch(
+    /FROM page INNER JOIN collection_search_text .* AND stored_text\.erased_at IS NULL ORDER BY page\.score DESC, page\.path COLLATE "C", page\.document_id$/,
+  );
 });
 
-test('DC-51 the metadata statement escapes, covers path, title and labels, and orders by path then id', () => {
-  const { sql: text, params } = render(
-    buildMetadataStatement(ref, '50%_x', {
-      masked: new Set(),
-      after: undefined,
-      fetch: 6,
-    }),
-  );
-  assert.match(text, /"path" like \$\d+ escape/);
-  assert.match(text, /"title" like \$\d+ escape/);
-  assert.match(text, /unnest\("collection_document_version"\."labels"\)/);
-  assert.match(
-    text,
-    /order by "collection_document_version"\."path" collate "C", /,
-  );
-  assert.doesNotMatch(text, /\) > \(/);
-  assert.ok(params.includes('%50\\%\\_x%'));
-  assert.ok(!params.includes('50%_x'));
+test('DC-50 a first content page has neither a position nor excluded documents', () => {
+  const { text } = render(buildContentStatement(ref, 'dragon', makePage()));
+
+  expect(text).toContain('FROM best_chunk WHERE true ORDER BY');
+  expect(text).not.toContain('<> ALL');
 });
 
-test('DC-51 DC-58 a metadata page resumes after its path and id, without the excluded documents', () => {
-  const { sql: text, params } = render(
-    buildMetadataStatement(ref, 'x', {
-      masked: new Set([M1]),
-      after: { path: 'a', documentId: ID },
-      fetch: 6,
-    }),
+test('DC-50 a content page resumes after the score, path and id of a hit', () => {
+  const page = makePage({
+    after: { score: '0.5', path: 'a', documentId: ID },
+  });
+
+  const { text, params } = render(buildContentStatement(ref, 'dragon', page));
+
+  expect(text).toMatch(
+    /WHERE \(best_chunk\.score < \$\d+::float4 OR \(best_chunk\.score = \$\d+::float4 AND \(best_chunk\.path COLLATE "C", best_chunk\.document_id\) > \(\$\d+ COLLATE "C", \$\d+::uuid\)\)\)/,
   );
-  assert.match(
-    text,
-    /<> all\(array\[.*\) > \(\$\d+ collate "C", \$\d+::uuid\)/,
-  );
-  assert.ok(params.includes(M1) && params.includes(ID));
+  expect(params).toStrictEqual(expect.arrayContaining(['0.5', '0.5', 'a', ID]));
 });
 
-test('DC-52 DC-89 the on-demand selection never references collection_search_*', () => {
-  const { sql: text, params } = render(
-    buildOnDemandSelection(ref, new Set([M1]), 501),
+test('DC-51 a metadata search takes the query literally in path, title and labels, and orders by path and id', () => {
+  const { text, params } = render(
+    buildMetadataStatement(ref, '50%_x', makePage()),
   );
-  assert.doesNotMatch(text, /collection_search_/);
-  assert.match(text, /"stored_text"\."byte_length"/);
-  assert.match(
-    text,
-    /order by "collection_document_version"\."path" collate "C", /,
+
+  expect(text).toMatch(/version\.path LIKE \$\d+ ESCAPE '\\'/);
+  expect(text).toMatch(/version\.title LIKE \$\d+ ESCAPE '\\'/);
+  expect(text).toMatch(
+    /unnest\(collection_document_version\.labels\) AS label WHERE label LIKE \$\d+ ESCAPE '\\'/,
   );
-  assert.ok(params.includes(501) && params.includes(M1));
+  expect(text).toMatch(
+    /ORDER BY collection_document_version\.path COLLATE "C", collection_document_version\.document_id LIMIT \$\d+$/,
+  );
+  expect(params).toStrictEqual([
+    COLLECTION,
+    4,
+    3,
+    '%50\\%\\_x%',
+    '%50\\%\\_x%',
+    '%50\\%\\_x%',
+    6,
+  ]);
 });
 
-test('DC-59 working texts are ranked with the per-chunk expression, their rows bound as one value', () => {
+test('DC-51 DC-58 a metadata page resumes after a path and id, without the excluded documents', () => {
+  const page = makePage({
+    masked: new Set([EXCLUDED]),
+    after: { path: 'a', documentId: ID },
+  });
+
+  const { text, params } = render(buildMetadataStatement(ref, 'x', page));
+
+  expect(text).toMatch(
+    /<> ALL \(ARRAY\[.*\) > \(\$\d+ COLLATE "C", \$\d+::uuid\)/,
+  );
+  expect(params).toStrictEqual(expect.arrayContaining([EXCLUDED, 'a', ID]));
+});
+
+test('DC-52 DC-89 a selection on demand reads stored sizes in path order and nothing of the search index', () => {
+  const { text, params } = render(
+    buildOnDemandSelection(ref, new Set([EXCLUDED]), 501),
+  );
+
+  expect(text).toContain('stored_text.byte_length');
+  expect(text).not.toContain('collection_search_');
+  expect(text).toMatch(
+    /ORDER BY collection_document_version\.path COLLATE "C", collection_document_version\.document_id LIMIT \$\d+$/,
+  );
+  expect(params).toStrictEqual([COLLECTION, 4, 3, EXCLUDED, 501]);
+});
+
+test('DC-59 working texts are ranked by the expression of the indexed search, their chunks bound as one value', () => {
   const rows = [{ id: 'a', ord: 0, chunk: 'x' }];
-  const { sql: text, params } = render(buildWorkingStatement(rows, 'x'));
-  assert.match(text, /ts_rank\(v\.vec, q\.tsq\)/);
-  assert.match(text, /to_tsvector\('simple', t\.chunk\)/);
-  assert.deepEqual(params, ['x', JSON.stringify(rows)]);
+
+  const { text, params } = render(buildWorkingStatement(rows, 'dragon'));
+
+  expect(text).toContain("to_tsvector('simple', working.chunk) AS words");
+  expect(text).toContain(
+    'ts_rank(ranked_chunk.words, search_query.terms)::text AS score',
+  );
+  expect(params).toStrictEqual(['dragon', JSON.stringify(rows)]);
 });

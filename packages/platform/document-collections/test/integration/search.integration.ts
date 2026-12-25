@@ -20,53 +20,6 @@ import { must } from '../fixtures/must.js';
 
 const store = useDatabase();
 
-async function search(
-  ref: EditionRef,
-  query: string,
-  extra: Partial<SearchInput> = {},
-) {
-  const result = await services.search.searchDocuments(store.db, ref, {
-    query,
-    mode: 'content',
-    limit: 100,
-    authorize: allow,
-    ...extra,
-  });
-  assert.ok(result.kind === 'ok', JSON.stringify(result));
-  assert.equal(result.incomplete, undefined);
-  return result;
-}
-const pathsOf = (items: readonly SearchItem[]) => items.map((i) => i.path);
-const found = async (...args: Parameters<typeof search>) =>
-  pathsOf((await search(...args)).items);
-
-/** The paths of every page of a search, one page after the other. */
-async function allPages(
-  ref: EditionRef,
-  query: string,
-  extra: Partial<SearchInput>,
-) {
-  const seen: string[] = [];
-  let cursor: string | undefined;
-  do {
-    const page = await search(ref, query, { ...extra, cursor });
-    seen.push(...pathsOf(page.items));
-    cursor = page.nextCursor;
-  } while (cursor !== undefined && seen.length < 100);
-  return seen;
-}
-
-/** The first edition of a new collection that holds these bodies. */
-async function editionOf(bodies: Record<string, string>) {
-  const id = await newCollection(store.db);
-  const made = await commit(
-    store.db,
-    id,
-    Object.entries(bodies).map(([path, body]) => create(path, body)),
-  );
-  return { id, ref: refOf(id, 1), made };
-}
-
 describe('content search', () => {
   test('DC-50 a query finds all its words, any of them, a phrase, or none of an excluded word', async () => {
     const { ref } = await editionOf({
@@ -173,8 +126,14 @@ describe('content search', () => {
     const words = Array.from({ length: 200_000 }, (_, i) => `w${String(i)}x`);
     const { id, ref } = await editionOf({ 'big.md': words.join(' ') });
     const [indexed] = await store.rows<{ n: number }>(sql`
-      select count(distinct word)::int n from collection_search_chunk c, unnest(tsvector_to_array(c.tsv)) word
-      where collection_id = ${id}`);
+      SELECT
+        count(DISTINCT word)::int n
+      FROM
+        collection_search_chunk c,
+        unnest(tsvector_to_array(c.tsv)) word
+      WHERE
+        collection_id = ${id}
+    `);
     assert.equal(must(indexed).n, words.length);
     assert.deepEqual(await found(ref, must(words.at(-1))), ['big.md']);
   });
@@ -189,7 +148,7 @@ describe('content search', () => {
     ]);
     assert.equal(
       await store.count(
-        sql`collection_search_text where collection_id = ${id} and text like '%lantern'`,
+        sql`collection_search_text WHERE collection_id = ${id} AND text like '%lantern'`,
       ),
       0,
     );
@@ -279,6 +238,58 @@ describe('metadata search', () => {
     );
   });
 });
+
+async function search(
+  ref: EditionRef,
+  query: string,
+  extra: Partial<SearchInput> = {},
+) {
+  const result = await services.search.searchDocuments(store.db, ref, {
+    query,
+    mode: 'content',
+    limit: 100,
+    authorize: allow,
+    ...extra,
+  });
+  assert.ok(result.kind === 'ok', JSON.stringify(result));
+  assert.equal(result.incomplete, undefined);
+  return result;
+}
+
+function pathsOf(items: readonly SearchItem[]): string[] {
+  return items.map((i) => i.path);
+}
+
+async function found(...args: Parameters<typeof search>): Promise<string[]> {
+  return pathsOf((await search(...args)).items);
+}
+
+/** The paths of every page of a search, one page after the other. */
+async function allPages(
+  ref: EditionRef,
+  query: string,
+  extra: Partial<SearchInput>,
+) {
+  const seen: string[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await search(ref, query, { ...extra, cursor });
+    seen.push(...pathsOf(page.items));
+    cursor = page.nextCursor;
+  } while (cursor !== undefined && seen.length < 100);
+  return seen;
+}
+
+/** The first edition of a new collection that holds these bodies. */
+async function editionOf(bodies: Record<string, string>) {
+  const id = await newCollection(store.db);
+  const made = await commit(
+    store.db,
+    id,
+    Object.entries(bodies).map(([path, body]) => create(path, body)),
+  );
+  return { id, ref: refOf(id, 1), made };
+}
 
 test.each(['content', 'metadata'] as const)(
   'DC-45 DC-50 DC-51 a %s hit carries the document and version ids live at the searched edition',

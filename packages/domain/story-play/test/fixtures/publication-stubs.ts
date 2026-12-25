@@ -160,7 +160,7 @@ export function stubbed(given: Case = {}) {
       ),
   };
   const managed: Managed = {
-    getEdition: () =>
+    readCurrentEdition: () =>
       Promise.resolve({
         kind: 'ok',
         edition: 3,
@@ -170,7 +170,7 @@ export function stubbed(given: Case = {}) {
     commitEdition: (_tx, manager, prepared) => {
       committed.push([manager, prepared]);
       return Promise.resolve(
-        given.commit ?? { kind: 'no-op', edition: 3, replayed: false },
+        given.commit ?? { kind: 'no_op', edition: 3, replayed: false },
       );
     },
   };

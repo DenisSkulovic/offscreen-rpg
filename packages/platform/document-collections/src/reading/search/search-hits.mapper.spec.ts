@@ -1,5 +1,4 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 import {
   contentHits,
   metadataHits,
@@ -9,53 +8,53 @@ import {
 const ids = { document_id: 'd', version_id: 'v', path: 'p' };
 const hit = { documentId: 'd', versionId: 'v', path: 'p' };
 
-test('DC-45 DC-50 a content hit carries its ids, score and document-relative line, and keeps the printed score in its key', () => {
-  const found = contentHits(
-    [
-      {
-        ...ids,
-        score: '0.0607927',
-        chunk_text: 'a dragon',
-        lines_before: '4',
-        verified: true,
-      },
-      {
-        ...ids,
-        score: '1',
-        chunk_text: null,
-        lines_before: null,
-        verified: true,
-      },
-    ],
-    'dragon',
-  );
-  assert.deepEqual(found.items, [
-    { ...hit, line: 5, score: 0.0607927 },
-    { ...hit, line: null, score: 1 },
-  ]);
-  assert.deepEqual(found.keys[0], {
+test('DC-45 DC-50 DC-114 a content hit carries its ids, its score and its line in the document', () => {
+  const row = {
+    ...ids,
     score: '0.0607927',
-    path: 'p',
-    documentId: 'd',
+    chunk_text: 'a dragon',
+    lines_before: 4,
+    verified: true,
+  };
+
+  const found = contentHits([row], 'dragon');
+
+  expect(found).toStrictEqual({
+    items: [{ ...hit, line: 5, score: 0.0607927 }],
+    keys: [{ score: '0.0607927', path: 'p', documentId: 'd' }],
+    incomplete: false,
   });
-  assert.equal(found.incomplete, false);
 });
 
-test('DC-45 DC-51 a metadata hit has no line or score', () => {
-  assert.deepEqual(metadataHits([ids]), {
+test('DC-114 a content hit whose chunk does not show the term has no line', () => {
+  const row = {
+    ...ids,
+    score: '1',
+    chunk_text: null,
+    lines_before: null,
+    verified: true,
+  };
+
+  const found = contentHits([row], 'dragon');
+
+  expect(found.items).toStrictEqual([{ ...hit, line: null, score: 1 }]);
+});
+
+test('DC-45 DC-51 a metadata hit has neither line nor score', () => {
+  expect(metadataHits([ids])).toStrictEqual({
     items: [{ ...hit, line: null }],
     keys: [{ path: 'p', documentId: 'd' }],
     incomplete: false,
   });
 });
 
-test('DC-45 DC-52 an on-demand hit takes its ids from the version and its score from the ranking', () => {
+test('DC-45 DC-52 DC-114 a hit ranked on demand takes its ids from the version and its score and line from the ranking', () => {
   const row = { ...ids, text_id: 't', byte_length: 1, byteLength: 1 };
-  assert.deepEqual(
-    onDemandHits([{ hit: { id: 'd', score: 0.5, line: 3 }, row }]),
-    {
-      items: [{ ...hit, line: 3, score: 0.5 }],
-      keys: [{ score: '0.5', path: 'p', documentId: 'd' }],
-    },
-  );
+
+  const found = onDemandHits([{ hit: { id: 'd', score: 0.5, line: 3 }, row }]);
+
+  expect(found).toStrictEqual({
+    items: [{ ...hit, line: 3, score: 0.5 }],
+    keys: [{ score: '0.5', path: 'p', documentId: 'd' }],
+  });
 });

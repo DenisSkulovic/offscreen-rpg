@@ -1,8 +1,7 @@
-import assert from 'node:assert/strict';
 import * as tables from '@offscreen/document-collections/db';
 import { is } from 'drizzle-orm';
 import { PgTable, getTableConfig } from 'drizzle-orm/pg-core';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 
 const allTables = Object.values(tables).filter((value) => is(value, PgTable));
 
@@ -13,8 +12,20 @@ const shape = Object.fromEntries(
   }),
 );
 
+function constraintNames(
+  table: PgTable,
+): Record<string, readonly (string | undefined)[]> {
+  const config = getTableConfig(table);
+  return {
+    checks: config.checks.map((c) => c.name),
+    foreignKeys: config.foreignKeys.map((f) => f.getName()),
+    indexes: config.indexes.map((i) => i.config.name),
+    primaryKeys: config.primaryKeys.map((p) => p.getName()),
+  };
+}
+
 test('DC-95 the nine tables and their columns match the literal list', () => {
-  assert.deepEqual(shape, {
+  expect(shape).toStrictEqual({
     document_collection: [
       'id',
       'creator_user_id',
@@ -70,49 +81,38 @@ test('DC-95 the nine tables and their columns match the literal list', () => {
   });
 });
 
-const constraintNames = (table: PgTable) => {
-  const config = getTableConfig(table);
-  return {
-    checks: config.checks.map((c) => c.name),
-    foreignKeys: config.foreignKeys.map((f) => f.getName()),
-    indexes: config.indexes.map((i) => i.config.name),
-    primaryKeys: config.primaryKeys.map((p) => p.getName()),
-  };
-};
+test('DC-69 DC-70 a row that others refer to cannot be deleted, except an indexed text with its chunks', () => {
+  const cascading = allTables
+    .flatMap((table) => getTableConfig(table).foreignKeys)
+    .filter(({ onDelete }) => onDelete !== 'restrict')
+    .map((key) => [key.getName(), key.onDelete]);
 
-test('DC-69 DC-70 every foreign key is RESTRICT, except the chunk cascade, and no typed field is jsonb', () => {
-  const allowed: Partial<Record<string, string>> = {
-    collection_search_chunk_collection_id_text_id_fkey: 'cascade',
-  };
-  for (const table of allTables) {
-    const config = getTableConfig(table);
-    for (const foreignKey of config.foreignKeys) {
-      assert.equal(
-        foreignKey.onDelete,
-        allowed[foreignKey.getName()] ?? 'restrict',
-        foreignKey.getName(),
-      );
-    }
-    for (const column of config.columns) {
-      assert.notEqual(column.getSQLType(), 'jsonb', column.name);
-    }
-  }
+  expect(cascading).toStrictEqual([
+    ['collection_search_chunk_collection_id_text_id_fkey', 'cascade'],
+  ]);
+});
+
+test('DC-70 no column holds JSON', () => {
+  const types = allTables.flatMap((table) =>
+    getTableConfig(table).columns.map((column) => column.getSQLType()),
+  );
+
+  expect(types).toContain('uuid');
+  expect(types).not.toContain('jsonb');
 });
 
 test('DC-67 search text, chunk and indexed edition carry their constraints and GIN indexes', () => {
-  assert.ok(
-    constraintNames(tables.collectionSearchText).indexes.includes(
-      'collection_search_text_trgm_idx',
-    ),
+  expect(constraintNames(tables.collectionSearchText).indexes).toContain(
+    'collection_search_text_trgm_idx',
   );
   const chunk = constraintNames(tables.collectionSearchChunk);
-  assert.ok(chunk.indexes.includes('collection_search_chunk_tsv_idx'));
-  assert.deepEqual(chunk.foreignKeys, [
+  expect(chunk.indexes).toContain('collection_search_chunk_tsv_idx');
+  expect(chunk.foreignKeys).toStrictEqual([
     'collection_search_chunk_collection_id_text_id_fkey',
   ]);
   const pin = constraintNames(tables.collectionIndexedEdition);
-  assert.deepEqual(pin.checks, ['collection_indexed_edition_mode_check']);
-  assert.deepEqual(pin.foreignKeys, [
+  expect(pin.checks).toStrictEqual(['collection_indexed_edition_mode_check']);
+  expect(pin.foreignKeys).toStrictEqual([
     'collection_indexed_edition_edition_fkey',
   ]);
 });
@@ -124,20 +124,18 @@ test('DC-69 a version body, a search text and a chunk are scoped to their own co
       f.getName() ===
       'collection_document_version_collection_id_body_text_id_fkey',
   );
-  assert.ok(body);
+  expect.assert(body);
   const reference = body.reference();
-  assert.deepEqual(
-    reference.columns.map((c) => c.name),
-    ['collection_id', 'body_text_id'],
-  );
-  assert.equal(getTableConfig(reference.foreignTable).name, 'stored_text');
-  assert.deepEqual(
-    reference.foreignColumns.map((c) => c.name),
-    ['scope_id', 'id'],
-  );
-  assert.ok(
-    constraintNames(tables.collectionDocumentVersion).indexes.includes(
-      'collection_document_version_body_text_idx',
-    ),
+  expect(reference.columns.map((c) => c.name)).toStrictEqual([
+    'collection_id',
+    'body_text_id',
+  ]);
+  expect(getTableConfig(reference.foreignTable).name).toBe('stored_text');
+  expect(reference.foreignColumns.map((c) => c.name)).toStrictEqual([
+    'scope_id',
+    'id',
+  ]);
+  expect(constraintNames(tables.collectionDocumentVersion).indexes).toContain(
+    'collection_document_version_body_text_idx',
   );
 });

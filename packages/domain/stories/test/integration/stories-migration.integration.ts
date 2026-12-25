@@ -49,7 +49,7 @@ async function seedStory(
   currentRevision: number,
 ) {
   const collection =
-    await createDocumentCollectionServices().collections.create(
+    await createDocumentCollectionServices().collections.createCollection(
       fx.db,
       { userId: 'alice' },
       { operationId: randomUUID(), title: 'Managed' },

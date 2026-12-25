@@ -72,13 +72,13 @@ test("API-1 API-14 API-20 API-34 each catalogue route calls its operation as the
 
 test('API-21 each result that is not ok is its refusal', async () => {
   for (const [route, kind, code] of [
-    ['list', 'not-available', 'not_available'],
-    ['list', 'invalid-cursor', 'invalid_request'],
-    ['documents', 'invalid-cursor', 'invalid_request'],
-    ['documents', 'not-available', 'not_available'],
-    ['documents', 'invalid-range', 'not_available'],
-    ['document', 'invalid-range', 'invalid_request'],
-    ['document', 'not-available', 'not_available'],
+    ['list', 'not_available', 'not_available'],
+    ['list', 'invalid_cursor', 'invalid_request'],
+    ['documents', 'invalid_cursor', 'invalid_request'],
+    ['documents', 'not_available', 'not_available'],
+    ['documents', 'invalid_range', 'not_available'],
+    ['document', 'invalid_range', 'invalid_request'],
+    ['document', 'not_available', 'not_available'],
   ] as const) {
     const { routes, reply } = catalogue();
     reply.value = { kind };

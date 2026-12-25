@@ -19,33 +19,97 @@ import {
   textAt,
   useDatabase,
 } from '../fixtures/collections.js';
+import type { EditResult } from '../../src/index.js';
 import { inLineForRoot } from '../fixtures/in-line.js';
 import { must } from '../fixtures/must.js';
 import { sqlErrorCode } from '../fixtures/sql-error.js';
 
 const store = useDatabase();
 
-const pathsAt = async (collectionId: string, edition: number) => {
+async function pathsAt(
+  collectionId: string,
+  edition: number,
+): Promise<Map<string, string>> {
   const page = await services.members.listDocuments(store.db, alice, {
     ref: refOf(collectionId, edition),
   });
   assert.ok(page.kind === 'ok', JSON.stringify(page));
   return new Map(page.documents.map((d) => [d.path, d.documentId]));
-};
+}
 
 /** Every row an edit of the collection writes, by table. */
-const footprint = async (id: string) =>
-  must(
+async function footprint(id: string): Promise<Record<string, unknown>> {
+  return must(
     (
-      await store.rows(sql`select
-        (select count(*) from collection_edition where collection_id = ${id}) editions,
-        (select count(*) from collection_operation where collection_id = ${id}) receipts,
-        (select count(*) from collection_document_version where collection_id = ${id}) versions,
-        (select count(*) from stored_text where scope_id = ${id}) bodies,
-        (select count(*) from collection_search_text where collection_id = ${id}) texts,
-        (select count(*) from collection_search_chunk where collection_id = ${id}) chunks`)
+      await store.rows(sql`
+  SELECT
+    (
+      SELECT
+        count(*)
+      FROM
+        collection_edition
+      WHERE
+        collection_id = ${id}
+    ) AS editions,
+    (
+      SELECT
+        count(*)
+      FROM
+        collection_operation
+      WHERE
+        collection_id = ${id}
+    ) AS receipts,
+    (
+      SELECT
+        count(*)
+      FROM
+        collection_document_version
+      WHERE
+        collection_id = ${id}
+    ) AS versions,
+    (
+      SELECT
+        count(*)
+      FROM
+        stored_text
+      WHERE
+        scope_id = ${id}
+    ) AS bodies,
+    (
+      SELECT
+        count(*)
+      FROM
+        collection_search_text
+      WHERE
+        collection_id = ${id}
+    ) AS texts,
+    (
+      SELECT
+        count(*)
+      FROM
+        collection_search_chunk
+      WHERE
+        collection_id = ${id}
+    ) AS chunks
+`)
     )[0],
   );
+}
+
+function edit(
+  collectionId: string,
+  { documentId, versionId }: { documentId: string; versionId: string },
+  body: string,
+): () => Promise<EditResult> {
+  return () =>
+    services.writing.editDocument(store.db, alice, {
+      collectionId,
+      operationId: randomUUID(),
+      documentId,
+      expectedVersionId: versionId,
+      body,
+    });
+}
 
 test('DC-18 DC-20 DC-69 one batch swaps the paths of two documents', async () => {
   const id = await newCollection(store.db);
@@ -166,25 +230,10 @@ test('DC-30 DC-80 a repeated operation returns the stored edition', async () => 
   assert.ok(first.kind === 'committed');
   assert.deepEqual(await send(), { ...first, replayed: true });
   assert.equal(
-    await store.count(sql`collection_edition where collection_id = ${id}`),
+    await store.count(sql`collection_edition WHERE collection_id = ${id}`),
     2, // genesis and the one edit
   );
 });
-
-const edit =
-  (
-    collectionId: string,
-    { documentId, versionId }: { documentId: string; versionId: string },
-    body: string,
-  ) =>
-  () =>
-    services.writing.editDocument(store.db, alice, {
-      collectionId,
-      operationId: randomUUID(),
-      documentId,
-      expectedVersionId: versionId,
-      body,
-    });
 
 test('DC-21 DC-75 of two edits of one version at once, the first commits and the second conflicts', async () => {
   const id = await newCollection(store.db);
@@ -226,7 +275,7 @@ test('DC-23 DC-67 DC-75 two documents given one new body at once both commit, an
     assert.equal(await textAt(store.db, last, documentId), 'the same new body');
   }
   assert.equal(
-    await store.count(sql`stored_text where scope_id = ${id}`),
+    await store.count(sql`stored_text WHERE scope_id = ${id}`),
     3, // x0, y0 and the shared one
   );
 });
@@ -237,20 +286,64 @@ test('DC-68 the application runtime cannot rewrite or delete committed rows', as
   const id = await newCollection(store.db);
   await commit(store.db, id, [create('i.md', 'immutable')]);
   for (const statement of [
-    sql`update stored_text set digest = 'x'`,
-    sql`delete from stored_text`,
-    sql`update collection_indexed_edition set mode = 'on-demand'`,
-    sql`delete from collection_indexed_edition`,
-    sql`update collection_search_text set text = 'x'`,
-    sql`update collection_search_chunk set start_cp = 1`,
-    sql`update collection_edition set title = 'x'`,
-    sql`delete from collection_edition`,
-    sql`update collection_operation set digest = 'x'`,
-    sql`delete from collection_operation`,
-    sql`update collection_document_version set path = 'z'`,
-    sql`update collection_document_version set body_text_id = body_text_id`,
-    sql`delete from collection_document_version`,
-    sql`delete from document_collection`,
+    sql`
+UPDATE stored_text
+SET
+  digest = 'x'
+`,
+    sql`
+DELETE FROM stored_text
+`,
+    sql`
+UPDATE collection_indexed_edition
+SET
+  mode = 'on-demand'
+`,
+    sql`
+DELETE FROM collection_indexed_edition
+`,
+    sql`
+UPDATE collection_search_text
+SET
+  text = 'x'
+`,
+    sql`
+UPDATE collection_search_chunk
+SET
+  start_cp = 1
+`,
+    sql`
+UPDATE collection_edition
+SET
+  title = 'x'
+`,
+    sql`
+DELETE FROM collection_edition
+`,
+    sql`
+UPDATE collection_operation
+SET
+  digest = 'x'
+`,
+    sql`
+DELETE FROM collection_operation
+`,
+    sql`
+UPDATE collection_document_version
+SET
+  path = 'z'
+`,
+    sql`
+UPDATE collection_document_version
+SET
+  body_text_id = body_text_id
+`,
+    sql`
+DELETE FROM collection_document_version
+`,
+    sql`
+DELETE FROM document_collection
+`,
   ]) {
     await assert.rejects(
       store.db.execute(statement),
@@ -274,7 +367,14 @@ test.each([
     const made = await commit(store.db, a, [create('a2.md', 'second body')]);
     await commit(store.db, b, [create('b.md', 'beta body')]);
     const [theirs] = await store.rows<{ body_text_id: string }>(
-      sql`select body_text_id from collection_document_version where collection_id = ${b}`,
+      sql`
+SELECT
+  body_text_id
+FROM
+  collection_document_version
+WHERE
+  collection_id = ${b}
+`,
     );
     // The first document's row, copied by a superuser that bypasses every grant, for a time the
     // second document was not yet there.
@@ -292,7 +392,9 @@ test.each([
     };
     await assert.rejects(
       store.fx.admin.query(
-        `insert into ${table} select (jsonb_populate_record(t, $1)).* from ${table} t where collection_id = $2 limit 1`,
+        `
+INSERT INTO ${table} SELECT (jsonb_populate_record(t, $1)).* FROM ${table} t WHERE collection_id = $2 LIMIT 1
+`,
         [JSON.stringify(patch), a],
       ),
       (error: unknown) =>

@@ -1,18 +1,22 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 import { decideRoleChange, GRANT_KINDS, isLastOwner } from './grant.rules.js';
 
-test('DC-3 giving a role says whether the membership is added, changed or already held', () => {
-  assert.equal(decideRoleChange(undefined, 'reader'), 'grant-added');
-  assert.equal(decideRoleChange('reader', 'editor'), 'grant-role-changed');
-  assert.equal(decideRoleChange('owner', 'reader'), 'grant-role-changed');
-  for (const role of ['owner', 'editor', 'reader'] as const) {
-    assert.equal(decideRoleChange(role, role), 'grant-unchanged', role);
-  }
-});
+test.each([
+  { held: undefined, given: 'reader', outcome: 'grant-added' },
+  { held: 'reader', given: 'editor', outcome: 'grant-role-changed' },
+  { held: 'owner', given: 'reader', outcome: 'grant-role-changed' },
+  { held: 'owner', given: 'owner', outcome: 'grant-unchanged' },
+  { held: 'editor', given: 'editor', outcome: 'grant-unchanged' },
+  { held: 'reader', given: 'reader', outcome: 'grant-unchanged' },
+] as const)(
+  'DC-3 giving $given to an account that holds $held is $outcome',
+  ({ held, given, outcome }) => {
+    expect(decideRoleChange(held, given)).toBe(outcome);
+  },
+);
 
 test('DC-3 DC-4 a membership receipt records one of four outcomes', () => {
-  assert.deepEqual([...GRANT_KINDS].sort(), [
+  expect([...GRANT_KINDS].sort()).toStrictEqual([
     'grant-added',
     'grant-revoked',
     'grant-role-changed',
@@ -20,8 +24,13 @@ test('DC-3 DC-4 a membership receipt records one of four outcomes', () => {
   ]);
 });
 
-test('DC-7 one owner is the last; two are not', () => {
-  assert.equal(isLastOwner(0), true);
-  assert.equal(isLastOwner(1), true);
-  assert.equal(isLastOwner(2), false);
-});
+test.each([
+  { owners: 0, last: true },
+  { owners: 1, last: true },
+  { owners: 2, last: false },
+])(
+  'DC-7 whether one of $owners owners is the last is $last',
+  ({ owners, last }) => {
+    expect(isLastOwner(owners)).toBe(last);
+  },
+);

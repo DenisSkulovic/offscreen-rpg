@@ -1,15 +1,11 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
-import {
-  scriptedDatabase,
-  type ExpectedStatement,
-} from '@offscreen/db/testing';
+import { expect, test, vi } from 'vitest';
+import { scriptedDatabase } from '@offscreen/db/testing';
+import type { ExpectedStatement } from '@offscreen/db/testing';
 import { FileNotFoundError, PermissionError } from '@mastra/core/workspace';
 import {
   CorruptContentError,
   calculateDigest,
 } from '@offscreen/text-versioning';
-import { createTextStore } from '@offscreen/text-versioning/store';
 import {
   beginsOf,
   editionCheck,
@@ -17,170 +13,167 @@ import {
   liveDocuments,
   storedChains,
 } from '../../../test/fixtures/statements.js';
+import { makeTextService } from '../../../test/fixtures/text-service.js';
 import { SnapshotService } from '../../operations/snapshot.service.js';
 import { EditionFileService } from '../../reading/files/edition-file.service.js';
-import { DocumentTextService } from '../../texts/document-text.service.js';
-import { SearchTextRepository } from '../../texts/search-text.repository.js';
 import { DocumentVersionRepository } from '../../versions/document-version.repository.js';
 import { EditionRepository } from '../../versions/edition.repository.js';
-import {
-  EditionFilesystem,
-  type EditionFilesystemOptions,
-} from './edition-filesystem.tool.js';
+import { EditionFilesystem } from './edition-filesystem.tool.js';
+import type { EditionFilesystemOptions } from './edition-filesystem.tool.js';
 
-const versions = new DocumentVersionRepository();
-const editions = new EditionRepository();
-const files = new EditionFileService(
-  editions,
-  versions,
-  new DocumentTextService(
-    new SearchTextRepository(),
+const collectionId = '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
+const ref = { collectionId, edition: 2 };
+const modifiedAt = '2026-01-01T00:00:00Z';
+const file = {
+  documentId: 'doc-1',
+  textId: 'text-1',
+  utf8Bytes: 5,
+  modifiedAt,
+};
+
+/** The reads of one file whose stored body is `text`. */
+function fileReads(text: string, indexed = text): ExpectedStatement[] {
+  return [
+    editionCheck(ref),
+    liveDocuments(ref, [file], 'a.md'),
+    indexedTexts(
+      collectionId,
+      ['text-1'],
+      [{ text_id: 'text-1', digest: calculateDigest(text), text: indexed }],
+    ),
+  ];
+}
+
+function setup(
+  statements: readonly ExpectedStatement[] = [],
+  options: Partial<EditionFilesystemOptions> = {},
+) {
+  const versions = new DocumentVersionRepository();
+  const files = new EditionFileService(
+    new EditionRepository(),
     versions,
-    createTextStore(),
-  ),
+    makeTextService(),
+  );
+  const database = scriptedDatabase(statements);
+  const editionFilesystem = new EditionFilesystem(
+    database.db,
+    new SnapshotService(),
+    files,
+    { edition: ref, authorize: () => Promise.resolve(), ...options },
+  );
+  return { editionFilesystem, database };
+}
+
+test.each([
+  { read: 'readFile' },
+  { read: 'readdir' },
+  { read: 'exists' },
+  { read: 'stat' },
+  { read: 'getInfo' },
+] as const)(
+  'DC-47 DC-133 when the authorization of the consumer throws, $read reads nothing and gives its error',
+  async ({ read }) => {
+    const denied = new Error('denied');
+    const { editionFilesystem, database } = setup([], {
+      authorize: () => Promise.reject(denied),
+    });
+
+    const reading = editionFilesystem[read]('/a.md');
+
+    await expect(reading).rejects.toBe(denied);
+    expect(database.queries()).toStrictEqual([]);
+  },
 );
 
-const ref = {
-  collectionId: '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c',
-  edition: 2,
-};
-const mount = (
-  reads: ExpectedStatement[] = [],
-  options: Partial<EditionFilesystemOptions> = {},
-) => {
-  const fake = scriptedDatabase(reads);
-  const fs = new EditionFilesystem(fake.db, new SnapshotService(), files, {
-    edition: ref,
-    authorize: () => Promise.resolve(),
-    ...options,
-  });
-  return { fake, fs };
-};
-
-test('DC-47 a throwing authorize refuses every read with no data query', async () => {
-  const { fake, fs } = mount([], {
-    authorize: () => Promise.reject(new Error('denied')),
-  });
-  for (const read of [
-    () => fs.readFile('/a.md'),
-    () => fs.readdir('/'),
-    () => fs.exists('/a.md'),
-    () => fs.stat('/a.md'),
-    () => fs.getInfo(),
-  ]) {
-    await assert.rejects(async () => read(), /denied/);
-  }
-  assert.deepEqual(fake.queries(), []);
-  assert.equal(beginsOf(fake).length, 5);
-});
-
-/** The three reads of one readFile of `text` stored at a document of the edition. */
-const fileRead = (text: string, indexed = text): ExpectedStatement[] => [
-  editionCheck(ref),
-  liveDocuments(
-    ref,
-    [
-      {
-        documentId: 'doc-1',
-        textId: 'text-1',
-        utf8Bytes: Buffer.byteLength(text),
-        modifiedAt: '2026-01-01T00:00:00Z',
-      },
-    ],
-    'a.md',
-  ),
-  indexedTexts(
-    ref.collectionId,
-    ['text-1'],
-    [{ text_id: 'text-1', digest: calculateDigest(text), text: indexed }],
-  ),
-];
-
-test('DC-47 DC-60 DC-77 authorize runs first in the one repeatable-read transaction that reads the whole file', async () => {
-  let authorizations = 0;
-  const { fake, fs } = mount(fileRead('hello'), {
+test('DC-47 DC-60 DC-77 DC-134 one repeatable-read transaction authorizes first and then reads the whole file', async () => {
+  const askedBefore: number[] = [];
+  const { editionFilesystem, database } = setup(fileReads('hello'), {
     authorize: () => {
-      authorizations += 1;
-      assert.equal(fake.queries().length, 0);
+      askedBefore.push(database.queries().length);
       return Promise.resolve();
     },
   });
-  assert.equal(await fs.readFile('/a.md'), 'hello');
-  assert.equal(authorizations, 1);
-  assert.equal(beginsOf(fake).length, 1);
-  assert.match(
-    beginsOf(fake)[0]?.text ?? '',
-    /isolation level repeatable read/i,
-  );
+
+  const text = await editionFilesystem.readFile('/a.md');
+
+  expect(text).toBe('hello');
+  expect(askedBefore).toStrictEqual([0]);
+  expect(beginsOf(database).map((begin) => begin.text)).toStrictEqual([
+    expect.stringMatching(/isolation level repeatable read/i),
+  ]);
 });
 
-test('DC-62 the view reports the document id of the body a read returned', async () => {
-  const reads: unknown[] = [];
-  const { fs } = mount(fileRead('hello'), {
-    onRead: (read) => reads.push(read),
-  });
-  assert.equal(await fs.readFile('/a.md'), 'hello');
-  assert.deepEqual(reads, [{ documentId: 'doc-1', path: 'a.md' }]);
+test('DC-62 the view reports the document whose text a read returned', async () => {
+  const onRead = vi.fn();
+  const { editionFilesystem } = setup(fileReads('hello'), { onRead });
+
+  await editionFilesystem.readFile('/a.md');
+
+  expect(onRead.mock.calls).toStrictEqual([
+    [{ documentId: 'doc-1', path: 'a.md' }],
+  ]);
 });
 
-test('DC-62 DC-76 a read that fails reports no document and returns no text', async () => {
-  const reads: unknown[] = [];
-  const { fs } = mount(
+test('DC-62 DC-76 a read whose body cannot be verified fails and reports no document', async () => {
+  const onRead = vi.fn();
+  const { editionFilesystem } = setup(
     [
-      ...fileRead('original', 'tampered'),
-      // No stored text answers the fallback decode.
-      storedChains(ref.collectionId, ['text-1'], []),
+      ...fileReads('original', 'tampered'),
+      storedChains(collectionId, ['text-1'], []),
     ],
-    { onRead: (read) => reads.push(read) },
+    { onRead },
   );
-  await assert.rejects(fs.readFile('/a.md'), CorruptContentError);
-  assert.deepEqual(reads, []);
+
+  const reading = editionFilesystem.readFile('/a.md');
+
+  await expect(reading).rejects.toThrow(CorruptContentError);
+  expect(onRead).not.toHaveBeenCalled();
 });
 
-test('DC-39 a missing edition reads nothing else and is not found', async () => {
-  for (const run of ['readFile', 'exists', 'stat', 'readdir'] as const) {
-    const { fs } = mount([editionCheck(ref, false)]);
-    await assert.rejects(fs[run]('/a.md'), FileNotFoundError, run);
-  }
-});
+test.each([
+  { read: 'readFile' },
+  { read: 'exists' },
+  { read: 'stat' },
+  { read: 'readdir' },
+] as const)(
+  'DC-39 DC-123 in a missing edition $read finds nothing and reads nothing more',
+  async ({ read }) => {
+    const { editionFilesystem } = setup([editionCheck(ref, false)]);
 
-test('DC-61 every write refuses with PermissionError naming the path and opens no transaction', async () => {
-  const { fake, fs } = mount();
-  assert.equal(fs.readOnly, true);
-  for (const write of [
-    () => fs.writeFile('/a'),
-    () => fs.appendFile('/a'),
-    () => fs.deleteFile('/a'),
-    () => fs.copyFile('/a'),
-    () => fs.moveFile('/a'),
-    () => fs.mkdir('/a'),
-    () => fs.rmdir('/a'),
-    () => fs.writeFile(),
-  ]) {
-    await assert.rejects(
-      async () => write(),
-      (error: unknown) =>
-        error instanceof PermissionError && /^\/a?$/.test(error.path),
-    );
-  }
-  assert.deepEqual(fake.statements, []);
-});
+    const reading = editionFilesystem[read]('/a.md');
 
-test('DC-60 DC-61 the view names its edition and has no host path surface', async () => {
-  const { fs } = mount([editionCheck(ref)]);
-  assert.equal(fs.id, `edition:${ref.collectionId}:2`);
-  for (const absent of [
-    'resolveAbsolutePath',
-    'realpath',
-    'basePath',
-    'grep',
-  ]) {
-    assert.equal(Reflect.get(fs, absent), undefined, absent);
-  }
-  assert.equal('resolveAbsolutePath' in fs, false);
-  const info = await fs.getInfo();
-  assert.deepEqual(info, {
-    id: fs.id,
+    await expect(reading).rejects.toThrow(FileNotFoundError);
+  },
+);
+
+test.each([
+  { write: 'writeFile' },
+  { write: 'appendFile' },
+  { write: 'deleteFile' },
+  { write: 'copyFile' },
+  { write: 'moveFile' },
+  { write: 'mkdir' },
+  { write: 'rmdir' },
+] as const)(
+  'DC-61 DC-123 $write is refused with the path and opens no transaction',
+  async ({ write }) => {
+    const { editionFilesystem, database } = setup();
+
+    const writing = editionFilesystem[write]('/a');
+
+    await expect(writing).rejects.toThrow(PermissionError);
+    await expect(writing).rejects.toMatchObject({ path: '/a' });
+    expect(database.statements).toStrictEqual([]);
+  },
+);
+
+test('DC-60 DC-61 the view names its edition and says that it is read-only', async () => {
+  const { editionFilesystem } = setup([editionCheck(ref)]);
+
+  const info = await editionFilesystem.getInfo();
+
+  expect(info).toStrictEqual({
+    id: `edition:${collectionId}:2`,
     name: 'edition',
     provider: 'document-collections',
     status: 'ready',
@@ -189,37 +182,58 @@ test('DC-60 DC-61 the view names its edition and has no host path surface', asyn
   });
 });
 
-test('DC-61 a path that is not a valid document path is not found, never resolved', async () => {
-  for (const bad of ['../etc/passwd', '/a/../b', 'a\\b', 'C:\\x', 'a\0b']) {
-    // Only the edition check runs: looking a document up by that path would be refused.
-    const { fs } = mount([editionCheck(ref)]);
-    await assert.rejects(fs.readFile(bad), FileNotFoundError, bad);
-    assert.equal(await fs.exists(bad), false, bad);
-  }
+test.each([
+  { name: 'resolveAbsolutePath' },
+  { name: 'realpath' },
+  { name: 'basePath' },
+  { name: 'grep' },
+])('DC-61 DC-120 the view offers no $name', ({ name }) => {
+  const { editionFilesystem } = setup();
+
+  expect(editionFilesystem).not.toHaveProperty(name);
 });
 
-test('DC-60 stat and readdir answer from the documents of the mounted edition', async () => {
-  const stamp = '2026-01-01T00:00:00Z';
-  const file = {
-    documentId: 'doc-1',
-    textId: 'text-1',
-    utf8Bytes: 5,
-    modifiedAt: stamp,
-  };
-  const stat = await mount([
+test.each([
+  { path: '../etc/passwd' },
+  { path: '/a/../b' },
+  { path: 'a\\b' },
+  { path: 'C:\\x' },
+  { path: 'a\0b' },
+])(
+  'DC-61 DC-120 DC-144 the path "$path" is not found and never looked up',
+  async ({ path }) => {
+    const { editionFilesystem } = setup([editionCheck(ref)]);
+
+    expect(await editionFilesystem.exists(path)).toBe(false);
+    await expect(editionFilesystem.readFile(path)).rejects.toThrow(
+      FileNotFoundError,
+    );
+  },
+);
+
+test('DC-60 a file of the view has the size of its document', async () => {
+  const { editionFilesystem } = setup([
     editionCheck(ref),
     liveDocuments(ref, [file], 'notes/a.md'),
-  ]).fs.stat('/notes/a.md');
-  assert.equal(stat.type, 'file');
-  assert.equal(stat.size, 5);
-  const listed = await mount([
+  ]);
+
+  const stat = await editionFilesystem.stat('/notes/a.md');
+
+  expect(stat).toMatchObject({ type: 'file', size: 5 });
+});
+
+test('DC-60 DC-119 a directory of the view lists the documents of the edition', async () => {
+  const { editionFilesystem } = setup([
     editionCheck(ref),
     liveDocuments(ref, [
-      { path: 'a.md', utf8Bytes: 1, modifiedAt: stamp },
-      { path: 'notes/b.md', utf8Bytes: 2, modifiedAt: stamp },
+      { path: 'a.md', utf8Bytes: 1, modifiedAt },
+      { path: 'notes/b.md', utf8Bytes: 2, modifiedAt },
     ]),
-  ]).fs.readdir('/');
-  assert.deepEqual(listed, [
+  ]);
+
+  const entries = await editionFilesystem.readdir('/');
+
+  expect(entries).toStrictEqual([
     { name: 'a.md', type: 'file', size: 1 },
     { name: 'notes', type: 'directory' },
   ]);

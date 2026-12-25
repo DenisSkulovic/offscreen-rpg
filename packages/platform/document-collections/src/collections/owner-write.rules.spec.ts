@@ -1,5 +1,4 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 import { decideOwnerReplay } from './owner-write.rules.js';
 
 const receipt = {
@@ -8,21 +7,26 @@ const receipt = {
   resultEdition: null,
 } as const;
 
-test('DC-30 a receipt replays for the same digest and a result kind of the same action', () => {
-  assert.deepEqual(decideOwnerReplay(receipt, 'd1', ['grant-added']), {
+test('DC-30 a receipt replays for the same digest and a result of the same action', () => {
+  expect(decideOwnerReplay(receipt, 'd1', ['grant-added'])).toStrictEqual({
     kind: 'grant-added',
     replayed: true,
   });
 });
 
-test('DC-30 another digest, or a receipt of another action, is operation-conflict', () => {
-  for (const [digest, kinds] of [
-    ['d2', ['grant-added']],
-    ['d1', ['collection-retired', 'unchanged']],
-    ['d1', []],
-  ] as const) {
-    assert.deepEqual(decideOwnerReplay(receipt, digest, kinds), {
-      kind: 'operation-conflict',
+test.each([
+  { name: 'another input', digest: 'd2', kinds: ['grant-added'] },
+  {
+    name: 'another action',
+    digest: 'd1',
+    kinds: ['collection-retired', 'unchanged'],
+  },
+  { name: 'no known result', digest: 'd1', kinds: [] },
+] as const)(
+  'DC-30 DC-105 a receipt asked for with $name is an operation conflict',
+  ({ digest, kinds }) => {
+    expect(decideOwnerReplay(receipt, digest, kinds)).toStrictEqual({
+      kind: 'operation_conflict',
     });
-  }
-});
+  },
+);

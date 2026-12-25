@@ -20,98 +20,6 @@ import { extractLines } from '../../src/lines/lines.rules.js';
 
 const store = useDatabase();
 
-/** The first edition of a new collection that holds these bodies. */
-async function editionOf(bodies: Record<string, string>) {
-  const id = await newCollection(store.db);
-  const made = await commit(
-    store.db,
-    id,
-    Object.entries(bodies).map(([path, body]) => create(path, body)),
-  );
-  return { ref: refOf(id, 1), made };
-}
-
-test('DC-54 a grep under a path takes its folder or its one file, and no neighbour that begins alike', async () => {
-  const { ref } = await editionOf({
-    'a/one.md': 'foo',
-    'a/b/two.md': 'foo',
-    'ab/three.md': 'foo',
-    'a.md': 'foo',
-  });
-  for (const [path, paths] of [
-    ['a', ['a/b/two.md', 'a/one.md']],
-    ['a/one.md', ['a/one.md']],
-    ['a/on', []],
-  ] as const) {
-    const { results } = await runGrep(store.db, ref, { pattern: 'foo', path });
-    assert.deepEqual(
-      results.map((r) => r.path),
-      paths,
-      path,
-    );
-  }
-});
-
-test('DC-45 DC-54 a match carries its document, its version, and its place in the line and in the text around it', async () => {
-  const { ref, made } = await editionOf({
-    'a.md': 'first\r\n🚀 the dragon\nlast',
-  });
-  const { results } = await runGrep(store.db, ref, {
-    pattern: 'dragon',
-    contextLines: 1,
-  });
-  const { documentId, versionId } = made.at('a.md');
-  assert.deepEqual(results, [
-    {
-      documentId,
-      versionId,
-      path: 'a.md',
-      matches: [
-        {
-          line: 2,
-          column: 7,
-          text: '🚀 the dragon',
-          before: ['first\r'],
-          after: ['last'],
-        },
-      ],
-    },
-  ]);
-});
-
-test('DC-58 an excluded document is not matched and takes nothing from the match limit', async () => {
-  const { ref, made } = await editionOf({
-    'a.md': 'foo\nfoo',
-    'b.md': 'foo\nfoo',
-    'c.md': 'foo',
-  });
-  const { results } = await runGrep(store.db, ref, {
-    pattern: 'foo',
-    maxTotalMatches: 3,
-    maskedDocumentIds: new Set([made.at('a.md').documentId]),
-  });
-  assert.deepEqual(
-    results.map((r) => [r.path, r.matches.length]),
-    [
-      ['b.md', 2],
-      ['c.md', 1],
-    ],
-  );
-});
-
-// ---------------------------------------------------------------- narrowing never misses
-
-/** Deterministic PRNG (mulberry32). */
-function prng(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 const ALPHABET = [
   'a',
   'b',
@@ -140,20 +48,6 @@ const ALPHABET = [
   '\r',
 ];
 
-function generateBody(random: () => number): string {
-  const lines = Math.floor(random() * 8);
-  const out: string[] = [];
-  for (let l = 0; l < lines; l++) {
-    const len = Math.floor(random() * 9);
-    let line = '';
-    for (let i = 0; i < len; i++) {
-      line += String(ALPHABET[Math.floor(random() * ALPHABET.length)]);
-    }
-    out.push(line);
-  }
-  return out.join(random() < 0.3 ? '\r\n' : '\n');
-}
-
 const LITERALS = [
   'a',
   'b',
@@ -179,6 +73,45 @@ const LITERALS = [
   '\\-',
   '-',
 ];
+
+/** The first edition of a new collection that holds these bodies. */
+async function editionOf(bodies: Record<string, string>) {
+  const id = await newCollection(store.db);
+  const made = await commit(
+    store.db,
+    id,
+    Object.entries(bodies).map(([path, body]) => create(path, body)),
+  );
+  return { ref: refOf(id, 1), made };
+}
+
+// ---------------------------------------------------------------- narrowing never misses
+
+/** Deterministic PRNG (mulberry32). */
+function prng(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d_2b_79_f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
+  };
+}
+
+function generateBody(random: () => number): string {
+  const lines = Math.floor(random() * 8);
+  const out: string[] = [];
+  for (let l = 0; l < lines; l++) {
+    const len = Math.floor(random() * 9);
+    let line = '';
+    for (let i = 0; i < len; i++) {
+      line += String(ALPHABET[Math.floor(random() * ALPHABET.length)]);
+    }
+    out.push(line);
+  }
+  return out.join(random() < 0.3 ? '\r\n' : '\n');
+}
 
 function generatePattern(random: () => number, depth = 0): string {
   const pick = <T>(items: readonly T[]): T => {
@@ -258,8 +191,76 @@ function generatePattern(random: () => number, depth = 0): string {
   return Array.from({ length: alternatives }, branch).join('|');
 }
 
+test('DC-54 a grep under a path takes its folder or its one file, and no neighbour that begins alike', async () => {
+  const { ref } = await editionOf({
+    'a/one.md': 'foo',
+    'a/b/two.md': 'foo',
+    'ab/three.md': 'foo',
+    'a.md': 'foo',
+  });
+  for (const [path, paths] of [
+    ['a', ['a/b/two.md', 'a/one.md']],
+    ['a/one.md', ['a/one.md']],
+    ['a/on', []],
+  ] as const) {
+    const { results } = await runGrep(store.db, ref, { pattern: 'foo', path });
+    assert.deepEqual(
+      results.map((r) => r.path),
+      paths,
+      path,
+    );
+  }
+});
+
+test('DC-45 DC-54 a match carries its document, its version, and its place in the line and in the text around it', async () => {
+  const { ref, made } = await editionOf({
+    'a.md': 'first\r\n🚀 the dragon\nlast',
+  });
+  const { results } = await runGrep(store.db, ref, {
+    pattern: 'dragon',
+    contextLines: 1,
+  });
+  const { documentId, versionId } = made.at('a.md');
+  assert.deepEqual(results, [
+    {
+      documentId,
+      versionId,
+      path: 'a.md',
+      matches: [
+        {
+          line: 2,
+          column: 7,
+          text: '🚀 the dragon',
+          before: ['first\r'],
+          after: ['last'],
+        },
+      ],
+    },
+  ]);
+});
+
+test('DC-58 an excluded document is not matched and takes nothing from the match limit', async () => {
+  const { ref, made } = await editionOf({
+    'a.md': 'foo\nfoo',
+    'b.md': 'foo\nfoo',
+    'c.md': 'foo',
+  });
+  const { results } = await runGrep(store.db, ref, {
+    pattern: 'foo',
+    maxTotalMatches: 3,
+    maskedDocumentIds: new Set([made.at('a.md').documentId]),
+  });
+  assert.deepEqual(
+    results.map((r) => [r.path, r.matches.length]),
+    [
+      ['b.md', 2],
+      ['c.md', 1],
+    ],
+  );
+});
+
 test('property: PostgreSQL narrowing never misses a JavaScript match over the accepted dialect', async () => {
-  const random = prng(0x5eed1);
+  const random = prng(0x5_ee_d1);
   const bodies = Array.from({ length: 70 }, () => generateBody(random));
   // Fixed adversarial bodies on top of the random ones.
   bodies.push(
@@ -289,10 +290,14 @@ test('property: PostgreSQL narrowing never misses a JavaScript match over the ac
     narrowed += predicates.length;
     // The predicate of `buildCandidateWhere`, for every pattern and body in one statement.
     const { rows } = await store.db.execute<{ pattern: number; body: number }>(
-      sql`select p.n::int - 1 as pattern, b.n::int - 1 as body
-          from unnest(${sql.param(predicates.map((p) => p.source))}::text[]) with ordinality p(source, n)
-          join unnest(${sql.param(bodies)}::text[]) with ordinality b(text, n)
-            on b.text ${sql.raw(caseSensitive ? '~' : '~*')} p.source`,
+      sql`
+  SELECT
+    pattern.place::int - 1 AS pattern,
+    body.place::int - 1 AS body
+  FROM
+    unnest(${sql.param(predicates.map((p) => p.source))}::text[]) WITH ORDINALITY AS pattern (source, place)
+    INNER JOIN unnest(${sql.param(bodies)}::text[]) WITH ORDINALITY AS body (text, place) ON body.text ${sql.raw(caseSensitive ? '~' : '~*')} pattern.source
+`,
     );
     const kept = new Set(
       rows.map(({ pattern, body }) => `${String(pattern)}:${String(body)}`),

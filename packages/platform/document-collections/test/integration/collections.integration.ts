@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'vitest';
 import { sql } from 'drizzle-orm';
-import type { ListCollectionsOptions } from '../../src/index.js';
+import type {
+  ListCollectionsOptions,
+  ListCollectionsResult,
+} from '../../src/index.js';
 import {
   alice,
   attempt,
@@ -23,23 +26,48 @@ import { inLineForRoot, inLineToCreate } from '../fixtures/in-line.js';
 const store = useDatabase();
 
 /** The collection's memberships as [user, role] pairs, read back from the table. */
-const members = async (collectionId: string) =>
-  (
+async function members(collectionId: string): Promise<string[][]> {
+  return (
     await store.rows<{ user_id: string; role: string }>(
-      sql`select user_id, role from collection_grant where collection_id = ${collectionId} order by user_id`,
+      sql`
+SELECT
+  user_id,
+  role
+FROM
+  collection_grant
+WHERE
+  collection_id = ${collectionId}
+ORDER BY
+  user_id
+`,
     )
   ).map((row) => [row.user_id, row.role]);
+}
+
+async function catalogue(
+  actor: typeof alice,
+  options: ListCollectionsOptions,
+): Promise<Extract<ListCollectionsResult, { readonly kind: 'ok' }>> {
+  const page = await services.catalogue.listCollections(
+    store.db,
+    actor,
+    options,
+  );
+  assert.ok(page.kind === 'ok', JSON.stringify(page));
+  return page;
+}
 
 test('DC-1 DC-30 one creation sent twice at once makes one private collection with its creator as only Owner', async () => {
   const title = '😀'.repeat(200); // the longest one, in characters (DC-86)
   const input = { operationId: randomUUID(), title };
-  const send = () => services.collections.create(store.db, alice, input);
+  const send = () =>
+    services.collections.createCollection(store.db, alice, input);
   const [first, second] = await inLineToCreate(store.fx, send, send);
   assert.ok(first.kind === 'created');
   const { collectionId } = first;
   assert.deepEqual(second, { kind: 'created', collectionId, replayed: true });
   assert.deepEqual(await members(collectionId), [[alice.userId, 'owner']]);
-  const head = await services.members.getCurrentEdition(
+  const head = await services.members.readCurrentEdition(
     store.db,
     alice,
     collectionId,
@@ -79,7 +107,7 @@ test('DC-9 a retired collection keeps its texts for its Owners, and other member
   const id = await newCollection(store.db);
   await share(store.db, id, reader, 'reader');
   const made = await commit(store.db, id, [create('a.md', 'kept')]);
-  const turn = (to: 'retire' | 'restore') =>
+  const turn = (to: 'retireCollection' | 'restoreCollection') =>
     services.collections[to](store.db, alice, {
       collectionId: id,
       operationId: randomUUID(),
@@ -89,26 +117,17 @@ test('DC-9 a retired collection keeps its texts for its Owners, and other member
   const asReader = () =>
     services.members.readDocument(store.db, reader, { ref, documentId });
 
-  await turn('retire');
+  await turn('retireCollection');
   assert.equal(await textAt(store.db, ref, documentId), 'kept');
   assert.deepEqual(await asReader(), NOT_AVAILABLE);
   assert.deepEqual(await attempt(store.db, id, [create('b.md', 'new')]), {
     kind: 'retired',
   });
 
-  await turn('restore');
+  await turn('restoreCollection');
   const read = await asReader();
   assert.ok(read.kind === 'ok' && read.text === 'kept');
 });
-
-const catalogue = async (
-  actor: typeof alice,
-  options: ListCollectionsOptions,
-) => {
-  const page = await services.collections.list(store.db, actor, options);
-  assert.ok(page.kind === 'ok', JSON.stringify(page));
-  return page;
-};
 
 test('DC-9 DC-48 the catalogue lists the active collections an actor owns or was given, at their current title', async () => {
   const [me, other] = [person('me'), person('other')];
@@ -117,7 +136,7 @@ test('DC-9 DC-48 the catalogue lists the active collections an actor owns or was
     owner: me,
     title: 'Alpha two',
   });
-  await services.collections.retire(store.db, me, {
+  await services.collections.retireCollection(store.db, me, {
     collectionId: await newCollection(store.db, { owner: me }),
     operationId: randomUUID(),
   });

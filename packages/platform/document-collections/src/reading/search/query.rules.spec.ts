@@ -1,65 +1,97 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
-import {
-  localizeLine,
-  MAX_QUERY_LENGTH,
-  positiveTerms,
-  validateQuery,
-} from './query.rules.js';
+import { expect, test } from 'vitest';
+import { localizeLine, positiveTerms, validateQuery } from './query.rules.js';
 
-test('DC-50 positive terms follow websearch syntax', () => {
-  assert.deepEqual(positiveTerms('dragon castle'), ['dragon', 'castle']);
-  assert.deepEqual(positiveTerms('dragon -castle'), ['dragon']);
-  assert.deepEqual(positiveTerms('-castle dragon'), ['dragon']);
-  assert.deepEqual(positiveTerms('dragon or castle'), ['dragon', 'castle']);
-  assert.deepEqual(positiveTerms('"red dragon" hoard'), [
-    'red',
-    'dragon',
-    'hoard',
-  ]);
-  assert.deepEqual(positiveTerms('-"red dragon" hoard'), ['hoard']);
-  assert.deepEqual(positiveTerms('"open ended'), ['open', 'ended']);
-  assert.deepEqual(positiveTerms('well-known'), ['well', 'known']);
-  assert.deepEqual(positiveTerms('OR'), []);
+test.each([
+  { query: 'dragon castle', terms: ['dragon', 'castle'] },
+  { query: 'dragon -castle', terms: ['dragon'] },
+  { query: '-castle dragon', terms: ['dragon'] },
+  { query: 'dragon or castle', terms: ['dragon', 'castle'] },
+  { query: '"red dragon" hoard', terms: ['red', 'dragon', 'hoard'] },
+  { query: '-"red dragon" hoard', terms: ['hoard'] },
+  { query: '"open ended', terms: ['open', 'ended'] },
+  { query: 'well-known', terms: ['well', 'known'] },
+  { query: 'OR', terms: [] },
+])('DC-50 the query $query asks for $terms', ({ query, terms }) => {
+  expect(positiveTerms(query)).toStrictEqual(terms);
 });
 
-test('DC-53 DC-88 an empty, too-long, NUL, ill-formed or no-positive-term query is refused', () => {
-  assert.equal(MAX_QUERY_LENGTH, 1000);
-  for (const [query, reason] of [
-    ['', 'empty'],
-    ['   ', 'empty'],
-    ['-castle', 'no-positive-terms'],
-    ['-a -b', 'no-positive-terms'],
-    ['!!! ???', 'no-positive-terms'],
-    ['-"red dragon"', 'no-positive-terms'],
-    ['or', 'no-positive-terms'],
-    ['x'.repeat(1001), 'too-long'],
-    ['x'.repeat(999) + '😀', 'too-long'],
-    ['a\0b', 'nul'],
-    ['a\ud800', 'nul'],
-  ] as const) {
-    assert.deepEqual(
-      validateQuery(query, 'content'),
-      { kind: 'invalid-query', reason },
-      JSON.stringify(query.slice(0, 20)),
-    );
-  }
-});
+test.each([
+  { name: 'without text', query: '', reason: 'empty' },
+  { name: 'of spaces', query: '   ', reason: 'empty' },
+  { name: 'that only excludes', query: '-a -b', reason: 'no_positive_terms' },
+  {
+    name: 'that excludes a phrase',
+    query: '-"red dragon"',
+    reason: 'no_positive_terms',
+  },
+  { name: 'of signs', query: '!!! ???', reason: 'no_positive_terms' },
+  { name: 'of an operator', query: 'or', reason: 'no_positive_terms' },
+  { name: 'over 1,000 units', query: 'x'.repeat(1001), reason: 'too_long' },
+  {
+    name: 'over 1,000 units by an emoji',
+    query: `${'x'.repeat(999)}😀`,
+    reason: 'too_long',
+  },
+  { name: 'with NUL', query: 'a\0b', reason: 'nul' },
+  { name: 'with a lone surrogate', query: 'a\ud800', reason: 'nul' },
+])(
+  'DC-53 DC-88 a content query $name is refused as $reason',
+  ({ query, reason }) => {
+    expect(validateQuery(query, 'content')).toStrictEqual({
+      kind: 'invalid_query',
+      reason,
+    });
+  },
+);
 
-test('DC-53 DC-88 a query of exactly the limit, and a negation-only metadata query, are accepted', () => {
-  assert.equal(validateQuery('x'.repeat(1000), 'content'), undefined);
-  assert.equal(validateQuery('x'.repeat(998) + '😀', 'content'), undefined);
-  assert.equal(validateQuery('-castle', 'metadata'), undefined);
-});
+test.each([
+  { name: 'of 1,000 units', query: 'x'.repeat(1000), mode: 'content' },
+  {
+    name: 'of 1,000 units that ends with an emoji',
+    query: `${'x'.repeat(998)}😀`,
+    mode: 'content',
+  },
+  { name: 'that only excludes', query: '-castle', mode: 'metadata' },
+] as const)(
+  'DC-53 DC-88 a $mode query $name is accepted',
+  ({ query, mode }) => {
+    expect(validateQuery(query, mode)).toBe(undefined);
+  },
+);
 
-test('DC-50 line localization is document-relative and null when absent', () => {
-  assert.equal(localizeLine('Dragon', 'one\ntwo dragon\nthree', 10), 12);
-  assert.equal(localizeLine('dragon -castle', 'castle only', 0), null);
-  assert.equal(
-    localizeLine('x_y', 'xzy\nx_y', 0),
-    2,
-    'underscore is a literal word character',
-  );
-  assert.equal(localizeLine('dragon', null, 0), null);
-  assert.equal(localizeLine('-dragon', 'dragon', 0), null);
-});
+test.each([
+  {
+    name: 'a term in another case',
+    query: 'Dragon',
+    chunk: 'one\ntwo dragon\nthree',
+    before: 10,
+    line: 12,
+  },
+  {
+    name: 'a term taken literally',
+    query: 'x_y',
+    chunk: 'xzy\nx_y',
+    before: 0,
+    line: 2,
+  },
+  {
+    name: 'only an excluded term',
+    query: 'dragon -castle',
+    chunk: 'castle only',
+    before: 0,
+    line: null,
+  },
+  {
+    name: 'nothing asked for',
+    query: '-dragon',
+    chunk: 'dragon',
+    before: 0,
+    line: null,
+  },
+  { name: 'no text', query: 'dragon', chunk: null, before: 0, line: null },
+])(
+  'DC-50 DC-114 the line in the document of a chunk with $name is $line',
+  ({ query, chunk, before, line }) => {
+    expect(localizeLine(query, chunk, before)).toBe(line);
+  },
+);

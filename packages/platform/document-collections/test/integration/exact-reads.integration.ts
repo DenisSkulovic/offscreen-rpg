@@ -25,7 +25,28 @@ import {
 import { must } from '../fixtures/must.js';
 
 const store = useDatabase();
+
 const { reading } = services;
+
+function changesAt(
+  collectionId: string,
+  edition: number,
+  page: { afterDocumentId?: string; limit: number },
+): ReturnType<typeof reading.readEditionChanges> {
+  return store.db.transaction((tx) =>
+    reading.readEditionChanges(tx, refOf(collectionId, edition), page),
+  );
+}
+
+// ---------------------------------------------------------------- the stored bodies
+
+function prose(seed: string): string {
+  return Array.from(
+    { length: 400 },
+    (_, i) =>
+      `${seed} line ${String(i)} ${calculateDigest(`${seed}${String(i)}`).slice(0, 40)}`,
+  ).join('\n');
+}
 
 test('DC-39 a version not live at the named edition is not available, with no fallback to another edition', async () => {
   const id = await newCollection(store.db);
@@ -142,15 +163,6 @@ test('DC-42 history lists the versions begun by the named edition, newest first,
   assert.deepEqual(await page(2), [[[1, '1.md']], undefined]);
 });
 
-const changesAt = (
-  collectionId: string,
-  edition: number,
-  page: { afterDocumentId?: string; limit: number },
-) =>
-  store.db.transaction((tx) =>
-    reading.readEditionChanges(tx, refOf(collectionId, edition), page),
-  );
-
 test('DC-43 the changes of an edition are its added, changed, moved and removed documents, and its pages lose none', async () => {
   const id = await newCollection(store.db);
   const before = await commit(store.db, id, [
@@ -257,15 +269,6 @@ test('DC-44 version metadata resolves only exact pairs live at the named edition
   );
 });
 
-// ---------------------------------------------------------------- the stored bodies
-
-const prose = (seed: string) =>
-  Array.from(
-    { length: 400 },
-    (_, i) =>
-      `${seed} line ${String(i)} ${calculateDigest(`${seed}${String(i)}`).slice(0, 40)}`,
-  ).join('\n');
-
 test('DC-76 a damaged body fails its version and those stored against it, and no other document', async () => {
   const id = await newCollection(store.db);
   const body = prose('alpha');
@@ -281,13 +284,31 @@ test('DC-76 a damaged body fails its version and those stored against it, and no
   // the current version would otherwise answer for it.
   const { admin } = store.fx;
   await admin.query(
-    'delete from collection_search_text where collection_id = $1',
+    `
+      DELETE FROM collection_search_text
+      WHERE
+        collection_id = $1
+    `,
     [id],
   );
   await admin.query('set session_replication_role = replica');
   const damaged = await admin.query(
-    `update stored_text t set payload = set_byte(payload, 3, get_byte(payload, 3) # 255)
-     where scope_id = $1 and exists (select 1 from stored_text d where d.scope_id = t.scope_id and d.base_id = t.id)`,
+    `
+      UPDATE stored_text AS base_text
+      SET
+        payload = set_byte(payload, 3, get_byte(payload, 3) # 255)
+      WHERE
+        base_text.scope_id = $1
+        AND EXISTS (
+          SELECT
+            1
+          FROM
+            stored_text AS dependent
+          WHERE
+            dependent.scope_id = base_text.scope_id
+            AND dependent.base_id = base_text.id
+        )
+    `,
     [id],
   );
   await admin.query('set session_replication_role = origin');
@@ -318,9 +339,20 @@ test('DC-94 a body whose chain has the greatest depth the store admits reads bac
     );
   }
   const deepest = await store.rows<{ edition: number; depth: number }>(sql`
-    select v.from_edition edition, t.depth from collection_document_version v
-    join stored_text t on t.scope_id = v.collection_id and t.id = v.body_text_id
-    where v.collection_id = ${id} order by t.depth desc limit 1`);
+    SELECT
+      collection_document_version.from_edition AS edition,
+      stored_text.depth
+    FROM
+      collection_document_version
+      INNER JOIN stored_text ON stored_text.scope_id = collection_document_version.collection_id
+      AND stored_text.id = collection_document_version.body_text_id
+    WHERE
+      collection_document_version.collection_id = ${id}
+    ORDER BY
+      stored_text.depth DESC
+    LIMIT
+      1
+  `);
   assert.deepEqual(deepest, [{ edition: 33, depth: 32 }]);
   assert.equal(
     await textAt(store.db, refOf(id, 33), doc.documentId),

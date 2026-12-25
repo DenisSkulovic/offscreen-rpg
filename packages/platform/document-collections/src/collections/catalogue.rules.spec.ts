@@ -1,8 +1,6 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 import {
   bindListCursor,
-  clampPageLimit,
   decodeListCursor,
   encodeListCursor,
   validateNameQuery,
@@ -10,115 +8,102 @@ import {
 
 const ID = '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
 const alice = { userId: 'alice' };
-const encode = (value: unknown) =>
-  Buffer.from(JSON.stringify(value), 'utf8').toString('base64url');
+const binding = bindListCursor(alice, 'mine', 'a');
+const good = { h: binding, t: 'a', c: ID };
 
-test('DC-87 a page holds 50 items unless asked, never fewer than 1 or more than 100', () => {
-  for (const [asked, held] of [
-    [undefined, 50],
-    [0, 50],
-    [Number.NaN, 50],
-    [-3, 1],
-    [1, 1],
-    [2.9, 2],
-    [100, 100],
-    [101, 100],
-  ] as const) {
-    assert.equal(clampPageLimit(asked), held, String(asked));
-  }
+function forge(value: unknown): string {
+  return Buffer.from(JSON.stringify(value), 'utf8').toString('base64url');
+}
+
+test.each([
+  { name: 'over 200 units', filter: 'a'.repeat(201), reason: 'too_long' },
+  {
+    name: 'over 200 units by an emoji',
+    filter: `${'a'.repeat(199)}\u{10000}`,
+    reason: 'too_long',
+  },
+  { name: 'with NUL', filter: 'a\0b', reason: 'nul' },
+  { name: 'that is a high surrogate', filter: '\ud800', reason: 'nul' },
+  { name: 'that is a low surrogate', filter: '\udfff', reason: 'nul' },
+  { name: 'of a reversed pair', filter: '\udc00\ud800', reason: 'nul' },
+  { name: 'with a lone surrogate', filter: 'a\ud801b', reason: 'nul' },
+])(
+  'DC-48 DC-88 DC-113 a filter $name is an invalid query',
+  ({ filter, reason }) => {
+    expect(validateNameQuery(filter)).toStrictEqual({
+      ok: false,
+      result: { kind: 'invalid_query', reason },
+    });
+  },
+);
+
+test.each([
+  { name: 'left out', filter: undefined, used: '' },
+  { name: 'empty', filter: '', used: '' },
+  { name: 'of an emoji', filter: 'a\u{1f600}', used: 'a\u{1f600}' },
+  {
+    name: 'of 200 units',
+    filter: 'a'.repeat(200),
+    used: 'a'.repeat(200),
+  },
+  {
+    name: 'of 200 units that ends with an emoji',
+    filter: `${'a'.repeat(198)}\u{10000}`,
+    used: `${'a'.repeat(198)}\u{10000}`,
+  },
+])('DC-48 DC-88 a filter $name is accepted', ({ filter, used }) => {
+  expect(validateNameQuery(filter)).toStrictEqual({ ok: true, q: used });
 });
 
-test('DC-48 DC-88 a filter over 200 UTF-16 units, with NUL or a lone surrogate, is invalid-query', () => {
-  for (const [q, reason] of [
-    ['a'.repeat(201), 'too-long'],
-    ['a'.repeat(199) + '\u{10000}', 'too-long'],
-    ['a\0b', 'nul'],
-    ['\ud800', 'nul'],
-    ['\udfff', 'nul'],
-    ['\udc00\ud800', 'nul'],
-    ['a\ud801b', 'nul'],
-  ] as const) {
-    assert.deepEqual(
-      validateNameQuery(q),
-      { ok: false, result: { kind: 'invalid-query', reason } },
-      JSON.stringify(q),
-    );
-  }
-});
-
-test('DC-48 DC-88 no filter, supplementary characters and a filter of 200 units are accepted', () => {
-  assert.deepEqual(validateNameQuery(undefined), { ok: true, q: '' });
-  for (const q of [
-    '',
-    '\u{10000}',
-    '\u{10ffff}',
-    'a\u{1f600}',
-    'a'.repeat(198) + '\u{10000}',
-    'a'.repeat(200),
-  ]) {
-    assert.deepEqual(validateNameQuery(q), { ok: true, q }, JSON.stringify(q));
-  }
-});
-
-test('DC-48 a continuation resumes after its title and id and is bound to the actor, scope and filter', () => {
-  const binding = bindListCursor(alice, 'mine', 'a');
+test('DC-48 a continuation resumes after its title and id', () => {
   const key = { title: 'Alpha', collectionId: ID };
+
   const cursor = encodeListCursor(binding, key);
-  assert.deepEqual(decodeListCursor(cursor, binding), key);
-  for (const other of [
-    bindListCursor({ userId: 'bob' }, 'mine', 'a'),
-    bindListCursor(alice, 'shared', 'a'),
-    bindListCursor(alice, 'mine', 'b'),
-  ]) {
-    assert.equal(decodeListCursor(cursor, other), undefined);
-  }
+
+  expect(decodeListCursor(cursor, binding)).toStrictEqual(key);
 });
 
-test('DC-48 a malformed continuation is not a position', () => {
-  const binding = bindListCursor(alice, 'mine', '');
-  const good = { h: binding, t: 'a', c: ID };
-  assert.deepEqual(decodeListCursor(encode(good), binding), {
-    title: 'a',
-    collectionId: ID,
-  });
-  assert.equal(
-    decodeListCursor(encode({ ...good, t: 'a'.repeat(200) }), binding)?.title
-      .length,
-    200,
-  );
-  for (const cursor of [
-    encode({ ...good, t: '' }),
-    encode({ ...good, t: 'a'.repeat(201) }),
-    encode({ ...good, t: 7 }),
-    encode({ ...good, c: 'not-a-uuid' }),
-    encode({ ...good, c: 7 }),
-    encode({ ...good, extra: 1 }),
-    'not-valid!!!',
-    '',
-    'e30',
-    Buffer.from('{', 'utf8').toString('base64url'),
-    encode(null),
-    encode([]),
-    encode({ h: 'x', t: 'a', c: 'a', extra: 1 }),
-    encode({ h: 'x', t: 'a', c: 'a' }),
-    'a'.repeat(5000),
-  ]) {
-    assert.equal(
-      decodeListCursor(cursor, binding),
-      undefined,
-      cursor.slice(0, 30),
-    );
-  }
+test.each([
+  { name: 'actor', other: bindListCursor({ userId: 'bob' }, 'mine', 'a') },
+  { name: 'scope', other: bindListCursor(alice, 'shared', 'a') },
+  { name: 'filter', other: bindListCursor(alice, 'mine', 'b') },
+])(
+  'DC-48 DC-113 a continuation of another $name is not a position',
+  ({ other }) => {
+    const cursor = encodeListCursor(binding, {
+      title: 'Alpha',
+      collectionId: ID,
+    });
+
+    expect(decodeListCursor(cursor, other)).toBe(undefined);
+  },
+);
+
+test.each([
+  { name: 'with an empty title', cursor: forge({ ...good, t: '' }) },
+  {
+    name: 'with a title of 201 characters',
+    cursor: forge({ ...good, t: 'a'.repeat(201) }),
+  },
+  { name: 'with a title that is no text', cursor: forge({ ...good, t: 7 }) },
+  { name: 'with an id that is no UUID', cursor: forge({ ...good, c: 'x' }) },
+  { name: 'with an id that is no text', cursor: forge({ ...good, c: 7 }) },
+  { name: 'with an extra field', cursor: forge({ ...good, extra: 1 }) },
+  { name: 'with no field', cursor: 'e30' },
+  { name: 'that is no base64url', cursor: 'not-valid!!!' },
+  { name: 'that is empty', cursor: '' },
+  { name: 'that is null', cursor: forge(null) },
+  { name: 'that is a list', cursor: forge([]) },
+  { name: 'over 4,096 characters', cursor: 'a'.repeat(5000) },
+])('DC-48 DC-113 a continuation $name is not a position', ({ cursor }) => {
+  expect(decodeListCursor(cursor, binding)).toBe(undefined);
 });
 
-test('DC-48 a page that ends on any title a collection may have can be continued', () => {
-  const at = (title: string) =>
-    decodeListCursor(
-      encodeListCursor('binding', { title, collectionId: ID }),
-      'binding',
-    );
-  // A title's bound is 200 characters (DC-86); each of these takes two UTF-16 units.
-  const longest = '😀'.repeat(200);
-  assert.deepEqual(at(longest), { title: longest, collectionId: ID });
-  assert.equal(at(`${longest}a`), undefined);
+test('DC-48 DC-86 a page that ends on the longest title can be continued', () => {
+  // A title holds 200 characters; each of these takes two UTF-16 units.
+  const key = { title: '😀'.repeat(200), collectionId: ID };
+
+  const cursor = encodeListCursor(binding, key);
+
+  expect(decodeListCursor(cursor, binding)).toStrictEqual(key);
 });

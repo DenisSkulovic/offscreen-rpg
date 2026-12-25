@@ -6,6 +6,8 @@ import { test } from 'vitest';
 import { sql } from 'drizzle-orm';
 import { CodecBusyError } from '@offscreen/text-versioning';
 import { createTextStore } from '@offscreen/text-versioning/store';
+import type { Adopted } from '../../src/collections/adoption/adoption.types.js';
+import type { NotAvailable } from '../../src/operations/operation.types.js';
 import type { GrantResult } from '../../src/collections/collection.types.js';
 import { AdoptionRepository } from '../../src/collections/adoption/adoption.repository.js';
 import { AdoptionService } from '../../src/collections/adoption/adoption.service.js';
@@ -33,7 +35,52 @@ import { inLineForRoot } from '../fixtures/in-line.js';
 import { must } from '../fixtures/must.js';
 
 const store = useDatabase();
+
 const { adoption } = services;
+
+async function indexedTexts(collectionId: string): Promise<string[]> {
+  return (
+    await store.rows<{ text: string }>(
+      sql`
+SELECT
+  text
+FROM
+  collection_search_text
+WHERE
+  collection_id = ${collectionId}
+ORDER BY
+  text
+`,
+    )
+  ).map((row) => row.text);
+}
+
+function adopt(
+  collectionId: string,
+  edition: number,
+  by = adoption,
+): Promise<Adopted | NotAvailable> {
+  return store.db.transaction((tx) =>
+    by.requireAdoptableEdition(tx, alice, refOf(collectionId, edition)),
+  );
+}
+
+/** An adoption whose text store has no decoding capacity left. */
+function busyAdoption() {
+  const versions = new DocumentVersionRepository();
+  const texts = createTextStore();
+  return new AdoptionService(
+    new CollectionLockRepository(),
+    new EditionRepository(),
+    new AdoptionRepository(),
+    new DocumentTextService(new SearchTextRepository(), versions, {
+      findLiveTextsByDigest: texts.findLiveTextsByDigest.bind(texts),
+      prepareText: texts.prepareText.bind(texts),
+      putTexts: texts.putTexts.bind(texts),
+      readTexts: () => Promise.reject(new CodecBusyError()),
+    }),
+  );
+}
 
 test('DC-101 a publication racing the adoption is the edition adopted, or follows the commit of the adoption', async () => {
   const id = await newCollection(store.db);
@@ -104,17 +151,6 @@ test('DC-79 a revocation waits for the adoption to commit, and the adopted editi
   assert.ok(read.kind === 'ok' && read.text === 'v1');
 });
 
-const indexedTexts = async (collectionId: string) =>
-  (
-    await store.rows<{ text: string }>(
-      sql`select text from collection_search_text where collection_id = ${collectionId} order by text`,
-    )
-  ).map((row) => row.text);
-const adopt = (collectionId: string, edition: number, by = adoption) =>
-  store.db.transaction((tx) =>
-    by.requireAdoptableEdition(tx, alice, refOf(collectionId, edition)),
-  );
-
 test('DC-52 an edit drops the search text it replaces, unless an adopted edition holds it', async () => {
   const id = await newCollection(store.db);
   let doc = (await commit(store.db, id, [create('a.md', 'text 1')])).at('a.md');
@@ -128,23 +164,6 @@ test('DC-52 an edit drops the search text it replaces, unless an adopted edition
   assert.deepEqual(await indexedTexts(id), ['text 1', 'text 3']);
 });
 
-/** An adoption whose text store has no decoding capacity left. */
-function busyAdoption() {
-  const versions = new DocumentVersionRepository();
-  const texts = createTextStore();
-  return new AdoptionService(
-    new CollectionLockRepository(),
-    new EditionRepository(),
-    new AdoptionRepository(),
-    new DocumentTextService(new SearchTextRepository(), versions, {
-      findLiveTextsByDigest: texts.findLiveTextsByDigest.bind(texts),
-      prepareText: texts.prepareText.bind(texts),
-      putTexts: texts.putTexts.bind(texts),
-      readTexts: () => Promise.reject(new CodecBusyError()),
-    }),
-  );
-}
-
 test('DC-81 an adoption that finds no decoding capacity fails as busy and leaves no pin, so a later one still indexes the edition', async () => {
   const id = await newCollection(store.db);
   const first = await commit(store.db, id, [create('a.md', 'text 1')]);
@@ -153,7 +172,7 @@ test('DC-81 an adoption that finds no decoding capacity fails as busy and leaves
   await assert.rejects(adopt(id, 1, busyAdoption()), CodecBusyError);
   assert.equal(
     await store.count(
-      sql`collection_indexed_edition where collection_id = ${id}`,
+      sql`collection_indexed_edition WHERE collection_id = ${id}`,
     ),
     0,
   );

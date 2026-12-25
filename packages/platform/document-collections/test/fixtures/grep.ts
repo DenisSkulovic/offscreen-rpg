@@ -1,8 +1,6 @@
 import type { Db, Tx } from '@offscreen/db';
-import {
-  createDocumentCollectionServices as createBuiltServices,
-  type BoundedMatcher,
-} from '@offscreen/document-collections';
+import { createDocumentCollectionServices as createBuiltServices } from '@offscreen/document-collections';
+import type { BoundedMatcher } from '@offscreen/document-collections';
 import type { EditionRef, GrepEditionResult } from '../../src/index.js';
 import type { GrepEditionOptions } from '../../src/reading/grep/grep-options.mapper.js';
 import type { LineBounds } from '../../src/lines/lines.rules.js';
@@ -34,13 +32,13 @@ export async function runGrep(
     }));
   const matcher = {
     matchBody: async (text: string, bounds?: LineBounds) =>
-      (await open()).matchBody(text, bounds),
+      await (await open()).matchBody(text, bounds),
   };
   try {
     const outcome = await db.transaction(
       async (tx) => {
         await authorize(tx);
-        return grep.grepEdition(tx, ref, {
+        return await grep.grepEdition(tx, ref, {
           path: '',
           caseSensitive: true,
           ...options,

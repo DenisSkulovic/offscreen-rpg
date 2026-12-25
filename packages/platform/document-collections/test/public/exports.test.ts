@@ -1,13 +1,12 @@
-import assert from 'node:assert/strict';
 import * as root from '@offscreen/document-collections';
 import * as db from '@offscreen/document-collections/db';
 import * as schemas from '@offscreen/document-collections/schemas';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 
 // Post-build check of the public surface through the package's own export map.
 
 test('DC-95 the root exposes exactly the declared runtime names', () => {
-  assert.deepEqual(Object.keys(root).sort(), [
+  expect(Object.keys(root).sort()).toStrictEqual([
     'MAX_BATCH_BYTES',
     'MAX_BATCH_CHANGES',
     'MAX_WORKING_BODIES',
@@ -22,25 +21,25 @@ test('DC-95 the root exposes exactly the declared runtime names', () => {
   ]);
 });
 
-test('DC-95 the one factory creates the listed services and mounts an edition', () => {
-  assert.deepEqual(
+test('DC-95 DC-125 the one factory creates the listed services and mounts an edition', () => {
+  expect(
     Object.keys(root.createDocumentCollectionServices()).sort(),
-    [
-      'adoption',
-      'collections',
-      'grep',
-      'managed',
-      'members',
-      'mountEdition',
-      'reading',
-      'search',
-      'writing',
-    ],
-  );
+  ).toStrictEqual([
+    'adoption',
+    'catalogue',
+    'collections',
+    'grep',
+    'managed',
+    'members',
+    'mountEdition',
+    'reading',
+    'search',
+    'writing',
+  ]);
 });
 
 test('DC-96 ./schemas exposes exactly the declared runtime names', () => {
-  assert.deepEqual(Object.keys(schemas).sort(), [
+  expect(Object.keys(schemas).sort()).toStrictEqual([
     'DOCUMENT_LIMITS',
     'collectionDocumentPageSchema',
     'collectionDocumentSchema',
@@ -54,7 +53,7 @@ test('DC-96 ./schemas exposes exactly the declared runtime names', () => {
 });
 
 test('DC-97 ./db exposes exactly the declared tables and constants', () => {
-  assert.deepEqual(Object.keys(db).sort(), [
+  expect(Object.keys(db).sort()).toStrictEqual([
     'COLLECTION_MODES',
     'GRANT_ROLES',
     'INDEXED_EDITION_MODES',
@@ -76,17 +75,17 @@ test('DC-97 ./db exposes exactly the declared tables and constants', () => {
 test('DC-103 one path is checked and the path and title limits are read without committing', () => {
   const { pathViolation } = root;
   const { DOCUMENT_LIMITS } = schemas;
-  assert.deepEqual(DOCUMENT_LIMITS, {
+  expect(DOCUMENT_LIMITS).toStrictEqual({
     pathUnits: 320,
     pathBytes: 1024,
     pathSegments: 16,
     titleCharacters: 200,
   });
-  assert.equal(pathViolation('characters/keeper.md'), undefined);
-  assert.equal(pathViolation('/a'), 'empty-segment');
-  assert.equal(pathViolation('a:b'), 'forbidden-character');
-  assert.equal(pathViolation('a/../b'), 'dot-segment');
+  expect(pathViolation('characters/keeper.md')).toBe(undefined);
+  expect(pathViolation('/a')).toBe('empty_segment');
+  expect(pathViolation('a:b')).toBe('forbidden_character');
+  expect(pathViolation('a/../b')).toBe('dot_segment');
   const longest = 'a'.repeat(DOCUMENT_LIMITS.pathUnits);
-  assert.equal(pathViolation(longest), undefined);
-  assert.equal(pathViolation(`${longest}a`), 'too-long');
+  expect(pathViolation(longest)).toBe(undefined);
+  expect(pathViolation(`${longest}a`)).toBe('too_long');
 });

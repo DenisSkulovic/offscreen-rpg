@@ -1,8 +1,9 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 import { likeContains } from './like-pattern.rules.js';
 
-test('DC-51 LIKE metacharacters are escaped', () => {
-  assert.equal(likeContains('100%_a\\b'), '%100\\%\\_a\\\\b%');
-  assert.equal(likeContains('plain'), '%plain%');
+test.each([
+  { text: '100%_a\\b', pattern: '%100\\%\\_a\\\\b%' },
+  { text: 'plain', pattern: '%plain%' },
+])('DC-51 DC-102 "$text" is matched literally', ({ text, pattern }) => {
+  expect(likeContains(text)).toBe(pattern);
 });

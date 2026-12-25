@@ -106,14 +106,15 @@ async function newProfile(owner: string) {
   return { profileId: r.profileId, revisionId: r.revisionId };
 }
 async function newSource(owner = alice, title = 'Lore') {
-  const r = await createDocumentCollectionServices().collections.create(
-    db,
-    owner,
-    {
-      operationId: randomUUID(),
-      title,
-    },
-  );
+  const r =
+    await createDocumentCollectionServices().collections.createCollection(
+      db,
+      owner,
+      {
+        operationId: randomUUID(),
+        title,
+      },
+    );
   assert.equal(r.kind, 'created');
   return { collectionId: r.collectionId, edition: 0 };
 }
@@ -283,7 +284,10 @@ test('STY-19 a source whose reader is removed at the same time is adopted before
       ...src,
       adopt: () => save(alice, story.storyId, 1, { references: [src] }),
       remove: () =>
-        collections.revoke(db, bob, { ...member, operationId: randomUUID() }),
+        collections.revokeRole(db, bob, {
+          ...member,
+          operationId: randomUUID(),
+        }),
     };
   };
 

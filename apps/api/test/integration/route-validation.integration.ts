@@ -86,7 +86,7 @@ async function withApp(run: (send: Send) => Promise<void>): Promise<void> {
         close: () => Promise.resolve(),
       },
       collectionOperations: recording<CollectionOperations>(
-        { kind: 'not-available' },
+        { kind: 'not_available' },
         ['listCollections', 'previewDocuments', 'previewDocument'],
       ),
       localInspection: createLocalInspection(),

@@ -83,14 +83,15 @@ test('real runtime DML attempts match the matrix (denied is SQLSTATE 42501)', as
     throw new Error('profile');
   }
   const mk = async (title: string) => {
-    const c = await createDocumentCollectionServices().collections.create(
-      db,
-      { userId: 'alice' },
-      {
-        operationId: randomUUID(),
-        title,
-      },
-    );
+    const c =
+      await createDocumentCollectionServices().collections.createCollection(
+        db,
+        { userId: 'alice' },
+        {
+          operationId: randomUUID(),
+          title,
+        },
+      );
     assert.equal(c.kind, 'created');
     return c.collectionId;
   };

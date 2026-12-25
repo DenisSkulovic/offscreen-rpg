@@ -8,8 +8,8 @@ it('SP-57: a Library refusal says what to do', () => {
   for (const code of [
     'not-found',
     'unknown-library',
-    'invalid-query',
-    'invalid-cursor',
+    'invalid_query',
+    'invalid_cursor',
   ]) {
     assert.throws(
       () => refuse(code),

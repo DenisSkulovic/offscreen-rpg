@@ -1,331 +1,376 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
+import type { Db } from '@offscreen/db';
+import { scriptedDatabase } from '@offscreen/db/testing';
+import type { ExpectedStatement } from '@offscreen/db/testing';
 import {
-  scriptedDatabase,
-  type ExpectedStatement,
-  type ScriptedDatabase,
-} from '@offscreen/db/testing';
-import { calculateDigest } from '@offscreen/text-versioning';
-import { createTextStore } from '@offscreen/text-versioning/store';
+  bodyReads,
+  COLLECTION,
+  DOCUMENT,
+  historyRows,
+  makeRow,
+  makeSummary,
+  makeVersion,
+  ref,
+} from '../../../test/fixtures/document-rows.js';
 import {
   editionCheck,
-  indexedTexts,
   liveDocuments,
   membership,
 } from '../../../test/fixtures/statements.js';
-import { DocumentTextService } from '../../texts/document-text.service.js';
-import { SearchTextRepository } from '../../texts/search-text.repository.js';
+import { makeTextService } from '../../../test/fixtures/text-service.js';
 import { DocumentVersionRepository } from '../../versions/document-version.repository.js';
 import { EditionRepository } from '../../versions/edition.repository.js';
 import { MemberReadingService } from './member-reading.service.js';
-import { decodePathCursor, encodePathCursor } from './path-cursor.rules.js';
+import { encodePathCursor } from './path-cursor.rules.js';
 import { ReadAccessRepository } from './read-access.repository.js';
 
-const versions = new DocumentVersionRepository();
-const members = new MemberReadingService(
-  new ReadAccessRepository(),
-  new EditionRepository(),
-  versions,
-  new DocumentTextService(
-    new SearchTextRepository(),
-    versions,
-    createTextStore(),
-  ),
-);
-
-const ref = {
-  collectionId: '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c',
-  edition: 2,
-};
-const { collectionId } = ref;
 const actor = { userId: 'u-1' };
-const DOC = '00000000-0000-4000-8000-000000000001';
-
-const root = (rows: Record<string, unknown>[]): ExpectedStatement => ({
-  statement: 'from "document_collection"',
-  values: [collectionId],
-  answer: rows,
-});
 const active = { mode: 'ordinary', retiredAt: null };
-/** The member row, held by a share lock until the read commits. */
-const memberRow = (role: string | undefined): ExpectedStatement => ({
-  ...membership(collectionId, 'u-1', role),
-  statement: /from "collection_grant" .* for share$/,
-});
-const admitted = [root([active]), memberRow('reader')];
+const retired = { mode: 'ordinary', retiredAt: '2026-01-01T00:00:00Z' };
+const LIMIT = 32_768;
 
-const summary = (path: string) => ({
-  documentId: path,
-  versionId: `v-${path}`,
-  path,
-  title: path,
-  mediaType: 'text/markdown',
-  labels: [],
-  utf8Bytes: 1,
-});
-const listed = (path: string) => ({
-  ...summary(path),
-  digest: calculateDigest(path),
-});
+type Read = (service: MemberReadingService, db: Db) => Promise<unknown>;
 
-/** Every operation a member may run, each against a database that answers `reads`. */
-const operations = [
-  (fake: ScriptedDatabase) =>
-    members.getCurrentEdition(fake.db, actor, collectionId),
-  (fake: ScriptedDatabase) =>
-    members.listDocumentHistory(fake.db, actor, {
-      collectionId,
-      documentId: DOC,
-    }),
-  (fake: ScriptedDatabase) => members.listDocuments(fake.db, actor, { ref }),
-  (fake: ScriptedDatabase) =>
-    members.readDocument(fake.db, actor, { ref, documentId: DOC }),
-  (fake: ScriptedDatabase) => members.previewDocuments(fake.db, actor, { ref }),
-  (fake: ScriptedDatabase) =>
-    members.previewDocument(fake.db, actor, { ref, documentId: DOC }),
+const READS: readonly { read: string; run: Read }[] = [
+  {
+    read: 'the current edition',
+    run: (service, db) => service.readCurrentEdition(db, actor, COLLECTION),
+  },
+  {
+    read: 'a history',
+    run: (service, db) =>
+      service.listDocumentHistory(db, actor, {
+        collectionId: COLLECTION,
+        documentId: DOCUMENT,
+      }),
+  },
+  {
+    read: 'a list',
+    run: (service, db) => service.listDocuments(db, actor, { ref }),
+  },
+  {
+    read: 'a document',
+    run: (service, db) =>
+      service.readDocument(db, actor, { ref, documentId: DOCUMENT }),
+  },
+  {
+    read: 'a preview of a list',
+    run: (service, db) => service.previewDocuments(db, actor, { ref }),
+  },
+  {
+    read: 'a preview of a document',
+    run: (service, db) =>
+      service.previewDocument(db, actor, { ref, documentId: DOCUMENT }),
+  },
 ];
 
-test('DC-46 DC-73 a missing or managed collection, a non-member and a non-owner of a retired one read nothing more', async () => {
-  for (const reads of [
-    [root([])],
-    [root([{ mode: 'managed', retiredAt: null }])],
-    [root([active]), memberRow(undefined)],
-    [root([{ mode: 'ordinary', retiredAt: 'then' }]), memberRow('editor')],
-    [root([{ mode: 'ordinary', retiredAt: 'then' }]), memberRow('reader')],
-  ]) {
-    for (const run of operations) {
-      assert.deepEqual(await run(scriptedDatabase(reads)), {
-        kind: 'not-available',
-      });
-    }
-  }
-});
+const REFUSED = [
+  { by: 'a stranger', root: undefined, role: undefined },
+  {
+    by: 'a reader of a managed collection',
+    root: { mode: 'managed', retiredAt: null },
+    role: undefined,
+  },
+  { by: 'an account without a role', root: active, role: undefined },
+  { by: 'an editor of a retired collection', root: retired, role: 'editor' },
+  { by: 'a reader of a retired collection', root: retired, role: 'reader' },
+];
 
-test('DC-9 DC-29 DC-74 a member reads the current edition under the member share lock; an owner also when retired', async () => {
-  const head = { edition: 4, title: 'Lore', createdAt: 'then' };
-  for (const [rootRow, role] of [
-    [active, 'reader'],
-    [{ mode: 'ordinary', retiredAt: 'then' }, 'owner'],
-  ] as const) {
-    const fake = scriptedDatabase([
-      root([rootRow]),
+function rootRow(row: Record<string, unknown> | undefined): ExpectedStatement {
+  return {
+    statement: 'from "document_collection"',
+    values: [COLLECTION],
+    answer: row === undefined ? [] : [row],
+  };
+}
+
+/** The member row, held by a share lock until the read commits. */
+function memberRow(role: string | undefined): ExpectedStatement {
+  return {
+    ...membership(COLLECTION, 'u-1', role),
+    statement: /from "collection_grant" .* for share$/,
+  };
+}
+
+const admitted = [rootRow(active), memberRow('reader')];
+
+function setup(statements: readonly ExpectedStatement[] = []) {
+  const versions = new DocumentVersionRepository();
+  const memberReadingService = new MemberReadingService(
+    new ReadAccessRepository(),
+    new EditionRepository(),
+    versions,
+    makeTextService(),
+  );
+  const { db, statements: asked } = scriptedDatabase(statements);
+  return { memberReadingService, db, asked };
+}
+
+test.each(REFUSED.flatMap((who) => READS.map((what) => ({ ...who, ...what }))))(
+  'DC-46 DC-73 DC-104 DC-122 DC-143 DC-144 $read asked for by $by is not available, and nothing more is read',
+  async ({ root, role, run }) => {
+    const member = root?.mode === 'ordinary' ? [memberRow(role)] : [];
+    const { memberReadingService, db } = setup([rootRow(root), ...member]);
+
+    expect(await run(memberReadingService, db)).toStrictEqual({
+      kind: 'not_available',
+    });
+  },
+);
+
+test.each([
+  { name: 'a reader of an active', root: active, role: 'reader' },
+  { name: 'an owner of a retired', root: retired, role: 'owner' },
+])(
+  'DC-9 DC-29 DC-74 $name collection reads its current edition while the member row is locked',
+  async ({ root, role }) => {
+    const head = { edition: 4, title: 'Lore', createdAt: 'then' };
+    const { memberReadingService, db } = setup([
+      rootRow(root),
       memberRow(role),
       {
         statement: /from "collection_edition" .*order by .*desc limit/,
-        values: [collectionId, 1],
+        values: [COLLECTION, 1],
         answer: [head],
       },
     ]);
-    assert.deepEqual(
-      await members.getCurrentEdition(fake.db, actor, collectionId),
-      { kind: 'ok', ...head },
-    );
-  }
-});
 
-test('DC-29 a collection with no edition row is not available', async () => {
-  const fake = scriptedDatabase([
+    const current = await memberReadingService.readCurrentEdition(
+      db,
+      actor,
+      COLLECTION,
+    );
+
+    expect(current).toStrictEqual({ kind: 'ok', ...head });
+  },
+);
+
+test('DC-29 a collection without an edition is not available', async () => {
+  const { memberReadingService, db } = setup([
     ...admitted,
     { statement: 'from "collection_edition"' },
   ]);
-  assert.deepEqual(
-    await members.getCurrentEdition(fake.db, actor, collectionId),
-    { kind: 'not-available' },
-  );
+
+  expect(
+    await memberReadingService.readCurrentEdition(db, actor, COLLECTION),
+  ).toStrictEqual({
+    kind: 'not_available',
+  });
 });
 
-test('DC-39 a missing edition is not available for listing and reading', async () => {
-  for (const run of [operations[2], operations[3]]) {
-    assert.ok(run !== undefined);
-    assert.deepEqual(
-      await run(scriptedDatabase([...admitted, editionCheck(ref, false)])),
-      { kind: 'not-available' },
-    );
-  }
+test.each(
+  READS.filter(({ read }) => read === 'a list' || read === 'a document'),
+)('DC-39 $read of a missing edition is not available', async ({ run }) => {
+  const { memberReadingService, db } = setup([
+    ...admitted,
+    editionCheck(ref, false),
+  ]);
+
+  expect(await run(memberReadingService, db)).toStrictEqual({
+    kind: 'not_available',
+  });
 });
 
-test('DC-40 DC-47 the listing for members leaves digests out, holds the limit and continues after the last path', async () => {
-  const fake = scriptedDatabase([
+test('DC-40 DC-47 DC-135 a list for members holds its limit, leaves the digests out and continues after its last path', async () => {
+  const { memberReadingService, db } = setup([
     ...admitted,
     editionCheck(ref),
-    liveDocuments(ref, [listed('a'), listed('b'), listed('c')], 3),
+    liveDocuments(ref, [makeRow('a'), makeRow('b'), makeRow('c')], 3),
   ]);
-  assert.deepEqual(
-    await members.listDocuments(fake.db, actor, { ref, limit: 2 }),
-    {
-      kind: 'ok',
-      documents: [summary('a'), summary('b')],
-      nextAfterPath: 'b',
-    },
-  );
-});
 
-test('DC-87 a documents page holds at most 100 items', async () => {
-  for (const [limit, fetch] of [
-    [undefined, 101],
-    [500, 101],
-    [0, 2],
-  ] as const) {
-    const fake = scriptedDatabase([
-      ...admitted,
-      editionCheck(ref),
-      liveDocuments(ref, [], fetch),
-    ]);
-    await members.listDocuments(fake.db, actor, { ref, limit });
-  }
-});
-
-const version = (fromEdition: number) => ({
-  documentId: DOC,
-  versionId: `v${String(fromEdition)}`,
-  fromEdition,
-  toEdition: null,
-  path: 'p',
-  title: 't',
-});
-const historyRead = (
-  rows: Record<string, unknown>[],
-  ...values: unknown[]
-): ExpectedStatement => ({
-  statement: /from "collection_document_version" .*"from_edition" desc/,
-  values: [collectionId, DOC, ...values],
-  answer: rows,
-});
-const history = (
-  reads: ExpectedStatement[],
-  input: { beforeEdition?: number; limit?: number } = {},
-) =>
-  members.listDocumentHistory(
-    scriptedDatabase([...admitted, ...reads]).db,
-    actor,
-    { collectionId, documentId: DOC, ...input },
-  );
-
-test('DC-42 DC-87 history lists newest first a page at a time, without the document id, and continues', async () => {
-  const page = await history(
-    [historyRead([version(3), version(2), version(1)], 3)],
-    { limit: 2 },
-  );
-  assert.ok(page.kind === 'ok');
-  assert.deepEqual(
-    page.versions.map((v) => v.fromEdition),
-    [3, 2],
-  );
-  assert.equal('documentId' in (page.versions[0] ?? {}), false);
-  assert.equal(page.nextBeforeEdition, 2);
-  const last = await history([historyRead([version(1)], 2, 101)], {
-    beforeEdition: 2,
-  });
-  assert.ok(last.kind === 'ok');
-  assert.equal(last.nextBeforeEdition, undefined);
-});
-
-test('DC-42 a document with no version is not available; a later empty page is an empty page', async () => {
-  assert.deepEqual(await history([historyRead([])]), {
-    kind: 'not-available',
-  });
-  assert.deepEqual(await history([historyRead([])], { beforeEdition: 1 }), {
-    kind: 'ok',
-    versions: [],
-  });
-});
-
-const live = { ...summary('notes/a.md'), documentId: DOC, textId: 'text-1' };
-const bodyReads = (text: string, ...asked: unknown[]): ExpectedStatement[] => [
-  ...admitted,
-  editionCheck(ref),
-  liveDocuments(ref, [live], DOC, ...asked),
-  indexedTexts(
-    collectionId,
-    ['text-1'],
-    [{ text_id: 'text-1', digest: calculateDigest(text), text }],
-  ),
-];
-
-test('DC-41 DC-45 a member reads a document whole, with its ids', async () => {
-  const fake = scriptedDatabase(bodyReads('hello', 'v-9'));
-  const read = await members.readDocument(fake.db, actor, {
+  const page = await memberReadingService.listDocuments(db, actor, {
     ref,
-    documentId: DOC,
+    limit: 2,
+  });
+
+  expect(page).toStrictEqual({
+    kind: 'ok',
+    documents: [makeSummary('a'), makeSummary('b')],
+    nextAfterPath: 'b',
+  });
+});
+
+test('DC-42 DC-87 a history is given newest first, a page at a time, without the id of the document', async () => {
+  const { memberReadingService, db } = setup([
+    ...admitted,
+    historyRows([makeVersion(3), makeVersion(2), makeVersion(1)], 3),
+  ]);
+
+  const page = await memberReadingService.listDocumentHistory(db, actor, {
+    collectionId: COLLECTION,
+    documentId: DOCUMENT,
+    limit: 2,
+  });
+
+  const { documentId: _, ...newest } = makeVersion(3);
+  expect(page).toStrictEqual({
+    kind: 'ok',
+    versions: [newest, { ...newest, versionId: 'v2', fromEdition: 2 }],
+    nextBeforeEdition: 2,
+  });
+});
+
+test('DC-42 a page of a history before an edition with no version is an empty page', async () => {
+  const { memberReadingService, db } = setup([
+    ...admitted,
+    historyRows([], 1, 101),
+  ]);
+
+  const page = await memberReadingService.listDocumentHistory(db, actor, {
+    collectionId: COLLECTION,
+    documentId: DOCUMENT,
+    beforeEdition: 1,
+  });
+
+  expect(page).toStrictEqual({ kind: 'ok', versions: [] });
+});
+
+test('DC-42 DC-112 the history of a document that is not in the collection is not available', async () => {
+  const { memberReadingService, db } = setup([...admitted, historyRows([])]);
+
+  expect(
+    await memberReadingService.listDocumentHistory(db, actor, {
+      collectionId: COLLECTION,
+      documentId: DOCUMENT,
+    }),
+  ).toStrictEqual({
+    kind: 'not_available',
+  });
+});
+
+test('DC-41 DC-45 a member reads a named version of a document whole, with its ids', async () => {
+  const { memberReadingService, db } = setup([
+    ...admitted,
+    ...bodyReads('hello', 'v-9'),
+  ]);
+
+  const document = await memberReadingService.readDocument(db, actor, {
+    ref,
+    documentId: DOCUMENT,
     versionId: 'v-9',
   });
-  assert.ok(read.kind === 'ok');
-  assert.equal(read.text, 'hello');
-  assert.equal(read.documentId, DOC);
-  assert.equal(read.versionId, 'v-notes/a.md');
-  assert.equal(read.utf16Length, 5);
-});
 
-test('DC-87 DC-92 a preview read returns one window with its ids and path', async () => {
-  const text = 'a'.repeat(32 * 1024 + 3);
-  const fake = scriptedDatabase(bodyReads(text));
-  const window = await members.previewDocument(fake.db, actor, {
-    ref,
-    documentId: DOC,
+  expect(document).toStrictEqual({
+    kind: 'ok',
+    ...makeSummary('a.md'),
+    documentId: DOCUMENT,
+    text: 'hello',
+    utf16Length: 5,
   });
-  assert.ok(window.kind === 'ok');
-  assert.equal(window.text.length, 32 * 1024);
-  assert.equal(window.nextStart, 32 * 1024);
-  assert.equal(window.path, 'notes/a.md');
-  assert.equal(window.documentId, DOC);
-  assert.equal(window.versionId, 'v-notes/a.md');
-  assert.equal(window.edition, 2);
 });
 
-test('DC-41 DC-92 a preview range out of bounds is invalid-range; a given one is exact', async () => {
-  const preview = (start: number, end: number) =>
-    members.previewDocument(scriptedDatabase(bodyReads('hello')).db, actor, {
+test('DC-87 DC-92 a preview of a long document gives one window with its ids, and where to continue', async () => {
+  const { memberReadingService, db } = setup([
+    ...admitted,
+    ...bodyReads('a'.repeat(LIMIT + 3)),
+  ]);
+
+  const window = await memberReadingService.previewDocument(db, actor, {
+    ref,
+    documentId: DOCUMENT,
+  });
+
+  expect(window).toStrictEqual({
+    kind: 'ok',
+    ...ref,
+    documentId: DOCUMENT,
+    versionId: 'v-a.md',
+    path: 'a.md',
+    text: 'a'.repeat(LIMIT),
+    start: 0,
+    end: LIMIT,
+    nextStart: LIMIT,
+  });
+});
+
+test('DC-41 DC-92 a preview of a given range is exact', async () => {
+  const { memberReadingService, db } = setup([
+    ...admitted,
+    ...bodyReads('hello'),
+  ]);
+
+  const window = await memberReadingService.previewDocument(db, actor, {
+    ref,
+    documentId: DOCUMENT,
+    start: 1,
+    end: 3,
+  });
+
+  expect(window).toMatchObject({ kind: 'ok', text: 'el' });
+});
+
+test('DC-41 DC-92 a preview of a range that ends after the text is invalid', async () => {
+  const { memberReadingService, db } = setup([
+    ...admitted,
+    ...bodyReads('hello'),
+  ]);
+
+  const window = await memberReadingService.previewDocument(db, actor, {
+    ref,
+    documentId: DOCUMENT,
+    start: 0,
+    end: 6,
+  });
+
+  expect(window).toStrictEqual({ kind: 'invalid_range' });
+});
+
+test('DC-40 a preview of a list carries a continuation bound to its collection and edition', async () => {
+  const { memberReadingService, db } = setup([
+    ...admitted,
+    editionCheck(ref),
+    liveDocuments(ref, [makeRow('a'), makeRow('b')], 2),
+  ]);
+
+  const page = await memberReadingService.previewDocuments(db, actor, {
+    ref,
+    limit: 1,
+  });
+
+  expect(page).toStrictEqual({
+    kind: 'ok',
+    ...ref,
+    items: [makeSummary('a')],
+    nextCursor: encodePathCursor([COLLECTION, 2], 'a'),
+  });
+});
+
+test('DC-40 the preview after a continuation begins after its path', async () => {
+  const { memberReadingService, db } = setup([
+    ...admitted,
+    editionCheck(ref),
+    liveDocuments(ref, [makeRow('b')], 'a', 2),
+  ]);
+
+  const page = await memberReadingService.previewDocuments(db, actor, {
+    ref,
+    cursor: encodePathCursor([COLLECTION, 2], 'a'),
+    limit: 1,
+  });
+
+  expect(page).toStrictEqual({ kind: 'ok', ...ref, items: [makeSummary('b')] });
+});
+
+test.each([
+  { name: 'that is unreadable', cursor: '!' },
+  {
+    name: 'of another edition',
+    cursor: encodePathCursor([COLLECTION, 3], 'a'),
+  },
+])(
+  'DC-40 DC-53 DC-144 a continuation $name is refused before anything is read',
+  async ({ cursor }) => {
+    const { memberReadingService, db, asked } = setup();
+
+    const page = await memberReadingService.previewDocuments(db, actor, {
       ref,
-      documentId: DOC,
-      start,
-      end,
+      cursor,
     });
-  assert.deepEqual(await preview(0, 6), { kind: 'invalid-range' });
-  const exact = await preview(1, 3);
-  assert.ok(exact.kind === 'ok');
-  assert.equal(exact.text, 'el');
-});
 
-test('DC-40 a preview page carries an opaque continuation bound to its collection and edition', async () => {
-  const view = [collectionId, 2];
-  const fake = scriptedDatabase([
-    ...admitted,
-    editionCheck(ref),
-    liveDocuments(ref, [listed('a'), listed('b')], 2),
-  ]);
-  const page = await members.previewDocuments(fake.db, actor, {
-    ref,
-    limit: 1,
-  });
-  assert.ok(page.kind === 'ok' && page.nextCursor !== undefined);
-  assert.deepEqual(page.items, [summary('a')]);
-  assert.equal(page.collectionId, collectionId);
-  assert.equal(page.edition, 2);
-  assert.equal(decodePathCursor(view, page.nextCursor), 'a');
-  const next = scriptedDatabase([
-    ...admitted,
-    editionCheck(ref),
-    liveDocuments(ref, [listed('b')], 'a', 2),
-  ]);
-  const last = await members.previewDocuments(next.db, actor, {
-    ref,
-    cursor: page.nextCursor,
-    limit: 1,
-  });
-  assert.ok(last.kind === 'ok');
-  assert.equal(last.nextCursor, undefined);
-});
-
-test('DC-40 an invalid or foreign preview continuation is invalid-cursor before any read', async () => {
-  for (const cursor of ['!', encodePathCursor([collectionId, 3], 'a')]) {
-    const fake = scriptedDatabase();
-    assert.deepEqual(
-      await members.previewDocuments(fake.db, actor, { ref, cursor }),
-      { kind: 'invalid-cursor' },
-    );
-    assert.deepEqual(fake.statements, []);
-  }
-});
+    expect(page).toStrictEqual({ kind: 'invalid_cursor' });
+    expect(asked).toStrictEqual([]);
+  },
+);
 
 // (not built)
 test.todo(

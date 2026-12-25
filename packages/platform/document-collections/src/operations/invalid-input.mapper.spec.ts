@@ -1,18 +1,32 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 import { z } from 'zod';
 import { toInvalidInput } from './invalid-input.mapper.js';
 
-test('DC-83 each issue names its field and rule, and the input itself when it has no field', () => {
-  const schema = z.strictObject({ a: z.strictObject({ b: z.string() }) });
-  const nested = schema.safeParse({ a: { b: 7 } });
-  const bare = schema.safeParse('secret text');
-  assert.ok(!nested.success && !bare.success);
-  const mapped = toInvalidInput(nested.error);
-  assert.equal(mapped.kind, 'invalid-input');
-  assert.equal(mapped.issues.length, 1);
-  assert.match(mapped.issues[0] ?? '', /^a\.b: /);
-  const whole = toInvalidInput(bare.error);
-  assert.match(whole.issues[0] ?? '', /^\(input\): /);
-  assert.doesNotMatch(JSON.stringify(whole), /secret/);
+const schema = z.strictObject({ a: z.strictObject({ b: z.string() }) });
+
+function refuse(input: unknown): z.ZodError {
+  const parsed = schema.safeParse(input);
+  expect.assert(!parsed.success);
+  return parsed.error;
+}
+
+test('DC-83 DC-149 an issue begins with its field and names the rule', () => {
+  const error = refuse({ a: { b: 7 } });
+
+  const refusal = toInvalidInput(error);
+
+  expect(refusal).toStrictEqual({
+    kind: 'invalid_input',
+    issues: [expect.stringMatching(/^a\.b: ./)],
+  });
+});
+
+test('DC-83 DC-149 an issue of the input as a whole begins with (input) and holds none of its text', () => {
+  const error = refuse('secret text');
+
+  const refusal = toInvalidInput(error);
+
+  expect(refusal.issues).toStrictEqual([
+    expect.stringMatching(/^\(input\): (?!.*secret)/),
+  ]);
 });

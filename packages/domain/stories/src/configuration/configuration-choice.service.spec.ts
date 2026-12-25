@@ -47,7 +47,7 @@ function choices(
   const adopted = (collectionId: string, edition: number) =>
     Promise.resolve(
       answers.refused?.includes(collectionId)
-        ? { kind: 'not-available' as const }
+        ? { kind: 'not_available' as const }
         : {
             kind: 'ok' as const,
             pin: { collectionId, edition },

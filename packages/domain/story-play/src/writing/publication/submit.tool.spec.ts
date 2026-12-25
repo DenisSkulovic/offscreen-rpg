@@ -60,7 +60,7 @@ const submissionCheck = new SubmissionCheckService(
   { readTexts: untouched('texts') },
   { listLive: untouched('workspace') },
   { listLive: untouched('library'), readText: untouched('library') },
-  { getEdition: untouched('managed') },
+  { readCurrentEdition: untouched('managed') },
   {
     inTransaction: untouched('access'),
     readConfiguration: untouched('access'),

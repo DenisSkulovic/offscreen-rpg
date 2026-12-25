@@ -3,44 +3,73 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll } from 'vitest';
-import { sql, type SQL } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
+import type { Assume, SQL } from 'drizzle-orm';
+import type { QueryResultRow } from 'pg';
 import type { Db } from '@offscreen/db';
-import {
-  createTestDatabase,
-  type TestDatabase,
-} from '@offscreen/db/test-database';
+import { createTestDatabase } from '@offscreen/db/test-database';
+import type { TestDatabase } from '@offscreen/db/test-database';
 import {
   createDocumentCollectionServices,
   prepareManagedEdition,
-  type EditionRef,
-  type EditResult,
 } from '../../src/index.js';
+import type {
+  EditionRef,
+  EditResult,
+  PreparedManagedEdition,
+} from '../../src/index.js';
+import type { GrantResult } from '../../src/collections/collection.types.js';
 import { must } from './must.js';
-
-export const services = createDocumentCollectionServices();
 
 interface Actor {
   readonly userId: string;
 }
+
 interface Manager {
   readonly scopeId: string;
   readonly actorId: string;
 }
+
+type Committed = Extract<EditResult, { readonly kind: 'committed' }>;
+
+/** A committed edition, whose changed versions are found by path. */
+interface CommittedEdition extends Committed {
+  readonly at: (path: string) => Change;
+}
+
+interface Store {
+  readonly fx: TestDatabase;
+  readonly db: Db;
+  readonly rows: <T extends Record<string, unknown>>(
+    query: SQL,
+  ) => Promise<Assume<T, QueryResultRow>[]>;
+  readonly count: (from: SQL) => Promise<number>;
+}
+
 interface Change {
   readonly documentId: string;
   readonly versionId: string;
 }
 
-export const NOT_AVAILABLE = { kind: 'not-available' };
-export const allow = (): Promise<void> => Promise.resolve();
-/** An account no other case has, so no case sees what another left. */
-export const person = (name: string): Actor => ({
-  userId: `${name}-${randomUUID()}`,
-});
+export const services = createDocumentCollectionServices();
+
+export const NOT_AVAILABLE = { kind: 'not_available' };
+
 export const alice = person('alice');
 
+export function allow(): Promise<void> {
+  return Promise.resolve();
+}
+
+/** An account no other case has, so no case sees what another left. */
+export function person(name: string): Actor {
+  return {
+    userId: `${name}-${randomUUID()}`,
+  };
+}
+
 /** One database for the cases of a file, made before the first and removed after the last. */
-export function useDatabase() {
+export function useDatabase(): Store {
   let made: TestDatabase | undefined;
   beforeAll(async () => {
     made = await createTestDatabase();
@@ -53,51 +82,72 @@ export function useDatabase() {
     get db(): Db {
       return this.fx.db;
     },
-    async rows<T extends Record<string, unknown>>(query: SQL) {
-      return (await this.db.execute<T>(query)).rows;
+    async rows<T extends Record<string, unknown>>(
+      query: SQL,
+    ): Promise<Assume<T, QueryResultRow>[]> {
+      const { rows } = await this.db.execute<T>(query);
+      return rows;
     },
     async count(from: SQL): Promise<number> {
-      const [row] = await this.rows<{ n: number }>(
-        sql`select count(*)::int n from ${from}`,
+      const [row] = await this.rows<{ total: number }>(
+        sql`
+          SELECT
+            count(*)::int AS total
+          FROM
+            ${from}
+        `,
       );
-      return must(row).n;
+      return must(row).total;
     },
   };
 }
 
-export const refOf = (collectionId: string, edition: number): EditionRef => ({
-  collectionId,
-  edition,
-});
+export function refOf(collectionId: string, edition: number): EditionRef {
+  return {
+    collectionId,
+    edition,
+  };
+}
 
-export const create = (
+export function create(
   path: string,
   body: string,
   extra: { title?: string; labels?: string[] } = {},
-) => ({
-  kind: 'create',
-  path,
-  title: path,
-  mediaType: 'text/markdown',
-  body,
-  ...extra,
-});
-export const change = (
+): Record<string, unknown> {
+  return {
+    kind: 'create',
+    path,
+    title: path,
+    mediaType: 'text/markdown',
+    body,
+    ...extra,
+  };
+}
+
+export function change(
   { documentId, versionId }: Change,
   fields: { path?: string; title?: string; body?: string },
-) => ({
-  kind: 'update',
-  documentId,
-  expectedVersionId: versionId,
-  ...fields,
-});
-export const remove = ({ documentId, versionId }: Change) => ({
-  kind: 'remove',
-  documentId,
-  expectedVersionId: versionId,
-});
+): Record<string, unknown> {
+  return {
+    kind: 'update',
+    documentId,
+    expectedVersionId: versionId,
+    ...fields,
+  };
+}
 
-export function committed(result: EditResult) {
+export function remove({
+  documentId,
+  versionId,
+}: Change): Record<string, unknown> {
+  return {
+    kind: 'remove',
+    documentId,
+    expectedVersionId: versionId,
+  };
+}
+
+export function committed(result: EditResult): CommittedEdition {
   assert.equal(result.kind, 'committed', JSON.stringify(result));
   return {
     ...result,
@@ -113,7 +163,7 @@ export async function newCollection(
   db: Db,
   { owner = alice, title = 'Story' } = {},
 ): Promise<string> {
-  const result = await services.collections.create(db, owner, {
+  const result = await services.collections.createCollection(db, owner, {
     operationId: randomUUID(),
     title,
   });
@@ -127,7 +177,7 @@ export async function share(
   member: Actor,
   role: 'owner' | 'editor' | 'reader',
   owner = alice,
-) {
+): Promise<void> {
   const result = await services.collections.setRole(db, owner, {
     collectionId,
     operationId: randomUUID(),
@@ -137,12 +187,17 @@ export async function share(
   assert.equal(result.kind, 'grant-added');
 }
 
-export const revoke = (db: Db, collectionId: string, member: Actor) =>
-  services.collections.revoke(db, alice, {
+export function revoke(
+  db: Db,
+  collectionId: string,
+  member: Actor,
+): Promise<GrantResult> {
+  return services.collections.revokeRole(db, alice, {
     collectionId,
     operationId: randomUUID(),
     userId: member.userId,
   });
+}
 
 /** One batch on the collection's current edition, whatever comes of it. */
 export async function attempt(
@@ -151,13 +206,13 @@ export async function attempt(
   changes: readonly unknown[],
   { owner = alice, title }: { owner?: Actor; title?: string } = {},
 ): Promise<EditResult> {
-  const head = await services.members.getCurrentEdition(
+  const head = await services.members.readCurrentEdition(
     db,
     owner,
     collectionId,
   );
   assert.ok(head.kind === 'ok', JSON.stringify(head));
-  return services.writing.applyBatch(db, owner, {
+  return await services.writing.applyBatch(db, owner, {
     collectionId,
     operationId: randomUUID(),
     baseEdition: head.edition,
@@ -166,8 +221,11 @@ export async function attempt(
   });
 }
 
-export const commit = async (...args: Parameters<typeof attempt>) =>
-  committed(await attempt(...args));
+export async function commit(
+  ...args: Parameters<typeof attempt>
+): Promise<CommittedEdition> {
+  return committed(await attempt(...args));
+}
 
 /** The text of one document at an edition, as its owner reads it. */
 export async function textAt(
@@ -200,7 +258,7 @@ export function prepared(
   collectionId: string,
   baseEdition: number,
   changes: readonly unknown[],
-) {
+): PreparedManagedEdition {
   const result = prepareManagedEdition(manager, {
     collectionId,
     operationId: randomUUID(),

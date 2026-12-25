@@ -128,10 +128,10 @@ it('SP-55 a search answers the matching line of each document, and says when it 
     matches: [],
     incomplete: true,
   });
-  const refusing = storytellerOver({ kind: 'invalid-cursor' });
+  const refusing = storytellerOver({ kind: 'invalid_cursor' });
   await assert.rejects(
     refusing.searchDocuments(scope, { query: 'bell' }),
-    /invalid-cursor/,
+    /invalid_cursor/,
   );
 });
 

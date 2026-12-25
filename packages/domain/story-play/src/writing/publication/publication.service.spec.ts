@@ -236,7 +236,7 @@ it('SP-96 a publication past the spoiler bound, found under the lock, commits no
 
 it('SP-81 a Library edition that was not committed saves no passage', async () => {
   const { outcome, saved, classed } = await publish({
-    commit: { kind: 'conflict', reason: 'base-edition' },
+    commit: { kind: 'conflict', reason: 'base_edition' },
   });
   assert.match(failure(outcome), /Library edition not committed: conflict/);
   assert.deepEqual([...saved, ...classed], []);

@@ -1,8 +1,8 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 import { batchSchema, editDocumentSchema } from './changes.schema.js';
 
 const uuid = '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
+const ids = { collectionId: uuid, operationId: uuid };
 const existing = { documentId: uuid, expectedVersionId: uuid };
 const create = {
   kind: 'create',
@@ -11,85 +11,128 @@ const create = {
   mediaType: 'text/markdown',
   body: 'x',
 };
-const batch = (changes: unknown[], extra: object = {}) => ({
-  collectionId: uuid,
-  operationId: uuid,
-  changes,
-  ...extra,
-});
-const accepts = (input: unknown) => batchSchema.safeParse(input).success;
+const update = { kind: 'update', ...existing };
 
-test('DC-20 a batch holds create, update, rename, remove and restore changes and no other kind', () => {
-  for (const change of [
-    create,
-    { kind: 'update', ...existing },
-    { kind: 'rename', ...existing, path: 'b' },
-    { kind: 'remove', ...existing },
-    { kind: 'restore', documentId: uuid },
-  ]) {
-    assert.equal(accepts(batch([change])), true, change.kind);
-  }
-  assert.equal(accepts(batch([{ kind: 'copy', ...existing }])), false);
+test.each([
+  { name: 'create', change: create, accepted: true },
+  { name: 'update', change: update, accepted: true },
+  {
+    name: 'rename',
+    change: { kind: 'rename', ...existing, path: 'b' },
+    accepted: true,
+  },
+  { name: 'remove', change: { kind: 'remove', ...existing }, accepted: true },
+  {
+    name: 'restore',
+    change: { kind: 'restore', documentId: uuid },
+    accepted: true,
+  },
+  { name: 'copy', change: { kind: 'copy', ...existing }, accepted: false },
+])(
+  'DC-20 whether a batch may hold a change of the kind $name is $accepted',
+  ({ change, accepted }) => {
+    const batch = { ...ids, changes: [change] };
+
+    expect(batchSchema.safeParse(batch).success).toBe(accepted);
+  },
+);
+
+test.each([
+  { change: { kind: 'update', documentId: uuid } },
+  { change: { kind: 'rename', documentId: uuid, path: 'b' } },
+  { change: { kind: 'remove', documentId: uuid } },
+])(
+  'DC-21 the change $change.kind without its expected version is refused',
+  ({ change }) => {
+    const batch = { ...ids, changes: [change] };
+
+    expect(batchSchema.safeParse(batch).success).toBe(false);
+  },
+);
+
+test('DC-20 a new document that names an id is refused', () => {
+  const batch = { ...ids, changes: [{ ...create, documentId: uuid }] };
+
+  expect(batchSchema.safeParse(batch).success).toBe(false);
 });
 
-test('DC-21 a change to an existing document names its expected version', () => {
-  for (const kind of ['update', 'rename', 'remove']) {
-    assert.equal(
-      accepts(batch([{ kind, documentId: uuid, path: 'b' }])),
-      false,
-      kind,
-    );
-  }
-});
+test.each([
+  { name: 'the base edition 0', fields: { baseEdition: 0 }, accepted: true },
+  { name: 'a negative base', fields: { baseEdition: -1 }, accepted: false },
+  { name: 'a broken base', fields: { baseEdition: 1.5 }, accepted: false },
+  { name: 'an unknown field', fields: { mode: 'managed' }, accepted: false },
+  {
+    name: 'a title of 201 characters',
+    fields: { title: 't'.repeat(201) },
+    accepted: false,
+  },
+])(
+  'DC-20 DC-86 whether a batch with $name is accepted is $accepted',
+  ({ fields, accepted }) => {
+    const batch = { ...ids, changes: [], ...fields };
 
-test('DC-20 unknown fields and a base that is not a whole number from 0 are refused', () => {
-  assert.equal(accepts(batch([{ ...create, documentId: uuid }])), false);
-  assert.equal(accepts(batch([], { mode: 'managed' })), false);
-  assert.equal(accepts(batch([], { baseEdition: 0 })), true);
-  assert.equal(accepts(batch([], { baseEdition: -1 })), false);
-  assert.equal(accepts(batch([], { baseEdition: 1.5 })), false);
-});
+    expect(batchSchema.safeParse(batch).success).toBe(accepted);
+  },
+);
 
-test('DC-86 a title over 200 characters, a media type over 255, more than 32 labels or a label over 64 is refused', () => {
-  const withFields = (fields: object) => batch([{ ...create, ...fields }]);
-  assert.equal(
-    accepts(
-      withFields({
-        title: 't'.repeat(200),
-        mediaType: 'm'.repeat(255),
-        labels: Array.from({ length: 32 }, () => 'l'.repeat(64)),
-      }),
-    ),
-    true,
-  );
-  for (const [label, fields] of [
-    ['title', { title: 't'.repeat(201) }],
-    ['media type', { mediaType: 'm'.repeat(256) }],
-    ['label count', { labels: Array.from({ length: 33 }, () => 'l') }],
-    ['label length', { labels: ['l'.repeat(65)] }],
-  ] as const) {
-    assert.equal(accepts(withFields(fields)), false, label);
-    assert.equal(
-      accepts(batch([{ kind: 'update', ...existing, ...fields }])),
-      false,
-      `update ${label}`,
-    );
-  }
-  assert.equal(accepts(batch([], { title: 't'.repeat(201) })), false);
-});
+test.each([
+  {
+    name: 'every field at its limit',
+    fields: {
+      title: 't'.repeat(200),
+      mediaType: 'm'.repeat(255),
+      labels: Array.from({ length: 32 }, () => 'l'.repeat(64)),
+    },
+    accepted: true,
+  },
+  {
+    name: 'a title of 201 characters',
+    fields: { title: 't'.repeat(201) },
+    accepted: false,
+  },
+  {
+    name: 'a media type of 256 characters',
+    fields: { mediaType: 'm'.repeat(256) },
+    accepted: false,
+  },
+  {
+    name: '33 labels',
+    fields: { labels: Array.from({ length: 33 }, () => 'l') },
+    accepted: false,
+  },
+  {
+    name: 'a label of 65 characters',
+    fields: { labels: ['l'.repeat(65)] },
+    accepted: false,
+  },
+])(
+  'DC-86 whether a document with $name is accepted is $accepted',
+  ({ fields, accepted }) => {
+    const created = { ...ids, changes: [{ ...create, ...fields }] };
+    const updated = { ...ids, changes: [{ ...update, ...fields }] };
+
+    expect(batchSchema.safeParse(created).success).toBe(accepted);
+    expect(batchSchema.safeParse(updated).success).toBe(accepted);
+  },
+);
 
 test('DC-20 a single edit names the collection, operation, document, expected version and body', () => {
-  const edit = {
-    collectionId: uuid,
-    operationId: uuid,
-    ...existing,
-    body: 'b',
-  };
-  assert.equal(editDocumentSchema.safeParse(edit).success, true);
-  for (const key of Object.keys(edit)) {
-    const rest = Object.fromEntries(
-      Object.entries(edit).filter(([name]) => name !== key),
-    );
-    assert.equal(editDocumentSchema.safeParse(rest).success, false, key);
-  }
+  const edit = { ...ids, ...existing, body: 'b' };
+
+  expect(editDocumentSchema.safeParse(edit).success).toBe(true);
 });
+
+test.each([
+  { missing: 'collectionId' },
+  { missing: 'operationId' },
+  { missing: 'documentId' },
+  { missing: 'expectedVersionId' },
+  { missing: 'body' },
+])(
+  'DC-20 DC-21 a single edit without its $missing is refused',
+  ({ missing }) => {
+    const edit = { ...ids, ...existing, body: 'b', [missing]: undefined };
+
+    expect(editDocumentSchema.safeParse(edit).success).toBe(false);
+  },
+);

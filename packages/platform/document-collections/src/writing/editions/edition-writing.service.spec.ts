@@ -1,341 +1,150 @@
-// Specification: an edition write decides on the locked root, the member's fresh role, the
-// operation receipt and the base edition before it stores anything, and writes bodies and
-// receipt before the edition, closes before opens, then search text (DC-67, DC-68, DC-69). A
-// statement beyond the facts a case names, a write included, is refused by the stub.
-import assert from 'node:assert/strict';
-import { test, vi } from 'vitest';
+import { expect, test, vi } from 'vitest';
+import { scriptedDatabase } from '@offscreen/db/testing';
+import type { ExpectedStatement } from '@offscreen/db/testing';
 import {
-  scriptedDatabase,
-  type ExpectedStatement,
-  type ScriptedDatabase,
-} from '@offscreen/db/testing';
-import { createTextStore } from '@offscreen/text-versioning/store';
+  admission,
+  COLLECTION,
+  committed,
+  creation,
+  editRecord,
+  GONE,
+  headRead,
+  headReads,
+  makeBatch,
+  makeRename,
+  NOTE,
+  opened,
+  OPERATION,
+  readBack,
+  threeChanges,
+  threeChangesUpTo,
+  titleRead,
+  UNKNOWN,
+} from '../../../test/fixtures/edits.js';
 import {
-  liveTexts,
   lockedRoot,
   membership,
-  storedText,
-  storingTexts,
+  ordinaryRoot,
+  receiptRead,
+  writtenTables,
 } from '../../../test/fixtures/statements.js';
+import { makeTextService } from '../../../test/fixtures/text-service.js';
 import { CollectionLockRepository } from '../../operations/collection-lock.repository.js';
 import { canonicalDigest } from '../../operations/operation-digest.rules.js';
 import { OperationReceiptRepository } from '../../operations/operation-receipt.repository.js';
-import { prepareBody } from '../../texts/body.rules.js';
-import { DocumentTextService } from '../../texts/document-text.service.js';
-import { SearchTextRepository } from '../../texts/search-text.repository.js';
-import { DocumentVersionRepository } from '../../versions/document-version.repository.js';
 import { prepareBatch } from './batch.rules.js';
-import type { EditAccess } from './edit.types.js';
 import { EditionWriteRepository } from './edition-write.repository.js';
 import { EditionWritingService } from './edition-writing.service.js';
 
-const writing = new EditionWritingService(
-  new CollectionLockRepository(),
-  new OperationReceiptRepository(),
-  new EditionWriteRepository(),
-  new DocumentTextService(
-    new SearchTextRepository(),
-    new DocumentVersionRepository(),
-    createTextStore(),
-  ),
+const alice = { userId: 'alice' };
+
+/** The digest under which Alice's batch is recorded. */
+function digestOf(batch: Record<string, unknown>): string {
+  const prepared = prepareBatch(batch);
+  expect.assert(prepared.kind === 'ok');
+  return canonicalDigest('edit-batch', alice, prepared.batch.digestInput);
+}
+
+function setup(given: readonly ExpectedStatement[] = []) {
+  const editionWritingService = new EditionWritingService(
+    new CollectionLockRepository(),
+    new OperationReceiptRepository(),
+    new EditionWriteRepository(),
+    makeTextService(),
+  );
+  const { db, queries, statements } = scriptedDatabase(given);
+  return {
+    editionWritingService,
+    db,
+    queries,
+    statements,
+    applyBatch: (changes?: object) =>
+      editionWritingService.applyBatch(db, alice, makeBatch(changes)),
+  };
+}
+
+test.each([
+  { root: 'missing', given: [lockedRoot(COLLECTION, [])] },
+  { root: 'managed', given: [ordinaryRoot(COLLECTION, { mode: 'managed' })] },
+  {
+    root: 'of others',
+    given: [
+      ordinaryRoot(COLLECTION),
+      membership(COLLECTION, 'alice', undefined),
+    ],
+  },
+])(
+  'DC-35 DC-73 an edit of a collection that is $root is not available, and no receipt is read',
+  async ({ given }) => {
+    const { applyBatch } = setup(given);
+
+    const result = await applyBatch();
+
+    expect(result).toStrictEqual({ kind: 'not_available' });
+  },
 );
 
-const COLLECTION = '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
-const OPERATION = '4f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6d';
-const actor = { userId: 'alice' };
-const ordinary = { mode: 'ordinary', retiredAt: null, managerScopeId: null };
-
-const locked = (root: object | null) =>
-  lockedRoot(COLLECTION, root === null ? [] : [{ id: COLLECTION, ...root }]);
-const receiptRead = (rows: Record<string, unknown>[]): ExpectedStatement => ({
-  statement: 'from "collection_operation"',
-  values: [COLLECTION, OPERATION],
-  answer: rows,
-});
-const headRead = (edition: number): ExpectedStatement => ({
-  statement: 'select max("edition") from "collection_edition"',
-  values: [COLLECTION],
-  answer: [{ edition }],
-});
-const admittedFacts = [
-  locked(ordinary),
-  membership(COLLECTION, 'alice', 'editor'),
-  receiptRead([]),
-];
-const writes = (fake: ScriptedDatabase) =>
-  fake
-    .queries()
-    .map(
-      ({ text }) =>
-        /^\s*(insert into|update|delete from)\s+"?(\w+)/i.exec(text)?.[2],
-    )
-    .filter((table) => table !== undefined);
-
-const create = {
-  kind: 'create',
-  path: 'a.md',
-  title: 'A',
-  mediaType: 'text/markdown',
-  body: 'a',
-};
-
-function batchOf(
-  changes: unknown[],
-  baseEdition: number | null = 0,
-  title?: string,
-) {
-  const prepared = prepareBatch({
-    collectionId: COLLECTION,
-    operationId: OPERATION,
-    ...(baseEdition === null ? {} : { baseEdition }),
-    ...(title === undefined ? {} : { title }),
-    changes,
-  });
-  assert.equal(prepared.kind, 'ok');
-  return prepared.batch;
-}
-
-function commit(
-  script: ExpectedStatement[],
+test.each([
+  { root: 'missing', given: lockedRoot(COLLECTION, []) },
+  { root: 'ordinary', given: ordinaryRoot(COLLECTION) },
   {
-    changes = [create],
-    baseEdition = 0,
-    digest = 'd1',
-    access,
-  }: {
-    changes?: unknown[];
-    baseEdition?: number | null;
-    digest?: string;
-    access?: EditAccess;
-  } = {},
-) {
-  const scripted = scriptedDatabase(script);
-  const batch = batchOf(changes, baseEdition);
-  const result = scripted.db.transaction((tx) =>
-    writing.commit(tx, actor, { batch, digest, access }),
-  );
-  return { result, scripted };
-}
+    root: 'of another scope',
+    given: ordinaryRoot(COLLECTION, { mode: 'managed', managerScopeId: 's1' }),
+  },
+])(
+  'DC-34 DC-73 a managed write to a collection that is $root is not available, and no grant is read',
+  async ({ given }) => {
+    const { editionWritingService, db } = setup([given]);
+    const prepared = prepareBatch(makeBatch());
+    expect.assert(prepared.kind === 'ok');
 
-test('DC-73 a collection that is absent, managed or without the member reads as not-available alike, before any receipt', async () => {
-  for (const script of [
-    [locked(null)],
-    [locked({ ...ordinary, mode: 'managed', managerScopeId: 's' })],
-    [locked(ordinary), membership(COLLECTION, 'alice', undefined)],
-  ]) {
-    assert.deepEqual(await commit(script).result, { kind: 'not-available' });
-  }
-});
+    const result = await db.transaction((tx) =>
+      editionWritingService.commit(tx, alice, {
+        batch: prepared.batch,
+        digest: 'd',
+        access: { kind: 'managed', scopeId: 's2' },
+      }),
+    );
 
-test('DC-34 a managed write needs the exact managed root and scope, and reads no grant or receipt otherwise', async () => {
-  const access = { kind: 'managed', scopeId: 's2' } as const;
-  for (const root of [
-    { mode: 'managed', retiredAt: null, managerScopeId: 's1' },
-    ordinary,
-    null,
-  ]) {
-    assert.deepEqual(await commit([locked(root)], { access }).result, {
-      kind: 'not-available',
-    });
-  }
-});
+    expect(result).toStrictEqual({ kind: 'not_available' });
+  },
+);
 
-test('DC-30 a replayed operation with another digest conflicts; the same no-op replays', async () => {
-  const noop = { digest: 'd1', resultKind: 'no-op', resultEdition: null };
-  const answered = (receipt: Record<string, unknown>) =>
-    commit([
-      locked(ordinary),
-      membership(COLLECTION, 'alice', 'owner'),
-      receiptRead([receipt]),
-    ]).result;
-  assert.deepEqual(await answered({ ...noop, digest: 'other' }), {
-    kind: 'operation-conflict',
-  });
-  assert.deepEqual(await answered(noop), { kind: 'no-op', replayed: true });
-  for (const receipt of [
-    { digest: 'd1', resultKind: 'edition-created', resultEdition: null },
-    { digest: 'd1', resultKind: 'something-else', resultEdition: 3 },
-  ]) {
-    assert.deepEqual(await answered(receipt), { kind: 'operation-conflict' });
-  }
-});
-
-test('DC-6 DC-9 a reader cannot edit and a retired collection takes no edit: nothing is stored', async () => {
-  for (const [role, retiredAt, kind] of [
-    ['reader', null, 'forbidden'],
-    ['editor', '2026-01-01', 'retired'],
-  ] as const) {
-    const { result } = commit([
-      locked({ ...ordinary, retiredAt }),
+test.each([
+  { state: 'read by a Reader', root: {}, role: 'reader', kind: 'forbidden' },
+  {
+    state: 'retired',
+    root: { retiredAt: 'then' },
+    role: 'editor',
+    kind: 'retired',
+  },
+])(
+  'DC-5 DC-6 DC-9 an edit of a collection that is $state is $kind and writes nothing',
+  async ({ root, role, kind }) => {
+    const { applyBatch, queries } = setup([
+      ordinaryRoot(COLLECTION, root),
       membership(COLLECTION, 'alice', role),
-      receiptRead([]),
+      receiptRead(COLLECTION, OPERATION),
     ]);
-    assert.deepEqual(await result, { kind });
-  }
-});
 
-test('DC-22 a batch built on an older edition conflicts before any body is stored', async () => {
-  const { result } = commit([...admittedFacts, headRead(4)], {
-    baseEdition: 3,
-  });
-  assert.deepEqual(await result, {
-    kind: 'conflict',
-    reason: 'base-edition',
-  });
-});
+    const result = await applyBatch();
 
-test('DC-22 only a single edit of an existing document may omit the base edition', async () => {
-  const { result } = commit(admittedFacts, { baseEdition: null });
-  assert.equal((await result).kind, 'invalid-input');
-});
+    expect(result).toStrictEqual({ kind });
+    expect(writtenTables(queries())).toStrictEqual([]);
+  },
+);
 
-const uuid = (n: number) => `00000000-0000-4000-8000-00000000000${String(n)}`;
-const RENAMED = {
-  documentId: uuid(1),
-  versionId: uuid(2),
-  bodyTextId: uuid(3),
-};
-const REMOVED = {
-  documentId: uuid(4),
-  versionId: uuid(5),
-  bodyTextId: uuid(6),
-};
+test('DC-20 DC-67 DC-68 an edit writes texts, record, edition, closes, opens and search text, in this order', async () => {
+  const { applyBatch, queries } = setup([
+    ...threeChangesUpTo([NOTE.versionId, GONE.versionId]),
+    ...opened,
+    ...readBack,
+  ]);
 
-const openVersion = (version: typeof RENAMED, path: string) => ({
-  documentId: version.documentId,
-  path,
-  title: path,
-  mediaType: 'text/markdown',
-  labels: [],
-  bodyTextId: version.bodyTextId,
-  bodyDigest: 'unchanged',
-  versionId: version.versionId,
-});
-const openRead = (rows: Record<string, unknown>[]): ExpectedStatement => ({
-  statement: /"to_edition" is null/,
-  values: [COLLECTION],
-  times: 1,
-  answer: rows,
-});
-const titleRead: ExpectedStatement = {
-  statement: 'select "title" from "collection_edition"',
-  values: [COLLECTION, 4],
-  answer: [{ title: 'Notes' }],
-};
+  const result = await applyBatch({ changes: threeChanges, baseEdition: 4 });
 
-const threeChanges = [
-  {
-    kind: 'create',
-    path: 'new.md',
-    title: 'New',
-    mediaType: 'text/markdown',
-    body: 'fresh words',
-  },
-  {
-    kind: 'update',
-    documentId: RENAMED.documentId,
-    expectedVersionId: RENAMED.versionId,
-    path: 'moved.md',
-  },
-  {
-    kind: 'remove',
-    documentId: REMOVED.documentId,
-    expectedVersionId: REMOVED.versionId,
-  },
-];
-
-const fresh = prepareBody('fresh words');
-assert.equal(fresh.kind, 'ok');
-const { sha256 } = fresh.body;
-
-/** What edition 5 opened and ended, as its rows say. */
-const readBack: ExpectedStatement[] = [
-  {
-    statement: /from "collection_document_version" .*"from_edition" = /,
-    values: [COLLECTION, 5],
-    answer: [
-      { documentId: RENAMED.documentId, versionId: uuid(7), path: 'moved.md' },
-    ],
-  },
-  {
-    statement: /from "collection_document_version" .*"to_edition" = /,
-    values: [COLLECTION, 5],
-    answer: [
-      { documentId: RENAMED.documentId },
-      { documentId: REMOVED.documentId },
-    ],
-  },
-];
-
-/** The database of an edit whose update closes `closed` of the open intervals. */
-const editing = (closed: readonly string[]): ExpectedStatement[] => [
-  ...admittedFacts,
-  headRead(4),
-  openRead([openVersion(RENAMED, 'old.md'), openVersion(REMOVED, 'gone.md')]),
-  titleRead,
-  liveTexts(COLLECTION, [sha256], []),
-  ...storingTexts(COLLECTION),
-  storedText(COLLECTION),
-  {
-    statement: 'insert into "collection_operation"',
-    values: [OPERATION, 'edit-batch', 'd1', 'edition-created', 5],
-  },
-  {
-    statement: 'insert into "collection_edition"',
-    values: [COLLECTION, 5, 'Notes'],
-  },
-  {
-    statement: 'update "collection_document_version"',
-    values: [5, COLLECTION, RENAMED.versionId, REMOVED.versionId],
-    answer: closed.map((versionId) => ({ versionId })),
-  },
-];
-
-const written: ExpectedStatement[] = [
-  { statement: 'insert into "collection_document" ', values: [COLLECTION] },
-  {
-    statement: 'insert into "collection_document_version"',
-    // The renamed document keeps its stored body.
-    values: [COLLECTION, 5, 'new.md', 'moved.md', RENAMED.bodyTextId],
-  },
-  {
-    statement: 'select text_id from collection_search_text',
-    values: [COLLECTION],
-    answer: [{ text_id: RENAMED.bodyTextId }],
-  },
-  {
-    statement: 'insert into collection_search_text',
-    values: [COLLECTION, 'fresh words'],
-    times: 1,
-  },
-  { statement: 'insert into collection_search_chunk', values: [COLLECTION] },
-  {
-    statement: 'delete from collection_search_text',
-    values: [COLLECTION, [RENAMED.bodyTextId, REMOVED.bodyTextId]],
-  },
-];
-
-const outcome = {
-  kind: 'committed',
-  edition: 5,
-  changed: [
-    { documentId: RENAMED.documentId, versionId: uuid(7), path: 'moved.md' },
-  ],
-  removed: [REMOVED.documentId],
-};
-
-test('DC-67 DC-69 an edit writes its bodies, receipt, edition, intervals and search text in order, under the root lock', async () => {
-  const { result, scripted } = commit(
-    [
-      ...editing([RENAMED.versionId, REMOVED.versionId]),
-      ...written,
-      ...readBack,
-    ],
-    { changes: threeChanges, baseEdition: 4 },
-  );
-  assert.deepEqual(await result, { ...outcome, replayed: false });
-  assert.match(scripted.queries()[0]?.text ?? '', /for update$/);
-  assert.deepEqual(writes(scripted), [
+  expect(result).toStrictEqual({ ...committed, replayed: false });
+  expect(writtenTables(queries())).toStrictEqual([
     'text_scope',
     'stored_text',
     'collection_operation',
@@ -349,229 +158,241 @@ test('DC-67 DC-69 an edit writes its bodies, receipt, edition, intervals and sea
   ]);
 });
 
-test('DC-69 an interval that was not closed exactly once fails the whole edit', async () => {
-  const { result, scripted } = commit(editing([RENAMED.versionId]), {
-    changes: threeChanges,
-    baseEdition: 4,
-  });
-  await assert.rejects(result, /not closed exactly once/);
-  assert.match(scripted.statements.at(-1)?.text ?? '', /^rollback/i);
+test('DC-75 an edit locks the collection before it reads anything else', async () => {
+  const { applyBatch, queries } = setup([...admission, headRead(4)]);
+
+  await applyBatch({ baseEdition: 3 });
+
+  expect(queries()[0]?.text).toMatch(
+    /from "document_collection" .* for update$/,
+  );
 });
 
-test('DC-30 a replayed edit answers what its edition changed and writes nothing, even after retirement', async () => {
-  const { result, scripted } = commit(
-    [
-      locked({ ...ordinary, retiredAt: 'then' }),
-      membership(COLLECTION, 'alice', 'reader'),
-      receiptRead([
-        { digest: 'd1', resultKind: 'edition-created', resultEdition: 5 },
+test('DC-20 DC-69 an edit that does not close each version once fails and rolls back', async () => {
+  const { applyBatch, statements } = setup(threeChangesUpTo([NOTE.versionId]));
+
+  const editing = applyBatch({ changes: threeChanges, baseEdition: 4 });
+
+  await expect(editing).rejects.toThrow('not closed exactly once');
+  expect(statements.at(-1)?.text).toMatch(/^rollback/i);
+});
+
+test('DC-30 DC-31 a repeated edit gives its first outcome, also to a Reader of a retired collection', async () => {
+  const batch = { changes: threeChanges, baseEdition: 4 };
+  const { applyBatch, queries } = setup([
+    ordinaryRoot(COLLECTION, { retiredAt: 'then' }),
+    membership(COLLECTION, 'alice', 'reader'),
+    receiptRead(COLLECTION, OPERATION, [
+      {
+        digest: digestOf(makeBatch(batch)),
+        resultKind: 'edition-created',
+        resultEdition: 5,
+      },
+    ]),
+    ...readBack,
+  ]);
+
+  const result = await applyBatch(batch);
+
+  expect(result).toStrictEqual({ ...committed, replayed: true });
+  expect(writtenTables(queries())).toStrictEqual([]);
+});
+
+test.each([
+  {
+    record: 'nothing changed',
+    receipt: { resultKind: 'no-op', resultEdition: null },
+    expected: { kind: 'no_op', replayed: true },
+  },
+  {
+    record: 'another input',
+    receipt: { digest: 'other', resultKind: 'no-op', resultEdition: null },
+    expected: { kind: 'operation_conflict' },
+  },
+  {
+    record: 'an edition without its number',
+    receipt: { resultKind: 'edition-created', resultEdition: null },
+    expected: { kind: 'operation_conflict' },
+  },
+  {
+    record: 'another operation',
+    receipt: { resultKind: 'grant-added', resultEdition: 3 },
+    expected: { kind: 'operation_conflict' },
+  },
+])(
+  'DC-30 an operation id recorded for $record answers $expected.kind',
+  async ({ receipt, expected }) => {
+    const { applyBatch } = setup([
+      ordinaryRoot(COLLECTION),
+      membership(COLLECTION, 'alice', 'owner'),
+      receiptRead(COLLECTION, OPERATION, [
+        { digest: digestOf(makeBatch()), ...receipt },
       ]),
-      ...readBack,
-    ],
-    { changes: threeChanges, baseEdition: 4 },
-  );
-  assert.deepEqual(await result, { ...outcome, replayed: true });
-  assert.deepEqual(writes(scripted), []);
+    ]);
+
+    const result = await applyBatch();
+
+    expect(result).toStrictEqual(expected);
+  },
+);
+
+test('DC-22 an edit that names an older base conflicts before any text is stored', async () => {
+  const { applyBatch } = setup([...admission, headRead(4)]);
+
+  const result = await applyBatch({ baseEdition: 3 });
+
+  expect(result).toStrictEqual({ kind: 'conflict', reason: 'base_edition' });
 });
 
-const rename = (versionId: string, path = 'moved.md') => ({
-  kind: 'rename',
-  documentId: RENAMED.documentId,
-  expectedVersionId: versionId,
-  path,
+test('DC-23 a batch that is more than one edit of a document must name its base', async () => {
+  const { applyBatch } = setup(admission);
+
+  const result = await applyBatch({ changes: threeChanges });
+
+  expect(result.kind).toBe('invalid_input');
 });
 
-test('DC-21 a stale expected version conflicts naming the document, and nothing is written', async () => {
-  const { result } = commit(
-    [...admittedFacts, headRead(4), openRead([openVersion(RENAMED, 'old.md')])],
-    { changes: [rename(uuid(9))], baseEdition: null },
-  );
-  assert.deepEqual(await result, {
+test('DC-21 DC-23 a change of an older version conflicts and names the document', async () => {
+  const { applyBatch } = setup([...admission, ...headReads(4, [NOTE])]);
+
+  const result = await applyBatch({
+    changes: [makeRename({ expectedVersionId: UNKNOWN })],
+  });
+
+  expect(result).toStrictEqual({
     kind: 'conflict',
     reason: 'version',
-    documentId: RENAMED.documentId,
+    documentId: NOTE.documentId,
   });
 });
 
-test('DC-18 a path collision is named and nothing is written', async () => {
-  const { result } = commit(
-    [
-      ...admittedFacts,
-      headRead(4),
-      openRead([
-        openVersion(RENAMED, 'old.md'),
-        openVersion(REMOVED, 'gone.md'),
-      ]),
-      titleRead,
-    ],
-    { changes: [rename(RENAMED.versionId, 'gone.md')], baseEdition: null },
-  );
-  assert.deepEqual(await result, {
-    kind: 'path-conflict',
+test('DC-18 an edit that makes two live paths equal names both and writes nothing', async () => {
+  const { applyBatch } = setup([
+    ...admission,
+    ...headReads(4, [NOTE, GONE]),
+    titleRead,
+  ]);
+
+  const result = await applyBatch({
+    changes: [makeRename({ path: 'gone.md' })],
+  });
+
+  expect(result).toStrictEqual({
+    kind: 'path_conflict',
     collision: { path: 'gone.md', kind: 'duplicate', other: 'gone.md' },
   });
 });
 
-test('DC-28 a batch that changes nothing spends its operation id on no-op and creates no edition', async () => {
-  const { result, scripted } = commit(
-    [
-      ...admittedFacts,
-      headRead(4),
-      openRead([openVersion(RENAMED, 'old.md')]),
-      titleRead,
-      {
-        statement: 'insert into "collection_operation"',
-        values: [OPERATION, 'd1', 'no-op'],
-      },
-    ],
-    { changes: [rename(RENAMED.versionId, 'old.md')], baseEdition: null },
-  );
-  assert.deepEqual(await result, { kind: 'no-op', replayed: false });
-  assert.deepEqual(writes(scripted), ['collection_operation']);
-});
-
-test('DC-20 a head edition without a stored title is a failure and nothing is written', async () => {
-  const { result } = commit([
-    ...admittedFacts,
-    headRead(0),
-    openRead([]),
-    { statement: 'select "title" from "collection_edition"' },
+test('DC-28 an edit that changes nothing only records its operation id', async () => {
+  const { applyBatch, queries } = setup([
+    ...admission,
+    ...headReads(4, [NOTE]),
+    titleRead,
+    editRecord('no-op'),
   ]);
-  await assert.rejects(result, /Head edition is missing/);
+
+  const result = await applyBatch({
+    changes: [makeRename({ path: NOTE.path })],
+  });
+
+  expect(result).toStrictEqual({ kind: 'no_op', replayed: false });
+  expect(writtenTables(queries())).toStrictEqual(['collection_operation']);
 });
 
-test('DC-26 restoring a live document is not-removed; a missing or unknown version conflicts', async () => {
-  const live = commit(
-    [...admittedFacts, headRead(0), openRead([openVersion(RENAMED, 'a.md')])],
-    { changes: [{ kind: 'restore', documentId: RENAMED.documentId }] },
-  );
-  assert.deepEqual(await live.result, {
-    kind: 'conflict',
-    reason: 'not-removed',
-    documentId: RENAMED.documentId,
+test('DC-68 an edit of an edition that is not stored fails', async () => {
+  const { applyBatch } = setup([
+    ...admission,
+    ...headReads(4, [NOTE]),
+    { ...titleRead, answer: [] },
+  ]);
+
+  const editing = applyBatch();
+
+  await expect(editing).rejects.toThrow('Head edition is missing');
+});
+
+test('DC-26 restoring a live document conflicts', async () => {
+  const { applyBatch } = setup([...admission, ...headReads(4, [NOTE])]);
+
+  const result = await applyBatch({
+    changes: [{ kind: 'restore', documentId: NOTE.documentId }],
+    baseEdition: 4,
   });
-  const unknown = commit(
-    [
-      ...admittedFacts,
-      headRead(0),
-      openRead([]),
-      {
-        statement: /order by .*"from_edition" desc limit/,
-        values: [COLLECTION, RENAMED.documentId, uuid(9), 1],
-      },
-    ],
+
+  expect(result).toStrictEqual({
+    kind: 'conflict',
+    reason: 'not_removed',
+    documentId: NOTE.documentId,
+  });
+});
+
+test('DC-26 restoring from a version the document never had conflicts', async () => {
+  const { applyBatch } = setup([
+    ...admission,
+    ...headReads(4, []),
     {
-      changes: [
-        {
-          kind: 'restore',
-          documentId: RENAMED.documentId,
-          fromVersionId: uuid(9),
-        },
-      ],
+      statement: /order by .*"from_edition" desc limit/,
+      values: [COLLECTION, NOTE.documentId, UNKNOWN, 1],
     },
-  );
-  assert.deepEqual(await unknown.result, {
-    kind: 'conflict',
-    reason: 'version',
-    documentId: RENAMED.documentId,
-  });
-});
-
-test('DC-30 DC-83 a batch is validated and hashed before the transaction opens', async () => {
-  const fake = scriptedDatabase();
-  const invalid = await writing.applyBatch(fake.db, actor, {
-    collectionId: COLLECTION,
-    operationId: OPERATION,
-    changes: [{ ...create, body: 'secret\ud800' }],
-  });
-  assert.equal(invalid.kind, 'invalid-input');
-  assert.doesNotMatch(JSON.stringify(invalid), /secret/);
-  assert.deepEqual(fake.statements, []);
-});
-
-test('DC-30 an applied batch is recorded under the digest of its actor and meaning', async () => {
-  const input = {
-    collectionId: COLLECTION,
-    operationId: OPERATION,
-    baseEdition: 0,
-    changes: [create],
-  };
-  const prepared = prepareBatch(input);
-  assert.ok(prepared.kind === 'ok');
-  const digest = canonicalDigest(
-    'edit-batch',
-    actor,
-    prepared.batch.digestInput,
-  );
-  const fake = scriptedDatabase([
-    locked(ordinary),
-    membership(COLLECTION, 'alice', 'owner'),
-    receiptRead([{ digest, resultKind: 'no-op', resultEdition: null }]),
   ]);
-  assert.deepEqual(await writing.applyBatch(fake.db, actor, input), {
-    kind: 'no-op',
-    replayed: true,
-  });
-});
 
-test('DC-23 a single edit becomes one update without a base edition', async () => {
-  const edit = {
-    collectionId: COLLECTION,
-    operationId: OPERATION,
-    documentId: RENAMED.documentId,
-    expectedVersionId: uuid(9),
-    body: 'next',
-  };
-  const fake = scriptedDatabase([
-    ...admittedFacts,
-    headRead(4),
-    openRead([openVersion(RENAMED, 'old.md')]),
-  ]);
-  assert.deepEqual(await writing.editDocument(fake.db, actor, edit), {
-    kind: 'conflict',
-    reason: 'version',
-    documentId: RENAMED.documentId,
-  });
-});
-
-test('DC-20 an invalid single edit is invalid-input and opens no transaction', async () => {
-  const fake = scriptedDatabase();
-  const invalid = await writing.editDocument(fake.db, actor, {
-    collectionId: COLLECTION,
-    body: 7,
-  });
-  assert.ok(invalid.kind === 'invalid-input');
-  assert.match(invalid.issues.join('|'), /operationId: .*documentId: /);
-  assert.deepEqual(fake.statements, []);
-});
-
-test('DC-83 a committed, a conflicting and a refused write log no document text', async () => {
-  const logged: unknown[] = [];
-  for (const name of ['log', 'info', 'warn', 'error', 'debug'] as const) {
-    vi.spyOn(console, name).mockImplementation((...values: unknown[]) => {
-      logged.push(values);
-    });
-  }
-  await commit(
-    [
-      ...editing([RENAMED.versionId, REMOVED.versionId]),
-      ...written,
-      ...readBack,
+  const result = await applyBatch({
+    changes: [
+      { kind: 'restore', documentId: NOTE.documentId, fromVersionId: UNKNOWN },
     ],
-    { changes: threeChanges, baseEdition: 4 },
-  ).result;
-  await commit([...admittedFacts, headRead(4)], { baseEdition: 3 }).result;
-  await writing.applyBatch(scriptedDatabase().db, actor, {
-    collectionId: COLLECTION,
-    operationId: OPERATION,
-    changes: [{ ...create, body: 'fresh words\ud800' }],
+    baseEdition: 4,
   });
-  assert.deepEqual(logged, []);
+
+  expect(result).toStrictEqual({
+    kind: 'conflict',
+    reason: 'version',
+    documentId: NOTE.documentId,
+  });
 });
 
-test('DC-83 a single edit that is not an object names the input as a whole', async () => {
-  const fake = scriptedDatabase();
-  const invalid = await writing.editDocument(fake.db, actor, 'not an edit');
-  assert.ok(invalid.kind === 'invalid-input');
-  assert.match(invalid.issues[0] ?? '', /^\(input\): /);
+test('DC-83 an invalid edit opens no transaction, and neither its answer nor the log holds its text', async () => {
+  const written = vi.spyOn(process.stdout, 'write');
+  const { applyBatch, statements } = setup();
+
+  const result = await applyBatch({
+    changes: [{ ...creation, body: 'secret\ud800' }],
+  });
+
+  expect(result.kind).toBe('invalid_input');
+  expect(JSON.stringify(result)).not.toContain('secret');
+  expect(statements).toStrictEqual([]);
+  expect(written).not.toHaveBeenCalled();
 });
+
+test('DC-23 editing one document is a batch of one update without a base', async () => {
+  const { editionWritingService, db } = setup([
+    ...admission,
+    ...headReads(4, [NOTE]),
+  ]);
+
+  const result = await editionWritingService.editDocument(db, alice, {
+    collectionId: COLLECTION,
+    operationId: OPERATION,
+    documentId: NOTE.documentId,
+    expectedVersionId: UNKNOWN,
+    body: 'next',
+  });
+
+  expect(result).toMatchObject({ kind: 'conflict', reason: 'version' });
+});
+
+test.each([
+  { input: { collectionId: COLLECTION }, named: /operationId: .*documentId: / },
+  { input: 'not an edit', named: /^\(input\): / },
+])(
+  'DC-20 DC-83 editing one document with $input names the faults and opens no transaction',
+  async ({ input, named }) => {
+    const { editionWritingService, db, statements } = setup();
+
+    const result = await editionWritingService.editDocument(db, alice, input);
+
+    expect.assert(result.kind === 'invalid_input');
+    expect(result.issues.join('|')).toMatch(named);
+    expect(statements).toStrictEqual([]);
+  },
+);

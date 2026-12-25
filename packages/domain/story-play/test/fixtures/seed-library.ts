@@ -35,7 +35,7 @@ export async function seedLibrary(
     await db.transaction(async (tx) => {
       const { libraryId } = await captures.readForAdmission(tx, storyId);
       const current =
-        await createDocumentCollectionServices().managed.getEdition(
+        await createDocumentCollectionServices().managed.readCurrentEdition(
           tx,
           manager,
           libraryId,

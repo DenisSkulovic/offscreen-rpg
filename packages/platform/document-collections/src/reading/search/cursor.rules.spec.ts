@@ -1,5 +1,4 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 import { cursorBinding, decodeCursor, encodeCursor } from './cursor.rules.js';
 
 const ref = {
@@ -8,77 +7,100 @@ const ref = {
 };
 const ID = '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
 const binding = cursorBinding(ref, 'content', 'dragon');
-const forge = (value: unknown) =>
-  Buffer.from(JSON.stringify(value)).toString('base64url');
+const good = { h: binding, p: 'a', d: ID, s: '1' };
 
-test('DC-50 cursors round-trip in both modes', () => {
-  const key = { score: '0.0607927', path: 'a/b.md', documentId: ID };
-  assert.deepEqual(
-    decodeCursor(encodeCursor(binding, key), binding, 'content'),
-    key,
-  );
-  for (const score of ['1', '6.08e-02', '1E+2']) {
-    assert.equal(
-      decodeCursor(encodeCursor(binding, { ...key, score }), binding, 'content')
-        ?.score,
-      score,
-    );
-  }
-  const meta = encodeCursor(binding, { path: 'a', documentId: ID });
-  assert.deepEqual(decodeCursor(meta, binding, 'metadata'), {
-    path: 'a',
-    documentId: ID,
-  });
-});
+function forge(value: unknown): string {
+  return Buffer.from(JSON.stringify(value)).toString('base64url');
+}
 
-test('DC-50 DC-53 a cursor of another mode, query, edition or collection is refused', () => {
-  const key = { score: '1', path: 'a', documentId: ID };
+test.each([
+  { score: '0.0607927' },
+  { score: '1' },
+  { score: '6.08e-02' },
+  { score: '1E+2' },
+])(
+  'DC-50 a content search resumes after a hit with the score $score',
+  ({ score }) => {
+    const key = { score, path: 'a/b.md', documentId: ID };
+
+    const cursor = encodeCursor(binding, key);
+
+    expect(decodeCursor(cursor, binding, 'content')).toStrictEqual(key);
+  },
+);
+
+test('DC-51 a metadata search resumes after a path and id', () => {
+  const key = { path: 'a', documentId: ID };
+
   const cursor = encodeCursor(binding, key);
-  const meta = encodeCursor(binding, { path: 'a', documentId: ID });
-  assert.equal(decodeCursor(cursor, binding, 'metadata'), undefined);
-  assert.equal(decodeCursor(meta, binding, 'content'), undefined);
-  for (const other of [
-    cursorBinding(ref, 'content', 'other'),
-    cursorBinding(ref, 'metadata', 'dragon'),
-    cursorBinding({ ...ref, edition: 4 }, 'content', 'dragon'),
-    cursorBinding({ ...ref, collectionId: ID }, 'content', 'dragon'),
-  ]) {
-    assert.equal(decodeCursor(cursor, other, 'content'), undefined);
-  }
+
+  expect(decodeCursor(cursor, binding, 'metadata')).toStrictEqual(key);
 });
 
-test('DC-53 every malformed cursor is refused', () => {
-  for (const bad of [
-    '',
-    'not base64!',
-    'e30',
-    forge([]),
-    forge({ h: binding, p: 'a', d: 'nope', s: '1' }),
-    forge({ h: binding, p: 'a', d: ID, s: 'NaN' }),
-    forge({ h: binding, p: 'a', d: ID, s: '-1' }),
-    forge({ h: binding, p: 'a', d: ID, s: 1 }),
-    forge({ h: binding, p: 'a', d: ID, s: '1', x: 1 }),
-    forge({ h: binding, p: '', d: ID, s: '1' }),
-    forge({ h: binding, p: 7, d: ID, s: '1' }),
-    forge({ h: binding, p: 'a'.repeat(321), d: ID, s: '1' }),
-    encodeCursor(binding, {
+test.each([
+  { name: 'query', other: cursorBinding(ref, 'content', 'other') },
+  { name: 'mode', other: cursorBinding(ref, 'metadata', 'dragon') },
+  {
+    name: 'edition',
+    other: cursorBinding({ ...ref, edition: 4 }, 'content', 'dragon'),
+  },
+  {
+    name: 'collection',
+    other: cursorBinding({ ...ref, collectionId: ID }, 'content', 'dragon'),
+  },
+])(
+  'DC-50 DC-53 DC-115 a continuation of another $name is not a position',
+  ({ other }) => {
+    const cursor = encodeCursor(binding, {
       score: '1',
-      path: 'p'.repeat(5000),
+      path: 'a',
       documentId: ID,
-    }),
-  ]) {
-    assert.equal(
-      decodeCursor(bad, binding, 'content'),
-      undefined,
-      bad.slice(0, 20),
-    );
-  }
-  assert.equal(
-    decodeCursor(
-      forge({ h: binding, p: 'a'.repeat(320), d: ID, s: '1' }),
-      binding,
-      'content',
-    )?.path.length,
-    320,
-  );
+    });
+
+    expect(decodeCursor(cursor, other, 'content')).toBe(undefined);
+  },
+);
+
+test.each([
+  { mode: 'metadata', key: { score: '1', path: 'a', documentId: ID } },
+  { mode: 'content', key: { path: 'a', documentId: ID } },
+] as const)(
+  'DC-53 DC-115 a position of the other mode is none of the $mode search',
+  ({ mode, key }) => {
+    const cursor = encodeCursor(binding, key);
+
+    expect(decodeCursor(cursor, binding, mode)).toBe(undefined);
+  },
+);
+
+test.each([
+  { name: 'that is empty', cursor: '' },
+  { name: 'that is no base64url', cursor: 'not base64!' },
+  { name: 'without a field', cursor: 'e30' },
+  { name: 'that is a list', cursor: forge([]) },
+  {
+    name: 'with an id that is no UUID',
+    cursor: forge({ ...good, d: 'nope' }),
+  },
+  { name: 'with the score NaN', cursor: forge({ ...good, s: 'NaN' }) },
+  { name: 'with a negative score', cursor: forge({ ...good, s: '-1' }) },
+  { name: 'with a score that is no text', cursor: forge({ ...good, s: 1 }) },
+  { name: 'with a further field', cursor: forge({ ...good, x: 1 }) },
+  { name: 'with an empty path', cursor: forge({ ...good, p: '' }) },
+  { name: 'with a path that is no text', cursor: forge({ ...good, p: 7 }) },
+  {
+    name: 'with a path over 320 units',
+    cursor: forge({ ...good, p: 'a'.repeat(321) }),
+  },
+  { name: 'over 4,096 characters', cursor: 'a'.repeat(4097) },
+])('DC-53 DC-115 a continuation $name is not a position', ({ cursor }) => {
+  expect(decodeCursor(cursor, binding, 'content')).toBe(undefined);
+});
+
+test('DC-53 DC-86 a position on a path of 320 units is read', () => {
+  const path = 'a'.repeat(320);
+
+  const key = decodeCursor(forge({ ...good, p: path }), binding, 'content');
+
+  expect(key).toStrictEqual({ score: '1', path, documentId: ID });
 });

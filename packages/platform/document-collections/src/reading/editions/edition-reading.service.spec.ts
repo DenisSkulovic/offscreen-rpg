@@ -1,15 +1,25 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
-import type { Tx } from '@offscreen/db';
+import { expect, test } from 'vitest';
+import { scriptedDatabase } from '@offscreen/db/testing';
+import type { ExpectedStatement } from '@offscreen/db/testing';
 import {
-  scriptedDatabase,
-  type ExpectedStatement,
-} from '@offscreen/db/testing';
-import {
-  CorruptContentError,
   calculateDigest,
+  CorruptContentError,
 } from '@offscreen/text-versioning';
-import { createTextStore } from '@offscreen/text-versioning/store';
+import {
+  bodyReads,
+  bothEditions,
+  changeRows,
+  COLLECTION,
+  DOCUMENT,
+  documentReads,
+  historyRows,
+  makePairs,
+  makeRow,
+  makeSummary,
+  makeVersion,
+  ref,
+} from '../../../test/fixtures/document-rows.js';
+import { makeEditionReads } from '../../../test/fixtures/edition-reads.js';
 import {
   beginsOf,
   editionCheck,
@@ -17,532 +27,374 @@ import {
   liveDocuments,
   storedChains,
 } from '../../../test/fixtures/statements.js';
-import { DocumentTextService } from '../../texts/document-text.service.js';
-import { SearchTextRepository } from '../../texts/search-text.repository.js';
+import { makeTextService } from '../../../test/fixtures/text-service.js';
 import { DocumentVersionRepository } from '../../versions/document-version.repository.js';
 import { EditionRepository } from '../../versions/edition.repository.js';
 import { EditionReadingService } from './edition-reading.service.js';
 
-const versions = new DocumentVersionRepository();
-const reading = new EditionReadingService(
-  new EditionRepository(),
-  versions,
-  new DocumentTextService(
-    new SearchTextRepository(),
+/** Every read that runs the consumer's authorization, as `setup` names it. */
+const READS = [
+  { read: 'readDocument' },
+  { read: 'listDocuments' },
+  { read: 'listByPath' },
+  { read: 'readHistory' },
+] as const;
+
+function setup(given: readonly ExpectedStatement[] = []) {
+  const versions = new DocumentVersionRepository();
+  const editionReadingService = new EditionReadingService(
+    new EditionRepository(),
     versions,
-    createTextStore(),
-  ),
-);
-
-const ref = {
-  collectionId: '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c',
-  edition: 2,
-};
-const { collectionId } = ref;
-const ID = '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
-const allow = (): Promise<void> => Promise.resolve(undefined);
-const deny = () => Promise.reject(new Error('denied'));
-
-/** A database of these statements; reads run inside one transaction. */
-function fakeTx(...expected: ExpectedStatement[]) {
-  const fake = scriptedDatabase(expected);
+    makeTextService(),
+  );
+  const database = scriptedDatabase(given);
   return {
-    fake,
-    within: <T>(read: (tx: Tx) => Promise<T>) => fake.db.transaction(read),
+    editionReadingService,
+    database,
+    queries: database.queries,
+    ...makeEditionReads(editionReadingService, database.db),
   };
 }
 
-/** The version row of one live document whose body is the stored text `text-1`. */
-const versionRow = {
-  documentId: 'doc-1',
-  versionId: 'ver-1',
-  path: 'notes/a.md',
-  title: 'A',
-  mediaType: 'text/markdown',
-  labels: [],
-  utf8Bytes: 1,
-  textId: 'text-1',
-};
-const liveVersion = liveDocuments(ref, [versionRow], 'doc-1');
-const indexed = (rows: Record<string, unknown>[]) =>
-  indexedTexts(collectionId, ['text-1'], rows);
-const verified = (text: string) =>
-  indexed([{ text_id: 'text-1', digest: calculateDigest(text), text }]);
-/** The three reads of one readDocumentAt of `text`. */
-const readOf = (text: string): ExpectedStatement[] => [
-  editionCheck(ref),
-  liveVersion,
-  verified(text),
-];
-const readAt = (
-  reads: ExpectedStatement[],
-  selection: {
-    documentId?: string;
-    versionId?: string;
-    range?: { start: number; end?: number };
-  } = {},
-) =>
-  fakeTx(...reads).within((tx) =>
-    reading.readDocumentAt(tx, {
-      ref,
-      documentId: 'doc-1',
-      ...selection,
-      authorize: allow,
-    }),
-  );
+test.each(READS)(
+  'DC-47 DC-133 $read whose authorization throws reads nothing, and the error reaches the caller',
+  async ({ read }) => {
+    const { [read]: ask, queries } = setup();
 
-test('DC-47 a throwing authorize refuses every exact read before any query, and reaches the caller', async () => {
-  const { fake, within } = fakeTx();
-  await assert.rejects(
-    within((tx) =>
-      reading.readDocumentAt(tx, { ref, documentId: 'd', authorize: deny }),
-    ),
-    /denied/,
-  );
-  await assert.rejects(
-    within((tx) => reading.listDocumentsAt(tx, { ref, authorize: deny })),
-    /denied/,
-  );
-  await assert.rejects(
-    within((tx) => reading.listDocumentsByPathAt(tx, { ref, authorize: deny })),
-    /denied/,
-  );
-  await assert.rejects(
-    reading.readDocumentHistory(fake.db, ref, ID, { authorize: deny }),
-    /denied/,
-  );
-  assert.deepEqual(fake.queries(), []);
+    const reading = ask({
+      authorize: () => Promise.reject(new Error('denied')),
+    });
+
+    await expect(reading).rejects.toThrow('denied');
+    expect(queries()).toStrictEqual([]);
+  },
+);
+
+test.each(READS)(
+  'DC-39 DC-134 $read of a missing edition is not available',
+  async ({ read }) => {
+    const { [read]: ask } = setup([editionCheck(ref, false)]);
+
+    const result = await ask();
+
+    expect(result).toStrictEqual({ kind: 'not_available' });
+  },
+);
+
+test('DC-39 a version that is not live at the edition is not available', async () => {
+  const { readDocument } = setup([
+    editionCheck(ref),
+    liveDocuments(ref, [], DOCUMENT, 'old'),
+  ]);
+
+  const result = await readDocument({ versionId: 'old' });
+
+  expect(result).toStrictEqual({ kind: 'not_available' });
 });
 
-test('DC-39 a missing edition is not available and reads no document', async () => {
-  const gone = editionCheck(ref, false);
-  assert.deepEqual(await readAt([gone]), { kind: 'not-available' });
-  assert.deepEqual(
-    await fakeTx(gone).within((tx) =>
-      reading.listDocumentsAt(tx, { ref, authorize: allow }),
-    ),
-    { kind: 'not-available' },
-  );
-  assert.deepEqual(
-    await fakeTx(gone).within((tx) =>
-      reading.listDocumentsByPathAt(tx, { ref, authorize: allow }),
-    ),
-    { kind: 'not-available' },
-  );
-  assert.deepEqual(
-    await reading.readDocumentHistory(scriptedDatabase([gone]).db, ref, ID, {
-      authorize: allow,
-    }),
-    { kind: 'not-available' },
-  );
+test('DC-41 DC-45 a document is read whole, with its document and version id', async () => {
+  const { readDocument } = setup(bodyReads('hello'));
+
+  const result = await readDocument();
+
+  expect(result).toStrictEqual({
+    kind: 'ok',
+    ...makeSummary('a.md'),
+    documentId: DOCUMENT,
+    utf16Length: 5,
+    text: 'hello',
+  });
 });
 
-test('DC-39 a version that is not live at the named edition is not available', async () => {
-  assert.deepEqual(
-    await readAt([editionCheck(ref), liveDocuments(ref, [], 'd', 'old')], {
-      documentId: 'd',
-      versionId: 'old',
-    }),
-    { kind: 'not-available' },
-  );
-});
+test.each([
+  { range: { start: 1, end: 3 }, expected: { kind: 'ok', text: '😀' } },
+  { range: { start: 3 }, expected: { kind: 'ok', text: 'b' } },
+  { range: { start: 0, end: 2 }, expected: { kind: 'invalid_range' } },
+  { range: { start: 0, end: 5 }, expected: { kind: 'invalid_range' } },
+])(
+  'DC-41 the range $range of four units answers $expected',
+  async ({ range, expected }) => {
+    const { readDocument } = setup(bodyReads('a😀b'));
 
-test('DC-45 a document is read whole, carrying its document id and version id', async () => {
-  const got = await readAt(readOf('hello'));
-  assert.ok(got.kind === 'ok');
-  assert.equal(got.text, 'hello');
-  assert.equal(got.documentId, 'doc-1');
-  assert.equal(got.versionId, 'ver-1');
-  assert.equal('textId' in got, false);
-});
+    const result = await readDocument({ range });
 
-test('DC-41 a range read is exact, and a bad range is invalid-range', async () => {
-  const text = 'a😀b'; // UTF-16 length 4
-  const got = await readAt(readOf(text), { range: { start: 1, end: 3 } });
-  assert.ok(got.kind === 'ok');
-  assert.equal(got.text, '😀');
-  assert.equal(got.utf16Length, 4);
-  const rest = await readAt(readOf(text), { range: { start: 3 } });
-  assert.ok(rest.kind === 'ok');
-  assert.equal(rest.text, 'b');
-  assert.deepEqual(
-    await readAt(readOf(text), { range: { start: 0, end: 2 } }),
-    { kind: 'invalid-range' },
-  );
-});
+    expect(result).toMatchObject(expected);
+  },
+);
 
-test('DC-76 a missing body, or indexed text that does not match its digest, fails the read with no text', async () => {
-  for (const found of [
-    indexed([]),
-    // The search text row claims the digest of another body.
-    indexed([
+test.each([
+  { body: 'missing', found: [] },
+  {
+    body: 'tampered with',
+    found: [
       {
         text_id: 'text-1',
         digest: calculateDigest('original'),
         text: 'tampered',
       },
-    ]),
-  ]) {
-    await assert.rejects(
-      readAt([
-        editionCheck(ref),
-        liveVersion,
-        found,
-        storedChains(collectionId, ['text-1'], []),
-      ]),
-      CorruptContentError,
-    );
-  }
+    ],
+  },
+])('DC-76 a document whose body is $body fails the read', async ({ found }) => {
+  const { readDocument } = setup([
+    ...documentReads(),
+    indexedTexts(COLLECTION, ['text-1'], found),
+    storedChains(COLLECTION, ['text-1'], []),
+  ]);
+
+  const reading = readDocument();
+
+  await expect(reading).rejects.toThrow(CorruptContentError);
 });
 
-const summary = (path: string) => ({
-  documentId: path,
-  versionId: `v-${path}`,
-  path,
-  title: path,
-  mediaType: 'text/markdown',
-  labels: [],
-  utf8Bytes: 1,
-});
-const listed = (path: string) => ({
-  ...summary(path),
-  digest: calculateDigest(path),
-});
-
-test('DC-40 DC-47 the consumer listing names each text digest, holds the limit and continues', async () => {
-  const page = await fakeTx(
+test('DC-40 DC-135 a listing holds its limit, gives the digest of each text and continues', async () => {
+  const { listDocuments } = setup([
     editionCheck(ref),
-    liveDocuments(ref, [listed('a'), listed('b'), listed('c')], 3),
-  ).within((tx) =>
-    reading.listDocumentsAt(tx, { ref, limit: 2, authorize: allow }),
-  );
-  assert.deepEqual(page, {
+    liveDocuments(ref, [makeRow('a'), makeRow('b'), makeRow('c')], 3),
+  ]);
+
+  const page = await listDocuments({ limit: 2 });
+
+  expect(page).toStrictEqual({
     kind: 'ok',
-    documents: [listed('a'), listed('b')],
+    documents: [makeRow('a'), makeRow('b')],
     nextAfterPath: 'b',
   });
 });
 
-test('DC-87 a consumer listing page holds at most 100 documents and resumes after the path', async () => {
-  for (const [limit, fetch] of [
-    [undefined, 101],
-    [101, 101],
-  ] as const) {
-    await fakeTx(editionCheck(ref), liveDocuments(ref, [], 'b', fetch)).within(
-      (tx) =>
-        reading.listDocumentsAt(tx, {
-          ref,
-          afterPath: 'b',
-          ...(limit === undefined ? {} : { limit }),
-          authorize: allow,
-        }),
-    );
-  }
-});
-
-test('DC-58 DC-100 excluded ids are applied before paging, in lower case', async () => {
+test('DC-40 DC-58 DC-100 DC-151 a listing leaves the excluded ids out before it takes at most 100 after the path', async () => {
   const masked = 'AAAAAAAA-5B7D-4E8A-9C3B-1D2E3F4A5B6C';
-  const { fake, within } = fakeTx(
+  const { listDocuments, queries } = setup([
     editionCheck(ref),
-    liveDocuments(ref, [], masked.toLowerCase(), 101),
-  );
-  await within((tx) =>
-    reading.listDocumentsAt(tx, {
-      ref,
-      maskedDocumentIds: new Set([masked]),
-      authorize: allow,
-    }),
-  );
-  assert.match(fake.queries()[1]?.text ?? '', /<> all\(array\[.*limit/);
-});
-
-test('DC-58 DC-100 a refused mask is invalid-query before authorize and any read', async () => {
-  const bad = new Set(['not-a-uuid']);
-  const never = () => Promise.reject(new Error('authorize ran'));
-  const { fake, within } = fakeTx();
-  const refused = { kind: 'invalid-query', reason: 'invalid-masked-id' };
-  assert.deepEqual(
-    await within((tx) =>
-      reading.listDocumentsAt(tx, {
-        ref,
-        maskedDocumentIds: bad,
-        authorize: never,
-      }),
-    ),
-    refused,
-  );
-  assert.deepEqual(
-    await reading.readDocumentHistory(fake.db, ref, ID, {
-      maskedDocumentIds: bad,
-      authorize: never,
-    }),
-    refused,
-  );
-  const tooMany = new Set(
-    Array.from(
-      { length: 5001 },
-      (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
-    ),
-  );
-  assert.deepEqual(
-    await reading.readDocumentHistory(fake.db, ref, ID, {
-      maskedDocumentIds: tooMany,
-      authorize: never,
-    }),
-    { kind: 'invalid-query', reason: 'too-many-masked' },
-  );
-  assert.deepEqual(fake.queries(), []);
-});
-
-test('DC-102 a path listing narrows by exact path or literal prefix and leaves digests out', async () => {
-  const page = await fakeTx(
-    editionCheck(ref),
-    liveDocuments(ref, [listed('n/a')], 'n/a', 'n/', 'm', 101),
-  ).within((tx) =>
-    reading.listDocumentsByPathAt(tx, {
-      ref,
-      path: 'n/a',
-      pathPrefix: 'n/',
-      afterPath: 'm',
-      authorize: allow,
-    }),
-  );
-  assert.deepEqual(page, { kind: 'ok', documents: [summary('n/a')] });
-  const empty = await fakeTx(
-    editionCheck(ref),
-    liveDocuments(ref, [], 'none'),
-  ).within((tx) =>
-    reading.listDocumentsByPathAt(tx, { ref, path: 'none', authorize: allow }),
-  );
-  assert.deepEqual(empty, { kind: 'ok', documents: [] });
-});
-
-test('DC-42 a history cursor that is not an edition number is invalid-cursor before any read', async () => {
-  const fake = scriptedDatabase();
-  assert.deepEqual(
-    await reading.readDocumentHistory(fake.db, ref, ID, {
-      authorize: allow,
-      beforeEdition: 0,
-    }),
-    { kind: 'invalid-cursor' },
-  );
-  assert.deepEqual(fake.statements, []);
-});
-
-const version = (fromEdition: number) => ({
-  documentId: ID,
-  versionId: ID,
-  fromEdition,
-  toEdition: null,
-  path: 'p',
-  title: 't',
-});
-const historyRead = (
-  rows: Record<string, unknown>[],
-  ...values: unknown[]
-): ExpectedStatement => ({
-  statement: /from "collection_document_version" .*"from_edition" desc/,
-  values: [collectionId, ID, ...values],
-  answer: rows,
-});
-
-test('DC-42 DC-45 DC-99 history lists versions up to the edition with their ids, a page at a time', async () => {
-  const fake = scriptedDatabase([
-    editionCheck(ref),
-    historyRead([version(3), version(2), version(1)], 3, 3),
+    liveDocuments(ref, [], masked.toLowerCase(), 'b', 101),
   ]);
-  const page = await reading.readDocumentHistory(fake.db, ref, ID, {
-    authorize: allow,
-    limit: 2,
+
+  await listDocuments({
+    afterPath: 'b',
+    limit: 101,
+    maskedDocumentIds: new Set([masked]),
   });
-  assert.deepEqual(page, {
+
+  expect(queries()[1]?.text).toMatch(/<> ALL \(ARRAY\[.* limit /);
+});
+
+test('DC-136 a listing with an excluded id that is no UUID is refused before anything is read', async () => {
+  const { listDocuments, queries } = setup();
+
+  const result = await listDocuments({ maskedDocumentIds: new Set(['one']) });
+
+  expect(result).toStrictEqual({
+    kind: 'invalid_query',
+    reason: 'invalid_masked_id',
+  });
+  expect(queries()).toStrictEqual([]);
+});
+
+test('DC-102 a listing by path asks for the exact path and the literal prefix, and leaves digests out', async () => {
+  const { listByPath } = setup([
+    editionCheck(ref),
+    liveDocuments(ref, [makeRow('n/a')], 'n/a', 'n/', 'm', 101),
+  ]);
+
+  const page = await listByPath({
+    path: 'n/a',
+    pathPrefix: 'n/',
+    afterPath: 'm',
+  });
+
+  expect(page).toStrictEqual({ kind: 'ok', documents: [makeSummary('n/a')] });
+});
+
+test('DC-42 DC-45 a history gives versions with their ids and says how to go on', async () => {
+  const { readHistory } = setup([
+    editionCheck(ref),
+    historyRows([makeVersion(3), makeVersion(2), makeVersion(1)], 3, 3),
+  ]);
+
+  const page = await readHistory({ limit: 2 });
+
+  expect(page).toStrictEqual({
     kind: 'ok',
-    versions: [version(3), version(2)],
+    versions: [makeVersion(3), makeVersion(2)],
     nextBeforeEdition: 2,
   });
-  const older = scriptedDatabase([
-    editionCheck(ref),
-    historyRead([], 3, 2, 101),
-  ]);
-  assert.deepEqual(
-    await reading.readDocumentHistory(older.db, ref, ID, {
-      authorize: allow,
-      beforeEdition: 2,
-    }),
-    { kind: 'ok', versions: [] },
-  );
 });
 
-test('DC-42 a document with no version at the scope, a masked one or a non-UUID id is not available', async () => {
-  const none = scriptedDatabase([editionCheck(ref), historyRead([])]);
-  assert.deepEqual(
-    await reading.readDocumentHistory(none.db, ref, ID, { authorize: allow }),
-    { kind: 'not-available' },
-  );
-  for (const [documentId, maskedDocumentIds] of [
-    ['not-a-uuid', undefined],
-    [ID, new Set([ID])],
-  ] as const) {
-    const fake = scriptedDatabase([editionCheck(ref)]);
-    assert.deepEqual(
-      await reading.readDocumentHistory(fake.db, ref, documentId, {
-        authorize: allow,
-        maskedDocumentIds,
-      }),
-      { kind: 'not-available' },
+test('DC-42 a history before an edition with no version is an empty page', async () => {
+  const { readHistory } = setup([
+    editionCheck(ref),
+    historyRows([], 3, 2, 101),
+  ]);
+
+  const page = await readHistory({ beforeEdition: 2 });
+
+  expect(page).toStrictEqual({ kind: 'ok', versions: [] });
+});
+
+test.each([
+  {
+    fault: 'an unreadable cursor',
+    options: { beforeEdition: 0 },
+    expected: { kind: 'invalid_cursor' },
+  },
+  {
+    fault: 'an excluded id that is no UUID',
+    options: { maskedDocumentIds: new Set(['one']) },
+    expected: { kind: 'invalid_query', reason: 'invalid_masked_id' },
+  },
+])(
+  'DC-42 DC-136 a history with $fault is refused before a transaction opens',
+  async ({ options, expected }) => {
+    const { editionReadingService, database } = setup();
+
+    const result = await editionReadingService.readDocumentHistory(
+      database.db,
+      ref,
+      DOCUMENT,
+      { authorize: () => Promise.resolve(), ...options },
     );
-  }
-});
 
-test('DC-99 history runs in the transaction the caller gives, and opens one for a database', async () => {
-  const given = scriptedDatabase([
+    expect(result).toStrictEqual(expected);
+    expect(database.statements).toStrictEqual([]);
+  },
+);
+
+test.each([
+  { document: 'without a version', id: DOCUMENT, reads: [historyRows([])] },
+  { document: 'whose id is no UUID', id: 'one', reads: [] },
+  {
+    document: 'that is excluded',
+    id: DOCUMENT,
+    masked: new Set([DOCUMENT]),
+    reads: [],
+  },
+])(
+  'DC-58 DC-112 the history of a document $document is not available',
+  async ({ id, masked, reads }) => {
+    const { readHistory } = setup([editionCheck(ref), ...reads]);
+
+    const result = await readHistory({ maskedDocumentIds: masked }, id);
+
+    expect(result).toStrictEqual({ kind: 'not_available' });
+  },
+);
+
+test('DC-99 a history that is given no transaction opens one', async () => {
+  const { editionReadingService, database } = setup([
     editionCheck(ref),
-    historyRead([version(1)]),
+    historyRows([makeVersion(1)]),
   ]);
-  await given.db.transaction((tx) =>
-    reading.readDocumentHistory(tx, ref, ID, { authorize: allow }),
-  );
-  assert.equal(
-    given.statements.filter(({ text }) => /^savepoint/i.test(text)).length,
-    0,
-  );
-  assert.equal(beginsOf(given).length, 1);
-  const own = scriptedDatabase([editionCheck(ref), historyRead([version(1)])]);
-  await reading.readDocumentHistory(own.db, ref, ID, { authorize: allow });
-  assert.equal(beginsOf(own).length, 1);
-});
 
-test('DC-43 an edition with no predecessor or a missing one has no changes to read', async () => {
-  const genesis = fakeTx();
-  assert.deepEqual(
-    await genesis.within((tx) =>
-      reading.readEditionChanges(
-        tx,
-        { collectionId, edition: 0 },
-        { limit: 10 },
-      ),
-    ),
-    { kind: 'not-available' },
-  );
-  assert.deepEqual(genesis.fake.queries(), []);
-  const one = fakeTx({
-    statement: 'from "collection_edition"',
-    values: [collectionId, 1, 2],
-    answer: [{ edition: 1 }],
+  await editionReadingService.readDocumentHistory(database.db, ref, DOCUMENT, {
+    authorize: () => Promise.resolve(),
   });
-  assert.deepEqual(
-    await one.within((tx) =>
-      reading.readEditionChanges(tx, ref, { limit: 10 }),
-    ),
-    { kind: 'not-available' },
-  );
+
+  expect(beginsOf(database)).toHaveLength(1);
 });
 
-const both: ExpectedStatement = {
-  statement: 'from "collection_edition"',
-  values: [collectionId, 1, 2],
-  answer: [{ edition: 1 }, { edition: 2 }],
-};
+test('DC-99 a history that is given a transaction runs in it', async () => {
+  const { readHistory, database } = setup([
+    editionCheck(ref),
+    historyRows([makeVersion(1)]),
+  ]);
 
-test('DC-43 changes name the version on each side, null where the document was added or removed', async () => {
-  const { within } = fakeTx(both, {
-    statement: 'with "ended" as',
-    answer: [
+  await readHistory();
+
+  expect(
+    database.statements.filter(({ text }) => /^(begin|savepoint)/i.test(text)),
+  ).toHaveLength(1);
+});
+
+test.each([
+  { edition: 0, given: [] },
+  { edition: 2, given: [{ ...bothEditions, answer: [{ edition: 1 }] }] },
+])(
+  'DC-39 DC-43 the changes of edition $edition without both editions are not available',
+  async ({ edition, given }) => {
+    const { readChanges } = setup(given);
+
+    const result = await readChanges({ limit: 10 }, edition);
+
+    expect(result).toStrictEqual({ kind: 'not_available' });
+  },
+);
+
+test('DC-43 a change names the version on each side, and none where the document was added or removed', async () => {
+  const { readChanges } = setup([bothEditions, changeRows]);
+
+  const result = await readChanges({ limit: 10 });
+
+  expect(result).toStrictEqual({
+    kind: 'ok',
+    changes: [
       {
         documentId: 'added',
-        beforeVersionId: null,
-        beforePath: null,
-        afterVersionId: 'v2',
-        afterPath: 'b',
+        before: null,
+        after: { versionId: 'v2', path: 'b' },
       },
       {
         documentId: 'removed',
-        beforeVersionId: 'v1',
-        beforePath: 'a',
-        afterVersionId: null,
-        afterPath: null,
+        before: { versionId: 'v1', path: 'a' },
+        after: null,
       },
     ],
   });
-  assert.deepEqual(
-    await within((tx) => reading.readEditionChanges(tx, ref, { limit: 10 })),
-    {
-      kind: 'ok',
-      changes: [
-        {
-          documentId: 'added',
-          before: null,
-          after: { versionId: 'v2', path: 'b' },
-        },
-        {
-          documentId: 'removed',
-          before: { versionId: 'v1', path: 'a' },
-          after: null,
-        },
-      ],
-    },
-  );
 });
 
-test('DC-43 DC-87 changes come 1 to 100 at a time, after the document id given', async () => {
-  for (const [limit, held] of [
-    [0, 1],
-    [2.9, 2],
-    [100, 100],
-    [101, 100],
-  ] as const) {
-    await fakeTx(both, {
-      statement: /order by coalesce/,
-      values: [ID, held],
-    }).within((tx) =>
-      reading.readEditionChanges(tx, ref, { limit, afterDocumentId: ID }),
-    );
-  }
+test('DC-43 DC-151 changes come at most 100 at a time, after the document given', async () => {
+  const { readChanges, queries } = setup([
+    bothEditions,
+    { statement: /order by coalesce/, values: [DOCUMENT, 100] },
+  ]);
+
+  await readChanges({
+    limit: 101,
+    afterDocumentId: DOCUMENT,
+  });
+
+  expect(queries()).toHaveLength(2);
 });
 
-test('DC-44 metadata returns only the exact (document, version) pairs live at the edition', async () => {
-  const { within } = fakeTx(
+test('DC-44 metadata holds only the pairs of a document and a version live at the edition', async () => {
+  const { readMetadata } = setup([
     liveDocuments(
       ref,
       [
         { documentId: 'd1', versionId: 'v1', title: 'One', labels: ['x'] },
-        // v2 is live, but under another document than the pair asked for.
         { documentId: 'd3', versionId: 'v2', title: 'Other', labels: [] },
       ],
       'v1',
       'v2',
     ),
-  );
-  const got = await within((tx) =>
-    reading.readVersionMetadata(tx, ref, [
-      { documentId: 'd1', versionId: 'v1' },
-      { documentId: 'd2', versionId: 'v2' },
-      { documentId: 'd4', versionId: 'v1' },
-    ]),
-  );
-  assert.deepEqual(
-    [...got],
-    [['d1', { versionId: 'v1', title: 'One', labels: ['x'] }]],
-  );
+  ]);
+
+  const metadata = await readMetadata([
+    { documentId: 'd1', versionId: 'v1' },
+    { documentId: 'd2', versionId: 'v2' },
+    { documentId: 'd4', versionId: 'v1' },
+  ]);
+
+  expect([...metadata]).toStrictEqual([
+    ['d1', { versionId: 'v1', title: 'One', labels: ['x'] }],
+  ]);
 });
 
-test('DC-44 DC-87 more than 5,000 pairs are refused before any read, and no pair asks nothing', async () => {
-  const pairs = (count: number) =>
-    Array.from({ length: count }, () => ({
-      documentId: 'd',
-      versionId: 'v',
-    }));
-  const none = fakeTx();
-  await assert.rejects(
-    none.within((tx) => reading.readVersionMetadata(tx, ref, pairs(5001))),
-    RangeError,
-  );
-  assert.equal(
-    (await none.within((tx) => reading.readVersionMetadata(tx, ref, []))).size,
-    0,
-  );
-  assert.deepEqual(none.fake.queries(), []);
-  await fakeTx(liveDocuments(ref, [], 'v')).within((tx) =>
-    reading.readVersionMetadata(tx, ref, pairs(5000)),
-  );
+test('DC-151 metadata of 5,000 pairs is read, and of one more refused before anything is read', async () => {
+  const { readMetadata, queries } = setup([liveDocuments(ref, [], 'v')]);
+
+  const refused = readMetadata(makePairs(5001));
+  await expect(refused).rejects.toThrow(RangeError);
+
+  const read = await readMetadata(makePairs(5000));
+
+  expect(read.size).toBe(0);
+  expect(queries()).toHaveLength(1);
+});
+
+test('DC-44 metadata of no pair asks nothing', async () => {
+  const { readMetadata, queries } = setup();
+
+  const metadata = await readMetadata([]);
+
+  expect(metadata.size).toBe(0);
+  expect(queries()).toStrictEqual([]);
 });

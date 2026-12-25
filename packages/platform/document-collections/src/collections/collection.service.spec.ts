@@ -1,641 +1,400 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
+import { scriptedDatabase } from '@offscreen/db/testing';
+import type { ExpectedStatement } from '@offscreen/db/testing';
 import {
-  scriptedDatabase,
-  type ExpectedStatement,
-  type ScriptedDatabase,
-} from '@offscreen/db/testing';
-import { lockedRoot, membership } from '../../test/fixtures/statements.js';
+  added,
+  alice,
+  creation,
+  deleted,
+  ID,
+  lifecycle,
+  OPERATION,
+  owned,
+  OWNER_WRITES,
+  owners,
+  recorded,
+  restored,
+  retired,
+  revocation,
+  REVOCATION_DIGEST,
+  updated,
+} from '../../test/fixtures/collection-writes.js';
+import {
+  lockedRoot,
+  membership,
+  ordinaryRoot,
+  receiptRead,
+  writtenTables,
+} from '../../test/fixtures/statements.js';
 import { CollectionLockRepository } from '../operations/collection-lock.repository.js';
 import { canonicalDigest } from '../operations/operation-digest.rules.js';
 import { OperationReceiptRepository } from '../operations/operation-receipt.repository.js';
 import { CollectionRepository } from './collection.repository.js';
 import { CollectionService } from './collection.service.js';
 
-const id = '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
-const ID2 = '4f3a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6d';
-const ID3 = '55555555-5555-4555-8555-555555555555';
-const op = '4f3a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6d';
-const alice = { userId: 'alice' };
-const command = { collectionId: id, operationId: op, userId: 'bob' };
+function setup(statements: readonly ExpectedStatement[] = []) {
+  const collectionService = new CollectionService(
+    new CollectionRepository(),
+    new CollectionLockRepository(),
+    new OperationReceiptRepository(),
+  );
+  return { collectionService, ...scriptedDatabase(statements) };
+}
 
-const collections = new CollectionService(
-  new CollectionRepository(),
-  new CollectionLockRepository(),
-  new OperationReceiptRepository(),
-);
-
-const root = (over: object = {}) =>
-  lockedRoot(id, [
-    {
-      id,
-      mode: 'ordinary',
-      retiredAt: null,
-      managerScopeId: null,
-      ...over,
-    },
-  ]);
-const receipt = (rows: Record<string, unknown>[] = []): ExpectedStatement => ({
-  statement: 'from "collection_operation"',
-  values: [id, op],
-  answer: rows,
-});
-const recorded = (...values: unknown[]): ExpectedStatement => ({
-  statement: 'insert into "collection_operation"',
-  values: [id, op, 'alice', ...values],
-  times: 1,
-});
-const owners = (n: number): ExpectedStatement => ({
-  statement: 'select count(*) from "collection_grant"',
-  values: [id, 'owner'],
-  answer: [{ owners: n }],
-});
-/** The statements that change a row, by verb and table, in order. */
-const writes = (fake: ScriptedDatabase) =>
-  fake
-    .queries()
-    .map(
-      ({ text }) =>
-        /^\s*(insert into|update|delete from) "?(\w+)/i.exec(text)?.[2],
-    )
-    .filter((table) => table !== undefined);
-
-const owned = [root(), membership(id, 'alice', 'owner'), receipt()] as const;
-
-test('DC-1 creating claims a private ordinary root with genesis edition 0 and the creator as its only owner', async () => {
-  const fake = scriptedDatabase([
+test('DC-1 creating makes a private ordinary root with edition 0 and the creator as its only owner', async () => {
+  const { collectionService, db, queries } = setup([
     {
       statement: 'insert into "document_collection"',
-      values: ['alice', op, 'ordinary'],
+      values: ['alice', OPERATION, 'ordinary'],
       answer: [{ id: 'claimed' }],
     },
     { statement: 'insert into "collection_edition"', values: [0, 'Lore'] },
     { statement: 'insert into "collection_grant"', values: ['alice', 'owner'] },
   ]);
-  const created = await collections.create(fake.db, alice, {
-    operationId: op,
-    title: 'Lore',
-  });
-  assert.ok(created.kind === 'created' && !created.replayed);
-  assert.match(created.collectionId, /^[0-9a-f-]{36}$/);
-  assert.deepEqual(writes(fake), [
+
+  const created = await collectionService.createCollection(db, alice, creation);
+
+  expect(created).toMatchObject({ kind: 'created', replayed: false });
+  expect(writtenTables(queries())).toStrictEqual([
     'document_collection',
     'collection_edition',
     'collection_grant',
   ]);
-  assert.equal(
-    fake.statements.filter(({ text }) => /^begin/i.test(text)).length,
-    1,
-  );
 });
 
-test('DC-2 DC-86 an empty, overlong or NUL title or a non-UUID operation id is invalid-input and opens no transaction', async () => {
-  for (const input of [
-    { operationId: op, title: '' },
-    { operationId: op, title: 'a'.repeat(201) },
-    { operationId: op, title: 'a\0b' },
-    { operationId: 'not-a-uuid', title: 'Folklore' },
-  ]) {
-    const fake = scriptedDatabase();
-    const result = await collections.create(fake.db, alice, input);
-    assert.equal(result.kind, 'invalid-input', JSON.stringify(input));
-    assert.deepEqual(fake.statements, []);
-  }
-});
+test.each([
+  { fault: 'an empty title', input: { ...creation, title: '' } },
+  { fault: 'a long title', input: { ...creation, title: 'a'.repeat(201) } },
+  { fault: 'NUL in the title', input: { ...creation, title: 'a\0b' } },
+  { fault: 'an operation id', input: { ...creation, operationId: 'one' } },
+])(
+  'DC-2 creating with $fault that is not allowed is invalid and opens no transaction',
+  async ({ input }) => {
+    const { collectionService, db, statements } = setup();
 
-test('DC-30 a repeated creation returns its root without a second genesis or grant, or conflicts', async () => {
-  const same = canonicalDigest('create-collection', alice, { title: 'Lore' });
-  for (const [digest, expected] of [
-    [same, { kind: 'created', collectionId: id, replayed: true }],
-    ['other', { kind: 'operation-conflict' }],
-  ] as const) {
-    const fake = scriptedDatabase([
+    const result = await collectionService.createCollection(db, alice, input);
+
+    expect(result.kind).toBe('invalid_input');
+    expect(statements).toStrictEqual([]);
+  },
+);
+
+test.each([
+  {
+    title: 'Lore',
+    expected: { kind: 'created', collectionId: ID, replayed: true },
+  },
+  { title: 'Other', expected: { kind: 'operation_conflict' } },
+])(
+  'DC-30 creating $title under the operation id that created Lore makes nothing new',
+  async ({ title, expected }) => {
+    const digest = canonicalDigest('create-collection', alice, {
+      title: 'Lore',
+    });
+    const { collectionService, db, queries } = setup([
       { statement: 'insert into "document_collection"', answer: [] },
       {
         statement: 'from "document_collection"',
-        values: ['alice', op],
-        answer: [{ id, digest }],
+        values: ['alice', OPERATION],
+        answer: [{ id: ID, digest }],
       },
     ]);
-    const result = await collections.create(fake.db, alice, {
-      operationId: op,
-      title: 'Lore',
-    });
-    assert.deepEqual(result, expected);
-    assert.deepEqual(writes(fake), ['document_collection']);
-  }
-});
 
-test('DC-30 a creation conflict with no stored root is a failure, and nothing more is written', async () => {
-  const fake = scriptedDatabase([
+    const result = await collectionService.createCollection(db, alice, {
+      operationId: OPERATION,
+      title,
+    });
+
+    expect(result).toStrictEqual(expected);
+    expect(writtenTables(queries())).toStrictEqual(['document_collection']);
+  },
+);
+
+test('DC-30 a creation that conflicts with no stored root fails', async () => {
+  const { collectionService, db } = setup([
     { statement: 'insert into "document_collection"', answer: [] },
     { statement: 'from "document_collection"', answer: [] },
   ]);
-  await assert.rejects(
-    collections.create(fake.db, alice, { operationId: op, title: 'Lore' }),
-    /without a stored root/,
-  );
+
+  const creating = collectionService.createCollection(db, alice, creation);
+
+  await expect(creating).rejects.toThrow('without a stored root');
 });
 
-test('DC-6 DC-35 DC-73 a missing or managed collection and a non-member answer alike, with no receipt read and no change', async () => {
-  for (const script of [
-    [lockedRoot(id, [])],
-    [root({ mode: 'managed' })],
-    [root(), membership(id, 'alice', undefined)],
-  ]) {
-    for (const run of [
-      (fake: ScriptedDatabase) => collections.revoke(fake.db, alice, command),
-      (fake: ScriptedDatabase) =>
-        collections.setRole(fake.db, alice, { ...command, role: 'owner' }),
-      (fake: ScriptedDatabase) =>
-        collections.retire(fake.db, alice, {
-          collectionId: id,
-          operationId: op,
-        }),
-      (fake: ScriptedDatabase) =>
-        collections.restore(fake.db, alice, {
-          collectionId: id,
-          operationId: op,
-        }),
-    ]) {
-      assert.deepEqual(await run(scriptedDatabase(script)), {
-        kind: 'not-available',
-      });
-    }
-  }
-});
+test.each(OWNER_WRITES)(
+  'DC-35 DC-73 $operation answers alike for a missing collection, a managed one and a stranger',
+  async ({ operation, input }) => {
+    const missing = setup([lockedRoot(ID, [])]);
+    const managed = setup([ordinaryRoot(ID, { mode: 'managed' })]);
+    const stranger = setup([
+      ordinaryRoot(ID),
+      membership(ID, 'alice', undefined),
+    ]);
 
-test('DC-6 DC-8 a member who is not an owner gets forbidden and nothing changes', async () => {
-  for (const role of ['editor', 'reader']) {
-    const script = [root(), membership(id, 'alice', role), receipt()];
-    for (const run of [
-      (fake: ScriptedDatabase) => collections.revoke(fake.db, alice, command),
-      (fake: ScriptedDatabase) =>
-        collections.setRole(fake.db, alice, { ...command, role: 'owner' }),
-      (fake: ScriptedDatabase) =>
-        collections.retire(fake.db, alice, {
-          collectionId: id,
-          operationId: op,
-        }),
-      (fake: ScriptedDatabase) =>
-        collections.restore(fake.db, alice, {
-          collectionId: id,
-          operationId: op,
-        }),
-    ]) {
-      assert.deepEqual(
-        await run(scriptedDatabase(script)),
-        { kind: 'forbidden' },
-        role,
-      );
-    }
-  }
-});
+    const results = await Promise.all(
+      [missing, managed, stranger].map(({ collectionService, db }) =>
+        collectionService[operation](db, alice, input),
+      ),
+    );
 
-test('DC-3 DC-72 a role change writes what differs, records the receipt after it and keeps the last owner', async () => {
-  const cases = [
-    { current: undefined, role: 'reader', kind: 'grant-added', wrote: true },
-    {
-      current: 'reader',
-      role: 'reader',
-      kind: 'grant-unchanged',
-      wrote: false,
-    },
-    {
-      current: 'reader',
-      role: 'editor',
-      kind: 'grant-role-changed',
-      wrote: true,
-    },
-    {
-      current: 'editor',
-      role: 'owner',
-      kind: 'grant-role-changed',
-      wrote: true,
-    },
-  ];
-  for (const { current, role, kind, wrote } of cases) {
+    expect(results).toStrictEqual([
+      { kind: 'not_available' },
+      { kind: 'not_available' },
+      { kind: 'not_available' },
+    ]);
+  },
+);
+
+test.each(
+  OWNER_WRITES.flatMap((write) => [
+    { ...write, role: 'editor' },
+    { ...write, role: 'reader' },
+  ]),
+)(
+  'DC-5 DC-6 DC-107 $operation is forbidden for the role $role and changes nothing',
+  async ({ operation, input, role }) => {
+    const { collectionService, db, queries } = setup([
+      ordinaryRoot(ID),
+      membership(ID, 'alice', role),
+      receiptRead(ID, OPERATION),
+    ]);
+
+    const result = await collectionService[operation](db, alice, input);
+
+    expect(result).toStrictEqual({ kind: 'forbidden' });
+    expect(writtenTables(queries())).toStrictEqual([]);
+  },
+);
+
+test.each([
+  { current: undefined, role: 'reader', kind: 'grant-added', change: [added] },
+  { current: 'reader', role: 'reader', kind: 'grant-unchanged', change: [] },
+  {
+    current: 'reader',
+    role: 'editor',
+    kind: 'grant-role-changed',
+    change: [updated],
+  },
+  {
+    current: 'owner',
+    role: 'editor',
+    kind: 'grant-role-changed',
+    change: [owners(2), updated],
+  },
+])(
+  'DC-3 DC-72 giving the role $role to an account with the role $current is recorded as $kind',
+  async ({ current, role, kind, change }) => {
     const digest = canonicalDigest('set-grant-role', alice, {
-      collectionId: id,
+      collectionId: ID,
       userId: 'bob',
       role,
     });
-    const writing: ExpectedStatement =
-      kind === 'grant-added'
-        ? { statement: 'insert into "collection_grant"', values: [role] }
-        : { statement: 'update "collection_grant"', values: [role, 'bob'] };
-    const change = wrote ? [writing] : [];
-    const fake = scriptedDatabase([
+    const { collectionService, db } = setup([
       ...owned,
-      membership(id, 'bob', current),
+      membership(ID, 'bob', current),
       ...change,
       recorded('set-grant-role', digest, kind),
     ]);
-    const result = await collections.setRole(fake.db, alice, {
-      ...command,
+
+    const result = await collectionService.setRole(db, alice, {
+      ...revocation,
       role,
     });
-    assert.deepEqual(result, { kind, replayed: false });
-    assert.deepEqual(
-      writes(fake),
-      wrote
-        ? ['collection_grant', 'collection_operation']
-        : ['collection_operation'],
-      kind,
-    );
-  }
-});
 
-test('DC-7 demoting or revoking the only owner is last-owner: no row changes and no receipt is kept', async () => {
-  const demoted = scriptedDatabase([
-    ...owned,
-    membership(id, 'bob', 'owner'),
-    owners(1),
-  ]);
-  assert.deepEqual(
-    await collections.setRole(demoted.db, alice, {
-      ...command,
-      role: 'editor',
-    }),
-    { kind: 'last-owner' },
-  );
-  assert.deepEqual(writes(demoted), []);
-  const revoked = scriptedDatabase([
-    ...owned,
-    membership(id, 'bob', 'owner'),
-    owners(1),
-  ]);
-  assert.deepEqual(await collections.revoke(revoked.db, alice, command), {
-    kind: 'last-owner',
-  });
-  assert.deepEqual(writes(revoked), []);
-});
+    expect(result).toStrictEqual({ kind, replayed: false });
+  },
+);
 
-test('DC-7 one of two owners is demoted or revoked', async () => {
-  const demoted = scriptedDatabase([
-    ...owned,
-    membership(id, 'bob', 'owner'),
-    owners(2),
-    { statement: 'update "collection_grant"', values: ['editor', id, 'bob'] },
-    recorded('set-grant-role', 'grant-role-changed'),
-  ]);
-  assert.equal(
-    (
-      await collections.setRole(demoted.db, alice, {
-        ...command,
-        role: 'editor',
-      })
-    ).kind,
-    'grant-role-changed',
-  );
-});
-
-test('DC-4 a revocation removes a member and says whether there was one', async () => {
-  const digest = canonicalDigest('revoke-grant', alice, {
-    collectionId: id,
-    userId: 'bob',
-  });
-  for (const { current, kind, extra } of [
-    { current: undefined, kind: 'grant-unchanged', extra: [] },
-    { current: 'reader', kind: 'grant-revoked', extra: [] },
-    { current: 'owner', kind: 'grant-revoked', extra: [owners(2)] },
-  ]) {
-    const removed: ExpectedStatement[] =
-      current === undefined
-        ? []
-        : [
-            {
-              statement: 'delete from "collection_grant"',
-              values: [id, 'bob'],
-            },
-          ];
-    const fake = scriptedDatabase([
+test.each([
+  { current: undefined, kind: 'grant-unchanged', change: [] },
+  { current: 'reader', kind: 'grant-revoked', change: [deleted] },
+  { current: 'owner', kind: 'grant-revoked', change: [owners(2), deleted] },
+])(
+  'DC-4 DC-72 revoking an account with the role $current is recorded as $kind',
+  async ({ current, kind, change }) => {
+    const { collectionService, db } = setup([
       ...owned,
-      membership(id, 'bob', current),
-      ...extra,
-      ...removed,
-      recorded('revoke-grant', digest, kind),
+      membership(ID, 'bob', current),
+      ...change,
+      recorded('revoke-grant', REVOCATION_DIGEST, kind),
     ]);
-    assert.deepEqual(await collections.revoke(fake.db, alice, command), {
-      kind,
-      replayed: false,
-    });
-  }
-});
 
-test('DC-9 membership of a retired collection is frozen: no role is read and nothing changes', async () => {
-  for (const run of [
-    (fake: ScriptedDatabase) => collections.revoke(fake.db, alice, command),
-    (fake: ScriptedDatabase) =>
-      collections.setRole(fake.db, alice, { ...command, role: 'reader' }),
-  ]) {
-    const fake = scriptedDatabase([
-      root({ retiredAt: 'then' }),
-      ...owned.slice(1),
+    const result = await collectionService.revokeRole(db, alice, revocation);
+
+    expect(result).toStrictEqual({ kind, replayed: false });
+  },
+);
+
+test.each([
+  { operation: 'setRole', input: { ...revocation, role: 'editor' } },
+  { operation: 'revokeRole', input: revocation },
+] as const)(
+  'DC-7 $operation on the only owner is refused and leaves no record',
+  async ({ operation, input }) => {
+    const { collectionService, db, queries } = setup([
+      ...owned,
+      membership(ID, 'bob', 'owner'),
+      owners(1),
     ]);
-    assert.deepEqual(await run(fake), { kind: 'retired' });
-    assert.deepEqual(writes(fake), []);
-  }
-});
 
-test('DC-30 DC-31 a repeat resolves by its receipt after the actor was demoted, and another input conflicts', async () => {
-  const digest = canonicalDigest('revoke-grant', alice, {
-    collectionId: id,
-    userId: 'bob',
-  });
-  const stored = { digest, resultKind: 'grant-revoked', resultEdition: null };
-  for (const [script, expected] of [
-    [
-      [root(), membership(id, 'alice', 'reader'), receipt([stored])],
-      { kind: 'grant-revoked', replayed: true },
-    ],
-    [
-      [
-        root({ retiredAt: 'then' }),
-        membership(id, 'alice', 'owner'),
-        receipt([stored]),
-      ],
-      { kind: 'grant-revoked', replayed: true },
-    ],
-    [
-      [
-        root(),
-        membership(id, 'alice', 'owner'),
-        receipt([{ ...stored, digest: 'other' }]),
-      ],
-      { kind: 'operation-conflict' },
-    ],
-  ] as const) {
-    const fake = scriptedDatabase(script);
-    assert.deepEqual(
-      await collections.revoke(fake.db, alice, command),
-      expected,
-    );
-    assert.deepEqual(writes(fake), []);
-  }
-});
+    const result = await collectionService[operation](db, alice, input);
 
-test('DC-75 a membership write locks the root first, then reads the actor, the receipt and the member', async () => {
-  const fake = scriptedDatabase([
-    ...owned,
-    membership(id, 'bob', 'reader'),
-    { statement: 'delete from "collection_grant"' },
-    recorded(),
+    expect(result).toStrictEqual({ kind: 'last_owner' });
+    expect(writtenTables(queries())).toStrictEqual([]);
+  },
+);
+
+test.each([
+  { operation: 'setRole', input: { ...revocation, role: 'reader' } },
+  { operation: 'revokeRole', input: revocation },
+] as const)(
+  'DC-9 $operation in a retired collection is refused before the member is read',
+  async ({ operation, input }) => {
+    const { collectionService, db, queries } = setup([
+      ordinaryRoot(ID, { retiredAt: 'then' }),
+      membership(ID, 'alice', 'owner'),
+      receiptRead(ID, OPERATION),
+    ]);
+
+    const result = await collectionService[operation](db, alice, input);
+
+    expect(result).toStrictEqual({ kind: 'retired' });
+    expect(writtenTables(queries())).toStrictEqual([]);
+  },
+);
+
+test.each([
+  { since: 'nothing changed', root: {}, role: 'owner' },
+  { since: 'the actor was demoted', root: {}, role: 'reader' },
+  { since: 'it was retired', root: { retiredAt: 'then' }, role: 'owner' },
+])(
+  'DC-30 DC-31 a repeated revocation gives its first outcome when $since',
+  async ({ root, role }) => {
+    const { collectionService, db, queries } = setup([
+      ordinaryRoot(ID, root),
+      membership(ID, 'alice', role),
+      receiptRead(ID, OPERATION, [
+        { digest: REVOCATION_DIGEST, resultKind: 'grant-revoked' },
+      ]),
+    ]);
+
+    const result = await collectionService.revokeRole(db, alice, revocation);
+
+    expect(result).toStrictEqual({ kind: 'grant-revoked', replayed: true });
+    expect(writtenTables(queries())).toStrictEqual([]);
+  },
+);
+
+test('DC-30 an operation id that was spent on another input conflicts', async () => {
+  const { collectionService, db } = setup([
+    ordinaryRoot(ID),
+    membership(ID, 'alice', 'owner'),
+    receiptRead(ID, OPERATION, [
+      { digest: 'other', resultKind: 'grant-revoked' },
+    ]),
   ]);
-  await collections.revoke(fake.db, alice, command);
-  assert.deepEqual(
-    fake
-      .queries()
-      .map(({ text }) => /(?:from|into) "(\w+)"/.exec(text)?.[1] ?? text),
-    [
-      'document_collection',
-      'collection_grant',
-      'collection_operation',
-      'collection_grant',
-      'collection_grant',
-      'collection_operation',
-    ],
+
+  const result = await collectionService.revokeRole(db, alice, revocation);
+
+  expect(result).toStrictEqual({ kind: 'operation_conflict' });
+});
+
+test('DC-75 DC-147 a membership write locks the root before it reads anything else', async () => {
+  const { collectionService, db, queries } = setup([
+    ...owned,
+    membership(ID, 'bob', 'owner'),
+    owners(1),
+  ]);
+
+  await collectionService.revokeRole(db, alice, revocation);
+
+  expect(queries()[0]?.text).toMatch(
+    /from "document_collection" .* for update$/,
   );
 });
 
-test('DC-3 DC-4 a role outside the list, unknown members, bad ids and empty users open no transaction', async () => {
-  const grant = { ...command, role: 'owner' };
-  for (const role of ['admin', 'Owner', '', 'public']) {
-    const fake = scriptedDatabase();
-    assert.equal(
-      (await collections.setRole(fake.db, alice, { ...grant, role })).kind,
-      'invalid-input',
-      role,
-    );
-    assert.deepEqual(fake.statements, []);
-  }
-  for (const input of [
-    { ...command, role: 'owner' },
-    { collectionId: 'nope', operationId: op, userId: 'bob' },
-    { collectionId: id, operationId: op, userId: '' },
-  ]) {
-    const fake = scriptedDatabase();
-    assert.equal(
-      (await collections.revoke(fake.db, alice, input)).kind,
-      'invalid-input',
-      JSON.stringify(input),
-    );
-    assert.deepEqual(fake.statements, []);
-  }
-});
+test.each([
+  { operation: 'setRole', input: { ...revocation, role: 'admin' } },
+  { operation: 'setRole', input: { ...revocation, role: '' } },
+  { operation: 'revokeRole', input: { ...revocation, role: 'owner' } },
+  { operation: 'revokeRole', input: { ...revocation, collectionId: 'nope' } },
+  { operation: 'revokeRole', input: { ...revocation, userId: '' } },
+  { operation: 'retireCollection', input: {} },
+  { operation: 'restoreCollection', input: {} },
+] as const)(
+  'DC-3 DC-4 DC-8 $operation refuses $input before it opens a transaction',
+  async ({ operation, input }) => {
+    const { collectionService, db, statements } = setup();
 
-test('DC-8 retiring and restoring change the root only when its state differs, and record the outcome', async () => {
-  const cases = [
-    { change: 'retire', retiredAt: null, kind: 'collection-retired' },
-    { change: 'retire', retiredAt: 'then', kind: 'unchanged' },
-    { change: 'restore', retiredAt: 'then', kind: 'collection-restored' },
-    { change: 'restore', retiredAt: null, kind: 'unchanged' },
-  ] as const;
-  for (const { change, retiredAt, kind } of cases) {
-    const action = `${change}-collection` as const;
-    const digest = canonicalDigest(action, alice, { collectionId: id });
-    const update: ExpectedStatement[] =
-      kind === 'unchanged'
-        ? []
-        : [
-            {
-              statement:
-                change === 'retire'
-                  ? /update "document_collection" set "retired_at" = now\(\)/
-                  : /update "document_collection" set "retired_at" = \$1/,
-              values: change === 'retire' ? [id] : [null, id],
-            },
-          ];
-    const fake = scriptedDatabase([
-      root({ retiredAt }),
-      membership(id, 'alice', 'owner'),
-      receipt(),
-      ...update,
-      recorded(action, digest, kind),
+    const result = await collectionService[operation](db, alice, input);
+
+    expect(result.kind).toBe('invalid_input');
+    expect(statements).toStrictEqual([]);
+  },
+);
+
+test.each([
+  {
+    operation: 'retireCollection',
+    retiredAt: null,
+    kind: 'collection-retired',
+    change: [retired],
+  },
+  {
+    operation: 'retireCollection',
+    retiredAt: 'then',
+    kind: 'unchanged',
+    change: [],
+  },
+  {
+    operation: 'restoreCollection',
+    retiredAt: 'then',
+    kind: 'collection-restored',
+    change: [restored],
+  },
+  {
+    operation: 'restoreCollection',
+    retiredAt: null,
+    kind: 'unchanged',
+    change: [],
+  },
+] as const)(
+  'DC-8 $operation is recorded as $kind when the collection was retired at $retiredAt',
+  async ({ operation, retiredAt, kind, change }) => {
+    const { collectionService, db } = setup([
+      ordinaryRoot(ID, { retiredAt }),
+      membership(ID, 'alice', 'owner'),
+      receiptRead(ID, OPERATION),
+      ...change,
+      recorded(kind),
     ]);
-    const result = await collections[change](fake.db, alice, {
-      collectionId: id,
-      operationId: op,
-    });
-    assert.deepEqual(result, { kind, replayed: false });
-  }
-});
 
-test('DC-30 a repeated retirement replays; a receipt of the other lifecycle action conflicts', async () => {
-  const digest = canonicalDigest('retire-collection', alice, {
-    collectionId: id,
-  });
-  for (const [resultKind, expected] of [
-    ['collection-retired', { kind: 'collection-retired', replayed: true }],
-    ['collection-restored', { kind: 'operation-conflict' }],
-  ] as const) {
-    const fake = scriptedDatabase([
-      root(),
-      membership(id, 'alice', 'owner'),
-      receipt([{ digest, resultKind, resultEdition: null }]),
-    ]);
-    assert.deepEqual(
-      await collections.retire(fake.db, alice, {
-        collectionId: id,
-        operationId: op,
-      }),
-      expected,
-    );
-    assert.deepEqual(writes(fake), []);
-  }
-});
+    const result = await collectionService[operation](db, alice, lifecycle);
 
-test('DC-8 a lifecycle change without its ids is invalid-input', async () => {
-  for (const change of ['retire', 'restore'] as const) {
-    const fake = scriptedDatabase();
-    const invalid = await collections[change](fake.db, alice, {});
-    assert.equal(invalid.kind, 'invalid-input');
-    assert.deepEqual(fake.statements, []);
-  }
-});
-
-const rows: Record<string, unknown>[] = [
-  { collectionId: id, edition: 2, title: 'Alpha' },
-  { collectionId: ID2, edition: 0, title: 'Beta' },
-  { collectionId: ID3, edition: 1, title: 'Gamma' },
-];
-const listing = (
-  answer: Record<string, unknown>[],
-  ...values: unknown[]
-): ExpectedStatement => ({
-  statement: 'from "collection_grant"',
-  values,
-  times: 1,
-  answer,
-});
-
-test('DC-48 a page holds the limit and a continuation, and listing only reads', async () => {
-  const first = await collections.list(
-    scriptedDatabase([listing(rows, 'alice', 'owner', 3)]).db,
-    alice,
-    { scope: 'mine', limit: 2 },
-  );
-  assert.ok(first.kind === 'ok');
-  assert.deepEqual(first.items, rows.slice(0, 2));
-  assert.equal(typeof first.nextCursor, 'string');
-  const last = await collections.list(
-    scriptedDatabase([listing(rows, 'alice', 'owner', 4)]).db,
-    alice,
-    { scope: 'mine', limit: 3 },
-  );
-  assert.ok(last.kind === 'ok');
-  assert.equal(last.nextCursor, undefined);
-});
-
-test('DC-48 the catalogue asks for active ordinary collections by head edition, ordered by title then id', async () => {
-  const fake = scriptedDatabase([listing([], 'alice', 'owner', 51)]);
-  await collections.list(fake.db, alice, { scope: 'mine' });
-  const text = fake.queries()[0]?.text ?? '';
-  assert.match(text, /"document_collection"\."mode" = \$\d+/);
-  assert.match(text, /"retired_at" is null/);
-  assert.match(text, /max\("edition"\)/);
-  assert.match(
-    text,
-    /order by "collection_edition"\."title" asc, "document_collection"\."id" asc/,
-  );
-  assert.doesNotMatch(text, / like /);
-  assert.ok(fake.queries()[0]?.values.includes('ordinary'));
-});
-
-test('DC-87 a catalogue page holds at most 100 items', async () => {
-  const many = Array.from({ length: 150 }, (_, i) => ({
-    collectionId: id,
-    edition: 0,
-    title: `t${String(i).padStart(3, '0')}`,
-  }));
-  const page = await collections.list(
-    scriptedDatabase([listing(many, 'alice', 'editor', 'reader', 101)]).db,
-    alice,
-    { scope: 'shared', limit: 1000 },
-  );
-  assert.ok(page.kind === 'ok');
-  assert.equal(page.items.length, 100);
-});
-
-test('DC-48 a continuation resumes after its title and id, with the filter as an escaped substring', async () => {
-  const first = await collections.list(
-    scriptedDatabase([listing(rows, 'alice', 'owner', '%50\\%%')]).db,
-    alice,
-    { scope: 'mine', q: '50%', limit: 1 },
-  );
-  assert.ok(first.kind === 'ok' && first.nextCursor !== undefined);
-  const resumed = await collections.list(
-    scriptedDatabase([listing(rows, 'alice', 'owner', '%50\\%%', 'Alpha', id)])
-      .db,
-    alice,
-    { scope: 'mine', q: '50%', cursor: first.nextCursor },
-  );
-  assert.equal(resumed.kind, 'ok');
-});
-
-test('DC-48 a continuation of another actor, scope or filter is invalid-cursor before any read', async () => {
-  const first = await collections.list(
-    scriptedDatabase([listing(rows, 'alice', 'owner', '%a%')]).db,
-    alice,
-    { scope: 'mine', q: 'a', limit: 1 },
-  );
-  assert.ok(first.kind === 'ok' && first.nextCursor !== undefined);
-  const cursor = first.nextCursor;
-  for (const [label, actor, options] of [
-    ['other actor', { userId: 'bob' }, { scope: 'mine', q: 'a', cursor }],
-    ['other scope', alice, { scope: 'shared', q: 'a', cursor }],
-    ['other filter', alice, { scope: 'mine', q: 'b', cursor }],
-    ['not a cursor', alice, { scope: 'mine', q: 'a', cursor: '!' }],
-    ['empty', alice, { scope: 'mine', q: 'a', cursor: '' }],
-  ] as const) {
-    const fake = scriptedDatabase();
-    assert.deepEqual(
-      await collections.list(fake.db, actor, options),
-      { kind: 'invalid-cursor' },
-      label,
-    );
-    assert.deepEqual(fake.statements, [], label);
-  }
-});
-
-test('DC-48 an invalid filter is invalid-query before any database access', async () => {
-  const fake = scriptedDatabase();
-  assert.deepEqual(
-    await collections.list(fake.db, alice, {
-      scope: 'mine',
-      q: 'a'.repeat(199) + '\u{10000}',
-    }),
-    { kind: 'invalid-query', reason: 'too-long' },
-  );
-  assert.deepEqual(fake.statements, []);
-});
-
-test('DC-49 the public scope is refused before any read', async () => {
-  const fake = scriptedDatabase();
-  assert.deepEqual(
-    await collections.list(fake.db, alice, { scope: 'public' }),
-    { kind: 'not-available' },
-  );
-  assert.deepEqual(fake.statements, []);
-});
-
-// (not built)
-test.todo('DC-49 the catalogue lists active public collections for discovery');
-test.todo(
-  'DC-10 an Owner makes the current edition public; naming a stale edition conflicts and stays private; withdrawal ends it',
+    expect(result).toStrictEqual({ kind, replayed: false });
+  },
 );
+
 test.todo(
-  'DC-12 withdrawing public reading refuses later public reads, adoptions and copies but keeps committed ones',
+  'DC-10 an Owner makes the current edition public, a stale one conflicts, and withdrawal ends it',
 );
+
 test.todo(
-  'DC-13 a reader copies an exact edition into a new private collection with new identities and the copier as only Owner',
+  'DC-12 withdrawing public reading refuses later public reads, adoptions and copies',
 );
+
 test.todo(
-  'DC-14 a copy carries no history, members or visibility; its source record is readable by its members only and grants nothing',
+  'DC-13 a reader copies an exact edition into a new private collection of their own',
 );
+
 test.todo(
-  'DC-15 a copy of a missing, private, retired or managed source, or of a stale public edition, creates nothing',
+  'DC-14 a copy carries no history, members or visibility, and its source record grants nothing',
 );
+
 test.todo(
-  'DC-93 a copy of an edition over 5,000 documents is too-large and creates nothing',
+  'DC-15 a copy of a missing, private, retired or managed source creates nothing',
 );
+
+test.todo('DC-93 a copy of an edition over 5,000 documents is refused');
+
+test.todo('DC-126 a copy commits whole or not at all');

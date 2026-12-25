@@ -35,7 +35,16 @@ async function sharedCollection() {
   /** What a consumer's own authorization does: it locks the member's grant, or refuses. */
   const lockGrant = async (tx: Tx) => {
     const { rows } = await tx.execute(
-      sql`select 1 from collection_grant where collection_id = ${id} and user_id = ${bob.userId} for share`,
+      sql`
+SELECT
+  1
+FROM
+  collection_grant
+WHERE
+  collection_id = ${id}
+  AND user_id = ${bob.userId}
+FOR share
+`,
     );
     if (rows.length === 0) {
       throw new Error('refused');
@@ -44,6 +53,37 @@ async function sharedCollection() {
   const mount = (authorize: (tx: Tx) => Promise<void>) =>
     services.mountEdition(store.db, { edition: refOf(id, 1), authorize });
   return { id, bob, doc, lockGrant, mount };
+}
+
+/** Removes the search text of an edition's documents, as an edit does, once the read waits for `table`. */
+async function editedDuring<T>(
+  table: string,
+  start: (ref: EditionRef) => Promise<T>,
+): Promise<T> {
+  const id = await newCollection(store.db);
+  await commit(store.db, id, [
+    create('a.md', 'the old lantern'),
+    create('b.md', 'an old lantern'),
+  ]);
+  const edit = await store.fx.openClient('owner');
+  try {
+    await edit.query('BEGIN');
+    await edit.query(`LOCK TABLE ${table} IN ACCESS EXCLUSIVE MODE`);
+    const reading = start(refOf(id, 1));
+    await store.fx.waitUntilBlocked();
+    await edit.query(
+      `
+        DELETE FROM collection_search_text
+        WHERE
+          collection_id = $1
+      `,
+      [id],
+    );
+    await edit.query('COMMIT');
+    return await reading;
+  } finally {
+    await edit.end();
+  }
 }
 
 test('DC-74 a revocation waits for an admitted filesystem read and refuses every read admitted after it commits', async () => {
@@ -67,9 +107,14 @@ test('DC-74 an ordinary read racing a revocation never returns content committed
   const { id, bob, doc } = await sharedCollection();
   const revoking = await store.fx.openClient('runtime');
   try {
-    await revoking.query('begin');
+    await revoking.query('BEGIN');
     await revoking.query(
-      'delete from collection_grant where collection_id = $1 and user_id = $2',
+      `
+        DELETE FROM collection_grant
+        WHERE
+          collection_id = $1
+          AND user_id = $2
+      `,
       [id, bob.userId],
     );
     // An edit commits after the revocation began, so bob must never see it.
@@ -81,7 +126,7 @@ test('DC-74 an ordinary read racing a revocation never returns content committed
       documentId: doc.documentId,
     });
     await store.fx.waitUntilBlocked();
-    await revoking.query('commit');
+    await revoking.query('COMMIT');
     assert.deepEqual(await read, NOT_AVAILABLE);
   } finally {
     await revoking.end();
@@ -115,7 +160,10 @@ test.each([
     const shared = await sharedCollection();
     const failures: (string | undefined)[] = [];
     const authorize = async (tx: Tx) => {
-      await tx.execute(sql`select 1`); // takes the snapshot
+      await tx.execute(sql`
+SELECT
+  1
+`); // takes the snapshot
       if (failures.length === 0) {
         await revoke(store.db, shared.id, shared.bob);
       }
@@ -128,33 +176,6 @@ test.each([
     assert.deepEqual(failures, ['40001', undefined]);
   },
 );
-
-/** Removes the search text of an edition's documents, as an edit does, once the read waits for `table`. */
-async function editedDuring<T>(
-  table: string,
-  start: (ref: EditionRef) => Promise<T>,
-): Promise<T> {
-  const id = await newCollection(store.db);
-  await commit(store.db, id, [
-    create('a.md', 'the old lantern'),
-    create('b.md', 'an old lantern'),
-  ]);
-  const edit = await store.fx.openClient('owner');
-  try {
-    await edit.query('begin');
-    await edit.query(`lock table ${table} in access exclusive mode`);
-    const reading = start(refOf(id, 1));
-    await store.fx.waitUntilBlocked();
-    await edit.query(
-      'delete from collection_search_text where collection_id = $1',
-      [id],
-    );
-    await edit.query('commit');
-    return await reading;
-  } finally {
-    await edit.end();
-  }
-}
 
 test('DC-77 a search answers from one snapshot when an edit removes the search text it is about to read', async () => {
   const found = await editedDuring('collection_search_chunk', (ref) =>

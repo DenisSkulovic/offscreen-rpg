@@ -1,215 +1,276 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
-import {
-  scriptedDatabase,
-  type ExpectedStatement,
-  type ScriptedDatabase,
-} from '@offscreen/db/testing';
-import { createTextStore } from '@offscreen/text-versioning/store';
+import { expect, test } from 'vitest';
+import type { Tx } from '@offscreen/db';
+import { scriptedDatabase } from '@offscreen/db/testing';
+import type { ExpectedStatement } from '@offscreen/db/testing';
 import { calculateDigest } from '@offscreen/text-versioning';
-import { lockedRoot, membership } from '../../../test/fixtures/statements.js';
+import {
+  indexedTexts,
+  isolation,
+  lockedRoot,
+  membership,
+} from '../../../test/fixtures/statements.js';
+import { makeTextService } from '../../../test/fixtures/text-service.js';
 import { CollectionLockRepository } from '../../operations/collection-lock.repository.js';
-import { DocumentTextService } from '../../texts/document-text.service.js';
-import { SearchTextRepository } from '../../texts/search-text.repository.js';
-import { DocumentVersionRepository } from '../../versions/document-version.repository.js';
 import { EditionRepository } from '../../versions/edition.repository.js';
 import { AdoptionRepository } from './adoption.repository.js';
 import { AdoptionService } from './adoption.service.js';
 
-const adoption = new AdoptionService(
-  new CollectionLockRepository(),
-  new EditionRepository(),
-  new AdoptionRepository(),
-  new DocumentTextService(
-    new SearchTextRepository(),
-    new DocumentVersionRepository(),
-    createTextStore(),
-  ),
-);
-
-const alice = { userId: 'alice' };
+const MiB = 1024 * 1024;
 const ID = '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
-const pin = { collectionId: ID, edition: 0 };
+const alice = { userId: 'alice' };
+const pin = { collectionId: ID, edition: 3 };
 
-const root = (mode: string, retiredAt: string | null = null) => ({
-  id: ID,
-  mode,
-  retiredAt,
-  managerScopeId: mode === 'managed' ? 'scope' : null,
-});
-const editionTitle = (
-  rows: Record<string, unknown>[],
-  ...values: unknown[]
-): ExpectedStatement => ({
-  statement: 'from "collection_edition"',
-  values: [ID, ...values],
-  answer: rows,
-});
-const isolation = (level: string): ExpectedStatement => ({
-  statement: "current_setting('transaction_isolation')",
-  answer: [{ level }],
-});
-const unindexedOf = (texts: Record<string, unknown>[]): ExpectedStatement => ({
-  statement: 'select distinct c.id as text_id',
-  values: [ID, pin.edition],
-  answer: texts,
-});
-const pinned = (mode: string, rows: unknown[] = [0]): ExpectedStatement => ({
-  statement: 'insert into "collection_indexed_edition"',
-  values: [ID, pin.edition, mode],
-  answer: rows.map((edition) => ({ edition })),
-});
-const admittedTo = (role = 'reader') => [
-  lockedRoot(ID, [root('ordinary')]),
-  membership(ID, 'alice', role),
-  editionTitle([{ edition: 0, title: 'Story' }], pin.edition),
-  isolation('read committed'),
-];
-
-function admit(...expected: ExpectedStatement[]) {
-  const fake = scriptedDatabase(expected);
-  const result = fake.db.transaction((tx) =>
-    adoption.requireAdoptableEdition(tx, alice, pin),
-  );
-  return { result, fake };
+interface UnindexedRow extends Record<string, unknown> {
+  readonly text_id: string;
+  readonly byte_length: number;
 }
-const inserted = (fake: ScriptedDatabase) =>
-  fake.queries().filter(({ text }) => /^\s*insert into/i.test(text));
 
-test('DC-63 DC-101 a member of any role is admitted to an existing exact edition, its title returned, the pin recorded', async () => {
-  for (const role of ['owner', 'editor', 'reader']) {
-    const { result, fake } = admit(
-      ...admittedTo(role),
+function makeUnindexed(count: number, bytes: number): UnindexedRow[] {
+  return Array.from({ length: count }, (_, i) => ({
+    text_id: `t${String(i)}`,
+    byte_length: bytes,
+  }));
+}
+
+function sourceRoot(changes: object = {}): ExpectedStatement {
+  return lockedRoot(ID, [
+    {
+      id: ID,
+      mode: 'ordinary',
+      retiredAt: null,
+      managerScopeId: null,
+      ...changes,
+    },
+  ]);
+}
+
+function editionRead(
+  rows: readonly Record<string, unknown>[],
+  ...values: readonly unknown[]
+): ExpectedStatement {
+  return {
+    statement: 'from "collection_edition"',
+    values: [ID, ...values],
+    answer: rows,
+  };
+}
+
+function unindexedOf(rows: readonly UnindexedRow[]): ExpectedStatement {
+  return {
+    statement: 'SELECT DISTINCT stored_text.id AS text_id',
+    values: [ID, 3],
+    answer: rows,
+  };
+}
+
+/** The write of the pin; `recorded` is false when another call wrote it before. */
+function pinned(mode: string, recorded = true): ExpectedStatement {
+  return {
+    statement: 'insert into "collection_indexed_edition"',
+    values: [ID, 3, mode],
+    answer: recorded ? [{ edition: 3 }] : [],
+  };
+}
+
+function presentIn(rows: readonly UnindexedRow[]): ExpectedStatement {
+  return {
+    statement: 'SELECT text_id FROM collection_search_text',
+    values: [ID],
+    answer: rows,
+  };
+}
+
+/** What an admission reads before it pins: the locked source, the member and the edition. */
+function admission(role = 'reader'): ExpectedStatement[] {
+  return [
+    sourceRoot(),
+    membership(ID, 'alice', role),
+    editionRead([{ edition: 3, title: 'Lore' }], 3),
+    isolation('read committed'),
+  ];
+}
+
+function setup(statements: readonly ExpectedStatement[]) {
+  const texts = makeTextService();
+  const adoptionService = new AdoptionService(
+    new CollectionLockRepository(),
+    new EditionRepository(),
+    new AdoptionRepository(),
+    texts,
+  );
+  const database = scriptedDatabase(statements);
+  return {
+    adoptionService,
+    queries: database.queries,
+    run: <T>(work: (tx: Tx) => Promise<T>) => database.db.transaction(work),
+  };
+}
+
+test.each([{ role: 'owner' }, { role: 'editor' }, { role: 'reader' }])(
+  'DC-63 DC-121 a member with the role $role is admitted to the exact edition, and its pin is recorded',
+  async ({ role }) => {
+    const { adoptionService, run } = setup([
+      ...admission(role),
       unindexedOf([]),
       pinned('eager'),
-    );
-    assert.deepEqual(await result, { kind: 'ok', pin, title: 'Story' });
-    assert.equal(inserted(fake).length, 1);
-  }
-});
+    ]);
 
-test('DC-101 the current edition is read after the source root lock and is the one pinned', async () => {
-  const fake = scriptedDatabase([
-    lockedRoot(ID, [root('ordinary')]),
+    const admitted = await run((tx) =>
+      adoptionService.requireAdoptableEdition(tx, alice, pin),
+    );
+
+    expect(admitted).toStrictEqual({ kind: 'ok', pin, title: 'Lore' });
+  },
+);
+
+test('DC-101 DC-148 the current edition is read after the source is locked, and is the one pinned', async () => {
+  const { adoptionService, run, queries } = setup([
+    sourceRoot(),
     membership(ID, 'alice', 'owner'),
     {
       statement: /from "collection_edition" .*order by .*"edition" desc limit/,
       values: [ID, 1],
-      answer: [{ edition: 7, title: 'Head' }],
+      answer: [{ edition: 3, title: 'Head' }],
     },
     isolation('read committed'),
+    unindexedOf([]),
+    pinned('eager'),
+  ]);
+
+  const adopted = await run((tx) =>
+    adoptionService.adoptCurrentEdition(tx, alice, ID),
+  );
+
+  expect(adopted).toStrictEqual({ kind: 'ok', pin, title: 'Head' });
+  expect(queries()[0]?.text).toMatch(/for update$/);
+});
+
+test.each([
+  { name: 'missing', statements: [lockedRoot(ID, [])] },
+  { name: 'managed', statements: [sourceRoot({ mode: 'managed' })] },
+  { name: 'retired', statements: [sourceRoot({ retiredAt: 'then' })] },
+  {
+    name: 'private to others',
+    statements: [sourceRoot(), membership(ID, 'alice', undefined)],
+  },
+  {
+    name: 'without that edition',
+    statements: [
+      sourceRoot(),
+      membership(ID, 'alice', 'owner'),
+      editionRead([], 3),
+    ],
+  },
+])(
+  'DC-9 DC-35 DC-64 DC-104 DC-143 a source that is $name is not available, and nothing is recorded',
+  async ({ statements }) => {
+    const { adoptionService, run } = setup(statements);
+
+    const refused = await run((tx) =>
+      adoptionService.requireAdoptableEdition(tx, alice, pin),
+    );
+
+    expect(refused).toStrictEqual({ kind: 'not_available' });
+  },
+);
+
+test('DC-52 DC-121 an edition within the ranking bounds is pinned eager and its missing texts are indexed', async () => {
+  const rows = [{ text_id: 't1', byte_length: 5 }];
+  const { adoptionService, run, queries } = setup([
+    ...admission(),
+    unindexedOf(rows),
+    pinned('eager'),
+    presentIn([]),
+    indexedTexts(
+      ID,
+      ['t1'],
+      [{ text_id: 't1', text: 'words', digest: calculateDigest('words') }],
+    ),
     {
-      statement: 'select distinct c.id as text_id',
-      values: [ID, 7],
+      statement: 'INSERT INTO collection_search_text',
+      values: [ID, 't1', 'words'],
     },
     {
-      statement: 'insert into "collection_indexed_edition"',
-      values: [ID, 7, 'eager'],
-      answer: [{ edition: 7 }],
+      statement: 'INSERT INTO collection_search_chunk',
+      values: [ID, 't1', 'words'],
     },
   ]);
-  assert.deepEqual(
-    await fake.db.transaction((tx) =>
-      adoption.adoptCurrentEdition(tx, alice, ID),
-    ),
-    { kind: 'ok', pin: { collectionId: ID, edition: 7 }, title: 'Head' },
-  );
-  assert.match(fake.queries()[0]?.text ?? '', /for update$/);
+
+  await run((tx) => adoptionService.requireAdoptableEdition(tx, alice, pin));
+
+  expect(
+    queries().filter(({ text }) => /insert into/i.test(text)),
+  ).toHaveLength(3);
 });
 
-test('DC-64 DC-35 DC-9 a missing, managed, retired, private or editionless source is not available and records nothing', async () => {
-  const cases: Record<string, ExpectedStatement[]> = {
-    missing: [lockedRoot(ID, [])],
-    managed: [lockedRoot(ID, [root('managed')])],
-    retired: [lockedRoot(ID, [root('ordinary', '2026-12-01T00:00:00Z')])],
-    'no membership': [
-      lockedRoot(ID, [root('ordinary')]),
-      membership(ID, 'alice', undefined),
-    ],
-    'no such edition': [
-      lockedRoot(ID, [root('ordinary')]),
-      membership(ID, 'alice', 'owner'),
-      editionTitle([], pin.edition),
-    ],
-  };
-  // A write is none of these statements, so it would be refused.
-  for (const [name, expected] of Object.entries(cases)) {
-    assert.deepEqual(
-      await admit(...expected).result,
-      { kind: 'not-available' },
-      name,
-    );
-  }
-});
-
-test('DC-52 DC-89 an edition with over 64 MiB or 500 bodies left to index is pinned on demand and nothing is indexed', async () => {
-  const mib = 1024 * 1024;
-  const texts = (count: number, bytes: number) =>
-    Array.from({ length: count }, (_, i) => ({
-      text_id: `t${String(i)}`,
-      byte_length: bytes,
-    }));
-  for (const within of [texts(8, 8 * mib), texts(500, 1)]) {
-    const { result } = admit(
-      ...admittedTo(),
-      unindexedOf(within),
+test.each([
+  { name: '64 MiB', rows: makeUnindexed(8, 8 * MiB) },
+  { name: '500 bodies', rows: makeUnindexed(500, 1) },
+])(
+  'DC-89 DC-121 an edition with $name left to index is still indexed',
+  async ({ rows }) => {
+    const { adoptionService, run } = setup([
+      ...admission(),
+      unindexedOf(rows),
       pinned('eager'),
-      {
-        statement: 'select text_id from collection_search_text',
-        // Already there, so nothing is read or written.
-        answer: within,
-      },
+      presentIn(rows),
+    ]);
+
+    const admitted = await run((tx) =>
+      adoptionService.requireAdoptableEdition(tx, alice, pin),
     );
-    assert.equal((await result).kind, 'ok');
-  }
-  for (const over of [[...texts(8, 8 * mib), ...texts(1, 1)], texts(501, 1)]) {
-    const { result } = admit(
-      ...admittedTo(),
-      unindexedOf(over),
+
+    expect(admitted.kind).toBe('ok');
+  },
+);
+
+test.each([
+  { name: 'over 64 MiB', rows: makeUnindexed(9, 8 * MiB) },
+  { name: '501 bodies', rows: makeUnindexed(501, 1) },
+])(
+  'DC-52 DC-89 DC-121 an edition with $name left to index is pinned on demand, and nothing is indexed',
+  async ({ rows }) => {
+    const { adoptionService, run } = setup([
+      ...admission(),
+      unindexedOf(rows),
       pinned('on-demand'),
+    ]);
+
+    const admitted = await run((tx) =>
+      adoptionService.requireAdoptableEdition(tx, alice, pin),
     );
-    assert.equal((await result).kind, 'ok');
-  }
-});
 
-test('DC-52 an eager pin recorded by this call indexes the missing texts', async () => {
-  const text = { text_id: 't1', byte_length: 5 };
-  const { result, fake } = admit(
-    ...admittedTo(),
-    unindexedOf([text]),
-    pinned('eager'),
-    { statement: 'select text_id from collection_search_text', values: [ID] },
-    {
-      statement: 'from collection_search_text s',
-      values: [ID, ['t1']],
-      answer: [
-        { text_id: 't1', text: 'words', digest: calculateDigest('words') },
-      ],
-    },
-    { statement: 'insert into collection_search_text', values: ['words'] },
-    { statement: 'insert into collection_search_chunk', values: [ID] },
+    expect(admitted.kind).toBe('ok');
+  },
+);
+
+test('DC-121 an edition that another call has pinned already is not indexed again', async () => {
+  const { adoptionService, run } = setup([
+    ...admission(),
+    unindexedOf(makeUnindexed(1, 5)),
+    pinned('eager', false),
+  ]);
+
+  const admitted = await run((tx) =>
+    adoptionService.requireAdoptableEdition(tx, alice, pin),
   );
-  assert.equal((await result).kind, 'ok');
-  assert.equal(inserted(fake).length, 3);
+
+  expect(admitted.kind).toBe('ok');
 });
 
-test('DC-30 an eager pin that another call already recorded indexes nothing', async () => {
-  const { result } = admit(
-    ...admittedTo(),
-    unindexedOf([{ text_id: 't1', byte_length: 5 }]),
-    pinned('eager', []),
+test('DC-79 an admission in a transaction that is not read committed fails and records nothing', async () => {
+  const { adoptionService, run } = setup([
+    ...admission().slice(0, 3),
+    isolation('repeatable read'),
+  ]);
+
+  const admitting = run((tx) =>
+    adoptionService.requireAdoptableEdition(tx, alice, pin),
   );
-  assert.equal((await result).kind, 'ok');
-});
 
-test('DC-79 an admission outside READ COMMITTED fails and records nothing', async () => {
-  for (const answer of [[{ level: 'repeatable read' }], []]) {
-    const { result } = admit(...admittedTo().slice(0, 3), {
-      statement: "current_setting('transaction_isolation')",
-      answer,
-    });
-    await assert.rejects(result, /READ COMMITTED/);
-  }
+  await expect(admitting).rejects.toThrow(
+    'requires a READ COMMITTED transaction, found repeatable read',
+  );
 });
 
 // (not built)

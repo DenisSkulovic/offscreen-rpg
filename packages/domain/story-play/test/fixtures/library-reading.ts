@@ -17,7 +17,7 @@ export const LORE = 'lore-library';
 
 export const STORY = 'story';
 
-const gone = { kind: 'not-available' } as const;
+const gone = { kind: 'not_available' } as const;
 
 export const settled = <T>(value: T) => Promise.resolve(value);
 

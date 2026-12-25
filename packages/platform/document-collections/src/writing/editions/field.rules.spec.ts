@@ -1,13 +1,17 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 import { buildTextSchema } from './field.rules.js';
 
-test('DC-86 a text field holds 1 to its maximum of code points, without NUL', () => {
-  const field = buildTextSchema(3);
-  for (const value of ['a', 'abc', '😀😀😀']) {
-    assert.equal(field.safeParse(value).success, true, value);
-  }
-  for (const value of ['', 'abcd', '😀😀😀😀', 'a\0']) {
-    assert.equal(field.safeParse(value).success, false, value);
-  }
-});
+test.each([
+  { name: 'one character', value: 'a', accepted: true },
+  { name: 'its maximum of letters', value: 'abc', accepted: true },
+  { name: 'its maximum of emoji', value: '😀😀😀', accepted: true },
+  { name: 'nothing', value: '', accepted: false },
+  { name: 'one letter more', value: 'abcd', accepted: false },
+  { name: 'one emoji more', value: '😀😀😀😀', accepted: false },
+  { name: 'NUL', value: 'a\0', accepted: false },
+])(
+  'DC-86 whether a field of at most 3 characters accepts $name is $accepted',
+  ({ value, accepted }) => {
+    expect(buildTextSchema(3).safeParse(value).success).toBe(accepted);
+  },
+);

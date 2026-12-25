@@ -1,29 +1,39 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
-import {
-  errorField,
-  isStatementTimeout,
-  QUERY_CANCELED,
-} from './statement-timeout.rules.js';
+import { expect, test } from 'vitest';
+import { errorField, isStatementTimeout } from './statement-timeout.rules.js';
 
-const canceled = () => ({ code: '57014' });
+const canceled = { code: '57014' };
 
-test('DC-78 a canceled statement is recognised through a chain of causes of bounded length', () => {
-  assert.equal(QUERY_CANCELED, '57014');
-  assert.equal(isStatementTimeout(canceled()), true);
-  let deep: object = canceled();
-  for (let wraps = 1; wraps <= 4; wraps += 1) {
-    deep = { cause: deep };
-    assert.equal(isStatementTimeout(deep), true, String(wraps));
-  }
-  assert.equal(isStatementTimeout({ cause: deep }), false);
-  for (const other of [{ code: '40001' }, new Error('x'), null, '57014']) {
-    assert.equal(isStatementTimeout(other), false);
-  }
-});
+test.each([
+  { name: 'a canceled statement', error: canceled, timeout: true },
+  { name: 'its wrapper', error: { cause: canceled }, timeout: true },
+  {
+    name: 'its fourth wrapper',
+    error: { cause: { cause: { cause: { cause: canceled } } } },
+    timeout: true,
+  },
+  {
+    name: 'its fifth wrapper',
+    error: { cause: { cause: { cause: { cause: { cause: canceled } } } } },
+    timeout: false,
+  },
+  { name: 'SQLSTATE 40001', error: { code: '40001' }, timeout: false },
+  { name: 'an error without a code', error: new Error('x'), timeout: false },
+  { name: 'null', error: null, timeout: false },
+  { name: 'a text', error: '57014', timeout: false },
+])(
+  'DC-78 whether $name is a statement timeout is $timeout',
+  ({ error, timeout }) => {
+    expect(isStatementTimeout(error)).toBe(timeout);
+  },
+);
 
-test('DC-78 a field of a thrown value that is not an object is undefined', () => {
-  assert.equal(errorField({ code: 'x' }, 'code'), 'x');
-  assert.equal(errorField('text', 'length'), undefined);
-  assert.equal(errorField(null, 'code'), undefined);
-});
+test.each([
+  { name: 'an object', thrown: { code: 'x' }, field: 'code', value: 'x' },
+  { name: 'a text', thrown: 'text', field: 'length', value: undefined },
+  { name: 'null', thrown: null, field: 'code', value: undefined },
+])(
+  'DC-78 a field read from $name that was thrown is $value',
+  ({ thrown, field, value }) => {
+    expect(errorField(thrown, field)).toBe(value);
+  },
+);

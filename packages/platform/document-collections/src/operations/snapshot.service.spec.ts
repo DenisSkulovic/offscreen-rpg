@@ -1,48 +1,61 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import { SnapshotService } from './snapshot.service.js';
 
-const snapshots = new SnapshotService();
-
-const failure = (code: string) =>
-  Object.assign(new Error('Failed query'), { cause: { code } });
-
-test('DC-77 a read snapshot is repeatable read, retried once on a serialization failure', async () => {
-  const { db, statements } = scriptedDatabase();
+/** A read that fails with each of the codes in turn, then answers. */
+function makeRead(...codes: string[]): {
+  readonly calls: () => number;
+  readonly read: () => Promise<string>;
+} {
   let calls = 0;
-  assert.equal(
-    await snapshots.readSnapshot(db, () => {
+  return {
+    calls: () => calls,
+    read: () => {
+      const code = codes[calls];
       calls += 1;
-      return calls === 1
-        ? Promise.reject(failure('40001'))
-        : Promise.resolve('ok');
-    }),
-    'ok',
-  );
-  assert.equal(calls, 2);
-  assert.deepEqual(
+      return code === undefined
+        ? Promise.resolve('answer')
+        : Promise.reject(
+            Object.assign(new Error('Failed query'), { cause: { code } }),
+          );
+    },
+  };
+}
+
+test('DC-77 a read whose snapshot could not be serialized runs once more, each time under repeatable read', async () => {
+  const { db, statements } = scriptedDatabase();
+  const { read, calls } = makeRead('40001');
+
+  const answer = await new SnapshotService().readSnapshot(db, read);
+
+  expect(answer).toBe('answer');
+  expect(calls()).toBe(2);
+  expect(
     statements
-      .filter(({ text }) => /^begin/i.test(text))
-      .map(({ text }) => /repeatable read/i.test(text)),
-    [true, true],
-  );
+      .map(({ text }) => text.toLowerCase())
+      .filter((text) => text.startsWith('begin')),
+  ).toStrictEqual([
+    expect.stringContaining('repeatable read'),
+    expect.stringContaining('repeatable read'),
+  ]);
 });
 
-test('DC-77 a second serialization failure and any other error are thrown', async () => {
-  const { db } = scriptedDatabase();
-  for (const [code, attempts] of [
-    ['40001', 2],
-    ['23505', 1],
-  ] as const) {
-    let calls = 0;
-    await assert.rejects(
-      snapshots.readSnapshot(db, () => {
-        calls += 1;
-        return Promise.reject(failure(code));
-      }),
-      /Failed query/,
-    );
-    assert.equal(calls, attempts, code);
-  }
-});
+test.each([
+  {
+    name: 'a second serialization failure',
+    codes: ['40001', '40001'],
+    runs: 2,
+  },
+  { name: 'any other failure', codes: ['23505'], runs: 1 },
+])(
+  'DC-77 $name reaches the caller after $runs run(s)',
+  async ({ codes, runs }) => {
+    const { db } = scriptedDatabase();
+    const { read, calls } = makeRead(...codes);
+
+    const reading = new SnapshotService().readSnapshot(db, read);
+
+    await expect(reading).rejects.toThrow('Failed query');
+    expect(calls()).toBe(runs);
+  },
+);

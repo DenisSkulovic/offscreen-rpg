@@ -1,19 +1,31 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 import { isSerializationFailure } from './serialization.rules.js';
 
-test('DC-77 a serialization failure is SQLSTATE 40001, also wrapped as a cause', () => {
-  assert.equal(isSerializationFailure({ code: '40001' }), true);
-  assert.equal(isSerializationFailure({ cause: { code: '40001' } }), true);
-  for (const other of [
-    { code: '23505' },
-    { cause: { code: '57014' } },
-    { cause: null, code: '23505' },
-    new Error('x'),
-    '40001',
-    null,
-    undefined,
-  ]) {
-    assert.equal(isSerializationFailure(other), false);
-  }
-});
+test.each([
+  { name: 'SQLSTATE 40001', error: { code: '40001' }, failure: true },
+  {
+    name: 'an error caused by SQLSTATE 40001',
+    error: { cause: { code: '40001' } },
+    failure: true,
+  },
+  { name: 'SQLSTATE 23505', error: { code: '23505' }, failure: false },
+  {
+    name: 'an error caused by SQLSTATE 57014',
+    error: { cause: { code: '57014' } },
+    failure: false,
+  },
+  {
+    name: 'an error with an empty cause',
+    error: { cause: null, code: '23505' },
+    failure: false,
+  },
+  { name: 'an error without a code', error: new Error('x'), failure: false },
+  { name: 'a text', error: '40001', failure: false },
+  { name: 'null', error: null, failure: false },
+  { name: 'undefined', error: undefined, failure: false },
+])(
+  'DC-77 whether $name is a serialization failure is $failure',
+  ({ error, failure }) => {
+    expect(isSerializationFailure(error)).toBe(failure);
+  },
+);

@@ -1,5 +1,4 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 import {
   collectionDocumentPageSchema,
   collectionDocumentSchema,
@@ -13,59 +12,7 @@ import {
 
 const uuid = '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
 const catalogue = { usableAsStoryReference: 'true', scope: 'mine' };
-
-test('DC-48 the catalogue query names a known scope and only its own fields', () => {
-  const accepts = (over: object) =>
-    collectionsQuerySchema.safeParse({ ...catalogue, ...over }).success;
-  for (const scope of ['mine', 'shared', 'public']) {
-    assert.equal(accepts({ scope }), true, scope);
-  }
-  for (const bad of [
-    { scope: 'all' },
-    { usableAsStoryReference: 'false' },
-    { offset: '1' },
-  ]) {
-    assert.equal(accepts(bad), false, JSON.stringify(bad));
-  }
-});
-
-test('DC-87 a cursor holds 1 to 4,096 characters and a page 1 to 100', () => {
-  for (const schema of [collectionsQuerySchema, documentsQuerySchema]) {
-    const base = schema === documentsQuerySchema ? {} : catalogue;
-    const holds = (over: object) =>
-      schema.safeParse({ ...base, ...over }).success;
-    assert.equal(holds({ cursor: 'c'.repeat(4096), limit: '100' }), true);
-    assert.equal(holds({ limit: '1' }), true);
-    for (const bad of [
-      { cursor: '' },
-      { cursor: 'c'.repeat(4097) },
-      { limit: '0' },
-      { limit: '101' },
-      { limit: '1.5' },
-    ]) {
-      assert.equal(holds(bad), false, JSON.stringify(bad).slice(0, 30));
-    }
-  }
-});
-
-test('DC-39 an edition parameter is a whole number from 1 to 2,147,483,647', () => {
-  assert.equal(editionParamSchema.parse('1'), 1);
-  assert.equal(editionParamSchema.parse('2147483647'), 2_147_483_647);
-  for (const bad of ['0', '2147483648', '1.5', 'x']) {
-    assert.equal(editionParamSchema.safeParse(bad).success, false, bad);
-  }
-});
-
-test('DC-92 a body read names a UUID version and offsets from 0', () => {
-  assert.deepEqual(
-    documentRangeQuerySchema.parse({ versionId: uuid, start: '0', end: '3' }),
-    { versionId: uuid, start: 0, end: 3 },
-  );
-  for (const bad of [{ versionId: 'v' }, { start: '-1' }, { end: '1.5' }]) {
-    assert.equal(documentRangeQuerySchema.safeParse(bad).success, false);
-  }
-});
-
+const collection = { collectionId: uuid, edition: 1, title: 'T' };
 const summary = {
   documentId: uuid,
   versionId: uuid,
@@ -76,41 +23,158 @@ const summary = {
   utf8Bytes: 0,
 };
 
-test('DC-87 a response page holds at most 100 items and names no text digest', () => {
-  const item = { collectionId: uuid, edition: 1, title: 'T' };
-  const items = (count: number, value: object) =>
-    Array.from({ length: count }, () => value);
-  assert.equal(
-    collectionPageSchema.safeParse({ items: items(100, item) }).success,
-    true,
-  );
-  assert.equal(
-    collectionPageSchema.safeParse({ items: items(101, item) }).success,
-    false,
-  );
-  const page = (count: number) =>
-    collectionDocumentPageSchema.safeParse({
-      collectionId: uuid,
-      edition: 1,
-      items: items(count, summary),
-    }).success;
-  assert.equal(page(100), true);
-  assert.equal(page(101), false);
-  assert.equal(
-    documentSummarySchema.safeParse({ ...summary, digest: 'd' }).success,
-    false,
-  );
+test.each([
+  { name: 'the scope mine', changes: { scope: 'mine' }, accepted: true },
+  { name: 'the scope shared', changes: { scope: 'shared' }, accepted: true },
+  { name: 'the scope public', changes: { scope: 'public' }, accepted: true },
+  { name: 'an unknown scope', changes: { scope: 'all' }, accepted: false },
+  {
+    name: 'another use',
+    changes: { usableAsStoryReference: 'false' },
+    accepted: false,
+  },
+  { name: 'an unknown field', changes: { offset: '1' }, accepted: false },
+])(
+  'DC-48 whether a catalogue query with $name is accepted is $accepted',
+  ({ changes, accepted }) => {
+    const query = { ...catalogue, ...changes };
+
+    expect(collectionsQuerySchema.safeParse(query).success).toBe(accepted);
+  },
+);
+
+test.each([
+  {
+    name: 'a cursor of 4,096 characters',
+    page: { cursor: 'c'.repeat(4096) },
+    accepted: true,
+  },
+  {
+    name: 'a cursor of 4,097 characters',
+    page: { cursor: 'c'.repeat(4097) },
+    accepted: false,
+  },
+  { name: 'an empty cursor', page: { cursor: '' }, accepted: false },
+  { name: 'the limit 1', page: { limit: '1' }, accepted: true },
+  { name: 'the limit 100', page: { limit: '100' }, accepted: true },
+  { name: 'the limit 0', page: { limit: '0' }, accepted: false },
+  { name: 'the limit 101', page: { limit: '101' }, accepted: false },
+  { name: 'the limit 1.5', page: { limit: '1.5' }, accepted: false },
+])(
+  'DC-87 DC-151 whether a query for a page with $name is accepted is $accepted',
+  ({ page, accepted }) => {
+    const collections = { ...catalogue, ...page };
+
+    expect(collectionsQuerySchema.safeParse(collections).success).toBe(
+      accepted,
+    );
+    expect(documentsQuerySchema.safeParse(page).success).toBe(accepted);
+  },
+);
+
+test.each([
+  { name: 'of 200 letters', q: 'a'.repeat(200), accepted: true },
+  {
+    name: 'of 198 letters and an emoji',
+    q: `${'a'.repeat(198)}😀`,
+    accepted: true,
+  },
+  {
+    name: 'of 199 letters and an emoji',
+    q: `${'a'.repeat(199)}😀`,
+    accepted: false,
+  },
+])(
+  'DC-88 whether a filter $name is accepted is $accepted',
+  ({ q, accepted }) => {
+    const query = { ...catalogue, q };
+
+    expect(collectionsQuerySchema.safeParse(query).success).toBe(accepted);
+  },
+);
+
+test.each([
+  { parameter: '1', edition: 1 },
+  { parameter: '2147483647', edition: 2_147_483_647 },
+])(
+  'DC-39 the edition parameter $parameter is a number',
+  ({ parameter, edition }) => {
+    expect(editionParamSchema.parse(parameter)).toBe(edition);
+  },
+);
+
+test.each([
+  { parameter: '0' },
+  { parameter: '2147483648' },
+  { parameter: '1.5' },
+  { parameter: 'x' },
+])('DC-39 the edition parameter $parameter is refused', ({ parameter }) => {
+  expect(editionParamSchema.safeParse(parameter).success).toBe(false);
 });
 
-test('DC-87 DC-88 a filter and a range are bounded at 200 and 32 Ki UTF-16 units, so an emoji counts as two', () => {
-  const filter = (q: string) =>
-    collectionsQuerySchema.safeParse({ ...catalogue, q }).success;
-  assert.equal(filter('a'.repeat(200)), true);
-  assert.equal(filter(`${'a'.repeat(198)}😀`), true);
-  assert.equal(filter(`${'a'.repeat(199)}😀`), false);
-  const range = (text: string) =>
-    collectionDocumentSchema.shape.text.safeParse(text).success;
-  assert.equal(range('a'.repeat(32 * 1024)), true);
-  assert.equal(range(`${'a'.repeat(32_766)}😀`), true);
-  assert.equal(range(`${'a'.repeat(32_767)}😀`), false);
+test('DC-92 a read of a body names a version and a range', () => {
+  const query = { versionId: uuid, start: '0', end: '3' };
+
+  expect(documentRangeQuerySchema.parse(query)).toStrictEqual({
+    versionId: uuid,
+    start: 0,
+    end: 3,
+  });
 });
+
+test.each([
+  { name: 'a version that is no UUID', query: { versionId: 'v' } },
+  { name: 'a negative start', query: { start: '-1' } },
+  { name: 'a broken end', query: { end: '1.5' } },
+])('DC-92 a read of a body with $name is refused', ({ query }) => {
+  expect(documentRangeQuerySchema.safeParse(query).success).toBe(false);
+});
+
+test.each([
+  { count: 100, accepted: true },
+  { count: 101, accepted: false },
+])(
+  'DC-87 DC-151 whether a page of $count items is an answer is $accepted',
+  ({ count, accepted }) => {
+    const collections = {
+      items: Array.from({ length: count }, () => collection),
+    };
+    const documents = {
+      collectionId: uuid,
+      edition: 1,
+      items: Array.from({ length: count }, () => summary),
+    };
+
+    expect(collectionPageSchema.safeParse(collections).success).toBe(accepted);
+    expect(collectionDocumentPageSchema.safeParse(documents).success).toBe(
+      accepted,
+    );
+  },
+);
+
+test('DC-135 an answer that names the digest of a text is refused', () => {
+  const answer = { ...summary, digest: 'd' };
+
+  expect(documentSummarySchema.safeParse(answer).success).toBe(false);
+});
+
+test.each([
+  { name: '32,768 letters', text: 'a'.repeat(32_768), accepted: true },
+  {
+    name: '32,766 letters and an emoji',
+    text: `${'a'.repeat(32_766)}😀`,
+    accepted: true,
+  },
+  {
+    name: '32,767 letters and an emoji',
+    text: `${'a'.repeat(32_767)}😀`,
+    accepted: false,
+  },
+])(
+  'DC-87 whether an answer with $name of text is accepted is $accepted',
+  ({ text, accepted }) => {
+    const { text: schema } = collectionDocumentSchema.shape;
+
+    expect(schema.safeParse(text).success).toBe(accepted);
+  },
+);

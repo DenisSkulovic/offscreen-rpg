@@ -939,7 +939,7 @@ export async function provision(
       profile: (actor) => customProfile(actor, 'Narrate with a dry wit.'),
       async referenceLibrary(actor) {
         const created =
-          await createDocumentCollectionServices().collections.create(
+          await createDocumentCollectionServices().collections.createCollection(
             fixture.db,
             { userId: actor.userId },
             { operationId: randomUUID(), title: 'Reference' },
