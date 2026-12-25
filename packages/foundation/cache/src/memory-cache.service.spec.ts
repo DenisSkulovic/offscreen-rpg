@@ -1,7 +1,7 @@
 import { metrics } from '@opentelemetry/api';
 import { MeterProvider, MetricReader } from '@opentelemetry/sdk-metrics';
 import { expect, test, vi } from 'vitest';
-import { createMemoryCache } from './memory-cache.module.js';
+import { MemoryCacheService } from './memory-cache.service.js';
 
 class CollectingReader extends MetricReader {
   protected async onForceFlush(): Promise<void> {
@@ -43,7 +43,7 @@ function setup(options: { maxBytes?: number } = {}) {
   const reader = new CollectingReader();
   metrics.disable();
   metrics.setGlobalMeterProvider(new MeterProvider({ readers: [reader] }));
-  const cache = createMemoryCache<{ text: string }>({
+  const cache = new MemoryCacheService<{ text: string }>({
     name: NAME,
     maxBytes: 10_000,
     lifetimeMs: HOUR,
@@ -74,7 +74,7 @@ function setup(options: { maxBytes?: number } = {}) {
   };
 }
 
-test('CA-36 CA-37 CA-38 a kept value is found as itself, under its own key, in its own cache', () => {
+test('CA-37 CA-38 a kept value is found as itself, under its own key, in its own cache', () => {
   const { cache } = setup();
   const { cache: other } = setup();
   const value = valueOf(3);
