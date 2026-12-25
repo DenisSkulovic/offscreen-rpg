@@ -26,7 +26,7 @@ const recording = () => {
   };
 };
 
-test('MOD-32: offer is synchronous, returns void and delivers in order, also after the queue ran empty', async () => {
+test('MOD-32 MOD-83: offer is synchronous, returns void and delivers in order, also after the queue ran empty', async () => {
   const { seen, publish } = recording();
   const handoff = make(publish);
   assert.doesNotThrow(() => {
@@ -41,7 +41,7 @@ test('MOD-32: offer is synchronous, returns void and delivers in order, also aft
   assert.equal(handoff.state(), 'on');
 });
 
-test('MOD-32: a publisher that never resolves overflows the queue and turns preview off without blocking offer', async () => {
+test('MOD-32 MOD-83 MOD-84: a publisher that never resolves overflows the queue and turns preview off without blocking offer', async () => {
   const handoff = make(stalled);
   for (const chunk of ['a', 'b', 'c']) {
     handoff.offer(chunk, 1);
@@ -53,7 +53,7 @@ test('MOD-32: a publisher that never resolves overflows the queue and turns prev
   await tick();
 });
 
-test('MOD-32: the waiting bytes may reach the bound and not pass it, and published bytes leave it', async () => {
+test('MOD-32 MOD-84: the waiting bytes may reach the bound and not pass it, and published bytes leave it', async () => {
   const { seen, publish } = recording();
   const handoff = make(publish);
   handoff.offer('a', 60);
@@ -67,7 +67,7 @@ test('MOD-32: the waiting bytes may reach the bound and not pass it, and publish
   assert.equal(handoff.state(), 'off');
 });
 
-test('MOD-32: a throw and a refusal each turn preview off and later offers are dropped', async () => {
+test('MOD-32 MOD-84: a throw and a refusal each turn preview off and later offers are dropped', async () => {
   for (const answer of [
     () => Promise.reject(new Error('down')),
     () => Promise.resolve(false),
@@ -86,7 +86,7 @@ test('MOD-32: a throw and a refusal each turn preview off and later offers are d
   }
 });
 
-test('MOD-32: drain waits for at most drainMs, drops what remains and never rejects', async () => {
+test('MOD-32 MOD-87: drain waits for at most drainMs, drops what remains and never rejects', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   onTestFinished(() => void vi.useRealTimers());
   let release = (): void => undefined;

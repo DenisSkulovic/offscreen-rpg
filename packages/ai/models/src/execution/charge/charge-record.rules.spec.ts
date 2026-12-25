@@ -22,7 +22,7 @@ test('MOD-22 the cost is the provider’s own text', async () => {
   }
 });
 
-test('MOD-22 a cancelled, unfinished or uncounted call has its cost', async () => {
+test('MOD-22 MOD-72 a cancelled, unfinished or uncounted call has its cost', async () => {
   for (const over of [
     { cancelled: true },
     { cancelled: undefined },
@@ -33,7 +33,7 @@ test('MOD-22 a cancelled, unfinished or uncounted call has its cost', async () =
   }
 });
 
-test('MOD-22 a record of another model or host is another identity, also when no host was recorded', async () => {
+test('MOD-22 MOD-73 a record of another model or host is another identity, also when no host was recorded', async () => {
   assert.deepEqual(await read(record({ model: 'openai/other' })), {
     kind: 'other_identity',
     reason: 'model',
@@ -54,7 +54,7 @@ test('MOD-22 a record of another model or host is another identity, also when no
   );
 });
 
-test('MOD-22 a record without a usable cost for this call is unavailable, with its reason', async () => {
+test('MOD-22 MOD-74 a record without a usable cost for this call is unavailable, with its reason', async () => {
   for (const [reason, response] of [
     ['byok', record({ is_byok: true })],
     ['byok', record({ is_byok: undefined })],

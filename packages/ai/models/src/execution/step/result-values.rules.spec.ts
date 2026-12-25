@@ -59,7 +59,7 @@ test('MOD-18: a malformed quantity is unresolved, and an absent or known one is 
   }
 });
 
-test('MOD-26: a malformed cost is unresolved, and a cost is known only as text', () => {
+test('MOD-88: a malformed cost is unresolved, and a cost is known only as text', () => {
   assert.deepEqual(sanitizeCost({ state: 'absent' }), { state: 'absent' });
   assert.deepEqual(sanitizeCost({ state: 'known', value: '3' }), {
     state: 'known',

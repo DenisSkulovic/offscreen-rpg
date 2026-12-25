@@ -71,7 +71,7 @@ test('MOD-38: the supplier, provider settings and record read are the endpointâ€
   assert.deepEqual(reads, [['gen-1', signal]]);
 });
 
-test('MOD-3: the provider receives exactly the bytes the permit port saw, after it', async () => {
+test('MOD-3 MOD-44: the provider receives exactly the bytes the permit port saw, after it', async () => {
   const { client, sends } = transport();
   const consumed: [string, number][] = [];
   const response = await client.fetchFor(
@@ -90,7 +90,7 @@ test('MOD-3: the provider receives exactly the bytes the permit port saw, after 
   );
 });
 
-test('MOD-3: a refused permit sends nothing', async () => {
+test('MOD-3 MOD-43: a refused permit sends nothing', async () => {
   const { client, sends } = transport();
   await assert.rejects(
     client.fetchFor(ctx({ consume: () => false }))(URL_OK, post()),
@@ -189,7 +189,7 @@ test('MOD-5: the bounded response keeps its status and headers, and an empty one
   assert.equal((await empty.client.fetchFor(ctx())(URL_OK, post())).body, null);
 });
 
-test('MOD-20: the header effect id is delivered once and never delays the body', async () => {
+test('MOD-20 MOD-62: the header effect id is delivered once and never delays the body', async () => {
   const ids: string[] = [];
   const { client } = transport(
     () =>

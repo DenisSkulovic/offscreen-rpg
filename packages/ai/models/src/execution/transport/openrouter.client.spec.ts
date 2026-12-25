@@ -1,6 +1,6 @@
 // What the live client hands to `fetch`, which is replaced: nothing reaches a network.
 import assert from 'node:assert/strict';
-import { test, vi } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { OpenRouterClient } from './openrouter.client.js';
 
 const client = new OpenRouterClient({
@@ -64,4 +64,28 @@ test('MOD-22 MOD-6: a record is read by GET with the credential in Authorization
     redirect: 'error',
     signal,
   });
+});
+
+test('MOD-46 a live transport sends to the provider even when its settings carry a script', async () => {
+  const { answered } = network();
+  const script = vi.fn();
+  const settings = {
+    kind: 'live' as const,
+    apiKey: 'dummy-key',
+    baseURL: 'https://provider.invalid/api/v1',
+    endpointPath: '/chat/completions' as const,
+    maxRequestBytes: 64,
+    maxResponseBytes: 16,
+    effectIdHeaders: [],
+    script,
+  };
+
+  const response = await new OpenRouterClient(settings).postWire(
+    new Uint8Array(),
+    new Request('https://elsewhere.invalid/'),
+    new AbortController().signal,
+  );
+
+  expect(response).toBe(answered);
+  expect(script).not.toHaveBeenCalled();
 });

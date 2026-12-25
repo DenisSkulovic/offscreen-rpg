@@ -28,7 +28,7 @@ const corruptFor = (reason: string) => (e: unknown) =>
   e instanceof CorruptContentError &&
   e.message === `corrupt content: ${reason}`;
 
-test('TV-1 TV-6 TV-7 TV-8 TV-9 round trip raw, zstd and a 3-step chain, plus decodeFrom', async () => {
+test('TV-1 TV-6 TV-7 TV-8 TV-9 TV-49 round trip raw, zstd and a 3-step chain, plus decodeFrom', async () => {
   const tiny = 'a';
   const f0 = await encodeFull(tiny);
   assert.equal(f0.encoding, 'raw');
@@ -52,7 +52,7 @@ test('TV-1 TV-6 TV-7 TV-8 TV-9 round trip raw, zstd and a 3-step chain, plus dec
   assert.equal(await decodeFrom(t3, [], calculateDigest(t3)), t3);
 });
 
-test('TV-2 TV-3 compressed payloads are plain zstd frames a standard decoder reads', async () => {
+test('TV-3 TV-46 TV-47 TV-48 compressed payloads are plain zstd frames a standard decoder reads', async () => {
   const t0 = prose(20_000);
   const t1 = `${t0} more`;
   const full = await encodeFull(t0);
@@ -138,7 +138,7 @@ test('TV-19 TV-24 frames stored by an earlier build still decode', async () => {
   );
 });
 
-test('TV-5 TV-10 TV-17 TV-20 negatives: flipped byte, wrong digest, delta-first, lone surrogate, bad payload', async () => {
+test('TV-5 TV-10 TV-17 TV-20 TV-80 negatives: flipped byte, wrong digest, delta-first, lone surrogate, bad payload', async () => {
   const t0 = prose(20_000);
   const t1 = `${t0}!`;
   const root = await encodeFull(t0);
@@ -281,7 +281,7 @@ async function burst<T>(count: number, call: (i: number) => Promise<T>) {
   };
 }
 
-test('TV-13 TV-14 compressible reconstructions are metered: 68 admitted, 4 refused, then again', async () => {
+test('TV-13 TV-14 TV-52 compressible reconstructions are metered: 68 admitted, 4 refused, then again', async () => {
   // A large text in a small payload, then, after the drain, a small text: neither size matters.
   for (const [round, text] of [
     ['first', compressible],
@@ -383,7 +383,7 @@ test('TV-13 TV-14 encodes and decodes share one budget', async () => {
   assert.deepEqual([out.accepted, out.busy], [BOUND, 4]);
 });
 
-test('TV-13 TV-15 large raw inputs are metered; small raw and small encodes are not', async () => {
+test('TV-13 TV-15 TV-51 TV-52 large raw inputs are metered; small raw and small encodes are not', async () => {
   const text = large('r');
   const raw: Frame = { encoding: 'raw', payload: Buffer.from(text) };
   const digest = calculateDigest(text);
@@ -396,7 +396,7 @@ test('TV-13 TV-15 large raw inputs are metered; small raw and small encodes are 
   assert.deepEqual([free.accepted, free.busy], [BOUND * 2, 0]);
 });
 
-test('TV-13 a delta is metered when either its text or its base exceeds the threshold', async () => {
+test('TV-13 TV-51 a delta is metered when either its text or its base exceeds the threshold', async () => {
   const over = large('o');
   for (const [text, baseText] of [
     [over, 'base'],

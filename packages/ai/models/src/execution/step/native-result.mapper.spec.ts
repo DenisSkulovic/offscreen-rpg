@@ -89,7 +89,7 @@ const withOutput = (
   output: { parseCompleteOutput },
 });
 
-test('MOD-12: the object is parsed from the text of a stop only', async () => {
+test('MOD-12 MOD-51: the object is parsed from the text of a stop only', async () => {
   const parsed: unknown[] = [];
   const asked = withOutput((given) => {
     parsed.push(given.text);
@@ -225,7 +225,7 @@ const cost = (stated: unknown): unknown =>
     { openrouter: { usage: stated } },
   ]);
 
-test('MOD-26: a malformed provider cost is unresolved, a missing or non-object one absent, a good one known', () => {
+test('MOD-88: a malformed provider cost is unresolved, a missing or non-object one absent, a good one known', () => {
   for (const stated of [
     'x',
     {},

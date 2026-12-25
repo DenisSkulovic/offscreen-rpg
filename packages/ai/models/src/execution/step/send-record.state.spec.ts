@@ -18,7 +18,7 @@ test('MOD-17: the record remembers that the permit was asked and whether it refu
   }
 });
 
-test('MOD-20: the first id is reported once; the outcome keeps it and the first different one', async () => {
+test('MOD-20 MOD-61: the first id is reported once; the outcome keeps it and the first different one', async () => {
   const reported: string[] = [];
   const record = new SendRecordState({
     consume: () => true,
@@ -32,7 +32,7 @@ test('MOD-20: the first id is reported once; the outcome keeps it and the first 
   assert.deepEqual(reported, ['a']);
 });
 
-test('MOD-20: a throwing, rejecting or missing port never reaches the caller', async () => {
+test('MOD-20 MOD-62: a throwing, rejecting or missing port never reaches the caller', async () => {
   for (const failing of [
     () => {
       throw new Error('boom');
@@ -52,7 +52,7 @@ test('MOD-20: a throwing, rejecting or missing port never reaches the caller', a
   await tick();
 });
 
-test('MOD-20: the first non-empty response id of the stream is reported, once, off the reporting path', async () => {
+test('MOD-20 MOD-60: the first non-empty response id of the stream is reported, once, off the reporting path', async () => {
   const reported: string[] = [];
   const record = new SendRecordState({
     consume: () => true,

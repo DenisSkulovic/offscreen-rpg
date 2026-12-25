@@ -15,7 +15,7 @@ function full() {
   return memo;
 }
 
-test('TV-42 the memo holds 64 MiB and drops the oldest text beyond it', () => {
+test('TV-76 the memo holds 64 MiB and drops the oldest text beyond it', () => {
   const memo = full();
   assert.equal(memo.get('0'), eight);
   memo.set('one more byte', 'a');
@@ -27,13 +27,13 @@ test('TV-42 the memo holds 64 MiB and drops the oldest text beyond it', () => {
   assert.equal(memo.get('1'), eight);
 });
 
-test('TV-42 a text already held is not counted again', () => {
+test('TV-76 a text already held is not counted again', () => {
   const memo = full();
   memo.set('7', eight);
   assert.equal(memo.get('0'), eight);
 });
 
-test('TV-42 the only text is kept even when it alone is over the bound', () => {
+test('TV-76 the only text is kept even when it alone is over the bound', () => {
   const memo = new ReadMemoState();
   const over = 'a'.repeat(64 * MiB + 1);
   memo.set('big', over);

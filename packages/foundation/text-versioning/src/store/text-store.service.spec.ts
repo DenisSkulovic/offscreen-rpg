@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { test, vi } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { scriptedDatabase, type Statement } from '@offscreen/db/testing';
 import { StoredTextRepository } from './stored-text.repository.js';
 import { TextStoreService } from './text-store.service.js';
@@ -103,7 +103,7 @@ const baseRow = (
   ...overrides,
 });
 
-test('TV-28 prepareText of a text with no base prepares the full frame, digest and byte length without a database', async () => {
+test('TV-28 TV-58 prepareText of a text with no base prepares the full frame, digest and byte length without a database', async () => {
   const text = 'héllo wörld';
   const prepared = await prepareText(text);
   assert.equal(prepared.digest, calculateDigest(text));
@@ -112,14 +112,14 @@ test('TV-28 prepareText of a text with no base prepares the full frame, digest a
   assert.deepEqual(prepared.full, await encodeFull(text));
 });
 
-test('TV-28 prepareText of a text equal to its base prepares only the full frame', async () => {
+test('TV-28 TV-58 prepareText of a text equal to its base prepares only the full frame', async () => {
   const text = prose(2000);
   const prepared = await prepareText(text, { id: randomUUID(), text });
   assert.equal(prepared.base, undefined);
   assert.ok(prepared.full);
 });
 
-test('TV-28 prepareText of a small edit keeps the delta alone, and of a large edit also prepares the full frame', async () => {
+test('TV-28 TV-79 prepareText of a small edit keeps the delta alone, and of a large edit also prepares the full frame', async () => {
   const id = randomUUID();
   const base = prose(40_000);
   const small = await prepareText(`${base}!`, { id, text: base });
@@ -135,7 +135,52 @@ test('TV-28 prepareText of a small edit keeps the delta alone, and of a large ed
   assert.ok(large.full);
 });
 
-test('TV-29 putTexts with nothing to store creates the scope, inserts no texts and returns no ids', async () => {
+test.each([
+  { which: 'text', text: 'lone \ud800', base: 'fine' },
+  { which: 'base text', text: 'fine', base: 'lone \ud800' },
+])(
+  'TV-59 prepareText refuses a $which that is not well-formed',
+  async ({ text, base }) => {
+    const prepared = prepareText(text, { id: randomUUID(), text: base });
+
+    await expect(prepared).rejects.toThrow(RangeError);
+  },
+);
+
+test('TV-78 a read is one statement on the executor it was given, and opens no transaction', async () => {
+  const { db, statements } = scriptedDatabase([
+    { statement: 'stored_text', answer: [], times: 1 },
+  ]);
+
+  const read = await readTexts(db, scopeId, ['absent']);
+
+  expect(read).toStrictEqual([{ id: 'absent', state: 'missing' }]);
+  expect(statements).toHaveLength(1);
+});
+
+test('TV-78 a write leaves the caller to begin and commit', async () => {
+  const server = putServer();
+
+  await put(server, [await prepareText('one')]);
+
+  const control = server.statements
+    .map(({ text }) => text)
+    .filter((text) => /^(begin|commit|rollback|savepoint|release)/.test(text));
+  expect(control).toStrictEqual(['begin', 'commit']);
+});
+
+test('TV-81 a read the database refuses rejects with its error', async () => {
+  const refused = new Error('connection lost');
+  const { db } = scriptedDatabase([
+    { statement: 'stored_text', answer: refused, times: 1 },
+  ]);
+
+  const read = readTexts(db, scopeId, ['one']);
+
+  await expect(read).rejects.toMatchObject({ cause: refused });
+});
+
+test('TV-29 TV-60 putTexts with nothing to store creates the scope, inserts no texts and returns no ids', async () => {
   const server = putServer({ stores: false });
   assert.deepEqual(await put(server, []), { erased: false, ids: [] });
 });
@@ -161,7 +206,7 @@ async function deltaPrepared(baseId: string) {
   return { base, prepared, delta: prepared.base.delta.payload };
 }
 
-test('TV-29 putTexts keeps a prepared delta against a live base of the scope with the prepared digest', async () => {
+test('TV-29 TV-61 putTexts keeps a prepared delta against a live base of the scope with the prepared digest', async () => {
   const baseId = randomUUID();
   const { base, prepared, delta } = await deltaPrepared(baseId);
   const server = putServer({ bases: [baseRow(baseId, base)] });
@@ -171,7 +216,7 @@ test('TV-29 putTexts keeps a prepared delta against a live base of the scope wit
   assert.ok(frames(values).some((v) => v.equals(delta)));
 });
 
-test('TV-29 putTexts falls back to the full frame when the base is missing, erased or of another digest', async () => {
+test('TV-29 TV-61 TV-62 putTexts falls back to the full frame when the base is missing, erased or of another digest', async () => {
   const baseId = randomUUID();
   const { base, prepared, delta } = await deltaPrepared(baseId);
   const cases = {
@@ -190,7 +235,7 @@ test('TV-29 putTexts falls back to the full frame when the base is missing, eras
   }
 });
 
-test('TV-29 putTexts falls back to the full frame at the depth limit, at the dependent limit and over the chain-bytes limit', async () => {
+test('TV-29 TV-61 TV-62 putTexts falls back to the full frame at the depth limit, at the dependent limit and over the chain-bytes limit', async () => {
   const baseId = randomUUID();
   const { base, prepared } = await deltaPrepared(baseId);
   const limits = {
@@ -216,7 +261,7 @@ test('TV-29 putTexts falls back to the full frame at the depth limit, at the dep
   assert.ok(inserted(server).includes(baseId));
 });
 
-test('TV-29 dependents added earlier in one batch count against the same base', async () => {
+test('TV-29 TV-61 dependents added earlier in one batch count against the same base', async () => {
   const baseId = randomUUID();
   const { base, prepared, delta } = await deltaPrepared(baseId);
   const server = putServer({
@@ -237,7 +282,7 @@ test('TV-29 dependents added earlier in one batch count against the same base', 
   assert.ok(!second.equals(delta));
 });
 
-test('TV-29 a kept delta is stored one deeper than its base, with its bytes added to the chain', async () => {
+test('TV-29 TV-61 a kept delta is stored one deeper than its base, with its bytes added to the chain', async () => {
   const baseId = randomUUID();
   const { base, prepared, delta } = await deltaPrepared(baseId);
   const server = putServer({
@@ -249,7 +294,7 @@ test('TV-29 a kept delta is stored one deeper than its base, with its bytes adde
   assert.ok(values.includes(1_234 + delta.length));
 });
 
-test('TV-29 putTexts encodes the full frame itself when the prepared delta is refused and none was prepared', async () => {
+test('TV-29 TV-61 TV-62 putTexts encodes the full frame itself when the prepared delta is refused and none was prepared', async () => {
   const baseId = randomUUID();
   const { base, prepared } = await deltaPrepared(baseId);
   assert.equal(prepared.full, undefined);
@@ -259,7 +304,7 @@ test('TV-29 putTexts encodes the full frame itself when the prepared delta is re
   assert.ok(frames(inserted(server)).some((v) => v.equals(full.payload)));
 });
 
-test('TV-30 TV-34 putTexts into an erased scope stores tombstones with no frame and no base, and reports the scope erased', async () => {
+test('TV-30 TV-34 TV-63 putTexts into an erased scope stores tombstones with no frame and no base, and reports the scope erased', async () => {
   const baseId = randomUUID();
   const { prepared } = await deltaPrepared(baseId);
   // The bases of an erased scope are not even read: such a statement would be refused.
@@ -324,7 +369,7 @@ function readServer(rows: readonly Record<string, unknown>[]) {
   ]);
 }
 
-test('TV-31 TV-32 readTexts decodes a chain root first and reads present texts, including the empty text', async () => {
+test('TV-31 TV-32 TV-64 readTexts decodes a chain root first and reads present texts, including the empty text', async () => {
   const ids = [randomUUID(), randomUUID(), randomUUID()];
   const texts = [prose(3000), `${prose(3000)} edit`, `${prose(3000)} edit two`];
   const [, , last] = ids;
@@ -355,7 +400,7 @@ test('TV-31 readTexts of no ids issues no statement', async () => {
   assert.deepEqual(await readTexts(db, scopeId, []), []);
 });
 
-test('TV-31 readTexts answers duplicate ids in input order and an unknown id as missing', async () => {
+test('TV-31 TV-65 readTexts answers duplicate ids in input order and an unknown id as missing', async () => {
   const id = randomUUID();
   const unknown = randomUUID();
   const [row] = await chainRows(['abc'], [id]);
@@ -368,7 +413,7 @@ test('TV-31 readTexts answers duplicate ids in input order and an unknown id as 
   ]);
 });
 
-test('TV-31 readTexts reads a text whose chain does not end in it as missing', async () => {
+test('TV-31 TV-65 readTexts reads a text whose chain does not end in it as missing', async () => {
   const id = randomUUID();
   const other = randomUUID();
   const [row] = await chainRows(['abc'], [other]);
@@ -397,7 +442,7 @@ test('TV-31 readTexts reads an erased target as erased without decoding', async 
   ]);
 });
 
-test('TV-31 readTexts reads a text with a wrong digest, a broken chain or an erased base as corrupt, for that id only', async () => {
+test('TV-31 TV-66 TV-67 readTexts reads a text with a wrong digest, a broken chain or an erased base as corrupt, for that id only', async () => {
   const good = randomUUID();
   const badDigest = randomUUID();
   const brokenRoot = randomUUID();
@@ -443,7 +488,7 @@ test('TV-31 readTexts reads a text with a wrong digest, a broken chain or an era
   assert.equal(read[1]?.text, undefined);
 });
 
-test('TV-31 TV-42 a chain whose walk stopped at 33 rows and still names a base reads as corrupt', async () => {
+test('TV-31 TV-42 TV-66 a chain whose walk stopped at 33 rows and still names a base reads as corrupt', async () => {
   const id = randomUUID();
   const [row] = await chainRows(['abc'], [id]);
   assert.ok(row);
@@ -455,7 +500,7 @@ test('TV-31 TV-42 a chain whose walk stopped at 33 rows and still names a base r
   ]);
 });
 
-test('TV-42 readTexts asks for at most 33 rows per chain and issues one statement for many ids', async () => {
+test('TV-42 TV-77 readTexts asks for at most 33 rows per chain and issues one statement for many ids', async () => {
   const ids = Array.from({ length: 50 }, () => randomUUID());
   const server = readServer([]);
   const read = await readTexts(server.db, scopeId, ids);
@@ -484,7 +529,7 @@ test('TV-12 a full frame is prepared beside a delta only from a quarter of the t
   }
 });
 
-test('TV-42 readTexts decodes a shared ancestor once, from the memo, for its dependents', async () => {
+test('TV-76 readTexts decodes a shared ancestor once, from the memo, for its dependents', async () => {
   const ids = [randomUUID(), randomUUID(), randomUUID()] as const;
   const texts = [
     'root '.repeat(400),
@@ -506,7 +551,7 @@ test('TV-42 readTexts decodes a shared ancestor once, from the memo, for its dep
   );
 });
 
-test('TV-42 readTexts decodes shorter chains first, so a longer one starts from their texts', async () => {
+test('TV-76 readTexts decodes shorter chains first, so a longer one starts from their texts', async () => {
   const ids = [randomUUID(), randomUUID(), randomUUID()] as const;
   const texts = ['ancestor', 'ancestor one', 'ancestor one two'] as const;
   const [a, b, c] = await chainRows(texts, ids);
@@ -527,7 +572,7 @@ test('TV-42 readTexts decodes shorter chains first, so a longer one starts from 
   );
 });
 
-test('TV-31 readTexts throws CodecBusyError when the codec is full, and reports no text corrupt', async () => {
+test('TV-31 TV-68 readTexts throws CodecBusyError when the codec is full, and reports no text corrupt', async () => {
   const busy = new TextEncodingService({
     thresholdBytes: 0,
     permits: 1,
@@ -582,7 +627,7 @@ test('TV-33 findLiveTextsByDigest maps each digest the store reports to its id i
   assert.deepEqual([...found], [['d1', id]]);
 });
 
-test('TV-35 eraseScope marks the scope then erases its live texts in two statements and does no codec work', async () => {
+test('TV-35 TV-71 eraseScope marks the scope then erases its live texts in two statements and does no codec work', async () => {
   const server = scriptedDatabase([
     { statement: 'insert into text_scope', values: [scopeId], times: 1 },
     { statement: 'update stored_text', values: [scopeId], times: 1 },

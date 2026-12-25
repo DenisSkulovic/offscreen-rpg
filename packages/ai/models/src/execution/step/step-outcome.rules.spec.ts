@@ -70,13 +70,13 @@ test('MOD-18: an uncertain exposure is unknown whatever else happened', () => {
   }
 });
 
-test('MOD-18: a complete reply is accepted though its token count is unreadable or absent', () => {
+test('MOD-18 MOD-59: a complete reply is accepted though its token count is unreadable or absent', () => {
   for (const state of ['unresolved', 'absent'] as const) {
     assert.equal(resultOf(text('x', { quantity: { state } })).kind, 'answer');
   }
 });
 
-test('MOD-16: a result completed after the abort is cancelled and after the deadline failed, never accepted', () => {
+test('MOD-16 MOD-56 MOD-58: a result completed after the abort is cancelled and after the deadline failed, never accepted', () => {
   assert.deepEqual(resultOf(text('x'), 'caller-abort'), {
     kind: 'cancelled',
     code: 'caller-abort',
@@ -162,7 +162,7 @@ test('MOD-17: an unsent outcome states so and carries no evidence', () => {
   });
 });
 
-test('MOD-16: an aborted or expired step is refused before the send, the abort first', () => {
+test('MOD-16 MOD-57: an aborted or expired step is refused before the send, the abort first', () => {
   const cancelled = { kind: 'cancelled', code: 'caller-abort' };
   const expired = { kind: 'refused', code: 'deadline-exhausted' };
   assert.deepEqual(findRefusalBeforeSend(true, 10, 5), cancelled);

@@ -35,7 +35,7 @@ const watch = <T>(promise: Promise<T>) => {
   return seen;
 };
 
-test('MOD-16: the step stops at its deadline and not before', async () => {
+test('MOD-16 MOD-56: the step stops at its deadline and not before', async () => {
   const advance = virtualTime();
   const cutoff = new StepCutoffState(new AbortController().signal, 1_005_000);
   await advance(4_999);

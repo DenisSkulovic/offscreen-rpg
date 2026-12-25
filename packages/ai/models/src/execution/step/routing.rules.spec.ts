@@ -15,7 +15,7 @@ test('MOD-40: one provider, no fallback, no retention, no price cap unless given
   assert.deepEqual(openRouterRouting('anthropic'), strict);
 });
 
-test('MOD-40: a maximum price is sent in USD per million tokens with no request price', () => {
+test('MOD-40 MOD-65: a maximum price is sent in USD per million tokens with no request price', () => {
   assert.deepEqual(
     openRouterRouting('anthropic', {
       inputMicrousdPerMillionTokens: '2500',

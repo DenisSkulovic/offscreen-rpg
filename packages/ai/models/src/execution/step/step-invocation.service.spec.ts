@@ -89,7 +89,7 @@ function virtualTime() {
   };
 }
 
-test('MOD-7: prepareWire answers the bytes invoke sends, with their digest and size, and sends nothing', async () => {
+test('MOD-7 MOD-47: prepareWire answers the bytes invoke sends, with their digest and size, and sends nothing', async () => {
   answer(() => completion('hello'));
   const prepared = await invoker.prepareWire(stepRequest());
   assert.equal(exchanges.length, 0);
@@ -105,7 +105,7 @@ test('MOD-7: prepareWire answers the bytes invoke sends, with their digest and s
   assert.deepEqual(permitted, [prepared.bytes]);
 });
 
-test('MOD-33: a step invoker offers exactly prepareWire and invoke', () => {
+test('MOD-33 MOD-79: a step invoker offers exactly prepareWire and invoke', () => {
   const methods = Object.getOwnPropertyNames(Object.getPrototypeOf(invoker));
   // `sendOnce` and `invokeNative` are private to the type: nothing outside the service can name them.
   assert.deepEqual(methods.sort(), [
@@ -158,7 +158,7 @@ test('MOD-11: every kind of failure makes exactly one send, and logs neither pro
   }
 });
 
-test('MOD-12 MOD-35: stop with text is an answer; with an output specification the parsed object; a bad object fails', async () => {
+test('MOD-12 MOD-35 MOD-51 MOD-52: stop with text is an answer; with an output specification the parsed object; a bad object fails', async () => {
   answer(() => completion('hello there'));
   const text = await invoke();
   assert.ok(text.result.kind === 'answer');
@@ -194,7 +194,7 @@ test('MOD-13 MOD-15 MOD-35: tool-calls become proposals in native order with the
   assert.equal(posts().length, 1);
 });
 
-test('MOD-13: a call to a tool not offered, or with input its schema refuses, is a proposal for the caller to refuse', async () => {
+test('MOD-13 MOD-54: a call to a tool not offered, or with input its schema refuses, is a proposal for the caller to refuse', async () => {
   for (const [name, args, input] of [
     ['nope', '{"id":"a"}', { id: 'a' }],
     ['read_record', '{"id":1}', { id: 1 }],
@@ -209,7 +209,7 @@ test('MOD-13: a call to a tool not offered, or with input its schema refuses, is
   }
 });
 
-test('MOD-13: a call in a step without tools is never accepted', async () => {
+test('MOD-13 MOD-55: a call in a step without tools is never accepted', async () => {
   answer(readCall);
   notAccepted(await invoke(finalRequest()));
   assert.equal(posts().length, 1);
@@ -289,7 +289,7 @@ test('MOD-15: nonempty reasoning details fail the step as unsupported continuati
   });
 });
 
-test('MOD-16 MOD-17 MOD-35: an aborted signal cancels and a passed deadline refuses, before the permit is asked', async () => {
+test('MOD-16 MOD-17 MOD-35 MOD-57: an aborted signal cancels and a passed deadline refuses, before the permit is asked', async () => {
   answer(() => completion('hello'));
   let asked = 0;
   const consume = () => ((asked += 1), true);
@@ -311,7 +311,7 @@ test('MOD-16 MOD-17 MOD-35: an aborted signal cancels and a passed deadline refu
   assert.equal(exchanges.length, 0);
 });
 
-test('MOD-16: an abort or a deadline during the stream is never accepted', async () => {
+test('MOD-16 MOD-58: an abort or a deadline during the stream is never accepted', async () => {
   const controller = new AbortController();
   answer(() =>
     stalledStream({
@@ -338,7 +338,7 @@ test('MOD-16: an abort or a deadline during the stream is never accepted', async
   assert.equal(posts().length, 1);
 });
 
-test('MOD-17: a refused permit is proven unsent; a send that failed is possibly sent', async () => {
+test('MOD-17 MOD-43: a refused permit is proven unsent; a send that failed is possibly sent', async () => {
   answer(() => completion('hello'));
   const refused = await invoke(stepRequest(), { consume: () => false });
   assert.equal(kind(refused), 'refused');
@@ -349,7 +349,7 @@ test('MOD-17: a refused permit is proven unsent; a send that failed is possibly 
   assert.equal((await invoke()).possiblySent, true);
 });
 
-test('MOD-18 MOD-19: a failed send is unknown; a reply without usage is accepted with absent counts; an explicit zero is known', async () => {
+test('MOD-18 MOD-19 MOD-59: a failed send is unknown; a reply without usage is accepted with absent counts; an explicit zero is known', async () => {
   answer(() => completion('hello', { usage: null }));
   const missing = await invoke();
   assert.equal(kind(missing), 'answer');
@@ -382,7 +382,7 @@ test('MOD-20: the header effect id reaches the port once, before any text, and i
   assert.deepEqual(outcome.evidence?.effectIds, [GENERATION_ID]);
 });
 
-test('MOD-20: a port that never settles or throws does not change the step', async () => {
+test('MOD-20 MOD-62: a port that never settles or throws does not change the step', async () => {
   answer(() => completion('hello'));
   const plain = await invoke();
   for (const onEffectId of [
@@ -396,7 +396,7 @@ test('MOD-20: a port that never settles or throws does not change the step', asy
   }
 });
 
-test('MOD-19 MOD-21 MOD-26 MOD-37: the evidence and the answer carry what the reply stated, and no record is read', async () => {
+test('MOD-19 MOD-21 MOD-37 MOD-71 MOD-88: the evidence and the answer carry what the reply stated, and no record is read', async () => {
   answer(() => completion('hello'));
   const outcome = await invoke();
   assert.deepEqual(outcome.evidence, {
@@ -417,7 +417,7 @@ test('MOD-21: a refused response states its status', async () => {
   assert.deepEqual(evidence, { status: 429, effectIds: [], usage: {} });
 });
 
-test('MOD-21: a second, different effect id is listed and only the first is reported early', async () => {
+test('MOD-21 MOD-61: a second, different effect id is listed and only the first is reported early', async () => {
   answer(() =>
     completion('hello', { headers: { 'x-generation-id': 'gen-header' } }),
   );
@@ -502,7 +502,7 @@ test('MOD-36: a step cancelled after its effect id is seen keeps the id', async 
   assert.deepEqual(outcome.evidence?.effectIds, [GENERATION_ID]);
 });
 
-test('MOD-36: the outcome carries no financial authority, only plain facts', async () => {
+test('MOD-36 MOD-76: the outcome carries no financial authority, only plain facts', async () => {
   answer(() => completion('hello'));
   const outcome = await invoke();
   assert.deepEqual(Object.keys(outcome).sort(), [
@@ -577,7 +577,7 @@ test('MOD-29: each stream cap stops the stream, once, and the result is not acce
   }
 });
 
-test('MOD-30: a stopped step returns within the cleanup bound though its body never acknowledges cancellation', async () => {
+test('MOD-30 MOD-80: a stopped step returns within the cleanup bound though its body never acknowledges cancellation', async () => {
   const pass = virtualTime();
   const controller = new AbortController();
   answer(() =>
@@ -593,7 +593,7 @@ test('MOD-30: a stopped step returns within the cleanup bound though its body ne
   notAccepted(await pending);
 });
 
-test('MOD-32: preview gets the text, never reasoning, and a stalled or failing publisher changes nothing', async () => {
+test('MOD-32 MOD-85 MOD-86: preview gets the text, never reasoning, and a stalled or failing publisher changes nothing', async () => {
   virtualTime();
   const chunk = (delta: object, finish: string | null) => ({
     id: GENERATION_ID,
@@ -631,7 +631,7 @@ test('MOD-32: preview gets the text, never reasoning, and a stalled or failing p
   }
 });
 
-test('MOD-32: preview gets each tool call’s input as it arrives, between two pieces that name the tool', async () => {
+test('MOD-32 MOD-82: preview gets each tool call’s input as it arrives, between two pieces that name the tool', async () => {
   virtualTime();
   const chunk = (delta: object, finish: string | null) => ({
     id: GENERATION_ID,
@@ -800,7 +800,7 @@ const onAbort: Stream = (hooks, signal) =>
       }),
   );
 
-test('MOD-16: the step stops at its deadline, not before, and an answer completed by the stop is not accepted', async () => {
+test('MOD-16 MOD-56 MOD-58: the step stops at its deadline, not before, and an answer completed by the stop is not accepted', async () => {
   const pass = virtualTime();
   let returned = false;
   const run = step(onAbort, { deadlineIn: 5_000 });
@@ -818,7 +818,7 @@ test('MOD-16: the step stops at its deadline, not before, and an answer complete
   });
 });
 
-test('MOD-16: an answer completed by the abort is cancelled, also when the deadline has passed as well', async () => {
+test('MOD-16 MOD-58: an answer completed by the abort is cancelled, also when the deadline has passed as well', async () => {
   virtualTime();
   const cancelled = { kind: 'cancelled', code: 'caller-abort' };
   const early = step(
@@ -907,7 +907,7 @@ test('MOD-32: 1024 text deltas may wait for the publisher', async () => {
   assert.equal(await publishedAfter(many(1025), 0), 1025);
 });
 
-test('MOD-32: one more waiting delta turns preview off', async () => {
+test('MOD-32 MOD-84: one more waiting delta turns preview off', async () => {
   assert.equal(await publishedAfter(many(1026), 0), 1);
 });
 
@@ -917,7 +917,7 @@ test('MOD-32: 256 KiB of text may wait and not a byte more', async () => {
   assert.equal(await publishedAfter(['a', 'x'.repeat(262_144), 'y'], 0), 1);
 });
 
-test('MOD-32: the preview is drained for one second after the step, then dropped', async () => {
+test('MOD-32 MOD-87: the preview is drained for one second after the step, then dropped', async () => {
   assert.equal(await publishedAfter(['a', 'b'], 999), 2);
   vi.useRealTimers();
   assert.equal(await publishedAfter(['a', 'b'], 1_000), 1);

@@ -45,7 +45,7 @@ test('MOD-12: stop with text is an answer joining the text parts, carrying the n
   });
 });
 
-test('MOD-12: an object step answers with the parsed object, and fails without one', () => {
+test('MOD-12 MOD-51 MOD-52: an object step answers with the parsed object, and fails without one', () => {
   const result = text('{}', { object: null });
   assert.deepEqual(verdictOf(result, object), {
     kind: 'accepted',
@@ -86,7 +86,7 @@ const refusedByNative = (input: unknown, errors = 1) =>
     responseMessages: [...reply(part()), responseMessage({ role: 'tool' })],
   });
 
-test('MOD-13: a call the native layer refused is reported as the supplier sent it, without the native reply', () => {
+test('MOD-13 MOD-54: a call the native layer refused is reported as the supplier sent it, without the native reply', () => {
   const verdict = verdictOf(refusedByNative({ id: 1 }));
   assert.deepEqual(verdict, {
     kind: 'accepted',
@@ -98,7 +98,7 @@ test('MOD-13: a call the native layer refused is reported as the supplier sent i
   });
 });
 
-test('MOD-13: a refused call whose input never parsed, or without exactly its native error, is not rewritten', () => {
+test('MOD-13 MOD-53: a refused call whose input never parsed, or without exactly its native error, is not rewritten', () => {
   for (const result of [refusedByNative('{'), refusedByNative({}, 2)]) {
     assert.deepEqual(verdictOf(result), rejected('unsupported-content'));
   }
@@ -145,12 +145,12 @@ const malformedCalls = {
   ],
 } as const;
 for (const [name, [result, code]] of Object.entries(malformedCalls)) {
-  test(`MOD-13: proposals with ${name} fail the step`, () => {
+  test(`MOD-13 MOD-53: proposals with ${name} fail the step`, () => {
     assert.deepEqual(verdictOf(result), rejected(code));
   });
 }
 
-test('MOD-13: a call, or a tool-calls finish, in a step without tools is refused', () => {
+test('MOD-13 MOD-55: a call, or a tool-calls finish, in a step without tools is refused', () => {
   for (const result of [
     proposal(),
     proposal([]),

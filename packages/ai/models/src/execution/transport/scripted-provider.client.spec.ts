@@ -26,7 +26,7 @@ test('MOD-38 MOD-6: the scripted provider bills as scripted and holds no credent
   assert.equal(client().apiKey, 'scripted-not-a-key');
 });
 
-test('MOD-6: the script is given exactly the bytes and its Response is the answer', async () => {
+test('MOD-6 MOD-45: the script is given exactly the bytes and its Response is the answer', async () => {
   const seen: Uint8Array[] = [];
   const answered = new Response('ok');
   const scripted = client({

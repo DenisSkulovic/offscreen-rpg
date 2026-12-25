@@ -99,7 +99,7 @@ const versions = (n: number) =>
   );
 
 describe('stored texts', () => {
-  test('TV-26 TV-29 TV-31 a stored text reads back exactly under its minted id, including empty text', async () => {
+  test('TV-26 TV-29 TV-31 TV-64 a stored text reads back exactly under its minted id, including empty text', async () => {
     const { scope, ids } = await put(['', 'plain', ...versions(3)], {
       chained: true,
     });
@@ -119,7 +119,7 @@ describe('stored texts', () => {
     );
   });
 
-  test('TV-29 a delta against a base of another scope is stored as a full frame', async () => {
+  test('TV-29 TV-61 a delta against a base of another scope is stored as a full frame', async () => {
     const first = must(versions(1)[0]);
     const other = await put([first]);
     const prepared = await textStore.prepareText(`${first} and more`, {
@@ -138,7 +138,7 @@ describe('stored texts', () => {
     );
   });
 
-  test('TV-29 a delta against an erased base of the same scope is stored as a full frame', async () => {
+  test('TV-29 TV-61 a delta against an erased base of the same scope is stored as a full frame', async () => {
     const first = must(versions(1)[0]);
     const { scope, ids } = await put([first]);
     await eraseRow(must(ids[0]));
@@ -158,7 +158,7 @@ describe('stored texts', () => {
     );
   });
 
-  test('TV-29 a base with sixteen stored dependents takes no seventeenth', async () => {
+  test('TV-29 TV-61 a base with sixteen stored dependents takes no seventeenth', async () => {
     const text = must(versions(1)[0]);
     const base = await put([text]);
     const edits = await Promise.all(
@@ -186,7 +186,7 @@ describe('stored texts', () => {
     );
   });
 
-  test('TV-30 TV-34 a write into an erased scope stores the texts already erased and reports the scope erased', async () => {
+  test('TV-30 TV-34 TV-63 a write into an erased scope stores the texts already erased and reports the scope erased', async () => {
     const scope = randomUUID();
     assert.equal(await textStore.isScopeErased(fx.db, scope), false);
     await erase(scope);
@@ -206,7 +206,7 @@ describe('stored texts', () => {
     );
   });
 
-  test('TV-31 TV-41 an id of another scope, or of no text, reads as missing', async () => {
+  test('TV-31 TV-41 TV-55 TV-65 an id of another scope, or of no text, reads as missing', async () => {
     const a = await put(['in a']);
     const b = await put(['in b']);
     const got = await read(a.scope, [
@@ -220,7 +220,7 @@ describe('stored texts', () => {
     );
   });
 
-  test('TV-31 TV-32 a chain of 32 deltas above its root reads back exactly, and a longer one as corrupt', async () => {
+  test('TV-31 TV-32 TV-66 a chain of 32 deltas above its root reads back exactly, and a longer one as corrupt', async () => {
     // A chain no admitted write can make: a 34th row above the deepest admitted chain, whose
     // frame is valid, so only the 33-row bound makes the text unreadable.
     const long = versions(34);
@@ -255,7 +255,7 @@ describe('stored texts', () => {
     );
   });
 
-  test('TV-33 the live text of a digest is the one stored first, and an erased text is never returned', async () => {
+  test('TV-33 TV-75 the live text of a digest is the one stored first, and an erased text is never returned', async () => {
     const { scope, ids } = await put(['same', 'same', 'other']);
     const found = await textStore.findLiveTextsByDigest(fx.db, scope, [
       calculateDigest('same'),
@@ -276,7 +276,7 @@ describe('stored texts', () => {
 });
 
 describe('erasure', () => {
-  test('TV-35 erasure of raw, compressed and multi-level delta texts removes every frame and base and keeps identity', async () => {
+  test('TV-35 TV-69 erasure of raw, compressed and multi-level delta texts removes every frame and base and keeps identity', async () => {
     const scope = randomUUID();
     await put(['tiny'], { scope });
     await put(['compressible '.repeat(2000)], { scope });
@@ -315,7 +315,7 @@ describe('erasure', () => {
     );
   });
 
-  test('TV-35 TV-40 erasing an erased scope changes nothing, and a later identical write revives nothing', async () => {
+  test('TV-35 TV-40 TV-70 erasing an erased scope changes nothing, and a later identical write revives nothing', async () => {
     const { scope, ids } = await put(['secret']);
     await erase(scope);
     const once = await rows(scope);
@@ -397,7 +397,7 @@ describe('owned data, enforced by PostgreSQL', () => {
     );
   });
 
-  test('TV-37 a live text changes only by erasure, and an erased text admits no change', async () => {
+  test('TV-37 TV-56 TV-72 a live text changes only by erasure, and an erased text admits no change', async () => {
     const scope = await scopeRow();
     const other = await scopeRow();
     const base = await liveRow(scope);
@@ -467,7 +467,7 @@ describe('owned data, enforced by PostgreSQL', () => {
     );
   });
 
-  test('TV-37 a scope erased mark is never cleared, and a live text is never inserted into an erased scope', async () => {
+  test('TV-73 TV-74 a scope erased mark is never cleared, and a live text is never inserted into an erased scope', async () => {
     const scope = await scopeRow();
     await asRole(
       fx.urls.runtime,
@@ -488,7 +488,7 @@ describe('owned data, enforced by PostgreSQL', () => {
     }
   });
 
-  test('TV-37 a live insert racing an erasure of its scope, by a writer holding no lock, is refused once the erasure commits', async () => {
+  test('TV-74 a live insert racing an erasure of its scope, by a writer holding no lock, is refused once the erasure commits', async () => {
     const scope = await scopeRow();
     const eraser = await fx.openClient('runtime');
     try {
@@ -506,7 +506,7 @@ describe('owned data, enforced by PostgreSQL', () => {
     }
   });
 
-  test('TV-37 a live insert that holds the scope first makes the erasure wait, and the erasure then erases that text', async () => {
+  test('TV-74 a live insert that holds the scope first makes the erasure wait, and the erasure then erases that text', async () => {
     const scope = await scopeRow();
     const writer = await fx.openClient('runtime');
     try {

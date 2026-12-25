@@ -24,7 +24,7 @@ const base = (facts: Partial<StoredBase> = {}): StoredBase => ({
   ...facts,
 });
 
-test('TV-29 a delta is kept only against a live base with the prepared digest', () => {
+test('TV-29 TV-61 a delta is kept only against a live base with the prepared digest', () => {
   assert.equal(keepsDelta(item(10), base()), true);
   assert.equal(keepsDelta(item(10), undefined), false);
   assert.equal(keepsDelta(item(10), base({ digest: 'other' })), false);
@@ -34,7 +34,7 @@ test('TV-29 a delta is kept only against a live base with the prepared digest', 
   );
 });
 
-test('TV-29 a delta the chain policy does not admit is not kept', () => {
+test('TV-29 TV-61 TV-62 a delta the chain policy does not admit is not kept', () => {
   assert.equal(keepsDelta(item(10), base({ depth: 32 })), false);
   assert.equal(keepsDelta(item(10), base({ liveDependents: 16 })), false);
   assert.equal(keepsDelta(item(10), base({ chainBytes: 1_991 })), false);
@@ -55,7 +55,7 @@ const row = (id: string, facts: Partial<ChainRow> = {}): ChainRow => ({
   ...facts,
 });
 
-test('TV-31 rows that do not end in the id are missing, an erased target is erased', () => {
+test('TV-31 TV-65 rows that do not end in the id are missing, an erased target is erased', () => {
   assert.equal(decideChain('c', undefined), 'missing');
   assert.equal(decideChain('c', []), 'missing');
   assert.equal(decideChain('c', [row('other')]), 'missing');
@@ -65,7 +65,7 @@ test('TV-31 rows that do not end in the id are missing, an erased target is eras
   );
 });
 
-test('TV-31 TV-42 a chain from a root is decoded as it came; one that still names a base is corrupt', () => {
+test('TV-31 TV-42 TV-66 a chain from a root is decoded as it came; one that still names a base is corrupt', () => {
   const chain = [row('a'), row('c', { base_id: 'a' })];
   assert.equal(decideChain('c', chain), chain);
   assert.equal(

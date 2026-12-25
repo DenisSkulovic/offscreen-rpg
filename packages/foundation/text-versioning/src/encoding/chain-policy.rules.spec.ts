@@ -31,7 +31,7 @@ test('TV-11 deltaAllowed boundary table', () => {
   );
 });
 
-test('TV-12 acceptDelta boundary table', () => {
+test('TV-12 TV-50 acceptDelta boundary table', () => {
   const facts = base({ depth: 1, chainBytes: 100 });
   const accept = (deltaBytes: number, fullBytes?: number) =>
     acceptDelta(facts, { textBytes: 1000, deltaBytes, fullBytes });

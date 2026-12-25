@@ -17,7 +17,7 @@ const digest = calculateDigest(text);
 const exact = 'x'.repeat(threshold);
 const over = 'x'.repeat(threshold + 1);
 
-test('TV-13 TV-25 every encoding service a process creates shares one permit budget', async () => {
+test('TV-13 TV-25 TV-54 every encoding service a process creates shares one permit budget', async () => {
   const frame = await encoding.encodeFull(text);
   const other = createTextEncoding();
   const settled = await Promise.allSettled(
@@ -33,7 +33,7 @@ test('TV-13 TV-25 every encoding service a process creates shares one permit bud
   assert.ok(refused.every((r) => r.reason instanceof CodecBusyError));
 });
 
-test('TV-13 TV-25 with every permit held, a text of 1 MiB still encodes, one byte more is refused, also for the store', async () => {
+test('TV-13 TV-25 TV-51 with every permit held, a text of 1 MiB still encodes, one byte more is refused, also for the store', async () => {
   const frame = await encoding.encodeFull(text);
   const store = createTextStore();
   const held = Array.from({ length: BOUND }, () =>

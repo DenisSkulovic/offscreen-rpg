@@ -16,7 +16,7 @@ const statement = (value: unknown) => {
   return new PgDialect().sqlToQuery(value).sql;
 };
 
-test('TV-29 TV-33 a live row carries the scope, digest, size, frame and chain under a new id, stamped when written', () => {
+test('TV-29 TV-33 TV-55 a live row carries the scope, digest, size, frame and chain under a new id, stamped when written', () => {
   const frame = { encoding: 'zstd-delta', payload: Buffer.from('f') } as const;
   const chain = { frame, baseId: 'base', depth: 2, chainBytes: 9 };
   const first = toStoredRow('scope', prepared, chain);

@@ -101,7 +101,7 @@ const wireBody = z.looseObject({
 const json = (bytes: Uint8Array) =>
   wireBody.parse(JSON.parse(Buffer.from(bytes).toString('utf8')));
 
-test('MOD-7: the captured wire is the exact bytes a send carries, with no send, no permit and no span', async () => {
+test('MOD-7 MOD-47 MOD-48: the captured wire is the exact bytes a send carries, with no send, no permit and no span', async () => {
   answer(() => completion('hello'));
   spans.reset();
   const captured = await capture(stepRequest());
@@ -119,7 +119,7 @@ test('MOD-7: the captured wire is the exact bytes a send carries, with no send, 
   assert.ok(spans.getFinishedSpans().length > 0, 'telemetry is live');
 });
 
-test('MOD-8: the wire carries the configured model, routing and output cap, whatever the messages say', async () => {
+test('MOD-8 MOD-49: the wire carries the configured model, routing and output cap, whatever the messages say', async () => {
   const wire = json(
     await capture(
       stepRequest({
@@ -146,7 +146,7 @@ test('MOD-8: the wire carries the configured model, routing and output cap, what
   assert.deepEqual(wire.usage, { include: true });
 });
 
-test('MOD-8: the instructions and then the messages are sent in order, without the credential', async () => {
+test('MOD-8 MOD-77: the instructions and then the messages are sent in order, without the credential', async () => {
   const bytes = await capture(
     stepRequest({
       messages: [
@@ -165,7 +165,7 @@ test('MOD-8: the instructions and then the messages are sent in order, without t
   assert.equal(Buffer.from(bytes).toString().includes(KEY), false);
 });
 
-test('MOD-10: tools go as schemas with tool_choice auto; a step without tools sends neither', async () => {
+test('MOD-10 MOD-50: tools go as schemas with tool_choice auto; a step without tools sends neither', async () => {
   const withTools = json(await capture(stepRequest()));
   assert.equal(withTools.tool_choice, 'auto');
   assert.deepEqual(

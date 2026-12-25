@@ -110,7 +110,7 @@ test('MOD-38: a live transport reports supplier openrouter and a scripted one sc
   assert.equal(script.charges.supplier, 'scripted');
 });
 
-test('MOD-6 MOD-8: a step is sent through the configured transport with the configured model and routing', async () => {
+test('MOD-6 MOD-8 MOD-78: a step is sent through the configured transport with the configured model and routing', async () => {
   const sent: z.infer<typeof wireSchema>[] = [];
   const { steps } = create({
     model: 'some/model',
@@ -129,7 +129,7 @@ test('MOD-6 MOD-8: a step is sent through the configured transport with the conf
   assert.deepEqual(wire.provider, routing);
 });
 
-test('MOD-22: the records are read over the same transport', async () => {
+test('MOD-22 MOD-78: the records are read over the same transport', async () => {
   const { charges } = create({
     transport: {
       ...scripted(hello),

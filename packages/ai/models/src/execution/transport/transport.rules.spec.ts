@@ -68,7 +68,7 @@ test('MOD-2: only a POST to exactly the endpoint may be sent', () => {
   assert.equal(findPinRefusal({ url, method: 'GET' }, url), 'method');
 });
 
-test('MOD-20: the effect id is the first configured header that carries one, trimmed', () => {
+test('MOD-20 MOD-60: the effect id is the first configured header that carries one, trimmed', () => {
   const headers = new Headers({
     'x-generation-id': '  ',
     'x-request-id': ' gen-1 ',

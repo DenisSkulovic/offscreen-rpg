@@ -50,7 +50,7 @@ test('MOD-22 MOD-24 the record of the call’s effect id is read once and judged
   );
 });
 
-test('MOD-24 a failed read is unavailable, asked once and never thrown', async () => {
+test('MOD-24 MOD-74 MOD-75 a failed read is unavailable, asked once and never thrown', async () => {
   for (const [reason, answer] of [
     ['http-404', () => new Response('{}', { status: 404 })],
     ['http-503', () => new Response(null, { status: 503 })],
@@ -100,7 +100,7 @@ test('MOD-31 the caller’s abort ends the read, and so does the request bound o
   assert.deepEqual(timeout.mock.calls, [[5_000], [5_000]]);
 });
 
-test('MOD-31 a record of 64 KiB is read and a byte more is not taken', async () => {
+test('MOD-31 MOD-81 a record of 64 KiB is read and a byte more is not taken', async () => {
   const at = await recordOfSize(65_536);
   assert.equal((await service(() => at).read()).kind, 'cost');
   const over = await recordOfSize(65_537);

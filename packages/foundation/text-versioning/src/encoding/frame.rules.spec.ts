@@ -14,7 +14,7 @@ const corrupt = (reason: string) => (error: unknown) =>
   error instanceof CorruptContentError &&
   error.message === `corrupt content: ${reason}`;
 
-test('TV-8 TV-10 a raw frame is its bytes, even none, and a compressed one decompresses, a delta against the text before it', () => {
+test('TV-2 TV-8 TV-10 a raw frame is its bytes, even none, and a compressed one decompresses, a delta against the text before it', () => {
   assert.deepEqual(decideFrameDecoding(frame('raw'), previous), {
     kind: 'raw',
     bytes,
@@ -33,7 +33,7 @@ test('TV-8 TV-10 a raw frame is its bytes, even none, and a compressed one decom
   });
 });
 
-test('TV-10 a payload that is not a Buffer, an unknown encoding, an empty compressed payload or a delta without a base is corrupt', () => {
+test('TV-10 TV-80 a payload that is not a Buffer, an unknown encoding, an empty compressed payload or a delta without a base is corrupt', () => {
   assert.throws(
     () =>
       decideFrameDecoding(
@@ -62,7 +62,7 @@ test('TV-10 a payload that is not a Buffer, an unknown encoding, an empty compre
   );
 });
 
-test('TV-13 a reconstruction is metered for a compressed frame, or a raw payload or base over the threshold', () => {
+test('TV-13 TV-51 TV-52 a reconstruction is metered for a compressed frame, or a raw payload or base over the threshold', () => {
   const raw = (length: number) => frame('raw', Buffer.alloc(length));
   assert.equal(isMeteredReconstruction([raw(10)], 10, 10), false);
   assert.equal(isMeteredReconstruction([], 10, 10), false);

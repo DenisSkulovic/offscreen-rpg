@@ -47,7 +47,7 @@ const delta = (text: string): TextStreamPart<ToolSet> => ({
   text,
 });
 
-test('MOD-32: text and tool-input deltas are offered in order with their UTF-8 size, and reasoning never is', async () => {
+test('MOD-32 MOD-86: text and tool-input deltas are offered in order with their UTF-8 size, and reasoning never is', async () => {
   const offered: unknown[] = [];
   const { stream } = reader([
     { type: 'reasoning-delta', id: 'r', text: 'secret' },
@@ -127,14 +127,14 @@ test('MOD-30: cleanup is confirmed with nothing to cancel, or once the source ac
   assert.equal(await aborted.confirmCancellation(2_000), 'confirmed');
 });
 
-test('MOD-30: a rejected source cancellation is unconfirmed', async () => {
+test('MOD-30 MOD-80: a rejected source cancellation is unconfirmed', async () => {
   const source = Promise.reject(new Error('no'));
   source.catch(() => undefined);
   const stream = new StepStreamState(reader([]).stream, guard(source));
   assert.equal(await stream.confirmCancellation(2_000), 'unconfirmed');
 });
 
-test('MOD-30: a cancellation not acknowledged is unconfirmed exactly at the cleanup bound', async () => {
+test('MOD-30 MOD-80: a cancellation not acknowledged is unconfirmed exactly at the cleanup bound', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   onTestFinished(() => void vi.useRealTimers());
   const never = new Promise<void>(() => undefined);
