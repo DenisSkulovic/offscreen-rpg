@@ -3,6 +3,7 @@
   // the inspection routes are left out. Used by infra/images/Dockerfile.api.
   "extends": "./tsconfig.json",
   "compilerOptions": {
+    "noEmit": false,
     "outDir": "dist-release",
     "incremental": false
   },
