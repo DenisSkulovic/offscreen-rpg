@@ -20,7 +20,7 @@ One [TypeScript rule](../../../../.agents/rules/typescript.md) fixes the order o
 ## Scope
 
 - **In scope:** the rules.
-- **Out of scope:** the code. Each unit is converted in its own issue, together with its requirement set and its SQL.
+- **Out of scope:** the other units. Each is converted in its own issue, together with its requirement set and its SQL.
 - **Investigated source:** the studies of [structure](../evidence/structure-and-boundaries.md), [TypeScript](../evidence/backend-typescript.md) and [overlooked topics](../evidence/overlooked-backend-topics.md).
 - **Removed or replaced:** the TypeScript section of the code quality rule; the folders `src/workflows/`, `src/activities/` and `src/adapters/`, which no approved package has or needs; "one to four services", which six packages contradict.
 
@@ -50,4 +50,14 @@ Write the rules, then ask for the lint rules, then convert unit by unit, provide
 
 ## Progress
 
-The rules are written. The example compiles with strict settings.
+The rules are written, and the example compiles with strict settings. Pricing and Entitlements are the first units in the new form: a package without a database and one with.
+
+## Verification record
+
+| Check                                                 | Result                |
+| ----------------------------------------------------- | --------------------- |
+| Entitlements: the new unit cases against the old code | FAIL, 31 of 70        |
+| Entitlements: unit and database tests                 | PASS, 70 and 12 cases |
+| Pricing: the new unit cases against the old code      | FAIL, 5 of 5          |
+| Pricing and Billing: unit tests                       | PASS, 5 and 145 cases |
+| Billing, and the API over it: database tests          | PASS, 20 and 8 cases  |

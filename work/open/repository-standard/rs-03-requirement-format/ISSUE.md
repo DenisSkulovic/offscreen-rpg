@@ -19,7 +19,7 @@ Every unit's `REQUIREMENTS.md` has the same opening, the same twelve sections in
 
 ## Scope
 
-- **In scope:** the [format rule](../../../../.agents/rules/requirement-sets.md), the template, the skill, the check, the one file name `REQUIREMENTS.md`, and Pricing and Cache as the first converted sets.
+- **In scope:** the [format rule](../../../../.agents/rules/requirement-sets.md), the template, the skill, the check, the one file name `REQUIREMENTS.md`, and Pricing, Entitlements, Models and Text Versioning as the first converted sets.
 - **Out of scope:** the other sets. Each is converted with the code of its unit, so no unit is opened twice.
 - **Investigated source:** the [study](../evidence/requirements-and-documentation.md) of 55 sets and 1,911 statements.
 - **Removed or replaced:** "leave out any that would be empty" for units, three `CONTRACT.md` names, a requirements section in a README, and the copy of the statement rules in the skill.
@@ -30,12 +30,12 @@ Every unit's `REQUIREMENTS.md` has the same opening, the same twelve sections in
 | ------------- | ----------- | --------------------------------------------------------------------------------- |
 | Product       | Unchanged   | No behavior changes                                                               |
 | System        | Changed     | Engineering environment: one new statement                                        |
-| Component     | Changed     | DOC-9 loses the retired file name; Pricing and Cache take the format              |
+| Component     | Changed     | DOC-9 loses the retired file name; four sets take the format                      |
 | Related pages | Changed     | Documentation, technical documentation, repository structure, the component skill |
 
 ## Plan
 
-The requirement and the format, then the check with a refused case for each departure, then the check's code, then the two first sets.
+The requirement and the format, then the check with a refused case for each departure, then the check's code, then the first sets.
 
 ## Verification plan
 
@@ -52,4 +52,12 @@ The requirement and the format, then the check with a refused case for each depa
 
 ## Progress
 
-The requirement and the format are written.
+The rule, the check and four sets are built. 55 sets had 1,696 departures when the check was written; they are reported and do not block, and a new one is refused.
+
+## Verification record
+
+| Check                                            | Result               |
+| ------------------------------------------------ | -------------------- |
+| 24 refused and accepted cases, without the check | FAIL                 |
+| The trace witnesses with it                      | PASS, 82 cases       |
+| `check:trace` against `origin/main`              | PASS, no new finding |
