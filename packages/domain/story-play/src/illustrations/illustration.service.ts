@@ -16,7 +16,7 @@ import type {
 } from '../spending/spending.service.js';
 import type { StoryAccessService } from '../story/story-access.service.js';
 import type { StoryHostClient } from '../story/story-host.client.js';
-import { Refused } from '../story/story-play.errors.js';
+import { Refused, StoryPlayUnavailable } from '../story/story-play.errors.js';
 import type { Actor, Refusal, Result } from '../story/story-play.types.js';
 import type { IllustrationRepository } from './illustration.repository.js';
 import { ILLUSTRATION_CONSUMER, toProgress } from './illustration.rules.js';
@@ -99,7 +99,8 @@ export class IllustrationService {
   /**
    * SP-217: the image of a shown illustration, for an actor who can read the story now. A missing,
    * erased or foreign story, a removed member, a pending or failed illustration, another passage's
-   * illustration and bytes that are missing or do not match their digest all answer `not_found` (SP-99).
+   * illustration and bytes that are missing or do not match their digest all answer `not_found` (SP-99);
+   * an image that cannot be read for now is `StoryPlayUnavailable` (SP-240).
    */
   async readImage(
     actor: Actor,
@@ -123,6 +124,9 @@ export class IllustrationService {
       return { refused: 'not_found' };
     }
     const image = await this.jobs.read(shown.jobId);
+    if (image === 'unavailable') {
+      throw new StoryPlayUnavailable('image');
+    }
     return image === 'not_found' ? { refused: 'not_found' } : image;
   }
 

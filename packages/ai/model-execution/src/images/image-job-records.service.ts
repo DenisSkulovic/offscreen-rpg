@@ -1,5 +1,8 @@
 import type { Tx } from '@offscreen/db';
-import type { ObjectStorage } from '@offscreen/object-storage';
+import {
+  ObjectStorageError,
+  type ObjectStorage,
+} from '@offscreen/object-storage';
 import { createHash, randomUUID } from 'node:crypto';
 import {
   IMAGE_JOB_DEADLINE_MS,
@@ -82,9 +85,9 @@ export class ImageJobRecordsService {
 
   /**
    * MEX-46: the delivered image of a job, or `not_found` when the job has none, the object is
-   * absent or its digest differs from the recorded one.
+   * absent or its bytes differ from the recorded ones; `unavailable` when it may still be there (MEX-59).
    */
-  async read(jobId: string): Promise<JobImage | 'not_found'> {
+  async read(jobId: string): Promise<JobImage | 'not_found' | 'unavailable'> {
     if (this.storage === undefined) {
       return 'not_found';
     }
@@ -96,12 +99,9 @@ export class ImageJobRecordsService {
     ) {
       return 'not_found';
     }
-    let bytes: Uint8Array;
-    try {
-      bytes = await this.storage.get(toImageObjectKey(job.id), job.byteSize);
-    } catch {
-      console.error(`image job: the image of ${job.id} could not be read`);
-      return 'not_found';
+    const bytes = await this.fetch(this.storage, job.id, job.byteSize);
+    if (typeof bytes === 'string') {
+      return bytes;
     }
     if (createHash('sha256').update(bytes).digest('hex') !== job.imageSha256) {
       console.error(
@@ -110,5 +110,22 @@ export class ImageJobRecordsService {
       return 'not_found';
     }
     return { bytes, contentType: job.contentType };
+  }
+
+  /** The stored bytes, or whether they are gone or only out of reach. */
+  private async fetch(
+    storage: ObjectStorage,
+    jobId: string,
+    byteSize: number,
+  ): Promise<Uint8Array | 'not_found' | 'unavailable'> {
+    try {
+      return await storage.get(toImageObjectKey(jobId), byteSize);
+    } catch (error) {
+      console.error(`image job: the image of ${jobId} could not be read`);
+      const isGone =
+        error instanceof ObjectStorageError &&
+        (error.code === 'missing' || error.code === 'too-large');
+      return isGone ? 'not_found' : 'unavailable';
+    }
   }
 }

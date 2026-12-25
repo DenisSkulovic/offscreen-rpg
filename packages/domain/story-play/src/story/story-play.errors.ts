@@ -8,7 +8,7 @@ export class Refused extends Error {
   }
 }
 
-/** The lock or the database was not available; the command did nothing. */
+/** Something the operation needs (the lock, the database, a stored image) was not available; it did nothing. */
 export class StoryPlayUnavailable extends Error {
   /** The refusal a host answers with; a code survives a second copy of this module, a class does not. */
   readonly code = 'unavailable';
