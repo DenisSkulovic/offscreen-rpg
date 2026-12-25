@@ -1,7 +1,7 @@
 # RS-13 | Models follows the one format
 
 **Type:** Refactor
-**State:** In progress
+**State:** Done
 **Blocked:** no
 **Parent:** [Repository standard](../EPIC.md)
 **Target branch:** `main`
@@ -51,10 +51,12 @@
 
 | Lines         | Expected added | Expected removed | Actual added | Actual removed |
 | ------------- | -------------- | ---------------- | ------------ | -------------- |
-| Source        | 500            | 500              |              |                |
-| Tests         | 1500           | 1500             |              |                |
-| Documentation | 350            | 200              |              |                |
+| Source        | 500            | 500              | 1166         | 821            |
+| Tests         | 1500           | 1500             | 5781         | 3794           |
+| Documentation | 350            | 200              | 340          | 179            |
 
 ## Progress
 
 - 2026-12-25: started.
+- 2026-12-25: the set has 172 statements where it had 86. Strict lint of the package 0. Models 755 unit cases; Model Execution 240 and 18 integration, Story Play 517 and 126, the Worker 159 and 6, Agents 236, the development group 256: all PASS. Of 38 deliberate breaks the tests caught 36 at once; one more after a stronger row, and the last was a second reading of the stream's error that nothing needed, which is removed.
+- 2026-12-25: independent review: two High, two Medium and five Low findings, corrected or stated; its confirmation approved the result and named one Medium and two Low cases, which are corrected. No provider was called: a live reply is NOT RUN, and neither are the browser tests here, which CI runs.
