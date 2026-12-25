@@ -175,6 +175,8 @@ const TOOLS = [
   'prettier',
   'typescript',
   '@typescript/native',
+  '@typescript/typescript6',
+  '@typescript/old',
   'turbo',
   'yaml',
 ];

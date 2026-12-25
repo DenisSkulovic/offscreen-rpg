@@ -32,7 +32,9 @@ const { status } = spawnSync(
     `--reporter=${fileURLToPath(own('vitest-reporter'))}`,
     ...given,
     // Files that need a process of their own are unit tests too (CFG-46).
-    ...(given.includes('--project=unit') ? [`--project=${OWN_PROCESS}`] : []),
+    ...(/(?:^| )--project[= ]unit(?: |$)/u.test(given.join(' '))
+      ? [`--project=${OWN_PROCESS}`]
+      : []),
   ],
   { stdio: 'inherit' },
 );
