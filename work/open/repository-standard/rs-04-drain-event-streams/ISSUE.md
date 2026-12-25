@@ -19,27 +19,27 @@ When an API process stops, every open live stream ends in the normal way, so the
 
 ## Scope
 
-- **In scope:** every `@Sse` route of the API, through one interceptor.
+- **In scope:** both event-stream routes of the API, which take one shared drain signal after they have authorized the reader.
 - **Out of scope:** a reader that has stopped reading with a full buffer; it can still hold the drain until its bound.
 - **Investigated source:** the [study of overlooked topics](../evidence/overlooked-backend-topics.md).
 - **Removed or replaced:** nothing.
 
 ## Specification impact
 
-| Specification | Disposition | Evidence or decision                        |
-| ------------- | ----------- | ------------------------------------------- |
-| Product       | Unchanged   | No behavior changes                         |
-| System        | Unchanged   | No guarantee changes                        |
-| Component     | Changed     | The file list of the API names the new file |
-| Related pages | Unchanged   | None describes the drain                    |
+| Specification | Disposition | Evidence or decision                                                               |
+| ------------- | ----------- | ---------------------------------------------------------------------------------- |
+| Product       | Unchanged   | No behavior changes                                                                |
+| System        | Unchanged   | No guarantee changes                                                               |
+| Component     | Changed     | API-39 says that a refusal holds during a drain; the file list names the new files |
+| Related pages | Unchanged   | None describes the drain                                                           |
 
 ## Plan
 
-The file's row, the failing cases on a real socket, then the interceptor.
+The file's row, the failing cases on a real socket, then the signal.
 
 ## Verification plan
 
-- **Acceptance criteria:** with a stream open, the drain reports `drained` and not `forced`, and the stream ends without an error.
+- **Acceptance criteria:** with a stream open, the drain reports `drained` and not `forced`, and the stream ends without an error; a stream the reader may not see is still refused.
 - **Checks:** the drain's unit and integration tests, the API's unit tests.
 
 ## Footprint
@@ -52,13 +52,14 @@ The file's row, the failing cases on a real socket, then the interceptor.
 
 ## Progress
 
-Built. It lands with the epic's first landing.
+Built. The first version was an interceptor that ended a stream before its route could refuse it; the independent review found it, and the signal replaced it. It lands with the epic's first landing.
 
 ## Verification record
 
-| Check                                                    | Result                           |
-| -------------------------------------------------------- | -------------------------------- |
-| Four cases on a real socket, without the interceptor     | FAIL: the drain answers `forced` |
-| The drain's integration file and its neighbours, with it | PASS, 16 cases                   |
-| API unit tests                                           | PASS, 315 cases                  |
-| A browser that reconnects, and the running stack         | NOT RUN                          |
+| Check                                                 | Result                           |
+| ----------------------------------------------------- | -------------------------------- |
+| Four cases on a real socket, without the fix          | FAIL: the drain answers `forced` |
+| A refused stream during a drain, with the interceptor | FAIL: 200 instead of 404         |
+| The host's integration tests                          | PASS, 17 cases                   |
+| API unit tests                                        | PASS, 315 cases                  |
+| A browser that reconnects, and the running stack      | NOT RUN                          |

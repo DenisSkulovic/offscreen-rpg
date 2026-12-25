@@ -50,7 +50,9 @@ Write the rules, then ask for the lint rules, then convert unit by unit, provide
 
 ## Progress
 
-The rules are written, and the example compiles with strict settings. Pricing and Entitlements are the first units in the new form: a package without a database and one with.
+The rules are written, and the example compiles with strict settings. Pricing, Cache and Entitlements are the first units in the new form: rules only, a connection, and a database.
+
+Promises the conversion added because the code already kept them and nothing said so: MOD-88 (a cost in evidence is text), TV-81 (a database error reaches the caller), CA-35 (a message published during a gap is lost). One was corrected to the code: Text Versioning's TV-28 had promised a full frame beside every delta, and a small delta has none (TV-79).
 
 ## Verification record
 
@@ -59,5 +61,7 @@ The rules are written, and the example compiles with strict settings. Pricing an
 | Entitlements: the new unit cases against the old code | FAIL, 31 of 70        |
 | Entitlements: unit and database tests                 | PASS, 70 and 12 cases |
 | Pricing: the new unit cases against the old code      | FAIL, 5 of 5          |
+| Cache: the new unit cases against the old code        | FAIL, 43 of 62        |
+| Cache: unit tests and a real Redis                    | PASS, 62 and 10 cases |
 | Pricing and Billing: unit tests                       | PASS, 5 and 145 cases |
 | Billing, and the API over it: database tests          | PASS, 20 and 8 cases  |
