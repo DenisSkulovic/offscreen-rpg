@@ -4,7 +4,7 @@
 
 Every sentence is binding. The layout is what `sql-formatter` produces for PostgreSQL. **Do not align by hand, and do not invent a nicer layout for one statement.** Someone who has read one statement of this repository can read them all.
 
-**Lint holds** the layout, the case of keywords and types, typed joins, one-letter aliases after `AS`, `NOT IN` with a query, `BETWEEN` and `OFFSET`; `eslint --fix` lays a whole statement out. **Review keeps** `AS` itself, qualified columns, `SELECT *`, the names, comments and whether the query is right.
+**Lint holds** the layout, the case of keywords and types, typed joins, one-letter aliases after `AS`, `NOT IN` with a query, `BETWEEN` and `OFFSET`; `pnpm lint:file --fix <file>` lays a whole statement out. **Review keeps** `AS` itself, qualified columns, `SELECT *`, the names, comments and whether the query is right.
 
 ## Words
 

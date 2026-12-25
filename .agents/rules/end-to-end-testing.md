@@ -58,7 +58,7 @@ The helpers are in `apps/web/e2e/fixtures/` and `apps/web/e2e/screens/`. The one
 - **Never wait for time.** `waitForTimeout`, `networkidle` and sleeping loops are refused. Wait for what the person would see, with an assertion that retries. For "nothing happens", control the clock (`page.clock`) or prove it in a unit test.
 - **A case that waits for our own polling** has the wrong arrangement or shows a slow product. Say which.
 - **Find elements as a person does:** role, label, text. No CSS or XPath.
-- **Lint enforces the bans** (`eslint-plugin-playwright` in `eslint.config.mjs`): waiting for time, raw locators, conditions in a case, skipped, focused and empty cases, and assertions that do not retry.
+- **Lint enforces the bans** (`eslint-plugin-playwright` in `oxlint.config.ts`): waiting for time, raw locators, conditions in a case, skipped, focused and empty cases, and assertions that do not retry.
 - **Retries are off.** A case that fails sometimes is a defect in the case or the product, and is fixed or removed the same day.
 - **All cases run in parallel.** One that needs the whole stack to itself is not end-to-end; see the table above.
 

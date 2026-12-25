@@ -53,7 +53,7 @@ flowchart LR
 | **Concurrent and retried requests** | Every state-changing command carries a key and records a receipt, so a repeat returns the first result. Money locks are taken in a fixed order, and race tests run against a real PostgreSQL ([transactions and idempotency](docs/architecture/concepts/transactions-and-idempotency.md)). |
 | **A story belongs to its owner only** | GitHub OAuth through Better Auth, server-side authorization on every read, operator grants and a written [threat model](docs/architecture/threat-model.md). |
 | **Seeing what the system does** | OpenTelemetry traces, logs and metrics, Grafana dashboards and Phoenix traces for agent runs ([telemetry](docs/architecture/concepts/telemetry.md)). |
-| **Architecture that stays clean** | Thin apps over 30+ domain, AI, commerce, platform and web packages. dependency-cruiser, ESLint, Knip and a structure gate enforce the boundaries in CI ([building blocks](docs/architecture/building-blocks.md)). |
+| **Architecture that stays clean** | Thin apps over 30+ domain, AI, commerce, platform and web packages. dependency-cruiser, Oxlint, Knip and a structure gate enforce the boundaries in CI ([building blocks](docs/architecture/building-blocks.md)). |
 | **Directing AI agents without losing control** | A versioned agent harness (21 skills, 20 rules), role separation, independent reviews and exact evidence: PASS, FAIL and NOT RUN are different claims ([AGENTS.md](AGENTS.md), [process model](WORKFLOW.md)). |
 
 ## Architecture

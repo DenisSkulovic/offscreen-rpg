@@ -127,7 +127,7 @@ Choose by who owns the state:
 
 ## Enforcement
 
-`eslint.config.mjs` applies to `apps/web` and every `packages/web/*` package. An exception stands on its line, with the rule's name and the reason.
+`oxlint.config.ts` applies to `apps/web` and every `packages/web/*` package. An exception stands on its line, with the rule's name and the reason.
 
 Everywhere:
 

@@ -19,5 +19,6 @@ Two units of the same kind differ only in what they are for. Each kind of artifa
 | [RS-04](rs-04-drain-event-streams/ISSUE.md)      | A release does not cut the live streams of its readers                                    | none         |
 | [RS-05](rs-05-typescript-and-structure/ISSUE.md) | One way to write a server file and one shape for every package                            | RS-01        |
 | [RS-06](rs-06-lint/ISSUE.md)                     | Lint holds the new rules                                                                  | RS-02, RS-05 |
+| [RS-07](rs-07-oxlint/ISSUE.md)                   | The same lint runs in Oxlint, in seconds                                                  | RS-06        |
 
 The studies of current practice are in `evidence/`. The issues after these convert the units, providers first, each with its requirement set, SQL, tests and code in one issue.
