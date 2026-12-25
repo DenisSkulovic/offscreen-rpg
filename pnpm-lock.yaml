@@ -709,6 +709,9 @@ importers:
       '@offscreen/db':
         specifier: workspace:*
         version: link:../../foundation/db
+      '@offscreen/observability':
+        specifier: workspace:*
+        version: link:../../foundation/observability
       '@offscreen/pricing':
         specifier: workspace:*
         version: link:../pricing

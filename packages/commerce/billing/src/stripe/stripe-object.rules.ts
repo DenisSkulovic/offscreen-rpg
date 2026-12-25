@@ -1,6 +1,6 @@
-/** The id of an expandable Stripe field, whether it came as an id or an object. */
+/** The id of an expandable Stripe field, `null` as in the column it is written to. */
 export function idOf(
-  value: string | { id: string } | null | undefined,
+  value: string | { readonly id: string } | null | undefined,
 ): string | null {
   if (value === null || value === undefined) {
     return null;

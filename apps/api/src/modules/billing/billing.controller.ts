@@ -76,13 +76,13 @@ export class BillingController {
   }
 
   private redirect(result: CheckoutResult | PortalResult): { url: string } {
-    switch (result.status) {
+    switch (result.kind) {
       case 'redirect':
         return { url: result.url };
       case 'already_subscribed':
       case 'no_customer':
       case 'retry_later':
-        throw new RefusalError(result.status);
+        throw new RefusalError(result.kind);
       case 'failed':
         throw new RefusalError('billing_failed');
     }

@@ -1,12 +1,4 @@
-/** How many items of each kind one sweep takes (BIL-35). */
-export function readSweepLimit(limit: number): number {
-  if (!Number.isInteger(limit) || limit < 1 || limit > 500) {
-    throw new RangeError('limit must be a whole number from 1 to 500');
-  }
-  return limit;
-}
-
-/** What one phase of a sweep did: how many items it took and the code of each that failed. */
+/** What one phase of a sweep did: how many items it took and the code of each that failed (BIL-117). */
 export interface PhaseCount {
   readonly taken: number;
   readonly failures: readonly string[];
@@ -16,19 +8,31 @@ export interface PhaseCount {
 export type ItemAnswer =
   | string
   | {
-      readonly status: string;
+      readonly kind: string;
       readonly code?: string;
       readonly outcome?: string;
     }
   | undefined;
 
-/** The code of an item that failed (BIL-24), or null when it did not. */
-export function failureCode(answer: ItemAnswer): string | null {
+const MAX_LIMIT = 500;
+
+/** How many items of each kind one sweep takes (BIL-35, BIL-132). */
+export function readSweepLimit(limit: number): number {
+  if (!Number.isInteger(limit) || limit < 1 || limit > MAX_LIMIT) {
+    throw new RangeError(
+      `limit must be a whole number from 1 to ${String(MAX_LIMIT)}`,
+    );
+  }
+  return limit;
+}
+
+/** The code of an item that failed, or `undefined` when it did not (BIL-118 to BIL-120). */
+export function failureCode(answer: ItemAnswer): string | undefined {
   if (answer === undefined || typeof answer === 'string') {
-    return null;
+    return undefined;
   }
-  if (answer.status === 'failed' || answer.status === 'retry_later') {
-    return answer.code ?? answer.status;
+  if (answer.kind === 'failed' || answer.kind === 'retry_later') {
+    return answer.code ?? answer.kind;
   }
-  return answer.outcome === 'failed' ? 'event_given_up' : null;
+  return answer.outcome === 'failed' ? 'event_given_up' : undefined;
 }

@@ -45,8 +45,8 @@ export class BillingWebhookController {
       body,
       request.header('stripe-signature'),
     );
-    if (result.status !== 'accepted') {
-      throw new RefusalError(result.status);
+    if (result.kind !== 'accepted') {
+      throw new RefusalError(result.code);
     }
     response.once('finish', () => {
       stripeEvents.processEvent(result.eventId).catch(() => {

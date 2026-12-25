@@ -1,36 +1,50 @@
 import type Stripe from 'stripe';
-import type { Tx } from '@offscreen/db';
-import type { BillingStripeClient } from '../stripe/stripe.client.js';
+import type { Db, Executor } from '@offscreen/db';
 import { idOf } from '../stripe/stripe-object.rules.js';
+import type { BillingStripeClient } from '../stripe/stripe.client.js';
 import { toInvoiceRow, toSubscriptionRow } from './projection.mapper.js';
-import type { ProjectionRepository } from './projection.repository.js';
+import type {
+  CustomerReference,
+  InvoiceKey,
+  InvoiceRow,
+  ProjectionRepository,
+  SubscriptionRow,
+} from './projection.repository.js';
 import { projectionOwner } from './projection.rules.js';
+import type { ProjectionOwner } from './projection.rules.js';
 import type { SyncOutcome } from './projection.types.js';
 
+/** What a Stripe object says about whom it belongs to. */
+interface OwnedObject {
+  readonly customer: string | { readonly id: string } | null;
+  readonly livemode: boolean;
+  readonly metadata?: Stripe.Metadata | null;
+}
+
 /**
- * Our copy of subscriptions and invoices, read from Stripe by id (BIL-16 to BIL-19); event
- * payloads are never projected. A ticket taken before the read orders the writes, so an
- * earlier sync never overwrites a later one.
+ * Our copy of subscriptions and invoices, read from Stripe by id (BIL-16, BIL-19). A ticket
+ * taken before the read orders the writes, so an earlier sync never overwrites a later one (BIL-18).
  */
 export class ProjectionService {
   constructor(
+    private readonly db: Db,
     private readonly projections: ProjectionRepository,
     private readonly stripe: BillingStripeClient,
-    /** The Price that is the membership offer (BIL-16). */
+    /** The Price that is the membership offer (BIL-93). */
     private readonly offerPriceId: string,
+    private readonly clock: () => Date,
   ) {}
 
-  /** Read one subscription from Stripe with its latest invoice and project it (BIL-16). */
   async syncSubscription(subscriptionId: string): Promise<SyncOutcome> {
-    const ticket = await this.projections.nextTicket();
-    const subscription = await this.stripe.retrieveSubscription(subscriptionId);
-    return this.writeSubscription(subscription, ticket);
+    const ticket = await this.projections.nextTicket(this.db);
+    const subscription = await this.stripe.readSubscription(subscriptionId);
+    return await this.writeSubscription(subscription, ticket);
   }
 
-  /** Read one invoice from Stripe, project it, then sync its subscription. */
+  /** The invoice's subscription is synced after it (BIL-140). */
   async syncInvoice(invoiceId: string): Promise<SyncOutcome> {
-    const ticket = await this.projections.nextTicket();
-    const invoice = await this.stripe.retrieveInvoice(invoiceId);
+    const ticket = await this.projections.nextTicket(this.db);
+    const invoice = await this.stripe.readInvoice(invoiceId);
     const outcome = await this.writeInvoice(invoice, ticket);
     const subscriptionId = idOf(
       invoice.parent?.subscription_details?.subscription,
@@ -38,48 +52,51 @@ export class ProjectionService {
     if (outcome !== 'synced' || subscriptionId === null) {
       return outcome;
     }
-    return this.syncSubscription(subscriptionId);
+    return await this.syncSubscription(subscriptionId);
   }
 
-  /** List every subscription of one Customer from Stripe and project each (BIL-6, BIL-23). */
+  /** Every subscription of the Customer, as Stripe lists them (BIL-23, BIL-57). */
   async syncCustomer(customerId: string): Promise<void> {
-    const ticket = await this.projections.nextTicket();
+    const ticket = await this.projections.nextTicket(this.db);
     const subscriptions = await this.stripe.listSubscriptions(customerId);
     for (const subscription of subscriptions) {
       await this.writeSubscription(subscription, ticket);
     }
-    await this.projections.markCustomerSynced(customerId);
+    await this.projections.markCustomerSynced(this.db, customerId);
   }
 
-  listLeastRecentlySynced(limit: number) {
-    return this.projections.listLeastRecentlySynced(limit);
+  async listLeastRecentlySynced(
+    limit: number,
+  ): Promise<readonly CustomerReference[]> {
+    return await this.projections.listLeastRecentlySynced(this.db, limit);
   }
 
-  /** Read within `tx` when the caller decides under a lock (BIL-6). */
-  hasUnendedSubscription(userId: string, tx?: Tx): Promise<boolean> {
-    return this.projections.hasUnendedSubscription(userId, tx);
+  /** Read in the caller's transaction when it decides under a lock (BIL-6). */
+  async hasUnendedSubscription(db: Executor, userId: string): Promise<boolean> {
+    return await this.projections.hasUnendedSubscription(db, userId);
   }
 
-  listSubscriptions(userId: string) {
-    return this.projections.listSubscriptions(userId);
+  async listSubscriptions(userId: string): Promise<readonly SubscriptionRow[]> {
+    return await this.projections.listSubscriptions(this.db, userId);
   }
 
-  findInvoice(userId: string, invoiceId: string) {
-    return this.projections.findInvoice(userId, invoiceId);
+  async findInvoice(key: InvoiceKey): Promise<InvoiceRow | undefined> {
+    return await this.projections.findInvoice(this.db, key);
   }
 
   private async writeSubscription(
     subscription: Stripe.Subscription,
     ticket: bigint,
   ): Promise<SyncOutcome> {
-    const owner = await this.findOwner(subscription);
+    const owner = await this.readOwner(subscription);
     if (!('userId' in owner)) {
       return owner.outcome;
     }
     await this.projections.saveSubscription(
+      this.db,
       toSubscriptionRow(
         subscription,
-        { userId: owner.userId, ticket },
+        { userId: owner.userId, ticket, syncedAt: this.clock() },
         this.offerPriceId,
       ),
     );
@@ -94,26 +111,28 @@ export class ProjectionService {
     invoice: Stripe.Invoice,
     ticket: bigint,
   ): Promise<SyncOutcome> {
-    const owner = await this.findOwner(invoice);
+    const owner = await this.readOwner(invoice);
     if (!('userId' in owner)) {
       return owner.outcome;
     }
     await this.projections.saveInvoice(
-      toInvoiceRow(invoice, { userId: owner.userId, ticket }),
+      this.db,
+      toInvoiceRow(invoice, {
+        userId: owner.userId,
+        ticket,
+        syncedAt: this.clock(),
+      }),
     );
     return 'synced';
   }
 
   /** The account a Stripe object belongs to, through Billing's mapping only (BIL-17). */
-  private async findOwner(object: {
-    customer: string | { id: string } | null;
-    livemode: boolean;
-    metadata?: Stripe.Metadata | null;
-  }) {
+  private async readOwner(object: OwnedObject): Promise<ProjectionOwner> {
     const customerId = idOf(object.customer);
-    const userId = customerId
-      ? await this.projections.findCustomerOwner(customerId)
-      : null;
-    return projectionOwner(object, userId ?? undefined);
+    const userId =
+      customerId === null
+        ? undefined
+        : await this.projections.findCustomerOwner(this.db, customerId);
+    return projectionOwner(object, userId);
   }
 }

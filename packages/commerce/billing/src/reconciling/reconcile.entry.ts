@@ -1,12 +1,12 @@
 import { createDatabase, readDatabaseConfig } from '@offscreen/db';
 import { createBillingParts, createStripeClient } from '../billing.module.js';
-import { readBillingConfig } from '../configuration/billing-config.rules.js';
+import { findBillingConfig } from '../configuration/billing-config.rules.js';
 import { errorCode } from '../stripe/stripe-error.rules.js';
 
-/** `pnpm --filter @offscreen/billing reconcile`: one bounded sweep, then exit (BIL-25). */
+/** `pnpm --filter @offscreen/billing reconcile`: one bounded sweep, then exit (BIL-25, BIL-123, BIL-124). */
 async function main(): Promise<number> {
-  const config = readBillingConfig(process.env);
-  if (!config) {
+  const config = findBillingConfig(process.env);
+  if (config === undefined) {
     console.error('billing is not configured');
     return 1;
   }
@@ -19,6 +19,7 @@ async function main(): Promise<number> {
       db: database.db,
       stripe: createStripeClient(config),
       config,
+      logger: undefined,
     });
     const report = await membership.reconcileBilling();
     console.log(JSON.stringify(report));

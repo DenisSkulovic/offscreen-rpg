@@ -1,7 +1,7 @@
 export type SyncOutcome =
   'synced' | 'unmapped_customer' | 'owner_mismatch' | 'livemode_refused';
 
-/** Subscription statuses that have ended (BIL-6); any other status blocks a new checkout. */
+/** Subscription statuses that have ended (BIL-56). */
 export const ENDED_STATUSES: readonly string[] = [
   'canceled',
   'incomplete_expired',

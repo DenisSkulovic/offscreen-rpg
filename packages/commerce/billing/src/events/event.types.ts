@@ -2,16 +2,18 @@ import type { SyncOutcome } from '../projection/projection.types.js';
 
 export type ReceiveResult =
   | {
-      readonly status: 'accepted';
+      readonly kind: 'accepted';
       readonly eventId: string;
       readonly duplicate: boolean;
     }
-  | { readonly status: 'invalid_signature' }
-  | { readonly status: 'livemode_refused' };
+  | {
+      readonly kind: 'refused';
+      readonly code: 'invalid_signature' | 'livemode_refused';
+    };
 
 export type EventOutcome = SyncOutcome | 'ignored' | 'gone' | 'failed';
 
 export type ProcessResult =
-  | { readonly status: 'processed'; readonly outcome: EventOutcome }
-  | { readonly status: 'skipped' }
-  | { readonly status: 'failed'; readonly code: string };
+  | { readonly kind: 'processed'; readonly outcome: EventOutcome }
+  | { readonly kind: 'skipped' }
+  | { readonly kind: 'failed'; readonly code: string };

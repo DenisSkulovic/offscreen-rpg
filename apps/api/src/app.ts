@@ -49,8 +49,8 @@ export type CreateAppOptions = Readonly<{
   localInspection?: BuildAppModuleInput['localInspection'];
   /** Proxies in front of the API whose `X-Forwarded-For` entry is trusted; 0 trusts none. */
   trustedProxyHops?: number;
-  /** The billing settings; absent or null means the billing routes are not registered (API-75). */
-  billing?: BillingConfig | null | undefined;
+  /** The billing settings; absent means the billing routes are not registered (API-75). */
+  billing?: BillingConfig | undefined;
   /** Shares the rate-limit counts with the other API processes; absent counts in this process. */
   redis?: BuildAppModuleInput['redis'];
 }>;
@@ -106,6 +106,7 @@ export async function createApp(
                 db: database.db,
                 stripe: createStripeClient(options.billing),
                 config: options.billing,
+                logger: options.logger,
               }),
               returnUrl: `${origin}/account/billing`,
               logger: options.logger,

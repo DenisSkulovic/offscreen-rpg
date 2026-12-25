@@ -1,57 +1,66 @@
 import { and, asc, eq, inArray, lt, sql } from 'drizzle-orm';
-import type { Db, Tx } from '@offscreen/db';
+import type { Executor, Tx } from '@offscreen/db';
 import {
   billingCustomer,
   billingOperation,
 } from '../db/tables/billing.table.js';
 import type { Kind, Operation, OperationOutcome } from './checkout.types.js';
 
+/** What a failed call records on its operation; `pending` leaves it in flight (BIL-8). */
+export interface FailureRecord {
+  readonly state: 'pending' | 'failed' | 'abandoned';
+  readonly errorCode: string | null;
+}
+
+export interface CustomerMapping {
+  readonly userId: string;
+  readonly customerId: string;
+}
+
+interface StateChange extends OperationOutcome {
+  readonly state: Operation['state'];
+}
+
 const IN_FLIGHT: Operation['state'][] = ['pending', 'open'];
 
 /**
  * The account's one Stripe Customer (BIL-3) and the operations that create it and its
- * Checkout Sessions. A method given `tx` takes part in the caller's transaction.
+ * Checkout Sessions.
  */
 export class CheckoutRepository {
-  constructor(private readonly db: Db) {}
-
-  async findCustomerId(userId: string, tx?: Tx): Promise<string | null> {
-    const [row] = await (tx ?? this.db)
+  async findCustomerId(
+    db: Executor,
+    userId: string,
+  ): Promise<string | undefined> {
+    const [row] = await db
       .select({ id: billingCustomer.stripeCustomerId })
       .from(billingCustomer)
       .where(eq(billingCustomer.userId, userId));
-    return row?.id ?? null;
+    return row?.id;
   }
 
-  /** A mapping that already exists stays. */
-  private async insertMapping(
-    tx: Tx,
-    userId: string,
-    customerId: string,
-  ): Promise<void> {
-    await tx
-      .insert(billingCustomer)
-      .values({ userId, stripeCustomerId: customerId })
-      .onConflictDoNothing();
-  }
-
-  async findSyncedAt(userId: string): Promise<Date | null> {
-    const [mapping] = await this.db
+  async findSyncedAt(db: Executor, userId: string): Promise<Date | undefined> {
+    const [mapping] = await db
       .select({ syncedAt: billingCustomer.syncedAt })
       .from(billingCustomer)
       .where(eq(billingCustomer.userId, userId));
-    return mapping?.syncedAt ?? null;
+    return mapping?.syncedAt ?? undefined;
   }
 
-  /** Serializes the account's starting of operations until the transaction ends. */
   async lockAccount(tx: Tx, userId: string): Promise<void> {
-    await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${`billing:${userId}`}, 0))`,
-    );
+    // Serializes the account's starting of operations until the transaction ends (BIL-7).
+    await tx.execute(sql`
+      SELECT
+        pg_advisory_xact_lock(hashtextextended (${`billing:${userId}`}, 0))
+    `);
   }
 
-  listInFlight(userId: string, kind: Kind, tx?: Tx) {
-    return (tx ?? this.db)
+  async listInFlight(
+    db: Executor,
+    userId: string,
+    kind: Kind,
+  ): Promise<readonly Operation[]> {
+    return await db
       .select()
       .from(billingOperation)
       .where(
@@ -64,50 +73,44 @@ export class CheckoutRepository {
   }
 
   async findInFlight(
+    db: Executor,
     userId: string,
     kind: Kind,
-    tx?: Tx,
-  ): Promise<Operation | null> {
-    const [operation] = await this.listInFlight(userId, kind, tx);
-    return operation ?? null;
+  ): Promise<Operation | undefined> {
+    const [operation] = await this.listInFlight(db, userId, kind);
+    return operation;
   }
 
-  /** The Customer is mapped to the account and its operation succeeded, together. */
-  async mapCustomer(
+  /** A mapping that already exists stays (BIL-3, BIL-43). */
+  async insertMapping(
     tx: Tx,
-    operation: Pick<Operation, 'id' | 'userId'>,
-    customerId: string,
+    { userId, customerId }: CustomerMapping,
   ): Promise<void> {
-    await this.insertMapping(tx, operation.userId, customerId);
-    await this.setState(
-      operation.id,
-      'succeeded',
-      { stripeObjectId: customerId },
-      tx,
-    );
+    await tx
+      .insert(billingCustomer)
+      .values({ userId, stripeCustomerId: customerId })
+      .onConflictDoNothing();
   }
 
   async insert(
     tx: Tx,
     operation: typeof billingOperation.$inferInsert,
-  ): Promise<Operation | null> {
+  ): Promise<Operation> {
     const [created] = await tx
       .insert(billingOperation)
       .values(operation)
       .returning();
-    return created ?? null;
+    if (created === undefined) {
+      throw new Error('the operation was not stored');
+    }
+    return created;
   }
 
   /** Only an operation still in flight moves; a settled one keeps its outcome. */
-  async setState(
-    id: string,
-    state: Operation['state'],
-    fields: OperationOutcome = {},
-    tx?: Tx,
-  ): Promise<void> {
-    await (tx ?? this.db)
+  async setState(db: Executor, id: string, change: StateChange): Promise<void> {
+    await db
       .update(billingOperation)
-      .set({ state, ...fields, updatedAt: sql`now()` })
+      .set({ ...change, updatedAt: sql`now()` })
       .where(
         and(
           eq(billingOperation.id, id),
@@ -116,35 +119,28 @@ export class CheckoutRepository {
       );
   }
 
-  /** A null state leaves the operation pending; otherwise it moves, with its error if any. */
   async recordFailure(
+    db: Executor,
     id: string,
-    failure: {
-      readonly state: 'failed' | 'abandoned' | null;
-      readonly errorCode: string | null;
-    },
+    { state, errorCode }: FailureRecord,
   ): Promise<void> {
-    const { state, errorCode } = failure;
-    if (state === null) {
-      await this.recordAttempt(id, errorCode);
-    } else {
-      await this.setState(id, state, errorCode === null ? {} : { errorCode });
+    if (state === 'pending') {
+      await this.recordAttempt(db, id, errorCode);
+      return;
     }
+    await this.setState(
+      db,
+      id,
+      errorCode === null ? { state } : { state, errorCode },
+    );
   }
 
-  /** The attempt's outcome is unknown: the state stays, its time and error are noted. */
-  private async recordAttempt(
-    id: string,
-    errorCode: string | null,
-  ): Promise<void> {
-    await this.db
-      .update(billingOperation)
-      .set({ errorCode, updatedAt: sql`now()` })
-      .where(eq(billingOperation.id, id));
-  }
-
-  async findCheckoutBySession(sessionId: string): Promise<string | null> {
-    const [operation] = await this.db
+  /** The id of the checkout operation that made the session. */
+  async findCheckoutBySession(
+    db: Executor,
+    sessionId: string,
+  ): Promise<string | undefined> {
+    const [operation] = await db
       .select({ id: billingOperation.id })
       .from(billingOperation)
       .where(
@@ -153,11 +149,14 @@ export class CheckoutRepository {
           eq(billingOperation.stripeObjectId, sessionId),
         ),
       );
-    return operation?.id ?? null;
+    return operation?.id;
   }
 
-  listPending(limit: number) {
-    return this.db
+  async listPending(
+    db: Executor,
+    limit: number,
+  ): Promise<readonly Operation[]> {
+    return await db
       .select()
       .from(billingOperation)
       .where(eq(billingOperation.state, 'pending'))
@@ -165,8 +164,11 @@ export class CheckoutRepository {
       .limit(limit);
   }
 
-  listExpiredCheckouts(limit: number) {
-    return this.db
+  async listExpiredCheckouts(
+    db: Executor,
+    limit: number,
+  ): Promise<readonly Operation[]> {
+    return await db
       .select()
       .from(billingOperation)
       .where(
@@ -177,5 +179,17 @@ export class CheckoutRepository {
         ),
       )
       .limit(limit);
+  }
+
+  /** The attempt's outcome is unknown: the state stays, its time and error are noted. */
+  private async recordAttempt(
+    db: Executor,
+    id: string,
+    errorCode: string | null,
+  ): Promise<void> {
+    await db
+      .update(billingOperation)
+      .set({ errorCode, updatedAt: sql`now()` })
+      .where(eq(billingOperation.id, id));
   }
 }

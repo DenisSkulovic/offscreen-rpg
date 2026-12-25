@@ -1,6 +1,8 @@
 import { z } from 'zod';
 
-/** The account's own membership view (BIL-21); browser-safe, imports only Zod (BIL-28). */
+export type BillingView = z.infer<typeof billingViewSchema>;
+
+/** The account's own membership view (BIL-99); browser-safe, imports only Zod (BIL-127). */
 export const billingViewSchema = z.strictObject({
   mode: z.literal('test'),
   membership: z.enum(['member', 'not_member']),
@@ -25,5 +27,3 @@ export const billingViewSchema = z.strictObject({
   canSubscribe: z.boolean(),
   canManage: z.boolean(),
 });
-
-export type BillingView = z.infer<typeof billingViewSchema>;

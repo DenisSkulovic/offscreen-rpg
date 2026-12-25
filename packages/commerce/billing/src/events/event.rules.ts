@@ -1,29 +1,40 @@
 import { errorCode, isMissing } from '../stripe/stripe-error.rules.js';
 
-/** An event is attempted at most this many times before it is left for an operator. */
+export interface EventSubject {
+  readonly type: string;
+  readonly objectId: string | null;
+}
+
+/** The Stripe object an event makes Billing read again. */
+export interface EventObject {
+  readonly kind: 'session' | 'subscription' | 'invoice';
+  readonly id: string;
+}
+
+export type EventErrorDecision =
+  | { readonly kind: 'gone' }
+  | { readonly kind: 'retry' | 'failed'; readonly code: string };
+
+/** An event is attempted at most this many times before it is left for an operator (BIL-133). */
 export const MAX_ATTEMPTS = 10;
 
-/** The id of the object an event is about, when its payload names one (BIL-13). */
-export function readObjectId(object: unknown): string | null {
+/** The id of the object an event is about, when its payload names one (BIL-79). */
+export function findObjectId(object: unknown): string | undefined {
   return typeof object === 'object' &&
     object !== null &&
     'id' in object &&
     typeof object.id === 'string'
     ? object.id
-    : null;
+    : undefined;
 }
 
-/** The Stripe object an event makes Billing read again; null for an event it ignores (BIL-15). */
-export function eventObject(event: {
-  readonly type: string;
-  readonly objectId: string | null;
-}): {
-  readonly kind: 'session' | 'subscription' | 'invoice';
-  readonly id: string;
-} | null {
-  const { type, objectId: id } = event;
+/** The object to read again, or `undefined` for an event that is ignored (BIL-15, BIL-90, BIL-139). */
+export function eventObject({
+  type,
+  objectId: id,
+}: EventSubject): EventObject | undefined {
   if (id === null) {
-    return null;
+    return undefined;
   }
   if (
     type === 'checkout.session.completed' ||
@@ -34,21 +45,19 @@ export function eventObject(event: {
   if (type.startsWith('customer.subscription.')) {
     return { kind: 'subscription', id };
   }
-  return type.startsWith('invoice.') ? { kind: 'invoice', id } : null;
+  return type.startsWith('invoice.') ? { kind: 'invoice', id } : undefined;
 }
 
-/** What an error while handling an event's `attempts`-th attempt means for it (BIL-14). */
+/** What an error while handling an event's `attempts`-th attempt means for it (BIL-84, BIL-86, BIL-88). */
 export function afterEventError(
   attempts: number,
   error: unknown,
-):
-  | { readonly status: 'gone' }
-  | { readonly status: 'retry' | 'failed'; readonly code: string } {
+): EventErrorDecision {
   if (isMissing(error)) {
-    return { status: 'gone' };
+    return { kind: 'gone' };
   }
   return {
-    status: attempts >= MAX_ATTEMPTS ? 'failed' : 'retry',
+    kind: attempts >= MAX_ATTEMPTS ? 'failed' : 'retry',
     code: errorCode(error),
   };
 }

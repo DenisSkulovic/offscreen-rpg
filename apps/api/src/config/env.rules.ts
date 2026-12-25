@@ -1,4 +1,5 @@
-import { readBillingConfig } from '@offscreen/billing';
+import { findBillingConfig } from '@offscreen/billing';
+import type { BillingConfig } from '@offscreen/billing';
 import { findRedisConfig } from '@offscreen/cache';
 import { readObjectStorageConfig } from '@offscreen/object-storage';
 import { inspectionConfigSchema } from '@offscreen/story-play/schemas';
@@ -126,14 +127,16 @@ export function readConfig(env: Record<string, string | undefined>) {
     trustedProxyHops: data.API_TRUSTED_PROXY_HOPS,
     /** The process's one Redis: shared rate-limit counts and the story hints. Unset runs without. */
     redisUrl: findRedisConfig(env)?.url,
-    /** The Stripe test-mode settings; null when billing is not configured (API-75). */
-    billing: readBilling(env),
+    /** The Stripe test-mode settings; undefined when billing is not configured (API-75). */
+    billing: findBilling(env),
   };
 }
 
-function readBilling(env: Record<string, string | undefined>) {
+function findBilling(
+  env: Record<string, string | undefined>,
+): BillingConfig | undefined {
   try {
-    return readBillingConfig(env);
+    return findBillingConfig(env);
   } catch (error) {
     throw new Error(
       `Invalid API configuration: ${error instanceof Error ? error.message : String(error)}`,

@@ -6,15 +6,16 @@ import type {
 import { idOf } from '../stripe/stripe-object.rules.js';
 import { subscriptionFacts } from './projection.rules.js';
 
-/** The account and ticket a projected row is written with (BIL-17, BIL-18). */
+/** The account, ticket and time a projected row is written with (BIL-17, BIL-18). */
 export interface Projected {
   readonly userId: string;
   readonly ticket: bigint;
+  readonly syncedAt: Date;
 }
 
 export function toSubscriptionRow(
   subscription: Stripe.Subscription,
-  { userId, ticket }: Projected,
+  { userId, ticket, syncedAt }: Projected,
   offerPriceId: string,
 ): typeof billingSubscription.$inferInsert {
   return {
@@ -23,13 +24,13 @@ export function toSubscriptionRow(
     userId,
     stripeCustomerId: idOf(subscription.customer) ?? '',
     syncTicket: ticket,
-    syncedAt: new Date(),
+    syncedAt,
   };
 }
 
 export function toInvoiceRow(
   invoice: Stripe.Invoice,
-  { userId, ticket }: Projected,
+  { userId, ticket, syncedAt }: Projected,
 ): typeof billingInvoice.$inferInsert {
   return {
     stripeInvoiceId: invoice.id,
@@ -42,6 +43,6 @@ export function toInvoiceRow(
     amountPaid: invoice.amount_paid,
     currency: invoice.currency,
     syncTicket: ticket,
-    syncedAt: new Date(),
+    syncedAt,
   };
 }

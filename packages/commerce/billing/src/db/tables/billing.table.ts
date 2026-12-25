@@ -16,19 +16,15 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
-const ts = (name: string) => timestamp(name, { withTimezone: true });
-/** Every row is test mode while payments are (BIL-30). */
-const testMode = () => boolean('livemode').notNull().default(false);
-
-/** Orders projection writes: a sync that started earlier never overwrites a later one (BIL-18). */
-export const billingSyncTicket = pgSequence('billing_sync_ticket');
-
-/** Which Stripe create an operation sends, with its exact parameters. */
+/** Which Stripe create an operation sends, with its exact parameters (BIL-45, BIL-55). */
 export type OperationRequest =
   | { readonly customer: Stripe.CustomerCreateParams }
   | { readonly checkout: Stripe.Checkout.SessionCreateParams };
 
-/** The account ↔ Stripe Customer mapping (BIL-3, BIL-29). */
+/** Orders projection writes: a sync that started earlier never overwrites a later one (BIL-18). */
+export const billingSyncTicket = pgSequence('billing_sync_ticket');
+
+/** The account ↔ Stripe Customer mapping (BIL-3, BIL-43). */
 export const billingCustomer = pgTable(
   'billing_customer',
   {
@@ -36,7 +32,7 @@ export const billingCustomer = pgTable(
     stripeCustomerId: text('stripe_customer_id').notNull().unique(),
     livemode: testMode(),
     createdAt: ts('created_at').notNull().defaultNow(),
-    /** When its subscriptions were last listed from Stripe (BIL-23, BIL-24). */
+    /** When its subscriptions were last listed from Stripe (BIL-108, BIL-116). */
     syncedAt: ts('synced_at'),
   },
   (t) => [check('billing_customer_livemode_check', sql`${t.livemode} = false`)],
@@ -44,7 +40,7 @@ export const billingCustomer = pgTable(
 
 /**
  * One Stripe mutation whose outcome can be lost, committed with its key and exact request
- * before it is sent (BIL-4, BIL-5, BIL-32). At most one in flight per account and kind (BIL-7).
+ * before it is sent (BIL-45, BIL-55, BIL-32). At most one in flight per account and kind (BIL-7).
  */
 export const billingOperation = pgTable(
   'billing_operation',
@@ -61,7 +57,7 @@ export const billingOperation = pgTable(
     stripeObjectId: text('stripe_object_id'),
     url: text('url'),
     expiresAt: ts('expires_at'),
-    /** Stripe's code for a failed operation; `api_error` on a pending one means its key holds a saved server error. */
+    /** Stripe's code for a failed operation; `api_error` on a pending one means its key holds a saved server error (BIL-46). */
     errorCode: text('error_code'),
     createdAt: ts('created_at').notNull().defaultNow(),
     updatedAt: ts('updated_at').notNull().defaultNow(),
@@ -82,7 +78,7 @@ export const billingOperation = pgTable(
   ],
 );
 
-/** Projection of a Stripe subscription; Stripe is the authority (BIL-16, BIL-29). */
+/** Projection of a Stripe subscription; Stripe is the authority (BIL-16, BIL-128). */
 export const billingSubscription = pgTable(
   'billing_subscription',
   {
@@ -90,7 +86,7 @@ export const billingSubscription = pgTable(
     userId: text('user_id').notNull(),
     stripeCustomerId: text('stripe_customer_id').notNull(),
     stripePriceId: text('stripe_price_id'),
-    /** The membership offer when the Price is the offer's; otherwise null. */
+    /** The membership offer when the Price is the offer's; otherwise null (BIL-93). */
     offerId: text('offer_id'),
     status: text('status').notNull(),
     currentPeriodEnd: ts('current_period_end'),
@@ -133,7 +129,7 @@ export const billingInvoice = pgTable(
   ],
 );
 
-/** A verified Stripe event: identity and processing state only, never its payload (BIL-13, BIL-31). */
+/** A verified Stripe event: identity and processing state only, never its payload (BIL-79). */
 export const billingEvent = pgTable(
   'billing_event',
   {
@@ -157,3 +153,12 @@ export const billingEvent = pgTable(
       .where(sql`processed_at is null`),
   ],
 );
+
+function ts(name: string) {
+  return timestamp(name, { withTimezone: true });
+}
+
+/** Every row is test mode while payments are (BIL-30). */
+function testMode() {
+  return boolean('livemode').notNull().default(false);
+}

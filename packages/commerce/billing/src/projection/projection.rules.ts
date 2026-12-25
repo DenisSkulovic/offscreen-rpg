@@ -4,21 +4,28 @@ import type { billingSubscription } from '../db/tables/billing.table.js';
 import { idOf } from '../stripe/stripe-object.rules.js';
 import { ENDED_STATUSES } from './projection.types.js';
 
-type Subscription = typeof billingSubscription.$inferSelect;
+/** The account an object is projected for, or the outcome that says why it is not. */
+export type ProjectionOwner =
+  | { readonly userId: string }
+  | {
+      readonly outcome:
+        'livemode_refused' | 'unmapped_customer' | 'owner_mismatch';
+    };
 
-/** The account a Stripe object is projected for, or why it is not (BIL-17). */
+type Subscription = typeof billingSubscription.$inferSelect;
+type CancellationFacts = Pick<
+  Stripe.Subscription,
+  'cancel_at_period_end' | 'cancel_at'
+>;
+
+/** The account a Stripe object is projected for, or why it is not (BIL-17, BIL-95, BIL-96). */
 export function projectionOwner(
   object: {
     readonly livemode: boolean;
     readonly metadata?: Stripe.Metadata | null;
   },
   mappedUserId: string | undefined,
-):
-  | { readonly userId: string }
-  | {
-      readonly outcome:
-        'livemode_refused' | 'unmapped_customer' | 'owner_mismatch';
-    } {
+): ProjectionOwner {
   if (object.livemode) {
     return { outcome: 'livemode_refused' };
   }
@@ -31,20 +38,7 @@ export function projectionOwner(
     : { userId: mappedUserId };
 }
 
-const toDate = (seconds: number | null | undefined) =>
-  seconds === null || seconds === undefined ? null : new Date(seconds * 1000);
-
-/** Under flexible billing Stripe records a cancellation as `cancel_at` alone (BIL-16). */
-const endsWithPeriod = (
-  subscription: Pick<Stripe.Subscription, 'cancel_at_period_end' | 'cancel_at'>,
-  periodEnd: number | undefined,
-) =>
-  subscription.cancel_at_period_end ||
-  (subscription.cancel_at !== null &&
-    periodEnd !== undefined &&
-    subscription.cancel_at <= periodEnd);
-
-/** What Billing keeps of a subscription; only the offer's own Price is the offer (BIL-16). */
+/** What Billing keeps of a subscription; only the offer's own Price is the offer (BIL-16, BIL-93). */
 export function subscriptionFacts(
   subscription: Pick<
     Stripe.Subscription,
@@ -85,27 +79,49 @@ export function subscriptionFacts(
   };
 }
 
-export const hasEnded = (s: Pick<Subscription, 'status'>) =>
-  ENDED_STATUSES.includes(s.status);
-
-/** The subscription an account sees: of those not ended the latest to renew, else the last to end (BIL-21). */
-export function currentSubscription<
-  T extends Pick<Subscription, 'status' | 'endedAt' | 'currentPeriodEnd'>,
->(subscriptions: readonly T[]): T | null {
-  const unended = subscriptions.filter((s) => !hasEnded(s));
-  return unended.length > 0
-    ? latestBy(unended, (s) => s.currentPeriodEnd)
-    : latestBy(subscriptions, (s) => s.endedAt);
+/** Any other status blocks a new checkout (BIL-56). */
+export function hasEnded({ status }: Pick<Subscription, 'status'>): boolean {
+  return ENDED_STATUSES.includes(status);
 }
 
+/** The subscription an account sees: of those not ended the latest to renew, else the last to end (BIL-100, BIL-101). */
+export function currentSubscription<
+  T extends Pick<Subscription, 'status' | 'endedAt' | 'currentPeriodEnd'>,
+>(subscriptions: readonly T[]): T | undefined {
+  const unended = subscriptions.filter(
+    (subscription) => !hasEnded(subscription),
+  );
+  return unended.length > 0
+    ? latestBy(unended, ({ currentPeriodEnd }) => currentPeriodEnd)
+    : latestBy(subscriptions, ({ endedAt }) => endedAt);
+}
+
+function toDate(seconds: number | null | undefined): Date | null {
+  return seconds === null || seconds === undefined
+    ? null
+    : new Date(seconds * 1000);
+}
+
+/** Under flexible billing Stripe records a cancellation as `cancel_at` alone (BIL-94). */
+function endsWithPeriod(
+  { cancel_at_period_end, cancel_at }: CancellationFacts,
+  periodEnd: number | undefined,
+): boolean {
+  return (
+    cancel_at_period_end ||
+    (cancel_at !== null && periodEnd !== undefined && cancel_at <= periodEnd)
+  );
+}
+
+/** The first of the latest; an item without a date counts as the oldest. */
 function latestBy<T>(
   items: readonly T[],
   dateOf: (item: T) => Date | null,
-): T | null {
-  const timeOf = (item: T) => dateOf(item)?.getTime() ?? 0;
-  return items.reduce<T | null>(
+): T | undefined {
+  const timeOf = (item: T): number => dateOf(item)?.getTime() ?? 0;
+  return items.reduce<T | undefined>(
     (latest, item) =>
-      latest === null || timeOf(item) > timeOf(latest) ? item : latest,
-    null,
+      latest === undefined || timeOf(item) > timeOf(latest) ? item : latest,
+    undefined,
   );
 }

@@ -11,61 +11,55 @@ import {
 import { MEMBER_STATUSES } from '../projection/projection.types.js';
 import type { BillingView } from '../schemas/billing-view.schema.js';
 
+/** When the account's Customer was last synced, and when its open checkout opened. */
+export interface SyncMoments {
+  readonly syncedAt: Date | undefined;
+  readonly checkoutOpenedAt: Date | undefined;
+}
+
+/** What Billing holds for an account. */
+export interface AccountFacts {
+  readonly subscriptions: readonly Subscription[];
+  readonly latestInvoice: Invoice | undefined;
+  /** Its checkout operations pending or open. */
+  readonly checkouts: readonly Pick<Operation, 'state' | 'expiresAt'>[];
+  readonly hasCustomer: boolean;
+}
+
 type Subscription = typeof billingSubscription.$inferSelect;
 type Invoice = typeof billingInvoice.$inferSelect;
 
 const REFRESH_QUIET_MS = 10_000;
 
 /**
- * A Customer synced this recently is not read from Stripe again (BIL-23), unless its open checkout
- * opened after that: the payment may have come since.
+ * A Customer synced this recently is not read from Stripe again (BIL-108), unless its open checkout
+ * opened after that: the payment may have come since (BIL-109).
  */
 export function isRecentlySynced(
-  syncedAt: Date | null,
-  checkoutOpenedAt: Date | null,
-  now: number,
+  { syncedAt, checkoutOpenedAt }: SyncMoments,
+  now: Date,
 ): boolean {
   return (
-    syncedAt !== null &&
-    now - syncedAt.getTime() < REFRESH_QUIET_MS &&
-    (checkoutOpenedAt === null || checkoutOpenedAt <= syncedAt)
+    syncedAt !== undefined &&
+    now.getTime() - syncedAt.getTime() < REFRESH_QUIET_MS &&
+    (checkoutOpenedAt === undefined || checkoutOpenedAt <= syncedAt)
   );
 }
 
-function subscriptionView(
-  s: Subscription,
-): NonNullable<BillingView['subscription']> {
-  return {
-    status: s.status,
-    offer: s.offerId === null ? null : MEMBERSHIP_OFFER_ID,
-    currentPeriodEnd: s.currentPeriodEnd?.toISOString() ?? null,
-    cancelAtPeriodEnd: s.cancelAtPeriodEnd,
-    endedAt: s.endedAt?.toISOString() ?? null,
-  };
-}
-
-/** The account's own view of what Billing holds for it (BIL-21, BIL-22). */
-export function accountView(
-  facts: {
-    readonly subscriptions: readonly Subscription[];
-    readonly latestInvoice: Invoice | undefined;
-    /** Its checkout operations pending or open. */
-    readonly checkouts: readonly Pick<Operation, 'state' | 'expiresAt'>[];
-    readonly hasCustomer: boolean;
-  },
-  now: number,
-): BillingView {
+/** The account's own view of what Billing holds for it (BIL-22, BIL-99, BIL-102 to BIL-104). */
+export function accountView(facts: AccountFacts, now: Date): BillingView {
   const current = currentSubscription(facts.subscriptions);
-  const canSubscribe = current === null || hasEnded(current);
+  const canSubscribe = current === undefined || hasEnded(current);
   const invoice = facts.latestInvoice;
   return {
     mode: 'test',
     membership: facts.subscriptions.some(
-      (s) => s.offerId !== null && MEMBER_STATUSES.includes(s.status),
+      ({ offerId, status }) =>
+        offerId !== null && MEMBER_STATUSES.includes(status),
     )
       ? 'member'
       : 'not_member',
-    subscription: current && subscriptionView(current),
+    subscription: current === undefined ? null : subscriptionView(current),
     latestInvoice: invoice
       ? {
           status: invoice.status,
@@ -77,9 +71,22 @@ export function accountView(
     checkoutInProgress:
       canSubscribe &&
       facts.checkouts.some(
-        (c) => c.state === 'pending' || (c.expiresAt?.getTime() ?? 0) > now,
+        ({ state, expiresAt }) =>
+          state === 'pending' || (expiresAt?.getTime() ?? 0) > now.getTime(),
       ),
     canSubscribe,
     canManage: facts.hasCustomer,
+  };
+}
+
+function subscriptionView(
+  subscription: Subscription,
+): NonNullable<BillingView['subscription']> {
+  return {
+    status: subscription.status,
+    offer: subscription.offerId === null ? null : MEMBERSHIP_OFFER_ID,
+    currentPeriodEnd: subscription.currentPeriodEnd?.toISOString() ?? null,
+    cancelAtPeriodEnd: subscription.cancelAtPeriodEnd,
+    endedAt: subscription.endedAt?.toISOString() ?? null,
   };
 }

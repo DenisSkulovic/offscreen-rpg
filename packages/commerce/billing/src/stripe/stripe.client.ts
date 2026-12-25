@@ -1,5 +1,10 @@
 import type Stripe from 'stripe';
 
+export interface PortalRequest {
+  readonly customer: string;
+  readonly returnUrl: string;
+}
+
 /** Every call Billing makes to Stripe, with the parameters it sends. */
 export class BillingStripeClient {
   constructor(
@@ -7,43 +12,47 @@ export class BillingStripeClient {
     private readonly webhookSecret: string,
   ) {}
 
-  createCustomer(
+  async createCustomer(
     request: Stripe.CustomerCreateParams,
     idempotencyKey: string,
   ): Promise<Stripe.Customer> {
-    return this.stripe.customers.create(request, { idempotencyKey });
+    return await this.stripe.customers.create(request, { idempotencyKey });
   }
 
-  searchCustomersByUser(
+  async searchCustomersByUser(
     userId: string,
   ): Promise<Stripe.ApiSearchResult<Stripe.Customer>> {
-    return this.stripe.customers.search({
+    return await this.stripe.customers.search({
       query: `metadata['storyhand_user_id']:'${userId.replaceAll(/['\\]/g, '\\$&')}'`,
     });
   }
 
-  createCheckoutSession(
+  async createCheckoutSession(
     request: Stripe.Checkout.SessionCreateParams,
     idempotencyKey: string,
   ): Promise<Stripe.Checkout.Session> {
-    return this.stripe.checkout.sessions.create(request, { idempotencyKey });
+    return await this.stripe.checkout.sessions.create(request, {
+      idempotencyKey,
+    });
   }
 
-  retrieveCheckoutSession(sessionId: string): Promise<Stripe.Checkout.Session> {
-    return this.stripe.checkout.sessions.retrieve(sessionId);
+  async readCheckoutSession(
+    sessionId: string,
+  ): Promise<Stripe.Checkout.Session> {
+    return await this.stripe.checkout.sessions.retrieve(sessionId);
   }
 
-  createPortalSession(
-    customer: string,
-    returnUrl: string,
-  ): Promise<Stripe.BillingPortal.Session> {
-    return this.stripe.billingPortal.sessions.create({
+  async createPortalSession({
+    customer,
+    returnUrl,
+  }: PortalRequest): Promise<Stripe.BillingPortal.Session> {
+    return await this.stripe.billingPortal.sessions.create({
       customer,
       return_url: returnUrl,
     });
   }
 
-  /** The event of a delivery whose signature matches its exact bytes; throws otherwise. */
+  /** The event of a delivery whose signature matches its exact bytes; throws otherwise (BIL-11, BIL-77). */
   verifyEvent(rawBody: Buffer | string, signature: string): Stripe.Event {
     return this.stripe.webhooks.constructEvent(
       rawBody,
@@ -52,14 +61,16 @@ export class BillingStripeClient {
     );
   }
 
-  retrieveSubscription(subscriptionId: string): Promise<Stripe.Subscription> {
-    return this.stripe.subscriptions.retrieve(subscriptionId, {
+  async readSubscription(subscriptionId: string): Promise<Stripe.Subscription> {
+    return await this.stripe.subscriptions.retrieve(subscriptionId, {
       expand: ['latest_invoice'],
     });
   }
 
   /** Every subscription of the Customer, however many answers Stripe spreads them over. */
-  async listSubscriptions(customer: string): Promise<Stripe.Subscription[]> {
+  async listSubscriptions(
+    customer: string,
+  ): Promise<readonly Stripe.Subscription[]> {
     const subscriptions: Stripe.Subscription[] = [];
     for await (const subscription of this.stripe.subscriptions.list({
       customer,
@@ -72,7 +83,7 @@ export class BillingStripeClient {
     return subscriptions;
   }
 
-  retrieveInvoice(invoiceId: string): Promise<Stripe.Invoice> {
-    return this.stripe.invoices.retrieve(invoiceId);
+  async readInvoice(invoiceId: string): Promise<Stripe.Invoice> {
+    return await this.stripe.invoices.retrieve(invoiceId);
   }
 }

@@ -1,6 +1,6 @@
 import type { billingOperation } from '../db/tables/billing.table.js';
-import type { Failure } from '../stripe/stripe-error.rules.js';
 import type { SyncOutcome } from '../projection/projection.types.js';
+import type { Failure } from '../stripe/stripe-error.rules.js';
 
 export type Operation = typeof billingOperation.$inferSelect;
 export type Kind = Operation['kind'];
@@ -11,19 +11,17 @@ export type OperationOutcome = Partial<
 >;
 
 export type CustomerResult =
-  { readonly status: 'customer'; readonly customerId: string } | Failure;
+  { readonly kind: 'customer'; readonly customerId: string } | Failure;
 
 export type CheckoutResult =
-  | { readonly status: 'redirect'; readonly url: string }
-  | { readonly status: 'already_subscribed' }
+  | { readonly kind: 'redirect'; readonly url: string }
+  | { readonly kind: 'already_subscribed' }
   | Failure;
 
 export type PortalResult =
-  | { readonly status: 'redirect'; readonly url: string }
-  | { readonly status: 'no_customer' }
+  | { readonly kind: 'redirect'; readonly url: string }
+  | { readonly kind: 'no_customer' }
   | Failure;
-
-export const ALREADY_SUBSCRIBED = { status: 'already_subscribed' } as const;
 
 export interface CheckoutInput {
   readonly userId: string;
@@ -35,3 +33,5 @@ export interface AppliedSession {
   readonly state: 'complete' | 'expired' | 'open';
   readonly outcome: SyncOutcome;
 }
+
+export const ALREADY_SUBSCRIBED = { kind: 'already_subscribed' } as const;
