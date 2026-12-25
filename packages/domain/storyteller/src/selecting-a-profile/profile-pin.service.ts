@@ -49,7 +49,7 @@ export class ProfilePinService {
     private readonly profiles: Pick<ProfileRepository, 'lock' | 'findRole'>,
     private readonly revisions: Pick<
       RevisionRepository,
-      'findExact' | 'findIdByNumber' | 'listSkillIds'
+      'findExact' | 'findIdByNumber' | 'listNames' | 'listSkillIds'
     >,
     private readonly catalogue: Pick<CatalogueRepository, 'findBuiltinHead'>,
     private readonly skills: Pick<
@@ -114,6 +114,19 @@ export class ProfilePinService {
       presentation: toPresentation(row.presentation),
       skillVersionIds: await this.revisions.listSkillIds(db, row.id),
     };
+  }
+
+  /** STL-46, STL-47: the name of each revision by its id, in one read; a missing one is an integrity failure. */
+  async readNames(
+    db: Executor,
+    revisionIds: readonly string[],
+  ): Promise<ReadonlyMap<string, string>> {
+    const wanted = [...new Set(revisionIds)];
+    const rows = await this.revisions.listNames(db, wanted);
+    if (rows.length !== wanted.length) {
+      throw new Error('profile revision missing');
+    }
+    return new Map(rows.map(({ id, name }) => [id, name]));
   }
 
   /** STL-5: the pin of one revision number, or `undefined` when there is none. */

@@ -43,6 +43,20 @@ export class RevisionRepository {
     return row;
   }
 
+  /** The names of the revisions among `ids` that exist; no read for none. */
+  async listNames(ex: Executor, ids: readonly string[]) {
+    if (ids.length === 0) {
+      return [];
+    }
+    return await ex
+      .select({
+        id: storytellerProfileRevision.id,
+        name: storytellerProfileRevision.name,
+      })
+      .from(storytellerProfileRevision)
+      .where(inArray(storytellerProfileRevision.id, [...ids]));
+  }
+
   async findIdByNumber(
     ex: Executor,
     profileId: string,
