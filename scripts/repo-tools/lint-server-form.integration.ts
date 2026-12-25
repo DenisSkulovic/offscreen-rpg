@@ -33,7 +33,7 @@ beforeAll(async () => {
 });
 
 const FORM = 'offscreen-server/file-form';
-const SQL = 'offscreen-server/sql-form';
+const SQL = 'offscreen-server/sql-words';
 const CASE = 'offscreen-server/spec-form';
 const TEST = `import { expect, test } from 'vitest';\n`;
 const DECLARED = 'declare const sql: (text: TemplateStringsArray) => string;\n';
@@ -110,6 +110,38 @@ test.each<Refused>([
     rule: SQL,
     code: `export async function a(b: { query: (text: string) => Promise<void> }): Promise<void> { await b.query('SELECT 1'); }`,
   },
+  { rule: SQL, code: `${DECLARED}export const A = sql\`a::UUID\`;` },
+  { rule: SQL, code: `${DECLARED}export const A = sql\`a between 1 AND 2\`;` },
+  {
+    rule: 'offscreen-server/hidden-clock',
+    file: RULES,
+    code: 'export function a(): string { return crypto.randomUUID(); }',
+  },
+  {
+    rule: FORM,
+    code: `interface Has { readonly logger: { readonly warn: (fields: object, text: string) => void } }\nexport function a({ logger }: Has, b: string): void { logger.warn({}, 'a ' + b); }`,
+  },
+  {
+    rule: FORM,
+    code: 'export async function a(b: Promise<number[]>): Promise<number[]> { return await b.catch(() => Promise.resolve([])); }',
+  },
+  {
+    rule: FORM,
+    code: 'function a(): number { return 1; }\nexport class B { readonly c = a(); }',
+  },
+  { rule: FORM, code: 'export interface A { readonly b: string[] }' },
+  {
+    rule: FORM,
+    code: `export type A = { kind: 'a' } | { readonly kind: 'b' };`,
+  },
+  {
+    rule: FORM,
+    code: 'export interface A { readonly findB: (id: string) => Promise<string | null> }',
+  },
+  {
+    rule: 'offscreen-server/named-function',
+    code: 'export const a = function (): number { return 1; };',
+  },
   {
     rule: 'sql/format',
     code: `${DECLARED}export const A = sql\`\n  SELECT a, b FROM c\n\`;`,
@@ -140,10 +172,6 @@ test.each<Refused>([
     code: `${TEST}test('CA-1 a', () => { expect([1]).toEqual([1]); });`,
   },
   {
-    rule: 'vitest/expect-expect',
-    code: `${TEST}test('CA-1 a', () => undefined);`,
-  },
-  {
     rule: 'vitest/require-to-throw-message',
     code: `${TEST}test('CA-1 a', () => { expect(() => JSON.parse('')).toThrow(); });`,
   },
@@ -170,6 +198,18 @@ test.each<Refused>([
   {
     rule: CASE,
     code: `${TEST}test('CA-1 a', () => { expect({} as Error).toStrictEqual({}); });`,
+  },
+  {
+    rule: CASE,
+    code: `${TEST}test.skipIf(true)('CA-1 a', () => { expect(1).toBe(1); });`,
+  },
+  {
+    rule: 'vitest/no-conditional-in-test',
+    code: `${TEST}test('CA-1 a', () => { if (Number('1') > 0) { expect(1).toBe(1); } });`,
+  },
+  {
+    rule: 'offscreen-server/spec-chance',
+    code: `${TEST}test('CA-1 a', () => { expect(crypto.randomUUID()).toBeDefined(); });`,
   },
   {
     rule: 'offscreen-server/spec-chance',
@@ -215,6 +255,34 @@ export class RowRepository {
   }
 }`;
 
+const GOOD_SQL = `declare const sql: (
+  text: TemplateStringsArray,
+  ...values: readonly unknown[]
+) => string;
+
+export function buildRows(ids: string, zone: string): string {
+  return sql\`
+    -- the lock is for one payer and not for all
+    SELECT
+      usage_row.id::uuid,
+      usage_row.day,
+      (created_at AT TIME ZONE \${zone})::date AS created_on,
+      sum(amount) OVER (
+        ORDER BY
+          created_at ROWS BETWEEN UNBOUNDED PRECEDING
+          AND CURRENT ROW
+      ) AS total
+    FROM
+      usage_row
+      INNER JOIN payer ON payer.id = usage_row.payer_id
+    WHERE
+      usage_row.id = ANY (\${ids}::uuid[])
+      AND note = 'not on file'
+    ORDER BY
+      created_at DESC NULLS LAST
+  \`;
+}`;
+
 const GOOD_SPEC = `import { expect, test } from 'vitest';
 
 interface Setup {
@@ -248,8 +316,126 @@ test.each([
     code: GOOD_SERVICE,
   },
   { given: 'a unit spec in the written form', file: SPEC, code: GOOD_SPEC },
+  {
+    given: 'a statement with types, comments, text and a window',
+    file: SERVICE,
+    code: GOOD_SQL,
+  },
+  {
+    given: 'a nullable column in what find answers',
+    file: SERVICE,
+    code: `interface Row { readonly endedAt: Date | null }
+export async function findRow(a: Promise<Row>): Promise<Row | undefined> { return await a; }
+export function findEnd(a: Date): { readonly endedAt: Date | null } | undefined { return { endedAt: a }; }`,
+  },
+  {
+    given: 'a catch that calculates and throws',
+    file: SERVICE,
+    code: `export function a(items: readonly string[], log: (a: unknown) => void): void {
+  try { log(items); } catch (error) {
+    log(items.flatMap((item) => { if (item === '') { return []; } return [item]; }));
+    throw error;
+  }
+}`,
+  },
+  {
+    given: 'an error class with a constructor of its own',
+    file: 'packages/commerce/entitlements/src/feature.errors.ts',
+    code: `/** A notice. */
+export class NoticeError extends Error {
+  override readonly name = 'NoticeError';
+
+  constructor(readonly code: 'late' | 'lost') {
+    super(code);
+  }
+}`,
+  },
+  {
+    given: 'a member named as a library demands',
+    file: SERVICE,
+    code: 'export class A { constructor(private readonly b: number) {}\n get(): number { return this.b; } }',
+  },
+  {
+    given: 'a case that shows that nothing is thrown',
+    file: SPEC,
+    code: `import { test } from 'vitest';\ntest('CA-1 a number is read', () => { JSON.parse('1'); });`,
+  },
 ])('$given is accepted', async ({ file, code }) => {
   expect(await refusing(file, code)).toStrictEqual([]);
+});
+
+const DATABASE = `interface Statement extends Promise<void> {
+  readonly where: (id: string) => Statement;
+  readonly set: (row: object) => Statement;
+}
+interface Tx {
+  readonly delete: (table: string) => Statement;
+  readonly update: (table: string) => Statement;
+}
+`;
+
+test.each<Refused>([
+  {
+    rule: 'offscreen-server/mistakes',
+    code: `${DATABASE}export async function a(tx: Tx): Promise<void> { await tx.delete('a'); }`,
+  },
+  {
+    rule: 'offscreen-server/mistakes',
+    code: `${DATABASE}export async function a(tx: Tx): Promise<void> { await tx.update('a').set({}); }`,
+  },
+  {
+    rule: 'offscreen-server/mistakes',
+    code: `export async function a(): Promise<Response> { return await fetch('https://a.test'); }`,
+  },
+  {
+    rule: 'offscreen-server/mistakes',
+    code: `export async function a(): Promise<Response> { return await fetch('https://a.test', { method: 'POST' }); }`,
+  },
+  {
+    rule: 'no-template-curly-in-string',
+    code: "export const A = 'a ${b}';",
+  },
+  {
+    rule: 'array-callback-return',
+    code: 'export const A = [1].map((a) => { void a; });',
+  },
+  {
+    rule: '@typescript-eslint/require-array-sort-compare',
+    code: 'export const A = [10, 9].toSorted();',
+  },
+  {
+    rule: 'unicorn/no-array-fill-with-reference-type',
+    code: 'export const A = Array.from({ length: 2 }).fill({});',
+  },
+  {
+    rule: 'unicorn/no-await-in-promise-methods',
+    code: 'export async function a(b: Promise<void>): Promise<void> { await Promise.all([await b]); }',
+  },
+  {
+    rule: 'sonarjs/slow-regex',
+    code: 'export const A = /(a+)+$/;',
+  },
+  {
+    rule: 'sonarjs/no-all-duplicated-branches',
+    code: 'export function a(b: boolean): number { if (b) { return 1; } else { return 1; } }',
+  },
+])('in every server unit, $rule refuses $code', async ({ rule, code }) => {
+  expect(await refusing('packages/foundation/db/src/index.ts', code)).toContain(
+    rule,
+  );
+});
+
+test('a write with a condition and a call with a deadline are accepted', async () => {
+  const code = `${DATABASE}
+export async function a(tx: Tx): Promise<void> {
+  await tx.delete('a').where('1');
+  await tx.update('a').set({}).where('1');
+  await fetch('https://a.test', { signal: AbortSignal.timeout(1000) });
+}`;
+
+  expect(
+    await refusing('packages/foundation/db/src/index.ts', code),
+  ).toStrictEqual([]);
 });
 
 test('a rule of form cannot be disabled in a file', async () => {
@@ -258,6 +444,15 @@ export const a = (): number => 1;`;
 
   expect(await refusing(SERVICE, code)).toContain(
     '@eslint-community/eslint-comments/no-restricted-disable',
+  );
+});
+
+test('no comment changes the lint of a file', async () => {
+  const code = `/* eslint offscreen-server/named-function: off -- shorter */
+export const a = 1;`;
+
+  expect(await refusing(SERVICE, code)).toContain(
+    '@eslint-community/eslint-comments/no-use',
   );
 });
 
