@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { readMembershipOffer } from '@offscreen/pricing';
+import { findMembershipOffer } from '@offscreen/pricing';
 import { createBillingParts } from '../../src/billing.module.js';
 import {
   billing,
@@ -38,7 +38,7 @@ test('BIL-5 BIL-16 the configured Price is the one a checkout sells', async () =
       secretKey: 'sk_test_fake',
       webhookSecret: SECRET,
       offer: must(
-        readMembershipOffer({ STRIPE_MEMBERSHIP_PRICE_ID: 'price_configured' }),
+        findMembershipOffer({ STRIPE_MEMBERSHIP_PRICE_ID: 'price_configured' }),
       ),
     },
   });

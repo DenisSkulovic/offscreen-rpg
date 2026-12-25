@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, test } from 'vitest';
-import { readMembershipOffer } from '@offscreen/pricing';
+import { findMembershipOffer } from '@offscreen/pricing';
 import { createBillingParts } from '../../src/billing.module.js';
 import { createTestDatabase } from '@offscreen/db/test-database';
 import { must } from '../fixtures/must.js';
@@ -31,7 +31,7 @@ async function createWorld() {
     config: {
       secretKey: 'sk_test_fake',
       webhookSecret: SECRET,
-      offer: must(readMembershipOffer({ STRIPE_MEMBERSHIP_PRICE_ID: PRICE })),
+      offer: must(findMembershipOffer({ STRIPE_MEMBERSHIP_PRICE_ID: PRICE })),
     },
   });
   const user = () => `user_${randomUUID().replaceAll('-', '')}`;
