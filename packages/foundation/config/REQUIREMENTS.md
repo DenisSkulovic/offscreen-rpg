@@ -22,7 +22,6 @@ Consumers: every workspace of the repository, through its `tsconfig.json`, its s
 | `./lint-deps`                                                                        | command                                               | CFG-10, CFG-11, CFG-25 to CFG-27                             |
 | `./unit-test`, `./unit-test-vitest`                                                  | commands                                              | CFG-12 to CFG-16, CFG-23, CFG-31 to CFG-37, CFG-45 to CFG-48 |
 | `./unit-test/reporter`, `./unit-test/vitest-reporter`, `./unit-test/guard`           | modules a runner loads                                | CFG-5, CFG-12, CFG-16, CFG-30                                |
-| `./edited-files`                                                                     | function `editFiles`                                  | CFG-17, CFG-40 to CFG-43                                     |
 | `./case-end`                                                                         | function `atCaseEnd`                                  | CFG-21, CFG-22                                               |
 | `./vitest/server`                                                                    | Vitest configuration, function `serverWithOwnProcess` | CFG-18 to CFG-20, CFG-44, CFG-46                             |
 
@@ -122,11 +121,6 @@ A [unit test](../../../.agents/rules/verification.md#test-levels-and-who-runs-wh
 - **CFG-37** A run in which the guard refused an operation fails, also when the code catches the error: what needs the real thing is an integration test.
 - **CFG-38** A test that replaces a guarded function with its own stub is not refused.
 - **CFG-39** The guard replaces functions of Node's own modules in the test's own thread, so review holds the line for other file writes, name lookups, worker threads and sockets that a native library, such as Temporal's core, opens by itself. (inspection)
-- **CFG-17** `editFiles(root, edits)` lets a unit test, under either runner, read edited files without writing any.
-- **CFG-40** For one test, the named files under the folder have the given content, size included, are listed in their folder, and exist even when the folder does not.
-- **CFG-41** A file that `edits` names with `null` does not exist.
-- **CFG-42** Every file that `edits` does not name is read as it is, and the edits end with the test.
-- **CFG-43** The edits hold for code that reads through `lstat` and `open` of `node:fs/promises`, or `existsSync`, `lstatSync`, `readFileSync` and `readdirSync` of `node:fs`.
 
 ### Server test configuration
 
@@ -155,7 +149,7 @@ A stub that checks what it was asked needs to know when the case is over, under 
 
 The package's entries are the contract workspaces extend and run.
 
-- **CFG-5** `@offscreen/config` exports exactly `./typescript/base`, `./typescript/node`, `./typescript/scripts`, `./typescript/web`, `./tsc-build`, `./lint-deps`, `./unit-test`, `./unit-test-vitest`, `./unit-test/reporter`, `./unit-test/vitest-reporter`, `./unit-test/guard`, `./edited-files`, `./case-end` and `./vitest/server`.
+- **CFG-5** `@offscreen/config` exports exactly `./typescript/base`, `./typescript/node`, `./typescript/scripts`, `./typescript/web`, `./tsc-build`, `./lint-deps`, `./unit-test`, `./unit-test-vitest`, `./unit-test/reporter`, `./unit-test/vitest-reporter`, `./unit-test/guard`, `./case-end` and `./vitest/server`.
 - **CFG-30** Each `./typescript` entry is a JSON compiler configuration, `./tsc-build`, `./lint-deps`, `./unit-test` and `./unit-test-vitest` are commands, and `./unit-test/reporter`, `./unit-test/vitest-reporter` and `./unit-test/guard` are modules the test commands have the runner load.
 
 ## Services
@@ -178,7 +172,6 @@ The unit has no `src/`, so its files are listed here by their path in the packag
 - `unit-test/vitest-file-order.ts`: puts files of one environment together (CFG-48); no order inside a group.
 - `unit-test/vitest-file-end.ts`: clears what a file leaves in its process (CFG-45); no hook for cases.
 - `unit-test/guard.ts`: refuses real effects in a unit test (CFG-16, CFG-37 to CFG-39) and ends a waiting `node:test` process (CFG-31); no stub.
-- `unit-test/edited-files.ts`: `editFiles` (CFG-17, CFG-40 to CFG-43); no write to disk.
 - `unit-test/case-end.ts`: `atCaseEnd` (CFG-21, CFG-22); no check of its own.
 - `vitest/server.ts`: the server configuration (CFG-18 to CFG-20, CFG-23, CFG-46); no workspace's need.
 - `vitest/setup.ts`: hands Vitest's hooks to `atCaseEnd` (CFG-21, CFG-22) and gives the real timers back (CFG-44); nothing else.
