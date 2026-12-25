@@ -283,6 +283,9 @@ importers:
       helmet:
         specifier: 8.3.0
         version: 8.3.0
+      ipaddr.js:
+        specifier: 1.9.1
+        version: 1.9.1
       pino-http:
         specifier: 11.0.0
         version: 11.0.0

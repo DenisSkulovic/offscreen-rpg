@@ -1,5 +1,6 @@
 import type { ExecutionContext } from '@nestjs/common';
 import type { Request } from 'express';
+import ipaddr from 'ipaddr.js';
 
 /**
  * Policy (API-27, API-28): requests per window, counted across all API processes through Redis
@@ -34,9 +35,23 @@ export const userIdOf = (request: unknown): string | undefined => {
   return typeof id === 'string' ? id : undefined;
 };
 
+/** An IPv6 client holds a whole /64 network, so the network is counted, not the address (API-85). */
+const networkOf = (ip: string): string => {
+  // A link-local address may name its interface: `fe80::1%eth0`.
+  const unzoned = ip.replace(/%.*$/, '');
+  if (!ipaddr.IPv6.isValid(unzoned)) {
+    return ip;
+  }
+  // `process` answers an IPv4-mapped address as the IPv4 address it carries.
+  const address = ipaddr.process(unzoned);
+  return address instanceof ipaddr.IPv6
+    ? `${new ipaddr.IPv6([...address.parts.slice(0, 4), 0, 0, 0, 0]).toString()}/64`
+    : address.toString();
+};
+
 /** Express leaves `ip` unset only once the socket is gone; such a request shares one count. */
 export const addressOf = (request: { ip?: string | undefined }) =>
-  `address:${request.ip ?? 'gone'}`;
+  `address:${networkOf(request.ip ?? 'gone')}`;
 
 /** One key per throttler and tracker, so the story-work limits span all their routes. */
 export const acrossRoutes = (
