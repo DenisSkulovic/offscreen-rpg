@@ -32,11 +32,30 @@ Every coding agent reads at session start that this repository is built like a m
 | Component     | Changed     | AH-36 is added                   |
 | Related pages | Changed     | `AGENTS.md`, `.agents/README.md` |
 
+## Plan
+
+The harness requirement, its failing check, then the rule, one commit each.
+
 ## Verification plan
 
 - **Acceptance criteria:** the harness check for AH-36 fails before the rule exists and passes after; `AGENTS.md` stays within AH-33.
 - **Checks:** `pnpm docs:check`.
 
+## Footprint
+
+| Lines         | Expected added | Expected removed | Actual added | Actual removed |
+| ------------- | -------------- | ---------------- | ------------ | -------------- |
+| Product code  | 0              | 0                | 0            | 0              |
+| Tests         | 30             | 0                | 29           | 0              |
+| Documentation | 100            | 5                | 90           | 5              |
+
 ## Progress
 
-The requirement is written; the check and the rule follow.
+Built. It lands with the epic's first landing.
+
+## Verification record
+
+| Check                                      | Result                                                       |
+| ------------------------------------------ | ------------------------------------------------------------ |
+| AH-36 against the harness without the rule | FAILS, both cases, and AH-4 for the link to the missing file |
+| `harness.check.ts` with the rule           | PASS, 27 cases                                               |

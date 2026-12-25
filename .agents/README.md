@@ -22,6 +22,7 @@ Root [`AGENTS.md`](../AGENTS.md) is the only always-loaded instruction; it state
 
 | Rule                                                       | Owns                                                                              |
 | ---------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| [engineering-precision](rules/engineering-precision.md) | The standard of strictness for everything written here, and the index of the one format each kind of artifact has |
 | [architecture-boundaries](rules/architecture-boundaries.md) | Responsibility allocation and its gate, the laws for apps (`web`, `api`, `worker`) and package shape |
 | [service-structure](rules/service-structure.md) | The one structure of server-side logic: services with injected dependencies, the kinds of file, names, and what to do with code that does not comply |
 | [code-quality](rules/code-quality.md)                      | TypeScript, tests, dependencies, conventions and the structure gate               |

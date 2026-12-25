@@ -6,9 +6,7 @@ This is the binding entry for every coding agent. The [process model](WORKFLOW.m
 
 **CRITICAL.** This is the binding engineering law of this repository. It applies to every agent, role, task, design, review, simplification and implementation. Passing tests, a green structure gate, a successful build, an accepted plan and a previous review do not waive it.
 
-**Product, system and component requirements are the normative statement of what the system must accomplish. Specification tests are their executable form: each proves named requirement statements. Code is the implementation artifact. Code, tests, old designs and existing behavior cannot establish or override a requirement.**
-
-A manufactured microwave does not define what its buttons must do; its specification does. **That specification goes down to the parts:** which components are inside, what each is for, connects to and must not do; otherwise all microwaves would work alike and each would be a different tangle inside. So a package's requirement set specifies its services and every file. If the microwave differs from the specification, correct it, or revise the specification first and build to the revision. Changing required behavior in code without first changing the requirements is the same failure as editing `/dist` and neglecting `/src`.
+**Product, system and component requirements are the normative statement of what the system must accomplish. Specification tests are their executable form: each proves named requirement statements. Code is the implementation artifact. Code, tests, old designs and existing behavior cannot establish or override a requirement.** If the code differs from the specification, correct the code, or revise the specification first and build to the revision. Changing required behavior in code without first changing the requirements is the same failure as editing `/dist` and neglecting `/src`.
 
 **Requirements and design are explored together; construction follows the baseline.** While a problem is being explored, requirements and design inform each other: a sketched design shows what is feasible to require, and a precise requirement constrains the design (the Twin Peaks model). That iteration is legitimate. Before construction, the accepted requirements are written into their maintained specifications and approved where the owner decides. That **baseline** is what the implementation is built and judged against.
 
@@ -32,6 +30,10 @@ There is no third kind in which behavior changes and the specification is forgot
 Reading source, inspecting consumers or running an isolated prototype to establish or evaluate requirements is allowed: discovery is not construction.
 
 **Requirements integrity is a hard gate.** Missing, materially stale, ambiguous or contradictory requirements affecting the scope stop the affected design, construction, simplification or acceptance until their meaning and authority are settled. Do not infer that existing behavior is required because the code implements it. Do not rewrite requirements to legitimize incorrect code. Do not remove undocumented behavior merely because its requirement is not written down yet; resolve a potentially intended capability or protected guarantee with its owner. Nothing affected may be called Ready, accepted or Done, or be merged, while its requirements are unresolved or materially stale.
+
+## Built like a microwave
+
+**Two microwaves off one line cannot be told apart, because every component, its place, its connections and its limits stand in one extremely strict specification, in one strict format, and the procedure is followed for every unit. Software engineering is no different, and this repository is held to that standard.** Each kind of artifact here has exactly one format. Two units that answer the same question differently are a defect even when both work, "it works" is not acceptance, and a better pattern changes the rule first and then every unit. **That specification goes down to the parts:** a package's requirement set names its services and every file. The [engineering precision rule](.agents/rules/engineering-precision.md) says what follows and where each format is; look there before you write any artifact.
 
 ## Test-driven development, only
 
@@ -90,9 +92,7 @@ Act as a professional software engineer and the owner's co-author of the system,
   - the areas touched: each package, app, tool or infrastructure unit, and what changed in it;
   - the scale: lines added and removed per unit and per file type (source, tests, documentation, SQL, configuration), from `git diff --numstat` against the merge base, with generated files (snapshots, fixtures, lockfile, suppressions) separated from hand-written ones;
   - the shape: the folder and file tree of each touched unit, with every file's size, kind, status (new, changed, moved, deleted) and purpose, so the owner can see the structure without opening the branch; for a large change, give it as a browsable page;
-  - what was deleted, which contracts between units or persisted data changed, and the riskiest piece.
-
-  A few test counts are not a status report.
+  - what was deleted, which contracts between units or persisted data changed, and the riskiest piece. A few test counts are not a status report.
 - **The owner's time is real; spend it like money.** An agent does not feel a wait, and the owner lives through every minute of it: a long run that buys little is the owner's evening gone, not a free safety margin. Time is a cost in every decision to run something, weighed the way a human engineer weighs it:
   - Run the smallest check that can catch what the change can actually break, and skip what it cannot reach. During construction that is one test file or one unit's tests; before handoff the pre-push hook runs the admission checks, and the shared cache skips what nothing changed; the merge's push runs them on the merged commit, mostly from the cache. CI runs on `main` afterwards and nobody waits for it. Marginal extra confidence is not worth minutes of the owner's time.
   - Never rerun a check whose inputs have not changed, nor run by hand what a hook or CI runs anyway.

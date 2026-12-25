@@ -45,6 +45,7 @@ Standing is summarized here; each record owns the detail.
 
 | Item | Standing |
 | --- | --- |
+| [Repository standard](open/repository-standard/EPIC.md) (epic) | Selected by the owner 2026-12-25; the studies run, the precision rule is written |
 | [Frontend standard](open/frontend-standard/EPIC.md) (epic) | Selected by the owner 2026-12-24; FE-01 to FE-18 done |
 | [Service structure](open/service-structure/EPIC.md) (epic) | Selected by the owner 2026-12-23; the rule is written; Story Play's two main operations are converted next, then read by the owner |
 | [COST-01 cost recorded at once](open/late-charge/ISSUE.md) | All four steps are on `main`; one real estimated price corrected by the supplier's record is still to be seen |
