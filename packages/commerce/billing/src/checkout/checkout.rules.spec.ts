@@ -1,122 +1,134 @@
-import assert from 'node:assert/strict';
-import { describe, test } from 'vitest';
+import { expect, test } from 'vitest';
+import {
+  AT,
+  CHECKOUT_REQUEST,
+  CUSTOMER,
+  PRICE,
+  RETURN_URL,
+  USER,
+} from '../../test/fixtures/facts.js';
 import {
   checkoutRequest,
-  checkoutStep,
   createdSession,
+  decideCheckoutStep,
   readSession,
   resolvedSession,
+  toReturnedUrl,
 } from './checkout.rules.js';
 
-const NOW = Date.parse('2026-12-22T12:00:00Z');
-const msAgo = (ms: number) => new Date(NOW - ms);
-const MINUTE = 60_000;
+const MINUTE_MS = 60_000;
+const SESSION = {
+  id: 'cs_1',
+  livemode: false,
+  customer: CUSTOMER,
+  url: 'https://pay.test',
+  expires_at: 1_797_944_400,
+};
 
-describe('an operation in flight', () => {
-  const pending = (ms: number) =>
-    ({ state: 'pending', expiresAt: null, createdAt: msAgo(ms) }) as const;
-  const open = (expiresAt: Date | null) =>
-    ({ state: 'open', expiresAt, createdAt: msAgo(30 * MINUTE) }) as const;
+test.each([
+  { leftMs: 2 * MINUTE_MS, step: 'reuse' },
+  { leftMs: MINUTE_MS + 1, step: 'reuse' },
+  { leftMs: MINUTE_MS, step: 'ask_stripe' },
+  { leftMs: -MINUTE_MS, step: 'ask_stripe' },
+])(
+  'BIL-9 BIL-58 an open session $leftMs ms from its expiry: $step',
+  ({ leftMs, step }) => {
+    const expiresAt = new Date(AT.getTime() + leftMs);
 
-  test('BIL-7 BIL-9 an open session is reused until a minute before it expires, then Stripe is asked', () => {
-    assert.equal(checkoutStep(open(msAgo(-2 * MINUTE)), NOW), 'reuse');
-    assert.equal(checkoutStep(open(msAgo(-MINUTE - 1)), NOW), 'reuse');
-    assert.equal(checkoutStep(open(msAgo(-MINUTE)), NOW), 'ask_stripe');
-    assert.equal(checkoutStep(open(msAgo(MINUTE)), NOW), 'ask_stripe');
-    assert.equal(checkoutStep(open(null), NOW), 'ask_stripe');
-  });
+    expect(
+      decideCheckoutStep({ state: 'open', createdAt: AT, expiresAt }, AT),
+    ).toBe(step);
+  },
+);
 
-  test('BIL-8 BIL-35 a pending checkout is replayed for 25 minutes, then abandoned', () => {
-    assert.equal(checkoutStep(pending(24 * MINUTE), NOW), 'replay');
-    assert.equal(checkoutStep(pending(25 * MINUTE - 1), NOW), 'replay');
-    assert.equal(checkoutStep(pending(25 * MINUTE), NOW), 'abandon');
-  });
+test('BIL-9 an open session without a known expiry is asked for', () => {
+  const operation = { state: 'open', createdAt: AT, expiresAt: null } as const;
+
+  expect(decideCheckoutStep(operation, AT)).toBe('ask_stripe');
 });
 
-test('BIL-5 BIL-35 the request is for one of the offer, owned by the account, expiring an hour after the operation', () => {
-  const owner = { storyhand_user_id: 'user_1' };
-  assert.deepEqual(
-    checkoutRequest({
-      createdAt: new Date(1_800_000_000_999),
-      customerId: 'cus_1',
-      userId: 'user_1',
-      priceId: 'price_1',
-      returnUrl: 'https://storyhand.test/billing',
-    }),
-    {
-      mode: 'subscription',
-      customer: 'cus_1',
-      line_items: [{ price: 'price_1', quantity: 1 }],
-      client_reference_id: 'user_1',
-      success_url: 'https://storyhand.test/billing?checkout=returned',
-      cancel_url: 'https://storyhand.test/billing?checkout=cancelled',
-      metadata: owner,
-      subscription_data: { metadata: owner },
-      expires_at: 1_800_003_600,
-    },
+test.each([
+  { ageMs: 0, step: 'replay' },
+  { ageMs: 25 * MINUTE_MS - 1, step: 'replay' },
+  { ageMs: 25 * MINUTE_MS, step: 'abandon' },
+])(
+  'BIL-59 BIL-63 BIL-64 a pending checkout $ageMs ms old: $step',
+  ({ ageMs, step }) => {
+    const createdAt = new Date(AT.getTime() - ageMs);
+
+    expect(
+      decideCheckoutStep({ state: 'pending', createdAt, expiresAt: null }, AT),
+    ).toBe(step);
+  },
+);
+
+test('BIL-51 BIL-52 BIL-53 BIL-54 the request is for one of the offer, names the account, returns to the page and expires an hour after the operation', () => {
+  const request = checkoutRequest({
+    createdAt: new Date(AT.getTime() + 999),
+    customerId: CUSTOMER,
+    userId: USER,
+    priceId: PRICE,
+    returnUrl: RETURN_URL,
+  });
+
+  expect(request).toStrictEqual(CHECKOUT_REQUEST);
+});
+
+test('BIL-53 BIL-72 a return from Stripe is marked on the return URL', () => {
+  expect(toReturnedUrl('https://storyhand.test/billing')).toBe(
+    'https://storyhand.test/billing?checkout=returned',
   );
 });
 
-test('BIL-5 BIL-30 only a test-mode session of the requested Customer, with a URL, is handed out', () => {
-  const session = {
-    id: 'cs_1',
-    livemode: false,
-    customer: 'cus_1',
-    url: 'https://pay.test',
-    expires_at: 1_800_003_600,
-  };
-  assert.deepEqual(createdSession(session, 'cus_1'), {
+test('BIL-5 a test-mode session of the Customer opens its operation, and its URL is the answer', () => {
+  expect(createdSession(SESSION, CUSTOMER)).toStrictEqual({
     state: 'open',
     fields: {
       stripeObjectId: 'cs_1',
       url: 'https://pay.test',
-      expiresAt: new Date(1_800_003_600_000),
+      expiresAt: new Date('2026-12-22T13:00:00Z'),
     },
-    result: { status: 'redirect', url: 'https://pay.test' },
-  });
-  for (const wrong of [
-    { livemode: true },
-    { customer: 'cus_2' },
-    { customer: null },
-    { url: null },
-  ]) {
-    assert.deepEqual(
-      createdSession({ ...session, ...wrong }, 'cus_1'),
-      {
-        state: 'failed',
-        fields: { errorCode: 'unexpected_session' },
-        result: { status: 'failed', code: 'unexpected_session' },
-      },
-      JSON.stringify(wrong),
-    );
-  }
-});
-
-test('BIL-9 BIL-20 a complete session succeeds with its subscription, an expired one expires, an open one settles nothing', () => {
-  assert.deepEqual(readSession({ status: 'complete', subscription: 'sub_1' }), {
-    state: 'complete',
-    settled: 'succeeded',
-    subscriptionId: 'sub_1',
-  });
-  assert.deepEqual(readSession({ status: 'expired', subscription: null }), {
-    state: 'expired',
-    settled: 'expired',
-    subscriptionId: null,
-  });
-  assert.deepEqual(readSession({ status: 'open', subscription: null }), {
-    state: 'open',
-    settled: null,
-    subscriptionId: null,
+    result: { kind: 'redirect', url: 'https://pay.test' },
   });
 });
 
-test('BIL-9 a complete session refuses another, an expired one makes way and an open one is returned', () => {
-  assert.deepEqual(resolvedSession('complete', null), {
-    status: 'already_subscribed',
-  });
-  assert.deepEqual(resolvedSession('expired', null), { status: 'expired' });
-  assert.deepEqual(resolvedSession('open', 'https://pay.test'), {
-    status: 'redirect',
-    url: 'https://pay.test',
-  });
-});
+test.each([
+  { wrong: { livemode: true } },
+  { wrong: { customer: 'cus_2' } },
+  { wrong: { customer: null } },
+  { wrong: { url: null } },
+  { wrong: { url: '' } },
+])(
+  'BIL-137 a session with $wrong is unexpected and fails its operation',
+  ({ wrong }) => {
+    expect(createdSession({ ...SESSION, ...wrong }, CUSTOMER)).toStrictEqual({
+      state: 'failed',
+      fields: { errorCode: 'unexpected_session' },
+      result: { kind: 'failed', code: 'unexpected_session' },
+    });
+  },
+);
+
+test.each([
+  { status: 'complete', settled: 'succeeded', subscriptionId: 'sub_1' },
+  { status: 'expired', settled: 'expired', subscriptionId: null },
+  { status: 'open', settled: undefined, subscriptionId: null },
+] as const)(
+  'BIL-68 BIL-70 BIL-71 a session read as $status settles its operation as $settled',
+  ({ status, ...reading }) => {
+    const session = { status, subscription: 'sub_1' };
+
+    expect(readSession(session)).toStrictEqual({ state: status, ...reading });
+  },
+);
+
+test.each([
+  { state: 'complete', answer: { kind: 'already_subscribed' } },
+  { state: 'expired', answer: { kind: 'expired' } },
+  { state: 'open', answer: { kind: 'redirect', url: 'https://pay.test' } },
+] as const)(
+  'BIL-69 BIL-70 BIL-71 a session read as $state is answered $answer.kind',
+  ({ state, answer }) => {
+    expect(resolvedSession(state, 'https://pay.test')).toStrictEqual(answer);
+  },
+);

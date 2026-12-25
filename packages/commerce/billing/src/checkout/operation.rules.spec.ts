@@ -1,64 +1,78 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
+import { makeStripeError } from '../../test/fixtures/fake-stripe.js';
 import { operationFailure, pendingOperation } from './operation.rules.js';
 
-const stripeError = (fields: Record<string, unknown>) =>
-  Object.assign(new Error('a message with secret details'), {
-    type: 'StripeAPIError',
-    ...fields,
-  });
+const RETRY_LATER = { kind: 'retry_later' };
 
-test('BIL-32 a new operation is pending, with a key fixed by its id', () => {
+test('BIL-32 BIL-129 a new operation is pending, with a key fixed by its id', () => {
   const createdAt = new Date('2026-12-22T12:00:00Z');
-  const input = {
-    id: 'op_1',
-    userId: 'user_1',
-    kind: 'customer',
-    createdAt,
-    request: { customer: { metadata: { storyhand_user_id: 'user_1' } } },
-  } as const;
-  assert.deepEqual(pendingOperation(input), {
+  const request = { customer: { metadata: { storyhand_user_id: 'user_1' } } };
+  const input = { id: 'op_1', userId: 'user_1', createdAt, request };
+
+  const operation = pendingOperation({ ...input, kind: 'customer' });
+
+  expect(operation).toStrictEqual({
     ...input,
+    kind: 'customer',
     state: 'pending',
     idempotencyKey: 'storyhand-billing-op_1',
     updatedAt: createdAt,
   });
 });
 
-test('BIL-8 a server error Stripe answered abandons a checkout, whatever its HTTP status', () => {
-  for (const statusCode of [undefined, 400, 500]) {
-    const answered = stripeError({ rawType: 'api_error', statusCode });
-    assert.deepEqual(operationFailure('checkout', answered), {
+test.each([
+  { statusCode: undefined },
+  { statusCode: 400 },
+  { statusCode: 500 },
+])(
+  'BIL-62 an api_error with the status $statusCode abandons a checkout',
+  ({ statusCode }) => {
+    const error = makeStripeError({ rawType: 'api_error', statusCode });
+
+    expect(operationFailure('checkout', error)).toStrictEqual({
       state: 'abandoned',
       errorCode: null,
-      result: { status: 'retry_later' },
+      result: RETRY_LATER,
     });
-  }
-});
+  },
+);
 
-test('BIL-4 BIL-8 an unknown outcome stays pending, and a Customer keeps that Stripe saved a server error', () => {
-  const answered = stripeError({ rawType: 'api_error', statusCode: 500 });
-  assert.deepEqual(operationFailure('customer', answered), {
-    state: null,
+test('BIL-8 BIL-46 an api_error keeps a Customer create pending, and is noted on it', () => {
+  const error = makeStripeError({ rawType: 'api_error', statusCode: 500 });
+
+  expect(operationFailure('customer', error)).toStrictEqual({
+    state: 'pending',
     errorCode: 'api_error',
-    result: { status: 'retry_later' },
+    result: RETRY_LATER,
   });
-  for (const kind of ['customer', 'checkout'] as const) {
-    assert.deepEqual(operationFailure(kind, new TypeError('fetch failed')), {
-      state: null,
-      errorCode: null,
-      result: { status: 'retry_later' },
-    });
-  }
 });
 
-test("BIL-8 any other Stripe error fails the operation with Stripe's code", () => {
-  const refused = stripeError({ statusCode: 400, code: 'parameter_missing' });
-  for (const kind of ['customer', 'checkout'] as const) {
-    assert.deepEqual(operationFailure(kind, refused), {
-      state: 'failed',
-      errorCode: 'parameter_missing',
-      result: { status: 'failed', code: 'parameter_missing' },
+test.each([
+  { kind: 'customer', error: new TypeError('fetch failed') },
+  { kind: 'checkout', error: new TypeError('fetch failed') },
+  { kind: 'customer', error: makeStripeError({ statusCode: 503 }) },
+  { kind: 'checkout', error: makeStripeError({ statusCode: 503 }) },
+] as const)(
+  'BIL-8 a $kind create whose outcome is unknown after "$error.message" stays pending',
+  ({ kind, error }) => {
+    expect(operationFailure(kind, error)).toStrictEqual({
+      state: 'pending',
+      errorCode: null,
+      result: RETRY_LATER,
     });
-  }
-});
+  },
+);
+
+test.each([{ kind: 'customer' }, { kind: 'checkout' }] as const)(
+  "BIL-66 BIL-67 any other error fails a $kind create with Stripe's code",
+  ({ kind }) => {
+    const code = 'parameter_missing';
+    const error = makeStripeError({ statusCode: 400, code });
+
+    expect(operationFailure(kind, error)).toStrictEqual({
+      state: 'failed',
+      errorCode: code,
+      result: { kind: 'failed', code },
+    });
+  },
+);

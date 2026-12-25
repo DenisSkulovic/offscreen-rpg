@@ -1,24 +1,20 @@
-import assert from 'node:assert/strict';
-import { beforeEach, test, vi } from 'vitest';
+import { expect, test } from 'vitest';
 import { FakeStripe } from '../../test/fixtures/fake-stripe.js';
 import { toInvoiceRow, toSubscriptionRow } from './projection.mapper.js';
 
-const NOW = Date.parse('2026-12-22T12:00:00Z');
-beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date'], now: NOW });
-});
+const SYNCED_AT = new Date('2026-12-22T12:00:00Z');
+const PROJECTED = { userId: 'user_1', ticket: 7n, syncedAt: SYNCED_AT };
 
-/** A subscription and its invoice as the SDK reads them from the fake. */
-async function read(invoiceStatus: string) {
+/** `sub_1` and its open invoice `in_2` as the SDK reads them from the fake. */
+async function readObjects() {
   const fake = new FakeStripe();
-  const { id, latest_invoice } = fake.subscription({
+  const { id } = fake.subscription({
     customer: 'cus_1',
     priceId: 'price_1',
     status: 'active',
-    invoiceStatus,
+    invoiceStatus: 'open',
   });
-  const invoice = fake.invoices.get(latest_invoice ?? '');
-  Object.assign(invoice ?? {}, {
+  Object.assign(fake.invoices.get('in_2') ?? {}, {
     amount_due: 1250,
     amount_paid: 300,
     currency: 'jpy',
@@ -26,44 +22,53 @@ async function read(invoiceStatus: string) {
   const stripe = fake.client();
   return {
     subscription: await stripe.subscriptions.retrieve(id),
-    invoice: await stripe.invoices.retrieve(latest_invoice ?? ''),
+    invoice: await stripe.invoices.retrieve('in_2'),
   };
 }
-const projected = { userId: 'user_1', ticket: 7n };
 
-test('BIL-18 a subscription row carries its account, Customer and the ticket of its read', async () => {
-  const { subscription } = await read('open');
-  assert.deepEqual(toSubscriptionRow(subscription, projected, 'price_1'), {
+test('BIL-16 a subscription row carries what Stripe says, its account, its Customer and the ticket of its read', async () => {
+  const { subscription } = await readObjects();
+
+  const row = toSubscriptionRow(subscription, PROJECTED, 'price_1');
+
+  expect(row).toStrictEqual({
     stripePriceId: 'price_1',
     offerId: 'membership-monthly',
     status: 'active',
-    currentPeriodEnd: new Date(1_900_000_000_000),
+    currentPeriodEnd: new Date('2030-03-17T17:46:40Z'),
     cancelAtPeriodEnd: false,
     endedAt: null,
-    latestInvoiceId: subscription.latest_invoice,
-    stripeSubscriptionId: subscription.id,
+    latestInvoiceId: 'in_2',
+    stripeSubscriptionId: 'sub_1',
     userId: 'user_1',
     stripeCustomerId: 'cus_1',
     syncTicket: 7n,
-    syncedAt: new Date(NOW),
+    syncedAt: SYNCED_AT,
   });
 });
 
-test('BIL-19 an invoice row carries its subscription, account, status, amounts and currency', async () => {
-  const { subscription, invoice } = await read('open');
-  assert.deepEqual(toInvoiceRow(invoice, projected), {
-    stripeInvoiceId: invoice.id,
-    stripeSubscriptionId: subscription.id,
+test('BIL-19 an invoice row carries its subscription, account, status, currency and amounts in the minor unit', async () => {
+  const { invoice } = await readObjects();
+
+  const row = toInvoiceRow(invoice, PROJECTED);
+
+  expect(row).toStrictEqual({
+    stripeInvoiceId: 'in_2',
+    stripeSubscriptionId: 'sub_1',
     userId: 'user_1',
     status: 'open',
     amountDue: 1250,
     amountPaid: 300,
     currency: 'jpy',
     syncTicket: 7n,
-    syncedAt: new Date(NOW),
+    syncedAt: SYNCED_AT,
   });
-  assert.equal(
-    toInvoiceRow({ ...invoice, parent: null }, projected).stripeSubscriptionId,
-    null,
-  );
+});
+
+test('BIL-19 an invoice without a subscription is kept with none', async () => {
+  const { invoice } = await readObjects();
+
+  const row = toInvoiceRow({ ...invoice, parent: null }, PROJECTED);
+
+  expect(row.stripeSubscriptionId).toBeNull();
 });

@@ -1,86 +1,104 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
-import { readBillingConfig } from './billing-config.rules.js';
+import { expect, test } from 'vitest';
+import { findBillingConfig } from './billing-config.rules.js';
 
 const VALID = {
   STRIPE_SECRET_KEY: 'sk_test_51abc',
   STRIPE_WEBHOOK_SECRET: 'whsec_abc',
   STRIPE_MEMBERSHIP_PRICE_ID: 'price_1abc',
 };
+const EMPTY = {
+  STRIPE_SECRET_KEY: '',
+  STRIPE_WEBHOOK_SECRET: '',
+  STRIPE_MEMBERSHIP_PRICE_ID: '',
+};
 
-/** The refusal names the setting and repeats none of the values it was given. */
-function refuses(
-  env: Readonly<Record<string, string | undefined>>,
-  name: string,
-) {
-  assert.throws(
-    () => readBillingConfig(env),
-    (error) =>
-      error instanceof Error &&
-      error.message.includes(name) &&
-      !Object.values(env).some(
-        (value) => value && error.message.includes(value),
-      ),
-    JSON.stringify(env),
-  );
-}
+test.each([
+  { given: 'absent', env: {} },
+  { given: 'empty', env: EMPTY },
+])(
+  'BIL-1 billing is not configured while every setting is $given',
+  ({ env }) => {
+    expect(findBillingConfig(env)).toBeUndefined();
+  },
+);
 
-test('BIL-1 no setting is billing not configured', () => {
-  assert.equal(readBillingConfig({}), null);
-  assert.equal(
-    readBillingConfig({
-      STRIPE_SECRET_KEY: '',
-      STRIPE_WEBHOOK_SECRET: '',
-      STRIPE_MEMBERSHIP_PRICE_ID: '',
-    }),
-    null,
-  );
-});
+test.each([{ secretKey: 'sk_test_51abc' }, { secretKey: 'rk_test_51abc' }])(
+  'BIL-1 BIL-37 a complete set with the test-mode key $secretKey is the configuration',
+  ({ secretKey }) => {
+    const config = findBillingConfig({
+      ...VALID,
+      STRIPE_SECRET_KEY: secretKey,
+    });
 
-test('BIL-1 a complete test-mode set is the configuration', () => {
-  const config = readBillingConfig(VALID);
-  assert.equal(config?.secretKey, VALID.STRIPE_SECRET_KEY);
-  assert.equal(config.webhookSecret, VALID.STRIPE_WEBHOOK_SECRET);
-  assert.equal(config.offer.stripePriceId, VALID.STRIPE_MEMBERSHIP_PRICE_ID);
-  assert.ok(
-    readBillingConfig({ ...VALID, STRIPE_SECRET_KEY: 'rk_test_51abc' }),
-  );
-});
+    expect(config).toMatchObject({
+      secretKey,
+      webhookSecret: 'whsec_abc',
+      offer: { stripePriceId: 'price_1abc' },
+    });
+  },
+);
 
-test('BIL-1 a partial set, a live key, a bad webhook secret or Price refuses, naming the setting only', () => {
-  for (const [env, name] of [
-    [{ STRIPE_SECRET_KEY: VALID.STRIPE_SECRET_KEY }, 'STRIPE_WEBHOOK_SECRET'],
-    [{ ...VALID, STRIPE_SECRET_KEY: '' }, 'STRIPE_SECRET_KEY'],
-    [{ ...VALID, STRIPE_WEBHOOK_SECRET: undefined }, 'STRIPE_WEBHOOK_SECRET'],
-    [
-      { ...VALID, STRIPE_MEMBERSHIP_PRICE_ID: '' },
-      'STRIPE_MEMBERSHIP_PRICE_ID',
-    ],
-    [{ ...VALID, STRIPE_SECRET_KEY: 'sk_live_51abc' }, 'STRIPE_SECRET_KEY'],
-    [{ ...VALID, STRIPE_SECRET_KEY: 'rk_live_51abc' }, 'STRIPE_SECRET_KEY'],
-    [{ ...VALID, STRIPE_WEBHOOK_SECRET: 'abc' }, 'STRIPE_WEBHOOK_SECRET'],
-    [
-      { ...VALID, STRIPE_MEMBERSHIP_PRICE_ID: 'prod_1' },
-      'STRIPE_MEMBERSHIP_PRICE_ID',
-    ],
-  ] as const) {
-    refuses(env, name);
-  }
-});
-
-test('BIL-1 only a whole test-mode key and a whole webhook secret are accepted', () => {
-  for (const key of [
-    'pk_test_51abc',
-    'sk_test_',
-    'xsk_test_51abc',
-    'sk_test_51abc sk_live_51abc',
-  ]) {
-    refuses({ ...VALID, STRIPE_SECRET_KEY: key }, 'STRIPE_SECRET_KEY');
-  }
-  for (const secret of ['whsec_', 'xwhsec_abc', 'whsec_abc def']) {
-    refuses(
-      { ...VALID, STRIPE_WEBHOOK_SECRET: secret },
-      'STRIPE_WEBHOOK_SECRET',
+test.each([
+  { env: { ...VALID, STRIPE_SECRET_KEY: '' }, missing: 'STRIPE_SECRET_KEY' },
+  {
+    env: { ...VALID, STRIPE_WEBHOOK_SECRET: undefined },
+    missing: 'STRIPE_WEBHOOK_SECRET',
+  },
+  {
+    env: { ...VALID, STRIPE_MEMBERSHIP_PRICE_ID: '' },
+    missing: 'STRIPE_MEMBERSHIP_PRICE_ID',
+  },
+  {
+    env: { ...EMPTY, STRIPE_SECRET_KEY: 'sk_test_51abc' },
+    missing: 'STRIPE_WEBHOOK_SECRET, STRIPE_MEMBERSHIP_PRICE_ID',
+  },
+])(
+  'BIL-36 BIL-40 a set without $missing is refused by those names alone',
+  ({ env, missing }) => {
+    expect(() => findBillingConfig(env)).toThrow(
+      new Error(`Billing settings missing: ${missing}`),
     );
-  }
+  },
+);
+
+test.each([
+  { secretKey: 'sk_live_51abc' },
+  { secretKey: 'rk_live_51abc' },
+  { secretKey: 'pk_test_51abc' },
+  { secretKey: 'sk_test_' },
+  { secretKey: 'xsk_test_51abc' },
+  { secretKey: 'sk_test_51abc sk_live_51abc' },
+])(
+  'BIL-37 BIL-40 the secret key $secretKey is refused, and not repeated',
+  ({ secretKey }) => {
+    const env = { ...VALID, STRIPE_SECRET_KEY: secretKey };
+
+    expect(() => findBillingConfig(env)).toThrow(
+      new Error('STRIPE_SECRET_KEY is not a Stripe test-mode key'),
+    );
+  },
+);
+
+test.each([
+  { webhookSecret: 'abc' },
+  { webhookSecret: 'whsec_' },
+  { webhookSecret: 'xwhsec_abc' },
+  { webhookSecret: 'whsec_abc def' },
+])(
+  'BIL-38 BIL-40 the webhook secret $webhookSecret is refused, and not repeated',
+  ({ webhookSecret }) => {
+    const env = { ...VALID, STRIPE_WEBHOOK_SECRET: webhookSecret };
+
+    expect(() => findBillingConfig(env)).toThrow(
+      new Error('STRIPE_WEBHOOK_SECRET is not a Stripe webhook signing secret'),
+    );
+  },
+);
+
+test('BIL-39 BIL-40 a Price that is not a Price ID is refused by its setting, and not repeated', () => {
+  const env = { ...VALID, STRIPE_MEMBERSHIP_PRICE_ID: 'prod_1' };
+
+  expect(() => findBillingConfig(env)).toThrow(
+    /^(?!.*prod_1).*STRIPE_MEMBERSHIP_PRICE_ID/,
+  );
 });

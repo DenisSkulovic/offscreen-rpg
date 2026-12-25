@@ -1,42 +1,58 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
+import { AT } from '../../test/fixtures/facts.js';
 import { FakeStripe } from '../../test/fixtures/fake-stripe.js';
 import {
   customerNotFound,
-  customerStep,
+  decideCustomerStep,
   ownCustomer,
 } from './customer.rules.js';
 
-const NOW = Date.parse('2026-12-22T12:00:00Z');
-const msAgo = (ms: number) => new Date(NOW - ms);
-const HOUR = 3_600_000;
-const MINUTE = 60_000;
+const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
 
-test('BIL-4 BIL-35 a Customer create is replayed for 23 hours, unless its key holds a server error', () => {
-  const created = (ms: number, errorCode: string | null = null) => ({
-    createdAt: msAgo(ms),
-    errorCode,
+function msAgo(ms: number): Date {
+  return new Date(AT.getTime() - ms);
+}
+
+test.each([
+  { ageMs: 0, errorCode: null, step: 'replay' },
+  { ageMs: 0, errorCode: 'rate_limit', step: 'replay' },
+  { ageMs: 23 * HOUR_MS - 1, errorCode: null, step: 'replay' },
+  { ageMs: 23 * HOUR_MS, errorCode: null, step: 'search' },
+  { ageMs: 0, errorCode: 'api_error', step: 'search' },
+])(
+  'BIL-4 BIL-46 a create $ageMs ms old with the error $errorCode is a $step',
+  ({ ageMs, errorCode, step }) => {
+    const operation = { createdAt: msAgo(ageMs), errorCode };
+
+    expect(decideCustomerStep(operation, AT)).toBe(step);
+  },
+);
+
+test.each([
+  { ageMs: 0, meaning: 'awaiting_search' },
+  { ageMs: 5 * MINUTE_MS - 1, meaning: 'awaiting_search' },
+  { ageMs: 5 * MINUTE_MS, meaning: 'abandoned' },
+])(
+  'BIL-48 BIL-49 a Customer not found $ageMs ms after the last attempt means $meaning',
+  ({ ageMs, meaning }) => {
+    expect(customerNotFound({ updatedAt: msAgo(ageMs) }, AT)).toBe(meaning);
+  },
+);
+
+test('BIL-46 BIL-47 only a found Customer that names the account is its own', async () => {
+  const { customers } = new FakeStripe().client();
+  const other = await customers.create({
+    metadata: { storyhand_user_id: 'user_2' },
   });
-  assert.equal(customerStep(created(22 * HOUR), NOW), 'replay');
-  assert.equal(customerStep(created(23 * HOUR - 1), NOW), 'replay');
-  assert.equal(customerStep(created(23 * HOUR), NOW), 'search');
-  assert.equal(customerStep(created(0, 'api_error'), NOW), 'search');
-  assert.equal(customerStep(created(0, 'rate_limit'), NOW), 'replay');
-});
+  const own = await customers.create({
+    metadata: { storyhand_user_id: 'user_1' },
+  });
 
-test('BIL-4 BIL-35 a search that finds nothing is trusted 5 minutes after the last attempt', () => {
-  const tried = (ms: number) => ({ updatedAt: msAgo(ms) });
-  assert.equal(customerNotFound(tried(4 * MINUTE), NOW), 'awaiting_search');
-  assert.equal(customerNotFound(tried(5 * MINUTE - 1), NOW), 'awaiting_search');
-  assert.equal(customerNotFound(tried(5 * MINUTE), NOW), 'abandoned');
-});
+  const found = [
+    ownCustomer({ data: [other, own] }, 'user_1'),
+    ownCustomer({ data: [other] }, 'user_1'),
+  ];
 
-test("BIL-4 only a found Customer that names the account is the account's", async () => {
-  const stripe = new FakeStripe().client();
-  const made = (userId: string) =>
-    stripe.customers.create({ metadata: { storyhand_user_id: userId } });
-  const other = await made('user_2');
-  const own = await made('user_1');
-  assert.equal(ownCustomer({ data: [other, own] }, 'user_1'), own);
-  assert.equal(ownCustomer({ data: [other] }, 'user_1'), null);
+  expect(found).toStrictEqual([own, undefined]);
 });

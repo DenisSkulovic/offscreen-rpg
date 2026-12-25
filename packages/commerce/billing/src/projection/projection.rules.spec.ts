@@ -1,5 +1,4 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 import {
   currentSubscription,
   hasEnded,
@@ -7,149 +6,231 @@ import {
   subscriptionFacts,
 } from './projection.rules.js';
 
-test('BIL-17 it belongs to the mapped account, never to a live-mode, unmapped or other account', () => {
-  const of = (userId: string) => ({
-    livemode: false,
-    metadata: { storyhand_user_id: userId },
-  });
-  const unnamed = { livemode: false, metadata: null };
-  assert.deepEqual(projectionOwner(of('u_1'), 'u_1'), { userId: 'u_1' });
-  assert.deepEqual(projectionOwner(unnamed, 'u_1'), { userId: 'u_1' });
-  assert.deepEqual(projectionOwner({ ...of('u_1'), livemode: true }, 'u_1'), {
-    outcome: 'livemode_refused',
-  });
-  assert.deepEqual(projectionOwner(of('u_1'), undefined), {
-    outcome: 'unmapped_customer',
-  });
-  assert.deepEqual(projectionOwner(of('u_2'), 'u_1'), {
-    outcome: 'owner_mismatch',
-  });
+const PERIOD_END = 1_900_000_000;
+
+/** A subscription as Stripe answers, of the Price `price_1`. */
+function makeSubscription(
+  changes: Partial<Parameters<typeof subscriptionFacts>[0]> = {},
+): Parameters<typeof subscriptionFacts>[0] {
+  return {
+    status: 'active',
+    cancel_at_period_end: false,
+    cancel_at: null,
+    ended_at: null,
+    latest_invoice: null,
+    items: {
+      data: [{ price: { id: 'price_1' }, current_period_end: PERIOD_END }],
+    },
+    ...changes,
+  };
+}
+
+/** A stored subscription, by the days that decide which one is current. */
+function makeStored({
+  status = 'active',
+  periodEnd,
+  endedAt,
+}: {
+  readonly status?: string;
+  readonly periodEnd?: string;
+  readonly endedAt?: string;
+}) {
+  return {
+    status,
+    currentPeriodEnd: periodEnd === undefined ? null : new Date(periodEnd),
+    endedAt: endedAt === undefined ? null : new Date(endedAt),
+  };
+}
+
+test.each([
+  { named: 'its account', metadata: { storyhand_user_id: 'u_1' } },
+  { named: 'no account', metadata: {} },
+  { named: 'nothing at all', metadata: null },
+])(
+  "BIL-17 an object naming $named is projected for its Customer's account",
+  ({ metadata }) => {
+    const projected = projectionOwner({ livemode: false, metadata }, 'u_1');
+
+    expect(projected).toStrictEqual({ userId: 'u_1' });
+  },
+);
+
+test('BIL-17 an object of an unmapped Customer is not projected, whomever it names', () => {
+  const projected = projectionOwner(
+    { livemode: false, metadata: { storyhand_user_id: 'u_1' } },
+    undefined,
+  );
+
+  expect(projected).toStrictEqual({ outcome: 'unmapped_customer' });
 });
 
-test('BIL-16 it keeps the subscription as Stripe says it is, with the offer only for the offer’s Price', () => {
-  const subscription = {
+test("BIL-95 an object naming another account than its Customer's is not projected", () => {
+  const projected = projectionOwner(
+    { livemode: false, metadata: { storyhand_user_id: 'u_2' } },
+    'u_1',
+  );
+
+  expect(projected).toStrictEqual({ outcome: 'owner_mismatch' });
+});
+
+test('BIL-96 a live-mode object is not projected', () => {
+  const projected = projectionOwner(
+    { livemode: true, metadata: { storyhand_user_id: 'u_1' } },
+    'u_1',
+  );
+
+  expect(projected).toStrictEqual({ outcome: 'livemode_refused' });
+});
+
+test('BIL-16 a subscription is kept as Stripe says it is', () => {
+  const subscription = makeSubscription({
     status: 'canceled',
     cancel_at_period_end: true,
-    cancel_at: null,
     ended_at: 1_800_000_000,
     latest_invoice: 'in_1',
-    items: {
-      data: [{ price: { id: 'price_1' }, current_period_end: 1_900_000_000 }],
-    },
-  } as const;
+  });
+
   const facts = subscriptionFacts(subscription, 'price_1');
-  assert.deepEqual(facts, {
+
+  expect(facts).toStrictEqual({
     stripePriceId: 'price_1',
     offerId: 'membership-monthly',
     status: 'canceled',
-    currentPeriodEnd: new Date(1_900_000_000_000),
+    currentPeriodEnd: new Date('2030-03-17T17:46:40Z'),
     cancelAtPeriodEnd: true,
-    endedAt: new Date(1_800_000_000_000),
+    endedAt: new Date('2027-01-15T08:00:00Z'),
     latestInvoiceId: 'in_1',
   });
-  assert.deepEqual(subscriptionFacts(subscription, 'price_2'), {
-    ...facts,
-    offerId: null,
-  });
-});
-
-test('BIL-16 a cancel date no later than the period’s end means it ends with the period', () => {
-  const periodEnd = 1_900_000_000;
-  for (const [cancelAt, ends] of [
-    [periodEnd, true],
-    [periodEnd - 1, true],
-    [periodEnd + 1, false],
-    [null, false],
-  ] as const) {
-    const facts = subscriptionFacts(
-      {
-        status: 'active',
-        cancel_at_period_end: false,
-        cancel_at: cancelAt,
-        ended_at: null,
-        latest_invoice: null,
-        items: {
-          data: [{ price: { id: 'price_1' }, current_period_end: periodEnd }],
-        },
-      },
-      'price_1',
-    );
-    assert.equal(facts.cancelAtPeriodEnd, ends, String(cancelAt));
-  }
 });
 
 test('BIL-16 what a subscription does not have is kept as none', () => {
-  assert.deepEqual(
-    subscriptionFacts(
-      {
-        status: 'incomplete',
-        cancel_at_period_end: false,
-        cancel_at: null,
-        ended_at: null,
-        latest_invoice: null,
-        items: { data: [] },
-      },
-      'price_1',
-    ),
-    {
-      stripePriceId: null,
-      offerId: null,
-      status: 'incomplete',
-      currentPeriodEnd: null,
-      cancelAtPeriodEnd: false,
-      endedAt: null,
-      latestInvoiceId: null,
-    },
-  );
+  const subscription = makeSubscription({
+    status: 'incomplete',
+    items: { data: [] },
+  });
+
+  const facts = subscriptionFacts(subscription, 'price_1');
+
+  expect(facts).toStrictEqual({
+    stripePriceId: null,
+    offerId: null,
+    status: 'incomplete',
+    currentPeriodEnd: null,
+    cancelAtPeriodEnd: false,
+    endedAt: null,
+    latestInvoiceId: null,
+  });
 });
 
-test('BIL-6 only a canceled or incomplete_expired subscription has ended', () => {
-  for (const [status, ended] of [
-    ['canceled', true],
-    ['incomplete_expired', true],
-    ['active', false],
-    ['trialing', false],
-    ['incomplete', false],
-    ['past_due', false],
-    ['unpaid', false],
-    ['paused', false],
-  ] as const) {
-    assert.equal(hasEnded({ status }), ended, status);
-  }
+test.each([
+  { price: 'price_1', offerId: 'membership-monthly' },
+  { price: 'price_2', offerId: null },
+])(
+  'BIL-93 a subscription of price_1 has the offer $offerId when the offer sells $price',
+  ({ price, offerId }) => {
+    const facts = subscriptionFacts(makeSubscription(), price);
+
+    expect(facts.offerId).toBe(offerId);
+  },
+);
+
+test.each([
+  { says: 'cancel_at_period_end', atEnd: true, cancelAt: null, ends: true },
+  { says: "the period's end", atEnd: false, cancelAt: PERIOD_END, ends: true },
+  {
+    says: 'a second before',
+    atEnd: false,
+    cancelAt: 1_899_999_999,
+    ends: true,
+  },
+  {
+    says: 'a second after',
+    atEnd: false,
+    cancelAt: 1_900_000_001,
+    ends: false,
+  },
+  { says: 'no cancellation', atEnd: false, cancelAt: null, ends: false },
+])(
+  'BIL-94 whether a subscription ends with its period is $ends when Stripe gives $says',
+  ({ atEnd, cancelAt, ends }) => {
+    const subscription = makeSubscription({
+      cancel_at_period_end: atEnd,
+      cancel_at: cancelAt,
+    });
+
+    const facts = subscriptionFacts(subscription, 'price_1');
+
+    expect(facts.cancelAtPeriodEnd).toBe(ends);
+  },
+);
+
+test.each([
+  { status: 'canceled', ended: true },
+  { status: 'incomplete_expired', ended: true },
+  { status: 'active', ended: false },
+  { status: 'trialing', ended: false },
+  { status: 'incomplete', ended: false },
+  { status: 'past_due', ended: false },
+  { status: 'unpaid', ended: false },
+  { status: 'paused', ended: false },
+])(
+  'BIL-56 whether a subscription that is $status has ended is $ended',
+  ({ status, ended }) => {
+    const result = hasEnded({ status });
+
+    expect(result).toBe(ended);
+  },
+);
+
+test('BIL-100 a subscription that has not ended is current before one that has, though that renews later', () => {
+  const ended = makeStored({
+    status: 'canceled',
+    endedAt: '2026-12-01',
+    periodEnd: '2027-03-01',
+  });
+  const unended = makeStored({ status: 'past_due', periodEnd: '2027-01-01' });
+
+  const chosen = [
+    currentSubscription([ended, unended]),
+    currentSubscription([unended, ended]),
+  ];
+
+  expect(chosen).toStrictEqual([unended, unended]);
 });
 
-const ended = {
-  status: 'canceled',
-  endedAt: new Date('2026-12-01'),
-  currentPeriodEnd: new Date('2027-03-01'),
-};
-const older = {
-  status: 'incomplete_expired',
-  endedAt: new Date('2026-06-01'),
-  currentPeriodEnd: null,
-};
-const late = {
-  status: 'past_due',
-  endedAt: null,
-  currentPeriodEnd: new Date('2027-01-01'),
-};
+test('BIL-100 of several that have not ended the one with the latest period end is current', () => {
+  const sooner = makeStored({ periodEnd: '2027-01-01' });
+  const later = makeStored({ periodEnd: '2027-02-01' });
 
-test('BIL-21 a subscription that has not ended is shown before a newer one that has', () => {
-  assert.equal(currentSubscription([ended, late]), late);
-  assert.equal(currentSubscription([late, ended]), late);
-  assert.equal(currentSubscription([ended]), ended);
-  assert.equal(currentSubscription([]), null);
+  const chosen = [
+    currentSubscription([sooner, later]),
+    currentSubscription([later, sooner]),
+  ];
+
+  expect(chosen).toStrictEqual([later, later]);
 });
 
-test('BIL-21 when all have ended the one that ended last is shown, in whatever order they come', () => {
-  const never = { ...ended, endedAt: null };
-  assert.equal(currentSubscription([older, ended]), ended);
-  assert.equal(currentSubscription([ended, older]), ended);
-  assert.equal(currentSubscription([never, older]), older);
+test('BIL-101 when all have ended the one that ended last is current, in whatever order they come', () => {
+  const first = makeStored({
+    status: 'incomplete_expired',
+    endedAt: '2026-06-01',
+    periodEnd: '2027-06-01',
+  });
+  const last = makeStored({ status: 'canceled', endedAt: '2026-12-01' });
+  const unknown = makeStored({ status: 'canceled' });
+
+  const chosen = [
+    currentSubscription([unknown, first, last]),
+    currentSubscription([last, first, unknown]),
+  ];
+
+  expect(chosen).toStrictEqual([last, last]);
 });
 
-test('BIL-21 of several that have not ended the one with the latest period end is shown', () => {
-  const next = { ...late, currentPeriodEnd: new Date('2027-02-01') };
-  assert.equal(currentSubscription([late, next]), next);
-  assert.equal(currentSubscription([next, late]), next);
+test('BIL-99 an account without subscriptions has no current one', () => {
+  const none: readonly ReturnType<typeof makeStored>[] = [];
+
+  const chosen = currentSubscription(none);
+
+  expect(chosen).toBeUndefined();
 });

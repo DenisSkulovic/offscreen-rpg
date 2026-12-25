@@ -1,8 +1,8 @@
-import assert from 'node:assert/strict';
-import { describe, test } from 'vitest';
-import { FakeStripe } from '../../test/fixtures/fake-stripe.js';
+import type { ExpectedStatement } from '@offscreen/db/testing';
+import { expect, test } from 'vitest';
 import {
   billing,
+  clock,
   CUSTOMER,
   owner,
   PRICE,
@@ -12,198 +12,258 @@ import {
   ticket,
   USER,
 } from '../../test/fixtures/facts.js';
+import { FakeStripe } from '../../test/fixtures/fake-stripe.js';
 import { ProjectionRepository } from './projection.repository.js';
 import { ProjectionService } from './projection.service.js';
 
-const service = (
-  facts: Parameters<typeof billing>[0],
-  fake = new FakeStripe(),
-) => {
-  const { db, client } = billing(facts, fake);
-  return new ProjectionService(new ProjectionRepository(db), client, PRICE);
-};
-
-/** A subscription in the fake, of our Customer unless told otherwise. */
-const subscriptionIn = (
-  fake: FakeStripe,
-  values: Partial<Parameters<FakeStripe['subscription']>[0]> = {},
-) =>
+/** The first subscription a fresh fake holds and its invoice; `changes` replace its defaults. */
+function makeStripe(
+  changes: Partial<Parameters<FakeStripe['subscription']>[0]> = {},
+): FakeStripe {
+  const fake = new FakeStripe();
   fake.subscription({
     customer: CUSTOMER,
     priceId: PRICE,
     status: 'active',
-    ...values,
+    ...changes,
   });
-const invoiceOf = (subscription: { latest_invoice: string | null }) =>
-  subscription.latest_invoice ?? '';
+  return fake;
+}
 
-describe('projecting', () => {
-  test('BIL-16 BIL-18 BIL-19 a subscription is written with its invoice under the ticket taken before the read', async () => {
-    const fake = new FakeStripe();
-    const { id } = subscriptionIn(fake, {
-      metadata: { storyhand_user_id: USER },
-    });
-    const projection = service(
-      [
-        ticket,
-        { ...owner(), times: 2 },
-        projected(id, USER, PRICE, 'membership-monthly', 'active', 7n),
-        projectedInvoice(USER, 'paid', 900, 'eur', 7n),
-      ],
-      fake,
-    );
-    assert.equal(await projection.syncSubscription(id), 'synced');
-  });
+function setup(facts: readonly ExpectedStatement[], fake: FakeStripe) {
+  const { db, client, statements } = billing(facts, fake);
+  return {
+    projectionService: new ProjectionService(
+      db,
+      new ProjectionRepository(),
+      client,
+      PRICE,
+      clock,
+    ),
+    statements,
+    paths: () => fake.requests.map(({ path }) => path),
+  };
+}
 
-  test('BIL-19 an invoice is written, then its subscription is synced under a later ticket', async () => {
-    const fake = new FakeStripe();
-    const subscription = subscriptionIn(fake, { invoiceStatus: 'open' });
-    const { id } = subscription;
-    const invoice = invoiceOf(subscription);
-    const projection = service(
-      [
-        ticket,
-        { ...ticket, answer: [{ ticket: '8' }] },
-        { ...owner(), times: 3 },
-        projectedInvoice(invoice, id, 'open', 0, 7n),
-        projected(id, 8n),
-        projectedInvoice(invoice, 8n),
-      ],
-      fake,
-    );
-    assert.equal(await projection.syncInvoice(invoice), 'synced');
-  });
-
-  test('BIL-17 an invoice of an unmapped Customer ends there', async () => {
-    const fake = new FakeStripe();
-    const invoice = invoiceOf(subscriptionIn(fake));
-    const projection = service([ticket, owner(null)], fake);
-    assert.equal(await projection.syncInvoice(invoice), 'unmapped_customer');
-    assert.equal(fake.count('GET', '/v1/subscriptions'), 0);
-  });
-
-  test('BIL-16 a subscription Stripe has not invoiced yet is written without an invoice', async () => {
-    const fake = new FakeStripe();
-    const subscription = subscriptionIn(fake, { status: 'trialing' });
-    subscription.latest_invoice = null;
-    const projection = service(
-      [ticket, owner(), projected(subscription.id, 'trialing', 7n)],
-      fake,
-    );
-    assert.equal(await projection.syncSubscription(subscription.id), 'synced');
-  });
-
-  test('BIL-17 an invoice that names no Customer belongs to no account and is not projected', async () => {
-    const fake = new FakeStripe();
-    const invoice = invoiceOf(subscriptionIn(fake));
-    Object.assign(fake.invoices.get(invoice) ?? {}, { customer: null });
-    assert.equal(
-      await service([ticket], fake).syncInvoice(invoice),
-      'unmapped_customer',
-    );
-  });
-
-  test('BIL-19 an invoice without a subscription is written alone', async () => {
-    const fake = new FakeStripe();
-    const invoice = invoiceOf(subscriptionIn(fake));
-    Object.assign(fake.invoices.get(invoice) ?? {}, { parent: null });
-    const projection = service(
-      [ticket, owner(), projectedInvoice(invoice, 7n)],
-      fake,
-    );
-    assert.equal(await projection.syncInvoice(invoice), 'synced');
-    assert.equal(fake.count('GET', '/v1/subscriptions'), 0);
-  });
-
-  for (const [name, values, facts, outcome] of [
-    ['of an unmapped Customer', {}, [owner(null)], 'unmapped_customer'],
+test('BIL-16 BIL-18 BIL-19 a subscription is written with its latest invoice under the ticket taken before the read', async () => {
+  const { projectionService, statements } = setup(
     [
-      'naming another account',
-      { metadata: { storyhand_user_id: 'user_2' } },
-      [owner()],
-      'owner_mismatch',
+      ticket,
+      { ...owner(), times: 2 },
+      projected('sub_1', USER, PRICE, 'membership-monthly', 'active', 7n),
+      projectedInvoice('in_2', USER, 'paid', 900, 'eur', 7n),
     ],
-    ['that is live-mode', { livemode: true }, [owner()], 'livemode_refused'],
-  ] as const) {
-    test(`BIL-17 a subscription ${name} is not projected, nor is its invoice`, async () => {
-      const fake = new FakeStripe();
-      const { id } = subscriptionIn(fake, values);
-      const projection = service([ticket, ...facts], fake);
-      assert.equal(await projection.syncSubscription(id), outcome);
-    });
-  }
+    makeStripe({ metadata: { storyhand_user_id: USER } }),
+  );
 
-  test('BIL-17 an invoice whose metadata names another account is not projected, nor is its subscription read', async () => {
-    const fake = new FakeStripe();
-    const subscription = subscriptionIn(fake, {
-      invoiceMetadata: { storyhand_user_id: 'user_2' },
-    });
-    const projection = service([ticket, owner()], fake);
-    assert.equal(
-      await projection.syncInvoice(invoiceOf(subscription)),
-      'owner_mismatch',
-    );
-    assert.equal(fake.count('GET', '/v1/subscriptions'), 0);
-  });
+  const outcome = await projectionService.syncSubscription('sub_1');
 
-  test('BIL-18 without a ticket nothing is read from Stripe', async () => {
-    const fake = new FakeStripe();
-    const lost = { ...ticket, answer: new Error('connection lost') };
-    await assert.rejects(service([lost], fake).syncSubscription('sub_1'));
-    await assert.rejects(service([lost], fake).syncInvoice('in_1'));
-    await assert.rejects(service([lost], fake).syncCustomer(CUSTOMER));
-    assert.deepEqual(fake.requests, []);
-  });
+  expect(outcome).toBe('synced');
+  expect(statements[0]?.text).toContain('nextval');
+});
 
-  test('BIL-6 BIL-23 every subscription of the Customer is projected under one ticket, then the Customer is marked synced', async () => {
-    const fake = new FakeStripe();
-    const first = subscriptionIn(fake, { status: 'canceled' });
-    const second = subscriptionIn(fake);
-    const projection = service(
-      [
-        ticket,
-        { ...owner(), times: 4 },
-        projected(first.id, 7n),
-        projectedInvoice(invoiceOf(first), 7n),
-        projected(second.id, 7n),
-        projectedInvoice(invoiceOf(second), 7n),
-        { ...synced, values: [CUSTOMER] },
-      ],
-      fake,
-    );
-    await projection.syncCustomer(CUSTOMER);
-  });
+test('BIL-140 an invoice is written, then its subscription is synced under a later ticket', async () => {
+  const { projectionService, paths } = setup(
+    [
+      ticket,
+      { ...ticket, answer: [{ ticket: '8' }] },
+      { ...owner(), times: 3 },
+      projectedInvoice('in_2', 'sub_1', 'open', 0, 7n),
+      projected('sub_1', 8n),
+      projectedInvoice('in_2', 8n),
+    ],
+    makeStripe({ invoiceStatus: 'open' }),
+  );
 
-  test('BIL-6 BIL-23 a Customer with more subscriptions than one answer of Stripe holds is read to the end', async () => {
-    const fake = new FakeStripe();
-    const ids = Array.from({ length: 45 }, () => subscriptionIn(fake).id);
-    const projection = service(
-      [
-        ticket,
-        { ...owner(), times: 2 * ids.length },
-        ...ids.map((id) => ({ ...projected(id), times: 1 })),
-        { ...projectedInvoice(), times: ids.length },
-        synced,
-      ],
-      fake,
-    );
-    await projection.syncCustomer(CUSTOMER);
-  });
+  const outcome = await projectionService.syncInvoice('in_2');
 
-  test('BIL-23 a Customer whose projection could not be written is not marked synced', async () => {
-    const fake = new FakeStripe();
-    subscriptionIn(fake);
-    const projection = service(
-      [
-        ticket,
-        owner(),
-        {
-          statement: /^insert into "billing_subscription"/,
-          answer: new Error('connection lost'),
-        },
-      ],
-      fake,
-    );
-    await assert.rejects(projection.syncCustomer(CUSTOMER));
+  expect(outcome).toBe('synced');
+  expect(paths()).toStrictEqual([
+    '/v1/invoices/in_2',
+    '/v1/subscriptions/sub_1',
+  ]);
+});
+
+test('BIL-140 an invoice without a subscription is written alone', async () => {
+  const fake = makeStripe();
+  Object.assign(fake.invoices.get('in_2') ?? {}, { parent: null });
+  const { projectionService, paths } = setup(
+    [ticket, owner(), projectedInvoice('in_2', 7n)],
+    fake,
+  );
+
+  const outcome = await projectionService.syncInvoice('in_2');
+
+  expect(outcome).toBe('synced');
+  expect(paths()).toStrictEqual(['/v1/invoices/in_2']);
+});
+
+test('BIL-16 a subscription Stripe has not invoiced yet is written without an invoice', async () => {
+  const fake = makeStripe({ status: 'trialing' });
+  Object.assign(fake.subscriptions.get('sub_1') ?? {}, {
+    latest_invoice: null,
   });
+  const { projectionService } = setup(
+    [ticket, owner(), projected('sub_1', 'trialing', 7n)],
+    fake,
+  );
+
+  const outcome = await projectionService.syncSubscription('sub_1');
+
+  expect(outcome).toBe('synced');
+});
+
+test('BIL-17 a subscription and an invoice of an unmapped Customer are not projected', async () => {
+  const { projectionService, paths } = setup(
+    [
+      { ...ticket, times: 2 },
+      { ...owner(null), times: 2 },
+    ],
+    makeStripe(),
+  );
+
+  const outcomes = [
+    await projectionService.syncSubscription('sub_1'),
+    await projectionService.syncInvoice('in_2'),
+  ];
+
+  expect(outcomes).toStrictEqual(['unmapped_customer', 'unmapped_customer']);
+  expect(paths()).toStrictEqual([
+    '/v1/subscriptions/sub_1',
+    '/v1/invoices/in_2',
+  ]);
+});
+
+test('BIL-17 an invoice that names no Customer is not projected', async () => {
+  const fake = makeStripe();
+  Object.assign(fake.invoices.get('in_2') ?? {}, { customer: null });
+  const { projectionService } = setup([ticket], fake);
+
+  const outcome = await projectionService.syncInvoice('in_2');
+
+  expect(outcome).toBe('unmapped_customer');
+});
+
+test('BIL-95 a subscription and an invoice naming another account are not projected', async () => {
+  const named = { storyhand_user_id: 'user_2' };
+  const { projectionService, paths } = setup(
+    [
+      { ...ticket, times: 2 },
+      { ...owner(), times: 2 },
+    ],
+    makeStripe({ metadata: named, invoiceMetadata: named }),
+  );
+
+  const outcomes = [
+    await projectionService.syncSubscription('sub_1'),
+    await projectionService.syncInvoice('in_2'),
+  ];
+
+  expect(outcomes).toStrictEqual(['owner_mismatch', 'owner_mismatch']);
+  expect(paths()).toStrictEqual([
+    '/v1/subscriptions/sub_1',
+    '/v1/invoices/in_2',
+  ]);
+});
+
+test('BIL-96 a live-mode subscription and invoice are not projected', async () => {
+  const { projectionService } = setup(
+    [
+      { ...ticket, times: 2 },
+      { ...owner(), times: 2 },
+    ],
+    makeStripe({ livemode: true }),
+  );
+
+  const outcomes = [
+    await projectionService.syncSubscription('sub_1'),
+    await projectionService.syncInvoice('in_2'),
+  ];
+
+  expect(outcomes).toStrictEqual(['livemode_refused', 'livemode_refused']);
+});
+
+test('BIL-18 a sync that gets no ticket reads nothing from Stripe', async () => {
+  const lost = new Error('connection lost');
+  const { projectionService, paths } = setup(
+    [{ ...ticket, answer: lost, times: 3 }],
+    makeStripe(),
+  );
+
+  const syncs = await Promise.allSettled([
+    projectionService.syncSubscription('sub_1'),
+    projectionService.syncInvoice('in_2'),
+    projectionService.syncCustomer(CUSTOMER),
+  ]);
+
+  expect(syncs.map(({ status }) => status)).toStrictEqual([
+    'rejected',
+    'rejected',
+    'rejected',
+  ]);
+  expect(paths()).toStrictEqual([]);
+});
+
+test('BIL-23 BIL-57 every subscription of the Customer is synced, then the Customer is marked synced', async () => {
+  const fake = makeStripe({ status: 'canceled' });
+  fake.subscription({ customer: CUSTOMER, priceId: PRICE, status: 'active' });
+  const { projectionService, statements } = setup(
+    [
+      ticket,
+      { ...owner(), times: 4 },
+      projected('sub_1', 'canceled', 7n),
+      projectedInvoice('in_2', 7n),
+      projected('sub_3', 'active', 7n),
+      projectedInvoice('in_4', 7n),
+      { ...synced, values: [CUSTOMER] },
+    ],
+    fake,
+  );
+
+  await projectionService.syncCustomer(CUSTOMER);
+
+  expect(statements.at(-1)?.text).toMatch(/^update "billing_customer"/);
+});
+
+test('BIL-23 BIL-57 a Customer with more subscriptions than one answer of Stripe holds is read to the end', async () => {
+  const fake = new FakeStripe();
+  const ids = Array.from(
+    { length: 45 },
+    () =>
+      fake.subscription({
+        customer: CUSTOMER,
+        priceId: PRICE,
+        status: 'active',
+      }).id,
+  );
+  const { projectionService, statements } = setup(
+    [
+      ticket,
+      { ...owner(), times: 90 },
+      ...ids.map((id) => projected(id)),
+      { ...projectedInvoice(), times: 45 },
+      synced,
+    ],
+    fake,
+  );
+
+  await projectionService.syncCustomer(CUSTOMER);
+
+  expect(
+    statements.filter(({ text }) =>
+      text.includes('into "billing_subscription"'),
+    ),
+  ).toHaveLength(45);
+});
+
+test('BIL-116 a Customer whose projection could not be written is not marked synced', async () => {
+  const lost = new Error('connection lost');
+  const { projectionService } = setup(
+    [ticket, owner(), { ...projected('sub_1'), answer: lost }],
+    makeStripe(),
+  );
+
+  const syncing = projectionService.syncCustomer(CUSTOMER);
+
+  await expect(syncing).rejects.toHaveProperty('cause', lost);
 });

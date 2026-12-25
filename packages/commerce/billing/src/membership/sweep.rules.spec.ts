@@ -1,31 +1,63 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 import { failureCode, readSweepLimit } from './sweep.rules.js';
 
-test('BIL-35 a sweep limit is a whole number from 1 to 500', () => {
-  assert.equal(readSweepLimit(1), 1);
-  assert.equal(readSweepLimit(500), 500);
-  for (const limit of [0, -1, 501, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
-    assert.throws(() => readSweepLimit(limit), RangeError, String(limit));
-  }
+test.each([{ limit: 1 }, { limit: 25 }, { limit: 500 }])(
+  'BIL-35 a sweep takes a limit of $limit',
+  ({ limit }) => {
+    const read = readSweepLimit(limit);
+
+    expect(read).toBe(limit);
+  },
+);
+
+test.each([
+  { limit: 0 },
+  { limit: -1 },
+  { limit: 501 },
+  { limit: 1.5 },
+  { limit: Number.NaN },
+  { limit: Number.POSITIVE_INFINITY },
+])('BIL-35 BIL-132 a limit of $limit is a RangeError', ({ limit }) => {
+  const read = () => readSweepLimit(limit);
+
+  expect(read).toThrow(
+    new RangeError('limit must be a whole number from 1 to 500'),
+  );
 });
 
-test('BIL-24 an item failed when Stripe refused, gave no final answer or its event is given up', () => {
-  assert.equal(failureCode({ status: 'failed', code: 'no_such' }), 'no_such');
-  assert.equal(failureCode({ status: 'retry_later' }), 'retry_later');
-  assert.equal(
-    failureCode({ status: 'processed', outcome: 'failed' }),
-    'event_given_up',
-  );
-  for (const done of [
-    undefined,
-    'settled',
-    { status: 'abandoned' },
-    { status: 'awaiting_search' },
-    { status: 'skipped' },
-    { status: 'processed', outcome: 'synced' },
-    { status: 'redirect', url: 'https://example.com' },
-  ] as const) {
-    assert.equal(failureCode(done), null);
-  }
+test("BIL-118 an item Stripe refused failed with the error's code", () => {
+  const code = failureCode({ kind: 'failed', code: 'no_such' });
+
+  expect(code).toBe('no_such');
+});
+
+test('BIL-118 an item without a final answer of Stripe failed with retry_later', () => {
+  const code = failureCode({ kind: 'retry_later' });
+
+  expect(code).toBe('retry_later');
+});
+
+test('BIL-119 an event given up failed with event_given_up', () => {
+  const code = failureCode({ kind: 'processed', outcome: 'failed' });
+
+  expect(code).toBe('event_given_up');
+});
+
+test("BIL-120 an operation that waits for Stripe's search index has not failed", () => {
+  const code = failureCode({ kind: 'awaiting_search' });
+
+  expect(code).toBeUndefined();
+});
+
+test.each([
+  { answer: undefined },
+  { answer: 'settled' },
+  { answer: { kind: 'abandoned' } },
+  { answer: { kind: 'skipped' } },
+  { answer: { kind: 'processed', outcome: 'synced' } },
+  { answer: { kind: 'redirect', url: 'https://example.com' } },
+])('BIL-117 an item that answered $answer has not failed', ({ answer }) => {
+  const code = failureCode(answer);
+
+  expect(code).toBeUndefined();
 });

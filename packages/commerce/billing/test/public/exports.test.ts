@@ -1,56 +1,71 @@
-import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
-import * as billing from '@offscreen/billing';
+import * as root from '@offscreen/billing';
+import type { BillingServices } from '@offscreen/billing';
 import * as tables from '@offscreen/billing/db';
 import * as schemas from '@offscreen/billing/schemas';
 import { scriptedDatabase } from '@offscreen/db/testing';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 import { z } from 'zod';
+import { must } from '../fixtures/must.js';
+
+/** Every method an application may call: the compiler refuses one too many and one too few. */
+const METHODS: {
+  readonly [S in keyof BillingServices]: Readonly<
+    Record<keyof BillingServices[S], 'function'>
+  >;
+} = {
+  checkout: { startCheckout: 'function', openPortal: 'function' },
+  stripeEvents: { receiveEvent: 'function', processEvent: 'function' },
+  membership: { readBilling: 'function', refreshAccount: 'function' },
+};
 
 // The built package, as a consumer resolves it.
-const consumer = createRequire(import.meta.url);
-const manifest = z
-  .looseObject({
-    bin: z.unknown(),
-    dependencies: z.record(z.string(), z.string()),
-    devDependencies: z.record(z.string(), z.string()),
-  })
-  .parse(
-    JSON.parse(
-      readFileSync(resolve(import.meta.dirname, '../../package.json'), 'utf8'),
-    ),
-  );
-const { db } = scriptedDatabase([]);
-const read = billing.readBillingConfig({
-  STRIPE_SECRET_KEY: 'sk_test_51abc',
-  STRIPE_WEBHOOK_SECRET: 'whsec_configured',
-  STRIPE_MEMBERSHIP_PRICE_ID: 'price_1abc',
-});
-assert.ok(read);
-const config = read;
-const stripe = billing.createStripeClient(config);
-const services = billing.createBillingServices({ db, stripe, config });
+const CONSUMER = createRequire(import.meta.url);
 
-test('BIL-26 the root exposes exactly the Billing services', () => {
-  assert.deepEqual(Object.keys(billing).sort(), [
+function readManifest() {
+  const text = readFileSync(
+    resolve(import.meta.dirname, '../../package.json'),
+    'utf8',
+  );
+  return z
+    .looseObject({
+      bin: z.record(z.string(), z.string()),
+      exports: z.record(z.string(), z.unknown()),
+      dependencies: z.record(z.string(), z.string()),
+      devDependencies: z.record(z.string(), z.string()),
+    })
+    .parse(JSON.parse(text));
+}
+
+function setup() {
+  const config = must(
+    root.findBillingConfig({
+      STRIPE_SECRET_KEY: 'sk_test_51abc',
+      STRIPE_WEBHOOK_SECRET: 'whsec_configured',
+      STRIPE_MEMBERSHIP_PRICE_ID: 'price_1abc',
+    }),
+  );
+  const stripe = root.createStripeClient(config);
+  const { db } = scriptedDatabase([]);
+  return { db, stripe, config, logger: undefined };
+}
+
+test('BIL-26 the root exports at runtime exactly its three functions', () => {
+  const names = Object.keys(root).sort();
+
+  expect(names).toStrictEqual([
     'createBillingServices',
     'createStripeClient',
-    'readBillingConfig',
+    'findBillingConfig',
   ]);
 });
 
-test('BIL-26 the services are the checkout, Stripe events and the membership', () => {
-  assert.deepEqual(Object.keys(services).sort(), [
-    'checkout',
-    'membership',
-    'stripeEvents',
-  ]);
-});
+test('BIL-27 the db entry exports at runtime exactly the tables and the sync sequence', () => {
+  const names = Object.keys(tables).sort();
 
-test('BIL-27 the db entry exposes exactly the tables and the sync sequence', () => {
-  assert.deepEqual(Object.keys(tables).sort(), [
+  expect(names).toStrictEqual([
     'billingCustomer',
     'billingEvent',
     'billingInvoice',
@@ -60,47 +75,101 @@ test('BIL-27 the db entry exposes exactly the tables and the sync sequence', () 
   ]);
 });
 
-test('BIL-28 the schemas entry exposes exactly the view schema and imports only Zod', () => {
-  assert.deepEqual(Object.keys(schemas).sort(), ['billingViewSchema']);
+test('BIL-28 the schemas entry exports at runtime exactly the view schema', () => {
+  const names = Object.keys(schemas);
+
+  expect(names).toStrictEqual(['billingViewSchema']);
+});
+
+test('BIL-127 the schemas entry imports only Zod', () => {
   const source = readFileSync(
-    consumer.resolve('@offscreen/billing/schemas'),
+    CONSUMER.resolve('@offscreen/billing/schemas'),
     'utf8',
   );
+
   const imports = [
-    ...source.matchAll(/\b(?:from|import)\s*\(?\s*'([^']+)'/g),
-  ].map((m) => m[1]);
-  assert.deepEqual(imports, ['zod']);
+    ...source.matchAll(/\b(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g),
+  ].map(([, name]) => name);
+
+  expect(imports).toStrictEqual(['zod']);
 });
 
-test('BIL-25 the reconcile command is the package bin', () => {
-  assert.deepEqual(manifest.bin, {
+test('BIL-125 the services are the checkout, Stripe events and the membership, with their methods', () => {
+  const services = root.createBillingServices(setup());
+
+  expect(Object.keys(services).sort()).toStrictEqual([
+    'checkout',
+    'membership',
+    'stripeEvents',
+  ]);
+  expect({
+    checkout: {
+      startCheckout: typeof services.checkout.startCheckout,
+      openPortal: typeof services.checkout.openPortal,
+    },
+    stripeEvents: {
+      receiveEvent: typeof services.stripeEvents.receiveEvent,
+      processEvent: typeof services.stripeEvents.processEvent,
+    },
+    membership: {
+      readBilling: typeof services.membership.readBilling,
+      refreshAccount: typeof services.membership.refreshAccount,
+    },
+  }).toStrictEqual(METHODS);
+});
+
+test('BIL-126 the reconcile command is the one bin, and no entry offers the sweep', () => {
+  const manifest = readManifest();
+
+  expect(manifest.bin).toStrictEqual({
     'storyhand-billing-reconcile': './dist/src/reconciling/reconcile.entry.js',
   });
+  expect(Object.keys(manifest.exports)).toStrictEqual([
+    '.',
+    './db',
+    './schemas',
+  ]);
 });
 
-test('BIL-2 the SDK client states its API version, retries and timeout', () => {
-  assert.equal(stripe.getApiField('version'), '2026-12-16.endive');
-  assert.equal(stripe.getMaxNetworkRetries(), 2);
-  assert.equal(stripe.getApiField('timeout'), 20_000);
+test('BIL-2 the SDK client states its API version', () => {
+  const { stripe } = setup();
+
+  expect(stripe.getApiField('version')).toBe('2026-12-16.endive');
 });
 
-test('BIL-11 BIL-26 the services check deliveries with the configured webhook secret', async () => {
+test('BIL-41 the SDK client retries a request at most twice', () => {
+  const { stripe } = setup();
+
+  expect(stripe.getMaxNetworkRetries()).toBe(2);
+});
+
+test('BIL-42 the SDK client waits at most 20 seconds for an answer', () => {
+  const { stripe } = setup();
+
+  expect(stripe.getApiField('timeout')).toBe(20_000);
+});
+
+test('BIL-11 the services verify a delivery with the configured webhook secret', async () => {
   // A live-mode event: refused after its signature, before anything is stored.
   const body = JSON.stringify({ id: 'evt_1', livemode: true });
-  const signature = stripe.webhooks.generateTestHeaderString({
+  const supplies = setup();
+  const signature = supplies.stripe.webhooks.generateTestHeaderString({
     payload: body,
     secret: 'whsec_configured',
   });
-  assert.deepEqual(await services.stripeEvents.receiveEvent(body, signature), {
-    status: 'livemode_refused',
-  });
+  const { stripeEvents } = root.createBillingServices(supplies);
+
+  const result = await stripeEvents.receiveEvent(body, signature);
+
+  expect(result).toStrictEqual({ kind: 'refused', code: 'livemode_refused' });
 });
 
-test('BIL-34 Billing depends on neither Usage nor Entitlements', () => {
-  const names = Object.keys({
-    ...manifest.dependencies,
-    ...manifest.devDependencies,
-  });
-  assert.ok(!names.includes('@offscreen/usage'));
-  assert.ok(!names.includes('@offscreen/entitlements'));
+test('BIL-130 Billing depends on neither Usage nor Entitlements', () => {
+  const { dependencies, devDependencies } = readManifest();
+
+  const names = Object.keys({ ...dependencies, ...devDependencies });
+
+  expect(names).toContain('@offscreen/pricing');
+  expect(names).not.toContain('@offscreen/usage');
+  expect(names).not.toContain('@offscreen/entitlements');
 });

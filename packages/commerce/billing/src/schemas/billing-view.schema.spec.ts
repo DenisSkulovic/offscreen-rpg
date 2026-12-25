@@ -1,5 +1,4 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 import { billingViewSchema } from './billing-view.schema.js';
 
 const SUBSCRIPTION = {
@@ -24,34 +23,80 @@ const VIEW = {
   canSubscribe: false,
   canManage: true,
 };
-const accepts = (view: unknown) => billingViewSchema.safeParse(view).success;
 
-test('BIL-21 the view is its stated fields, with no subscription or invoice when there is none', () => {
-  assert.equal(accepts(VIEW), true);
-  assert.equal(
-    accepts({
+test.each([
+  { account: 'a member', view: VIEW },
+  {
+    account: 'an account without a subscription or an invoice',
+    view: {
       ...VIEW,
       membership: 'not_member',
       subscription: null,
       latestInvoice: null,
-    }),
-    true,
-  );
+    },
+  },
+])('BIL-105 the view of $account is read unchanged', ({ view }) => {
+  const read = billingViewSchema.parse(view);
+
+  expect(read).toStrictEqual(view);
 });
 
-test('BIL-21 a view of another mode, membership or offer, a partial amount or an extra field is refused', () => {
-  for (const wrong of [
-    { mode: 'live' },
-    { membership: 'trialing' },
-    { stripeCustomerId: 'cus_1' },
-    { canManage: undefined },
-    { subscription: { ...SUBSCRIPTION, offer: 'membership-yearly' } },
-    { subscription: { ...SUBSCRIPTION, currentPeriodEnd: 'tomorrow' } },
-    { subscription: { ...SUBSCRIPTION, stripeSubscriptionId: 'sub_1' } },
-    { latestInvoice: { ...INVOICE, amountDue: 9.5 } },
-    { latestInvoice: { ...INVOICE, amountPaid: 9.5 } },
-    { latestInvoice: { ...INVOICE, id: 'in_1' } },
-  ]) {
-    assert.equal(accepts({ ...VIEW, ...wrong }), false, JSON.stringify(wrong));
-  }
+test.each([
+  { fault: 'another mode', path: 'mode', wrong: { mode: 'live' } },
+  {
+    fault: 'an unknown membership',
+    path: 'membership',
+    wrong: { membership: 'trialing' },
+  },
+  {
+    fault: 'a Stripe id',
+    path: '',
+    wrong: { stripeCustomerId: 'cus_1' },
+  },
+  {
+    fault: 'a missing field',
+    path: 'canManage',
+    wrong: { canManage: undefined },
+  },
+  {
+    fault: 'another offer',
+    path: 'subscription.offer',
+    wrong: { subscription: { ...SUBSCRIPTION, offer: 'membership-yearly' } },
+  },
+  {
+    fault: 'a period end that is no time',
+    path: 'subscription.currentPeriodEnd',
+    wrong: { subscription: { ...SUBSCRIPTION, currentPeriodEnd: 'tomorrow' } },
+  },
+  {
+    fault: 'an end that is no time',
+    path: 'subscription.endedAt',
+    wrong: { subscription: { ...SUBSCRIPTION, endedAt: 'yesterday' } },
+  },
+  {
+    fault: "a subscription's Stripe id",
+    path: 'subscription',
+    wrong: { subscription: { ...SUBSCRIPTION, stripeSubscriptionId: 'sub_1' } },
+  },
+  {
+    fault: 'a part of a minor unit due',
+    path: 'latestInvoice.amountDue',
+    wrong: { latestInvoice: { ...INVOICE, amountDue: 9.5 } },
+  },
+  {
+    fault: 'a part of a minor unit paid',
+    path: 'latestInvoice.amountPaid',
+    wrong: { latestInvoice: { ...INVOICE, amountPaid: 9.5 } },
+  },
+  {
+    fault: "an invoice's Stripe id",
+    path: 'latestInvoice',
+    wrong: { latestInvoice: { ...INVOICE, id: 'in_1' } },
+  },
+])('BIL-105 a view with $fault does not match', ({ wrong, path }) => {
+  const { error } = billingViewSchema.safeParse({ ...VIEW, ...wrong });
+
+  expect(error?.issues.map((issue) => issue.path.join('.'))).toStrictEqual([
+    path,
+  ]);
 });

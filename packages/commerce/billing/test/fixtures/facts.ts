@@ -1,15 +1,16 @@
 // What the database answers in Billing's unit tests: whole rows of its tables.
-import { getTableColumns, type Table } from 'drizzle-orm';
-import {
-  scriptedDatabase,
-  type ExpectedStatement,
-} from '@offscreen/db/testing';
+import { getTableColumns } from 'drizzle-orm';
+import type Stripe from 'stripe';
+import type { Table } from 'drizzle-orm';
+import { scriptedDatabase } from '@offscreen/db/testing';
+import type { ExpectedStatement } from '@offscreen/db/testing';
 import {
   billingEvent,
   billingOperation,
 } from '../../src/db/tables/billing.table.js';
 import { CheckoutRepository } from '../../src/checkout/checkout.repository.js';
 import { CheckoutService } from '../../src/checkout/checkout.service.js';
+import type { Operation } from '../../src/checkout/checkout.types.js';
 import { ProjectionRepository } from '../../src/projection/projection.repository.js';
 import { ProjectionService } from '../../src/projection/projection.service.js';
 import { BillingStripeClient } from '../../src/stripe/stripe.client.js';
@@ -20,6 +21,11 @@ export const SECRET = 'whsec_test_secret';
 export const RETURN_URL = 'https://storyhand.test/account/billing';
 export const USER = 'user_1';
 export const CUSTOMER = 'cus_1';
+
+/** The time the services under test read. */
+export function clock(): Date {
+  return new Date();
+}
 
 /**
  * What Billing's services are made of, over scripted facts (each asked once unless it says
@@ -34,13 +40,22 @@ export function billing(
   );
   const stripe = fake.client();
   const client = new BillingStripeClient(stripe, SECRET);
-  const records = new CheckoutRepository(db);
+  const records = new CheckoutRepository();
   const projection = new ProjectionService(
-    new ProjectionRepository(db),
+    db,
+    new ProjectionRepository(),
     client,
     PRICE,
+    clock,
   );
-  const checkout = new CheckoutService(db, records, client, projection, PRICE);
+  const checkout = new CheckoutService(
+    db,
+    records,
+    client,
+    projection,
+    PRICE,
+    clock,
+  );
   return {
     db,
     statements,
@@ -56,27 +71,32 @@ export function billing(
 type Row = Readonly<Record<string, unknown>>;
 
 /** A whole row in the table's column order; a column not given is null. */
-const rowOf = (table: Table, values: Row): Row =>
-  Object.fromEntries(
+function rowOf(table: Table, values: Row): Row {
+  return Object.fromEntries(
     Object.entries(getTableColumns(table)).map(([key, { name }]) => [
       name,
       values[key] ?? null,
     ]),
   );
+}
 
-const ago = (minutes: number) =>
-  new Date(Date.now() - minutes * 60_000).toISOString();
-export const inMinutes = (minutes: number) => ago(-minutes);
+function ago(minutes: number): string {
+  return new Date(Date.now() - minutes * 60_000).toISOString();
+}
+
+export function inMinutes(minutes: number): string {
+  return ago(-minutes);
+}
 
 const OPERATION_ID = '00000000-0000-4000-8000-000000000001';
 export const OPERATION_KEY = `storyhand-billing-${OPERATION_ID}`;
 
 /** An operation in flight, created `age` minutes ago. */
-export const operationRow = (
+export function operationRow(
   kind: 'customer' | 'checkout',
   { age = 0, ...values }: Row & { readonly age?: number } = {},
-) =>
-  rowOf(billingOperation, {
+): Row {
+  return rowOf(billingOperation, {
     id: OPERATION_ID,
     userId: USER,
     kind,
@@ -98,9 +118,10 @@ export const operationRow = (
     updatedAt: ago(age),
     ...values,
   });
+}
 
-export const eventRow = (values: Row = {}) =>
-  rowOf(billingEvent, {
+export function eventRow(values: Row = {}): Row {
+  return rowOf(billingEvent, {
     stripeEventId: 'evt_1',
     type: 'customer.subscription.updated',
     objectId: 'sub_1',
@@ -109,24 +130,39 @@ export const eventRow = (values: Row = {}) =>
     attempts: 1,
     ...values,
   });
+}
 
 /** The statements Billing sends, by what each is for. */
-export const mapping = (customerId: string | null = CUSTOMER) => ({
-  statement: /^select "stripe_customer_id" from "billing_customer" where/,
-  answer: customerId === null ? [] : [{ stripe_customer_id: customerId }],
-});
-export const owner = (userId: string | null = USER) => ({
-  statement: /^select "user_id" from "billing_customer" where/,
-  answer: userId === null ? [] : [{ user_id: userId }],
-});
-export const unended = (exists = false) => ({
-  statement: /^select "stripe_subscription_id" from "billing_subscription"/,
-  answer: exists ? [{ stripe_subscription_id: 'sub_1' }] : [],
-});
-export const inFlight = (row?: Row) => ({
-  statement: /^select "id", .* from "billing_operation" where/,
-  answer: row ? [row] : [],
-});
+export function mapping(
+  customerId: string | null = CUSTOMER,
+): ExpectedStatement {
+  return {
+    statement: /^select "stripe_customer_id" from "billing_customer" where/,
+    answer: customerId === null ? [] : [{ stripe_customer_id: customerId }],
+  };
+}
+
+export function owner(userId: string | null = USER): ExpectedStatement {
+  return {
+    statement: /^select "user_id" from "billing_customer" where/,
+    answer: userId === null ? [] : [{ user_id: userId }],
+  };
+}
+
+export function unended(exists = false): ExpectedStatement {
+  return {
+    statement: /^select "stripe_subscription_id" from "billing_subscription"/,
+    answer: exists ? [{ stripe_subscription_id: 'sub_1' }] : [],
+  };
+}
+
+export function inFlight(row?: Row): ExpectedStatement {
+  return {
+    statement: /^select "id", .* from "billing_operation" where/,
+    answer: row === undefined ? [] : [row],
+  };
+}
+
 export const lock = { statement: /pg_advisory_xact_lock/ };
 export const ticket = {
   statement: /nextval/,
@@ -135,27 +171,99 @@ export const ticket = {
 export const synced = {
   statement: /^update "billing_customer" set "synced_at"/,
 };
-export const stored = (row: Row) => ({
-  statement: /^insert into "billing_operation"/,
-  answer: [row],
-});
+export function stored(row: Row): ExpectedStatement {
+  return {
+    statement: /^insert into "billing_operation"/,
+    answer: [row],
+  };
+}
+
 /** The operation moves to `state`; `values` are what is recorded with it. */
-export const moves = (state: string, ...values: unknown[]) => ({
-  statement: /^update "billing_operation" set "state"/,
-  values: [state, ...values],
-});
-export const keepsPending = (...values: unknown[]) => ({
-  statement:
-    /^update "billing_operation" set "error_code" = \$1, "updated_at" = now\(\) where/,
-  values,
-});
-export const projected = (...values: unknown[]) => ({
-  statement:
-    /^insert into "billing_subscription".*on conflict.*"sync_ticket" < excluded/,
-  values,
-});
-export const projectedInvoice = (...values: unknown[]) => ({
-  statement:
-    /^insert into "billing_invoice".*on conflict.*"sync_ticket" < excluded/,
-  values,
-});
+export function moves(state: string, ...values: unknown[]): ExpectedStatement {
+  return {
+    statement: /^update "billing_operation" set "state"/,
+    values: [state, ...values],
+  };
+}
+
+export function keepsPending(...values: unknown[]): ExpectedStatement {
+  return {
+    statement:
+      /^update "billing_operation" set "error_code" = \$1, "updated_at" = now\(\) where/,
+    values,
+  };
+}
+
+export function projected(...values: unknown[]): ExpectedStatement {
+  return {
+    statement:
+      /^insert into "billing_subscription".*on conflict.*"sync_ticket" < excluded/,
+    values,
+  };
+}
+
+export function projectedInvoice(...values: unknown[]): ExpectedStatement {
+  return {
+    statement:
+      /^insert into "billing_invoice".*on conflict.*"sync_ticket" < excluded/,
+    values,
+  };
+}
+
+/** The time a case with a fixed clock plays at. */
+export const AT = new Date('2026-12-22T12:00:00.000Z');
+
+/** The whole request a checkout operation created at `AT` commits. */
+export const CHECKOUT_REQUEST = {
+  mode: 'subscription' as const,
+  customer: CUSTOMER,
+  line_items: [{ price: PRICE, quantity: 1 }],
+  client_reference_id: USER,
+  success_url: `${RETURN_URL}?checkout=returned`,
+  cancel_url: `${RETURN_URL}?checkout=cancelled`,
+  metadata: { storyhand_user_id: USER },
+  subscription_data: { metadata: { storyhand_user_id: USER } },
+  expires_at: 1_797_944_400,
+} satisfies Stripe.Checkout.SessionCreateParams;
+
+/** A pending operation created and last attempted `ageMs` before `AT`. */
+export function makeOperation(
+  kind: Operation['kind'],
+  { ageMs = 0, ...changes }: Partial<Operation> & { ageMs?: number } = {},
+): Operation {
+  const createdAt = new Date(AT.getTime() - ageMs);
+  return {
+    id: OPERATION_ID,
+    userId: USER,
+    kind,
+    state: 'pending',
+    idempotencyKey: OPERATION_KEY,
+    request:
+      kind === 'customer'
+        ? { customer: { metadata: { storyhand_user_id: USER } } }
+        : {
+            checkout: {
+              ...CHECKOUT_REQUEST,
+              expires_at:
+                CHECKOUT_REQUEST.expires_at - Math.floor(ageMs / 1000),
+            },
+          },
+    stripeObjectId: null,
+    url: null,
+    expiresAt: null,
+    errorCode: null,
+    createdAt,
+    updatedAt: createdAt,
+    ...changes,
+  };
+}
+
+/** The operation as the database answers it. */
+export function toOperationRow(operation: Operation): Row {
+  return rowOf(billingOperation, {
+    ...operation,
+    expiresAt: operation.expiresAt?.toISOString() ?? null,
+    createdAt: operation.createdAt.toISOString(),
+    updatedAt: operation.updatedAt.toISOString(),
+  });
+}

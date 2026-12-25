@@ -1,10 +1,14 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 import { idOf } from './stripe-object.rules.js';
 
-test('BIL-17 an expandable Stripe field gives its id either way', () => {
-  assert.equal(idOf('cus_1'), 'cus_1');
-  assert.equal(idOf({ id: 'cus_1' }), 'cus_1');
-  assert.equal(idOf(null), null);
-  assert.equal(idOf(undefined), null);
-});
+test.each([
+  { field: 'cus_1', id: 'cus_1' },
+  { field: { id: 'cus_1' }, id: 'cus_1' },
+  { field: null, id: null },
+  { field: undefined, id: null },
+])(
+  'BIL-17 the Customer field $field names the Customer $id, expanded or not',
+  ({ field, id }) => {
+    expect(idOf(field)).toBe(id);
+  },
+);

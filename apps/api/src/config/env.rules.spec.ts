@@ -59,7 +59,7 @@ test('API-29 REDIS_URL alone is a complete setting, and without it the process r
 });
 
 test('API-75 a partial billing set or a live key refuses startup, naming settings only', () => {
-  assert.equal(readConfig({}).billing, null);
+  assert.equal(readConfig({}).billing, undefined);
   const full = {
     STRIPE_SECRET_KEY: 'sk_test_abc',
     STRIPE_WEBHOOK_SECRET: 'whsec_abc',

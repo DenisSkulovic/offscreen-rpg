@@ -1,53 +1,90 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
-import { afterEventError, eventObject, readObjectId } from './event.rules.js';
+import { expect, test } from 'vitest';
+import { afterEventError, eventObject, findObjectId } from './event.rules.js';
 
-test('BIL-15 only finished Checkout Sessions, subscriptions and invoices are read again', () => {
-  for (const [type, kind] of [
-    ['checkout.session.completed', 'session'],
-    ['checkout.session.expired', 'session'],
-    ['customer.subscription.created', 'subscription'],
-    ['customer.subscription.updated', 'subscription'],
-    ['customer.subscription.deleted', 'subscription'],
-    ['customer.subscription.paused', 'subscription'],
-    ['invoice.paid', 'invoice'],
-    ['invoice.payment_failed', 'invoice'],
-    ['invoice.voided', 'invoice'],
-    ['checkout.session.async_payment_failed', undefined],
-    ['checkout.session.async_payment_succeeded', undefined],
-    ['customer.created', undefined],
-    ['customer.updated', undefined],
-    ['invoiceitem.created', undefined],
-    ['payment_intent.succeeded', undefined],
-    ['charge.refunded', undefined],
-  ] as const) {
-    const object = eventObject({ type, objectId: 'x_1' });
-    assert.equal(object?.kind, kind, type);
-    assert.equal(object?.id, kind && 'x_1', type);
-  }
-  assert.equal(eventObject({ type: 'invoice.paid', objectId: null }), null);
+const FAILURE = new TypeError('a message with secret details');
+
+test.each([
+  { type: 'checkout.session.completed', kind: 'session' },
+  { type: 'checkout.session.expired', kind: 'session' },
+  { type: 'customer.subscription.created', kind: 'subscription' },
+  { type: 'customer.subscription.updated', kind: 'subscription' },
+  { type: 'customer.subscription.deleted', kind: 'subscription' },
+  { type: 'customer.subscription.paused', kind: 'subscription' },
+  { type: 'invoice.paid', kind: 'invoice' },
+  { type: 'invoice.payment_failed', kind: 'invoice' },
+  { type: 'invoice.voided', kind: 'invoice' },
+])('BIL-15 an event of type $type is applied', ({ type, kind }) => {
+  const object = eventObject({ type, objectId: 'x_1' });
+
+  expect(object).toStrictEqual({ kind, id: 'x_1' });
 });
 
-test("BIL-13 an event's object is named only by a string id", () => {
-  assert.equal(readObjectId({ id: 'sub_1', object: 'subscription' }), 'sub_1');
-  for (const object of [null, undefined, 'sub_1', {}, { id: 7 }]) {
-    assert.equal(readObjectId(object), null, JSON.stringify(object));
-  }
+test.each([
+  { type: 'checkout.session.async_payment_failed' },
+  { type: 'checkout.session.async_payment_succeeded' },
+  { type: 'customer.created' },
+  { type: 'customer.updated' },
+  { type: 'invoiceitem.created' },
+  { type: 'payment_intent.succeeded' },
+  { type: 'charge.refunded' },
+])('BIL-15 BIL-90 an event of type $type is not applied', ({ type }) => {
+  const object = eventObject({ type, objectId: 'x_1' });
+
+  expect(object).toBeUndefined();
 });
 
-test('BIL-14 BIL-35 an error leaves it for a retry until the tenth attempt; a missing object ends it', () => {
-  const error = new TypeError('a message with secret details');
-  assert.deepEqual(afterEventError(9, error), {
-    status: 'retry',
-    code: 'TypeError',
-  });
-  assert.deepEqual(afterEventError(10, error), {
-    status: 'failed',
-    code: 'TypeError',
-  });
-  const missing = Object.assign(new Error('gone'), {
-    type: 'StripeInvalidRequestError',
-    code: 'resource_missing',
-  });
-  assert.deepEqual(afterEventError(10, missing), { status: 'gone' });
+test('BIL-139 an event of an applied type without an object id is not applied', () => {
+  const object = eventObject({ type: 'invoice.paid', objectId: null });
+
+  expect(object).toBeUndefined();
 });
+
+test('BIL-79 an event is about the object whose id it names', () => {
+  const id = findObjectId({ id: 'sub_1', object: 'subscription' });
+
+  expect(id).toBe('sub_1');
+});
+
+test.each([
+  { object: null },
+  { object: undefined },
+  { object: 'sub_1' },
+  { object: {} },
+  { object: { id: 7 } },
+])('BIL-139 the object $object has no id', ({ object }) => {
+  const id = findObjectId(object);
+
+  expect(id).toBeUndefined();
+});
+
+test.each([{ attempts: 1 }, { attempts: 9 }])(
+  'BIL-86 an error on attempt $attempts leaves the event for another',
+  ({ attempts }) => {
+    const decision = afterEventError(attempts, FAILURE);
+
+    expect(decision).toStrictEqual({ kind: 'retry', code: 'TypeError' });
+  },
+);
+
+test.each([{ attempts: 10 }, { attempts: 11 }])(
+  'BIL-88 BIL-133 an error on attempt $attempts is the last',
+  ({ attempts }) => {
+    const decision = afterEventError(attempts, FAILURE);
+
+    expect(decision).toStrictEqual({ kind: 'failed', code: 'TypeError' });
+  },
+);
+
+test.each([{ attempts: 1 }, { attempts: 10 }])(
+  'BIL-84 an object missing at Stripe on attempt $attempts is gone, not a failure',
+  ({ attempts }) => {
+    const missing = Object.assign(new Error('gone'), {
+      type: 'StripeInvalidRequestError',
+      code: 'resource_missing',
+    });
+
+    const decision = afterEventError(attempts, missing);
+
+    expect(decision).toStrictEqual({ kind: 'gone' });
+  },
+);

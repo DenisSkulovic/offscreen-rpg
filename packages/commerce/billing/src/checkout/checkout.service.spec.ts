@@ -1,654 +1,394 @@
-import assert from 'node:assert/strict';
-import { describe, test, vi } from 'vitest';
-import { FakeStripe, ownerOf } from '../../test/fixtures/fake-stripe.js';
+import type { ExpectedStatement } from '@offscreen/db/testing';
+import { expect, test, vi } from 'vitest';
+import * as given from '../../test/fixtures/checkout-cases.js';
 import {
+  AT,
   billing,
-  CUSTOMER,
-  inFlight,
-  inMinutes,
+  clock,
   keepsPending,
-  lock,
+  makeOperation,
   mapping,
   moves,
-  OPERATION_KEY,
-  operationRow,
-  owner,
   PRICE,
-  projected,
-  projectedInvoice,
-  RETURN_URL,
-  stored,
-  synced,
   ticket,
   unended,
   USER,
 } from '../../test/fixtures/facts.js';
-import { must } from '../../test/fixtures/must.js';
-import { CheckoutRepository } from './checkout.repository.js';
+import { FakeStripe } from '../../test/fixtures/fake-stripe.js';
 import { CheckoutService } from './checkout.service.js';
 
-type Facts = Parameters<typeof billing>[0];
+const { ANSWER, CALL, HOUR_MS, INPUT, MINUTE_MS } = given;
 
-/** The service under test over scripted facts and the fake Stripe. */
-function made(facts: Parameters<typeof billing>[0], fake = new FakeStripe()) {
-  const parts = billing(facts, fake);
-  const checkout = new CheckoutService(
-    parts.db,
-    parts.records,
-    parts.client,
-    parts.projection,
-    'price_membership',
+/** Every write is scripted, so a case with none shows that nothing was written. */
+function setup(script: readonly ExpectedStatement[], fake = new FakeStripe()) {
+  vi.useFakeTimers({ toFake: ['Date'], now: AT });
+  const { db, statements, client, records, projection } = billing(script, fake);
+  const service = new CheckoutService(
+    db,
+    records,
+    client,
+    projection,
+    PRICE,
+    clock,
   );
-  return { ...parts, checkout };
+  return { checkoutService: service, fake, statements };
 }
 
-const inFlightOf = ({ db }: ReturnType<typeof made>) =>
-  new CheckoutRepository(db).listInFlight(USER, 'customer');
-const mapped = {
-  statement: /^insert into "billing_customer".*on conflict do nothing/,
-};
-/** What is read before the Customer operation `row` is resumed. */
-const resuming = (row: ReturnType<typeof operationRow>) => [
-  mapping(null),
-  lock,
-  inFlight(row),
-];
-
-test('BIL-3 a mapped account keeps its Customer without asking Stripe', async () => {
-  const { checkout, fake } = made([mapping('cus_9')]);
-  assert.deepEqual(await checkout.ensureCustomer(USER), {
-    status: 'customer',
-    customerId: 'cus_9',
-  });
-  assert.deepEqual(fake.requests, []);
-});
-
-test('BIL-3 BIL-4 a new account gets one Customer that carries only our user id, created with the committed key', async () => {
-  const { checkout, fake } = made([
-    { ...mapping(null), times: 2 },
-    lock,
-    inFlight(),
-    stored(operationRow('customer')),
-    { ...mapped, values: [USER, 'cus_1'] },
-    moves('succeeded', 'cus_1'),
-    mapping('cus_1'),
-  ]);
-  assert.deepEqual(await checkout.ensureCustomer(USER), {
-    status: 'customer',
-    customerId: 'cus_1',
-  });
-  assert.deepEqual(fake.requests, [
-    { method: 'POST', path: '/v1/customers', key: OPERATION_KEY },
-  ]);
-  assert.deepEqual([...fake.customers.values()].map(ownerOf), [USER]);
-});
-
-test('BIL-7 what is in flight is read in the transaction that holds the account lock', async () => {
-  const { checkout, records } = made([
-    { ...mapping(null), times: 2 },
-    lock,
-    inFlight(),
-    stored(operationRow('customer')),
-    mapped,
-    moves('succeeded', 'cus_1'),
-    mapping('cus_1'),
-  ]);
-  const locked = vi.spyOn(records, 'lockAccount');
-  const read = vi.spyOn(records, 'findInFlight');
-  await checkout.ensureCustomer(USER);
-  const tx = must(locked.mock.calls[0])[0];
-  assert.equal(must(read.mock.calls[0])[2], tx);
-});
-
-test('BIL-3 a Customer mapped by someone else under the lock is used', async () => {
-  const { checkout, fake } = made([
-    mapping(null),
-    lock,
-    inFlight(),
-    { ...mapping('cus_2'), times: 2 },
-  ]);
-  assert.deepEqual(await checkout.ensureCustomer(USER), {
-    status: 'customer',
-    customerId: 'cus_2',
-  });
-  assert.deepEqual(fake.requests, []);
-});
-
-test('BIL-4 a lost response stays pending and is replayed with its key', async () => {
-  const fake = new FakeStripe();
-  fake.fail('/v1/customers', 'drop_after_effect');
-  const row = operationRow('customer', { age: 60 });
-  const lost = made([...resuming(row), keepsPending(null)], fake);
-  assert.deepEqual(await lost.checkout.ensureCustomer(USER), {
-    status: 'retry_later',
-  });
-  const replayed = made(
-    [...resuming(row), mapped, moves('succeeded', 'cus_1'), mapping('cus_1')],
-    fake,
-  );
-  assert.equal(
-    (await replayed.checkout.ensureCustomer(USER)).status,
-    'customer',
-  );
-  assert.equal(fake.customers.size, 1);
-});
-
-test('BIL-4 a server error saved under the key is remembered, so the create is never replayed', async () => {
-  const fake = new FakeStripe();
-  fake.fail('/v1/customers', 'server_error');
-  const { checkout } = made(
-    [...resuming(operationRow('customer')), keepsPending('api_error')],
-    fake,
-  );
-  assert.deepEqual(await checkout.ensureCustomer(USER), {
-    status: 'retry_later',
-  });
-});
-
-for (const [name, values] of [
-  ['past the key retention', { age: 24 * 60 }],
-  ['after a saved server error', { errorCode: 'api_error' }],
-] as const) {
-  test(`BIL-4 ${name} the Customer is found by search, not created again`, async () => {
-    const fake = new FakeStripe();
-    await fake
-      .client()
-      .customers.create({ metadata: { storyhand_user_id: USER } });
-    const { checkout } = made(
-      [
-        ...resuming(operationRow('customer', values)),
-        mapped,
-        moves('succeeded', 'cus_1'),
-        mapping('cus_1'),
-      ],
-      fake,
-    );
-    assert.deepEqual(await checkout.ensureCustomer(USER), {
-      status: 'customer',
-      customerId: 'cus_1',
-    });
-    assert.equal(fake.count('POST', '/v1/customers'), 1);
-  });
+/** Starts a checkout: what the account is answered, then each request that Stripe got. */
+async function start(...input: Parameters<typeof setup>) {
+  const { checkoutService, fake } = setup(...input);
+  const answer = await checkoutService.startCheckout(INPUT);
+  return [answer, ...fake.requests];
 }
 
-test('BIL-4 nothing found is trusted only 5 minutes after the last attempt, then the operation is abandoned', async () => {
-  const saved = { errorCode: 'api_error' };
-  const waiting = made([inFlight(operationRow('customer', saved))]);
-  const [recent] = await inFlightOf(waiting);
-  assert.ok(recent);
-  assert.deepEqual(await waiting.checkout.resumeCustomer(recent), {
-    status: 'awaiting_search',
-  });
-  const late = made([
-    inFlight(operationRow('customer', { ...saved, age: 6 })),
-    moves('abandoned'),
-  ]);
-  const [old] = await inFlightOf(late);
-  assert.ok(old);
-  assert.deepEqual(await late.checkout.resumeCustomer(old), {
-    status: 'abandoned',
-  });
+test.each([
+  { when: 'before', script: [mapping('cus_9')], requests: [] },
+  { when: 'in the lock', script: given.makeLocked('cus_9'), requests: [] },
+  {
+    when: 'by a faster resume',
+    script: given.makeMappedByAnother('cus_9'),
+    requests: [CALL.customer],
+  },
+])(
+  'BIL-3 an account whose Customer was mapped $when keeps that one',
+  async ({ script, requests }) => {
+    const { checkoutService, fake } = setup(script);
+
+    const answer = await checkoutService.ensureCustomer(USER);
+
+    expect(answer).toStrictEqual({ kind: 'customer', customerId: 'cus_9' });
+    expect(fake.requests).toStrictEqual(requests);
+  },
+);
+
+test('BIL-44 BIL-45 a new Customer carries only the user id, and its operation is stored with the key and that request', async () => {
+  const { checkoutService, fake, statements } = setup(given.CREATING);
+
+  const answer = await checkoutService.ensureCustomer(USER);
+
+  expect(answer).toStrictEqual(ANSWER.ownCustomer);
+  expect(fake.requests).toStrictEqual([CALL.customer]);
+  expect(fake.sent).toStrictEqual([given.OWNED]);
+  expect(given.toInserted(statements)).toStrictEqual(given.INSERTED.customer);
 });
 
-test('BIL-4 BIL-24 a caller that needs a Customer retries later while the search may lag', async () => {
-  const { checkout } = made(
-    resuming(operationRow('customer', { errorCode: 'api_error' })),
-  );
-  assert.deepEqual(await checkout.ensureCustomer(USER), {
-    status: 'retry_later',
-  });
+test.each([
+  { create: 'Customer', script: given.CREATING.slice(0, 4), requests: [] },
+  {
+    create: 'session',
+    script: given.NEW_CHECKOUT.slice(0, -1),
+    requests: [CALL.listSubscriptions],
+  },
+])(
+  'BIL-45 BIL-55 a $create whose operation was not committed is not sent',
+  async ({ script, requests }) => {
+    const { checkoutService, fake } = setup([...script, given.LOST_COMMIT]);
+
+    const answer = checkoutService.startCheckout(INPUT);
+
+    await expect(answer).rejects.toHaveProperty('cause.message', 'lost');
+    expect(fake.requests).toStrictEqual(requests);
+  },
+);
+
+test('BIL-4 BIL-8 BIL-60 a Customer whose answer was lost is asked for again with the same key and request, and made once', async () => {
+  const fake = given.makeFailing(CALL.customer, 'drop_after_effect');
+  const reads = given.makeResuming({ ageMs: 23 * HOUR_MS - 1 });
+  const lost = setup([...reads, keepsPending(null)], fake);
+  const again = setup([...reads, ...given.RECORDING], fake);
+
+  const first = await lost.checkoutService.startCheckout(INPUT);
+  const second = await again.checkoutService.ensureCustomer(USER);
+
+  expect(first).toStrictEqual(ANSWER.retryLater);
+  expect(second).toStrictEqual(ANSWER.ownCustomer);
+  expect(fake.requests).toStrictEqual([CALL.customer, CALL.customer]);
+  expect(fake.sent).toStrictEqual([given.OWNED, given.OWNED]);
+  expect(fake.customers.size).toBe(1);
 });
 
-test('BIL-4 an abandoned operation makes way for a new one only for a caller that needs a Customer', async () => {
-  const { checkout, fake } = made([
-    ...resuming(operationRow('customer', { age: 6, errorCode: 'api_error' })),
-    moves('abandoned'),
-    { ...mapping(null), times: 2 },
-    lock,
-    inFlight(),
-    stored(operationRow('customer')),
-    mapped,
-    moves('succeeded', 'cus_1'),
-    mapping('cus_1'),
-  ]);
-  assert.equal((await checkout.ensureCustomer(USER)).status, 'customer');
-  assert.equal(fake.count('POST', '/v1/customers'), 1);
+test.each([
+  { ageMs: 23 * HOUR_MS, errorCode: null },
+  { ageMs: 0, errorCode: 'api_error' },
+])(
+  'BIL-46 BIL-47 a create $ageMs ms old with the error $errorCode is searched for, not sent again, and what is found is mapped',
+  async (operation) => {
+    const script = [...given.makeResuming(operation), ...given.RECORDING];
+    const stripe = given.makeStripeWithCustomer();
+    const { checkoutService, fake } = setup(script, stripe);
+
+    const answer = await checkoutService.ensureCustomer(USER);
+
+    expect(answer).toStrictEqual(ANSWER.ownCustomer);
+    expect(fake.requests).toStrictEqual([CALL.search]);
+  },
+);
+
+test('BIL-48 BIL-135 while the search may lag the operation stays pending and the checkout is retry_later', async () => {
+  const saved = { ageMs: 5 * MINUTE_MS - 1, errorCode: 'api_error' };
+
+  const started = await start(given.makeResuming(saved));
+
+  expect(started).toStrictEqual([ANSWER.retryLater, CALL.search]);
 });
 
-const INPUT = { userId: USER, returnUrl: RETURN_URL };
-const SESSIONS = '/v1/checkout/sessions';
+test('BIL-49 BIL-50 a resumed create that is not found after 5 minutes is abandoned, and no other is started', async () => {
+  const { checkoutService, fake } = setup([moves('abandoned')]);
+  const saved = { ageMs: 5 * MINUTE_MS, errorCode: 'api_error' };
+  const operation = makeOperation('customer', saved);
 
-/** What is read before an operation in flight is settled. */
-const before = (row: ReturnType<typeof operationRow>) => [
-  mapping(),
-  unended(),
-  inFlight(row),
-];
-/** An open operation whose session is close enough to its expiry to be checked with Stripe. */
-const expiring = (sessionId: string) =>
-  operationRow('checkout', {
-    state: 'open',
-    stripeObjectId: sessionId,
-    url: 'https://old.test',
-    expiresAt: inMinutes(0.5),
-  });
+  const answer = await checkoutService.resumeCustomer(operation);
 
-/** A session of the fake for our Customer, made as Checkout would. */
-async function session(fake: FakeStripe) {
-  const made = await fake.client().checkout.sessions.create({
-    mode: 'subscription',
-    customer: CUSTOMER,
-    client_reference_id: USER,
-    line_items: [{ price: PRICE, quantity: 1 }],
-    expires_at: Math.floor(Date.now() / 1000) + 3600,
-  });
-  return { id: made.id, record: must(fake.sessions.get(made.id)) };
-}
-
-describe('starting', () => {
-  test('BIL-5 BIL-6 BIL-7 with nothing in flight Stripe is asked first, then the committed request is sent with its key', async () => {
-    const { checkout, fake, statements } = made([
-      mapping(),
-      { ...unended(), times: 2 },
-      { ...inFlight(), times: 2 },
-      ticket,
-      synced,
-      lock,
-      stored(operationRow('checkout')),
-      moves('open', 'cs_test_1'),
-    ]);
-    const result = await checkout.startCheckout(INPUT);
-    assert.deepEqual(result, {
-      status: 'redirect',
-      url: 'https://checkout.stripe.test/c/pay/cs_test_1',
-    });
-    assert.deepEqual(
-      fake.requests.map(({ method, path, key }) => [method, path, key]),
-      [
-        ['GET', '/v1/subscriptions', undefined],
-        ['POST', SESSIONS, OPERATION_KEY],
-      ],
-    );
-    const insert = must(
-      statements.find(({ text }) => text.startsWith('insert into')),
-    );
-    const request = String(
-      insert.values.find((v) => String(v).startsWith('{"checkout"')),
-    );
-    const committed: unknown = JSON.parse(request);
-    assert.partialDeepStrictEqual(committed, {
-      checkout: {
-        mode: 'subscription',
-        customer: CUSTOMER,
-        client_reference_id: USER,
-        line_items: [{ price: PRICE, quantity: 1 }],
-        success_url: `${RETURN_URL}?checkout=returned`,
-        cancel_url: `${RETURN_URL}?checkout=cancelled`,
-        metadata: { storyhand_user_id: USER },
-        subscription_data: { metadata: { storyhand_user_id: USER } },
-      },
-    });
-  });
-
-  test('BIL-5 BIL-8 without its Customer an account gets no Checkout Session: the outcome of the Customer create is answered', async () => {
-    const fake = new FakeStripe();
-    fake.fail('/v1/customers', 'drop_after_effect');
-    const { checkout } = made(
-      [...resuming(operationRow('customer')), keepsPending(null)],
-      fake,
-    );
-    assert.deepEqual(await checkout.startCheckout(INPUT), {
-      status: 'retry_later',
-    });
-    assert.equal(fake.count('POST', SESSIONS), 0);
-  });
-
-  test('BIL-6 an account with a subscription that has not ended cannot start another', async () => {
-    const { checkout, fake } = made([mapping(), unended(true)]);
-    assert.deepEqual(await checkout.startCheckout(INPUT), {
-      status: 'already_subscribed',
-    });
-    assert.deepEqual(fake.requests, []);
-  });
-
-  test('BIL-6 a subscription found while the account is locked also refuses', async () => {
-    const { checkout } = made([
-      mapping(),
-      unended(),
-      { ...inFlight(), times: 2 },
-      ticket,
-      synced,
-      lock,
-      unended(true),
-    ]);
-    assert.deepEqual(await checkout.startCheckout(INPUT), {
-      status: 'already_subscribed',
-    });
-  });
-
-  for (const [fault, expected] of [
-    ['server_error', { status: 'retry_later' }],
-    ['invalid_request', { status: 'failed', code: 'parameter_invalid_empty' }],
-  ] as const) {
-    test(`BIL-6 without Stripe's subscriptions (${fault}) no checkout starts`, async () => {
-      const fake = new FakeStripe();
-      fake.fail('/v1/subscriptions', fault);
-      const { checkout } = made(
-        [mapping(), unended(), inFlight(), ticket],
-        fake,
-      );
-      assert.deepEqual(await checkout.startCheckout(INPUT), expected);
-    });
-  }
+  expect(answer).toStrictEqual({ kind: 'abandoned' });
+  expect(fake.requests).toStrictEqual([CALL.search]);
 });
 
-describe('an operation in flight', () => {
-  test('BIL-7 an open session is handed out again without asking Stripe', async () => {
-    const { checkout, fake } = made(
-      before(
-        operationRow('checkout', {
-          state: 'open',
-          url: 'https://open.test',
-          expiresAt: inMinutes(30),
-        }),
-      ),
-    );
-    assert.deepEqual(await checkout.startCheckout(INPUT), {
-      status: 'redirect',
-      url: 'https://open.test',
-    });
-    assert.deepEqual(fake.requests, []);
-  });
+test('BIL-50 a caller that needs a Customer starts a new create after an abandoned one', async () => {
+  const reads = given.makeResuming({ ageMs: 23 * HOUR_MS });
+  const script = [...reads, moves('abandoned'), ...given.CREATING];
+  const { checkoutService, fake } = setup(script);
 
-  test('BIL-8 a lost response keeps the operation pending, and its replay finds the same session', async () => {
-    const fake = new FakeStripe();
-    fake.fail(SESSIONS, 'drop_after_effect');
-    const row = operationRow('checkout', { age: 1 });
-    const lost = made([...before(row), keepsPending(null)], fake);
-    assert.deepEqual(await lost.checkout.startCheckout(INPUT), {
-      status: 'retry_later',
-    });
-    const replayed = made([...before(row), moves('open', 'cs_test_1')], fake);
-    assert.equal(
-      (await replayed.checkout.startCheckout(INPUT)).status,
-      'redirect',
-    );
-    assert.equal(fake.sessions.size, 1);
-    assert.deepEqual(
-      fake.requests.map(({ key }) => key),
-      [OPERATION_KEY, OPERATION_KEY],
-    );
-  });
+  const answer = await checkoutService.ensureCustomer(USER);
 
-  test('BIL-8 an error Stripe saved under the key abandons the operation', async () => {
-    const fake = new FakeStripe();
-    fake.fail(SESSIONS, 'server_error');
-    const { checkout } = made(
-      [...before(operationRow('checkout')), moves('abandoned')],
-      fake,
-    );
-    assert.deepEqual(await checkout.startCheckout(INPUT), {
-      status: 'retry_later',
-    });
-  });
-
-  test('BIL-8 a refusal fails the operation with its code', async () => {
-    const fake = new FakeStripe();
-    fake.fail(SESSIONS, 'invalid_request');
-    const { checkout } = made(
-      [
-        ...before(operationRow('checkout')),
-        moves('failed', 'parameter_invalid_empty'),
-      ],
-      fake,
-    );
-    assert.deepEqual(await checkout.startCheckout(INPUT), {
-      status: 'failed',
-      code: 'parameter_invalid_empty',
-    });
-  });
-
-  test('BIL-17 a live-mode session is never handed out', async () => {
-    const fake = new FakeStripe();
-    fake.liveSessions = true;
-    const { checkout } = made(
-      [
-        ...before(operationRow('checkout')),
-        moves('failed', 'unexpected_session'),
-      ],
-      fake,
-    );
-    assert.deepEqual(await checkout.startCheckout(INPUT), {
-      status: 'failed',
-      code: 'unexpected_session',
-    });
-  });
-
-  test('BIL-8 past 25 minutes each stale operation is abandoned, and three rounds end in retry_later', async () => {
-    const { checkout, fake } = made([
-      mapping(),
-      { ...unended(), times: 3 },
-      { ...inFlight(operationRow('checkout', { age: 26 })), times: 3 },
-      { ...moves('abandoned'), times: 3 },
-    ]);
-    assert.deepEqual(await checkout.startCheckout(INPUT), {
-      status: 'retry_later',
-    });
-    assert.deepEqual(fake.requests, []);
-  });
+  expect(answer).toStrictEqual(ANSWER.ownCustomer);
+  expect(fake.requests).toStrictEqual([CALL.search, CALL.customer]);
 });
 
-describe('a session close to its expiry is checked with Stripe', () => {
-  const sessionOperation = {
-    statement: /^select "id" from "billing_operation" where/,
-    answer: [{ id: 'op' }],
-  };
-
-  test('BIL-9 a completed one succeeds, syncs its subscription and refuses another', async () => {
-    const fake = new FakeStripe();
-    const { id } = await session(fake);
-    const subscription = fake.completeCheckout(id, { priceId: PRICE });
-    const { checkout } = made(
-      [
-        ...before(expiring(id)),
-        sessionOperation,
-        moves('succeeded'),
-        ticket,
-        { ...owner(), times: 2 },
-        projected(subscription.id, 'active', USER, 'membership-monthly'),
-        projectedInvoice('paid', USER),
-      ],
-      fake,
-    );
-    assert.deepEqual(await checkout.startCheckout(INPUT), {
-      status: 'already_subscribed',
-    });
-  });
-
-  test('BIL-9 one still open is handed out', async () => {
-    const fake = new FakeStripe();
-    const { id, record } = await session(fake);
-    const { checkout } = made(
-      [...before(expiring(id)), sessionOperation],
-      fake,
-    );
-    assert.deepEqual(await checkout.startCheckout(INPUT), {
-      status: 'redirect',
-      url: record.url,
-    });
-  });
-
-  test('BIL-9 an expired one and one Stripe no longer has are settled as expired', async () => {
-    const fake = new FakeStripe();
-    const { id, record } = await session(fake);
-    record.status = 'expired';
-    const { checkout } = made(
-      [
-        mapping(),
-        { ...unended(), times: 3 },
-        inFlight(expiring(id)),
-        inFlight(expiring('cs_gone')),
-        inFlight(
-          operationRow('checkout', {
-            state: 'open',
-            url: 'https://open.test',
-            expiresAt: inMinutes(30),
-          }),
-        ),
-        sessionOperation,
-        { ...moves('expired'), times: 2 },
-      ],
-      fake,
-    );
-    assert.deepEqual(await checkout.startCheckout(INPUT), {
-      status: 'redirect',
-      url: 'https://open.test',
-    });
-  });
-
-  for (const [fault, expected] of [
-    ['server_error', { status: 'retry_later' }],
-    ['invalid_request', { status: 'failed', code: 'parameter_invalid_empty' }],
-  ] as const) {
-    test(`BIL-9 when Stripe cannot say (${fault}) the operation stays as it is`, async () => {
-      const fake = new FakeStripe();
-      fake.fail(SESSIONS, fault);
-      const { checkout } = made(before(expiring('cs_test_1')), fake);
-      assert.deepEqual(await checkout.startCheckout(INPUT), expected);
-    });
-  }
-
-  test('BIL-17 BIL-20 a live-mode session changes nothing, and one with no operation still syncs', async () => {
-    const live = new FakeStripe();
-    live.liveSessions = true;
-    const refused = made([], live);
-    const liveMade = await session(live);
-    assert.deepEqual(
-      await refused.checkout.applySession(
-        await refused.stripe.checkout.sessions.retrieve(liveMade.id),
-      ),
-      { state: 'open', outcome: 'livemode_refused' },
-    );
-    const fake = new FakeStripe();
-    const other = await session(fake);
-    Object.assign(other.record, { status: 'complete' });
-    const { checkout, stripe } = made(
-      [{ ...sessionOperation, answer: [] }],
-      fake,
-    );
-    assert.deepEqual(
-      await checkout.applySession(
-        await stripe.checkout.sessions.retrieve(other.id),
-      ),
-      { state: 'complete', outcome: 'synced' },
-    );
-  });
-});
-
-describe('the portal', () => {
-  const open = (facts: Facts, fake?: FakeStripe) =>
-    made(facts, fake).checkout.openPortal({
-      userId: USER,
-      returnUrl: RETURN_URL,
-    });
-
-  test('BIL-10 it opens only for the account’s own Customer', async () => {
-    assert.deepEqual(await open([mapping(null)]), { status: 'no_customer' });
-    assert.deepEqual(await open([mapping()]), {
-      status: 'redirect',
-      url: 'https://billing.stripe.test/p/session/bps_1',
-    });
-  });
-
-  test('BIL-10 a session Stripe fails is retry_later when unknown, failed when refused', async () => {
-    const fake = new FakeStripe();
-    fake.fail('/v1/billing_portal/sessions', 'server_error');
-    assert.deepEqual(await open([mapping()], fake), { status: 'retry_later' });
-    fake.fail('/v1/billing_portal/sessions', 'invalid_request');
-    assert.deepEqual(await open([mapping()], fake), {
-      status: 'failed',
-      code: 'parameter_invalid_empty',
-    });
-  });
-});
-
-describe('the committed operation', () => {
-  const lostCommit = {
-    statement: /^commit/,
-    answer: new Error('connection lost'),
-  };
-
-  test('BIL-4 BIL-32 a Customer is not created when its operation was not committed', async () => {
-    const { checkout, fake } = made([
-      mapping(null),
-      mapping(null),
-      lock,
-      inFlight(),
-      stored(operationRow('customer')),
-      lostCommit,
-    ]);
-    await assert.rejects(checkout.ensureCustomer(USER));
-    assert.deepEqual(fake.requests, []);
-  });
-
-  test('BIL-5 BIL-32 no Checkout Session is created when its operation was not committed', async () => {
-    const { checkout, fake } = made([
-      mapping(),
-      { ...unended(), times: 2 },
-      { ...inFlight(), times: 2 },
-      ticket,
-      synced,
-      lock,
-      stored(operationRow('checkout')),
-      lostCommit,
-    ]);
-    await assert.rejects(checkout.startCheckout(INPUT));
-    assert.equal(fake.count('POST', SESSIONS), 0);
-  });
-});
-
-test('BIL-12 BIL-30 a live-mode Customer is never mapped to the account', async () => {
-  const fake = new FakeStripe();
-  fake.customers.set('cus_live', {
-    id: 'cus_live',
-    object: 'customer',
-    livemode: true,
-    metadata: { storyhand_user_id: USER },
-  });
-  const { checkout } = made(
-    [
-      mapping(null),
-      lock,
-      inFlight(operationRow('customer', { age: 24 * 60 })),
-      moves('failed', 'livemode_refused'),
-    ],
-    fake,
-  );
-  assert.deepEqual(await checkout.ensureCustomer(USER), {
-    status: 'failed',
+test.each([
+  {
     code: 'livemode_refused',
-  });
+    script: given.makeResuming({ ageMs: 23 * HOUR_MS }),
+    fake: given.makeStripeWithCustomer(true),
+  },
+  {
+    code: 'customer_of_another_account',
+    script: [...given.RESUMING, given.MAPPED, mapping(null)],
+  },
+  { code: 'unexpected_session', script: given.SENDING, fake: given.makeLive() },
+])(
+  'BIL-134 BIL-137 BIL-141 an answer of Stripe that is $code is not used, and fails its operation and the checkout',
+  async ({ code, script, fake }) => {
+    const [answer] = await start([...script, moves('failed', code)], fake);
+
+    expect(answer).toStrictEqual({ kind: 'failed', code });
+  },
+);
+
+test.each([
+  { call: CALL.customer, script: [...given.RESUMING, given.FAILED] },
+  { call: CALL.createSession, script: [...given.SENDING, given.FAILED] },
+  { call: CALL.listSubscriptions, script: given.LISTING },
+  { call: CALL.readSession, script: given.OPENED },
+])(
+  "BIL-66 BIL-67 a refusal at $call.path fails the checkout with Stripe's code, and the operation when it was a create",
+  async ({ call, script }) => {
+    const fake = given.makeFailing(call, 'invalid_request');
+
+    const started = await start(script, fake);
+
+    expect(started).toStrictEqual([ANSWER.refused, call]);
+  },
+);
+
+test.each([
+  { call: CALL.customer, script: [...given.RESUMING, given.NOTED] },
+  { call: CALL.createSession, script: [...given.SENDING, given.ABANDONED] },
+  { call: CALL.listSubscriptions, script: given.LISTING },
+  { call: CALL.readSession, script: given.OPENED },
+])(
+  'BIL-8 BIL-46 BIL-57 BIL-60 BIL-62 a server error at $call.path is retry_later: a Customer stays pending with the error noted, a new session is abandoned',
+  async ({ call, script }) => {
+    const fake = given.makeFailing(call, 'server_error');
+
+    const started = await start(script, fake);
+
+    expect(started).toStrictEqual([ANSWER.retryLater, call]);
+  },
+);
+
+test('BIL-5 BIL-51 BIL-52 BIL-53 BIL-54 BIL-55 BIL-57 a new checkout asks for the subscriptions, stores its key and exact request, sends that and answers with its URL', async () => {
+  const { checkoutService, fake, statements } = setup(given.NEW_CHECKOUT);
+  vi.setSystemTime(AT.getTime() + 999);
+
+  const answer = await checkoutService.startCheckout(INPUT);
+
+  expect(answer).toStrictEqual(ANSWER.newSession);
+  expect(fake.requests).toStrictEqual(given.ASKED_TO_START);
+  expect(fake.sent[1]).toStrictEqual(given.SENT_CHECKOUT);
+  expect(given.toInserted(statements)).toStrictEqual(given.INSERTED.checkout);
 });
 
-test('BIL-3 a resume that lost the race answers with the Customer that was mapped first', async () => {
-  const { checkout } = made([
-    mapping(null),
-    lock,
-    inFlight(operationRow('customer')),
-    { statement: /^insert into "billing_customer".*on conflict do nothing/ },
-    moves('succeeded', 'cus_1'),
-    mapping('cus_first'),
+test('BIL-7 what is in flight is read and stored in one transaction, after the account lock', async () => {
+  const { checkoutService, statements } = setup(given.NEW_CHECKOUT);
+
+  await checkoutService.startCheckout(INPUT);
+
+  const all = statements.map(({ text }) => text.trim());
+  expect(all.slice(all.indexOf('begin'), all.indexOf('commit'))).toStrictEqual([
+    'begin',
+    expect.stringContaining('pg_advisory_xact_lock'),
+    expect.stringMatching(/^select .* from "billing_operation"/),
+    expect.stringMatching(/^select .* from "billing_subscription"/),
+    expect.stringMatching(/^insert into "billing_operation"/),
   ]);
-  assert.deepEqual(await checkout.ensureCustomer(USER), {
-    status: 'customer',
-    customerId: 'cus_first',
-  });
 });
 
-test('BIL-10 the portal is for the mapped Customer and returns to the page that asks for its state', async () => {
-  const { checkout, fake } = made([mapping('cus_9')]);
-  await checkout.openPortal({ userId: USER, returnUrl: RETURN_URL });
-  assert.deepEqual(fake.sent, [
-    { customer: 'cus_9', return_url: `${RETURN_URL}?checkout=returned` },
+test('BIL-6 an account with a subscription that has not ended is refused at once', async () => {
+  const started = await start([mapping(), unended(true)]);
+
+  expect(started).toStrictEqual([ANSWER.subscribed]);
+});
+
+test('BIL-6 BIL-57 a subscription that only Stripe knew is synced first and refuses the checkout', async () => {
+  const script = [...given.REFUSING, ...given.SYNCING];
+
+  const started = await start(script, given.makeSubscribedStripe());
+
+  expect(started).toStrictEqual([ANSWER.subscribed, CALL.listSubscriptions]);
+});
+
+test.each([
+  { leftMs: 60_001, expected: [ANSWER.storedSession] },
+  { leftMs: 60_000, expected: [ANSWER.readSession, CALL.readSession] },
+  { leftMs: -1, expected: [ANSWER.readSession, CALL.readSession] },
+])(
+  'BIL-9 BIL-58 BIL-71 an open session $leftMs ms from its expiry is answered with $expected.0.url, read from Stripe when at most a minute is left',
+  async ({ leftMs, expected }) => {
+    const script = [...given.makeOpened(leftMs), given.MAY_READ_OPERATION];
+
+    const started = await start(script, given.makeStripeWithSession());
+
+    expect(started).toStrictEqual(expected);
+  },
+);
+
+test('BIL-8 BIL-59 BIL-60 BIL-63 a session whose answer was lost is asked for again with the same key and request, and made once', async () => {
+  const fake = given.makeFailing(CALL.createSession, 'drop_after_effect');
+  const reads = given.makeInFlight({ ageMs: 25 * MINUTE_MS - 1 });
+  const sent = { ...given.SENT_CHECKOUT, expires_at: '1797942901' };
+  const lost = setup([...reads, keepsPending(null)], fake);
+  const again = setup([...reads, moves('open', 'cs_test_1')], fake);
+
+  const first = await lost.checkoutService.startCheckout(INPUT);
+  const second = await again.checkoutService.startCheckout(INPUT);
+
+  expect([first, second]).toStrictEqual([ANSWER.retryLater, ANSWER.newSession]);
+  expect(fake.requests).toStrictEqual([CALL.createSession, CALL.createSession]);
+  expect(fake.sent).toStrictEqual([sent, sent]);
+  expect(fake.sessions.size).toBe(1);
+});
+
+test.each([
+  { state: 'abandoned', reads: given.STALE, asked: [] },
+  {
+    state: 'expired',
+    reads: [...given.OPENED, given.SESSION_OPERATION],
+    asked: [CALL.readSession],
+  },
+])(
+  'BIL-64 BIL-65 BIL-70 an operation 25 minutes old, or whose session expired, becomes $state, and a new one starts',
+  async ({ state, reads, asked }) => {
+    const fake = given.makeStripeWithSession({ status: 'expired' });
+    const script = [...reads, moves(state, 'op_old'), ...given.STARTING];
+
+    const started = await start(script, fake);
+
+    expect(started).toStrictEqual([
+      ANSWER.newSession,
+      ...asked,
+      ...given.ASKED_TO_START,
+    ]);
+  },
+);
+
+test('BIL-136 after three operations that settled without a session the checkout is retry_later', async () => {
+  const round = [...given.STALE.slice(1), moves('abandoned', 'op_old')];
+
+  const started = await start([mapping(), ...round, ...round, ...round]);
+
+  expect(started).toStrictEqual([ANSWER.retryLater]);
+});
+
+test('BIL-68 BIL-69 a completed session succeeds, its subscription is synced and no other starts', async () => {
+  const reads = [...given.OPENED, given.SESSION_OPERATION, ticket];
+  const script = [...reads, moves('succeeded', 'op_old'), ...given.SYNCING];
+  const fake = given.makeStripeWithSession();
+  fake.completeCheckout('cs_old', { priceId: PRICE });
+
+  const started = await start(script, fake);
+
+  expect(started).toStrictEqual([
+    ANSWER.subscribed,
+    CALL.readSession,
+    CALL.readSubscription,
   ]);
 });
+
+test.each([
+  { livemode: true, script: [], outcome: 'livemode_refused', state: 'open' },
+  {
+    livemode: false,
+    script: given.UNKNOWN,
+    outcome: 'synced',
+    state: 'complete',
+  },
+])(
+  'BIL-91 BIL-96 a completed session that no operation made, with livemode $livemode, is $outcome',
+  async ({ livemode, script, ...applied }) => {
+    const fake = given.makeStripeWithSession({ livemode });
+    fake.completeCheckout('cs_old', { priceId: PRICE });
+    const session = await fake.client().checkout.sessions.retrieve('cs_old');
+    const { checkoutService } = setup(script, fake);
+
+    const answer = await checkoutService.applySession(session);
+
+    expect(answer).toStrictEqual(applied);
+  },
+);
+
+test('BIL-138 a session that Stripe no longer has expires its operation, and a paid subscription is still found', async () => {
+  const reads = [...given.OPENED, moves('expired', 'op_old')];
+  const script = [...reads, ...given.REFUSING.slice(1), ...given.SYNCING];
+
+  const started = await start(script, given.makeSubscribedStripe());
+
+  expect(started).toStrictEqual([
+    ANSWER.subscribed,
+    CALL.readSession,
+    CALL.listSubscriptions,
+  ]);
+});
+
+test('BIL-10 BIL-72 BIL-76 the portal opens for the own Customer, returns to the page and stores nothing', async () => {
+  const { checkoutService, fake, statements } = setup([mapping('cus_9')]);
+
+  const answer = await checkoutService.openPortal(INPUT);
+
+  expect(answer).toStrictEqual(ANSWER.portal);
+  expect(fake.sent).toStrictEqual([given.SENT_PORTAL]);
+  expect(statements).toHaveLength(1);
+});
+
+test('BIL-73 an account without a Customer has no portal, and Stripe is not asked', async () => {
+  const { checkoutService, fake } = setup([mapping(null)]);
+
+  const answer = await checkoutService.openPortal(INPUT);
+
+  expect(answer).toStrictEqual({ kind: 'no_customer' });
+  expect(fake.requests).toStrictEqual([]);
+});
+
+test.each([
+  { fault: 'server_error', expected: ANSWER.retryLater },
+  { fault: 'invalid_request', expected: ANSWER.refused },
+] as const)(
+  'BIL-74 BIL-75 a portal that Stripe answers with $fault is $expected.kind',
+  async ({ fault, expected }) => {
+    const fake = given.makeFailing(CALL.createPortal, fault);
+    const { checkoutService } = setup([mapping()], fake);
+
+    const answer = await checkoutService.openPortal(INPUT);
+
+    expect(answer).toStrictEqual(expected);
+  },
+);

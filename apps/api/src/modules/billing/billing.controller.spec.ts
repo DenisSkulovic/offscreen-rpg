@@ -58,7 +58,7 @@ const REDIRECTS = [
 test("API-76 checkout and portal answer the Stripe URL for the session's user and the Web membership page", async () => {
   for (const [route, operation] of REDIRECTS) {
     const { controller, request, calls, reply } = billing();
-    reply.value = { status: 'redirect', url: 'https://stripe.example/s' };
+    reply.value = { kind: 'redirect', url: 'https://stripe.example/s' };
     assert.deepEqual(await controller[route](request), {
       url: 'https://stripe.example/s',
     });
@@ -74,12 +74,12 @@ test('API-76 each outcome without a URL is its refusal, on checkout and portal',
     ['failed', 'billing_failed'],
   ];
   for (const [route] of REDIRECTS) {
-    for (const [status, code] of outcomes) {
+    for (const [kind, code] of outcomes) {
       const { controller, request, reply } = billing();
-      reply.value = { status, code: 'unexpected_session' };
+      reply.value = { kind, code: 'unexpected_session' };
       await assert.rejects(controller[route](request), (error) => {
         assert.ok(error instanceof RefusalError);
-        assert.equal(error.code, code, `${route} ${status}`);
+        assert.equal(error.code, code, `${route} ${kind}`);
         return true;
       });
     }

@@ -25,7 +25,7 @@ const BODY = Buffer.from('{ "id": "evt_1" }');
 const turn = () => new Promise((resolve) => setImmediate(resolve));
 
 function webhook({
-  received = { status: 'accepted', eventId: 'evt_1', duplicate: false },
+  received = { kind: 'accepted', eventId: 'evt_1', duplicate: false },
   processing = () => Promise.resolve(),
   storing,
   logged = true,
@@ -53,7 +53,7 @@ function webhook({
         processEvent: async (eventId) => {
           calls.push(['process', eventId]);
           await processing();
-          return { status: 'skipped' };
+          return { kind: 'skipped' };
         },
       }),
     }),
@@ -92,9 +92,11 @@ test('API-77 a body that did not arrive raw is refused before Billing', async ()
 });
 
 test('API-70 API-77 an invalid signature or a live event is refused with that code and never processed', async () => {
-  for (const status of ['invalid_signature', 'livemode_refused'] as const) {
-    const { deliver, finished, calls } = webhook({ received: { status } });
-    await assert.rejects(deliver(BODY), refusal(status));
+  for (const code of ['invalid_signature', 'livemode_refused'] as const) {
+    const { deliver, finished, calls } = webhook({
+      received: { kind: 'refused', code },
+    });
+    await assert.rejects(deliver(BODY), refusal(code));
     finished.emit('finish');
     await turn();
     assert.equal(calls.length, 1);

@@ -69,7 +69,7 @@ export class FakeStripe {
         const { status, body, drop } = await this.answer(
           new Request(url, init),
         );
-        if (drop) {
+        if (drop === true) {
           throw new TypeError('fetch failed');
         }
         return new Response(body, {
@@ -238,7 +238,7 @@ export class FakeStripe {
     if (fault?.fault === 'invalid_request') {
       return error(400, 'invalid_request_error', 'parameter_invalid_empty');
     }
-    if (method === 'POST' && key) {
+    if (method === 'POST' && key !== undefined && key !== '') {
       const prior = this.saved.get(key);
       if (prior) {
         if (prior.body !== raw) {
@@ -263,7 +263,7 @@ export class FakeStripe {
       request?.read();
       await request?.released;
     }
-    if (method === 'POST' && key) {
+    if (method === 'POST' && key !== undefined && key !== '') {
       this.saved.set(key, {
         body: raw,
         status: result.status,
@@ -285,7 +285,7 @@ export class FakeStripe {
     });
     const get = <T>(map: Map<string, T>, id: string) => {
       const value = map.get(id);
-      return value
+      return value !== undefined
         ? ok(value)
         : error(404, 'invalid_request_error', 'resource_missing');
     };
@@ -337,7 +337,7 @@ export class FakeStripe {
     }
     if (
       method === 'GET' &&
-      (m = /^\/v1\/checkout\/sessions\/([^/]+)$/.exec(path))
+      (m = /^\/v1\/checkout\/sessions\/([^/]+)$/.exec(path)) !== null
     ) {
       return get(this.sessions, m[1] ?? '');
     }
@@ -351,7 +351,10 @@ export class FakeStripe {
         url: `https://billing.stripe.test/p/session/${id}`,
       });
     }
-    if (method === 'GET' && (m = /^\/v1\/subscriptions\/([^/]+)$/.exec(path))) {
+    if (
+      method === 'GET' &&
+      (m = /^\/v1\/subscriptions\/([^/]+)$/.exec(path)) !== null
+    ) {
       const subscription = this.subscriptions.get(m[1] ?? '');
       if (!subscription) {
         return error(404, 'invalid_request_error', 'resource_missing');
@@ -365,7 +368,8 @@ export class FakeStripe {
         .filter((s) => s.customer === customer)
         .reverse();
       const after = url.searchParams.get('starting_after');
-      const from = after ? all.findIndex((s) => s.id === after) + 1 : 0;
+      const from =
+        (after ?? '') !== '' ? all.findIndex((s) => s.id === after) + 1 : 0;
       const to = from + Number(url.searchParams.get('limit') ?? 10);
       return ok({
         object: 'list',
@@ -373,7 +377,10 @@ export class FakeStripe {
         has_more: to < all.length,
       });
     }
-    if (method === 'GET' && (m = /^\/v1\/invoices\/([^/]+)$/.exec(path))) {
+    if (
+      method === 'GET' &&
+      (m = /^\/v1\/invoices\/([^/]+)$/.exec(path)) !== null
+    ) {
       return get(this.invoices, m[1] ?? '');
     }
     return error(404, 'invalid_request_error', 'unrecognized_url');
@@ -385,7 +392,7 @@ export class FakeStripe {
       .map(([, v]) => v);
     if (
       !expand.some((e) => e.endsWith('latest_invoice')) ||
-      !subscription.latest_invoice
+      subscription.latest_invoice === null
     ) {
       return subscription;
     }
@@ -407,4 +414,14 @@ function error(
       error: { type, code, message: `fake ${code ?? type}` },
     }),
   };
+}
+
+/** An error as the SDK throws it, with the fields a case gives. */
+export function makeStripeError(
+  fields: Readonly<Record<string, unknown>>,
+): Error {
+  return Object.assign(new Error('a message with secret details'), {
+    type: 'StripeAPIError',
+    ...fields,
+  });
 }

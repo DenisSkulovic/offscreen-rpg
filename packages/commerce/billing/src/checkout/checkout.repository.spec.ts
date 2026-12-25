@@ -1,32 +1,43 @@
-// What the repository decides itself; its queries are proven on PostgreSQL.
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
 import { scriptedDatabase } from '@offscreen/db/testing';
+import { expect, test } from 'vitest';
 import { CheckoutRepository } from './checkout.repository.js';
 
-async function written(
-  failure: Parameters<CheckoutRepository['recordFailure']>[1],
-) {
+function setup() {
   const { db, statements } = scriptedDatabase([
     { statement: /^update "billing_operation" set/ },
   ]);
-  await new CheckoutRepository(db).recordFailure('op_1', failure);
-  const [update] = statements;
-  assert.ok(update);
-  return update;
+  return { checkoutRepository: new CheckoutRepository(), db, statements };
 }
 
-test('BIL-8 an unknown outcome is noted on the operation without moving it', async () => {
-  const update = await written({ state: null, errorCode: 'api_error' });
-  assert.ok(!update.text.includes('set "state"'));
-  assert.ok(update.values.includes('api_error'));
-});
+// What the repository decides itself; its queries are proven on PostgreSQL.
+test.each([
+  {
+    state: 'pending',
+    errorCode: 'api_error',
+    set: 'set "error_code" = $1, "updated_at" = now()',
+    values: ['api_error', 'op_1'],
+  },
+  {
+    state: 'failed',
+    errorCode: 'card_declined',
+    set: 'set "state" = $1, "error_code" = $2, "updated_at" = now()',
+    values: ['failed', 'card_declined', 'op_1', 'pending', 'open'],
+  },
+  {
+    state: 'abandoned',
+    errorCode: null,
+    set: 'set "state" = $1, "updated_at" = now()',
+    values: ['abandoned', 'op_1', 'pending', 'open'],
+  },
+] as const)(
+  'BIL-8 BIL-62 BIL-66 a failure that leaves the operation $state writes its state only when it moves',
+  async ({ state, errorCode, set, values }) => {
+    const { checkoutRepository, db, statements } = setup();
 
-test('BIL-8 a failure that moves the operation records its error, when it has one', async () => {
-  const failed = await written({ state: 'failed', errorCode: 'card_declined' });
-  assert.match(failed.text, /set "state" = \$1, "error_code" = \$2/);
-  assert.deepEqual(failed.values.slice(0, 2), ['failed', 'card_declined']);
-  const abandoned = await written({ state: 'abandoned', errorCode: null });
-  assert.ok(!abandoned.text.includes('"error_code"'));
-  assert.equal(abandoned.values[0], 'abandoned');
-});
+    await checkoutRepository.recordFailure(db, 'op_1', { state, errorCode });
+
+    expect(statements).toHaveLength(1);
+    expect(statements[0]?.text).toContain(set);
+    expect(statements[0]?.values).toStrictEqual(values);
+  },
+);
