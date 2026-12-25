@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { connect as tlsConnect } from 'node:tls';
 import { afterAll, onTestFinished, test } from 'vitest';
 import type { INestApplication } from '@nestjs/common';
+import type { StoryPlay } from '@offscreen/story-play';
 import { createApp, type CreateAppOptions } from '../../src/app.js';
 import { apiHost } from '../fixtures/api-host.js';
 import {
@@ -16,10 +17,15 @@ import {
   COOKIE,
   database,
   ORIGIN,
+  ownerTag,
   SIGNED_IN,
   type Lookup,
 } from '../fixtures/api-app.js';
+import { aborted } from '../fixtures/stream-abort.js';
+import { stub } from '../fixtures/stub.js';
 import { tlsPair } from '../fixtures/tls-pair.js';
+
+const STORY = '11111111-1111-4111-8111-111111111111';
 
 /** A promise that something else settles. */
 function gate() {
@@ -36,9 +42,10 @@ function gate() {
 /** The app on a free port, with its server. */
 async function listening(lookup: Lookup, options: CreateAppOptions = {}) {
   const over = database();
+  const authn = authnOver(over.db, lookup);
   const app: INestApplication<Server> = await createApp(
     over,
-    authnOver(over.db, lookup),
+    authn,
     ORIGIN,
     options,
   );
@@ -46,7 +53,7 @@ async function listening(lookup: Lookup, options: CreateAppOptions = {}) {
   const server = app.getHttpServer();
   const address = server.address();
   assert.ok(typeof address === 'object' && address !== null);
-  return { app, server, port: address.port };
+  return { app, server, port: address.port, owner: ownerTag(authn) };
 }
 
 // A raw HTTP/1.1 connection, so the test decides what each connection carries and when. Like a
@@ -164,3 +171,87 @@ test('API-58 requests pipelined on one connection before the drain are all answe
   await connection.closed;
   assert.equal(connection.received().match(/HTTP\/1\.1 200 /gu)?.length, 2);
 });
+
+type Subscribe = StoryPlay['progress']['subscribe'];
+
+/** The player's stream over a source that sends `first` notices and then waits, as Story Play's does. */
+const notices =
+  (first: number): Subscribe =>
+  (_actor, storyId, signal) => {
+    assert.ok(signal);
+    async function* source(leave: AbortSignal) {
+      for (let sent = 0; sent < first; sent += 1) {
+        yield { storyId };
+      }
+      await aborted(leave);
+    }
+    return Promise.resolve(source(signal));
+  };
+
+/** Where an open stream can be when the drain begins: what it waits for, and what it has sent. */
+const STREAMS = [
+  { at: 'that has sent a notice', sent: 1, held: 'nothing' },
+  { at: 'still waiting for its first notice', sent: 0, held: 'nothing' },
+  { at: 'still subscribing', sent: 0, held: 'subscription' },
+  { at: 'admitted before and opened after it', sent: 0, held: 'session' },
+] as const;
+
+for (const { at, sent, held } of STREAMS) {
+  test(`API-65 a drain ends an event stream ${at}, cleanly and without a payload`, async () => {
+    const reached = gate();
+    const answer = gate();
+    const hold = async (step: typeof held) => {
+      if (step === held) {
+        reached.open();
+        await answer.opened;
+      }
+    };
+    let subscribed = false;
+    const subscribe: Subscribe = async (actor, storyId, signal) => {
+      subscribed = true;
+      await hold('subscription');
+      return notices(sent)(actor, storyId, signal);
+    };
+    const { app, server, port, owner } = await listening(
+      async () => {
+        await hold('session');
+        return SIGNED_IN;
+      },
+      {
+        story: {
+          storyPlay: stub<StoryPlay>({
+            progress: stub<StoryPlay['progress']>({ subscribe }),
+          }),
+        },
+      },
+    );
+    const stream = await rawConnection(port, false);
+    onTestFinished(() => {
+      stream.destroy();
+      server.closeAllConnections();
+    });
+    stream.send(`/api/stories/${STORY}/events?owner=${owner}`);
+    if (held === 'nothing') {
+      await eventually(() =>
+        sent ? stream.received().includes('data: ') : subscribed,
+      );
+    } else {
+      await reached.opened;
+    }
+    const before = stream.received().match(/^data: /gmu)?.length ?? 0;
+    const draining = apiHost().shutDownGracefully(app, 2_000);
+    await eventually(() => !server.listening);
+    answer.open();
+    assert.equal(await draining, 'drained');
+    await stream.closed;
+    // A browser reconnects after a whole event stream, and after nothing else.
+    assert.match(stream.received(), /^HTTP\/1\.1 200 /u);
+    assert.match(
+      stream.received(),
+      /\r\ncontent-type: text\/event-stream\r\n/iu,
+    );
+    assert.ok(stream.received().endsWith('\r\n0\r\n\r\n'), stream.received());
+    assert.equal(stream.received().match(/^data: /gmu)?.length ?? 0, before);
+    assert.doesNotMatch(stream.received(), /^event: /mu);
+  });
+}
