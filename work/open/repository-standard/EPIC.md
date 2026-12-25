@@ -25,5 +25,6 @@ Two units of the same kind differ only in what they are for. Each kind of artifa
 | [RS-10](rs-10-convert-document-collections/ISSUE.md) | Document collections follow the one format                                                | RS-09        |
 | [RS-11](rs-11-convert-usage/ISSUE.md)                | Usage follows the one format                                                              | RS-10        |
 | [RS-12](rs-12-convert-billing/ISSUE.md)              | Billing follows the one format                                                            | RS-11        |
+| [RS-13](rs-13-convert-models/ISSUE.md)               | Models follows the one format                                                             | RS-12        |
 
 The studies of current practice are in `evidence/`. The issues after these convert the units, providers first, each with its requirement set, SQL, tests and code in one issue.

@@ -9,14 +9,19 @@ One generation step through OpenRouter's chat completions API, by way of the AI 
 ```ts
 import { createModelServices } from '@offscreen/models/execution';
 
-const { steps, charges } = createModelServices({ transport, model, routing, caps });
+const { steps, charges } = createModelServices({
+  transport,
+  model,
+  routing,
+  caps,
+});
 const wire = await steps.prepareWire(request); // the exact bytes, for the quote
 const outcome = await steps.invoke(request, { deadlineAt, consume });
 ```
 
 The Worker creates the services of each route ([story-play.module.ts](../../../apps/worker/src/roles/story-play.module.ts)), and Model Execution calls them. Workflow code never imports this Node package.
 
-A quote bounds the input by the wire's byte length because a token is never shorter than a byte (MOD-63).
+A quote bounds the input by the wire's byte length because a token is never shorter than a byte (MOD-63, MOD-158).
 
 ## Development
 
@@ -30,6 +35,7 @@ Every test is offline. `test/fixtures/provider.ts` replaces `globalThis.fetch` w
 
 ## Known gaps
 
-- **MOD-26 is not met for a step's evidence.** The AI SDK adapter hands the stream's cost over as a parsed number, so the cost in a step's evidence is `String(number)`, not the supplier's own text, and `chargeOf` takes it. `readCharge` reads the exact text, and the arithmetic on amounts is in integers. No expected-failure test names MOD-26.
-- **A tool call in a step without tools is `unknown`.** The AI SDK itself throws there, so the stream's usage is lost and the outcome is not a refusal (MOD-55 with MOD-18).
+- **MOD-26 is not met for a step's evidence.** The AI SDK adapter hands the stream's cost over as a parsed number, so the cost in a step's evidence is `String(number)`, not the supplier's own text, and `decideCharge` takes it. `resolveCharge` reads the exact text, and the arithmetic on amounts is in integers.
+- **MOD-173 is not built.** The adapter requires numbers in the usage block: without a token total, or with a cost written as text, it reports an error in place of the frame. A complete answer is then `unknown` and is charged as an estimate until its record is read. OpenRouter always sends the block whole, so no case of it is known.
+- **A tool call in a step without tools is `unknown`.** The AI SDK itself throws there, so the stream's usage is lost and the outcome is not a refusal (MOD-55 with MOD-116).
 - **Live provider not proven.** The header effect id, the generation record's shape and the verified provider name (`openai` → `OpenAI`) come from earlier evidence and the adapter's behaviour at the pinned versions, not from a live call in this package's tests.
