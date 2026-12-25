@@ -1,4 +1,4 @@
-// Where the API turns tracing and query metrics on. Own process (Vitest starts one for each file):
+// Where the API turns tracing and query metrics on. Own process (`vitest.config.ts`):
 // telemetry is process-global.
 import assert from 'node:assert/strict';
 import { Socket } from 'node:net';

@@ -2,6 +2,9 @@ import path from 'node:path';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 
+/** It observes Node's HTTP server for its whole process (CFG-46). */
+const OWN_PROCESS = ['src/server/request-telemetry.spec.ts'];
+
 export default defineConfig({
   plugins: [react()],
   test: {
@@ -25,6 +28,16 @@ export default defineConfig({
             'test/public/**/*.test.ts',
             'e2e/support/*.test.ts',
           ],
+          exclude: OWN_PROCESS,
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'unit-own-process',
+          environment: 'node',
+          setupFiles: ['./test/setup.ts'],
+          include: OWN_PROCESS,
         },
       },
       {

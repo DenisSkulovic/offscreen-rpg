@@ -1,9 +1,15 @@
 import { relative } from 'node:path';
 import process from 'node:process';
+import { fileURLToPath } from 'node:url';
 
 import type { Reporter, TestModule, Vitest } from 'vitest/node';
 
+import { OWN_PROCESS } from '../vitest/server.ts';
 import { overLimit, type Measured } from './limit.ts';
+
+const FILE_END = fileURLToPath(
+  new URL('./vitest-file-end.ts', import.meta.url),
+);
 
 function measuredIn(module: TestModule): Measured[] {
   const file = relative(process.cwd(), module.moduleId);
@@ -19,7 +25,7 @@ function measuredIn(module: TestModule): Measured[] {
 }
 
 /**
- * A Vitest reporter that gives every project the command's guard, names the cases over the limit and
+ * A Vitest reporter that gives every project the command's guard and what its files share, names the cases over the limit and
  * fails the run for them.
  * @public Vitest loads it by address.
  */
@@ -30,6 +36,9 @@ export default class UnitTestLimit implements Reporter {
     for (const project of projects) {
       project.config.pool = config.pool;
       project.config.execArgv = config.execArgv;
+      project.config.isolate = project.name === OWN_PROCESS;
+      // Vitest runs the hooks of the first file last.
+      project.config.setupFiles.unshift(FILE_END);
     }
   }
 

@@ -1,6 +1,16 @@
-import server from '@offscreen/config/vitest/server';
+import { serverWithOwnProcess } from '@offscreen/config/vitest/server';
 import swc from 'unplugin-swc';
 import { mergeConfig } from 'vitest/config';
+
+// These start the real telemetry, or instrument Pino, for their whole process.
+const server = serverWithOwnProcess([
+  'src/observation/operation-trace.client.spec.ts',
+  'src/observation/request-log.middleware.spec.ts',
+  'src/observation/request-metrics.middleware.spec.ts',
+  'src/observation/request-span.client.spec.ts',
+  'src/observation/span-admission.rules.spec.ts',
+  'src/observation/telemetry-options.mapper.spec.ts',
+]);
 
 export default mergeConfig(server, {
   // NestJS injects by the constructor types that `emitDecoratorMetadata` writes into the code, and
