@@ -91,7 +91,6 @@ test('CFG-5 CFG-30 the package exports exactly the presets, the commands and wha
   );
   assert.deepEqual(Object.keys(exports).sort(), [
     './case-end',
-    './edited-files',
     './lint-deps',
     './tsc-build',
     './typescript/base',
