@@ -266,6 +266,7 @@ describe('control changes without authorization', () => {
     'parent@>=1>eslint@<11',
     'eslint>minimatch',
     '@eslint/js@^9',
+    '@typescript/native',
   ])('refuses an override that selects a tool by %s', (selector) => {
     const f = fixture();
     f.write(
