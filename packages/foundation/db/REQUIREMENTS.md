@@ -288,7 +288,7 @@ None: the package starts no work whose loss it hides from its caller.
 - Draining admitted work before `close()`: the host stops its intake first ([API process lifecycle](../../../apps/api/REQUIREMENTS.md#required-behavior)).
 - How many pools a process opens and their sizes: the composition roots, under [capacity admission](../../../docs/system/performance-and-capacity.md#required-behavior).
 - Declaring tables, queries and transaction boundaries: each capability package ([data conventions](../../../.agents/rules/stack-data.md#ownership)).
-- Refusing a database because another role owns something in it, or an index in it is invalid: PostgreSQL refuses a migration that changes what the role does not own, and the run then changes nothing (DB-19). An invalid index comes only from a concurrent build, which no migration can run inside its transaction.
+- Refusing a database because another role owns something in it, or an index in it is invalid, also when nothing is pending: PostgreSQL refuses a migration that changes what the role does not own, and the run then changes nothing (DB-19). Restoring a database with its owners is the release's ([PostgreSQL platform](../../../infra/kubernetes/platform/postgres/REQUIREMENTS.md#required-behavior)).
 - Generating, checking and reviewing the history: [`tools/db-migrations`](../../../tools/db-migrations/README.md#requirements).
 - Down migrations and rollback of applied history ([destructive rollback is not recovery](../../../docs/system/compatibility-and-delivery.md#invariants)); ordering migrations against application rollout: the release environment.
 - Transport security to the server: [security boundaries](../../../docs/system/security-boundaries.md) (the release environment is not yet designed).

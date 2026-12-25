@@ -18,7 +18,7 @@ Provide PostgreSQL to the API, the Worker, the migration Job, the billing repair
 
 - **PG-4** The cluster declares one login role per consumer identity (application migration, application runtime, Temporal); none is a superuser or may create roles or databases. Each role's password comes from a Secret named in values.
 - **PG-5** The application database is owned by the migration role. Temporal's history and visibility databases are each owned by the Temporal role and are not reachable by the application roles.
-- **PG-16** The server refuses a connection of an application role to a Temporal database, and of the Temporal role to the application database.
+- **PG-16** The server refuses a connection of an application role to a Temporal database, and of the Temporal role to the application database. The declared permissions are tested offline; the refusal itself is a demonstration on Kind.
 - **PG-17** In the application database the runtime role has exactly the rights it has in a development database ([environment parity](../../../../docs/system/compatibility-and-delivery.md#environment-parity)): it reads and writes rows, takes the next value of a sequence, and creates nothing, temporary tables included.
 - **PG-6** Each consumer receives its connection through a Secret with the keys `host`, `port`, `dbname`, `user`, `password` and `uri`; an external PostgreSQL is attached with a Secret of the same keys (KUB-4).
 - **PG-7** The database accepts connections only from inside the cluster, and only from the API, the Worker, the migration Job, the billing repair ([WL-22](../../charts/storyhand/REQUIREMENTS.md#required-behavior)), Temporal and the operator.
