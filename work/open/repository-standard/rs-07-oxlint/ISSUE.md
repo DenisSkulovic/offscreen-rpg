@@ -46,8 +46,8 @@ Everyday lint, the commit hook, the push checks and CI run Oxlint. It refuses wh
 
 | Lines              | Expected added | Expected removed | Actual added | Actual removed |
 | ------------------ | -------------- | ---------------- | ------------ | -------------- |
-| Tool configuration | 1700           | 1750             |              |                |
-| Tests              | 150            | 40               |              |                |
+| Tool configuration | 1700           | 1750             | 804          | 522            |
+| Tests              | 150            | 40               | 405          | 131            |
 
 ## Progress
 
@@ -57,3 +57,15 @@ Everyday lint, the commit hook, the push checks and CI run Oxlint. It refuses wh
 - 2026-12-25: running every unit's lint at once froze the owner's workstation. Lint now uses two threads and two compiler or lint tasks run at once; two threads are as fast as four.
 - 2026-12-25: the gate refused the foundation conversion below this branch: two methods were too long in the new SQL layout, and exports that only the requirements name (TV-11, TV-12, TV-25) looked unused. The statements are judged by DB-20, DB-28 and the store's integration cases, which pass (db 30, text-versioning 19).
 - 2026-12-25: independent review of the built result: two High findings, both ways to switch lint off unseen (comments in other spellings; configuration and ignore files in a folder). `lint-exceptions.check.ts` refuses both, and the gate protects it. The configuration package now has a lint task.
+
+## Verification record
+
+| Check                                                 | Result                                             |
+| ----------------------------------------------------- | -------------------------------------------------- |
+| The lint cases through Oxlint without a configuration | FAIL, 179 of 180                                   |
+| The lint cases with the configuration                 | PASS, 177 cases                                    |
+| The exception check                                   | PASS, 19 cases                                     |
+| The gate's witness `check-structure`                  | FAIL, 4 then 2 cases; PASS with the protected list |
+| Every unit's unit tests                               | PASS                                               |
+| The structure gate, and lint of every unit            | PASS; run again by the push to `main`              |
+| Independent review                                    | 2 High, 4 Medium and 4 Low findings; corrected     |
