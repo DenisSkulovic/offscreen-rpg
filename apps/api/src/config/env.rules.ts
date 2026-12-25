@@ -67,6 +67,7 @@ export function readStoryConfig(env: Record<string, string | undefined>) {
       payloadKeys: data.PAYLOAD_CODEC_KEYS,
     },
     writerRoutes: data.WRITER_ROUTES,
+    cacheBuiltinStorytellers: data.STORYTELLER_REVISION_CACHE === 'on',
     objectStorage,
   };
 }

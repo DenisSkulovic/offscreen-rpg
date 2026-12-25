@@ -142,6 +142,7 @@ export class StoryRuntimeService {
         deployment:
           deployment === 'development-poc' ? 'development' : 'release',
         routes: config.writerRoutes,
+        cacheBuiltinStorytellers: config.cacheBuiltinStorytellers,
         inspectors,
         illustrations: this.illustrations(objects, workflows),
         // A failed start is left to recovery (API-33); only this fixed text is logged.

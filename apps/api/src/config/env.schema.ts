@@ -63,6 +63,8 @@ export const storyEnvSchema = z
         }
       }),
     ),
+    // The off switch of the memory of built-in storytellers (API-86).
+    STORYTELLER_REVISION_CACHE: z.enum(['on', 'off']).default('on'),
     // Listed so that they count towards a partial set; readObjectStorageConfig parses them.
     OBJECT_STORAGE_BUCKET: z.string().optional(),
     OBJECT_STORAGE_REGION: z.string().optional(),

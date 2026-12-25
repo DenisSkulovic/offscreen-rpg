@@ -13,6 +13,8 @@ export interface StoryPlayEnvironment extends StoryHost {
   readonly deployment: 'development' | 'release';
   /** The writer routes; admission declares the Usage route derived from the mode's route (SP-202). */
   readonly routes: WriterRoutes;
+  /** SP-239: whether this process keeps built-in storytellers in memory. */
+  readonly cacheBuiltinStorytellers: boolean;
   /** The developers (user ids) who may inspect, where the deployment is development. */
   readonly inspectors?: readonly string[];
   /** Where illustrations are offered: their storage and start. The generators are the composer's (SP-211). */

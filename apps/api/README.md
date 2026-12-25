@@ -57,7 +57,7 @@ Their routes are in [`openapi.json`](openapi.json).
 | --- | --- |
 | **Authentication** | Always |
 | **Health** | Always |
-| **Stories** | When story runtime settings are present (`createApp({ story })`) |
+| **Stories** | When story runtime settings are present (`createApp({ story })`). `STORYTELLER_REVISION_CACHE=off` stops the process from keeping built-in storytellers in memory (API-86) |
 | **Story Play** | Same as Stories |
 | **Billing** | Only when the three Stripe settings are set ([API-75 to API-77](REQUIREMENTS.md)); `@offscreen/billing` owns the operations |
 | **Collections** | Always (operations may refuse when data unavailable) |

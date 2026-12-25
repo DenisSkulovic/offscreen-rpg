@@ -77,6 +77,8 @@ export const schema = z.object({
       }
     }),
   ),
+  // The off switch of the memory of built-in storytellers (WRK-66).
+  STORYTELLER_REVISION_CACHE: z.enum(['on', 'off']).default('on'),
   MODELS_API_KEY: text.optional(),
   MODELS_SCRIPT_MODULE: text.optional(),
   WORKER_ACTIVITY_SLOTS: digits

@@ -13,7 +13,7 @@ interface RoleParts extends Pick<StoryPlayConfig, 'db' | 'suppliers'> {
   readonly storage: ObjectStorage;
   readonly settings: Pick<
     WorkerConfig,
-    'OFFSCREEN_DEPLOYMENT' | 'writerRoutes'
+    'OFFSCREEN_DEPLOYMENT' | 'STORYTELLER_REVISION_CACHE' | 'writerRoutes'
   >;
   readonly workflows: Pick<
     StoryWorkflowClient,
@@ -40,6 +40,7 @@ export function toStoryPlayConfig(role: RoleParts): StoryPlayConfig {
         ? 'development'
         : 'release',
     routes: settings.writerRoutes,
+    cacheBuiltinStorytellers: settings.STORYTELLER_REVISION_CACHE === 'on',
     startAttempt: (attemptId) => workflows.startAttempt(attemptId),
     lookupExecution: (attempt) => workflows.lookupExecution(attempt),
     ...(publisher && {

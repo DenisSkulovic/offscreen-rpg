@@ -47,7 +47,10 @@ export interface SharedServices {
 
 export function createSharedServices(config: StoryPlayConfig): SharedServices {
   const { db, usage, clock, illustrations } = config;
-  const stories = createStoryServices();
+  const { pins: profiles } = createStorytellerServices({
+    cacheBuiltins: config.cacheBuiltinStorytellers,
+  });
+  const stories = createStoryServices(profiles);
   const content = createDocumentCollectionServices();
   const modelExecution = createModelExecutionServices({
     db,
@@ -68,7 +71,7 @@ export function createSharedServices(config: StoryPlayConfig): SharedServices {
   );
   return {
     stories,
-    profiles: createStorytellerServices().pins,
+    profiles,
     content,
     modelExecution,
     texts,
