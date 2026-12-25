@@ -178,6 +178,19 @@ function sendCacheUse(): void {
     .add(1, name);
 }
 
+/** What object storage reports of a call (OBJ-45 to OBJ-47). */
+function sendStorageCall(): void {
+  metrics
+    .getMeter('offscreen.object_storage')
+    .createHistogram('offscreen.object_storage.operation.duration', {
+      unit: 's',
+    })
+    .record(0.01, {
+      'offscreen.object_storage.operation': 'get',
+      'offscreen.object_storage.outcome': 'completed',
+    });
+}
+
 const TOOL_CALL: Attributes = {
   'gen_ai.operation.name': 'execute_tool',
   'gen_ai.tool.name': 'read_file',
@@ -334,6 +347,7 @@ if (service === 'game-worker') {
 }
 if (service === 'game-api' || service === 'game-worker') {
   sendCacheUse();
+  sendStorageCall();
 }
 sendRequest();
 await telemetry.shutdown();

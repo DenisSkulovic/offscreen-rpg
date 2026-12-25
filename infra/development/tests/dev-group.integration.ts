@@ -284,6 +284,15 @@ describe.each(['game-api', 'game-worker'])(
   },
 );
 
+test.each(['game-api', 'game-worker'])(
+  'OBG-40 the duration of the object storage calls of %s is admitted',
+  async (service) => {
+    await group.measured(
+      `offscreen_object_storage_operation_duration_seconds_count{offscreen_object_storage_operation="get",offscreen_object_storage_outcome="completed",service_name="${service}"}`,
+    );
+  },
+);
+
 test('OBG-37 an attempt record with an undeclared key is dropped', async () => {
   await group.arrived(`{service_name="game-worker"} | storyId="${worker}"`);
   assert.deepEqual(
