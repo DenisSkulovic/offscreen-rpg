@@ -88,6 +88,7 @@ const CONTROLS = [
   'oxlint.config.ts',
   'oxlint.server.config.ts',
   'scripts/lint/offscreen.plugin.ts',
+  'scripts/repo-tools/lint-exceptions.check.ts',
   '.dependency-cruiser.cjs',
   '.github/workflows/code.yml',
   'turbo.json',
@@ -285,6 +286,7 @@ describe('control changes without authorization', () => {
 
   test.each([
     ['test:unit', 'echo ok'],
+    ['docs:check', 'echo ok'],
     ['lint', 'oxlint . --quiet'],
     ['lint:root', 'oxlint a --quiet'],
   ])('refuses a change of the %s script', (name, script) => {

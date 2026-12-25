@@ -67,6 +67,12 @@ async function lintWaiting(): Promise<void> {
       }));
     });
     const { diagnostics } = await run(trees);
+    const crash = diagnostics.find(({ message }) =>
+      message.startsWith('Error running JS plugin'),
+    );
+    if (crash) {
+      throw new Error(`${crash.filename}: ${crash.message}`);
+    }
     const places = new Set(placed.map(({ place }) => place));
     const other = diagnostics.find(({ filename }) => !places.has(filename));
     if (other) {
