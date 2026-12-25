@@ -2,7 +2,7 @@
 
 Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
 
-A thin layer over the AWS SDK's S3 client for every process that stores large immutable bytes: the `OBJECT_STORAGE_*` setting, a storage that creates an object only when its key is free and reads it back within a caller-chosen size, and an in-memory test double. Today its one capability is [Temporal Payloads](../temporal-payloads/README.md), which moves payloads too large for workflow history into the bucket; the API and Worker build the storage for it.
+A thin layer over the AWS SDK's S3 client for every process that stores large immutable bytes: the `OBJECT_STORAGE_*` setting, a storage that creates an object only when its key is free and reads it back within a caller-chosen size, and an in-memory test double. Two capabilities use it: [Temporal Payloads](../temporal-payloads/README.md) moves payloads too large for workflow history into the bucket, and [Model Execution](../../ai/model-execution/README.md) keeps the images of image jobs there. The API and Worker build the storage for them.
 
 ## Source map
 
@@ -16,7 +16,7 @@ The files under `src/`, and what each is for, are listed in [Files](REQUIREMENTS
 
 ## Using it
 
-A host reads the setting once at startup and builds one storage for the process; it calls `destroy()` after it has stopped admitting work:
+A host reads the setting once at startup and builds one storage for the process, after telemetry has started, or its calls are not measured; it calls `destroy()` after it has stopped admitting work:
 
 ```ts
 const objects = createObjectStorage(readObjectStorageConfig(process.env));
@@ -30,6 +30,8 @@ Credentials come from the SDK's default provider chain (`AWS_ACCESS_KEY_ID` and 
 - `unavailable` from a write: the outcome is unknown. Retry under the same key or read the key; never assume either outcome.
 - `missing` from a read: the store answered that the key is absent. Every other read failure is `unavailable` and may pass.
 - `delete(key)` resolves once the object is gone, also when there was none; `unavailable` means it may remain, so retry.
+
+How many calls there were, how long they took and how they ended is the metric `offscreen_object_storage_operation_duration_seconds` ([query it](../../../docs/guides/development-observability.md)), by operation and outcome.
 
 Tests use `new MemoryObjectStorage()` from `@offscreen/object-storage/testing`; its `delete(key)` also stands in for an expiry rule.
 

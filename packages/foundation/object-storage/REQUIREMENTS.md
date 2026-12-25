@@ -2,28 +2,28 @@
 
 - **ID prefix:** `OBJ`
 - **Kind:** server package
-- **Owns:** the object storage setting, write-once creation and bounded reads of opaque byte objects in one S3-compatible bucket, the failure codes callers act on, and an in-memory test double of the same contract.
+- **Owns:** the object storage setting, write-once creation and bounded reads of opaque byte objects in one S3-compatible bucket, the failure codes callers act on, the measurement of its calls, and an in-memory test double of the same contract.
 - **Does not own:** what is stored, under which key and for how long (the calling capability, such as [Temporal Payloads](../temporal-payloads/REQUIREMENTS.md)); the bucket, its credentials and its expiry rules ([object storage platform](../../../infra/kubernetes/platform/object-storage/REQUIREMENTS.md#required-behavior), [development object store](../../../infra/development/README.md)).
 
 ## Purpose
 
-Store immutable byte objects in a private S3-compatible bucket, written once and read back within a caller-chosen size, so that a capability can keep large bytes out of its other stores. Consumers: [Temporal Payloads](../temporal-payloads/REQUIREMENTS.md), which moves large payloads out of workflow history (TP-10 to TP-14, TP-29 to TP-32); the API and Worker composition roots, which build it; and Temporal Payloads' tests, through the test double.
+Store immutable byte objects in a private S3-compatible bucket, written once and read back within a caller-chosen size, so that a capability can keep large bytes out of its other stores. Consumers: [Temporal Payloads](../temporal-payloads/REQUIREMENTS.md), which moves large payloads out of workflow history (TP-10 to TP-14, TP-29 to TP-32); [Model Execution](../../ai/model-execution/REQUIREMENTS.md#image-jobs), which stores, reads and deletes the images of image jobs (MEX-42, MEX-46, MEX-48); the API and Worker composition roots, which build it; and the tests of both packages, through the test double.
 
 ## Interface
 
 ### Offers
 
-| Name                      | Kind     | Statements                               |
-| ------------------------- | -------- | ---------------------------------------- |
-| `createObjectStorage`     | function | OBJ-3, OBJ-4, OBJ-6, OBJ-32, OBJ-35      |
-| `readObjectStorageConfig` | function | OBJ-1, OBJ-2                             |
-| `maximumObjectBytes`      | constant | OBJ-30                                   |
-| `ObjectStorageError`      | class    | OBJ-25, OBJ-42, OBJ-43                   |
-| `ObjectStorage`           | type     | OBJ-10 to OBJ-24, OBJ-34, OBJ-40, OBJ-41 |
-| `ObjectStorageConfig`     | type     | OBJ-1                                    |
-| `ObjectStorageErrorCode`  | type     | OBJ-25                                   |
-| `PutIfAbsentResult`       | type     | OBJ-10, OBJ-11                           |
-| `MemoryObjectStorage`     | class    | OBJ-26, OBJ-27, OBJ-44                   |
+| Name                      | Kind     | Statements                                            |
+| ------------------------- | -------- | ----------------------------------------------------- |
+| `createObjectStorage`     | function | OBJ-3, OBJ-4, OBJ-6, OBJ-32, OBJ-35, OBJ-45 to OBJ-47 |
+| `readObjectStorageConfig` | function | OBJ-1, OBJ-2                                          |
+| `maximumObjectBytes`      | constant | OBJ-30                                                |
+| `ObjectStorageError`      | class    | OBJ-25, OBJ-42, OBJ-43                                |
+| `ObjectStorage`           | type     | OBJ-10 to OBJ-24, OBJ-34, OBJ-40, OBJ-41              |
+| `ObjectStorageConfig`     | type     | OBJ-1                                                 |
+| `ObjectStorageErrorCode`  | type     | OBJ-25                                                |
+| `PutIfAbsentResult`       | type     | OBJ-10, OBJ-11                                        |
+| `MemoryObjectStorage`     | class    | OBJ-26, OBJ-27, OBJ-44                                |
 
 ### Errors
 
@@ -124,6 +124,15 @@ Constrained by [no credentials or private content in errors](../../../docs/syste
 - **OBJ-42** An `ObjectStorageError` carries none of the object's bytes.
 - **OBJ-43** The underlying error of a storage failure, if any, is the `cause` of its `ObjectStorageError`.
 
+### Measurement
+
+Constrained by [useful diagnostic coverage](../../../docs/system/observability-and-operability.md#required-behavior) and [bounded vocabularies](../../../docs/system/observability-and-operability.md#invariants). Admitted in development by OBG-40 of the [development Grafana group](../../../infra/platform/observability/dev/REQUIREMENTS.md).
+
+- **OBJ-45** Each call that sent a request records the seconds until it ended in the histogram `offscreen.object_storage.operation.duration`, in buckets from 5 ms to 30 s.
+- **OBJ-46** Its only attributes are `offscreen.object_storage.operation` (`put`, `get` or `delete`) and `offscreen.object_storage.outcome`: never a key, a bucket or an identity.
+- **OBJ-47** The outcome is `completed` when the call returned, `cancelled` when it failed after the caller's signal aborted, and otherwise the code it failed with.
+  `already-exists` is a completed put, and a call ended by its deadline is `unavailable`.
+
 ### Test double
 
 Consumer: Temporal Payloads' tests, including the expiry of a referenced object (TP-33). Exported from `./testing`.
@@ -150,20 +159,21 @@ None: the package only connects to an S3-compatible bucket with a client, its in
 | `./`       | Object storage over one S3-compatible bucket | none            |
 | `testing/` | The in-memory double, the `./testing` export | `./`            |
 
-| File                                      | Its job                                                                                                                                                     | Must not hold                                                  |
-| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| `index.ts`                                | The package's public names (OBJ-33)                                                                                                                         | The test double: `testing/index.ts`                            |
-| `object-storage.types.ts`                 | The `ObjectStorage` port, `PutIfAbsentResult`, the owned storage a host destroys and the object ceiling (OBJ-30)                                            | Checking an input: `object-storage.rules.ts`                   |
-| `object-storage.errors.ts`                | `ObjectStorageError` and its codes (OBJ-25)                                                                                                                 | Which failure gets which code: the client that sees it         |
-| `object-storage.rules.ts`                 | The rules both storages share: names, stored key, inputs, declared length and an unreadable body's error (OBJ-6 to OBJ-9, OBJ-14 to OBJ-20, OBJ-37, OBJ-39) | Anything of the S3 SDK: `s3-error.rules.ts`                    |
-| `object-storage-config.rules.ts`          | `ObjectStorageConfig` and `readObjectStorageConfig` (OBJ-1, OBJ-2)                                                                                          | Building the client: `object-storage.module.ts`                |
-| `object-storage.module.ts`                | `createObjectStorage`: the SDK client with one attempt per call, and the storage over it (OBJ-3, OBJ-4)                                                     | A storage operation: `s3-object-storage.client.ts`             |
-| `s3-object-storage.client.ts`             | `S3ObjectStorage`: conditional create, bounded read, delete and destroy on one bucket (OBJ-10 to OBJ-13, OBJ-18, OBJ-28, OBJ-32, OBJ-34, OBJ-39 to OBJ-41)  | Reading a body: `object-body.state.ts`                         |
-| `object-body.state.ts`                    | One response body being read into one destination, settled before it returns (OBJ-16, OBJ-17, OBJ-19, OBJ-22, OBJ-24, OBJ-31)                               | Sending a request: `s3-object-storage.client.ts`               |
-| `call-deadline.state.ts`                  | One call's deadline joined with the caller's signal (OBJ-21 to OBJ-23)                                                                                      | What an abort means to a caller: `s3-object-storage.client.ts` |
-| `s3-error.rules.ts`                       | What an S3 failure says: its status, and whether the key does not exist                                                                                     | The codes callers get: `object-storage.errors.ts`              |
-| `testing/index.ts`                        | The `./testing` export                                                                                                                                      | Behavior: the file beside it                                   |
-| `testing/memory-object-storage.client.ts` | `MemoryObjectStorage`, the contract in memory (OBJ-26, OBJ-27)                                                                                              | Anything a production host needs                               |
+| File                                      | Its job                                                                                                                                                     | Must not hold                                                                                  |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `index.ts`                                | The package's public names (OBJ-33)                                                                                                                         | The test double: `testing/index.ts`                                                            |
+| `object-storage.types.ts`                 | The `ObjectStorage` port, `PutIfAbsentResult`, the owned storage a host destroys and the object ceiling (OBJ-30)                                            | Checking an input: `object-storage.rules.ts`                                                   |
+| `object-storage.errors.ts`                | `ObjectStorageError` and its codes (OBJ-25)                                                                                                                 | Which failure gets which code: the client that sees it                                         |
+| `object-storage.rules.ts`                 | The rules both storages share: names, stored key, inputs, declared length and an unreadable body's error (OBJ-6 to OBJ-9, OBJ-14 to OBJ-20, OBJ-37, OBJ-39) | Anything of the S3 SDK: `s3-error.rules.ts`                                                    |
+| `object-storage-config.rules.ts`          | `ObjectStorageConfig` and `readObjectStorageConfig` (OBJ-1, OBJ-2)                                                                                          | Building the client: `object-storage.module.ts`                                                |
+| `object-storage.module.ts`                | `createObjectStorage`: the SDK client with one attempt per call, and the storage over it (OBJ-3, OBJ-4)                                                     | A storage operation: `s3-object-storage.client.ts`                                             |
+| `s3-object-storage.client.ts`             | `S3ObjectStorage`: conditional create, bounded read, delete and destroy on one bucket (OBJ-10 to OBJ-13, OBJ-18, OBJ-28, OBJ-32, OBJ-34, OBJ-39 to OBJ-41)  | Reading a body: `object-body.state.ts`; the deadline and measurement: `storage-call.client.ts` |
+| `storage-call.client.ts`                  | `StorageCalls`: runs one call's request under its deadline, turns a failure into the caller's and measures it (OBJ-21 to OBJ-23, OBJ-39, OBJ-45 to OBJ-47)  | An S3 command: `s3-object-storage.client.ts`                                                   |
+| `object-body.state.ts`                    | One response body being read into one destination, settled before it returns (OBJ-16, OBJ-17, OBJ-19, OBJ-22, OBJ-24, OBJ-31)                               | Sending a request: `s3-object-storage.client.ts`                                               |
+| `call-deadline.state.ts`                  | One call's deadline joined with the caller's signal (OBJ-21 to OBJ-23)                                                                                      | What an abort means to a caller: `storage-call.client.ts`                                      |
+| `s3-error.rules.ts`                       | What an S3 failure says: its status, and whether the key does not exist                                                                                     | The codes callers get: `storage-call.client.ts`                                                |
+| `testing/index.ts`                        | The `./testing` export                                                                                                                                      | Behavior: the file beside it                                                                   |
+| `testing/memory-object-storage.client.ts` | `MemoryObjectStorage`, the contract in memory (OBJ-26, OBJ-27)                                                                                              | Anything a production host needs                                                               |
 
 ## Owned data
 
@@ -197,14 +207,14 @@ None: every call ends with its result or a failure, and no work is started that 
 | A dependency fails        | OBJ-13, OBJ-18, OBJ-39, OBJ-41, OBJ-23                                                       |
 | Atomicity                 | OBJ-10, OBJ-12                                                                               |
 | Retention and erasure     | None: the calling capability deletes, and bucket rules expire; see Not required.             |
-| Telemetry                 | None: the package logs and measures nothing; the caller records its failure.                 |
+| Telemetry                 | OBJ-45 to OBJ-47. The package logs nothing: the caller records its failure.                  |
 | Paid or external calls    | OBJ-4, OBJ-23                                                                                |
 
 ## Not required
 
 - Key naming, content addressing, verifying the bytes read, and keeping private data out of keys: the calling capability ([Temporal Payloads](../temporal-payloads/REQUIREMENTS.md#owned-data), [no private data in keys](../../../docs/system/privacy-and-data-lifecycle.md#invariants)).
 - Encrypting content: the calling capability. Temporal Payloads encrypts before it stores (TP-15).
-- Deleting, listing, overwriting or streaming objects, object metadata, and presigned URLs for browser transfer: the capability that first needs one adds it here as a requirements change ([stack rule](../../../.agents/rules/stack-server.md#object-storage)).
+- Listing, overwriting or streaming objects, object metadata, and presigned URLs for browser transfer: the capability that first needs one adds it here as a requirements change ([stack rule](../../../.agents/rules/stack-server.md#object-storage)).
 - Expiring objects: bucket lifecycle rules of the [object storage platform](../../../infra/kubernetes/platform/object-storage/REQUIREMENTS.md#required-behavior) (OS-8).
 - Creating buckets, credentials and their scope, and network isolation: the [object storage platform](../../../infra/kubernetes/platform/object-storage/REQUIREMENTS.md#required-behavior) and the [development object store](../../../infra/development/README.md).
 - Telling a refusal apart from an outage: no consumer acts differently on them, so both are `unavailable`.

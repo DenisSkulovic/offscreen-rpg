@@ -24,6 +24,7 @@ Let a developer see what the API, Web and Worker running from this checkout are 
 
 - **OBG-37** `game-worker` declares the log records of its units ([WRK-37](../../../../apps/worker/REQUIREMENTS.md#required-behavior)) and of ended Storyteller attempts ([WRK-64](../../../../apps/worker/REQUIREMENTS.md#required-behavior)), and the spans of its units, of Storyteller attempts and tool calls ([SP-223](../../../../packages/domain/story-play/REQUIREMENTS.md#attempt-telemetry)) and of model calls ([MEX-53](../../../../packages/ai/model-execution/REQUIREMENTS.md#best-effort)), so that a Storyteller attempt's trace and end record are admitted. Story and attempt ids are span attributes and log fields only, never metric attributes or Loki index labels.
 - **OBG-39** `game-api` and `game-worker` declare the metrics of the memory caches ([CA-44 to CA-46](../../../../packages/foundation/cache/REQUIREMENTS.md#memory-cache)), each with the cache's name and, for requests, the outcome.
+- **OBG-40** `game-api` and `game-worker` declare the duration metric of object storage calls ([OBJ-45 to OBJ-47](../../../../packages/foundation/object-storage/REQUIREMENTS.md#measurement)), with the operation and the outcome.
 
 **Storage.** Constrained by [bounded vocabularies](../../../../docs/system/observability-and-operability.md#invariants).
 

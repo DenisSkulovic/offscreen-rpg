@@ -74,6 +74,7 @@ The HTTP host the browser talks to: it admits and authenticates each request, bo
 - **API-36** Every response carries `X-Content-Type-Options: nosniff`, a `Content-Security-Policy` that forbids framing by other origins, and no `X-Powered-By`.
 - **API-37** No response carries CORS headers: the API serves only its own Web origin.
 - **API-79** `GET /api/stories/:storyId/passages/:number/illustration?owner=` (an `<img>` sends no header, so the owner tag is the `owner` query parameter, as for the event stream) answers a shown illustration's stored image bytes with the content type Story Play read ([SP-217](../../packages/domain/story-play/REQUIREMENTS.md#required-behavior)), `Cache-Control: private, no-store` and `X-Content-Type-Options: nosniff`. Every case Story Play answers `not_found` is the same `404` problem as a missing story. Illustrations are generated only through the scripted generator in `development-poc`; live illustrations are disabled.
+- **API-87** While the stored image cannot be read for now ([SP-240](../../packages/domain/story-play/REQUIREMENTS.md#required-behavior)), that route answers `503` `unavailable`, never `404`.
 
 **Event streams.** Constrained by [authorization](../../docs/system/identity-and-access.md#authorization) and [what a response carries](../../docs/system/privacy-and-data-lifecycle.md#what-a-response-carries).
 
