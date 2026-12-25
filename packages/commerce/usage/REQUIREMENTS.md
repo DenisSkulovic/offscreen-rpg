@@ -1,6 +1,6 @@
 # Usage requirements
 
-Component requirements of `@offscreen/usage`, ID prefix `USG`. **Owns:** paying accounts, spending limits and their windows, the meters of spending by payer and scope, the pre-authorization of provider spending (holding a task's cap, reserving and authorizing each provider call, settling its exact cost, correcting an estimated one, releasing the rest), the expense ledger, the reads over them, and the operator's freeze of spending. **Does not own:** what a call will cost (the caller's quote, from the route's price in [Models](../../ai/models/CONTRACT.md)), who may act on a story or an account (the [domain](../../../docs/system/identity-and-access.md#authorization) and [Admin](../../domain/admin/README.md)), payments and invoices ([Billing](../billing/README.md)), or the cross-package spending guarantees, which are [financial integrity](../../../docs/system/financial-integrity.md) and are linked, not restated. The source map, development notes and known gaps are in the [README](README.md).
+Component requirements of `@offscreen/usage`, ID prefix `USG`. **Owns:** paying accounts, spending limits and their windows, the meters of spending by payer and scope, the pre-authorization of provider spending (holding a task's cap, reserving and authorizing each provider call, settling its exact cost, correcting an estimated one, releasing the rest), the expense ledger, the reads over them, and the operator's freeze of spending. **Does not own:** what a call will cost (the caller's quote, from the route's price in [Models](../../ai/models/REQUIREMENTS.md)), who may act on a story or an account (the [domain](../../../docs/system/identity-and-access.md#authorization) and [Admin](../../domain/admin/README.md)), payments and invoices ([Billing](../billing/README.md)), or the cross-package spending guarantees, which are [financial integrity](../../../docs/system/financial-integrity.md) and are linked, not restated. The source map, development notes and known gaps are in the [README](README.md).
 
 ## Purpose
 
@@ -234,7 +234,7 @@ The interface specification is the schema in [`src/db/tables/index.ts`](src/db/t
 
 ## Not required
 
-- Working out what a call will cost: the caller's quote, from the route's price ([Models](../../ai/models/CONTRACT.md)). Usage holds and books the amounts it is given.
+- Working out what a call will cost: the caller's quote, from the route's price ([Models](../../ai/models/REQUIREMENTS.md)). Usage holds and books the amounts it is given.
 - Limits per story: a story is never a budget ([who pays](../../../docs/system/financial-integrity.md#required-behavior)).
 - Sliding windows, which count the spending of the last fixed interval at every instant: deferred by the owner on 2026-12-19 for their cost; elapsed windows start at first use instead.
 - Deciding who may read or change an account or a limit: [Admin](../../domain/admin/README.md) for operators, the domain for participants.

@@ -2,7 +2,7 @@
 
 **State:** Baselined
 
-**Type:** product-level requirements proposal. **Standing:** decided 2026-12-10 by the tech lead under the owner's delegation ("refer to industry standards and make your own judgement"), against `main` f9f7541ab. Written into the product policy [access and entitlements](../../../docs/product/policies/access-and-entitlements.md) and the [Entitlements requirements](../../../packages/commerce/entitlements/CONTRACT.md) (ENT-REQ-02), and built there. Next: Story Play and Admin consume it. `usage_account.enabled` already left Usage (FREEZE-01): stopping an account's spending is now an operator's freeze.
+**Type:** product-level requirements proposal. **Standing:** decided 2026-12-10 by the tech lead under the owner's delegation ("refer to industry standards and make your own judgement"), against `main` f9f7541ab. Written into the product policy [access and entitlements](../../../docs/product/policies/access-and-entitlements.md) and the [Entitlements requirements](../../../packages/commerce/entitlements/REQUIREMENTS.md) (ENT-REQ-02), and built there. Next: Story Play and Admin consume it. `usage_account.enabled` already left Usage (FREEZE-01): stopping an account's spending is now an operator's freeze.
 
 ## Problem
 

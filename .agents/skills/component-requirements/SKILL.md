@@ -7,12 +7,13 @@ description: 'Use when writing, refining or auditing the requirement set and spe
 
 Use this skill to write or refine **one unit's** specification: its requirement set and the specification tests that prove it. A unit is a package, an app, a tool or an infrastructure unit. The rules that bind the result are owned elsewhere and apply unchanged:
 
-- [Requirement sets](../../rules/documentation.md#requirement-sets): the headings, statement IDs, verification methods, owned data, the vocabulary (limit, objective, policy, best effort) and where requirements come from.
+- [The format of a requirement set](../../rules/requirement-sets.md): the opening, the sections and their order, the tables, and how a statement is written.
+- [What a requirement is and where it comes from](../../rules/documentation.md#requirement-sets), with the vocabulary (limit, objective, policy, best effort).
 - [Tests are specification](../../rules/verification.md#tests-are-specification): specification tests versus implementation tests, and what a specification test asserts.
 - [Technical documentation](../../rules/technical-documentation.md): the type boundaries (type 2 component requirements, type 3 interface specification, type 6 README) and the compliance audit.
 - [Where requirements live](../../../REPOSITORY-STRUCTURE.md#where-requirements-live): placement.
 
-This skill is the procedure and the writing practice; [its industry basis](references/industry-basis.md) lists the standards it follows. [assets/REQUIREMENTS.md](assets/REQUIREMENTS.md) is the template. [Text Versioning](../../../packages/foundation/text-versioning/CONTRACT.md) and [its unit specs, beside their files](../../../packages/foundation/text-versioning/src/encoding/text-encoding.service.spec.ts) are the worked example: a small unit with a persisted format, policy values, a bound, best effort, exclusions, and tests titled with the IDs they prove.
+This skill is the procedure and the writing practice; [its industry basis](references/industry-basis.md) lists the standards it follows. [assets/REQUIREMENTS.md](assets/REQUIREMENTS.md) is the template. [Text Versioning](../../../packages/foundation/text-versioning/REQUIREMENTS.md) and [its unit specs, beside their files](../../../packages/foundation/text-versioning/src/encoding/text-encoding.service.spec.ts) are the worked example: a small unit with a persisted format, policy values, a bound, best effort, exclusions, and tests titled with the IDs they prove.
 
 ## Authority: what you may write
 
@@ -37,14 +38,14 @@ Every statement in the set must be traceable to the first three rows or to an ow
    - every [system concern](../../../docs/system/README.md) that constrains it (search the concern pages for the unit's responsibilities, not its name);
    - its entry in the [building blocks view](../../../docs/architecture/building-blocks.md) and the [information view](../../../docs/architecture/information.md) for what it owns;
    - accepted decision records that name it;
-   - the unit's existing `README.md`, `REQUIREMENTS.md` or `CONTRACT.md`, as **claims to check**, not as authority.
+   - the unit's existing `README.md` and `REQUIREMENTS.md`, as **claims to check**, not as authority.
 3. **Harvest.** Read the exports, the persisted schema, the tests and how each consumer uses the unit. List candidate statements, each with its source. Code and tests are evidence here: they show what exists and what consumers rely on. Then list what a conventional unit of this kind would also be expected to guarantee (failure behavior, bounds, data lifecycle, concurrency) and is missing; those are proposals for the owner.
 4. **Classify** every harvested fact using the table in [classification](#classification). Most facts in an existing README are not requirements.
 5. **Propose the services.** For a unit with server-side logic, write its [service list](../../rules/service-structure.md#the-service-list) from the statements, not from the classes that exist, and get the owner's approval. Assign every statement of required behavior to one service.
 
    Then, for every package and app, write its [file list](../../rules/service-structure.md#the-file-list) from the services and the [kinds of file](../../rules/service-structure.md#the-kinds-of-file) (a web package's kinds are in [stack web](../../rules/stack-web.md#web-package-shape)): the folders and what each may import, then every file with its job and what it must not hold. Design it; do not transcribe the files that exist. An existing file you cannot give a distinct job is merged or removed, and the set says so by not listing it.
 
-6. **Write** the set from the [template](assets/REQUIREMENTS.md), following [statement practice](#statement-practice). Group required behavior by capability. Open each group with its source when it is not the unit's own purpose ("Constrained by …"). Give each statement its ID and, when it is not verified by a test, its verification method. Approved proposals go in; unapproved ones stay in the issue record.
+6. **Write** the set from the [template](assets/REQUIREMENTS.md), in its [format](../../rules/requirement-sets.md) and following [statement practice](#statement-practice). Fill Interface from the export map, the errors consumers handle and the settings the source reads. Answer every row of Concerns: a question no source answers goes under Open questions, never an invented answer. Group required behavior by capability. Open each group with its source when it is not the unit's own purpose ("Constrained by …"). Give each statement its ID and, when it is not verified by a test, its verification method. Approved proposals go in; unapproved ones stay in the issue record.
 7. **Specify in tests.** Map every existing test to the IDs it proves:
    - a test that proves statements becomes a specification test: retitle it with the IDs, and rewrite it against the public contract when it asserts internals;
    - a test of a hard internal algorithm stays as an implementation test, without an ID;
@@ -55,7 +56,7 @@ Every statement in the set must be traceable to the first three rows or to an ow
    Then write a specification test for every test-verified statement that has none. When the current code does not meet a statement, mark the statement `(not built)` and its test as an expected failure with the runner's native feature (`it.fails` in Vitest, the `todo` option in `node:test`) naming the statement; conformance work removes the mark. Run the unit's tests: everything else passes.
 
 8. **Move, don't drop.** Content that is not a requirement goes to its home in the same change: the source map into the [file list](../../rules/service-structure.md#the-file-list), known gaps to the README, rationale to a code comment or decision record, operating steps to the README's operating section or a guide. Retire the old document only after every unique claim has a home.
-9. **Link the set** from the README's first lines: `Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).` Rename nothing: an existing `CONTRACT.md` keeps its name.
+9. **Link the set** from the README's first lines: `Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).`
 10. **Self-audit** with the [checklist](#self-audit) and fix every failure.
 11. **Hand off** a short list: proposals awaiting the owner, statements with a Needs clarification note, statements traced only to a consumer (for the owner to confirm), `(not built)` statements with their expected-failure tests, untraced tests and their disposition, content you moved and where, and behavior you found that no source requires.
 
@@ -79,26 +80,13 @@ One unit per change. Work from providers to consumers (foundation, platform, the
 
 ## Statement practice
 
-This repository's style follows the characteristics of well-formed requirements in ISO/IEC/IEEE 29148 and the INCOSE Guide to Writing Requirements, and the sentence patterns of EARS, adapted to plain present-tense prose. The **heading** carries the strength (required behavior, invariant, bound, best effort), so statements do not use "shall", "should" or "must".
-
-**Each statement is:**
+The [format](../../rules/requirement-sets.md#a-statement) owns the form of a statement. It follows the characteristics of well-formed requirements in ISO/IEC/IEEE 29148 and the INCOSE Guide to Writing Requirements, and the sentence patterns of EARS, in plain present-tense prose. Beyond the form, each statement is:
 
 - **Necessary:** removing it would let a consumer, a product requirement or a safeguard fail. Traceable to a source in the [authority table](#authority-what-you-may-write).
-- **Singular:** one capability, constraint or bound. Split statements joined by "and also".
-- **Unambiguous:** no "appropriate", "fast", "robust", "properly", "as needed", "etc.", "supports". Name the subject, the condition and the observable result.
-- **Verifiable:** someone could check it by test, inspection, analysis or demonstration. If you cannot say how, it is not yet a requirement.
-- **Free of implementation** (statements with an ID; the parts have their own sections, Services and Files): it survives replacing the internals while keeping the contract. A technology name is allowed only when it is the contract (a wire format, a provider API, a standard).
+- **Free of implementation:** it survives replacing the internals while keeping the contract. A technology name is allowed only when it is the contract (a wire format, a provider API, a standard).
 - **Complete about failure:** every capability says what happens to invalid input, refusal and failure, and what is left unchanged.
 
-**Sentence patterns** (EARS, adapted):
-
-| Pattern  | Shape                                                            | Example                                                                                    |
-| -------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Always   | `<subject> <does>.`                                              | Every write expires.                                                                       |
-| Event    | `When <trigger>, <subject> <does>.`                              | When the queue is full, a further call is refused immediately with `CodecBusyError`.       |
-| Unwanted | `If <bad input or failure>, <response>; <what stays unchanged>.` | If a frame does not decode, the call fails with `CorruptContentError` and returns no text. |
-| State    | `While <state>, <subject> <does>.`                               | While an effect is unresolved, the turn cannot complete.                                   |
-| Optional | `Where <configured or present>, <subject> <does>.`               | Where no Redis URL is configured, the cache is disabled.                                   |
+**Splitting a long statement:** list the things it promises, one a line. The one its ID is known for keeps the ID. Give each other a new number, and give its test that number in the title. Compare the list with the old text word by word: a clause that is in neither is a lost requirement. What is history, a mechanism or another unit's duty goes to its owner, and the handoff says where.
 
 **For a library export, state the contract, not the signature:** what the caller must supply (a precondition, and what happens when it does not hold), what the call guarantees on success (the result), what it guarantees on failure (the error and that nothing changed), and whether it is safe to call concurrently. A replacement implementation may weaken preconditions and strengthen results, never the reverse.
 
@@ -108,14 +96,14 @@ This repository's style follows the characteristics of well-formed requirements 
 
 **Not required** says what a reader might reasonably assume the unit does, and who does it instead (linked). It is how the next simplification knows what it may remove.
 
-**Size.** A set states the contract, not the code. A small library is usually 30 to 80 lines; a domain package can be longer, organized by capability. Services and Files add one row per part, however many there are. If a statement or a row reads like a walkthrough of the source, it is realization.
+**Size.** A set states the contract, not the code. A large unit is organized by capability. Services and Files add one row per part, however many there are. If a statement or a row reads like a walkthrough of the source, it is realization.
 
 ## Self-audit
 
-Before handing off, check each item and fix every failure. `pnpm check:trace` enforces items 11, 12, 15, the README link of item 10 and the presence and imports of items 17 and 18 mechanically; run it for the unit first:
+Before handing off, check each item and fix every failure. `pnpm check:trace` enforces items 1, 11, 12, 15, the README link of item 10 and the presence and imports of items 17 and 18 mechanically; run it for the unit first:
 
-1. The first line names the type ("Component requirements of …"), the ID prefix, what the set owns and what it does not own.
-2. Headings are those of the [requirement-set shape](../../rules/documentation.md#requirement-sets), in order; empty ones are left out.
+1. The title, the opening, the headings, the tables and the form of each statement are those of the [format](../../rules/requirement-sets.md); `pnpm check:trace` rule 10 names no departure for the unit.
+2. Every `None:` states a fact that is true of the source, and no row of Concerns hides an open question.
 3. Every statement is traceable (source link, consumer named, or Needs clarification).
 4. No statement restates a system requirement or a provider unit's requirement; each links it instead.
 5. No signature, type definition, route list, configuration value or resource name is copied when a source or interface specification exists. Policy values are labelled and point at their source.

@@ -1,6 +1,6 @@
 # Pricing requirements
 
-Component requirements of `@offscreen/pricing`, ID prefix `PRC`. **Owns:** the commercial offers an account can buy and their binding to the payment service's prices. **Does not own:** taking payment and the subscription lifecycle ([Billing](../billing/REQUIREMENTS.md)), features ([Entitlements](../entitlements/CONTRACT.md)), spending ([Usage](../usage/REQUIREMENTS.md)). The source map is in the [README](README.md).
+Component requirements of `@offscreen/pricing`, ID prefix `PRC`. **Owns:** the commercial offers an account can buy and their binding to the payment service's prices. **Does not own:** taking payment and the subscription lifecycle ([Billing](../billing/REQUIREMENTS.md)), features ([Entitlements](../entitlements/REQUIREMENTS.md)), spending ([Usage](../usage/REQUIREMENTS.md)). The source map is in the [README](README.md).
 
 ## Purpose
 

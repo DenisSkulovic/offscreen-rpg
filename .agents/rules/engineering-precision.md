@@ -33,23 +33,23 @@ Strict formats and strict patterns are what makes this project succeed. A little
 
 ## The one format of each artifact
 
-| Artifact                             | Its format                                                                                                                          | What refuses a departure                                      |
-| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| Requirement set of a unit            | [Requirement sets](documentation.md#requirement-sets), with its [template](../skills/component-requirements/assets/REQUIREMENTS.md) | `pnpm check:trace`, review                                    |
-| Services and files of a package      | [Service structure](service-structure.md)                                                                                           | `pnpm check:trace`, review                                    |
-| Web package, component, hook         | [Stack web](stack-web.md), [web data](web-data.md), [web interface](web-interface.md)                                               | Lint, `pnpm check:trace`, review                              |
-| Placement of a package or app        | [Architecture boundaries](architecture-boundaries.md)                                                                               | `pnpm lint:deps`, review                                      |
-| TypeScript                           | [Code quality](code-quality.md#typescript-conventions)                                                                              | Compiler, lint, Prettier, `pnpm check:structure`              |
-| Tables, queries and migrations       | [Stack data](stack-data.md)                                                                                                         | Integration tests, `check:history` and `check:schema`, review |
-| SQL text                             | [SQL](sql.md)                                                                                                                       | Review                                                        |
-| HTTP routes, workflows, activities   | [Stack server](stack-server.md)                                                                                                     | Lint, the unit test of `openapi.json`, review                 |
-| Unit test                            | [Testing](testing.md)                                                                                                               | `pnpm check:trace`, the 500 ms limit, review                  |
-| Integration test                     | [Integration testing](integration-testing.md)                                                                                       | The time limits, review                                       |
-| End-to-end test                      | [End-to-end testing](end-to-end-testing.md)                                                                                         | The time limits, review                                       |
-| Product, technical, operations pages | [Documentation](documentation.md), which links the rule of each type                                                                | `pnpm docs:check`, review                                     |
-| Decision record                      | [Decision records](decision-records.md)                                                                                             | `pnpm docs:check`, review                                     |
-| Work item                            | [Work layout](../../work/README.md#layout), with the [issue record](../skills/issue-workflow/assets/issue-record.md)                | `pnpm check:work`, review                                     |
-| Commit                               | [Commit messages](git-commits.md)                                                                                                   | The `commit-msg` hook                                         |
+| Artifact                             | Its format                                                                                                            | What refuses a departure                                      |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Requirement set of a unit            | [Requirement sets](requirement-sets.md), with its [template](../skills/component-requirements/assets/REQUIREMENTS.md) | `pnpm check:trace`, review                                    |
+| Services and files of a package      | [Service structure](service-structure.md)                                                                             | `pnpm check:trace`, review                                    |
+| Web package, component, hook         | [Stack web](stack-web.md), [web data](web-data.md), [web interface](web-interface.md)                                 | Lint, `pnpm check:trace`, review                              |
+| Placement of a package or app        | [Architecture boundaries](architecture-boundaries.md)                                                                 | `pnpm lint:deps`, review                                      |
+| TypeScript                           | [Code quality](code-quality.md#typescript-conventions)                                                                | Compiler, lint, Prettier, `pnpm check:structure`              |
+| Tables, queries and migrations       | [Stack data](stack-data.md)                                                                                           | Integration tests, `check:history` and `check:schema`, review |
+| SQL text                             | [SQL](sql.md)                                                                                                         | Review                                                        |
+| HTTP routes, workflows, activities   | [Stack server](stack-server.md)                                                                                       | Lint, the unit test of `openapi.json`, review                 |
+| Unit test                            | [Testing](testing.md)                                                                                                 | `pnpm check:trace`, the 500 ms limit, review                  |
+| Integration test                     | [Integration testing](integration-testing.md)                                                                         | The time limits, review                                       |
+| End-to-end test                      | [End-to-end testing](end-to-end-testing.md)                                                                           | The time limits, review                                       |
+| Product, technical, operations pages | [Documentation](documentation.md), which links the rule of each type                                                  | `pnpm docs:check`, review                                     |
+| Decision record                      | [Decision records](decision-records.md)                                                                               | `pnpm docs:check`, review                                     |
+| Work item                            | [Work layout](../../work/README.md#layout), with the [issue record](../skills/issue-workflow/assets/issue-record.md)  | `pnpm check:work`, review                                     |
+| Commit                               | [Commit messages](git-commits.md)                                                                                     | The `commit-msg` hook                                         |
 
 An artifact that fits no row has no format yet. Raise that before you write one.
 

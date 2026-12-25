@@ -1,6 +1,6 @@
 # Documentation and discovery maintenance
 
-**Owns:** authority, the requirement-set shape, current-state editing, page structure, retrieval, semantic quality and maintenance of repository documentation, including documentation issues. **Does not own:** placement and retirement ([repository structure](../../REPOSITORY-STRUCTURE.md)), issue record files and scale ([planning](../references/planning.md#issue-record-files-and-scale)), or what `docs/` must hold ([documentation requirements](../../docs/REQUIREMENTS.md)).
+**Owns:** authority, what a requirement set states, current-state editing, page structure, retrieval, semantic quality and maintenance of repository documentation, including documentation issues. **Does not own:** the format of a unit's `REQUIREMENTS.md` ([requirement sets](requirement-sets.md)), placement and retirement ([repository structure](../../REPOSITORY-STRUCTURE.md)), issue record files and scale ([planning](../references/planning.md#issue-record-files-and-scale)), or what `docs/` must hold ([documentation requirements](../../docs/REQUIREMENTS.md)).
 
 ## Documentation is the product bible
 
@@ -12,25 +12,25 @@ Write owner-accepted meaning into its owning heading, even before code exists (t
 
 Requirements are the reference point of engineering here. Code, designs and plans are replaceable; the requirement set says why each of them exists. Every meaningful boundary (the product, a cross-package interaction, a package, a mechanism with its own consumers) has one discoverable requirement set, placed under [where requirements live](../../REPOSITORY-STRUCTURE.md#where-requirements-live). A shared obligation is stated once, by its owner, and linked from its dependents.
 
-A requirement set states what must be true and, for a package or app, which parts it is made of. It is written as the target, never as a description of the current code. Use these headings in this order, and leave out any that would be empty:
+A requirement set states what must be true. It is written as the target, never as a description of the current code.
 
-| Heading           | Holds                                                                                                                                                                           | Example                                                                                     |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| Purpose           | What the boundary is for and who consumes it, in one or two sentences                                                                                                           | Execute one authorized model step for the agent turn.                                       |
-| Required behavior | Capabilities, with their preconditions, observable result and failure behavior                                                                                                  | A participant can submit an available intention and the story continues.                    |
-| Services          | For a unit with server-side logic: each service, its one responsibility, its statements and the services it may call ([service list](service-structure.md#the-service-list))    | `AttemptService` reserves, authorizes and releases one provider call.                       |
-| Files             | For a package or app: every folder with what it may import, and every source file with its job and what it must not hold ([file list](service-structure.md#the-file-list))      | `accounts/account.rules.ts` decides whether a payer may spend; it reads nothing.            |
-| Owned data        | For a unit that persists state: what it is the authority for, identity, integrity rules, lifecycle and retention, the access paths it must serve, and any read access it grants | A revision is never deleted while a later revision is based on it.                          |
-| Invariants        | Properties that hold in every applicable execution, including failure, retry and concurrency                                                                                    | An uncertain provider expense is never treated as zero.                                     |
-| Bounds            | Quantitative requirements, each labelled **limit** (never exceeded) or **objective** (a measured target such as a percentile), with the workload, conditions and measurement    | Limit: refuse a request above the size cap. Objective: p95 under 200 ms at the stated load. |
-| Best effort       | The attempt, its resource bounds, its permitted failure and what it must never obstruct                                                                                         | A streaming preview is attempted; its failure never blocks execution or settlement.         |
-| Not required      | Exclusions, and responsibilities that belong to another owner (linked)                                                                                                          | Operation opening and closure belong to Usage.                                              |
+**The set of a unit** (a package, app, tool, infrastructure unit or document tree) also names the parts the unit is made of, and has the one strict format of [requirement sets](requirement-sets.md), in which no section is ever left out.
+
+**A product or system page** uses these headings in this order, and leaves out those it does not need:
+
+| Heading           | Holds                                                                                                                                                                        | Example                                                                                     |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Purpose           | What the boundary is for and who consumes it, in one or two sentences                                                                                                        | Execute one authorized model step for the agent turn.                                       |
+| Required behavior | Capabilities, with their preconditions, observable result and failure behavior                                                                                               | A participant can submit an available intention and the story continues.                    |
+| Owned data        | What is the authority for which data, its identity, integrity rules, lifecycle and retention                                                                                 | A revision is never deleted while a later revision is based on it.                          |
+| Invariants        | Properties that hold in every applicable execution, including failure, retry and concurrency                                                                                 | An uncertain provider expense is never treated as zero.                                     |
+| Bounds            | Quantitative requirements, each labelled **limit** (never exceeded) or **objective** (a measured target such as a percentile), with the workload, conditions and measurement | Limit: refuse a request above the size cap. Objective: p95 under 200 ms at the stated load. |
+| Best effort       | The attempt, its resource bounds, its permitted failure and what it must never obstruct                                                                                      | A streaming preview is attempted; its failure never blocks execution or settlement.         |
+| Not required      | Exclusions, and responsibilities that belong to another owner (linked)                                                                                                       | Operation opening and closure belong to Usage.                                              |
 
 The headings say how strongly something must hold; each statement says what, functional or not. Security is usually an invariant, latency a bound, telemetry best effort.
 
-**Statement IDs.** In a component requirement set, each statement under Required behavior, Owned data, Invariants, Bounds (limits and objectives) and Best effort carries a stable ID: the set's prefix, declared in its first line, and a number (`TV-7`). An ID is never renumbered or reused; a removed statement takes its ID with it. Purpose, policy values, Not required and Needs clarification notes carry none. Specification tests name the IDs they prove, so each statement can be traced to its tests and each test to its statements ([tests are specification](verification.md#tests-are-specification)).
-
-**Verification method.** A statement is verified by a specification test unless it says otherwise with `(inspection)`, `(analysis)` or `(demonstration)`. A statement no method can check is not yet a requirement.
+**Statement IDs** and **verification methods** of a unit's set are part of its [format](requirement-sets.md#a-statement). Specification tests name the IDs they prove, so each statement can be traced to its tests and each test to its statements ([tests are specification](verification.md#tests-are-specification)). A statement no method can check is not yet a requirement.
 
 **Owned data.** Tables are private to the unit that owns them ([stack data](stack-data.md)), but the data is not an internal detail: it outlives the code, it is a contract with every later version of the unit, with migrations, backup, erasure and capacity. The set states what must hold about the data, not its layout. The exact tables and columns are the interface specification: the unit's schema module and its migrations, linked, never copied into prose. The load the access paths may put on the database (rows per operation, reads per request) goes under Bounds. A read-only join another unit may make is a contract and is stated here; otherwise other units use the owner's exports.
 
@@ -72,7 +72,7 @@ A short searchable blockquote may flag a genuinely unresolved problem that canno
 
 > **Needs tracing.** The previous implementation is retired; verify its exact guarantee before changing the selected target.
 
-Useful labels: Needs clarification, Needs tracing, Needs design, Needs rework, Potential contradiction, Outdated. No frontmatter, inline IDs, registry, parser or universal banners. A note cannot revoke a guarantee or authorize a feature. Current authority uses live relative links; history uses verified full-SHA links.
+Useful labels: Needs clarification, Needs tracing, Needs design, Needs rework, Potential contradiction, Outdated. A label carries no ID, registry or banner of its own. A note cannot revoke a guarantee or authorize a feature. Current authority uses live relative links; history uses verified full-SHA links.
 
 ## Hard failure modes
 

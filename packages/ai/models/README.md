@@ -1,12 +1,12 @@
 # `@offscreen/models`: one bounded model generation step
 
-Requirements: [CONTRACT.md](CONTRACT.md).
+Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
 
 One generation step through OpenRouter's chat completions API, by way of the AI SDK (`ai` 7.0.183) and its OpenRouter adapter (`@openrouter/ai-sdk-provider` 3.1.0). The step goes through a closed transport, sends at most once and only with the caller's permit, has its stream bounded, has its result validated, and gets the cost its reply states; an estimate is corrected later from the supplier's own record of the call (`charges.readCharge`). The step's lifecycle (reserve, authorize, settle, recover) belongs to Story Play and Usage. The agent turn belongs to Agents.
 
 ## Source map
 
-Every file and its job: [CONTRACT, Files](CONTRACT.md#files).
+Every file and its job: [Files](REQUIREMENTS.md#files).
 
 `@offscreen/models/execution` is the only export. Workflow code never imports this Node package. The Worker creates the services of each route with `createModelServices` ([apps/worker/src/roles/story-play.module.ts](../../../apps/worker/src/roles/story-play.module.ts)), and Story Play's writer calls them.
 

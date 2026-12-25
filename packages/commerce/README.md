@@ -8,7 +8,7 @@ Node-only workspaces for commercial boundaries around inference: what may run, w
 | --- | --- | --- |
 | [`@offscreen/pricing`](pricing/) | Active workspace ([requirements](pricing/REQUIREMENTS.md)) | The offers an account can buy and their Stripe Price binding; today one monthly membership |
 | [`@offscreen/billing`](billing/) | Active workspace ([requirements](billing/REQUIREMENTS.md)), Stripe test mode only | Stripe Customer mapping, Checkout and Portal, verified webhooks, subscription and invoice projection, reconciliation |
-| [`@offscreen/entitlements`](entitlements/) | Active workspace ([requirements](entitlements/CONTRACT.md)) | Which features each account holds and within what daily limit, and operators' changes to them (no spending) |
+| [`@offscreen/entitlements`](entitlements/) | Active workspace ([requirements](entitlements/REQUIREMENTS.md)) | Which features each account holds and within what daily limit, and operators' changes to them (no spending) |
 | [`@offscreen/usage`](usage/) | Private workspace composed by Story Play and local Offscreen Control ([exports and consumers](usage/README.md#exports-and-consumers)) | Provider expense, monetary caps, task envelopes, physical dispatch, settlement/recovery ([requirements](usage/REQUIREMENTS.md)); no customer credits or funded activation |
 
 A test-mode monthly **membership** subscription is implemented and grants nothing; **service credits** and real **payments** are not implemented. Customer **payment** (money via Stripe), **service credits** (metered product allowance), and **provider expense** (upstream inference cost) remain independent quantities; no single ledger may conflate them.

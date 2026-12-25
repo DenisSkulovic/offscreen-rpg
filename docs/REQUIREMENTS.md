@@ -32,7 +32,7 @@ Component requirements of the documentation tree `docs/`, ID prefix `DOC`. **Own
   | This set                                  | The opening of every component requirement set                                                                 |
 
 - **DOC-8** What an opening line states is true of the page: it holds what its Owns, Concern or Task names, and the pages it names under Does not own hold those things. (inspection)
-- **DOC-9** A reference to another Markdown page is a link, never a path in code formatting. The file names `README.md`, `REQUIREMENTS.md` and `CONTRACT.md` in code formatting name a kind of file, not a page.
+- **DOC-9** A reference to another Markdown page is a link, never a path in code formatting. The file names `README.md` and `REQUIREMENTS.md` in code formatting name a kind of file, not a page.
 - **DOC-10** No page links `work/`, `evidence/`, `research/` or a revision pinned by commit SHA, except where its type requires it: a decision record's Context links the design proposal at its full revision; an architecture view links the accepted design and work item of a labelled _Target_, and a risk links the work item that addresses it; a runbook's Exercised line links the record of its last run.
 
 **Product specification.** `docs/product/` is the owner-accepted target behavior of the product as its users experience it (ISO/IEC/IEEE 29148 stakeholder requirements). Participants and operators are user classes of one product: their pages share the types and folders below.

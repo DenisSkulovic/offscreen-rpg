@@ -13,9 +13,9 @@ These are the component requirements of `@offscreen/model-execution`. Statement 
 - sequencing an image job on durable timers: the consumer's Workflow adapter calls the job's functions, and this package has no Temporal dependency;
 - the prompt's text: the consumer derives it at submission;
 - money: [Usage](../../commerce/usage/REQUIREMENTS.md);
-- the provider protocol, the wire and the supplier's evidence: [Models](../models/CONTRACT.md) for a model step, [Images](../images/REQUIREMENTS.md) for an image job; bytes: [Object Storage](../../foundation/object-storage/REQUIREMENTS.md);
+- the provider protocol, the wire and the supplier's evidence: [Models](../models/REQUIREMENTS.md) for a model step, [Images](../images/REQUIREMENTS.md) for an image job; bytes: [Object Storage](../../foundation/object-storage/REQUIREMENTS.md);
 - the turn loop: [Agents](../agents/REQUIREMENTS.md);
-- text storage and erasure: [Text Versioning](../../foundation/text-versioning/CONTRACT.md);
+- text storage and erasure: [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md);
 - tool effects and workspaces.
 
 ## Purpose

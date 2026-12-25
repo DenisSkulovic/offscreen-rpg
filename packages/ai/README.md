@@ -15,4 +15,4 @@ The **ai** family has three workspaces under `packages/ai/`. Family directories 
 
 ## Composition boundary
 
-Agents must **not** import Node-side Models. Domain consumers compose native SDK primitives; durable Workflows use the native Temporal integration and type-only Activity imports. Funded calls go through `@offscreen/model-execution`; Story Play and any other server-side consumer compose it, and the Worker reaches Models only through such a consumer. A funded composition must meet the obligations in the [Models requirements](models/CONTRACT.md).
+Agents must **not** import Node-side Models. Domain consumers compose native SDK primitives; durable Workflows use the native Temporal integration and type-only Activity imports. Funded calls go through `@offscreen/model-execution`; Story Play and any other server-side consumer compose it, and the Worker reaches Models only through such a consumer. A funded composition must meet the obligations in the [Models requirements](models/REQUIREMENTS.md).

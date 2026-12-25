@@ -67,7 +67,7 @@ Mastra's Agent, Memory, Workflows and Server are not part of this decision, and 
 - [Durable execution](../architecture/concepts/durable-execution.md)
 - [Security boundaries: model tools and agent execution](../system/security-boundaries.md#model-tools-and-agent-execution)
 - [Agents required behavior](../../packages/ai/agents/REQUIREMENTS.md#required-behavior)
-- [Models requirements](../../packages/ai/models/CONTRACT.md)
+- [Models requirements](../../packages/ai/models/REQUIREMENTS.md)
 - [Building blocks](../architecture/building-blocks.md)
 - [Context](../architecture/context.md)
 - [Continuing a story](../architecture/runtime/continuing-a-story.md)

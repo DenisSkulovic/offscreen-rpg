@@ -43,20 +43,20 @@ Choose the existing owner using the permanent, temporary and evidence tables bel
 
 ### Where requirements live
 
-Requirements live close to the boundary that owns them, in the [requirement-set shape](.agents/rules/documentation.md#requirement-sets). Each requirement has one home; dependents link it.
+Requirements live close to the boundary that owns them, as [requirement sets](.agents/rules/documentation.md#requirement-sets). Each requirement has one home; dependents link it.
 
 | Scope                                                                      | Home                                                                                                                                                      |
 | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Product and user expectations                                              | `docs/product/`                                                                                                                                           |
 | System-wide requirements and cross-package interactions                    | The existing `docs/system/` owner of that concern                                                                                                         |
-| One unit's own requirements (package, app, infrastructure unit or `docs/`) | The unit root: a `## Requirements` section in `README.md`, or for a substantial unit `REQUIREMENTS.md`, linked from the README's first lines              |
+| One unit's own requirements (package, app, infrastructure unit or `docs/`) | `REQUIREMENTS.md` in the unit root, in the [one format](.agents/rules/requirement-sets.md), linked from the README's first lines                          |
 | A local invariant of one algorithm                                         | A comment beside the governing code                                                                                                                       |
 | Design rationale and rejected alternatives                                 | `docs/decisions/` or the design proposal                                                                                                                  |
 | The route from the current implementation to the target                    | The issue record or epic plan                                                                                                                             |
 | The executable form of one unit's requirements                             | Its specification tests, under the unit's `test/` or beside the source ([tests are specification](.agents/rules/verification.md#tests-are-specification)) |
 | Proof of a run                                                             | `evidence/` and verification records                                                                                                                      |
 
-- A package states its requirements in one document. `REQUIREMENTS.md` is the preferred name for a dedicated one; an existing `CONTRACT.md` that already serves that purpose clearly keeps its name.
+- A unit states its requirements in one document, always named `REQUIREMENTS.md`.
 - The rest of the README is build and test notes, known gaps and a link to the package's [file list](.agents/rules/service-structure.md#the-file-list), which is its source map. Folders and files inside a package are specified in that list, in the package's one requirement set, and get no requirement files of their own.
 - A design proposal under `work/` is never the only place an accepted requirement is written. Writing it into its home is part of baseline approval and a condition of Ready. A missed one is an engineering failure to repair before implementation, not a deferred activity.
 
