@@ -124,6 +124,15 @@ const codesOf = (name: string): string[] => {
   );
 };
 
+test('API-80 the sign-in and the sign-out state that they refuse a foreign origin', () => {
+  for (const name of [
+    'post /api/auth/sign-in/social',
+    'post /api/auth/sign-out',
+  ]) {
+    assert.ok(codesOf(name).includes('forbidden'), name);
+  }
+});
+
 test('API-41 API-80 every code of the refusal table is one some route can answer', () => {
   const stated = new Set(operations().flatMap(({ name }) => codesOf(name)));
   assert.deepEqual([...stated].sort(), Object.keys(REFUSAL_STATUS).sort());

@@ -203,8 +203,8 @@ describe('one request of each outcome', () => {
         ['GET', 404, 'completed', 0],
         ['POST', 403, 'completed', 0],
         ['POST', 400, 'completed', 0],
-        // Sign-out fails on the stub database.
-        ['POST /api/auth/sign-out', 500, 'completed', 2],
+        // The stub database cannot confirm the end of the session (AN-28).
+        ['POST /api/auth/sign-out', 503, 'completed', 2],
         ['GET /api/stories/:storyId/passages/:number', 428, 'completed', 0],
         ['POST /api/stories', 500, 'completed', 2],
         ['GET /api/dev/stories/:storyId/events', undefined, 'aborted', 0],

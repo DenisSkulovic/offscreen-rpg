@@ -4,7 +4,9 @@ import { NotFoundException } from '@nestjs/common';
 import { AuthorityDenied } from '@offscreen/stories';
 import { z } from 'zod';
 import { RefusalError } from '../../src/http/problems/refusal.errors.js';
-import { withApp } from '../fixtures/api-app.js';
+import { COOKIE, ORIGIN, signedIn, withApp } from '../fixtures/api-app.js';
+import type { Client } from '../fixtures/in-memory.js';
+import { capturedLog } from '../fixtures/observation-log.js';
 
 type Answer = Readonly<{ status: number; type: string; text: string }>;
 
@@ -76,6 +78,55 @@ test('API-21 denied authority and a missing resource are byte-identical apart fr
     assert.equal(
       concealedBody(await get(undefined, '/api/nothing')),
       concealedBody(first),
+    );
+  });
+});
+
+/** Sends a command to the authentication mount as a browser with a session would. */
+const authCommand =
+  ({ fetch, url }: Client) =>
+  async (path: string, body: object, origin = ORIGIN): Promise<Answer> => {
+    const response = await fetch(`${url}/api/auth/${path}`, {
+      method: 'POST',
+      headers: { origin, cookie: COOKIE, 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    return {
+      status: response.status,
+      type: response.headers.get('content-type') ?? '',
+      text: await response.text(),
+    };
+  };
+
+test('API-41 API-42 a refusal by the authentication mount is Problem Details without the code of the SDK', async () => {
+  await withApp({}, async (client) => {
+    const send = authCommand(client);
+    const parameters = { provider: 'github', scopes: ['repo'] };
+    assertProblem(
+      await send('sign-in/social', parameters),
+      400,
+      'invalid_request',
+    );
+    assertProblem(
+      await send('sign-out', {}, 'http://evil.example'),
+      403,
+      'forbidden',
+    );
+  });
+});
+
+test('API-41 API-43 a sign-out that cannot be confirmed is Problem Details and one log record', async () => {
+  const { lines, logger } = capturedLog();
+  // The session is found, and the stub database cannot delete it (AN-28).
+  await withApp({ lookup: signedIn, logger }, async (client) => {
+    const failed = await authCommand(client)('sign-out', {});
+    assertProblem(failed, 503, 'unavailable');
+    const { requestId } = problem.parse(JSON.parse(failed.text));
+    assert.deepEqual(
+      lines
+        .filter(({ msg }) => msg === 'request exception')
+        .map((line) => [line.code, line.status, line.requestId]),
+      [['unavailable', 503, requestId]],
     );
   });
 });
