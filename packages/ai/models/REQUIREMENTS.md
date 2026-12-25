@@ -173,7 +173,7 @@ Every `failed`, `cancelled` and `refused` of a possibly sent step gives way to `
 - **MOD-100** If a proposed call lacks a tool name, the step fails.
 - **MOD-101** If the input of a proposed call is not JSON, the step fails.
 - **MOD-175** If the calls that the adapter hands over are not those the provider sent, each with the input it sent, the step fails.
-- **MOD-172** A call that the provider sent with empty input is a proposal with the input `{}`.
+- **MOD-172** A call that the provider sent with empty input, and that the adapter hands over, is a proposal with the input `{}`.
 - **MOD-102** If a step finishes with `tool-calls` and proposes no call, the step fails.
 - **MOD-171** If the native layer marks a call as dynamic or invalid and MOD-54 and MOD-104 do not make it a proposal, the step fails.
 - **MOD-103** If the native response messages do not carry each proposed call once, by its call id and tool name, and no other call, the step fails.
@@ -391,7 +391,7 @@ None: the package stores nothing; its consumers keep what it answers.
 - **MOD-32** Where the caller gives a preview publisher, text deltas and the deltas of tool-call inputs are offered to it as they arrive.
 - **MOD-82** Each tool call's input is offered between the pieces `[tool <name>]` and `[/tool]`, each on its own line.
 - **MOD-127** When tool-call inputs are written at the same time, their pieces are offered as they arrive and can alternate inside their marks.
-- **MOD-128** When the input of a tool call that the provider gave an id is cut off, no closing mark is offered.
+- **MOD-128** When the input of a tool call that the provider gave an id of its own is cut off, no closing mark is offered.
 - **MOD-83** Offering a preview piece never waits.
 - **MOD-84** A full queue, a refusal or a failing publisher turns preview off for the rest of the step.
 - **MOD-85** Preview never delays, fails, retries or changes the step's outcome.
