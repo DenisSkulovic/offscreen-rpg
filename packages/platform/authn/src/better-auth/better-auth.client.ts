@@ -17,7 +17,6 @@ export type Auth = Pick<
 > & { readonly ownerTagKey: Buffer };
 
 const SESSION_LIFETIME_SECONDS = 7 * 24 * 60 * 60;
-const RATE_LIMIT = { window: 60, max: 60 };
 /** Sign-in only proves who someone is: GitHub is not asked again, so no token is kept (AN-50). */
 const NO_TOKENS = {
   accessToken: null,
@@ -111,7 +110,8 @@ export class BetterAuthClient {
         ipAddress: { ipAddressHeaders: ['x-offscreen-client-ip'] },
         ...(cookiePrefix === undefined ? {} : { cookiePrefix }),
       },
-      rateLimit: { enabled: true, storage: 'database', ...RATE_LIMIT },
+      // On by itself in production. The host limits these operations before they get here (AN-90).
+      rateLimit: { enabled: false },
       logger: { disabled: true },
       telemetry: { enabled: false },
       // The SDK's refusals still become responses. Anything else reaches the host's sanitized

@@ -46,7 +46,7 @@ const VIEWER = '@liam-hq/cli@0.7.24';
 const AREAS = {
   accounts: {
     about: 'Who can sign in, and their sessions',
-    tables: ['user', 'account', 'session', 'verification', 'rate_limit'],
+    tables: ['user', 'account', 'session', 'verification'],
   },
   stories: {
     about: 'Stories, their steps, passages and choices',
