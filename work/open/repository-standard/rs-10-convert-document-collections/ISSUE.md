@@ -23,7 +23,9 @@
 - **In scope:** the package, and the consumers of what changes: API, Stories, Story Play, the seeds and the tests that script its statements.
 - **Out of scope:** the values stored in `collection_operation` and `collection_indexed_edition`, whose change needs a migration; every statement marked not built.
 - **Found, for the conversion of Story Play:** its words for a published file that is too large or holds a broken character are never reached, because the digest of such a text already throws.
-- **Removed or replaced:** three separate clamps of a page limit, by one; the plan of an edit that each change altered in place, by one plan a change that are joined.
+- **Found by the review and fixed here:** four guarantees that the split of the statements had dropped (DC-138, DC-152 to DC-154), and the unstated bounds of a page limit (DC-151, DC-155, DC-156). Whether a withdrawal reaches copies in other collections is an open question again.
+- **Other effects:** a page limit that is no number holds one item, and one with a fraction is rounded down everywhere; the Storyteller sees its refused searches as `invalid_query` and `invalid_cursor`; a search counts lines with `regexp_count`, which gave the same count on 8 MB in 98 ms, where the old expression took 84 ms.
+- **Removed or replaced:** `getInfo` of the agent's file view, which opened a transaction to repeat fields that Mastra reads from the view itself; three separate clamps of a page limit, by one; the plan of an edit that each change altered in place, by one plan a change that are joined.
 
 ## Specification impact
 
@@ -56,3 +58,4 @@
 ## Progress
 
 - 2026-12-25: started.
+- 2026-12-25: independent review: one High finding (dropped guarantees), four Medium and five Low ones, all corrected. Swapping the recorded names of retiring and restoring now fails five cases; before, it failed none.

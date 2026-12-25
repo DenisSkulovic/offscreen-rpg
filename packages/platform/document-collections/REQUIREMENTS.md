@@ -226,7 +226,7 @@ None: the package reads no setting; its database arrives with each call.
 ### Erasure
 
 - **DC-66** When a document version's content is erased, every read of that version and of every edition that holds it reports it as erased, substitutes nothing, and no search or grep returns its text ([erasure](../../../docs/system/privacy-and-data-lifecycle.md#erasure)). (not built)
-- **DC-138** Erasure reaches every version and document of the collection with the identical body, and no other collection. (not built)
+- **DC-138** Erasure reaches every version and document of the collection with the identical body; whether a withdrawal reaches copies in other collections is an [open question](#open-questions). (not built)
 - **DC-139** After an erasure every other version stays readable byte for byte, also one stored as a difference from the erased body. (not built)
 - **DC-140** If an erasure cannot complete, it changes nothing and can be repeated. (not built)
 - **DC-141** The search text of an erased body is removed in the same transaction. (not built)
@@ -407,6 +407,7 @@ The columns are in [the table declarations](src/db/index.ts); the migrations are
 - **DC-68** The edition numbers of a collection follow one another from 0; a committed edition, version or body never changes, and the end of a version is set once.
 - **DC-69** At every edition each live path and each document has at most one live version, and the body of every version is a stored text of the same collection; the database enforces it.
 - **DC-70** Collections, editions, documents, versions and bodies are kept for the life of the collection; only erasure (DC-66) removes content. (inspection)
+- **DC-154** The database role of the applications can neither delete a stored body nor change it, except by erasure ([TV-37, TV-38](../../foundation/text-versioning/REQUIREMENTS.md#owned-data)).
 - **DC-71** Another unit may hold a foreign key to a collection and to an exact edition; every other read and write goes through this package. (inspection)
 - **DC-72** The record of an operation holds its actor, action, digest of the input and outcome, never a text. (inspection)
 
@@ -422,9 +423,11 @@ The columns are in [the table declarations](src/db/index.ts); the migrations are
 - **DC-94** A read follows every chain of differences the collection has written; a longer one is malformed and fails as DC-76 says.
 - **DC-77** A search, a grep and each read of a file see one consistent state of the edition.
 - **DC-78** A search or grep that could not examine its whole scope says `incomplete`; a limit the caller chose is not incompleteness.
+- **DC-153** What an incomplete search or grep returns is admitted, names its source and keeps its order and continuation exactly as a complete one.
 - **DC-79** A committed adoption reads its exact edition for good, whatever is later edited, revoked, hidden or retired at the source.
 - **DC-148** A retirement or revocation either precedes the admission of an adoption or follows the consumer's commit.
 - **DC-80** A write is reported only after it commits; a caller who does not know whether it did repeats the operation id and receives the committed outcome or a first execution, never a second edition.
+- **DC-152** A committed edition survives a restart of the process and of the database ([durability](../../../docs/system/durability-and-recovery.md)). (inspection)
 - **DC-81** If decoding capacity is exhausted, the operation fails with [Text Versioning's busy error](../../foundation/text-versioning/REQUIREMENTS.md#required-behavior) and changes nothing.
 - **DC-82** No call to a network, an object store or another outside service happens inside a write transaction. (inspection)
 - **DC-83** Refusals and errors name fields, rules and identifiers, never the text of a document.
@@ -437,27 +440,30 @@ The columns are in [the table declarations](src/db/index.ts); the migrations are
 - **DC-85** **Limit:** a batch, ordinary or managed, holds at most `MAX_BATCH_CHANGES` changes and `MAX_BATCH_BYTES` of bodies.
 - **DC-86** **Limit:** paths, titles, media types and labels stay within `DOCUMENT_LIMITS` and the bounds of the change schema.
 - **DC-87** **Limit:** a preview returns at most `MAX_WINDOW_UNITS` of text.
-- **DC-151** **Limit:** a page of the catalogue, of documents, of history or of changes holds at most 100 items, and one read of metadata names at most 5,000 documents.
+- **DC-151** **Limit:** a page of the catalogue, of documents, of history, of changes or of search hits holds at most `MAX_PAGE` items.
+- **DC-155** A page limit is rounded down and is at least 1; a page without one holds 50 collections of the catalogue, and `MAX_PAGE` items of anything else.
+- **DC-156** **Limit:** one read of metadata names at most 5,000 documents.
 - **DC-88** **Limit:** a search query and a grep pattern have at most 1,000 UTF-16 units and a title filter 200.
 - **DC-118** **Limit:** a set of excluded documents holds at most `MAX_MASKED_DOCUMENTS` ids.
 - **DC-89** **Limit:** one ranked search ends within its time budget and ranks at most `MAX_WORKING_BODIES` and `MAX_WORKING_TOTAL_BYTES` of unindexed or working text.
 - **DC-90** **Limit:** one grep examines at most `MAX_SCAN_BYTES` of bodies and ends by the caller's deadline.
 - **DC-93** **Limit:** a copy holds at most `MAX_COPY_DOCUMENTS` documents; copying a larger edition returns `too_large`. (not built)
 
-| Policy value                | Value                                                      | Serves        |
-| --------------------------- | ---------------------------------------------------------- | ------------- |
-| `MAX_BODY_BYTES`            | 8 MiB                                                      | DC-84         |
-| `MAX_BATCH_CHANGES`         | 256                                                        | DC-85         |
-| `MAX_BATCH_BYTES`           | 8 MiB                                                      | DC-85         |
-| Path                        | 320 UTF-16 units, 1,024 UTF-8 bytes, 16 segments           | DC-86         |
-| Title, media type, labels   | 200 characters, 255 characters, 32 labels of 64 characters | DC-86         |
-| `MAX_WINDOW_UNITS`          | 32,768 UTF-16 units                                        | DC-87         |
-| `MAX_MASKED_DOCUMENTS`      | 5,000                                                      | DC-118        |
-| `DEFAULT_SEARCH_TIMEOUT_MS` | 10 s                                                       | DC-89         |
-| `MAX_WORKING_BODIES`        | 500                                                        | DC-89, DC-121 |
-| `MAX_WORKING_TOTAL_BYTES`   | 64 MiB                                                     | DC-89, DC-121 |
-| `MAX_SCAN_BYTES`            | 64 MiB                                                     | DC-90         |
-| `MAX_COPY_DOCUMENTS`        | 5,000                                                      | DC-93         |
+| Policy value                | Value                                                      | Serves         |
+| --------------------------- | ---------------------------------------------------------- | -------------- |
+| `MAX_BODY_BYTES`            | 8 MiB                                                      | DC-84          |
+| `MAX_BATCH_CHANGES`         | 256                                                        | DC-85          |
+| `MAX_BATCH_BYTES`           | 8 MiB                                                      | DC-85          |
+| Path                        | 320 UTF-16 units, 1,024 UTF-8 bytes, 16 segments           | DC-86          |
+| Title, media type, labels   | 200 characters, 255 characters, 32 labels of 64 characters | DC-86          |
+| `MAX_WINDOW_UNITS`          | 32,768 UTF-16 units                                        | DC-87          |
+| `MAX_PAGE`                  | 100                                                        | DC-151, DC-155 |
+| `MAX_MASKED_DOCUMENTS`      | 5,000                                                      | DC-118         |
+| `DEFAULT_SEARCH_TIMEOUT_MS` | 10 s                                                       | DC-89          |
+| `MAX_WORKING_BODIES`        | 500                                                        | DC-89, DC-121  |
+| `MAX_WORKING_TOTAL_BYTES`   | 64 MiB                                                     | DC-89, DC-121  |
+| `MAX_SCAN_BYTES`            | 64 MiB                                                     | DC-90          |
+| `MAX_COPY_DOCUMENTS`        | 5,000                                                      | DC-93          |
 
 ## Best effort
 
@@ -472,9 +478,9 @@ The columns are in [the table declarations](src/db/index.ts); the migrations are
 | Secrets and personal data | DC-72, DC-83                                                                                               |
 | Concurrent calls          | DC-23, DC-75, DC-101, DC-147, DC-148                                                                       |
 | Repetition and retry      | DC-30, DC-31, DC-80, DC-105, DC-111                                                                        |
-| A dependency fails        | DC-76, DC-80, DC-81, DC-133                                                                                |
+| A dependency fails        | DC-76, DC-80, DC-81, DC-133, DC-152                                                                        |
 | Atomicity                 | DC-20, DC-32, DC-34                                                                                        |
-| Retention and erasure     | DC-66, DC-70, DC-138 to DC-141 and the [open questions](#open-questions)                                   |
+| Retention and erasure     | DC-66, DC-70, DC-138 to DC-141, DC-154 and the [open questions](#open-questions)                           |
 | Telemetry                 | None: the package logs nothing. A bounded answer says so (DC-78), and the database package traces queries. |
 | Paid or external calls    | None: it calls only its database, and its own worker threads.                                              |
 
@@ -489,6 +495,6 @@ The columns are in [the table declarations](src/db/index.ts); the migrations are
 
 ## Open questions
 
-- **Needs clarification:** who may invoke erasure and a security or legal withdrawal, and whether a withdrawal reaches committed adoptions. Decides: the owner, with [privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md). Waits: DC-66, DC-138 to DC-141; until then nobody may invoke either.
+- **Needs clarification:** who may invoke erasure and a security or legal withdrawal, and whether a withdrawal reaches committed adoptions and copies in other collections. Decides: the owner, with [privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md). Waits: DC-66, DC-138 to DC-141; until then nobody may invoke either.
 - **Needs clarification:** what happens to a collection when its last Owner's account closes, and how long a collection without members is kept. Decides: the owner. Waits: the retention of every table that goes with its collection.
 - **Needs clarification:** the objectives for the latency, capacity and lock time of search, grep, edits and adoption. Decides: the owner, with a stated workload ([performance and capacity](../../../docs/system/performance-and-capacity.md)). Waits: an objective under Bounds.
