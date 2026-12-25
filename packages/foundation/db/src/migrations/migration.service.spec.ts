@@ -10,7 +10,6 @@ import {
   currentDatabase,
   emptyDatabase,
   identity,
-  makeSecondEntry,
   makeStepsReached,
   recorded,
 } from '../../test/fixtures/migration-server.js';
@@ -112,7 +111,11 @@ test('DB-20 DB-21 an unreadable history is refused before connecting', async () 
 test.each([{ when: 1 }, { when: 0 }])(
   'DB-21 a second timestamp of $when does not increase and is refused before connecting',
   async ({ when }) => {
-    makeSecondEntry(when);
+    const first = must(new MigratorClient().readHistory(FIXTURE)[0]);
+    vi.spyOn(MigratorClient.prototype, 'readHistory').mockReturnValue([
+      first,
+      { ...first, folderMillis: when },
+    ]);
     const { MigrationService: migrations, connect } = await setup();
 
     const run = migrations.applyMigrations(TARGET, FIXTURE);

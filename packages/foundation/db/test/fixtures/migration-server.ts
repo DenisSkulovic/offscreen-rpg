@@ -1,11 +1,8 @@
-import { join, resolve } from 'node:path';
-
-import { editFiles } from '@offscreen/config/edited-files';
+import { resolve } from 'node:path';
 
 import { readMigrationFiles } from 'drizzle-orm/migrator';
 
 import type { ExpectedStatement } from '../../src/testing/index.js';
-import { readJournal } from './journal.js';
 import { must } from './must.js';
 
 /** The one-entry history the runner's cases apply. */
@@ -81,22 +78,6 @@ export function currentDatabase(): ExpectedStatement[] {
       ...must(recorded().at(-1)),
     }),
   ];
-}
-
-/** The fixture history with one more entry, whose timestamp is `when`. */
-export function makeSecondEntry(when: number): void {
-  const journal = readJournal(join(FIXTURE, 'meta/_journal.json'));
-  journal.entries.push({
-    idx: 1,
-    version: '7',
-    when,
-    tag: '0001_second',
-    breakpoints: true,
-  });
-  editFiles(FIXTURE, {
-    'meta/_journal.json': JSON.stringify(journal),
-    '0001_second.sql': 'SELECT 1;\n',
-  });
 }
 
 /** The steps of `order` that the texts hold, each after the one before it. */

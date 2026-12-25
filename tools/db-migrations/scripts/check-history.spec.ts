@@ -1,14 +1,43 @@
-// The history guard on the repository's own migration history, edited in memory.
+// The history guard on the repository's own migration history, read as if some files differed.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import type * as Fs from 'node:fs';
 import path from 'node:path';
-import { test } from 'vitest';
-import { editFiles } from '@offscreen/config/edited-files';
+import { beforeEach, test, vi } from 'vitest';
 import { migrationsDir, validateHistory } from './check-history.ts';
 import { checkSchema } from './check-schema.ts';
 
 /** The content of each file changed for a case; `null` is a file that is not there. */
 type Edits = Readonly<Record<string, string | null>>;
+
+const edited = vi.hoisted(() => new Map<string, string | null>());
+vi.mock('node:fs', async (importOriginal) => {
+  const fs = await importOriginal<typeof Fs>();
+  return {
+    ...fs,
+    readFileSync: (file: string, encoding: BufferEncoding) =>
+      edited.get(file) ?? fs.readFileSync(file, encoding),
+    readdirSync: (folder: string) => [
+      ...fs
+        .readdirSync(folder)
+        .filter((name) => !edited.has(path.join(folder, name))),
+      ...[...edited]
+        .filter(
+          ([file, text]) => path.dirname(file) === folder && text !== null,
+        )
+        .map(([file]) => path.basename(file)),
+    ],
+  };
+});
+beforeEach(() => {
+  edited.clear();
+});
+
+function edit(edits: Edits): void {
+  for (const [name, text] of Object.entries(edits)) {
+    edited.set(path.join(migrationsDir, name), text);
+  }
+}
 
 function read(name: string): object {
   const value: unknown = JSON.parse(
@@ -59,12 +88,12 @@ const DAMAGED: readonly (readonly [string, Edits, RegExp])[] = [
 ];
 
 test.each(DAMAGED)('history guard refuses %s', (_, edits, reason) => {
-  editFiles(migrationsDir, edits);
+  edit(edits);
   assert.throws(() => validateHistory(migrationsDir), reason);
 });
 
 test('missing terminal refuses before running Kit', async () => {
-  editFiles(migrationsDir, { [terminal]: null });
+  edit({ [terminal]: null });
   await assert.rejects(
     checkSchema({
       folder: migrationsDir,

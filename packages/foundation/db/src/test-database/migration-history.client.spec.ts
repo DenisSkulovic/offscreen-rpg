@@ -1,18 +1,13 @@
-import { editFiles } from '@offscreen/config/edited-files';
+import { resolve } from 'node:path';
 import { expect, test } from 'vitest';
 
 import { MigrationHistoryClient } from './migration-history.client.js';
 
+/** Three migrations in its journal, and no file for the third: reading that one would fail. */
+const HISTORY = resolve(import.meta.dirname, '../../test/fixtures/history');
+
 test('DB-57 the history is its journal and the file of each migration through the named one', () => {
-  editFiles('/no-such-history', {
-    'meta/_journal.json': JSON.stringify({
-      entries: [{ tag: '0000_a' }, { tag: '0001_b' }, { tag: '0002_c' }],
-    }),
-    '0000_a.sql': 'one',
-    '0001_b.sql': 'two',
-    // 0002_c is not there: a file past the named migration is not read.
-  });
-  const histories = new MigrationHistoryClient('/no-such-history');
+  const histories = new MigrationHistoryClient(HISTORY);
 
   const history = histories.read('0001_b');
 
@@ -20,7 +15,7 @@ test('DB-57 the history is its journal and the file of each migration through th
     'meta/_journal.json': JSON.stringify({
       entries: [{ tag: '0000_a' }, { tag: '0001_b' }],
     }),
-    '0000_a.sql': 'one',
-    '0001_b.sql': 'two',
+    '0000_a.sql': 'SELECT\n  1;\n',
+    '0001_b.sql': 'SELECT\n  2;\n',
   });
 });

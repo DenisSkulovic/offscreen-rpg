@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { test } from 'vitest';
-import { editFiles } from '@offscreen/config/edited-files';
+import { join, relative } from 'node:path';
+import { test, vi } from 'vitest';
 import {
   builtinReleaseDigest,
   createStorytellerServices,
@@ -14,10 +13,8 @@ import { ReleaseValidationError } from './release-tree.errors.js';
 import { ReleaseTreeService } from './release-tree.service.js';
 import { SourceFileClient } from './source-file.client.js';
 
-const tree = new ReleaseTreeService(
-  new SourceFileClient(),
-  createStorytellerServices().skills,
-);
+const files = new SourceFileClient();
+const tree = new ReleaseTreeService(files, createStorytellerServices().skills);
 
 test('PUB-1 STL-8 check over committed content/storyteller succeeds without a database', async () => {
   const validated = await tree.read(contentRoot);
@@ -44,9 +41,17 @@ test('PUB-1 STL-8 check over committed content/storyteller succeeds without a da
 const BODY = 'profiles/novelist/PROFILE.md';
 const MANIFEST = 'profiles/novelist/profile.json';
 
-/** Validates the committed tree with some of its files edited, in memory. */
+/** Validates the committed tree as if some of its files held other bytes. */
 function validateEdited(edits: Readonly<Record<string, string | Uint8Array>>) {
-  editFiles(contentRoot, edits);
+  const readCommitted = files.readBoundedBytes.bind(files);
+  vi.spyOn(files, 'readBoundedBytes').mockImplementation(
+    (folder, name, maxBytes) => {
+      const edited = edits[relative(contentRoot, join(folder, name))];
+      return edited === undefined
+        ? readCommitted(folder, name, maxBytes)
+        : Promise.resolve(Buffer.from(edited));
+    },
+  );
   return tree.read(contentRoot);
 }
 
