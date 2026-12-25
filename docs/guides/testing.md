@@ -17,7 +17,7 @@ Which proof a change needs is decided by the [verification rule](../../.agents/r
    pnpm test:unit --filter=<package>
    ```
 
-   Without a filter the command runs every unit, and `pnpm test:unit:root` runs the tests of `infra/`, `scripts/`, `work/` and `.cursor/`. For one file of a server package, run `pnpm exec vitest run --project unit <file>` in the package, or `--project integration` for an integration test. For Web, `pnpm --filter @offscreen/web typecheck` type-checks without a production build, and `pnpm --filter <package> exec vitest` reruns a web package's tests on save.
+   Without a filter the command runs every unit, and `pnpm test:unit:root` runs the tests of `infra/`, `scripts/`, `work/` and `.cursor/`. For one file of a server package, run `node node_modules/@offscreen/config/bin/unit-test-vitest.ts --project=unit <file>` in the package, or `pnpm exec vitest run --project=integration <file>` for an integration test. CI prints the seed of its random file order; `--sequence.shuffle.files --sequence.seed=<seed>` repeats that order. For Web, `pnpm --filter @offscreen/web typecheck` type-checks without a production build, and `pnpm --filter <package> exec vitest` reruns a web package's tests on save.
 
 2. Run the structure gate while you work and before you hand off:
 

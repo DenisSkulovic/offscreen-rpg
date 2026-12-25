@@ -112,7 +112,7 @@ A [unit test](../../../.agents/rules/verification.md#test-levels-and-who-runs-wh
 - **CFG-35** Under the Vitest command no case is tried again, whatever the configuration says.
 - **CFG-36** Whatever the configuration says, the Vitest command runs at most two workers, so that units tested side by side do not slow each other's cases. (inspection)
 - **CFG-45** The Vitest command loads an installed package once for all the test files a worker runs.
-  Each file still loads the workspace's own modules anew, sees only its own replaced modules, and finds no telemetry that another file registered.
+  Each file still loads the workspace's own modules anew, sees only its own replaced modules, and finds no telemetry, stubbed global, stubbed variable or fake clock of another file.
   Any other change a file makes to its process, it puts back itself.
 - **CFG-46** Each file of a project named `unit-own-process` has a process of its own under the Vitest command, which runs that project whenever it runs `unit`.
   It is for a file that changes its process for good, as one that starts the real telemetry does, and the workspace's configuration names each such file: a server workspace with `serverWithOwnProcess(files)` of `./vitest/server`.
