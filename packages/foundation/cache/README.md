@@ -1,8 +1,8 @@
-# `@offscreen/cache` — Redis connection, client and subscriber
+# `@offscreen/cache` — server-side caching and the Redis connection
 
 Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
 
-A thin layer over the official `redis` SDK (node-redis) for every process that uses Redis: the validated `REDIS_URL` setting, a command client that fails fast, and one dedicated publish-and-subscribe connection. What is cached, and under which key, belongs to the unit that owns the data, under the [caching rule](../../../.agents/rules/caching.md). The two caches this package will offer, in process memory and in Redis, are not built yet. Today the API and Worker use Redis for the shared rate limits, Story Play's progress hints and development previews ([0009](../../../docs/decisions/0009-redis-progress-hints.md)).
+The home of caching on a server. Today it holds the cache in process memory, on [`lru-cache`](https://github.com/isaacs/node-lru-cache), and a thin layer over the official `redis` SDK (node-redis) for every process that uses Redis: the validated `REDIS_URL` setting, a command client that fails fast, and one dedicated publish-and-subscribe connection. What is cached, and under which key, belongs to the unit that owns the data, under the [caching rule](../../../.agents/rules/caching.md). The cache in Redis is not built yet. Today the API and Worker use Redis for the shared rate limits, Story Play's progress hints and development previews ([0009](../../../docs/decisions/0009-redis-progress-hints.md)).
 
 ## Source map
 
@@ -19,6 +19,17 @@ The files under `src/`, and what each is for, are listed in [Files](REQUIREMENTS
 The host parses the setting once, creates the client disconnected, calls `connect()` with a rejection handler, checks `isReady` when it needs to, and calls `destroy()` after it has stopped admitting work. A subscriber is created from a client built with the subscriber's own user URL; that client itself is never connected. A listener receives `undefined` after a reconnect, because messages may have been missed, and re-reads its truth.
 
 Every command already has the deadline; a timed-out command may still have run on the server, so retry only an idempotent one.
+
+A value that never changes and that many callers share is kept in process memory. Its owner creates the cache once per process, looks a value up by its version, and on a miss reads the source itself and keeps what it read:
+
+```ts
+const startedAt = performance.now();
+const value = cache.find(key) ?? (await read());
+// after a miss, when the value may be kept:
+cache.keep(key, value, startedAt);
+```
+
+`find` returns the kept object itself, so its owner freezes a value before it keeps it. The first consumer is Storyteller ([STL-48](../../domain/storyteller/REQUIREMENTS.md#required-behavior)).
 
 ## Development
 

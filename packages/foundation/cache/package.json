@@ -18,10 +18,13 @@
     "lint:deps": "node node_modules/@offscreen/config/bin/lint-deps.ts"
   },
   "dependencies": {
+    "@opentelemetry/api": "1.10.0",
+    "lru-cache": "11.5.4",
     "redis": "6.4.0"
   },
   "devDependencies": {
     "@offscreen/config": "workspace:*",
+    "@opentelemetry/sdk-metrics": "2.12.1",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
