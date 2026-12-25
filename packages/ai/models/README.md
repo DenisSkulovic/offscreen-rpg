@@ -1,20 +1,22 @@
-# `@offscreen/models`: one bounded model generation step
+# @offscreen/models
 
 Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
 
-One generation step through OpenRouter's chat completions API, by way of the AI SDK (`ai` 7.0.183) and its OpenRouter adapter (`@openrouter/ai-sdk-provider` 3.1.0). The step goes through a closed transport, sends at most once and only with the caller's permit, has its stream bounded, has its result validated, and gets the cost its reply states; an estimate is corrected later from the supplier's own record of the call (`charges.readCharge`). The step's lifecycle (reserve, authorize, settle, recover) belongs to Story Play and Usage. The agent turn belongs to Agents.
+One generation step through OpenRouter's chat completions API, by way of the AI SDK (`ai` 7.0.183) and its OpenRouter adapter (`@openrouter/ai-sdk-provider` 3.1.0). The step's lifecycle (reserve, authorize, settle, recover) belongs to Model Execution and Usage. The agent turn belongs to Agents.
 
-## Source map
+## Using it
 
-Every file and its job: [Files](REQUIREMENTS.md#files).
+```ts
+import { createModelServices } from '@offscreen/models/execution';
 
-`@offscreen/models/execution` is the only export. Workflow code never imports this Node package. The Worker creates the services of each route with `createModelServices` ([apps/worker/src/roles/story-play.module.ts](../../../apps/worker/src/roles/story-play.module.ts)), and Story Play's writer calls them.
+const { steps, charges } = createModelServices({ transport, model, routing, caps });
+const wire = await steps.prepareWire(request); // the exact bytes, for the quote
+const outcome = await steps.invoke(request, { deadlineAt, consume });
+```
 
-## How it works
+The Worker creates the services of each route ([story-play.module.ts](../../../apps/worker/src/roles/story-play.module.ts)), and Model Execution calls them. Workflow code never imports this Node package.
 
-`createModelServices` checks the routing is strict (MOD-9) and pins the model, the routing and `usage.include`. `prepareWire` runs the adapter against a capturing transport to get the exact request bytes, with no permit and no span. `invoke` runs the same request over the real transport. The transport gives the exact bytes to the caller's synchronous permit port before any I/O. It reports the effect id from the response header, or else from the first stream id, and caps the response. The stream guard enforces the stream caps and cancels the source once. A deadline timer, the caller's abort and a cleanup bound stop the step. The native result is validated in `classify.rules.ts`. Any uncertainty after a send (cleanup unconfirmed, the call threw, hung or came back malformed) makes it `unknown` (`step-outcome.rules.ts`, MOD-18). The outcome's `evidence` holds the effect ids seen and the reply's token counts and cost, whatever the output's validity; the step module graph holds no reserve, authorize or settle port (MOD-35, MOD-36).
-
-The AI SDK itself throws when a step that offered no tools gets a tool call, so the stream's usage is lost and the outcome is `unknown`, not a refusal (MOD-13 with MOD-18).
+A quote bounds the input by the wire's byte length because a token is never shorter than a byte (MOD-63).
 
 ## Development
 
@@ -28,5 +30,6 @@ Every test is offline. `test/fixtures/provider.ts` replaces `globalThis.fetch` w
 
 ## Known gaps
 
-- **MOD-26 `(not built)`.** The AI SDK adapter hands the stream's cost over as a parsed number, so the cost in a step's evidence is `String(number)`, not the supplier's own text. `readCharge` reads the exact text.
+- **MOD-26 is not met for a step's evidence.** The AI SDK adapter hands the stream's cost over as a parsed number, so the cost in a step's evidence is `String(number)`, not the supplier's own text, and `chargeOf` takes it. `readCharge` reads the exact text, and the arithmetic on amounts is in integers. No expected-failure test names MOD-26.
+- **A tool call in a step without tools is `unknown`.** The AI SDK itself throws there, so the stream's usage is lost and the outcome is not a refusal (MOD-55 with MOD-18).
 - **Live provider not proven.** The header effect id, the generation record's shape and the verified provider name (`openai` → `OpenAI`) come from earlier evidence and the adapter's behaviour at the pinned versions, not from a live call in this package's tests.

@@ -2,11 +2,11 @@
 
 Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
 
-Storage-free codec for versioned UTF-8 text: full and delta encoding with zstd, chain policy
-predicates, digest-verified decoding and a per-process admission limiter. The encoder's
-compression parameters and their reasons are commented in
-[`src/encoding/compression.rules.ts`](src/encoding/compression.rules.ts). The services and files are listed in
-[REQUIREMENTS.md](REQUIREMENTS.md#services).
+Versioned UTF-8 text: a storage-free codec (full and delta encoding with zstd, chain policy
+predicates, digest-verified decoding, a per-process admission limiter) and a store that keeps the
+frames in PostgreSQL under a consumer's scope id.
+
+## Using it
 
 ```ts
 import {
@@ -24,16 +24,22 @@ To read stored content without this package, write the payload to a file and use
 tool: `zstd -d --long=27 frame.zst` for `zstd`, and `zstd -d --long=27 --patch-from=base.txt frame.zst`
 for `zstd-delta`.
 
-Development: `pnpm test:unit --filter=@offscreen/text-versioning` runs the unit tests
-after the package build, including a CommonJS `require()` round trip.
+`createTextStore()` from `@offscreen/text-versioning/store` gives a `TextStoreService` with
+`prepareText`, `putTexts`, `isScopeErased`, `findLiveTextsByDigest`, `readTexts` and `eraseScope`.
+Call `prepareText` before taking the scope's lock. A consumer that learns the delta base only under
+its lock (Document Collections, after its version check) calls it there.
+`@offscreen/text-versioning/db` exports the two tables, `textScope` and `storedText`.
 
-## Store
+## Development
 
-`@offscreen/text-versioning/store` keeps texts in PostgreSQL under a consumer's scope id (a story,
-a collection): `createTextStore()` gives a `TextStoreService` with `prepareText`, `putTexts`,
-`isScopeErased`, `findLiveTextsByDigest`, `readTexts` and `eraseScope`. The caller holds its own lock
-for the scope; the store takes none. `@offscreen/text-versioning/db` exports the two tables,
-`textScope` and `storedText`. Only these two entries import `@offscreen/db` and `drizzle-orm`.
-
-The specification tests need a disposable PostgreSQL (loopback superuser, never a real instance):
+`pnpm test:unit --filter=@offscreen/text-versioning` runs the unit tests after the package build.
+The integration tests need a disposable PostgreSQL (loopback superuser, never a real instance):
 `DB_TEST_ADMIN_URL=postgres://postgres:PASSWORD@127.0.0.1:PORT/postgres pnpm test:integration --filter=@offscreen/text-versioning`.
+`test/qualification/codec.mts` is an opt-in codec capacity run; its header says how to run it.
+The encoder's compression parameters and their reasons are commented in
+[`src/encoding/compression.rules.ts`](src/encoding/compression.rules.ts).
+
+## Known gaps
+
+No test proves these statements: TV-53 (shared Drizzle declarations), TV-59 (`prepareText` refuses
+invalid text) and TV-78 (the store runs on the caller's executor and ends no transaction).
