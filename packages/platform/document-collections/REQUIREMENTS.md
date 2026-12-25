@@ -1,179 +1,263 @@
-# Document Collections requirements
+# packages/platform/document-collections requirements
 
-Component requirements of `@offscreen/document-collections`, ID prefix `DC`. **Owns:** versioned collections of text documents: stable document identities, immutable versions and multi-document editions, named collaboration, public reading, retirement, copies and story forks, managed publication inside a consumer's transaction, frozen adoption, and bounded exact reads, search, grep and a read-only filesystem view for agent tools. **Does not own:** text encoding and decode admission ([Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md)), connections and transactions ([`@offscreen/db`](../../foundation/db/REQUIREMENTS.md)), stories, disclosure classes, working files and agent execution ([Story Play](../../domain/story-play/REQUIREMENTS.md), [Stories](../../domain/stories/REQUIREMENTS.md)), HTTP and UI (the apps and web packages). The source map, development notes and known gaps are in the [README](README.md).
+- **ID prefix:** `DC`
+- **Kind:** server package
+- **Owns:** versioned collections of text documents: stable identities, immutable versions and editions, collaboration, public reading, retirement, copies and forks, managed publication, frozen adoption, and bounded reads, search, grep and a read-only filesystem view for agent tools.
+- **Does not own:** text encoding and stored bodies ([Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md)), connections and transactions ([db](../../foundation/db/REQUIREMENTS.md)), stories, disclosure, working files and agent execution ([Story Play](../../domain/story-play/REQUIREMENTS.md), [Stories](../../domain/stories/REQUIREMENTS.md)), HTTP and UI (the apps and web packages).
 
 ## Purpose
 
-A generic, transport-independent store of versioned document collections. It holds every story's Library ([library and workbench](../../../docs/product/storyteller/library-and-workbench.md#the-library)) and the ordinary collections that people create, share, publish and copy, from which stories adopt reference material. Consumers: `@offscreen/stories` (managed creation, adoption), `@offscreen/story-play` (managed publication, exact reads, search, grep, history, the agent filesystem view), the API collections module (catalogue and reads), `@offscreen/stories-web` (`./schemas`) and `tools/db-migrations` (`./db`).
+A generic store of versioned document collections, independent of any transport.
+It holds every story's [Library](../../../docs/product/storyteller/library-and-workbench.md#the-library) and the ordinary collections that people create, share, publish and copy, from which stories adopt reference material.
+Consumers: `@offscreen/stories` (managed creation, adoption), `@offscreen/story-play` (publication, exact reads, search, grep, the filesystem view), the API (catalogue and member reads), `@offscreen/stories-web` (`./schemas`), `tools/db-migrations` (`./db`).
 
-The ordinary collection capabilities (collaboration, public current head, retirement, copy, adoption) are the owner-ratified Library design of 2026-12-05 ([LIB-D01 E2 §1](https://github.com/DenisSkulovic/offscreen-rpg/blob/f8aa9f260dbce89411d5ec7202067e48b6a70f1b/work/archive/2026-12/other/2026-12-10--domain-capabilities/document-collections/E2-CONSOLIDATED.md#1-product-responsibilities-unchanged), [E1 §2 and §4](https://github.com/DenisSkulovic/offscreen-rpg/blob/f8aa9f260dbce89411d5ec7202067e48b6a70f1b/work/archive/2026-12/other/2026-12-10--domain-capabilities/document-collections/E1-CANDIDATE.md#2-live-collaboration-candidate)), reconfirmed by the owner on 2026-12-10: called "LIB" below.
+## Interface
+
+### Offers
+
+| Name                                                                                                         | Kind      | Statements                                   |
+| ------------------------------------------------------------------------------------------------------------ | --------- | -------------------------------------------- |
+| `createDocumentCollectionServices`, `DocumentCollectionServices`                                             | function  | DC-125                                       |
+| `collections`: `createCollection`, `setRole`, `revokeRole`, `retireCollection`, `restoreCollection`          | methods   | DC-1 to DC-9, DC-104 to DC-107               |
+| `collections.listCollections`                                                                                | method    | DC-48, DC-113                                |
+| `writing`: `applyBatch`, `editDocument`                                                                      | methods   | DC-16 to DC-28, DC-108, DC-127 to DC-131     |
+| `managed`: `createCollection`, `commitEdition`, `readCurrentEdition`; `prepareManagedEdition`                | methods   | DC-32 to DC-38, DC-98, DC-111                |
+| `adoption`: `requireAdoptableEdition`, `adoptCurrentEdition`                                                 | methods   | DC-63 to DC-65, DC-101, DC-121               |
+| `reading`: `readDocumentAt`, `listDocumentsAt`, `listDocumentsByPathAt`                                      | methods   | DC-39 to DC-41, DC-47, DC-100, DC-102        |
+| `reading`: `readDocumentHistory`, `readEditionChanges`, `readVersionMetadata`                                | methods   | DC-42 to DC-45, DC-47, DC-99                 |
+| `members`: `readCurrentEdition`, `listDocuments`, `readDocument`, `listDocumentHistory`, the two previews    | methods   | DC-29, DC-40 to DC-42, DC-46, DC-92          |
+| `search`: `searchDocuments`, `searchDocumentsAt`, `rankWorkingBodies`; `rankingPrefix`, `MAX_WORKING_BODIES` | methods   | DC-50 to DC-53, DC-58, DC-59, DC-114, DC-115 |
+| `grep`: `grepEdition`, `boundedMatch`                                                                        | methods   | DC-54 to DC-58, DC-118                       |
+| `mountEdition`: a read-only filesystem over one edition                                                      | function  | DC-60 to DC-62, DC-119, DC-120               |
+| `pathViolation`, `pathSetCollision`, `MAX_BATCH_CHANGES`, `MAX_BATCH_BYTES`                                  | functions | DC-85, DC-103                                |
+| `windowUtf16`, `encodePathCursor`, `decodePathCursor`                                                        | functions | DC-40, DC-92                                 |
+| `./schemas`: the request and response shapes of the collection routes, `DOCUMENT_LIMITS`                     | schemas   | DC-86, DC-96                                 |
+| `./db`: the nine tables and their value lists                                                                | tables    | DC-71, DC-97                                 |
+
+### Errors
+
+Every refusal changes nothing (DC-122).
+
+| Error                                              | Means                                                              | What changed                              | Statements                  |
+| -------------------------------------------------- | ------------------------------------------------------------------ | ----------------------------------------- | --------------------------- |
+| `not_available`                                    | It is missing, or the caller may not know that it exists           | Nothing                                   | DC-31, DC-35, DC-39, DC-46  |
+| `forbidden`                                        | The member's role does not allow it                                | Nothing                                   | DC-6, DC-8                  |
+| `retired`                                          | The collection is retired                                          | Nothing                                   | DC-9                        |
+| `last_owner`                                       | The collection would lose its last Owner                           | Nothing                                   | DC-7                        |
+| `invalid_input` with issues                        | A field is outside its bounds                                      | Nothing                                   | DC-2, DC-17, DC-19, DC-83   |
+| `conflict` with its reason                         | A base, a version or a removal is no longer as the caller believed | Nothing                                   | DC-21, DC-22, DC-26, DC-34  |
+| `path_conflict` with the collision                 | Two live paths would collide                                       | Nothing                                   | DC-18                       |
+| `operation_conflict`                               | The operation id belongs to another input                          | Nothing                                   | DC-105                      |
+| `too_large`                                        | The edition to copy is larger than a copy may be                   | Nothing                                   | DC-93                       |
+| `invalid_query`, `invalid_cursor`, `invalid_range` | A read cannot be understood                                        | Nothing                                   | DC-41, DC-53, DC-58, DC-113 |
+| `invalid_bodies`                                   | The working texts to rank are outside their bounds                 | Nothing                                   | DC-89                       |
+| `incomplete` beside a result                       | A bound ended the search or grep before its whole scope            | Nothing: a read                           | DC-78                       |
+| `GrepMaskError`, or a grep pattern's error         | Grep refuses the pattern or the set of excluded documents          | Nothing                                   | DC-55, DC-118               |
+| `BoundedMatchStopped`                              | A matcher the caller holds reached its bound                       | Nothing                                   | DC-56                       |
+| Text Versioning's integrity error                  | A stored body is missing or corrupt                                | Nothing                                   | DC-76                       |
+| Text Versioning's busy error                       | Decoding capacity is exhausted                                     | Nothing                                   | DC-81                       |
+| The database's own error                           | A statement or the connection failed                               | Unknown when the commit's answer was lost | DC-80                       |
+
+### Configuration
+
+None: the package reads no setting; its database arrives with each call.
 
 ## Required behavior
 
-Every operation returns a business refusal as a typed result (`not-available`, `forbidden`, `retired`, `conflict`, `invalid-input` and the like) and throws only for infrastructure, integrity and programming failures, and for grep's input refusals (DC-55, DC-58), which it throws as a refusal error naming the rule. A refusal has no effect.
+### Refusals
 
-**Ordinary collections.** Constrained by LIB.
+- **DC-122** A refusal is returned as a typed result and has no effect.
+- **DC-123** An operation throws only for a failure of infrastructure, integrity or programming, and for the refusals of grep and of the filesystem view.
 
-- **DC-1** When an actor creates a collection with a title and an operation id, a private ordinary collection exists with a server-assigned id, a genesis edition 0 carrying the title, and the actor as its only member, an Owner.
-- **DC-2** If the title is empty, longer than 200 characters or contains NUL, or the operation id is not a UUID, creation returns `invalid-input` and creates nothing.
+### Ordinary collections
 
-**Named collaboration.** Constrained by LIB and [authorization](../../../docs/system/identity-and-access.md#authorization).
+- **DC-1** When an actor creates a collection with a title and an operation id, a private ordinary collection exists with a server-assigned id, a first edition 0 with that title, and the actor as its only member, an Owner.
+- **DC-2** If the title is empty, longer than 200 characters or contains NUL, or the operation id is not a UUID, creation returns `invalid_input`.
 
-- **DC-3** An Owner gives an account the Owner, Editor or Reader role on the whole collection, or changes its role: the result says whether the membership was added, changed or already held that role.
-- **DC-4** An Owner revokes an account's membership: the result says whether it was revoked or there was none.
-- **DC-5** Every member reads every retained edition of the collection; Owners and Editors change its content; only Owners change membership, visibility and lifecycle.
-- **DC-6** If a non-Owner member changes membership, or a Reader edits content, the operation returns `forbidden` and changes nothing.
-- **DC-7** If demoting or revoking an Owner would leave the collection without an Owner, the operation returns `last-owner` and changes nothing.
+### Named collaboration
 
-**Retirement.** Constrained by LIB (reversible retirement, not erasure).
+- **DC-3** When an Owner gives an account the Owner, Editor or Reader role on the whole collection, the result says whether the membership was added, changed or already so ([authorization](../../../docs/system/identity-and-access.md#authorization)).
+- **DC-4** When an Owner revokes an account's membership, the result says whether it was revoked or there was none.
+- **DC-5** Every member reads every retained edition; Owners and Editors change content; only Owners change membership, visibility and lifecycle.
+- **DC-6** If a member who is not an Owner changes a membership, or a Reader edits content, the operation returns `forbidden`.
+- **DC-7** If demoting or revoking an Owner would leave the collection without one, the operation returns `last_owner`.
 
-- **DC-8** An Owner retires an active ordinary collection and restores a retired one; restoration brings it back with its editions, members and visibility unchanged. Retiring a retired collection, or restoring an active one, returns `unchanged`. A member who is not an Owner gets `forbidden`.
-- **DC-9** While a collection is retired, its Owners read every retained edition; edits and membership changes return `retired`; other members' reads and every new adoption, copy and public read return `not-available`; it leaves the catalogue. Nothing is deleted.
+### Retirement
 
-**Public current head.** Constrained by LIB.
+- **DC-8** When an Owner retires an active ordinary collection or restores a retired one, its editions, members and visibility stay as they were; doing either again returns `unchanged`.
+- **DC-107** If a member who is not an Owner retires or restores a collection, the operation returns `forbidden`.
+- **DC-9** While a collection is retired, its Owners read every retained edition, and edits and membership changes return `retired`.
+- **DC-104** While a collection is retired, reads by other members and every new adoption, copy and public read return `not_available`, and the catalogue leaves it out.
 
-- **DC-10** An Owner makes an active ordinary collection publicly readable, naming the edition they are looking at; if a newer edition exists, the change returns `conflict` and the collection stays private. An Owner withdraws public reading. `(not built)`
-- **DC-11** While an active ordinary collection is public, any reader may read, list, search and grep its current edition; every other edition stays `not-available` to a reader who is not a member. A public reader never edits. `(not built)`
-- **DC-12** Withdrawing public reading refuses later public reads, adoptions and copies; it changes no committed adoption or copy. `(not built)`
+### Public current edition
 
-**Copy.** Constrained by LIB (independent copy) and the owner decision of 2026-12-10 (snapshot copy).
+- **DC-10** When an Owner makes an active ordinary collection publicly readable, naming the edition they see, it is public; if a newer edition exists, the change returns `conflict` and it stays private. (not built)
+- **DC-11** While an active ordinary collection is public, any reader may read, list, search and grep its current edition, and nothing else of it. (not built)
+- **DC-12** When an Owner withdraws public reading, later public reads, adoptions and copies are refused, and no committed adoption or copy changes. (not built)
 
-- **DC-13** An actor who may currently read an exact edition of an active ordinary collection (a member any retained edition, an authenticated public reader the current edition) copies it: a new private ordinary collection exists whose first edition holds exactly that edition's documents (paths, titles, media types, labels and text), under new collection and document identities, with the actor as its only Owner. `(not built)`
-- **DC-14** A copy carries no source history, members, visibility or manager state. It records its source collection and edition, readable only by the copy's members, and that record grants nothing on the source. `(not built)`
-- **DC-15** A copy commits whole or not at all. If the source is missing, private to the actor, retired or managed, or a public reader names an edition that is no longer current, it returns `not-available` or `conflict` and creates nothing. `(not built)`
+### Copies
 
-**Documents and editions.** Constrained by LIB, [what the Library holds](../../../docs/product/storyteller/library-and-workbench.md#the-library) and [current truth and history](../../../docs/product/storyteller/memory-and-research.md#current-truth-and-history).
+- **DC-13** When an actor who may read an exact edition of an active ordinary collection copies it, a private ordinary collection exists whose first edition holds exactly that edition's documents under new identities, with the actor as its only Owner. (not built)
+- **DC-14** A copy carries no history, members, visibility or manager of its source, and records its source and edition for its own members; that record grants nothing on the source. (not built)
+- **DC-15** If the source is missing, private to the actor, retired or managed, copying returns `not_available`; if a public reader names an edition that is no longer current, `conflict`. (not built)
+- **DC-126** A copy commits whole or not at all. (not built)
 
-- **DC-16** A document's identity is assigned by the server when it is created and is independent of its path: a renamed document keeps its identity, a document created at a path another document used before gets a new one, and no document moves between collections.
-- **DC-17** If a path is not NFC or not well-formed, is empty or too long, has an empty, `.` or `..` segment, a leading or trailing slash, a backslash, colon or control character, or too many segments, the change returns `invalid-input`; a path is never normalized, decoded or truncated.
-- **DC-18** If the live paths after a batch would hold a duplicate, or a path that is also the folder of another (`a` and `a/b`), the batch returns `path-conflict` and commits nothing. The final set is judged, so a swap of two paths in one batch succeeds.
-- **DC-103** A consumer can learn, without committing and without a database, whether one path meets DC-17 and the path limits of DC-86, and if not the first rule it breaks; and can read the path and title limits of DC-86, also in a browser. The answer and the limits are the ones a change is held to.
-- **DC-19** A document body is well-formed Unicode text without NUL, and reads back exactly as written, including a byte order mark, CRLF line ends and the final newline. If a body is ill-formed or contains NUL, the change returns `invalid-input`.
-- **DC-20** An edit is one batch of typed changes (create, update, rename, remove, restore) that commits as the collection's next edition or not at all. Its result names the edition and each document version it opened (document id, version id, path) and each document it removed.
-- **DC-21** Each change to an existing document names its expected current version. If that is not the document's current version, the batch returns `conflict` naming the document and commits nothing.
-- **DC-22** A batch names its exact base edition, except a single update, rename or remove of one existing document. If the base is not the current edition, the batch returns `conflict`; if a required base is missing, it returns `invalid-input`. Either way nothing commits.
-- **DC-23** A single update, rename or remove that names no base conflicts only on its own document: two such edits of different documents both commit.
-- **DC-24** Every change to a document's body, path, title, media type or labels gives it a new version identity. A body changed from A to B and back to A has a third version, and a write still expecting the first fails.
-- **DC-25** Remove ends a document's current version without erasing its text; earlier editions still hold it.
-- **DC-26** Restore reopens a removed document's last retained version, or a named one, as a new version at its old path or an explicit destination. If the document is not removed or the version is unknown, the batch returns `conflict`; a path collision returns `path-conflict`.
-- **DC-27** If two changes in one batch name the same document, or the batch has no changes, it returns `invalid-input`.
-- **DC-28** A batch whose every change leaves its document unchanged, and whose title (if given) equals the current one, returns `no-op`: no edition is created and the operation id is spent on that outcome. A title change alone creates an edition.
-- **DC-29** A member reads a collection's current edition number and title.
+### Documents and their paths
 
-**Operation identity.** Constrained by [command identity](../../../docs/system/data-integrity.md#required-behavior).
+- **DC-16** A document's identity is assigned by the server and does not depend on its path: a renamed document keeps it, and a document created at a path used before gets a new one.
+- **DC-127** No document moves between collections. (inspection)
+- **DC-17** If a path is not in NFC or not well-formed, is empty, begins or ends with a slash, has an empty, `.` or `..` segment, or holds a backslash, a colon or a control character, the change returns `invalid_input`.
+- **DC-128** A path is stored exactly as given; none is normalized, decoded or cut.
+- **DC-18** If the live paths after a batch would hold a duplicate, or a path that is also the folder of another, the batch returns `path_conflict`.
+  Only the final set counts, so one batch may swap two paths.
+- **DC-103** `pathViolation` names the first rule of DC-17 and DC-86 that one path breaks, or none, without a database and as a change is judged.
+- **DC-19** A body is well-formed Unicode text without NUL, and is read back exactly as written, with its byte order mark, line ends and final newline.
+- **DC-129** If a body is ill-formed or contains NUL, the change returns `invalid_input`.
 
-- **DC-30** Every write carries an operation id. Repeating it with the same input returns the original outcome and has no new effect: a committed edition reads back identically, even when the base it named is no longer current. A different input under the same id returns `operation-conflict` and changes nothing.
-- **DC-31** A repeat resolves for the actor who wrote the receipt while that actor is still a member, after a demotion or retirement too; a repeat by a former member returns `not-available`.
+### Changing content
 
-**Managed collections.** Constrained by [publication](../../../docs/product/storyteller/library-and-workbench.md#publication) and [commits](../../../docs/system/data-integrity.md#invariants).
+- **DC-20** A batch of changes (create, update, rename, remove, restore) commits as the next edition or not at all, and the result names the edition, each document version it opened and each document it removed.
+- **DC-21** If a change names a version that is not its document's current one, the batch returns `conflict` and names the document.
+- **DC-22** If the base edition a batch names is not the current one, the batch returns `conflict`.
+- **DC-130** If a batch names no base edition and is not a single update, rename or removal without a new collection title, it returns `invalid_input`.
+- **DC-23** A single update, rename or removal that names no base conflicts only on its own document: two such edits of different documents both commit.
+- **DC-24** Every change of a document's body, path, title, media type or labels gives it a new version identity, also when it returns to an earlier content.
+- **DC-25** When a document is removed, its current version ends; earlier editions still hold it.
+- **DC-26** When a removed document is restored, its last retained version, or a named one, opens as a new version at its old path or at the given one.
+- **DC-131** If the document to restore is not removed, or the named version is unknown, the batch returns `conflict`.
+- **DC-27** If two changes of a batch name one document, or the batch has no change, it returns `invalid_input`.
+- **DC-28** When a batch changes no document and no title, it returns `no_op`: no edition is created, and the operation id is spent on that outcome.
+- **DC-108** When the changes of a batch leave every document as it was and its title is new, it creates an edition.
 
-- **DC-32** A trusted consumer creates a managed collection inside its own transaction, bound to an immutable manager scope, with a genesis edition and no members. The collection commits or rolls back with the consumer's transaction, and repeating the operation id returns the same collection.
-- **DC-33** A managed candidate is validated against a mandatory exact base without database access; an invalid candidate returns `invalid-input`.
-- **DC-34** A managed candidate commits inside the consumer's transaction as the collection's next edition, so it commits or rolls back with the consumer's own state. If its base is not the current edition, it returns `conflict`; if the scope does not match the collection's, `not-available`. An empty candidate is an intentional checkpoint and creates an edition.
-- **DC-35** Every ordinary operation (edit, membership, visibility, retirement, ordinary read, adoption, copy) on a managed collection returns `not-available`.
-- **DC-98** A trusted consumer reads a managed collection's current edition number, title and creation time inside its own transaction, naming the manager scope it holds. A scope that is not the collection's, a collection that is not managed and a missing collection return `not-available`. This is the only read of a managed collection that is not an exact-edition read (DC-35, DC-47).
+### Repeating an operation
 
-**Story forks.** Constrained by [forks](../../../docs/product/story/continuity-and-history.md#forks), [nothing crosses a fork](../../../docs/product/storyteller/memory-and-research.md#forks), [data integrity: forks](../../../docs/system/data-integrity.md#required-behavior) and the owner decision of 2026-12-10 (identity and history kept).
+- **DC-30** When an operation id arrives again with the same input, the operation returns its first outcome and has no new effect, also when the base it named is no longer current ([command identity](../../../docs/system/data-integrity.md#required-behavior)).
+- **DC-105** If an operation id arrives again with a different input, the operation returns `operation_conflict`.
+- **DC-31** A repeat is answered for the actor of the first call while they are a member, also after a demotion or the retirement; a former member receives `not_available`.
 
-- **DC-36** A trusted consumer creates, inside its own transaction, a managed collection forked from an exact edition of another managed collection, under its own manager scope. Up to and including that edition, the fork's documents, versions and editions read exactly as in the source, with the same document identities, version identities and edition numbers; nothing later in the source is part of the fork. `(not built)`
-- **DC-37** After a fork, a new edition of either collection never appears in the other's reads, history, search or grep. `(not built)`
-- **DC-38** A fork commits whole with the consumer's transaction or not at all; a missing source edition returns `not-available` and creates nothing; repeating the operation id returns the same fork. `(not built)`
+### Managed collections
 
-**Exact reads.** Constrained by LIB and [current truth and history](../../../docs/product/storyteller/memory-and-research.md#current-truth-and-history).
+- **DC-32** When a trusted consumer creates a managed collection, it is bound for good to the given manager scope, has a first edition and no members, and commits or rolls back with the consumer's transaction ([publication](../../../docs/product/storyteller/library-and-workbench.md#publication)).
+- **DC-111** When the operation id of a managed creation arrives again, the same collection is returned.
+- **DC-33** `prepareManagedEdition` checks a candidate against the exact base it must name, without a database, and returns `invalid_input` for an invalid one.
+- **DC-34** When a candidate is committed inside the consumer's transaction, it becomes the next edition and commits or rolls back with it; an empty candidate creates an edition too.
+- **DC-132** If the base of a candidate is not the current edition, committing returns `conflict`; if its scope is not the collection's, `not_available`.
+- **DC-35** Every ordinary operation on a managed collection returns `not_available`.
+- **DC-98** `managed.readCurrentEdition` returns the number, title and creation time of the current edition inside the consumer's transaction, or `not_available` when the collection is missing, not managed or of another scope.
 
-- **DC-39** Every read names an exact collection and edition. If that edition does not exist, the read returns `not-available`; a read never falls back to another edition.
-- **DC-40** Listing returns the documents live at the edition in bytewise path order, a page at a time, with a continuation that resumes after the last path. Where the continuation is opaque (previews), an invalid one returns `invalid-cursor`.
-- **DC-41** A document is read whole or as a UTF-16 range `[start, end)`; a range without an end runs to the end of the document. An explicit end is exact; a range out of bounds or splitting a surrogate pair returns `invalid-range`.
-- **DC-92** A preview read returns at most one window: without an end it stops at the window limit on a character boundary and returns the offset to continue from.
-- **DC-42** A document's history lists the versions that began at or before the named edition, newest first, a page at a time; nothing later is listed. A document that is not in the collection returns `not-available`.
-- **DC-43** The changes of an edition list the documents whose version ended, began or was replaced at it, against the previous edition, with document ids, version ids and paths, a page at a time in document-id order.
-- **DC-44** Given exact (document, version) pairs, the metadata read returns the title and labels of each pair live at the named edition, with the version it resolved; any other pair is absent from the result. Nothing outside that edition is read.
-- **DC-45** Every document, version and hit a read returns carries its document id and version id; it comes from the edition the read named.
-- **DC-99** A document's history by exact edition (DC-42, DC-47) runs inside the caller's transaction when it is given one, and each version it lists carries its document id and version id (DC-45).
-- **DC-100** A consumer-authorized listing at an exact edition (DC-40, DC-47) accepts the exclusion set of DC-58 and applies it before paging: an excluded document is not returned, not counted toward the page limit and never the continuation's last path. A set beyond DC-88's limit or holding a non-UUID is refused as `invalid-query` before reading, never truncated.
-- **DC-102** A consumer-authorized listing at an exact edition (DC-40, DC-47) can be narrowed to the documents whose path starts with a given prefix (matched literally), or to the one document at an exact path, a page at a time in path order. A path with no live document at the edition lists nothing.
-- **DC-46** An ordinary read is admitted for a current member, for an Owner of a retired collection (DC-9), and for a public reader of the current edition (DC-11); every other reader gets `not-available`.
+### Story forks
 
-**Consumer-authorized reads.** Constrained by [adopted sources](../../../docs/system/identity-and-access.md#adopted-sources).
+- **DC-36** When a trusted consumer forks an exact edition of a managed collection inside its own transaction, the fork reads exactly as the source up to that edition, with the same document, version and edition identities, and holds nothing later ([forks](../../../docs/product/story/continuity-and-history.md#forks)). (not built)
+- **DC-37** After a fork, a new edition of either collection never appears in the other's reads, history, search or grep. (not built)
+- **DC-38** A fork commits whole with the consumer's transaction or not at all; a missing source edition returns `not_available`, and a repeated operation id the same fork. (not built)
 
-- **DC-47** A consumer reads an exact edition of an ordinary or managed collection (list, read, history, edition changes, metadata, search, grep, filesystem view) inside a transaction in which its own authorization runs first, before any collection row is read or counted. These reads never consult the source's members, visibility or retirement. If the authorization throws, nothing is read and the error reaches the caller. The consumer's listing also gives each document's text digest, so that a consumer can compare texts without reading them; the listing for members does not.
+### Exact reads
 
-**Catalogue.** Constrained by LIB.
+- **DC-39** If the edition a read names does not exist, the read returns `not_available`; it never answers from another edition.
+- **DC-40** A listing returns the documents live at the edition in bytewise path order, a page at a time, with a continuation after the last path; a preview refuses an unreadable continuation with `invalid_cursor`.
+- **DC-41** A document is read whole or as a UTF-16 range `[start, end)`, without an end up to the end of the document; a range out of bounds or through a surrogate pair returns `invalid_range`.
+- **DC-42** A document's history lists the versions that began at or before the named edition, newest first, a page at a time.
+- **DC-112** The history of a document that is not in the collection returns `not_available`.
+- **DC-43** The changes of an edition list the documents whose version ended, began or was replaced at it, with both version ids and paths, a page at a time in document-id order.
+- **DC-44** Given pairs of a document and a version, the metadata read returns the title and labels of each pair live at the named edition; any other pair is absent.
+- **DC-45** Every document, version and hit a read returns carries its document id and version id, from the edition the read named.
+- **DC-102** A consumer's listing can be narrowed to the paths that begin with a given text, taken literally, or to one exact path; a path without a live document lists nothing.
 
-- **DC-48** The catalogue lists, for the actor, the active ordinary collections it can adopt now: `mine` (Owner) or `shared` (Editor or Reader), each with its current edition and title, filtered by a title substring, ordered by title then id, a page at a time with a continuation bound to the actor, scope and filter. An invalid filter returns `invalid-query`, an invalid or foreign continuation `invalid-cursor`.
-- **DC-49** The catalogue lists active public collections for discovery. `(not built)`
+### Reads of members
 
-**Search.** Constrained by [working from the story's sources](../../../docs/product/storyteller/memory-and-research.md#working-from-the-storys-sources).
+- **DC-29** A member reads the number and title of the current edition.
+- **DC-46** A member's read is admitted for a current member of an active collection, an Owner of a retired one and a public reader of the current edition (DC-11); everybody else receives `not_available`.
+- **DC-92** A preview without an end stops at the window limit on a character boundary and returns the offset to continue from.
 
-- **DC-50** Content search ranks the documents live at an exact edition by lexical relevance to a query, ordered by score, then path, then document id, a page at a time with a continuation bound to the edition, mode and query. Each hit carries its score and the 1-based line of its best match, when one is found.
-- **DC-51** Metadata search returns the documents live at an exact edition whose path, title or a label contains the query, case-sensitively, in path then document-id order.
-- **DC-52** Search answers for every retained edition with the same result contract, whether or not that edition's text is indexed.
-- **DC-53** If a query is empty, too long, contains NUL or has no positive term, search returns `invalid-query`; an invalid or foreign continuation returns `invalid-cursor`.
+### Reads a consumer authorizes
 
-**Grep.** Constrained by [working from the story's sources](../../../docs/product/storyteller/memory-and-research.md#working-from-the-storys-sources) and [untrusted input](../../../docs/system/security-boundaries.md).
+- **DC-47** A consumer reads an exact edition inside a transaction in which its own authorization runs first, before any row of the collection is read ([adopted sources](../../../docs/system/identity-and-access.md#adopted-sources)).
+- **DC-133** If the consumer's authorization throws, nothing is read and its error reaches the caller.
+- **DC-134** A consumer's read never asks for the source's members, visibility or retirement.
+- **DC-135** A consumer's listing gives the digest of each document's text; the listing for members does not.
+- **DC-99** A document's history runs inside the caller's transaction when it is given one.
 
-- **DC-54** Grep finds a literal or regular expression in the documents live at an exact edition, under an optional path, in path then document-id order. Each match names its document id and path, its 1-based line and its 0-based UTF-16 column within that line, with the requested context lines, within the caller's per-document and total match limits.
-- **DC-55** If a pattern is longer than its limit or outside the accepted dialect, grep refuses it before reading any document.
-- **DC-56** Matching runs off the calling thread and is bounded in time, so a pathological pattern cannot block the process; a body the matcher cannot finish within its bound ends the grep as `incomplete`.
-- **DC-57** If the named edition does not exist, grep returns `not-available`, as search does.
+### Excluding documents
 
-**Working overlay.** Constrained by Story Play's [writing execution](../../domain/story-play/REQUIREMENTS.md#the-storytellers-step), which merges its private working files into search and grep results.
+- **DC-58** Search, grep, history and a consumer's listing leave out a given set of document ids before ranking, limits, counting and paging ([the Storyteller's step](../../domain/story-play/REQUIREMENTS.md#the-storytellers-step)).
+- **DC-136** If the set is over its limit or holds an id that is not a UUID, the read is refused before reading: with `invalid_query`, or by grep with `GrepMaskError`.
+- **DC-100** An excluded document is never the last path of a continuation.
 
-- **DC-58** Search, grep and history accept a set of document ids to exclude before ranking, limits and counting. If the set holds more than its limit or an id that is not a UUID, the operation is refused before reading (search and history return `invalid-query`); a set is never dropped or applied in part.
-- **DC-59** A consumer ranks its own working texts with the same scoring as content search, receiving each text's score and best-match line, so working and committed results merge into one deterministic order.
+### Catalogue
 
-**Filesystem view for agent tools.** Constrained by LIB E2 §4 (agents use the agent framework's native file tools over this view).
+- **DC-48** The catalogue lists the active ordinary collections the actor can adopt now, `mine` for an Owner and `shared` for the other roles, each with its current edition and title, filtered by a part of the title, by title then id, a page at a time.
+- **DC-113** A catalogue continuation is bound to the actor, scope and filter; an unreadable or foreign one returns `invalid_cursor`, and an invalid filter `invalid_query`.
+- **DC-49** The catalogue lists active public collections for discovery. (not built)
 
-- **DC-60** The filesystem view of an exact edition implements the agent framework's workspace filesystem contract read-only: read a file whole or in a range, list a directory, test existence and read file and directory information. Directories are derived from document paths.
-- **DC-61** Every write through the view fails with a permission error and changes nothing. The view never produces or resolves a host path; a path that is not a valid document path is not found.
-- **DC-62** The view reports the document id of each body a read returns, taken from the same authorized read.
+### Search
 
-**Adoption.** Constrained by [adopted sources](../../../docs/system/identity-and-access.md#adopted-sources) and [beginning a story](../../../docs/product/story/configuration.md#beginning-a-story).
+- **DC-50** A content search ranks the documents live at an exact edition by their lexical relevance to the query, by score, then path, then document id, a page at a time ([working from the sources](../../../docs/product/storyteller/memory-and-research.md#working-from-the-storys-sources)).
+- **DC-114** Each hit of a content search carries its score and, where one is found, the 1-based line of its best match.
+- **DC-51** A metadata search returns the documents live at an exact edition whose path, title or a label contains the query in the same letter case, in path then document-id order.
+- **DC-52** A search answers for every retained edition with the same kind of result, whether or not its text is indexed.
+- **DC-53** If a query is empty, too long, contains NUL or has no positive term, the search returns `invalid_query`.
+- **DC-115** A search continuation is bound to the edition, mode and query; an unreadable or foreign one returns `invalid_cursor`.
+- **DC-59** `rankWorkingBodies` scores a consumer's own texts as a content search does, and returns each score and best line, so that both merge into one order.
 
-- **DC-63** Adoption admission runs inside the consumer's transaction. For an actor with a current role on an active ordinary collection and an existing exact edition, it returns that collection and edition for the consumer to persist in the same transaction.
-- **DC-101** A consumer may adopt a collection's current edition without naming it: admission reads the current edition under the same source root lock as DC-63 and returns that pin, so a publication racing the admission is either the edition adopted or follows the consumer's commit. Admission (DC-63 and this one) also returns the title of the adopted edition. A consumer never reads this package's tables to learn the current edition or a title.
-- **DC-64** If the collection is missing, private to the actor, retired or managed, or the edition does not exist, admission returns `not-available` and records nothing.
-- **DC-65** An authenticated public reader may adopt the current edition of a public collection; if that edition is no longer current, admission returns `conflict` so the reader selects again, never a newer edition. `(not built)`
+### Grep
 
-**Erasure and withdrawal.** Constrained by [erasure](../../../docs/system/privacy-and-data-lifecycle.md#erasure).
+- **DC-54** Grep finds a literal text or a regular expression in the documents live at an exact edition, under an optional path, in path then document-id order.
+- **DC-137** Each match names its document, version and path, its 1-based line, its 0-based UTF-16 column in that line and the requested context lines, within the caller's limits for each document and in total.
+- **DC-55** If a pattern is too long or outside the accepted dialect, grep refuses it before reading a document.
+- **DC-56** Matching runs off the calling thread and is bounded in time, so that no pattern blocks the process; a body the matcher cannot finish ends the grep as `incomplete`.
+- **DC-57** If the named edition does not exist, grep returns `not_available`.
 
-- **DC-66** Erasure of a document version's content is distinct from removal and retirement. Afterwards every read of that version, and of every edition holding it, reports it as erased, substitutes nothing, and no search or grep returns its text. `(not built)`
-  - **Reach.** It reaches every version and document of the collection whose body is identical, because each of them would otherwise return that text. Copies in other collections are other scopes, and whether a withdrawal reaches them is the open question below.
-  - **Survivors.** Every other version stays readable byte for byte, including one whose stored body was a delta against the erased body.
-  - **Failure.** An erasure that cannot complete, including on exhausted decoding capacity, changes nothing and can be repeated.
-  - **Derived data.** The erased text's search text and chunks are removed in the same transaction.
+### Filesystem view for agent tools
 
-> **Needs clarification:** who may invoke erasure and a security or legal withdrawal, and whether a withdrawal reaches committed adoptions, waits on the participant data lifecycle decision ([privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md)); until then no caller may invoke either.
+- **DC-60** The view of an exact edition follows the agent framework's filesystem contract: read a file whole or in part, list a directory, test existence, read file and directory information.
+- **DC-119** The directories of the view are those of the document paths.
+- **DC-61** Every write through the view fails with a permission error.
+- **DC-120** The view neither returns nor resolves a path of the host; a path that no document could have is not found.
+- **DC-62** The view reports the document id of each body a read returns, from the same authorized read.
 
-**Public surface.** The declared exports of `package.json`; a runtime name not listed here is not exported.
+### Adoption
 
-- **DC-95** `@offscreen/document-collections` exports at runtime exactly `MAX_BATCH_BYTES`, `MAX_BATCH_CHANGES`, `MAX_WORKING_BODIES`, `createDocumentCollectionServices`, `decodePathCursor`, `encodePathCursor`, `pathSetCollision`, `pathViolation`, `prepareManagedEdition`, `rankingPrefix` and `windowUtf16`. `createDocumentCollectionServices` returns `collections`, `writing`, `managed`, `adoption`, `reading`, `members`, `search`, `grep` and `mountEdition` and nothing else, so no service that reads texts by themselves.
+- **DC-63** When an actor with a current role on an active ordinary collection adopts an existing exact edition, admission returns that collection, edition and title inside the consumer's transaction ([adopted sources](../../../docs/system/identity-and-access.md#adopted-sources)).
+- **DC-101** When a consumer adopts without naming an edition, admission returns the current one: a publication that races it is either the edition adopted or follows the consumer's commit.
+- **DC-64** If the collection is missing, private to the actor, retired or managed, or the edition does not exist, admission returns `not_available`.
+- **DC-121** When an adopted edition has unindexed text within the ranking bounds of DC-89, admission indexes it; a larger one is searched on demand.
+- **DC-65** When an authenticated public reader adopts, only the current edition is admitted; if the named one is no longer current, admission returns `conflict`. (not built)
+
+### Erasure
+
+- **DC-66** When a document version's content is erased, every read of that version and of every edition that holds it reports it as erased, substitutes nothing, and no search or grep returns its text ([erasure](../../../docs/system/privacy-and-data-lifecycle.md#erasure)). (not built)
+- **DC-138** Erasure reaches every version and document of the collection with the identical body, and no other collection. (not built)
+- **DC-139** After an erasure every other version stays readable byte for byte, also one stored as a difference from the erased body. (not built)
+- **DC-140** If an erasure cannot complete, it changes nothing and can be repeated. (not built)
+- **DC-141** The search text of an erased body is removed in the same transaction. (not built)
+
+### Public surface
+
+- **DC-95** `@offscreen/document-collections` exports at runtime exactly `MAX_BATCH_BYTES`, `MAX_BATCH_CHANGES`, `MAX_WORKING_BODIES`, `createDocumentCollectionServices`, `decodePathCursor`, `encodePathCursor`, `pathSetCollision`, `pathViolation`, `prepareManagedEdition`, `rankingPrefix` and `windowUtf16`.
+- **DC-125** The created services are exactly `collections`, `writing`, `managed`, `adoption`, `reading`, `members`, `search`, `grep` and `mountEdition`, so that none reads a text by itself.
 - **DC-96** `@offscreen/document-collections/schemas` exports at runtime exactly `DOCUMENT_LIMITS`, `collectionDocumentPageSchema`, `collectionDocumentSchema`, `collectionPageSchema`, `collectionsQuerySchema`, `documentRangeQuerySchema`, `documentSummarySchema`, `documentsQuerySchema` and `editionParamSchema`.
-- **DC-97** `@offscreen/document-collections/db` exports at runtime exactly the tables `collectionDocument`, `collectionDocumentVersion`, `collectionEdition`, `collectionGrant`, `collectionIndexedEdition`, `collectionOperation`, `collectionSearchChunk`, `collectionSearchText` and `documentCollection`, and the constants `COLLECTION_MODES`, `GRANT_ROLES`, `INDEXED_EDITION_MODES`, `MAX_BODY_BYTES`, `OPERATION_ACTIONS` and `OPERATION_RESULT_KINDS`.
+- **DC-97** `@offscreen/document-collections/db` exports at runtime exactly the tables under [Owned data](#owned-data), `COLLECTION_MODES`, `GRANT_ROLES`, `INDEXED_EDITION_MODES`, `MAX_BODY_BYTES`, `OPERATION_ACTIONS` and `OPERATION_RESULT_KINDS`.
 
 ## Services
 
-Document Collections is these eleven services ([what this section is](../../../.agents/rules/service-structure.md#the-service-list)). More than four, because its reads, writes, search and grep serve different callers in different transactions: members manage collections and read them through the API, Stories and Story Play publish to and adopt from collections inside their own transactions, agents search and grep a fixed edition and read it as files, and the reads that open their own transaction share one retried snapshot; and one class would pass the line limit of a service file. A statement no row names holds for the package as a whole.
+More than eight, in one package: its reads, writes, search and grep serve different callers in different transactions over the same tables, and the tables have one owner.
+A statement no row names holds for the package as a whole.
 
-| Service                    | Responsible for                                                                              | Statements                                                       | May call                                     | Not its job                            |
-| -------------------------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | -------------------------------------------- | -------------------------------------- |
-| `CollectionService`        | Creating, retiring, restoring and listing collections and changing their memberships         | DC-1 to DC-4, DC-6 to DC-10, DC-12 to DC-15, DC-48, DC-49, DC-93 | none                                         | Changing documents                     |
-| `EditionWritingService`    | Turning one batch of changes into the next edition, for every writer                         | DC-16 to DC-28                                                   | `DocumentTextService`                        | Deciding who a managed writer is       |
-| `ManagedCollectionService` | The collections a trusted consumer publishes to                                              | DC-32 to DC-38, DC-98                                            | `CollectionService`, `EditionWritingService` | Membership of ordinary collections     |
-| `AdoptionService`          | Pinning an edition for a consumer                                                            | DC-63 to DC-65, DC-101                                           | `DocumentTextService`                        | Reading the adopted edition            |
-| `EditionReadingService`    | A fixed edition in the caller's transaction: documents, paths, history, changes and metadata | DC-39 to DC-45, DC-47, DC-99, DC-100, DC-102                     | `DocumentTextService`                        | Admitting a member                     |
-| `EditionFileService`       | A fixed edition as files and directories, as the agent filesystem reads it                   | DC-60 to DC-62                                                   | `DocumentTextService`                        | Opening a transaction or authorizing   |
-| `MemberReadingService`     | What a member may see now: the current edition, documents, history and previews              | DC-11, DC-29, DC-46, DC-92                                       | `DocumentTextService`                        | A consumer's reads of a pinned edition |
-| `SearchService`            | Ranked search, in a transaction it opens or the caller's                                     | DC-50 to DC-53, DC-59                                            | `SnapshotService`, `DocumentTextService`     | Exact text search                      |
-| `GrepService`              | Exact text search, with its bounded matchers and the one cap on workers per process          | DC-54 to DC-57                                                   | `DocumentTextService`                        | Ranking                                |
-| `DocumentTextService`      | Storing, reading and indexing document texts                                                 | DC-66, DC-76, DC-94                                              | none                                         | Deciding who may read                  |
-| `SnapshotService`          | One repeatable-read transaction for a read, retried once on a serialization failure          | DC-77                                                            | none                                         | What is read in it                     |
-
-Whole package: DC-5, DC-30, DC-31, DC-58, DC-67 to DC-75, DC-78 to DC-91, DC-95 to DC-97 and DC-103.
+| Service                    | Responsible for                                                                       | Statements                                                                                       | May call                                     | Not its job                            |
+| -------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | -------------------------------------------- | -------------------------------------- |
+| `CollectionService`        | Creates, retires, restores and lists collections and changes their memberships        | DC-1 to DC-4, DC-6 to DC-10, DC-12 to DC-15, DC-48, DC-49, DC-93, DC-104, DC-107, DC-113, DC-126 | none                                         | Changing documents                     |
+| `EditionWritingService`    | Turns one batch of changes into the next edition, for every writer                    | DC-16 to DC-28, DC-108, DC-127 to DC-131                                                         | `DocumentTextService`                        | Deciding who a managed writer is       |
+| `ManagedCollectionService` | The collections a trusted consumer publishes to                                       | DC-32 to DC-38, DC-98, DC-111, DC-132                                                            | `CollectionService`, `EditionWritingService` | Membership of ordinary collections     |
+| `AdoptionService`          | Pins an edition for a consumer                                                        | DC-63 to DC-65, DC-101, DC-121                                                                   | `DocumentTextService`                        | Reading the adopted edition            |
+| `EditionReadingService`    | A fixed edition in the caller's transaction: documents, history, changes and metadata | DC-39 to DC-45, DC-47, DC-99, DC-100, DC-102, DC-112, DC-133 to DC-135                           | `DocumentTextService`                        | Admitting a member                     |
+| `EditionFileService`       | A fixed edition as files and directories                                              | DC-60 to DC-62, DC-119, DC-120                                                                   | `DocumentTextService`                        | Opening a transaction or authorizing   |
+| `MemberReadingService`     | What a member may see now: the current edition, documents, history and previews       | DC-11, DC-29, DC-46, DC-92                                                                       | `DocumentTextService`                        | A consumer's reads of a pinned edition |
+| `SearchService`            | Ranked search, in a transaction it opens or the caller's                              | DC-50 to DC-53, DC-59, DC-114, DC-115                                                            | `SnapshotService`, `DocumentTextService`     | Exact text search                      |
+| `GrepService`              | Exact text search, with its bounded matchers and the one cap on workers per process   | DC-54 to DC-57, DC-137                                                                           | `DocumentTextService`                        | Ranking                                |
+| `DocumentTextService`      | Stores, reads and indexes the texts of documents                                      | DC-66, DC-76, DC-94, DC-138 to DC-141, DC-145                                                    | none                                         | Deciding who may read                  |
+| `SnapshotService`          | One repeatable-read transaction for a read, tried again once when it cannot serialize | DC-77                                                                                            | none                                         | What is read in it                     |
 
 ## Files
-
-Document Collections is exactly these files ([what this section is](../../../.agents/rules/service-structure.md#the-file-list)).
 
 | Folder                        | Holds                                                                             | May import from                                                             |
 | ----------------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
@@ -197,158 +281,211 @@ Document Collections is exactly these files ([what this section is](../../../.ag
 | `reading/grep/`               | Exact text search                                                                 | `db/`, `operations/`, `versions/`, `texts/`, `masks/`, `lines/`             |
 | `adapters/mastra-filesystem/` | The read-only agent filesystem over one edition                                   | `reading/files/`, `versions/`, `operations/`                                |
 
-| File                                                    | Its job                                                                                                                            | Must not hold                                                                                                  |
-| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `index.ts`                                              | The package's public surface                                                                                                       | Wiring, which is `document-collections.module.ts`                                                              |
-| `document-collections.module.ts`                        | The one factory, which connects the services, and the one worker client of the process                                             | Operations, which are the services                                                                             |
-| `db/index.ts`                                           | The `./db` export                                                                                                                  | Declarations, which are the table files                                                                        |
-| `db/columns.table.ts`                                   | Column types and checks the tables share                                                                                           | Tables, which are the other table files                                                                        |
-| `db/collection.table.ts`                                | Collection roots, grants and operation receipts                                                                                    | Editions, which are `db/edition.table.ts`                                                                      |
-| `db/edition.table.ts`                                   | Editions and indexed editions                                                                                                      | Document versions, which are `db/version.table.ts`                                                             |
-| `db/version.table.ts`                                   | Documents and their versions                                                                                                       | Search text, which is `db/search.table.ts`                                                                     |
-| `db/search.table.ts`                                    | Search text, chunks and the body size limit                                                                                        | Version intervals, which are `db/version.table.ts`                                                             |
-| `schemas/index.ts`                                      | The `./schemas` export                                                                                                             | Route shapes, which are `schemas/collection-routes.schema.ts`                                                  |
-| `schemas/collection-routes.schema.ts`                   | The request and response shapes of the collection routes                                                                           | Write batch shapes, which are `writing/editions/changes.schema.ts`                                             |
-| `schemas/limits.types.ts`                               | The path and title limits, also read in a browser                                                                                  | Body and batch limits, which are `writing/editions/batch.rules.ts`                                             |
-| `operations/invalid-input.mapper.ts`                    | A schema error as the issues a refusal lists                                                                                       | Validation, which is `collections/collection.schema.ts`                                                        |
-| `operations/identifier.rules.ts`                        | Whether a text is a UUID, in any letter case                                                                                       | Checking a request shape, which is its schema file                                                             |
-| `operations/like-pattern.rules.ts`                      | The `LIKE` pattern that matches a text literally as a substring                                                                    | Running the query, which is the repository or mapper that asks                                                 |
-| `cursors/cursor-payload.rules.ts`                       | The fields of one bounded base64url JSON cursor                                                                                    | What a cursor binds to, which is the rules file of each cursor                                                 |
-| `operations/operation.types.ts`                         | The actor, the shared refusals, the locked root and the receipt shapes                                                             | Results of one operation, which stay with its feature                                                          |
-| `operations/operation-digest.rules.ts`                  | The canonical digest of an operation's meaning                                                                                     | Replay decisions, which are `collections/owner-write.rules.ts` and `writing/editions/write-admission.rules.ts` |
-| `operations/operation-receipt.repository.ts`            | Reads and writes of operation receipts                                                                                             | Deciding what a receipt answers, which is the writing service                                                  |
-| `operations/collection-lock.repository.ts`              | The root lock and the current role read under it                                                                                   | A member read's shared lock, which is `reading/members/read-access.repository.ts`                              |
-| `operations/serialization.rules.ts`                     | Whether an error is a serialization failure                                                                                        | The retry, which is `operations/snapshot.service.ts`                                                           |
-| `operations/snapshot.service.ts`                        | `SnapshotService`: runs a read in one repeatable-read transaction, retried once on a serialization failure                         | Authorizing or reading, which is the calling service                                                           |
-| `operations/statement-timeout.rules.ts`                 | Whether an error is a statement timeout                                                                                            | Setting the timeout, which is `reading/search/search.repository.ts`                                            |
-| `versions/edition.repository.ts`                        | Edition rows, what is indexed of them and the isolation they are read in                                                           | Document versions, which are `versions/document-version.repository.ts`                                         |
-| `versions/document-version.repository.ts`               | Reads of document versions: live documents, files, history and the delta of an edition                                             | Writes, which are `writing/editions/edition-write.repository.ts`                                               |
-| `versions/edition.types.ts`                             | The shapes of an exact read: edition, documents and selections                                                                     | Write shapes, which are `writing/editions/edit.types.ts`                                                       |
-| `versions/edition-scope.mapper.ts`                      | The SQL condition of the versions live at an edition                                                                               | Other listing filters, which are `versions/document-version.repository.ts`                                     |
-| `versions/document-listing.mapper.ts`                   | A document page without the text digests                                                                                           | Paging, which is `versions/page.rules.ts`                                                                      |
-| `versions/page.rules.ts`                                | Page limits and the split of one page from its continuation                                                                        | Cursor encoding, which is `reading/members/path-cursor.rules.ts`                                               |
-| `texts/document-text.service.ts`                        | `DocumentTextService`: reads bodies verified, stores new ones, keeps the search text and reads one live document                   | Deciding who may read, which is the calling service                                                            |
-| `texts/search-text.repository.ts`                       | Reads and writes of the derived search text and its chunks                                                                         | Ranking statements, which are `reading/search/search-statement.mapper.ts`                                      |
-| `texts/body.rules.ts`                                   | Validation, hashing and chunking of a body                                                                                         | Storing it, which is `texts/document-text.service.ts`                                                          |
-| `texts/range.rules.ts`                                  | UTF-16 ranges and windows of a text                                                                                                | Page limits, which are `versions/page.rules.ts`                                                                |
-| `collections/collection.service.ts`                     | `CollectionService`: creation, the root claim, memberships, retire and restore and the catalogue page                              | Document changes, which are `writing/editions/edition-writing.service.ts`                                      |
-| `collections/collection.repository.ts`                  | Collection roots, genesis editions, memberships and the catalogue query                                                            | The root lock, which is `operations/collection-lock.repository.ts`                                             |
-| `collections/collection.schema.ts`                      | The accepted shapes of creation, membership and lifecycle input                                                                    | Title bounds, which are `collections/title.rules.ts`                                                           |
-| `collections/collection.types.ts`                       | The results of collection writes                                                                                                   | Catalogue shapes, which are `collections/catalogue.types.ts`                                                   |
-| `collections/catalogue.types.ts`                        | The shapes of a catalogue page                                                                                                     | Cursor encoding, which is `collections/catalogue.rules.ts`                                                     |
-| `collections/catalogue.rules.ts`                        | Catalogue limits, filter validation and the bound cursor                                                                           | The query, which is `collections/collection.repository.ts`                                                     |
-| `collections/catalogue-filter.mapper.ts`                | The catalogue's collection and scope filters as SQL conditions                                                                     | The query, which is `collections/collection.repository.ts`                                                     |
-| `collections/grant.rules.ts`                            | What a role change does and when an owner is the last                                                                              | Changing rows, which is `collections/collection.repository.ts`                                                 |
-| `collections/owner-write.rules.ts`                      | What a receipt of an Owner write replays                                                                                           | Edition receipts, which are `writing/editions/write-admission.rules.ts`                                        |
-| `collections/root-claim.rules.ts`                       | What a repeated creation returns                                                                                                   | Inserting the root, which is `collections/collection.repository.ts`                                            |
-| `collections/title.rules.ts`                            | The title length bound                                                                                                             | Validation messages, which are `collections/collection.schema.ts`                                              |
-| `collections/adoption/adoption.service.ts`              | `AdoptionService`: admission of an exact or the current edition and its pin                                                        | Indexing statements, which are `texts/search-text.repository.ts`                                               |
-| `collections/adoption/adoption.repository.ts`           | The edition to pin, its unindexed texts and the pin row                                                                            | The root lock, which is `operations/collection-lock.repository.ts`                                             |
-| `collections/adoption/adoption.types.ts`                | The pin and admission shapes                                                                                                       | Eligibility decisions, which are `collections/adoption/eligibility.rules.ts`                                   |
-| `collections/adoption/eligibility.rules.ts`             | Whether a root allows adoption                                                                                                     | The same as the catalogue's SQL, which is `collections/catalogue-filter.mapper.ts`                             |
-| `collections/adoption/pin-mode.rules.ts`                | Whether a pin is indexed eagerly                                                                                                   | Writing the pin, which is `collections/adoption/adoption.repository.ts`                                        |
-| `writing/editions/edition-writing.service.ts`           | `EditionWritingService`: the locked commit of one batch, its admission, plan and writes, and member edits in their own transaction | Storing texts, which is `texts/document-text.service.ts`                                                       |
-| `writing/editions/edition-write.repository.ts`          | Reads of the head and open versions and writes of editions, documents and intervals                                                | Exact reads, which are `versions/document-version.repository.ts`                                               |
-| `writing/editions/write-admission.rules.ts`             | What a receipt answers and why a fresh write is refused                                                                            | Locking, which is `writing/editions/edition-writing.service.ts`                                                |
-| `writing/editions/edit-plan.rules.ts`                   | The intervals each change closes and opens, collisions, no-ops and the committed result                                            | Batch validation, which is `writing/editions/batch.rules.ts`                                                   |
-| `writing/editions/batch.rules.ts`                       | A batch validated, normalized and limited                                                                                          | Path rules, which are `writing/editions/path.rules.ts`                                                         |
-| `writing/editions/path.rules.ts`                        | Which paths and path sets are allowed                                                                                              | Applying changes, which is `writing/editions/edit-plan.rules.ts`                                               |
-| `writing/editions/changes.schema.ts`                    | The accepted shapes of a batch and a single edit                                                                                   | Cross-change checks, which are `writing/editions/batch.rules.ts`                                               |
-| `writing/editions/field.rules.ts`                       | The schema of one bounded text field (DC-86)                                                                                       | The batch shapes, which are `writing/editions/changes.schema.ts`                                               |
-| `writing/editions/changes.types.ts`                     | The shapes of a prepared batch                                                                                                     | The plan it becomes, which is `writing/editions/edit.types.ts`                                                 |
-| `writing/editions/edit.types.ts`                        | The shapes of a write: plan, operation and result                                                                                  | Input shapes, which are `writing/editions/changes.schema.ts`                                                   |
-| `writing/managed/managed-collection.service.ts`         | `ManagedCollectionService`: creating, committing to and reading a manager's collection                                             | The edition commit, which is `writing/editions/edition-writing.service.ts`                                     |
-| `writing/managed/managed.repository.ts`                 | What a manager's read needs of a managed collection                                                                                | Creating the root, which is `collections/collection.service.ts`                                                |
-| `writing/managed/managed.schema.ts`                     | The accepted shapes of a manager and a creation                                                                                    | Batch shapes, which are `writing/editions/changes.schema.ts`                                                   |
-| `writing/managed/managed.types.ts`                      | The manager context, prepared edition and results                                                                                  | Validation, which is `writing/managed/managed-preparation.rules.ts`                                            |
-| `writing/managed/managed-preparation.rules.ts`          | A managed candidate validated and hashed without a database                                                                        | Committing it, which is `writing/managed/managed-collection.service.ts`                                        |
-| `reading/editions/edition-reading.service.ts`           | `EditionReadingService`: documents, paths, history, changes and metadata of one edition                                            | Member admission, which is `reading/members/member-reading.service.ts`                                         |
-| `reading/editions/history.rules.ts`                     | The history cursor, limit and which document is readable                                                                           | The query, which is `versions/document-version.repository.ts`                                                  |
-| `reading/files/edition-file.service.ts`                 | `EditionFileService`: reads, tests, stats and lists files and directories of one edition                                           | Transactions and authorization, which are `adapters/mastra-filesystem/edition-filesystem.tool.ts`              |
-| `reading/files/file-entries.mapper.ts`                  | Mount paths as logical paths and rows as directory entries                                                                         | Reading rows, which is `reading/files/edition-file.service.ts`                                                 |
-| `reading/members/member-reading.service.ts`             | `MemberReadingService`: a member's current edition, documents, history and previews, each in a transaction holding the member row  | Consumer reads, which are `reading/editions/edition-reading.service.ts`                                        |
-| `reading/members/read-access.repository.ts`             | The root and the member's share-locked row                                                                                         | The write lock, which is `operations/collection-lock.repository.ts`                                            |
-| `reading/members/read-access.rules.ts`                  | Whether a member may read                                                                                                          | Locking the row, which is `reading/members/read-access.repository.ts`                                          |
-| `reading/members/path-cursor.rules.ts`                  | The opaque path cursor bound to one view                                                                                           | Catalogue cursors, which are `collections/catalogue.rules.ts`                                                  |
-| `reading/search/search.service.ts`                      | `SearchService`: indexed, on-demand and working-text ranking in one snapshot                                                       | The statements, which are `reading/search/search-statement.mapper.ts`                                          |
-| `reading/search/search.repository.ts`                   | Executes the search statements                                                                                                     | Building them, which is `reading/search/search-statement.mapper.ts`                                            |
-| `reading/search/search-statement.mapper.ts`             | The ranked and metadata statements                                                                                                 | Running them, which is `reading/search/search.repository.ts`                                                   |
-| `reading/search/search-hits.mapper.ts`                  | Rows and ranked bodies as hits and their cursor keys                                                                               | Ordering, which is `reading/search/ranked-hits.rules.ts`                                                       |
-| `reading/search/search.types.ts`                        | The shapes of search requests, statement rows, hits and results                                                                    | Planning, which is `reading/search/search-plan.rules.ts`                                                       |
-| `reading/search/search-plan.rules.ts`                   | A request validated into a plan, and a page from its hits                                                                          | Cursor encoding, which is `reading/search/cursor.rules.ts`                                                     |
-| `reading/search/cursor.rules.ts`                        | The search cursor bound to edition, mode and query                                                                                 | Path cursors, which are `reading/members/path-cursor.rules.ts`                                                 |
-| `reading/search/query.rules.ts`                         | Query validation, literal patterns and the best line                                                                               | Hit ordering, which is `reading/search/ranked-hits.rules.ts`                                                   |
-| `reading/search/ranked-hits.rules.ts`                   | The order and page of ranked hits                                                                                                  | Scoring, which is `reading/search/search-statement.mapper.ts`                                                  |
-| `reading/search/ranking-bounds.rules.ts`                | The bounded prefix and batches of unindexed or working text                                                                        | Decoding, which is `texts/document-text.service.ts`                                                            |
-| `reading/grep/grep.service.ts`                          | `GrepService`: admission of a grep, its pages within the deadline, the page loop and its matchers                                  | The worker threads, which are `reading/grep/match-worker.client.ts`                                            |
-| `reading/grep/match-worker.client.ts`                   | Starts the grep worker threads under the cap of the process                                                                        | Matching bodies, which is `reading/grep/bounded-matcher.state.ts`                                              |
-| `reading/grep/bounded-matcher.state.ts`                 | The matching of one grep in one worker, until it stops                                                                             | The cap on workers, which is `reading/grep/match-worker.client.ts`                                             |
-| `reading/grep/match-worker.entry.ts`                    | Where the matcher thread starts                                                                                                    | Line extraction, which is `lines/lines.rules.ts`                                                               |
-| `reading/grep/grep-tally.state.ts`                      | What one scan has examined and found, against its bounds                                                                           | Fetching pages, which is `reading/grep/grep.service.ts`                                                        |
-| `reading/grep/grep-page.repository.ts`                  | Executes the page statements and their timeout                                                                                     | Building them, which is `reading/grep/grep-page.mapper.ts`                                                     |
-| `reading/grep/grep-page.mapper.ts`                      | The page statements of grep                                                                                                        | Narrowing a pattern, which is `reading/grep/dialect.rules.ts`                                                  |
-| `reading/grep/grep-options.mapper.ts`                   | Caller options as scan options and their bounds                                                                                    | The scan, which is `reading/grep/grep.service.ts`                                                              |
-| `reading/grep/grep.rules.ts`                            | Decode batches of one page                                                                                                         | Line matching, which is `lines/lines.rules.ts`                                                                 |
-| `reading/grep/dialect.rules.ts`                         | The accepted regular expression dialect and its PostgreSQL form                                                                    | Running it, which is `reading/grep/grep-page.repository.ts`                                                    |
-| `lines/lines.rules.ts`                                  | The matching lines of one body within bounds                                                                                       | Time bounds, which are `reading/grep/bounded-matcher.state.ts`                                                 |
-| `reading/grep/grep.types.ts`                            | The shapes of pages, scans and results                                                                                             | Errors, which are `reading/grep/grep.errors.ts`                                                                |
-| `reading/grep/grep.errors.ts`                           | The refusals and stops grep throws                                                                                                 | Result shapes, which are `reading/grep/grep.types.ts`                                                          |
-| `masks/mask.rules.ts`                                   | Which excluded ids are accepted                                                                                                    | The SQL condition, which is `masks/mask.mapper.ts`                                                             |
-| `masks/mask.mapper.ts`                                  | The accepted ids as an SQL condition                                                                                               | Validation, which is `masks/mask.rules.ts`                                                                     |
-| `adapters/mastra-filesystem/edition-filesystem.tool.ts` | Mastra's read-only `WorkspaceFilesystem` over one edition: every read authorized in its own snapshot, every write refused          | The reads themselves, which are `reading/files/edition-file.service.ts`                                        |
+| File                                                    | Its job                                                                                                                            | Must not hold                                                                                         |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `index.ts`                                              | The package's public surface                                                                                                       | Wiring (`document-collections.module.ts`)                                                             |
+| `document-collections.module.ts`                        | The one factory, which connects the services, and the one worker client of the process                                             | Operations (the services)                                                                             |
+| `db/index.ts`                                           | The `./db` export                                                                                                                  | Declarations (the table files)                                                                        |
+| `db/columns.table.ts`                                   | Column types and checks the tables share                                                                                           | Tables (the other table files)                                                                        |
+| `db/collection.table.ts`                                | Collection roots, grants and operation receipts                                                                                    | Editions (`db/edition.table.ts`)                                                                      |
+| `db/edition.table.ts`                                   | Editions and indexed editions                                                                                                      | Document versions (`db/version.table.ts`)                                                             |
+| `db/version.table.ts`                                   | Documents and their versions                                                                                                       | Search text (`db/search.table.ts`)                                                                    |
+| `db/search.table.ts`                                    | Search text, chunks and the body size limit                                                                                        | Version intervals (`db/version.table.ts`)                                                             |
+| `schemas/index.ts`                                      | The `./schemas` export                                                                                                             | Route shapes (`schemas/collection-routes.schema.ts`)                                                  |
+| `schemas/collection-routes.schema.ts`                   | The request and response shapes of the collection routes                                                                           | Write batch shapes (`writing/editions/changes.schema.ts`)                                             |
+| `schemas/limits.types.ts`                               | The path and title limits, also read in a browser                                                                                  | Body and batch limits (`writing/editions/batch.rules.ts`)                                             |
+| `operations/invalid-input.mapper.ts`                    | A schema error as the issues a refusal lists                                                                                       | Validation (`collections/collection.schema.ts`)                                                       |
+| `operations/identifier.rules.ts`                        | Whether a text is a UUID, in any letter case                                                                                       | Checking a request shape (its schema file)                                                            |
+| `operations/like-pattern.rules.ts`                      | The `LIKE` pattern that matches a text literally as a substring                                                                    | Running the query (the repository or mapper that asks)                                                |
+| `cursors/cursor-payload.rules.ts`                       | The fields of one bounded base64url JSON cursor                                                                                    | What a cursor binds to (the rules file of each cursor)                                                |
+| `operations/operation.types.ts`                         | The actor, the shared refusals, the locked root and the receipt shapes                                                             | Results of one operation, which stay with its feature                                                 |
+| `operations/operation-digest.rules.ts`                  | The canonical digest of an operation's meaning                                                                                     | Replay decisions (`collections/owner-write.rules.ts` and `writing/editions/write-admission.rules.ts`) |
+| `operations/operation-receipt.repository.ts`            | Reads and writes of operation receipts                                                                                             | Deciding what a receipt answers (the writing service)                                                 |
+| `operations/collection-lock.repository.ts`              | The root lock and the current role read under it                                                                                   | A member read's shared lock (`reading/members/read-access.repository.ts`)                             |
+| `operations/serialization.rules.ts`                     | Whether an error is a serialization failure                                                                                        | The retry (`operations/snapshot.service.ts`)                                                          |
+| `operations/snapshot.service.ts`                        | `SnapshotService`: runs a read in one repeatable-read transaction, retried once on a serialization failure                         | Authorizing or reading (the calling service)                                                          |
+| `operations/statement-timeout.rules.ts`                 | Whether an error is a statement timeout                                                                                            | Setting the timeout (`reading/search/search.repository.ts`)                                           |
+| `versions/edition.repository.ts`                        | Edition rows, what is indexed of them and the isolation they are read in                                                           | Document versions (`versions/document-version.repository.ts`)                                         |
+| `versions/document-version.repository.ts`               | Reads of document versions: live documents, files, history and the delta of an edition                                             | Writes (`writing/editions/edition-write.repository.ts`)                                               |
+| `versions/edition.types.ts`                             | The shapes of an exact read: edition, documents and selections                                                                     | Write shapes (`writing/editions/edit.types.ts`)                                                       |
+| `versions/edition-scope.mapper.ts`                      | The SQL condition of the versions live at an edition                                                                               | Other listing filters (`versions/document-version.repository.ts`)                                     |
+| `versions/document-listing.mapper.ts`                   | A document page without the text digests                                                                                           | Paging (`versions/page.rules.ts`)                                                                     |
+| `versions/page.rules.ts`                                | Page limits and the split of one page from its continuation                                                                        | Cursor encoding (`reading/members/path-cursor.rules.ts`)                                              |
+| `texts/document-text.service.ts`                        | `DocumentTextService`: reads bodies verified, stores new ones, keeps the search text and reads one live document                   | Deciding who may read (the calling service)                                                           |
+| `texts/search-text.repository.ts`                       | Reads and writes of the derived search text and its chunks                                                                         | Ranking statements (`reading/search/search-statement.mapper.ts`)                                      |
+| `texts/body.rules.ts`                                   | Validation, hashing and chunking of a body                                                                                         | Storing it (`texts/document-text.service.ts`)                                                         |
+| `texts/range.rules.ts`                                  | UTF-16 ranges and windows of a text                                                                                                | Page limits (`versions/page.rules.ts`)                                                                |
+| `collections/collection.service.ts`                     | `CollectionService`: creation, the root claim, memberships, retire and restore and the catalogue page                              | Document changes (`writing/editions/edition-writing.service.ts`)                                      |
+| `collections/collection.repository.ts`                  | Collection roots, genesis editions, memberships and the catalogue query                                                            | The root lock (`operations/collection-lock.repository.ts`)                                            |
+| `collections/collection.schema.ts`                      | The accepted shapes of creation, membership and lifecycle input                                                                    | Title bounds (`collections/title.rules.ts`)                                                           |
+| `collections/collection.types.ts`                       | The results of collection writes                                                                                                   | Catalogue shapes (`collections/catalogue.types.ts`)                                                   |
+| `collections/catalogue.types.ts`                        | The shapes of a catalogue page                                                                                                     | Cursor encoding (`collections/catalogue.rules.ts`)                                                    |
+| `collections/catalogue.rules.ts`                        | Catalogue limits, filter validation and the bound cursor                                                                           | The query (`collections/collection.repository.ts`)                                                    |
+| `collections/catalogue-filter.mapper.ts`                | The catalogue's collection and scope filters as SQL conditions                                                                     | The query (`collections/collection.repository.ts`)                                                    |
+| `collections/grant.rules.ts`                            | What a role change does and when an owner is the last                                                                              | Changing rows (`collections/collection.repository.ts`)                                                |
+| `collections/owner-write.rules.ts`                      | What a receipt of an Owner write replays                                                                                           | Edition receipts (`writing/editions/write-admission.rules.ts`)                                        |
+| `collections/root-claim.rules.ts`                       | What a repeated creation returns                                                                                                   | Inserting the root (`collections/collection.repository.ts`)                                           |
+| `collections/title.rules.ts`                            | The title length bound                                                                                                             | Validation messages (`collections/collection.schema.ts`)                                              |
+| `collections/adoption/adoption.service.ts`              | `AdoptionService`: admission of an exact or the current edition and its pin                                                        | Indexing statements (`texts/search-text.repository.ts`)                                               |
+| `collections/adoption/adoption.repository.ts`           | The edition to pin, its unindexed texts and the pin row                                                                            | The root lock (`operations/collection-lock.repository.ts`)                                            |
+| `collections/adoption/adoption.types.ts`                | The pin and admission shapes                                                                                                       | Eligibility decisions (`collections/adoption/eligibility.rules.ts`)                                   |
+| `collections/adoption/eligibility.rules.ts`             | Whether a root allows adoption                                                                                                     | The same as the catalogue's SQL (`collections/catalogue-filter.mapper.ts`)                            |
+| `collections/adoption/pin-mode.rules.ts`                | Whether a pin is indexed eagerly                                                                                                   | Writing the pin (`collections/adoption/adoption.repository.ts`)                                       |
+| `writing/editions/edition-writing.service.ts`           | `EditionWritingService`: the locked commit of one batch, its admission, plan and writes, and member edits in their own transaction | Storing texts (`texts/document-text.service.ts`)                                                      |
+| `writing/editions/edition-write.repository.ts`          | Reads of the head and open versions and writes of editions, documents and intervals                                                | Exact reads (`versions/document-version.repository.ts`)                                               |
+| `writing/editions/write-admission.rules.ts`             | What a receipt answers and why a fresh write is refused                                                                            | Locking (`writing/editions/edition-writing.service.ts`)                                               |
+| `writing/editions/edit-plan.rules.ts`                   | The intervals each change closes and opens, collisions, no-ops and the committed result                                            | Batch validation (`writing/editions/batch.rules.ts`)                                                  |
+| `writing/editions/batch.rules.ts`                       | A batch validated, normalized and limited                                                                                          | Path rules (`writing/editions/path.rules.ts`)                                                         |
+| `writing/editions/path.rules.ts`                        | Which paths and path sets are allowed                                                                                              | Applying changes (`writing/editions/edit-plan.rules.ts`)                                              |
+| `writing/editions/changes.schema.ts`                    | The accepted shapes of a batch and a single edit                                                                                   | Cross-change checks (`writing/editions/batch.rules.ts`)                                               |
+| `writing/editions/field.rules.ts`                       | The schema of one bounded text field (DC-86)                                                                                       | The batch shapes (`writing/editions/changes.schema.ts`)                                               |
+| `writing/editions/changes.types.ts`                     | The shapes of a prepared batch                                                                                                     | The plan it becomes (`writing/editions/edit.types.ts`)                                                |
+| `writing/editions/edit.types.ts`                        | The shapes of a write: plan, operation and result                                                                                  | Input shapes (`writing/editions/changes.schema.ts`)                                                   |
+| `writing/managed/managed-collection.service.ts`         | `ManagedCollectionService`: creating, committing to and reading a manager's collection                                             | The edition commit (`writing/editions/edition-writing.service.ts`)                                    |
+| `writing/managed/managed.repository.ts`                 | What a manager's read needs of a managed collection                                                                                | Creating the root (`collections/collection.service.ts`)                                               |
+| `writing/managed/managed.schema.ts`                     | The accepted shapes of a manager and a creation                                                                                    | Batch shapes (`writing/editions/changes.schema.ts`)                                                   |
+| `writing/managed/managed.types.ts`                      | The manager context, prepared edition and results                                                                                  | Validation (`writing/managed/managed-preparation.rules.ts`)                                           |
+| `writing/managed/managed-preparation.rules.ts`          | A managed candidate validated and hashed without a database                                                                        | Committing it (`writing/managed/managed-collection.service.ts`)                                       |
+| `reading/editions/edition-reading.service.ts`           | `EditionReadingService`: documents, paths, history, changes and metadata of one edition                                            | Member admission (`reading/members/member-reading.service.ts`)                                        |
+| `reading/editions/history.rules.ts`                     | The history cursor, limit and which document is readable                                                                           | The query (`versions/document-version.repository.ts`)                                                 |
+| `reading/files/edition-file.service.ts`                 | `EditionFileService`: reads, tests, stats and lists files and directories of one edition                                           | Transactions and authorization (`adapters/mastra-filesystem/edition-filesystem.tool.ts`)              |
+| `reading/files/file-entries.mapper.ts`                  | Mount paths as logical paths and rows as directory entries                                                                         | Reading rows (`reading/files/edition-file.service.ts`)                                                |
+| `reading/members/member-reading.service.ts`             | `MemberReadingService`: a member's current edition, documents, history and previews, each in a transaction holding the member row  | Consumer reads (`reading/editions/edition-reading.service.ts`)                                        |
+| `reading/members/read-access.repository.ts`             | The root and the member's share-locked row                                                                                         | The write lock (`operations/collection-lock.repository.ts`)                                           |
+| `reading/members/read-access.rules.ts`                  | Whether a member may read                                                                                                          | Locking the row (`reading/members/read-access.repository.ts`)                                         |
+| `reading/members/path-cursor.rules.ts`                  | The opaque path cursor bound to one view                                                                                           | Catalogue cursors (`collections/catalogue.rules.ts`)                                                  |
+| `reading/search/search.service.ts`                      | `SearchService`: indexed, on-demand and working-text ranking in one snapshot                                                       | The statements (`reading/search/search-statement.mapper.ts`)                                          |
+| `reading/search/search.repository.ts`                   | Executes the search statements                                                                                                     | Building them (`reading/search/search-statement.mapper.ts`)                                           |
+| `reading/search/search-statement.mapper.ts`             | The ranked and metadata statements                                                                                                 | Running them (`reading/search/search.repository.ts`)                                                  |
+| `reading/search/search-hits.mapper.ts`                  | Rows and ranked bodies as hits and their cursor keys                                                                               | Ordering (`reading/search/ranked-hits.rules.ts`)                                                      |
+| `reading/search/search.types.ts`                        | The shapes of search requests, statement rows, hits and results                                                                    | Planning (`reading/search/search-plan.rules.ts`)                                                      |
+| `reading/search/search-plan.rules.ts`                   | A request validated into a plan, and a page from its hits                                                                          | Cursor encoding (`reading/search/cursor.rules.ts`)                                                    |
+| `reading/search/cursor.rules.ts`                        | The search cursor bound to edition, mode and query                                                                                 | Path cursors (`reading/members/path-cursor.rules.ts`)                                                 |
+| `reading/search/query.rules.ts`                         | Query validation, literal patterns and the best line                                                                               | Hit ordering (`reading/search/ranked-hits.rules.ts`)                                                  |
+| `reading/search/ranked-hits.rules.ts`                   | The order and page of ranked hits                                                                                                  | Scoring (`reading/search/search-statement.mapper.ts`)                                                 |
+| `reading/search/ranking-bounds.rules.ts`                | The bounded prefix and batches of unindexed or working text                                                                        | Decoding (`texts/document-text.service.ts`)                                                           |
+| `reading/grep/grep.service.ts`                          | `GrepService`: admission of a grep, its pages within the deadline, the page loop and its matchers                                  | The worker threads (`reading/grep/match-worker.client.ts`)                                            |
+| `reading/grep/match-worker.client.ts`                   | Starts the grep worker threads under the cap of the process                                                                        | Matching bodies (`reading/grep/bounded-matcher.state.ts`)                                             |
+| `reading/grep/bounded-matcher.state.ts`                 | The matching of one grep in one worker, until it stops                                                                             | The cap on workers (`reading/grep/match-worker.client.ts`)                                            |
+| `reading/grep/match-worker.entry.ts`                    | Where the matcher thread starts                                                                                                    | Line extraction (`lines/lines.rules.ts`)                                                              |
+| `reading/grep/grep-tally.state.ts`                      | What one scan has examined and found, against its bounds                                                                           | Fetching pages (`reading/grep/grep.service.ts`)                                                       |
+| `reading/grep/grep-page.repository.ts`                  | Executes the page statements and their timeout                                                                                     | Building them (`reading/grep/grep-page.mapper.ts`)                                                    |
+| `reading/grep/grep-page.mapper.ts`                      | The page statements of grep                                                                                                        | Narrowing a pattern (`reading/grep/dialect.rules.ts`)                                                 |
+| `reading/grep/grep-options.mapper.ts`                   | Caller options as scan options and their bounds                                                                                    | The scan (`reading/grep/grep.service.ts`)                                                             |
+| `reading/grep/grep.rules.ts`                            | Decode batches of one page                                                                                                         | Line matching (`lines/lines.rules.ts`)                                                                |
+| `reading/grep/dialect.rules.ts`                         | The accepted regular expression dialect and its PostgreSQL form                                                                    | Running it (`reading/grep/grep-page.repository.ts`)                                                   |
+| `lines/lines.rules.ts`                                  | The matching lines of one body within bounds                                                                                       | Time bounds (`reading/grep/bounded-matcher.state.ts`)                                                 |
+| `reading/grep/grep.types.ts`                            | The shapes of pages, scans and results                                                                                             | Errors (`reading/grep/grep.errors.ts`)                                                                |
+| `reading/grep/grep.errors.ts`                           | The refusals and stops grep throws                                                                                                 | Result shapes (`reading/grep/grep.types.ts`)                                                          |
+| `masks/mask.rules.ts`                                   | Which excluded ids are accepted                                                                                                    | The SQL condition (`masks/mask.mapper.ts`)                                                            |
+| `masks/mask.mapper.ts`                                  | The accepted ids as an SQL condition                                                                                               | Validation (`masks/mask.rules.ts`)                                                                    |
+| `adapters/mastra-filesystem/edition-filesystem.tool.ts` | Mastra's read-only `WorkspaceFilesystem` over one edition: every read authorized in its own snapshot, every write refused          | The reads themselves (`reading/files/edition-file.service.ts`)                                        |
 
 ## Owned data
 
-The interface specification is the schema module [`src/db/index.ts`](src/db/index.ts) and the migrations of [`tools/db-migrations`](../../../tools/db-migrations/README.md).
+The columns are in [the table declarations](src/db/index.ts); the migrations are in [`@offscreen/db`](../../foundation/db/README.md).
 
-- **DC-67** Document Collections is the only writer of collections, editions, documents, document versions, memberships and operation receipts, and the only unit that writes or erases its collections' content, which [Text Versioning's store](../../foundation/text-versioning/REQUIREMENTS.md#stored-texts) keeps with the collection as its scope. A document version holds its body by stored-text id, and an identical body already live in the collection is reused, never stored twice. Search text and chunks are a derived index of committed content and rebuildable, keyed by the body's stored-text id within the same collection. Search and grep select and rank their candidates by it; it is never consulted for a document's existence in reads, for authorization or for provenance, and text is returned from it only when it hashes to the body's digest (DC-76).
-- **DC-68** Edition numbers of a collection are consecutive from 0. A committed edition, document version and content body never change; a version's end is set once. Only erasure (DC-66) removes content.
-- **DC-69** At every edition, each live path and each document has at most one live version, and every version's body is a stored text of the same collection, which the database enforces.
-- **DC-70** Collections, editions, documents, versions and content are kept for the collection's lifetime; nothing is deleted except by erasure ([privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md)). The application runtime cannot delete content or change it except by erasure ([TV-37](../../foundation/text-versioning/REQUIREMENTS.md#owned-data), [TV-38](../../foundation/text-versioning/REQUIREMENTS.md#owned-data)). (inspection)
-- **DC-71** Another unit may hold a foreign key to a collection and to an exact edition; every other read and every write goes through this package's operations. (inspection)
-- **DC-72** An operation receipt records the actor, action, input digest and outcome, never a body. (inspection)
+| Data                          | Kept until                                        | Erased by                       | Statements          |
+| ----------------------------- | ------------------------------------------------- | ------------------------------- | ------------------- |
+| `document_collection`         | [Not settled](#open-questions)                    | [Not settled](#open-questions)  | DC-68, DC-70        |
+| `collection_edition`          | Its collection goes                               | [Not settled](#open-questions)  | DC-68, DC-70        |
+| `collection_document`         | Its collection goes                               | [Not settled](#open-questions)  | DC-69, DC-70        |
+| `collection_document_version` | Its collection goes                               | [Not settled](#open-questions)  | DC-66, DC-68, DC-69 |
+| `collection_grant`            | The membership is revoked                         | `collections.revokeRole`        | DC-4                |
+| `collection_operation`        | Its collection goes                               | [Not settled](#open-questions)  | DC-30, DC-72        |
+| `collection_indexed_edition`  | Its collection goes                               | [Not settled](#open-questions)  | DC-121              |
+| `collection_search_text`      | No current or adopted edition needs it for search | The next change of the document | DC-145, DC-146      |
+| `collection_search_chunk`     | Its search text goes                              | The next change of the document | DC-145, DC-146      |
+
+- **DC-67** The package is the only writer of its tables, and the only unit that writes or erases its collections' bodies in [Text Versioning's store](../../foundation/text-versioning/REQUIREMENTS.md#stored-texts), under the collection as their scope. (inspection)
+- **DC-142** When a body identical to a live one of the collection is written, that one is used again and no second one is stored.
+- **DC-145** The search text is a derived index of committed bodies: it can be rebuilt from them, and decides neither what a read finds, nor who may read, nor where a text comes from.
+- **DC-146** Text is answered from the search index only when it hashes to the digest of the body.
+- **DC-68** The edition numbers of a collection follow one another from 0; a committed edition, version or body never changes, and the end of a version is set once.
+- **DC-69** At every edition each live path and each document has at most one live version, and the body of every version is a stored text of the same collection; the database enforces it.
+- **DC-70** Collections, editions, documents, versions and bodies are kept for the life of the collection; only erasure (DC-66) removes content. (inspection)
+- **DC-71** Another unit may hold a foreign key to a collection and to an exact edition; every other read and write goes through this package. (inspection)
+- **DC-72** The record of an operation holds its actor, action, digest of the input and outcome, never a text. (inspection)
 
 ## Invariants
 
-- **DC-73** **Authorization.** Every operation is admitted in exactly one form, checked inside its own transaction: a current named role on an active ordinary collection; the public current edition (DC-11); retired-Owner inspection (DC-9); a trusted manager context matching the collection's immutable scope, never a membership; or a consumer's own authorization (DC-47). A missing collection and one the actor may not access give the same answer, `not-available`. A path, id, edition, cursor or mount grants nothing.
-- **DC-74** A membership or visibility change applies to every operation admitted after it commits; an operation already admitted may complete. It never changes a committed adoption or copy.
-- **DC-75** Concurrent writes to one collection behave as if serial: no committed change is lost or overwritten, and a write whose expected version or base is stale is refused. The last-owner rule (DC-7) holds under concurrent demotions and revocations.
-- **DC-76** Every read verifies the digest of every body it returns. A body the store reports missing or corrupt fails the operation with an integrity error and returns no text; it is never reported as `not-available` or replaced.
-- **DC-94** A content read follows every delta chain the collection has written ([TV-32](../../foundation/text-versioning/REQUIREMENTS.md#stored-texts)); a longer chain is malformed and fails as DC-76 states.
-- **DC-77** Search, grep and each filesystem read see one consistent snapshot of the edition.
-- **DC-78** A search or grep that cannot examine its whole scope within its bounds returns `incomplete`; it never presents partial coverage as complete. What it returns is authorized, carries correct provenance and keeps the promised order and continuation. A page size or match limit the caller chose is not incompleteness.
-- **DC-79** A committed adoption keeps reading its exact edition after every later edit, membership change, visibility change and retirement of the source, and is never moved to another edition. A retirement or revocation either precedes an adoption's admission or follows the consumer's commit.
-- **DC-80** A write is reported only after it commits, and a committed edition survives process and database restarts. A caller unsure whether a write committed repeats the operation id with the same input and receives the committed outcome or a first execution, never a second edition.
-- **DC-81** When decoding capacity is exhausted, the operation fails with Text Versioning's busy error and leaves nothing changed ([decode admission](../../foundation/text-versioning/REQUIREMENTS.md#required-behavior)).
-- **DC-82** No network, object storage or other outside call happens inside a write transaction. (inspection)
-- **DC-83** Refusals and errors name fields, rules and identifiers, never document text. Each issue of an `invalid-input` refusal begins with the field it is about, or `(input)` when it is about the input as a whole; one about the manager a trusted caller names begins with `manager`.
+- **DC-73** Every operation is admitted inside its own transaction, in exactly one way: by a current role, as a public read (DC-11), as an Owner's look at a retired collection (DC-9), by the matching manager scope, or by the consumer's own authorization (DC-47).
+- **DC-143** A missing collection and one the actor may not see give the same answer, `not_available`.
+- **DC-144** A path, id, edition, continuation or mounted view grants nothing.
+- **DC-74** A change of membership or visibility holds for every operation admitted after it commits; one already admitted may complete.
+- **DC-75** Concurrent writes to one collection behave as if they came one after the other: none is lost or overwritten, and one with a stale version or base is refused.
+- **DC-147** Concurrent demotions and revocations never leave a collection without an Owner.
+- **DC-76** Every read verifies the digest of every body it returns; a missing or corrupt body fails the operation with an integrity error, and is neither reported as `not_available` nor replaced.
+- **DC-94** A read follows every chain of differences the collection has written; a longer one is malformed and fails as DC-76 says.
+- **DC-77** A search, a grep and each read of a file see one consistent state of the edition.
+- **DC-78** A search or grep that could not examine its whole scope says `incomplete`; a limit the caller chose is not incompleteness.
+- **DC-79** A committed adoption reads its exact edition for good, whatever is later edited, revoked, hidden or retired at the source.
+- **DC-148** A retirement or revocation either precedes the admission of an adoption or follows the consumer's commit.
+- **DC-80** A write is reported only after it commits; a caller who does not know whether it did repeats the operation id and receives the committed outcome or a first execution, never a second edition.
+- **DC-81** If decoding capacity is exhausted, the operation fails with [Text Versioning's busy error](../../foundation/text-versioning/REQUIREMENTS.md#required-behavior) and changes nothing.
+- **DC-82** No call to a network, an object store or another outside service happens inside a write transaction. (inspection)
+- **DC-83** Refusals and errors name fields, rules and identifiers, never the text of a document.
+- **DC-149** Each issue of an `invalid_input` begins with its field, with `(input)` for the input as a whole, or with `manager` for the manager a trusted caller names.
 
 ## Bounds
 
-Every limit is enforced: a request beyond it is refused before any effect, or a retrieval ends `incomplete`; nothing is silently truncated. The values are policy in the named constants, adjustable with evidence.
+- **DC-150** **Limit:** a request over a limit is refused before any effect, or a retrieval ends as `incomplete`; nothing is cut without saying so.
+- **DC-84** **Limit:** a body has at most the bytes of `MAX_BODY_BYTES` in UTF-8.
+- **DC-85** **Limit:** a batch, ordinary or managed, holds at most `MAX_BATCH_CHANGES` changes and `MAX_BATCH_BYTES` of bodies.
+- **DC-86** **Limit:** paths, titles, media types and labels stay within `DOCUMENT_LIMITS` and the bounds of the change schema.
+- **DC-87** **Limit:** a preview returns at most `MAX_WINDOW_UNITS` of text.
+- **DC-151** **Limit:** a page of the catalogue, of documents, of history or of changes holds at most 100 items, and one read of metadata names at most 5,000 documents.
+- **DC-88** **Limit:** a search query and a grep pattern have at most 1,000 UTF-16 units and a title filter 200.
+- **DC-118** **Limit:** a set of excluded documents holds at most `MAX_MASKED_DOCUMENTS` ids.
+- **DC-89** **Limit:** one ranked search ends within its time budget and ranks at most `MAX_WORKING_BODIES` and `MAX_WORKING_TOTAL_BYTES` of unindexed or working text.
+- **DC-90** **Limit:** one grep examines at most `MAX_SCAN_BYTES` of bodies and ends by the caller's deadline.
+- **DC-93** **Limit:** a copy holds at most `MAX_COPY_DOCUMENTS` documents; copying a larger edition returns `too_large`. (not built)
 
-- **DC-84** **Limit:** a document body is at most `MAX_BODY_BYTES` (8 MiB of UTF-8) ([`src/db/search.table.ts`](src/db/search.table.ts)).
-- **DC-85** **Limit:** a batch, ordinary or managed, holds at most `MAX_BATCH_CHANGES` (256) changes and `MAX_BATCH_BYTES` (8 MiB) of bodies ([`src/writing/editions/batch.rules.ts`](src/writing/editions/batch.rules.ts)).
-- **DC-86** **Limit:** a path is at most 320 UTF-16 units, 1,024 UTF-8 bytes and 16 segments; a title at most 200 characters, a media type 255, at most 32 labels of 64 characters ([`src/schemas/limits.types.ts`](src/schemas/limits.types.ts), [`src/writing/editions/changes.schema.ts`](src/writing/editions/changes.schema.ts)).
-- **DC-87** **Limit:** a preview read returns at most `MAX_WINDOW_UNITS` (32 Ki UTF-16 units) ([`src/texts/range.rules.ts`](src/texts/range.rules.ts)); a page of the catalogue, documents, history or edition changes holds at most 100 items; one read of version metadata names at most 5,000 documents.
-- **DC-88** **Limit:** a search query and a grep pattern are at most 1,000 UTF-16 units, a catalogue title filter 200; an exclusion set at most `MAX_MASKED_DOCUMENTS` (5,000) ids ([`src/masks/mask.rules.ts`](src/masks/mask.rules.ts)).
-- **DC-89** **Limit:** one ranked search runs within its statement budget (`DEFAULT_SEARCH_TIMEOUT_MS`, 10 s, [`src/reading/search/search-plan.rules.ts`](src/reading/search/search-plan.rules.ts)), and ranks at most `MAX_WORKING_BODIES` (500) bodies and `MAX_WORKING_TOTAL_BYTES` (64 MiB) of unindexed or working text ([`src/reading/search/ranking-bounds.rules.ts`](src/reading/search/ranking-bounds.rules.ts)).
-- **DC-90** **Limit:** one grep examines at most `MAX_SCAN_BYTES` (64 MiB) of bodies and ends by the caller's deadline ([`src/reading/grep/grep-options.mapper.ts`](src/reading/grep/grep-options.mapper.ts)).
-- **DC-93** **Limit:** a copy holds at most `MAX_COPY_DOCUMENTS` (5,000) documents; a larger source edition returns `too-large` and creates nothing. `(not built)`
-- **Policy:** an adopted edition whose unindexed text is within 64 MiB and 500 bodies is indexed at admission; a larger one is searched on demand under DC-89 (`AdoptionService` in [`src/collections/adoption/`](src/collections/adoption/adoption.service.ts)).
-
-> **Needs clarification:** latency, capacity and lock-hold objectives for search, grep, edits and adoption. None is selected or measured; the owner selects them with a stated workload ([performance and capacity](../../../docs/system/performance-and-capacity.md)).
+| Policy value                | Value                                                      | Serves        |
+| --------------------------- | ---------------------------------------------------------- | ------------- |
+| `MAX_BODY_BYTES`            | 8 MiB                                                      | DC-84         |
+| `MAX_BATCH_CHANGES`         | 256                                                        | DC-85         |
+| `MAX_BATCH_BYTES`           | 8 MiB                                                      | DC-85         |
+| Path                        | 320 UTF-16 units, 1,024 UTF-8 bytes, 16 segments           | DC-86         |
+| Title, media type, labels   | 200 characters, 255 characters, 32 labels of 64 characters | DC-86         |
+| `MAX_WINDOW_UNITS`          | 32,768 UTF-16 units                                        | DC-87         |
+| `MAX_MASKED_DOCUMENTS`      | 5,000                                                      | DC-118        |
+| `DEFAULT_SEARCH_TIMEOUT_MS` | 10 s                                                       | DC-89         |
+| `MAX_WORKING_BODIES`        | 500                                                        | DC-89, DC-121 |
+| `MAX_WORKING_TOTAL_BYTES`   | 64 MiB                                                     | DC-89, DC-121 |
+| `MAX_SCAN_BYTES`            | 64 MiB                                                     | DC-90         |
+| `MAX_COPY_DOCUMENTS`        | 5,000                                                      | DC-93         |
 
 ## Best effort
 
-- **DC-91** Ranking quality. Content search orders by lexical relevance deterministically, but no relevance level is promised: a phrase that crosses the ranking unit may not rank, while grep still finds it. Semantic or hybrid retrieval is not offered.
+- **DC-91** The order of a content search is the same each time, but no degree of relevance is promised: a phrase that crosses two ranked pieces of a text may not rank, while grep still finds it. (inspection)
+
+## Concerns
+
+| Concern                   | Answer                                                                                                     |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Authorization             | DC-5, DC-46, DC-47, DC-73, DC-74, DC-143, DC-144                                                           |
+| Untrusted input           | DC-2, DC-17, DC-53, DC-55, DC-56, DC-113, DC-115, DC-129, DC-136, DC-149                                   |
+| Secrets and personal data | DC-72, DC-83                                                                                               |
+| Concurrent calls          | DC-23, DC-75, DC-101, DC-147, DC-148                                                                       |
+| Repetition and retry      | DC-30, DC-31, DC-80, DC-105, DC-111                                                                        |
+| A dependency fails        | DC-76, DC-80, DC-81, DC-133                                                                                |
+| Atomicity                 | DC-20, DC-32, DC-34                                                                                        |
+| Retention and erasure     | DC-66, DC-70, DC-138 to DC-141 and the [open questions](#open-questions)                                   |
+| Telemetry                 | None: the package logs nothing. A bounded answer says so (DC-78), and the database package traces queries. |
+| Paid or external calls    | None: it calls only its database, and its own worker threads.                                              |
 
 ## Not required
 
-- Text encoding, delta chains, decode admission and the storage of bodies: [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md). `Db`, `Tx` and transactions: [`@offscreen/db`](../../foundation/db/REQUIREMENTS.md).
-- Story semantics, disclosure and spoiler classes, the Storyteller's private working files and drafts, deciding when to fork, agent execution, context assembly and money: [Story Play](../../domain/story-play/REQUIREMENTS.md), [Stories](../../domain/stories/REQUIREMENTS.md), Agents and Usage.
-- Writable agent access: agents write only to Story Play's private working files, which reach a collection only through managed publication.
-- HTTP routes, payloads and UI: the apps and web packages. A product route for ordinary writes is the API's.
-- Per-document or per-folder access, group, domain or link grants, staff bypass, nested collections, empty folders, branching and merging, upstream sync, Git-backed storage, a separate search service, semantic retrieval and text diffs between versions.
-- Backup, restore and recovery points: [durability and recovery](../../../docs/system/durability-and-recovery.md).
-- Account closure and last-Owner recovery, invitations and moderation: undecided product lifecycle.
+- Encoding of texts, chains of differences and the storage of bodies: [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md). Transactions: [db](../../foundation/db/REQUIREMENTS.md).
+- Story meaning, disclosure, the Storyteller's private working files, deciding when to fork, agent execution and money: [Story Play](../../domain/story-play/REQUIREMENTS.md), [Stories](../../domain/stories/REQUIREMENTS.md), [Agents](../../ai/agents/REQUIREMENTS.md) and [Usage](../../commerce/usage/REQUIREMENTS.md).
+- Writing by agents: they write only Story Play's private working files, which reach a collection only through managed publication.
+- HTTP routes and UI: the apps and web packages. A product route for ordinary writes is the API's.
+- Access to single documents or folders, grants to groups, domains or links, staff bypass, nested collections, empty folders, branches and merges, upstream synchronization, storage in Git, a separate search service, semantic retrieval and text differences between versions.
+- Backup and restore: [durability and recovery](../../../docs/system/durability-and-recovery.md).
+
+## Open questions
+
+- **Needs clarification:** who may invoke erasure and a security or legal withdrawal, and whether a withdrawal reaches committed adoptions. Decides: the owner, with [privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md). Waits: DC-66, DC-138 to DC-141; until then nobody may invoke either.
+- **Needs clarification:** what happens to a collection when its last Owner's account closes, and how long a collection without members is kept. Decides: the owner. Waits: the retention of every table that goes with its collection.
+- **Needs clarification:** the objectives for the latency, capacity and lock time of search, grep, edits and adoption. Decides: the owner, with a stated workload ([performance and capacity](../../../docs/system/performance-and-capacity.md)). Waits: an objective under Bounds.
