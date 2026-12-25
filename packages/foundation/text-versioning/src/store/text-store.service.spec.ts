@@ -1,167 +1,138 @@
-import assert from 'node:assert/strict';
-import { randomBytes, randomUUID } from 'node:crypto';
-import { expect, test, vi } from 'vitest';
-import { scriptedDatabase, type Statement } from '@offscreen/db/testing';
+import { scriptedDatabase } from '@offscreen/db/testing';
+import { expect, test } from 'vitest';
+
+import { must } from '../../test/fixtures/must.js';
+import {
+  BASE,
+  BASE_ID,
+  ID,
+  ILL_FORMED_EDITS,
+  KEEPING_BASES,
+  listFrames,
+  listInserts,
+  makeBaseRow,
+  makeChainAndEmptyRows,
+  makeChainRows,
+  makeCorruptRows,
+  makePutDatabase,
+  makeReadDatabase,
+  makeScopeDatabase,
+  makeSinglePermitEncoding,
+  makeSizedDeltaEncoding,
+  MEMO_ROWS,
+  PREPARED_EDITS,
+  prepareEdit,
+  put,
+  putEdit,
+  readInserted,
+  REFUSING_BASES,
+  SCOPE_ID,
+  textId,
+  UNREADABLE_ROWS,
+  withTarget,
+} from '../../test/fixtures/stored-texts.js';
+import { CHAIN_POLICY } from '../encoding/chain-policy.rules.js';
+import { calculateDigest } from '../encoding/content.rules.js';
+import { CodecBusyError } from '../encoding/encoding.errors.js';
+import { DEFAULT_ADMISSION } from '../encoding/frame.types.js';
+import { TextEncodingService } from '../encoding/text-encoding.service.js';
 import { StoredTextRepository } from './stored-text.repository.js';
 import { TextStoreService } from './text-store.service.js';
-import type { ChainRow, PreparedText, StoredBaseRow } from './store.types.js';
-import {
-  calculateDigest,
-  CHAIN_POLICY,
-  CodecBusyError,
-  createTextEncoding,
-} from '../index.js';
-import { TextEncodingService } from '../encoding/text-encoding.service.js';
-import { prose } from '../../test/fixtures/prose.js';
-const encoding = createTextEncoding();
-const encodeFull = (text: string) => encoding.encodeFull(text);
-const encodeDelta = (text: string, baseText: string) =>
-  encoding.encodeDelta(text, baseText);
 
-const store = new TextStoreService(new StoredTextRepository(), encoding);
-const prepareText = store.prepareText.bind(store);
-const putTexts = store.putTexts.bind(store);
-const readTexts = store.readTexts.bind(store);
-const eraseScope = store.eraseScope.bind(store);
-const findLiveTextsByDigest = store.findLiveTextsByDigest.bind(store);
-
-const scopeId = randomUUID();
-
-const has = (statement: Statement, fragment: string) =>
-  statement.text.includes(fragment);
-
-/** The store's own statements for putTexts; `bases` are read only when a text names a base. */
-function putServer({
-  erased = false,
-  bases,
-  stores = true,
+function setup({
+  encoding = new TextEncodingService(DEFAULT_ADMISSION),
 }: {
-  erased?: boolean;
-  bases?: readonly StoredBaseRow[];
-  stores?: boolean;
+  encoding?: ConstructorParameters<typeof TextStoreService>[1];
 } = {}) {
-  return scriptedDatabase([
-    { statement: 'insert into text_scope', values: [scopeId] },
-    {
-      statement: 'select erased_at is not null',
-      values: [scopeId],
-      answer: [{ erased }],
-    },
-    ...(bases === undefined
-      ? []
-      : [
-          {
-            statement: 'from stored_text b',
-            values: [scopeId],
-            times: 1,
-            answer: bases,
-          },
-        ]),
-    ...(stores
-      ? [
-          {
-            statement: 'insert into "stored_text"',
-            values: [scopeId],
-            times: 1,
-          },
-        ]
-      : []),
-  ]);
+  const textStoreService = new TextStoreService(
+    new StoredTextRepository(),
+    encoding,
+  );
+  return { textStoreService, encoding };
 }
 
-async function put(
-  server: ReturnType<typeof scriptedDatabase>,
-  prepared: readonly PreparedText[],
+async function read(
+  rows: readonly Record<string, unknown>[],
+  ids: readonly string[],
+  given?: Parameters<typeof setup>[0],
 ) {
-  return server.db.transaction((tx) => putTexts(tx, scopeId, prepared));
+  const { textStoreService } = setup(given);
+  const { db } = makeReadDatabase(rows);
+  return await textStoreService.readTexts(db, SCOPE_ID, ids);
 }
-
-const inserts = (server: ReturnType<typeof scriptedDatabase>) =>
-  server.statements.filter((s) => has(s, 'insert into "stored_text"'));
-
-/** The values of the one insert. */
-function inserted(server: ReturnType<typeof scriptedDatabase>) {
-  const [insert, ...more] = inserts(server);
-  assert.ok(insert);
-  assert.equal(more.length, 0);
-  return insert.values;
-}
-
-const frames = (values: readonly unknown[]) =>
-  values.filter((v) => Buffer.isBuffer(v));
-
-const baseRow = (
-  id: string,
-  text: string,
-  overrides: Partial<StoredBaseRow> = {},
-): StoredBaseRow => ({
-  id,
-  digest: calculateDigest(text),
-  depth: 0,
-  chain_bytes: 0,
-  live_dependents: '0',
-  ...overrides,
-});
 
 test('TV-28 TV-58 prepareText of a text with no base prepares the full frame, digest and byte length without a database', async () => {
+  const { textStoreService, encoding } = setup();
   const text = 'héllo wörld';
-  const prepared = await prepareText(text);
-  assert.equal(prepared.digest, calculateDigest(text));
-  assert.equal(prepared.byteLength, Buffer.byteLength(text, 'utf8'));
-  assert.equal(prepared.base, undefined);
-  assert.deepEqual(prepared.full, await encodeFull(text));
-});
 
-test('TV-28 TV-58 prepareText of a text equal to its base prepares only the full frame', async () => {
-  const text = prose(2000);
-  const prepared = await prepareText(text, { id: randomUUID(), text });
-  assert.equal(prepared.base, undefined);
-  assert.ok(prepared.full);
-});
+  const prepared = await textStoreService.prepareText(text);
 
-test('TV-28 TV-79 prepareText of a small edit keeps the delta alone, and of a large edit also prepares the full frame', async () => {
-  const id = randomUUID();
-  const base = prose(40_000);
-  const small = await prepareText(`${base}!`, { id, text: base });
-  assert.equal(small.base?.id, id);
-  assert.equal(small.base.digest, calculateDigest(base));
-  assert.equal(small.full, undefined);
-
-  const large = await prepareText(randomBytes(20_000).toString('hex'), {
-    id,
-    text: base,
+  expect(prepared).toStrictEqual({
+    text,
+    digest: calculateDigest(text),
+    byteLength: 13,
+    full: await encoding.encodeFull(text),
   });
-  assert.equal(large.base?.id, id);
-  assert.ok(large.full);
 });
+
+test.each(PREPARED_EDITS)(
+  'TV-28 TV-58 TV-79 prepareText of $edit prepares a delta on $base and a full frame: $full',
+  async ({ text, base, full }) => {
+    const { textStoreService } = setup();
+
+    const prepared = await textStoreService.prepareText(text, {
+      id: BASE_ID,
+      text: BASE,
+    });
+
+    expect(prepared.base?.id).toBe(base);
+    expect(prepared.base?.digest).toBe(
+      base === undefined ? undefined : calculateDigest(BASE),
+    );
+    expect(prepared.full !== undefined).toBe(full);
+  },
+);
 
 test.each([
-  { which: 'text', text: 'lone \ud800', base: 'fine' },
-  { which: 'base text', text: 'fine', base: 'lone \ud800' },
+  { deltaBytes: 99, fullTexts: [] },
+  { deltaBytes: 100, fullTexts: ['x'.repeat(400)] },
 ])(
+  'TV-12 beside a delta of $deltaBytes bytes for 400 of text, the full frames prepared are $fullTexts.length',
+  async ({ deltaBytes, fullTexts }) => {
+    const encoding = makeSizedDeltaEncoding(deltaBytes);
+    const { textStoreService } = setup({ encoding });
+
+    const prepared = await textStoreService.prepareText('x'.repeat(400), {
+      id: ID,
+      text: 'y',
+    });
+
+    expect(encoding.fullTexts).toStrictEqual(fullTexts);
+    expect(prepared.full === undefined).toBe(fullTexts.length === 0);
+  },
+);
+
+test.each(ILL_FORMED_EDITS)(
   'TV-59 prepareText refuses a $which that is not well-formed',
   async ({ text, base }) => {
-    const prepared = prepareText(text, { id: randomUUID(), text: base });
+    const { textStoreService } = setup();
+
+    const prepared = textStoreService.prepareText(text, {
+      id: ID,
+      text: base,
+    });
 
     await expect(prepared).rejects.toThrow(RangeError);
   },
 );
 
-test('TV-78 a read is one statement on the executor it was given, and opens no transaction', async () => {
-  const { db, statements } = scriptedDatabase([
-    { statement: 'stored_text', answer: [], times: 1 },
-  ]);
-
-  const read = await readTexts(db, scopeId, ['absent']);
-
-  expect(read).toStrictEqual([{ id: 'absent', state: 'missing' }]);
-  expect(statements).toHaveLength(1);
-});
-
 test('TV-78 a write leaves the caller to begin and commit', async () => {
-  const server = putServer();
+  const { textStoreService } = setup();
+  const server = makePutDatabase();
 
-  await put(server, [await prepareText('one')]);
+  await put(textStoreService, server, [
+    await textStoreService.prepareText('one'),
+  ]);
 
   const control = server.statements
     .map(({ text }) => text)
@@ -170,468 +141,260 @@ test('TV-78 a write leaves the caller to begin and commit', async () => {
 });
 
 test('TV-81 a read the database refuses rejects with its error', async () => {
+  const { textStoreService } = setup();
   const refused = new Error('connection lost');
   const { db } = scriptedDatabase([
     { statement: 'stored_text', answer: refused, times: 1 },
   ]);
 
-  const read = readTexts(db, scopeId, ['one']);
+  const read = textStoreService.readTexts(db, SCOPE_ID, ['one']);
 
   await expect(read).rejects.toMatchObject({ cause: refused });
 });
 
 test('TV-29 TV-60 putTexts with nothing to store creates the scope, inserts no texts and returns no ids', async () => {
-  const server = putServer({ stores: false });
-  assert.deepEqual(await put(server, []), { erased: false, ids: [] });
+  const { textStoreService } = setup();
+  const server = makePutDatabase({ stores: false });
+
+  const result = await put(textStoreService, server, []);
+
+  expect(result).toStrictEqual({ erased: false, ids: [] });
 });
 
 test('TV-29 putTexts stores a text without a base as a full frame in one insert and returns the ids in input order', async () => {
-  const server = putServer();
-  const prepared = [await prepareText('one'), await prepareText('two')];
-  const result = await put(server, prepared);
-  assert.equal(result.erased, false);
-  assert.equal(result.ids.length, 2);
-  assert.notEqual(result.ids[0], result.ids[1]);
-  const [insert] = inserts(server);
-  assert.ok(insert);
-  assert.ok(insert.values.includes(result.ids[0]));
-  assert.ok(insert.values.includes(result.ids[1]));
-  assert.ok(insert.values.includes(calculateDigest('one')));
+  const { textStoreService } = setup();
+  const server = makePutDatabase();
+  const prepared = [
+    await textStoreService.prepareText('one'),
+    await textStoreService.prepareText('two'),
+  ];
+
+  const result = await put(textStoreService, server, prepared);
+
+  expect(result.erased).toBe(false);
+  expect(new Set(result.ids).size).toBe(2);
+  expect(listInserts(server)).toHaveLength(1);
+  expect(readInserted(server)).toContain(result.ids[0]);
+  expect(readInserted(server)).toContain(result.ids[1]);
+  expect(readInserted(server)).toContain(calculateDigest('one'));
 });
 
-async function deltaPrepared(baseId: string) {
-  const base = prose(40_000);
-  const prepared = await prepareText(`${base}!`, { id: baseId, text: base });
-  assert.ok(prepared.base);
-  return { base, prepared, delta: prepared.base.delta.payload };
-}
+test.each(KEEPING_BASES)(
+  'TV-29 TV-61 TV-62 putTexts keeps a prepared delta when its base is $base',
+  async ({ bases }) => {
+    const { textStoreService } = setup();
 
-test('TV-29 TV-61 putTexts keeps a prepared delta against a live base of the scope with the prepared digest', async () => {
-  const baseId = randomUUID();
-  const { base, prepared, delta } = await deltaPrepared(baseId);
-  const server = putServer({ bases: [baseRow(baseId, base)] });
-  await put(server, [prepared]);
-  const values = inserted(server);
-  assert.ok(values.includes(baseId));
-  assert.ok(frames(values).some((v) => v.equals(delta)));
-});
+    const { values, frames, delta } = await putEdit(textStoreService, bases);
 
-test('TV-29 TV-61 TV-62 putTexts falls back to the full frame when the base is missing, erased or of another digest', async () => {
-  const baseId = randomUUID();
-  const { base, prepared, delta } = await deltaPrepared(baseId);
-  const cases = {
-    'missing or erased base (no live row)': [],
-    'base with another digest': [baseRow(baseId, base, { digest: 'other' })],
-  };
-  for (const [name, bases] of Object.entries(cases)) {
-    const server = putServer({ bases });
-    await put(server, [prepared]);
-    const values = inserted(server);
-    assert.ok(!values.includes(baseId), name);
-    assert.ok(
-      frames(values).some((v) => !v.equals(delta)),
-      name,
-    );
-  }
-});
+    expect(values).toContain(BASE_ID);
+    expect(frames).toContainEqual(delta);
+  },
+);
 
-test('TV-29 TV-61 TV-62 putTexts falls back to the full frame at the depth limit, at the dependent limit and over the chain-bytes limit', async () => {
-  const baseId = randomUUID();
-  const { base, prepared } = await deltaPrepared(baseId);
-  const limits = {
-    depth: { depth: CHAIN_POLICY.maxDepth },
-    dependents: { live_dependents: String(CHAIN_POLICY.maxDependents) },
-    'chain bytes': { chain_bytes: 10_000_000 },
-  };
-  for (const [name, override] of Object.entries(limits)) {
-    const server = putServer({ bases: [baseRow(baseId, base, override)] });
-    await put(server, [prepared]);
-    assert.ok(!inserted(server).includes(baseId), name);
-  }
-  // One below each limit still keeps the delta.
-  const server = putServer({
-    bases: [
-      baseRow(baseId, base, {
-        depth: CHAIN_POLICY.maxDepth - 1,
-        live_dependents: String(CHAIN_POLICY.maxDependents - 1),
-      }),
-    ],
-  });
-  await put(server, [prepared]);
-  assert.ok(inserted(server).includes(baseId));
-});
+test.each(REFUSING_BASES)(
+  'TV-29 TV-61 TV-62 putTexts falls back to the full frame when the base is $base',
+  async ({ bases }) => {
+    const { textStoreService } = setup();
+
+    const { values, frames, delta } = await putEdit(textStoreService, bases);
+
+    expect(values).not.toContain(BASE_ID);
+    expect(frames).toHaveLength(1);
+    expect(frames).not.toContainEqual(delta);
+  },
+);
 
 test('TV-29 TV-61 dependents added earlier in one batch count against the same base', async () => {
-  const baseId = randomUUID();
-  const { base, prepared, delta } = await deltaPrepared(baseId);
-  const server = putServer({
-    bases: [
-      baseRow(baseId, base, {
-        live_dependents: String(CHAIN_POLICY.maxDependents - 1),
-      }),
-    ],
-  });
-  const { ids } = await put(server, [prepared, prepared]);
-  assert.equal(ids.length, 2);
-  const values = inserted(server);
-  const [first, second, ...more] = frames(values);
-  assert.ok(first && second && more.length === 0);
+  const { textStoreService } = setup();
+  const change = { live_dependents: String(CHAIN_POLICY.maxDependents - 1) };
+  const bases = [makeBaseRow(BASE_ID, BASE, change)];
+
+  const { ids, values, frames, delta } = await putEdit(
+    textStoreService,
+    bases,
+    2,
+  );
+
+  const [first, second, ...more] = frames;
+  expect(ids).toHaveLength(2);
+  expect(more).toStrictEqual([]);
   // The first kept the delta (the base id appears once); the second was stored in full.
-  assert.equal(values.filter((v) => v === baseId).length, 1);
-  assert.ok(first.equals(delta));
-  assert.ok(!second.equals(delta));
+  expect(values.filter((value) => value === BASE_ID)).toHaveLength(1);
+  expect(first).toStrictEqual(delta);
+  expect(must(second)).not.toStrictEqual(delta);
 });
 
 test('TV-29 TV-61 a kept delta is stored one deeper than its base, with its bytes added to the chain', async () => {
-  const baseId = randomUUID();
-  const { base, prepared, delta } = await deltaPrepared(baseId);
-  const server = putServer({
-    bases: [baseRow(baseId, base, { depth: 7, chain_bytes: 1_234 })],
-  });
-  await put(server, [prepared]);
-  const values = inserted(server);
-  assert.ok(values.includes(8));
-  assert.ok(values.includes(1_234 + delta.length));
+  const { textStoreService } = setup();
+  const bases = [makeBaseRow(BASE_ID, BASE, { depth: 7, chain_bytes: 1234 })];
+
+  const { values, delta } = await putEdit(textStoreService, bases);
+
+  expect(values).toContain(8);
+  expect(values).toContain(1234 + delta.length);
 });
 
 test('TV-29 TV-61 TV-62 putTexts encodes the full frame itself when the prepared delta is refused and none was prepared', async () => {
-  const baseId = randomUUID();
-  const { base, prepared } = await deltaPrepared(baseId);
-  assert.equal(prepared.full, undefined);
-  const server = putServer({ bases: [baseRow(baseId, base, { depth: 32 })] });
-  await put(server, [prepared]);
-  const full = await encodeFull(prepared.text);
-  assert.ok(frames(inserted(server)).some((v) => v.equals(full.payload)));
+  const { textStoreService, encoding } = setup();
+  const { prepared } = await prepareEdit(textStoreService);
+  const server = makePutDatabase({
+    bases: [makeBaseRow(BASE_ID, BASE, { depth: 32 })],
+  });
+
+  await put(textStoreService, server, [prepared]);
+
+  const full = await encoding.encodeFull(prepared.text);
+  expect(prepared.full).toBeUndefined();
+  expect(listFrames(readInserted(server))).toContainEqual(full.payload);
 });
 
 test('TV-30 TV-34 TV-63 putTexts into an erased scope stores tombstones with no frame and no base, and reports the scope erased', async () => {
-  const baseId = randomUUID();
-  const { prepared } = await deltaPrepared(baseId);
+  const { textStoreService } = setup();
+  const { prepared } = await prepareEdit(textStoreService);
+  const plain = await textStoreService.prepareText('plain');
   // The bases of an erased scope are not even read: such a statement would be refused.
-  const server = putServer({ erased: true });
-  const result = await put(server, [prepared, await prepareText('plain')]);
-  assert.equal(result.erased, true);
-  assert.equal(result.ids.length, 2);
-  const values = inserted(server);
-  assert.ok(!values.some((v) => Buffer.isBuffer(v)), 'no frame is stored');
-  assert.ok(!values.includes(baseId), 'no base is kept');
-  assert.ok(values.includes(prepared.digest));
+  const server = makePutDatabase({ erased: true });
+
+  const result = await put(textStoreService, server, [prepared, plain]);
+
+  const values = readInserted(server);
+  expect(result.erased).toBe(true);
+  expect(result.ids).toHaveLength(2);
+  expect(listFrames(values)).toStrictEqual([]);
+  expect(values).not.toContain(BASE_ID);
+  expect(values).toContain(prepared.digest);
   // The scope exists before its erased mark is read, and both before the texts.
-  assert.deepEqual(
-    server.queries().map((q) => q.text.trim().split(/\s+/)[0]),
-    ['insert', 'select', 'insert'],
-  );
+  expect(
+    server
+      .queries()
+      .map((query) => query.text.trim().split(/\s+/)[0]?.toLowerCase()),
+  ).toStrictEqual(['insert', 'select', 'insert']);
 });
-
-// readTexts
-
-async function chainRows(texts: readonly string[], ids: readonly string[]) {
-  // Root first: texts[0] is a full frame, each later text a delta against the one before.
-  const rows: Omit<ChainRow, 'target'>[] = [];
-  for (const [i, text] of texts.entries()) {
-    const before = texts[i - 1];
-    const frame =
-      before === undefined
-        ? await encodeFull(text)
-        : await encodeDelta(text, before);
-    rows.push({
-      id: at(ids, i),
-      digest: calculateDigest(text),
-      base_id: ids[i - 1] ?? null,
-      encoding: frame.encoding,
-      payload: frame.payload,
-      erased_at: null,
-    });
-  }
-  return rows;
-}
-
-const withTarget = (
-  target: string,
-  rows: readonly Omit<ChainRow, 'target'>[],
-) => rows.map((row) => ({ ...row, target }));
-
-function at<T>(items: readonly T[], i: number): T {
-  const item = items[i];
-  assert.ok(item !== undefined);
-  return item;
-}
-
-/** One statement reads every chain, bounded to 33 rows each. */
-function readServer(rows: readonly Record<string, unknown>[]) {
-  return scriptedDatabase([
-    {
-      statement: 'with recursive',
-      values: [scopeId, 32],
-      times: 1,
-      answer: rows,
-    },
-  ]);
-}
 
 test('TV-31 TV-32 TV-64 readTexts decodes a chain root first and reads present texts, including the empty text', async () => {
-  const ids = [randomUUID(), randomUUID(), randomUUID()];
-  const texts = [prose(3000), `${prose(3000)} edit`, `${prose(3000)} edit two`];
-  const [, , last] = ids;
-  const empty = randomUUID();
-  const emptyFrame = await encodeFull('');
-  const rows = [
-    ...withTarget(at(ids, 2), await chainRows(texts, ids)),
-    {
-      target: empty,
-      id: empty,
-      digest: calculateDigest(''),
-      base_id: null,
-      encoding: emptyFrame.encoding,
-      payload: emptyFrame.payload,
-      erased_at: null,
-    },
-  ];
-  const server = readServer(rows);
-  const read = await readTexts(server.db, scopeId, [at(ids, 2), empty]);
-  assert.deepEqual(read, [
-    { id: last, state: 'present', text: texts[2] },
-    { id: empty, state: 'present', text: '' },
+  const { ids, texts, rows } = await makeChainAndEmptyRows();
+
+  const found = await read(rows, ids);
+
+  expect(found).toStrictEqual([
+    { id: ids[0], state: 'present', text: texts[0] },
+    { id: ids[1], state: 'present', text: texts[1] },
   ]);
 });
 
-test('TV-31 readTexts of no ids issues no statement', async () => {
+test('TV-31 TV-33 reading no ids and finding no digests issue no statement', async () => {
+  const { textStoreService } = setup();
   const { db } = scriptedDatabase();
-  assert.deepEqual(await readTexts(db, scopeId, []), []);
+
+  const answers = [
+    await textStoreService.readTexts(db, SCOPE_ID, []),
+    await textStoreService.findLiveTextsByDigest(db, SCOPE_ID, []),
+  ];
+
+  expect(answers).toStrictEqual([[], new Map()]);
 });
 
 test('TV-31 TV-65 readTexts answers duplicate ids in input order and an unknown id as missing', async () => {
-  const id = randomUUID();
-  const unknown = randomUUID();
-  const [row] = await chainRows(['abc'], [id]);
-  assert.ok(row);
-  const server = readServer(withTarget(id, [row]));
-  assert.deepEqual(await readTexts(server.db, scopeId, [unknown, id, id]), [
+  const unknown = textId(9);
+  const rows = withTarget(ID, await makeChainRows(['abc'], [ID]));
+
+  const found = await read(rows, [unknown, ID, ID]);
+
+  expect(found).toStrictEqual([
     { id: unknown, state: 'missing' },
-    { id, state: 'present', text: 'abc' },
-    { id, state: 'present', text: 'abc' },
+    { id: ID, state: 'present', text: 'abc' },
+    { id: ID, state: 'present', text: 'abc' },
   ]);
 });
 
-test('TV-31 TV-65 readTexts reads a text whose chain does not end in it as missing', async () => {
-  const id = randomUUID();
-  const other = randomUUID();
-  const [row] = await chainRows(['abc'], [other]);
-  assert.ok(row);
-  const server = readServer(withTarget(id, [row]));
-  assert.deepEqual(await readTexts(server.db, scopeId, [id]), [
-    { id, state: 'missing' },
-  ]);
-});
+test.each(UNREADABLE_ROWS)(
+  'TV-31 TV-42 TV-65 TV-66 readTexts reads $stored as $state',
+  async ({ change, state }) => {
+    const [row] = await makeChainRows(['abc'], [ID]);
 
-test('TV-31 readTexts reads an erased target as erased without decoding', async () => {
-  const id = randomUUID();
-  const server = readServer([
-    {
-      target: id,
-      id,
-      digest: calculateDigest('x'),
-      base_id: null,
-      encoding: 'raw',
-      payload: null,
-      erased_at: '2026-01-01T00:00:00Z',
-    },
-  ]);
-  assert.deepEqual(await readTexts(server.db, scopeId, [id]), [
-    { id, state: 'erased' },
-  ]);
-});
+    const found = await read(withTarget(ID, [{ ...must(row), ...change }]), [
+      ID,
+    ]);
+
+    expect(found).toStrictEqual([{ id: ID, state }]);
+  },
+);
 
 test('TV-31 TV-66 TV-67 readTexts reads a text with a wrong digest, a broken chain or an erased base as corrupt, for that id only', async () => {
-  const good = randomUUID();
-  const badDigest = randomUUID();
-  const brokenRoot = randomUUID();
-  const brokenTarget = randomUUID();
-  const erasedBaseRoot = randomUUID();
-  const erasedBaseTarget = randomUUID();
-  const [goodRow] = await chainRows(['fine'], [good]);
-  const [badRow] = await chainRows(['tampered'], [badDigest]);
-  const [rootRow, deltaRow] = await chainRows(
-    ['root text', 'root text edited'],
-    [brokenRoot, brokenTarget],
-  );
-  const [erasedRoot, erasedDelta] = await chainRows(
-    ['root text', 'root text edited'],
-    [erasedBaseRoot, erasedBaseTarget],
-  );
-  assert.ok(goodRow && badRow && rootRow && deltaRow);
-  assert.ok(erasedRoot && erasedDelta);
-  const server = readServer([
-    ...withTarget(good, [goodRow]),
-    ...withTarget(badDigest, [{ ...badRow, digest: calculateDigest('other') }]),
-    // A delta whose root frame is garbage: its chain does not decode.
-    ...withTarget(brokenTarget, [
-      { ...rootRow, encoding: 'raw', payload: Buffer.from('not the root') },
-      deltaRow,
-    ]),
-    ...withTarget(erasedBaseTarget, [
-      { ...erasedRoot, payload: null, erased_at: '2026-01-01T00:00:00Z' },
-      erasedDelta,
-    ]),
-  ]);
-  const read = await readTexts(server.db, scopeId, [
-    good,
-    badDigest,
-    brokenTarget,
-    erasedBaseTarget,
-  ]);
-  assert.deepEqual(
-    read.map(({ state }) => state),
-    ['present', 'corrupt', 'corrupt', 'corrupt'],
-  );
-  assert.equal(read[0]?.text, 'fine');
-  assert.equal(read[1]?.text, undefined);
-});
+  const { ids, rows } = await makeCorruptRows();
 
-test('TV-31 TV-42 TV-66 a chain whose walk stopped at 33 rows and still names a base reads as corrupt', async () => {
-  const id = randomUUID();
-  const [row] = await chainRows(['abc'], [id]);
-  assert.ok(row);
-  const server = readServer(
-    withTarget(id, [{ ...row, base_id: randomUUID() }]),
-  );
-  assert.deepEqual(await readTexts(server.db, scopeId, [id]), [
-    { id, state: 'corrupt' },
+  const found = await read(rows, ids);
+
+  expect(found).toStrictEqual([
+    { id: ids[0], state: 'present', text: 'fine' },
+    { id: ids[1], state: 'corrupt' },
+    { id: ids[2], state: 'corrupt' },
+    { id: ids[3], state: 'corrupt' },
   ]);
 });
 
-test('TV-42 TV-77 readTexts asks for at most 33 rows per chain and issues one statement for many ids', async () => {
-  const ids = Array.from({ length: 50 }, () => randomUUID());
-  const server = readServer([]);
-  const read = await readTexts(server.db, scopeId, ids);
-  assert.equal(read.length, 50);
-  assert.ok(read.every(({ state }) => state === 'missing'));
-});
+test('TV-42 TV-77 TV-78 readTexts is one statement on the executor it was given, asking at most 33 rows per chain for many ids', async () => {
+  const { textStoreService } = setup();
+  const ids = Array.from({ length: 50 }, (_, i) => textId(100 + i));
+  const server = makeReadDatabase([]);
 
-test('TV-12 a full frame is prepared beside a delta only from a quarter of the text on', async () => {
-  const text = 'x'.repeat(400);
-  const full = vi.spyOn(encoding, 'encodeFull');
-  for (const [length, frames] of [
-    [99, 0],
-    [100, 1],
-  ] as const) {
-    full.mockClear();
-    const delta = vi.spyOn(encoding, 'encodeDelta').mockImplementation(() =>
-      Promise.resolve({
-        encoding: 'zstd-delta' as const,
-        payload: Buffer.alloc(length),
-      }),
-    );
-    const prepared = await prepareText(text, { id: randomUUID(), text: 'y' });
-    assert.equal(full.mock.calls.length, frames, String(length));
-    assert.equal(prepared.full !== undefined, frames === 1);
-    delta.mockRestore();
-  }
-});
+  const found = await textStoreService.readTexts(server.db, SCOPE_ID, ids);
 
-test('TV-76 readTexts decodes a shared ancestor once, from the memo, for its dependents', async () => {
-  const ids = [randomUUID(), randomUUID(), randomUUID()] as const;
-  const texts = [
-    'root '.repeat(400),
-    'root '.repeat(400) + 'one',
-    'root '.repeat(400) + 'two',
-  ] as const;
-  const [root, one] = await chainRows(texts.slice(0, 2), ids.slice(0, 2));
-  const [, two] = await chainRows([texts[0], texts[2]], [ids[0], ids[2]]);
-  assert.ok(root && one && two);
-  // The second chain's copy of the root does not decode: only the memo can supply it.
-  const server = readServer([
-    ...withTarget(ids[1], [root, one]),
-    ...withTarget(ids[2], [{ ...root, payload: Buffer.from('junk') }, two]),
-  ]);
-  const read = await readTexts(server.db, scopeId, [ids[1], ids[2]]);
-  assert.deepEqual(
-    read.map((r) => r.text),
-    [texts[1], texts[2]],
-  );
+  expect(found).toStrictEqual(ids.map((id) => ({ id, state: 'missing' })));
+  expect(server.statements).toHaveLength(1);
 });
-
-test('TV-76 readTexts decodes shorter chains first, so a longer one starts from their texts', async () => {
-  const ids = [randomUUID(), randomUUID(), randomUUID()] as const;
-  const texts = ['ancestor', 'ancestor one', 'ancestor one two'] as const;
-  const [a, b, c] = await chainRows(texts, ids);
-  assert.ok(a && b && c);
-  const junk = Buffer.from('junk');
-  const server = readServer([
-    ...withTarget(ids[2], [
-      { ...a, payload: junk },
-      { ...b, payload: junk },
-      c,
-    ]),
-    ...withTarget(ids[1], [a, b]),
-  ]);
-  const read = await readTexts(server.db, scopeId, [ids[2], ids[1]]);
-  assert.deepEqual(
-    read.map((r) => r.text),
-    [texts[2], texts[1]],
-  );
-});
-
-test('TV-31 TV-68 readTexts throws CodecBusyError when the codec is full, and reports no text corrupt', async () => {
-  const busy = new TextEncodingService({
-    thresholdBytes: 0,
-    permits: 1,
-    maxWaiters: 0,
-  });
-  const id = randomUUID();
-  const [row] = await chainRows(['abc'], [id]);
-  assert.ok(row);
-  const server = readServer(withTarget(id, [row]));
-  const held = busy.encodeFull('the only permit');
-  await assert.rejects(
-    new TextStoreService(new StoredTextRepository(), busy).readTexts(
-      server.db,
-      scopeId,
-      [id],
-    ),
-    CodecBusyError,
-  );
-  await held;
-});
-
-// scope
 
 test('TV-34 the store answers whether the scope is erased', async () => {
-  const server = scriptedDatabase([
-    {
-      statement: 'from text_scope',
-      values: [scopeId],
-      times: 1,
-      answer: [{ erased: true }],
-    },
-  ]);
-  assert.equal(await store.isScopeErased(server.db, scopeId), true);
-});
+  const { textStoreService } = setup();
+  const { db } = makeScopeDatabase('FROM text_scope', [{ erased: true }]);
 
-test('TV-33 findLiveTextsByDigest of no digests issues no statement', async () => {
-  const { db } = scriptedDatabase();
-  assert.equal((await findLiveTextsByDigest(db, scopeId, [])).size, 0);
+  const erased = await textStoreService.isScopeErased(db, SCOPE_ID);
+
+  expect(erased).toBe(true);
 });
 
 test('TV-33 findLiveTextsByDigest maps each digest the store reports to its id in one statement and omits the rest', async () => {
-  const id = randomUUID();
-  const server = scriptedDatabase([
-    {
-      statement: 'order by digest, created_at, id',
-      values: [scopeId],
-      times: 1,
-      answer: [{ digest: 'd1', id }],
-    },
+  const { textStoreService } = setup();
+  const statement = 'ORDER BY digest, created_at, id';
+  const { db } = makeScopeDatabase(statement, [{ digest: 'd1', id: ID }]);
+
+  const found = await textStoreService.findLiveTextsByDigest(db, SCOPE_ID, [
+    'd1',
+    'd2',
   ]);
-  const found = await findLiveTextsByDigest(server.db, scopeId, ['d1', 'd2']);
-  assert.deepEqual([...found], [['d1', id]]);
+
+  expect(found).toStrictEqual(new Map([['d1', ID]]));
 });
 
 test('TV-35 TV-71 eraseScope marks the scope then erases its live texts in two statements and does no codec work', async () => {
+  const { textStoreService } = setup();
   const server = scriptedDatabase([
-    { statement: 'insert into text_scope', values: [scopeId], times: 1 },
-    { statement: 'update stored_text', values: [scopeId], times: 1 },
+    { statement: 'INSERT INTO text_scope', values: [SCOPE_ID], times: 1 },
+    { statement: 'UPDATE stored_text', values: [SCOPE_ID], times: 1 },
   ]);
-  await server.db.transaction((tx) => eraseScope(tx, scopeId));
-  assert.match(server.queries()[0]?.text ?? '', /text_scope/);
+
+  await server.db.transaction((tx) =>
+    textStoreService.eraseScope(tx, SCOPE_ID),
+  );
+
+  expect(server.queries()[0]?.text).toContain('text_scope');
+});
+
+test.each(MEMO_ROWS)('TV-76 readTexts $order', async ({ make }) => {
+  const { ids, texts, rows } = await make();
+
+  const found = await read(rows, ids);
+
+  expect(found.map(({ text }) => text)).toStrictEqual(texts);
+});
+
+test('TV-31 TV-68 readTexts throws CodecBusyError when the codec is full, and reports no text corrupt', async () => {
+  const busy = makeSinglePermitEncoding();
+  const rows = withTarget(ID, await makeChainRows(['abc'], [ID]));
+  const held = busy.encodeFull('the only permit');
+
+  const found = read(rows, [ID], { encoding: busy });
+
+  await expect(found).rejects.toThrow(CodecBusyError);
+  await held;
 });

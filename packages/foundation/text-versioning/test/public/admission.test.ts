@@ -1,46 +1,60 @@
-import assert from 'node:assert/strict';
 import {
   calculateDigest,
   CodecBusyError,
   createTextEncoding,
 } from '@offscreen/text-versioning';
 import { createTextStore } from '@offscreen/text-versioning/store';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 
 // The admission the built package's own factories wire: one limiter for the process.
 
 const BOUND = 68; // 4 permits + 64 waiters
-const threshold = 1_048_576;
-const encoding = createTextEncoding();
-const text = 'a'.repeat(2_000);
-const digest = calculateDigest(text);
-const exact = 'x'.repeat(threshold);
-const over = 'x'.repeat(threshold + 1);
+const THRESHOLD = 1_048_576;
+const TEXT = 'a'.repeat(2000);
+const DIGEST = calculateDigest(TEXT);
+const EXACT = 'x'.repeat(THRESHOLD);
+const OVER = 'x'.repeat(THRESHOLD + 1);
+
+async function setup() {
+  const textEncodingService = createTextEncoding();
+  const frame = await textEncodingService.encodeFull(TEXT);
+  return { textEncodingService, frame };
+}
 
 test('TV-13 TV-25 TV-54 every encoding service a process creates shares one permit budget', async () => {
-  const frame = await encoding.encodeFull(text);
+  const { textEncodingService, frame } = await setup();
   const other = createTextEncoding();
+
   const settled = await Promise.allSettled(
     Array.from({ length: BOUND + 4 }, (_, i) =>
-      (i % 2 ? other : encoding).decodeChain([frame], digest),
+      (i % 2 === 1 ? other : textEncodingService).decodeChain([frame], DIGEST),
     ),
   );
-  const refused = settled.filter((r) => r.status === 'rejected');
-  assert.deepEqual(
-    [settled.length - refused.length, refused.length],
-    [BOUND, 4],
+
+  const reasons = settled.flatMap((result) =>
+    result.status === 'rejected' ? [result.reason as unknown] : [],
   );
-  assert.ok(refused.every((r) => r.reason instanceof CodecBusyError));
+  expect(settled.length - reasons.length).toBe(BOUND);
+  expect(reasons).toStrictEqual(
+    Array.from({ length: 4 }, () => new CodecBusyError()),
+  );
 });
 
 test('TV-13 TV-25 TV-51 with every permit held, a text of 1 MiB still encodes, one byte more is refused, also for the store', async () => {
-  const frame = await encoding.encodeFull(text);
+  const { textEncodingService, frame } = await setup();
   const store = createTextStore();
   const held = Array.from({ length: BOUND }, () =>
-    encoding.decodeChain([frame], digest),
+    textEncodingService.decodeChain([frame], DIGEST),
   );
-  const unmetered = encoding.encodeFull(exact);
-  const metered = assert.rejects(encoding.encodeFull(over), CodecBusyError);
-  const stored = assert.rejects(store.prepareText(over), CodecBusyError);
-  await Promise.all([unmetered, metered, stored, ...held]);
+
+  const unmetered = textEncodingService.encodeFull(EXACT);
+  const metered = textEncodingService.encodeFull(OVER);
+  const stored = store.prepareText(OVER);
+
+  await Promise.all([
+    expect(metered).rejects.toThrow(CodecBusyError),
+    expect(stored).rejects.toThrow(CodecBusyError),
+    unmetered,
+    ...held,
+  ]);
 });

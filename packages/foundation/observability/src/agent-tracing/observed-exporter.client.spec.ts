@@ -1,17 +1,18 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
 import type { ReadableSpan, SpanExporter } from '@opentelemetry/sdk-trace-base';
+import { expect, test } from 'vitest';
+
 import { ObservedExporter } from './observed-exporter.client.js';
 
 type Result = Parameters<Parameters<SpanExporter['export']>[1]>[0];
 
 /** A wrapped exporter that answers each export with the next of `codes`. */
-function wrapped(codes: number[]) {
+function setup({ codes = [] }: { readonly codes?: readonly number[] } = {}) {
   const calls: unknown[] = [];
+  const answers = [...codes];
   const inner: SpanExporter = {
     export: (spans, done) => {
       calls.push(spans);
-      Reflect.apply(done, undefined, [{ code: codes.shift() ?? 0 }]);
+      Reflect.apply(done, undefined, [{ code: answers.shift() }]);
     },
     shutdown: () => {
       calls.push('shutdown');
@@ -22,42 +23,56 @@ function wrapped(codes: number[]) {
       return Promise.resolve();
     },
   };
-  return { calls, observed: new ObservedExporter(inner) };
+  return { calls, exporter: new ObservedExporter(inner) };
 }
 
-test('OBS-28 it remembers any failed export, also after a later success', () => {
-  const { observed, calls } = wrapped([0, 1, 1, 0]);
-  const results: Result[] = [];
+test('OBS-28 a successful export is passed on and is no failure', () => {
+  const { exporter, calls } = setup({ codes: [0] });
   const spans: ReadableSpan[] = [];
-  const send = () => {
-    observed.export(spans, (result) => results.push(result));
-  };
-  send();
-  assert.equal(observed.failed(), false);
-  send();
-  send();
-  send();
-  assert.equal(observed.failed(), true);
-  assert.deepEqual(results, [
+  const results: Result[] = [];
+
+  exporter.export(spans, (result) => results.push(result));
+
+  expect(exporter.failed()).toBe(false);
+  expect(results).toStrictEqual([{ code: 0 }]);
+  expect(calls[0]).toBe(spans);
+});
+
+test('OBS-28 a failed export is remembered, also after a later success', () => {
+  const { exporter } = setup({ codes: [0, 1, 1, 0] });
+  const results: Result[] = [];
+  const done = (result: Result) => results.push(result);
+  exporter.export([], done);
+
+  exporter.export([], done);
+  exporter.export([], done);
+  exporter.export([], done);
+
+  expect(exporter.failed()).toBe(true);
+  expect(results).toStrictEqual([
     { code: 0 },
     { code: 1 },
     { code: 1 },
     { code: 0 },
   ]);
-  assert.equal(calls[0], spans);
 });
 
 test('OBS-28 stopping and flushing reach the wrapped exporter', async () => {
-  const { observed, calls } = wrapped([]);
-  await observed.forceFlush();
-  await observed.shutdown();
-  assert.deepEqual(calls, ['flush', 'shutdown']);
+  const { exporter, calls } = setup();
+
+  await exporter.forceFlush();
+  await exporter.shutdown();
+
+  expect(calls).toStrictEqual(['flush', 'shutdown']);
 });
 
 test('OBS-28 an exporter with no flush of its own flushes at once', async () => {
-  const observed = new ObservedExporter({
+  const exporter = new ObservedExporter({
     export: () => void 0,
     shutdown: () => Promise.resolve(),
   });
-  await assert.doesNotReject(observed.forceFlush());
+
+  const flushed = exporter.forceFlush();
+
+  await expect(flushed).resolves.toBeUndefined();
 });

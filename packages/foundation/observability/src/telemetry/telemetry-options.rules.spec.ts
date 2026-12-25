@@ -1,64 +1,102 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
+
 import { decideTelemetry } from './telemetry-options.rules.js';
 
 const ENDPOINT = 'http://collector.test:4317';
-const on = (options: { endpoint?: string; sampleRatio?: number }) =>
-  decideTelemetry({ enabled: true, endpoint: ENDPOINT, ...options });
 
-test('OBS-6 telemetry is off unless enabled is exactly true, whatever else is configured', () => {
-  for (const enabled of [undefined, false, 'true', 'false', 1]) {
+test.each([
+  { enabled: undefined },
+  { enabled: false },
+  { enabled: 'true' },
+  { enabled: 'false' },
+  { enabled: 1 },
+])(
+  'OBS-6 telemetry is off with enabled "$enabled", whatever else is configured',
+  ({ enabled }) => {
     const options = Object.assign<object, object>(
       { endpoint: 'ftp://h:1', sampleRatio: 2 },
       { enabled },
     );
-    assert.equal(decideTelemetry(options), undefined, String(enabled));
-  }
-});
 
-test('OBS-7 an http or https endpoint is read as its origin', () => {
-  assert.equal(
-    on({ endpoint: 'http://collector.test:4317/v1?token=x' })?.origin,
-    'http://collector.test:4317',
-  );
-  assert.equal(
-    on({ endpoint: 'https://user:pass@collector.test/path' })?.origin,
-    'https://collector.test',
-  );
-});
+    const decision = decideTelemetry(options);
 
-test('OBS-7 a missing, malformed or non-HTTP endpoint is refused without its value', () => {
-  for (const [endpoint, fault] of [
-    [undefined, /without an endpoint/],
-    ['', /without an endpoint/],
-    ['http://user:hunter2@bad host', /not a valid URL/],
-    ['ftp://hunter2:1', /http or https/],
-    ['grpc://hunter2:4317', /http or https/],
-  ] as const) {
-    assert.throws(
-      () =>
-        decideTelemetry(
-          Object.assign(
-            { enabled: true },
-            endpoint === undefined ? {} : { endpoint },
-          ),
-        ),
-      (error: Error) =>
-        fault.test(error.message) && !error.message.includes('hunter2'),
+    expect(decision).toBeUndefined();
+  },
+);
+
+test.each([
+  {
+    endpoint: 'http://collector.test:4317/v1?token=x',
+    origin: 'http://collector.test:4317',
+  },
+  {
+    endpoint: 'https://user:pass@collector.test/path',
+    origin: 'https://collector.test',
+  },
+])(
+  'OBS-7 OBS-12 the endpoint $endpoint is read as the origin $origin, and every trace is sampled',
+  ({ endpoint, origin }) => {
+    const decision = decideTelemetry({ enabled: true, endpoint });
+
+    expect(decision).toStrictEqual({ origin, ratio: 1 });
+  },
+);
+
+test.each([
+  {
+    endpoint: undefined,
+    message: 'Telemetry is enabled without an endpoint.',
+  },
+  { endpoint: '', message: 'Telemetry is enabled without an endpoint.' },
+  {
+    endpoint: 'http://user:hunter2@bad host',
+    message: 'Telemetry endpoint is not a valid URL.',
+  },
+  {
+    endpoint: 'ftp://hunter2:1',
+    message: 'Telemetry endpoint must be http or https.',
+  },
+  {
+    endpoint: 'grpc://hunter2:4317',
+    message: 'Telemetry endpoint must be http or https.',
+  },
+])(
+  'OBS-7 the endpoint "$endpoint" is refused without its value',
+  ({ endpoint, message }) => {
+    const options = { enabled: true, endpoint };
+
+    expect(() => decideTelemetry(options)).toThrow(
+      expect.objectContaining({ name: 'Error', message }),
     );
-  }
-});
+  },
+);
 
-test('OBS-7 OBS-12 the sample ratio is from 0 to 1, and 1 when none is given', () => {
-  assert.equal(on({})?.ratio, 1);
-  for (const ratio of [0, 0.5, 1]) {
-    assert.equal(on({ sampleRatio: ratio })?.ratio, ratio);
-  }
-  for (const ratio of [-0.001, 1.001, 2, Number.NaN]) {
-    assert.throws(
-      () => on({ sampleRatio: ratio }),
-      /sample ratio/,
-      String(ratio),
-    );
-  }
+test.each([{ ratio: 0 }, { ratio: 0.5 }, { ratio: 1 }])(
+  'OBS-7 OBS-12 the sample ratio $ratio is accepted',
+  ({ ratio }) => {
+    const options = {
+      enabled: true,
+      endpoint: ENDPOINT,
+      sampleRatio: ratio,
+    };
+
+    const decision = decideTelemetry(options);
+
+    expect(decision?.ratio).toBe(ratio);
+  },
+);
+
+test.each([
+  { ratio: -0.001 },
+  { ratio: 1.001 },
+  { ratio: 2 },
+  { ratio: Number.NaN },
+])('OBS-7 OBS-12 the sample ratio $ratio is refused', ({ ratio }) => {
+  const options = { enabled: true, endpoint: ENDPOINT, sampleRatio: ratio };
+
+  expect(() => decideTelemetry(options)).toThrow(
+    expect.objectContaining({
+      message: 'Telemetry sample ratio must be within 0..1.',
+    }),
+  );
 });

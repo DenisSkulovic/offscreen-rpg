@@ -1,49 +1,65 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
 import { maximumObjectBytes } from '@offscreen/object-storage';
+import { expect, test } from 'vitest';
+
+import { decodeFailure } from '../test/fixtures/decode-failure.js';
 import { parseClaim } from './claim-reference.rules.js';
-import { decodeError } from '../test/fixtures/decode-error.js';
 
-const hash = '0123456789abcdef'.repeat(4);
-const json = (claim: unknown) => Buffer.from(JSON.stringify(claim));
-const malformed = decodeError('malformed claim reference');
+const HASH = '0123456789abcdef'.repeat(4);
+const MALFORMED = decodeFailure('malformed claim reference');
 
-test('TP-11 TP-22 a reference of a digest and a size from 1 to the ceiling is read', () => {
-  for (const size of [1, maximumObjectBytes]) {
-    assert.deepEqual(parseClaim(json({ sha256: hash, size })), {
-      sha256: hash,
-      size,
-    });
-  }
+function toData(claim: unknown): Buffer {
+  return Buffer.from(JSON.stringify(claim));
+}
+
+test.each([{ size: 1 }, { size: maximumObjectBytes }])(
+  'TP-11 TP-22 a reference of a digest and a size of $size is read',
+  ({ size }) => {
+    const claim = parseClaim(toData({ sha256: HASH, size }));
+
+    expect(claim).toStrictEqual({ sha256: HASH, size });
+  },
+);
+
+test.each([
+  { digest: 'too short', sha256: 'abc' },
+  { digest: 'a character short', sha256: HASH.slice(1) },
+  { digest: 'a character long', sha256: `${HASH}0` },
+  { digest: 'led by a stray character', sha256: `x${HASH}` },
+  { digest: 'trailed by a stray character', sha256: `${HASH}x` },
+  { digest: 'in uppercase', sha256: HASH.toUpperCase() },
+  { digest: 'not hex', sha256: `${HASH.slice(1)}g` },
+  { digest: 'in a list', sha256: [HASH] },
+])('TP-11 TP-22 TP-31 a digest that is $digest fails', ({ sha256 }) => {
+  expect(() => parseClaim(toData({ sha256, size: 1 }))).toThrow(
+    expect.objectContaining(MALFORMED),
+  );
 });
 
-test('TP-11 TP-22 a digest that is not 64 lowercase hex characters fails', () => {
-  for (const sha256 of [
-    'abc',
-    hash.slice(1),
-    `${hash}0`,
-    `x${hash}`,
-    `${hash}x`,
-    hash.toUpperCase(),
-    `${hash.slice(1)}g`,
-    [hash],
-  ]) {
-    assert.throws(() => parseClaim(json({ sha256, size: 1 })), malformed);
-  }
+test.each([
+  { fault: 'a negative size', claim: { sha256: HASH, size: -1 } },
+  { fault: 'a size of zero', claim: { sha256: HASH, size: 0 } },
+  { fault: 'a fraction for a size', claim: { sha256: HASH, size: 1.5 } },
+  { fault: 'text for a size', claim: { sha256: HASH, size: '1' } },
+  {
+    fault: 'a size over the ceiling',
+    claim: { sha256: HASH, size: maximumObjectBytes + 1 },
+  },
+  { fault: 'no size', claim: { sha256: HASH } },
+  { fault: 'no digest', claim: { size: 1 } },
+])('TP-11 TP-22 TP-31 a reference with $fault fails', ({ claim }) => {
+  expect(() => parseClaim(toData(claim))).toThrow(
+    expect.objectContaining(MALFORMED),
+  );
 });
 
-test('TP-11 TP-22 a size that is not a whole number from 1 to the ceiling fails', () => {
-  for (const size of [-1, 0, 1.5, '1', maximumObjectBytes + 1]) {
-    assert.throws(() => parseClaim(json({ sha256: hash, size })), malformed);
-  }
-  assert.throws(() => parseClaim(json({ sha256: hash })), malformed);
-  assert.throws(() => parseClaim(json({ size: 1 })), malformed);
-});
-
-test('TP-11 a reference that is not an object, not JSON, or has no data, fails with PayloadDecodeError', () => {
-  for (const data of ['5', 'null', '"text"', 'not json', '']) {
-    assert.throws(() => parseClaim(Buffer.from(data)), malformed);
-  }
-  assert.throws(() => parseClaim(undefined), malformed);
-  assert.throws(() => parseClaim(null), malformed);
+test.each([
+  { stored: 'a number', data: Buffer.from('5') },
+  { stored: 'null', data: Buffer.from('null') },
+  { stored: 'a text', data: Buffer.from('"text"') },
+  { stored: 'not JSON', data: Buffer.from('not json') },
+  { stored: 'empty data', data: Buffer.from('') },
+  { stored: 'undefined', data: undefined },
+  { stored: 'a missing value', data: null },
+])('TP-31 a reference that is $stored fails', ({ data }) => {
+  expect(() => parseClaim(data)).toThrow(expect.objectContaining(MALFORMED));
 });

@@ -1,117 +1,173 @@
-import assert from 'node:assert/strict';
-import { randomBytes } from 'node:crypto';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
+
 import { KeyRing, readKeyRing } from './key-ring.rules.js';
 
-const keyA = randomBytes(32);
-const keyB = randomBytes(32);
-const variable = (ring: unknown) => ({
-  PAYLOAD_CODEC_KEYS: JSON.stringify(ring),
-});
+const KEY_A = Buffer.alloc(32, 0xfb);
+const KEY_B = Buffer.alloc(32, 0x3c);
+const SECRET = KEY_A.toString('base64url');
+const INVALID = 'Invalid payload key configuration: PAYLOAD_CODEC_KEYS';
+const BAD_ID = 'Key id must be 1-64 characters of [A-Za-z0-9._-]';
+
+function makeVariable(ring: unknown) {
+  return { PAYLOAD_CODEC_KEYS: JSON.stringify(ring) };
+}
+
+function thrownBy(run: () => unknown): unknown {
+  try {
+    run();
+  } catch (error) {
+    return error;
+  }
+  return undefined;
+}
 
 test('TP-1 readKeyRing returns the current and previous keys of PAYLOAD_CODEC_KEYS', () => {
-  const ring = readKeyRing(
-    variable({
-      current: { id: 'b', key: keyB.toString('base64url') },
-      previous: [{ id: 'a', key: keyA.toString('base64url') }],
+  const variable = makeVariable({
+    current: { id: 'b', key: KEY_B.toString('base64url') },
+    previous: [{ id: 'a', key: SECRET }],
+  });
+
+  const ring = readKeyRing(variable);
+
+  expect(ring.current).toStrictEqual({ id: 'b', key: KEY_B });
+  expect(ring.find('a')?.key).toStrictEqual(KEY_A);
+  expect(ring.find('b')?.key).toStrictEqual(KEY_B);
+  expect(ring.find('c')).toBeUndefined();
+});
+
+test('TP-1 a variable without previous keys gives a ring with none', () => {
+  const variable = makeVariable({ current: { id: 'a', key: SECRET } });
+
+  const ring = readKeyRing(variable);
+
+  expect(ring.previous).toStrictEqual([]);
+});
+
+// Parse errors quote their input, which is key material: the error is its message and no cause.
+test.each([
+  { variable: 'missing', env: {} },
+  {
+    variable: 'cut off',
+    env: { PAYLOAD_CODEC_KEYS: `{"current":{"id":"a","key":"${SECRET}"` },
+  },
+  {
+    variable: 'holding a short key',
+    env: makeVariable({
+      current: { id: 'a', key: KEY_A.subarray(0, 31).toString('base64url') },
     }),
-  );
-  assert.equal(ring.current.id, 'b');
-  assert.deepEqual(ring.current.key, keyB);
-  assert.deepEqual(ring.find('a')?.key, keyA);
-  assert.deepEqual(ring.find('b')?.key, keyB);
-  assert.equal(ring.find('c'), undefined);
-  const single = readKeyRing(
-    variable({ current: { id: 'a', key: keyA.toString('base64url') } }),
-  );
-  assert.deepEqual(single.previous, []);
-});
-
-test('TP-2 an invalid PAYLOAD_CODEC_KEYS is refused by name, without its value', () => {
-  const secret = keyA.toString('base64url');
-  const invalid: Record<string, string | undefined>[] = [
-    {},
-    { PAYLOAD_CODEC_KEYS: `{"current":{"id":"a","key":"${secret}"` },
-    variable({
-      current: { id: 'a', key: keyA.subarray(0, 31).toString('base64url') },
+  },
+  {
+    variable: 'holding a bad id',
+    env: makeVariable({ current: { id: 'a/b', key: SECRET } }),
+  },
+  {
+    variable: 'holding one id twice',
+    env: makeVariable({
+      current: { id: 'a', key: SECRET },
+      previous: [{ id: 'a', key: SECRET }],
     }),
-    variable({ current: { id: 'a/b', key: secret } }),
-    variable({
-      current: { id: 'a', key: secret },
-      previous: [{ id: 'a', key: secret }],
-    }),
-    variable({ current: { id: 'a', key: secret }, extra: secret }),
-    variable({ current: { id: 'a', key: `${secret}!` } }),
-  ];
-  for (const env of invalid) {
-    assert.throws(
-      () => readKeyRing(env),
-      (error: Error) =>
-        error.message ===
-          'Invalid payload key configuration: PAYLOAD_CODEC_KEYS' &&
-        // Parse errors quote their input, which is key material.
-        error.cause === undefined &&
-        !error.message.includes(secret.slice(0, 16)),
-    );
-  }
-});
+  },
+  {
+    variable: 'holding an unknown field',
+    env: makeVariable({ current: { id: 'a', key: SECRET }, extra: SECRET }),
+  },
+  {
+    variable: 'holding a key that is not base64url',
+    env: makeVariable({ current: { id: 'a', key: `${SECRET}!` } }),
+  },
+])(
+  'TP-2 a $variable PAYLOAD_CODEC_KEYS is refused by name, without its value',
+  ({ env }) => {
+    const error = thrownBy(() => readKeyRing(env));
 
-/** Refused for the named reason, without key bytes. */
-const refusal = (reason: RegExp) => (error: Error) =>
-  reason.test(error.message) &&
-  !error.message.includes(keyA.toString('hex').slice(0, 16)) &&
-  !error.message.includes(keyA.toString('base64url').slice(0, 16));
+    expect(error).toStrictEqual(new Error(INVALID));
+  },
+);
 
-test('TP-3 KeyRing refuses a bad id, a wrong key length and a duplicate id, without key bytes', () => {
-  const badId = refusal(/^Key id must be 1-64 characters/);
-  for (const id of ['', 'x'.repeat(65), 'a b', 'a/b', 'a\n']) {
-    assert.throws(() => new KeyRing({ current: { id, key: keyA } }), badId);
-  }
-  assert.throws(
-    () =>
-      new KeyRing({
-        current: { id: 'a', key: keyA },
-        previous: [{ id: 'a b', key: keyB }],
-      }),
-    badId,
-  );
-  for (const key of [
-    keyA.subarray(0, 16),
-    keyA.subarray(0, 31),
-    Buffer.concat([keyA, Buffer.alloc(1)]),
-  ]) {
-    assert.throws(
-      () => new KeyRing({ current: { id: 'a', key } }),
-      refusal(/must be 32 bytes$/),
-    );
-  }
-  const duplicate = refusal(/^Duplicate key id a$/);
-  assert.throws(
-    () =>
-      new KeyRing({
-        current: { id: 'a', key: keyA },
-        previous: [{ id: 'a', key: keyB }],
-      }),
-    duplicate,
-  );
-  assert.throws(
-    () =>
-      new KeyRing({
-        current: { id: 'b', key: keyB },
-        previous: [
-          { id: 'a', key: keyA },
-          { id: 'a', key: keyA },
-        ],
-      }),
-    duplicate,
-  );
-});
+test.each([
+  {
+    fault: 'an empty id',
+    current: { id: '', key: KEY_A },
+    previous: [],
+    message: BAD_ID,
+  },
+  {
+    fault: 'an id of 65 characters',
+    current: { id: 'x'.repeat(65), key: KEY_A },
+    previous: [],
+    message: BAD_ID,
+  },
+  {
+    fault: 'an id with a space',
+    current: { id: 'a b', key: KEY_A },
+    previous: [],
+    message: BAD_ID,
+  },
+  {
+    fault: 'an id with a slash',
+    current: { id: 'a/b', key: KEY_A },
+    previous: [],
+    message: BAD_ID,
+  },
+  {
+    fault: 'an id with a line break',
+    current: { id: 'a\n', key: KEY_A },
+    previous: [],
+    message: BAD_ID,
+  },
+  {
+    fault: 'a bad previous id',
+    current: { id: 'a', key: KEY_A },
+    previous: [{ id: 'a b', key: KEY_B }],
+    message: BAD_ID,
+  },
+  {
+    fault: 'a key of 16 bytes',
+    current: { id: 'a', key: KEY_A.subarray(0, 16) },
+    previous: [],
+    message: 'Key a must be 32 bytes',
+  },
+  {
+    fault: 'a key of 31 bytes',
+    current: { id: 'a', key: KEY_A.subarray(0, 31) },
+    previous: [],
+    message: 'Key a must be 32 bytes',
+  },
+  {
+    fault: 'a key of 33 bytes',
+    current: { id: 'a', key: Buffer.concat([KEY_A, Buffer.alloc(1)]) },
+    previous: [],
+    message: 'Key a must be 32 bytes',
+  },
+  {
+    fault: 'a previous key with the current id',
+    current: { id: 'a', key: KEY_A },
+    previous: [{ id: 'a', key: KEY_B }],
+    message: 'Duplicate key id a',
+  },
+  {
+    fault: 'two previous keys with one id',
+    current: { id: 'b', key: KEY_B },
+    previous: [
+      { id: 'a', key: KEY_A },
+      { id: 'a', key: KEY_A },
+    ],
+    message: 'Duplicate key id a',
+  },
+])(
+  'TP-3 TP-25 KeyRing refuses $fault, without key bytes',
+  ({ current, previous, message }) => {
+    const error = thrownBy(() => new KeyRing({ current, previous }));
 
-test('TP-3 KeyRing accepts an id of 1 and of 64 allowed characters', () => {
-  for (const id of ['a', 'A-z.0_9', 'x'.repeat(64)]) {
-    assert.equal(
-      new KeyRing({ current: { id, key: keyA } }).find(id)?.key,
-      keyA,
-    );
-  }
-});
+    expect(error).toStrictEqual(new Error(message));
+  },
+);
+
+test.each([{ id: 'a' }, { id: 'A-z.0_9' }, { id: 'x'.repeat(64) }])(
+  'TP-3 KeyRing accepts the id "$id"',
+  ({ id }) => {
+    const ring = new KeyRing({ current: { id, key: KEY_A } });
+
+    expect(ring.find(id)?.key).toBe(KEY_A);
+  },
+);

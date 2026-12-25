@@ -1,6 +1,7 @@
-import assert from 'node:assert/strict';
-import { onTestFinished, test } from 'vitest';
 import { trace } from '@opentelemetry/api';
+import { expect, test, vi } from 'vitest';
+
+import type { AgentTracing } from '../../src/agent-tracing/agent-tracing.types.js';
 import { start } from '../agent-tracing-support.js';
 import { step } from '../fixtures/agent-tracing.js';
 import { stubExporters } from '../fixtures/stub-exporters.js';
@@ -9,147 +10,165 @@ import { stubExporters } from '../fixtures/stub-exporters.js';
 // real endpoint receives, or never answers, is in test/integration/agent-tracing.integration.ts.
 const ENDPOINT = 'http://127.0.0.1:6006/v1/traces';
 
-test('OBS-22 without an endpoint and a key, tracing stays off without a diagnostic', () => {
-  for (const absent of [undefined, '']) {
+/** A started tracer over stubbed exporters. */
+function setup(options: Parameters<typeof start>[1] = {}) {
+  const { spans } = stubExporters();
+  const { tracing, diagnostics } = start(ENDPOINT, options);
+  if (tracing === undefined) {
+    throw new Error('the tracer did not start');
+  }
+  return { tracing, diagnostics, spans };
+}
+
+function recordSteps(tracing: AgentTracing, count: number): void {
+  for (let i = 0; i < count; i++) {
+    tracing.record(step());
+  }
+}
+
+function throwingDiagnostic(): never {
+  throw new Error('callback fault');
+}
+
+test.each([{ absent: undefined }, { absent: '' }])(
+  'OBS-22 with an endpoint and a key of "$absent", tracing stays off without a diagnostic',
+  ({ absent }) => {
     const { tracing, diagnostics } = start(ENDPOINT, {
       endpoint: absent,
       apiKey: absent,
     });
-    assert.equal(tracing, undefined);
-    assert.deepEqual(diagnostics, []);
-  }
-});
-test('OBS-23 partial, insecure, malformed or ambiently extended configuration is refused without echoing values', () => {
-  const cases = [
-    {
-      apiKey: undefined,
-    },
-    {
-      endpoint: undefined,
-    },
-    {
-      endpoint: 'http://10.1.2.3:6006/v1/traces',
-    },
-    {
-      endpoint: 'ftp://127.0.0.1:6006/v1/traces',
-    },
-    {
+
+    expect(tracing).toBeUndefined();
+    expect(diagnostics).toStrictEqual([]);
+  },
+);
+
+test.each([
+  { fault: 'no key', options: { apiKey: undefined } },
+  { fault: 'no endpoint', options: { endpoint: undefined } },
+  {
+    fault: 'http off loopback',
+    options: { endpoint: 'http://10.1.2.3:6006/v1/traces' },
+  },
+  {
+    fault: 'an ftp endpoint',
+    options: { endpoint: 'ftp://127.0.0.1:6006/v1/traces' },
+  },
+  {
+    fault: 'credentials in the endpoint',
+    options: {
       endpoint: 'http://user:secret-canary@127.0.0.1:6006/v1/traces',
     },
-    {
-      endpoint: 'not a url secret-canary',
-    },
-    {
-      apiKey: 'secret canary\nwith control',
-    },
-    {
-      apiKey: 'x'.repeat(513),
-    },
-  ];
-  for (const options of cases) {
+  },
+  {
+    fault: 'a malformed endpoint',
+    options: { endpoint: 'not a url secret-canary' },
+  },
+  {
+    fault: 'a control character in the key',
+    options: { apiKey: 'secret canary\nwith control' },
+  },
+  { fault: 'a key too long', options: { apiKey: 'x'.repeat(513) } },
+])(
+  'OBS-23 OBS-48 $fault is refused with one fixed code, which echoes no value',
+  ({ options }) => {
     const { tracing, diagnostics } = start(ENDPOINT, options);
-    assert.equal(tracing, undefined, JSON.stringify(options));
-    // The diagnostic is one fixed code, so it can carry no configured value.
-    assert.deepEqual(diagnostics, ['agent_tracing_config_invalid']);
-  }
-  for (const variable of [
-    'OTEL_EXPORTER_OTLP_HEADERS',
-    'OTEL_EXPORTER_OTLP_TRACES_HEADERS',
-  ]) {
-    process.env[variable] = 'authorization=Bearer leak';
-    try {
-      const { tracing, diagnostics } = start(ENDPOINT);
-      assert.equal(tracing, undefined);
-      assert.deepEqual(diagnostics, ['agent_tracing_config_invalid']);
-    } finally {
-      delete process.env.OTEL_EXPORTER_OTLP_HEADERS;
-      delete process.env.OTEL_EXPORTER_OTLP_TRACES_HEADERS;
-    }
-  }
+
+    expect(tracing).toBeUndefined();
+    expect(diagnostics).toStrictEqual(['agent_tracing_config_invalid']);
+  },
+);
+
+test.each([
+  { variable: 'OTEL_EXPORTER_OTLP_HEADERS' },
+  { variable: 'OTEL_EXPORTER_OTLP_TRACES_HEADERS' },
+])(
+  'OBS-23 headers in $variable of the process environment are refused',
+  ({ variable }) => {
+    vi.stubEnv(variable, 'authorization=Bearer leak');
+
+    const { tracing, diagnostics } = start(ENDPOINT);
+
+    expect(tracing).toBeUndefined();
+    expect(diagnostics).toStrictEqual(['agent_tracing_config_invalid']);
+  },
+);
+
+test.each([
+  { endpoint: 'http://127.0.0.1:6006/v1/traces' },
+  { endpoint: 'http://[::1]:6006/v1/traces' },
+  { endpoint: 'http://localhost:6006/v1/traces' },
+  { endpoint: 'https://traces.example.test/v1/traces' },
+])('OBS-23 the endpoint $endpoint is accepted', async ({ endpoint }) => {
+  const { tracing, diagnostics } = setup({ endpoint });
+
+  await tracing.shutdown();
+
+  expect(diagnostics).toStrictEqual([]);
 });
-test('OBS-23 a loopback http endpoint or an https endpoint is accepted', async () => {
-  stubExporters();
-  for (const endpoint of [
-    'http://127.0.0.1:6006/v1/traces',
-    'http://[::1]:6006/v1/traces',
-    'http://localhost:6006/v1/traces',
-    'https://traces.example.test/v1/traces',
-  ]) {
-    const { tracing, diagnostics } = start(ENDPOINT, {
-      endpoint,
-    });
-    assert.ok(tracing, endpoint);
-    assert.deepEqual(diagnostics, []);
-    await tracing.shutdown();
-  }
-});
+
 test('OBS-24 the tracer is never the global provider', async () => {
-  stubExporters();
-  const { tracing } = start(ENDPOINT);
-  assert.ok(tracing);
+  const { tracing } = setup();
   tracing.record(step());
-  assert.equal(trace.getTracer('probe').startSpan('x').isRecording(), false);
+
+  const span = trace.getTracer('probe').startSpan('x');
+
+  expect(span.isRecording()).toBe(false);
   await tracing.shutdown();
 });
+
 test('OBS-25 an exported span carries the given service and project names, and is recorded with the given vocabulary', async () => {
-  const { spans } = stubExporters();
-  const { tracing, diagnostics } = start(ENDPOINT);
-  assert.ok(tracing);
+  const { tracing, diagnostics, spans } = setup();
   tracing.record(step());
+
   await tracing.shutdown();
-  const [span] = spans;
-  assert.ok(span);
-  assert.equal(span.name, 'demo.step');
-  assert.equal(span.resource.attributes['service.name'], 'probe-worker');
-  assert.equal(
-    span.resource.attributes['openinference.project.name'],
-    'probe-project',
-  );
-  assert.deepEqual(diagnostics, []);
-});
-test('OBS-31 at queue capacity new records are dropped and nothing blocks', async () => {
-  const { spans } = stubExporters();
-  const { tracing } = start(ENDPOINT);
-  assert.ok(tracing);
-  for (let i = 0; i < 200; i++) {
-    tracing.record(step());
-  }
-  await tracing.shutdown();
-  assert.ok(spans.length > 0 && spans.length < 200, 'every record was queued');
-});
-test('OBS-27 a throwing diagnostic callback changes nothing', async () => {
-  stubExporters();
-  const { tracing } = start(ENDPOINT, {
-    onDiagnostic: () => {
-      throw new Error('callback fault');
-    },
-  });
-  assert.ok(tracing);
-  assert.doesNotThrow(() => {
-    tracing.record(
-      step({
-        'free.text': 'marker',
+
+  expect(
+    spans.map((span) => [span.name, span.resource.attributes]),
+  ).toStrictEqual([
+    [
+      'demo.step',
+      expect.objectContaining({
+        'service.name': 'probe-worker',
+        'openinference.project.name': 'probe-project',
       }),
-    );
-  });
-  await assert.doesNotReject(tracing.shutdown());
-  const refused = start(ENDPOINT, {
-    apiKey: undefined,
-    onDiagnostic: () => {
-      throw new Error('callback fault');
-    },
-  });
-  assert.equal(refused.tracing, undefined);
+    ],
+  ]);
+  expect(diagnostics).toStrictEqual([]);
 });
-test('OBS-24 OBS-25 every record is sampled, also when the environment turns process sampling off', async () => {
-  process.env.OTEL_TRACES_SAMPLER = 'always_off';
-  onTestFinished(() => {
-    delete process.env.OTEL_TRACES_SAMPLER;
-  });
-  const { spans } = stubExporters();
-  const { tracing } = start(ENDPOINT);
-  assert.ok(tracing);
-  tracing.record(step());
+
+test('OBS-31 at queue capacity new records are dropped and nothing blocks', async () => {
+  const { tracing, spans } = setup();
+
+  recordSteps(tracing, 200);
   await tracing.shutdown();
-  assert.equal(spans.length, 1);
+
+  expect(spans.length).toBeGreaterThan(0);
+  expect(spans.length).toBeLessThan(200);
+});
+
+test('OBS-50 a throwing diagnostic callback changes nothing for a record or a shutdown', async () => {
+  const { tracing } = setup({ onDiagnostic: throwingDiagnostic });
+
+  tracing.record(step({ 'free.text': 'marker' }));
+
+  await expect(tracing.shutdown()).resolves.toBeUndefined();
+});
+
+test('OBS-27 a throwing diagnostic callback changes nothing for a refused configuration', () => {
+  const options = { apiKey: undefined, onDiagnostic: throwingDiagnostic };
+
+  const { tracing } = start(ENDPOINT, options);
+
+  expect(tracing).toBeUndefined();
+});
+
+test('OBS-24 OBS-25 every record is sampled, also when the environment turns process sampling off', async () => {
+  vi.stubEnv('OTEL_TRACES_SAMPLER', 'always_off');
+  const { tracing, spans } = setup();
+  tracing.record(step());
+
+  await tracing.shutdown();
+
+  expect(spans).toHaveLength(1);
 });

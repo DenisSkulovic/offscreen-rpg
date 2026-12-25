@@ -28,7 +28,7 @@ export function recordingStorage() {
       calls.keys.push(key);
       calls.contentTypes.push(contentType);
       // Another writer got there first with the same bytes.
-      return fault.alreadyExists ? 'already-exists' : result;
+      return fault.alreadyExists === true ? 'already-exists' : result;
     },
     delete: (key) => memory.delete(key),
     get: async (key, maxBytes) => {
@@ -36,7 +36,7 @@ export function recordingStorage() {
       if (fault.get) {
         throw fault.get;
       }
-      return memory.get(key, maxBytes);
+      return await memory.get(key, maxBytes);
     },
   };
   /** Puts other bytes under a key, or the first bytes if none are there. */

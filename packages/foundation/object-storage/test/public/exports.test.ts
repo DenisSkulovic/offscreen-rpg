@@ -1,12 +1,13 @@
-import assert from 'node:assert/strict';
 import * as root from '@offscreen/object-storage';
 import * as testing from '@offscreen/object-storage/testing';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 
 // The built package, as a consumer resolves it.
 
 test('OBJ-1 OBJ-3 OBJ-33 the root exposes exactly the four runtime names', () => {
-  assert.deepEqual(Object.keys(root).sort(), [
+  const names = Object.keys(root).sort();
+
+  expect(names).toStrictEqual([
     'ObjectStorageError',
     'createObjectStorage',
     'maximumObjectBytes',
@@ -14,6 +15,8 @@ test('OBJ-1 OBJ-3 OBJ-33 the root exposes exactly the four runtime names', () =>
   ]);
 });
 
-test('OBJ-26 OBJ-33 ./testing exposes exactly MemoryObjectStorage', () => {
-  assert.deepEqual(Object.keys(testing).sort(), ['MemoryObjectStorage']);
+test('OBJ-26 OBJ-44 ./testing exposes exactly MemoryObjectStorage', () => {
+  const names = Object.keys(testing).sort();
+
+  expect(names).toStrictEqual(['MemoryObjectStorage']);
 });

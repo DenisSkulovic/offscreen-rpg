@@ -1,13 +1,12 @@
-import assert from 'node:assert/strict';
 import http from 'node:http';
 import { context, trace } from '@opentelemetry/api';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 import { startTelemetry } from '../../src/telemetry/telemetry.module.js';
 import { close, grpcReceiver, listen } from '../otlp-receivers.js';
 
 // Own process (Vitest starts one for each file): telemetry is process-global.
 
-test('OBS-35 a fetch is a client span under the active span, and the request carries its trace context', async () => {
+test('OBS-35 OBS-45 a fetch is a client span under the active span, and the request carries its trace context', async () => {
   const seen: unknown[] = [];
   const server = http.createServer((request, response) => {
     seen.push(request.headers.traceparent);
@@ -34,17 +33,16 @@ test('OBS-35 a fetch is a client span under the active span, and the request car
   await close(server);
 
   const [, traceId, spanId = ''] = String(seen[0]).split('-');
-  assert.equal(traceId, parent.spanContext().traceId);
-  assert.notEqual(spanId, parent.spanContext().spanId);
+  expect(traceId).toBe(parent.spanContext().traceId);
+  expect(spanId).not.toBe(parent.spanContext().spanId);
   // No client metric: its attributes name the peer.
-  assert.doesNotMatch(
-    receiver.bodies('metrics'),
+  expect(receiver.bodies('metrics')).not.toMatch(
     /http\.client\.request\.duration/,
   );
   const sent = receiver.bodies('traces');
-  assert.match(sent, /parent-span/);
+  expect(sent).toMatch(/parent-span/);
   // The client span is named by its method alone (protobuf field 5, length 3).
-  assert.ok(sent.includes('*\u0003GET'));
+  expect(sent).toContain('*\u0003GET');
   // The span id is raw bytes: search for them as text, never as a pattern.
-  assert.ok(sent.includes(Buffer.from(spanId, 'hex').toString('latin1')));
+  expect(sent).toContain(Buffer.from(spanId, 'hex').toString('latin1'));
 });

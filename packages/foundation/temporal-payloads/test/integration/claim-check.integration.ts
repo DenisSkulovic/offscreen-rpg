@@ -4,16 +4,11 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, test, vi } from 'vitest';
 import { Client } from '@temporalio/client';
 import type { TestWorkflowEnvironment } from '@temporalio/testing';
-import {
-  bundleWorkflowCode,
-  Worker,
-  type WorkflowBundleWithSourceMap,
-} from '@temporalio/worker';
+import { bundleWorkflowCode, Worker } from '@temporalio/worker';
+import type { WorkflowBundleWithSourceMap } from '@temporalio/worker';
 import { MemoryObjectStorage } from '@offscreen/object-storage/testing';
-import {
-  ObjectStorageError,
-  type ObjectStorage,
-} from '@offscreen/object-storage';
+import { ObjectStorageError } from '@offscreen/object-storage';
+import type { ObjectStorage } from '@offscreen/object-storage';
 import { createDataConverter, KeyRing } from '@offscreen/temporal-payloads';
 import * as activities from './fixtures/activities.js';
 import {
@@ -83,16 +78,17 @@ async function claimWorld(name: string) {
         handle: Awaited<ReturnType<typeof client.workflow.start>>,
       ) => Promise<T>,
     ) =>
-      worker.runUntil(async () =>
-        body(
-          await client.workflow.start('largeWorkflow', {
-            args: [BLOB],
-            taskQueue: name,
-            workflowId: name,
-            // A refused task is tried again after this long.
-            workflowTaskTimeout: '1s',
-          }),
-        ),
+      worker.runUntil(
+        async () =>
+          await body(
+            await client.workflow.start('largeWorkflow', {
+              args: [BLOB],
+              taskQueue: name,
+              workflowId: name,
+              // A refused task is tried again after this long.
+              workflowTaskTimeout: '1s',
+            }),
+          ),
       ),
     /** Replays `history` as a restarted Worker does. */
     replay: (history: Parameters<typeof Worker.runReplayHistory>[1]) =>
@@ -122,7 +118,7 @@ test('TP-13 while the storage cannot be read the task is retried and nothing run
   const { outage, withWorkflow } = await claimWorld('claim-outage');
   outage.reads = true;
   await withWorkflow(async (handle) => {
-    await vi.waitUntil(() => outage.refused >= 2, { timeout: 8_000 });
+    await vi.waitUntil(() => outage.refused >= 2, { timeout: 8000 });
     const { status, raw } = await handle.describe();
     assert.equal(status.name, 'RUNNING');
     assert.deepEqual(raw.pendingActivities, []);
@@ -131,11 +127,11 @@ test('TP-13 while the storage cannot be read the task is retried and nothing run
   });
 });
 
-test('TP-17 a history replays while its objects are there, and fails once they are gone', async () => {
+test('TP-17 TP-33 a history replays while its objects are there, and fails once they are gone', async () => {
   const world = await claimWorld('claim-replay');
   const history = await world.withWorkflow(async (handle) => {
     await handle.result();
-    return handle.fetchHistory();
+    return await handle.fetchHistory();
   });
   await world.replay(history);
   await world.expireObjects();

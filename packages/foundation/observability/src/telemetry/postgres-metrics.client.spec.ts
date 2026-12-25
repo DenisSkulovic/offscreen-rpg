@@ -1,7 +1,8 @@
-import assert from 'node:assert/strict';
-import { test, vi } from 'vitest';
 import type { TracerProvider } from '@opentelemetry/api';
+import { PgInstrumentation } from '@opentelemetry/instrumentation-pg';
 import { MeterProvider, MetricReader } from '@opentelemetry/sdk-metrics';
+import { expect, test, vi } from 'vitest';
+
 import { PostgresMetricsClient } from './postgres-metrics.client.js';
 
 // What the instrumentation records for real statements is in test/integration/postgres-metrics.integration.ts.
@@ -14,64 +15,69 @@ class CollectingReader extends MetricReader {
   }
 }
 
-test.todo('OBS-16 a failed statement is recorded with its error type');
-test.todo('OBS-17 a refused or never acquired connection is counted');
-
-test('OBS-15 the views keep the query duration with the database system alone, and drop the pool metrics of the instrumentation', async () => {
+/** The client, and a meter of its instrumentation under its views. */
+function setup() {
+  const client = new PostgresMetricsClient();
   const reader = new CollectingReader();
   const meter = new MeterProvider({
     readers: [reader],
-    views: new PostgresMetricsClient().views,
+    views: client.views,
   }).getMeter('@opentelemetry/instrumentation-pg');
+  return { client, reader, meter };
+}
+
+test('OBS-15 OBS-46 the views keep the query duration with the database system alone, and drop the pool metrics of the instrumentation', async () => {
+  const { reader, meter } = setup();
   meter.createHistogram('db.client.operation.duration').record(1, {
     'db.system.name': 'postgresql',
     'db.query.text': 'select secret',
     'db.namespace': 'secret',
     'error.type': 'x',
   });
-  for (const name of [
-    'db.client.connection.count',
-    'db.client.connection.max',
-    'db.client.connection.pending_requests',
-  ]) {
-    meter.createCounter(name).add(1);
-  }
+  meter.createCounter('db.client.connection.count').add(1);
+  meter.createCounter('db.client.connection.max').add(1);
+  meter.createCounter('db.client.connection.pending_requests').add(1);
+
   const { resourceMetrics } = await reader.collect();
-  const exported = resourceMetrics.scopeMetrics.flatMap((s) => s.metrics);
-  assert.deepEqual(
-    exported.map((metric) => [
-      metric.descriptor.name,
-      metric.dataPoints.map((point) => point.attributes),
-    ]),
-    [['db.client.operation.duration', [{ 'db.system.name': 'postgresql' }]]],
-  );
+
+  expect(
+    resourceMetrics.scopeMetrics
+      .flatMap((scope) => scope.metrics)
+      .map((metric) => [
+        metric.descriptor.name,
+        metric.dataPoints.map((point) => point.attributes),
+      ]),
+  ).toStrictEqual([
+    ['db.client.operation.duration', [{ 'db.system.name': 'postgresql' }]],
+  ]);
 });
 
-test('OBS-15 the instrumentation reports no statement text, parameter or connection span', () => {
-  assert.deepEqual(
-    new PostgresMetricsClient().instrumentation.getConfig(),
-    Object.assign(
-      {
-        enhancedDatabaseReporting: false,
-        addSqlCommenterCommentToQueries: false,
-        enableTraceContextPropagation: false,
-        ignoreConnectSpans: true,
-      },
-      { enabled: true },
-    ),
-  );
+test('OBS-46 the instrumentation reports no statement text, parameter or connection span', () => {
+  const { client } = setup();
+
+  const config = client.instrumentation.getConfig();
+
+  expect(config).toStrictEqual({
+    enabled: true,
+    enhancedDatabaseReporting: false,
+    addSqlCommenterCommentToQueries: false,
+    enableTraceContextPropagation: false,
+    ignoreConnectSpans: true,
+  });
 });
 
-test('OBS-15 without spans the instrumentation is given a tracer that records nothing', () => {
-  const client = new PostgresMetricsClient();
+test('OBS-46 without spans the instrumentation is given a tracer that records nothing', () => {
   const providers: TracerProvider[] = [];
-  vi.spyOn(client.instrumentation, 'setTracerProvider').mockImplementation(
+  vi.spyOn(PgInstrumentation.prototype, 'setTracerProvider').mockImplementation(
     (provider: TracerProvider) => providers.push(provider),
   );
+  const { client } = setup();
+
   client.withoutSpans();
-  assert.equal(providers.length, 1);
-  assert.equal(
-    providers[0]?.getTracer('probe').startSpan('query').isRecording(),
-    false,
-  );
+
+  expect(
+    providers.map((provider) =>
+      provider.getTracer('probe').startSpan('query').isRecording(),
+    ),
+  ).toStrictEqual([false]);
 });

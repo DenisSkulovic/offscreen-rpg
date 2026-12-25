@@ -1,7 +1,6 @@
-import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { hostname } from 'node:os';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { z } from 'zod';
@@ -32,11 +31,11 @@ async function exportOnce(options: { deployment?: string }) {
 
 test('OBS-8 OBS-10 enabled export sends logs and runtime metrics, and no spans without traces', async () => {
   const sent = await exportOnce({ deployment: 'development' });
-  assert.match(sent.logs, /probe record/);
-  assert.match(sent.metrics, /nodejs\.eventloop\.utilization/);
-  assert.match(sent.metrics, /v8js\.memory\.heap\.used/);
-  assert.equal(sent.traces, '');
-  assert.equal(sent.recording, false);
+  expect(sent.logs).toMatch(/probe record/);
+  expect(sent.metrics).toMatch(/nodejs\.eventloop\.utilization/);
+  expect(sent.metrics).toMatch(/v8js\.memory\.heap\.used/);
+  expect(sent.traces).toBe('');
+  expect(sent.recording).toBe(false);
 });
 
 test('OBS-9 every signal carries the service name, a new instance id per start and the deployment only', async () => {
@@ -46,23 +45,32 @@ test('OBS-9 every signal carries the service name, a new instance id per start a
   ]);
   const firstIds = new Set(first.metrics.match(UUID));
   const secondIds = new Set(second.metrics.match(UUID));
-  assert.equal(firstIds.size, 1);
-  assert.equal(secondIds.size, 1);
-  assert.notDeepEqual([...firstIds], [...secondIds]);
-  for (const body of [first.logs, first.metrics]) {
-    assert.match(body, /service\.name[\s\S]*probe-service/);
-    assert.match(body, /service\.instance\.id/);
-    assert.match(body, /deployment\.environment\.name[\s\S]*development/);
-    for (const detected of [
-      'host.',
-      'process.',
-      'os.',
-      'container.',
-      'telemetry.sdk',
-      hostname(),
-    ]) {
-      assert.equal(body.includes(detected), false, `${detected} is exported`);
-    }
-  }
-  assert.equal(second.metrics.includes('deployment.environment.name'), false);
+  expect(firstIds.size).toBe(1);
+  expect(secondIds.size).toBe(1);
+  expect([...firstIds]).not.toStrictEqual([...secondIds]);
+  const bodies = [first.logs, first.metrics];
+  const detected = [
+    'host.',
+    'process.',
+    'os.',
+    'container.',
+    'telemetry.sdk',
+    hostname(),
+  ];
+  expect(bodies).toStrictEqual([
+    expect.stringMatching(/service\.name[\s\S]*probe-service/),
+    expect.stringMatching(/service\.name[\s\S]*probe-service/),
+  ]);
+  expect(bodies).toStrictEqual([
+    expect.stringMatching(/service\.instance\.id/),
+    expect.stringMatching(/service\.instance\.id/),
+  ]);
+  expect(bodies).toStrictEqual([
+    expect.stringMatching(/deployment\.environment\.name[\s\S]*development/),
+    expect.stringMatching(/deployment\.environment\.name[\s\S]*development/),
+  ]);
+  expect(
+    detected.filter((name) => bodies.some((body) => body.includes(name))),
+  ).toStrictEqual([]);
+  expect(second.metrics).not.toContain('deployment.environment.name');
 });

@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
-import { createServer, connect, type Server, type Socket } from 'node:net';
+import { createServer, connect } from 'node:net';
+import type { Server, Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, onTestFinished, test } from 'vitest';
@@ -20,13 +21,13 @@ import { createTestDatabase } from '../../src/test-database/test-database.module
 import {
   MigrationRefusedError,
   MigrationUnconfirmedError,
-  type MigrationRefusal,
 } from '../../src/migrations/migration.errors.js';
+import type { MigrationRefusal } from '../../src/migrations/migration.errors.js';
 import type { MigrationTarget } from '../../src/migrations/migration.types.js';
 
 const ADMIN_URL = process.env.DB_TEST_ADMIN_URL;
 assert.ok(
-  ADMIN_URL,
+  ADMIN_URL !== undefined && ADMIN_URL !== '',
   'DB_TEST_ADMIN_URL is required (disposable instance only)',
 );
 const adminUrl: string = ADMIN_URL;
@@ -103,11 +104,16 @@ function ledgerCount(url: string): Promise<number> {
     async (c) =>
       must(
         (
-          await c.query<{ n: number }>(
-            'SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations',
+          await c.query<{ entries: number }>(
+            `
+  SELECT
+    count(*)::int AS entries
+  FROM
+    drizzle.__drizzle_migrations
+`,
           )
         ).rows[0],
-      ).n,
+      ).entries,
   );
 }
 async function withClient<T>(
@@ -214,14 +220,26 @@ test('DB-18 DB-29 DB-34 a clean database gets the history, a repeat run changes 
   await migrations.applyMigrations(f.target, FIXTURE);
   assert.equal(await ledgerCount(f.target.connectionString), 1);
   await withClient(f.target.connectionString, (c) =>
-    c.query('INSERT INTO db_component_fixture VALUES (1, 5)'),
+    c.query(`
+  INSERT INTO
+    db_component_fixture
+  VALUES
+    (1, 5)
+`),
   );
   await migrations.applyMigrations(f.target, FIXTURE);
   assert.equal(await ledgerCount(f.target.connectionString), 1);
   await migrations.applyMigrations(f.target, historyPlus(APPEND_NOTE));
   assert.equal(await ledgerCount(f.target.connectionString), 2);
   const rows = await withClient(f.target.connectionString, (c) =>
-    c.query('SELECT id, amount, note FROM db_component_fixture'),
+    c.query(`
+  SELECT
+    id,
+    amount,
+    note
+  FROM
+    db_component_fixture
+`),
   );
   assert.deepEqual(rows.rows, [{ id: 1, amount: 5, note: null }]);
 });
@@ -254,7 +272,11 @@ test('DB-20 DB-26 a database whose ledger holds another migration takes no furth
   const f = await provision();
   await migrations.applyMigrations(f.target, FIXTURE);
   await withClient(f.target.connectionString, (c) =>
-    c.query("UPDATE drizzle.__drizzle_migrations SET hash = 'x'"),
+    c.query(`
+  UPDATE drizzle.__drizzle_migrations
+  SET
+    hash = 'x'
+`),
   );
   await assert.rejects(
     migrations.applyMigrations(f.target, historyPlus(APPEND_NOTE)),
@@ -266,14 +288,20 @@ test('DB-20 DB-26 a database whose ledger holds another migration takes no furth
 test('DB-20 DB-25 a concurrent run is refused at once, not queued', async () => {
   const f = await provision();
   await withClient(f.target.connectionString, async (holder) => {
-    await holder.query('SELECT pg_advisory_lock(683291351::bigint)');
+    await holder.query(`
+  SELECT
+    pg_advisory_lock(683291351::bigint)
+`);
     const started = Date.now();
     await assert.rejects(
       migrations.applyMigrations(f.target, FIXTURE),
       refused('lock-busy'),
     );
     assert.ok(Date.now() - started < 3000);
-    await holder.query('SELECT pg_advisory_unlock(683291351::bigint)');
+    await holder.query(`
+  SELECT
+    pg_advisory_unlock(683291351::bigint)
+`);
   });
   await assertUntouched(f.target.connectionString);
   await migrations.applyMigrations(f.target, FIXTURE);
@@ -334,7 +362,13 @@ test('DB-20 DB-28 a foreign-owned schema or relation and an invalid index are re
   const index = await provision();
   await migrations.applyMigrations(index.target, FIXTURE);
   await withClient(index.target.connectionString, async (c) => {
-    await c.query('INSERT INTO db_component_fixture VALUES (1, 7), (2, 7)');
+    await c.query(`
+  INSERT INTO
+    db_component_fixture
+  VALUES
+    (1, 7),
+    (2, 7)
+`);
     // A failed concurrent build leaves an invalid index behind.
     await assert.rejects(
       c.query(
@@ -399,22 +433,31 @@ test('DB-19 DB-30 DB-34 DB-37 a failing migration leaves no partial schema, is u
     assert.equal(
       must(
         (
-          await c.query<{ n: number }>(
-            'SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations',
+          await c.query<{ entries: number }>(
+            `
+  SELECT
+    count(*)::int AS entries
+  FROM
+    drizzle.__drizzle_migrations
+`,
           )
         ).rows[0],
-      ).n,
+      ).entries,
       0,
     );
     for (const table of ['db_component_fixture', 'half_done']) {
       assert.equal(
         must(
           (
-            await c.query<{ t: string | null }>('SELECT to_regclass($1) AS t', [
-              `public.${table}`,
-            ])
+            await c.query<{ found: string | null }>(
+              `
+  SELECT
+    to_regclass($1) AS found
+`,
+              [`public.${table}`],
+            )
           ).rows[0],
-        ).t,
+        ).found,
         null,
       );
     }
@@ -422,7 +465,10 @@ test('DB-19 DB-30 DB-34 DB-37 a failing migration leaves no partial schema, is u
       must(
         (
           await c.query<{ ok: boolean }>(
-            'SELECT pg_try_advisory_lock(683291351::bigint) AS ok',
+            `
+  SELECT
+    pg_try_advisory_lock(683291351::bigint) AS ok
+`,
           )
         ).rows[0],
       ).ok,
@@ -467,12 +513,29 @@ describe('transactions', () => {
 
   const insert = (executor: Pick<Db, 'execute'>, id: number, amount = 1) =>
     executor.execute(
-      sql`INSERT INTO db_component_fixture VALUES (${id}, ${amount})`,
+      sql`
+  INSERT INTO
+    db_component_fixture
+  VALUES
+    (
+      ${id},
+      ${amount}
+    )
+`,
     );
   /** Which of these rows another connection sees. */
   const stored = async (...ids: number[]) => {
     const { rows } = await database.db.execute<{ id: number }>(
-      sql`SELECT id FROM db_component_fixture WHERE id IN ${ids} ORDER BY id`,
+      sql`
+  SELECT
+    id
+  FROM
+    db_component_fixture
+  WHERE
+    id IN ${ids}
+  ORDER BY
+    id
+`,
     );
     return rows.map((row) => row.id);
   };
@@ -551,12 +614,24 @@ test('DB-4 a statement over the timeout is cancelled and the pool keeps serving'
   );
   const started = Date.now();
   await assert.rejects(
-    database.db.execute(sql`SELECT pg_sleep(5)`),
+    database.db.execute(sql`
+  SELECT
+    pg_sleep(5)
+`),
     (e: { cause?: { code?: string } }) => e.cause?.code === '57014',
   );
   assert.ok(Date.now() - started < 3000);
   assert.equal(
-    Number(must((await database.db.execute(sql`SELECT 1 AS n`)).rows[0]).n),
+    Number(
+      must(
+        (
+          await database.db.execute(sql`
+  SELECT
+    1 AS one
+`)
+        ).rows[0],
+      ).one,
+    ),
     1,
   );
   await database.close();
@@ -577,13 +652,28 @@ test('DB-4 a transaction idle beyond its timeout is ended by the server and the 
   try {
     await assert.rejects(
       database.db.transaction(async (tx) => {
-        await tx.execute(sql`SELECT 1`);
+        await tx.execute(sql`
+  SELECT
+    1
+`);
         await new Promise((r) => setTimeout(r, 1000));
-        await tx.execute(sql`SELECT 1`);
+        await tx.execute(sql`
+  SELECT
+    1
+`);
       }),
     );
     assert.equal(
-      Number(must((await database.db.execute(sql`SELECT 1 AS n`)).rows[0]).n),
+      Number(
+        must(
+          (
+            await database.db.execute(sql`
+  SELECT
+    1 AS one
+`)
+          ).rows[0],
+        ).one,
+      ),
       1,
     );
   } finally {
@@ -607,8 +697,14 @@ test('DB-43 a connection past its lifetime finishes its transaction, then is rep
   );
   const pid = async (executor: { execute: Db['execute'] }) =>
     Number(
-      must((await executor.execute(sql`SELECT pg_backend_pid() AS p`)).rows[0])
-        .p,
+      must(
+        (
+          await executor.execute(sql`
+  SELECT
+    pg_backend_pid() AS pid
+`)
+        ).rows[0],
+      ).pid,
     );
   try {
     const first = await pid(database.db);
@@ -665,14 +761,24 @@ test('DB-10 a query on a connection that stops answering rejects within the stat
     },
   );
   try {
-    await database.db.execute(sql`SELECT 1`);
+    await database.db.execute(sql`
+  SELECT
+    1
+`);
     proxy.state.stalled = true;
     // A hung query must not hang the suite: give it three seconds.
     const outcome = await Promise.race([
-      database.db.execute(sql`SELECT 1`).then(
-        () => 'answered',
-        () => 'rejected',
-      ),
+      database.db
+        .execute(
+          sql`
+  SELECT
+    1
+`,
+        )
+        .then(
+          () => 'answered',
+          () => 'rejected',
+        ),
       new Promise((r) =>
         setTimeout(() => {
           r('still waiting');

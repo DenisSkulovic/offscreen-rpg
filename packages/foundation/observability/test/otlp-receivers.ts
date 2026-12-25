@@ -1,6 +1,5 @@
 // Fake OTLP endpoints for the specification tests. Protobuf carries names, string values and
 // UUIDs as plain bytes, so a test reads what was exported by searching the request bodies.
-import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import http from 'node:http';
 import { createServer } from 'node:http2';
@@ -10,13 +9,18 @@ import type { Server, Socket } from 'node:net';
 export async function listen(server: Server): Promise<string> {
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const address = server.address();
-  assert.ok(address !== null && typeof address === 'object', 'not listening');
+  if (address === null || typeof address !== 'object') {
+    throw new Error('not listening');
+  }
   return `http://127.0.0.1:${String(address.port)}`;
 }
 
 /** Closes `server`, and first the connections still open. */
-export const close = (server: Server, sockets: Iterable<Socket> = []) =>
-  new Promise<void>((resolve) => {
+export async function close(
+  server: Server,
+  sockets: Iterable<Socket> = [],
+): Promise<void> {
+  await new Promise<void>((resolve) => {
     for (const socket of sockets) {
       socket.destroy();
     }
@@ -24,6 +28,7 @@ export const close = (server: Server, sockets: Iterable<Socket> = []) =>
       resolve();
     });
   });
+}
 
 type Signal = 'logs' | 'metrics' | 'traces';
 

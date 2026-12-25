@@ -1,9 +1,7 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
 import type { MigrationMeta } from 'drizzle-orm/migrator';
+import { expect, test } from 'vitest';
 
-import { must } from '../../test/fixtures/must.js';
-import { MigrationRefusedError } from './migration.errors.js';
+import { refusal } from '../../test/fixtures/refusal.js';
 import {
   assertAllowedUrl,
   assertExpectedIdentity,
@@ -11,117 +9,144 @@ import {
   assertOrderedHistory,
 } from './migration.rules.js';
 
-const entry = (when: number): MigrationMeta => ({
-  sql: [],
-  bps: true,
-  folderMillis: when,
-  hash: `hash-${String(when)}`,
-});
+const TARGET = {
+  connectionString: 'postgresql://u@h/game',
+  expectedDatabase: 'game',
+  expectedRole: 'game_migrate',
+};
+const IDENTITY = {
+  session_user: 'game_migrate',
+  current_user: 'game_migrate',
+  db: 'game',
+  recovery: false,
+};
+const FIRST = { hash: 'hash-1', created_at: '1' };
+const SECOND = { hash: 'hash-2', created_at: '2' };
 
-function refusal(reason: string, entry?: number) {
-  return (error: unknown) => {
-    assert.ok(error instanceof MigrationRefusedError);
-    assert.equal(error.reason, reason);
-    assert.equal(error.entry, entry);
-    return true;
+function makeEntry(when: number): MigrationMeta {
+  return {
+    sql: [],
+    bps: true,
+    folderMillis: when,
+    hash: `hash-${String(when)}`,
   };
 }
 
-test('DB-22 a PostgreSQL URL may carry its TLS settings and application name', () => {
-  for (const url of [
-    'postgres://u@h/game',
-    'postgresql://u@h/game',
-    ...['sslmode', 'sslrootcert', 'sslcert', 'sslkey', 'application_name'].map(
-      (name) => `postgresql://u@h/game?${name}=x`,
-    ),
-  ]) {
+test.each([
+  { url: 'postgres://u@h/game' },
+  { url: 'postgresql://u@h/game' },
+  { url: 'postgresql://u@h/game?sslmode=x' },
+  { url: 'postgresql://u@h/game?sslrootcert=x' },
+  { url: 'postgresql://u@h/game?sslcert=x' },
+  { url: 'postgresql://u@h/game?sslkey=x' },
+  { url: 'postgresql://u@h/game?application_name=x' },
+])(
+  'DB-22 the URL $url, plain or with TLS settings or an application name, is allowed',
+  ({ url }) => {
+    const checking = () => {
+      assertAllowedUrl(url);
+    };
+
+    expect(checking).not.toThrow();
+  },
+);
+
+test('DB-22 a URL with another parameter is refused', () => {
+  const url = 'postgresql://u@h/game?sslmode=require&host=other';
+
+  const checking = () => {
     assertAllowedUrl(url);
-  }
-  assert.throws(() => {
-    assertAllowedUrl('postgresql://u@h/game?sslmode=require&host=other');
-  }, refusal('url-option'));
+  };
+
+  expect(checking).toThrow(refusal('url-option'));
 });
 
-test('DB-21 history timestamps are positive whole numbers that strictly increase', () => {
-  assertOrderedHistory([]);
-  assertOrderedHistory([entry(1), entry(2)]);
-  for (const [history, at] of [
-    [[entry(0)], 0],
-    [[entry(1.5)], 0],
-    [[entry(Number.MAX_SAFE_INTEGER + 1)], 0],
-    [[entry(2), entry(2)], 1],
-    [[entry(2), entry(1)], 1],
-  ] as const) {
-    assert.throws(
-      () => {
-        assertOrderedHistory(history);
-      },
-      refusal('history', at),
-    );
-  }
+test.each([{ whens: [] }, { whens: [1, 2] }])(
+  'DB-21 the timestamps $whens strictly increase and are accepted',
+  ({ whens }) => {
+    const checking = () => {
+      assertOrderedHistory(whens.map(makeEntry));
+    };
+
+    expect(checking).not.toThrow();
+  },
+);
+
+test.each([
+  { whens: [0], at: 0 },
+  { whens: [1.5], at: 0 },
+  { whens: [Number.MAX_SAFE_INTEGER + 1], at: 0 },
+  { whens: [2, 2], at: 1 },
+  { whens: [2, 1], at: 1 },
+])(
+  'DB-21 the timestamps $whens, not positive whole numbers that increase, are refused',
+  ({ whens, at }) => {
+    const checking = () => {
+      assertOrderedHistory(whens.map(makeEntry));
+    };
+
+    expect(checking).toThrow(refusal('history', at));
+  },
+);
+
+test('DB-23 DB-44 the expected role on the expected writable database is accepted', () => {
+  const checking = () => {
+    assertExpectedIdentity(IDENTITY, TARGET);
+  };
+
+  expect(checking).not.toThrow();
 });
 
-test('DB-23 DB-44 only the expected role on the expected writable database is accepted', () => {
-  const target = {
-    connectionString: 'postgresql://u@h/game',
-    expectedDatabase: 'game',
-    expectedRole: 'game_migrate',
+test.each([
+  { name: 'no identity', found: undefined },
+  {
+    name: 'another session user',
+    found: { ...IDENTITY, session_user: 'postgres' },
+  },
+  {
+    name: 'another current user',
+    found: { ...IDENTITY, current_user: 'postgres' },
+  },
+  { name: 'another database', found: { ...IDENTITY, db: 'other' } },
+  { name: 'a server in recovery', found: { ...IDENTITY, recovery: true } },
+])('DB-23 DB-44 $name is refused', ({ found }) => {
+  const checking = () => {
+    assertExpectedIdentity(found, TARGET);
   };
-  const identity = {
-    session_user: 'game_migrate',
-    current_user: 'game_migrate',
-    db: 'game',
-    recovery: false,
-  };
-  assertExpectedIdentity(identity, target);
-  for (const found of [
-    undefined,
-    { ...identity, session_user: 'postgres' },
-    { ...identity, current_user: 'postgres' },
-    { ...identity, db: 'other' },
-    { ...identity, recovery: true },
-  ]) {
-    assert.throws(() => {
-      assertExpectedIdentity(found, target);
-    }, refusal('identity'));
-  }
+
+  expect(checking).toThrow(refusal('identity'));
 });
 
 // Implementation test of the ledger comparison; DB-26 itself is proved against PostgreSQL.
-test('DB-26 the ledger must be an exact prefix of the history', () => {
-  const history = [entry(1), entry(2)];
-  const rows = history.map((m) => ({
-    hash: m.hash,
-    created_at: String(m.folderMillis),
-  }));
-  assertLedgerPrefix(history, []);
-  assertLedgerPrefix(history, rows.slice(0, 1));
-  assertLedgerPrefix(history, rows);
-  assert.throws(
-    () => {
-      assertLedgerPrefix(history, [...rows, must(rows[0])]);
-    },
-    refusal('ledger-mismatch', 2),
-  );
-  assert.throws(
-    () => {
-      assertLedgerPrefix(history, [{ ...must(rows[0]), hash: 'x' }]);
-    },
-    refusal('ledger-mismatch', 0),
-  );
-  assert.throws(
-    () => {
-      assertLedgerPrefix(history, [
-        must(rows[0]),
-        { ...must(rows[1]), created_at: null },
-      ]);
-    },
-    refusal('ledger-mismatch', 1),
-  );
-  assert.throws(
-    () => {
-      assertLedgerPrefix(history, [must(rows[1])]);
-    },
-    refusal('ledger-mismatch', 0),
-  );
+test.each([
+  { name: 'empty', ledger: [] },
+  { name: 'partial', ledger: [FIRST] },
+  { name: 'full', ledger: [FIRST, SECOND] },
+])('DB-26 a $name exact prefix of the history is accepted', ({ ledger }) => {
+  const history = [makeEntry(1), makeEntry(2)];
+
+  const checking = () => {
+    assertLedgerPrefix(history, ledger);
+  };
+
+  expect(checking).not.toThrow();
+});
+
+test.each([
+  { name: 'longer than the history', ledger: [FIRST, SECOND, FIRST], at: 2 },
+  { name: 'of another hash', ledger: [{ ...FIRST, hash: 'x' }], at: 0 },
+  {
+    name: 'without a timestamp',
+    ledger: [FIRST, { ...SECOND, created_at: null }],
+    at: 1,
+  },
+  { name: 'out of order', ledger: [SECOND], at: 0 },
+])('DB-26 a ledger $name is refused', ({ ledger, at }) => {
+  const history = [makeEntry(1), makeEntry(2)];
+
+  const checking = () => {
+    assertLedgerPrefix(history, ledger);
+  };
+
+  expect(checking).toThrow(refusal('ledger-mismatch', at));
 });

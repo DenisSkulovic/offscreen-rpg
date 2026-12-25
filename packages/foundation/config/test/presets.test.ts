@@ -22,7 +22,9 @@ async function preset(name: string) {
   return presetSchema.parse(JSON.parse(await readFile(file, 'utf8')));
 }
 
-const baseOptions = async () => (await preset('base')).compilerOptions;
+async function baseOptions() {
+  return (await preset('base')).compilerOptions;
+}
 
 test('CFG-1 the base preset targets ES2023 and is strict', async () => {
   const options = await baseOptions();
@@ -81,7 +83,7 @@ test('CFG-24 the scripts preset keeps the node preset and accepts only what Node
   });
 });
 
-test('CFG-5 the package exports exactly the presets, the commands and what they load', async () => {
+test('CFG-5 CFG-30 the package exports exactly the presets, the commands and what they load', async () => {
   const { exports } = manifestSchema.parse(
     JSON.parse(
       await readFile(new URL('../package.json', import.meta.url), 'utf8'),

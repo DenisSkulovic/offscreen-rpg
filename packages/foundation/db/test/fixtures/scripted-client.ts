@@ -1,9 +1,7 @@
 import { Client } from 'pg';
 
-import {
-  scriptedDatabase,
-  type ExpectedStatement,
-} from '../../src/testing/index.js';
+import { scriptedDatabase } from '../../src/testing/index.js';
+import type { ExpectedStatement } from '../../src/testing/index.js';
 import { spyOnQuery } from './pg-calls.js';
 
 /** A pg Client that never connects and answers from the script. */

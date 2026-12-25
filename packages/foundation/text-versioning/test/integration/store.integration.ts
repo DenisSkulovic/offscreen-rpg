@@ -7,11 +7,9 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, test } from 'vitest';
-import {
-  createTestDatabase,
-  type TestDatabase,
-} from '@offscreen/db/test-database';
-import { calculateDigest } from '../../src/index.js';
+import { createTestDatabase } from '@offscreen/db/test-database';
+import type { TestDatabase } from '@offscreen/db/test-database';
+import { calculateDigest } from '../../src/encoding/content.rules.js';
 import { createTextStore } from '../../src/public/store.index.js';
 import { must } from '../fixtures/must.js';
 import { asRole, sqlState } from './role-statement.js';
@@ -43,7 +41,7 @@ async function put(
     chained = false,
   }: { readonly scope?: string; readonly chained?: boolean } = {},
 ) {
-  return fx.db.transaction(async (tx) => {
+  return await fx.db.transaction(async (tx) => {
     const ids: string[] = [];
     let erased = false;
     let base: { text: string; id: string } | undefined;
@@ -63,7 +61,7 @@ async function put(
 }
 
 async function read(scope: string, ids: readonly string[]) {
-  return textStore.readTexts(fx.db, scope, ids);
+  return await textStore.readTexts(fx.db, scope, ids);
 }
 
 async function erase(scope: string) {
@@ -92,11 +90,12 @@ async function refused(
   });
 }
 
-const versions = (n: number) =>
-  Array.from(
+function versions(n: number): string[] {
+  return Array.from(
     { length: n },
     (_, i) => `chapter one\n${'a line. '.repeat(400)}\nrevision ${String(i)}`,
   );
+}
 
 describe('stored texts', () => {
   test('TV-26 TV-29 TV-31 TV-64 a stored text reads back exactly under its minted id, including empty text', async () => {
@@ -232,8 +231,22 @@ describe('stored texts', () => {
     const topId = randomUUID();
     await asRole(
       fx.urls.runtime,
-      `INSERT INTO stored_text (id, scope_id, digest, byte_length, encoding, base_id, depth, chain_bytes, payload)
-       VALUES ($1, $2, $3, $4, 'zstd-delta', $5, 32, 0, $6)`,
+      `
+  INSERT INTO
+    stored_text (
+      id,
+      scope_id,
+      digest,
+      byte_length,
+      encoding,
+      base_id,
+      depth,
+      chain_bytes,
+      payload
+    )
+  VALUES
+    ($1, $2, $3, $4, 'zstd-delta', $5, 32, 0, $6)
+`,
       [
         topId,
         deep.scope,
@@ -352,7 +365,7 @@ async function liveRow(
   scope: string,
   {
     base = null,
-    depth = base ? 1 : 0,
+    depth = base === null ? 0 : 1,
     url = fx.urls.runtime,
   }: {
     readonly base?: string | null;
@@ -363,9 +376,23 @@ async function liveRow(
   const id = randomUUID();
   await asRole(
     url,
-    `INSERT INTO stored_text (id, scope_id, digest, byte_length, encoding, base_id, depth, chain_bytes, payload)
-     VALUES ($1, $2, $3, 1, $4, $5, $6, 0, '\\x78')`,
-    [id, scope, DIGEST, base ? 'zstd-delta' : 'raw', base, depth],
+    `
+  INSERT INTO
+    stored_text (
+      id,
+      scope_id,
+      digest,
+      byte_length,
+      encoding,
+      base_id,
+      depth,
+      chain_bytes,
+      payload
+    )
+  VALUES
+    ($1, $2, $3, 1, $4, $5, $6, 0, '\\x78')
+`,
+    [id, scope, DIGEST, base === null ? 'raw' : 'zstd-delta', base, depth],
   );
   return id;
 }
@@ -391,8 +418,9 @@ describe('owned data, enforced by PostgreSQL', () => {
     const b = await scopeRow();
     const base = await liveRow(a);
     await refusedInsert(b, base, '23503');
-    assert.ok(
+    assert.notEqual(
       await liveRow(a, { base }),
+      '',
       'a base in the same scope is admitted',
     );
   });
@@ -494,7 +522,13 @@ describe('owned data, enforced by PostgreSQL', () => {
     try {
       await eraser.query('BEGIN');
       await eraser.query(
-        'UPDATE text_scope SET erased_at = now() WHERE id = $1',
+        `
+          UPDATE text_scope
+          SET
+            erased_at = now()
+          WHERE
+            id = $1
+        `,
         [scope],
       );
       const insert = liveRow(scope); // waits on the scope row
@@ -513,8 +547,21 @@ describe('owned data, enforced by PostgreSQL', () => {
       await writer.query('BEGIN');
       const id = randomUUID();
       await writer.query(
-        `INSERT INTO stored_text (id, scope_id, digest, byte_length, encoding, depth, chain_bytes, payload)
-           VALUES ($1, $2, $3, 1, 'raw', 0, 0, '\\x78')`,
+        `
+  INSERT INTO
+    stored_text (
+      id,
+      scope_id,
+      digest,
+      byte_length,
+      encoding,
+      depth,
+      chain_bytes,
+      payload
+    )
+  VALUES
+    ($1, $2, $3, 1, 'raw', 0, 0, '\\x78')
+`,
         [id, scope, DIGEST],
       );
       let erased = false;

@@ -32,8 +32,9 @@ after(() => {
 });
 
 const CONFIG = "export { default } from '../../vitest/server.ts';\n";
-const passing = (name: string) =>
-  `import { test } from 'vitest';\ntest('${name}', () => {});\n`;
+function passing(name: string) {
+  return `import { test } from 'vitest';\ntest('${name}', () => {});\n`;
+}
 
 function workspace(files: Record<string, string>) {
   const root = mkdtempSync(join(parent, 'vitest-server-'));
@@ -50,8 +51,8 @@ function workspace(files: Record<string, string>) {
 // Vitest refuses a focused case by itself in CI (CFG-23), so no run here looks like one.
 const { CI: _, ...workstation } = process.env;
 // `timeout` ends the whole process group, the workers included.
-const run = (cwd: string, project: string, ...options: string[]) =>
-  spawnSync(
+function run(cwd: string, project: string, ...options: string[]) {
+  return spawnSync(
     'timeout',
     [
       '--signal=KILL',
@@ -66,17 +67,19 @@ const run = (cwd: string, project: string, ...options: string[]) =>
     ],
     { cwd, env: workstation, encoding: 'utf8' },
   );
+}
 const results = z.object({
   testResults: z.array(
     z.object({ assertionResults: z.array(z.object({ title: z.string() })) }),
   ),
 });
-const casesOf = (root: string) =>
-  results
+function casesOf(root: string) {
+  return results
     .parse(JSON.parse(readFileSync(join(root, 'result.json'), 'utf8')))
     .testResults.flatMap(({ assertionResults }) => assertionResults)
     .map(({ title }) => title)
     .sort();
+}
 
 test('CFG-18 each project runs its own files and none of the other', () => {
   const root = workspace({
@@ -171,4 +174,15 @@ test('CFG-23 the unit test command refuses a focused case whatever the configura
     { cwd: root, env: workstation, encoding: 'utf8' },
   );
   assert.equal(status, 1, stdout + stderr);
+});
+
+test('CFG-44 a case that replaced the clock leaves the real one to the next case', () => {
+  const root = workspace({
+    'src/a.spec.ts': `import { expect, test, vi } from 'vitest';
+test('replaces the clock', () => { vi.useFakeTimers({ now: 0 }); });
+test('has the real clock', () => { expect(vi.isFakeTimers()).toBe(false); });
+`,
+  });
+  const { status, stdout, stderr } = run(root, 'unit');
+  assert.equal(status, 0, stdout + stderr);
 });

@@ -1,15 +1,15 @@
-import assert from 'node:assert/strict';
-import {
-  Agent,
-  createServer,
-  type IncomingHttpHeaders,
-  type Server,
-} from 'node:http';
+import { Agent, createServer } from 'node:http';
+import type { IncomingHttpHeaders, Server } from 'node:http';
 import type { Socket } from 'node:net';
-import { duplexPair, type Duplex } from 'node:stream';
+import { duplexPair } from 'node:stream';
+import type { Duplex } from 'node:stream';
+import { setImmediate as turn } from 'node:timers/promises';
+
 import * as root from '@offscreen/object-storage';
-import { test, vi } from 'vitest';
-import { must } from '../fixtures/must.js';
+import { expect, test, vi } from 'vitest';
+
+import { thrownBy } from '../fixtures/failure.js';
+import { storageError } from '../fixtures/storage-error.js';
 
 // The storage that the built package's createObjectStorage returns, through its own export map, with
 // the real SDK over connections in memory: the server records each request it answers, and nothing
@@ -39,8 +39,15 @@ interface SentRequest {
   readonly headers: IncomingHttpHeaders;
 }
 
-/** An S3 stand-in: answers PUT with 200 and everything else with 503; counts open connections. */
-function standIn() {
+/**
+ * The built storage over an S3 stand-in, with default-chain credentials in the environment. The
+ * stand-in answers PUT with 200 and everything else with 503, and counts open connections.
+ */
+function setup(config: Partial<root.ObjectStorageConfig> = {}) {
+  vi.stubEnv('AWS_ACCESS_KEY_ID', 'AKIDOBJTEST');
+  vi.stubEnv('AWS_SECRET_ACCESS_KEY', 'test-secret');
+  vi.stubEnv('AWS_PROFILE', undefined);
+  vi.stubEnv('AWS_SESSION_TOKEN', undefined);
   const requests: SentRequest[] = [];
   const server = createServer((request, response) => {
     requests.push({
@@ -69,107 +76,94 @@ function standIn() {
   vi.spyOn(Agent.prototype, 'createConnection').mockImplementation(() =>
     connectionTo(server),
   );
-  return { requests, sockets, endpoint: 'http://store.example:8333' };
-}
-
-function withCredentials() {
-  vi.stubEnv('AWS_ACCESS_KEY_ID', 'AKIDOBJTEST');
-  vi.stubEnv('AWS_SECRET_ACCESS_KEY', 'test-secret');
-  vi.stubEnv('AWS_PROFILE', undefined);
-  vi.stubEnv('AWS_SESSION_TOKEN', undefined);
-}
-
-test('OBJ-3 the built storage addresses the configured store with default-chain credentials and sends nothing on creation', async () => {
-  withCredentials();
-  const { requests, endpoint } = standIn();
   const storage = root.createObjectStorage({
     bucket: 'offscreen-dev',
     region: 'us-east-1',
-    endpoint,
-    prefix: 'run-1',
+    endpoint: 'http://store.example:8333',
     forcePathStyle: true,
+    ...config,
   });
-  await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(requests.length, 0);
-  assert.equal(
-    await storage.putIfAbsent('a/b', Buffer.from('x'), 'text/plain'),
-    'written',
+  return { storage, requests, sockets };
+}
+
+/** The method and path of each request. */
+function targetsOf(requests: readonly SentRequest[]) {
+  return requests.map(({ method, url }) => [method, url.split('?')[0]]);
+}
+
+test('OBJ-35 the built storage sends nothing on creation', async () => {
+  const { requests } = setup();
+
+  await turn();
+
+  expect(requests).toStrictEqual([]);
+});
+
+test('OBJ-3 OBJ-36 the built storage addresses the configured store with default-chain credentials', async () => {
+  const { storage, requests } = setup({ prefix: 'run-1' });
+
+  const result = await storage.putIfAbsent(
+    'a/b',
+    Buffer.from('x'),
+    'text/plain',
   );
-  assert.equal(requests.length, 1);
-  const put = must(requests[0]);
-  assert.equal(put.method, 'PUT');
-  assert.equal(put.url.split('?')[0], '/offscreen-dev/run-1/a/b');
-  assert.equal(put.headers['if-none-match'], '*');
-  assert.equal(put.headers.host, 'store.example:8333');
-  assert.match(put.headers.authorization ?? '', /Credential=AKIDOBJTEST\//);
-  assert.match(put.headers.authorization ?? '', /\/us-east-1\/s3\//);
+
+  expect(result).toBe('written');
+  expect(targetsOf(requests)).toStrictEqual([
+    ['PUT', '/offscreen-dev/run-1/a/b'],
+  ]);
+  expect(requests[0]?.headers).toMatchObject({
+    'if-none-match': '*',
+    host: 'store.example:8333',
+  });
+  expect(requests[0]?.headers.authorization).toMatch(
+    /Credential=AKIDOBJTEST\//,
+  );
+  expect(requests[0]?.headers.authorization).toMatch(/\/us-east-1\/s3\//);
 });
 
 test('OBJ-4 the built storage makes one attempt: a throttled read is unavailable after one request', async () => {
-  withCredentials();
-  const { requests, endpoint } = standIn();
-  const storage = root.createObjectStorage({
-    bucket: 'offscreen-dev',
-    region: 'us-east-1',
-    endpoint,
-    forcePathStyle: true,
-  });
-  await assert.rejects(
-    () => storage.get('a', 8),
-    (e) => e instanceof root.ObjectStorageError && e.code === 'unavailable',
-  );
-  assert.equal(requests.length, 1);
+  const { storage, requests } = setup();
+
+  const error = await thrownBy(storage.get('a', 8));
+
+  expect(error).toBeInstanceOf(root.ObjectStorageError);
+  expect(error).toMatchObject(storageError('unavailable'));
+  expect(requests).toHaveLength(1);
 });
 
 test('OBJ-32 destroy closes the connections of the built storage', async () => {
-  withCredentials();
-  const { sockets, endpoint } = standIn();
-  const storage = root.createObjectStorage({
-    bucket: 'offscreen-dev',
-    region: 'us-east-1',
-    endpoint,
-    forcePathStyle: true,
-  });
+  const { storage, sockets } = setup();
   await storage.putIfAbsent('a', Buffer.from('x'), 'text/plain');
-  assert.equal(sockets.size, 1, 'the connection is kept alive after a call');
+  // The connection is kept alive after a call.
+  expect(sockets.size).toBe(1);
+
   storage.destroy();
-  await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(sockets.size, 0);
+  await turn();
+
+  expect(sockets.size).toBe(0);
 });
 
-test('OBJ-34 the built storage sends one DELETE for the key under its prefix', async () => {
-  withCredentials();
-  const { requests, endpoint } = standIn();
-  const storage = root.createObjectStorage({
-    bucket: 'offscreen-dev',
-    region: 'us-east-1',
-    endpoint,
-    prefix: 'run-1',
-    forcePathStyle: true,
-  });
-  await storage.delete('a/b').catch(() => undefined);
-  assert.equal(requests.length, 1);
-  assert.equal(must(requests[0]).method, 'DELETE');
-  assert.equal(must(requests[0]).url.split('?')[0], '/offscreen-dev/run-1/a/b');
+test('OBJ-34 OBJ-41 the built storage sends one DELETE for the key under its prefix', async () => {
+  const { storage, requests } = setup({ prefix: 'run-1' });
+
+  const error = await thrownBy(storage.delete('a/b'));
+
+  expect(error).toMatchObject(storageError('unavailable'));
+  expect(targetsOf(requests)).toStrictEqual([
+    ['DELETE', '/offscreen-dev/run-1/a/b'],
+  ]);
 });
 
 test('OBJ-3 virtual-hosted addressing puts the bucket in the host name', async () => {
-  withCredentials();
-  const { requests, endpoint } = standIn();
-  const storage = root.createObjectStorage({
-    bucket: 'offscreen-dev',
+  const { storage, requests } = setup({
     region: 'eu-west-1',
-    endpoint,
     forcePathStyle: false,
   });
+
   await storage.putIfAbsent('a', Buffer.from('x'), 'text/plain');
-  assert.equal(
-    must(requests[0]).headers.host,
-    'offscreen-dev.store.example:8333',
-  );
-  assert.equal(must(requests[0]).url.split('?')[0], '/a');
-  assert.match(
-    must(requests[0]).headers.authorization ?? '',
-    /\/eu-west-1\/s3\//,
-  );
+
+  expect(targetsOf(requests)).toStrictEqual([['PUT', '/a']]);
+  expect(requests[0]?.headers.host).toBe('offscreen-dev.store.example:8333');
+  expect(requests[0]?.headers.authorization).toMatch(/\/eu-west-1\/s3\//);
 });

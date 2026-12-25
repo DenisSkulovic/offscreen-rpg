@@ -7,12 +7,15 @@ import { must } from '../../fixtures/must.js';
 /** The Temporal CLI of `scripts/test-services.sh`. */
 export function requireCli(): string {
   const cli = process.env.TEMPORAL_CLI;
-  assert.ok(cli, 'start the services: scripts/test-services.sh start');
+  assert.ok(
+    cli !== undefined && cli !== '',
+    'start the services: scripts/test-services.sh start',
+  );
   return cli;
 }
 
 export async function startServer(cli: string) {
-  return TestWorkflowEnvironment.createLocal({
+  return await TestWorkflowEnvironment.createLocal({
     server: {
       executable: { type: 'existing-path', path: cli },
       ip: '127.0.0.1',

@@ -1,43 +1,41 @@
-import assert from 'node:assert/strict';
+import * as root from '@offscreen/observability';
 import * as agentTracing from '@offscreen/observability/agent-tracing';
 import * as config from '@offscreen/observability/config';
 import * as poolMetrics from '@offscreen/observability/pool-metrics';
-import * as root from '@offscreen/observability';
 import * as startup from '@offscreen/observability/startup';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 
 // Post-build check of the public surface through the package's own export map.
 
-const entries = [
-  [
-    'OBS-36',
-    '@offscreen/observability',
-    root,
-    ['createLogger', 'createStdoutDestination'],
-  ],
-  [
-    'OBS-37',
-    '@offscreen/observability/config',
-    config,
-    ['InvalidTelemetryConfigError', 'readTelemetryConfig'],
-  ],
-  ['OBS-38', '@offscreen/observability/startup', startup, ['startTelemetry']],
-  [
-    'OBS-39',
-    '@offscreen/observability/pool-metrics',
-    poolMetrics,
-    ['withPoolMetrics'],
-  ],
-  [
-    'OBS-40',
-    '@offscreen/observability/agent-tracing',
-    agentTracing,
-    ['startAgentTracing'],
-  ],
-] as const;
+test('OBS-36 @offscreen/observability exports exactly createLogger and createStdoutDestination', () => {
+  const names = Object.keys(root).sort();
 
-for (const [id, specifier, api, names] of entries) {
-  test(`${id} ${specifier} exports exactly ${names.join(', ')}`, () => {
-    assert.deepEqual(Object.keys(api).sort(), names);
-  });
-}
+  expect(names).toStrictEqual(['createLogger', 'createStdoutDestination']);
+});
+
+test('OBS-37 the config entry exports exactly InvalidTelemetryConfigError and readTelemetryConfig', () => {
+  const names = Object.keys(config).sort();
+
+  expect(names).toStrictEqual([
+    'InvalidTelemetryConfigError',
+    'readTelemetryConfig',
+  ]);
+});
+
+test('OBS-38 the startup entry exports exactly startTelemetry', () => {
+  const names = Object.keys(startup);
+
+  expect(names).toStrictEqual(['startTelemetry']);
+});
+
+test('OBS-39 the pool-metrics entry exports exactly withPoolMetrics', () => {
+  const names = Object.keys(poolMetrics);
+
+  expect(names).toStrictEqual(['withPoolMetrics']);
+});
+
+test('OBS-40 the agent-tracing entry exports exactly startAgentTracing', () => {
+  const names = Object.keys(agentTracing);
+
+  expect(names).toStrictEqual(['startAgentTracing']);
+});

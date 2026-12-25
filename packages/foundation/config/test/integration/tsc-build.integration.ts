@@ -61,24 +61,29 @@ function write(root: string, path: string, text: string) {
   mkdirSync(dirname(join(root, path)), { recursive: true });
   writeFileSync(join(root, path), text);
 }
-const env = (root: string) => ({
-  ...process.env,
-  PATH: `${join(root, 'bin')}:${String(process.env.PATH)}`,
-});
-const build = (root: string) =>
-  spawnSync(process.execPath, [command, '-p', 'tsconfig.json'], {
+function env(root: string) {
+  return {
+    ...process.env,
+    PATH: `${join(root, 'bin')}:${String(process.env.PATH)}`,
+  };
+}
+function build(root: string) {
+  return spawnSync(process.execPath, [command, '-p', 'tsconfig.json'], {
     cwd: root,
     env: env(root),
     encoding: 'utf8',
   });
-const tree = (dir: string, at = ''): string[] =>
-  readdirSync(join(dir, at), { withFileTypes: true }).flatMap((e) =>
+}
+function tree(dir: string, at = ''): string[] {
+  return readdirSync(join(dir, at), { withFileTypes: true }).flatMap((e) =>
     e.isDirectory()
       ? [`${join(at, e.name)}/`, ...tree(dir, join(at, e.name))]
       : [join(at, e.name)],
   );
-const staging = (root: string) =>
-  readdirSync(root).filter((name) => name.startsWith('dist.next'));
+}
+function staging(root: string) {
+  return readdirSync(root).filter((name) => name.startsWith('dist.next'));
+}
 
 test('CFG-6 dist holds exactly what the compile emitted; a removed source leaves no output or empty folder', () => {
   const root = workspace({

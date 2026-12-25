@@ -18,7 +18,9 @@ const canary = 'CANARY-9d41c2e07b';
 const workflowsPath = fileURLToPath(
   new URL('./fixtures/canary.workflow.ts', import.meta.url),
 );
-const ring = (id: string, key = randomBytes(32)) => ({ id, key });
+function ring(id: string, key = randomBytes(32)) {
+  return { id, key };
+}
 
 async function run(
   cli: string,
@@ -72,13 +74,15 @@ async function run(
   }
 }
 
-const replay = (
+async function replay(
   history: Awaited<ReturnType<typeof run>>['history'],
   dataConverter: DataConverter,
-) => Worker.runReplayHistory({ workflowsPath, dataConverter }, history);
+): Promise<void> {
+  await Worker.runReplayHistory({ workflowsPath, dataConverter }, history);
+}
 
 test(
-  'TP-4 TP-8 TP-9 TP-17 no input, heartbeat, result or failure text reaches Temporal in the clear; replay needs the key',
+  'TP-4 TP-8 TP-9 TP-17 TP-33 no input, heartbeat, result or failure text reaches Temporal in the clear; replay needs the key',
   { timeout: 30_000 },
   async () => {
     const cli = requireCli();

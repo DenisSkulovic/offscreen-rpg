@@ -58,8 +58,8 @@ export function stubExporters(
 }
 
 /** Everything of these spans that an exporter would write out as text. */
-export const textOf = (spans: readonly ReadableSpan[]) =>
-  JSON.stringify(
+export function textOf(spans: readonly ReadableSpan[]): string {
+  return JSON.stringify(
     spans.map((span) => ({
       ...span.spanContext(),
       name: span.name,
@@ -70,3 +70,4 @@ export const textOf = (spans: readonly ReadableSpan[]) =>
       resource: span.resource.attributes,
     })),
   );
+}

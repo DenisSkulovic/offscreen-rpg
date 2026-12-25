@@ -1,26 +1,32 @@
-import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
-import { test } from 'vitest';
 import { scriptedDatabase } from '@offscreen/db/testing';
+import { expect, test } from 'vitest';
+
+import { SCOPE_ID } from '../../test/fixtures/stored-texts.js';
 import { StoredTextRepository } from './stored-text.repository.js';
 
-const scopeId = randomUUID();
-const texts = new StoredTextRepository();
+function setup() {
+  return { storedTextRepository: new StoredTextRepository() };
+}
 
-test('TV-34 isScopeErased reports the scope erased flag, and false for a scope never written', async () => {
-  for (const [rows, expected] of [
-    [[{ erased: true }], true],
-    [[{ erased: false }], false],
-    [[], false],
-  ] as const) {
-    const server = scriptedDatabase([
+test.each([
+  { found: 'an erased scope', rows: [{ erased: true }], erased: true },
+  { found: 'a live scope', rows: [{ erased: false }], erased: false },
+  { found: 'a scope never written', rows: [], erased: false },
+])(
+  'TV-34 isScopeErased of $found answers $erased',
+  async ({ rows, erased }) => {
+    const { storedTextRepository } = setup();
+    const { db } = scriptedDatabase([
       {
-        statement: 'from text_scope',
-        values: [scopeId],
+        statement: 'FROM text_scope',
+        values: [SCOPE_ID],
         times: 1,
         answer: rows,
       },
     ]);
-    assert.equal(await texts.isScopeErased(server.db, scopeId), expected);
-  }
-});
+
+    const answer = await storedTextRepository.isScopeErased(db, SCOPE_ID);
+
+    expect(answer).toBe(erased);
+  },
+);

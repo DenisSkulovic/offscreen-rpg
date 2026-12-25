@@ -41,49 +41,87 @@ async function ownDatabase(upTo?: string) {
   return database;
 }
 
-const nameOf = (database: TestDatabase) =>
-  new URL(database.urls.admin).pathname.slice(1);
+function nameOf(database: TestDatabase): string {
+  return new URL(database.urls.admin).pathname.slice(1);
+}
 
 async function valueOf(client: Client, query: string, values?: unknown[]) {
   const { rows } = await client.query<{ value: unknown }>(query, values);
   return rows[0]?.value;
 }
-const ledgerLength = (database: TestDatabase) =>
-  valueOf(
+async function ledgerLength(database: TestDatabase): Promise<unknown> {
+  return await valueOf(
     database.admin,
-    'SELECT count(*)::int AS value FROM drizzle.__drizzle_migrations',
+    `
+  SELECT
+    count(*)::int AS value
+  FROM
+    drizzle.__drizzle_migrations
+`,
   );
-const databaseExists = (name: string) =>
-  valueOf(
+}
+async function databaseExists(name: string): Promise<unknown> {
+  return await valueOf(
     server,
-    'SELECT count(*)::int AS value FROM pg_database WHERE datname = $1',
+    `
+  SELECT
+    count(*)::int AS value
+  FROM
+    pg_database
+  WHERE
+    datname = $1
+`,
     [name],
   );
+}
 const historyLength = readJournal(resolve(HISTORY, 'meta/_journal.json'))
   .entries.length;
 
 test('DB-52 without arguments a database holds the whole history, no rows, and serves each login', async () => {
   assert.equal(await ledgerLength(shared), historyLength);
   const userOf = async (db: TestDatabase['db']) =>
-    (await db.execute(sql`SELECT current_user AS name`)).rows[0]?.name;
+    (
+      await db.execute(sql`
+  SELECT
+    current_user AS name
+`)
+    ).rows[0]?.name;
   assert.equal(await userOf(shared.db), 'game_runtime');
   assert.equal(await userOf(shared.owner), 'game_migrate');
   assert.equal(
-    await valueOf(shared.admin, 'SELECT count(*)::int AS value FROM story'),
+    await valueOf(
+      shared.admin,
+      `
+  SELECT
+    count(*)::int AS value
+  FROM
+    story
+`,
+    ),
     0,
   );
 });
 
 test("DB-52 the runtime login has a deployment's rights and no others", async () => {
   await shared.db.execute(
-    sql`INSERT INTO "user" (id, name, email) VALUES ('rights', 'R', 'r@example.test')`,
+    sql`
+  INSERT INTO
+    "user" (id, name, email)
+  VALUES
+    ('rights', 'R', 'r@example.test')
+`,
   );
   const runtime = await shared.openClient('runtime');
   for (const statement of [
     'CREATE TABLE extra (id int)',
     'CREATE TEMPORARY TABLE extra (id int)',
     'CREATE SCHEMA extra',
-    'SELECT * FROM drizzle.__drizzle_migrations',
+    `
+  SELECT
+    *
+  FROM
+    drizzle.__drizzle_migrations
+`,
     'SET ROLE game_migrate',
   ]) {
     await assert.rejects(
@@ -93,10 +131,23 @@ test("DB-52 the runtime login has a deployment's rights and no others", async ()
     );
   }
   const { rows } = await shared.admin.query(
-    `SELECT rolname, rolcanlogin,
-            rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls AS privileged
-       FROM pg_roles WHERE rolname LIKE 'game\\_%' AND rolname IN ('game_migrate', 'game_runtime')
-      ORDER BY rolname`,
+    `
+  SELECT
+    rolname,
+    rolcanlogin,
+    rolsuper
+    OR rolcreatedb
+    OR rolcreaterole
+    OR rolreplication
+    OR rolbypassrls AS privileged
+  FROM
+    pg_roles
+  WHERE
+    rolname LIKE 'game\\_%'
+    AND rolname IN ('game_migrate', 'game_runtime')
+  ORDER BY
+    rolname
+`,
   );
   assert.deepEqual(rows, [
     { rolname: 'game_migrate', rolcanlogin: true, privileged: false },
@@ -107,9 +158,21 @@ test("DB-52 the runtime login has a deployment's rights and no others", async ()
 test('DB-53 what one database holds is not in another', async () => {
   const other = await ownDatabase();
   await shared.db.execute(
-    sql`INSERT INTO "user" (id, name, email) VALUES ('private', 'P', 'p@example.test')`,
+    sql`
+  INSERT INTO
+    "user" (id, name, email)
+  VALUES
+    ('private', 'P', 'p@example.test')
+`,
   );
-  const count = `SELECT count(*)::int AS value FROM "user" WHERE id = 'private'`;
+  const count = `
+  SELECT
+    count(*)::int AS value
+  FROM
+    "user"
+  WHERE
+    id = 'private'
+`;
   assert.equal(await valueOf(shared.admin, count), 1);
   assert.equal(await valueOf(other.admin, count), 0);
 });
@@ -143,12 +206,24 @@ test('DB-54 a missing server names the command that starts one', async () => {
 
 test('DB-57 a database at an earlier migration keeps its rows when the rest applies', async () => {
   const database = await ownDatabase(EARLIER);
-  const column = `SELECT count(*)::int AS value FROM information_schema.columns
-    WHERE table_name = 'story_attempt' AND column_name = 'recovery_examined_at'`;
+  const column = `
+  SELECT
+    count(*)::int AS value
+  FROM
+    information_schema.columns
+  WHERE
+    table_name = 'story_attempt'
+    AND column_name = 'recovery_examined_at'
+`;
   assert.equal(await ledgerLength(database), 29);
   assert.equal(await valueOf(database.admin, column), 0);
   await database.owner.execute(
-    sql`INSERT INTO "user" (id, name, email) VALUES ('old', 'O', 'o@example.test')`,
+    sql`
+  INSERT INTO
+    "user" (id, name, email)
+  VALUES
+    ('old', 'O', 'o@example.test')
+`,
   );
 
   await database.migrate('0029_story_attempt_recovery_order');
@@ -160,7 +235,14 @@ test('DB-57 a database at an earlier migration keeps its rows when the rest appl
   assert.equal(
     await valueOf(
       database.admin,
-      `SELECT count(*)::int AS value FROM "user" WHERE id = 'old'`,
+      `
+  SELECT
+    count(*)::int AS value
+  FROM
+    "user"
+  WHERE
+    id = 'old'
+`,
     ),
     1,
   );
@@ -186,24 +268,42 @@ test('DB-55 a template whose preparation was killed is prepared again', async ()
   assert.equal(
     await valueOf(
       database.admin,
-      `SELECT to_regclass('public.half_prepared') AS value`,
+      `
+  SELECT
+    to_regclass('public.half_prepared') AS value
+`,
     ),
     null,
   );
 });
 
 test('DB-55 DB-56 DB-60 close ends what was opened and drops that database only', async () => {
-  const roles = `SELECT array_agg(oid ORDER BY oid)::text AS value FROM pg_roles
-    WHERE rolname IN ('game_migrate', 'game_runtime')`;
-  const template = `SELECT oid AS value FROM pg_database WHERE datname = '${nameTemplate(
-    new MigrationHistoryClient(HISTORY).read(),
-  )}'`;
+  const roles = `
+  SELECT
+    array_agg(
+      oid
+      ORDER BY
+        oid
+    )::text AS value
+  FROM
+    pg_roles
+  WHERE
+    rolname IN ('game_migrate', 'game_runtime')
+`;
+  const template = `
+  SELECT
+    oid AS value
+  FROM
+    pg_database
+  WHERE
+    datname = '${nameTemplate(new MigrationHistoryClient(HISTORY).read())}'
+`;
   const [rolesBefore, templateBefore] = [
     await valueOf(server, roles),
     await valueOf(server, template),
   ];
-  assert.ok(rolesBefore);
-  assert.ok(templateBefore);
+  assert.match(String(rolesBefore), /\d/);
+  assert.match(String(templateBefore), /\d/);
 
   const database = await createTestDatabase();
   const client = await database.openClient('runtime');
@@ -213,9 +313,19 @@ test('DB-55 DB-56 DB-60 close ends what was opened and drops that database only'
   assert.equal(await databaseExists(name), 1);
   await Promise.all([database.close(), database.close()]);
 
-  await assert.rejects(client.query('SELECT 1'));
+  await assert.rejects(
+    client.query(`
+  SELECT
+    1
+`),
+  );
   await assert.rejects(pool.checkConnection());
-  await assert.rejects(database.db.execute(sql`SELECT 1`));
+  await assert.rejects(
+    database.db.execute(sql`
+  SELECT
+    1
+`),
+  );
   assert.equal(await databaseExists(name), 0);
   // The same roles and the same template, neither dropped nor made anew.
   assert.equal(await valueOf(server, roles), rolesBefore);
@@ -230,7 +340,14 @@ async function blocked(database: TestDatabase, waiters: number) {
   const waiting = await Promise.all(
     Array.from({ length: waiters }, () => database.openClient('runtime')),
   );
-  const reads = waiting.map((client) => client.query('SELECT 1 FROM story'));
+  const reads = waiting.map((client) =>
+    client.query(`
+  SELECT
+    1
+  FROM
+    story
+`),
+  );
   return async () => {
     await holder.query('COMMIT');
     await Promise.all(reads);

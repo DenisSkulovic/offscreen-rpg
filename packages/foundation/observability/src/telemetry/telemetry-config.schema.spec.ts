@@ -1,34 +1,64 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
+
 import { telemetryEnvSchema } from './telemetry-config.schema.js';
 
-const accepts = (env: Record<string, string>) =>
-  telemetryEnvSchema.safeParse(env).success;
+function isAccepted(env: Record<string, string>): boolean {
+  return telemetryEnvSchema.safeParse(env).success;
+}
 
-test('OBS-3 LOG_LEVEL is one of the Pino levels', () => {
-  for (const level of ['fatal', 'error', 'warn', 'info', 'debug', 'trace']) {
-    assert.equal(accepts({ LOG_LEVEL: level }), true, level);
-  }
-  for (const level of ['silent', 'INFO', '']) {
-    assert.equal(accepts({ LOG_LEVEL: level }), false, level);
-  }
+test.each([
+  { level: 'fatal' },
+  { level: 'error' },
+  { level: 'warn' },
+  { level: 'info' },
+  { level: 'debug' },
+  { level: 'trace' },
+])('OBS-3 LOG_LEVEL "$level" is accepted', ({ level }) => {
+  const accepted = isAccepted({ LOG_LEVEL: level });
+
+  expect(accepted).toBe(true);
 });
 
-test('OBS-3 OTEL_SDK_DISABLED is true or false', () => {
-  for (const value of ['true', 'false']) {
-    assert.equal(accepts({ OTEL_SDK_DISABLED: value }), true, value);
-  }
-  for (const value of ['1', 'FALSE', '']) {
-    assert.equal(accepts({ OTEL_SDK_DISABLED: value }), false, value);
-  }
+test.each([{ level: 'silent' }, { level: 'INFO' }, { level: '' }])(
+  'OBS-3 LOG_LEVEL "$level" is refused',
+  ({ level }) => {
+    const accepted = isAccepted({ LOG_LEVEL: level });
+
+    expect(accepted).toBe(false);
+  },
+);
+
+test.each([
+  { value: 'true', accepted: true },
+  { value: 'false', accepted: true },
+  { value: '1', accepted: false },
+  { value: 'FALSE', accepted: false },
+  { value: '', accepted: false },
+])(
+  'OBS-3 OTEL_SDK_DISABLED "$value" is accepted: $accepted',
+  ({ value, accepted }) => {
+    const answer = isAccepted({ OTEL_SDK_DISABLED: value });
+
+    expect(answer).toBe(accepted);
+  },
+);
+
+test('OBS-3 an empty endpoint is refused', () => {
+  const accepted = isAccepted({ OTEL_EXPORTER_OTLP_ENDPOINT: '' });
+
+  expect(accepted).toBe(false);
 });
 
-test('OBS-3 the endpoint is not empty, and the deployment name has 1 to 64 characters', () => {
-  assert.equal(accepts({ OTEL_EXPORTER_OTLP_ENDPOINT: '' }), false);
-  for (const name of ['d', 'd'.repeat(64)]) {
-    assert.equal(accepts({ DEPLOYMENT_ENVIRONMENT: name }), true);
-  }
-  for (const name of ['', 'd'.repeat(65)]) {
-    assert.equal(accepts({ DEPLOYMENT_ENVIRONMENT: name }), false);
-  }
-});
+test.each([
+  { name: 'd', accepted: true },
+  { name: 'd'.repeat(64), accepted: true },
+  { name: '', accepted: false },
+  { name: 'd'.repeat(65), accepted: false },
+])(
+  'OBS-3 the deployment name "$name" is accepted: $accepted',
+  ({ name, accepted }) => {
+    const answer = isAccepted({ DEPLOYMENT_ENVIRONMENT: name });
+
+    expect(answer).toBe(accepted);
+  },
+);

@@ -7,7 +7,7 @@ export interface BodyLog {
 }
 
 /** Lazy source of small views over larger distinct backing arrays; `log` records pulls and teardown. */
-export function body(bytes: Uint8Array, log: BodyLog = {}, step = 3) {
+export function body(bytes: Uint8Array, log: BodyLog = {}, step = 3): Readable {
   return new Readable({
     objectMode: true,
     highWaterMark: 1,
@@ -31,5 +31,6 @@ export function body(bytes: Uint8Array, log: BodyLog = {}, step = 3) {
   });
 }
 
-export const sample = (length: number) =>
-  Uint8Array.from({ length }, (_, i) => (i * 7 + 1) & 0xff);
+export function sample(length: number): Uint8Array {
+  return Uint8Array.from({ length }, (_, i) => (i * 7 + 1) & 0xff);
+}

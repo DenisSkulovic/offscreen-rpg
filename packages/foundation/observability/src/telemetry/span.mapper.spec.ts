@@ -1,18 +1,14 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
-import type { ReadableSpan } from '@opentelemetry/sdk-trace-base';
+import { context, trace, SpanStatusCode } from '@opentelemetry/api';
+import type { Tracer } from '@opentelemetry/api';
 import { BasicTracerProvider } from '@opentelemetry/sdk-trace-base';
-import {
-  context,
-  trace,
-  SpanStatusCode,
-  type Tracer,
-} from '@opentelemetry/api';
+import type { ReadableSpan } from '@opentelemetry/sdk-trace-base';
+import { expect, test } from 'vitest';
+
 import { textOf } from '../../test/fixtures/stub-exporters.js';
 import { withOnly } from './span.mapper.js';
 
 /** A real finished span with everything an instrumentation could add, and its parent. */
-function finished() {
+function setup() {
   const ended: ReadableSpan[] = [];
   const tracer: Tracer = new BasicTracerProvider({
     spanProcessors: [
@@ -50,44 +46,57 @@ function finished() {
   });
   span.end();
   const [full] = ended;
-  assert.ok(full);
+  if (full === undefined) {
+    throw new Error('the span did not end');
+  }
   return { full, parent };
 }
 
 test('OBS-34 a reduced span keeps only the listed attributes, no events, links or status description', () => {
-  const { full } = finished();
+  const { full } = setup();
+
   const reduced = withOnly(new Set(['kept.key']), full);
+
   const sent = textOf([reduced]);
-  assert.match(sent, /probe-span/);
-  assert.match(sent, /kept-value/);
-  assert.doesNotMatch(
-    sent,
+  expect(sent).toMatch(/probe-span/);
+  expect(sent).toMatch(/kept-value/);
+  expect(sent).not.toMatch(
     /url\.full|dropped-url-value|dropped-link-value|dropped-event-name|dropped-exception-message|dropped-status-message/,
   );
-  assert.deepEqual(reduced.attributes, { 'kept.key': 'kept-value' });
-  assert.deepEqual(reduced.status, { code: 2 });
-  assert.deepEqual([reduced.events, reduced.links], [[], []]);
-  assert.equal(reduced.droppedAttributesCount, 1);
-  assert.equal(reduced.droppedEventsCount, 2);
-  assert.equal(reduced.droppedLinksCount, 1);
+  expect(reduced).toMatchObject({
+    attributes: { 'kept.key': 'kept-value' },
+    status: { code: 2 },
+    events: [],
+    links: [],
+    droppedAttributesCount: 1,
+    droppedEventsCount: 2,
+    droppedLinksCount: 1,
+  });
 });
 
-test('OBS-34 a reduced span keeps its trace and parent span identity, name, times and resource', () => {
-  const { full, parent } = finished();
+test('OBS-44 a reduced span keeps its trace and parent span identity', () => {
+  const { full, parent } = setup();
+
   const reduced = withOnly(new Set(), full);
-  assert.equal(reduced.parentSpanContext?.spanId, parent.spanContext().spanId);
-  assert.equal(reduced.spanContext().traceId, parent.spanContext().traceId);
-  assert.equal(reduced.spanContext().spanId, full.spanContext().spanId);
-  for (const field of [
-    'name',
-    'kind',
-    'startTime',
-    'endTime',
-    'duration',
-    'ended',
-    'resource',
-    'instrumentationScope',
-  ] as const) {
-    assert.equal(reduced[field], full[field], field);
-  }
+
+  expect(reduced.parentSpanContext?.spanId).toBe(parent.spanContext().spanId);
+  expect(reduced.spanContext().traceId).toBe(parent.spanContext().traceId);
+  expect(reduced.spanContext().spanId).toBe(full.spanContext().spanId);
+});
+
+test.each([
+  { field: 'name' },
+  { field: 'kind' },
+  { field: 'startTime' },
+  { field: 'endTime' },
+  { field: 'duration' },
+  { field: 'ended' },
+  { field: 'resource' },
+  { field: 'instrumentationScope' },
+] as const)('OBS-44 a reduced span keeps its $field', ({ field }) => {
+  const { full } = setup();
+
+  const reduced = withOnly(new Set(), full);
+
+  expect(reduced[field]).toBe(full[field]);
 });

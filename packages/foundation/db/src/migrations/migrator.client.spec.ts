@@ -1,81 +1,102 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
 import type { Client } from 'pg';
+import { expect, test } from 'vitest';
 
 import { must } from '../../test/fixtures/must.js';
 import { spyOnConnect, spyOnEnd } from '../../test/fixtures/pg-calls.js';
-
 import { MigratorClient } from './migrator.client.js';
 
-const migrator = new MigratorClient();
 const URL = 'postgresql://game_migrate:x@127.0.0.1:1/game';
 
 /** pg's connection calls, answered without a server; `seen` is each client that connected. */
-function server(connect: () => Promise<void>) {
+function setup({
+  connect = () => Promise.resolve(),
+  end = () => Promise.resolve(),
+} = {}) {
   const seen: Client[] = [];
   spyOnConnect(function (this: Client) {
     seen.push(this);
     return connect();
   });
-  return { seen, end: spyOnEnd() };
+  return { MigratorClient: new MigratorClient(), seen, end: spyOnEnd(end) };
 }
 
-test('DB-41 the run has its own connection to the target, bounded in connecting, statements and idle time', async () => {
-  const { seen, end } = server(() => Promise.resolve());
-  const worked: Client[] = [];
+test('DB-41 the run works on a connection of its own, which ends only after the work', async () => {
+  const { MigratorClient: migrator, seen, end } = setup();
+  const worked: { connection: Client; ended: number }[] = [];
+
   await migrator.onDedicatedConnection(URL, (connection) => {
-    worked.push(connection);
-    assert.equal(end.mock.calls.length, 0);
+    worked.push({ connection, ended: end.mock.calls.length });
     return Promise.resolve();
   });
-  assert.equal(worked.length, 1);
-  assert.equal(worked[0], seen[0]);
-  assert.equal(end.mock.calls.length, 1);
-  const client: object = must(seen[0]);
-  const settings: unknown = Reflect.get(client, 'connectionParameters');
-  assert.ok(typeof settings === 'object' && settings !== null);
-  assert.equal(Reflect.get(settings, 'database'), 'game');
-  assert.equal(Reflect.get(settings, 'statement_timeout'), 60_000);
-  assert.equal(
-    Reflect.get(settings, 'idle_in_transaction_session_timeout'),
-    60_000,
-  );
-  assert.equal(Reflect.get(client, '_connectionTimeoutMillis'), 5000);
+
+  expect(worked).toHaveLength(1);
+  expect(worked[0]?.connection).toBe(seen[0]);
+  expect(worked[0]?.ended).toBe(0);
+  expect(end.mock.calls).toHaveLength(1);
 });
 
-test('DB-30 the connection is ended however the work settles, and its failure is kept', async () => {
-  const failure = new Error('work failed');
-  const { end } = server(() => Promise.resolve());
-  end.mockImplementation((): unknown =>
-    Promise.reject(new Error('end failed')),
-  );
-  await assert.rejects(
-    migrator.onDedicatedConnection(URL, () => Promise.reject(failure)),
-    failure,
-  );
-  assert.equal(end.mock.calls.length, 1);
+test('DB-41 the connection goes to the target, bounded in connecting, statements and idle time', async () => {
+  const { MigratorClient: migrator, seen } = setup();
+
   await migrator.onDedicatedConnection(URL, () => Promise.resolve());
+
+  const client: object = must(seen[0]);
+  expect(Reflect.get(client, 'connectionParameters')).toMatchObject({
+    database: 'game',
+    statement_timeout: 60_000,
+    idle_in_transaction_session_timeout: 60_000,
+  });
+  expect(Reflect.get(client, '_connectionTimeoutMillis')).toBe(5000);
+});
+
+test('DB-30 work that fails still ends the connection, and its failure is kept', async () => {
+  const failure = new Error('work failed');
+  const { MigratorClient: migrator, end } = setup({
+    end: () => Promise.reject(new Error('end failed')),
+  });
+
+  const run = migrator.onDedicatedConnection(URL, () =>
+    Promise.reject(failure),
+  );
+
+  await expect(run).rejects.toBe(failure);
+  expect(end.mock.calls).toHaveLength(1);
+});
+
+test('DB-30 a connection that fails to end does not fail work that succeeded', async () => {
+  const { MigratorClient: migrator } = setup({
+    end: () => Promise.reject(new Error('end failed')),
+  });
+
+  const run = migrator.onDedicatedConnection(URL, () => Promise.resolve());
+
+  await expect(run).resolves.toBeUndefined();
 });
 
 test('DB-20 a connection that cannot be made rejects without running the work', async () => {
   const failure = new Error('refused');
-  const { end } = server(() => Promise.reject(failure));
-  let ran = false;
-  await assert.rejects(
-    migrator.onDedicatedConnection(URL, () => {
-      ran = true;
-      return Promise.resolve();
-    }),
-    failure,
-  );
-  assert.equal(ran, false);
-  assert.equal(end.mock.calls.length, 1);
+  const { MigratorClient: migrator, end } = setup({
+    connect: () => Promise.reject(failure),
+  });
+  const worked: Client[] = [];
+
+  const run = migrator.onDedicatedConnection(URL, (connection) => {
+    worked.push(connection);
+    return Promise.resolve();
+  });
+
+  await expect(run).rejects.toBe(failure);
+  expect(worked).toStrictEqual([]);
+  expect(end.mock.calls).toHaveLength(1);
 });
 
 test('DB-30 a connection error between queries does not crash the process', async () => {
-  server(() => Promise.resolve());
-  await migrator.onDedicatedConnection(URL, (connection) => {
+  const { MigratorClient: migrator } = setup();
+
+  const run = migrator.onDedicatedConnection(URL, (connection) => {
     connection.emit('error', new Error('socket closed'));
     return Promise.resolve();
   });
+
+  await expect(run).resolves.toBeUndefined();
 });

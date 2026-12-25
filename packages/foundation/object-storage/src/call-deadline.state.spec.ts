@@ -1,42 +1,46 @@
-import assert from 'node:assert/strict';
-import { onTestFinished, test, vi } from 'vitest';
+import { expect, test, vi } from 'vitest';
+
 import { CallDeadline } from './call-deadline.state.js';
 
-const fakeTimers = () => {
+function setup({ caller }: { readonly caller?: AbortSignal } = {}) {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-  onTestFinished(() => {
-    vi.useRealTimers();
-  });
-};
+  return { deadline: new CallDeadline(caller) };
+}
 
-test('OBJ-23 the signal aborts when 30 s have passed, with and without a caller signal', () => {
-  fakeTimers();
-  const alone = new CallDeadline(undefined);
-  const joined = new CallDeadline(new AbortController().signal);
-  vi.advanceTimersByTime(29_999);
-  assert.equal(alone.signal.aborted, false);
-  assert.equal(joined.signal.aborted, false);
-  vi.advanceTimersByTime(1);
-  assert.equal(alone.signal.aborted, true);
-  assert.equal(joined.signal.aborted, true);
-});
+test.each([
+  { given: 'without a caller signal', caller: undefined },
+  { given: 'with a caller signal', caller: new AbortController().signal },
+])(
+  'OBJ-23 the signal $given aborts when 30 s have passed and not before',
+  ({ caller }) => {
+    const { deadline } = setup(caller && { caller });
+    vi.advanceTimersByTime(29_999);
+    expect(deadline.signal.aborted).toBe(false);
+
+    vi.advanceTimersByTime(1);
+
+    expect(deadline.signal.aborted).toBe(true);
+  },
+);
 
 test('OBJ-23 a cleared deadline never aborts', () => {
-  fakeTimers();
-  const deadline = new CallDeadline(undefined);
+  const { deadline } = setup();
+
   deadline.clear();
   vi.advanceTimersByTime(60_000);
-  assert.equal(deadline.signal.aborted, false);
+
+  expect(deadline.signal.aborted).toBe(false);
 });
 
 test('OBJ-22 the caller signal aborts the call at once, with its reason', () => {
-  fakeTimers();
   const controller = new AbortController();
-  const deadline = new CallDeadline(controller.signal);
-  assert.equal(deadline.signal.aborted, false);
+  const { deadline } = setup({ caller: controller.signal });
+  expect(deadline.signal.aborted).toBe(false);
   const reason = new Error('caller');
+
   controller.abort(reason);
-  assert.equal(deadline.signal.aborted, true);
-  assert.equal(deadline.signal.reason, reason);
+
+  expect(deadline.signal.aborted).toBe(true);
+  expect(deadline.signal.reason).toBe(reason);
   deadline.clear();
 });

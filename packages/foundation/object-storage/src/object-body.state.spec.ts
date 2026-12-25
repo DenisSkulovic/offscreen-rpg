@@ -1,108 +1,154 @@
-import assert from 'node:assert/strict';
 import { getEventListeners } from 'node:events';
 import { Readable } from 'node:stream';
-import { test } from 'vitest';
-import { body, sample, type BodyLog } from '../test/fixtures/body.js';
-import { code } from '../test/fixtures/code.js';
+import { setImmediate as turn } from 'node:timers/promises';
+
+import { expect, test } from 'vitest';
+
+import { body, sample } from '../test/fixtures/body.js';
+import type { BodyLog } from '../test/fixtures/body.js';
+import { thrownBy } from '../test/fixtures/failure.js';
+import { storageError } from '../test/fixtures/storage-error.js';
 import { ObjectBody } from './object-body.state.js';
 
-const read = (
-  response: { Body?: unknown; ContentLength?: unknown },
+interface Response {
+  readonly Body?: unknown;
+  readonly ContentLength?: unknown;
+}
+
+async function read(
+  response: Response,
   maxBytes: number,
   signal: AbortSignal = new AbortController().signal,
-) => ObjectBody.read(response, maxBytes, signal);
+): Promise<Uint8Array> {
+  return await ObjectBody.read(response, maxBytes, signal);
+}
 
-test('OBJ-16 reads of known and unknown length return exactly the stored bytes', async () => {
-  for (const n of [0, 1, 2, 3, 10, 257]) {
-    const bytes = sample(n);
-    for (const declared of [n, undefined]) {
-      const out = await read(
-        { Body: body(bytes), ContentLength: declared },
-        4096,
-      );
-      assert.deepEqual(out, bytes, `n=${String(n)} ${String(declared)}`);
-    }
-  }
-});
+/** A body that never pushes: it stalls until it is destroyed. */
+function makeStalledBody(): Readable {
+  return new Readable({
+    read() {
+      // Nothing arrives.
+    },
+  });
+}
 
-test('OBJ-16 OBJ-17 OBJ-31 an object at the limit is returned; a longer one is too-large and read no further', async () => {
-  const bytes = sample(8);
-  assert.deepEqual(
-    await read({ Body: body(bytes), ContentLength: 8 }, 8),
-    bytes,
-  );
-  assert.deepEqual(await read({ Body: body(bytes) }, 8), bytes);
+test.each(
+  [0, 1, 2, 3, 10, 257].flatMap((length) => [
+    { length, declared: length },
+    { length, declared: undefined },
+  ]),
+)(
+  'OBJ-16 a read of $length bytes with the declared length $declared returns exactly the stored bytes',
+  async ({ length, declared }) => {
+    const response = { Body: body(sample(length)), ContentLength: declared };
+
+    const bytes = await read(response, 4096);
+
+    expect(bytes).toStrictEqual(sample(length));
+  },
+);
+
+test.each([{ declared: 8 }, { declared: undefined }])(
+  'OBJ-16 OBJ-31 an object at the limit with the declared length $declared is returned',
+  async ({ declared }) => {
+    const response = { Body: body(sample(8)), ContentLength: declared };
+
+    const bytes = await read(response, 8);
+
+    expect(bytes).toStrictEqual(sample(8));
+  },
+);
+
+test('OBJ-17 a declared length over the limit is too-large and the body is destroyed unread', async () => {
   const log: BodyLog = {};
-  await assert.rejects(
-    read({ Body: body(bytes, log), ContentLength: 8 }, 7),
-    code('too-large'),
-  );
-  assert.equal(log.pulls, undefined, 'declared oversize never reads the body');
-  assert.equal(log.destroyed, true, 'declared oversize destroys the body');
-  const unknown: BodyLog = {};
-  const long = sample(100);
-  await assert.rejects(
-    read({ Body: body(long, unknown) }, 7),
-    code('too-large'),
-  );
-  assert.equal(unknown.destroyed, true);
-  assert.ok(
-    (unknown.offset ?? long.length) < long.length,
-    'oversize stops consumption early',
-  );
+
+  const call = read({ Body: body(sample(8), log), ContentLength: 8 }, 7);
+
+  await expect(call).rejects.toMatchObject(storageError('too-large'));
+  expect(log).toStrictEqual({ destroyed: true });
 });
 
-test('OBJ-19 an invalid declared length, a short body and an overrun are unavailable', async () => {
-  for (const [ContentLength, expected] of [
-    [-1, 'unavailable'],
-    [1.5, 'unavailable'],
-    [Number.NaN, 'unavailable'],
-    ['4', 'unavailable'],
-    [null, 'unavailable'],
-    [Number.MAX_SAFE_INTEGER + 2, 'unavailable'],
-    [4096, 'too-large'],
-  ] as const) {
+test('OBJ-17 OBJ-31 a longer body of undeclared length is too-large and read no further', async () => {
+  const log: BodyLog = {};
+
+  const call = read({ Body: body(sample(100), log) }, 7);
+
+  await expect(call).rejects.toMatchObject(storageError('too-large'));
+  expect(log.destroyed).toBe(true);
+  expect(log.offset).toBeLessThan(100);
+});
+
+test.each([
+  { declared: -1, code: 'unavailable' },
+  { declared: 1.5, code: 'unavailable' },
+  { declared: Number.NaN, code: 'unavailable' },
+  { declared: '4', code: 'unavailable' },
+  { declared: null, code: 'unavailable' },
+  { declared: Number.MAX_SAFE_INTEGER + 2, code: 'unavailable' },
+  { declared: 4096, code: 'too-large' },
+])(
+  'OBJ-17 OBJ-19 a declared length of $declared is $code and the body is destroyed',
+  async ({ declared, code }) => {
     const log: BodyLog = {};
-    await assert.rejects(
-      read({ Body: body(sample(4), log), ContentLength }, 1024),
-      code(expected),
-      String(ContentLength),
-    );
-    assert.equal(log.destroyed, true);
-  }
-  await assert.rejects(
-    read({ Body: body(sample(3)), ContentLength: 5 }, 64),
-    code('unavailable'),
-  );
-  await assert.rejects(
-    read({ Body: body(sample(6)), ContentLength: 4 }, 64),
-    code('unavailable'),
-  );
-});
 
-test('OBJ-19 an absent, unsupported or non-byte body is unavailable', async () => {
-  for (const Body of [
-    undefined,
-    null,
-    'text',
-    new Uint8Array(2),
-    {
+    const call = read(
+      { Body: body(sample(4), log), ContentLength: declared },
+      1024,
+    );
+
+    await expect(call).rejects.toMatchObject(storageError(code));
+    expect(log.destroyed).toBe(true);
+  },
+);
+
+test.each([
+  { fault: 'shorter', length: 3, declared: 5 },
+  { fault: 'longer', length: 6, declared: 4 },
+])(
+  'OBJ-19 a body $fault than its declared length is unavailable',
+  async ({ length, declared }) => {
+    const response = { Body: body(sample(length)), ContentLength: declared };
+
+    const call = read(response, 64);
+
+    await expect(call).rejects.toMatchObject(storageError('unavailable'));
+  },
+);
+
+test.each([
+  { kind: 'absent', Body: undefined },
+  { kind: 'null', Body: null },
+  { kind: 'a string', Body: 'text' },
+  { kind: 'bytes and no stream', Body: new Uint8Array(2) },
+  {
+    kind: 'an async iterable and no Node stream',
+    Body: {
       [Symbol.asyncIterator]() {
-        // Not a Node Readable: refused before iteration.
+        // Refused before iteration.
       },
     },
-    new ReadableStream(),
-  ]) {
-    await assert.rejects(read({ Body }, 8), code('unavailable'));
-  }
-  let closed = false;
-  const strings = Readable.from(['ab'], { objectMode: true });
-  strings.on('close', () => (closed = true));
-  await assert.rejects(read({ Body: strings }, 8), code('unavailable'));
-  assert.equal(closed, true);
+  },
+  { kind: 'a web stream', Body: new ReadableStream() },
+])('OBJ-19 a body that is $kind is unavailable', async ({ Body }) => {
+  const call = read({ Body }, 8);
+
+  await expect(call).rejects.toMatchObject(storageError('unavailable'));
 });
 
-test('OBJ-18 a failure while reading the body is unavailable, never missing', async () => {
+test('OBJ-19 a stream of chunks that are not bytes is unavailable and closed', async () => {
+  const strings = Readable.from(['ab'], { objectMode: true });
+  let closed = false;
+  strings.on('close', () => {
+    closed = true;
+  });
+
+  const call = read({ Body: strings }, 8);
+
+  await expect(call).rejects.toMatchObject(storageError('unavailable'));
+  expect(closed).toBe(true);
+});
+
+test('OBJ-18 OBJ-39 a failure while reading the body is unavailable, never missing', async () => {
   const failing = new Readable({
     read() {
       this.destroy(
@@ -113,39 +159,40 @@ test('OBJ-18 a failure while reading the body is unavailable, never missing', as
       );
     },
   });
-  await assert.rejects(read({ Body: failing }, 8), code('unavailable'));
+
+  const call = read({ Body: failing }, 8);
+
+  await expect(call).rejects.toMatchObject(storageError('unavailable'));
 });
 
 test('OBJ-22 OBJ-24 an abort while the body is stalled abandons it and rejects after it settles', async () => {
-  const stalled = new Readable({
-    read() {
-      // Never pushes: the body stalls until it is destroyed.
-    },
-  });
+  const stalled = makeStalledBody();
   let closed = false;
-  stalled.on('close', () => (closed = true));
-  const controller = new AbortController();
-  const pending = read({ Body: stalled }, 8, controller.signal);
-  setImmediate(() => {
-    controller.abort();
+  stalled.on('close', () => {
+    closed = true;
   });
-  await assert.rejects(pending, code('unavailable'));
-  assert.equal(stalled.destroyed, true);
-  assert.equal(closed, true);
+  const controller = new AbortController();
+  const pending = thrownBy(read({ Body: stalled }, 8, controller.signal));
+  await turn();
+
+  controller.abort();
+
+  await expect(pending).resolves.toMatchObject(storageError('unavailable'));
+  expect(stalled.destroyed).toBe(true);
+  expect(closed).toBe(true);
 });
 
-test('OBJ-22 a signal already aborted when the read starts destroys the body', async () => {
+test('OBJ-22 a signal already aborted when the read starts destroys the body unread', async () => {
   const log: BodyLog = {};
-  await assert.rejects(
-    read(
-      { Body: body(sample(4), log), ContentLength: 4 },
-      8,
-      AbortSignal.abort(),
-    ),
-    code('unavailable'),
+
+  const call = read(
+    { Body: body(sample(4), log), ContentLength: 4 },
+    8,
+    AbortSignal.abort(),
   );
-  assert.equal(log.destroyed, true);
-  assert.equal(log.pulls, undefined, 'the body is never read');
+
+  await expect(call).rejects.toMatchObject(storageError('unavailable'));
+  expect(log).toStrictEqual({ destroyed: true });
 });
 
 test('OBJ-24 a refused body has finished its teardown when the call rejects', async () => {
@@ -161,13 +208,19 @@ test('OBJ-24 a refused body has finished its teardown when the call rejects', as
       });
     },
   });
-  await assert.rejects(read({ Body: slow }, 8), code('too-large'));
-  assert.equal(torn, true);
+
+  const call = read({ Body: slow }, 8);
+
+  await expect(call).rejects.toMatchObject(storageError('too-large'));
+  expect(torn).toBe(true);
 });
 
-test('OBJ-24 nothing stays registered on the signal after a read', async () => {
+test('OBJ-24 nothing stays registered on the signal after a read that returns or one that is refused', async () => {
   const { signal } = new AbortController();
   await read({ Body: body(sample(2)) }, 8, signal);
-  await assert.rejects(read({ Body: body(sample(9)) }, 8, signal));
-  assert.equal(getEventListeners(signal, 'abort').length, 0);
+
+  const refused = read({ Body: body(sample(9)) }, 8, signal);
+
+  await expect(refused).rejects.toMatchObject(storageError('too-large'));
+  expect(getEventListeners(signal, 'abort')).toStrictEqual([]);
 });

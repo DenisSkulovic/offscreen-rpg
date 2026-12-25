@@ -1,4 +1,5 @@
-import { Client, type QueryResult, type QueryResultRow } from 'pg';
+import { Client } from 'pg';
+import type { QueryResult, QueryResultRow } from 'pg';
 
 /** The SQLSTATE of a failed statement, on the error or on the driver error it wraps. */
 export function sqlState(error: unknown): string | undefined {

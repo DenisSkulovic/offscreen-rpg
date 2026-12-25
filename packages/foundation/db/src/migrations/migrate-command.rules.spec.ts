@@ -1,5 +1,4 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 
 import {
   describeMigrationFailure,
@@ -10,41 +9,45 @@ import {
   MigrationUnconfirmedError,
 } from './migration.errors.js';
 
-const env = {
+const ENV = {
   DATABASE_URL: 'postgresql://game_migrate:supersecret@127.0.0.1:1/game',
   DB_MIGRATE_EXPECTED_DATABASE: 'game',
   DB_MIGRATE_EXPECTED_ROLE: 'game_migrate',
 };
+const ABSENT = Object.keys(ENV).flatMap((name) =>
+  [undefined, ''].map((value) => ({ name, value })),
+);
 
 test('DB-31 the three variables name the target', () => {
-  assert.deepEqual(readMigrationTarget(env), {
+  const read = readMigrationTarget(ENV);
+
+  expect(read).toStrictEqual({
     target: {
-      connectionString: env.DATABASE_URL,
+      connectionString: ENV.DATABASE_URL,
       expectedDatabase: 'game',
       expectedRole: 'game_migrate',
     },
   });
 });
 
-test('DB-31 each variable that is unset or empty refuses the command and is named', () => {
-  for (const name of [
-    'DATABASE_URL',
-    'DB_MIGRATE_EXPECTED_DATABASE',
-    'DB_MIGRATE_EXPECTED_ROLE',
-  ]) {
-    for (const value of [undefined, '']) {
-      assert.deepEqual(readMigrationTarget({ ...env, [name]: value }), {
-        refused: {
-          applied: false,
-          line: `Migration not started: ${name} not set.`,
-        },
-      });
-    }
-  }
-});
+test.each(ABSENT)(
+  'DB-31 a $name of "$value" refuses the command and is named',
+  ({ name, value }) => {
+    const read = readMigrationTarget({ ...ENV, [name]: value });
+
+    expect(read).toStrictEqual({
+      refused: {
+        applied: false,
+        line: `Migration not started: ${name} not set.`,
+      },
+    });
+  },
+);
 
 test('DB-31 several missing variables are named together', () => {
-  assert.deepEqual(readMigrationTarget({ DATABASE_URL: env.DATABASE_URL }), {
+  const read = readMigrationTarget({ DATABASE_URL: ENV.DATABASE_URL });
+
+  expect(read).toStrictEqual({
     refused: {
       applied: false,
       line: 'Migration not started: DB_MIGRATE_EXPECTED_DATABASE, DB_MIGRATE_EXPECTED_ROLE not set.',
@@ -53,29 +56,47 @@ test('DB-31 several missing variables are named together', () => {
 });
 
 test('DB-32 a refusal at a history entry is described with the entry', () => {
-  assert.equal(
-    describeMigrationFailure(new MigrationRefusedError('ledger-mismatch', 0)),
+  const refusal = new MigrationRefusedError('ledger-mismatch', 0);
+
+  const line = describeMigrationFailure(refusal);
+
+  expect(line).toBe(
     'Migration refused: ledger-mismatch at history entry 0. Nothing was changed.',
   );
 });
 
-test('DB-30 DB-32 an unconfirmed run keeps its cause and is described without it', () => {
+test('DB-30 an unconfirmed run keeps its cause', () => {
   const cause = new Error('connection to postgresql://u:secret@host/db lost');
+
   const error = new MigrationUnconfirmedError(cause);
-  assert.equal(error.name, 'MigrationUnconfirmedError');
-  assert.equal(error.cause, cause);
-  const line = describeMigrationFailure(error);
-  assert.match(line, /read the migration ledger before running again/);
-  assert.doesNotMatch(line, /secret|postgresql|host/);
+
+  expect(error.name).toBe('MigrationUnconfirmedError');
+  expect(error.cause).toBe(cause);
 });
 
-test('DB-32 a refusal is described by its reason and a driver failure by a fixed line', () => {
-  assert.equal(
-    describeMigrationFailure(new MigrationRefusedError('lock-busy')),
-    'Migration refused: lock-busy. Nothing was changed.',
-  );
-  assert.equal(
-    describeMigrationFailure(new Error('password for user x')),
+test('DB-30 DB-32 an unconfirmed run is described without its cause', () => {
+  const cause = new Error('connection to postgresql://u:secret@host/db lost');
+
+  const line = describeMigrationFailure(new MigrationUnconfirmedError(cause));
+
+  expect(line).toMatch(/read the migration ledger before running again/);
+  expect(line).not.toMatch(/secret|postgresql|host/);
+});
+
+test('DB-32 a refusal is described by its reason', () => {
+  const refusal = new MigrationRefusedError('lock-busy');
+
+  const line = describeMigrationFailure(refusal);
+
+  expect(line).toBe('Migration refused: lock-busy. Nothing was changed.');
+});
+
+test('DB-32 a driver failure is described by a fixed line', () => {
+  const failure = new Error('password for user x');
+
+  const line = describeMigrationFailure(failure);
+
+  expect(line).toBe(
     'Migration failed before applying anything: the database could not be reached or did not answer.',
   );
 });

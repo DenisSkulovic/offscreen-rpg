@@ -1,25 +1,22 @@
-import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { test } from 'vitest';
-import { z } from 'zod';
-import { ApplicationFailure, type Payload } from '@temporalio/common';
+
+import {
+  maximumObjectBytes,
+  ObjectStorageError,
+} from '@offscreen/object-storage';
+import type { ObjectStorage } from '@offscreen/object-storage';
+import { ApplicationFailure } from '@temporalio/common';
+import type { Payload } from '@temporalio/common';
 import {
   decode,
   encode,
 } from '@temporalio/common/lib/internal-non-workflow/codec-helpers.js';
-import {
-  maximumObjectBytes,
-  ObjectStorageError,
-  type ObjectStorage,
-} from '@offscreen/object-storage';
-import { ClaimCheckCodec } from './claim-check.codec.js';
-import { EncryptionCodec } from './encryption.codec.js';
-import { KeyRing } from './key-ring.rules.js';
-import { PayloadTooLargeError } from './payload.errors.js';
-import { decodeError } from '../test/fixtures/decode-error.js';
+import { expect, test } from 'vitest';
+import { z } from 'zod';
+
+import { decodeFailure } from '../test/fixtures/decode-failure.js';
 import { must } from '../test/fixtures/must.js';
 import {
-  canary,
   keyA,
   keyB,
   PayloadMessage,
@@ -30,106 +27,144 @@ import {
   text,
 } from '../test/fixtures/payloads.js';
 import { recordingStorage } from '../test/fixtures/storage.js';
+import { ClaimCheckCodec } from './claim-check.codec.js';
+import { EncryptionCodec } from './encryption.codec.js';
+import { KeyRing } from './key-ring.rules.js';
+import { PayloadTooLargeError } from './payload.errors.js';
 
 /** The documented default of the claim threshold. */
-const threshold = 131_072;
-const label = { encoding: Buffer.from('offscreen/claim-v1') };
-/** The claim-check reference stored in a payload's data. */
-const reference = (bytes: Uint8Array | null | undefined) =>
-  z
-    .object({ sha256: z.string(), size: z.number() })
-    .parse(JSON.parse(text(bytes)));
-const sha256 = (bytes: Uint8Array) =>
-  createHash('sha256').update(bytes).digest('hex');
+const THRESHOLD = 131_072;
+const LABEL = { encoding: Buffer.from('offscreen/claim-v1') };
+const MISMATCH = 'claim check blob does not match its reference';
 
-/** The claim check behind encryption, as the converter orders them. */
-function setup(ring = new KeyRing({ current: keyA })) {
-  const memory = recordingStorage();
-  const codecs = [
-    new EncryptionCodec(ring),
-    new ClaimCheckCodec(memory.storage, 'ns'),
-  ];
+/** What serializing adds, the same for every size from 2 MiB to 256 MiB, and at 128 KiB. */
+const AT_THRESHOLD = serialize(sized(THRESHOLD)).byteLength - THRESHOLD;
+const AT_CEILING = serialize(sized(2_097_152)).byteLength - 2_097_152;
+
+/** A payload that serializes to `bytes` bytes, near the threshold or the ceiling. */
+function serializedTo(bytes: number): Payload {
+  return sized(bytes - (bytes < 2_097_152 ? AT_THRESHOLD : AT_CEILING));
+}
+
+/** The claim-check reference stored in a payload's data. */
+function readReference(payload: Payload | undefined) {
+  return z
+    .strictObject({ sha256: z.string(), size: z.number() })
+    .parse(JSON.parse(text(must(payload).data)));
+}
+
+/** A reference written by hand to an object of `size` bytes. */
+function makeReferencePayload(sha256: string, size: number): Payload {
   return {
-    ...memory,
+    metadata: LABEL,
+    data: Buffer.from(JSON.stringify({ sha256, size })),
+  };
+}
+
+function sha256Of(bytes: Uint8Array): string {
+  return createHash('sha256').update(bytes).digest('hex');
+}
+
+/** The claim check, alone and behind encryption as the converter orders them. */
+function setup({
+  ring = new KeyRing({ current: keyA }),
+  namespace = 'ns',
+}: { ring?: KeyRing; namespace?: string } = {}) {
+  const recording = recordingStorage();
+  const claimCheckCodec = new ClaimCheckCodec(recording.storage, namespace);
+  const codecs = [new EncryptionCodec(ring), claimCheckCodec];
+  return {
+    ...recording,
+    claimCheckCodec,
     encode: (payloads: Payload[]) => encode(codecs, payloads),
     decode: (payloads: Payload[]) => decode(codecs, payloads),
   };
 }
 
-/** What serializing adds, the same for every size from 2 MiB to 256 MiB, and at 128 KiB. */
-const overhead = (bytes: number) => serialize(sized(bytes)).byteLength - bytes;
-const overheads = {
-  threshold: overhead(threshold),
-  ceiling: overhead(2_097_152),
-};
-/** A payload that serializes to `bytes` bytes, near the threshold or the ceiling. */
-const serializedTo = (bytes: number) =>
-  sized(bytes - (bytes < 2_097_152 ? overheads.threshold : overheads.ceiling));
+/** One large payload, encrypted and stored. */
+async function setupStored() {
+  const made = setup();
+  const original = sized(THRESHOLD * 2);
+  const [stored] = await made.encode([original]);
+  const reference = readReference(stored);
+  const key = `temporal/ns/${reference.sha256}`;
+  const bytes = await made.memory.get(key, reference.size);
+  return { ...made, original, stored: must(stored), reference, key, bytes };
+}
 
-test('TP-10 TP-22 a payload over the threshold is stored and referenced by digest and size; at the threshold it stays inline', async () => {
-  const { encode, memory, calls } = setup();
-  // The encrypted size grows one for one with the data in this range.
-  const [probe] = await encode([sized(threshold)]);
-  const overhead = reference(must(probe).data).size - threshold;
-  const atThreshold = threshold - overhead;
+/** The data length that makes the encrypted payload serialize to the threshold exactly. */
+async function measureAtThreshold(): Promise<number> {
+  const [probe] = await setup().encode([sized(THRESHOLD)]);
+  return THRESHOLD - (readReference(probe).size - THRESHOLD);
+}
+
+test('TP-22 TP-29 an encrypted payload at the threshold stays inline', async () => {
+  const atThreshold = await measureAtThreshold();
+  const { encode, calls } = setup();
+
   const [inline] = await encode([sized(atThreshold)]);
-  assert.equal(text(must(inline).metadata?.encoding), 'binary/encrypted');
-  assert.equal(serialize(must(inline)).byteLength, threshold);
-  assert.equal(calls.puts, 1);
-  const [stored] = await encode([sized(atThreshold + 1)]);
-  assert.equal(text(must(stored).metadata?.encoding), 'offscreen/claim-v1');
-  const claim = reference(must(stored).data);
-  const fields = z
-    .record(z.string(), z.unknown())
-    .parse(JSON.parse(text(must(stored).data)));
-  assert.deepEqual(Object.keys(fields).sort(), ['sha256', 'size']);
-  assert.equal(claim.size, threshold + 1);
-  assert.equal(
-    sha256(await memory.get(`temporal/ns/${claim.sha256}`, claim.size)),
-    claim.sha256,
-  );
-  assert.equal(calls.contentTypes.at(-1), 'application/octet-stream');
-  // Another writer already stored the same bytes: the reference still holds.
-  const racing = setup();
-  racing.fault.alreadyExists = true;
-  const original = sized(threshold * 2);
-  const [raced] = await racing.encode([original]);
-  const [decoded] = await racing.decode([must(raced)]);
-  assert.deepEqual(serialize(must(decoded)), serialize(original));
-  assert.ok(racing.calls.puts > 0);
+
+  expect(text(must(inline).metadata?.encoding)).toBe('binary/encrypted');
+  expect(serialize(must(inline)).byteLength).toBe(THRESHOLD);
+  expect(calls.puts).toBe(0);
 });
 
-test('TP-10 storing the same bytes again accepts the existing object', async () => {
-  const { storage, calls } = recordingStorage();
-  const codec = new ClaimCheckCodec(storage, 'ns');
-  assert.equal(
-    serialize(serializedTo(threshold + 1)).byteLength,
-    threshold + 1,
+test('TP-10 TP-22 a payload one byte over the threshold is stored and referenced by digest and size alone', async () => {
+  const atThreshold = await measureAtThreshold();
+  const { encode, memory, calls } = setup();
+
+  const [stored] = await encode([sized(atThreshold + 1)]);
+
+  const { sha256, size } = readReference(stored);
+  expect(text(must(stored).metadata?.encoding)).toBe('offscreen/claim-v1');
+  expect(size).toBe(THRESHOLD + 1);
+  expect(sha256Of(await memory.get(`temporal/ns/${sha256}`, size))).toBe(
+    sha256,
   );
-  const [first] = await codec.encode([serializedTo(threshold + 1)]);
-  const [second] = await codec.encode([serializedTo(threshold + 1)]);
-  assert.equal(calls.puts, 2);
-  assert.deepEqual(must(second), must(first));
+  expect(calls.contentTypes).toStrictEqual(['application/octet-stream']);
+});
+
+test('TP-30 an object another writer stored first is accepted, and its reference holds', async () => {
+  const { encode, decode, calls, fault } = setup();
+  fault.alreadyExists = true;
+  const original = sized(THRESHOLD * 2);
+  const [raced] = await encode([original]);
+
+  const [decoded] = await decode([must(raced)]);
+
+  expect(serialize(must(decoded))).toStrictEqual(serialize(original));
+  expect(calls.puts).toBe(1);
+});
+
+test('TP-30 storing the same bytes again accepts the existing object', async () => {
+  const { claimCheckCodec, calls } = setup();
+  const [first] = await claimCheckCodec.encode([serializedTo(THRESHOLD + 1)]);
+
+  const [second] = await claimCheckCodec.encode([serializedTo(THRESHOLD + 1)]);
+
+  expect(serialize(serializedTo(THRESHOLD + 1)).byteLength).toBe(THRESHOLD + 1);
+  expect(calls.puts).toBe(2);
+  expect(second).toStrictEqual(first);
 });
 
 test('TP-10 TP-22 small and large payloads keep their order, each large one in its own object', async () => {
-  const { storage, calls } = recordingStorage();
-  const codec = new ClaimCheckCodec(storage, 'ns');
-  const originals = [sized(threshold + 1), small(), sized(threshold + 2)];
-  const encoded = await codec.encode(originals);
-  assert.deepEqual(
+  const { claimCheckCodec, calls } = setup();
+  const originals = [sized(THRESHOLD + 1), small(), sized(THRESHOLD + 2)];
+  const encoded = await claimCheckCodec.encode(originals);
+
+  const decoded = await claimCheckCodec.decode(encoded);
+
+  expect(
     encoded.map((payload) => text(payload.metadata?.encoding)),
-    ['offscreen/claim-v1', 'json/plain', 'offscreen/claim-v1'],
-  );
-  assert.equal(encoded[1], originals[1]);
-  assert.equal(calls.puts, 2);
-  const decoded = await codec.decode(encoded);
-  assert.deepEqual(decoded.map(serialize), originals.map(serialize));
-  assert.equal(calls.readLimits.length, 2);
+  ).toStrictEqual(['offscreen/claim-v1', 'json/plain', 'offscreen/claim-v1']);
+  expect(encoded[1]).toBe(originals[1]);
+  expect(calls.puts).toBe(2);
+  expect(decoded.map(serialize)).toStrictEqual(originals.map(serialize));
+  expect(calls.readLimits).toHaveLength(2);
 });
 
-test('TP-13 no reference is emitted before its object is written', async () => {
-  let release: ((result: 'written') => void) | undefined;
+test('TP-32 no reference is emitted before its object is written', async () => {
+  let release: (result: 'written') => void = () => undefined;
   const held = new Promise<'written'>((resolve) => {
     release = resolve;
   });
@@ -137,183 +172,191 @@ test('TP-13 no reference is emitted before its object is written', async () => {
     ...recordingStorage().storage,
     putIfAbsent: () => held,
   };
-  let emitted = false;
+  const emitted: unknown[] = [];
+
   const encoding = new ClaimCheckCodec(storage, 'ns')
-    .encode([sized(threshold + 1)])
-    .then(() => {
-      emitted = true;
-    });
+    .encode([sized(THRESHOLD + 1)])
+    .then((payloads) => emitted.push(...payloads));
+
   await new Promise(setImmediate);
-  assert.equal(emitted, false);
-  must(release)('written');
+  expect(emitted).toStrictEqual([]);
+  release('written');
   await encoding;
-  assert.equal(emitted, true);
+  expect(emitted).toHaveLength(1);
 });
 
 test('TP-14 TP-22 a payload at the object storage ceiling is stored', async () => {
-  const { storage, calls } = recordingStorage();
-  const [stored] = await new ClaimCheckCodec(storage, 'ns').encode([
+  const { claimCheckCodec, calls } = setup();
+
+  const [stored] = await claimCheckCodec.encode([
     serializedTo(maximumObjectBytes),
   ]);
-  assert.equal(reference(must(stored).data).size, maximumObjectBytes);
-  assert.equal(calls.puts, 1);
+
+  expect(readReference(stored).size).toBe(maximumObjectBytes);
+  expect(calls.puts).toBe(1);
 });
 
 test('TP-14 a payload over the object storage ceiling fails with a non-retryable PayloadTooLargeError before anything is written', async () => {
-  const { storage, calls } = recordingStorage();
-  await assert.rejects(
-    new ClaimCheckCodec(storage, 'ns').encode([
-      serializedTo(maximumObjectBytes + 1),
-    ]),
-    (error: unknown) =>
-      error instanceof PayloadTooLargeError &&
-      error instanceof ApplicationFailure &&
-      error.nonRetryable === true &&
-      error.type === 'PayloadTooLargeError' &&
-      !error.message.includes(canary),
-  );
-  assert.equal(calls.puts, 0);
+  const { claimCheckCodec, calls } = setup();
+
+  const encoded = claimCheckCodec.encode([
+    serializedTo(maximumObjectBytes + 1),
+  ]);
+
+  await expect(encoded).rejects.toBeInstanceOf(ApplicationFailure);
+  await expect(encoded).rejects.toMatchObject({
+    constructor: PayloadTooLargeError,
+    type: 'PayloadTooLargeError',
+    nonRetryable: true,
+    message: 'Payload exceeds the object storage ceiling',
+  });
+  expect(calls.puts).toBe(0);
 });
 
-test('TP-11 TP-22 a reference decodes with its size as the read limit; a mismatched object or malformed reference fails', async () => {
-  const { encode, decode, memory, calls, overwrite } = setup();
-  const original = sized(threshold * 2);
-  const [stored] = await encode([original]);
-  const { sha256: hash, size } = reference(must(stored).data);
-  const [decoded] = await decode([must(stored)]);
-  assert.deepEqual(serialize(must(decoded)), serialize(original));
-  assert.deepEqual(calls.readLimits, [size]);
+test('TP-11 TP-22 a reference decodes with its size as the read limit', async () => {
+  const { decode, calls, original, stored, reference } = await setupStored();
+  calls.readLimits.length = 0;
 
-  const mismatch = decodeError('claim check blob does not match its reference');
-  const key = `temporal/ns/${hash}`;
-  const bytes = await memory.get(key, size);
-  const tampered = Uint8Array.from(bytes);
-  tampered[40] = must(tampered[40]) ^ 1;
-  await overwrite(key, tampered);
-  await assert.rejects(decode([must(stored)]), mismatch);
-  await overwrite(key, bytes.subarray(0, bytes.byteLength - 1));
-  await assert.rejects(decode([must(stored)]), mismatch);
-  await overwrite(key, bytes);
+  const [decoded] = await decode([stored]);
 
-  await assert.rejects(
-    decode([{ metadata: label, data: Buffer.from('not json') }]),
-    decodeError('malformed claim reference'),
+  expect(serialize(must(decoded))).toStrictEqual(serialize(original));
+  expect(calls.readLimits).toStrictEqual([reference.size]);
+});
+
+test.each([
+  {
+    object: 'a changed byte',
+    change: (bytes: Uint8Array) =>
+      Uint8Array.from(bytes, (byte, at) => (at === 40 ? byte ^ 1 : byte)),
+  },
+  {
+    object: 'a byte less',
+    change: (bytes: Uint8Array) => bytes.subarray(0, -1),
+  },
+  // Larger than its reference: it fails for good, not as a storage failure to retry.
+  {
+    object: 'a byte more',
+    change: (bytes: Uint8Array) => Buffer.concat([bytes, Buffer.from([0])]),
+  },
+])('TP-31 an object with $object fails the decoding', async ({ change }) => {
+  const { decode, overwrite, stored, key, bytes } = await setupStored();
+  await overwrite(key, change(bytes));
+
+  const decoded = decode([stored]);
+
+  await expect(decoded).rejects.toMatchObject(decodeFailure(MISMATCH));
+});
+
+test('TP-31 a malformed reference fails the decoding', async () => {
+  const { decode } = setup();
+
+  const decoded = decode([{ metadata: LABEL, data: Buffer.from('not json') }]);
+
+  await expect(decoded).rejects.toMatchObject(
+    decodeFailure('malformed claim reference'),
   );
 });
 
-test('TP-11 an object larger than its reference fails for good, not as a storage failure to retry', async () => {
-  const { encode, decode, memory, overwrite } = setup();
-  const [stored] = await encode([sized(threshold * 2)]);
-  const { sha256: hash, size } = reference(must(stored).data);
-  const key = `temporal/ns/${hash}`;
-  const bytes = await memory.get(key, size);
-  await overwrite(key, Buffer.concat([bytes, Buffer.from([0])]));
-  await assert.rejects(
-    decode([must(stored)]),
-    decodeError('claim check blob does not match its reference'),
-  );
-});
-
-test('TP-11 a reference whose size differs from its object fails although the digest matches', async () => {
-  const { storage, overwrite } = recordingStorage();
+test('TP-31 a reference whose size differs from its object fails although the digest matches', async () => {
+  const { claimCheckCodec, overwrite } = setup();
   const bytes = serialize(small());
-  const hash = sha256(bytes);
+  const hash = sha256Of(bytes);
   await overwrite(`temporal/ns/${hash}`, bytes);
-  const data = Buffer.from(
-    JSON.stringify({ sha256: hash, size: bytes.byteLength + 1 }),
-  );
-  await assert.rejects(
-    new ClaimCheckCodec(storage, 'ns').decode([{ metadata: label, data }]),
-    decodeError('claim check blob does not match its reference'),
-  );
+
+  const decoded = claimCheckCodec.decode([
+    makeReferencePayload(hash, bytes.byteLength + 1),
+  ]);
+
+  await expect(decoded).rejects.toMatchObject(decodeFailure(MISMATCH));
 });
 
 test('TP-12 a missing referenced object fails with PayloadDecodeError', async () => {
-  const { encode, decode, memory } = setup();
-  const [stored] = await encode([sized(threshold * 2)]);
-  await memory.delete(`temporal/ns/${reference(must(stored).data).sha256}`);
-  await assert.rejects(
-    decode([must(stored)]),
-    decodeError('claim check blob is missing'),
+  const { decode, memory, stored, key } = await setupStored();
+  await memory.delete(key);
+
+  const decoded = decode([stored]);
+
+  await expect(decoded).rejects.toMatchObject(
+    decodeFailure('claim check blob is missing'),
   );
 });
 
-test('TP-13 any other storage failure propagates as the storage error, and no reference is emitted', async () => {
-  const { encode, decode, fault } = setup();
-  const [stored] = await encode([sized(threshold * 2)]);
-  const unavailable = new ObjectStorageError('unavailable');
-  fault.put = unavailable;
-  await assert.rejects(
-    encode([sized(threshold * 2)]),
-    (error) => error === unavailable,
-  );
-  delete fault.put;
-  fault.get = unavailable;
-  await assert.rejects(
-    decode([must(stored)]),
-    (error) => error === unavailable,
-  );
-});
+test.each([
+  { operation: 'put', call: 'encode' },
+  { operation: 'get', call: 'decode' },
+] as const)(
+  'TP-13 any other storage failure of a $operation propagates as the storage error, and $call answers nothing',
+  async ({ operation, call }) => {
+    const made = await setupStored();
+    const unavailable = new ObjectStorageError('unavailable');
+    made.fault[operation] = unavailable;
 
-test('TP-16 an invalid namespace is refused before any I/O', () => {
-  const memory = recordingStorage();
-  for (const namespace of [
-    '',
-    'a/b',
-    'x'.repeat(129),
-    '../up',
-    'a b',
-    'ns\n',
-  ]) {
-    assert.throws(
-      () => new ClaimCheckCodec(memory.storage, namespace),
-      /namespace must be 1-128 characters/,
-    );
-  }
-  assert.equal(memory.calls.puts + memory.calls.readLimits.length, 0);
-});
-
-test('TP-16 TP-19 a namespace of 1 and of 128 allowed characters is accepted and names the key', async () => {
-  for (const namespace of ['n', `Az.0_9-${'x'.repeat(121)}`]) {
-    const { storage, calls } = recordingStorage();
-    await new ClaimCheckCodec(storage, namespace).encode([
-      sized(threshold + 1),
+    const failed = made[call]([
+      call === 'encode' ? made.original : made.stored,
     ]);
-    const [key] = calls.keys;
-    assert.ok(must(key).startsWith(`temporal/${namespace}/`));
-  }
-});
+
+    await expect(failed).rejects.toBe(unavailable);
+  },
+);
+
+test.each([
+  { namespace: '' },
+  { namespace: 'a/b' },
+  { namespace: 'x'.repeat(129) },
+  { namespace: '../up' },
+  { namespace: 'a b' },
+  { namespace: 'ns\n' },
+])(
+  'TP-16 the namespace "$namespace" is refused before any I/O',
+  ({ namespace }) => {
+    const { storage, calls } = recordingStorage();
+
+    expect(() => new ClaimCheckCodec(storage, namespace)).toThrow(
+      'Claim check namespace must be 1-128 characters of [A-Za-z0-9._-]',
+    );
+    expect(calls.puts + calls.readLimits.length).toBe(0);
+  },
+);
+
+test.each([{ namespace: 'n' }, { namespace: `Az.0_9-${'x'.repeat(121)}` }])(
+  'TP-16 TP-19 the namespace "$namespace" is accepted and names the key',
+  async ({ namespace }) => {
+    const { claimCheckCodec, calls } = setup({ namespace });
+
+    await claimCheckCodec.encode([sized(THRESHOLD + 1)]);
+
+    expect(calls.keys).toStrictEqual([
+      expect.stringContaining(`temporal/${namespace}/`),
+    ]);
+  },
+);
 
 test('TP-18 a reference written in the documented format decodes', async () => {
-  const { decode, overwrite } = setup(
-    new KeyRing({ current: keyB, previous: [keyA] }),
-  );
+  const ring = new KeyRing({ current: keyB, previous: [keyA] });
+  const { decode, overwrite } = setup({ ring });
   const original = small();
   const bytes = serialize(sealByHand(original, keyA));
-  const hash = sha256(bytes);
+  const hash = sha256Of(bytes);
   await overwrite(`temporal/ns/${hash}`, bytes);
-  const [referenced] = await decode([
-    {
-      metadata: label,
-      data: Buffer.from(
-        JSON.stringify({ sha256: hash, size: bytes.byteLength }),
-      ),
-    },
+
+  const [decoded] = await decode([
+    makeReferencePayload(hash, bytes.byteLength),
   ]);
-  assert.deepEqual(serialize(must(referenced)), serialize(original));
+
+  expect(serialize(must(decoded))).toStrictEqual(serialize(original));
 });
 
-test('TP-19 objects are stored under temporal/<namespace>/<sha256 of the stored bytes>', async () => {
+test('TP-19 TP-35 objects are stored, encrypted, under temporal/<namespace>/<sha256 of the stored bytes>', async () => {
   const { encode, memory, calls } = setup();
-  await encode([sized(threshold * 2)]);
-  assert.equal(calls.keys.length, 1);
-  for (const key of calls.keys) {
-    assert.match(key, /^temporal\/ns\/[0-9a-f]{64}$/);
-    const bytes = await memory.get(key, maximumObjectBytes);
-    assert.equal(key, `temporal/ns/${sha256(bytes)}`);
-    assert.equal(
-      text(PayloadMessage.decode(bytes).metadata.encoding),
-      'binary/encrypted',
-    );
-  }
+
+  await encode([sized(THRESHOLD * 2)]);
+
+  const key = must(calls.keys[0]);
+  const bytes = await memory.get(key, maximumObjectBytes);
+  expect(calls.keys).toHaveLength(1);
+  expect(key).toMatch(/^temporal\/ns\/[0-9a-f]{64}$/);
+  expect(key).toBe(`temporal/ns/${sha256Of(bytes)}`);
+  expect(text(PayloadMessage.decode(bytes).metadata.encoding)).toBe(
+    'binary/encrypted',
+  );
 });

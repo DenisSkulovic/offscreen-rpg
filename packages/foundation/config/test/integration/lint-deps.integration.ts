@@ -36,10 +36,14 @@ function repository(files: Record<string, string>) {
   return root;
 }
 const importing = "import './forbidden.js';\nexport const x = 1;\n";
-const run = (cwd: string, ...args: string[]) =>
-  spawnSync(process.execPath, [command, ...args], { cwd, encoding: 'utf8' });
+function run(cwd: string, ...args: string[]) {
+  return spawnSync(process.execPath, [command, ...args], {
+    cwd,
+    encoding: 'utf8',
+  });
+}
 
-test('CFG-10 it checks each folder of its kind and its top-level files, with paths from the repository root', () => {
+test('CFG-10 CFG-25 CFG-27 it checks each folder of its kind and its top-level files, with paths from the repository root', () => {
   const cases = {
     'apps/web': ['app', 'src', 'test', 'e2e'],
     'packages/a/one': ['src', 'test', 'stories', 'scripts', '.storybook'],
@@ -61,7 +65,7 @@ test('CFG-10 it checks each folder of its kind and its top-level files, with pat
   }
 });
 
-test('CFG-10 it checks only its own workspace; --all checks every workspace', () => {
+test('CFG-10 CFG-26 it checks only its own workspace; --all checks every workspace', () => {
   const root = repository({
     'packages/a/one/package.json': '{}',
     'packages/a/one/src/index.ts': 'export const x = 1;\n',

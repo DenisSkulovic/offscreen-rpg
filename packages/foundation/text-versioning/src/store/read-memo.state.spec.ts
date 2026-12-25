@@ -1,41 +1,54 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
+
 import { ReadMemoState } from './read-memo.state.js';
 
 const MiB = 1_048_576;
 // Two bytes a character: the bound counts bytes. One string, held under several ids.
-const eight = 'é'.repeat(4 * MiB);
+const EIGHT = 'é'.repeat(4 * MiB);
 
 /** A memo holding exactly 64 MiB under the ids 0 to 7. */
-function full() {
-  const memo = new ReadMemoState();
-  for (let id = 0; id < 8; id += 1) {
-    memo.set(String(id), eight);
+function setup() {
+  const readMemoState = new ReadMemoState();
+  for (const id of ['0', '1', '2', '3', '4', '5', '6', '7']) {
+    readMemoState.set(id, EIGHT);
   }
-  return memo;
+  return { readMemoState };
 }
 
 test('TV-76 the memo holds 64 MiB and drops the oldest text beyond it', () => {
-  const memo = full();
-  assert.equal(memo.get('0'), eight);
-  memo.set('one more byte', 'a');
-  assert.equal(memo.get('0'), undefined);
-  assert.equal(memo.get('1'), eight);
-  assert.equal(memo.get('one more byte'), 'a');
-  // What was dropped no longer counts.
-  memo.set('small', 'a');
-  assert.equal(memo.get('1'), eight);
+  const { readMemoState } = setup();
+  const full = readMemoState.find('0');
+
+  readMemoState.set('one more byte', 'a');
+
+  expect(full).toBe(EIGHT);
+  expect(readMemoState.find('0')).toBeUndefined();
+  expect(readMemoState.find('1')).toBe(EIGHT);
+  expect(readMemoState.find('one more byte')).toBe('a');
+});
+
+test('TV-76 what the memo dropped no longer counts', () => {
+  const { readMemoState } = setup();
+  readMemoState.set('one more byte', 'a');
+
+  readMemoState.set('small', 'a');
+
+  expect(readMemoState.find('1')).toBe(EIGHT);
 });
 
 test('TV-76 a text already held is not counted again', () => {
-  const memo = full();
-  memo.set('7', eight);
-  assert.equal(memo.get('0'), eight);
+  const { readMemoState } = setup();
+
+  readMemoState.set('7', EIGHT);
+
+  expect(readMemoState.find('0')).toBe(EIGHT);
 });
 
 test('TV-76 the only text is kept even when it alone is over the bound', () => {
-  const memo = new ReadMemoState();
+  const readMemoState = new ReadMemoState();
   const over = 'a'.repeat(64 * MiB + 1);
-  memo.set('big', over);
-  assert.equal(memo.get('big')?.length, over.length);
+
+  readMemoState.set('big', over);
+
+  expect(readMemoState.find('big')).toHaveLength(over.length);
 });

@@ -1,8 +1,7 @@
 // The shutdown bound without sitting it out: the sockets are real, the time that passes is not.
-import assert from 'node:assert/strict';
-import { onTestFinished, vi } from 'vitest';
+import { expect, onTestFinished, vi } from 'vitest';
 
-const BOUND_MS = 5_000;
+const BOUND_MS = 5000;
 
 /** Shuts down, waits until the collector `has` the export, and lets the bound pass. */
 export async function passTheBound(
@@ -16,8 +15,8 @@ export async function passTheBound(
     resolved = true;
   });
   await has;
-  assert.equal(resolved, false, 'the collector holds the shutdown up');
+  expect(resolved, 'the collector holds the shutdown up').toBe(false);
   await vi.advanceTimersByTimeAsync(BOUND_MS);
-  assert.equal(resolved, true, 'the shutdown ended at its bound');
+  expect(resolved, 'the shutdown ended at its bound').toBe(true);
   await stopping;
 }

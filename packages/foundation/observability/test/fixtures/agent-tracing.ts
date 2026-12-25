@@ -1,5 +1,4 @@
 // The vocabulary and records of the agent tracing specs.
-import { randomUUID } from 'node:crypto';
 import type {
   MetadataRecord,
   TraceVocabulary,
@@ -21,6 +20,8 @@ export const VOCABULARY: TraceVocabulary = {
   },
 };
 
+export const SESSION_ID = '01890a5d-ac96-774b-bcce-b302099a8057';
+
 /** A record the demo vocabulary admits, unless changed. */
 export function step(
   attributes: MetadataRecord['attributes'] = {},
@@ -32,7 +33,7 @@ export function step(
     endedAtMs: 1_700_000_000_005,
     failed: false,
     attributes: {
-      'session.id': randomUUID(),
+      'session.id': SESSION_ID,
       'demo.outcome': 'ok',
       'demo.count': 3,
       'demo.cost': '0.0125',

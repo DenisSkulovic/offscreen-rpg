@@ -21,7 +21,7 @@ async function read(name: string) {
   }
 }
 
-test('CFG-17 a named file reads as edited for one test, and the others as they are', async (t) => {
+test('CFG-17 CFG-40 CFG-42 a named file reads as edited for one test, and the others as they are', async (t) => {
   const real = await read('package.json');
   const readme = await read('README.md');
   await t.test('edited', async () => {
@@ -35,7 +35,7 @@ test('CFG-17 a named file reads as edited for one test, and the others as they a
   assert.equal(await read('package.json'), real);
 });
 
-test('CFG-17 synchronous reads and listings see edited, added and removed files, for one test', async (t) => {
+test('CFG-40 CFG-41 CFG-42 CFG-43 synchronous reads and listings see edited, added and removed files, for one test', async (t) => {
   const at = (name: string) => join(root, name);
   const listed = readdirSync(root);
   await t.test('edited', async () => {
@@ -55,8 +55,14 @@ test('CFG-17 synchronous reads and listings see edited, added and removed files,
       [...listed.filter((name) => name !== 'README.md'), 'added'].sort(),
     );
     const kinds = readdirSync(root, { withFileTypes: true });
-    assert.ok(kinds.find(({ name }) => name === 'added')?.isDirectory());
-    assert.ok(kinds.find(({ name }) => name === 'package.json')?.isFile());
+    assert.equal(
+      kinds.find(({ name }) => name === 'added')?.isDirectory(),
+      true,
+    );
+    assert.equal(
+      kinds.find(({ name }) => name === 'package.json')?.isFile(),
+      true,
+    );
     assert.equal(existsSync(at('README.md')), false);
     for (const reads of [
       () => readFileSync(at('README.md')),
@@ -71,7 +77,7 @@ test('CFG-17 synchronous reads and listings see edited, added and removed files,
   assert.ok(existsSync(at('README.md')));
 });
 
-test('CFG-17 the named files exist in a folder that does not', () => {
+test('CFG-40 the named files exist in a folder that does not', () => {
   editFiles('/nowhere', { 'a/b.txt': 'b' });
   assert.deepEqual(readdirSync('/nowhere'), ['a']);
   assert.equal(readFileSync('/nowhere/a/b.txt', 'utf8'), 'b');

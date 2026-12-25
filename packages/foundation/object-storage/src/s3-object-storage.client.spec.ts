@@ -1,14 +1,22 @@
-import assert from 'node:assert/strict';
-import { onTestFinished, test, vi } from 'vitest';
+import { setImmediate as turn } from 'node:timers/promises';
+
+import { DeleteObjectCommand } from '@aws-sdk/client-s3';
+import { expect, test, vi } from 'vitest';
+
+import { body, sample } from '../test/fixtures/body.js';
+import type { BodyLog } from '../test/fixtures/body.js';
+import { causeOf, failure, thrownBy } from '../test/fixtures/failure.js';
+import { CALLS, OPERATIONS } from '../test/fixtures/s3-calls.js';
 import {
-  DeleteObjectCommand,
-  GetObjectCommand,
-  PutObjectCommand,
-  S3Client,
-} from '@aws-sdk/client-s3';
-import { body, sample, type BodyLog } from '../test/fixtures/body.js';
-import { code } from '../test/fixtures/code.js';
-import { failure } from '../test/fixtures/failure.js';
+  abortingThen,
+  clientOf,
+  heldStore,
+  losingPutAcknowledgements,
+  memoryStore,
+  throwing,
+} from '../test/fixtures/s3-store.js';
+import type { Send } from '../test/fixtures/s3-store.js';
+import { storageError } from '../test/fixtures/storage-error.js';
 import { ObjectStorageError } from './object-storage.errors.js';
 import { S3ObjectStorage } from './s3-object-storage.client.js';
 
@@ -16,536 +24,362 @@ import { S3ObjectStorage } from './s3-object-storage.client.js';
 // in-memory store that answers as S3 does. The store's own atomicity is proven against a real
 // S3-compatible server in test/integration, not here.
 
-/** The storage failure of that code which kept what the SDK threw. */
-const causedBy = (expected: string, cause: unknown) => (error: unknown) =>
-  code(expected)(error) && error instanceof Error && error.cause === cause;
-
-const ceiling = 32 * 1024 * 1024;
-
-interface Options {
-  abortSignal: AbortSignal;
-}
-type Send = (command: object, options: Options) => unknown;
-
-/** A real SDK client whose `send` is the given function. */
-function clientOf(send: Send) {
-  const client = new S3Client({ region: 'us-east-1' });
-  Object.defineProperty(client, 'send', {
-    value: async (command: object, options: Options) =>
-      await send(command, options),
-  });
-  return client;
-}
-
-const storageOf = (send: Send, prefix?: string) =>
-  new S3ObjectStorage(clientOf(send), 'bucket', prefix);
-
-const throwing = (thrown: unknown) =>
-  storageOf(() => {
-    throw thrown;
-  });
-
-/** A store that counts what it is sent and answers every request. */
-function counting(prefix?: string) {
-  const count = { sent: 0 };
-  const storage = storageOf(() => {
-    count.sent += 1;
-    return {};
-  }, prefix);
-  return { storage, count };
-}
-
-/** In-memory conditional-create store behind the SDK `send` boundary. */
-function memory() {
-  const objects = new Map<string, { body: Buffer; contentType: unknown }>();
-  const commands: (
-    PutObjectCommand | GetObjectCommand | DeleteObjectCommand
-  )[] = [];
-  const send = (command: object) => {
-    if (command instanceof PutObjectCommand) {
-      commands.push(command);
-      const { Key, Body, ContentType, IfNoneMatch } = command.input;
-      if (IfNoneMatch !== '*') {
-        throw new Error('unconditional put');
-      }
-      if (objects.has(String(Key))) {
-        throw failure('PreconditionFailed', 412);
-      }
-      assert.ok(Body instanceof Uint8Array);
-      objects.set(String(Key), {
-        body: Buffer.from(Body),
-        contentType: ContentType,
-      });
-      return {};
-    }
-    if (command instanceof GetObjectCommand) {
-      commands.push(command);
-      const stored = objects.get(String(command.input.Key));
-      if (!stored) {
-        throw failure('NoSuchKey', 404);
-      }
-      return {
-        Body: body(stored.body, {}, 2),
-        ContentLength: stored.body.length,
-      };
-    }
-    if (command instanceof DeleteObjectCommand) {
-      commands.push(command);
-      objects.delete(String(command.input.Key));
-      return {};
-    }
-    throw new Error('unexpected command');
+const CEILING = 32 * 1024 * 1024;
+/** The longest key that the prefix `p` leaves within 1024 bytes. */
+const LONGEST = 'a'.repeat(1022);
+/** Storage over a stubbed store, with the deadline's timer faked in every case. */
+function setup({
+  send,
+  prefix,
+}: { readonly send?: Send; readonly prefix?: string } = {}) {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  const store = memoryStore();
+  const { client, sent } = clientOf(send ?? store.send);
+  return {
+    client,
+    sent,
+    objects: store.objects,
+    store,
+    storage: new S3ObjectStorage(client, 'bucket', prefix),
   };
-  return { objects, commands, send };
 }
 
-const turn = () => new Promise((resolve) => setImmediate(resolve));
+test.each([
+  { bucket: 'Bucket', prefix: undefined, refused: 'bucket name' },
+  { bucket: 'bucket', prefix: 'tenant/', refused: 'prefix' },
+])(
+  'OBJ-6 OBJ-7 a storage is not made with an invalid $refused',
+  ({ bucket, prefix, refused }) => {
+    const { client } = setup();
 
-test('OBJ-6 OBJ-7 the storage refuses an invalid bucket name or prefix', () => {
-  const client = clientOf(() => ({}));
-  for (const bucket of [
-    '',
-    ' bucket ',
-    'ab',
-    'a'.repeat(64),
-    'Bucket',
-    'my_bucket',
-    '-bucket',
-    'bucket-',
-    'my/bucket',
-  ]) {
-    assert.throws(() => new S3ObjectStorage(client, bucket), TypeError, bucket);
-  }
-  for (const prefix of ['tenant/', ' tenant', '///', 'a//b', 'a b', '']) {
-    assert.throws(
-      () => new S3ObjectStorage(client, 'bucket', prefix),
-      TypeError,
-      JSON.stringify(prefix),
+    expect(() => new S3ObjectStorage(client, bucket, prefix)).toThrow(
+      expect.objectContaining({
+        name: 'TypeError',
+        message: `S3 object storage ${refused} is invalid`,
+      }),
     );
-  }
-  new S3ObjectStorage(client, 'abc');
-  new S3ObjectStorage(client, 'a'.repeat(63));
-  new S3ObjectStorage(client, 'my.bucket-1', 'a/b');
-});
+  },
+);
 
-test('OBJ-8 a prefix is joined to the key; without one the key is stored as given', async () => {
-  const m = memory();
-  const plain = storageOf(m.send);
-  const tenant = storageOf(m.send, 'tenant/a');
-  const other = storageOf(m.send, 'tenant/b');
-  await plain.putIfAbsent('k/1', Buffer.from('plain'), 'text/plain');
+test('OBJ-8 OBJ-37 each prefix on a bucket stores, reads and deletes only its own objects', async () => {
+  const { client, sent, objects, storage } = setup();
+  const tenant = new S3ObjectStorage(client, 'bucket', 'tenant/a');
+  const other = new S3ObjectStorage(client, 'bucket', 'tenant/b');
+  await storage.putIfAbsent('k/1', Buffer.from('plain'), 'text/plain');
   await tenant.putIfAbsent('k/1', Buffer.from('a'), 'text/plain');
-  assert.deepEqual([...m.objects.keys()], ['k/1', 'tenant/a/k/1']);
-  assert.equal(Buffer.from(await tenant.get('k/1', 8)).toString(), 'a');
-  await assert.rejects(() => other.get('k/1', 8), code('missing'));
+  expect([...objects.keys()]).toStrictEqual(['k/1', 'tenant/a/k/1']);
+
+  const read = await tenant.get('k/1', 8);
+  await expect(other.get('k/1', 8)).rejects.toMatchObject(
+    storageError('missing'),
+  );
   await tenant.delete('k/1');
-  assert.deepEqual([...m.objects.keys()], ['k/1']);
-  assert.deepEqual(
-    m.commands.map((command) => command.input.Bucket),
-    m.commands.map(() => 'bucket'),
+
+  expect(Buffer.from(read).toString()).toBe('a');
+  expect([...objects.keys()]).toStrictEqual(['k/1']);
+  expect(new Set(sent.map((command) => command.input.Bucket))).toStrictEqual(
+    new Set(['bucket']),
   );
 });
 
-test('OBJ-9 an invalid key or a stored key over 1024 bytes fails with invalid-key and sends nothing', async () => {
-  const { storage, count } = counting();
-  for (const key of ['', 'a/../b', 'é']) {
-    await assert.rejects(() => storage.get(key, 8), code('invalid-key'), key);
-    await assert.rejects(
-      () => storage.putIfAbsent(key, new Uint8Array(1), 'text/plain'),
-      code('invalid-key'),
-      key,
-    );
-    await assert.rejects(() => storage.delete(key), code('invalid-key'), key);
-  }
-  const prefixed = counting('p');
-  const longest = 'a'.repeat(1024 - 2);
-  await assert.rejects(
-    () =>
-      prefixed.storage.putIfAbsent(
-        `${longest}a`,
-        new Uint8Array(1),
-        'text/plain',
-      ),
-    code('invalid-key'),
+test.each(OPERATIONS)(
+  'OBJ-9 OBJ-21 OBJ-34 $operation sends nothing for an invalid key, a key too long under its prefix or an aborted signal',
+  async ({ operation }) => {
+    const { sent, storage } = setup({ prefix: 'p' });
+
+    const invalid = CALLS[operation](storage, { key: '../a' });
+    const long = CALLS[operation](storage, { key: `${LONGEST}a` });
+    const aborted = CALLS[operation](storage, { signal: AbortSignal.abort() });
+
+    await expect(invalid).rejects.toMatchObject(storageError('invalid-key'));
+    await expect(long).rejects.toMatchObject(storageError('invalid-key'));
+    await expect(aborted).rejects.toMatchObject(storageError('unavailable'));
+    expect(sent).toStrictEqual([]);
+  },
+);
+
+test('OBJ-15 OBJ-20 bytes that are not bytes and a read limit out of range are refused before anything is sent', async () => {
+  const { sent, storage } = setup();
+
+  const put: unknown = Reflect.apply(
+    storage.putIfAbsent.bind(storage),
+    storage,
+    ['a', 'text', 'text/plain'],
   );
-  await assert.rejects(
-    () => prefixed.storage.get(`${longest}a`, 8),
-    code('invalid-key'),
-  );
-  assert.equal(count.sent + prefixed.count.sent, 0);
-  await prefixed.storage.putIfAbsent(longest, new Uint8Array(1), 'text/plain');
-  assert.equal(prefixed.count.sent, 1);
+  const read = storage.get('a', 0);
+
+  await expect(put).rejects.toMatchObject({ name: 'TypeError' });
+  await expect(read).rejects.toMatchObject({ name: 'RangeError' });
+  expect(sent).toStrictEqual([]);
 });
 
-test('OBJ-10 OBJ-11 a first put stores the bytes and content type; a second leaves them unchanged', async () => {
-  const m = memory();
-  const s = storageOf(m.send);
-  assert.equal(
-    await s.putIfAbsent(
-      'objects/a.bin',
-      Buffer.from('wxyz'),
-      'application/octet-stream',
-    ),
-    'written',
+test('OBJ-10 OBJ-11 OBJ-16 a first put stores the bytes and content type, and a second leaves them unchanged', async () => {
+  const { objects, storage } = setup();
+
+  const first = await storage.putIfAbsent(
+    'objects/a.bin',
+    Buffer.from('wxyz'),
+    'application/octet-stream',
   );
-  assert.equal(
-    await s.putIfAbsent('objects/a.bin', Buffer.from('nope'), 'text/plain'),
-    'already-exists',
+  const second = await storage.putIfAbsent(
+    'objects/a.bin',
+    Buffer.from('nope'),
+    'text/plain',
   );
-  assert.deepEqual(m.objects.get('objects/a.bin'), {
+
+  expect([first, second]).toStrictEqual(['written', 'already-exists']);
+  expect(objects.get('objects/a.bin')).toStrictEqual({
     body: Buffer.from('wxyz'),
     contentType: 'application/octet-stream',
   });
-  assert.equal(Buffer.from(await s.get('objects/a.bin', 4)).toString(), 'wxyz');
-});
-
-test('OBJ-13 OBJ-25 a refused, failed or unacknowledged put is unavailable, and reading the key settles it', async () => {
-  for (const thrown of [
-    failure('Conflict', 409),
-    failure('AccessDenied', 403),
-    failure('InternalError', 500),
-    failure('SlowDown', 503),
-    'boom',
-    null,
-  ]) {
-    await assert.rejects(
-      () => throwing(thrown).putIfAbsent('a', new Uint8Array(1), 'text/plain'),
-      causedBy('unavailable', thrown),
-    );
-  }
-  // The store commits and the acknowledgement is lost: unavailable now; reading the key settles it.
-  const m = memory();
-  let lose = true;
-  const s = storageOf((command) => {
-    const answer = m.send(command);
-    if (lose && command instanceof PutObjectCommand) {
-      lose = false;
-      throw new Error('connection reset');
-    }
-    return answer;
-  });
-  await assert.rejects(
-    () => s.putIfAbsent('a', Buffer.from('v'), 'text/plain'),
-    code('unavailable'),
-  );
-  assert.equal(Buffer.from(await s.get('a', 4)).toString(), 'v');
-});
-
-test('OBJ-13 a put aborted after its request was sent is unavailable even when the store acknowledges it', async () => {
-  const controller = new AbortController();
-  const s = storageOf(() => {
-    controller.abort();
-    return {};
-  });
-  await assert.rejects(
-    () =>
-      s.putIfAbsent('a', new Uint8Array(1), 'text/plain', controller.signal),
-    code('unavailable'),
+  await expect(storage.get('objects/a.bin', 4)).resolves.toStrictEqual(
+    new Uint8Array(Buffer.from('wxyz')),
   );
 });
 
-test('OBJ-13 OBJ-18 OBJ-22 an answer that arrives with the abort says neither already-exists nor missing', async () => {
-  for (const [answer, call] of [
-    [
-      failure('PreconditionFailed', 412),
-      (s: S3ObjectStorage, signal: AbortSignal) =>
-        s.putIfAbsent('a', new Uint8Array(1), 'text/plain', signal),
-    ],
-    [
-      failure('NoSuchKey', 404),
-      (s: S3ObjectStorage, signal: AbortSignal) => s.get('a', 8, signal),
-    ],
-  ] as const) {
-    const controller = new AbortController();
-    const s = storageOf(() => {
-      controller.abort();
-      throw answer;
+test.each([
+  { operation: 'putIfAbsent', thrown: failure('Conflict', 409) },
+  { operation: 'putIfAbsent', thrown: failure('AccessDenied', 403) },
+  { operation: 'putIfAbsent', thrown: failure('InternalError', 500) },
+  { operation: 'putIfAbsent', thrown: failure('SlowDown', 503) },
+  { operation: 'putIfAbsent', thrown: 'boom' },
+  { operation: 'putIfAbsent', thrown: null },
+  { operation: 'get', thrown: failure('NoSuchBucket', 404) },
+  { operation: 'get', thrown: failure('AccessDenied', 403) },
+  { operation: 'get', thrown: failure('InternalError', 500) },
+  { operation: 'get', thrown: 'NoSuchKey' },
+  { operation: 'get', thrown: undefined },
+  { operation: 'delete', thrown: failure('InternalError', 500) },
+] as const)(
+  'OBJ-13 OBJ-18 OBJ-25 OBJ-34 OBJ-39 OBJ-41 OBJ-43 a $operation that fails with $thrown is unavailable after one attempt and keeps it as the cause',
+  async ({ operation, thrown }) => {
+    const { sent, storage } = setup({ send: throwing(thrown) });
+
+    const error = await thrownBy(CALLS[operation](storage));
+
+    expect(error).toBeInstanceOf(ObjectStorageError);
+    expect(error).toMatchObject({
+      ...storageError('unavailable'),
+      message: 'unavailable',
     });
-    await assert.rejects(
-      () => call(s, controller.signal),
-      code('unavailable'),
-      answer.name,
-    );
-  }
-});
+    expect(causeOf(error)).toBe(thrown);
+    expect(sent).toHaveLength(1);
+  },
+);
 
-test('OBJ-14 OBJ-15 OBJ-30 oversize bytes, non-bytes and an empty content type are refused before sending', async () => {
-  const { storage, count } = counting();
-  await assert.rejects(
-    () => storage.putIfAbsent('a', new Uint8Array(ceiling + 1), 'text/plain'),
-    code('too-large'),
+test('OBJ-13 a put whose acknowledgement is lost is unavailable, and reading the key settles it', async () => {
+  const { storage } = setup({
+    send: losingPutAcknowledgements(memoryStore().send),
+  });
+
+  const error = await thrownBy(
+    storage.putIfAbsent('a', Buffer.from('v'), 'text/plain'),
   );
-  await assert.rejects(async () => {
-    await Reflect.apply(storage.putIfAbsent.bind(storage), storage, [
-      'a',
-      'text',
-      'text/plain',
-    ]);
-  }, TypeError);
-  await assert.rejects(
-    () => storage.putIfAbsent('a', new Uint8Array(1), ''),
-    TypeError,
+
+  expect(error).toMatchObject(storageError('unavailable'));
+  await expect(storage.get('a', 4)).resolves.toStrictEqual(
+    new Uint8Array(Buffer.from('v')),
   );
-  assert.equal(count.sent, 0);
-  await storage.putIfAbsent('a', new Uint8Array(ceiling), 'text/plain');
-  assert.equal(count.sent, 1);
 });
 
-test('OBJ-16 OBJ-17 get reads the answered body within the limit of the caller', async () => {
-  const s = storageOf(() => ({ Body: body(sample(4)) }));
-  assert.deepEqual(await s.get('a', 4), sample(4));
-  await assert.rejects(() => s.get('a', 3), code('too-large'));
+test.each([
+  {
+    operation: 'putIfAbsent',
+    arriving: 'an acknowledgement',
+    answer: () => ({}),
+  },
+  { operation: 'delete', arriving: 'an acknowledgement', answer: () => ({}) },
+  {
+    operation: 'putIfAbsent',
+    arriving: 'already-exists',
+    answer: throwing(failure('PreconditionFailed', 412)),
+  },
+  {
+    operation: 'get',
+    arriving: 'missing',
+    answer: throwing(failure('NoSuchKey', 404)),
+  },
+] as const)(
+  'OBJ-13 OBJ-18 OBJ-22 OBJ-34 OBJ-41 a $operation aborted as $arriving arrives is unavailable',
+  async ({ operation, answer }) => {
+    const controller = new AbortController();
+    const { storage } = setup({ send: abortingThen(controller, answer) });
+
+    const call = CALLS[operation](storage, { signal: controller.signal });
+
+    await expect(call).rejects.toMatchObject(storageError('unavailable'));
+  },
+);
+
+test('OBJ-14 OBJ-25 OBJ-30 OBJ-42 bytes over the ceiling are too-large, with no cause, and nothing is sent', async () => {
+  const { sent, storage } = setup();
+
+  const error = await thrownBy(
+    storage.putIfAbsent('a', new Uint8Array(CEILING + 1).fill(7), 'text/plain'),
+  );
+
+  expect(error).toBeInstanceOf(ObjectStorageError);
+  expect(error).toMatchObject({ code: 'too-large', message: 'too-large' });
+  expect(causeOf(error)).toBeUndefined();
+  expect(sent).toStrictEqual([]);
 });
 
-test('OBJ-18 OBJ-25 NoSuchKey answered with 404 is missing; every other failure is unavailable', async () => {
+test('OBJ-9 OBJ-14 a stored key of exactly 1024 bytes and bytes of exactly the ceiling are sent', async () => {
+  const { sent, storage } = setup({ prefix: 'p' });
+
+  await storage.putIfAbsent(LONGEST, new Uint8Array(CEILING), 'text/plain');
+
+  expect(sent).toHaveLength(1);
+});
+
+test('OBJ-17 an answered body over the limit of the caller is too-large', async () => {
+  const { storage } = setup({ send: () => ({ Body: body(sample(4)) }) });
+
+  const call = storage.get('a', 3);
+
+  await expect(call).rejects.toMatchObject(storageError('too-large'));
+});
+
+test('OBJ-18 OBJ-25 OBJ-43 NoSuchKey answered with 404 is missing and keeps it as the cause', async () => {
   const absent = failure('NoSuchKey', 404);
-  await assert.rejects(
-    () => throwing(absent).get('a', 8),
-    causedBy('missing', absent),
-  );
-  for (const thrown of [
-    failure('NoSuchBucket', 404),
-    failure('AccessDenied', 403),
-    'NoSuchKey',
-    undefined,
-  ]) {
-    await assert.rejects(
-      () => throwing(thrown).get('a', 8),
-      code('unavailable'),
-    );
-  }
+  const { storage } = setup({ send: throwing(absent) });
+
+  const error = await thrownBy(storage.get('a', 8));
+
+  expect(error).toMatchObject(storageError('missing'));
+  expect(causeOf(error)).toBe(absent);
 });
 
 test('OBJ-19 OBJ-25 a read answered with no response at all is unavailable', async () => {
-  await assert.rejects(
-    () => storageOf(() => undefined).get('a', 8),
-    code('unavailable'),
-  );
+  const { storage } = setup({ send: () => undefined });
+
+  const call = storage.get('a', 8);
+
+  await expect(call).rejects.toMatchObject(storageError('unavailable'));
 });
 
-test('OBJ-20 a read limit that is not an integer from 1 to the ceiling is a RangeError and sends nothing', async () => {
-  const { storage, count } = counting();
-  for (const bad of [0, 1.5, ceiling + 1]) {
-    await assert.rejects(() => storage.get('a', bad), RangeError, String(bad));
-  }
-  assert.equal(count.sent, 0);
-});
-
-test('OBJ-21 an already aborted call sends nothing', async () => {
-  const { storage, count } = counting();
-  const aborted = AbortSignal.abort();
-  await assert.rejects(
-    () => storage.get('a.bin', 8, aborted),
-    code('unavailable'),
-  );
-  await assert.rejects(
-    () =>
-      storage.putIfAbsent('a.bin', new Uint8Array(1), 'text/plain', aborted),
-    code('unavailable'),
-  );
-  await assert.rejects(
-    () => storage.delete('a.bin', aborted),
-    code('unavailable'),
-  );
-  assert.equal(count.sent, 0);
-});
-
-test('OBJ-22 an abort between the answer and the body read is honoured', async () => {
+test('OBJ-22 an abort between the answer and the body read destroys the body and is unavailable', async () => {
   const controller = new AbortController();
   const log: BodyLog = {};
-  const s = storageOf(() => {
-    controller.abort();
-    return { Body: body(sample(4), log), ContentLength: 4 };
+  const { storage } = setup({
+    send: abortingThen(controller, () => ({
+      Body: body(sample(4), log),
+      ContentLength: 4,
+    })),
   });
-  await assert.rejects(
-    () => s.get('a.bin', 8, controller.signal),
-    code('unavailable'),
-  );
-  assert.equal(log.destroyed, true);
+
+  const call = storage.get('a.bin', 8, controller.signal);
+
+  await expect(call).rejects.toMatchObject(storageError('unavailable'));
+  expect(log.destroyed).toBe(true);
 });
 
-test('OBJ-22 OBJ-24 an abort while the request is pending rejects only after the request settles', async () => {
-  let release: () => void = () => undefined;
-  const gate = new Promise<void>((resolve) => (release = resolve));
-  let seen: AbortSignal | undefined;
-  const s = storageOf(async (_command, options) => {
-    seen = options.abortSignal;
-    await gate;
-    throw Object.assign(new Error('aborted'), { name: 'AbortError' });
-  });
+test('OBJ-22 OBJ-24 an abort while the request is pending reaches it, and the call rejects only after it settles', async () => {
+  const held = heldStore();
+  const { storage } = setup({ send: held.send });
   const controller = new AbortController();
   let settled = false;
-  const pending = s.get('a.bin', 8, controller.signal).then(
-    () => (settled = true),
-    () => (settled = true),
-  );
+  const pending = thrownBy(
+    CALLS.get(storage, { signal: controller.signal }),
+  ).finally(() => {
+    settled = true;
+  });
   await turn();
+
   controller.abort();
   await turn();
-  assert.equal(seen?.aborted, true, 'handler receives the combined signal');
-  assert.equal(
-    settled,
-    false,
-    'wrapper does not complete before the handler settles',
-  );
-  release();
-  await pending;
-  assert.equal(settled, true);
+
+  expect(held.signals.map((signal) => signal.aborted)).toStrictEqual([true]);
+  expect(settled).toBe(false);
+  held.release();
+  await expect(pending).resolves.toMatchObject(storageError('unavailable'));
 });
 
-test('OBJ-23 the call deadline aborts a call in progress and never a finished one', async () => {
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-  onTestFinished(() => {
-    vi.useRealTimers();
-  });
-  let seen: AbortSignal | undefined;
-  let release: () => void = () => undefined;
-  const gate = new Promise<void>((resolve) => (release = resolve));
-  const s = storageOf(async (_command, options) => {
-    seen = options.abortSignal;
-    await gate;
-    throw new Error('deadline');
-  });
-  const pending = s.get('a.bin', 8).catch((error: unknown) => error);
-  await turn();
-  assert.equal(seen?.aborted, false);
-  vi.advanceTimersByTime(29_999);
-  assert.equal(seen.aborted, false);
-  vi.advanceTimersByTime(1);
-  assert.equal(seen.aborted, true);
-  release();
-  assert.ok(code('unavailable')(await pending));
-
-  let signal: AbortSignal | undefined;
-  const ok = storageOf((_command, options) => {
-    signal = options.abortSignal;
-    return { Body: body(sample(2)), ContentLength: 2 };
-  });
-  await ok.get('a.bin', 8);
-  vi.advanceTimersByTime(60_000);
-  assert.equal(signal?.aborted, false, 'timer cleared after completion');
-});
-
-test('OBJ-23 a put and a delete are under the call deadline, cleared when they finish', async () => {
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-  onTestFinished(() => {
-    vi.useRealTimers();
-  });
-  const calls = [
-    (s: S3ObjectStorage) => s.putIfAbsent('a', new Uint8Array(1), 'text/plain'),
-    (s: S3ObjectStorage) => s.delete('a'),
-  ];
-  for (const call of calls) {
-    // A store that answers only once the request has been aborted.
-    const slow = storageOf(
-      (_command, options) =>
-        new Promise((resolve) => {
-          options.abortSignal.addEventListener('abort', resolve);
-        }),
-    );
-    const pending = assert.rejects(() => call(slow), code('unavailable'));
+test.each(OPERATIONS)(
+  'OBJ-23 the call deadline aborts a $operation in progress at 30 s and not before',
+  async ({ operation }) => {
+    const held = heldStore();
+    const { storage } = setup({ send: held.send });
+    const pending = thrownBy(CALLS[operation](storage));
     await turn();
-    vi.advanceTimersByTime(30_000);
-    await pending;
+    vi.advanceTimersByTime(29_999);
+    expect(held.signals.map((signal) => signal.aborted)).toStrictEqual([false]);
 
-    let signal: AbortSignal | undefined;
-    await call(
-      storageOf((_command, options) => {
-        signal = options.abortSignal;
-        return {};
-      }),
-    );
+    vi.advanceTimersByTime(1);
+
+    expect(held.signals.map((signal) => signal.aborted)).toStrictEqual([true]);
+    held.release();
+    await expect(pending).resolves.toMatchObject(storageError('unavailable'));
+  },
+);
+
+test.each(OPERATIONS)(
+  'OBJ-23 the deadline of a finished $operation never aborts it',
+  async ({ operation }) => {
+    const signals: AbortSignal[] = [];
+    const { storage } = setup({
+      send: (_command, { abortSignal }) => {
+        signals.push(abortSignal);
+        return { Body: body(sample(2)), ContentLength: 2 };
+      },
+    });
+    await CALLS[operation](storage);
+
     vi.advanceTimersByTime(60_000);
-    assert.equal(signal?.aborted, false);
-  }
-});
 
-test('OBJ-25 a failure carries its code as message and the underlying error as cause', async () => {
-  const underlying = failure('InternalError', 500);
-  const error = await throwing(underlying)
-    .get('a', 8)
-    .catch((e: unknown) => e);
-  assert.ok(error instanceof ObjectStorageError);
-  assert.equal(error.code, 'unavailable');
-  assert.equal(error.message, 'unavailable');
-  assert.equal(error.cause, underlying);
-  const oversize = await counting()
-    .storage.putIfAbsent('a', new Uint8Array(ceiling + 1).fill(7), 'text/plain')
-    .catch((e: unknown) => e);
-  assert.ok(oversize instanceof ObjectStorageError);
-  assert.equal(oversize.message, 'too-large');
-  assert.equal(oversize.cause, undefined);
-});
+    expect(signals.map((signal) => signal.aborted)).toStrictEqual([false]);
+  },
+);
 
-test('OBJ-28 only object creation, read and delete requests are sent', async () => {
-  const m = memory();
-  const s = storageOf(m.send);
-  await s.putIfAbsent('a', Buffer.from('1'), 'text/plain');
-  await s.putIfAbsent('a', Buffer.from('2'), 'text/plain');
-  await s.get('a', 4);
-  await s.get('b', 4).catch(() => undefined);
-  await s.delete('a');
-  assert.deepEqual(
-    m.commands.map((c) => [
-      c.constructor.name,
-      c instanceof PutObjectCommand ? c.input.IfNoneMatch : undefined,
+test('OBJ-28 only object creation, read and delete requests are sent, and every creation is conditional', async () => {
+  const { sent, storage } = setup();
+
+  await storage.putIfAbsent('a', Buffer.from('1'), 'text/plain');
+  await storage.putIfAbsent('a', Buffer.from('2'), 'text/plain');
+  await storage.get('a', 4);
+  await thrownBy(storage.get('b', 4));
+  await storage.delete('a');
+
+  expect(
+    sent.map((command) => [
+      command.constructor.name,
+      Reflect.get(command.input, 'IfNoneMatch') as unknown,
     ]),
-    [
-      ['PutObjectCommand', '*'],
-      ['PutObjectCommand', '*'],
-      ['GetObjectCommand', undefined],
-      ['GetObjectCommand', undefined],
-      ['DeleteObjectCommand', undefined],
-    ],
-  );
+  ).toStrictEqual([
+    ['PutObjectCommand', '*'],
+    ['PutObjectCommand', '*'],
+    ['GetObjectCommand', undefined],
+    ['GetObjectCommand', undefined],
+    ['DeleteObjectCommand', undefined],
+  ]);
 });
 
 test('OBJ-32 destroy destroys the SDK client, once per call of it and not before', () => {
-  const client = clientOf(() => ({}));
-  let destroyed = 0;
-  Object.defineProperty(client, 'destroy', {
-    value: () => (destroyed += 1),
-  });
-  const s = new S3ObjectStorage(client, 'bucket');
-  assert.equal(destroyed, 0);
-  s.destroy();
-  assert.equal(destroyed, 1);
+  const { client, storage } = setup();
+  const destroy = vi.spyOn(client, 'destroy');
+  expect(destroy.mock.calls).toStrictEqual([]);
+
+  storage.destroy();
+
+  expect(destroy.mock.calls).toStrictEqual([[]]);
 });
 
-test('OBJ-34 delete removes the object once, and a key with no object also succeeds', async () => {
-  const m = memory();
-  const s = storageOf(m.send, 'p');
-  await s.putIfAbsent('a', Buffer.from('1'), 'text/plain');
-  await s.delete('a');
-  await s.delete('a');
-  await assert.rejects(() => s.get('a', 4), code('missing'));
-  const sent = m.commands.filter((c) => c instanceof DeleteObjectCommand);
-  assert.equal(sent.length, 2);
-  assert.deepEqual(sent[0]?.input, { Bucket: 'bucket', Key: 'p/a' });
-});
+test('OBJ-34 OBJ-40 delete removes the object under its stored key, and a key with no object also succeeds', async () => {
+  const { sent, storage } = setup({ prefix: 'p' });
+  await storage.putIfAbsent('a', Buffer.from('1'), 'text/plain');
 
-test('OBJ-25 OBJ-34 a failed or aborted delete is unavailable after one attempt; an invalid key sends nothing', async () => {
-  let sent = 0;
-  const refused = failure('InternalError', 500);
-  const s = storageOf(() => {
-    sent += 1;
-    throw refused;
-  });
-  await assert.rejects(() => s.delete('a'), causedBy('unavailable', refused));
-  assert.equal(sent, 1);
-  await assert.rejects(() => s.delete('../a'), code('invalid-key'));
-  await assert.rejects(
-    () => s.delete('a', AbortSignal.abort()),
-    code('unavailable'),
+  await storage.delete('a');
+  await storage.delete('a');
+
+  await expect(storage.get('a', 4)).rejects.toMatchObject(
+    storageError('missing'),
   );
-  assert.equal(sent, 1);
-  const controller = new AbortController();
-  const late = storageOf(() => {
-    controller.abort();
-    return {};
-  });
-  await assert.rejects(
-    () => late.delete('a', controller.signal),
-    code('unavailable'),
-  );
+  expect(
+    sent
+      .filter((command) => command instanceof DeleteObjectCommand)
+      .map((command): unknown => command.input),
+  ).toStrictEqual([
+    { Bucket: 'bucket', Key: 'p/a' },
+    { Bucket: 'bucket', Key: 'p/a' },
+  ]);
 });

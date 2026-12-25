@@ -1,8 +1,6 @@
 // The caller of the agent tracing tests.
-import {
-  startAgentTracing,
-  type StartAgentTracingOptions,
-} from '../src/agent-tracing/agent-tracing.module.js';
+import { startAgentTracing } from '../src/agent-tracing/agent-tracing.module.js';
+import type { StartAgentTracingOptions } from '../src/agent-tracing/agent-tracing.module.js';
 import { VOCABULARY } from './fixtures/agent-tracing.js';
 
 export const KEY = 'test-key-canary';

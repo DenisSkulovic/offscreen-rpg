@@ -10,6 +10,9 @@ const PACKAGE = 'packages/foundation/cache';
 const SERVICE = `${PACKAGE}/src/command.client.ts`;
 const RULES = `${PACKAGE}/src/redis-config.rules.ts`;
 const SPEC = `${PACKAGE}/src/redis-config.rules.spec.ts`;
+/** A unit outside `CONVERTED`; it takes the next one when this one is converted. */
+const UNCONVERTED =
+  'packages/domain/story-play/src/attempts/attempt.service.ts';
 const eslint = new ESLint({ cwd: ROOT });
 
 interface Refused {
@@ -380,6 +383,26 @@ export function findEnd(a: Date): { readonly endedAt: Date | null } | undefined 
     code: GOOD_TEXT,
   },
   {
+    given: 'a bound that is cleared when the work ends first',
+    file: SERVICE,
+    code: `export async function finish(work: Promise<void>): Promise<boolean> {
+  return await new Promise((resolve) => {
+    const timer = setTimeout(() => { resolve(false); }, 5000);
+    work.then(() => { clearTimeout(timer); resolve(true); }, () => { clearTimeout(timer); resolve(false); });
+  });
+}`,
+  },
+  {
+    given: 'the entry of a program',
+    file: 'packages/foundation/db/src/migrations/migrate.entry.ts',
+    code: 'console.log(process.env.HOME);',
+  },
+  {
+    given: 'a statement that is not built yet',
+    file: SPEC,
+    code: `import { test } from 'vitest';\ntest.todo('CA-1 a value is kept');`,
+  },
+  {
     given: 'an error class with a constructor of its own',
     file: 'packages/commerce/entitlements/src/feature.errors.ts',
     code: `/** A notice. */
@@ -471,9 +494,7 @@ test.each<Refused>([
     code: 'export function a(b: boolean): number { if (b) { return 1; } else { return 1; } }',
   },
 ])('in every server unit, $rule refuses $code', async ({ rule, code }) => {
-  expect(await refusing('packages/foundation/db/src/index.ts', code)).toContain(
-    rule,
-  );
+  expect(await refusing(UNCONVERTED, code)).toContain(rule);
 });
 
 test('a write with a condition and a call with a deadline are accepted', async () => {
@@ -491,9 +512,7 @@ export function forget(db: Map<string, string>): boolean {
   return db.delete('key');
 }`;
 
-  expect(
-    await refusing('packages/foundation/db/src/index.ts', code),
-  ).toStrictEqual([]);
+  expect(await refusing(UNCONVERTED, code)).toStrictEqual([]);
 });
 
 test('a rule of form cannot be disabled in a file', async () => {
@@ -516,9 +535,6 @@ export const a = 1;`;
 
 test('a unit that is not converted yet keeps the lint it had', async () => {
   expect(
-    await refusing(
-      'packages/foundation/db/src/index.ts',
-      'export const A = (): number => 1;',
-    ),
+    await refusing(UNCONVERTED, 'export const A = (): number => 1;'),
   ).toStrictEqual([]);
 });
