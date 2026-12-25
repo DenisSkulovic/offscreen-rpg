@@ -1,6 +1,7 @@
 {
   "extends": "@offscreen/config/typescript/node",
   "compilerOptions": {
+    "types": ["node"],
     "rootDir": ".",
     "outDir": "dist",
     "declaration": false

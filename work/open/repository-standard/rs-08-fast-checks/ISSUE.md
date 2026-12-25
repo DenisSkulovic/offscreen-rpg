@@ -19,7 +19,7 @@ A coding agent waits seconds, not minutes, for the unit tests, the typecheck and
 
 ## Scope
 
-- **In scope:** the Vitest command of `@offscreen/config`; the API's and the web app's test configuration; TypeScript 7 for typecheck and build, with TypeScript 5.9 kept for the tools that need its programming interface; the few types it judges differently.
+- **In scope:** the Vitest command of `@offscreen/config`; the API's and the web app's test configuration; TypeScript 7 for typecheck and build, with Microsoft's compatibility package (TypeScript 6) for the tools that load the compiler as a library; the few types it judges differently.
 - **Out of scope:** another test runner; the smaller steps of the push.
 - **Removed or replaced:** a process for each unit test file; TypeScript 5.9 as the compiler of the checks.
 
@@ -52,3 +52,6 @@ A coding agent waits seconds, not minutes, for the unit tests, the typecheck and
 ## Progress
 
 - 2026-12-25: measured one unit at a time on four processors. Unit tests of all 36 suites: 136 s with a process for each file, 49 s shared. Story Play as the push runs it: 23 s against 3 s. Typecheck of all units: 71 s against 11 s with TypeScript 7.1.2. Build of all packages but the web app: 35 s against 5.5 s; the JavaScript is the same in the 23 that built.
+- 2026-12-25: files share a process. All suites pass in four random orders; all of them with coverage take 58 to 81 s, two at a time on four processors, against 140 s in the push before.
+- 2026-12-25: TypeScript 7. Nine kinds of planted mistakes in copies of three packages gave the same number of errors with both compilers in all 27 runs, about 5,700 errors; two were placed on another line. A build of everything takes 14 s and a typecheck of everything 15 s. Both name what 5.9 took from a neighbor: `node` types in two packages, CSS imports in the design system, one inferred return type.
+- Found, not caused: `apps/api/tsconfig.release.json` inherits `noEmit`, so the release API image has no output to move. The same with 5.9. It needs its own fix with a test.

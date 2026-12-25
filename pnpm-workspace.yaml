@@ -28,9 +28,16 @@ catalog:
   next: 16.5.3
   react: 19.3.0
   react-dom: 19.3.0
-  typescript: 5.9.3
+  # The compiler: `tsc` in every workspace.
+  typescript: 7.1.2
   vite: 7.3.8
   vitest: 5.1.2
+catalogs:
+  # For a workspace whose tools load the compiler as a library, which version 7 does not offer in the
+  # old form: `typescript` is that library, and `@typescript/native` brings `tsc`.
+  compiler-library:
+    '@typescript/native': npm:typescript@7.1.2
+    typescript: npm:@typescript/typescript6@6.0.2
 allowBuilds:
   agnix: true
   esbuild: true

@@ -5,7 +5,7 @@
 [![Code checks](https://github.com/DenisSkulovic/offscreen-rpg/actions/workflows/code.yml/badge.svg)](https://github.com/DenisSkulovic/offscreen-rpg/actions/workflows/code.yml)
 [![Documentation checks](https://github.com/DenisSkulovic/offscreen-rpg/actions/workflows/docs.yml/badge.svg)](https://github.com/DenisSkulovic/offscreen-rpg/actions/workflows/docs.yml)
 [![Structure gate](https://github.com/DenisSkulovic/offscreen-rpg/actions/workflows/structure.yml/badge.svg)](https://github.com/DenisSkulovic/offscreen-rpg/actions/workflows/structure.yml)
-![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-7.1-3178C6?logo=typescript&logoColor=white)
 ![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs)
 ![NestJS](https://img.shields.io/badge/NestJS-12-E0234E?logo=nestjs)
 ![Temporal](https://img.shields.io/badge/Temporal-durable_execution-000000?logo=temporal)

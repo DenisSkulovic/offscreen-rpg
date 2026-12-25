@@ -61,7 +61,8 @@
     "@swc/core": "1.16.2",
     "@types/express": "5.0.6",
     "@types/node": "catalog:",
-    "typescript": "catalog:",
+    "@typescript/native": "catalog:compiler-library",
+    "typescript": "catalog:compiler-library",
     "unplugin-swc": "2.0.0",
     "vitest": "catalog:"
   }

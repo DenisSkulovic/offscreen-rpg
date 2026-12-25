@@ -52,11 +52,11 @@ export function decideRecordedAnswer(
 export function describeResult(
   kind: LocalToolBinding['kind'],
   { outcome, disposition }: Pick<Invoked, 'outcome' | 'disposition'>,
-) {
+): { state: 'applied' | 'not_invoked'; outcome: ToolOutcome | undefined } {
   const ran = kind === 'read' || disposition.kind === 'known-applied';
   const kept = outcome.kind === 'ok' || outcome.kind === 'recoverable';
   return {
-    state: ran ? ('applied' as const) : ('not_invoked' as const),
+    state: ran ? 'applied' : 'not_invoked',
     outcome: kept ? outcome : undefined,
   };
 }

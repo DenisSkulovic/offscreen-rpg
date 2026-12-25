@@ -44,6 +44,7 @@
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "@typescript/native": "catalog:compiler-library",
     "@vitejs/plugin-react": "catalog:",
     "@vitest/browser": "5.1.2",
     "@vitest/browser-playwright": "5.1.2",
@@ -55,7 +56,7 @@
     "storybook": "10.6.10",
     "tailwindcss": "4.3.5",
     "tw-animate-css": "1.4.0",
-    "typescript": "catalog:",
+    "typescript": "catalog:compiler-library",
     "vite": "catalog:",
     "vitest": "catalog:"
   }

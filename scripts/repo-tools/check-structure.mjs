@@ -174,6 +174,7 @@ const TOOLS = [
   'dependency-cruiser',
   'prettier',
   'typescript',
+  '@typescript/native',
   'turbo',
   'yaml',
 ];
