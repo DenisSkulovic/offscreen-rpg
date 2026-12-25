@@ -20,7 +20,7 @@ Consumers: every workspace of the repository, through its `tsconfig.json`, its s
 | `./typescript/base`, `./typescript/node`, `./typescript/scripts`, `./typescript/web` | compiler configurations                               | CFG-1 to CFG-4, CFG-24                                       |
 | `./tsc-build`                                                                        | command                                               | CFG-6 to CFG-9                                               |
 | `./lint-deps`                                                                        | command                                               | CFG-10, CFG-11, CFG-25 to CFG-27                             |
-| `./unit-test`, `./unit-test-vitest`                                                  | commands                                              | CFG-12 to CFG-16, CFG-23, CFG-31 to CFG-37, CFG-45 to CFG-47 |
+| `./unit-test`, `./unit-test-vitest`                                                  | commands                                              | CFG-12 to CFG-16, CFG-23, CFG-31 to CFG-37, CFG-45 to CFG-48 |
 | `./unit-test/reporter`, `./unit-test/vitest-reporter`, `./unit-test/guard`           | modules a runner loads                                | CFG-5, CFG-12, CFG-16, CFG-30                                |
 | `./edited-files`                                                                     | function `editFiles`                                  | CFG-17, CFG-40 to CFG-43                                     |
 | `./case-end`                                                                         | function `atCaseEnd`                                  | CFG-21, CFG-22                                               |
@@ -117,6 +117,7 @@ A [unit test](../../../.agents/rules/verification.md#test-levels-and-who-runs-wh
 - **CFG-46** Each file of a project named `unit-own-process` has a process of its own under the Vitest command, which runs that project whenever it runs `unit`.
   It is for a file that changes its process for good, as one that starts the real telemetry does, and the workspace's configuration names each such file: a server workspace with `serverWithOwnProcess(files)` of `./vitest/server`.
 - **CFG-47** In CI the Vitest command runs the files in a random order and prints its seed, so that a file that depends on another is found.
+- **CFG-48** The Vitest command runs the files that name the same `@vitest-environment` one after another, because a worker serves one environment and a change of it starts a new process that loads everything anew.
 - **CFG-16** Under both commands, and in every project of a Vitest configuration, a test file that listens on a port, opens a connection or a datagram socket, starts a child process, or makes a temporary folder gets an error that names the operation.
 - **CFG-37** A run in which the guard refused an operation fails, also when the code catches the error: what needs the real thing is an integration test.
 - **CFG-38** A test that replaces a guarded function with its own stub is not refused.
@@ -173,7 +174,8 @@ The unit has no `src/`, so its files are listed here by their path in the packag
 - `bin/unit-test-vitest.ts`: the Vitest command (CFG-15, CFG-23, CFG-34 to CFG-36, CFG-46, CFG-47); no time of its own.
 - `unit-test/limit.ts`: the one limit and the report of cases over it (CFG-13, CFG-29); no runner.
 - `unit-test/node-reporter.ts`: measures cases under `node --test` (CFG-12, CFG-28); not the limit.
-- `unit-test/vitest-reporter.ts`: measures cases under Vitest and gives every project the guard and what its files share (CFG-12, CFG-16, CFG-45, CFG-46); not the limit.
+- `unit-test/vitest-reporter.ts`: measures cases under Vitest and gives every project the guard, what its files share and their order (CFG-12, CFG-16, CFG-45, CFG-46, CFG-48); not the limit.
+- `unit-test/vitest-file-order.ts`: puts files of one environment together (CFG-48); no order inside a group.
 - `unit-test/vitest-file-end.ts`: clears what a file leaves in its process (CFG-45); no hook for cases.
 - `unit-test/guard.ts`: refuses real effects in a unit test (CFG-16, CFG-37 to CFG-39) and ends a waiting `node:test` process (CFG-31); no stub.
 - `unit-test/edited-files.ts`: `editFiles` (CFG-17, CFG-40 to CFG-43); no write to disk.
