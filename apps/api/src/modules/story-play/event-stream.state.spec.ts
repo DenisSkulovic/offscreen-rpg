@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 import type { MessageEvent } from '@nestjs/common';
 import type { Response } from 'express';
 import { aborted } from '../../../test/fixtures/stream-abort.js';
@@ -37,20 +37,27 @@ function open(
   stillCurrent: () => Promise<boolean> = () => Promise.resolve(true),
   items: AsyncIterable<number> = source(3).items,
   abort = new AbortController(),
+  drain = new AbortController(),
 ) {
   const { response, drains, state } = socket();
-  const stream = new EventStream({ response, abort, stillCurrent });
-  const sent: MessageEvent['data'][] = [];
+  const stream = new EventStream({
+    response,
+    abort,
+    drain: drain.signal,
+    stillCurrent,
+  });
+  const sent: unknown[] = [];
   const ended = { complete: false, failed: false };
   const subscribe = () =>
     stream
       .messages(items, (item) => `n${String(item)}`)
       .subscribe({
-        next: (message) => sent.push(message.data),
+        next: ({ data, comment }: MessageEvent) =>
+          sent.push(data ?? { comment }),
         complete: () => (ended.complete = true),
         error: () => (ended.failed = true),
       });
-  return { subscribe, sent, ended, abort, drains, state };
+  return { subscribe, sent, ended, abort, drain, drains, state };
 }
 
 test('API-38 an event stream sends each item of its source and then ends', async () => {
@@ -153,4 +160,47 @@ test('API-39 a stream whose source or session lookup fails ends without sending 
     assert.deepEqual(sent, expected);
     assert.deepEqual(ended, { complete: true, failed: false });
   }
+});
+
+test('API-65 a drain ends an open stream with a comment, which is no event, and aborts its source', async () => {
+  const abort = new AbortController();
+  async function* items() {
+    yield 1;
+    await aborted(abort.signal);
+    yield 2;
+  }
+  const { subscribe, sent, ended, drain } = open(undefined, items(), abort);
+  subscribe();
+  await turn();
+
+  drain.abort();
+  await turn();
+
+  expect(sent).toStrictEqual(['n1', { comment: '' }]);
+  expect(ended).toStrictEqual({ complete: true, failed: false });
+  expect(abort.signal.aborted).toBe(true);
+});
+
+test('API-65 a stream opened after the drain began ends at once and takes nothing from its source', async () => {
+  const { items, pulled } = source(3);
+  const { subscribe, sent, ended, abort, drain } = open(undefined, items);
+  drain.abort();
+
+  subscribe();
+  await turn();
+
+  expect(sent).toStrictEqual([{ comment: '' }]);
+  expect(ended).toStrictEqual({ complete: true, failed: false });
+  expect(pulled.count).toBe(0);
+  expect(abort.signal.aborted).toBe(true);
+});
+
+test('API-65 a stream that has ended is not touched by a later drain', async () => {
+  const { subscribe, sent, drain } = open(undefined, source(1).items);
+  subscribe();
+  await turn();
+
+  drain.abort();
+
+  expect(sent).toStrictEqual(['n1']);
 });

@@ -14,6 +14,7 @@ import {
 import { stub } from '../../../test/fixtures/stub.js';
 import { RefusalError } from '../../http/problems/refusal.errors.js';
 import type { AuthenticatedRequest } from '../auth/auth.guard.js';
+import { EventStreamDrain } from './event-stream-drain.state.js';
 import { StoryEventsController } from './story-events.controller.js';
 
 const STORY = '11111111-1111-4111-8111-111111111111';
@@ -48,6 +49,7 @@ function events(
         })
       : undefined,
     checks,
+    new EventStreamDrain(),
   );
   const request = stub<AuthenticatedRequest>({
     user: USER,

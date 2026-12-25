@@ -16,6 +16,7 @@ import { stub } from '../../../test/fixtures/stub.js';
 import { RefusalError } from '../../http/problems/refusal.errors.js';
 import type { AuthenticatedRequest } from '../auth/auth.guard.js';
 import type { DevInspection } from '../story-play/story-play.providers.js';
+import { EventStreamDrain } from '../story-play/event-stream-drain.state.js';
 import { DevEventsController } from './dev-events.controller.js';
 
 const STORY = '11111111-1111-4111-8111-111111111111';
@@ -67,6 +68,7 @@ function developer({
       }),
     },
     checks,
+    new EventStreamDrain(),
   );
   const request = stub<AuthenticatedRequest>({
     user: USER,

@@ -7,7 +7,7 @@ import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { connect as tlsConnect } from 'node:tls';
-import { afterAll, onTestFinished, test } from 'vitest';
+import { afterAll, expect, onTestFinished, test } from 'vitest';
 import type { INestApplication } from '@nestjs/common';
 import type { StoryPlay } from '@offscreen/story-play';
 import { createApp, type CreateAppOptions } from '../../src/app.js';
@@ -255,3 +255,39 @@ for (const { at, sent, held } of STREAMS) {
     assert.doesNotMatch(stream.received(), /^event: /mu);
   });
 }
+
+test('API-39 during a drain a stream its reader may not see is refused, not opened', async () => {
+  const reached = gate();
+  const answer = gate();
+  const { app, server, port, owner } = await listening(
+    () => Promise.resolve(SIGNED_IN),
+    {
+      story: {
+        storyPlay: stub<StoryPlay>({
+          progress: stub<StoryPlay['progress']>({
+            subscribe: async () => {
+              reached.open();
+              await answer.opened;
+              return { refused: 'not_found' };
+            },
+          }),
+        }),
+      },
+    },
+  );
+  const stream = await rawConnection(port, false);
+  onTestFinished(() => {
+    stream.destroy();
+    server.closeAllConnections();
+  });
+  stream.send(`/api/stories/${STORY}/events?owner=${owner}`);
+  await reached.opened;
+
+  const draining = apiHost().shutDownGracefully(app, 2_000);
+  await eventually(() => !server.listening);
+  answer.open();
+
+  expect(await draining).toBe('drained');
+  await stream.closed;
+  expect(stream.received()).toMatch(/^HTTP\/1\.1 404 /u);
+});
