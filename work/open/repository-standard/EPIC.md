@@ -20,5 +20,6 @@ Two units of the same kind differ only in what they are for. Each kind of artifa
 | [RS-05](rs-05-typescript-and-structure/ISSUE.md) | One way to write a server file and one shape for every package                            | RS-01        |
 | [RS-06](rs-06-lint/ISSUE.md)                     | Lint holds the new rules                                                                  | RS-02, RS-05 |
 | [RS-07](rs-07-oxlint/ISSUE.md)                   | The same lint runs in Oxlint, in seconds                                                  | RS-06        |
+| [RS-08](rs-08-fast-checks/ISSUE.md)              | Unit tests, typecheck and build take seconds                                              | RS-07        |
 
 The studies of current practice are in `evidence/`. The issues after these convert the units, providers first, each with its requirement set, SQL, tests and code in one issue.

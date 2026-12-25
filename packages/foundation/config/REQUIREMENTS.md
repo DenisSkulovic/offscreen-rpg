@@ -15,16 +15,16 @@ Consumers: every workspace of the repository, through its `tsconfig.json`, its s
 
 ### Offers
 
-| Name                                                                                 | Kind                    | Statements                                 |
-| ------------------------------------------------------------------------------------ | ----------------------- | ------------------------------------------ |
-| `./typescript/base`, `./typescript/node`, `./typescript/scripts`, `./typescript/web` | compiler configurations | CFG-1 to CFG-4, CFG-24                     |
-| `./tsc-build`                                                                        | command                 | CFG-6 to CFG-9                             |
-| `./lint-deps`                                                                        | command                 | CFG-10, CFG-11, CFG-25 to CFG-27           |
-| `./unit-test`, `./unit-test-vitest`                                                  | commands                | CFG-12 to CFG-16, CFG-23, CFG-31 to CFG-37 |
-| `./unit-test/reporter`, `./unit-test/vitest-reporter`, `./unit-test/guard`           | modules a runner loads  | CFG-5, CFG-12, CFG-16, CFG-30              |
-| `./edited-files`                                                                     | function `editFiles`    | CFG-17, CFG-40 to CFG-43                   |
-| `./case-end`                                                                         | function `atCaseEnd`    | CFG-21, CFG-22                             |
-| `./vitest/server`                                                                    | Vitest configuration    | CFG-18 to CFG-20, CFG-44                   |
+| Name                                                                                 | Kind                                                  | Statements                                                   |
+| ------------------------------------------------------------------------------------ | ----------------------------------------------------- | ------------------------------------------------------------ |
+| `./typescript/base`, `./typescript/node`, `./typescript/scripts`, `./typescript/web` | compiler configurations                               | CFG-1 to CFG-4, CFG-24                                       |
+| `./tsc-build`                                                                        | command                                               | CFG-6 to CFG-9                                               |
+| `./lint-deps`                                                                        | command                                               | CFG-10, CFG-11, CFG-25 to CFG-27                             |
+| `./unit-test`, `./unit-test-vitest`                                                  | commands                                              | CFG-12 to CFG-16, CFG-23, CFG-31 to CFG-37, CFG-45 to CFG-47 |
+| `./unit-test/reporter`, `./unit-test/vitest-reporter`, `./unit-test/guard`           | modules a runner loads                                | CFG-5, CFG-12, CFG-16, CFG-30                                |
+| `./edited-files`                                                                     | function `editFiles`                                  | CFG-17, CFG-40 to CFG-43                                     |
+| `./case-end`                                                                         | function `atCaseEnd`                                  | CFG-21, CFG-22                                               |
+| `./vitest/server`                                                                    | Vitest configuration, function `serverWithOwnProcess` | CFG-18 to CFG-20, CFG-44, CFG-46                             |
 
 ### Errors
 
@@ -38,10 +38,11 @@ Consumers: every workspace of the repository, through its `tsconfig.json`, its s
 
 ### Configuration
 
-| Setting             | Required                  | Checked by             | Statements     |
-| ------------------- | ------------------------- | ---------------------- | -------------- |
-| `VITEST`            | No: Vitest sets it        | `atCaseEnd`, the guard | CFG-16, CFG-21 |
-| `NODE_TEST_CONTEXT` | No: `node --test` sets it | the guard              | CFG-31, CFG-16 |
+| Setting             | Required                   | Checked by             | Statements     |
+| ------------------- | -------------------------- | ---------------------- | -------------- |
+| `CI`                | No: the CI service sets it | the Vitest command     | CFG-47         |
+| `VITEST`            | No: Vitest sets it         | `atCaseEnd`, the guard | CFG-16, CFG-21 |
+| `NODE_TEST_CONTEXT` | No: `node --test` sets it  | the guard              | CFG-31, CFG-16 |
 
 The source map and operating notes are in the [README](README.md).
 
@@ -110,6 +111,12 @@ A [unit test](../../../.agents/rules/verification.md#test-levels-and-who-runs-wh
 - **CFG-34** Whatever the configuration says, the Vitest command stops a waiting case at the limit, unless the case sets its own timeout, which does not save it (CFG-13).
 - **CFG-35** Under the Vitest command no case is tried again, whatever the configuration says.
 - **CFG-36** Whatever the configuration says, the Vitest command runs at most two workers, so that units tested side by side do not slow each other's cases. (inspection)
+- **CFG-45** The Vitest command loads an installed package once for all the test files a worker runs.
+  Each file still loads the workspace's own modules anew, sees only its own replaced modules, and finds no telemetry that another file registered.
+  Any other change a file makes to its process, it puts back itself.
+- **CFG-46** Each file of a project named `unit-own-process` has a process of its own under the Vitest command, which runs that project whenever it runs `unit`.
+  It is for a file that changes its process for good, as one that starts the real telemetry does, and the workspace's configuration names each such file: a server workspace with `serverWithOwnProcess(files)` of `./vitest/server`.
+- **CFG-47** In CI the Vitest command runs the files in a random order and prints its seed, so that a file that depends on another is found.
 - **CFG-16** Under both commands, and in every project of a Vitest configuration, a test file that listens on a port, opens a connection or a datagram socket, starts a child process, or makes a temporary folder gets an error that names the operation.
 - **CFG-37** A run in which the guard refused an operation fails, also when the code catches the error: what needs the real thing is an integration test.
 - **CFG-38** A test that replaces a guarded function with its own stub is not refused.
@@ -163,14 +170,15 @@ The unit has no `src/`, so its files are listed here by their path in the packag
 - `bin/tsc-build.ts`: the build command (CFG-6 to CFG-9); no compiler setting.
 - `bin/lint-deps.ts`: the dependency rules command (CFG-10, CFG-11, CFG-25 to CFG-27); no rule of its own.
 - `bin/unit-test.ts`: the `node --test` command (CFG-14, CFG-32, CFG-33); no time of its own.
-- `bin/unit-test-vitest.ts`: the Vitest command (CFG-15, CFG-23, CFG-34 to CFG-36); no time of its own.
+- `bin/unit-test-vitest.ts`: the Vitest command (CFG-15, CFG-23, CFG-34 to CFG-36, CFG-46, CFG-47); no time of its own.
 - `unit-test/limit.ts`: the one limit and the report of cases over it (CFG-13, CFG-29); no runner.
 - `unit-test/node-reporter.ts`: measures cases under `node --test` (CFG-12, CFG-28); not the limit.
-- `unit-test/vitest-reporter.ts`: measures cases under Vitest and gives every project the guard (CFG-12, CFG-16); not the limit.
+- `unit-test/vitest-reporter.ts`: measures cases under Vitest and gives every project the guard and what its files share (CFG-12, CFG-16, CFG-45, CFG-46); not the limit.
+- `unit-test/vitest-file-end.ts`: clears what a file leaves in its process (CFG-45); no hook for cases.
 - `unit-test/guard.ts`: refuses real effects in a unit test (CFG-16, CFG-37 to CFG-39) and ends a waiting `node:test` process (CFG-31); no stub.
 - `unit-test/edited-files.ts`: `editFiles` (CFG-17, CFG-40 to CFG-43); no write to disk.
 - `unit-test/case-end.ts`: `atCaseEnd` (CFG-21, CFG-22); no check of its own.
-- `vitest/server.ts`: the server configuration (CFG-18 to CFG-20, CFG-23); no workspace's need.
+- `vitest/server.ts`: the server configuration (CFG-18 to CFG-20, CFG-23, CFG-46); no workspace's need.
 - `vitest/setup.ts`: hands Vitest's hooks to `atCaseEnd` (CFG-21, CFG-22) and gives the real timers back (CFG-44); nothing else.
 
 ## Owned data
