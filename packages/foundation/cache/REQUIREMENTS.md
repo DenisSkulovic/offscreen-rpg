@@ -3,7 +3,7 @@
 - **ID prefix:** `CA`
 - **Kind:** server package
 - **Owns:** the Redis connection setting, a command client that fails fast, and a publish-and-subscribe connection of its own, for each process that uses Redis.
-- **Does not own:** what is cached, under which key and for how long ([Redis and caching conventions](../../../.agents/rules/stack-data.md#redis-and-caching)), the channels and messages ([Story Play](../../domain/story-play/REQUIREMENTS.md#best-effort)), the Redis server and its users ([development Redis](../../../infra/development/README.md#optional-redis-service), [Redis platform](../../../infra/kubernetes/platform/redis/REQUIREMENTS.md)).
+- **Does not own:** what is cached, under which key and for how long ([caching rule](../../../.agents/rules/caching.md)), the channels and messages ([Story Play](../../domain/story-play/REQUIREMENTS.md#best-effort)), the Redis server and its users ([development Redis](../../../infra/development/README.md#optional-redis-service), [Redis platform](../../../infra/kubernetes/platform/redis/REQUIREMENTS.md)).
 
 ## Purpose
 
@@ -152,7 +152,7 @@ None: the package writes no key; each consumer owns the keys and channels it use
 
 ## Not required
 
-- A cache helper that wraps reading, falling back and expiry, and in-process caches: the consuming package writes both itself ([Redis and caching conventions](../../../.agents/rules/stack-data.md#redis-and-caching)).
+- A cache helper that wraps reading, falling back and expiry, and in-process caches: the consuming package writes both itself ([caching rule](../../../.agents/rules/caching.md)).
 - Channel names, message content and when to publish: [Story Play](../../domain/story-play/REQUIREMENTS.md#best-effort).
 - Connecting at startup, readiness and draining before `destroy()`: the hosts ([API](../../../apps/api/REQUIREMENTS.md#required-behavior)).
 - Retrying a failed command: the caller, which knows whether it may run twice ([retries](../../../docs/system/durability-and-recovery.md#required-behavior)).

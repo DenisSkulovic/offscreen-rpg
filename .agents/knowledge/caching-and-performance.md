@@ -6,6 +6,8 @@
 
 ## Engineering premise
 
+This page explains; the [caching rule](../rules/caching.md) decides.
+
 Caching trades **memory, duplicated state, complexity and potential staleness** for fewer or faster computations and reads. Performance engineering optimizes _the path and workload that matters_, not a method because it sounds slow or a subsystem because it's currently fashionable.
 
 A high cache hit ratio can hide a severe hot-key stampede. A 100-ms endpoint can be terrible if the UI issues twenty sequential requests. One missing SQL index can make a Redis deployment look attractive. The right optimization depends on bottleneck, consistency, concurrency, growth and operational tolerance.
@@ -23,7 +25,7 @@ A high cache hit ratio can hide a severe hot-key stampede. A 100-ms endpoint can
 | Cost           | Cache instances, network calls, bytes, extra queries, invalidation complexity | A faster read may cost more infrastructure/human work |
 | Evolution      | Dataset size, cardinality, hot keys and version churn?                        | Prefetch/write-through can become wasteful            |
 
-Set _representative scenarios_ before numeric targets. A local pre-POC may need comfortable interactive latency rather than a production SLO invented by the agent. If the requirement is unspecified, measure first and propose a conditional budget.
+Set _representative scenarios_ before numeric targets. Judge capacity by the planning load of the [caching rule](../rules/caching.md#the-load-a-cache-is-judged-by), not by a quiet local run. If the requirement is unspecified, measure first and propose a conditional budget.
 
 **Useful distinction:** latency per request vs throughput vs saturation vs user-perceived response. A system can have low CPU and awful latency due to I/O, DB locks or downstream queueing. The bottleneck may move after the first optimization.
 
@@ -132,7 +134,7 @@ Don't conflate these. A stale search result may be acceptable; a stale financial
 
 **Failure policy:** if Redis disappears, can the application safely read SQL (slower), return a stale public value, or must it reject an operation that depends on a limit? Choice is an **availability-versus-correctness** decision, not a universal “fail open gracefully.”
 
-An extra cache increases remote traffic on every miss/hit and introduces new credentials, version/serialization concerns, connection pools and monitoring. For a one-developer pre-POC, use it only if it reduces more cost/complexity than it adds.
+An extra cache increases remote traffic on every miss/hit and introduces new credentials, version/serialization concerns, connection pools and monitoring. Use it where the sum of the [caching rule](../rules/caching.md) shows that it removes more load than it adds.
 
 ## 6. Performance is more than caching
 
@@ -154,7 +156,7 @@ Service rate, concurrent occupancy and queueing are different. If a request take
 
 ### Optimization economics
 
-Performance gains have opportunity cost. A cache that saves 5 ms on occasional requests but requires hours maintaining invalidation and privacy guards is a bad trade for a pre-POC. A 300-ms UI delay on every action could matter much more. Record **measured before/after**, operational costs, and whether you accidentally changed semantic behavior.
+Performance gains have opportunity cost. A cache that saves 5 ms on occasional requests but requires hours maintaining invalidation and privacy guards is a bad trade. A 300-ms UI delay on every action could matter much more. Record **measured before/after**, operational costs, and whether you accidentally changed semantic behavior.
 
 ## 7. Design and measurement evidence
 
