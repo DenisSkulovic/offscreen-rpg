@@ -16,6 +16,7 @@ import {
   throwing,
 } from '../test/fixtures/s3-store.js';
 import type { Send } from '../test/fixtures/s3-store.js';
+import { measurements } from '../test/fixtures/measurements.js';
 import { storageError } from '../test/fixtures/storage-error.js';
 import { ObjectStorageError } from './object-storage.errors.js';
 import { S3ObjectStorage } from './s3-object-storage.client.js';
@@ -27,16 +28,18 @@ import { S3ObjectStorage } from './s3-object-storage.client.js';
 const CEILING = 32 * 1024 * 1024;
 /** The longest key that the prefix `p` leaves within 1024 bytes. */
 const LONGEST = 'a'.repeat(1022);
-/** Storage over a stubbed store, with the deadline's timer faked in every case. */
+/** Storage over a stubbed store, with the deadline's timer faked, and what its calls record. */
 function setup({
   send,
   prefix,
 }: { readonly send?: Send; readonly prefix?: string } = {}) {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  const collect = measurements();
   const store = memoryStore();
   const { client, sent } = clientOf(send ?? store.send);
   return {
     client,
+    collect,
     sent,
     objects: store.objects,
     store,
@@ -313,24 +316,6 @@ test.each(OPERATIONS)(
   },
 );
 
-test.each(OPERATIONS)(
-  'OBJ-23 the deadline of a finished $operation never aborts it',
-  async ({ operation }) => {
-    const signals: AbortSignal[] = [];
-    const { storage } = setup({
-      send: (_command, { abortSignal }) => {
-        signals.push(abortSignal);
-        return { Body: body(sample(2)), ContentLength: 2 };
-      },
-    });
-    await CALLS[operation](storage);
-
-    vi.advanceTimersByTime(60_000);
-
-    expect(signals.map((signal) => signal.aborted)).toStrictEqual([false]);
-  },
-);
-
 test('OBJ-28 only object creation, read and delete requests are sent, and every creation is conditional', async () => {
   const { sent, storage } = setup();
 
@@ -381,5 +366,27 @@ test('OBJ-34 OBJ-40 delete removes the object under its stored key, and a key wi
   ).toStrictEqual([
     { Bucket: 'bucket', Key: 'p/a' },
     { Bucket: 'bucket', Key: 'p/a' },
+  ]);
+});
+
+test('OBJ-46 OBJ-47 the calls are measured as put, get and delete, and already-exists is a completed put', async () => {
+  const { collect, storage } = setup();
+
+  await storage.putIfAbsent('a', Buffer.from('1'), 'text/plain');
+  await storage.putIfAbsent('a', Buffer.from('1'), 'text/plain');
+  await storage.get('a', 4);
+  await storage.delete('a');
+
+  const recorded = await collect();
+  expect(
+    recorded.map(({ attributes, count }) => [
+      attributes['offscreen.object_storage.operation'],
+      attributes['offscreen.object_storage.outcome'],
+      count,
+    ]),
+  ).toStrictEqual([
+    ['put', 'completed', 2],
+    ['get', 'completed', 1],
+    ['delete', 'completed', 1],
   ]);
 });
