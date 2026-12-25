@@ -1,35 +1,43 @@
-# Entitlements
+# @offscreen/entitlements
 
-**Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).** Product policy: [access and entitlements](../../../docs/product/policies/access-and-entitlements.md). This README is the source map, development notes and known gaps.
+Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
 
-`@offscreen/entitlements` answers whether an account holds a feature (`live_writing`) and records operators' changes to them. It owns two tables and never touches money or counts anything. The catalog is the feature definition, `entitlement_feature` and `entitlement_change` hold the account's own assignment, and `checkFeature` and `readFeatures` of `createEntitlementServices().features` answer the effective decision; today's only sources are the catalog default and the account's last change ([purpose](REQUIREMENTS.md#purpose)).
+Whether an account holds a feature, and the operators' changes to that. A feature is never money: it neither grants nor counts spending.
 
-## Source map
+## Using it
 
-The files and what each is for are in [the requirements](REQUIREMENTS.md#files). The entries are `@offscreen/entitlements` and `@offscreen/entitlements/db` (the migration registry imports the tables).
+The database or the transaction comes with each call, so a check can join the caller's transaction:
 
-Migrations: `0020_entitlement_features` and `0024_entitlements_retire_daily_steps` in [`@offscreen/db`](../../foundation/db/README.md).
+```ts
+import { createEntitlementServices } from '@offscreen/entitlements';
 
-## Consumers
+const { features } = createEntitlementServices();
+const refusal = await features.checkFeature(tx, {
+  userId,
+  feature: 'live_writing',
+});
+if (refusal !== undefined) {
+  return refusal;
+}
+```
 
-- The migration registry in [`tools/db-migrations`](../../../tools/db-migrations/README.md) imports the tables.
-- No unit asks Entitlements today. Admin (`readFeatures`, `setFeature`) is the intended consumer and does not use it yet ([proposal](../../../work/open/entitlements/PROPOSAL.md)).
+The migration registry in [`tools/db-migrations`](../../../tools/db-migrations/README.md) imports the tables from `@offscreen/entitlements/db`.
 
 ## Development
 
-From this package directory, with workspace dependencies built:
+From this directory, with the workspace dependencies built:
 
 ```bash
 pnpm run build
 pnpm run typecheck
+pnpm run test:unit
 pnpm run test:integration
 ```
 
-The integration suite needs PostgreSQL ([check and test a change](../../../docs/guides/testing.md)).
+The integration tests need PostgreSQL ([check and test a change](../../../docs/guides/testing.md)).
 
 ## Known gaps
 
-- **No consumer.** No operator can show or change features, and no product step asks one.
-- **Database roles.** Both tables are writable by the runtime login, like every application table. Which login may change features is decided with Admin.
-- **Upgrading a database that holds daily-step records.** `0024_entitlements_retire_daily_steps` refuses to run while any feature state or change record names `daily_steps` or a daily limit, and changes nothing; no later migration can apply until then. No code ever wrote such a record outside tests, and no environment holding data was checked when it was written (none was running). If one refuses, the coordinator stops and brings the owner the affected records and the retention options; no database is reset.
-- **Retention after account deletion** is not specified ([requirements](REQUIREMENTS.md#owned-data)).
+- **No consumer.** No operator can show or change features, and no product step asks for one. Admin is the intended first consumer ([proposal](../../../work/open/entitlements/PROPOSAL.md)).
+- **Database roles.** The runtime login can write both tables, as it can every application table. Which login may change features is decided with Admin.
+- **A database that still holds daily-step records cannot be upgraded.** Migration `0024_entitlements_retire_daily_steps` then refuses and changes nothing. Stop and bring the owner the records and the retention options; reset no database.
