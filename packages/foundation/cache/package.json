@@ -14,7 +14,7 @@
     "typecheck": "tsc --noEmit && tsc --noEmit --strict --skipLibCheck --target ES2023 --module NodeNext --moduleResolution NodeNext test/public/declarations.ts",
     "test:unit": "node node_modules/@offscreen/config/bin/unit-test-vitest.ts --coverage.enabled --project=unit",
     "test:integration": "vitest run --project=integration --coverage.enabled --coverage.reportsDirectory=coverage-integration",
-    "lint": "eslint . --max-warnings 0",
+    "lint": "oxlint -c ../../../oxlint.config.ts",
     "lint:deps": "node node_modules/@offscreen/config/bin/lint-deps.ts"
   },
   "dependencies": {

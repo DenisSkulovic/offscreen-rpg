@@ -225,7 +225,7 @@ export function scriptedInvoker(
       },
       generation(id) {
         const found = KIND_OF_EFFECT.get(id);
-        if (found === undefined || found.cost === null) {
+        if (typeof found?.cost !== 'string') {
           return new Response('unavailable', { status: 500 });
         }
         return record(id, found.cost);

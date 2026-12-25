@@ -1,12 +1,7 @@
-import vitest from '@vitest/eslint-plugin';
-import { builtinRules } from 'eslint/use-at-your-own-risk';
-import importX from 'eslint-plugin-import-x';
-import sonarjs from 'eslint-plugin-sonarjs';
-import sql from 'eslint-plugin-sql';
-import unicorn from 'eslint-plugin-unicorn';
+import type { OxlintOverride } from 'oxlint';
 
 // The written form of server code, held by lint: .agents/rules/{typescript,sql,testing}.md.
-// Owner-controlled, like eslint.config.mjs, which spreads it.
+// Owner-controlled, like oxlint.config.ts, which spreads it.
 //
 // A message is read by a coding agent, and is the only instruction it has at that moment. So each
 // one says what is wrong and what to write instead, and names the rule that gives the reason.
@@ -29,11 +24,18 @@ const SERVER_CODE = [
   'packages/{ai,commerce,domain,foundation,platform}/**/*.ts',
   'tools/**/*.ts',
 ];
-const under = (...patterns) =>
+const under = (...patterns: readonly string[]): string[] =>
   CONVERTED.flatMap((unit) => patterns.map((pattern) => `${unit}/${pattern}`));
 const SPECS = ['src/**/*.spec.ts', 'test/public/**/*.test.ts'];
 
-const refuse = (selector, message) => ({ selector, message });
+interface Refusal {
+  readonly selector: string;
+  readonly message: string;
+}
+const refuse = (selector: string, message: string): Refusal => ({
+  selector,
+  message,
+});
 
 // typescript.md
 const EXPORTED_TYPE =
@@ -44,7 +46,7 @@ const CONSTANT =
 const CODE =
   ':matches(ClassDeclaration, FunctionDeclaration, ExportNamedDeclaration[declaration.type=/^(Class|Function)Declaration$/])';
 /** `undefined`, `null` or `[]` as the `field` of a node. */
-const nothing = (field) =>
+const nothing = (field: string): string =>
   `[${field}.type='Identifier'][${field}.name='undefined'], [${field}.type='Literal'][${field}.raw='null'], [${field}.type='ArrayExpression'][${field}.elements.length=0]`;
 const FIND =
   'MethodDefinition[key.name=/^find/], FunctionDeclaration[id.name=/^find/], TSPropertySignature[key.name=/^find/]';
@@ -137,109 +139,6 @@ const NO_HIDDEN_CHANCE = refuse(
   'A rule is a calculation: take the random value as an argument (typescript.md: time and waiting).',
 );
 
-// sql.md. `sql/format` lays a statement out; `sql-words` holds its words, also in a fragment.
-// The formatter is not given the words: it would write `uuid[]` as `UUID[]`.
-const KEYWORDS =
-  /(?<![\w."$])(?:select|from|where|and|or|not|null|is|in|exists|insert|into|values|update|set|delete|returning|join|inner|left|cross|on|as|order|group|by|having|limit|offset|between|union|all|distinct|with(?!\s+(?:time|timezone)\b)|case|when|then|else|end|conflict|do|nothing|asc|desc|for|over|partition|filter|at time zone)(?![\w"(])|(?<![\w."$])(?:in|values|exists|and|or|not|over|filter|as|on|any)(?=\()/giu;
-const TYPES =
-  /\b(?:UUID|TEXT|BIGINT|INTEGER|INT|BOOLEAN|JSONB?|TIMESTAMPTZ|NUMERIC)\b/gu;
-const WORDS = [
-  {
-    pattern: KEYWORDS,
-    right: (word) => word.toUpperCase(),
-    message:
-      'SQL keywords are UPPERCASE: SELECT, AND, IS NULL (sql.md: words).',
-  },
-  {
-    pattern: TYPES,
-    right: (word) => word.toLowerCase(),
-    message: 'SQL types are lowercase: uuid, bigint[] (sql.md: words).',
-  },
-  {
-    pattern: /(?<!\b(?:INNER|LEFT|CROSS|FULL|OUTER)\s+)\bJOIN\b/gu,
-    message:
-      'A join says its type: INNER JOIN, LEFT JOIN or CROSS JOIN (sql.md: words).',
-  },
-  {
-    pattern: /\bAS\s+[a-z]\d?(?=[\s,)]|$)/gu,
-    message:
-      'An alias says what its rows are, never one letter: `usage_day AS spent` (sql.md: words).',
-  },
-  {
-    pattern: /\bNOT\s+IN\s*\(\s*SELECT\b/gu,
-    message:
-      'Use NOT EXISTS: one NULL in the list makes NOT IN return nothing (sql.md: shape).',
-  },
-  {
-    pattern: /(?<!\b(?:ROWS|RANGE|GROUPS)\s+)\bBETWEEN\b|\bOFFSET\b/giu,
-    message:
-      'Write a range as `>= start AND < end`, and the next page as a comparison of rows; never BETWEEN or OFFSET (sql.md: shape).',
-  },
-  {
-    pattern: /^[^\S\n]*(?:SELECT|INSERT|UPDATE|DELETE|WITH)\s/giu,
-    message:
-      'A whole statement starts on the line after the backtick, one clause a line; then run `eslint --fix` (sql.md: layout).',
-  },
-];
-// Comments, `$tag$…$tag$`, `E'…'` with its escapes (doubled in a template), '…' and "…".
-const QUOTED =
-  /--[^\n]*|\/\*[^]*?\*\/|(\$\w*\$)[^]*?\1|\bE'(?:\\\\[^]|''|[^'])*'|'(?:[^']|'')*'|"[^"\n]*"/giu;
-const blank = (text) => text.replaceAll(/[^\n]/gu, ' ');
-
-/** The SQL of a template with its values, comments, quoted text and quoted names blanked, each word in its place. */
-function toBareSql(template, source) {
-  const start = template.range[0] + 1;
-  let text = source.text.slice(start, template.range[1] - 1);
-  for (const { range } of template.expressions) {
-    const [from, to] = range.map((place) => place - start);
-    text = text.slice(0, from) + blank(text.slice(from, to)) + text.slice(to);
-  }
-  return text.replaceAll(QUOTED, blank);
-}
-
-const sqlWords = {
-  meta: { type: 'problem', fixable: 'code', schema: [] },
-  create(context) {
-    function check(template) {
-      const text = toBareSql(template, context.sourceCode);
-      const start = template.range[0] + 1;
-      for (const { pattern, right, message } of WORDS) {
-        for (const { 0: word, index } of text.matchAll(pattern)) {
-          const written = right?.(word);
-          if (written === word) {
-            continue;
-          }
-          const range = [start + index, start + index + word.length];
-          context.report({
-            loc: {
-              start: context.sourceCode.getLocFromIndex(range[0]),
-              end: context.sourceCode.getLocFromIndex(range[1]),
-            },
-            message,
-            fix:
-              written === undefined
-                ? undefined
-                : (fixer) => fixer.replaceTextRange(range, written),
-          });
-        }
-      }
-    }
-    return {
-      'TaggedTemplateExpression[tag.name="sql"] > TemplateLiteral': check,
-      'CallExpression[callee.property.name="query"] > TemplateLiteral[quasis.0.value.raw=/^\\s*(--.*\\s+)*(SELECT|INSERT|UPDATE|DELETE|WITH)\\s/i]':
-        check,
-      'CallExpression[callee.property.name="query"] > Literal[value=/^\\s*(SELECT|INSERT|UPDATE|DELETE|WITH)\\s/i]':
-        (node) => {
-          context.report({
-            node,
-            message:
-              'SQL is written in backticks, never in quotes (sql.md: layout).',
-          });
-        },
-    };
-  },
-};
-
 // testing.md, "The form of a test file"
 const CASE = 'CallExpression[callee.name="test"]';
 const EACH_CASE =
@@ -304,38 +203,24 @@ const MISTAKES = [
     'A call to another system has a deadline: pass `signal: AbortSignal.timeout(ms)`, joined to the caller’s signal (stack-server.md).',
   ),
 ];
-const on = (plugin, names) =>
+const PURE =
+  'map|filter|slice|concat|flat|flatMap|toSorted|toReversed|toSpliced|join|trim|trimStart|trimEnd|toUpperCase|toLowerCase|replace|replaceAll|split|padStart|padEnd|substring|includes|indexOf|startsWith|endsWith|toString|toFixed|toISOString';
+/** Instead of `sonarjs/no-ignored-return`, which needs type information. */
+const IGNORED_RESULT = refuse(
+  `ExpressionStatement > :matches(CallExpression, ChainExpression > CallExpression)[callee.property.name=/^(${PURE})$/]`,
+  'This call changes nothing and nobody uses its answer: use the result or delete the line.',
+);
+
+const on = (
+  plugin: string,
+  names: readonly string[],
+): Record<string, 'error'> =>
   Object.fromEntries(names.map((name) => [`${plugin}/${name}`, 'error']));
 
-const restrictedSyntax = builtinRules.get('no-restricted-syntax');
-/** The core rule under names of its own: a later `no-restricted-syntax` would replace an earlier one. */
-const offscreenServer = {
-  rules: {
-    'file-form': restrictedSyntax,
-    'error-place': restrictedSyntax,
-    'named-function': restrictedSyntax,
-    'hidden-clock': restrictedSyntax,
-    mistakes: restrictedSyntax,
-    'sql-words': sqlWords,
-    'spec-form': restrictedSyntax,
-    'spec-chance': restrictedSyntax,
-  },
-};
-
-const PLUGINS = {
-  'offscreen-server': offscreenServer,
-  sql,
-  vitest,
-  sonarjs,
-  unicorn,
-  'import-x': importX,
-};
-
-export default [
+const overrides: OxlintOverride[] = [
   {
-    name: 'offscreen/server-mistakes',
+    // offscreen/server-mistakes
     files: SERVER_CODE,
-    plugins: PLUGINS,
     rules: {
       'array-callback-return': 'error',
       'no-constructor-return': 'error',
@@ -343,38 +228,40 @@ export default [
       'no-template-curly-in-string': 'error',
       'no-unmodified-loop-condition': 'error',
       'no-unreachable-loop': 'error',
+      'offscreen-server/ignored-result': ['error', IGNORED_RESULT],
       'import-x/no-mutable-exports': 'error',
-      'import-x/no-relative-packages': 'error',
+      'import-js/no-relative-packages': 'error',
       ...on('unicorn', [
         'no-accessor-recursion',
         'no-array-fill-with-reference-type',
-        'no-async-promise-finally',
         'no-await-in-promise-methods',
-        'no-duplicate-set-values',
-        'no-invalid-argument-count',
         'no-invalid-fetch-options',
-        'no-mismatched-map-key',
-        'no-misrefactored-assignment',
-        'no-multiple-promise-resolver-calls',
         'no-static-only-class',
         'no-thenable',
         'no-unnecessary-await',
         'no-useless-promise-resolve-reject',
+      ]),
+      ...on('unicorn-js', [
+        'no-async-promise-finally',
+        'no-duplicate-set-values',
+        'no-invalid-argument-count',
+        'no-mismatched-map-key',
+        'no-misrefactored-assignment',
+        'no-multiple-promise-resolver-calls',
         'prefer-abort-signal-any',
         'prefer-abort-signal-timeout',
       ]),
+      'offscreen/no-commented-code': 'error',
       ...on('sonarjs', [
         'arguments-order',
         'no-all-duplicated-branches',
         'no-collection-size-mischeck',
-        'no-commented-code',
         'no-dead-store',
         'no-duplicated-branches',
         'no-element-overwrite',
         'no-empty-collection',
         'no-identical-conditions',
         'no-identical-expressions',
-        'no-ignored-return',
         'no-unthrown-error',
         'no-unused-collection',
         'slow-regex',
@@ -383,21 +270,22 @@ export default [
   },
   {
     files: SERVER_CODE,
-    ignores: ['**/*.{spec,integration,e2e,test}.ts', '**/{test,testing}/**'],
-    plugins: PLUGINS,
+    excludeFiles: [
+      '**/*.{spec,integration,e2e,test}.ts',
+      '**/{test,testing}/**',
+    ],
     rules: {
       'offscreen-server/mistakes': ['error', ...MISTAKES],
       '@typescript-eslint/require-array-sort-compare': 'error',
     },
   },
   {
-    name: 'offscreen/server-form',
+    // offscreen/server-form
     files: under('src/**/*.ts'),
-    ignores: ['**/*.spec.ts'],
-    plugins: PLUGINS,
+    excludeFiles: ['**/*.spec.ts'],
     rules: {
       'offscreen-server/file-form': ['error', ...FILE_FORM],
-      '@typescript-eslint/member-ordering': [
+      'offscreen/member-ordering': [
         'error',
         {
           default: [
@@ -438,7 +326,7 @@ export default [
   {
     // The entry of a program reads its environment and may write before a logger exists.
     files: under('src/**/*.ts'),
-    ignores: ['**/*.spec.ts', '**/*.entry.ts'],
+    excludeFiles: ['**/*.spec.ts', '**/*.entry.ts'],
     rules: {
       'no-console': 'error',
       'no-restricted-properties': [
@@ -454,18 +342,15 @@ export default [
   },
   {
     files: under('src/**/*.ts'),
-    ignores: ['**/*.spec.ts', '**/*.errors.ts'],
-    plugins: PLUGINS,
+    excludeFiles: ['**/*.spec.ts', '**/*.errors.ts'],
     rules: { 'offscreen-server/error-place': ['error', ERROR_CLASS_PLACE] },
   },
   {
     files: under('src/**/*.{service,mapper}.ts'),
-    plugins: PLUGINS,
     rules: { 'offscreen-server/hidden-clock': ['error', ...NO_HIDDEN_CLOCK] },
   },
   {
     files: under('src/**/*.rules.ts'),
-    plugins: PLUGINS,
     rules: {
       'offscreen-server/hidden-clock': [
         'error',
@@ -476,9 +361,8 @@ export default [
   },
   {
     // Source and tests alike.
-    name: 'offscreen/server-lines',
+    // offscreen/server-lines
     files: under('{src,test}/**/*.ts'),
-    plugins: PLUGINS,
     rules: {
       'offscreen-server/named-function': ['error', NAMED_FUNCTION],
       '@typescript-eslint/return-await': ['error', 'always'],
@@ -501,10 +385,9 @@ export default [
   },
   {
     // A table declaration is converted with the one migration of all of them (RS-02).
-    name: 'offscreen/sql',
+    // offscreen/sql
     files: under('{src,test}/**/*.ts'),
-    ignores: ['**/*.table.ts'],
-    plugins: PLUGINS,
+    excludeFiles: ['**/*.table.ts'],
     rules: {
       'offscreen-server/sql-words': 'error',
       'sql/format': [
@@ -520,9 +403,8 @@ export default [
     },
   },
   {
-    name: 'offscreen/spec-form',
+    // offscreen/spec-form
     files: under(...SPECS),
-    plugins: PLUGINS,
     rules: {
       'offscreen-server/spec-form': ['error', ...SPEC_FORM],
       'offscreen-server/spec-chance': ['error', NO_CHANCE],
@@ -585,7 +467,7 @@ export default [
       ],
       'vitest/valid-expect': 'error',
       'vitest/require-to-throw-message': 'error',
-      'vitest/no-conditional-in-test': 'error',
+      'vitest-js/no-conditional-in-test': 'error',
       'vitest/no-conditional-expect': 'error',
       'vitest/no-identical-title': 'error',
       'vitest/no-focused-tests': 'error',
@@ -594,3 +476,4 @@ export default [
     },
   },
 ];
+export default overrides;

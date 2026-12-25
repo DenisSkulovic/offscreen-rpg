@@ -10,7 +10,7 @@
  * - Type-only imports are edges too, for every law but two: workflow determinism
  *   (Temporal's own pattern imports activity types into workflows) and cycles
  *   (a cycle closed only through `import type` does not exist at runtime).
- * - Declared dependencies are ESLint's (`import-x/no-extraneous-dependencies`),
+ * - Declared dependencies are lint's (`import-x/no-extraneous-dependencies`),
  *   which checks every file.
  * - Every rule is an error (engineering environment: architecture laws are
  *   enforced, no hidden debt).
@@ -25,7 +25,7 @@ const TESTING_EXPORT =
 
 // Browser roots: web-family package source, excluding server-only folders and tests.
 // `'use client'` files under apps/web are NOT graph roots: dependency-cruiser cannot read
-// directives. ESLint's offscreen-web/no-client-server-reach covers them, one import at a time.
+// directives. Lint's offscreen-web/no-client-server-reach covers them, one import at a time.
 const BROWSER_ROOT = {
   path: '^packages/web/[^/]+/src/',
   pathNot: ['/server/', TEST_FILES],
@@ -257,7 +257,7 @@ module.exports = {
     {
       name: 'design-system-leaf',
       comment:
-        'The design system is a neutral leaf: no workspace, app, Next or auth imports (moved from ESLint).',
+        'The design system is a neutral leaf: no workspace, app, Next or auth imports (moved from lint).',
       severity: 'error',
       from: { path: '^packages/web/design-system/src/', pathNot: TEST_FILES },
       to: {

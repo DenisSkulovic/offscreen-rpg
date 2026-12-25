@@ -5,8 +5,6 @@
 # It fixes nothing and never stashes; run `pnpm format` or fix the reported lines, then stage again.
 set -eu
 cd "$(git rev-parse --show-toplevel)"
-# Type-aware lint of a large staged set (a squashed change) exceeds Node's default heap.
-export NODE_OPTIONS="${NODE_OPTIONS:-} --max-old-space-size=6144"
 git diff --cached --name-only --diff-filter=ACMR -z |
   xargs -0 -r pnpm -s exec prettier --check --cache --cache-strategy content --ignore-unknown
 lint_files=$(git diff --cached --name-only --diff-filter=ACMR -- '*.ts' '*.tsx' '*.mts' '*.cts' '*.js' '*.mjs' '*.cjs')
@@ -16,7 +14,5 @@ lint_files=$(git diff --cached --name-only --diff-filter=ACMR -- '*.ts' '*.tsx' 
 # build in a fresh one. A failed build shows its compiler output.
 out=$(TURBO_PRINT_VERSION_DISABLED=1 pnpm -s exec turbo run build --filter='[HEAD]' --output-logs=errors-only 2>&1) ||
   { printf '%s\n' "$out" >&2; exit 1; }
-# The suppressions file of product code, as `lint:root` uses; the structure gate keeps its own.
 git diff --cached --name-only --diff-filter=ACMR -z -- '*.ts' '*.tsx' '*.mts' '*.cts' '*.js' '*.mjs' '*.cjs' |
-  xargs -0 -r pnpm -s exec eslint --max-warnings 0 --no-warn-ignored \
-    --suppressions-location eslint.code-suppressions.json --pass-on-unpruned-suppressions
+  xargs -0 -r pnpm -s exec oxlint --no-error-on-unmatched-pattern

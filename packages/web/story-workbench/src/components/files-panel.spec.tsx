@@ -39,7 +39,7 @@ function WithChanges({
 }
 
 function show(shown = steps('one')) {
-  if (!server.listHandlers().length) {
+  if (server.listHandlers().length === 0) {
     server.use(http.get(CHANGES_PATH, () => HttpResponse.json({ items: [] })));
   }
   return renderWithClient(<WithChanges steps={shown} />);

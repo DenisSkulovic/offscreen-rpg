@@ -1,25 +1,27 @@
+// Everyday lint of the whole repository, run by Oxlint: .agents/rules/code-quality.md, "Lint".
+// Owner-controlled. Oxlint runs most rules itself and the others as ESLint plugins. The complexity
+// rules of the structure gate are not here: eslint.quality.config.mjs holds them.
 import { globSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { builtinModules } from 'node:module';
-import js from '@eslint/js';
-import globals from 'globals';
-import ts from 'typescript-eslint';
-import reactHooks from 'eslint-plugin-react-hooks';
+
+import eslintComments from '@eslint-community/eslint-plugin-eslint-comments/configs';
 import eslintReact from '@eslint-react/eslint-plugin';
-import jsxA11y from 'eslint-plugin-jsx-a11y-x';
-import nodePlugin from 'eslint-plugin-n';
+import js from '@eslint/js';
 import nextPlugin from '@next/eslint-plugin-next';
 import queryPlugin from '@tanstack/eslint-plugin-query';
-import unicorn from 'eslint-plugin-unicorn';
-import importX from 'eslint-plugin-import-x';
-import playwright from 'eslint-plugin-playwright';
-import tailwind from 'eslint-plugin-better-tailwindcss';
 import { getDefaultSelectors } from 'eslint-plugin-better-tailwindcss/defaults';
-import testingLibrary from 'eslint-plugin-testing-library';
 import jestDom from 'eslint-plugin-jest-dom';
-import { builtinRules } from 'eslint/use-at-your-own-risk';
-import eslintComments from '@eslint-community/eslint-plugin-eslint-comments/configs';
-import serverForm from './eslint.server.config.mjs';
+import jsxA11y from 'eslint-plugin-jsx-a11y-x';
+import nodePlugin from 'eslint-plugin-n';
+import playwright from 'eslint-plugin-playwright';
+import reactHooks from 'eslint-plugin-react-hooks';
+import testingLibrary from 'eslint-plugin-testing-library';
+import type { OxlintConfig, OxlintOverride } from 'oxlint';
+import ts from 'typescript-eslint';
+
+import serverForm from './oxlint.server.config.ts';
+
+type Rules = Record<string, 'off' | 'error' | ['error', ...unknown[]]>;
 
 const TYPESCRIPT = ['**/*.{ts,tsx,mts,cts}'];
 const JAVASCRIPT = ['**/*.{js,mjs,cjs}'];
@@ -45,25 +47,92 @@ const NODE_TYPESCRIPT = [
   ...WEB_NODE,
 ];
 
-/** The supported Node range has one owner: the root manifest's engines field. */
-const nodeVersion = JSON.parse(
-  readFileSync(new URL('package.json', import.meta.url), 'utf8'),
-).engines.node;
+interface Manifest {
+  readonly engines?: { readonly node: string };
+  readonly exports?: Exports;
+}
+const isManifest = (value: unknown): value is Manifest =>
+  typeof value === 'object' && value !== null && 'name' in value;
 
-/** Rules two plugins both enforce get one owner; the copy named here is off. */
-const DUPLICATE_RULES = {
+function readManifest(file: string): Manifest {
+  const manifest: unknown = JSON.parse(
+    readFileSync(path.join(import.meta.dirname, file), 'utf8'),
+  );
+  if (!isManifest(manifest)) {
+    throw new Error(`${file} is no manifest`);
+  }
+  return manifest;
+}
+/** The supported Node range has one owner: the root manifest's engines field. */
+const nodeVersion = readManifest('package.json').engines?.node;
+
+/** Rules of the presets that do not run here, each with its reason. */
+const LEFT_OUT = new Set([
+  // Strict mode refuses them before lint does.
+  'no-dupe-args',
+  'no-octal',
+  // The core no longer has them; a preset turns them off.
+  'no-new-symbol',
+  'no-return-await',
+  // Oxlint has one fixed setting of the React compiler, so there is nothing to check.
+  'react-hooks/config',
+  'react-hooks/gating',
+  // They need type information, which Oxlint gives no plugin. `strict-boolean-expressions` below
+  // finds what the first one is for: a 0 on the screen.
+  '@eslint-react/no-leaked-conditional-rendering',
+  '@eslint-react/no-unused-props',
   // React's own hooks preset owns hooks and compiler checks.
-  '@eslint-react/rules-of-hooks': 'off',
-  '@eslint-react/exhaustive-deps': 'off',
-  '@eslint-react/static-components': 'off',
-  '@eslint-react/no-nested-component-definitions': 'off',
-  '@eslint-react/use-memo': 'off',
-  '@eslint-react/set-state-in-effect': 'off',
-  '@eslint-react/set-state-in-render': 'off',
-  '@eslint-react/error-boundaries': 'off',
-  '@eslint-react/purity': 'off',
-  '@eslint-react/unsupported-syntax': 'off',
-};
+  '@eslint-react/rules-of-hooks',
+  '@eslint-react/exhaustive-deps',
+  '@eslint-react/static-components',
+  '@eslint-react/no-nested-component-definitions',
+  '@eslint-react/use-memo',
+  '@eslint-react/set-state-in-effect',
+  '@eslint-react/set-state-in-render',
+  '@eslint-react/error-boundaries',
+  '@eslint-react/purity',
+  '@eslint-react/unsupported-syntax',
+]);
+/** Rules Oxlint does not have itself, and the plugin below that runs them. */
+const THROUGH_PLUGIN = new Map([
+  [
+    '@next/next/no-location-assign-relative-destination',
+    'next-js/no-location-assign-relative-destination',
+  ],
+  // Oxlint's own takes every address for a page of ours.
+  ['@next/next/no-html-link-for-pages', 'next-js/no-html-link-for-pages'],
+]);
+/** Rules of typescript-eslint that Oxlint has as one with the core rule of that name. */
+const ONE_WITH_CORE = new Set([
+  'no-array-constructor',
+  'no-empty-function',
+  'no-unused-expressions',
+  'no-unused-vars',
+  'no-useless-constructor',
+]);
+
+/** The rules of a published preset that are on, each as an error under the name it has here. */
+function fromPreset(
+  ...presets: readonly { rules?: object | undefined }[]
+): Rules {
+  const entries = presets
+    .flatMap(({ rules }) => Object.entries<unknown>({ ...rules }))
+    .filter(([name]) => !LEFT_OUT.has(name))
+    .map(([name, setting]): [string, Rules[string]] => {
+      const [level, ...options] = [setting].flat();
+      const core = name.replace('@typescript-eslint/', '');
+      return [
+        ONE_WITH_CORE.has(core) ? core : (THROUGH_PLUGIN.get(name) ?? name),
+        level === 'off' || level === 0 ? 'off' : ['error', ...options],
+      ];
+    });
+  // The core rule that typescript-eslint turns off is the one it turns on.
+  return Object.fromEntries(
+    entries.filter(
+      ([name, setting]) => setting !== 'off' || !ONE_WITH_CORE.has(name),
+    ),
+  );
+}
 
 // Code quality conventions enforced by syntax: unions over `enum`, curated entry points.
 const NO_ENUM = {
@@ -317,9 +386,12 @@ const CLASS_NAMES = {
 };
 
 // Package entry points: the source files each workspace's `exports` names (`dist/` maps back to `src/`).
-function exportTargets(value) {
-  if (typeof value === 'string') return [value];
-  return value ? Object.values(value).flatMap(exportTargets) : [];
+type Exports = string | null | { readonly [condition: string]: Exports };
+function exportTargets(value: Exports | undefined): string[] {
+  if (typeof value === 'string') {
+    return [value];
+  }
+  return Object.values(value ?? {}).flatMap(exportTargets);
 }
 const ENTRY_POINTS = [
   ...new Set(
@@ -334,9 +406,7 @@ const ENTRY_POINTS = [
       },
     ).flatMap((manifest) => {
       const workspace = path.dirname(manifest);
-      const { exports } = JSON.parse(
-        readFileSync(path.join(import.meta.dirname, manifest), 'utf8'),
-      );
+      const { exports } = readManifest(manifest);
       return exportTargets(exports)
         .filter(
           (target) =>
@@ -352,8 +422,9 @@ const ENTRY_POINTS = [
             ),
             { cwd: import.meta.dirname },
           );
-          if (files.length === 0)
+          if (files.length === 0) {
             throw new Error(`${manifest}: export ${target} has no source file`);
+          }
           return files;
         });
     }),
@@ -377,6 +448,7 @@ const FRAMEWORK_DEFAULT_EXPORTS = [
   '**/.storybook/*.ts',
   '**/*.stories.tsx',
   '**/global-{setup,teardown}.ts',
+  'scripts/lint/*.plugin.ts',
 ];
 
 // Dependencies only development code may use: tests, fixtures, stories, tool configuration and repository scripts.
@@ -401,7 +473,7 @@ const DEVELOPMENT_CODE = [
 ];
 
 // code-quality (D) identifiers. Acronyms as words (`userId`, `ApiClient`), so strict formats.
-// A trailing underscore is never a name. Entries with `types` need type information.
+// A trailing underscore is never a name.
 const NAMING = [
   { selector: 'default', format: ['strictCamelCase'] },
   // Unused parameters are `_` or `_name`. The unused-variable rule ignores that prefix.
@@ -435,11 +507,11 @@ const NAMING = [
     format: ['strictCamelCase'],
     leadingUnderscore: 'allow',
   },
+  // A parameter may hold a component (`Story`), which the linter cannot tell from another value.
   {
-    selector: ['variable', 'parameter'],
-    types: ['function'],
-    format: ['strictCamelCase', 'StrictPascalCase'],
-    leadingUnderscore: 'allow',
+    selector: 'parameter',
+    filter: { regex: '^[A-Z].*[a-z]', match: true },
+    format: ['StrictPascalCase'],
   },
   // Destructured names are the names of the object they are read from, at module level too.
   {
@@ -528,143 +600,84 @@ const PROGRAMS = [
   'packages/domain/content-packages/scripts/**',
 ];
 
-// Specifiers a `'use client'` module must not import (direct static imports; dependency-cruiser owns the package graph).
-const SERVER_ONLY_SPECIFIERS = [
-  /^server-only$/,
-  /^@\/src\/server(\/|$)/,
-  /(^|\/)src\/server(\/|$)/,
-  /^(\.\.?\/)+(.*\/)?server(\/|$)/,
-  /^@offscreen\/(db|worker|object-storage|cache|text-versioning|models|agents|temporal-payloads)(\/|$)/,
-  // Admin, Stories, Storyteller, Story Play and Collections publish browser-safe shapes at `./schemas`; nothing else.
-  /^@offscreen\/(admin|stories|storyteller|story-play|document-collections)(?!\/schemas$)(\/|$)/,
-  /^@offscreen\/authn(\/db)?$/,
-  /^node:/,
-];
-
-/** Bare Node builtin specifiers (`fs`, `fs/promises`); `node:`-prefixed ones are covered by the regex above. */
-const bareBuiltins = new Set(
-  builtinModules.filter((name) => !name.startsWith('node:')),
-);
-
 const webProductionIgnores = [
   '**/*.test.{ts,tsx}',
   '**/*.stories.{ts,tsx}',
   'apps/web/src/test/**',
 ];
 
-/** Local AST guard: client-directive reachability (direct static imports only). */
-export const offscreenWebPlugin = {
-  rules: {
-    'restricted-syntax': builtinRules.get('no-restricted-syntax'),
-    'feature-syntax': builtinRules.get('no-restricted-syntax'),
-    'file-kind-syntax': builtinRules.get('no-restricted-syntax'),
-    'no-client-server-reach': {
-      meta: {
-        type: 'problem',
-        schema: [],
-        messages: {
-          server:
-            '\'use client\' module must not import server-only/backend module "{{source}}".',
-        },
-      },
-      create(context) {
-        let isClient = false;
-        return {
-          Program(node) {
-            isClient = node.body.some(
-              (st) =>
-                st.type === 'ExpressionStatement' &&
-                st.directive === 'use client',
-            );
-          },
-          ImportDeclaration(node) {
-            if (!isClient) return;
-            const source = String(node.source.value);
-            if (
-              SERVER_ONLY_SPECIFIERS.some((re) => re.test(source)) ||
-              bareBuiltins.has(source)
-            ) {
-              context.report({ node, messageId: 'server', data: { source } });
-            }
-          },
-        };
-      },
-    },
-  },
+const IGNORED = [
+  '**/dist/**',
+  '**/dist.next*/**',
+  '**/build/**',
+  // The schema check's scratch history, written while lint may run beside it.
+  '**/.check-schema-*/**',
+  '**/.next/**',
+  '**/storybook-static/**',
+  // The generated report of `pnpm test:e2e:coverage`.
+  'coverage/**',
+  '**/next-env.d.ts',
+  // Throwaway design prototypes.
+  'work/**/prototypes/**',
+  // Archived work is a record of what happened, not code the product still runs.
+  // MONO-06 decides whether work records get a check-only project.
+  'work/archive/**',
+];
+
+const NODE_RULES: Rules = {
+  ...fromPreset(nodePlugin.configs['flat/recommended-module']),
+  'n/no-unsupported-features/node-builtins': [
+    'error',
+    { allowExperimental: true },
+  ],
+  // import-x owns declared dependencies: it also refuses a devDependency in production code.
+  'n/no-extraneous-import': 'off',
+  'n/no-extraneous-require': 'off',
 };
 
-export default ts.config(
+const TYPESCRIPT_PRESETS: readonly {
+  files?: unknown;
+  rules?: object | undefined;
+}[] = [...ts.configs.strictTypeChecked, ...ts.configs.stylisticTypeChecked];
+const NEEDS_TYPES = Object.keys(
+  ts.configs.disableTypeChecked.rules ?? {},
+).filter((name) =>
+  TYPESCRIPT_PRESETS.some(({ rules }) => name in (rules ?? {})),
+);
+
+const overrides: OxlintOverride[] = [
   {
-    ignores: [
-      '**/dist/**',
-      '**/dist.next*/**',
-      '**/build/**',
-      // The schema check's scratch history, written while lint may run beside it.
-      '**/.check-schema-*/**',
-      '**/.next/**',
-      '**/storybook-static/**',
-      // The generated report of `pnpm test:e2e:coverage`.
-      'coverage/**',
-      '**/next-env.d.ts',
-      // Throwaway design prototypes.
-      'work/**/prototypes/**',
-      // Archived work is a record of what happened, not code the product still runs.
-      // MONO-06 decides whether work records get a check-only project.
-      'work/archive/**',
-    ],
+    // typescript-eslint's strictest published presets, with type information (engineering
+    // environment: strict checking). The compiler owns undefined names.
+    files: ['**/*'],
+    rules: fromPreset(
+      js.configs.recommended,
+      ...TYPESCRIPT_PRESETS.filter(({ files }) => files === undefined),
+    ),
   },
-  js.configs.recommended,
   {
-    files: ['**/*.mjs'],
-    languageOptions: {
-      globals: {
-        ...globals.nodeBuiltin,
-      },
+    // JavaScript is linted by its syntax only.
+    files: JAVASCRIPT,
+    env: { node: true, builtin: true },
+    rules: {
+      ...Object.fromEntries(NEEDS_TYPES.map((name) => [name, 'off'])),
+      ...NODE_RULES,
+      'no-undef': 'error',
     },
   },
-  {
-    files: ['**/*.cjs'],
-    languageOptions: {
-      globals: {
-        ...globals.node,
-      },
-    },
-  },
-  // typescript-eslint's strictest published presets: with type information for TypeScript,
-  // syntax-only for JavaScript (engineering environment: strict checking).
-  ...ts.configs.strictTypeChecked,
-  ...ts.configs.stylisticTypeChecked,
-  { files: JAVASCRIPT, ...ts.configs.disableTypeChecked },
   // Node: every script and all server TypeScript.
   // engines.node is Node 24. APIs still marked experimental in that range
   // (zlib zstd, module.register, module.registerHooks, EventSource) are
   // selected product surfaces, not unsupported builtins.
-  ...nodePlugin.configs['flat/mixed-esm-and-cjs'].map((config) => ({
-    ...config,
-    rules: {
-      ...config.rules,
-      'n/no-unsupported-features/node-builtins': [
-        'error',
-        { allowExperimental: true },
-      ],
-    },
-  })),
-  {
-    ...nodePlugin.configs['flat/recommended-module'],
-    files: NODE_TYPESCRIPT,
-    rules: {
-      ...nodePlugin.configs['flat/recommended-module'].rules,
-      'n/no-unsupported-features/node-builtins': [
-        'error',
-        { allowExperimental: true },
-      ],
-    },
-  },
-  { settings: { node: { version: nodeVersion } } },
+  { files: NODE_TYPESCRIPT, rules: NODE_RULES },
   {
     // The TypeScript compiler owns import resolution and deprecation for TypeScript (@typescript-eslint/no-deprecated).
     files: TYPESCRIPT,
     rules: {
+      // What the compiler already checks is off, and what it allows to be stricter is on.
+      ...fromPreset(
+        ...TYPESCRIPT_PRESETS.filter(({ files }) => files !== undefined),
+      ),
       'n/no-missing-import': 'off',
       'n/no-deprecated-api': 'off',
       // NestJS modules are decorated classes (static register() included); the decorator is the framework contract.
@@ -678,7 +691,9 @@ export default ts.config(
         'error',
         {
           allow: [
-            { from: 'package', name: 'register', package: 'node:module' },
+            { from: 'package', name: 'register', package: 'module' },
+            // The one way to run a core rule under a name of our own (scripts/lint).
+            { from: 'package', name: 'builtinRules', package: 'eslint' },
           ],
         },
       ],
@@ -687,52 +702,51 @@ export default ts.config(
   // End-to-end cases: the bans of the end-to-end testing standard, checked.
   {
     files: ['apps/web/e2e/**/*.ts'],
-    plugins: { playwright },
     rules: {
-      // The preset only warns about most of them; here each is an error.
-      ...Object.fromEntries(
-        Object.entries(playwright.configs['flat/recommended'].rules).map(
-          ([rule, level]) => [rule, level === 'off' ? level : 'error'],
-        ),
-      ),
+      ...fromPreset(playwright.configs['flat/recommended']),
       'playwright/no-raw-locators': 'error',
       'playwright/no-slowed-test': 'error',
     },
   },
-  // Browser code: React and accessibility at their strictest, React's own hooks rules.
   {
-    ...eslintReact.configs['strict-type-checked'],
+    // Browser code: React and accessibility at their strictest, React's own hooks rules.
     files: BROWSER,
-    ignores: WEB_NODE,
-  },
-  { ...jsxA11y.configs.strict, files: BROWSER, ignores: WEB_NODE },
-  {
-    ...reactHooks.configs.flat['recommended-latest'],
-    files: BROWSER,
-    ignores: WEB_NODE,
-  },
-  { files: BROWSER, rules: DUPLICATE_RULES },
-  {
-    // Rules the React presets leave off.
-    files: BROWSER,
-    ignores: WEB_NODE,
+    excludeFiles: WEB_NODE,
     rules: {
+      ...fromPreset(
+        eslintReact.configs['strict-type-checked'],
+        jsxA11y.configs.strict,
+        reactHooks.configs.flat['recommended-latest'],
+        ...queryPlugin.configs['flat/recommended-strict'],
+      ),
+      // Rules the React presets leave off.
       'react-hooks/no-deriving-state-in-effects': 'error',
       '@eslint-react/no-duplicate-key': 'error',
-      '@eslint-react/no-implicit-key': 'error',
-      '@eslint-react/no-implicit-ref': 'error',
+      // It needs type information.
+      '@tanstack/query/no-void-query-fn': 'off',
+      // `{count && <b />}` shows a 0: compare the number.
+      '@typescript-eslint/strict-boolean-expressions': [
+        'error',
+        {
+          allowString: true,
+          allowNumber: false,
+          allowNullableObject: true,
+          allowNullableBoolean: true,
+          allowNullableString: true,
+          allowNullableNumber: false,
+          allowNullableEnum: true,
+          allowAny: true,
+        },
+      ],
     },
   },
-  // Inline exceptions name their rule and reason, and are reported when they suppress nothing.
-  eslintComments.recommended,
   {
-    linterOptions: {
-      reportUnusedDisableDirectives: 'error',
-      reportUnusedInlineConfigs: 'error',
-    },
+    // Inline exceptions name their rule and reason; `options` reports those that suppress nothing.
+    files: ['**/*'],
     rules: {
+      ...fromPreset(eslintComments.recommended),
       // `_` and `_name` mark an unused binding. A used `_name` is still an error.
-      '@typescript-eslint/no-unused-vars': [
+      'no-unused-vars': [
         'error',
         {
           argsIgnorePattern: '^_',
@@ -743,8 +757,7 @@ export default ts.config(
         },
       ],
       '@eslint-community/eslint-comments/require-description': 'error',
-      // ESLint's reportUnusedDisableDirectives owns unused directives, `eslint-enable` included.
-      '@eslint-community/eslint-comments/no-unused-enable': 'off',
+      // scripts/repo-tools/lint-exceptions.check.ts refuses the comments that would hide themselves.
       // Only a disable with its reason: a comment that configures rules would pass by the list below.
       '@eslint-community/eslint-comments/no-use': [
         'error',
@@ -769,17 +782,19 @@ export default ts.config(
         // A value the effect must see without restarting goes in useEffectEvent (stack web).
         'react-hooks/exhaustive-deps',
         'n/no-unsupported-features/*',
-        // The form of server code: a wrong message is corrected in eslint.server.config.mjs.
+        // The form of server code: a wrong message is corrected in oxlint.server.config.ts.
         'offscreen-server/*',
         'sql/*',
         'vitest/*',
+        'vitest-js/*',
+        'offscreen/*',
       ],
     },
   },
   {
     // Code quality conventions a tool decides: file names, exports, imports and declared dependencies.
-    name: 'offscreen/conventions',
-    plugins: { unicorn, 'import-x': importX },
+    // offscreen/conventions
+    files: ['**/*'],
     rules: {
       'unicorn/filename-case': [
         'error',
@@ -795,7 +810,7 @@ export default ts.config(
       ],
       'import-x/no-default-export': 'error',
       'import-x/no-duplicates': 'error',
-      'import-x/no-extraneous-dependencies': [
+      'import-js/no-extraneous-dependencies': [
         'error',
         {
           devDependencies: DEVELOPMENT_CODE,
@@ -803,9 +818,6 @@ export default ts.config(
           includeTypes: true,
         },
       ],
-      // import-x owns declared dependencies: it also refuses a devDependency in production code.
-      'n/no-extraneous-import': 'off',
-      'n/no-extraneous-require': 'off',
     },
   },
   {
@@ -815,8 +827,8 @@ export default ts.config(
   {
     files: TYPESCRIPT,
     rules: {
-      '@typescript-eslint/naming-convention': ['error', ...NAMING],
-      'no-restricted-syntax': ['error', NO_ENUM, NO_DOUBLE_ASSERTION],
+      'offscreen/naming-convention': ['error', ...NAMING],
+      'offscreen/no-restricted-syntax': ['error', NO_ENUM, NO_DOUBLE_ASSERTION],
       // An assertion may widen (`as Base`) or follow a check TypeScript can see; it may not claim
       // a narrower type than the value has. Validate, narrow with a guard, or fix the type.
       '@typescript-eslint/no-unsafe-type-assertion': 'error',
@@ -825,21 +837,13 @@ export default ts.config(
   {
     files: NEXT_ROUTE_HANDLERS,
     rules: {
-      '@typescript-eslint/naming-convention': [
-        'error',
-        ...NAMING,
-        ROUTE_HANDLER_NAMING,
-      ],
+      'offscreen/naming-convention': ['error', ...NAMING, ROUTE_HANDLER_NAMING],
     },
   },
   {
     files: ['**/*.stories.ts', '**/*.stories.tsx'],
     rules: {
-      '@typescript-eslint/naming-convention': [
-        'error',
-        ...NAMING,
-        STORY_EXPORT_NAMING,
-      ],
+      'offscreen/naming-convention': ['error', ...NAMING, STORY_EXPORT_NAMING],
     },
   },
   {
@@ -850,19 +854,14 @@ export default ts.config(
     },
   },
   {
-    // JavaScript has no type information: the same convention without the `types` entries.
-    files: JAVASCRIPT,
-    rules: {
-      '@typescript-eslint/naming-convention': [
-        'error',
-        ...NAMING.filter((option) => !('types' in option)),
-      ],
-    },
+    // A .cjs file has no module scope, so the rule cannot tell its constants.
+    files: ['**/*.mjs', '**/*.js'],
+    rules: { 'offscreen/naming-convention': ['error', ...NAMING] },
   },
   {
     files: ENTRY_POINTS,
     rules: {
-      'no-restricted-syntax': [
+      'offscreen/no-restricted-syntax': [
         'error',
         NO_ENUM,
         NO_DOUBLE_ASSERTION,
@@ -873,7 +872,7 @@ export default ts.config(
   {
     files: ['**/*.ts', '**/*.tsx'],
     rules: {
-      '@typescript-eslint/consistent-type-imports': 'error',
+      'offscreen/consistent-type-imports': 'error',
     },
   },
   {
@@ -885,14 +884,8 @@ export default ts.config(
   },
   {
     // Every TypeScript file is linted with type information (engineering environment: strict checking).
-    name: 'offscreen/type-aware',
+    // offscreen/type-aware
     files: TYPESCRIPT,
-    languageOptions: {
-      parserOptions: {
-        projectService: true,
-        tsconfigRootDir: import.meta.dirname,
-      },
-    },
     rules: {
       '@typescript-eslint/no-floating-promises': [
         'error',
@@ -916,14 +909,14 @@ export default ts.config(
   {
     // Two services own a settlement: the call budget and the image job.
     files: ['packages/ai/model-execution/src/**/*.ts'],
-    ignores: [
+    excludeFiles: [
       ...ENTRY_POINTS,
       'packages/ai/model-execution/src/calls/budget/call-budget.service.ts',
       'packages/ai/model-execution/src/images/image-job.service.ts',
       '**/*.spec.ts',
     ],
     rules: {
-      'no-restricted-syntax': [
+      'offscreen/no-restricted-syntax': [
         'error',
         NO_ENUM,
         NO_DOUBLE_ASSERTION,
@@ -932,45 +925,32 @@ export default ts.config(
     },
   },
   {
-    ...queryPlugin.configs['flat/recommended-strict'][0],
     files: BROWSER,
-    ignores: WEB_NODE,
-  },
-  {
-    files: BROWSER,
-    plugins: {
-      '@next/next': nextPlugin,
-    },
-    settings: {
-      next: {
-        rootDir: path.join(import.meta.dirname, 'apps/web'),
-      },
-    },
     rules: {
-      ...nextPlugin.configs.recommended.rules,
-      ...nextPlugin.configs['core-web-vitals'].rules,
+      ...fromPreset(
+        nextPlugin.configs.recommended,
+        nextPlugin.configs['core-web-vitals'],
+      ),
       // It recommends next/image, which Web does not use (WEB-64).
       '@next/next/no-img-element': 'off',
     },
   },
   {
     files: BROWSER,
-    ignores: [
+    excludeFiles: [
       '**/*.test.{ts,tsx}',
       '**/*.stories.{ts,tsx}',
       'apps/web/src/test/**',
       'apps/web/src/server/**',
       'packages/web/*/src/server/**',
     ],
-    plugins: { 'offscreen-web': offscreenWebPlugin },
     rules: {
       'offscreen-web/no-client-server-reach': 'error',
     },
   },
   {
-    name: 'offscreen/web-conventions',
+    // offscreen/web-conventions
     files: BROWSER,
-    plugins: { 'offscreen-web': offscreenWebPlugin },
     rules: {
       'offscreen-web/restricted-syntax': [
         'error',
@@ -995,14 +975,14 @@ export default ts.config(
     },
   },
   {
-    name: 'offscreen/feature-conventions',
+    // offscreen/feature-conventions
     files: WEB_PRODUCTION,
-    ignores: [...WEB_TESTS, DESIGN_SYSTEM],
+    excludeFiles: [...WEB_TESTS, DESIGN_SYSTEM],
     rules: { 'offscreen-web/feature-syntax': ['error', ...FEATURE_SYNTAX] },
   },
   {
     files: WEB_PRODUCTION,
-    ignores: [
+    excludeFiles: [
       ...WEB_TESTS,
       'packages/web/http/src/**',
       'packages/web/design-system/src/hooks/use-leave-warning.ts',
@@ -1023,14 +1003,14 @@ export default ts.config(
   },
   // Each file has one kind, so of the blocks from here to the specs at most the last match counts.
   {
-    name: 'offscreen/file-kinds',
+    // offscreen/file-kinds
     files: ['packages/web/*/src/**/*.{ts,tsx}'],
-    ignores: [...WEB_TESTS, DESIGN_SYSTEM, 'packages/web/*/src/hooks/**'],
+    excludeFiles: [...WEB_TESTS, DESIGN_SYSTEM, 'packages/web/*/src/hooks/**'],
     rules: { 'offscreen-web/file-kind-syntax': ['error', ...ONLY_IN_HOOKS] },
   },
   {
     files: ['packages/web/*/src/*.ts'],
-    ignores: [...WEB_TESTS, DESIGN_SYSTEM],
+    excludeFiles: [...WEB_TESTS, DESIGN_SYSTEM],
     rules: {
       'offscreen-web/file-kind-syntax': [
         'error',
@@ -1041,7 +1021,7 @@ export default ts.config(
   },
   {
     files: ['{apps/web,packages/web/*}/src/server/**/*.ts'],
-    ignores: WEB_TESTS,
+    excludeFiles: WEB_TESTS,
     rules: { 'offscreen-web/file-kind-syntax': ['error', SERVER_ONLY] },
   },
   {
@@ -1050,7 +1030,7 @@ export default ts.config(
   },
   {
     files: ['apps/web/app/**/*.{ts,tsx}'],
-    ignores: WEB_TESTS,
+    excludeFiles: WEB_TESTS,
     rules: { 'offscreen-web/file-kind-syntax': ['error', HOST_BY_ALIAS] },
   },
   {
@@ -1071,11 +1051,9 @@ export default ts.config(
   },
   {
     // Class names, judged against the host's real theme. Prettier owns their order and wrapping.
-    name: 'offscreen/tailwind',
+    // offscreen/tailwind
     files: BROWSER,
-    ignores: ['**/*.spec.{ts,tsx}'],
-    plugins: { 'better-tailwindcss': tailwind },
-    settings: CLASS_NAMES,
+    excludeFiles: ['**/*.spec.{ts,tsx}'],
     rules: {
       'better-tailwindcss/no-conflicting-classes': 'error',
       'better-tailwindcss/no-duplicate-classes': 'error',
@@ -1086,9 +1064,9 @@ export default ts.config(
     },
   },
   {
-    name: 'offscreen/feature-classes',
+    // offscreen/feature-classes
     files: WEB_PRODUCTION,
-    ignores: [...WEB_TESTS, DESIGN_SYSTEM],
+    excludeFiles: [...WEB_TESTS, DESIGN_SYSTEM],
     rules: {
       'better-tailwindcss/no-restricted-classes': [
         'error',
@@ -1098,15 +1076,16 @@ export default ts.config(
   },
   {
     // Component tests: the mistakes that make a case pass without proving anything.
-    name: 'offscreen/component-tests',
+    // offscreen/component-tests
     files: [
       'apps/web/{app,src}/**/*.spec.{ts,tsx}',
       'packages/web/*/src/**/*.spec.{ts,tsx}',
     ],
-    plugins: { 'testing-library': testingLibrary, 'jest-dom': jestDom },
     rules: {
-      ...testingLibrary.configs['flat/react'].rules,
-      ...jestDom.configs['flat/recommended'].rules,
+      ...fromPreset(
+        testingLibrary.configs['flat/react'],
+        jestDom.configs['flat/recommended'],
+      ),
       'testing-library/prefer-user-event': 'error',
       // It takes the queries of a `within(...)` region, which our specs name, for those of `render`.
       'testing-library/prefer-screen-queries': 'off',
@@ -1123,11 +1102,11 @@ export default ts.config(
     },
   },
   {
-    name: 'offscreen/no-computed-imports',
+    // offscreen/no-computed-imports
     files: COMPUTED_IMPORT_ROOTS,
-    ignores: [...webProductionIgnores, 'apps/web/src/server/**'],
+    excludeFiles: [...webProductionIgnores, 'apps/web/src/server/**'],
     rules: {
-      'no-restricted-syntax': [
+      'offscreen/no-restricted-syntax': [
         'error',
         NO_ENUM,
         NO_DOUBLE_ASSERTION,
@@ -1140,9 +1119,9 @@ export default ts.config(
     files: ENTRY_POINTS.filter((file) =>
       COMPUTED_IMPORT_ROOTS.some((root) => path.matchesGlob(file, root)),
     ),
-    ignores: [...webProductionIgnores, 'apps/web/src/server/**'],
+    excludeFiles: [...webProductionIgnores, 'apps/web/src/server/**'],
     rules: {
-      'no-restricted-syntax': [
+      'offscreen/no-restricted-syntax': [
         'error',
         NO_ENUM,
         NO_DOUBLE_ASSERTION,
@@ -1152,4 +1131,60 @@ export default ts.config(
     },
   },
   ...serverForm,
-);
+];
+
+const ownRules = (name: string): { name: string; specifier: string } => ({
+  name,
+  specifier: path.join(import.meta.dirname, `scripts/lint/${name}.plugin.ts`),
+});
+
+const config: OxlintConfig = {
+  plugins: [
+    'typescript',
+    'unicorn',
+    'import',
+    'vitest',
+    'react',
+    'jsx-a11y',
+    'nextjs',
+  ],
+  jsPlugins: [
+    ...['offscreen', 'offscreen-web', 'offscreen-server'].map(ownRules),
+    {
+      name: '@eslint-community/eslint-comments',
+      specifier: path.join(
+        import.meta.dirname,
+        'scripts/lint/eslint-comments.plugin.ts',
+      ),
+    },
+    '@eslint-react/eslint-plugin',
+    '@tanstack/eslint-plugin-query',
+    'eslint-plugin-better-tailwindcss',
+    'eslint-plugin-jest-dom',
+    'eslint-plugin-n',
+    'eslint-plugin-playwright',
+    'eslint-plugin-sonarjs',
+    'eslint-plugin-sql',
+    'eslint-plugin-testing-library',
+    // The rules of these that Oxlint does not have, or judges differently.
+    { name: 'import-js', specifier: 'eslint-plugin-import-x' },
+    { name: 'next-js', specifier: '@next/eslint-plugin-next' },
+    { name: 'unicorn-js', specifier: 'eslint-plugin-unicorn' },
+    { name: 'vitest-js', specifier: '@vitest/eslint-plugin' },
+  ],
+  categories: { correctness: 'off' },
+  options: {
+    typeAware: true,
+    denyWarnings: true,
+    reportUnusedDisableDirectives: 'error',
+  },
+  settings: {
+    node: { version: nodeVersion },
+    next: { rootDir: path.join(import.meta.dirname, 'apps/web') },
+    'react-x': eslintReact.configs['strict-type-checked'].settings?.['react-x'],
+    ...CLASS_NAMES,
+  },
+  ignorePatterns: IGNORED,
+  overrides,
+};
+export default config;

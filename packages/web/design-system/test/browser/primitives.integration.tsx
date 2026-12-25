@@ -199,7 +199,7 @@ function targetRect(el: Element) {
     after.position === 'absolute' &&
     after.pointerEvents !== 'none'
   ) {
-    const px = (value: string) => parseFloat(value) || 0;
+    const px = (value: string) => Number.parseFloat(value);
     const pad = {
       left: box.left + px(style.borderLeftWidth),
       top: box.top + px(style.borderTopWidth),

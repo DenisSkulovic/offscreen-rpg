@@ -1,9 +1,4 @@
 import {
-  collectionDocumentPageSchema,
-  collectionDocumentSchema,
-  collectionPageSchema,
-} from '@offscreen/document-collections/schemas';
-import {
   Controller,
   Get,
   Header,
@@ -13,6 +8,9 @@ import {
   Req,
 } from '@nestjs/common';
 import {
+  collectionDocumentPageSchema,
+  collectionDocumentSchema,
+  collectionPageSchema,
   collectionsQuerySchema,
   documentRangeQuerySchema,
   documentsQuerySchema,

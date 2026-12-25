@@ -5,7 +5,6 @@
     "resolveJsonModule": true,
     "jsx": "react-jsx",
     "incremental": true,
-    "baseUrl": ".",
     "paths": {
       "@/*": ["./*"],
       "@story-host": ["./src/story-host/ordinary.tsx"]

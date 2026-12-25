@@ -36,7 +36,7 @@ function pollDelay<T>(
     errorsBeforeSuccess.set(query, errorUpdateCount);
   }
   const work = unsettled(data);
-  if (!work || isOwnerRefusal(error)) {
+  if (work === false || isOwnerRefusal(error)) {
     return false;
   }
   const failures =

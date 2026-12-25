@@ -1,15 +1,4 @@
 import {
-  accountUsageSchema,
-  adminAccountSchema,
-  adminAccountsSchema,
-  adminMeSchema,
-  allowanceReceiptSchema,
-  freezeReceiptSchema,
-  platformFreezeSchema,
-  spendingPageSchema,
-  usageAccountsSchema,
-} from '@offscreen/admin/schemas';
-import {
   Body,
   Controller,
   Get,
@@ -25,6 +14,15 @@ import type {
   AdminResult,
 } from '@offscreen/admin';
 import {
+  accountUsageSchema,
+  adminAccountSchema,
+  adminAccountsSchema,
+  adminMeSchema,
+  allowanceReceiptSchema,
+  freezeReceiptSchema,
+  platformFreezeSchema,
+  spendingPageSchema,
+  usageAccountsSchema,
   setAllowanceSchema,
   setFreezeSchema,
   setPlatformFreezeSchema,

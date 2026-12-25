@@ -49,15 +49,15 @@ const CLONE_SKIP =
 // Files that decide what passes. Changing them needs an authorized tooling issue.
 const CONTROL_FILES = [
   CONFIG,
-  'eslint.code-suppressions.json',
   'knip.json',
   'scripts/repo-tools/check-structure.mjs',
   'scripts/repo-tools/check-coverage.ts',
   '.githooks/pre-push',
   '.github/workflows/structure.yml',
   '.github/workflows/code.yml',
-  'eslint.config.mjs',
-  'eslint.server.config.mjs',
+  'oxlint.config.ts',
+  'oxlint.server.config.ts',
+  'scripts/lint',
   '.dependency-cruiser.cjs',
   'packages/foundation/config/typescript',
   'packages/foundation/config/package.json',
@@ -145,6 +145,8 @@ const PROTECTED_SCRIPTS = [
   'build',
 ];
 const TOOLS = [
+  'oxlint',
+  'oxlint-tsgolint',
   'eslint',
   '@eslint/js',
   'typescript-eslint',
@@ -166,7 +168,6 @@ const TOOLS = [
   'jscpd',
   'eslint-plugin-import-x',
   '@eslint-community/eslint-plugin-eslint-comments',
-  'globals',
   'knip',
   'dependency-cruiser',
   'prettier',
@@ -377,10 +378,6 @@ const unallowed = inheritedProblems.length
           : !targetInherited.includes(entry)) ||
         (authorized !== undefined && !reviewedInherited.includes(entry)),
     );
-// Ordinary lint never inherits debt, even through an authorized change.
-const ordinarySuppressions = JSON.parse(
-  read(undefined, 'eslint.code-suppressions.json') ?? '{}',
-);
 // Fail before --prune can write anything.
 const refusals = [
   ...(controlChanges.length
@@ -389,9 +386,6 @@ const refusals = [
       ]
     : []),
   ...weakCompiler.map((problem) => `Compiler strictness: ${problem}`),
-  ...(Object.keys(ordinarySuppressions).length
-    ? ['eslint.code-suppressions.json must stay empty.']
-    : []),
   ...inheritedProblems,
   ...(unallowed.length
     ? [`${INHERITED} may only shrink; not allowed: ${unallowed.join(', ')}`]
