@@ -2,14 +2,15 @@
 
 - **ID prefix:** `CA`
 - **Kind:** server package
-- **Owns:** the Redis connection setting, a command client that fails fast, and a publish-and-subscribe connection of its own, for each process that uses Redis; and the two caches of a server, one in process memory and one in Redis (not built).
+- **Owns:** the Redis connection setting, a command client that fails fast, and a publish-and-subscribe connection of its own, for each process that uses Redis; and the two caches of a server, one in process memory and one in Redis (the one in Redis is not built).
 - **Does not own:** what is cached, under which key and for how long ([caching rule](../../../.agents/rules/caching.md)), the channels and messages ([Story Play](../../domain/story-play/REQUIREMENTS.md#best-effort)), the Redis server and its users ([development Redis](../../../infra/development/README.md#optional-redis-service), [Redis platform](../../../infra/kubernetes/platform/redis/REQUIREMENTS.md)).
 
 ## Purpose
 
 Cache connects a process to Redis for optional cache reads, shared counters and publish and subscribe, so that a slow or lost Redis costs a caller at most one short, bounded wait.
+It also keeps values that never change in the memory of a process, so that a value many callers share is not read from its source each time.
 Redis is never authority: losing it loses no truth ([data integrity](../../../docs/system/data-integrity.md#invariants)).
-Consumers: the API, the Worker, and Story Play, which receives both connections ([0009](../../../docs/decisions/0009-redis-progress-hints.md)).
+Consumers: the API, the Worker, and Story Play, which receives both connections ([0009](../../../docs/decisions/0009-redis-progress-hints.md)); and Storyteller, which keeps the built-in storytellers in memory ([STL-48](../../domain/storyteller/REQUIREMENTS.md#required-behavior)).
 
 ## Interface
 
@@ -20,6 +21,8 @@ Consumers: the API, the Worker, and Story Play, which receives both connections 
 | `findRedisConfig`    | function | CA-1 to CA-4, CA-25        |
 | `createRedisClient`  | function | CA-5 to CA-9, CA-26, CA-27 |
 | `createSubscriber`   | function | CA-10, CA-29               |
+| `createMemoryCache`  | function | CA-36 to CA-46             |
+| `MemoryCache`        | type     | CA-36 to CA-46             |
 | `RedisClient`        | type     | CA-5 to CA-8               |
 | `RedisSubscriber`    | type     | CA-10 to CA-18, CA-24      |
 | `SubscriberListener` | type     | CA-13, CA-30               |
@@ -92,37 +95,67 @@ The interface is `RedisSubscriber` in [`src/subscriber.types.ts`](src/subscriber
 - **CA-33** A pattern listener receives the channel of each message beside it.
 - **CA-34** When a lost connection is restored, a pattern listener is called with neither message nor channel.
 
+### Memory cache
+
+Constrained by the [caching rule](../../../.agents/rules/caching.md#how-it-is-built) and [bounded work](../../../docs/system/performance-and-capacity.md#required-behavior).
+It is for values that never change, so it has no removal: a changed value has another key.
+It never reads a source: its consumer reads, also inside a transaction, and never waits for another caller's read.
+
+- **CA-36** `createMemoryCache({ name, maxBytes, lifetimeMs })` returns an empty cache that shares nothing with any other.
+- **CA-37** `find(key)` returns the very value kept under exactly that key, or `undefined`.
+- **CA-38** `keep(key, value, readStartedAt)` keeps a value whose read from its source began at `readStartedAt`, a time of `performance.now()`.
+- **CA-39** A value is not found once its lifetime has passed, counted from `readStartedAt`.
+- **CA-40** Each value's lifetime is `lifetimeMs` shortened at random by up to 10%, so values kept together do not all end together.
+- **CA-41** **Limit:** the kept values together never exceed `maxBytes`; the least recently used go first.
+- **CA-42** A value's size is two bytes for each character of its key and of its JSON text.
+- **CA-43** A value larger than `maxBytes` is not kept, and every other value stays.
+
+Its metrics carry the cache's name as `offscreen.cache.name`, and never a key or a value.
+
+- **CA-44** A value found counts in `offscreen.cache.requests` with `offscreen.cache.outcome` `hit`, and each call of `keep` counts there as `miss`.
+  A key that is not found counts nothing by itself, because only its consumer learns from the source whether the value may be kept.
+- **CA-45** Each call of `keep` records the seconds since `readStartedAt` in `offscreen.cache.load.duration`.
+- **CA-46** Each value removed to make room counts in `offscreen.cache.evictions`; one whose lifetime has passed does not.
+
 ### Public surface
 
-- **CA-23** `@offscreen/cache` exports at runtime exactly `createRedisClient`, `createSubscriber` and `findRedisConfig`.
+- **CA-23** `@offscreen/cache` exports at runtime exactly `createMemoryCache`, `createRedisClient`, `createSubscriber` and `findRedisConfig`.
 
 ## Services
 
-None: the package only connects a process to Redis, with two clients and the rules of one setting; it has no operation of several steps.
+The connection to Redis needs none: it is two clients and the rules of one setting.
+
+| Service              | Responsible for                                           | Statements     | May call | Not its job                                         |
+| -------------------- | --------------------------------------------------------- | -------------- | -------- | --------------------------------------------------- |
+| `MemoryCacheService` | Keeping values in process memory within size and lifetime | CA-37 to CA-46 | none     | Reading a source, or deciding which values are kept |
+
+Whole package: CA-1 to CA-36.
 
 ## Files
 
-| Folder | Holds                               | May import from |
-| ------ | ----------------------------------- | --------------- |
-| `./`   | The Redis connection of one process | none            |
+| Folder | Holds                                                    | May import from |
+| ------ | -------------------------------------------------------- | --------------- |
+| `./`   | The Redis connection and the memory cache of one process | none            |
 
-| File                    | Its job                                                                                               | Must not hold                                                  |
-| ----------------------- | ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| `index.ts`              | The `.` entry: the names of CA-23 and their types                                                     | Behavior (the files beside it)                                 |
-| `redis-config.rules.ts` | `findRedisConfig`: whether the setting names an acceptable Redis (CA-1 to CA-4)                       | Connecting (`command.client.ts`)                               |
-| `command.client.ts`     | `CommandClient`: the SDK client with the fail-fast policy values, its error report and `RedisClient`  | Anything of the subscriber connection (`subscriber.client.ts`) |
-| `command.module.ts`     | `createRedisClient` (CA-5)                                                                            | Client behavior (`command.client.ts`)                          |
-| `subscriber.client.ts`  | `SubscriberClient`: the one publish-and-subscribe connection, its listeners, their return and release | The command policy (`command.client.ts`)                       |
-| `subscriber.module.ts`  | `createSubscriber` (CA-10)                                                                            | Listener behavior (`subscriber.client.ts`)                     |
-| `subscriber.types.ts`   | `RedisSubscriber`, `SubscriberListener`, `PatternListener`                                            | Behavior (`subscriber.client.ts`)                              |
+| File                      | Its job                                                                                               | Must not hold                                                   |
+| ------------------------- | ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `index.ts`                | The `.` entry: the names of CA-23 and their types                                                     | Behavior (the files beside it)                                  |
+| `redis-config.rules.ts`   | `findRedisConfig`: whether the setting names an acceptable Redis (CA-1 to CA-4)                       | Connecting (`command.client.ts`)                                |
+| `command.client.ts`       | `CommandClient`: the SDK client with the fail-fast policy values, its error report and `RedisClient`  | Anything of the subscriber connection (`subscriber.client.ts`)  |
+| `command.module.ts`       | `createRedisClient` (CA-5)                                                                            | Client behavior (`command.client.ts`)                           |
+| `subscriber.client.ts`    | `SubscriberClient`: the one publish-and-subscribe connection, its listeners, their return and release | The command policy (`command.client.ts`)                        |
+| `subscriber.module.ts`    | `createSubscriber` (CA-10)                                                                            | Listener behavior (`subscriber.client.ts`)                      |
+| `memory-cache.service.ts` | `MemoryCacheService`: find, keep, the size of a value, its lifetime and the counts                    | Creating its instruments' provider (`@offscreen/observability`) |
+| `memory-cache.module.ts`  | `createMemoryCache` (CA-36)                                                                           | Behavior (`memory-cache.service.ts`)                            |
+| `subscriber.types.ts`     | `RedisSubscriber`, `SubscriberListener`, `PatternListener`                                            | Behavior (`subscriber.client.ts`)                               |
 
 ## Owned data
 
-None: the package writes no key; each consumer owns the keys and channels it uses.
+None: the package writes no key in Redis, and what a memory cache holds is gone with its process; each consumer owns the keys and channels it uses.
 
 ## Invariants
 
-- **CA-19** The package holds no module-level client or connection: each belongs to the call that created it, and its caller owns its lifetime. (inspection)
+- **CA-19** The package holds no module-level client, connection or cache: each belongs to the call that created it, and its caller owns its lifetime. (inspection)
 
 ## Bounds
 
@@ -137,18 +170,18 @@ None: the package writes no key; each consumer owns the keys and channels it use
 
 ## Concerns
 
-| Concern                   | Answer                                                                                           |
-| ------------------------- | ------------------------------------------------------------------------------------------------ |
-| Authorization             | None: a caller has the rights of the Redis user in its own URL (CA-2); the server enforces them. |
-| Untrusted input           | CA-4; a value read from Redis is checked by the consumer that knows its shape.                   |
-| Secrets and personal data | CA-4, CA-9                                                                                       |
-| Concurrent calls          | CA-20, CA-26                                                                                     |
-| Repetition and retry      | CA-6, CA-8                                                                                       |
-| A dependency fails        | CA-6 to CA-8, CA-12, CA-13, CA-27, CA-31                                                         |
-| Atomicity                 | None: each command is one call of the SDK, and the package combines none.                        |
-| Retention and erasure     | None: the package stores nothing.                                                                |
-| Telemetry                 | CA-9; the caller writes the log record.                                                          |
-| Paid or external calls    | None: Redis is part of the deployment and no call is paid.                                       |
+| Concern                   | Answer                                                                                                                         |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Authorization             | None: a caller has the rights of the Redis user in its own URL (CA-2); the server enforces them.                               |
+| Untrusted input           | CA-4; a value read from Redis is checked by the consumer that knows its shape.                                                 |
+| Secrets and personal data | CA-4, CA-9                                                                                                                     |
+| Concurrent calls          | CA-20, CA-26                                                                                                                   |
+| Repetition and retry      | CA-6, CA-8                                                                                                                     |
+| A dependency fails        | CA-6 to CA-8, CA-12, CA-13, CA-27, CA-31                                                                                       |
+| Atomicity                 | None: each command is one call of the SDK, and the package combines none.                                                      |
+| Retention and erasure     | CA-39; content that can be erased is never kept in memory ([caching rule](../../../.agents/rules/caching.md#how-it-is-built)). |
+| Telemetry                 | CA-9, where the caller writes the log record; CA-44 to CA-46. A lookup in memory cannot fail, so there is no count of errors.  |
+| Paid or external calls    | None: Redis is part of the deployment and no call is paid.                                                                     |
 
 ## Not required
 
@@ -160,5 +193,5 @@ None: the package writes no key; each consumer owns the keys and channels it use
 
 ## Open questions
 
-- What is the interface of the two caches, in memory and in Redis? What they must guarantee is in the [caching rule](../../../.agents/rules/caching.md#how-it-is-built). Decides: the tech lead, together with the first cache that passes the rule. Waits: every cached read; no package writes its own cache meanwhile.
+- What is the interface of the cache in Redis? What they must guarantee is in the [caching rule](../../../.agents/rules/caching.md#how-it-is-built). Decides: the tech lead, together with the first cache that passes the rule. Waits: every read cached in Redis; no package writes its own cache meanwhile.
 - Which command deadline and queue limit does a real cache need? Today's values are estimates. Decides: the owner, when the first consumer that caches has measured its load ([capacity](../../../docs/system/performance-and-capacity.md#required-behavior)). Waits: nothing until then.
