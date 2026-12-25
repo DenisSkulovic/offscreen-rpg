@@ -135,7 +135,7 @@ Constrained by [useful diagnostic coverage](../../../docs/system/observability-a
 
 ### Test double
 
-Consumer: Temporal Payloads' tests, including the expiry of a referenced object (TP-33). Exported from `./testing`.
+Consumers: the tests of Temporal Payloads, including the expiry of a referenced object (TP-33), and of Model Execution's image jobs. Exported from `./testing`.
 
 - **OBJ-26** `new MemoryObjectStorage()` keeps objects in memory and meets OBJ-7, OBJ-9 to OBJ-11, OBJ-14 to OBJ-17, OBJ-20, OBJ-21, OBJ-34, OBJ-40 and OBJ-41.
 - **OBJ-27** After `delete(key)`, a `get` of the key fails with `missing`, so a test can expire an object.
@@ -171,7 +171,7 @@ None: the package only connects to an S3-compatible bucket with a client, its in
 | `storage-call.client.ts`                  | `StorageCalls`: runs one call's request under its deadline, turns a failure into the caller's and measures it (OBJ-21 to OBJ-23, OBJ-39, OBJ-45 to OBJ-47)  | An S3 command: `s3-object-storage.client.ts`                                                   |
 | `object-body.state.ts`                    | One response body being read into one destination, settled before it returns (OBJ-16, OBJ-17, OBJ-19, OBJ-22, OBJ-24, OBJ-31)                               | Sending a request: `s3-object-storage.client.ts`                                               |
 | `call-deadline.state.ts`                  | One call's deadline joined with the caller's signal (OBJ-21 to OBJ-23)                                                                                      | What an abort means to a caller: `storage-call.client.ts`                                      |
-| `s3-error.rules.ts`                       | What an S3 failure says: its status, and whether the key does not exist                                                                                     | The codes callers get: `storage-call.client.ts`                                                |
+| `s3-error.rules.ts`                       | What an S3 failure says: its status, and whether the key does not exist                                                                                     | The codes callers get: `s3-object-storage.client.ts`                                           |
 | `testing/index.ts`                        | The `./testing` export                                                                                                                                      | Behavior: the file beside it                                                                   |
 | `testing/memory-object-storage.client.ts` | `MemoryObjectStorage`, the contract in memory (OBJ-26, OBJ-27)                                                                                              | Anything a production host needs                                                               |
 
