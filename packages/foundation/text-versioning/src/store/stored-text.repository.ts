@@ -136,25 +136,16 @@ export class StoredTextRepository {
   ): Promise<ChainRow[]> {
     const { rows } = await executor.execute<ChainRow>(sql`
       WITH RECURSIVE
-        chain (
-          target,
-          id,
-          digest,
-          base_id,
-          encoding,
-          payload,
-          erased_at,
-          lvl
-        ) AS (
+        chain AS (
           SELECT
-            wanted.id,
+            wanted.id AS target,
             wanted.id,
             wanted.digest,
             wanted.base_id,
             wanted.encoding,
             wanted.payload,
             wanted.erased_at,
-            0
+            0 AS lvl
           FROM
             stored_text AS wanted
           WHERE

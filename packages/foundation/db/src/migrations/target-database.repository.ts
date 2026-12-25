@@ -85,14 +85,7 @@ export class TargetDatabaseRepository {
         WHERE
           namespace.nspname IN ('public', 'drizzle')
           AND relation.relkind IN ('r', 'p', 'v', 'm', 'S', 'f')
-          AND relation.relowner <> (
-            SELECT
-              oid
-            FROM
-              pg_roles
-            WHERE
-              rolname = current_user
-          )
+          AND pg_get_userbyid(relation.relowner) <> current_user
         UNION ALL
         SELECT
           1
@@ -100,38 +93,17 @@ export class TargetDatabaseRepository {
           pg_namespace AS namespace
         WHERE
           namespace.nspname IN ('public', 'drizzle')
-          AND namespace.nspowner <> (
-            SELECT
-              oid
-            FROM
-              pg_roles
-            WHERE
-              rolname = current_user
-          )
+          AND pg_get_userbyid(namespace.nspowner) <> current_user
           AND NOT (
-            namespace.nspowner = (
-              SELECT
-                oid
-              FROM
-                pg_roles
-              WHERE
-                rolname = 'pg_database_owner'
-            )
+            pg_get_userbyid(namespace.nspowner) = 'pg_database_owner'
             AND (
               SELECT
-                datdba
+                pg_get_userbyid(datdba)
               FROM
                 pg_database
               WHERE
                 datname = current_database()
-            ) = (
-              SELECT
-                oid
-              FROM
-                pg_roles
-              WHERE
-                rolname = current_user
-            )
+            ) = current_user
           )
         UNION ALL
         SELECT
