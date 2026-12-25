@@ -1,4 +1,5 @@
 import { CompositeVersionedSkillSource } from '@mastra/core/workspace';
+import type { MemoryCache } from '@offscreen/cache';
 import type { Executor, Tx } from '@offscreen/db';
 import { builtinRootId } from '../builtins/builtin-identity.rules.js';
 import { toPresentation } from '../profiles/content.mapper.js';
@@ -20,17 +21,18 @@ import {
   type DefaultProfileResult,
 } from './default-profile.rules.js';
 
+/** Frozen, because one object may answer many callers. */
 export interface ProfileRevisionCapture {
-  profileId: string;
-  revisionId: string;
-  revision: number;
-  name: string;
-  description: string;
-  body: string;
-  bodySha256: string;
-  presentation: Record<string, string>;
+  readonly profileId: string;
+  readonly revisionId: string;
+  readonly revision: number;
+  readonly name: string;
+  readonly description: string;
+  readonly body: string;
+  readonly bodySha256: string;
+  readonly presentation: Readonly<Record<string, string>>;
   /** Exactly the skill versions of this revision, sorted. */
-  skillVersionIds: string[];
+  readonly skillVersionIds: readonly string[];
 }
 
 export type SelectionResult =
@@ -49,13 +51,19 @@ export class ProfilePinService {
     private readonly profiles: Pick<ProfileRepository, 'lock' | 'findRole'>,
     private readonly revisions: Pick<
       RevisionRepository,
-      'findExact' | 'findIdByNumber' | 'listNames' | 'listSkillIds'
+      | 'findExact'
+      | 'findPinned'
+      | 'findIdByNumber'
+      | 'listNames'
+      | 'listSkillIds'
     >,
     private readonly catalogue: Pick<CatalogueRepository, 'findBuiltinHead'>,
     private readonly skills: Pick<
       SkillRepository,
       'listByIds' | 'insertBlobs' | 'findBlobs'
     >,
+    /** Absent when the cache is off (STL-52). */
+    private readonly builtins?: MemoryCache<ProfileRevisionCapture>,
   ) {}
 
   /**
@@ -89,21 +97,29 @@ export class ProfilePinService {
 
   /**
    * One exact immutable revision; no head fallback. A missing row, or a body
-   * that no longer matches its digest, is an integrity failure.
+   * that no longer matches its digest, is an integrity failure. A built-in is
+   * answered from memory when it can be. On a miss the caller's own transaction
+   * reads it: waiting for another caller's read could hold every connection.
    */
   async readRevision(
     db: Executor,
     pin: ProfilePin,
   ): Promise<ProfileRevisionCapture> {
     const { profileId, revisionId } = profilePinSchema.parse(pin);
-    const row = await this.revisions.findExact(db, profileId, revisionId);
+    const key = `storyteller:revision:v1:${revisionId}:${profileId}`;
+    const kept = this.builtins?.find(key);
+    if (kept) {
+      return kept;
+    }
+    const startedAt = performance.now();
+    const row = await this.revisions.findPinned(db, profileId, revisionId);
     if (!row) {
       throw new Error('profile revision missing');
     }
     if (bodySha256(row.body) !== row.bodySha256) {
       throw new Error('profile revision body does not match its digest');
     }
-    return {
+    const capture = Object.freeze({
       profileId,
       revisionId,
       revision: row.revision,
@@ -111,9 +127,15 @@ export class ProfilePinService {
       description: row.description,
       body: row.body,
       bodySha256: row.bodySha256,
-      presentation: toPresentation(row.presentation),
-      skillVersionIds: await this.revisions.listSkillIds(db, row.id),
-    };
+      presentation: Object.freeze(toPresentation(row.presentation)),
+      skillVersionIds: Object.freeze(
+        await this.revisions.listSkillIds(db, row.id),
+      ),
+    });
+    if (row.kind === 'builtin') {
+      this.builtins?.keep(key, capture, startedAt);
+    }
+    return capture;
   }
 
   /** STL-46, STL-47: the name of each revision by its id, in one read; a missing one is an integrity failure. */

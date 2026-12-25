@@ -1,7 +1,8 @@
-import { and, desc, eq, inArray, lt } from 'drizzle-orm';
+import { and, desc, eq, getTableColumns, inArray, lt } from 'drizzle-orm';
 import type { Executor, Tx } from '@offscreen/db';
 import {
   skillVersion,
+  storytellerProfile,
   storytellerProfileRevision,
   storytellerProfileRevisionSkill,
 } from '../db/tables/index.js';
@@ -34,6 +35,27 @@ export class RevisionRepository {
     const [row] = await ex
       .select()
       .from(storytellerProfileRevision)
+      .where(
+        and(
+          eq(storytellerProfileRevision.profileId, profileId),
+          eq(storytellerProfileRevision.id, revisionId),
+        ),
+      );
+    return row;
+  }
+
+  /** The revision a story pinned, with the kind of its profile. */
+  async findPinned(ex: Executor, profileId: string, revisionId: string) {
+    const [row] = await ex
+      .select({
+        ...getTableColumns(storytellerProfileRevision),
+        kind: storytellerProfile.kind,
+      })
+      .from(storytellerProfileRevision)
+      .innerJoin(
+        storytellerProfile,
+        eq(storytellerProfile.id, storytellerProfileRevision.profileId),
+      )
       .where(
         and(
           eq(storytellerProfileRevision.profileId, profileId),

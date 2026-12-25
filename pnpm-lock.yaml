@@ -989,6 +989,9 @@ importers:
       '@mastra/core':
         specifier: 'catalog:'
         version: 1.82.0(@grpc/grpc-js@1.14.4)(@opentelemetry/api@1.10.0)(@valibot/to-json-schema@1.8.1(valibot@1.6.0(typescript@7.1.2)))(ai@7.0.183(zod@4.6.7))(express@5.2.1(supports-color@9.4.0))(rxjs@7.8.2)(supports-color@9.4.0)(valibot@1.6.0(typescript@7.1.2))(zod@4.6.7)
+      '@offscreen/cache':
+        specifier: workspace:*
+        version: link:../../foundation/cache
       '@offscreen/db':
         specifier: workspace:*
         version: link:../../foundation/db
