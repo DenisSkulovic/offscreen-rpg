@@ -270,7 +270,6 @@ describe('provider identity and settlement', () => {
       ...input,
       request: {
         ...input.request,
-        toolChoice: 'auto',
         tools: {
           echo: tool({
             description: 'echo',

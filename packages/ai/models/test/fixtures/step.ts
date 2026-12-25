@@ -1,5 +1,6 @@
 // The real provider client over the real live transport, with the network replaced by `provider.ts`.
-import { tool, type ToolSet } from 'ai';
+import { tool } from 'ai';
+import type { ToolSet } from 'ai';
 import { z } from 'zod';
 import { ProviderModelClient } from '../../src/execution/step/provider-model.client.js';
 import type { StepRequest } from '../../src/execution/step/step.types.js';
@@ -27,24 +28,22 @@ export const tools: ToolSet = {
   }),
 };
 
-export const stepRequest = (over: Partial<StepRequest> = {}): StepRequest => ({
-  instructions: 'Be brief.',
-  messages: [{ role: 'user', content: 'hello' }],
-  toolChoice: 'auto',
-  tools,
-  maxOutputTokens: 512,
-  abortSignal: new AbortController().signal,
-  ...over,
-});
+export function stepRequest(over: Partial<StepRequest> = {}): StepRequest {
+  return {
+    instructions: 'Be brief.',
+    messages: [{ role: 'user', content: 'hello' }],
+    tools,
+    maxOutputTokens: 512,
+    abortSignal: new AbortController().signal,
+    ...over,
+  };
+}
 
 /** A step without tools. */
-export const finalRequest = (over: Partial<StepRequest> = {}): StepRequest => {
-  const { tools: _offered, ...rest } = stepRequest({
-    toolChoice: 'none',
-    ...over,
-  });
+export function finalRequest(over: Partial<StepRequest> = {}): StepRequest {
+  const { tools: _offered, ...rest } = stepRequest(over);
   return rest;
-};
+}
 
 /** A body that sends one text frame, then waits; `cancel` resolves unless told otherwise. `onRead` runs once that frame is read. */
 export function stalledStream(

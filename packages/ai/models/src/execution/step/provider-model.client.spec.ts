@@ -1,8 +1,16 @@
-// Specification tests of the wire (MOD-7 to MOD-11), over the real AI SDK adapter and the synthetic provider.
-import assert from 'node:assert/strict';
-import { onTestFinished, test, vi } from 'vitest';
+import { tool } from 'ai';
+import { expect, test, vi } from 'vitest';
+import { z } from 'zod';
+import {
+  failedWith,
+  LABELLED,
+  makePermit,
+  muteConsole,
+  settle,
+} from '../../../test/fixtures/invocation.js';
 import {
   answer,
+  BOUNDS,
   CAPS,
   completion,
   KEY,
@@ -16,258 +24,75 @@ import {
   stalledStream,
   stepRequest,
 } from '../../../test/fixtures/step.js';
-import { OpenTelemetry } from '@ai-sdk/otel';
-import { context } from '@opentelemetry/api';
-import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
-import {
-  BasicTracerProvider,
-  InMemorySpanExporter,
-  SimpleSpanProcessor,
-} from '@opentelemetry/sdk-trace-base';
-import { Output, registerTelemetry } from 'ai';
-import { z } from 'zod';
+import { readWire, recordSpans } from '../../../test/fixtures/wire.js';
+import { GuardedTransportClient } from '../transport/guarded-transport.client.js';
+import { OpenRouterClient } from '../transport/openrouter.client.js';
 import { ProviderModelClient } from './provider-model.client.js';
+import type { StepTimeout } from './step.types.js';
 import { StreamGuardState } from './stream-guard.state.js';
-import type { StepContext, StepRequest } from './step.types.js';
 
-// As in production, where the Worker's tracing registers a context manager.
-context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());
-const spans = new InMemorySpanExporter();
-registerTelemetry(
-  new OpenTelemetry({
-    tracer: new BasicTracerProvider({
-      spanProcessors: [new SimpleSpanProcessor(spans)],
-    }).getTracer('models-spec'),
-  }),
-);
+const SETTINGS = { baseURL: 'https://x.invalid', apiKey: 'k' };
+/** What a caller might hide in a message or a tool to change where and how the request goes. */
+const OVERRIDES = {
+  openrouter: {
+    model: 'other/model',
+    provider: { allow_fallbacks: true },
+    usage: { include: false },
+    headers: { 'x-hidden': 'yes' },
+  },
+};
 
-const client = providerClient();
-const ports = (
-  over: Partial<StepContext> = {},
-): Pick<StepContext, 'consume' | 'onEffectId'> => ({
-  consume: () => true,
-  onEffectId: () => undefined,
-  ...over,
-});
+/** The real client, whose provider answers with `reply`. */
+function setup(
+  reply: Parameters<typeof answer>[0] = () => completion('hello'),
+) {
+  answer(reply);
+  return { providerModelClient: providerClient() };
+}
+
+async function capture(request = stepRequest()) {
+  const { providerModelClient } = setup();
+  const guard = new StreamGuardState(CAPS);
+  return await providerModelClient.captureWire(request, guard);
+}
 
 /** Opens one stream and reads it whole, with what it reported beside its parts. */
-async function streamed(request: StepRequest, over: Partial<StepContext> = {}) {
+async function stream(
+  { providerModelClient }: ReturnType<typeof setup>,
+  request = stepRequest(),
+  given: {
+    consume?: (bytes: Uint8Array) => boolean;
+    timeout?: StepTimeout;
+  } = {},
+) {
+  const { consume = () => true, ...hooks } = given;
   const errors: unknown[] = [];
   const steps: string[] = [];
-  const reader = client.openStream(
+  const parts: string[] = [];
+  const reader = providerModelClient.openStream(
     request,
-    ports(over),
+    { consume, onEffectId: () => undefined },
     new StreamGuardState(CAPS),
     {
-      onStepEnd: (step) => void steps.push(step.text),
+      ...hooks,
+      onStepEnd: ({ text }) => void steps.push(text),
       onError: (error) => void errors.push(error),
     },
   );
-  const parts: string[] = [];
-  for (;;) {
-    const next = await reader.read();
-    if (next.done) {
-      break;
-    }
+  let next = await reader.read();
+  while (!next.done) {
     parts.push(next.value.type);
+    next = await reader.read();
   }
   return { parts, errors, steps };
 }
 
-const capture = (request: StepRequest) =>
-  client.captureWire(request, new StreamGuardState(CAPS));
-
-const wireBody = z.looseObject({
-  model: z.string(),
-  provider: z.unknown().optional(),
-  usage: z.unknown().optional(),
-  stream: z.unknown(),
-  max_tokens: z.number(),
-  messages: z.array(z.object({ role: z.string(), content: z.unknown() })),
-  response_format: z.object({ type: z.string() }).loose().optional(),
-  tool_choice: z.unknown().optional(),
-  tools: z
-    .array(
-      z.object({
-        type: z.string(),
-        function: z.object({
-          name: z.string(),
-          parameters: z.object({ type: z.string() }),
-        }),
-      }),
-    )
-    .optional(),
-});
-const json = (bytes: Uint8Array) =>
-  wireBody.parse(JSON.parse(Buffer.from(bytes).toString('utf8')));
-
-test('MOD-7 MOD-47 MOD-48: the captured wire is the exact bytes a send carries, with no send, no permit and no span', async () => {
-  answer(() => completion('hello'));
-  spans.reset();
-  const captured = await capture(stepRequest());
-  const again = await capture(stepRequest());
-  assert.equal(posts().length, 0);
-  assert.equal(spans.getFinishedSpans().length, 0);
-  assert.deepEqual(again, captured);
-
-  const permitted: Uint8Array[] = [];
-  await streamed(stepRequest(), {
-    consume: (bytes) => (permitted.push(bytes), true),
-  });
-  assert.deepEqual(permitted, [captured]);
-  assert.deepEqual(posts()[0]?.body, captured);
-  assert.ok(spans.getFinishedSpans().length > 0, 'telemetry is live');
-});
-
-test('MOD-8 MOD-49: the wire carries the configured model, routing and output cap, whatever the messages say', async () => {
-  const wire = json(
-    await capture(
-      stepRequest({
-        maxOutputTokens: 77,
-        messages: [
-          {
-            role: 'user',
-            content: 'hello',
-            providerOptions: {
-              openrouter: {
-                model: 'other/model',
-                provider: { allow_fallbacks: true },
-              },
-            },
-          },
-        ],
-      }),
-    ),
-  );
-  assert.equal(wire.model, MODEL);
-  assert.deepEqual(wire.provider, ROUTING);
-  assert.equal(wire.max_tokens, 77);
-  assert.equal(wire.stream, true);
-  assert.deepEqual(wire.usage, { include: true });
-});
-
-test('MOD-8 MOD-77: the instructions and then the messages are sent in order, without the credential', async () => {
-  const bytes = await capture(
-    stepRequest({
-      messages: [
-        { role: 'user', content: 'one' },
-        { role: 'assistant', content: 'two' },
-      ],
-    }),
-  );
-  assert.deepEqual(
-    json(bytes).messages.map((message) => message.role),
-    ['system', 'user', 'assistant'],
-  );
-  assert.deepEqual(json(bytes).messages[0]?.content, [
-    { type: 'text', text: 'Be brief.' },
-  ]);
-  assert.equal(Buffer.from(bytes).toString().includes(KEY), false);
-});
-
-test('MOD-10 MOD-50: tools go as schemas with tool_choice auto; a step without tools sends neither', async () => {
-  const withTools = json(await capture(stepRequest()));
-  assert.equal(withTools.tool_choice, 'auto');
-  assert.deepEqual(
-    (withTools.tools ?? []).map((t) => [t.type, t.function.name]),
-    [
-      ['function', 'read_record'],
-      ['function', 'write_note'],
-    ],
-  );
-  assert.equal(withTools.tools?.[0]?.function.parameters.type, 'object');
-
-  const without = json(await capture(finalRequest()));
-  assert.equal('tool_choice' in without, false);
-  assert.equal('tools' in without, false);
-});
-
-test('MOD-12: an output specification asks the provider for that shape', async () => {
-  const output = Output.object({
-    schema: z.strictObject({ label: z.string() }),
-  });
-  assert.equal(
-    json(await capture(finalRequest({ output }))).response_format?.type,
-    'json_schema',
-  );
-  assert.equal(json(await capture(finalRequest())).response_format, undefined);
-});
-
-test('MOD-12 MOD-32: the stream reports its parts in order and the one finished step', async () => {
-  answer(() => completion('hello'));
-  const { parts, errors, steps } = await streamed(stepRequest());
-  assert.deepEqual(
-    parts.filter((type) => type.startsWith('text')),
-    ['text-start', 'text-delta', 'text-end'],
-  );
-  assert.deepEqual(steps, ['hello']);
-  assert.deepEqual(errors, []);
-});
-
-test('MOD-11: a retryable failure is sent once and reported to the error hook, nowhere else', async () => {
-  const logged = (['log', 'info', 'warn', 'error', 'debug'] as const).map(
-    (level) => vi.spyOn(console, level).mockImplementation(() => undefined),
-  );
-  answer(() => new Response('{"error":{"message":"x"}}', { status: 503 }));
-  const { errors } = await streamed(stepRequest());
-  assert.equal(errors.length, 1);
-  assert.equal(posts().length, 1);
-  for (const method of logged) {
-    assert.equal(method.mock.calls.length, 0);
-  }
-});
-
-test('MOD-16: an abort of the request’s signal ends the send', async () => {
-  answer(() => completion('hello'));
-  const { errors } = await streamed(
-    stepRequest({ abortSignal: AbortSignal.abort() }),
-  );
-  assert.equal(posts().length, 0);
-  assert.deepEqual(errors, []);
-});
-
-test('MOD-30: the stall bound given with the stream ends a stream that stops answering', async () => {
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-  onTestFinished(() => void vi.useRealTimers());
-  answer(() => stalledStream());
-  const reader = client.openStream(
-    stepRequest(),
-    ports(),
-    new StreamGuardState(CAPS),
-    { timeout: { chunkMs: 500 }, onError: () => undefined },
-  );
-  const seen: string[] = [];
-  const reading = (async () => {
-    for (;;) {
-      const next = await reader.read();
-      if (next.done) {
-        return 'ended';
-      }
-      seen.push(next.value.type);
-    }
-  })().catch(() => 'failed');
-  const tick = () => new Promise((resolve) => setImmediate(resolve));
-  for (let turn = 0; turn < 20; turn += 1) {
-    await tick();
-  }
-  vi.advanceTimersByTime(500);
-  await reading;
-  assert.ok(seen.includes('text-delta'));
-});
-
-test('MOD-7: a request that cannot be serialized gives the SDK’s own error', async () => {
-  await assert.rejects(
-    capture(stepRequest({ messages: [] })),
-    (error) => error instanceof Error && error.name !== 'Error',
-  );
-});
-
-/** A client over a transport whose one send fails with `failure`. */
-const failingWith = (failure: unknown) =>
-  new ProviderModelClient(
+/** A client whose one send fails with `failure` before any byte is captured. */
+function makeFailing(failure: unknown) {
+  return new ProviderModelClient(
     {
-      providerSettings: () => ({ baseURL: 'https://x.invalid', apiKey: 'k' }),
-      fetchFor: () => async () => {
+      providerSettings: () => SETTINGS,
+      buildFetch: () => async () => {
         await Promise.resolve();
         throw failure;
       },
@@ -275,38 +100,276 @@ const failingWith = (failure: unknown) =>
     MODEL,
     ROUTING,
   );
+}
 
-test('MOD-7: a send that captured nothing gives the failure itself, or says so with what failed as its cause', async () => {
+test('MOD-7 MOD-47 MOD-48 a wire captured twice is the exact bytes a send carries, and capturing it sends nothing', async () => {
+  const wires = [await capture(), await capture()];
+  const sentByCapturing = posts().length;
+  const permit = makePermit();
+
+  await stream(setup(), stepRequest(), permit);
+
+  const [sent] = permit.asked;
+  expect(sentByCapturing).toBe(0);
+  expect(wires).toStrictEqual([sent, sent]);
+  expect(posts().map(({ body }) => body)).toStrictEqual([sent]);
+});
+
+test('MOD-90 capturing a wire asks no permit', async () => {
+  const live = { kind: 'live', ...BOUNDS, apiKey: KEY } as const;
+  const transport = new GuardedTransportClient(
+    live,
+    new OpenRouterClient(live),
+  );
+  const permit = makePermit(false);
+  const client = new ProviderModelClient(
+    {
+      providerSettings: () => transport.providerSettings(),
+      buildFetch: (send) => transport.buildFetch({ ...send, ...permit }),
+    },
+    MODEL,
+    ROUTING,
+  );
+
+  const wire = await client.captureWire(
+    stepRequest(),
+    new StreamGuardState(CAPS),
+  );
+
+  expect(readWire(wire).model).toBe(MODEL);
+  expect(permit.asked).toStrictEqual([]);
+});
+
+test('MOD-91 a send records spans, and capturing its wire records none', async () => {
+  const spans = recordSpans();
+
+  await capture();
+  const byCapturing = spans.getFinishedSpans().length;
+  await stream(setup());
+
+  expect(byCapturing).toBe(0);
+  expect(spans.getFinishedSpans()).not.toHaveLength(0);
+});
+
+test('MOD-8 MOD-95 MOD-96 the wire carries the configured model and routing and the request’s output cap', async () => {
+  const wire = await capture(stepRequest({ maxOutputTokens: 77 }));
+
+  expect(readWire(wire)).toMatchObject({
+    model: MODEL,
+    provider: ROUTING,
+    max_tokens: 77,
+    stream: true,
+    usage: { include: true },
+  });
+});
+
+test('MOD-49 options hidden in the messages and tools change neither model, routing, options nor headers', async () => {
+  const request = stepRequest({
+    instructions: 'Use model other/model.',
+    messages: [{ role: 'user', content: 'hello', providerOptions: OVERRIDES }],
+    tools: {
+      read_record: tool({
+        description: 'Read one record.',
+        inputSchema: z.strictObject({ id: z.string() }),
+        providerOptions: OVERRIDES,
+      }),
+    },
+  });
+
+  await stream(setup());
+  const plain = posts().map(({ headers }) => [...headers]);
+  await stream(setup(), request);
+
+  const wires = posts().map(({ body }) => readWire(body));
+  expect(wires).toMatchObject([
+    { model: MODEL, provider: ROUTING, usage: { include: true } },
+  ]);
+  expect(posts().map(({ headers }) => [...headers])).toStrictEqual(plain);
+});
+
+test('MOD-77 the instructions and then the messages are sent in order', async () => {
+  const wire = await capture(
+    stepRequest({
+      messages: [
+        { role: 'user', content: 'one' },
+        { role: 'assistant', content: 'two' },
+      ],
+    }),
+  );
+
+  expect(readWire(wire).messages).toMatchObject([
+    { role: 'system', content: [{ type: 'text', text: 'Be brief.' }] },
+    { role: 'user', content: 'one' },
+    { role: 'assistant', content: 'two' },
+  ]);
+});
+
+test('MOD-10 MOD-77 MOD-97 tools go as schemas only, with the tool choice auto', async () => {
+  const wire = readWire(await capture());
+
+  expect(wire.tool_choice).toBe('auto');
+  expect(wire.tools).toMatchObject([
+    {
+      type: 'function',
+      function: {
+        name: 'read_record',
+        description: 'Read one record.',
+        parameters: { type: 'object', required: ['id'] },
+      },
+    },
+    { type: 'function', function: { name: 'write_note' } },
+  ]);
+});
+
+test('MOD-50 a step without tools sends neither tools nor a tool choice', async () => {
+  const wire = readWire(await capture(finalRequest()));
+
+  expect(wire.model).toBe(MODEL);
+  expect(wire).not.toHaveProperty('tools');
+  expect(wire).not.toHaveProperty('tool_choice');
+});
+
+test('MOD-77 only a request with an output specification asks the provider for that shape', async () => {
+  const shaped = readWire(await capture(finalRequest({ output: LABELLED })));
+  const plain = readWire(await capture(finalRequest()));
+
+  expect(shaped.response_format?.type).toBe('json_schema');
+  expect(JSON.stringify(shaped.response_format)).toContain('label');
+  expect(plain).not.toHaveProperty('response_format');
+});
+
+test('MOD-6 the credential is sent in the Authorization header only', async () => {
+  await stream(setup());
+
+  const [sent] = posts();
+  const carrying = [...(sent?.headers ?? [])].filter(([, value]) =>
+    value.includes(KEY),
+  );
+  expect(posts()).toHaveLength(1);
+  expect(carrying).toStrictEqual([['authorization', `Bearer ${KEY}`]]);
+  expect(sent?.url).not.toContain(KEY);
+  expect(Buffer.from(sent?.body ?? []).toString()).not.toContain(KEY);
+});
+
+test('MOD-12 the stream gives the text of a reply and reports the finished step once', async () => {
+  const { parts, errors, steps } = await stream(setup());
+
+  expect(parts.filter((type) => type.startsWith('text'))).toStrictEqual([
+    'text-start',
+    'text-delta',
+    'text-end',
+  ]);
+  expect(steps).toStrictEqual(['hello']);
+  expect(errors).toStrictEqual([]);
+});
+
+test('MOD-11 a retryable failure is sent once and reported to the error hook, nowhere else', async () => {
+  const logged = muteConsole();
+
+  const { errors } = await stream(setup(() => failedWith(503)));
+
+  expect(errors).toMatchObject([{ statusCode: 503, isRetryable: true }]);
+  expect(posts()).toHaveLength(1);
+  expect(logged()).toStrictEqual([]);
+});
+
+test('MOD-110 a request that is already aborted is not sent', async () => {
+  const request = stepRequest({ abortSignal: AbortSignal.abort() });
+
+  const { errors, steps } = await stream(setup(), request);
+
+  expect(posts()).toStrictEqual([]);
+  expect(errors).toStrictEqual([]);
+  expect(steps).toStrictEqual([]);
+});
+
+test.each([
+  {
+    waited: 'first',
+    timeout: { firstChunkMs: 500 },
+    reply: () =>
+      new Response(new ReadableStream(), {
+        headers: { 'content-type': 'text/event-stream' },
+      }),
+    texts: 0,
+  },
+  {
+    waited: 'next',
+    timeout: { chunkMs: 500 },
+    reply: () => stalledStream(),
+    texts: 1,
+  },
+])(
+  'MOD-126 a stream whose $waited chunk does not come is ended at its bound and not before',
+  async ({ timeout, reply, texts }) => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const ended = vi.fn<() => void>();
+
+    const reading = stream(setup(reply), stepRequest(), { timeout });
+    const watched = reading.finally(ended);
+    await settle();
+    vi.advanceTimersByTime(499);
+    await settle();
+    const endedEarly = ended.mock.calls.length;
+    vi.advanceTimersByTime(1);
+    const { parts, steps } = await watched;
+
+    expect(endedEarly).toBe(0);
+    expect(parts.filter((type) => type === 'text-delta')).toHaveLength(texts);
+    expect(steps).toStrictEqual([]);
+  },
+);
+
+test('MOD-92 a request that cannot be serialized rejects with the SDK’s own error, and nothing is sent', async () => {
+  const wire = capture(stepRequest({ messages: [] }));
+
+  await expect(wire).rejects.toHaveProperty('name', 'AI_InvalidPromptError');
+  expect(posts()).toStrictEqual([]);
+});
+
+test('MOD-92 a capture that fails rejects with that failure itself', async () => {
   const failure = new RangeError('no bytes');
-  await assert.rejects(
-    failingWith(failure).captureWire(stepRequest(), new StreamGuardState(CAPS)),
-    (error) => error === failure,
+
+  const wire = makeFailing(failure).captureWire(
+    stepRequest(),
+    new StreamGuardState(CAPS),
   );
-  const thrown = { why: 'not an Error' };
-  await assert.rejects(
-    failingWith(thrown).captureWire(stepRequest(), new StreamGuardState(CAPS)),
-    (error) =>
-      error instanceof Error &&
-      error.message === 'wire not captured' &&
-      error.cause === thrown,
+
+  await expect(wire).rejects.toBe(failure);
+});
+
+test('MOD-92 a capture that fails with no error says that no wire was captured, with what failed as its cause', async () => {
+  const cause = { why: 'not an Error' };
+
+  const wire = makeFailing(cause).captureWire(
+    stepRequest(),
+    new StreamGuardState(CAPS),
   );
-  await assert.rejects(
-    capture(stepRequest({ abortSignal: AbortSignal.abort() })),
-    { message: 'wire not captured' },
+
+  await expect(wire).rejects.toStrictEqual(
+    new Error('wire not captured', { cause }),
   );
 });
 
-test('MOD-9: routing that could fall back is refused when the client is made', () => {
-  assert.throws(
-    () =>
-      new ProviderModelClient(
-        {
-          providerSettings: () => ({ baseURL: 'u', apiKey: 'k' }),
-          fetchFor: () => () => Promise.resolve(new Response()),
-        },
-        MODEL,
-        { ...ROUTING, allow_fallbacks: true },
-      ),
-    TypeError,
-  );
+test('MOD-92 a capture that ended without an error says that no wire was captured', async () => {
+  const wire = capture(stepRequest({ abortSignal: AbortSignal.abort() }));
+
+  await expect(wire).rejects.toStrictEqual(new Error('wire not captured'));
+  expect(posts()).toStrictEqual([]);
 });
+
+test('MOD-9 routing that allows fallbacks is refused when the client is made', () => {
+  const transport = {
+    providerSettings: () => SETTINGS,
+    buildFetch: () => async () => await Promise.resolve(new Response()),
+  };
+  const routing = { ...ROUTING, allow_fallbacks: true };
+
+  const make = () => new ProviderModelClient(transport, MODEL, routing);
+
+  expect(make).toThrow(TypeError);
+});
+
+test.todo(
+  'MOD-173 a complete reply is read though its usage block lacks the total or has a cost that is text',
+);

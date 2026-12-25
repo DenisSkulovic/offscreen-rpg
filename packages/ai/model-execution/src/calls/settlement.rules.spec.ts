@@ -24,11 +24,16 @@ it('MEX-15 only an answer or proposals with confirmed cleanup and no cancellatio
     isAcceptable(sentOutcome({ cleanup: 'unconfirmed' }), false),
     false,
   );
-  for (const kind of ['refused', 'failed', 'unknown', 'cancelled'] as const) {
+  for (const result of [
+    { kind: 'refused', code: 'final_only_proposal' },
+    { kind: 'failed', code: 'empty_answer' },
+    { kind: 'unknown', code: 'native_threw' },
+    { kind: 'cancelled', code: 'caller_abort' },
+  ] as const) {
     assert.equal(
-      isAcceptable(sentOutcome({ result: { kind, code: 'x' } }), false),
+      isAcceptable(sentOutcome({ result }), false),
       false,
-      kind,
+      result.kind,
     );
   }
 });
@@ -86,7 +91,7 @@ it('MEX-15 an unused result fails as cancelled, deadline or model_failure, and o
   assert.deepEqual(
     settled('settled', {
       outcome: sentOutcome({
-        result: { kind: 'failed', code: 'deadline-exhausted' },
+        result: { kind: 'failed', code: 'deadline_exhausted' },
       }),
     }),
     { kind: 'failed', reason: 'deadline' },

@@ -1,7 +1,5 @@
-// Specification tests of the outcome of one step from what happened (MOD-16 to MOD-19, MOD-21, MOD-37).
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
-import { text, type NativeOk } from '../../../test/fixtures/native.js';
+import { expect, test } from 'vitest';
+import { native, proposal, text } from '../../../test/fixtures/native.js';
 import {
   describeUnsent,
   findRefusalBeforeSend,
@@ -9,184 +7,307 @@ import {
   toUnsentOutcome,
   withUsage,
 } from './step-outcome.rules.js';
-import type { Cause, Sent } from './step-result.types.js';
-import type { StepRequest } from './step.types.js';
+import type { SentStep } from './step-outcome.rules.js';
+import type { NativeResult, StepObservation } from './step-result.types.js';
 
-const request: StepRequest = {
-  instructions: 'be brief',
-  messages: [{ role: 'user', content: 'x' }],
-  toolChoice: 'auto',
-  tools: {},
-  maxOutputTokens: 1,
-  abortSignal: new AbortController().signal,
+const CANCELLED = { kind: 'cancelled', code: 'caller_abort' };
+const LATE = { kind: 'failed', code: 'deadline_exhausted' };
+const UNTOLD = { kind: 'unknown', code: 'quantity_invalid' };
+const UNCLEAN = { kind: 'unknown', code: 'cleanup_unconfirmed' };
+const CAUSES = [undefined, 'caller_abort', 'deadline_exhausted'] as const;
+
+const ANSWER: StepObservation = {
+  kind: 'answer',
+  text: 'x',
+  responseMessages: [],
 };
-const outcomeOf = (
-  sent: NativeOk | 'hung' | 'threw' | 'failed',
-  cause?: Cause,
-  effectIds: string[] = [],
-) => {
-  const map = (): Sent | 'hung' => {
-    if (sent === 'hung') {
-      return 'hung';
-    }
-    if (sent === 'threw') {
-      return { threw: true };
-    }
-    const failed = {
+const PROPOSALS: StepObservation = {
+  kind: 'proposals',
+  calls: [],
+  responseMessages: [],
+};
+const MALFORMED = Object.assign(native(), { toolCalls: 'none' });
+const FAILED: StepObservation = { kind: 'failed', code: 'native_error' };
+
+/** A provider failure with a usable token total. */
+function makeFailure(changes: object = {}): NativeResult {
+  return Object.assign<NativeResult, object>(
+    {
       kind: 'error',
       transient: false,
-      status: 429,
       quantity: { state: 'known', value: 1 },
       cost: { state: 'absent' },
       cleanup: 'confirmed',
-    } as const;
-    return {
-      threw: false,
-      native: sent === 'failed' ? failed : { ...sent, responseMessages: [] },
-    };
-  };
-  return toSentOutcome(request, { sent: map(), effectIds, cause });
-};
-const resultOf = (...args: Parameters<typeof outcomeOf>) =>
-  outcomeOf(...args).result;
-
-test('MOD-18: an uncertain exposure is unknown whatever else happened', () => {
-  for (const [sent, code] of [
-    [text('x', { cleanup: 'unconfirmed' }), 'cleanup-unconfirmed'],
-    [text('', { cleanup: 'unconfirmed' }), 'cleanup-unconfirmed'],
-    [text('', { quantity: { state: 'unresolved' } }), 'quantity-invalid'],
-    ['threw', 'native-threw'],
-    ['hung', 'native-hung'],
-  ] as const) {
-    for (const cause of [undefined, 'caller-abort'] as const) {
-      const outcome = outcomeOf(sent, cause);
-      if (code === 'quantity-invalid' && cause !== undefined) {
-        assert.equal(outcome.result.kind, 'unknown');
-        continue;
-      }
-      assert.deepEqual(outcome.result, { kind: 'unknown', code }, code);
-      assert.equal(outcome.possiblySent, true);
-    }
-  }
-});
-
-test('MOD-18 MOD-59: a complete reply is accepted though its token count is unreadable or absent', () => {
-  for (const state of ['unresolved', 'absent'] as const) {
-    assert.equal(resultOf(text('x', { quantity: { state } })).kind, 'answer');
-  }
-});
-
-test('MOD-16 MOD-56 MOD-58: a result completed after the abort is cancelled and after the deadline failed, never accepted', () => {
-  assert.deepEqual(resultOf(text('x'), 'caller-abort'), {
-    kind: 'cancelled',
-    code: 'caller-abort',
-  });
-  assert.deepEqual(resultOf(text('x'), 'deadline-exhausted'), {
-    kind: 'failed',
-    code: 'deadline-exhausted',
-  });
-});
-
-test('MOD-14: a failed or rejected result fails or refuses the step with its code', () => {
-  assert.deepEqual(resultOf('failed'), {
-    kind: 'failed',
-    code: 'native-error',
-  });
-  // Without a usable count a failed send stays unknown (MOD-18).
-  assert.deepEqual(resultOf(text('', { quantity: { state: 'absent' } })), {
-    kind: 'unknown',
-    code: 'quantity-invalid',
-  });
-  assert.deepEqual(resultOf(text('')), {
-    kind: 'failed',
-    code: 'empty-answer',
-  });
-});
-
-test('MOD-19 MOD-37: an accepted observation carries only the counts the provider reported', () => {
-  const answer = { kind: 'answer', text: 'x', responseMessages: [] } as const;
-  assert.deepEqual(withUsage(answer, { input: 0, output: 3 }), {
-    ...answer,
-    usage: { inputTokens: 0, outputTokens: 3 },
-  });
-  assert.deepEqual(withUsage(answer, { input: 4 }), {
-    ...answer,
-    usage: { inputTokens: 4 },
-  });
-  assert.deepEqual(withUsage(answer, { output: 3 }), {
-    ...answer,
-    usage: { outputTokens: 3 },
-  });
-  assert.equal(withUsage(answer, { cachedInput: 1 }), answer);
-  const proposals = {
-    kind: 'proposals',
-    calls: [],
-    responseMessages: [],
-  } as const;
-  assert.deepEqual(withUsage(proposals, { input: 1 }), {
-    ...proposals,
-    usage: { inputTokens: 1 },
-  });
-  const failed = { kind: 'failed', code: 'x' } as const;
-  assert.equal(withUsage(failed, { input: 1 }), failed);
-});
-
-test('MOD-21 MOD-36 MOD-41: the evidence is the ids, counts, cost and finish reason the reply stated', () => {
-  const tokens = { input: 4, output: 3, cachedInput: 2, reasoning: 1 };
-  const outcome = outcomeOf(
-    text('x', { tokens, cost: { state: 'known', value: '0.000123' } }),
-    undefined,
-    ['gen-1', 'gen-2'],
+    },
+    changes,
   );
-  assert.deepEqual(outcome.evidence, {
+}
+
+/** What a step with tools comes to when the native call returned `result`. */
+function judge(result: NativeResult, changes: Partial<SentStep> = {}) {
+  return toSentOutcome(
+    { tools: {} },
+    {
+      sent: { threw: false, native: result },
+      effectIds: [],
+      cause: undefined,
+      ...changes,
+    },
+  );
+}
+
+test.each(
+  CAUSES.flatMap((cause) => [
+    { reply: 'answer', native: text('x'), cause },
+    { reply: 'empty answer', native: text(''), cause },
+    { reply: 'set of proposals', native: proposal(), cause },
+    { reply: 'failure', native: makeFailure(), cause },
+  ]),
+)(
+  'MOD-18 MOD-113 the $reply of a step stopped by $cause is unknown and possibly sent while its cleanup is unconfirmed',
+  ({ native: reply, cause }) => {
+    const outcome = judge({ ...reply, cleanup: 'unconfirmed' }, { cause });
+
+    expect(outcome.result).toStrictEqual(UNCLEAN);
+    expect(outcome.possiblySent).toBe(true);
+    expect(outcome.cleanup).toBe('unconfirmed');
+  },
+);
+
+test.each(
+  CAUSES.flatMap((cause) => [
+    { code: 'native_threw', sent: { threw: true } as const, cause },
+    { code: 'native_hung', sent: 'hung' as const, cause },
+    {
+      code: 'native_malformed',
+      sent: { threw: false, native: MALFORMED } as const,
+      cause,
+    },
+  ]),
+)(
+  'MOD-113 MOD-115 a call that ended as $code is unknown and possibly sent, though stopped by $cause',
+  ({ code, sent, cause }) => {
+    const outcome = judge(text('x'), { sent, cause });
+
+    expect(outcome.result).toStrictEqual({ kind: 'unknown', code });
+    expect(outcome.possiblySent).toBe(true);
+    expect(outcome.cleanup).toBe('unconfirmed');
+  },
+);
+
+test.each(
+  (['absent', 'unresolved'] as const).flatMap((state) => [
+    { reply: 'an empty answer', native: text(''), state, cause: undefined },
+    { reply: 'a failure', native: makeFailure(), state, cause: undefined },
+    {
+      reply: 'an aborted answer',
+      native: text('x'),
+      state,
+      cause: 'caller_abort' as const,
+    },
+    {
+      reply: 'a late answer',
+      native: text('x'),
+      state,
+      cause: 'deadline_exhausted' as const,
+    },
+  ]),
+)(
+  'MOD-116 $reply whose token total is $state is unknown',
+  ({ native: reply, state, cause }) => {
+    const { result } = judge({ ...reply, quantity: { state } }, { cause });
+
+    expect(result).toStrictEqual(UNTOLD);
+  },
+);
+
+test.each([{ state: 'unresolved' }, { state: 'absent' }] as const)(
+  'MOD-59 a complete reply is accepted though its token total and its cost are $state',
+  (unknown) => {
+    const { result } = judge(text('x', { quantity: unknown, cost: unknown }));
+
+    expect(result).toMatchObject({ kind: 'answer', text: 'x' });
+  },
+);
+
+test.each([
+  { id: 'aborted', cause: 'caller_abort' as const, result: CANCELLED },
+  { id: 'late', cause: 'deadline_exhausted' as const, result: LATE },
+])(
+  'MOD-16 MOD-56 MOD-58 an answer completed when the step was $id is $result.kind, never accepted',
+  ({ cause, result }) => {
+    const outcome = judge(text('x'), { cause });
+
+    expect(outcome.result).toStrictEqual(result);
+    expect(outcome.possiblySent).toBe(true);
+  },
+);
+
+test.each([
+  { given: 'a failure', native: makeFailure(), code: 'native_error' },
+  {
+    given: 'a transient failure',
+    native: makeFailure({ transient: true }),
+    code: 'transient',
+  },
+  { given: 'an empty answer', native: text(''), code: 'empty_answer' },
+])(
+  'MOD-105 MOD-113 $given with a token total fails the step as $code, possibly sent',
+  ({ native: reply, code }) => {
+    const { result, possiblySent } = judge(reply);
+
+    expect(result).toStrictEqual({ kind: 'failed', code });
+    expect(possiblySent).toBe(true);
+  },
+);
+
+test('MOD-55 a call in a step without tools is refused, possibly sent', () => {
+  const { result, possiblySent } = toSentOutcome(
+    {},
+    {
+      sent: { threw: false, native: proposal() },
+      effectIds: [],
+      cause: undefined,
+    },
+  );
+
+  expect(result).toStrictEqual({
+    kind: 'refused',
+    code: 'final_only_proposal',
+  });
+  expect(possiblySent).toBe(true);
+});
+
+test.each([
+  {
+    observation: ANSWER,
+    tokens: { input: 0, output: 3 },
+    usage: { inputTokens: 0, outputTokens: 3 },
+  },
+  { observation: ANSWER, tokens: { input: 4 }, usage: { inputTokens: 4 } },
+  { observation: ANSWER, tokens: { output: 3 }, usage: { outputTokens: 3 } },
+  { observation: PROPOSALS, tokens: { input: 1 }, usage: { inputTokens: 1 } },
+])(
+  'MOD-19 MOD-37 MOD-117 the $observation.kind of a reply with the counts $tokens carries $usage',
+  ({ observation, tokens, usage }) => {
+    const counted = withUsage(observation, tokens);
+
+    expect(counted).toStrictEqual({ ...observation, usage });
+  },
+);
+
+test.each([
+  { observation: ANSWER, tokens: { cachedInput: 1 } },
+  { observation: FAILED, tokens: { input: 1 } },
+])(
+  'MOD-37 the $observation.kind of a reply with the counts $tokens carries none',
+  ({ observation, tokens }) => {
+    const counted = withUsage(observation, tokens);
+
+    expect(counted).toBe(observation);
+  },
+);
+
+test('MOD-21 MOD-36 MOD-41 MOD-61 MOD-120 the evidence is the ids, counts, cost and finish reason the reply stated', () => {
+  const tokens = { input: 4, output: 3, cachedInput: 2, reasoning: 1 };
+  const cost = { state: 'known', value: '0.000123' } as const;
+
+  const outcome = judge(text('x', { tokens, cost }), {
+    effectIds: ['gen-1', 'gen-2'],
+  });
+
+  expect(outcome.evidence).toStrictEqual({
     effectIds: ['gen-1', 'gen-2'],
     usage: tokens,
     cost: '0.000123',
     finishReason: 'stop',
   });
-  assert.equal(outcome.cleanup, 'confirmed');
-  assert.deepEqual(outcomeOf('failed').evidence, {
-    effectIds: [],
-    usage: {},
-    status: 429,
-  });
-  assert.deepEqual(outcomeOf('threw').evidence, { effectIds: [], usage: {} });
+  expect(outcome.cleanup).toBe('confirmed');
 });
 
-test('MOD-17: an unsent outcome states so and carries no evidence', () => {
-  const result = { kind: 'refused', code: 'x' } as const;
-  assert.deepEqual(toUnsentOutcome(result), {
+test.each([
+  {
+    given: 'a refused response',
+    native: makeFailure({ status: 429 }),
+    evidence: { effectIds: [], usage: {}, status: 429 },
+  },
+  {
+    given: 'a failure without a response',
+    native: makeFailure(),
+    evidence: { effectIds: [], usage: {} },
+  },
+  {
+    given: 'a reply whose cost cannot be read',
+    native: text('x', { cost: { state: 'unresolved' } }),
+    evidence: { effectIds: [], usage: {}, finishReason: 'stop' },
+  },
+])(
+  'MOD-117 MOD-121 MOD-122 MOD-123 the evidence of $given states only $evidence',
+  ({ native: reply, evidence }) => {
+    const outcome = judge(reply);
+
+    expect(outcome.evidence).toStrictEqual(evidence);
+  },
+);
+
+test('MOD-21 MOD-115 the evidence of a call that threw has no fact but the ids seen', () => {
+  const outcome = judge(text('x'), {
+    sent: { threw: true },
+    effectIds: ['gen-1'],
+  });
+
+  expect(outcome.evidence).toStrictEqual({ effectIds: ['gen-1'], usage: {} });
+});
+
+test('MOD-17 an unsent outcome states so and carries no evidence', () => {
+  const result = { kind: 'refused', code: 'not_sent' } as const;
+
+  const outcome = toUnsentOutcome(result);
+
+  expect(outcome).toStrictEqual({
     result,
     possiblySent: false,
     cleanup: 'confirmed',
   });
 });
 
-test('MOD-16 MOD-57: an aborted or expired step is refused before the send, the abort first', () => {
-  const cancelled = { kind: 'cancelled', code: 'caller-abort' };
-  const expired = { kind: 'refused', code: 'deadline-exhausted' };
-  assert.deepEqual(findRefusalBeforeSend(true, 10, 5), cancelled);
-  assert.deepEqual(findRefusalBeforeSend(true, 1, 5), cancelled);
-  assert.deepEqual(findRefusalBeforeSend(false, 5, 5), expired);
-  assert.deepEqual(findRefusalBeforeSend(false, 4, 5), expired);
-  assert.equal(findRefusalBeforeSend(false, 6, 5), undefined);
-});
+test.each([
+  { aborted: true, deadlineAt: 10, result: CANCELLED },
+  { aborted: true, deadlineAt: 1, result: CANCELLED },
+  { aborted: false, deadlineAt: 5, result: { ...LATE, kind: 'refused' } },
+  { aborted: false, deadlineAt: 4, result: { ...LATE, kind: 'refused' } },
+  { aborted: false, deadlineAt: 6, result: undefined },
+])(
+  'MOD-57 MOD-110 MOD-112 at 5, a step with aborted $aborted and the deadline $deadlineAt is stopped before the send with $result',
+  ({ aborted, deadlineAt, result }) => {
+    const refusal = findRefusalBeforeSend(aborted, deadlineAt, 5);
 
-test('MOD-17: a step proven unsent says why: refused, not sent, or what stopped it', () => {
-  assert.deepEqual(describeUnsent(undefined, true), {
-    kind: 'refused',
-    code: 'permit-refused',
-  });
-  assert.deepEqual(describeUnsent(undefined, false), {
-    kind: 'refused',
-    code: 'not-sent',
-  });
-  assert.deepEqual(describeUnsent('caller-abort', true), {
-    kind: 'cancelled',
-    code: 'caller-abort',
-  });
-  assert.deepEqual(describeUnsent('deadline-exhausted', false), {
-    kind: 'refused',
-    code: 'deadline-exhausted',
-  });
-});
+    expect(refusal).toStrictEqual(result);
+  },
+);
+
+test.each([
+  {
+    cause: undefined,
+    asked: true,
+    result: { kind: 'refused', code: 'permit_refused' },
+  },
+  {
+    cause: undefined,
+    asked: false,
+    result: { kind: 'refused', code: 'not_sent' },
+  },
+  { cause: 'caller_abort' as const, asked: true, result: CANCELLED },
+  {
+    cause: 'deadline_exhausted' as const,
+    asked: false,
+    result: { ...LATE, kind: 'refused' },
+  },
+])(
+  'MOD-110 MOD-111 MOD-114 an unsent step stopped by $cause, with a permit asked $asked, is $result.kind as $result.code',
+  ({ cause, asked, result }) => {
+    const described = describeUnsent(cause, asked);
+
+    expect(described).toStrictEqual(result);
+  },
+);

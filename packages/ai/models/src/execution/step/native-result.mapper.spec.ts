@@ -1,22 +1,17 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
-import {
-  APICallError,
-  NoObjectGeneratedError,
-  type LanguageModelUsage,
-} from 'ai';
+import { APICallError } from 'ai';
+import type { LanguageModelUsage } from 'ai';
+import { expect, test } from 'vitest';
+import { stepRequest } from '../../../test/fixtures/step.js';
 import {
   costFromMetadata,
-  toNativeContent,
-  toNativeToolCalls,
   quantityFromUsage,
   tokensFromUsage,
+  toNativeContent,
   toNativeResult,
+  toNativeToolCalls,
 } from './native-result.mapper.js';
-import { stepRequest } from '../../../test/fixtures/step.js';
 
-const request = stepRequest();
-const usage: LanguageModelUsage = {
+const USAGE: LanguageModelUsage = {
   inputTokens: 4,
   inputTokenDetails: {
     noCacheTokens: 4,
@@ -28,234 +23,298 @@ const usage: LanguageModelUsage = {
   totalTokens: 7,
   raw: { prompt_tokens: 4, completion_tokens: 3 },
 };
-const responseMessages = [{ role: 'assistant', content: 't' }];
-const completed = (over: object = {}) => ({
-  finishReason: 'stop',
-  text: 't',
-  toolCalls: [],
-  content: [{ type: 'text', text: 't' }],
-  response: { messages: responseMessages },
-  usage,
-  providerMetadata: { openrouter: { usage: { cost: 0.5 } } },
-  ...over,
-});
-/** The mapping of a step as the SDK would hand it over, given here by the fields the mapper reads. */
-const mapped = async (
-  asked: object,
-  step: object | undefined,
-  failure: unknown,
-  cleanup = 'confirmed',
-): Promise<unknown> => {
-  const result: unknown = await Reflect.apply(toNativeResult, undefined, [
-    asked,
-    { step, failure, cleanup },
-  ]);
-  return result;
-};
-const known = {
+const MESSAGES = [{ role: 'assistant', content: 't' }];
+const ABSENT = { state: 'absent' };
+const COUNTED = {
   quantity: { state: 'known', value: 7 },
   tokens: { input: 4, output: 3 },
 };
-const absent = { state: 'absent' };
-const apiError = (statusCode: number | undefined, isRetryable: boolean) =>
-  new APICallError({
+/** The step of `makeStep` as a native result. */
+const COMPLETED = {
+  kind: 'ok',
+  finishReason: 'stop',
+  toolCalls: [],
+  content: [{ type: 'text', text: 't' }],
+  responseMessages: MESSAGES,
+  ...COUNTED,
+  cost: { state: 'known', value: '0.5' },
+  cleanup: 'confirmed',
+};
+/** The same step when its output is not used. */
+const FAILED_AFTER_REPLY = {
+  kind: 'error',
+  transient: false,
+  finishReason: 'stop',
+  ...COUNTED,
+  cost: { state: 'known', value: '0.5' },
+  cleanup: 'confirmed',
+};
+
+/** A completed step, by the fields the mapper reads. */
+function makeStep(changes: object = {}): object {
+  return {
+    finishReason: 'stop',
+    rawFinishReason: 'stop',
+    text: 't',
+    toolCalls: [],
+    content: [{ type: 'text', text: 't' }],
+    response: { messages: MESSAGES },
+    usage: USAGE,
+    providerMetadata: { openrouter: { usage: { cost: 0.5 } } },
+    ...changes,
+  };
+}
+
+function makeApiError(isRetryable: boolean, statusCode?: number) {
+  return new APICallError({
     message: 'x',
     url: 'u',
     requestBodyValues: {},
     isRetryable,
-    ...(statusCode === undefined ? {} : { statusCode }),
+    ...(statusCode !== undefined && { statusCode }),
   });
+}
 
-test('MOD-12 MOD-19 MOD-21: a completed step is mapped with its counts, cost and messages', async () => {
-  assert.deepEqual(
-    await mapped(request, completed(), undefined, 'unconfirmed'),
-    {
-      kind: 'ok',
-      finishReason: 'stop',
-      toolCalls: [],
-      content: [{ type: 'text', text: 't' }],
-      responseMessages,
-      ...known,
-      cost: { state: 'known', value: '0.5' },
-      cleanup: 'unconfirmed',
-    },
-  );
-});
+/** Maps what the SDK handed over, for a request that may ask for an output. */
+async function map(
+  read: { step?: object; failure?: unknown; cleanup?: string },
+  request: object = stepRequest(),
+): Promise<unknown> {
+  const result: unknown = await Reflect.apply(toNativeResult, undefined, [
+    request,
+    { cleanup: 'confirmed', ...read },
+  ]);
+  return result;
+}
 
-const withOutput = (
-  parseCompleteOutput: (given: { text: string }) => unknown,
-) => ({
-  ...request,
-  output: { parseCompleteOutput },
-});
-
-test('MOD-12 MOD-51: the object is parsed from the text of a stop only', async () => {
-  const parsed: unknown[] = [];
-  const asked = withOutput((given) => {
-    parsed.push(given.text);
-    return Promise.resolve({ label: 'ok' });
-  });
-  const read = (finishReason: string) =>
-    mapped(asked, completed({ finishReason }), undefined);
-  const base = {
-    kind: 'ok',
-    toolCalls: [],
-    content: [{ type: 'text', text: 't' }],
-    responseMessages,
-    ...known,
-    cost: { state: 'known', value: '0.5' },
-    cleanup: 'confirmed',
+/** A request whose output parses with `parse`, and the texts it was given. */
+function makeParsing(parse: () => Promise<unknown>) {
+  const parsed: string[] = [];
+  const parseCompleteOutput = async ({ text }: { text: string }) => {
+    parsed.push(text);
+    return await parse();
   };
-  assert.deepEqual(await read('stop'), {
-    ...base,
-    finishReason: 'stop',
-    object: { label: 'ok' },
-  });
-  assert.deepEqual(await read('tool-calls'), {
-    ...base,
-    finishReason: 'tool-calls',
-  });
-  assert.deepEqual(parsed, ['t']);
-});
-
-test('MOD-21: a reply whose output does not parse keeps its stated cost and tokens', async () => {
-  const asked = withOutput(() => Promise.reject(new Error('no')));
-  assert.deepEqual(await mapped(asked, completed(), undefined), {
-    kind: 'error',
-    transient: false,
-    quantity: absent,
-    tokens: known.tokens,
-    cost: { state: 'known', value: '0.5' },
-    cleanup: 'confirmed',
-  });
-});
-
-test('MOD-18 MOD-21: a failure is transient only when the API says retryable, and carries its status', async () => {
-  const base = {
-    kind: 'error',
-    quantity: absent,
-    cost: absent,
-    cleanup: 'unconfirmed',
+  return {
+    parsed,
+    request: { ...stepRequest(), output: { parseCompleteOutput } },
   };
-  for (const [failure, transient, status] of [
-    [apiError(429, true), true, 429],
-    [apiError(503, true), true, 503],
-    [apiError(400, false), false, 400],
-    [apiError(undefined, true), true, undefined],
-    [new Error('x'), false, undefined],
-  ] as const) {
-    assert.deepEqual(
-      await mapped(request, completed(), failure, 'unconfirmed'),
-      { ...base, transient, ...(status === undefined ? {} : { status }) },
+}
+
+test.each([{ cleanup: 'confirmed' }, { cleanup: 'unconfirmed' }])(
+  'MOD-12 MOD-18 MOD-19 MOD-21 a completed step is mapped with its text, messages, counts and cost, and the cleanup $cleanup',
+  async ({ cleanup }) => {
+    const result = await map({ step: makeStep(), cleanup });
+
+    expect(result).toStrictEqual({ ...COMPLETED, cleanup });
+  },
+);
+
+test.each([
+  { finishReason: 'stop', carried: { object: { label: 'ok' } }, texts: ['t'] },
+  { finishReason: 'tool-calls', carried: {}, texts: [] },
+])(
+  'MOD-51 a step that finishes with $finishReason carries $carried, parsed from $texts',
+  async ({ finishReason, carried, texts }) => {
+    const { request, parsed } = makeParsing(
+      async () => await Promise.resolve({ label: 'ok' }),
     );
-  }
-  assert.deepEqual(await mapped(request, undefined, undefined), {
-    ...base,
-    transient: false,
-    cleanup: 'confirmed',
+
+    const result = await map({ step: makeStep({ finishReason }) }, request);
+
+    expect(result).toStrictEqual({ ...COMPLETED, finishReason, ...carried });
+    expect(parsed).toStrictEqual(texts);
+  },
+);
+
+test('MOD-21 MOD-36 MOD-52 a reply whose object does not parse is an error that keeps its finish reason, counts and cost', async () => {
+  const { request } = makeParsing(
+    async () => await Promise.reject(new Error('no')),
+  );
+
+  const result = await map({ step: makeStep() }, request);
+
+  expect(result).toStrictEqual(FAILED_AFTER_REPLY);
+});
+
+test('MOD-36 MOD-168 a failure after the completed step is an error that keeps what the step stated', async () => {
+  const failure = new Error('connection lost');
+
+  const result = await map({ step: makeStep(), failure });
+
+  expect(result).toStrictEqual(FAILED_AFTER_REPLY);
+});
+
+test('MOD-121 a refused response after the completed step also keeps its status', async () => {
+  const failure = makeApiError(true, 503);
+
+  const result = await map({ step: makeStep(), failure });
+
+  expect(result).toStrictEqual({
+    ...FAILED_AFTER_REPLY,
+    transient: true,
+    status: 503,
   });
 });
 
-test('MOD-19: an object failure keeps its usage', async () => {
-  const failure = new NoObjectGeneratedError({
-    usage,
-    response: { id: 'r', modelId: 'm', timestamp: new Date(0) },
-    finishReason: 'stop',
-  });
-  assert.deepEqual(await mapped(request, undefined, failure), {
-    kind: 'error',
-    transient: false,
-    ...known,
-    cost: absent,
-    cleanup: 'confirmed',
-  });
+test.each([
+  {
+    failure: makeApiError(true, 429),
+    stated: { transient: true, status: 429 },
+  },
+  {
+    failure: makeApiError(true, 503),
+    stated: { transient: true, status: 503 },
+  },
+  {
+    failure: makeApiError(false, 400),
+    stated: { transient: false, status: 400 },
+  },
+  { failure: makeApiError(true), stated: { transient: true } },
+  { failure: new Error('x'), stated: { transient: false } },
+  { failure: undefined, stated: { transient: false } },
+])(
+  'MOD-117 MOD-121 MOD-122 MOD-123 the failure $failure without a completed step states only $stated',
+  async ({ failure, stated }) => {
+    const result = await map({ failure, cleanup: 'unconfirmed' });
+
+    expect(result).toStrictEqual({
+      kind: 'error',
+      quantity: ABSENT,
+      cost: ABSENT,
+      cleanup: 'unconfirmed',
+      ...stated,
+    });
+  },
+);
+
+test('MOD-14 MOD-123 a step whose provider stated no finish reason carries none', async () => {
+  const step = makeStep({ finishReason: 'other', rawFinishReason: undefined });
+
+  const result = await map({ step });
+
+  expect(result).toStrictEqual({ ...COMPLETED, finishReason: undefined });
 });
 
-const counted = (value: unknown): unknown =>
-  Reflect.apply(quantityFromUsage, undefined, [value]);
+test.each([
+  { usage: { totalTokens: -1 }, quantity: { state: 'unresolved' } },
+  { usage: { totalTokens: 1.5 }, quantity: { state: 'unresolved' } },
+  { usage: { totalTokens: 2 ** 53 }, quantity: { state: 'unresolved' } },
+  { usage: { totalTokens: Number.NaN }, quantity: { state: 'unresolved' } },
+  { usage: { totalTokens: Infinity }, quantity: { state: 'unresolved' } },
+  { usage: undefined, quantity: ABSENT },
+  { usage: {}, quantity: ABSENT },
+  { usage: { totalTokens: 0 }, quantity: ABSENT },
+  {
+    usage: { totalTokens: 0, raw: {} },
+    quantity: { state: 'known', value: 0 },
+  },
+  {
+    usage: { totalTokens: 0, inputTokenDetails: { noCacheTokens: 0 } },
+    quantity: { state: 'known', value: 0 },
+  },
+  { usage: { totalTokens: 7 }, quantity: { state: 'known', value: 7 } },
+])(
+  'MOD-116 MOD-117 the token total of $usage is $quantity',
+  ({ usage, quantity }) => {
+    const read: unknown = Reflect.apply(quantityFromUsage, undefined, [usage]);
 
-test('MOD-19: a token count that is unsafe or negative is unresolved, and a zero the provider did not report is absent, never zero', () => {
-  for (const totalTokens of [-1, 1.5, 2 ** 53, Number.NaN, Infinity]) {
-    assert.deepEqual(counted({ totalTokens }), { state: 'unresolved' });
-  }
-  assert.deepEqual(counted(undefined), absent);
-  assert.deepEqual(counted({}), absent);
-  assert.deepEqual(counted({ totalTokens: 0 }), absent);
-  for (const reported of [
-    { totalTokens: 0, raw: {} },
-    { totalTokens: 0, inputTokenDetails: { noCacheTokens: 0 } },
-  ]) {
-    assert.deepEqual(counted(reported), { state: 'known', value: 0 });
-  }
-  assert.deepEqual(counted({ totalTokens: 7 }), { state: 'known', value: 7 });
-});
+    expect(read).toStrictEqual(quantity);
+  },
+);
 
-const tokens = (raw: unknown): unknown =>
-  Reflect.apply(tokensFromUsage, undefined, [{ raw }]);
-
-test('MOD-41: cached input and reasoning output are counted only where the provider reported them', () => {
-  assert.deepEqual(
-    tokens({
+test.each([
+  {
+    raw: {
       prompt_tokens: 10,
       completion_tokens: 5,
       prompt_tokens_details: { cached_tokens: 8 },
       completion_tokens_details: { reasoning_tokens: 2 },
-    }),
-    { input: 10, output: 5, cachedInput: 8, reasoning: 2 },
-  );
-  assert.deepEqual(tokens({ prompt_tokens: 10, completion_tokens: 5 }), {
-    input: 10,
-    output: 5,
-  });
+    },
+    tokens: { input: 10, output: 5, cachedInput: 8, reasoning: 2 },
+  },
+  {
+    raw: { prompt_tokens: 10, completion_tokens: 5 },
+    tokens: { input: 10, output: 5 },
+  },
+  { raw: { prompt_tokens: 0 }, tokens: { input: 0 } },
+  { raw: { total_tokens: 7, completion_tokens: 3 }, tokens: { output: 3 } },
+  { raw: { prompt_tokens: -1 }, tokens: {} },
+  { raw: { prompt_tokens: 1.5 }, tokens: {} },
+  { raw: { prompt_tokens: '3' }, tokens: {} },
+  { raw: { prompt_tokens: 2 ** 53 }, tokens: {} },
+  { raw: { prompt_tokens: null }, tokens: {} },
+  { raw: undefined, tokens: {} },
+  { raw: null, tokens: {} },
+  { raw: 'x', tokens: {} },
+])(
+  'MOD-19 MOD-41 MOD-117 MOD-118 the counts of the provider’s usage $raw are $tokens',
+  ({ raw, tokens }) => {
+    const read: unknown = Reflect.apply(tokensFromUsage, undefined, [{ raw }]);
+
+    expect(read).toStrictEqual(tokens);
+  },
+);
+
+test('MOD-117 MOD-118 counts that only the SDK states are not taken', () => {
+  const { raw: _, ...usage } = USAGE;
+
+  const tokens: unknown = Reflect.apply(tokensFromUsage, undefined, [usage]);
+
+  expect(tokens).toStrictEqual({});
 });
 
-test('MOD-19: a count that is not a nonnegative safe integer is not carried', () => {
-  assert.deepEqual(tokens({ prompt_tokens: 0 }), { input: 0 });
-  for (const bad of [-1, 1.5, '3', 2 ** 53, null]) {
-    assert.deepEqual(tokens({ prompt_tokens: bad }), {});
-  }
-  for (const raw of [undefined, null, 'x']) {
-    assert.deepEqual(tokens(raw), {});
-  }
-  assert.deepEqual(tokensFromUsage(undefined), {});
+test('MOD-117 without a usage there is no count', () => {
+  const tokens = tokensFromUsage(undefined);
+
+  expect(tokens).toStrictEqual({});
 });
 
-const cost = (stated: unknown): unknown =>
-  Reflect.apply(costFromMetadata, undefined, [
-    { openrouter: { usage: stated } },
+test.each([
+  { usage: 'x', cost: ABSENT },
+  { usage: {}, cost: ABSENT },
+  { usage: { cost: null }, cost: ABSENT },
+  { usage: Object.assign([], { cost: 1 }), cost: ABSENT },
+  { usage: { cost: -1 }, cost: { state: 'unresolved' } },
+  { usage: { cost: 'abc' }, cost: { state: 'unresolved' } },
+  { usage: { cost: '0.5' }, cost: { state: 'unresolved' } },
+  { usage: { cost: Number.NaN }, cost: { state: 'unresolved' } },
+  { usage: { cost: Infinity }, cost: { state: 'unresolved' } },
+  { usage: { cost: 0.5 }, cost: { state: 'known', value: '0.5' } },
+  { usage: { cost: 0 }, cost: { state: 'known', value: '0' } },
+])('MOD-88 MOD-122 the cost stated in $usage is $cost', ({ usage, cost }) => {
+  const read: unknown = Reflect.apply(costFromMetadata, undefined, [
+    { openrouter: { usage } },
   ]);
 
-test('MOD-88: a malformed provider cost is unresolved, a missing or non-object one absent, a good one known', () => {
-  for (const stated of [
-    'x',
-    {},
-    { cost: null },
-    Object.assign([], { cost: 1 }),
-  ]) {
-    assert.deepEqual(cost(stated), absent);
-  }
-  assert.deepEqual(costFromMetadata(undefined), absent);
-  for (const bad of [-1, 'abc', '0.5', Number.NaN, Infinity]) {
-    assert.deepEqual(cost({ cost: bad }), { state: 'unresolved' });
-  }
-  assert.deepEqual(cost({ cost: 0.5 }), { state: 'known', value: '0.5' });
-  assert.deepEqual(cost({ cost: 0 }), { state: 'known', value: '0' });
+  expect(read).toStrictEqual(cost);
 });
 
-test('MOD-13: a native call is read as its id, name and input, marked only when dynamic or invalid', () => {
-  const call = { toolCallId: 'c', toolName: 'n', input: 1, output: 'secret' };
+test('MOD-122 without provider metadata no cost is stated', () => {
+  const cost = costFromMetadata(undefined);
+
+  expect(cost).toStrictEqual(ABSENT);
+});
+
+test('MOD-13 MOD-98 native calls are read in order as their id, name and input, marked only when dynamic or invalid', () => {
+  const call = { toolCallId: 'c', toolName: 'n', input: 1 };
+  const other = { toolCallId: 'd', toolName: 'm', input: 2 };
+
   const read: unknown = Reflect.apply(toNativeToolCalls, undefined, [
     [
-      { ...call, dynamic: false, invalid: false },
-      { ...call, dynamic: true, invalid: true },
+      { ...call, output: 'secret', dynamic: false, invalid: false },
+      { ...other, output: 'secret', dynamic: true, invalid: true },
     ],
   ]);
-  const plain = { toolCallId: 'c', toolName: 'n', input: 1 };
-  assert.deepEqual(read, [plain, { ...plain, dynamic: true, invalid: true }]);
+
+  expect(read).toStrictEqual([
+    call,
+    { ...other, dynamic: true, invalid: true },
+  ]);
 });
 
-test('MOD-15: a content part keeps its type, text, and for a call its id and provider metadata', () => {
+test('MOD-107 MOD-108 a content part keeps its type and text, and for a call its id and provider metadata', () => {
   const providerMetadata = { openrouter: {} };
+
   const read: unknown = Reflect.apply(toNativeContent, undefined, [
     [
       { type: 'text', text: 'a', providerMetadata },
@@ -265,7 +324,8 @@ test('MOD-15: a content part keeps its type, text, and for a call its id and pro
       { type: 'tool-error', toolCallId: 'e' },
     ],
   ]);
-  assert.deepEqual(read, [
+
+  expect(read).toStrictEqual([
     { type: 'text', text: 'a' },
     { type: 'reasoning', text: 'r' },
     { type: 'tool-call', toolCallId: 'c', providerMetadata },

@@ -218,7 +218,7 @@ const MODEL_CALL: Attributes = {
   'offscreen.model_call.dispatch': 'sent',
   'offscreen.model_call.outcome': 'held',
   'offscreen.model_call.result': 'unknown',
-  'offscreen.model_call.result_code': 'cleanup-unconfirmed',
+  'offscreen.model_call.result_code': 'cleanup_unconfirmed',
   'offscreen.model_call.settlement': 'unresolved',
   'offscreen.usage.cost_known': true,
   'offscreen.usage.cost_usd': 0.0001,

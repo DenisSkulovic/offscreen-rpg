@@ -1,147 +1,233 @@
-// Specification tests of the cost stated at once for a possibly sent step (MOD-42).
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
-import type { UnitPrices } from '../step/quote.rules.js';
-import { chargeOf, type SupplierReply } from './charge.rules.js';
+import { expect, test, vi } from 'vitest';
+import { decideCharge } from './charge.rules.js';
 
-const prices = {
+const PRICES = {
   inputMicrousdPerMillionTokens: '150000',
   cachedInputMicrousdPerMillionTokens: '75000',
   outputMicrousdPerMillionTokens: '600000',
 };
-const free = {
+const UNCACHED_PRICES = {
+  inputMicrousdPerMillionTokens: '150000',
+  outputMicrousdPerMillionTokens: '600000',
+};
+const FREE = {
   inputMicrousdPerMillionTokens: '0',
   outputMicrousdPerMillionTokens: '0',
 };
-const usage = { input: 1000, cachedInput: 400, output: 100 };
-// (600 * 150000 + 400 * 75000 + 100 * 600000) / 10^12
-const rated = { costUsd: '0.000180000000', basis: 'estimated' };
-const whole = { costUsd: '0.001000000000', basis: 'estimated' };
-const charge = (reply: SupplierReply, at: UnitPrices = prices) =>
-  chargeOf(at, 1_000n, reply);
+const RESERVED = 1000n;
+const USAGE = { input: 1000, cachedInput: 400, output: 100 };
+/** `USAGE` at `PRICES`: (600 * 150000 + 400 * 75000 + 100 * 600000) / 10^12. */
+const RATED = { costUsd: '0.000180000000', basis: 'estimated' };
+const WHOLE_RESERVATION = { costUsd: '0.001000000000', basis: 'estimated' };
 
-test('MOD-42 MOD-67: a stated cost within the reservation is the reported cost, as written', () => {
-  for (const cost of [
-    '0.0002',
-    '0.001',
-    '0.0010000',
-    '1e-3',
-    '10E-4',
-    '0.000000000001',
-  ]) {
-    assert.deepEqual(charge({ cost, usage }), {
-      costUsd: cost,
-      basis: 'reported',
-    });
-  }
+test.each([
+  { cost: '0.0002' },
+  { cost: '0.001' },
+  { cost: '0.0010000' },
+  { cost: '1e-3' },
+  { cost: '10E-4' },
+  { cost: '0.000000000001' },
+])(
+  'MOD-42 MOD-67 the stated cost $cost, within the reservation, is reported as written',
+  ({ cost }) => {
+    const charge = decideCharge(PRICES, RESERVED, { cost, usage: USAGE });
+
+    expect(charge).toStrictEqual({ costUsd: cost, basis: 'reported' });
+  },
+);
+
+test.each([
+  { cost: '0.0011' },
+  { cost: '0.001000001' },
+  { cost: '1' },
+  { cost: '1e3' },
+  { cost: '0.0000011e3' },
+])(
+  'MOD-42 MOD-68 the stated cost $cost, above the reservation, costs the whole reservation',
+  ({ cost }) => {
+    const charge = decideCharge(PRICES, RESERVED, { cost, usage: USAGE });
+
+    expect(charge).toStrictEqual(WHOLE_RESERVATION);
+  },
+);
+
+test.each([
+  { cost: '0' },
+  { cost: '0.000' },
+  { cost: '-1' },
+  { cost: 'abc' },
+  { cost: `0.0001${'0'.repeat(60)}` },
+])(
+  'MOD-42 MOD-69 the unusable stated cost $cost is replaced by the tokens at the prices',
+  ({ cost }) => {
+    const charge = decideCharge(PRICES, RESERVED, { cost, usage: USAGE });
+
+    expect(charge).toStrictEqual(RATED);
+  },
+);
+
+test('MOD-42 MOD-69 MOD-164 a reply without a cost costs its tokens at the prices, cached input at its own', () => {
+  const charge = decideCharge(PRICES, RESERVED, { usage: USAGE });
+
+  expect(charge).toStrictEqual(RATED);
 });
 
-test('MOD-42 MOD-68: a stated cost above the reservation costs the whole reservation', () => {
-  for (const cost of ['0.0011', '0.001000001', '1', '1e3', '0.0000011e3']) {
-    assert.deepEqual(charge({ cost, usage }), whole, cost);
-  }
+test('MOD-164 cached input costs the input price when it has none of its own', () => {
+  const charge = decideCharge(UNCACHED_PRICES, RESERVED, { usage: USAGE });
+
+  expect(charge).toStrictEqual({
+    costUsd: '0.000210000000',
+    basis: 'estimated',
+  });
 });
 
-test('MOD-42 MOD-69: a zero, unreadable or absent cost is rated from the tokens', () => {
-  for (const cost of [
-    '0',
-    '0.000',
-    '-1',
-    'abc',
-    `0.0001${'0'.repeat(60)}`,
-    undefined,
-  ]) {
-    const reply = cost === undefined ? { usage } : { cost, usage };
-    assert.deepEqual(charge(reply), rated, cost);
-  }
+test('MOD-165 cached input counts for no more than the input', () => {
+  const usage = { input: 100, cachedInput: 400, output: 0 };
+
+  const charge = decideCharge(PRICES, RESERVED, { usage });
+
+  expect(charge).toStrictEqual({
+    costUsd: '0.000007500000',
+    basis: 'estimated',
+  });
 });
 
-test('MOD-42 MOD-69: cached input is priced as input when no cached price is given, and never exceeds the input', () => {
-  const { inputMicrousdPerMillionTokens, outputMicrousdPerMillionTokens } =
-    prices;
-  assert.deepEqual(
-    charge(
-      { usage },
-      {
-        inputMicrousdPerMillionTokens,
-        outputMicrousdPerMillionTokens,
-        cachedInputMicrousdPerMillionTokens: inputMicrousdPerMillionTokens,
-      },
-    ),
-    chargeOf(
-      { inputMicrousdPerMillionTokens, outputMicrousdPerMillionTokens },
-      1_000n,
-      { usage },
-    ),
-  );
-  assert.deepEqual(
-    chargeOf(
-      { inputMicrousdPerMillionTokens, outputMicrousdPerMillionTokens },
-      1_000n,
-      { usage },
-    ),
-    { costUsd: '0.000210000000', basis: 'estimated' },
-  );
-  // 100 cached * 75000, never 400.
-  assert.deepEqual(
-    charge({ usage: { input: 100, cachedInput: 400, output: 0 } }),
-    { costUsd: '0.000007500000', basis: 'estimated' },
-  );
-  assert.deepEqual(charge({ usage: { input: 100, output: 0 } }), {
+test('MOD-69 input whose cached part is not reported costs the input price', () => {
+  const usage = { input: 100, output: 0 };
+
+  const charge = decideCharge(PRICES, RESERVED, { usage });
+
+  expect(charge).toStrictEqual({
     costUsd: '0.000015000000',
     basis: 'estimated',
   });
 });
 
-test('MOD-42 MOD-67: a zero cost is taken when the prices are zero, and only then', () => {
-  assert.deepEqual(charge({ cost: '0', usage: {} }, free), {
-    costUsd: '0',
-    basis: 'reported',
-  });
-  for (const at of [
-    { ...prices, inputMicrousdPerMillionTokens: '0' },
-    { ...prices, outputMicrousdPerMillionTokens: '0' },
-  ]) {
-    assert.deepEqual(charge({ cost: '0', usage: {} }, at), whole);
-  }
+test('MOD-163 a stated cost of zero is reported where the prices are zero', () => {
+  const charge = decideCharge(FREE, RESERVED, { cost: '0', usage: {} });
+
+  expect(charge).toStrictEqual({ costUsd: '0', basis: 'reported' });
 });
 
-test('MOD-42 MOD-70: without both token counts the whole reservation is the estimate', () => {
-  for (const counts of [{ input: 5 }, { output: 5 }, {}]) {
-    assert.deepEqual(charge({ usage: counts, status: 500 }), whole);
-  }
+test.each([
+  { priced: 'output', free: { inputMicrousdPerMillionTokens: '0' } },
+  { priced: 'input', free: { outputMicrousdPerMillionTokens: '0' } },
+  {
+    priced: 'cached input',
+    free: { ...FREE, cachedInputMicrousdPerMillionTokens: '75000' },
+  },
+])(
+  'MOD-163 a stated cost of zero is not taken where only $priced has a price',
+  ({ free }) => {
+    const prices = { ...PRICES, ...free };
+
+    const charge = decideCharge(prices, RESERVED, { cost: '0', usage: {} });
+
+    expect(charge).toStrictEqual(WHOLE_RESERVATION);
+  },
+);
+
+test.each([{ usage: { input: 5 } }, { usage: { output: 5 } }, { usage: {} }])(
+  'MOD-42 MOD-70 with only the counts $usage the whole reservation is the estimate',
+  ({ usage }) => {
+    const charge = decideCharge(PRICES, RESERVED, { usage, status: 500 });
+
+    expect(charge).toStrictEqual(WHOLE_RESERVATION);
+  },
+);
+
+test.each([
+  { status: 400 },
+  { status: 401 },
+  { status: 402 },
+  { status: 403 },
+  { status: 404 },
+  { status: 413 },
+  { status: 422 },
+  { status: 429 },
+])(
+  'MOD-42 MOD-66 MOD-162 the refusing status $status costs zero, reported',
+  ({ status }) => {
+    const reply = { status, cost: '0.0002', usage: USAGE };
+
+    const charge = decideCharge(PRICES, RESERVED, reply);
+
+    expect(charge).toStrictEqual({ costUsd: '0', basis: 'reported' });
+  },
+);
+
+test.each([
+  { status: 400 },
+  { status: 401 },
+  { status: 402 },
+  { status: 403 },
+  { status: 404 },
+  { status: 413 },
+  { status: 422 },
+  { status: 429 },
+])(
+  'MOD-66 MOD-162 the refusing status $status with an effect id costs zero, estimated',
+  ({ status }) => {
+    const reply = {
+      status,
+      cost: '0.0002',
+      usage: USAGE,
+      effectId: 'gen-1',
+    };
+
+    const charge = decideCharge(PRICES, RESERVED, reply);
+
+    expect(charge).toStrictEqual({ costUsd: '0', basis: 'estimated' });
+  },
+);
+
+test.each([
+  { status: 200 },
+  { status: 399 },
+  { status: 405 },
+  { status: 408 },
+  { status: 409 },
+  { status: 412 },
+  { status: 414 },
+  { status: 423 },
+  { status: 428 },
+  { status: 430 },
+  { status: 500 },
+])('MOD-69 the status $status is charged', ({ status }) => {
+  const charge = decideCharge(PRICES, RESERVED, { status, usage: USAGE });
+
+  expect(charge).toStrictEqual(RATED);
 });
 
-test('MOD-42 MOD-66: each refusing status costs zero, estimated when an effect id was seen', () => {
-  for (const status of [400, 401, 402, 403, 404, 413, 422, 429]) {
-    const reply = { status, cost: '0.0002', usage };
-    assert.deepEqual(charge(reply), { costUsd: '0', basis: 'reported' });
-    assert.deepEqual(charge({ ...reply, effectId: 'gen-1' }), {
-      costUsd: '0',
-      basis: 'estimated',
+// One output token costs one micro-USD here, so 1000 tokens are the reservation.
+test.each([
+  { output: 999, costUsd: '0.000999000000' },
+  { output: 1000, costUsd: '0.001000000000' },
+  { output: 1001, costUsd: '0.001000000000' },
+  { output: 1_000_000, costUsd: '0.001000000000' },
+])(
+  'MOD-166 an estimate for $output output tokens is held to the reservation: $costUsd',
+  ({ output, costUsd }) => {
+    const prices = { ...PRICES, outputMicrousdPerMillionTokens: '1000000' };
+
+    const charge = decideCharge(prices, RESERVED, {
+      usage: { input: 0, output },
     });
-  }
-});
 
-test('MOD-42: any other status is charged', () => {
-  for (const status of [
-    200, 399, 405, 408, 409, 412, 414, 423, 428, 430, 500,
-  ]) {
-    assert.deepEqual(charge({ status, usage }), rated, String(status));
-  }
-});
+    expect(charge).toStrictEqual({ costUsd, basis: 'estimated' });
+  },
+);
 
-test('MOD-42 MOD-69: an estimate is never above the reservation', () => {
-  assert.deepEqual(charge({ usage: { input: 0, output: 1_000_000 } }), whole);
-  // Exactly the reservation is rated; one token more is not above it.
-  const at = { ...prices, outputMicrousdPerMillionTokens: '1000000' };
-  for (const output of [1000, 1001]) {
-    assert.deepEqual(charge({ usage: { input: 0, output } }, at), whole);
-  }
-  assert.deepEqual(charge({ usage: { input: 0, output: 999 } }, at), {
-    costUsd: '0.000999000000',
-    basis: 'estimated',
+test('MOD-161 a charge is decided without a request to the provider', () => {
+  const fetch = vi.spyOn(globalThis, 'fetch');
+
+  const charge = decideCharge(PRICES, RESERVED, {
+    usage: {},
+    effectId: 'gen-1',
   });
+
+  expect(charge).toStrictEqual(WHOLE_RESERVATION);
+  expect(fetch).not.toHaveBeenCalled();
 });
 
 test.todo(

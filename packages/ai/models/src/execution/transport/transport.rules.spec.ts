@@ -1,5 +1,4 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 import {
   findEffectId,
   findPinRefusal,
@@ -7,7 +6,8 @@ import {
   toEndpointUrl,
 } from './transport.rules.js';
 
-const good = {
+const ENDPOINT = 'https://a/v1/chat/completions';
+const CONFIG = {
   kind: 'live',
   baseURL: 'https://provider.invalid/api/v1',
   endpointPath: '/chat/completions',
@@ -15,70 +15,142 @@ const good = {
   maxResponseBytes: 1,
   effectIdHeaders: ['x-generation-id'],
 };
-const check = (over: object) => () => {
-  requireTransportConfig({ ...good, ...over });
-};
+const INVALID = new TypeError('invalid transport config');
 
-test('MOD-1: a live or scripted transport over HTTP(S) with positive safe bounds is accepted', () => {
-  for (const over of [
-    {},
-    { kind: 'scripted' },
-    { baseURL: 'http://localhost:1' },
-    { maxRequestBytes: Number.MAX_SAFE_INTEGER },
-    { effectIdHeaders: [] },
-  ]) {
-    assert.doesNotThrow(check(over));
-  }
+/** The check of a configuration as plain JavaScript may pass it. */
+function checkConfig(changes: object): () => void {
+  return () => {
+    requireTransportConfig({ ...CONFIG, ...changes });
+  };
+}
+
+test.each([
+  { changes: { kind: 'live' } },
+  { changes: { kind: 'scripted' } },
+  { changes: { baseURL: 'http://localhost:1' } },
+  { changes: { maxRequestBytes: Number.MAX_SAFE_INTEGER } },
+  { changes: { effectIdHeaders: [] } },
+])(
+  'MOD-1 MOD-142 MOD-144 MOD-145 a configuration with $changes is accepted',
+  ({ changes }) => {
+    const check = checkConfig(changes);
+
+    expect(check).not.toThrow();
+  },
+);
+
+test('MOD-1 an unknown transport kind is refused', () => {
+  const check = checkConfig({ kind: 'mock' });
+
+  expect(check).toThrow(new TypeError('unknown transport kind'));
 });
 
-test('MOD-1: an unknown kind, base URL, endpoint, bound or header list is refused', () => {
-  const bounds = [0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1, '1', undefined];
-  for (const over of [
-    { kind: 'mock' },
-    { baseURL: 'file:///x' },
-    { baseURL: 'ws://x' },
-    { baseURL: 'not a url' },
-    { endpointPath: '/other' },
-    { effectIdHeaders: 'x-generation-id' },
-    ...bounds.map((maxRequestBytes) => ({ maxRequestBytes })),
-    ...bounds.map((maxResponseBytes) => ({ maxResponseBytes })),
-  ]) {
-    assert.throws(check(over), TypeError, JSON.stringify(over));
-  }
-});
+test.each([{ baseURL: 'file:///x' }, { baseURL: 'ws://x' }])(
+  'MOD-142 the base URL $baseURL, which is not HTTP, is refused',
+  ({ baseURL }) => {
+    const check = checkConfig({ baseURL });
 
-test('MOD-2: the endpoint is the base without its trailing slashes and the path', () => {
-  for (const base of ['https://a/v1', 'https://a/v1/', 'https://a/v1//']) {
-    assert.equal(
-      toEndpointUrl(base, '/chat/completions'),
-      'https://a/v1/chat/completions',
-    );
-  }
-});
+    expect(check).toThrow(new TypeError('invalid transport baseURL'));
+  },
+);
 
-test('MOD-2: only a POST to exactly the endpoint may be sent', () => {
-  const url = 'https://a/v1/chat/completions';
-  assert.equal(findPinRefusal({ url, method: 'POST' }, url), undefined);
-  assert.equal(
-    findPinRefusal({ url: `${url}?x=1`, method: 'POST' }, url),
-    'url',
+test('MOD-142 a base URL that is no URL is refused', () => {
+  const check = checkConfig({ baseURL: 'not a url' });
+
+  expect(check).toThrow(
+    expect.objectContaining({ name: 'TypeError', code: 'ERR_INVALID_URL' }),
   );
-  assert.equal(findPinRefusal({ url: `${url}/`, method: 'POST' }, url), 'url');
-  assert.equal(findPinRefusal({ url, method: 'PUT' }, url), 'method');
-  assert.equal(findPinRefusal({ url, method: 'GET' }, url), 'method');
 });
 
-test('MOD-20 MOD-60: the effect id is the first configured header that carries one, trimmed', () => {
-  const headers = new Headers({
-    'x-generation-id': '  ',
-    'x-request-id': ' gen-1 ',
-    'x-other': 'gen-2',
-  });
-  assert.equal(
-    findEffectId(headers, ['x-generation-id', 'X-Request-Id', 'x-other']),
-    'gen-1',
-  );
-  assert.equal(findEffectId(headers, ['x-other', 'x-request-id']), 'gen-2');
-  assert.equal(findEffectId(headers, ['x-generation-id']), undefined);
-  assert.equal(findEffectId(headers, []), undefined);
+test('MOD-143 another endpoint path is refused', () => {
+  const check = checkConfig({ endpointPath: '/other' });
+
+  expect(check).toThrow(INVALID);
 });
+
+test.each([
+  { bound: 0 },
+  { bound: -1 },
+  { bound: 1.5 },
+  { bound: Number.MAX_SAFE_INTEGER + 1 },
+  { bound: '1' },
+  { bound: undefined },
+])('MOD-144 a request bound of $bound bytes is refused', ({ bound }) => {
+  const check = checkConfig({ maxRequestBytes: bound });
+
+  expect(check).toThrow(INVALID);
+});
+
+test.each([
+  { bound: 0 },
+  { bound: -1 },
+  { bound: 1.5 },
+  { bound: Number.MAX_SAFE_INTEGER + 1 },
+  { bound: '1' },
+  { bound: undefined },
+])('MOD-144 a response bound of $bound bytes is refused', ({ bound }) => {
+  const check = checkConfig({ maxResponseBytes: bound });
+
+  expect(check).toThrow(INVALID);
+});
+
+test('MOD-145 effect-id header names that are no list are refused', () => {
+  const check = checkConfig({ effectIdHeaders: 'x-generation-id' });
+
+  expect(check).toThrow(INVALID);
+});
+
+test.each([
+  { base: 'https://a/v1' },
+  { base: 'https://a/v1/' },
+  { base: 'https://a/v1//' },
+])('MOD-2 the endpoint of the base $base has one slash', ({ base }) => {
+  const url = toEndpointUrl(base, '/chat/completions');
+
+  expect(url).toBe(ENDPOINT);
+});
+
+test('MOD-2 MOD-148 a POST to the endpoint may be sent', () => {
+  const refusal = findPinRefusal({ url: ENDPOINT, method: 'POST' }, ENDPOINT);
+
+  expect(refusal).toBeUndefined();
+});
+
+test.each([
+  { url: `${ENDPOINT}?x=1` },
+  { url: `${ENDPOINT}/` },
+  { url: 'https://b/v1/chat/completions' },
+])('MOD-2 a request to $url is refused for its URL', ({ url }) => {
+  const refusal = findPinRefusal({ url, method: 'POST' }, ENDPOINT);
+
+  expect(refusal).toBe('url');
+});
+
+test.each([{ method: 'PUT' }, { method: 'GET' }])(
+  'MOD-148 a $method to the endpoint is refused for its method',
+  ({ method }) => {
+    const refusal = findPinRefusal({ url: ENDPOINT, method }, ENDPOINT);
+
+    expect(refusal).toBe('method');
+  },
+);
+
+test.each([
+  { names: ['x-generation-id', 'X-Request-Id', 'x-other'], id: 'gen-1' },
+  { names: ['x-other', 'x-request-id'], id: 'gen-2' },
+  { names: ['x-generation-id'], id: undefined },
+  { names: [], id: undefined },
+])(
+  'MOD-60 the effect id among the headers $names is $id, the first that is not blank',
+  ({ names, id }) => {
+    const headers = new Headers({
+      'x-generation-id': '  ',
+      'x-request-id': ' gen-1 ',
+      'x-other': 'gen-2',
+    });
+
+    const found = findEffectId(headers, names);
+
+    expect(found).toBe(id);
+  },
+);

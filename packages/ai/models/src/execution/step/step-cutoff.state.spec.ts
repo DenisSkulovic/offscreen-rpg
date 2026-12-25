@@ -1,124 +1,185 @@
-// Specification tests of when a step must stop, on virtual time (MOD-16, MOD-30).
-import assert from 'node:assert/strict';
-import { onTestFinished, test, vi } from 'vitest';
-import type { NativeResult } from './step-result.types.js';
+import { setImmediate } from 'node:timers/promises';
+import { expect, onTestFinished, test, vi } from 'vitest';
 import { StepCutoffState } from './step-cutoff.state.js';
+import type { NativeResult } from './step-result.types.js';
 
-const tick = () => new Promise((resolve) => setImmediate(resolve));
-const result: NativeResult = {
+const NOW = 1_000_000;
+const CLEANUP_MS = 2000;
+const RESULT: NativeResult = {
   kind: 'error',
   transient: false,
   quantity: { state: 'absent' },
   cost: { state: 'absent' },
   cleanup: 'confirmed',
 };
-const hanging = () => new Promise<typeof result>(() => undefined);
 
-function virtualTime() {
+/** A cutoff `deadlineMs` ahead on virtual time; `watch` collects how a wait ends. */
+function setup(deadlineMs = 100_000) {
   vi.useFakeTimers({
     toFake: ['setTimeout', 'clearTimeout', 'Date'],
-    now: 1_000_000,
+    now: NOW,
   });
-  onTestFinished(() => void vi.useRealTimers());
-  return async (ms: number) => {
-    await tick();
-    vi.advanceTimersByTime(ms);
-    await tick();
+  const caller = new AbortController();
+  const stepCutoffState = new StepCutoffState(
+    caller.signal,
+    NOW + deadlineMs,
+    () => new Date(vi.getMockedSystemTime() ?? NOW),
+  );
+  onTestFinished(() => {
+    stepCutoffState.clear();
+  });
+  return {
+    stepCutoffState,
+    caller,
+    advance: async (ms: number) => {
+      await setImmediate();
+      vi.advanceTimersByTime(ms);
+      await setImmediate();
+    },
+    watch: (work: Promise<NativeResult>) => {
+      const ends: unknown[] = [];
+      stepCutoffState.waitFor(work, CLEANUP_MS).then(
+        (end) => ends.push(end),
+        (error: unknown) => ends.push(error),
+      );
+      return ends;
+    },
   };
 }
-const watch = <T>(promise: Promise<T>) => {
-  const seen: T[] = [];
-  promise.then(
-    (value) => seen.push(value),
-    () => undefined,
-  );
-  return seen;
-};
 
-test('MOD-16 MOD-56: the step stops at its deadline and not before', async () => {
-  const advance = virtualTime();
-  const cutoff = new StepCutoffState(new AbortController().signal, 1_005_000);
-  await advance(4_999);
-  assert.equal(cutoff.stop.aborted, false);
-  assert.equal(cutoff.causeNow(), undefined);
-  await advance(1);
-  assert.equal(cutoff.stop.aborted, true);
-  assert.equal(cutoff.causeNow(), 'deadline-exhausted');
+function makeHanging(): Promise<NativeResult> {
+  return new Promise(() => undefined);
+}
+
+test('MOD-56 a step does not stop before its deadline', async () => {
+  const { stepCutoffState, advance } = setup(5000);
+
+  await advance(4999);
+
+  expect(stepCutoffState.stop.aborted).toBe(false);
+  expect(stepCutoffState.causeNow()).toBeUndefined();
 });
 
-test('MOD-16: the clock past the deadline is its cause though the timer has not run, and a caller abort wins', () => {
-  vi.useFakeTimers({ toFake: ['Date'], now: 1_000_000 });
-  onTestFinished(() => void vi.useRealTimers());
-  const caller = new AbortController();
-  const cutoff = new StepCutoffState(caller.signal, 1_000_010);
-  vi.advanceTimersByTime(10);
-  assert.equal(cutoff.causeNow(), 'deadline-exhausted');
+test('MOD-56 a step stops at its deadline', async () => {
+  const { stepCutoffState, advance } = setup(5000);
+
+  await advance(5000);
+
+  expect(stepCutoffState.stop.aborted).toBe(true);
+  expect(stepCutoffState.causeNow()).toBe('deadline_exhausted');
+});
+
+test('MOD-56 a deadline that the clock has passed counts before its timer has run', () => {
+  const { stepCutoffState } = setup(10);
+
+  vi.setSystemTime(NOW + 10);
+
+  expect(stepCutoffState.stop.aborted).toBe(false);
+  expect(stepCutoffState.causeNow()).toBe('deadline_exhausted');
+});
+
+test("MOD-16 a step stops at the caller's abort", () => {
+  const { stepCutoffState, caller } = setup();
+
   caller.abort();
-  assert.equal(cutoff.stop.aborted, true);
-  assert.equal(cutoff.causeNow(), 'caller-abort');
-  cutoff.clear();
+
+  expect(stepCutoffState.stop.aborted).toBe(true);
+  expect(stepCutoffState.causeNow()).toBe('caller_abort');
 });
 
-test('MOD-16: a cleared cutoff no longer expires', async () => {
-  const advance = virtualTime();
-  const cutoff = new StepCutoffState(new AbortController().signal, 1_000_010);
-  cutoff.clear();
+test('MOD-112 the abort is the cause also when the deadline passed first', async () => {
+  const { stepCutoffState, caller, advance } = setup(10);
   await advance(10);
-  assert.equal(cutoff.stop.aborted, false);
+
+  caller.abort();
+
+  expect(stepCutoffState.causeNow()).toBe('caller_abort');
 });
 
-test('MOD-18: a call that ends is its result, or threw', async () => {
-  const cutoff = new StepCutoffState(
-    new AbortController().signal,
-    Date.now() + 10_000,
+test('MOD-56 a cleared cutoff no longer stops at the deadline', async () => {
+  const { stepCutoffState, advance } = setup(10);
+
+  stepCutoffState.clear();
+  await advance(10);
+
+  expect(stepCutoffState.stop.aborted).toBe(false);
+});
+
+test('MOD-30 a call that ends by itself is its result', async () => {
+  const { stepCutoffState } = setup();
+
+  const end = await stepCutoffState.waitFor(Promise.resolve(RESULT), 1);
+
+  expect(end).toStrictEqual({ threw: false, native: RESULT });
+});
+
+test('MOD-115 a call that rejects threw', async () => {
+  const { stepCutoffState } = setup();
+
+  const end = await stepCutoffState.waitFor(
+    Promise.reject(new Error('no answer')),
+    1,
   );
-  assert.deepEqual(await cutoff.waitFor(Promise.resolve(result), 1), {
-    threw: false,
-    native: result,
-  });
-  assert.deepEqual(await cutoff.waitFor(Promise.reject(new Error('x')), 1), {
-    threw: true,
-  });
-  cutoff.clear();
+
+  expect(end).toStrictEqual({ threw: true });
 });
 
-test('MOD-30: a call that ignores the stop is hung exactly at the cleanup bound, whether stopped before or during the wait', async () => {
-  const advance = virtualTime();
-  for (const early of [true, false]) {
-    const caller = new AbortController();
-    const cutoff = new StepCutoffState(caller.signal, Date.now() + 100_000);
-    if (early) {
-      caller.abort();
-    }
-    const seen = watch(cutoff.waitFor(hanging(), 2_000));
-    if (!early) {
-      await advance(5_000);
-      assert.deepEqual(seen, []);
-      caller.abort();
-    }
-    await advance(1_999);
-    assert.deepEqual(seen, []);
-    await advance(1);
-    assert.deepEqual(seen, ['hung']);
-    cutoff.clear();
-  }
+test('MOD-30 a call that nothing stopped is waited for', async () => {
+  const { advance, watch } = setup();
+
+  const ends = watch(makeHanging());
+  await advance(5000);
+
+  expect(ends).toStrictEqual([]);
 });
 
-test('MOD-30: a stopped call that ends within the bound keeps its result', async () => {
-  const advance = virtualTime();
-  const caller = new AbortController();
-  const cutoff = new StepCutoffState(caller.signal, Date.now() + 100_000);
+test.each([
+  { waitedMs: 1999, ends: [] },
+  { waitedMs: 2000, ends: ['hung'] },
+])(
+  'MOD-30 a call stopped before the wait has ended as $ends after $waitedMs ms of a bound of 2000',
+  async ({ waitedMs, ends }) => {
+    const { caller, advance, watch } = setup();
+    caller.abort();
+
+    const seen = watch(makeHanging());
+    await advance(waitedMs);
+
+    expect(seen).toStrictEqual(ends);
+  },
+);
+
+test.each([
+  { waitedMs: 1999, ends: [] },
+  { waitedMs: 2000, ends: ['hung'] },
+])(
+  'MOD-30 a call stopped during the wait has ended as $ends after $waitedMs ms of a bound of 2000',
+  async ({ waitedMs, ends }) => {
+    const { caller, advance, watch } = setup();
+    const seen = watch(makeHanging());
+    await advance(5000);
+
+    caller.abort();
+    await advance(waitedMs);
+
+    expect(seen).toStrictEqual(ends);
+  },
+);
+
+test('MOD-30 a stopped call that ends within the bound keeps its result', async () => {
+  const { caller, advance, watch } = setup();
   let end = (): void => undefined;
-  const work = new Promise<typeof result>((resolve) => {
+  const work = new Promise<NativeResult>((resolve) => {
     end = () => {
-      resolve(result);
+      resolve(RESULT);
     };
   });
   caller.abort();
-  const seen = watch(cutoff.waitFor(work, 2_000));
-  await advance(1_999);
+
+  const seen = watch(work);
+  await advance(1999);
   end();
-  await tick();
-  assert.deepEqual(seen, [{ threw: false, native: result }]);
-  cutoff.clear();
+  await setImmediate();
+
+  expect(seen).toStrictEqual([{ threw: false, native: RESULT }]);
 });

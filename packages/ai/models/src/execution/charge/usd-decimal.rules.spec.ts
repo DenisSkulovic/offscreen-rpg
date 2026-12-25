@@ -1,43 +1,43 @@
-// MOD-22: a supplier cost is accepted only as a nonnegative exact decimal lexeme.
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 import { DecimalLexemeError } from './usd-decimal.errors.js';
 import { validateUsdDecimalLexeme } from './usd-decimal.rules.js';
 
-test('MOD-22 a cost lexeme that is empty, too long, malformed, negative, or beyond the exponent or digit bounds is refused', () => {
-  const refused = (lexeme: string, reason: string) => {
-    assert.throws(
-      () => validateUsdDecimalLexeme(lexeme),
-      (error) =>
-        error instanceof DecimalLexemeError && error.message.endsWith(reason),
-      lexeme,
+test.each([
+  { lexeme: '', reason: 'length' },
+  { lexeme: '1'.repeat(65), reason: 'length' },
+  { lexeme: `1e${'0'.repeat(62)}1`, reason: 'length' },
+  { lexeme: '-1', reason: 'syntax' },
+  { lexeme: '1.', reason: 'syntax' },
+  { lexeme: '.5', reason: 'syntax' },
+  { lexeme: '0x10', reason: 'syntax' },
+  { lexeme: ' 1', reason: 'syntax' },
+  { lexeme: '1e19', reason: 'exponent' },
+  { lexeme: '1e-19', reason: 'exponent' },
+  { lexeme: '1'.repeat(33), reason: 'mantissa' },
+  { lexeme: `${'1'.repeat(16)}.${'1'.repeat(17)}`, reason: 'mantissa' },
+])(
+  'MOD-167 the text "$lexeme" is no USD decimal for its $reason',
+  ({ lexeme, reason }) => {
+    expect(() => validateUsdDecimalLexeme(lexeme)).toThrow(
+      new DecimalLexemeError(reason),
     );
-  };
-  refused('', 'length');
-  refused('1'.repeat(65), 'length');
-  refused(`1e${'0'.repeat(62)}1`, 'length');
-  refused('-1', 'syntax');
-  refused('1.', 'syntax');
-  refused('.5', 'syntax');
-  refused('0x10', 'syntax');
-  refused(' 1', 'syntax');
-  refused('1e19', 'exponent');
-  refused('1e-19', 'exponent');
-  refused('1'.repeat(33), 'mantissa');
-  refused(`${'1'.repeat(16)}.${'1'.repeat(17)}`, 'mantissa');
-});
+  },
+);
 
-test('MOD-22 a lexeme at each bound is kept exactly as written', () => {
-  for (const lexeme of [
-    '0',
-    '0.00012',
-    '0.0001230',
-    '1.5e-18',
-    '1E+18',
-    `1e${'0'.repeat(61)}1`,
-    '1'.repeat(32),
-    `${'1'.repeat(16)}.${'1'.repeat(16)}`,
-  ]) {
-    assert.equal(validateUsdDecimalLexeme(lexeme), lexeme);
-  }
-});
+test.each([
+  { lexeme: '0' },
+  { lexeme: '0.00012' },
+  { lexeme: '0.0001230' },
+  { lexeme: '1.5e-18' },
+  { lexeme: '1E+18' },
+  { lexeme: `1e${'0'.repeat(61)}1` },
+  { lexeme: '1'.repeat(32) },
+  { lexeme: `${'1'.repeat(16)}.${'1'.repeat(16)}` },
+])(
+  'MOD-130 MOD-167 the USD decimal $lexeme is kept as written',
+  ({ lexeme }) => {
+    const kept = validateUsdDecimalLexeme(lexeme);
+
+    expect(kept).toBe(lexeme);
+  },
+);

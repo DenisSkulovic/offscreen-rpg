@@ -56,7 +56,6 @@ it('MEX-21 the call is built from the step: its number, recorded input, deadline
       maxOutputTokens: 77,
       instructions: 'Be brief',
       messages: [{ role: 'user', content: 'hi' }],
-      toolChoice: 'auto',
       tools,
       abortSignal: signal,
     },

@@ -1,75 +1,115 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 import { SendRecordState } from './send-record.state.js';
 
-const tick = () => new Promise((resolve) => setImmediate(resolve));
+const BYTES = new Uint8Array([1]);
 
-test('MOD-17: the record remembers that the permit was asked and whether it refused, giving the port the bytes', () => {
-  const bytes = new Uint8Array([1]);
-  for (const permitted of [true, false]) {
-    const seen: Uint8Array[] = [];
-    const record = new SendRecordState({
-      consume: (given) => (seen.push(given), permitted),
-    });
-    assert.deepEqual([record.asked, record.refused], [false, false]);
-    assert.equal(record.consume(bytes), permitted);
-    assert.deepEqual([record.asked, record.refused], [true, !permitted]);
-    assert.deepEqual(seen, [bytes]);
-  }
-});
-
-test('MOD-20 MOD-61: the first id is reported once; the outcome keeps it and the first different one', async () => {
+/** The record of one send whose ports keep what they were given. */
+function setup(permit = true) {
+  const asked: Uint8Array[] = [];
   const reported: string[] = [];
-  const record = new SendRecordState({
-    consume: () => true,
+  const sendRecordState = new SendRecordState({
+    consume: (bytes) => {
+      asked.push(bytes);
+      return permit;
+    },
     onEffectId: (id) => void reported.push(id),
   });
-  for (const id of ['a', 'a', 'b', 'c']) {
-    record.onEffectId(id);
-  }
-  await tick();
-  assert.deepEqual(record.effectIds, ['a', 'b']);
-  assert.deepEqual(reported, ['a']);
+  return { sendRecordState, asked, reported };
+}
+
+test('MOD-17 a record starts with a permit neither asked nor refused', () => {
+  const { sendRecordState } = setup();
+
+  const { asked, refused } = sendRecordState;
+
+  expect({ asked, refused }).toStrictEqual({ asked: false, refused: false });
 });
 
-test('MOD-20 MOD-62: a throwing, rejecting or missing port never reaches the caller', async () => {
-  for (const failing of [
-    () => {
+test.each([
+  { permit: true, refused: false },
+  { permit: false, refused: true },
+])(
+  'MOD-3 MOD-17 a permit answered with $permit is asked with the bytes and kept as refused: $refused',
+  ({ permit, refused }) => {
+    const { sendRecordState, asked } = setup(permit);
+
+    const answered = sendRecordState.consume(BYTES);
+
+    expect(answered).toBe(permit);
+    expect(asked).toStrictEqual([BYTES]);
+    expect(sendRecordState.asked).toBe(true);
+    expect(sendRecordState.refused).toBe(refused);
+  },
+);
+
+test.each([{ permit: 1 }, { permit: Promise.resolve(true) }])(
+  'MOD-43 a permit answered with $permit is refused',
+  ({ permit }) => {
+    const ports = Object.assign(
+      { consume: () => true },
+      { consume: () => permit },
+    );
+    const sendRecordState = new SendRecordState(ports);
+
+    const answered = sendRecordState.consume(BYTES);
+
+    expect(answered).toBe(false);
+    expect(sendRecordState.refused).toBe(true);
+  },
+);
+
+test('MOD-20 MOD-61 MOD-120 the first id is reported once, and the first different one is kept beside it', async () => {
+  const { sendRecordState, reported } = setup();
+
+  ['a', 'a', 'b', 'c'].forEach(sendRecordState.onEffectId);
+  await Promise.resolve();
+
+  expect(sendRecordState.effectIds).toStrictEqual(['a', 'b']);
+  expect(reported).toStrictEqual(['a']);
+});
+
+test.each([
+  {
+    port: 'that throws',
+    onEffectId: () => {
       throw new Error('boom');
     },
-    () => Promise.reject(new Error('boom')),
-    undefined,
-  ]) {
-    const record = new SendRecordState({
-      consume: () => true,
-      ...(failing && { onEffectId: failing }),
-    });
-    assert.doesNotThrow(() => {
-      record.onEffectId('g');
-    });
-  }
+  },
+  {
+    port: 'that rejects',
+    onEffectId: async () => await Promise.reject(new Error('boom')),
+  },
+  { port: 'that is missing' },
+])('MOD-62 a port $port never reaches the step', async (ports) => {
+  const sendRecordState = new SendRecordState({
+    consume: () => true,
+    ...ports,
+  });
+
+  sendRecordState.onEffectId('g');
   // A thrown or unhandled failure would fail the file here.
-  await tick();
+  await new Promise((resolve) => {
+    setImmediate(resolve);
+  });
+
+  expect(sendRecordState.effectIds).toStrictEqual(['g']);
 });
 
-test('MOD-20 MOD-60: the first non-empty response id of the stream is reported, once, off the reporting path', async () => {
-  const reported: string[] = [];
-  const record = new SendRecordState({
-    consume: () => true,
-    onEffectId: (id) => void reported.push(id),
-  });
-  for (const streamed of [
+test('MOD-20 MOD-60 MOD-62 the first response id of the stream that is text is reported once, off the reading path', async () => {
+  const { sendRecordState, reported } = setup();
+
+  [
     { type: 'text-start', id: 'text' },
     { type: 'response-metadata' },
     { type: 'response-metadata', id: '' },
     { type: 'response-metadata', id: 7 },
     { type: 'response-metadata', id: 'first' },
     { type: 'response-metadata', id: 'second' },
-  ]) {
-    record.readStreamPart(streamed);
-  }
-  assert.deepEqual(reported, []);
-  await tick();
-  assert.deepEqual(reported, ['first']);
-  assert.deepEqual(record.effectIds, ['first']);
+  ].forEach(sendRecordState.readStreamPart);
+  const reportedWhileReading = [...reported];
+  await Promise.resolve();
+
+  expect(reportedWhileReading).toStrictEqual([]);
+  expect(reported).toStrictEqual(['first']);
+  expect(sendRecordState.effectIds).toStrictEqual(['first']);
 });

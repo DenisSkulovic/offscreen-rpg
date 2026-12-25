@@ -1,151 +1,185 @@
-import assert from 'node:assert/strict';
-import { onTestFinished, test, vi } from 'vitest';
-import {
-  PreviewHandoffState,
-  type PreviewHandoffOptions,
-} from './preview-handoff.state.js';
+import { expect, test, vi } from 'vitest';
+import { PreviewHandoffState } from './preview-handoff.state.js';
+import type { PreviewHandoffOptions } from './preview-handoff.state.js';
 
-const tick = () => new Promise((resolve) => setImmediate(resolve));
-const stalled = () => new Promise<never>(() => undefined);
-const make = (
-  publish: (chunk: string) => Promise<unknown>,
-  extra: Partial<PreviewHandoffOptions<string>> = {},
-) =>
-  new PreviewHandoffState<string>({
-    maxChunks: 3,
-    maxBytes: 100,
-    drainMs: 20,
-    publish,
-    ...extra,
+const OPTIONS = { maxChunks: 3, maxBytes: 100, drainMs: 20 };
+
+/** Lets the publisher take what it can; no clock. */
+async function tick() {
+  await new Promise((resolve) => {
+    setImmediate(resolve);
   });
-const recording = () => {
-  const seen: string[] = [];
-  return {
-    seen,
-    publish: (chunk: string) => Promise.resolve(seen.push(chunk)),
-  };
-};
+}
 
-test('MOD-32 MOD-83: offer is synchronous, returns void and delivers in order, also after the queue ran empty', async () => {
-  const { seen, publish } = recording();
-  const handoff = make(publish);
-  assert.doesNotThrow(() => {
-    handoff.offer('a', 1);
+async function stall() {
+  return await new Promise<never>(() => undefined);
+}
+
+/** A handoff to a publisher that keeps each piece and answers with `answer`. */
+function setup(
+  answer: () => Promise<unknown> = () => Promise.resolve(),
+  changes: Partial<PreviewHandoffOptions<string>> = {},
+) {
+  const published: string[] = [];
+  const previewHandoffState = new PreviewHandoffState<string>({
+    ...OPTIONS,
+    publish: async (chunk) => {
+      published.push(chunk);
+      return await answer();
+    },
+    ...changes,
   });
-  handoff.offer('b', 1);
-  assert.deepEqual(seen, []);
+  return { previewHandoffState, published };
+}
+
+test('MOD-32 MOD-83 pieces are published in order after the offer returned, also once the queue ran empty', async () => {
+  const { previewHandoffState, published } = setup();
+
+  previewHandoffState.offer('a', 1);
+  previewHandoffState.offer('b', 1);
+  const publishedWhileOffering = [...published];
   await tick();
-  handoff.offer('c', 1);
+  previewHandoffState.offer('c', 1);
   await tick();
-  assert.deepEqual(seen, ['a', 'b', 'c']);
-  assert.equal(handoff.state(), 'on');
+
+  expect(publishedWhileOffering).toStrictEqual([]);
+  expect(published).toStrictEqual(['a', 'b', 'c']);
+  expect(previewHandoffState.state()).toBe('on');
 });
 
-test('MOD-32 MOD-83 MOD-84: a publisher that never resolves overflows the queue and turns preview off without blocking offer', async () => {
-  const handoff = make(stalled);
-  for (const chunk of ['a', 'b', 'c']) {
-    handoff.offer(chunk, 1);
-  }
-  assert.equal(handoff.state(), 'on');
-  handoff.offer('d', 1);
-  assert.equal(handoff.state(), 'off');
-  handoff.offer('e', 1);
-  await tick();
-});
+test.each([
+  { offered: 3, state: 'on' },
+  { offered: 4, state: 'off' },
+  { offered: 5, state: 'off' },
+])(
+  'MOD-83 MOD-84 with a publisher that never settles, $offered offers in a queue of three return and leave preview $state',
+  ({ offered, state }) => {
+    const { previewHandoffState } = setup(stall);
 
-test('MOD-32 MOD-84: the waiting bytes may reach the bound and not pass it, and published bytes leave it', async () => {
-  const { seen, publish } = recording();
-  const handoff = make(publish);
-  handoff.offer('a', 60);
-  handoff.offer('b', 40);
-  assert.equal(handoff.state(), 'on');
-  await tick();
-  handoff.offer('c', 100);
-  await tick();
-  assert.deepEqual(seen, ['a', 'b', 'c']);
-  handoff.offer('big', 101);
-  assert.equal(handoff.state(), 'off');
-});
-
-test('MOD-32 MOD-84: a throw and a refusal each turn preview off and later offers are dropped', async () => {
-  for (const answer of [
-    () => Promise.reject(new Error('down')),
-    () => Promise.resolve(false),
-  ]) {
-    const seen: string[] = [];
-    const handoff = make((chunk) => {
-      seen.push(chunk);
-      return answer();
+    Array.from({ length: offered }, () => 'a').forEach((piece) => {
+      previewHandoffState.offer(piece, 1);
     });
-    handoff.offer('a', 1);
-    handoff.offer('b', 1);
-    await tick();
-    handoff.offer('c', 1);
-    await tick();
-    assert.deepEqual([handoff.state(), seen], ['off', ['a']]);
-  }
+
+    expect(previewHandoffState.state()).toBe(state);
+  },
+);
+
+test.each([
+  { sizes: [60, 40], state: 'on' },
+  { sizes: [60, 41], state: 'off' },
+  { sizes: [101], state: 'off' },
+])(
+  'MOD-84 waiting pieces of $sizes bytes in a queue of 100 leave preview $state',
+  ({ sizes, state }) => {
+    const { previewHandoffState } = setup();
+
+    sizes.forEach((size) => {
+      previewHandoffState.offer('a', size);
+    });
+
+    expect(previewHandoffState.state()).toBe(state);
+  },
+);
+
+test('MOD-84 a published piece no longer counts among the waiting bytes', async () => {
+  const { previewHandoffState, published } = setup();
+
+  previewHandoffState.offer('a', 100);
+  await tick();
+  previewHandoffState.offer('b', 100);
+  await tick();
+
+  expect(published).toStrictEqual(['a', 'b']);
+  expect(previewHandoffState.state()).toBe('on');
 });
 
-test('MOD-32 MOD-87: drain waits for at most drainMs, drops what remains and never rejects', async () => {
+test.each([
+  {
+    publisher: 'fails',
+    answer: async () => await Promise.reject(new Error('down')),
+  },
+  {
+    publisher: 'refuses',
+    answer: async () => await Promise.resolve(false),
+  },
+])(
+  'MOD-84 a publisher that $publisher turns preview off: what waits and what comes later are dropped',
+  async ({ answer }) => {
+    const { previewHandoffState, published } = setup(answer);
+
+    previewHandoffState.offer('a', 1);
+    previewHandoffState.offer('b', 1);
+    await tick();
+    previewHandoffState.offer('c', 1);
+    await tick();
+
+    expect(published).toStrictEqual(['a']);
+    expect(previewHandoffState.state()).toBe('off');
+  },
+);
+
+test('MOD-87 a drain waits its bound and not longer, and then drops what remains', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-  onTestFinished(() => void vi.useRealTimers());
-  let release = (): void => undefined;
-  const seen: string[] = [];
-  const handoff = make((chunk) => {
-    seen.push(chunk);
-    return new Promise<void>((resolve) => {
-      release = resolve;
-    });
-  });
-  handoff.offer('a', 1);
-  handoff.offer('b', 1);
-  let drained = false;
-  const draining = handoff.drain().then(() => {
-    drained = true;
-  });
+  const publisher = { free: (): void => undefined };
+  const drained = vi.fn<() => void>();
+  const { previewHandoffState, published } = setup(
+    () =>
+      new Promise<void>((resolve) => {
+        publisher.free = resolve;
+      }),
+  );
+
+  previewHandoffState.offer('a', 1);
+  previewHandoffState.offer('b', 1);
+  const draining = previewHandoffState.drain().then(drained);
   await tick();
   vi.advanceTimersByTime(19);
   await tick();
-  assert.equal(drained, false);
+  const drainedEarly = drained.mock.calls.length;
   vi.advanceTimersByTime(1);
   await draining;
-  assert.equal(handoff.state(), 'off');
-  release();
+  publisher.free();
   await tick();
-  assert.deepEqual(seen, ['a']);
+
+  expect(drainedEarly).toBe(0);
+  expect(previewHandoffState.state()).toBe('off');
+  expect(published).toStrictEqual(['a']);
 });
 
-test('MOD-32: a drain that finishes first ends its timer', async () => {
-  const ended: boolean[] = [];
-  const handoff = make(recording().publish, {
-    sleep: (ms, signal) =>
-      new Promise((resolve) => {
-        assert.equal(ms, 20);
+test('MOD-87 a drain that ends before its bound ends its timer', async () => {
+  const slept: number[] = [];
+  const ended: string[] = [];
+  const { previewHandoffState } = setup(undefined, {
+    sleep: async (ms, signal) =>
+      await new Promise((resolve) => {
+        slept.push(ms);
         signal.addEventListener('abort', () => {
-          ended.push(true);
+          ended.push('timer');
           resolve(false);
         });
       }),
   });
-  handoff.offer('a', 1);
-  await handoff.drain();
-  assert.deepEqual(ended, [true]);
+
+  previewHandoffState.offer('a', 1);
+  await previewHandoffState.drain();
+
+  expect(slept).toStrictEqual([20]);
+  expect(ended).toStrictEqual(['timer']);
 });
 
-test('MOD-32: invalid options are refused', () => {
-  for (const bad of [
-    { maxChunks: 0 },
-    { maxChunks: 1.5 },
-    { maxBytes: 0 },
-    { maxBytes: 1.5 },
-    { drainMs: 0 },
-    { drainMs: Number.NaN },
-    { drainMs: Infinity },
-  ]) {
-    assert.throws(
-      () => make(stalled, bad),
-      RangeError,
-      JSON.stringify(Object.keys(bad)),
-    );
-  }
-});
+test.each([
+  { bad: { maxChunks: 0 } },
+  { bad: { maxChunks: 1.5 } },
+  { bad: { maxBytes: 0 } },
+  { bad: { maxBytes: 1.5 } },
+  { bad: { drainMs: 0 } },
+  { bad: { drainMs: Number.NaN } },
+  { bad: { drainMs: Infinity } },
+])(
+  'MOD-84 MOD-87 a queue or drain without a bound, $bad, is refused',
+  ({ bad }) => {
+    const make = () => setup(undefined, bad);
+
+    expect(make).toThrow(new RangeError('invalid preview handoff options'));
+  },
+);

@@ -56,7 +56,6 @@ export function callInput(
       maxOutputTokens: 100,
       instructions: 'Be brief',
       messages: [{ role: 'user', content: 'hi' }],
-      toolChoice: 'none',
       abortSignal: new AbortController().signal,
     },
     quote: () => 1_000n,

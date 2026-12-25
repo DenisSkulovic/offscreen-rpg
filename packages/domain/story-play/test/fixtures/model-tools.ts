@@ -158,7 +158,6 @@ export async function sentTools({ withSkills = false } = {}): Promise<
   const { bytes } = await invoker.prepareWire({
     instructions: 'instructions',
     messages: [{ role: 'user', content: 'message' }],
-    toolChoice: 'auto',
     tools: composed.bindings.toolsFor(composed.bindings.names),
     maxOutputTokens: 512,
     abortSignal: new AbortController().signal,

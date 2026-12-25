@@ -56,7 +56,7 @@ test('MEX-28 MEX-55 the generators quote and the suppliers are reconciled as the
     suppliers: [
       {
         supplier: 'openrouter',
-        readCharge: () => assert.fail('nothing is due'),
+        resolveCharge: () => assert.fail('nothing is due'),
       },
     ],
     generators: {

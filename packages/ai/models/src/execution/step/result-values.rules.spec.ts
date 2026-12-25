@@ -1,78 +1,90 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 import {
   isPlainJson,
   sanitizeCost,
   sanitizeQuantity,
 } from './result-values.rules.js';
 
-const nested = (depth: number) => {
-  let value: unknown = 1;
-  for (let at = 0; at < depth; at += 1) {
-    value = [value];
-  }
-  return value;
-};
+/** The number 1 inside `depth` lists. */
+function makeNested(depth: number): unknown {
+  return Array.from({ length: depth }).reduce<unknown>((value) => [value], 1);
+}
 
-const bare = { a: 1 };
-Reflect.setPrototypeOf(bare, null);
+test.each([
+  { form: 'nested object', value: { a: [1, 'x', null, true] } },
+  {
+    form: 'object without a prototype',
+    value: Object.setPrototypeOf({ a: 1 }, null) as unknown,
+  },
+  { form: 'list 32 deep', value: makeNested(32) },
+])('MOD-101 a $form is JSON input', ({ value }) => {
+  const plain = isPlainJson(value);
 
-test('MOD-27: only finite plain JSON within depth 32 is accepted', () => {
-  for (const value of [{ a: [1, 'x', null, true] }, bare, nested(32)]) {
-    assert.equal(isPlainJson(value), true);
-  }
-  for (const value of [
-    Number.NaN,
-    Infinity,
-    () => 1,
-    new Date(),
-    undefined,
-    1n,
-    Symbol('x'),
-    [undefined],
-    { a: new Map() },
-    nested(33),
-  ]) {
-    assert.equal(isPlainJson(value), false);
-  }
+  expect(plain).toBe(true);
 });
 
-test('MOD-18: a malformed quantity is unresolved, and an absent or known one is kept', () => {
-  assert.deepEqual(sanitizeQuantity({ state: 'absent', value: 3 }), {
-    state: 'absent',
-  });
-  assert.deepEqual(sanitizeQuantity({ state: 'known', value: 0 }), {
-    state: 'known',
-    value: 0,
-  });
-  for (const bad of [
-    'x',
-    null,
-    {},
-    { state: 'other' },
-    { state: 'known' },
-    { state: 'known', value: -1 },
-    { state: 'known', value: 1.5 },
-    { state: 'known', value: '1' },
-  ]) {
-    assert.deepEqual(sanitizeQuantity(bad), { state: 'unresolved' });
-  }
+test.each([
+  { form: 'number that is none', value: Number.NaN },
+  { form: 'infinite number', value: Infinity },
+  { form: 'function', value: () => 1 },
+  { form: 'date', value: new Date(0) },
+  { form: 'missing value', value: undefined },
+  { form: 'big integer', value: 1n },
+  { form: 'symbol', value: Symbol('x') },
+  { form: 'list with a gap', value: [undefined] },
+  { form: 'object with a map', value: { a: new Map() } },
+  { form: 'list 33 deep', value: makeNested(33) },
+])('MOD-27 MOD-101 a $form is no JSON input', ({ value }) => {
+  const plain = isPlainJson(value);
+
+  expect(plain).toBe(false);
 });
 
-test('MOD-88: a malformed cost is unresolved, and a cost is known only as text', () => {
-  assert.deepEqual(sanitizeCost({ state: 'absent' }), { state: 'absent' });
-  assert.deepEqual(sanitizeCost({ state: 'known', value: '3' }), {
-    state: 'known',
-    value: '3',
-  });
-  for (const bad of [
-    null,
-    'x',
-    {},
-    { state: 'other' },
-    { state: 'known' },
-    { state: 'known', value: 3 },
-  ]) {
-    assert.deepEqual(sanitizeCost(bad), { state: 'unresolved' });
-  }
+test('MOD-117 an absent token total stays absent, whatever stands beside it', () => {
+  const quantity = sanitizeQuantity({ state: 'absent', value: 3 });
+
+  expect(quantity).toStrictEqual({ state: 'absent' });
+});
+
+test('MOD-116 a known token total of zero is kept', () => {
+  const quantity = sanitizeQuantity({ state: 'known', value: 0 });
+
+  expect(quantity).toStrictEqual({ state: 'known', value: 0 });
+});
+
+test.each([
+  { bad: 'x' },
+  { bad: null },
+  { bad: {} },
+  { bad: { state: 'other' } },
+  { bad: { state: 'known' } },
+  { bad: { state: 'known', value: -1 } },
+  { bad: { state: 'known', value: 1.5 } },
+  { bad: { state: 'known', value: '1' } },
+])('MOD-116 the token total $bad is not usable', ({ bad }) => {
+  const quantity = sanitizeQuantity(bad);
+
+  expect(quantity).toStrictEqual({ state: 'unresolved' });
+});
+
+test.each([
+  { cost: { state: 'absent' } },
+  { cost: { state: 'known', value: '3' } },
+])('MOD-88 the cost $cost is kept', ({ cost }) => {
+  const sanitized = sanitizeCost(cost);
+
+  expect(sanitized).toStrictEqual(cost);
+});
+
+test.each([
+  { bad: null },
+  { bad: 'x' },
+  { bad: {} },
+  { bad: { state: 'other' } },
+  { bad: { state: 'known' } },
+  { bad: { state: 'known', value: 3 } },
+])('MOD-88 the cost $bad, which is no text, is not taken', ({ bad }) => {
+  const sanitized = sanitizeCost(bad);
+
+  expect(sanitized).toStrictEqual({ state: 'unresolved' });
 });

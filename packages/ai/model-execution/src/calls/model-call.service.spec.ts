@@ -285,7 +285,6 @@ function scopeRequest() {
     maxOutputTokens: 100,
     instructions: 'Be brief',
     messages: [{ role: 'user' as const, content: 'hi' }],
-    toolChoice: 'none' as const,
   };
 }
 
@@ -648,7 +647,7 @@ describe('which results are kept', () => {
   it('MEX-15 a sent call whose result is not usable is still settled, and fails as model_failure', async () => {
     const unusable = [
       sentOutcome({ cleanup: 'unconfirmed' }),
-      sentOutcome({ result: { kind: 'failed', code: 'bad' } }),
+      sentOutcome({ result: { kind: 'failed', code: 'empty_answer' } }),
     ];
     for (const outcome of unusable) {
       const s = await scenario({
@@ -689,7 +688,6 @@ describe('which results are kept', () => {
           maxOutputTokens: 100,
           instructions: 'x',
           messages: [],
-          toolChoice: 'none',
           abortSignal: controller.signal,
         },
       },
@@ -742,7 +740,7 @@ describe('which results are kept', () => {
       world: { row: settlingRow() },
       script: {
         outcome: sentOutcome({
-          result: { kind: 'failed', code: 'deadline-exhausted' },
+          result: { kind: 'failed', code: 'deadline_exhausted' },
         }),
       },
     });
@@ -937,7 +935,7 @@ describe('the span the run reports', () => {
       'offscreen.model_call.try': 1,
       'offscreen.model_call.dispatch': 'not_sent',
       'offscreen.model_call.outcome': 'released',
-      'offscreen.model_call.result_code': 'unsent',
+      'offscreen.model_call.result_code': 'caller_abort',
     });
   });
 
@@ -1211,15 +1209,30 @@ describe('the one send and its money', () => {
   });
 
   it('MEX-13 MEX-27 a refused, failed or unknown reply that may have been sent is charged by its evidence', async () => {
-    for (const [kind, evidence, costUsd, basis] of [
-      ['refused', reported(), '0.000123', 'reported'],
-      ['failed', reported(), '0.000123', 'reported'],
-      ['unknown', unstated(), '0.001000000000', 'estimated'],
+    for (const [result, evidence, costUsd, basis] of [
+      [
+        { kind: 'refused', code: 'final_only_proposal' },
+        reported(),
+        '0.000123',
+        'reported',
+      ],
+      [
+        { kind: 'failed', code: 'empty_answer' },
+        reported(),
+        '0.000123',
+        'reported',
+      ],
+      [
+        { kind: 'unknown', code: 'native_threw' },
+        unstated(),
+        '0.001000000000',
+        'estimated',
+      ],
     ] as const) {
       const s = await scenario({
         world: { row: settlingRow() },
         script: {
-          outcome: sentOutcome({ result: { kind, code: 'x' }, evidence }),
+          outcome: sentOutcome({ result, evidence }),
         },
       });
       assert.deepEqual(await runModelCall(s.deps, s.input), {

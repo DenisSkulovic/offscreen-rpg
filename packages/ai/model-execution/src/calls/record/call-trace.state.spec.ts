@@ -63,7 +63,7 @@ it('MEX-53 what the supplier does not report is left out, and a failed result ca
   await trace.traceCall(() => {
     trace.recordSent(
       sentOutcome({
-        result: { kind: 'refused', code: 'content-filter' },
+        result: { kind: 'refused', code: 'final_only_proposal' },
         evidence: unstated(),
       }),
     );
@@ -78,7 +78,7 @@ it('MEX-53 what the supplier does not report is left out, and a failed result ca
     'gen_ai.request.model': 'model-a',
     'offscreen.model_call.step': 2,
     'offscreen.model_call.result': 'refused',
-    'offscreen.model_call.result_code': 'content-filter',
+    'offscreen.model_call.result_code': 'final_only_proposal',
     'offscreen.model_call.outcome': 'failed',
     'error.type': 'model_failure',
   });

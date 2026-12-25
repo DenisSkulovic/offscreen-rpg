@@ -93,7 +93,7 @@ function setup(attempts: readonly SeededAttempt[], answers: Answers) {
   });
   const supplier: CostSupplier = {
     supplier: 'openrouter',
-    readCharge: (call, signal) => charges.readCharge(call, signal),
+    resolveCharge: (call, signal) => charges.resolveCharge(call, signal),
   };
   const pass = (
     over: {

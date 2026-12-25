@@ -1,5 +1,4 @@
-import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
 import { StreamGuardError } from './stream-guard.errors.js';
 import {
   chargePart,
@@ -10,142 +9,154 @@ import {
 
 const CAPS = {
   events: 8192,
-  textUnits: 16384,
+  textUnits: 16_384,
   metadataBytes: 512 * 1024,
   rawBytes: 2 * 1024 * 1024,
 };
-// The original restrictive M/B: still valid caps (the real-adapter refusals under it are an integration witness).
-const RESTRICTIVE = { ...CAPS, metadataBytes: 64 * 1024, rawBytes: 256 * 1024 };
-/** The rules on a part as given, also one no adapter would produce. */
-const charged = (value: object, textId: string | undefined): unknown =>
-  Reflect.apply(chargePart, undefined, [value, textId]);
-const allowed = (type: string): unknown =>
-  Reflect.apply(isAllowedPart, undefined, [{ type }]);
 
-test('MOD-29: invalid or unsafe caps are refused', () => {
-  const bad = [
-    { ...CAPS, events: 0 },
-    { ...CAPS, textUnits: -1 },
-    { ...CAPS, metadataBytes: 1.5 },
-    { ...CAPS, rawBytes: Number.NaN },
-    { ...CAPS, events: Infinity },
-    { ...CAPS, rawBytes: Number.MAX_SAFE_INTEGER + 1 },
-    { ...CAPS, textUnits: '10' },
-    { ...CAPS, rawBytes: CAPS.textUnits - 1 },
-    { ...CAPS, events: CAPS.rawBytes + 1 },
-    { ...CAPS, textUnits: CAPS.rawBytes + 1 },
-    { ...CAPS, metadataBytes: CAPS.rawBytes + 1 },
-    { events: 1, textUnits: 1, metadataBytes: 1 },
-  ];
-  for (const caps of bad) {
-    assert.throws(
-      () => {
-        Reflect.apply(requireStreamCaps, undefined, [caps]);
-      },
-      (error) =>
-        error instanceof StreamGuardError && error.code === 'invalid-caps',
-      JSON.stringify(caps),
-    );
-  }
-  for (const caps of [
-    CAPS,
-    RESTRICTIVE,
-    { events: 5, textUnits: 5, metadataBytes: 5, rawBytes: 5 },
-  ]) {
-    assert.doesNotThrow(() => {
-      requireStreamCaps(caps);
-    });
-  }
-});
-
-test('MOD-29: a value is measured as its UTF-8 JSON, an error by name and message', () => {
-  assert.equal(measureValue({ a: 'é' }), 10);
-  assert.equal(measureValue(undefined), 0);
-  assert.equal(
-    measureValue(new RangeError('no')),
-    Buffer.byteLength('{"name":"RangeError","message":"no"}'),
-  );
-  assert.throws(
-    () => measureValue(1n),
-    (error) =>
-      error instanceof StreamGuardError && error.code === 'unmeasurable',
-  );
-});
-
-test('MOD-14 MOD-29: exactly these part types may reach the SDK', () => {
-  for (const type of [
-    'stream-start',
-    'response-metadata',
-    'text-start',
-    'text-delta',
-    'text-end',
-    'reasoning-start',
-    'reasoning-delta',
-    'reasoning-end',
-    'tool-input-start',
-    'tool-input-delta',
-    'tool-input-end',
-    'tool-call',
-    'finish',
-    'ping',
-    'error',
-  ]) {
-    assert.equal(allowed(type), true, type);
-  }
-  for (const type of [
-    'reasoning-file',
-    'tool-result',
-    'tool-input-error',
-    'tool-approval-request',
-    'file',
-    'raw',
-    'source',
-    'custom',
-  ]) {
-    assert.equal(allowed(type), false, type);
-  }
-});
-
-test('MOD-29: a text delta adds its UTF-16 units and the rest of it as metadata', () => {
-  const delta = {
-    type: 'text-delta',
-    id: '1',
-    delta: '\u{1F600}a',
-    providerMetadata: {},
+/** The check of caps as plain JavaScript may pass them. */
+function checkCaps(caps: object): () => void {
+  return () => {
+    Reflect.apply(requireStreamCaps, undefined, [caps]);
   };
-  for (const before of [undefined, '1']) {
-    assert.deepEqual(charged(delta, before), {
+}
+
+/** What the rules make of a part as given, also one that no adapter would produce. */
+function chargeUntyped(part: object, textId?: string): unknown {
+  return Reflect.apply(chargePart, undefined, [part, textId]);
+}
+
+test.each([
+  { cap: 'events', value: 0 },
+  { cap: 'textUnits', value: -1 },
+  { cap: 'textUnits', value: '10' },
+  { cap: 'metadataBytes', value: 1.5 },
+  { cap: 'rawBytes', value: Number.NaN },
+  { cap: 'events', value: Infinity },
+  { cap: 'rawBytes', value: Number.MAX_SAFE_INTEGER + 1 },
+  { cap: 'rawBytes', value: undefined },
+])('MOD-93 the cap $cap of $value is refused', ({ cap, value }) => {
+  const check = checkCaps({ ...CAPS, [cap]: value });
+
+  expect(check).toThrow(
+    new TypeError(`${cap} must be a positive safe integer`),
+  );
+});
+
+test.each([
+  { over: 'events', changes: { events: 2_097_153 } },
+  { over: 'textUnits', changes: { textUnits: 2_097_153 } },
+  { over: 'metadataBytes', changes: { metadataBytes: 2_097_153 } },
+  { over: 'every other cap', changes: { rawBytes: 5 } },
+])('MOD-93 a raw body cap below $over is refused', ({ changes }) => {
+  const check = checkCaps({ ...CAPS, ...changes });
+
+  expect(check).toThrow(
+    new TypeError('rawBytes must cover events, textUnits and metadataBytes'),
+  );
+});
+
+test.each([
+  { caps: CAPS },
+  { caps: { ...CAPS, metadataBytes: 64 * 1024, rawBytes: 256 * 1024 } },
+  { caps: { events: 5, textUnits: 5, metadataBytes: 5, rawBytes: 5 } },
+])('MOD-93 the caps $caps are accepted', ({ caps }) => {
+  const check = checkCaps(caps);
+
+  expect(check).not.toThrow();
+});
+
+test.each([
+  { form: 'object', value: { a: 'é' }, bytes: 10 },
+  { form: 'missing value', value: undefined, bytes: 0 },
+  // {"name":"RangeError","message":"no"}
+  { form: 'error', value: new RangeError('no'), bytes: 36 },
+])(
+  'MOD-29 an $form is measured as $bytes bytes of JSON',
+  ({ value, bytes }) => {
+    const size = measureValue(value);
+
+    expect(size).toBe(bytes);
+  },
+);
+
+test('MOD-169 a value that has no JSON cannot be measured', () => {
+  expect(() => measureValue(1n)).toThrow(new StreamGuardError('unmeasurable'));
+});
+
+test.each([
+  { type: 'stream-start' },
+  { type: 'response-metadata' },
+  { type: 'text-start' },
+  { type: 'text-delta' },
+  { type: 'text-end' },
+  { type: 'reasoning-start' },
+  { type: 'reasoning-delta' },
+  { type: 'reasoning-end' },
+  { type: 'tool-input-start' },
+  { type: 'tool-input-delta' },
+  { type: 'tool-input-end' },
+  { type: 'tool-call' },
+  { type: 'finish' },
+  { type: 'ping' },
+  { type: 'error' },
+])('MOD-169 the kind $type is known', ({ type }) => {
+  const allowed: unknown = Reflect.apply(isAllowedPart, undefined, [{ type }]);
+
+  expect(allowed).toBe(true);
+});
+
+test.each([
+  { type: 'reasoning-file' },
+  { type: 'tool-result' },
+  { type: 'tool-input-error' },
+  { type: 'tool-approval-request' },
+  { type: 'file' },
+  { type: 'raw' },
+  { type: 'source' },
+  { type: 'custom' },
+])('MOD-169 the kind $type is not known', ({ type }) => {
+  const allowed: unknown = Reflect.apply(isAllowedPart, undefined, [{ type }]);
+
+  expect(allowed).toBe(false);
+});
+
+test.each([{ textId: undefined }, { textId: '1' }])(
+  'MOD-29 a text delta after the text $textId adds its UTF-16 units, and its other fields as metadata',
+  ({ textId }) => {
+    const delta = { type: 'text-delta', id: '1', delta: '\u{1F600}a' };
+
+    const charge = chargeUntyped({ ...delta, providerMetadata: {} }, textId);
+
+    expect(charge).toStrictEqual({
       textId: '1',
       textUnits: 3,
       measured: { type: 'text-delta', id: '1', providerMetadata: {} },
     });
-  }
+  },
+);
+
+test.each([
+  { part: { type: 'text-delta', id: '2', delta: 'x' } },
+  { part: { type: 'text-delta', id: '1', delta: 7 } },
+  { part: { type: 'text-start', id: '1' } },
+  { part: { type: 'text-start', id: '2' } },
+  { part: { type: 'text-end', id: '2' } },
+])('MOD-169 after the text 1 the part $part is not admitted', ({ part }) => {
+  const charge = chargeUntyped(part, '1');
+
+  expect(charge).toBeUndefined();
 });
 
-test('MOD-29: one text under one id only; another part is measured whole', () => {
-  for (const [value, textId] of [
-    [{ type: 'text-delta', id: '2', delta: 'x' }, '1'],
-    [{ type: 'text-delta', id: '1', delta: 7 }, '1'],
-    [{ type: 'text-start', id: '1' }, '1'],
-    [{ type: 'text-start', id: '2' }, '1'],
-    [{ type: 'text-end', id: '2' }, '1'],
-  ] as const) {
-    assert.equal(charged(value, textId), undefined);
-  }
-  for (const value of [
-    { type: 'text-start', id: '1' },
-    { type: 'text-end', id: '1' },
-  ]) {
-    assert.deepEqual(charged(value, undefined), {
-      textId: '1',
-      textUnits: 0,
-      measured: value,
-    });
-  }
-  const other = { type: 'finish' };
-  assert.deepEqual(charged(other, '1'), {
-    textId: '1',
-    textUnits: 0,
-    measured: other,
-  });
-});
+test.each([
+  { part: { type: 'text-start', id: '1' }, textId: undefined },
+  { part: { type: 'text-end', id: '1' }, textId: undefined },
+  { part: { type: 'finish' }, textId: '1' },
+])(
+  'MOD-29 the part $part adds all of itself as metadata',
+  ({ part, textId }) => {
+    const charge = chargeUntyped(part, textId);
+
+    expect(charge).toStrictEqual({ textId: '1', textUnits: 0, measured: part });
+  },
+);

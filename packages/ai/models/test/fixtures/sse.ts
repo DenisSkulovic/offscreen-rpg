@@ -27,12 +27,12 @@ const completionSchema = z.looseObject({
 type Completion = z.infer<typeof completionSchema>;
 const encoder = new TextEncoder();
 
-const frame = (
+function frame(
   completion: Completion,
   delta: Json,
   finish: string | null,
-): string =>
-  `data: ${JSON.stringify({
+): string {
+  return `data: ${JSON.stringify({
     id: completion.id,
     object: 'chat.completion.chunk',
     created: completion.created,
@@ -40,6 +40,7 @@ const frame = (
     provider: completion.provider,
     choices: [{ index: 0, delta, finish_reason: finish }],
   })}\n\n`;
+}
 
 export async function streamedCompletion(
   response: Response,

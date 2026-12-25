@@ -19,7 +19,7 @@ const NOW = new Date('2026-06-01T01:00:00.000Z');
 const suppliers: StoryPlayConfig['suppliers'] = [
   {
     supplier: 'scripted',
-    readCharge: () =>
+    resolveCharge: () =>
       Promise.resolve({ kind: 'cost' as const, costUsd: '0.0003' }),
   },
 ];

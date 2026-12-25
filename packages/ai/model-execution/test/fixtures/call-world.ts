@@ -292,7 +292,7 @@ export function sentOutcome(over: Partial<StepOutcome> = {}): StepOutcome {
 }
 
 export const unsentOutcome = (): StepOutcome => ({
-  result: { kind: 'cancelled', code: 'unsent' },
+  result: { kind: 'cancelled', code: 'caller_abort' },
   possiblySent: false,
   cleanup: 'confirmed',
 });
@@ -431,7 +431,6 @@ export function inputOf(
       maxOutputTokens: 100,
       instructions: 'Be brief',
       messages: [{ role: 'user', content: 'hi' }],
-      toolChoice: 'none',
       abortSignal: new AbortController().signal,
     },
     quote: () => 1_000n,

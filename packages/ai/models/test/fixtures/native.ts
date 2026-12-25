@@ -7,56 +7,66 @@ import type {
 
 export type NativeOk = Extract<NativeResult, { kind: 'ok' }>;
 
-export const native = (over: Partial<NativeOk> = {}): NativeOk => ({
-  kind: 'ok',
-  finishReason: 'stop',
-  toolCalls: [],
-  content: [],
-  responseMessages: [],
-  quantity: { state: 'known', value: 5 },
-  cost: { state: 'absent' },
-  cleanup: 'confirmed',
-  ...over,
-});
+export function native(over: Partial<NativeOk> = {}): NativeOk {
+  return {
+    kind: 'ok',
+    finishReason: 'stop',
+    toolCalls: [],
+    content: [],
+    responseMessages: [],
+    quantity: { state: 'known', value: 5 },
+    cost: { state: 'absent' },
+    cleanup: 'confirmed',
+    ...over,
+  };
+}
 
-export const text = (t: string, over: Partial<NativeOk> = {}): NativeOk =>
-  native({
+export function text(t: string, over: Partial<NativeOk> = {}): NativeOk {
+  return native({
     content: [{ type: 'text', text: t }],
     responseMessages: [
       { role: 'assistant', content: [{ type: 'text', text: t }] },
     ],
     ...over,
   });
+}
 
-export const call = (over: Partial<NativeToolCall> = {}): NativeToolCall => ({
-  toolCallId: 'c1',
-  toolName: 'read',
-  input: { id: 'a' },
-  ...over,
-});
+export function call(over: Partial<NativeToolCall> = {}): NativeToolCall {
+  return {
+    toolCallId: 'c1',
+    toolName: 'read',
+    input: { id: 'a' },
+    ...over,
+  };
+}
 
-export const part = (over: Partial<NativeToolCall> = {}) => ({
-  type: 'tool-call',
-  ...call(over),
-});
+export function part(
+  over: Partial<NativeToolCall> = {},
+): NativeToolCall & { readonly type: string } {
+  return { type: 'tool-call', ...call(over) };
+}
 
 /** A response message as a supplier might send it, well formed or not: the rules under test judge it. */
-export const responseMessage = (fields: object): ModelMessage =>
-  Object.assign<ModelMessage, object>(
+export function responseMessage(fields: object): ModelMessage {
+  return Object.assign<ModelMessage, object>(
     { role: 'assistant', content: [] },
     fields,
   );
+}
 
-export const reply = (...content: unknown[]) => [responseMessage({ content })];
+export function reply(...content: unknown[]): ModelMessage[] {
+  return [responseMessage({ content })];
+}
 
-export const proposal = (
+export function proposal(
   calls: NativeToolCall[] = [call()],
   over: Partial<NativeOk> = {},
-): NativeOk =>
-  native({
+): NativeOk {
+  return native({
     finishReason: 'tool-calls',
     toolCalls: calls,
     content: calls.map(part),
     responseMessages: reply(...calls.map(part)),
     ...over,
   });
+}

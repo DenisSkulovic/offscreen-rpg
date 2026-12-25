@@ -1,25 +1,27 @@
-import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import * as api from '@offscreen/models/execution';
-import { test } from 'vitest';
+import * as execution from '@offscreen/models/execution';
+import { expect, test } from 'vitest';
 
-// Post-build check of the public surface through the package's own export map.
+// The built package, as a consumer resolves it.
+const CONSUMER = createRequire(import.meta.url);
 
-test('MOD-33 ./execution exposes exactly the declared runtime names', () => {
-  assert.deepEqual(Object.keys(api).sort(), [
-    'TransportRefused',
-    'chargeOf',
+test('MOD-33 the execution entry exports at runtime exactly its five names', () => {
+  const names = Object.keys(execution).sort();
+
+  expect(names).toStrictEqual([
+    'TransportRefusedError',
+    'buildOpenRouterRouting',
     'createModelServices',
-    'openRouterRouting',
+    'decideCharge',
     'quoteMicrousd',
   ]);
 });
 
-test('MOD-34 ./package.json exposes the package manifest', () => {
-  const file = createRequire(import.meta.url).resolve(
-    '@offscreen/models/package.json',
-  );
-  const manifest: unknown = JSON.parse(readFileSync(file, 'utf8'));
-  assert.partialDeepStrictEqual(manifest, { name: '@offscreen/models' });
+test('MOD-34 the package manifest can be read', () => {
+  const path = CONSUMER.resolve('@offscreen/models/package.json');
+
+  const manifest: unknown = JSON.parse(readFileSync(path, 'utf8'));
+
+  expect(manifest).toMatchObject({ name: '@offscreen/models' });
 });

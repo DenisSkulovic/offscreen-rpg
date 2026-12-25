@@ -1,6 +1,7 @@
 // A synthetic OpenRouter installed as the global `fetch`, so the specification tests run the real live transport and
 // the real AI SDK adapter without any network. A request the fixture does not recognize fails the test run.
-import { streamedCompletion, type Json } from './sse.js';
+import { streamedCompletion } from './sse.js';
+import type { Json } from './sse.js';
 
 /** The value, or a failure naming what was missing. */
 export function must<T>(value: T | null | undefined, what = 'value'): T {
@@ -23,7 +24,7 @@ export const ROUTING = {
 } as const;
 export const CAPS = {
   events: 8192,
-  textUnits: 16384,
+  textUnits: 16_384,
   metadataBytes: 512 * 1024,
   rawBytes: 2 * 1024 * 1024,
 };
@@ -46,13 +47,17 @@ type Handler = (exchange: Exchange) => Response | Promise<Response>;
 
 /** Every request the fixture saw, in order. */
 export const exchanges: Exchange[] = [];
-export const posts = (): Exchange[] =>
-  exchanges.filter((e) => e.method === 'POST');
-export const reads = (): Exchange[] =>
-  exchanges.filter((e) => e.method === 'GET');
+export function posts(): Exchange[] {
+  return exchanges.filter((e) => e.method === 'POST');
+}
+export function reads(): Exchange[] {
+  return exchanges.filter((e) => e.method === 'GET');
+}
 
-let chat: Handler = () => completion('hello');
-let generation: Handler = () => record();
+const handlers: { chat: Handler; generation: Handler } = {
+  chat: async () => await completion('hello'),
+  generation: () => record(),
+};
 
 /** Sets how the next exchanges are answered and forgets earlier ones. */
 export function answer(
@@ -60,8 +65,8 @@ export function answer(
   onGeneration: Handler = () => record(),
 ): void {
   exchanges.length = 0;
-  chat = onChat;
-  generation = onGeneration;
+  handlers.chat = onChat;
+  handlers.generation = onGeneration;
 }
 
 globalThis.fetch = async (
@@ -80,13 +85,13 @@ globalThis.fetch = async (
   };
   exchanges.push(exchange);
   if (request.method === 'POST' && request.url === CHAT) {
-    return chat(exchange);
+    return await handlers.chat(exchange);
   }
   if (
     request.method === 'GET' &&
     request.url.startsWith(`${BASE}/generation?`)
   ) {
-    return generation(exchange);
+    return await handlers.generation(exchange);
   }
   throw new Error(`UNEXPECTED_NETWORK ${request.method} ${request.url}`);
 };
@@ -119,7 +124,7 @@ export function completion(
       JSON.stringify({
         id: GENERATION_ID,
         object: 'chat.completion',
-        created: 1711115037,
+        created: 1_711_115_037,
         model: MODEL,
         provider: 'OpenAI',
         choices: [
@@ -139,11 +144,23 @@ export function completion(
   );
 }
 
-export const call = (id: string, name: string, args: string): Json => ({
-  id,
-  type: 'function',
-  function: { name, arguments: args },
-});
+export function call(id: string, name: string, args: string): Json {
+  return { id, type: 'function', function: { name, arguments: args } };
+}
+
+/** One frame of a streamed reply. */
+export function chunk(
+  delta: Json,
+  finish: string | null = null,
+  over: Json = {},
+): Json {
+  return {
+    id: GENERATION_ID,
+    model: MODEL,
+    choices: [{ index: 0, delta, finish_reason: finish }],
+    ...over,
+  };
+}
 
 /** A raw SSE body from the given data frames. */
 export function sse(frames: readonly (Json | string)[]): Response {

@@ -1,9 +1,7 @@
-// What the live client hands to `fetch`, which is replaced: nothing reaches a network.
-import assert from 'node:assert/strict';
 import { expect, test, vi } from 'vitest';
 import { OpenRouterClient } from './openrouter.client.js';
 
-const client = new OpenRouterClient({
+const CONFIG = {
   kind: 'live',
   apiKey: 'dummy-key',
   baseURL: 'https://provider.invalid/api/v1/',
@@ -11,79 +9,94 @@ const client = new OpenRouterClient({
   maxRequestBytes: 64,
   maxResponseBytes: 16,
   effectIdHeaders: [],
-});
+} as const;
+const WIRE = new Uint8Array([123, 125]);
+const NEVER = new AbortController().signal;
 
-function network() {
+/** The client over a `fetch` that is replaced: nothing reaches a network. */
+function setup(changes: object = {}) {
   const answered = new Response('ok');
-  const fetch = vi
-    .spyOn(globalThis, 'fetch')
-    .mockImplementation(() => Promise.resolve(answered));
-  const sent = () => {
-    assert.equal(fetch.mock.calls.length, 1);
-    const [url, init] = fetch.mock.calls[0] ?? [];
-    return { url, init };
+  const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(answered);
+  return {
+    openRouterClient: new OpenRouterClient({ ...CONFIG, ...changes }),
+    answered,
+    fetch,
   };
-  return { answered, sent };
 }
 
-test('MOD-38: the live provider bills as openrouter', () => {
-  assert.equal(client.supplier, 'openrouter');
-  assert.equal(client.apiKey, 'dummy-key');
+test('MOD-38 a live provider bills as openrouter', () => {
+  const { openRouterClient } = setup();
+
+  expect(openRouterClient.supplier).toBe('openrouter');
 });
 
-test('MOD-4 MOD-6: the wire is posted to the endpoint with the request’s headers, the caller’s signal and redirects as errors', async () => {
-  const { answered, sent } = network();
-  const wire = new Uint8Array([123, 125]);
+test('MOD-6 the credential of the provider is the configured one', () => {
+  const { openRouterClient } = setup();
+
+  expect(openRouterClient.apiKey).toBe('dummy-key');
+});
+
+test("MOD-2 MOD-4 MOD-44 the wire is posted once to the endpoint, with the request's headers, the signal and redirects as errors", async () => {
+  const { openRouterClient, answered, fetch } = setup();
   const request = new Request('https://elsewhere.invalid/', {
     headers: { authorization: 'Bearer dummy-key' },
   });
-  const signal = new AbortController().signal;
-  assert.equal(await client.postWire(wire, request, signal), answered);
-  const { url, init } = sent();
-  assert.equal(url, 'https://provider.invalid/api/v1/chat/completions');
-  assert.equal(init?.method, 'POST');
-  assert.equal(init.body, wire);
-  assert.equal(init.headers, request.headers);
-  assert.equal(init.redirect, 'error');
-  assert.equal(init.signal, signal);
+
+  const response = await openRouterClient.postWire(WIRE, request, NEVER);
+
+  expect(response).toBe(answered);
+  expect(fetch.mock.calls).toStrictEqual([
+    [
+      'https://provider.invalid/api/v1/chat/completions',
+      {
+        method: 'POST',
+        headers: request.headers,
+        body: WIRE,
+        redirect: 'error',
+        signal: NEVER,
+      },
+    ],
+  ]);
+  expect(fetch.mock.calls[0]?.[1]?.headers).toBe(request.headers);
 });
 
-test('MOD-22 MOD-6: a record is read by GET with the credential in Authorization only', async () => {
-  const { answered, sent } = network();
-  const signal = new AbortController().signal;
-  assert.equal(await client.readGeneration('gen a&b', signal), answered);
-  const { url, init } = sent();
-  assert.ok(url instanceof URL);
-  assert.equal(
-    url.href,
-    'https://provider.invalid/api/v1/generation?id=gen+a%26b',
-  );
-  assert.deepEqual(init, {
-    method: 'GET',
-    headers: { authorization: 'Bearer dummy-key' },
-    redirect: 'error',
-    signal,
-  });
+test('MOD-4 MOD-6 MOD-22 a record is read by GET, with the credential in Authorization only and redirects as errors', async () => {
+  const { openRouterClient, answered, fetch } = setup();
+
+  const response = await openRouterClient.findGeneration('gen a&b', NEVER);
+
+  expect(response).toBe(answered);
+  expect(fetch.mock.calls).toStrictEqual([
+    [
+      new URL('https://provider.invalid/api/v1/generation?id=gen+a%26b'),
+      {
+        method: 'GET',
+        headers: { authorization: 'Bearer dummy-key' },
+        redirect: 'error',
+        signal: NEVER,
+      },
+    ],
+  ]);
+});
+
+test('MOD-134 a record the provider does not have is its own answer, not an error', async () => {
+  const { openRouterClient, fetch } = setup();
+  const missing = new Response('{}', { status: 404 });
+  fetch.mockResolvedValue(missing);
+
+  const response = await openRouterClient.findGeneration('gen-1', NEVER);
+
+  expect(response).toBe(missing);
 });
 
 test('MOD-46 a live transport sends to the provider even when its settings carry a script', async () => {
-  const { answered } = network();
   const script = vi.fn();
-  const settings = {
-    kind: 'live' as const,
-    apiKey: 'dummy-key',
-    baseURL: 'https://provider.invalid/api/v1',
-    endpointPath: '/chat/completions' as const,
-    maxRequestBytes: 64,
-    maxResponseBytes: 16,
-    effectIdHeaders: [],
-    script,
-  };
+  const { openRouterClient, answered } = setup({ script });
 
-  const response = await new OpenRouterClient(settings).postWire(
-    new Uint8Array(),
+  const response = await openRouterClient.postWire(
+    WIRE,
     new Request('https://elsewhere.invalid/'),
-    new AbortController().signal,
+    NEVER,
   );
 
   expect(response).toBe(answered);
