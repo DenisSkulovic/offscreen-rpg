@@ -15,14 +15,15 @@
 ## Requirements
 
 - **Kind of change:** requirements change, small. Everything not listed here is maintenance against [the set](../../../../packages/platform/document-collections/REQUIREMENTS.md).
-- **Changed:** the spelling of the refusals and outcomes that no table stores (`not_available` for `not-available`, and so on); the names of the methods, which say what they act on (`createCollection`, `revokeRole`, `retireCollection`, `restoreCollection`, `listCollections`, `readCurrentEdition`). Statements that held several rules are split, each with its own id.
+- **Changed:** the spelling of the refusals and outcomes that no table stores (`not_available` for `not-available`, and so on); the names of the methods, which say what they act on (`createCollection`, `revokeRole`, `retireCollection`, `restoreCollection`, `listCollections`, `readCurrentEdition`); the catalogue is a service of its own, `catalogue` (DC-125), because it only reads and shared nothing with the writes of `collections`; every page takes its limit the same way, so a catalogue limit of 0 gives one collection where it gave fifty (DC-151). Statements that held several rules are split, each with its own id.
 - **Open questions:** those of the set, unchanged.
 
 ## Scope
 
 - **In scope:** the package, and the consumers of what changes: API, Stories, Story Play, the seeds and the tests that script its statements.
 - **Out of scope:** the values stored in `collection_operation` and `collection_indexed_edition`, whose change needs a migration; every statement marked not built.
-- **Removed or replaced:** what the reading of the package shows to be unneeded; listed under Progress.
+- **Found, for the conversion of Story Play:** its words for a published file that is too large or holds a broken character are never reached, because the digest of such a text already throws.
+- **Removed or replaced:** three separate clamps of a page limit, by one; the plan of an edit that each change altered in place, by one plan a change that are joined.
 
 ## Specification impact
 
