@@ -51,6 +51,20 @@ describe('content search', () => {
     assert.deepEqual(await search(ref, 'Mara lighthouse'), before);
   });
 
+  test('DC-52 DC-157 a hit shows its best line, whether or not its text is still indexed', async () => {
+    const { id, ref, made } = await editionOf({
+      'a.md': 'The hall.\n\nAn old lantern hangs here.\nDust.',
+    });
+    const excerpts = async () => {
+      const { items } = await search(ref, 'lantern');
+      return items.map(({ line, excerpt }) => ({ line, excerpt }));
+    };
+    const best = [{ line: 3, excerpt: 'An old lantern hangs here.' }];
+    assert.deepEqual(await excerpts(), best);
+    await commit(store.db, id, [change(made.at('a.md'), { body: 'Dark.' })]);
+    assert.deepEqual(await excerpts(), best);
+  });
+
   test('DC-50 pages through documents of equal score lose and repeat none', async () => {
     // In the byte order of the cursor, which is not the order of any language.
     const tied = ['A.md', 'B.md', 'Z/x.md', '_u.md', 'a.md', 'ab.md', 'é.md'];

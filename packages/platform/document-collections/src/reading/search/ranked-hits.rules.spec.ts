@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { compareRanked, orderHits } from './ranked-hits.rules.js';
+import type { RankedWorkingBody } from './search.types.js';
 
 const rows = [
   makeRow('1', 'b'),
@@ -17,11 +18,8 @@ const ranked = [
   makeHit('without a version', 9),
 ];
 
-function makeHit(
-  id: string,
-  score: number,
-): { id: string; score: number; line: null } {
-  return { id, score, line: null };
+function makeHit(id: string, score: number): RankedWorkingBody {
+  return { id, score, line: null, excerpt: '' };
 }
 
 function makeRow(

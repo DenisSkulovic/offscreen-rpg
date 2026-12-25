@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { localizeLine, positiveTerms, validateQuery } from './query.rules.js';
+import { localizeMatch, positiveTerms, validateQuery } from './query.rules.js';
 
 test.each([
   { query: 'dragon castle', terms: ['dragon', 'castle'] },
@@ -66,6 +66,7 @@ test.each([
     chunk: 'one\ntwo dragon\nthree',
     before: 10,
     line: 12,
+    excerpt: 'two dragon',
   },
   {
     name: 'a term taken literally',
@@ -73,13 +74,15 @@ test.each([
     chunk: 'xzy\nx_y',
     before: 0,
     line: 2,
+    excerpt: 'x_y',
   },
   {
     name: 'only an excluded term',
     query: 'dragon -castle',
-    chunk: 'castle only',
+    chunk: '\n \ncastle only',
     before: 0,
     line: null,
+    excerpt: 'castle only',
   },
   {
     name: 'nothing asked for',
@@ -87,11 +90,30 @@ test.each([
     chunk: 'dragon',
     before: 0,
     line: null,
+    excerpt: 'dragon',
   },
-  { name: 'no text', query: 'dragon', chunk: null, before: 0, line: null },
+  {
+    name: 'a term in a long line',
+    query: 'dragon',
+    chunk: `dragon${'x'.repeat(300)}`,
+    before: 0,
+    line: 1,
+    excerpt: `dragon${'x'.repeat(194)}`,
+  },
+  {
+    name: 'no text',
+    query: 'dragon',
+    chunk: null,
+    before: 0,
+    line: null,
+    excerpt: '',
+  },
 ])(
-  'DC-50 DC-114 the line in the document of a chunk with $name is $line',
-  ({ query, chunk, before, line }) => {
-    expect(localizeLine(query, chunk, before)).toBe(line);
+  'DC-50 DC-114 DC-157 a chunk with $name gives line $line and its excerpt',
+  ({ query, chunk, before, line, excerpt }) => {
+    expect(localizeMatch(query, chunk, before)).toStrictEqual({
+      line,
+      excerpt,
+    });
   },
 );
