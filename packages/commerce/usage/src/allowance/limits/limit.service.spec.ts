@@ -69,7 +69,7 @@ function limits(current?: Partial<Limit>) {
       scriptedDatabase([]).db,
       body,
     );
-    assert.ok(result.status === 'committed');
+    assert.ok(result.kind === 'committed');
     return result.value;
   };
   return {
@@ -89,7 +89,7 @@ test('USG-4 a first set inserts version 1; a set of an existing limit updates it
       amountMicrousd: 5n,
       expectedVersion: null,
     }),
-    { status: 'set', version: 1 },
+    { kind: 'set', version: 1 },
   );
   assert.deepEqual(first.written, ['insert', 'change new 1']);
 
@@ -100,7 +100,7 @@ test('USG-4 a first set inserts version 1; a set of an existing limit updates it
       amountMicrousd: 5n,
       expectedVersion: 2,
     }),
-    { status: 'set', version: 3 },
+    { kind: 'set', version: 3 },
   );
   assert.deepEqual(next.written, ['update', 'change old 3']);
 });
@@ -112,9 +112,9 @@ test('USG-4, USG-61 an invalid or stale change writes nothing; a retirement answ
       ...change,
       expectedVersion: 1,
     }),
-    { status: 'denied', reason: 'version_mismatch' },
+    { kind: 'refused', code: 'version_mismatch' },
   );
-  const invalid = { status: 'denied', reason: 'invalid_input' };
+  const invalid = { kind: 'refused', code: 'invalid_input' };
   assert.deepEqual(
     await stale.retire({
       ...change,
@@ -137,7 +137,7 @@ test('USG-4, USG-61 an invalid or stale change writes nothing; a retirement answ
       ...change,
       expectedVersion: 2,
     }),
-    { status: 'retired', version: 3 },
+    { kind: 'retired', version: 3 },
   );
 });
 
@@ -277,8 +277,8 @@ test('USG-4 a repeated change identity answers with its version, before anything
     }),
   );
   assert.deepEqual(answer, {
-    status: 'committed',
-    value: { status: 'existing', version: 1 },
+    kind: 'committed',
+    value: { kind: 'existing', version: 1 },
   });
   assert.ok(!statements.some((s) => /^(select|insert|update)/i.test(s.text)));
 });
@@ -309,7 +309,7 @@ test('USG-9 USG-12 a fit counts only the limits that apply, and answers them or 
     [allowance.id],
   );
   assert.deepEqual(await fit(651n), {
-    status: 'denied',
-    reason: 'account_limit_exceeded',
+    kind: 'refused',
+    code: 'account_limit_exceeded',
   });
 });

@@ -11,7 +11,7 @@ import { authorizeAttempt, bindExecution, settleAttempt } from './funded.js';
 import { run, show, tomorrow } from './usage.js';
 
 export interface Result {
-  readonly status: string;
+  readonly kind: string;
   readonly reason?: string;
   readonly version?: number;
   readonly operationId?: string;
@@ -182,7 +182,7 @@ export function open(
 
 export function operationIdOf(result: Result): string {
   assert.ok(
-    (result.status === 'opened' || result.status === 'existing') &&
+    (result.kind === 'opened' || result.kind === 'existing') &&
       typeof result.operationId === 'string',
     show(result),
   );
@@ -203,7 +203,7 @@ export async function openBoundTo(
   const bound = await run(db, (tx, fin) =>
     bindExecution(tx, fin, { operationId, execution: 'exec-1' }),
   );
-  assert.equal(bound.status, 'bound');
+  assert.equal(bound.kind, 'bound');
   return operationId;
 }
 
@@ -240,13 +240,13 @@ export async function authorizeRoute(
     route,
     amountMicrousd,
   );
-  assert.equal(reservation.status, 'reserved', show(reservation));
+  assert.equal(reservation.kind, 'reserved', show(reservation));
   const attemptId = reservation.attemptId;
   assert.ok(typeof attemptId === 'string');
   const authorized = await run(db, (tx, fin) =>
     authorizeAttempt(tx, fin, { attemptId, execution: 'exec-1' }),
   );
-  assert.equal(authorized.status, 'authorized', show(authorized));
+  assert.equal(authorized.kind, 'authorized', show(authorized));
   return attemptId;
 }
 
@@ -285,7 +285,7 @@ export async function spend(
   );
   const attemptId = await authorizeRoute(db, operationId, route, microusd);
   const settled = await settleCost(db, attemptId, usd(microusd));
-  assert.equal(settled.status, 'settled', show(settled));
+  assert.equal(settled.kind, 'settled', show(settled));
   return operationId;
 }
 

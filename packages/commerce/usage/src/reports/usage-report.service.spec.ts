@@ -25,8 +25,8 @@ import { UsageReportService } from './usage-report.service.js';
 import {
   listUsageAccounts,
   readAccountUsage,
-  readOperation,
-  readPlatformFreeze,
+  findOperation,
+  findPlatformFreeze,
 } from '../../test/fixtures/administration.js';
 import {
   ACCOUNT,
@@ -115,7 +115,7 @@ test("an operation tells each cost's basis, who booked it and what is still held
       ],
     },
   ]);
-  const read = await readOperation(db, { taskKey: 'task/1' });
+  const read = await findOperation(db, { taskKey: 'task/1' });
   assert.deepEqual(
     read?.attempts.map((a) => [a.attemptId, a.costBasis, a.settledBy]),
     [
@@ -135,7 +135,7 @@ test('an unknown operation is absent (USG-35)', async () => {
   const { db } = scriptedDatabase([
     { statement: 'from "usage_operation"', values: [OPERATION] },
   ]);
-  assert.equal(await readOperation(db, { operationId: OPERATION }), undefined);
+  assert.equal(await findOperation(db, { operationId: OPERATION }), undefined);
 });
 
 test('an operation without a settled cost has spent nothing (USG-35)', async () => {
@@ -150,7 +150,7 @@ test('an operation without a settled cost has spent nothing (USG-35)', async () 
     { statement: 'from "usage_attempt"', values: [OPERATION] },
     { statement: 'from "usage_allocation"', values: [OPERATION] },
   ]);
-  const read = await readOperation(db, { operationId: OPERATION });
+  const read = await findOperation(db, { operationId: OPERATION });
   assert.deepEqual([read?.settledUsd, read?.attempts], ['0', []]);
 });
 
@@ -163,14 +163,14 @@ test('USG-36 a user without an account reads as having none, and no limit is cou
   ]);
   assert.deepEqual(
     await readAccountUsage(db, { userId: 'user-1', mode: 'live' }),
-    { status: 'account_missing' },
+    { kind: 'account_missing' },
   );
 });
 
 test('USG-69 the platform’s freeze is read alone: none with no record, else its latest change', async () => {
-  assert.equal(await readPlatformFreeze(server().db), null);
+  assert.equal(await findPlatformFreeze(server().db), null);
   assert.deepEqual(
-    await readPlatformFreeze(
+    await findPlatformFreeze(
       server({ latest: [recorded({ account_id: null })] }).db,
     ),
     {
@@ -192,7 +192,7 @@ test('USG-36 the account read returns the account’s own latest freeze change, 
       }).db,
       { userId: 'user-1', mode: 'live' },
     );
-    assert.ok(usage.status === 'account');
+    assert.ok(usage.kind === 'account');
     return usage.freeze;
   };
   const platform = recorded({ account_id: null, version: 7 });
@@ -212,7 +212,7 @@ test('USG-36 the account read returns what of the asked mode’s settled money i
       accounts: [row(usageAccount, { id: ACCOUNT, user_id: 'user-1' })],
     });
     const usage = await readAccountUsage(db, { userId: 'user-1', mode });
-    assert.ok(usage.status === 'account');
+    assert.ok(usage.kind === 'account');
     return usage.provisionalMicrousd;
   };
   assert.equal(await provisional('live'), 40n);
@@ -308,12 +308,12 @@ test('USG-65 spending is refused for invalid input, missing without an account, 
       { userId, mode: 'live', after: null, limit },
     );
   assert.deepEqual(await read('user-1', 101), {
-    status: 'denied',
-    reason: 'invalid_input',
+    kind: 'refused',
+    code: 'invalid_input',
   });
-  assert.deepEqual(await read('nobody', 1), { status: 'account_missing' });
+  assert.deepEqual(await read('nobody', 1), { kind: 'account_missing' });
   assert.deepEqual(await read('user-1', 1), {
-    status: 'page',
+    kind: 'page',
     scopes: [
       {
         source: 'llm',

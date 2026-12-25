@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import type { CountedLimit } from '../../allowance/limits/limit.rules.js';
-import type { DenyReason } from '../../transaction/refusal.rules.js';
+import type { RefusalCode } from '../../transaction/refusal.rules.js';
 import {
   boundTo,
   decideBinding,
@@ -20,7 +20,7 @@ import {
   limitRow,
 } from '../../../test/fixtures/limit-row.js';
 
-const denied = (reason: DenyReason) => ({ status: 'denied', reason });
+const refused = (code: RefusalCode) => ({ kind: 'refused', code });
 
 const only = (answer: object) => ({ answer, write: false });
 
@@ -36,18 +36,18 @@ const operation = (values: Partial<OperationFacts> = {}): OperationFacts => ({
 });
 
 test('USG-14 an open operation is bound to one execution, once', () => {
-  const bound = { status: 'bound' };
+  const bound = { kind: 'bound' };
   assert.deepEqual(decideBinding(operation(), 'exec-1'), write(bound));
   const held = operation({ execution: 'exec-1' });
   assert.deepEqual(decideBinding(held, 'exec-1'), only(bound));
-  assert.deepEqual(decideBinding(held, 'exec-2'), only({ status: 'conflict' }));
+  assert.deepEqual(decideBinding(held, 'exec-2'), only({ kind: 'conflict' }));
   assert.deepEqual(
     decideBinding(undefined, 'exec-1'),
-    only(denied('operation_missing')),
+    only(refused('operation_missing')),
   );
   assert.deepEqual(
     decideBinding(operation({ closedAt: CLOSED }), 'exec-1'),
-    only(denied('operation_closed')),
+    only(refused('operation_closed')),
   );
   // A repeated binding is answered after the closure as before it.
   assert.deepEqual(
@@ -58,17 +58,17 @@ test('USG-14 an open operation is bound to one execution, once', () => {
 
 test('USG-15 only the bound execution acts on an operation; one never bound answers to none', () => {
   const bound = operation({ execution: 'exec-1' });
-  const mismatch = denied('execution_mismatch');
+  const mismatch = refused('execution_mismatch');
   assert.equal(boundTo(bound, 'exec-1'), bound);
   assert.deepEqual(boundTo(bound, 'exec-2'), mismatch);
   assert.deepEqual(boundTo(bound, null), mismatch);
   assert.deepEqual(boundTo(operation(), 'exec-1'), mismatch);
   assert.deepEqual(boundTo(operation(), null), operation());
-  assert.deepEqual(boundTo(undefined, 'exec-1'), denied('operation_missing'));
+  assert.deepEqual(boundTo(undefined, 'exec-1'), refused('operation_missing'));
 });
 
 test('USG-33 an operation closes once, under its own execution, with one outcome', () => {
-  const closed = { status: 'closed' };
+  const closed = { kind: 'closed' };
   const ask = { execution: 'exec-1', outcome: 'failed' } as const;
   const held = operation({ execution: 'exec-1' });
   assert.deepEqual(decideClosing(held, ask), write(closed));
@@ -78,17 +78,17 @@ test('USG-33 an operation closes once, under its own execution, with one outcome
   );
   assert.deepEqual(
     decideClosing(held, { ...ask, execution: 'exec-2' }),
-    only(denied('execution_mismatch')),
+    only(refused('execution_mismatch')),
   );
   assert.deepEqual(
     decideClosing(undefined, ask),
-    only(denied('operation_missing')),
+    only(refused('operation_missing')),
   );
   const done = { ...held, closedAt: CLOSED, outcome: 'failed' } as const;
   assert.deepEqual(decideClosing(done, ask), only(closed));
   assert.deepEqual(
     decideClosing(done, { ...ask, outcome: 'delivered' }),
-    only({ status: 'conflict' }),
+    only({ kind: 'conflict' }),
   );
 });
 
@@ -119,15 +119,13 @@ test('USG-58 an open operation is deliverable with nothing reserved or authorize
   ] as const) {
     assert.deepEqual(
       decideDeliverability({ closed: false, states }),
-      reasons.length === 0
-        ? { status: 'clear' }
-        : { status: 'blocked', reasons },
+      reasons.length === 0 ? { kind: 'clear' } : { kind: 'blocked', reasons },
     );
     assert.deepEqual(decideDeliverability({ closed: true, states }), {
-      status: 'closed',
+      kind: 'closed',
     });
   }
-  assert.deepEqual(decideDeliverability(undefined), { status: 'absent' });
+  assert.deepEqual(decideDeliverability(undefined), { kind: 'absent' });
 });
 
 const TEXT = { source: 'llm', provider: 'openrouter', item: 'model-a' };
@@ -188,7 +186,7 @@ const stored = {
 test('USG-11 a used task key answers with its operation, its allocations compared as a set', () => {
   assert.equal(replayedOpening(undefined, asked), undefined);
   assert.deepEqual(replayedOpening(stored, asked), {
-    status: 'existing',
+    kind: 'existing',
     operationId: 'operation',
   });
 });
@@ -210,7 +208,7 @@ test('USG-11 a used task key conflicts when any opening input differs', () => {
   ] as const) {
     assert.deepEqual(
       replayedOpening({ ...stored, ...change }, asked),
-      { status: 'conflict' },
+      { kind: 'conflict' },
       Object.keys(change).join(),
     );
   }

@@ -33,7 +33,7 @@ async function freeze(stored: Stored, change: object = {}) {
   const result = await financeTransaction(db, (tx, fin) =>
     setFreeze(tx, fin, { ...input, ...change }),
   );
-  assert.ok(result.status === 'committed');
+  assert.ok(result.kind === 'committed');
   const inserted = statements.filter((s) =>
     s.text.startsWith('insert into "usage_freeze_change"'),
   ).length;
@@ -43,7 +43,7 @@ async function freeze(stored: Stored, change: object = {}) {
 test('USG-69 a change gets the next version of the account or the platform', async () => {
   const account = { accounts: [row(usageAccount, { id: ACCOUNT })] };
   assert.deepEqual(await freeze(account), {
-    answer: { status: 'set', version: 1 },
+    answer: { kind: 'set', version: 1 },
     inserted: 1,
   });
   assert.deepEqual(
@@ -51,18 +51,18 @@ test('USG-69 a change gets the next version of the account or the platform', asy
       { latest: [recorded({ version: 3, account_id: null })] },
       { accountId: null, frozen: false, expectedVersion: 3 },
     ),
-    { answer: { status: 'set', version: 4 }, inserted: 1 },
+    { answer: { kind: 'set', version: 4 }, inserted: 1 },
   );
 });
 
 test('USG-69 a repeated change identity answers as before, or conflicts with a different input', async () => {
   const stored = { replay: [recorded()] };
   assert.deepEqual(await freeze(stored), {
-    answer: { status: 'existing', version: 1 },
+    answer: { kind: 'existing', version: 1 },
     inserted: 0,
   });
   const other = await freeze(stored, { reason: 'another' });
-  assert.equal(other.answer.status, 'conflict');
+  assert.equal(other.answer.kind, 'conflict');
   assert.equal(other.inserted, 0);
 });
 
@@ -79,9 +79,9 @@ test('USG-69 a missing account, a stale version and an invalid input write nothi
     ],
     [{}, { reason: '' }, 'invalid_input'],
   ];
-  for (const [stored, change, reason] of cases) {
+  for (const [stored, change, code] of cases) {
     const { answer, inserted } = await freeze(stored, change);
-    assert.deepEqual(answer, { status: 'denied', reason });
+    assert.deepEqual(answer, { kind: 'refused', code });
     assert.equal(inserted, 0);
   }
 });
@@ -102,9 +102,9 @@ test('USG-69, USG-70 with no record spending is not frozen; a latest frozen chan
       latest,
     });
     const refusal = await financeTransaction(db, (tx) =>
-      service.readSpendingRefusal(tx, ACCOUNT),
+      service.checkSpending(tx, ACCOUNT),
     );
-    assert.ok(refusal.status === 'committed');
+    assert.ok(refusal.kind === 'committed');
     assert.equal(refusal.value, expected ? 'frozen' : undefined);
   }
 });
@@ -119,17 +119,17 @@ test('USG-1, USG-2 the payer is the user’s account, created when there is none
         await createAccount(tx, fin, userId).catch(() => 'not found'),
       ],
     );
-    assert.ok(result.status === 'committed');
+    assert.ok(result.kind === 'committed');
     return result.value;
   };
   assert.deepEqual(await answers(held, 'user-1'), [
-    { status: 'payer', accountId: ACCOUNT },
-    { status: 'account', accountId: ACCOUNT },
+    { kind: 'payer', accountId: ACCOUNT },
+    { kind: 'account', accountId: ACCOUNT },
   ]);
   assert.deepEqual(await answers([], 'user-1'), [
-    { status: 'denied', reason: 'payer_missing' },
+    { kind: 'refused', code: 'payer_missing' },
     'not found',
   ]);
-  const refused = { status: 'denied', reason: 'invalid_input' };
+  const refused = { kind: 'refused', code: 'invalid_input' };
   assert.deepEqual(await answers([], ''), [refused, refused]);
 });

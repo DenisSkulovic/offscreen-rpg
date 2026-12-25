@@ -8,7 +8,7 @@ import { AccountService } from '../../allowance/accounts/account.service.js';
 import { MeterRepository } from '../../allowance/meters/meter.repository.js';
 import { AllocationRepository } from '../operations/allocation.repository.js';
 import { OperationRepository } from '../operations/operation.repository.js';
-import { denied } from '../../transaction/refusal.rules.js';
+import { refused } from '../../transaction/refusal.rules.js';
 import { AttemptRepository } from './attempt.repository.js';
 import { AttemptService } from './attempt.service.js';
 import {
@@ -34,7 +34,7 @@ const service = new AttemptService(
 const reserveAttempt = service.reserveAttempt.bind(service);
 const authorizeAttempt = service.authorizeAttempt.bind(service);
 const releaseAttempt = service.releaseAttempt.bind(service);
-const attemptClearance = service.attemptClearance.bind(service);
+const readAttemptClearance = service.readAttemptClearance.bind(service);
 
 const call = {
   operationId: OPERATION,
@@ -87,7 +87,7 @@ test('USG-16 a reservation inserts its attempt, takes its amount from the alloca
     ],
     (tx, fin) => reserveAttempt(tx, fin, call),
   );
-  assert.equal(answer.status, 'reserved');
+  assert.equal(answer.kind, 'reserved');
   assert.equal(
     writtenTo(writes, 'usage_allocation', 'reserved_microusd'),
     '400',
@@ -101,8 +101,8 @@ test('USG-17 a refused reservation writes nothing', async () => {
     [[theAllocation(), ...payerFacts()], {}, 'envelope_exceeded', true],
     [[theAllocation(), ...payerFacts(true)], {}, 'frozen', false],
   ] as const;
-  for (const [facts, operation, reason, tooMuch] of cases) {
-    const bound = reason !== 'execution_mismatch';
+  for (const [facts, operation, code, tooMuch] of cases) {
+    const bound = code !== 'execution_mismatch';
     const { answer, writes } = await under(
       [theOperation(operation), ...(bound ? [heldUnderKey([]), ...facts] : [])],
       (tx, fin) =>
@@ -111,13 +111,13 @@ test('USG-17 a refused reservation writes nothing', async () => {
           ...(tooMuch && { amountMicrousd: 701n }),
         }),
     );
-    assert.deepEqual(answer, denied(reason));
+    assert.deepEqual(answer, refused(code));
     assert.deepEqual(writes, []);
   }
 });
 
 test('USG-18 a used attempt key answers its attempt again, or conflicts when the call differs', async () => {
-  for (const [amountMicrousd, status] of [
+  for (const [amountMicrousd, kind] of [
     [200n, 'existing'],
     [201n, 'conflict'],
   ] as const) {
@@ -125,7 +125,7 @@ test('USG-18 a used attempt key answers its attempt again, or conflicts when the
       [heldUnderKey([attemptRow()]), theOperation()],
       (tx, fin) => reserveAttempt(tx, fin, { ...call, amountMicrousd }),
     );
-    assert.equal(answer.status, status);
+    assert.equal(answer.kind, kind);
     assert.deepEqual(writes, []);
   }
 });
@@ -140,10 +140,10 @@ test('USG-57 verifying answers the reserved attempt, refuses a missing one and n
       (tx, fin) => reserveAttempt(tx, fin, { ...call, expect: 'existing' }),
     );
   const found = await verify([attemptRow()]);
-  assert.deepEqual(found.answer, { status: 'existing', attemptId: ATTEMPT });
+  assert.deepEqual(found.answer, { kind: 'existing', attemptId: ATTEMPT });
   assert.deepEqual(found.writes, []);
   const missing = await verify([]);
-  assert.deepEqual(missing.answer, denied('reservation_mismatch'));
+  assert.deepEqual(missing.answer, refused('reservation_mismatch'));
 });
 
 test('USG-19 an authorization marks a reserved attempt once', async () => {
@@ -156,13 +156,13 @@ test('USG-19 an authorization marks a reserved attempt once', async () => {
     ],
     (tx, fin) => authorizeAttempt(tx, fin, own),
   );
-  assert.deepEqual(first.answer, { status: 'authorized' });
+  assert.deepEqual(first.answer, { kind: 'authorized' });
   assert.equal(writtenTo(first.writes, 'usage_attempt', 'state'), 'authorized');
   const again = await under(
     [theAttempt({ state: 'authorized' }), theOperation(), ...payerFacts()],
     (tx, fin) => authorizeAttempt(tx, fin, own),
   );
-  assert.deepEqual(again.answer, { status: 'not_reserved' });
+  assert.deepEqual(again.answer, { kind: 'not_reserved' });
   assert.deepEqual(again.writes, []);
 });
 
@@ -171,17 +171,17 @@ test('USG-20 no send is authorized after the deadline, under a freeze or for an 
     [theAttempt(), theOperation({ expired: true }), ...payerFacts()],
     (tx, fin) => authorizeAttempt(tx, fin, own),
   );
-  assert.deepEqual(expired.answer, denied('operation_expired'));
+  assert.deepEqual(expired.answer, refused('operation_expired'));
   const frozen = await under(
     [theAttempt(), theOperation(), ...payerFacts(true)],
     (tx, fin) => authorizeAttempt(tx, fin, own),
   );
-  assert.deepEqual(frozen.answer, denied('frozen'));
+  assert.deepEqual(frozen.answer, refused('frozen'));
   const unknown = await under(
     [reads('usage_attempt', [ATTEMPT], [])],
     (tx, fin) => authorizeAttempt(tx, fin, own),
   );
-  assert.deepEqual(unknown.answer, denied('attempt_missing'));
+  assert.deepEqual(unknown.answer, refused('attempt_missing'));
   assert.deepEqual(
     [...expired.writes, ...frozen.writes, ...unknown.writes],
     [],
@@ -199,7 +199,7 @@ test('USG-21 a release returns the amount to the allocation; an authorized call 
     ],
     (tx, fin) => releaseAttempt(tx, fin, own),
   );
-  assert.deepEqual(released.answer, { status: 'released' });
+  assert.deepEqual(released.answer, { kind: 'released' });
   assert.equal(
     writtenTo(released.writes, 'usage_attempt', 'state'),
     'released',
@@ -212,13 +212,13 @@ test('USG-21 a release returns the amount to the allocation; an authorized call 
     [theAttempt({ state: 'authorized' }), theOperation()],
     (tx, fin) => releaseAttempt(tx, fin, own),
   );
-  assert.deepEqual(sent.answer, { status: 'not_reserved' });
+  assert.deepEqual(sent.answer, { kind: 'not_reserved' });
   assert.deepEqual(sent.writes, []);
   const foreign = await under(
     [theAttempt(), theOperation({ execution: 'other' })],
     (tx, fin) => releaseAttempt(tx, fin, own),
   );
-  assert.deepEqual(foreign.answer, denied('execution_mismatch'));
+  assert.deepEqual(foreign.answer, refused('execution_mismatch'));
 });
 
 test('USG-38 an attempt whose allocation is lost fails as a whole', async () => {
@@ -246,7 +246,7 @@ test('USG-16 input that is not valid is refused before anything is read', async 
     ),
     under([], (tx, fin) => releaseAttempt(tx, fin, { ...own, execution: '' })),
   ]) {
-    assert.deepEqual((await ask).answer, denied('invalid_input'));
+    assert.deepEqual((await ask).answer, refused('invalid_input'));
   }
 });
 
@@ -266,14 +266,14 @@ test('USG-56 one attempt is clear once settled, found by its key and its operati
       ),
     ],
     (tx, fin) =>
-      attemptClearance(tx, fin, {
+      readAttemptClearance(tx, fin, {
         operationId: OPERATION,
         attemptKey: 'call-1',
         binding: EXECUTION,
       }),
   );
   assert.deepEqual(answer, {
-    status: 'clear',
+    kind: 'clear',
     attemptId: ATTEMPT,
     state: 'settled',
     amountMicrousd: 200n,
@@ -283,11 +283,11 @@ test('USG-56 one attempt is clear once settled, found by its key and its operati
 
 test('USG-56 a clearance read of input that is not valid is refused before anything is read', async () => {
   const { answer } = await under([], (tx, fin) =>
-    attemptClearance(tx, fin, {
+    readAttemptClearance(tx, fin, {
       operationId: 'not-an-id',
       attemptKey: 'call-1',
       binding: EXECUTION,
     }),
   );
-  assert.deepEqual(answer, denied('invalid_input'));
+  assert.deepEqual(answer, refused('invalid_input'));
 });

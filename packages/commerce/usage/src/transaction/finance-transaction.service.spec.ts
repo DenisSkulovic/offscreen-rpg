@@ -30,7 +30,7 @@ const granted = (): Db => scriptedDatabase(LOCKING).db;
 const answering = (answer: ExpectedStatement['answer']): Db =>
   scriptedDatabase([{ statement: LOCK_SETTING, answer: answer ?? [] }]).db;
 
-test('USG-44 a commit that is not acknowledged is reported as commitUnknown, never as a refusal', async () => {
+test('USG-44 a commit that is not acknowledged is reported as commit_unknown, never as a refusal', async () => {
   assert.deepEqual(
     await financeTransaction(
       scriptedDatabase([
@@ -43,13 +43,13 @@ test('USG-44 a commit that is not acknowledged is reported as commitUnknown, nev
       () => Promise.resolve('done'),
     ),
     {
-      status: 'commitUnknown',
+      kind: 'commit_unknown',
     },
   );
   assert.deepEqual(
     await financeTransaction(granted(), () => Promise.resolve('done')),
     {
-      status: 'committed',
+      kind: 'committed',
       value: 'done',
     },
   );
@@ -67,8 +67,8 @@ test('USG-44 a lock timeout is busy, and an error thrown by the caller rolls bac
       () => Promise.resolve('never'),
     ),
     {
-      status: 'denied',
-      reason: 'busy',
+      kind: 'refused',
+      code: 'busy',
     },
   );
   await assert.rejects(
@@ -99,7 +99,7 @@ test('USG-44 a lock timeout inside the body refuses the transaction and is not b
   });
   assert.deepEqual(
     await financeTransaction(granted(), () => Promise.reject(timeout)),
-    { status: 'denied', reason: 'transaction_failed' },
+    { kind: 'refused', code: 'transaction_failed' },
   );
 });
 
@@ -114,6 +114,6 @@ test('USG-44 a Usage call holds the lock only inside its own financeTransaction 
       },
     });
   });
-  assert.equal(check.status, 'committed');
+  assert.equal(check.kind, 'committed');
   assert.throws(check.value.afterwards, /outside its financeTransaction/);
 });

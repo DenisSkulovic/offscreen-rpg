@@ -127,7 +127,7 @@ test('USG-9 allocations that share a scope add up with what it holds against its
       t.db,
       opening(accountId, [alloc(ROUTE_A, 200n), alloc(ROUTE_B, 101n)]),
     ),
-    { status: 'denied', reason: 'account_limit_exceeded' },
+    { kind: 'refused', code: 'account_limit_exceeded' },
   );
   assert.equal(await operationCount(), operationsBefore);
   assert.deepEqual(await meterOf(accountId, scope), {
@@ -147,7 +147,7 @@ test('USG-12 operations opened in one transaction each see the earlier holds, an
         scope: { source: 'llm' },
         amountMicrousd: 1_000n,
       })
-    ).status,
+    ).kind,
     'set',
   );
   const operationsBefore = await operationCount();
@@ -179,12 +179,12 @@ test('USG-12 operations opened in one transaction each see the earlier holds, an
     );
     return { first, second, fits, exceeds, refused };
   });
-  assert.equal(answers.first.status, 'opened', show(answers));
+  assert.equal(answers.first.kind, 'opened', show(answers));
   assert.deepEqual(answers.second, {
-    status: 'denied',
-    reason: 'account_limit_exceeded',
+    kind: 'refused',
+    code: 'account_limit_exceeded',
   });
-  assert.deepEqual(answers.fits, { status: 'ok' });
+  assert.deepEqual(answers.fits, { kind: 'ok' });
   assert.deepEqual(answers.exceeds, answers.refused);
   assert.equal(await operationCount(), operationsBefore + 1);
 });
@@ -197,7 +197,7 @@ test('USG-17 USG-20 after the deadline nothing is reserved, and what was reserve
   const { attemptId } = await reserveRoute(t.db, operationId, ROUTE_A, 1n);
   assert.ok(typeof attemptId === 'string');
   await expire(t.admin, operationId);
-  const expired = { status: 'denied', reason: 'operation_expired' };
+  const expired = { kind: 'refused', code: 'operation_expired' };
   assert.deepEqual(await reserveRoute(t.db, operationId, ROUTE_A, 1n), expired);
   assert.deepEqual(
     await run(t.db, (tx, fin) =>
@@ -235,7 +235,7 @@ test('USG-22 USG-33 settling and closing move the money of the call’s own rout
       durationMinutes: 60,
       amountMicrousd: 50_000n,
     });
-    assert.equal(set.status, 'set');
+    assert.equal(set.kind, 'set');
   }
   const operationId = await openBoundTo(
     t.db,
@@ -269,7 +269,7 @@ test('USG-22 USG-33 settling and closing move the money of the call’s own rout
       outcome: 'delivered',
     }),
   );
-  assert.equal(closed.status, 'closed');
+  assert.equal(closed.kind, 'closed');
   await expectMoney('30', '200');
 });
 
@@ -399,7 +399,7 @@ test('USG-43 concurrent openings never exceed what any limit counts and create o
     },
   ]) {
     assert.equal(
-      (await setScoped(t.owner, { accountId, ...spec })).status,
+      (await setScoped(t.owner, { accountId, ...spec })).kind,
       'set',
       show(spec),
     );
@@ -416,7 +416,7 @@ test('USG-43 concurrent openings never exceed what any limit counts and create o
     ),
   );
   const opened = results.flatMap((r) =>
-    r.status === 'committed' && r.value.status === 'opened'
+    r.kind === 'committed' && r.value.kind === 'opened'
       ? [r.value.operationId]
       : [],
   );
@@ -465,7 +465,7 @@ test('USG-43 two settlements at once never book one charge identity to two attem
   assert.deepEqual(
     settled
       .map((r) =>
-        r.status === 'committed' && r.value.status === 'settled'
+        r.kind === 'committed' && r.value.kind === 'settled'
           ? r.value.warnings.join()
           : show(r),
       )

@@ -24,7 +24,7 @@ export function operationIdOf(
   result: Awaited<ReturnType<typeof openOperation>>,
 ): string {
   assert.ok(
-    result.status === 'opened' || result.status === 'existing',
+    result.kind === 'opened' || result.kind === 'existing',
     show(result),
   );
   return result.operationId;
@@ -36,7 +36,7 @@ export async function run<T>(
   body: (tx: Tx, fin: FinanceLock) => Promise<T>,
 ): Promise<T> {
   const result = await financeTransaction(db, body);
-  assert.equal(result.status, 'committed', show(result));
+  assert.equal(result.kind, 'committed', show(result));
   return (result as { value: T }).value;
 }
 
@@ -73,7 +73,7 @@ export async function setPlatformLimit(
       reason: 'test',
     }),
   );
-  assert.equal(result.status, 'set', show(result));
+  assert.equal(result.kind, 'set', show(result));
 }
 
 /** A new user with an allowance in `mode`, and platform limits wide enough not to matter. */
@@ -84,7 +84,7 @@ export async function fundedAccount(
   const mode = funding.mode ?? 'scripted';
   const userId = `user-${randomUUID()}`;
   const account = await run(db, (tx, fin) => createAccount(tx, fin, userId));
-  assert.equal(account.status, 'account');
+  assert.equal(account.kind, 'account');
   const { accountId } = account as { accountId: string };
   for (const [window, amount] of [
     ['lifetime', funding.platformLifetime ?? 1_000_000_000n],
@@ -102,7 +102,7 @@ export async function fundedAccount(
         reason: 'test',
       }),
     );
-    assert.ok(set.status === 'committed', show(set));
+    assert.ok(set.kind === 'committed', show(set));
   }
   await run(owner, (tx, fin) =>
     setLimit(tx, fin, {
@@ -160,7 +160,7 @@ export async function openBound(
       storyId: 'story-1',
     }),
   );
-  assert.equal(opened.status, 'opened', show(opened));
+  assert.equal(opened.kind, 'opened', show(opened));
   const { operationId } = opened as { operationId: string };
   const bound = await run(db, (tx, fin) =>
     bindExecution(tx, fin, {
@@ -168,7 +168,7 @@ export async function openBound(
       execution: options.execution ?? 'exec-1',
     }),
   );
-  assert.equal(bound.status, 'bound');
+  assert.equal(bound.kind, 'bound');
   return operationId;
 }
 
@@ -191,7 +191,7 @@ export async function reserved(
       amountMicrousd,
     }),
   );
-  assert.equal(result.status, 'reserved', show(result));
+  assert.equal(result.kind, 'reserved', show(result));
   return (result as { attemptId: string }).attemptId;
 }
 
@@ -212,6 +212,6 @@ export async function authorized(
   const result = await run(db, (tx, fin) =>
     authorizeAttempt(tx, fin, { attemptId, execution: 'exec-1' }),
   );
-  assert.equal(result.status, 'authorized', show(result));
+  assert.equal(result.kind, 'authorized', show(result));
   return attemptId;
 }

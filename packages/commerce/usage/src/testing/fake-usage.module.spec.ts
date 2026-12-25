@@ -39,7 +39,7 @@ const held = {
   attempts: [{ attemptId: ATTEMPT, attemptKey: 'k1', amountMicrousd: 100n }],
 };
 const ask = { attemptId: ATTEMPT, execution: 'exec-1' };
-const refusal = { status: 'denied', reason: 'operation_closed' } as const;
+const refusal = { kind: 'refused', code: 'operation_closed' } as const;
 
 it('USG-73 USG-75 USG-72 the fake’s reads fall due, are claimed and end by the case’s own time, longest due first', async () => {
   const at = { now: Date.parse('2026-06-01T01:00:00.000Z') };
@@ -68,8 +68,8 @@ it('USG-73 USG-75 USG-72 the fake’s reads fall due, are claimed and end by the
         claimSeconds: 60,
       }),
     );
-    assert.ok(claimed.status === 'committed');
-    assert.ok(claimed.value.status === 'claimed');
+    assert.ok(claimed.kind === 'committed');
+    assert.ok(claimed.value.kind === 'claimed');
     return claimed.value.attempts.map((a) => a.effectId);
   };
   const postpone = (attemptId: string) =>
@@ -82,13 +82,13 @@ it('USG-73 USG-75 USG-72 the fake’s reads fall due, are claimed and end by the
   at.now += 60_000;
   assert.deepEqual(await claim(5), ['future', 'first', 'later']);
   assert.deepEqual(await postpone(first.attemptId), {
-    status: 'committed',
-    value: { status: 'postponed', readAfter: '2026-06-01T02:02:02.000Z' },
+    kind: 'committed',
+    value: { kind: 'postponed', readAfter: '2026-06-01T02:02:02.000Z' },
   });
   at.now = Date.parse('2026-06-02T00:00:00.000Z');
   assert.deepEqual(await postpone(first.attemptId), {
-    status: 'committed',
-    value: { status: 'ended' },
+    kind: 'committed',
+    value: { kind: 'ended' },
   });
   assert.deepEqual((await claim(5)).sort(), ['future', 'later']);
 });
@@ -109,17 +109,17 @@ it('USG-72 a told answer replaces the ledger’s as often as it was told to, and
   });
   const { services: operations } = usage;
   usage.answer('authorizeAttempt', refusal, 1);
-  usage.answer('financeTransaction', { status: 'denied', reason: 'busy' }, 1);
+  usage.answer('financeTransaction', { kind: 'refused', code: 'busy' }, 1);
   const authorize = () =>
     operations.finance.financeTransaction(db, (tx, fin) =>
       operations.attempts.authorizeAttempt(tx, fin, ask),
     );
-  assert.deepEqual(await authorize(), { status: 'denied', reason: 'busy' });
-  assert.deepEqual(await authorize(), { status: 'committed', value: refusal });
+  assert.deepEqual(await authorize(), { kind: 'refused', code: 'busy' });
+  assert.deepEqual(await authorize(), { kind: 'committed', value: refusal });
   assert.equal(usage.operation(OPERATION)?.attempts[0]?.state, 'reserved');
   assert.deepEqual(await authorize(), {
-    status: 'committed',
-    value: { status: 'authorized' },
+    kind: 'committed',
+    value: { kind: 'authorized' },
   });
   assert.equal(usage.operation(OPERATION)?.attempts[0]?.state, 'authorized');
   assert.deepEqual(usage.inputsOf('authorizeAttempt'), [ask, ask]);
@@ -139,17 +139,17 @@ it('USG-72 a told answer replaces the ledger’s as often as it was told to, and
 it('USG-72 an answer may be an error, or depend on the input and on the fake’s own', async () => {
   const usage = fakeUsage({ operations: [held] });
   const { services: operations } = usage;
-  usage.answer('readOperation', new Error('unreadable'), 1);
-  usage.answer('readOperation', async (by, proceed) => {
+  usage.answer('findOperation', new Error('unreadable'), 1);
+  usage.answer('findOperation', async (by, proceed) => {
     await Promise.resolve();
     return 'taskKey' in by ? undefined : proceed();
   });
   const read = () =>
-    operations.reports.readOperation(db, { operationId: OPERATION });
+    operations.reports.findOperation(db, { operationId: OPERATION });
   await assert.rejects(read(), /unreadable/);
   assert.equal((await read())?.operationId, OPERATION);
   assert.equal(
-    await operations.reports.readOperation(db, {
+    await operations.reports.findOperation(db, {
       taskKey: `task/${OPERATION}`,
     }),
     undefined,
@@ -158,7 +158,7 @@ it('USG-72 an answer may be an error, or depend on the input and on the fake’s
 
 it('USG-72 an answer nobody asked for, or asked for too seldom, fails the case that told it', () => {
   const answers = new ToldAnswers();
-  answers.tell('lockPayer', { status: 'denied', reason: 'payer_missing' });
+  answers.tell('lockPayer', { kind: 'refused', code: 'payer_missing' });
   answers.tell('authorizeAttempt', refusal, 2);
   answers.take('authorizeAttempt', ask);
   assert.throws(() => {
@@ -177,8 +177,8 @@ it('USG-72 the fake itself registers that check for the end of the case', () => 
     checks.push(check);
   });
   fakeUsage().answer('lockPayer', {
-    status: 'denied',
-    reason: 'payer_missing',
+    kind: 'refused',
+    code: 'payer_missing',
   });
   assert.equal(checks.length, 1);
   assert.throws(() => {
@@ -196,7 +196,7 @@ it('USG-44 USG-72 a commit the case’s database loses is unknown and leaves not
     await operations.finance.financeTransaction(lost.db, (tx, fin) =>
       operations.attempts.authorizeAttempt(tx, fin, ask),
     ),
-    { status: 'commitUnknown' },
+    { kind: 'commit_unknown' },
   );
   assert.equal(usage.operation(OPERATION)?.attempts[0]?.state, 'reserved');
 });
@@ -204,11 +204,8 @@ it('USG-44 USG-72 a commit the case’s database loses is unknown and leaves not
 it('USG-20 USG-72 a deadline passes only by the clock a case gives', async () => {
   const deadline = '2026-06-01T12:00:00.000Z';
   for (const [now, expected] of [
-    [undefined, { status: 'authorized' }],
-    [
-      () => new Date(deadline),
-      { status: 'denied', reason: 'operation_expired' },
-    ],
+    [undefined, { kind: 'authorized' }],
+    [() => new Date(deadline), { kind: 'refused', code: 'operation_expired' }],
   ] as const) {
     const { services: operations } = fakeUsage({
       operations: [{ ...held, deadline }],
@@ -218,7 +215,7 @@ it('USG-20 USG-72 a deadline passes only by the clock a case gives', async () =>
       await operations.finance.financeTransaction(db, (tx, fin) =>
         operations.attempts.authorizeAttempt(tx, fin, ask),
       ),
-      { status: 'committed', value: expected },
+      { kind: 'committed', value: expected },
     );
   }
 });
@@ -240,7 +237,7 @@ it('USG-35 USG-72 seeded attempts of one route share its allocation, so their co
       },
     ],
   });
-  const view = await operations.reports.readOperation(db, {
+  const view = await operations.reports.findOperation(db, {
     operationId: OPERATION,
   });
   assert.deepEqual(
@@ -292,13 +289,13 @@ it('USG-72 the fake learns an estimate’s identity, claims what falls due toget
       claimSeconds: 60,
     }),
   );
-  assert.ok(claimed.status === 'committed');
-  assert.ok(claimed.value.status === 'claimed');
+  assert.ok(claimed.kind === 'committed');
+  assert.ok(claimed.value.kind === 'claimed');
   assert.deepEqual(
     claimed.value.attempts.map((a) => a.effectId),
     [...ids].sort(),
   );
-  const read = await operations.reports.readOperation(db, {
+  const read = await operations.reports.findOperation(db, {
     taskKey: `task/${OPERATION}`,
   });
   assert.equal(read?.operationId, OPERATION);

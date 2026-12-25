@@ -5,7 +5,7 @@ import { test } from 'vitest';
 import { scriptedDatabase, storedRow } from '@offscreen/db/testing';
 import { usageLimit } from '../../db/tables/index.js';
 import { MeterRepository } from '../../allowance/meters/meter.repository.js';
-import { denied } from '../../transaction/refusal.rules.js';
+import { refused } from '../../transaction/refusal.rules.js';
 import { AllocationRepository } from './allocation.repository.js';
 import { OperationRepository } from './operation.repository.js';
 import { OperationService } from './operation.service.js';
@@ -13,7 +13,7 @@ import {
   bindExecution,
   checkHeadroom,
   closeOperation,
-  deliverability,
+  readDeliverability,
   financeTransaction,
   openOperation,
 } from '../../../test/fixtures/funded.js';
@@ -132,7 +132,7 @@ test('USG-9 USG-64 an admitted operation is written with its allocations, window
     ],
     (tx, fin) => openOperation(tx, fin, opening),
   );
-  assert.deepEqual(answer, { status: 'opened', operationId: OPERATION });
+  assert.deepEqual(answer, { kind: 'opened', operationId: OPERATION });
   const held = writes.filter(({ text }) =>
     text.includes('update usage_meter m'),
   );
@@ -151,13 +151,13 @@ test('USG-10 USG-12 an operation over a limit, or of a frozen payer, is refused 
     ],
     (tx, fin) => openOperation(tx, fin, opening),
   );
-  assert.deepEqual(over.answer, denied('account_limit_exceeded'));
+  assert.deepEqual(over.answer, refused('account_limit_exceeded'));
   assert.deepEqual(over.writes, []);
   const check = await under(
     [CLOCK, ...payerFacts(), limits([limit()]), meters],
     (tx, fin) => checkHeadroom(tx, fin, headroom),
   );
-  assert.deepEqual(check.answer, { status: 'ok' });
+  assert.deepEqual(check.answer, { kind: 'ok' });
   assert.deepEqual(check.writes, []);
 });
 
@@ -180,9 +180,9 @@ test('USG-11 a used task key answers its operation, or conflicts when the reques
       (tx, fin) => openOperation(tx, fin, { ...opening, maxAttempts }),
     );
   const same = await ask(3);
-  assert.deepEqual(same.answer, { status: 'existing', operationId: OPERATION });
+  assert.deepEqual(same.answer, { kind: 'existing', operationId: OPERATION });
   const other = await ask(4);
-  assert.equal(other.answer.status, 'conflict');
+  assert.equal(other.answer.kind, 'conflict');
   assert.deepEqual([...same.writes, ...other.writes], []);
 });
 
@@ -202,13 +202,13 @@ test('USG-14 an open operation is bound once', async () => {
         }),
     );
   const first = await bind(null, true);
-  assert.deepEqual(first.answer, { status: 'bound' });
+  assert.deepEqual(first.answer, { kind: 'bound' });
   assert.equal(
     writtenTo(first.writes, 'usage_operation', 'execution'),
     EXECUTION,
   );
-  assert.deepEqual((await bind(EXECUTION, false)).answer, { status: 'bound' });
-  assert.equal((await bind('other', false)).answer.status, 'conflict');
+  assert.deepEqual((await bind(EXECUTION, false)).answer, { kind: 'bound' });
+  assert.equal((await bind('other', false)).answer.kind, 'conflict');
 });
 
 const closing = {
@@ -246,7 +246,7 @@ test('USG-33 closing releases what was never sent and gives back all that was he
     ],
     (tx, fin) => closeOperation(tx, fin, closing),
   );
-  assert.deepEqual(answer, { status: 'closed' });
+  assert.deepEqual(answer, { kind: 'closed' });
   assert.equal(writtenTo(writes, 'usage_operation', 'outcome'), 'failed');
   assert.equal(writtenTo(writes, 'usage_allocation', 'reserved_microusd'), '0');
   // The cap of 1,000 less the 100 settled was held; nothing is after the close.
@@ -267,7 +267,7 @@ test('USG-33 a closed operation answers the same outcome again and writes nothin
     ],
     (tx, fin) => closeOperation(tx, fin, closing),
   );
-  assert.deepEqual(answer, { status: 'closed' });
+  assert.deepEqual(answer, { kind: 'closed' });
   assert.deepEqual(writes, []);
 });
 
@@ -282,18 +282,18 @@ test('USG-58 a result is deliverable only while nothing of its operation is rese
           states.map((state) => attemptRow({ state })),
         ),
       ],
-      (tx, fin) => deliverability(tx, fin, { operationId: OPERATION }),
+      (tx, fin) => readDeliverability(tx, fin, { operationId: OPERATION }),
     );
-  assert.deepEqual((await ask(['settled'])).answer, { status: 'clear' });
+  assert.deepEqual((await ask(['settled'])).answer, { kind: 'clear' });
   assert.deepEqual((await ask(['settled', 'authorized'])).answer, {
-    status: 'blocked',
+    kind: 'blocked',
     reasons: ['attempt_authorized'],
   });
   const absent = await under(
     [reads('usage_operation', [OPERATION], [])],
-    (tx, fin) => deliverability(tx, fin, { operationId: OPERATION }),
+    (tx, fin) => readDeliverability(tx, fin, { operationId: OPERATION }),
   );
-  assert.deepEqual(absent.answer, { status: 'absent' });
+  assert.deepEqual(absent.answer, { kind: 'absent' });
 });
 
 test('USG-9 input that is not valid is refused before a row is read', async () => {
@@ -311,10 +311,10 @@ test('USG-9 input that is not valid is refused before a row is read', async () =
     await under([], (tx, fin) =>
       closeOperation(tx, fin, { ...closing, operationId }),
     ),
-    await under([], (tx, fin) => deliverability(tx, fin, { operationId })),
+    await under([], (tx, fin) => readDeliverability(tx, fin, { operationId })),
   ];
   for (const { answer } of answers) {
-    assert.deepEqual(answer, denied('invalid_input'));
+    assert.deepEqual(answer, refused('invalid_input'));
   }
 });
 
@@ -330,7 +330,7 @@ test('USG-13 USG-70 a payer that cannot spend is refused before any limit', asyn
     const operations = new OperationService(
       new OperationRepository(),
       new AllocationRepository(new MeterRepository()),
-      { readSpendingRefusal: () => Promise.resolve(payer) },
+      { checkSpending: () => Promise.resolve(payer) },
       { checkFit: () => Promise.reject(new Error('a limit was looked at')) },
       { readTime: () => Promise.resolve('2026-12-22T10:00:00.000000Z') },
     );
@@ -343,7 +343,7 @@ test('USG-13 USG-70 a payer that cannot spend is refused before any limit', asyn
           allocations: [alloc(TEXT, 1n)],
         }),
     );
-    assert.ok(answer.status === 'committed');
-    assert.deepEqual(answer.value, denied(payer));
+    assert.ok(answer.kind === 'committed');
+    assert.deepEqual(answer.value, refused(payer));
   }
 });

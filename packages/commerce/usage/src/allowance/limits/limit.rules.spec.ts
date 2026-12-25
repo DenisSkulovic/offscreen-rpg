@@ -185,13 +185,13 @@ const recorded = {
 test('USG-4 USG-61 a repeated change identity answers with the version it gave', () => {
   assert.equal(replayedLimitChange(undefined, change), undefined);
   assert.deepEqual(replayedLimitChange(recorded, change), {
-    status: 'existing',
+    kind: 'existing',
     version: 2,
   });
   const first = { ...recorded, change: { ...recorded.change, version: 1 } };
   assert.deepEqual(
     replayedLimitChange(first, { ...change, expectedVersion: null }),
-    { status: 'existing', version: 1 },
+    { kind: 'existing', version: 1 },
   );
 });
 
@@ -213,7 +213,7 @@ test('USG-4 USG-61 a repeated change identity with any other input conflicts', (
   ] as const) {
     assert.deepEqual(
       replayedLimitChange(recorded, { ...change, ...other }),
-      { status: 'conflict' },
+      { kind: 'conflict' },
       Object.keys(other).join(),
     );
   }

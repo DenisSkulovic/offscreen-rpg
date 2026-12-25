@@ -24,7 +24,7 @@ test('USG-69 a repeated freeze identity answers with its version, or conflicts w
   const held = { ...facts, version: 2 };
   assert.equal(replayedFreeze(undefined, freeze), undefined);
   assert.deepEqual(replayedFreeze(held, freeze), {
-    status: 'existing',
+    kind: 'existing',
     version: 2,
   });
   for (const other of [
@@ -37,7 +37,7 @@ test('USG-69 a repeated freeze identity answers with its version, or conflicts w
   ]) {
     assert.deepEqual(
       replayedFreeze(held, { ...freeze, ...other }),
-      { status: 'conflict' },
+      { kind: 'conflict' },
       Object.keys(other).join(),
     );
   }

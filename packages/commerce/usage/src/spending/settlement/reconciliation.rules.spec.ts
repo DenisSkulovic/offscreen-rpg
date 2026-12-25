@@ -20,9 +20,9 @@ test('USG-75 the next read is at twice the time since the attempt ended, at most
       now: ENDED + since,
       otherIdentity: false,
     });
-    return answer.status === 'postponed'
+    return answer.kind === 'postponed'
       ? Date.parse(answer.readAfter) - ENDED
-      : answer.status;
+      : answer.kind;
   };
   assert.equal(next(1_000), 2_000);
   assert.equal(next(3 * HOUR), 6 * HOUR);
@@ -33,12 +33,12 @@ test('USG-75 the next read is at twice the time since the attempt ended, at most
   assert.equal(next(72 * HOUR), 'ended');
 });
 
-const ended = { status: 'ended' } as const;
+const ended = { kind: 'ended' } as const;
 
 test('USG-75 a postponed read has its time; a late one, or one of another identity, ends the reads', () => {
   const now = ENDED + HOUR;
   assert.deepEqual(decidePostponement(waiting, { now, otherIdentity: false }), {
-    answer: { status: 'postponed', readAfter: '2026-06-01T02:00:00.000Z' },
+    answer: { kind: 'postponed', readAfter: '2026-06-01T02:00:00.000Z' },
     write: true,
   });
   assert.deepEqual(decidePostponement(waiting, { now, otherIdentity: true }), {
@@ -65,6 +65,6 @@ test('USG-75 an attempt with no read due gets none back, and one that is not set
       { state: 'authorized', endedAt: null, reconcileAfter: null },
       facts,
     ),
-    { answer: { status: 'denied', reason: 'not_settled' }, write: false },
+    { answer: { kind: 'refused', code: 'not_settled' }, write: false },
   );
 });

@@ -65,7 +65,7 @@ test('USG-43 concurrent openings never exceed a limit', async () => {
     ),
   );
   const opened = results.filter(
-    (r) => r.status === 'committed' && r.value.status === 'opened',
+    (r) => r.kind === 'committed' && r.value.kind === 'opened',
   );
   assert.equal(opened.length, 3, show(results));
   assert.equal(await held(accountId), '900');
@@ -78,7 +78,7 @@ test('USG-44 USG-48 a caller waiting longer than the lock wait is refused with b
     await blocker.query('select pg_advisory_xact_lock(714092631)');
     const started = Date.now();
     const result = await financeTransaction(t.db, () => Promise.resolve('ran'));
-    assert.deepEqual(result, { status: 'denied', reason: 'busy' });
+    assert.deepEqual(result, { kind: 'refused', code: 'busy' });
     assert.ok(Date.now() - started >= 900);
   } finally {
     await blocker.query('rollback');
@@ -86,7 +86,7 @@ test('USG-44 USG-48 a caller waiting longer than the lock wait is refused with b
   assert.deepEqual(
     await financeTransaction(t.db, () => Promise.resolve('ran')),
     {
-      status: 'committed',
+      kind: 'committed',
       value: 'ran',
     },
   );

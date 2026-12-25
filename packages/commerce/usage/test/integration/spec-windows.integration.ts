@@ -121,12 +121,12 @@ test('USG-64 a refused opening, a headroom check and a read start no window', as
   const { userId, accountId, windows } = await elapsedAccount();
   assert.deepEqual(
     await open(t.db, opening(accountId, [alloc(ROUTE, 1_001n)]), T0),
-    { status: 'denied', reason: 'account_limit_exceeded' },
+    { kind: 'refused', code: 'account_limit_exceeded' },
   );
   const allocations = [alloc(ROUTE, 100n)];
   const input = { accountId, mode: 'scripted', allocations };
   assert.deepEqual(await financeAt(t.db, 'checkHeadroomAt', input, T0), {
-    status: 'ok',
+    kind: 'ok',
   });
   await operation(entries.administration, 'readAccountUsage')(t.db, {
     userId,
@@ -161,7 +161,7 @@ test('USG-64 the replay of an opening starts no window, though its own has ended
   const first = opening(accountId, [alloc(ROUTE, 400n)]);
   await open(t.db, first, T0);
   const replay = await open(t.db, first, later(T0, 301));
-  assert.equal(replay.status, 'existing');
+  assert.equal(replay.kind, 'existing');
   assert.deepEqual(await windows(), [windowFrom(T0)]);
 });
 
@@ -175,7 +175,7 @@ test('USG-6 an elapsed limit counts the settled cost of its current window and e
         durationMinutes: 60,
         amountMicrousd: 1_000n,
       })
-    ).status,
+    ).kind,
     'set',
   );
   const first = await openBoundTo(
@@ -188,22 +188,19 @@ test('USG-6 an elapsed limit counts the settled cost of its current window and e
   // The first window has ended, but its hold still counts: 600 held leaves 400.
   assert.deepEqual(
     await open(t.db, opening(accountId, [alloc(ROUTE, 600n)]), later(T0, 61)),
-    { status: 'denied', reason: 'account_limit_exceeded' },
+    { kind: 'refused', code: 'account_limit_exceeded' },
   );
   assert.equal(
     (await open(t.db, opening(accountId, [alloc(ROUTE, 400n)]), later(T0, 61)))
-      .status,
+      .kind,
     'opened',
   );
   // Its late settlement goes to the ended window and counts nothing in the current one.
   const attemptId = await authorizeRoute(t.db, first, ROUTE, 600n);
-  assert.equal(
-    (await settleCost(t.db, attemptId, usd(600n))).status,
-    'settled',
-  );
+  assert.equal((await settleCost(t.db, attemptId, usd(600n))).kind, 'settled');
   assert.equal(
     (await open(t.db, opening(accountId, [alloc(ROUTE, 600n)]), later(T0, 62)))
-      .status,
+      .kind,
     'opened',
   );
 });
@@ -214,13 +211,13 @@ test('USG-6 a calendar limit counts the settled cost admitted in its current per
   await setScoped(t.owner, { accountId, window: 'day', amountMicrousd });
   const openAt = (instant: string, cap: bigint) =>
     open(t.db, opening(accountId, [alloc(ROUTE, cap)]), at(instant));
-  const refused = { status: 'denied', reason: 'account_limit_exceeded' };
+  const refused = { kind: 'refused', code: 'account_limit_exceeded' };
   // The first moment of 15 June in Vilnius, still 14 June in UTC.
   await spend(t.db, accountId, ROUTE, 600n, at('2026-06-14T21:00:00Z'));
   assert.deepEqual(await openAt('2026-06-15T20:59:59Z', 401n), refused);
   // The next day counts none of the 600.
   const next = await openAt('2026-06-15T21:00:00Z', 1_000n);
-  assert.equal(next.status, 'opened');
+  assert.equal(next.kind, 'opened');
   // That hold counts on every later day.
   assert.deepEqual(await openAt('2026-06-18T10:00:00Z', 1n), refused);
 });

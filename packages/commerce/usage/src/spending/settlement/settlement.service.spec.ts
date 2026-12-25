@@ -21,7 +21,7 @@ import {
 import { MeterRepository } from '../../allowance/meters/meter.repository.js';
 import { AllocationRepository } from '../operations/allocation.repository.js';
 import { OperationRepository } from '../operations/operation.repository.js';
-import { denied } from '../../transaction/refusal.rules.js';
+import { refused } from '../../transaction/refusal.rules.js';
 import { SettlementRepository } from './settlement.repository.js';
 import type { Outcome } from './settlement.schema.js';
 import { SettlementService } from './settlement.service.js';
@@ -203,7 +203,7 @@ async function settle(ledger: Ledger, outcome: Outcome) {
   const result = await financeTransaction(db, (tx, fin) =>
     settleAttempt(tx, fin, { attemptId: ATTEMPT, outcome }),
   );
-  assert.equal(result.status, 'committed');
+  assert.equal(result.kind, 'committed');
   return { answer: result.value, statements };
 }
 
@@ -240,7 +240,7 @@ test('USG-22 a charge books its exact cost and basis and returns the rest of the
     { attempt: authorized(), metered: '10001' },
     charged({ costUsd: '0.0100004' }),
   );
-  assert.deepEqual(answer, { status: 'settled', warnings: [] });
+  assert.deepEqual(answer, { kind: 'settled', warnings: [] });
   for (const value of ['settled', 'gen-1', '0.0100004', '10001', 'reported']) {
     assert.ok(holds(booked(statements), value), value);
   }
@@ -259,8 +259,8 @@ test('USG-24 an early identity is written to its attempt alone and moves no mone
     recordEffect(tx, fin, { attemptId: ATTEMPT, effectId: 'gen-1' }),
   );
   assert.deepEqual(result, {
-    status: 'committed',
-    value: { status: 'recorded' },
+    kind: 'committed',
+    value: { kind: 'recorded' },
   });
   assert.equal(setTo(booked(statements), 'effect_id'), 'gen-1');
   assert.equal(writesTo(statements, 'usage_allocation').length, 0);
@@ -275,7 +275,7 @@ test('USG-27 USG-74 a reported result on an estimate moves its cost and total by
     },
     charged({ costUsd: '0.02', measurements: { input_tokens: 12 } }),
   );
-  assert.deepEqual(answer, { status: 'settled', warnings: [] });
+  assert.deepEqual(answer, { kind: 'settled', warnings: [] });
   const update = booked(statements);
   assert.equal(setTo(update, 'effect_id'), 'gen-1');
   assert.equal(setTo(update, 'cost_basis'), 'reported');
@@ -292,7 +292,7 @@ test('USG-27 an estimated report names the effect an estimate lacks, moves no mo
     { attempt: settled({ cost_basis: 'estimated' }) },
     charged({ basis: 'estimated' }),
   );
-  assert.deepEqual(answer, { status: 'settled', warnings: [] });
+  assert.deepEqual(answer, { kind: 'settled', warnings: [] });
   assert.equal(setTo(booked(statements), 'effect_id'), 'gen-1');
   assert.match(booked(statements)?.text ?? '', /"reconcile_after" = now\(\)/);
   assert.equal(writesTo(statements, 'usage_allocation').length, 0);
@@ -302,10 +302,10 @@ test('USG-27 an estimated report names the effect an estimate lacks, moves no mo
 test('USG-46 a settlement or an identity of no attempt, or out of bounds, refuses and writes nothing', async () => {
   const missing = await settle({}, charged({}));
   assert.deepEqual(missing.answer, {
-    status: 'denied',
-    reason: 'attempt_missing',
+    kind: 'refused',
+    code: 'attempt_missing',
   });
-  for (const [effectId, reason] of [
+  for (const [effectId, code] of [
     ['gen-1', 'attempt_missing'],
     ['', 'invalid_input'],
   ] as const) {
@@ -314,7 +314,7 @@ test('USG-46 a settlement or an identity of no attempt, or out of bounds, refuse
       await financeTransaction(db, (tx, fin) =>
         recordEffect(tx, fin, { attemptId: ATTEMPT, effectId }),
       ),
-      { status: 'committed', value: { status: 'denied', reason } },
+      { kind: 'committed', value: { kind: 'refused', code } },
     );
     assert.equal(booked(statements), undefined);
   }
@@ -339,7 +339,7 @@ test('USG-22 a cost of zero settles at zero and returns the reservation', async 
     { attempt: authorized() },
     charged({ costUsd: '0' }),
   );
-  assert.deepEqual(answer, { status: 'settled', warnings: [] });
+  assert.deepEqual(answer, { kind: 'settled', warnings: [] });
   assert.ok(holds(booked(statements), 0));
   assert.ok(holds(writesTo(statements, 'usage_allocation')[0], 0));
   // The operation is open: what it holds is unchanged, so no meter moves.
@@ -377,7 +377,7 @@ test('USG-25 an overrun or a closed operation gives no room back beyond what was
     [{ attempt: authorized(), closed: true }, '0.01', 10_000],
   ] as const) {
     const { answer, statements } = await settle(ledger, charged({ costUsd }));
-    assert.equal('status' in answer && answer.status, 'settled');
+    assert.equal('kind' in answer && answer.kind, 'settled');
     // The whole cost is booked and only the reservation of this attempt is returned.
     const moved = writesTo(statements, 'usage_allocation')[0];
     assert.deepEqual(moved?.values.slice(0, 2).map(String), [
@@ -398,7 +398,7 @@ test('USG-46 a report outside the bounds refuses and writes nothing', async () =
     [{ attempt: authorized() }, `1${'0'.repeat(20)}`],
   ] as const) {
     const { answer, statements } = await settle(ledger, charged({ costUsd }));
-    assert.deepEqual(answer, { status: 'denied', reason: 'invalid_input' });
+    assert.deepEqual(answer, { kind: 'refused', code: 'invalid_input' });
     assert.equal(booked(statements), undefined);
   }
 });
@@ -459,7 +459,7 @@ test('USG-73 a claim answers the due reads and moves them ahead of the next clai
     (tx, fin) => claimReconciliations(tx, fin, claim),
   );
   assert.deepEqual(answer, {
-    status: 'claimed',
+    kind: 'claimed',
     attempts: [
       {
         attemptId: ATTEMPT,
@@ -476,7 +476,7 @@ test('USG-73 a claim answers the due reads and moves them ahead of the next clai
     [{ statement: ' from "usage_attempt"', values: ['openrouter'] }],
     (tx, fin) => claimReconciliations(tx, fin, claim),
   );
-  assert.deepEqual(none.answer, { status: 'claimed', attempts: [] });
+  assert.deepEqual(none.answer, { kind: 'claimed', attempts: [] });
   assert.deepEqual(none.writes, []);
 });
 
@@ -503,7 +503,7 @@ test('USG-74 a reported cost replaces the estimate and moves the total by the di
       correctAttempt(tx, fin, { attemptId: ATTEMPT, costUsd: '0.00015' }),
   );
   assert.deepEqual(answer, {
-    status: 'corrected',
+    kind: 'corrected',
     costMicrousd: 150n,
     deltaMicrousd: 50n,
   });
@@ -529,10 +529,10 @@ test('USG-74 a cost already reported is not corrected again, and an unsettled or
   assert.deepEqual(
     answers.map(({ answer }) => answer),
     [
-      { status: 'existing' },
-      { status: 'conflict' },
-      denied('not_settled'),
-      denied('attempt_missing'),
+      { kind: 'existing' },
+      { kind: 'conflict' },
+      refused('not_settled'),
+      refused('attempt_missing'),
     ],
   );
   assert.deepEqual(
@@ -555,13 +555,13 @@ test('USG-75 a read without a cost is repeated later, and never for another iden
   // One hour after the end, so the next read is two hours after it.
   const later = await postpone();
   const readAfter = '2026-12-22T11:00:00.000Z';
-  assert.deepEqual(later.answer, { status: 'postponed', readAfter });
+  assert.deepEqual(later.answer, { kind: 'postponed', readAfter });
   assert.equal(
     writtenTo(later.writes, 'usage_attempt', 'reconcile_after'),
     readAfter,
   );
   const never = await postpone({ otherIdentity: true });
-  assert.deepEqual(never.answer, { status: 'ended' });
+  assert.deepEqual(never.answer, { kind: 'ended' });
   assert.equal(
     writtenTo(never.writes, 'usage_attempt', 'reconcile_after'),
     'null',
@@ -582,6 +582,6 @@ test('USG-73 input that is not valid is refused before anything is read', async 
     ),
   ];
   for (const { answer } of answers) {
-    assert.deepEqual(answer, denied('invalid_input'));
+    assert.deepEqual(answer, refused('invalid_input'));
   }
 });

@@ -30,7 +30,7 @@ export const financeTransaction = <T>(
 
 export const lockPayer: UsageServices['accounts']['lockPayer'] =
   accounts.lockPayer.bind(accounts);
-export const readOperation = reports.readOperation.bind(reports);
+export const findOperation = reports.findOperation.bind(reports);
 export const openOperation = operations.openOperation.bind(operations);
 
 /** An operation service on the given clock, for a chosen admission time. */
@@ -80,6 +80,8 @@ export const claimReconciliations =
 export const correctAttempt = settlement.correctAttempt.bind(settlement);
 export const postponeReconciliation =
   settlement.postponeReconciliation.bind(settlement);
-export const deliverability = operations.deliverability.bind(operations);
-export const attemptClearance = attempts.attemptClearance.bind(attempts);
+export const readDeliverability =
+  operations.readDeliverability.bind(operations);
+export const readAttemptClearance =
+  attempts.readAttemptClearance.bind(attempts);
 export const moveMeters = meters.moveMeters.bind(meters);

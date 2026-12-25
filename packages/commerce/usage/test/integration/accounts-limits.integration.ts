@@ -53,7 +53,7 @@ afterAll(async () => {
 });
 afterEach(() => assertReconciled(t.admin));
 
-const FROZEN = { status: 'denied', reason: 'frozen' };
+const FROZEN = { kind: 'refused', code: 'frozen' };
 
 const opening = (accountId: string, cap: bigint, mode: Mode): OpenInput => ({
   taskKey: `task/${randomUUID()}`,
@@ -82,14 +82,14 @@ const accountLimit = async (accountId: string, mode: 'scripted' | 'live') => {
     ).user_id,
     mode,
   });
-  assert.ok(usage.status === 'account');
+  assert.ok(usage.kind === 'account');
   return usage;
 };
 
 test('USG-2 createAccount creates one account per user and never unfreezes it', async () => {
   const userId = `user-${randomUUID()}`;
   const first = await run(t.db, (tx, fin) => createAccount(tx, fin, userId));
-  assert.ok(first.status === 'account');
+  assert.ok(first.kind === 'account');
   await freeze(t, first.accountId);
   const again = await run(t.db, (tx, fin) => createAccount(tx, fin, userId));
   assert.deepEqual(again, first);
@@ -104,7 +104,7 @@ test('USG-70 a frozen account opens nothing in either mode, and another account 
   for (const mode of ['scripted', 'live'] as const) {
     assert.deepEqual(await open(one.accountId, 1n, mode), FROZEN);
   }
-  assert.equal((await open(other.accountId, 1n)).status, 'opened');
+  assert.equal((await open(other.accountId, 1n)).kind, 'opened');
 });
 
 test('USG-70 while the platform is frozen no account opens, reserves or authorizes in either mode, and one already sent settles', async () => {
@@ -140,12 +140,12 @@ test('USG-70 while the platform is frozen no account opens, reserves or authoriz
           outcome: { costUsd: '0.0001', effectId: `e-${randomUUID()}` },
         }),
       );
-      assert.equal(settled.status, 'settled');
+      assert.equal(settled.kind, 'settled');
       await freeze(own, null, false);
       const again = await run(own.db, (tx, fin) =>
         openOperation(tx, fin, opening(accountId, 1n, mode)),
       );
-      assert.equal(again.status, 'opened', 'the freeze ended');
+      assert.equal(again.kind, 'opened', 'the freeze ended');
     }
     await assertReconciled(own.admin);
   } finally {
@@ -174,7 +174,7 @@ test('USG-70 an authorization that was already waiting when a freeze commits is 
       operatorId: 'operator',
       reason: 'test',
     });
-    assert.equal(change.status, 'set');
+    assert.equal(change.kind, 'set');
     return { authorization };
   });
   assert.deepEqual(await authorization, FROZEN);
@@ -196,14 +196,14 @@ test("USG-3 spending in one mode never changes the other mode's totals or headro
   );
   await setPlatformLimit(t, 'live', 'lifetime', 1_000_000_000n);
   await setPlatformLimit(t, 'live', 'day', 1_000_000_000n);
-  assert.equal((await open(accountId, 500n, 'scripted')).status, 'opened');
+  assert.equal((await open(accountId, 500n, 'scripted')).kind, 'opened');
   const live = await accountLimit(accountId, 'live');
   assert.equal(must(live.limits[0]).countedMicrousd, 0n);
   // Each mode's own limit applies: scripted's 500 would refuse this.
-  assert.equal((await open(accountId, 600n, 'live')).status, 'opened');
+  assert.equal((await open(accountId, 600n, 'live')).kind, 'opened');
   assert.deepEqual(await open(accountId, 1n, 'live'), {
-    status: 'denied',
-    reason: 'account_limit_exceeded',
+    kind: 'refused',
+    code: 'account_limit_exceeded',
   });
 });
 
@@ -233,8 +233,8 @@ test('USG-8 USG-36 lowering a limit reports a negative remaining and refuses new
     [100n, -500n],
   );
   assert.deepEqual(await open(accountId, 1n), {
-    status: 'denied',
-    reason: 'account_limit_exceeded',
+    kind: 'refused',
+    code: 'account_limit_exceeded',
   });
   const attemptId = await authorized(t.db, op, 300n);
   const settled = await run(t.db, (tx, fin) =>
@@ -246,7 +246,7 @@ test('USG-8 USG-36 lowering a limit reports a negative remaining and refuses new
       },
     }),
   );
-  assert.equal(settled.status, 'settled');
+  assert.equal(settled.kind, 'settled');
   assert.deepEqual(
     await run(t.db, (tx, fin) =>
       closeOperation(tx, fin, {
@@ -255,7 +255,7 @@ test('USG-8 USG-36 lowering a limit reports a negative remaining and refuses new
         outcome: 'delivered',
       }),
     ),
-    { status: 'closed' },
+    { kind: 'closed' },
   );
 });
 
@@ -340,7 +340,7 @@ test('USG-36 an account’s limits and its estimates are read as of one moment, 
       attemptId,
       costUsd: '0.00005',
     });
-    assert.equal(corrected.status, 'corrected');
+    assert.equal(corrected.kind, 'corrected');
     return { reading };
   });
   const seen = async (usage: ReturnType<typeof accountLimit>) => {

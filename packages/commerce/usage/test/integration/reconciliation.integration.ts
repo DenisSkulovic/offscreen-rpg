@@ -92,7 +92,7 @@ test('USG-73 two claims at once share the due reads, the longest due first, and 
         claimSeconds: 60,
       }),
     );
-    assert.ok(claimed.status === 'claimed');
+    assert.ok(claimed.kind === 'claimed');
     return claimed.attempts.map((a) => a.attemptId);
   };
   const both = await Promise.all([claim(2), claim(2)]);
@@ -141,7 +141,7 @@ test('USG-36 USG-71 only the account’s estimates of the mode whose record is s
     ['live', 400n],
   ] as const) {
     const read = await readAccountUsage(t.db, { userId, mode });
-    assert.ok(read.status === 'account');
+    assert.ok(read.kind === 'account');
     assert.equal(read.provisionalMicrousd, provisional, mode);
     assert.equal(listed?.modes[mode].provisionalMicrousd, provisional, mode);
   }
@@ -155,7 +155,7 @@ test('USG-74 USG-38 USG-64 a correction of an old, closed operation moves the da
     durationMinutes: 60,
     amountMicrousd: 10_000n,
   });
-  assert.equal(limit.status, 'set');
+  assert.equal(limit.kind, 'set');
   const old = new Date('2026-06-14T10:00:00Z');
   const operationId = await openBoundTo(
     t.db,
@@ -207,10 +207,10 @@ test('USG-74 USG-38 USG-64 a correction of an old, closed operation moves the da
     windows: [{ n }, { n: 70 }],
   });
   assert.deepEqual(await totals(), expected(400));
-  assert.equal((await correct(up, '0.0005')).status, 'corrected');
+  assert.equal((await correct(up, '0.0005')).kind, 'corrected');
   assert.deepEqual(await totals(), expected(700));
   await assertReconciled(t.admin);
-  assert.equal((await correct(down, '0.00005')).status, 'corrected');
+  assert.equal((await correct(down, '0.00005')).kind, 'corrected');
   assert.deepEqual(await totals(), expected(550));
 });
 
@@ -245,8 +245,8 @@ test('USG-74 USG-43 corrections racing each other and a repeated settlement book
     estimate(attemptId, effectId),
     ...Array.from({ length: 4 }, () => correct(attemptId, '0.0003')),
   ]);
-  assert.deepEqual(settled, { status: 'settled', warnings: [] });
-  assert.deepEqual(corrected.map((c) => c.status).sort(), [
+  assert.deepEqual(settled, { kind: 'settled', warnings: [] });
+  assert.deepEqual(corrected.map((c) => c.kind).sort(), [
     'corrected',
     ...Array<string>(3).fill('existing'),
   ]);

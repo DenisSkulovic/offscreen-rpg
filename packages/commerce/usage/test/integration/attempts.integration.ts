@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, test } from 'vitest';
 import {
   authorizeAttempt,
   financeTransaction,
-  readOperation,
+  findOperation,
   settleAttempt,
   type Outcome,
 } from '../fixtures/funded.js';
@@ -36,7 +36,7 @@ const effect = () => `gen-${randomUUID()}`;
 const settle = (attemptId: string, outcome: Outcome) =>
   run(t.db, (tx, fin) => settleAttempt(tx, fin, { attemptId, outcome }));
 const view = async (operationId: string) =>
-  must(await readOperation(t.db, { operationId }));
+  must(await findOperation(t.db, { operationId }));
 test('USG-19 only one call authorizes an attempt, however many race', async () => {
   const { accountId } = await fundedAccount(t);
   const operationId = await openBound(t.db, accountId);
@@ -48,16 +48,16 @@ test('USG-19 only one call authorizes an attempt, however many race', async () =
       ),
     ),
   );
-  const statuses = results.map((r) =>
-    r.status === 'committed' ? r.value.status : r.status,
+  const kinds = results.map((r) =>
+    r.kind === 'committed' ? r.value.kind : r.kind,
   );
   assert.equal(
-    statuses.filter((s) => s === 'authorized').length,
+    kinds.filter((s) => s === 'authorized').length,
     1,
     show(results),
   );
   assert.equal(
-    statuses.filter((s) => s === 'not_reserved').length,
+    kinds.filter((s) => s === 'not_reserved').length,
     7,
     show(results),
   );
@@ -112,8 +112,8 @@ test('USG-29 measurements are stored and reported as given, and never change the
       measurements: tooMany,
     }),
     {
-      status: 'denied',
-      reason: 'invalid_input',
+      kind: 'refused',
+      code: 'invalid_input',
     },
   );
 });

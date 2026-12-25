@@ -50,7 +50,7 @@ function booked(held: SettlingAttempt, outcome: Outcome, claimed = false) {
   return decided;
 }
 
-const refused = (reason: string) => ({ kind: 'refused', reason });
+const refused = (code: string) => ({ kind: 'refused', code });
 
 const kept: SettlementDecision = {
   kind: 'kept',
@@ -107,16 +107,16 @@ test('USG-22 a cost of zero books zero, with or without the provider’s identit
 
 test('USG-24 only an authorized attempt takes an identity, and only one no other attempt holds', () => {
   assert.deepEqual(decideEffect(attempt(), false), {
-    answer: { status: 'recorded' },
+    answer: { kind: 'recorded' },
     write: true,
   });
   assert.deepEqual(decideEffect(attempt(), true), {
-    answer: { status: 'claimed' },
+    answer: { kind: 'claimed' },
     write: false,
   });
   for (const state of ['reserved', 'released', 'settled'] as const) {
     assert.deepEqual(decideEffect(attempt({ state }), false), {
-      answer: { status: 'denied', reason: 'not_authorized' },
+      answer: { kind: 'refused', code: 'not_authorized' },
       write: false,
     });
   }
@@ -280,11 +280,11 @@ test('USG-74 only a settled attempt is corrected, and only by a cost Usage can h
     });
     assert.deepEqual(decideCorrection(attempt, '0.0003'), {
       kind: 'refused',
-      reason: 'not_settled',
+      code: 'not_settled',
     });
   }
   assert.deepEqual(decideCorrection(estimate(), '1e13'), {
     kind: 'refused',
-    reason: 'invalid_input',
+    code: 'invalid_input',
   });
 });

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { ATTEMPT_STATES } from '../../db/tables/index.js';
-import type { DenyReason } from '../../transaction/refusal.rules.js';
+import type { RefusalCode } from '../../transaction/refusal.rules.js';
 import {
   allocationToReserve,
   decideAttemptClearance,
@@ -13,7 +13,7 @@ import {
   verifiedReservation,
 } from './attempt.rules.js';
 
-const denied = (reason: DenyReason) => ({ status: 'denied', reason });
+const refused = (code: RefusalCode) => ({ kind: 'refused', code });
 
 const only = (answer: object) => ({ answer, write: false });
 
@@ -46,7 +46,7 @@ const otherCalls = [
   { ...call, amountMicrousd: 101n },
 ];
 
-const existing = { status: 'existing', attemptId: 'attempt' };
+const existing = { kind: 'existing', attemptId: 'attempt' };
 
 test('USG-18 a used attempt key answers with its attempt, or conflicts when any fact differs', () => {
   assert.equal(replayedReservation(undefined, call), undefined);
@@ -54,12 +54,12 @@ test('USG-18 a used attempt key answers with its attempt, or conflicts when any 
     assert.deepEqual(replayedReservation({ ...held, state }, call), existing);
   }
   for (const other of otherCalls) {
-    assert.deepEqual(replayedReservation(held, other), { status: 'conflict' });
+    assert.deepEqual(replayedReservation(held, other), { kind: 'conflict' });
   }
 });
 
 test('USG-57 an expected attempt is confirmed only while it is reserved with the same facts and execution', () => {
-  const mismatch = denied('reservation_mismatch');
+  const mismatch = refused('reservation_mismatch');
   assert.deepEqual(verifiedReservation(held, 'exec-1', call), existing);
   assert.deepEqual(verifiedReservation(undefined, 'exec-1', call), mismatch);
   for (const execution of ['exec-2', null, undefined]) {
@@ -92,7 +92,7 @@ test('USG-17 a reservation fits exactly the unreserved remainder of its own allo
   assert.equal(allocationToReserve(reservation), reservation.allocation);
   assert.deepEqual(
     allocationToReserve({ ...reservation, amountMicrousd: 501n }),
-    denied('envelope_exceeded'),
+    refused('envelope_exceeded'),
   );
   // An overrun allocation has nothing left, and never less than nothing to lend.
   const overrun = { ...reservation.allocation, settledMicrousd: 1_500n };
@@ -102,7 +102,7 @@ test('USG-17 a reservation fits exactly the unreserved remainder of its own allo
       allocation: overrun,
       amountMicrousd: 1n,
     }),
-    denied('envelope_exceeded'),
+    refused('envelope_exceeded'),
   );
 });
 
@@ -110,7 +110,7 @@ test('USG-16 USG-17 a reservation is refused by its route, the operation, the pa
   const { op } = reservation;
   const used = { ...op, attemptCount: 2 };
   const facts = { ...reservation, amountMicrousd: 501n, op: used };
-  for (const [refusing, reason] of [
+  for (const [refusing, code] of [
     [facts, 'attempts_exhausted'],
     [{ ...facts, payer: 'frozen' }, 'frozen'],
     [
@@ -123,7 +123,7 @@ test('USG-16 USG-17 a reservation is refused by its route, the operation, the pa
       'route_mismatch',
     ],
   ] as const) {
-    assert.deepEqual(allocationToReserve(refusing), denied(reason));
+    assert.deepEqual(allocationToReserve(refusing), refused(code));
   }
 });
 
@@ -132,29 +132,29 @@ test('USG-19 USG-20 one reserved attempt is authorized, while its operation may 
   const reserved = { state: 'reserved' } as const;
   assert.deepEqual(
     decideAuthorization(reserved, op, undefined),
-    write({ status: 'authorized' }),
+    write({ kind: 'authorized' }),
   );
   for (const state of ['authorized', 'settled', 'released'] as const) {
     assert.deepEqual(
       decideAuthorization({ state }, { ...op, expired: true }, 'frozen'),
-      only({ status: 'not_reserved' }),
+      only({ kind: 'not_reserved' }),
     );
   }
-  for (const [changed, payer, reason] of [
+  for (const [changed, payer, code] of [
     [{ expired: true }, undefined, 'operation_expired'],
     [{ closedAt: CLOSED }, undefined, 'operation_closed'],
     [{}, 'frozen', 'frozen'],
   ] as const) {
     assert.deepEqual(
       decideAuthorization(reserved, { ...op, ...changed }, payer),
-      only(denied(reason)),
+      only(refused(code)),
     );
   }
 });
 
 test('USG-21 an authorized attempt is released only on proof it was not sent and with no sign of a send', () => {
-  const released = write({ status: 'released' });
-  const kept = only({ status: 'not_reserved' });
+  const released = write({ kind: 'released' });
+  const kept = only({ kind: 'not_reserved' });
   const of = (state: (typeof ATTEMPT_STATES)[number], effectId?: string) => ({
     state,
     effectId: effectId ?? null,
@@ -177,7 +177,7 @@ test('USG-56 one attempt is clear only once settled', () => {
   for (const state of ['reserved', 'authorized', 'released'] as const) {
     const facts = { ...attempt, state };
     assert.deepEqual(decideAttemptClearance(facts), {
-      status: 'pending',
+      kind: 'pending',
       attemptId: 'attempt',
       state,
       amountMicrousd: 100n,
@@ -186,7 +186,7 @@ test('USG-56 one attempt is clear only once settled', () => {
   }
   const settled = { ...attempt, state: 'settled', costMicrousd: 0n } as const;
   const answer = decideAttemptClearance(settled);
-  assert.ok(answer.status === 'clear');
+  assert.ok(answer.kind === 'clear');
   assert.deepEqual(answer.settlement, { costMicrousd: 0n, effectId: 'gen-1' });
-  assert.deepEqual(decideAttemptClearance(undefined), { status: 'absent' });
+  assert.deepEqual(decideAttemptClearance(undefined), { kind: 'absent' });
 });

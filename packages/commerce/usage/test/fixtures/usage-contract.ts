@@ -23,7 +23,7 @@ const ROUTE = { source: 'llm', provider: 'openrouter', item: 'model-a' };
 const IMAGE = { source: 'image', provider: 'fal', item: 'image-a' };
 const EXECUTION = 'exec-1';
 const FUTURE = '2100-01-01T00:00:00.000Z';
-const denied = (reason: string) => ({ status: 'denied', reason });
+const refused = (code: string) => ({ kind: 'refused', code });
 
 interface Opening {
   readonly maxAttempts?: number;
@@ -44,8 +44,8 @@ class Case {
   async run<T>(body: (tx: Tx, fin: FinanceLock) => Promise<T>): Promise<T> {
     const { usage, db } = this.subject;
     const result = await usage.finance.financeTransaction(db, body);
-    if (result.status !== 'committed') {
-      assert.fail(`the transaction was not committed: ${result.status}`);
+    if (result.kind !== 'committed') {
+      assert.fail(`the transaction was not committed: ${result.kind}`);
     }
     return result.value;
   }
@@ -81,12 +81,12 @@ class Case {
   /** The id of a new operation, bound unless the case says otherwise. */
   async opened(opening: Opening = {}): Promise<string> {
     const answer = await this.open(opening);
-    if (answer.status !== 'opened') {
-      assert.fail(`the operation was not opened: ${answer.status}`);
+    if (answer.kind !== 'opened') {
+      assert.fail(`the operation was not opened: ${answer.kind}`);
     }
     if (opening.bound !== false) {
       assert.deepEqual(await this.bind(answer.operationId), {
-        status: 'bound',
+        kind: 'bound',
       });
     }
     return answer.operationId;
@@ -122,8 +122,8 @@ class Case {
     const answer = await this.reserve(operationId, attemptKey, {
       amountMicrousd,
     });
-    if (answer.status !== 'reserved') {
-      assert.fail(`the attempt was not reserved: ${answer.status}`);
+    if (answer.kind !== 'reserved') {
+      assert.fail(`the attempt was not reserved: ${answer.kind}`);
     }
     return answer.attemptId;
   }
@@ -139,7 +139,7 @@ class Case {
 
   async authorized(operationId: string, attemptKey: string): Promise<string> {
     const attemptId = await this.reserved(operationId, attemptKey);
-    assert.deepEqual(await this.authorize(attemptId), { status: 'authorized' });
+    assert.deepEqual(await this.authorize(attemptId), { kind: 'authorized' });
     return attemptId;
   }
 
@@ -185,7 +185,7 @@ class Case {
         claimSeconds,
       }),
     );
-    return claimed.status === 'claimed'
+    return claimed.kind === 'claimed'
       ? claimed.attempts.filter((a) => attemptIds.includes(a.attemptId))
       : claimed;
   }
@@ -242,7 +242,7 @@ class Case {
 
   clearanceOf(operationId: string, attemptKey: string, binding = EXECUTION) {
     return this.run((tx, fin) =>
-      this.subject.usage.attempts.attemptClearance(tx, fin, {
+      this.subject.usage.attempts.readAttemptClearance(tx, fin, {
         operationId,
         attemptKey,
         binding,
@@ -250,14 +250,16 @@ class Case {
     );
   }
 
-  deliverability(operationId: string) {
+  readDeliverability(operationId: string) {
     return this.run((tx, fin) =>
-      this.subject.usage.operations.deliverability(tx, fin, { operationId }),
+      this.subject.usage.operations.readDeliverability(tx, fin, {
+        operationId,
+      }),
     );
   }
 
   read(operationId: string) {
-    return this.subject.usage.reports.readOperation(this.subject.db, {
+    return this.subject.usage.reports.findOperation(this.subject.db, {
       operationId,
     });
   }
@@ -287,13 +289,13 @@ export function usageContract(provide: () => ContractSubject): void {
         await c.run((tx, fin) =>
           usage.accounts.lockPayer(tx, fin, c.payer.userId),
         ),
-        { status: 'payer', accountId: c.accountId },
+        { kind: 'payer', accountId: c.accountId },
       );
       assert.deepEqual(
         await c.run((tx, fin) =>
           usage.accounts.lockPayer(tx, fin, randomUUID()),
         ),
-        denied('payer_missing'),
+        refused('payer_missing'),
       );
     });
 
@@ -302,11 +304,11 @@ export function usageContract(provide: () => ContractSubject): void {
       const taskKey = randomUUID();
       const operationId = await c.opened({ taskKey });
       assert.deepEqual(await c.open({ taskKey }), {
-        status: 'existing',
+        kind: 'existing',
         operationId,
       });
       assert.deepEqual(await c.open({ taskKey, maxAttempts: 4 }), {
-        status: 'conflict',
+        kind: 'conflict',
       });
     });
 
@@ -316,10 +318,10 @@ export function usageContract(provide: () => ContractSubject): void {
         userId: 'nobody',
         accountId: randomUUID(),
       });
-      assert.deepEqual(await unknown.open(), denied('payer_missing'));
+      assert.deepEqual(await unknown.open(), refused('payer_missing'));
       assert.deepEqual(
         await c.open({ maxAttempts: 0 }),
-        denied('invalid_input'),
+        refused('invalid_input'),
       );
     });
 
@@ -327,12 +329,15 @@ export function usageContract(provide: () => ContractSubject): void {
       const c = await start();
       const other = await c.opened({ bound: false });
       const operationId = await c.opened();
-      assert.deepEqual(await c.bind(operationId), { status: 'bound' });
+      assert.deepEqual(await c.bind(operationId), { kind: 'bound' });
       assert.equal((await c.read(other))?.execution, null);
       assert.deepEqual(await c.bind(operationId, 'other'), {
-        status: 'conflict',
+        kind: 'conflict',
       });
-      assert.deepEqual(await c.bind(randomUUID()), denied('operation_missing'));
+      assert.deepEqual(
+        await c.bind(randomUUID()),
+        refused('operation_missing'),
+      );
     });
   });
 
@@ -341,12 +346,12 @@ export function usageContract(provide: () => ContractSubject): void {
       const c = await start();
       const operationId = await c.opened();
       const attemptId = await c.reserved(operationId, 'k1');
-      const existing = { status: 'existing', attemptId };
+      const existing = { kind: 'existing', attemptId };
       const expect = 'existing' as const;
       const amountMicrousd = 101n;
       assert.deepEqual(await c.reserve(operationId, 'k1'), existing);
       assert.deepEqual(await c.reserve(operationId, 'k1', { amountMicrousd }), {
-        status: 'conflict',
+        kind: 'conflict',
       });
       assert.deepEqual(
         await c.reserve(operationId, 'k1', { expect }),
@@ -360,7 +365,7 @@ export function usageContract(provide: () => ContractSubject): void {
       ] as const) {
         assert.deepEqual(
           await c.reserve(operationId, key, over),
-          denied('reservation_mismatch'),
+          refused('reservation_mismatch'),
         );
       }
     });
@@ -368,30 +373,30 @@ export function usageContract(provide: () => ContractSubject): void {
     it('USG-15 USG-16 USG-17 USG-72 a reservation is refused by its route, execution, remainder and number of attempts', async () => {
       const c = await start();
       const operationId = await c.opened({ maxAttempts: 2 });
-      const refused = async (
-        reason: string,
+      const expectRefusal = async (
+        code: string,
         over: Parameters<Case['reserve']>[2],
       ) => {
         assert.deepEqual(
           await c.reserve(operationId, 'refused', over),
-          denied(reason),
+          refused(code),
         );
       };
-      await refused('route_mismatch', { item: 'model-b' });
-      await refused('execution_mismatch', { execution: 'other' });
-      await refused('envelope_exceeded', { amountMicrousd: 1_001n });
+      await expectRefusal('route_mismatch', { item: 'model-b' });
+      await expectRefusal('execution_mismatch', { execution: 'other' });
+      await expectRefusal('envelope_exceeded', { amountMicrousd: 1_001n });
       await c.reserved(operationId, 'k1', 900n);
-      await refused('envelope_exceeded', { amountMicrousd: 101n });
+      await expectRefusal('envelope_exceeded', { amountMicrousd: 101n });
       await c.reserved(operationId, 'k2', 100n);
-      await refused('attempts_exhausted', { amountMicrousd: 0n });
+      await expectRefusal('attempts_exhausted', { amountMicrousd: 0n });
       const unbound = await c.opened({ bound: false });
       assert.deepEqual(
         await c.reserve(unbound, 'k1'),
-        denied('execution_mismatch'),
+        refused('execution_mismatch'),
       );
       assert.deepEqual(
         await c.reserve(randomUUID(), 'k1'),
-        denied('operation_missing'),
+        refused('operation_missing'),
       );
     });
 
@@ -401,24 +406,24 @@ export function usageContract(provide: () => ContractSubject): void {
       const attemptId = await c.reserved(operationId, 'k1');
       assert.deepEqual(
         await c.authorize(attemptId, 'other'),
-        denied('execution_mismatch'),
+        refused('execution_mismatch'),
       );
-      assert.deepEqual(await c.authorize(attemptId), { status: 'authorized' });
+      assert.deepEqual(await c.authorize(attemptId), { kind: 'authorized' });
       assert.deepEqual(await c.authorize(attemptId), {
-        status: 'not_reserved',
+        kind: 'not_reserved',
       });
       assert.deepEqual(
         await c.authorize(randomUUID()),
-        denied('attempt_missing'),
+        refused('attempt_missing'),
       );
       assert.deepEqual(
         await c.release(attemptId, true, 'other'),
-        denied('execution_mismatch'),
+        refused('execution_mismatch'),
       );
       await c.close(operationId, 'failed');
       assert.deepEqual(
         await c.reserve(operationId, 'k2'),
-        denied('operation_closed'),
+        refused('operation_closed'),
       );
     });
 
@@ -426,15 +431,15 @@ export function usageContract(provide: () => ContractSubject): void {
       const c = await start();
       const operationId = await c.opened();
       const reserved = await c.reserved(operationId, 'k1');
-      assert.deepEqual(await c.release(reserved), { status: 'released' });
-      assert.deepEqual(await c.release(reserved), { status: 'not_reserved' });
+      assert.deepEqual(await c.release(reserved), { kind: 'released' });
+      assert.deepEqual(await c.release(reserved), { kind: 'not_reserved' });
       const sent = await c.authorized(operationId, 'k2');
       await c.recordEffect(sent, randomUUID());
       const unsent = await c.authorized(operationId, 'k3');
-      assert.deepEqual(await c.release(unsent), { status: 'not_reserved' });
-      assert.deepEqual(await c.release(unsent, true), { status: 'released' });
+      assert.deepEqual(await c.release(unsent), { kind: 'not_reserved' });
+      assert.deepEqual(await c.release(unsent, true), { kind: 'released' });
       assert.equal((await c.read(operationId))?.unreservedMicrousd, 1_400n);
-      assert.deepEqual(await c.release(sent, true), { status: 'not_reserved' });
+      assert.deepEqual(await c.release(sent, true), { kind: 'not_reserved' });
       assert.equal((await c.read(operationId))?.reservedMicrousd, 100n);
     });
 
@@ -448,24 +453,24 @@ export function usageContract(provide: () => ContractSubject): void {
       const payer = await c.run((tx, fin) =>
         usage.accounts.lockPayer(tx, fin, c.payer.userId),
       );
-      assert.equal(payer.status, 'payer', 'the freeze is not consulted');
-      assert.deepEqual(await c.open(), denied('frozen'));
-      assert.deepEqual(await c.reserve(operationId, 'k3'), denied('frozen'));
-      assert.deepEqual(await c.authorize(reserved), denied('frozen'));
+      assert.equal(payer.kind, 'payer', 'the freeze is not consulted');
+      assert.deepEqual(await c.open(), refused('frozen'));
+      assert.deepEqual(await c.reserve(operationId, 'k3'), refused('frozen'));
+      assert.deepEqual(await c.authorize(reserved), refused('frozen'));
       assert.deepEqual(await c.reserve(operationId, 'k1'), {
-        status: 'existing',
+        kind: 'existing',
         attemptId: reserved,
       });
-      assert.deepEqual(await c.release(reserved), { status: 'released' });
+      assert.deepEqual(await c.release(reserved), { kind: 'released' });
       assert.deepEqual(await c.settle(authorized, charged('0.00005', null)), {
-        status: 'settled',
+        kind: 'settled',
         warnings: [],
       });
       assert.deepEqual(await c.close(operationId, 'failed'), {
-        status: 'closed',
+        kind: 'closed',
       });
       await c.subject.setFrozen(c.accountId, false);
-      assert.equal((await c.open()).status, 'opened');
+      assert.equal((await c.open()).kind, 'opened');
     });
   });
 
@@ -476,17 +481,17 @@ export function usageContract(provide: () => ContractSubject): void {
       const effect = randomUUID();
       const first = await c.authorized(operationId, 'k1');
       assert.deepEqual(await c.settle(first, charged('0.0000501', effect)), {
-        status: 'settled',
+        kind: 'settled',
         warnings: [],
       });
       const second = await c.authorized(operationId, 'k2');
       assert.deepEqual(await c.settle(second, charged('0.0002', null)), {
-        status: 'settled',
+        kind: 'settled',
         warnings: ['overrun'],
       });
       const third = await c.authorized(operationId, 'k3');
       const estimate = charged('0', null, { basis: 'estimated' });
-      assert.equal((await c.settle(third, estimate)).status, 'settled');
+      assert.equal((await c.settle(third, estimate)).kind, 'settled');
       await c.authorized(operationId, 'k4');
       const view = await c.read(operationId);
       assert.ok(view);
@@ -530,11 +535,11 @@ export function usageContract(provide: () => ContractSubject): void {
       const effect = randomUUID();
       for (const id of [randomUUID(), effect, effect]) {
         assert.deepEqual(await c.recordEffect(attemptId, id), {
-          status: 'recorded',
+          kind: 'recorded',
         });
       }
       assert.deepEqual(await c.clearanceOf(operationId, 'k1'), {
-        status: 'pending',
+        kind: 'pending',
         attemptId,
         state: 'authorized',
         amountMicrousd: 100n,
@@ -542,7 +547,7 @@ export function usageContract(provide: () => ContractSubject): void {
       });
       const next = await c.authorized(operationId, 'k2');
       assert.deepEqual(await c.recordEffect(next, effect), {
-        status: 'claimed',
+        kind: 'claimed',
       });
       const view = await c.read(operationId);
       assert.deepEqual(
@@ -550,11 +555,11 @@ export function usageContract(provide: () => ContractSubject): void {
         [200n, [effect, null]],
       );
       assert.deepEqual(await c.settle(attemptId, charged('0.0001', null)), {
-        status: 'settled',
+        kind: 'settled',
         warnings: [],
       });
       assert.deepEqual(await c.clearanceOf(operationId, 'k1'), {
-        status: 'clear',
+        kind: 'clear',
         attemptId,
         state: 'settled',
         amountMicrousd: 100n,
@@ -562,13 +567,16 @@ export function usageContract(provide: () => ContractSubject): void {
       });
       assert.deepEqual(
         await c.recordEffect(attemptId, randomUUID()),
-        denied('not_authorized'),
+        refused('not_authorized'),
       );
       assert.deepEqual(
         await c.recordEffect(randomUUID(), effect),
-        denied('attempt_missing'),
+        refused('attempt_missing'),
       );
-      assert.deepEqual(await c.recordEffect(next, ''), denied('invalid_input'));
+      assert.deepEqual(
+        await c.recordEffect(next, ''),
+        refused('invalid_input'),
+      );
     });
 
     it('USG-22 USG-28 USG-72 only an authorized attempt settles, and a cost of zero is a cost', async () => {
@@ -577,15 +585,15 @@ export function usageContract(provide: () => ContractSubject): void {
       const attemptId = await c.reserved(operationId, 'k1');
       assert.deepEqual(
         await c.settle(attemptId, charged('0', null)),
-        denied('not_authorized'),
+        refused('not_authorized'),
       );
       assert.deepEqual(
         await c.settle(randomUUID(), charged('0', null)),
-        denied('attempt_missing'),
+        refused('attempt_missing'),
       );
       await c.authorize(attemptId);
       assert.deepEqual(await c.settle(attemptId, charged('0', null)), {
-        status: 'settled',
+        kind: 'settled',
         warnings: [],
       });
       assert.equal((await c.read(operationId))?.settledUsd, '0');
@@ -597,7 +605,7 @@ export function usageContract(provide: () => ContractSubject): void {
       const effect = randomUUID();
       const reported = await c.authorized(operationId, 'k1');
       await c.settle(reported, charged('0.0001', effect));
-      const kept = { status: 'settled', warnings: [] };
+      const kept = { kind: 'settled', warnings: [] };
       assert.deepEqual(
         await c.settle(reported, charged('0.00010', effect)),
         kept,
@@ -610,7 +618,7 @@ export function usageContract(provide: () => ContractSubject): void {
         kept,
       );
       assert.deepEqual(await c.settle(reported, charged('0.00002', effect)), {
-        status: 'settled',
+        kind: 'settled',
         warnings: ['report_ignored'],
       });
       const estimated = await c.authorized(operationId, 'k2');
@@ -619,7 +627,7 @@ export function usageContract(provide: () => ContractSubject): void {
           estimated,
           charged('0.0001', effect, { basis: 'estimated' }),
         ),
-        { status: 'settled', warnings: ['effect_claimed'] },
+        { kind: 'settled', warnings: ['effect_claimed'] },
       );
       const own = randomUUID();
       assert.deepEqual(
@@ -637,7 +645,7 @@ export function usageContract(provide: () => ContractSubject): void {
       assert.equal((await c.read(operationId))?.settledMicrousd, 130n);
       // It is the attempt's one correction: the record's figure has nothing left to change.
       assert.deepEqual(await c.correct(estimated, '0.00003'), {
-        status: 'existing',
+        kind: 'existing',
       });
       assert.deepEqual(await c.claim([estimated]), []);
     });
@@ -679,7 +687,7 @@ export function usageContract(provide: () => ContractSubject): void {
       };
       assert.deepEqual(await moneyOf(), ['0.00016', 160n, 1_340n]);
       assert.deepEqual(await c.correct(down.attemptId, '0.0000301'), {
-        status: 'corrected',
+        kind: 'corrected',
         costMicrousd: 31n,
         deltaMicrousd: -49n,
       });
@@ -687,15 +695,15 @@ export function usageContract(provide: () => ContractSubject): void {
       // Above the 100 reserved: booked in full.
       assert.deepEqual(
         await c.correct(up.attemptId, '0.00025', { input_tokens: 9 }),
-        { status: 'corrected', costMicrousd: 250n, deltaMicrousd: 170n },
+        { kind: 'corrected', costMicrousd: 250n, deltaMicrousd: 170n },
       );
       const after = ['0.0002801', 281n, 1_219n];
       assert.deepEqual(await moneyOf(), after);
       assert.deepEqual(await c.correct(up.attemptId, '0.000250'), {
-        status: 'existing',
+        kind: 'existing',
       });
       assert.deepEqual(await c.correct(up.attemptId, '0.0001'), {
-        status: 'conflict',
+        kind: 'conflict',
       });
       assert.deepEqual(await moneyOf(), after);
       const attempts = (await c.read(operationId))?.attempts;
@@ -706,8 +714,8 @@ export function usageContract(provide: () => ContractSubject): void {
           [250n, up.effectId, { input_tokens: 9 }],
         ],
       );
-      assert.deepEqual(await c.deliverability(operationId), {
-        status: 'clear',
+      assert.deepEqual(await c.readDeliverability(operationId), {
+        kind: 'clear',
       });
       assert.deepEqual(await c.claim([down.attemptId, up.attemptId]), []);
     });
@@ -718,14 +726,14 @@ export function usageContract(provide: () => ContractSubject): void {
       const { attemptId, effectId } = await c.estimated(operationId, 'k1');
       await c.close(operationId, 'delivered');
       await c.subject.setFrozen(c.accountId, true);
-      assert.equal((await c.correct(attemptId, '0.00012')).status, 'corrected');
+      assert.equal((await c.correct(attemptId, '0.00012')).kind, 'corrected');
       await c.subject.setFrozen(c.accountId, false);
       assert.deepEqual(
         await c.settle(
           attemptId,
           charged('0.00008', effectId, { basis: 'estimated' }),
         ),
-        { status: 'settled', warnings: [] },
+        { kind: 'settled', warnings: [] },
       );
       const view = await c.read(operationId);
       assert.deepEqual([view?.settledMicrousd, view?.heldMicrousd], [120n, 0n]);
@@ -736,23 +744,23 @@ export function usageContract(provide: () => ContractSubject): void {
       const operationId = await c.opened();
       const { attemptId } = await c.estimated(operationId, 'k1');
       const postponed = await c.postpone(attemptId);
-      assert.ok(postponed.status === 'postponed', postponed.status);
+      assert.ok(postponed.kind === 'postponed', postponed.kind);
       assert.ok(Number.isFinite(Date.parse(postponed.readAfter)));
-      assert.deepEqual(await c.postpone(attemptId, true), { status: 'ended' });
+      assert.deepEqual(await c.postpone(attemptId, true), { kind: 'ended' });
       assert.deepEqual(await c.claim([attemptId]), []);
-      assert.deepEqual(await c.postpone(attemptId), { status: 'ended' });
-      assert.equal((await c.correct(attemptId, '0.00001')).status, 'corrected');
+      assert.deepEqual(await c.postpone(attemptId), { kind: 'ended' });
+      assert.equal((await c.correct(attemptId, '0.00001')).kind, 'corrected');
     });
 
     it('USG-46 USG-73 USG-74 USG-75 USG-72 what is missing, not settled or out of bounds is refused', async () => {
       const c = await start();
       const held = await c.authorized(await c.opened(), 'k1');
-      assert.deepEqual(await c.correct(held, '0'), denied('not_settled'));
-      assert.deepEqual(await c.postpone(held), denied('not_settled'));
-      const missing = denied('attempt_missing');
+      assert.deepEqual(await c.correct(held, '0'), refused('not_settled'));
+      assert.deepEqual(await c.postpone(held), refused('not_settled'));
+      const missing = refused('attempt_missing');
       assert.deepEqual(await c.correct(randomUUID(), '0'), missing);
       assert.deepEqual(await c.postpone(randomUUID()), missing);
-      const invalid = denied('invalid_input');
+      const invalid = refused('invalid_input');
       assert.deepEqual(await c.correct(held, '-1'), invalid);
       assert.deepEqual(await c.postpone('not an id'), invalid);
       for (const [limit, seconds] of [
@@ -772,22 +780,22 @@ export function usageContract(provide: () => ContractSubject): void {
       const operationId = await c.opened();
       await c.reserved(operationId, 'k1');
       await c.authorized(operationId, 'k2');
-      assert.deepEqual(await c.deliverability(operationId), {
-        status: 'blocked',
+      assert.deepEqual(await c.readDeliverability(operationId), {
+        kind: 'blocked',
         reasons: ['attempt_reserved', 'attempt_authorized'],
       });
       assert.deepEqual(
         await c.close(operationId, 'failed', null),
-        denied('execution_mismatch'),
+        refused('execution_mismatch'),
       );
       assert.deepEqual(await c.close(operationId, 'failed'), {
-        status: 'closed',
+        kind: 'closed',
       });
       assert.deepEqual(await c.close(operationId, 'failed'), {
-        status: 'closed',
+        kind: 'closed',
       });
       assert.deepEqual(await c.close(operationId, 'delivered'), {
-        status: 'conflict',
+        kind: 'conflict',
       });
       const view = await c.read(operationId);
       assert.deepEqual(
@@ -798,16 +806,16 @@ export function usageContract(provide: () => ContractSubject): void {
         [view.outcome, view.unreservedMicrousd, view.heldMicrousd],
         ['failed', 0n, 100n],
       );
-      assert.deepEqual(await c.deliverability(operationId), {
-        status: 'closed',
+      assert.deepEqual(await c.readDeliverability(operationId), {
+        kind: 'closed',
       });
       const unbound = await c.opened({ bound: false });
       assert.deepEqual(
         await c.close(unbound, 'failed'),
-        denied('execution_mismatch'),
+        refused('execution_mismatch'),
       );
       assert.deepEqual(await c.close(unbound, 'failed', null), {
-        status: 'closed',
+        kind: 'closed',
       });
     });
 
@@ -817,7 +825,7 @@ export function usageContract(provide: () => ContractSubject): void {
       await c.opened();
       const operationId = await c.opened({ taskKey });
       const { db, usage } = c.subject;
-      const byKey = await usage.reports.readOperation(db, { taskKey });
+      const byKey = await usage.reports.findOperation(db, { taskKey });
       assert.equal(byKey?.operationId, operationId);
       assert.deepEqual(byKey, await c.read(operationId));
     });
@@ -825,11 +833,11 @@ export function usageContract(provide: () => ContractSubject): void {
     it('USG-56 USG-58 USG-72 what is not there is absent, and an operation with nothing open is clear', async () => {
       const c = await start();
       const operationId = await c.opened();
-      assert.deepEqual(await c.deliverability(operationId), {
-        status: 'clear',
+      assert.deepEqual(await c.readDeliverability(operationId), {
+        kind: 'clear',
       });
-      assert.deepEqual(await c.deliverability(randomUUID()), {
-        status: 'absent',
+      assert.deepEqual(await c.readDeliverability(randomUUID()), {
+        kind: 'absent',
       });
       await c.reserved(operationId, 'k1');
       await c.bind(await c.opened({ bound: false }), 'other');
@@ -838,7 +846,7 @@ export function usageContract(provide: () => ContractSubject): void {
         ['k2', EXECUTION],
       ] as const) {
         assert.deepEqual(await c.clearanceOf(operationId, key, binding), {
-          status: 'absent',
+          kind: 'absent',
         });
       }
       assert.equal(await c.read(randomUUID()), undefined);

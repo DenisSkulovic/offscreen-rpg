@@ -26,8 +26,8 @@ test('USG-44 a lock timeout inside the body is transaction_failed, not busy', as
       await tx.execute(sql`select pg_advisory_xact_lock(${OTHER_LOCK})`);
     });
     assert.deepEqual(inBody, {
-      status: 'denied',
-      reason: 'transaction_failed',
+      kind: 'refused',
+      code: 'transaction_failed',
     });
   } finally {
     await t.admin.query('rollback');

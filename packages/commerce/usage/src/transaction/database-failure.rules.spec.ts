@@ -3,7 +3,7 @@ import { test } from 'vitest';
 import { decideFailure } from './database-failure.rules.js';
 
 const inBody = { locked: true, finished: false };
-const failed = { status: 'denied', reason: 'transaction_failed' };
+const failed = { kind: 'refused', code: 'transaction_failed' };
 const driver = (code: string) =>
   Object.assign(new Error('driver'), { code, severity: 'ERROR' });
 
@@ -39,15 +39,15 @@ test('USG-44 a driver error is looked for four causes deep; anything further is 
 test('USG-44 a lock timeout is busy only before the lock is held; inside the body it is transaction_failed', () => {
   assert.deepEqual(
     decideFailure(driver('55P03'), { locked: false, finished: false }),
-    { status: 'denied', reason: 'busy' },
+    { kind: 'refused', code: 'busy' },
   );
   assert.deepEqual(decideFailure(driver('55P03'), inBody), failed);
 });
 
-test('USG-44 any failure after the body finished is commitUnknown, a database error or not', () => {
+test('USG-44 any failure after the body finished is commit_unknown, a database error or not', () => {
   for (const error of [driver('40001'), new Error('connection lost'), 'gone']) {
     assert.deepEqual(decideFailure(error, { locked: true, finished: true }), {
-      status: 'commitUnknown',
+      kind: 'commit_unknown',
     });
   }
 });

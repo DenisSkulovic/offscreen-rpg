@@ -121,7 +121,7 @@ export async function under<T>(
 ): Promise<{ readonly answer: T; readonly writes: readonly Statement[] }> {
   const { db, queries } = scriptedDatabase([...LOCK, ...expected]);
   const result = await financeTransaction(db, body);
-  assert.ok(result.status === 'committed');
+  assert.ok(result.kind === 'committed');
   return {
     answer: result.value,
     writes: queries().filter(({ text }) => /^\s*(insert|update) /i.test(text)),

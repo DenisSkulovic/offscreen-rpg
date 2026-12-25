@@ -61,12 +61,12 @@ test('USG-4 a limit is named by its scope and its duration too: another of eithe
       amountMicrousd,
       expectedVersion,
     });
-  const first = { status: 'set', version: 1 };
+  const first = { kind: 'set', version: 1 };
   assert.deepEqual(await set(provider, 300, 5_000n), first);
   assert.deepEqual(await set(provider, 60, 1_000n), first);
   assert.deepEqual(await set({ source: 'llm' }, 300, 2_000n), first);
   assert.deepEqual(await set(provider, 300, 7_000n, 1), {
-    status: 'set',
+    kind: 'set',
     version: 2,
   });
   assert.deepEqual(
@@ -95,11 +95,11 @@ test('USG-4 a change of a limit is recorded once, however often it is repeated',
     reason: 'a larger budget',
   };
   assert.deepEqual(await setScoped(t.owner, change), {
-    status: 'set',
+    kind: 'set',
     version: 2,
   });
   assert.deepEqual(await setScoped(t.owner, change), {
-    status: 'existing',
+    kind: 'existing',
     version: 2,
   });
   assert.deepEqual(
@@ -132,26 +132,26 @@ test('USG-61 a retired limit refuses nothing, and setting it again keeps its ide
     amountMicrousd: 300n,
   };
   assert.deepEqual(await setScoped(t.owner, sourceLimit), {
-    status: 'set',
+    kind: 'set',
     version: 1,
   });
   assert.deepEqual(await open(t.db, opening(accountId, [alloc(ROUTE, 500n)])), {
-    status: 'denied',
-    reason: 'account_limit_exceeded',
+    kind: 'refused',
+    code: 'account_limit_exceeded',
   });
   const changeId = randomUUID();
   const retire = { ...sourceLimit, changeId, expectedVersion: 1 };
   assert.deepEqual(await retireScoped(t.owner, retire), {
-    status: 'retired',
+    kind: 'retired',
     version: 2,
   });
   assert.deepEqual(await retireScoped(t.owner, retire), {
-    status: 'existing',
+    kind: 'existing',
     version: 2,
   });
   assert.deepEqual(
     await retireScoped(t.owner, { ...retire, reason: 'another reason' }),
-    { status: 'conflict' },
+    { kind: 'conflict' },
   );
   assert.deepEqual(
     await retireScoped(t.owner, {
@@ -159,7 +159,7 @@ test('USG-61 a retired limit refuses nothing, and setting it again keeps its ide
       changeId: randomUUID(),
       expectedVersion: 1,
     }),
-    { status: 'denied', reason: 'version_mismatch' },
+    { kind: 'refused', code: 'version_mismatch' },
   );
   const [change] = await rows<{ kind: string }>(
     t.admin,
@@ -169,7 +169,7 @@ test('USG-61 a retired limit refuses nothing, and setting it again keeps its ide
   assert.equal(change?.kind, 'retire');
   // Retired: it applies to no new operation and counts nothing toward admission.
   assert.equal(
-    (await open(t.db, opening(accountId, [alloc(ROUTE, 500n)]))).status,
+    (await open(t.db, opening(accountId, [alloc(ROUTE, 500n)]))).kind,
     'opened',
   );
   // Setting it again reactivates the same limit under the next version.
@@ -179,7 +179,7 @@ test('USG-61 a retired limit refuses nothing, and setting it again keeps its ide
       changeId: randomUUID(),
       expectedVersion: 2,
     }),
-    { status: 'set', version: 3 },
+    { kind: 'set', version: 3 },
   );
   assert.equal(
     await count(
@@ -198,10 +198,10 @@ test('USG-61 a retired platform cap refuses nothing, and a retired allowance adm
     const { accountId } = await fundedAccount(own, { platformDay: 10n });
     const opens = () => open(own.db, opening(accountId, [alloc(ROUTE, 500n)]));
     assert.deepEqual(await opens(), {
-      status: 'denied',
-      reason: 'platform_limit_exceeded',
+      kind: 'refused',
+      code: 'platform_limit_exceeded',
     });
-    const retired = { status: 'retired', version: 2 };
+    const retired = { kind: 'retired', version: 2 };
     assert.deepEqual(
       await retireScoped(own.owner, {
         accountId: null,
@@ -211,7 +211,7 @@ test('USG-61 a retired platform cap refuses nothing, and a retired allowance adm
       }),
       retired,
     );
-    assert.equal((await opens()).status, 'opened');
+    assert.equal((await opens()).kind, 'opened');
     assert.deepEqual(
       await retireScoped(own.owner, {
         accountId,
@@ -221,8 +221,8 @@ test('USG-61 a retired platform cap refuses nothing, and a retired allowance adm
       retired,
     );
     assert.deepEqual(await opens(), {
-      status: 'denied',
-      reason: 'account_limit_exceeded',
+      kind: 'refused',
+      code: 'account_limit_exceeded',
     });
   } finally {
     await own.close();
@@ -238,22 +238,22 @@ test('USG-61 retiring and setting an elapsed limit again inside its current wind
     durationMinutes: 300,
     amountMicrousd: 1_000n,
   };
-  assert.equal((await setScoped(t.owner, elapsed)).status, 'set');
+  assert.equal((await setScoped(t.owner, elapsed)).kind, 'set');
   await spend(t.db, accountId, ROUTE, 600n);
   assert.equal(
-    (await retireScoped(t.owner, { ...elapsed, expectedVersion: 1 })).status,
+    (await retireScoped(t.owner, { ...elapsed, expectedVersion: 1 })).kind,
     'retired',
   );
   assert.deepEqual(
     await setScoped(t.owner, { ...elapsed, expectedVersion: 2 }),
-    { status: 'set', version: 3 },
+    { kind: 'set', version: 3 },
   );
   assert.deepEqual(await open(t.db, opening(accountId, [alloc(ROUTE, 500n)])), {
-    status: 'denied',
-    reason: 'account_limit_exceeded',
+    kind: 'refused',
+    code: 'account_limit_exceeded',
   });
   assert.equal(
-    (await open(t.db, opening(accountId, [alloc(ROUTE, 400n)]))).status,
+    (await open(t.db, opening(accountId, [alloc(ROUTE, 400n)]))).kind,
     'opened',
   );
   await assertReconciled(t.admin);
@@ -265,12 +265,12 @@ test('USG-67 a payer has at most 32 active limits in one mode; retired ones, the
   // With the lifetime limit it is funded by, 31 are active.
   await fillLimits(t.admin, accountId, 30);
   const month = { accountId, window: 'month', amountMicrousd: 1_000n };
-  const set = { status: 'set', version: 1 };
+  const set = { kind: 'set', version: 1 };
   assert.deepEqual(await setScoped(t.owner, month), set);
   const week = { ...month, window: 'week' };
   assert.deepEqual(await setScoped(t.owner, week), {
-    status: 'denied',
-    reason: 'limit_bound',
+    kind: 'refused',
+    code: 'limit_bound',
   });
   assert.deepEqual(await setScoped(t.owner, { ...week, mode: 'live' }), set);
   assert.deepEqual(
@@ -340,7 +340,7 @@ test("USG-36 readPlatformLimits reports the platform's limits alone, as the acco
     'only platform limits',
   );
   const usage = await readAccountUsage(t.db, { userId, mode: 'scripted' });
-  assert.equal(usage.status, 'account', show(usage));
+  assert.equal(usage.kind, 'account', show(usage));
   assert.deepEqual(
     limits,
     records(usage.limits).filter((l) => l.accountId === null),

@@ -38,8 +38,8 @@ usageContract(() => ({
         reason: 'test',
       }),
     );
-    if (set.status !== 'set') {
-      assert.fail(`the freeze was not set: ${set.status}`);
+    if (set.kind !== 'set') {
+      assert.fail(`the freeze was not set: ${set.kind}`);
     }
     versions.set(accountId, set.version);
   },

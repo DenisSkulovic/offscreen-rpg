@@ -47,7 +47,7 @@ test('USG-63 an opening that began first and waited for the lock joins the windo
         durationMinutes: 300,
         amountMicrousd: 10_000n,
       })
-    ).status,
+    ).kind,
     'set',
   );
   let aHolds: () => void = () => undefined;
@@ -117,7 +117,7 @@ test('USG-63 an opening that began first and waited for the lock joins the windo
     bindExecution(tx, fin, { operationId: idB, execution: 'exec-1' }),
   );
   const attemptId = await authorizeRoute(t.db, idB, ROUTE_A, 100n);
-  assert.equal((await settleCost(t.db, attemptId, usd(70n))).status, 'settled');
+  assert.equal((await settleCost(t.db, attemptId, usd(70n))).kind, 'settled');
   const [after] = await rows<{ settled: string }>(
     t.admin,
     `select w.settled_microusd::text as settled from usage_limit_window w

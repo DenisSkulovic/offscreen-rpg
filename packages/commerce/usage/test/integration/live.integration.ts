@@ -38,7 +38,7 @@ const openLive = (accountId: string) =>
 test('USG-2 USG-10 a new account with an allowance and no platform limit can spend live', async () => {
   const userId = `user-${randomUUID()}`;
   const account = await run(t.db, (tx, fin) => createAccount(tx, fin, userId));
-  assert.ok(account.status === 'account');
+  assert.ok(account.kind === 'account');
   const { accountId } = account;
   await run(t.owner, (tx, fin) =>
     setLimit(tx, fin, {
@@ -53,6 +53,6 @@ test('USG-2 USG-10 a new account with an allowance and no platform limit can spe
     }),
   );
   const opened = await openLive(accountId);
-  assert.ok(opened.status === 'committed');
-  assert.equal(opened.value.status, 'opened');
+  assert.ok(opened.kind === 'committed');
+  assert.equal(opened.value.kind, 'opened');
 });
