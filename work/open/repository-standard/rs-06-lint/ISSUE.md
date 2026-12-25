@@ -52,9 +52,22 @@ What a tool can judge in the SQL, TypeScript, file-order and unit-test rules, a 
 
 | Lines              | Expected added | Expected removed | Actual added | Actual removed |
 | ------------------ | -------------- | ---------------- | ------------ | -------------- |
-| Tool configuration | 250            | 0                |              |                |
-| Tests              | 150            | 0                |              |                |
+| Tool configuration | 250            | 0                | 612          | 0              |
+| Tests              | 150            | 0                | 526          | 0              |
 
 ## Progress
 
 The rules stand in `eslint.server.config.mjs`, which the gate protects like the other lint files. They found 18 departures in the three units already called converted; those are corrected. `@vitest/eslint-plugin` is 1.6.28 because 1.6.29 was hours old and pnpm holds back so new a release.
+
+It stays in progress until every server unit stands in `CONVERTED`. The configuration is larger than planned because each refusal carries its instruction, and because the words of SQL needed a rule of their own.
+
+## Verification record
+
+| Check                                                       | Result                                             |
+| ----------------------------------------------------------- | -------------------------------------------------- |
+| The lint cases, before each part of the rules               | FAIL: 42, then 1, 11, 26 and 8 cases               |
+| The lint cases with the rules                               | PASS, 84 cases                                     |
+| The gate's witness `check-structure`                        | PASS, 82 cases                                     |
+| Unit, database and Redis tests of the three converted units | PASS, 145 and 22 cases                             |
+| Independent review, two rounds                              | 8 High findings, each corrected with a case for it |
+| `pnpm lint` for every unit                                  | Run by the push to `main`, which refuses a failure |
