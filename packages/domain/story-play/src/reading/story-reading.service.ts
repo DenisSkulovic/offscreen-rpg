@@ -262,7 +262,7 @@ export class StoryReadingService {
       const opening = byStory.get(storyId);
       const profileName = opening && names.get(opening.revisionId);
       if (opening === undefined || profileName === undefined) {
-        throw new Error('story has no opening step');
+        throw new Error('story has no opening step or no setting');
       }
       return { storyId, title, ...opening.state, profileName };
     });
