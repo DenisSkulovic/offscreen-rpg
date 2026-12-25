@@ -1,5 +1,9 @@
 import { metrics } from '@opentelemetry/api';
-import { MeterProvider, MetricReader } from '@opentelemetry/sdk-metrics';
+import {
+  DataPointType,
+  MeterProvider,
+  MetricReader,
+} from '@opentelemetry/sdk-metrics';
 import { expect, test, vi } from 'vitest';
 import { MemoryCacheService } from './memory-cache.service.js';
 
@@ -54,6 +58,18 @@ function setup(options: { maxBytes?: number } = {}) {
     /** Keeps a value of this length, read just now. */
     keep: (key: string, length: number) => {
       cache.keep(key, valueOf(length), performance.now());
+    },
+    /** The bucket boundaries of the one histogram. */
+    collectBoundaries: async () => {
+      const { resourceMetrics } = await reader.collect();
+      return resourceMetrics.scopeMetrics
+        .flatMap(({ metrics: list }) => list)
+        .flatMap((metric) =>
+          metric.dataPointType === DataPointType.HISTOGRAM
+            ? metric.dataPoints
+            : [],
+        )
+        .flatMap(({ value }) => value.buckets.boundaries);
     },
     collect: async () => {
       const { resourceMetrics } = await reader.collect();
@@ -182,6 +198,29 @@ test('CA-44 a value too large to keep is a miss too', async () => {
   keep('a', 20);
 
   expect(await collect()).toContainEqual(requests('miss', 1));
+});
+
+test('CA-45 a load of milliseconds is told from one of seconds', async () => {
+  const { collectBoundaries, keep } = setup();
+
+  keep('a', 3);
+
+  expect(await collectBoundaries()).toStrictEqual([
+    0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10,
+  ]);
+});
+
+test('CA-46 values whose lifetime has passed make room without being counted', async () => {
+  const { collect, keep } = setup({ maxBytes: 2 * bytesOf(20) });
+  keep('a', 20);
+  keep('b', 20);
+  vi.advanceTimersByTime(HOUR + 1);
+
+  keep('c', 20);
+
+  expect(await collect()).not.toContainEqual(
+    expect.objectContaining({ name: 'offscreen.cache.evictions' }),
+  );
 });
 
 test('CA-46 a value removed for room is counted, one that expired or was kept again is not', async () => {

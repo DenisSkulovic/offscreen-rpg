@@ -4,6 +4,7 @@ import { chmodSync, readFileSync } from 'node:fs';
 import { test, vi } from 'vitest';
 import { join } from 'node:path';
 import { emit } from '../config/emit.ts';
+import { configuredWorkerHealthPort } from '../config/play-files.ts';
 import type * as HostIdentity from '../host-identity.ts';
 import {
   dbOnly,
@@ -97,6 +98,20 @@ test('the inspection opt-in lines are accepted and reach only their own role', (
     assert.equal('DEV_INSPECTORS' in env, role === 'api', role);
     assert.equal('OFFSCREEN_DEV_WORKBENCH' in env, role === 'web', role);
   }
+});
+
+test('DEV-30 the switch of the memory of built-in storytellers is absent unless its line is added, and reaches the API and the Worker', () => {
+  const name = 'STORYTELLER_REVISION_CACHE';
+  const dir = playCheckout();
+  for (const role of APPLICATIONS) {
+    assert.ok(!(name in emitEnv(dir, role)), role);
+  }
+  addLines(dir, '.env.play', `${name}=off`);
+  assert.deepEqual(
+    APPLICATIONS.map((role) => emitEnv(dir, role)[name]),
+    ['off', undefined, 'off', undefined],
+  );
+  assert.ok(configuredWorkerHealthPort(dir));
 });
 
 test('no role carries a preview Redis address', () => {
