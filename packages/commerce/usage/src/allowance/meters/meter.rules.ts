@@ -1,19 +1,10 @@
-/*
- * What a route is in the meters and what an allocation puts into them (USG-38, USG-62).
- */
-
-/** The separator of a scope key; no scope part contains it. */
-const SEPARATOR = '\u001f';
+import type { CalendarWindow } from '../../db/calendar.types.js';
 
 export interface Route {
   readonly source: string;
   readonly provider: string;
   readonly item: string;
 }
-
-/** One route as one comparable text: equal for equal routes. */
-export const buildRouteKey = ({ source, provider, item }: Route): string =>
-  JSON.stringify([source, provider, item]);
 
 /** A consumption scope: an absent part is wider. */
 export interface Scope {
@@ -22,19 +13,6 @@ export interface Scope {
   readonly item: string | null;
 }
 
-/** The five scopes a route belongs to, widest first (USG-62). */
-export const listScopes = ({ source, provider, item }: Route): Scope[] => [
-  { source: null, provider: null, item: null },
-  { source, provider: null, item: null },
-  { source: null, provider, item: null },
-  { source, provider, item: null },
-  { source, provider, item },
-];
-
-/** The stored `usage_meter.scope_key` of a scope. */
-export const buildScopeKey = (scope: Scope): string =>
-  [scope.source ?? '', scope.provider ?? '', scope.item ?? ''].join(SEPARATOR);
-
 /** The money of one stored meter. */
 export interface MeterMoney {
   readonly id: string;
@@ -42,9 +20,8 @@ export interface MeterMoney {
   readonly held: bigint;
 }
 
-/** How a meter just read is looked up: by its payer (none for the platform) and scope key. */
-export const buildMeterKey = (accountId: string | null, scopeKey: string) =>
-  `${accountId ?? ''}|${scopeKey}`;
+/** What a meter settled in the current day, week and month. */
+export type CalendarSums = Readonly<Record<CalendarWindow, bigint>>;
 
 /** What an allocation puts into the meters. */
 export interface Position {
@@ -63,6 +40,44 @@ export interface AllocationMoney {
   readonly reservedMicrousd: bigint;
 }
 
+/** The separator of a scope key; no scope part contains it (USG-271). */
+const SEPARATOR = '\u001f';
+
+/** One route as one comparable text: equal for equal routes. */
+export function buildRouteKey({ source, provider, item }: Route): string {
+  return JSON.stringify([source, provider, item]);
+}
+
+/** The five scopes a route belongs to, widest first (USG-62). */
+export function listScopes({
+  source,
+  provider,
+  item,
+}: Route): readonly Scope[] {
+  return [
+    { source: null, provider: null, item: null },
+    { source, provider: null, item: null },
+    { source: null, provider, item: null },
+    { source, provider, item: null },
+    { source, provider, item },
+  ];
+}
+
+/** The stored `usage_meter.scope_key` of a scope. */
+export function buildScopeKey(scope: Scope): string {
+  return [scope.source ?? '', scope.provider ?? '', scope.item ?? ''].join(
+    SEPARATOR,
+  );
+}
+
+/** How a meter just read is looked up: by its payer (none for the platform) and scope key. */
+export function buildMeterKey(
+  accountId: string | null,
+  scopeKey: string,
+): string {
+  return `${accountId ?? ''}|${scopeKey}`;
+}
+
 export function describePosition(
   op: OperationState,
   allocation: AllocationMoney,
@@ -78,7 +93,6 @@ export function describePosition(
 }
 
 /** A new allocation holds its whole cap: nothing of it is reserved or spent yet. */
-export const describeNewPosition = (capMicrousd: bigint): Position => ({
-  held: capMicrousd,
-  settled: 0n,
-});
+export function describeNewPosition(capMicrousd: bigint): Position {
+  return { held: capMicrousd, settled: 0n };
+}

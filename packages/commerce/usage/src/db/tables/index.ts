@@ -1,10 +1,7 @@
-/*
- * Usage's tables. The CHECKs hold shape and bounds; transitions belong to the code in
- * src/ under the finance lock. Foreign keys restrict, so nothing that money depends on
- * can be removed. Migrations 0019 and 0028 revoke DELETE on every table, and UPDATE on the
- * append-only ones, from the runtime role.
- */
-
+// Usage's tables. The CHECKs hold shape and bounds; transitions belong to the code in src/ under
+// Usage's lock. Foreign keys restrict, so nothing that money depends on can be removed. Migrations
+// 0019 and 0028 revoke DELETE on every table, and UPDATE on the append-only ones, from the runtime
+// role (USG-247).
 export { ATTEMPT_STATES, MODES, WINDOWS } from './column.table.js';
 export { usageAccount, usageFreezeChange } from './account.table.js';
 export {

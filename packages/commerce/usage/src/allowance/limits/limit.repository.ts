@@ -1,11 +1,24 @@
 import { randomUUID } from 'node:crypto';
 import { and, count, eq, isNull, or, sql } from 'drizzle-orm';
+import type { SQL } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { Executor, Tx } from '@offscreen/db';
 import { iso } from '../../db/instant-text.mapper.js';
 import { usageLimit, usageLimitChange } from '../../db/tables/index.js';
 import type { Mode } from '../../input/input-value.schema.js';
-import type { CountedLimit, Limit, LimitChange } from './limit.rules.js';
+import type {
+  Limit,
+  LimitChange,
+  NewestWindow,
+  RecordedLimitChange,
+} from './limit.rules.js';
+
+interface WrittenVersion {
+  readonly limitId: string;
+  readonly version: number;
+  readonly previousMicrousd: bigint | null;
+  readonly changedAt: string;
+}
 
 /** The limits, the record of their changes and their elapsed windows. */
 export class LimitRepository {
@@ -49,7 +62,10 @@ export class LimitRepository {
   }
 
   /** The recorded change of this identity with the limit it changed, if it was used. */
-  async findChange(tx: Tx, changeId: string) {
+  async findChange(
+    tx: Tx,
+    changeId: string,
+  ): Promise<RecordedLimitChange | undefined> {
     const [earlier] = await tx
       .select({ change: usageLimitChange, limit: usageLimit })
       .from(usageLimitChange)
@@ -83,12 +99,14 @@ export class LimitRepository {
     return id;
   }
 
-  /** The limit's next version; a retirement keeps the amount, and setting reactivates. */
+  /** The limit's next version; a retirement keeps the amount, and setting reactivates (USG-97). */
   async update(
     tx: Tx,
     change: LimitChange,
-    current: Limit,
-    changedAt: string,
+    {
+      current,
+      changedAt,
+    }: { readonly current: Limit; readonly changedAt: string },
   ): Promise<void> {
     await tx
       .update(usageLimit)
@@ -105,12 +123,7 @@ export class LimitRepository {
   async insertChange(
     tx: Tx,
     change: LimitChange,
-    written: {
-      readonly limitId: string;
-      readonly version: number;
-      readonly previousMicrousd: bigint | null;
-      readonly changedAt: string;
-    },
+    written: WrittenVersion,
   ): Promise<void> {
     await tx.insert(usageLimitChange).values({
       changeId: change.changeId,
@@ -130,29 +143,48 @@ export class LimitRepository {
     db: Executor,
     at: string,
     limitIds: readonly string[],
-  ): Promise<Map<string, NonNullable<CountedLimit['newestWindow']>>> {
+  ): Promise<ReadonlyMap<string, NewestWindow>> {
     if (limitIds.length === 0) {
       return new Map();
     }
-    const { rows } = await db.execute<{
-      limit_id: string;
-      starts_at: string;
-      ends_at: string;
-      settled: string;
-      current: boolean;
-    }>(sql`
-    select l.id::text as limit_id, ${iso(sql`w.starts_at`)} as starts_at,
-      ${iso(sql`w.ends_at`)} as ends_at, w.settled_microusd::text as settled,
-      w.ends_at > ${at}::timestamptz as current
-    from (values ${sql.join(
+    const ids = sql.join(
       limitIds.map((id) => sql`(${id}::uuid)`),
       sql`, `,
-    )}) as l(id)
-    -- One primary-key lookup per limit (USG-49): its newest window, however many it has had.
-    cross join lateral (
-      select starts_at, ends_at, settled_microusd from usage_limit_window
-      where limit_id = l.id order by starts_at desc limit 1
-    ) w`);
+    );
+    const { rows } = await db.execute<{
+      readonly limit_id: string;
+      readonly starts_at: string;
+      readonly ends_at: string;
+      readonly settled: string;
+      readonly current: boolean;
+    }>(sql`
+      SELECT
+        asked_limit.id::text AS limit_id,
+        ${iso(sql`newest.starts_at`)} AS starts_at,
+        ${iso(sql`newest.ends_at`)} AS ends_at,
+        newest.settled_microusd::text AS settled,
+        newest.ends_at > ${at}::timestamptz AS current
+      FROM
+        (
+          VALUES
+            ${ids}
+        ) AS asked_limit (id)
+        -- One primary-key lookup per limit (USG-49): its newest window, however many it has had.
+        CROSS JOIN LATERAL (
+          SELECT
+            usage_limit_window.starts_at,
+            usage_limit_window.ends_at,
+            usage_limit_window.settled_microusd
+          FROM
+            usage_limit_window
+          WHERE
+            usage_limit_window.limit_id = asked_limit.id
+          ORDER BY
+            usage_limit_window.starts_at DESC
+          LIMIT
+            1
+        ) AS newest
+    `);
     return new Map(
       rows.map((row) => [
         row.limit_id,
@@ -166,14 +198,16 @@ export class LimitRepository {
     );
   }
 
-  /** The active limits of the platform and one account in `mode`: at most 64 rows. */
+  /**
+   * The active limits in `mode` of the platform and of one account, or of the platform alone for
+   * null: at most 64 rows (USG-67).
+   */
   async readActiveLimits(
     db: Executor,
     mode: Mode,
-    /** The account whose limits apply beside the platform's; none for the platform's alone. */
     accountId: string | null,
-  ): Promise<Limit[]> {
-    return db
+  ): Promise<readonly Limit[]> {
+    return await db
       .select()
       .from(usageLimit)
       .where(
@@ -190,11 +224,11 @@ export class LimitRepository {
       );
   }
 
-  private matchValue(column: AnyPgColumn, value: string | number | null) {
+  private matchValue(column: AnyPgColumn, value: string | number | null): SQL {
     return value === null ? isNull(column) : eq(column, value);
   }
 
-  private toTimestamp(instant: string) {
+  private toTimestamp(instant: string): SQL {
     return sql`${instant}::timestamptz`;
   }
 }

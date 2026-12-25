@@ -18,12 +18,30 @@ export type Rules<
 /** The ledger a case sees and changes, with its clock and its new ids. */
 export class FakeLedgerState {
   constructor(
-    public current: Ledger,
+    private ledger: Ledger,
     readonly now: () => Date,
     readonly newId: () => string,
   ) {}
 
+  get current(): Ledger {
+    return this.ledger;
+  }
+
   findOperation(operationId: string): HeldOperation | undefined {
     return this.current.operations.find((op) => op.operationId === operationId);
+  }
+
+  addOperation(op: HeldOperation): void {
+    const operations = [...this.ledger.operations, op];
+    this.ledger = { ...this.ledger, operations };
+  }
+
+  setFrozen(frozen: boolean): void {
+    this.ledger = { ...this.ledger, frozen };
+  }
+
+  /** Goes back to what a transaction that did not commit began with (USG-235). */
+  restore(before: Ledger): void {
+    this.ledger = before;
   }
 }

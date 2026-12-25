@@ -3,7 +3,8 @@ import type { AccountRepository } from '../allowance/accounts/account.repository
 import type { FreezeState } from '../allowance/accounts/account.rules.js';
 import type { DatabaseClockRepository } from '../db/database-clock.repository.js';
 import { refused } from '../transaction/refusal.rules.js';
-import { MAX_PAGE, type Mode } from '../input/input-value.schema.js';
+import { MAX_PAGE } from '../input/input-value.schema.js';
+import type { Mode } from '../input/input-value.schema.js';
 import type { LimitService } from '../allowance/limits/limit.service.js';
 import { canonicalDecimal, parseDecimal } from '../money/money.rules.js';
 import { toAttemptView, toLimitUsages } from './usage-report.mapper.js';
@@ -17,7 +18,9 @@ import {
   toProvisional,
   totalAllocations,
 } from './usage-report.rules.js';
-import { spendingInput, type SpendingInput } from './usage-report.schema.js';
+import type { TotalRows } from './usage-report.rules.js';
+import { spendingInput } from './usage-report.schema.js';
+import type { SpendingInput } from './usage-report.schema.js';
 import type {
   AccountSpending,
   AccountUsage,
@@ -44,7 +47,7 @@ export class UsageReportService {
     private readonly clock: DatabaseClockRepository,
   ) {}
 
-  /** USG-35: one operation by id or task key, with its attempts and totals. */
+  /** Finds one operation by id or task key, with its attempts and totals (USG-35). */
   async findOperation(
     db: Executor,
     by: OperationSelector,
@@ -53,10 +56,10 @@ export class UsageReportService {
     if (op === undefined) {
       return undefined;
     }
-    const attempts = await this.readAttempts(db, op.id);
+    const attempts = await this.listAttempts(db, op.id);
     const costUsd = await this.reports.sumCostUsd(db, op.id);
     const allocations = sortByRoute(
-      await this.reports.readAllocations(db, op.id),
+      await this.reports.listAllocations(db, op.id),
     );
     return {
       operationId: op.id,
@@ -80,23 +83,32 @@ export class UsageReportService {
     };
   }
 
-  /** USG-71: one page of accounts in user-identifier order, strictly after `after`. */
-  listUsageAccounts(
+  /**
+   * One page of accounts in user-identifier order, strictly after `after` (USG-71). A `limit`
+   * outside 1 to 100 is moved to the nearest number inside (USG-275).
+   */
+  async listUsageAccounts(
     db: Db,
     { after, limit }: { readonly after: string | null; readonly limit: number },
   ): Promise<readonly ListedAccount[]> {
     const size = Math.min(Math.max(Math.trunc(limit), 1), MAX_PAGE);
-    return this.readSnapshot(db, (tx) => this.readAccountPage(tx, after, size));
+    return await this.readSnapshot(
+      db,
+      async (tx) => await this.listAccounts(tx, after, size),
+    );
   }
 
-  /** USG-36: an account's limits and spending in one mode, as of one moment. */
-  readAccountUsage(db: Db, input: AccountMode): Promise<AccountUsage> {
-    return this.readSnapshot(db, (tx) => this.readUsage(tx, input));
+  /** An account's limits and spending in one mode, as of one moment (USG-36). */
+  async readAccountUsage(db: Db, input: AccountMode): Promise<AccountUsage> {
+    return await this.readSnapshot(
+      db,
+      async (tx) => await this.readUsage(tx, input),
+    );
   }
 
   /**
-   * USG-65: one page of an account's scopes in `mode`, ordered by the stored scope key (an absent
-   * part first), strictly after the scope `after` names. A page shorter than `limit` is the last.
+   * One page of an account's scopes in `mode`, ordered by the stored scope key (an absent part
+   * first), strictly after the scope `after` names (USG-65).
    */
   async readAccountSpending(
     db: Db,
@@ -106,63 +118,67 @@ export class UsageReportService {
     if (!parsed.success) {
       return refused('invalid_input');
     }
-    return this.readSnapshot(db, (tx) => this.readScopePage(tx, parsed.data));
+    return await this.readSnapshot(
+      db,
+      async (tx) => await this.readScopePage(tx, parsed.data),
+    );
   }
 
   /**
-   * USG-36: the platform's part of the account read alone, for trusted provisioning, which reads
-   * the platform's limits before any account exists.
+   * The platform's part of the account read alone, for trusted provisioning, which reads the
+   * platform's limits before any account exists (USG-217).
    */
-  readPlatformLimits(
+  async readPlatformLimits(
     db: Db,
-    input: { readonly mode: Mode },
+    { mode }: { readonly mode: Mode },
   ): Promise<{ readonly mode: Mode; readonly limits: readonly LimitUsage[] }> {
-    return this.readSnapshot(db, async (tx) => ({
-      mode: input.mode,
-      limits: await this.readLimits(tx, input.mode, null),
+    return await this.readSnapshot(db, async (tx) => ({
+      mode,
+      limits: await this.listLimits(tx, mode, null),
     }));
   }
 
-  /** USG-36: the platform's freeze alone. */
-  findPlatformFreeze(db: Db): Promise<FreezeState | null> {
-    return this.accounts.findLatestFreeze(db, null);
+  /** The platform's latest freeze change, if any (USG-221). */
+  async findPlatformFreeze(db: Db): Promise<FreezeState | undefined> {
+    return await this.accounts.findLatestFreeze(db, null);
   }
 
-  /** Runs several reads against one state of the database. */
-  private readSnapshot<T>(
+  /** An operation's attempts in creation order, with who settled each (USG-210). */
+  private async listAttempts(
+    db: Executor,
+    operationId: string,
+  ): Promise<readonly AttemptView[]> {
+    const attempts = await this.reports.listAttempts(db, operationId);
+    const reporters = await this.reports.listReporters(db, operationId);
+    return attempts.map((attempt) =>
+      toAttemptView(
+        attempt,
+        reporters.find(({ attemptId }) => attemptId === attempt.id)?.reporter ??
+          null,
+      ),
+    );
+  }
+
+  /** Runs several reads against one state of the database (USG-213). */
+  private async readSnapshot<T>(
     db: Db,
     read: (tx: Executor) => Promise<T>,
   ): Promise<T> {
-    return db.transaction(read, {
+    return await db.transaction(read, {
       isolationLevel: 'repeatable read',
       accessMode: 'read only',
     });
   }
 
-  /** An operation's attempts in creation order, with who settled each. */
-  private async readAttempts(
-    db: Executor,
-    operationId: string,
-  ): Promise<AttemptView[]> {
-    const attempts = await this.reports.readAttempts(db, operationId);
-    const charges = await this.reports.readReporters(db, operationId);
-    return attempts.map((a) =>
-      toAttemptView(
-        a,
-        charges.find((x) => x.attemptId === a.id)?.reporter ?? null,
-      ),
-    );
-  }
-
-  private async readAccountPage(
+  private async listAccounts(
     db: Executor,
     after: string | null,
     size: number,
-  ): Promise<ListedAccount[]> {
-    const accounts = await this.accounts.readPage(db, after, size);
+  ): Promise<readonly ListedAccount[]> {
+    const accounts = await this.accounts.listAccounts(db, after, size);
     const rows = await this.readTotalRows(
       db,
-      accounts.map((a) => a.id),
+      accounts.map(({ id }) => id),
     );
     const listed: ListedAccount[] = [];
     for (const account of accounts) {
@@ -180,11 +196,14 @@ export class UsageReportService {
     return listed;
   }
 
-  private async readTotalRows(db: Executor, ids: readonly string[]) {
+  private async readTotalRows(
+    db: Executor,
+    accountIds: readonly string[],
+  ): Promise<TotalRows> {
     return {
-      allowances: await this.reports.readAllowances(db, ids),
-      spent: await this.reports.readSpent(db, ids),
-      provisional: await this.reports.readProvisional(db, ids),
+      allowances: await this.reports.listAllowances(db, accountIds),
+      spent: await this.reports.listSpent(db, accountIds),
+      provisional: await this.reports.listProvisional(db, accountIds),
     };
   }
 
@@ -196,8 +215,8 @@ export class UsageReportService {
     if (account === undefined) {
       return { kind: 'account_missing' };
     }
-    const limits = await this.readLimits(db, mode, account.id);
-    const provisional = await this.reports.readProvisional(db, [account.id]);
+    const limits = await this.listLimits(db, mode, account.id);
+    const provisional = await this.reports.listProvisional(db, [account.id]);
     return {
       kind: 'account',
       accountId: account.id,
@@ -208,38 +227,12 @@ export class UsageReportService {
     };
   }
 
-  private async readScopePage(
-    db: Executor,
-    { userId, mode, after, limit }: ReturnType<typeof spendingInput.parse>,
-  ): Promise<AccountSpending> {
-    const account = await this.accounts.findByUser(db, userId);
-    if (account === undefined) {
-      return { kind: 'account_missing' };
-    }
-    const meters = await this.reports.readMeterPage(db, {
-      accountId: account.id,
-      mode,
-      after,
-      limit,
-    });
-    return {
-      kind: 'page',
-      scopes: meters.map((m) => ({
-        source: m.source,
-        provider: m.provider,
-        item: m.item,
-        settledMicrousd: m.settledMicrousd,
-        heldMicrousd: m.heldMicrousd,
-      })),
-    };
-  }
-
-  /** The limits of the account (and the platform's), or the platform's alone for null. */
-  private async readLimits(
+  /** The limits of the account and the platform's, or the platform's alone for null. */
+  private async listLimits(
     db: Executor,
     mode: Mode,
     accountId: string | null,
-  ): Promise<LimitUsage[]> {
+  ): Promise<readonly LimitUsage[]> {
     const at = await this.clock.readTime(db);
     const counted = await this.limits.countActiveLimits(db, {
       mode,
@@ -247,5 +240,31 @@ export class UsageReportService {
       at,
     });
     return toLimitUsages(counted);
+  }
+
+  private async readScopePage(
+    db: Executor,
+    { userId, mode, after, limit }: SpendingInput,
+  ): Promise<AccountSpending> {
+    const account = await this.accounts.findByUser(db, userId);
+    if (account === undefined) {
+      return { kind: 'account_missing' };
+    }
+    const meters = await this.reports.listMeterPage(db, {
+      accountId: account.id,
+      mode,
+      after,
+      limit,
+    });
+    return {
+      kind: 'page',
+      scopes: meters.map((meter) => ({
+        source: meter.source,
+        provider: meter.provider,
+        item: meter.item,
+        settledMicrousd: meter.settledMicrousd,
+        heldMicrousd: meter.heldMicrousd,
+      })),
+    };
   }
 }

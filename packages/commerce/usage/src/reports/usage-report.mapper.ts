@@ -1,4 +1,5 @@
-import { WINDOWS, type usageAttempt } from '../db/tables/index.js';
+import { WINDOWS } from '../db/tables/index.js';
+import type { usageAttempt } from '../db/tables/index.js';
 import type { CountedLimit } from '../allowance/limits/limit.rules.js';
 import { buildScopeKey } from '../allowance/meters/meter.rules.js';
 import type { AttemptView, LimitUsage } from './usage-report.types.js';
@@ -26,32 +27,41 @@ export function toAttemptView(
 }
 
 /** The counted limits as the reads report them: the account's, then the platform's, in a stable order. */
-export function toLimitUsages(counted: readonly CountedLimit[]): LimitUsage[] {
-  const buildSortKey = (c: CountedLimit) =>
-    JSON.stringify([
-      c.limit.accountId === null,
-      buildScopeKey(c.limit),
-      WINDOWS.indexOf(c.limit.window),
-      c.limit.durationMinutes,
-    ]);
+export function toLimitUsages(
+  counted: readonly CountedLimit[],
+): readonly LimitUsage[] {
   return [...counted]
     .sort((a, b) => buildSortKey(a).localeCompare(buildSortKey(b)))
-    .map((c) => ({
-      accountId: c.limit.accountId,
-      scope: {
-        source: c.limit.source,
-        provider: c.limit.provider,
-        item: c.limit.item,
-      },
-      window: c.limit.window,
-      durationMinutes: c.limit.durationMinutes,
-      limitMicrousd: c.limit.amountMicrousd,
-      version: c.limit.version,
-      periodStart: c.periodStart,
-      periodEnd: c.periodEnd,
-      countedMicrousd: c.countedMicrousd,
-      settledMicrousd: c.settledMicrousd,
-      heldMicrousd: c.heldMicrousd,
-      remainingMicrousd: c.remainingMicrousd,
-    }));
+    .map(toLimitUsage);
+}
+
+function buildSortKey({ limit }: CountedLimit): string {
+  return JSON.stringify([
+    limit.accountId === null,
+    buildScopeKey(limit),
+    WINDOWS.indexOf(limit.window),
+    limit.durationMinutes,
+  ]);
+}
+
+function toLimitUsage(counted: CountedLimit): LimitUsage {
+  const { limit } = counted;
+  return {
+    accountId: limit.accountId,
+    scope: {
+      source: limit.source,
+      provider: limit.provider,
+      item: limit.item,
+    },
+    window: limit.window,
+    durationMinutes: limit.durationMinutes,
+    limitMicrousd: limit.amountMicrousd,
+    version: limit.version,
+    periodStart: counted.periodStart,
+    periodEnd: counted.periodEnd,
+    countedMicrousd: counted.countedMicrousd,
+    settledMicrousd: counted.settledMicrousd,
+    heldMicrousd: counted.heldMicrousd,
+    remainingMicrousd: counted.remainingMicrousd,
+  };
 }

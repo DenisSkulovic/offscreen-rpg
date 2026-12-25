@@ -1,26 +1,17 @@
+import type { CountedLimit } from '../../allowance/limits/limit.rules.js';
+import { buildRouteKey } from '../../allowance/meters/meter.rules.js';
+import type { Route } from '../../allowance/meters/meter.rules.js';
 import type {
   AttemptState,
   ClosingOutcome,
 } from '../../db/tables/column.table.js';
-import {
-  conflict,
-  refused,
-  type Conflict,
-  type RefusalCode,
-  type Refusal,
+import { conflict, refused } from '../../transaction/refusal.rules.js';
+import type {
+  Conflict,
+  Refusal,
+  RefusalCode,
 } from '../../transaction/refusal.rules.js';
-import type { CountedLimit } from '../../allowance/limits/limit.rules.js';
-import {
-  buildRouteKey,
-  type Route,
-} from '../../allowance/meters/meter.rules.js';
 import type { openInput } from './operation.schema.js';
-
-/*
- * What may be done with one operation, decided from what was read: what a repeated opening answers
- * and which windows a new one joins (USG-11, USG-64), binding and closing it (USG-14, USG-15,
- * USG-33) and whether its result may be delivered (USG-58).
- */
 
 /** What the caller is answered, and whether the change it asked for is to be written. */
 export interface Decided<Answer> {
@@ -30,7 +21,8 @@ export interface Decided<Answer> {
 
 export type Opening = ReturnType<typeof openInput.parse>;
 
-interface OpenedOperation extends Pick<
+/** The operation a task key already has. */
+export interface OpenedOperation extends Pick<
   Opening,
   'mode' | 'accountId' | 'maxAttempts' | 'actorId' | 'purpose' | 'storyId'
 > {
@@ -40,20 +32,45 @@ interface OpenedOperation extends Pick<
   readonly allocations: readonly (Route & { readonly capMicrousd: bigint })[];
 }
 
-const hasSameAllocations = (
-  held: OpenedOperation['allocations'],
-  asked: Opening['allocations'],
-): boolean => {
-  const wanted = new Map(
-    asked.map((a) => [buildRouteKey(a), a.maxMicrousd] as const),
-  );
-  return (
-    held.length === wanted.size &&
-    held.every((a) => wanted.get(buildRouteKey(a)) === a.capMicrousd)
-  );
-};
+/** The window of an elapsed limit an admitted operation is counted in. */
+export interface JoinedWindow {
+  readonly limitId: string;
+  readonly startsAt: string;
+  /** The length of the window this operation opens; null when it joins a current one. */
+  readonly opensMinutes: number | null;
+}
 
-/** USG-11: the answer the task key already has, if it was used; allocations compare as a set. */
+export interface OperationFacts {
+  readonly execution: string | null;
+  readonly closedAt: string | null;
+  readonly outcome: ClosingOutcome | null;
+}
+
+/** An attempt that closing its operation released, and what it held. */
+export interface ReleasedAttempt extends Route {
+  readonly amount: bigint;
+}
+
+export interface SpendingOperation {
+  readonly closedAt: string | null;
+  /** Whether its deadline has passed. */
+  readonly expired: boolean;
+}
+
+/** Whether an operation is closed, and which states its attempts are in. */
+export interface DeliveryFacts {
+  readonly closed: boolean;
+  readonly states: readonly AttemptState[];
+}
+
+export type Deliverability =
+  | { readonly kind: 'clear' | 'absent' | 'closed' }
+  | {
+      readonly kind: 'blocked';
+      readonly reasons: readonly ('attempt_reserved' | 'attempt_authorized')[];
+    };
+
+/** The answer the task key already has, if it was used; allocations compare as a set (USG-11, USG-121). */
 export function replayedOpening(
   held: OpenedOperation | undefined,
   asked: Opening,
@@ -76,19 +93,11 @@ export function replayedOpening(
   return same ? { kind: 'existing', operationId: held.operationId } : conflict;
 }
 
-/** The window of an elapsed limit an admitted operation is counted in. */
-export interface JoinedWindow {
-  readonly limitId: string;
-  readonly startsAt: string;
-  /** The length of the window this operation opens; null when it joins a current one. */
-  readonly opensMinutes: number | null;
-}
-
-/** USG-64: each elapsed limit's current window, or a new one that starts at the admission time. */
+/** Each elapsed limit's current window, or a new one that starts at the admission time (USG-64, USG-106). */
 export function windowsToJoin(
   counted: readonly CountedLimit[],
   at: string,
-): JoinedWindow[] {
+): readonly JoinedWindow[] {
   return counted
     .filter(({ limit }) => limit.window === 'elapsed')
     .map(({ limit, newestWindow }) =>
@@ -106,18 +115,7 @@ export function windowsToJoin(
     );
 }
 
-export interface OperationFacts {
-  readonly execution: string | null;
-  readonly closedAt: string | null;
-  readonly outcome: ClosingOutcome | null;
-}
-
-const answerWithoutWriting = <Answer>(answer: Answer): Decided<Answer> => ({
-  answer,
-  write: false,
-});
-
-/** USG-15: the operation, when `execution` is the one it is bound to; none while it never was. */
+/** The operation, when `execution` is the one it is bound to; none while it never was (USG-15, USG-127). */
 export function boundTo<Operation extends Pick<OperationFacts, 'execution'>>(
   op: Operation | undefined,
   execution: string | null,
@@ -128,7 +126,7 @@ export function boundTo<Operation extends Pick<OperationFacts, 'execution'>>(
   return op.execution === execution ? op : refused('execution_mismatch');
 }
 
-/** USG-14: an open operation is bound to one execution, once. */
+/** An open operation is bound to one execution, once (USG-14, USG-125, USG-126). */
 export function decideBinding(
   op: OperationFacts | undefined,
   execution: string,
@@ -146,7 +144,7 @@ export function decideBinding(
     : answerWithoutWriting(refused('operation_closed'));
 }
 
-/** USG-33: an operation closes once, with one outcome. */
+/** An operation closes once, with one outcome (USG-33, USG-201, USG-202). */
 export function decideClosing(
   op: OperationFacts | undefined,
   asked: Pick<OperationFacts, 'execution' | 'outcome'>,
@@ -163,23 +161,20 @@ export function decideClosing(
   return { answer: { kind: 'closed' }, write: true };
 }
 
-/** USG-33: what the released attempts of this route held. */
+/** What the released attempts of this route held (USG-199). */
 export function releasedOnRoute(
   route: Route,
-  released: readonly (Route & { readonly amount: bigint })[],
+  released: readonly ReleasedAttempt[],
 ): bigint {
   return released
-    .filter((r) => buildRouteKey(r) === buildRouteKey(route))
-    .reduce((sum, r) => sum + r.amount, 0n);
+    .filter((attempt) => buildRouteKey(attempt) === buildRouteKey(route))
+    .reduce((sum, { amount }) => sum + amount, 0n);
 }
 
-export interface SpendingOperation {
-  readonly closedAt: string | null;
-  /** Whether its deadline has passed. */
-  readonly expired: boolean;
-}
-
-/** USG-17, USG-20: why the operation takes no new reservation or authorization, if it does not. */
+/**
+ * Why the operation takes no new reservation or authorization, if it does not: it is closed
+ * (USG-135, USG-141), its deadline has passed (USG-20, USG-134) or its payer may not spend.
+ */
 export function spendingRefusal(
   op: SpendingOperation,
   payer: RefusalCode | undefined,
@@ -190,18 +185,9 @@ export function spendingRefusal(
   return op.expired ? 'operation_expired' : payer;
 }
 
-export type Deliverability =
-  | { readonly kind: 'clear' | 'absent' | 'closed' }
-  | {
-      readonly kind: 'blocked';
-      readonly reasons: readonly ('attempt_reserved' | 'attempt_authorized')[];
-    };
-
-/** USG-58: whether an open operation holds nothing back; a closed one is `closed` whatever it holds. */
+/** Whether an open operation holds nothing back; a closed one is `closed` whatever it holds (USG-58, USG-207). */
 export function decideDeliverability(
-  op:
-    | { readonly closed: boolean; readonly states: readonly AttemptState[] }
-    | undefined,
+  op: DeliveryFacts | undefined,
 ): Deliverability {
   if (op === undefined) {
     return { kind: 'absent' };
@@ -215,4 +201,23 @@ export function decideDeliverability(
   return reasons.length === 0
     ? { kind: 'clear' }
     : { kind: 'blocked', reasons };
+}
+
+function hasSameAllocations(
+  held: OpenedOperation['allocations'],
+  asked: Opening['allocations'],
+): boolean {
+  const wanted = new Map(
+    asked.map((route) => [buildRouteKey(route), route.maxMicrousd] as const),
+  );
+  return (
+    held.length === wanted.size &&
+    held.every(
+      (route) => wanted.get(buildRouteKey(route)) === route.capMicrousd,
+    )
+  );
+}
+
+function answerWithoutWriting<Answer>(answer: Answer): Decided<Answer> {
+  return { answer, write: false };
 }

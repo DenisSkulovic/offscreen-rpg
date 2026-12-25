@@ -6,9 +6,10 @@ import {
   decideRelease,
   replayedReservation,
   verifiedReservation,
-  type Reservation,
 } from '../spending/attempts/attempt.rules.js';
-import { refused, type Refusal } from '../transaction/refusal.rules.js';
+import type { Reservation } from '../spending/attempts/attempt.rules.js';
+import { refused } from '../transaction/refusal.rules.js';
+import type { Refusal } from '../transaction/refusal.rules.js';
 import {
   attemptClearanceInput,
   attemptInput,
@@ -19,12 +20,21 @@ import { payerRefusal } from '../allowance/accounts/account.rules.js';
 import { boundTo } from '../spending/operations/operation.rules.js';
 import {
   buildHeldAttempt,
-  onRoute,
+  isOnRoute,
   calculateAllocationSpending,
-  type HeldAttempt,
-  type HeldOperation,
 } from './fake-ledger.mapper.js';
+import type { HeldAttempt, HeldOperation } from './fake-ledger.mapper.js';
 import type { FakeLedgerState, Rules } from './fake-ledger.state.js';
+
+type SpendingFacts = Pick<
+  Parameters<typeof allocationToReserve>[0],
+  'op' | 'payer'
+>;
+
+interface OwnAttempt {
+  readonly op: HeldOperation;
+  readonly attempt: HeldAttempt;
+}
 
 /** Provider calls over the ledger in memory, by the decisions the real ones make. */
 export class FakeAttemptService implements Rules<
@@ -51,7 +61,7 @@ export class FakeAttemptService implements Rules<
     if ('kind' in found) {
       return found;
     }
-    const { op, payer } = this.spendingFacts(found.op);
+    const { op, payer } = this.readSpendingFacts(found.op);
     const { answer, write } = decideAuthorization(found.attempt, op, payer);
     if (write) {
       found.attempt.state = 'authorized';
@@ -85,13 +95,51 @@ export class FakeAttemptService implements Rules<
     const op = this.ledger.findOperation(asked.operationId);
     const attempt =
       op?.execution === asked.binding
-        ? op.attempts.find((a) => a.attemptKey === asked.attemptKey)
+        ? op.attempts.find(({ attemptKey }) => attemptKey === asked.attemptKey)
         : undefined;
     return decideAttemptClearance(attempt);
   };
 
+  private reserve(call: Reservation): ReturnType<Rules['reserveAttempt']> {
+    const held = this.ledger.findOperation(call.operationId);
+    const used = held?.attempts.find(
+      ({ attemptKey }) => attemptKey === call.attemptKey,
+    );
+    if (call.expect === 'existing') {
+      return verifiedReservation(used, held?.execution, call);
+    }
+    const op = boundTo(held, call.execution);
+    if ('kind' in op) {
+      return op;
+    }
+    return replayedReservation(used, call) ?? this.reserveNew(op, call);
+  }
+
+  private reserveNew(
+    op: HeldOperation,
+    call: Reservation,
+  ): ReturnType<Rules['reserveAttempt']> {
+    const { source, provider, item, attemptKey, amountMicrousd } = call;
+    const route = op.allocations.find((other) => isOnRoute(other, call));
+    const allocation = allocationToReserve({
+      ...this.readSpendingFacts(op),
+      allocation: route && calculateAllocationSpending(op, route),
+      amountMicrousd,
+    });
+    if ('kind' in allocation) {
+      return allocation;
+    }
+    const attemptId = this.ledger.newId();
+    const attempt = buildHeldAttempt({
+      ...{ attemptId, attemptKey, amountMicrousd },
+      ...{ source, provider, item, host: call.host ?? null },
+    });
+    op.attempts = [...op.attempts, attempt];
+    return { kind: 'reserved', attemptId };
+  }
+
   /** What a spending decision asks of an operation, at the fake's own time. */
-  private spendingFacts(op: HeldOperation) {
+  private readSpendingFacts(op: HeldOperation): SpendingFacts {
     return {
       op: {
         closedAt: op.closedAt,
@@ -104,48 +152,13 @@ export class FakeAttemptService implements Rules<
     };
   }
 
-  private reserve(call: Reservation) {
-    const held = this.ledger.findOperation(call.operationId);
-    const used = held?.attempts.find((a) => a.attemptKey === call.attemptKey);
-    if (call.expect === 'existing') {
-      return verifiedReservation(used, held?.execution, call);
-    }
-    const op = boundTo(held, call.execution);
-    if ('kind' in op) {
-      return op;
-    }
-    return replayedReservation(used, call) ?? this.reserveNew(op, call);
-  }
-
-  private reserveNew(op: HeldOperation, call: Reservation) {
-    const { source, provider, item, attemptKey, amountMicrousd } = call;
-    const route = op.allocations.find(onRoute(call));
-    const allocation = allocationToReserve({
-      ...this.spendingFacts(op),
-      allocation: route && calculateAllocationSpending(op, route),
-      amountMicrousd,
-    });
-    if ('kind' in allocation) {
-      return allocation;
-    }
-    const attemptId = this.ledger.newId();
-    op.attempts.push(
-      buildHeldAttempt({
-        ...{ attemptId, attemptKey, amountMicrousd },
-        ...{ source, provider, item, host: call.host ?? null },
-      }),
-    );
-    return { kind: 'reserved', attemptId } as const;
-  }
-
   /** The attempt and its operation, when `execution` is the operation's (USG-15). */
   private findOwnAttempt({
     attemptId,
     execution,
-  }: z.output<typeof attemptInput>):
-    { op: HeldOperation; attempt: HeldAttempt } | Refusal {
+  }: z.output<typeof attemptInput>): OwnAttempt | Refusal {
     for (const op of this.ledger.current.operations) {
-      const attempt = op.attempts.find((a) => a.attemptId === attemptId);
+      const attempt = op.attempts.find((held) => held.attemptId === attemptId);
       if (attempt !== undefined) {
         const bound = boundTo(op, execution);
         return 'kind' in bound ? bound : { op, attempt };

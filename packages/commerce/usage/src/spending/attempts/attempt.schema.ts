@@ -3,6 +3,11 @@ import { text } from '../../input/input-value.rules.js';
 import { uuid } from '../../input/input-value.schema.js';
 import { micro } from '../../money/money.schema.js';
 
+export type ReserveInput = z.input<typeof reserveInput>;
+export type AttemptInput = z.input<typeof attemptInput>;
+export type ReleaseInput = z.input<typeof releaseInput>;
+export type AttemptClearanceInput = z.input<typeof attemptClearanceInput>;
+
 export const reserveInput = z.strictObject({
   operationId: uuid,
   execution: text(),
@@ -10,25 +15,22 @@ export const reserveInput = z.strictObject({
   source: text(),
   provider: text(),
   item: text(),
-  /** The upstream execution host, when known before dispatch: evidence only. */
+  /** The upstream execution host, when known before dispatch: evidence only (USG-130). */
   host: text().optional(),
   amountMicrousd: micro,
   /** Only verify the stored attempt of this key; never allocate (USG-57). */
   expect: z.literal('existing').optional(),
 });
-export type ReserveInput = z.input<typeof reserveInput>;
 
 export const attemptInput = z.strictObject({
   attemptId: uuid,
   execution: text(),
 });
-export type AttemptInput = z.input<typeof attemptInput>;
 
 /** `notSent` is Models' proof that the request was never sent (USG-21). */
 export const releaseInput = attemptInput.extend({
   notSent: z.literal(true).optional(),
 });
-export type ReleaseInput = z.input<typeof releaseInput>;
 
 export const attemptClearanceInput = z.strictObject({
   operationId: uuid,
@@ -36,4 +38,3 @@ export const attemptClearanceInput = z.strictObject({
   /** The execution the operation is bound to. */
   binding: text(),
 });
-export type AttemptClearanceInput = z.input<typeof attemptClearanceInput>;

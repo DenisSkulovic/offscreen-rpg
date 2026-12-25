@@ -1,51 +1,36 @@
 import { randomUUID } from 'node:crypto';
-import type { Mode } from '../input/input-value.schema.js';
 import type { Route } from '../allowance/meters/meter.rules.js';
 import {
   canonicalDecimal,
   microusdCeil,
   parseDecimal,
-  type Decimal,
 } from '../money/money.rules.js';
 import {
   sortByRoute,
   totalAllocations,
 } from '../reports/usage-report.rules.js';
+import { MAX_ATTEMPTS } from '../spending/operations/operation.schema.js';
 import type {
+  AllocationView,
   AttemptView,
   OperationView,
 } from '../reports/usage-report.types.js';
 
-/* The accounts, operations and attempts the fake Usage holds in memory, and their public view. */
-
-type Writable<T> = { -readonly [K in keyof T]: T[K] };
-
-/** A route and the most that may be spent on it. */
-interface RouteCap extends Route {
-  readonly capMicrousd: bigint;
-}
-
-export type HeldAttempt = Writable<AttemptView> & {
-  /** When it settled, and when its record is next to be read (USG-73). */
-  endedAt: string | null;
-  reconcileAfter: string | null;
-};
-
-type OperationFacts = Omit<
-  OperationView,
-  | 'allocations'
-  | 'attempts'
-  | 'capMicrousd'
-  | 'settledUsd'
-  | 'settledMicrousd'
-  | 'reservedMicrousd'
-  | 'unreservedMicrousd'
-  | 'heldMicrousd'
+export type HeldAttempt = Writable<
+  AttemptView & {
+    /** When it settled. */
+    readonly endedAt: string | null;
+    /** When its record is next to be read (USG-73). */
+    readonly reconcileAfter: string | null;
+  }
 >;
-export type HeldOperation = Writable<OperationFacts> & {
-  readonly allocations: readonly RouteCap[];
-  readonly attempts: HeldAttempt[];
-};
+
+export type HeldOperation = Writable<
+  OperationFacts & {
+    readonly allocations: readonly RouteCap[];
+    readonly attempts: readonly HeldAttempt[];
+  }
+>;
 
 /** An attempt a case starts with: what it does not say is an ordinary call's. */
 export type SeededAttempt = Pick<AttemptView, 'attemptId' | 'attemptKey'> &
@@ -61,19 +46,64 @@ export type SeededOperation = Pick<OperationView, 'operationId'> &
     readonly attempts?: readonly SeededAttempt[];
   };
 
+/** The accounts, operations and attempts the fake Usage holds in memory. */
 export interface Ledger {
-  readonly accounts: { readonly userId: string; readonly accountId: string }[];
-  readonly operations: HeldOperation[];
-  frozen: boolean;
+  readonly accounts: readonly {
+    readonly userId: string;
+    readonly accountId: string;
+  }[];
+  readonly operations: readonly HeldOperation[];
+  readonly frozen: boolean;
 }
+
+type Writable<T> = { -readonly [K in keyof T]: T[K] };
+
+/** A route and the most that may be spent on it. */
+interface RouteCap extends Route {
+  readonly capMicrousd: bigint;
+}
+
+type OperationFacts = Omit<
+  OperationView,
+  | 'allocations'
+  | 'attempts'
+  | 'capMicrousd'
+  | 'settledUsd'
+  | 'settledMicrousd'
+  | 'reservedMicrousd'
+  | 'unreservedMicrousd'
+  | 'heldMicrousd'
+>;
 
 const OPENED = '2026-01-01T00:00:00.000Z';
 const FAR = '9999-12-31T00:00:00.000Z';
+const HOLDING: ReadonlySet<string> = new Set(['reserved', 'authorized']);
 
-export const buildHeldAttempt = ({
+export function buildHeldOperation(seed: SeededOperation): HeldOperation {
+  const attempts = (seed.attempts ?? []).map(buildHeldAttempt);
+  return {
+    taskKey: `task/${seed.operationId}`,
+    mode: 'scripted',
+    accountId: randomUUID(),
+    actorId: 'actor',
+    purpose: 'purpose',
+    storyId: null,
+    execution: null,
+    maxAttempts: MAX_ATTEMPTS,
+    deadline: FAR,
+    openedAt: OPENED,
+    closedAt: null,
+    outcome: null,
+    ...seed,
+    attempts,
+    allocations: seed.allocations ?? buildAllocations(attempts),
+  };
+}
+
+export function buildHeldAttempt({
   basis = 'reported',
   ...seed
-}: SeededAttempt): HeldAttempt => {
+}: SeededAttempt): HeldAttempt {
   const costUsd = seed.costUsd ?? (seed.state === 'settled' ? '0' : null);
   return {
     source: 'source',
@@ -92,84 +122,9 @@ export const buildHeldAttempt = ({
     costBasis: costUsd === null ? null : basis,
     costMicrousd: costUsd === null ? null : microusdCeil(parseDecimal(costUsd)),
   };
-};
-
-/** One allocation for each route of these attempts, of all they reserved. */
-function buildAllocations(attempts: readonly HeldAttempt[]): RouteCap[] {
-  const routes = attempts.filter(
-    (attempt, index) => attempts.findIndex(onRoute(attempt)) === index,
-  );
-  return routes.map((route) => ({
-    source: route.source,
-    provider: route.provider,
-    item: route.item,
-    capMicrousd: sum(
-      attempts.filter(onRoute(route)).map((a) => a.amountMicrousd),
-    ),
-  }));
 }
 
-export function buildHeldOperation(seed: SeededOperation): HeldOperation {
-  const attempts = (seed.attempts ?? []).map(buildHeldAttempt);
-  return {
-    taskKey: `task/${seed.operationId}`,
-    mode: 'scripted' satisfies Mode,
-    accountId: randomUUID(),
-    actorId: 'actor',
-    purpose: 'purpose',
-    storyId: null,
-    execution: null,
-    maxAttempts: 1000,
-    deadline: FAR,
-    openedAt: OPENED,
-    closedAt: null,
-    outcome: null,
-    ...seed,
-    attempts,
-    allocations: seed.allocations ?? buildAllocations(attempts),
-  };
-}
-
-export const onRoute =
-  (route: Route) =>
-  (other: Route): boolean =>
-    route.source === other.source &&
-    route.provider === other.provider &&
-    route.item === other.item;
-
-const sum = (amounts: readonly bigint[]) =>
-  amounts.reduce((total, amount) => total + amount, 0n);
-
-const HOLDING: ReadonlySet<string> = new Set(['reserved', 'authorized']);
-
-/** An allocation with what its attempts settled and still hold. */
-export function calculateAllocationSpending(
-  op: HeldOperation,
-  allocation: RouteCap,
-) {
-  const attempts = op.attempts.filter(onRoute(allocation));
-  return {
-    ...allocation,
-    settledMicrousd: sum(attempts.map((a) => a.costMicrousd ?? 0n)),
-    reservedMicrousd: sum(
-      attempts.filter((a) => HOLDING.has(a.state)).map((a) => a.amountMicrousd),
-    ),
-  };
-}
-
-/** The exact sum of decimal USD amounts. */
-function sumUsd(costs: readonly string[]): string {
-  const values = costs.map(parseDecimal);
-  const exponent = Math.min(0, ...values.map((value) => value.exponent));
-  const scaled = (value: Decimal) =>
-    value.coefficient * 10n ** BigInt(value.exponent - exponent);
-  const coefficient = sum(values.map(scaled));
-  return canonicalDecimal(
-    parseDecimal(`${String(coefficient)}e${String(exponent)}`),
-  );
-}
-
-/** USG-35: the operation as `findOperation` shows it. */
+/** The operation as `findOperation` shows it (USG-35). */
 export function describeOperation(op: HeldOperation): OperationView {
   const allocations = sortByRoute(
     op.allocations.map((allocation) =>
@@ -178,8 +133,8 @@ export function describeOperation(op: HeldOperation): OperationView {
   );
   return {
     ...op,
-    capMicrousd: sum(allocations.map((a) => a.capMicrousd)),
-    settledUsd: sumUsd(op.attempts.flatMap((a) => a.costUsd ?? [])),
+    capMicrousd: sum(allocations.map(({ capMicrousd }) => capMicrousd)),
+    settledUsd: sumUsd(op.attempts.flatMap(({ costUsd }) => costUsd ?? [])),
     ...totalAllocations(op.closedAt !== null, allocations),
     allocations,
     attempts: op.attempts.map(
@@ -187,4 +142,68 @@ export function describeOperation(op: HeldOperation): OperationView {
         attempt,
     ),
   };
+}
+
+/** An allocation with what its attempts settled and still hold. */
+export function calculateAllocationSpending(
+  op: HeldOperation,
+  allocation: RouteCap,
+): AllocationView {
+  const attempts = op.attempts.filter((attempt) =>
+    isOnRoute(attempt, allocation),
+  );
+  const holding = attempts.filter(({ state }) => HOLDING.has(state));
+  return {
+    ...allocation,
+    settledMicrousd: sum(
+      attempts.map(({ costMicrousd }) => costMicrousd ?? 0n),
+    ),
+    reservedMicrousd: sum(holding.map(({ amountMicrousd }) => amountMicrousd)),
+  };
+}
+
+export function isOnRoute(route: Route, other: Route): boolean {
+  return (
+    route.source === other.source &&
+    route.provider === other.provider &&
+    route.item === other.item
+  );
+}
+
+/** One allocation for each route of these attempts, of all they reserved. */
+function buildAllocations(
+  attempts: readonly HeldAttempt[],
+): readonly RouteCap[] {
+  const routes = attempts.filter(
+    (attempt, index) =>
+      attempts.findIndex((other) => isOnRoute(other, attempt)) === index,
+  );
+  return routes.map((route) => ({
+    source: route.source,
+    provider: route.provider,
+    item: route.item,
+    capMicrousd: sum(
+      attempts
+        .filter((attempt) => isOnRoute(attempt, route))
+        .map(({ amountMicrousd }) => amountMicrousd),
+    ),
+  }));
+}
+
+function sum(amounts: readonly bigint[]): bigint {
+  return amounts.reduce((total, amount) => total + amount, 0n);
+}
+
+/** The exact sum of decimal USD amounts. */
+function sumUsd(costs: readonly string[]): string {
+  const values = costs.map(parseDecimal);
+  const exponent = Math.min(0, ...values.map((value) => value.exponent));
+  const coefficient = sum(
+    values.map(
+      (value) => value.coefficient * 10n ** BigInt(value.exponent - exponent),
+    ),
+  );
+  return canonicalDecimal(
+    parseDecimal(`${String(coefficient)}e${String(exponent)}`),
+  );
 }

@@ -4,7 +4,7 @@ import type { Tx } from '@offscreen/db';
 import type { AttemptRow } from '../attempts/attempt.repository.js';
 import { iso } from '../../db/instant-text.mapper.js';
 import { usageAttempt, usageSettlement } from '../../db/tables/index.js';
-import { type Corrected, type SettlementDecision } from './settlement.rules.js';
+import type { BookedCost, Corrected } from './settlement.rules.js';
 import type { Outcome } from './settlement.schema.js';
 import type { CostBasis } from '../../db/tables/column.table.js';
 
@@ -18,6 +18,12 @@ export interface DueReconciliation {
   readonly host: string | null;
   readonly amountMicrousd: bigint;
   readonly endedAt: string;
+}
+
+/** The identity a provider named for an attempt's effect. */
+interface NamedEffect {
+  readonly attemptId: string;
+  readonly effectId: string;
 }
 
 /** One line of an attempt's settlement record: the cost and what it moved. */
@@ -36,7 +42,7 @@ interface Entry {
  * and which estimates wait for their provider's record.
  */
 export class SettlementRepository {
-  /** USG-26: whether another attempt of the same provider already holds this effect identity. */
+  /** Whether another attempt of the same provider already holds this effect identity (USG-26). */
   async isEffectClaimed(
     tx: Tx,
     attempt: AttemptRow,
@@ -55,7 +61,7 @@ export class SettlementRepository {
     return claimed !== undefined;
   }
 
-  /** Appends what moved an attempt's money to its settlement record (USG-39, USG-40). */
+  /** Appends what moved an attempt's money to its settlement record (USG-40, USG-244). */
   async appendEntry(tx: Tx, attemptId: string, entry: Entry): Promise<void> {
     await tx.insert(usageSettlement).values({
       id: randomUUID(),
@@ -70,7 +76,7 @@ export class SettlementRepository {
   async markSettled(
     tx: Tx,
     attemptId: string,
-    booked: Extract<SettlementDecision, { kind: 'booked' }>,
+    booked: BookedCost,
   ): Promise<void> {
     const { outcome, effectId, costUsd, costMicrousd, costBasis } = booked;
     await tx
@@ -109,8 +115,7 @@ export class SettlementRepository {
 
   async recordEffectId(
     tx: Tx,
-    attemptId: string,
-    effectId: string,
+    { attemptId, effectId }: NamedEffect,
   ): Promise<void> {
     await tx
       .update(usageAttempt)
@@ -118,11 +123,10 @@ export class SettlementRepository {
       .where(eq(usageAttempt.id, attemptId));
   }
 
-  /** The identity an estimate learned: its provider record is now read for it. */
+  /** The identity an estimate learned: its provider record is now read for it (USG-68, USG-164). */
   async learnEffectId(
     tx: Tx,
-    attemptId: string,
-    effectId: string,
+    { attemptId, effectId }: NamedEffect,
   ): Promise<void> {
     await tx
       .update(usageAttempt)
@@ -130,13 +134,13 @@ export class SettlementRepository {
       .where(eq(usageAttempt.id, attemptId));
   }
 
-  /** The due reads of one provider, the longest due first. */
-  findDue(
+  /** The due reads of one provider, the longest due first (USG-73). */
+  async listDue(
     tx: Tx,
     provider: string,
     limit: number,
-  ): Promise<DueReconciliation[]> {
-    return tx
+  ): Promise<readonly DueReconciliation[]> {
+    return await tx
       .select({
         attemptId: usageAttempt.id,
         // Only an attempt with an identity has a read due (USG-68).
@@ -159,7 +163,7 @@ export class SettlementRepository {
       .limit(limit);
   }
 
-  /** Moves claimed reads ahead by the claim's length. */
+  /** Moves claimed reads ahead by the claim's length (USG-173). */
   async postponeClaimed(
     tx: Tx,
     attemptIds: readonly string[],
@@ -175,8 +179,10 @@ export class SettlementRepository {
 
   async setNextRead(
     tx: Tx,
-    attemptId: string,
-    readAfter: string | null,
+    {
+      attemptId,
+      readAfter,
+    }: { readonly attemptId: string; readonly readAfter: string | null },
   ): Promise<void> {
     await tx
       .update(usageAttempt)

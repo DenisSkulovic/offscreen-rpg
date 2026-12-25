@@ -5,15 +5,12 @@ import type {
 } from '../attempts/attempt.repository.js';
 import type { DatabaseClockRepository } from '../../db/database-clock.repository.js';
 import type { FinanceLock } from '../../transaction/finance-lock.state.js';
-import {
-  conflict,
-  refused,
-  type Conflict,
-  type Refusal,
-} from '../../transaction/refusal.rules.js';
+import { refused } from '../../transaction/refusal.rules.js';
+import type { Conflict, Refusal } from '../../transaction/refusal.rules.js';
 import type { AllocationRepository } from '../operations/allocation.repository.js';
 import type { OperationRepository } from '../operations/operation.repository.js';
-import { decidePostponement, type Postponed } from './reconciliation.rules.js';
+import { decidePostponement } from './reconciliation.rules.js';
+import type { Postponed } from './reconciliation.rules.js';
 import type {
   DueReconciliation,
   SettlementRepository,
@@ -22,9 +19,12 @@ import {
   decideCorrection,
   decideEffect,
   decideSettlement,
-  type Corrected,
-  type SettlementDecision,
-  type SettlementWarning,
+} from './settlement.rules.js';
+import type {
+  BookedCost,
+  Corrected,
+  SettlementDecision,
+  SettlementWarning,
 } from './settlement.rules.js';
 import {
   claimInput,
@@ -32,12 +32,14 @@ import {
   effectInput,
   postponeInput,
   settleInput,
-  type ClaimInput,
-  type CorrectInput,
-  type EffectInput,
-  type PostponeInput,
-  type Outcome,
-  type SettleInput,
+} from './settlement.schema.js';
+import type {
+  ClaimInput,
+  CorrectInput,
+  EffectInput,
+  PostponeInput,
+  Outcome,
+  SettleInput,
 } from './settlement.schema.js';
 
 export interface Settled {
@@ -62,11 +64,17 @@ type CorrectionAnswer =
   | Conflict
   | Refusal;
 
+interface Correction {
+  readonly corrected: Corrected;
+  /** What the settlement record says was named with the cost (USG-179). */
+  readonly named: Pick<Outcome, 'effectId' | 'priceList'>;
+}
+
 /**
- * What a provider call cost: the provider's identity for its effect, then its cost, reported or
- * estimated (USG-22 to USG-29), and reconciling an estimate with the provider's record (USG-73 to
- * USG-75): which records are due, the one correction and when a record is read again. The caller
- * reads the records.
+ * What a provider call cost: the provider's identity for its effect (USG-24), then its cost,
+ * reported or estimated (USG-22), and reconciling an estimate with the provider's record: which
+ * records are due (USG-73), the one correction (USG-74) and when a record is read again (USG-75).
+ * The caller reads the records.
  */
 export class SettlementService {
   constructor(
@@ -77,7 +85,7 @@ export class SettlementService {
     private readonly clock: DatabaseClockRepository,
   ) {}
 
-  /** USG-24: the provider's identity for a call's effect, before its cost is known. */
+  /** Notes the provider's identity for a call's effect, before its cost is known (USG-24). */
   async recordEffect(
     tx: Tx,
     fin: FinanceLock,
@@ -98,12 +106,15 @@ export class SettlementService {
       await this.settlements.isEffectClaimed(tx, attempt, effectId),
     );
     if (decided.write) {
-      await this.settlements.recordEffectId(tx, attempt.id, effectId);
+      await this.settlements.recordEffectId(tx, {
+        attemptId: attempt.id,
+        effectId,
+      });
     }
     return decided.answer;
   }
 
-  /** USG-22 to USG-29: what a provider call cost. */
+  /** Records what a provider call cost (USG-22), also when it was settled before (USG-27, USG-165). */
   async settleAttempt(
     tx: Tx,
     fin: FinanceLock,
@@ -119,22 +130,20 @@ export class SettlementService {
     if (attempt === undefined) {
       return refused('attempt_missing');
     }
-    const decided = decideSettlement(
-      attempt,
-      outcome,
+    const effectClaimed =
       outcome.effectId !== null &&
-        (await this.settlements.isEffectClaimed(tx, attempt, outcome.effectId)),
-    );
+      (await this.settlements.isEffectClaimed(tx, attempt, outcome.effectId));
+    const decided = decideSettlement(attempt, outcome, effectClaimed);
     if (decided.kind === 'refused') {
-      return refused(decided.code);
+      return decided;
     }
     await this.writeDecision(tx, attempt, decided);
     return { kind: 'settled', warnings: decided.warnings };
   }
 
   /**
-   * USG-73: takes the due reads, the longest due first. Usage's lock orders two claims, and the
-   * second finds the first one's reads moved ahead.
+   * Takes the due reads, the longest due first (USG-73). Usage's lock orders two claims, and the
+   * second finds the first one's reads moved ahead (USG-173).
    */
   async claimReconciliations(
     tx: Tx,
@@ -147,18 +156,18 @@ export class SettlementService {
       return refused('invalid_input');
     }
     const { provider, limit, claimSeconds } = parsed.data;
-    const attempts = await this.settlements.findDue(tx, provider, limit);
+    const attempts = await this.settlements.listDue(tx, provider, limit);
     if (attempts.length > 0) {
       await this.settlements.postponeClaimed(
         tx,
-        attempts.map((a) => a.attemptId),
+        attempts.map(({ attemptId }) => attemptId),
         claimSeconds,
       );
     }
     return { kind: 'claimed', attempts };
   }
 
-  /** USG-74: replaces an estimated cost with the one the provider reported. */
+  /** Replaces an estimated cost with the one the provider reported (USG-74). */
   async correctAttempt(
     tx: Tx,
     fin: FinanceLock,
@@ -175,24 +184,19 @@ export class SettlementService {
       return refused('attempt_missing');
     }
     const decided = decideCorrection(attempt, parsed.data.costUsd);
-    if (decided.kind === 'refused') {
-      return refused(decided.code);
-    }
     if (decided.kind !== 'corrected') {
-      return decided.kind === 'conflict' ? conflict : { kind: 'existing' };
+      return decided;
     }
     const { costMicrousd, deltaMicrousd } = decided;
     const { effectId } = attempt;
-    await this.writeCorrection(
-      tx,
-      attempt,
-      { ...decided, effectId, measurements },
-      { effectId },
-    );
+    await this.writeCorrection(tx, attempt, {
+      corrected: { ...decided, effectId, measurements },
+      named: { effectId },
+    });
     return { kind: 'corrected', costMicrousd, deltaMicrousd };
   }
 
-  /** USG-75: when the record is read again, after a read that gave no cost for this attempt. */
+  /** Says when the record is read again, after a read that gave no cost for this attempt (USG-75). */
   async postponeReconciliation(
     tx: Tx,
     fin: FinanceLock,
@@ -212,11 +216,10 @@ export class SettlementService {
       otherIdentity: parsed.data.otherIdentity === true,
     });
     if (write) {
-      await this.settlements.setNextRead(
-        tx,
-        attempt.id,
-        answer.kind === 'postponed' ? answer.readAfter : null,
-      );
+      await this.settlements.setNextRead(tx, {
+        attemptId: attempt.id,
+        readAfter: answer.kind === 'postponed' ? answer.readAfter : null,
+      });
     }
     return answer;
   }
@@ -224,32 +227,29 @@ export class SettlementService {
   private async writeDecision(
     tx: Tx,
     attempt: AttemptRow,
-    decided: Exclude<SettlementDecision, { kind: 'refused' }>,
+    decided: Exclude<SettlementDecision, Refusal>,
   ): Promise<void> {
     if (decided.kind === 'booked') {
       await this.writeBooked(tx, attempt, decided);
     } else if (decided.kind === 'corrected') {
       const { measurements, effectId, priceList } = decided.outcome;
-      await this.writeCorrection(
-        tx,
-        attempt,
-        { ...decided, measurements },
-        { effectId, priceList },
-      );
+      await this.writeCorrection(tx, attempt, {
+        corrected: { ...decided, measurements },
+        named: { effectId, priceList },
+      });
     } else if (decided.learnedEffectId !== null) {
-      await this.settlements.learnEffectId(
-        tx,
-        attempt.id,
-        decided.learnedEffectId,
-      );
+      await this.settlements.learnEffectId(tx, {
+        attemptId: attempt.id,
+        effectId: decided.learnedEffectId,
+      });
     }
   }
 
-  /** USG-22, USG-25: books the cost and returns the rest of the reservation. */
+  /** Books the cost and returns the rest of the reservation (USG-154, USG-155). */
   private async writeBooked(
     tx: Tx,
     attempt: AttemptRow,
-    booked: Extract<SettlementDecision, { kind: 'booked' }>,
+    booked: BookedCost,
   ): Promise<void> {
     const { outcome, costMicrousd } = booked;
     const op = await this.operations.lockOperation(tx, attempt.operationId);
@@ -265,10 +265,14 @@ export class SettlementService {
     if (allocation === undefined) {
       throw new Error('an attempt without its allocation');
     }
-    await this.allocations.changeAllocation(tx, op, allocation, {
-      settledMicrousd: allocation.settledMicrousd + costMicrousd,
-      reservedMicrousd: allocation.reservedMicrousd - attempt.amountMicrousd,
-    });
+    await this.allocations.changeAllocation(
+      tx,
+      { op, allocation },
+      {
+        settledMicrousd: allocation.settledMicrousd + costMicrousd,
+        reservedMicrousd: allocation.reservedMicrousd - attempt.amountMicrousd,
+      },
+    );
     await this.settlements.appendEntry(tx, attempt.id, {
       seq: 1,
       deltaMicrousd: costMicrousd,
@@ -281,16 +285,14 @@ export class SettlementService {
   }
 
   /**
-   * USG-74: replaces an estimated cost with the reported one and moves every total by the
-   * difference. The one way a settled cost changes, whether the figure comes from the provider's
-   * record or in a report (USG-27).
+   * Replaces an estimated cost with the reported one and moves every total by the difference
+   * (USG-178). The one way a settled cost changes, whether the figure comes from the provider's
+   * record or in a report (USG-165).
    */
   private async writeCorrection(
     tx: Tx,
     attempt: AttemptRow,
-    corrected: Corrected,
-    /** What the record says was named with the cost. */
-    named: Pick<Outcome, 'effectId' | 'priceList'>,
+    { corrected, named }: Correction,
   ): Promise<void> {
     const { costUsd, deltaMicrousd, measurements } = corrected;
     const op = await this.operations.lockOperation(tx, attempt.operationId);
@@ -303,10 +305,14 @@ export class SettlementService {
       throw new Error('an attempt without its operation or allocation');
     }
     await this.settlements.markCorrected(tx, attempt.id, corrected);
-    await this.allocations.changeAllocation(tx, op, allocation, {
-      settledMicrousd: allocation.settledMicrousd + deltaMicrousd,
-    });
-    // A reported cost never changes, so an attempt has one correction, after its charge.
+    await this.allocations.changeAllocation(
+      tx,
+      { op, allocation },
+      {
+        settledMicrousd: allocation.settledMicrousd + deltaMicrousd,
+      },
+    );
+    // A reported cost never changes, so an attempt has one correction, after its charge (USG-249).
     await this.settlements.appendEntry(tx, attempt.id, {
       seq: 2,
       deltaMicrousd,

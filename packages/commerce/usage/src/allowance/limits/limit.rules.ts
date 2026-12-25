@@ -1,26 +1,19 @@
+import type {
+  Calendar,
+  CalendarWindow,
+  Period,
+} from '../../db/calendar.types.js';
 import type { usageLimit } from '../../db/tables/index.js';
-import {
-  conflict,
-  type Conflict,
-  type RefusalCode,
-} from '../../transaction/refusal.rules.js';
 import type { Mode } from '../../input/input-value.schema.js';
+import { conflict } from '../../transaction/refusal.rules.js';
+import type { Conflict, RefusalCode } from '../../transaction/refusal.rules.js';
 import {
   buildMeterKey,
   buildScopeKey,
   listScopes,
-  type MeterMoney,
-  type Route,
 } from '../meters/meter.rules.js';
-import type { Calendar } from '../../db/calendar.types.js';
+import type { CalendarSums, MeterMoney, Route } from '../meters/meter.rules.js';
 import type { setLimitInput } from './limit.schema.js';
-
-/*
- * Limits, decided from what was read: whether a change of one is made (USG-4, USG-61, USG-67),
- * what each counts at one admission time (USG-5, USG-6, USG-63) and whether allocations fit all
- * of them (USG-9, USG-10, USG-12). Admission and the account read share the counting, so a read
- * never disagrees with the refusal an opening would get.
- */
 
 export type Limit = typeof usageLimit.$inferSelect;
 
@@ -33,6 +26,55 @@ export type LimitChange = Omit<
   readonly amountMicrousd: bigint | null;
 };
 
+/** A change already recorded, with the limit it changed. */
+export interface RecordedLimitChange {
+  readonly limit: LimitIdentity;
+  readonly change: Pick<
+    LimitChange,
+    'kind' | 'amountMicrousd' | 'operatorId' | 'reason'
+  > & { readonly version: number };
+}
+
+/** The payer, mode and instant a count is made for. */
+export interface CountAt {
+  readonly mode: Mode;
+  /** None when only the platform's limits are counted. */
+  readonly accountId: string | null;
+  readonly at: string;
+}
+
+/** The newest window of an elapsed limit, whether or not it is still current. */
+export interface NewestWindow {
+  readonly startsAt: string;
+  readonly endsAt: string;
+  readonly settledMicrousd: bigint;
+  readonly current: boolean;
+}
+
+export interface CountedLimit {
+  readonly limit: Limit;
+  readonly settledMicrousd: bigint;
+  readonly heldMicrousd: bigint;
+  readonly countedMicrousd: bigint;
+  readonly remainingMicrousd: bigint;
+  /** The current period: none for lifetime and for an elapsed limit with no current window. */
+  readonly periodStart: string | null;
+  readonly periodEnd: string | null;
+  /** None for a limit that is not elapsed or never had a window. */
+  readonly newestWindow: NewestWindow | undefined;
+}
+
+/** Everything the counts of one admission time are read from. */
+export interface CountFacts {
+  readonly meters: ReadonlyMap<string, MeterMoney>;
+  readonly calendar: Calendar | undefined;
+  readonly sums: ReadonlyMap<string, CalendarSums>;
+  readonly windows: ReadonlyMap<string, NewestWindow>;
+}
+
+/** The most an operation asks to spend on one route. */
+export type RequestedAllocation = Route & { readonly maxMicrousd: bigint };
+
 type LimitIdentity = Pick<
   Limit,
   | 'mode'
@@ -44,30 +86,34 @@ type LimitIdentity = Pick<
   | 'durationMinutes'
 >;
 
-/** A change already recorded, with the limit it changed. */
-export interface RecordedLimitChange {
-  readonly limit: LimitIdentity;
-  readonly change: Pick<
-    LimitChange,
-    'kind' | 'amountMicrousd' | 'operatorId' | 'reason'
-  > & { readonly version: number };
+type CurrentLimit = Pick<Limit, 'version' | 'retiredAt'> | undefined;
+
+interface ChangeFacts {
+  /** Whether the account it names exists; true for the platform. */
+  readonly payerExists: boolean;
+  /** The limit the change names; undefined while it does not exist. */
+  readonly current: CurrentLimit;
+  /** The payer's active limits in the change's mode. */
+  readonly activeLimits: number;
 }
 
-/** The bound of USG-67 (REQUIREMENTS.md): active limits per mode for the platform and for each account. */
+/** What a limit's window has settled, and the period it is in. */
+interface WindowCount {
+  readonly settled: bigint;
+  readonly period: Period | undefined;
+}
+
+interface AdmissionFacts {
+  readonly activeLimits: readonly Limit[];
+  /** What the applicable ones of them count now. */
+  readonly counted: readonly CountedLimit[];
+  readonly allocations: readonly RequestedAllocation[];
+}
+
+/** The most active limits per mode, for the platform and for each account (USG-67). */
 const MAX_ACTIVE_LIMITS = 32;
 
-const buildLimitIdentity = (l: LimitIdentity) =>
-  JSON.stringify([
-    l.mode,
-    l.accountId,
-    l.source,
-    l.provider,
-    l.item,
-    l.window,
-    l.durationMinutes,
-  ]);
-
-/** USG-4 replay: the earlier answer to this change identity, if it was used. */
+/** The earlier answer to this change identity, if it was used (USG-88, USG-89). */
 export function replayedLimitChange(
   earlier: RecordedLimitChange | undefined,
   change: LimitChange,
@@ -91,29 +137,11 @@ export function replayedLimitChange(
     : conflict;
 }
 
-type CurrentLimit = Pick<Limit, 'version' | 'retiredAt'> | undefined;
-
-const isActive = (current: CurrentLimit): boolean =>
-  current?.retiredAt === null;
-
-/** The caller named a version other than the limit's current one, or retires a retired limit. */
-const isStale = (change: LimitChange, current: CurrentLimit): boolean =>
-  (current?.version ?? null) !== change.expectedVersion ||
-  (change.kind === 'retire' && !isActive(current));
-
-/** Why a new change is not made, if it is not. */
+/** Why a new change is not made, if it is not (USG-67, USG-87, USG-90, USG-93). */
 export function limitChangeRefusal(
   change: LimitChange,
-  facts: {
-    /** Whether the account it names exists; true for the platform. */
-    readonly payerExists: boolean;
-    /** The limit the change names; undefined while it does not exist. */
-    readonly current: CurrentLimit;
-    /** The payer's active limits in the change's mode. */
-    readonly activeLimits: number;
-  },
+  { payerExists, current, activeLimits }: ChangeFacts,
 ): RefusalCode | undefined {
-  const { payerExists, current, activeLimits } = facts;
   if (!payerExists) {
     return 'account_missing';
   }
@@ -126,90 +154,11 @@ export function limitChangeRefusal(
     : undefined;
 }
 
-/** The payer, mode and instant a count is made for. */
-export interface CountAt {
-  readonly mode: Mode;
-  /** None when only the platform's limits are counted. */
-  readonly accountId: string | null;
-  readonly at: string;
-}
-
-/** A current elapsed window of a limit. */
-export interface CurrentWindow {
-  readonly startsAt: string;
-  readonly endsAt: string;
-  readonly settledMicrousd: bigint;
-}
-
-export interface CountedLimit {
-  readonly limit: Limit;
-  readonly settledMicrousd: bigint;
-  readonly heldMicrousd: bigint;
-  readonly countedMicrousd: bigint;
-  readonly remainingMicrousd: bigint;
-  /** The current period: none for lifetime and for an elapsed limit with no current window. */
-  readonly periodStart: string | null;
-  readonly periodEnd: string | null;
-  /** The newest window of an elapsed limit, whether or not it is still current. */
-  readonly newestWindow: (CurrentWindow & { readonly current: boolean }) | null;
-}
-
-/** Everything the counts of one admission time are read from. */
-export interface CountFacts {
-  readonly meters: Map<string, MeterMoney>;
-  readonly calendar: Calendar | undefined;
-  readonly sums: Map<string, Record<'day' | 'week' | 'month', bigint>>;
-  readonly windows: Map<string, NonNullable<CountedLimit['newestWindow']>>;
-}
-
-/** What a limit's window has settled, and the period it is in. */
-interface WindowCount {
-  readonly settled: bigint;
-  readonly period: { readonly start: string; readonly end: string } | null;
-}
-
-/** Elapsed: only the newest window counts, and only while it is current. */
-function countElapsedWindow(newest: CountedLimit['newestWindow']): WindowCount {
-  if (newest?.current !== true) {
-    return { settled: 0n, period: null };
-  }
-  return {
-    settled: newest.settledMicrousd,
-    period: { start: newest.startsAt, end: newest.endsAt },
-  };
-}
-
-/** Day, week and month: the meter's day buckets inside the current calendar period. */
-function countCalendarWindow(
-  window: 'day' | 'week' | 'month',
-  meter: MeterMoney | undefined,
-  facts: CountFacts,
-): WindowCount {
-  const { calendar } = facts;
-  if (calendar === undefined) {
-    throw new Error('the calendar was not read');
-  }
-  return {
-    settled: (meter && facts.sums.get(meter.id)?.[window]) ?? 0n,
-    period: calendar.periods[window],
-  };
-}
-
-function countWindow(
-  limit: Limit,
-  meter: MeterMoney | undefined,
-  facts: CountFacts,
-): WindowCount {
-  if (limit.window === 'lifetime') {
-    return { settled: meter?.settled ?? 0n, period: null };
-  }
-  if (limit.window === 'elapsed') {
-    return countElapsedWindow(facts.windows.get(limit.id) ?? null);
-  }
-  return countCalendarWindow(limit.window, meter, facts);
-}
-
-/** What one limit counts: what its window settled, plus everything its scope still holds. */
+/**
+ * What one limit counts: what its window settled, plus everything its scope still holds (USG-6).
+ * Admission and the account read share it, so a read never disagrees with the refusal an opening
+ * would get.
+ */
 export function countLimit(limit: Limit, facts: CountFacts): CountedLimit {
   const meter = facts.meters.get(
     buildMeterKey(limit.accountId, buildScopeKey(limit)),
@@ -224,51 +173,28 @@ export function countLimit(limit: Limit, facts: CountFacts): CountedLimit {
     remainingMicrousd: limit.amountMicrousd - settled - held,
     periodStart: period?.start ?? null,
     periodEnd: period?.end ?? null,
-    newestWindow: facts.windows.get(limit.id) ?? null,
+    newestWindow: facts.windows.get(limit.id),
   };
 }
 
-/** The most an operation asks to spend on one route. */
-export type RequestedAllocation = Route & { readonly maxMicrousd: bigint };
-
-/** What each scope would hold beyond today if every allocation were admitted, by scope key. */
-function sumDemandByScope(
-  allocations: readonly RequestedAllocation[],
-): Map<string, bigint> {
-  const demand = new Map<string, bigint>();
-  for (const route of allocations) {
-    for (const key of listScopes(route).map(buildScopeKey)) {
-      demand.set(key, (demand.get(key) ?? 0n) + route.maxMicrousd);
-    }
-  }
-  return demand;
-}
-
-/** USG-9: the limits whose scope is one of the five of any of the allocations. */
+/** The limits whose scope is one of the five of any of the allocations (USG-9). */
 export function applicableLimits(
   limits: readonly Limit[],
   allocations: readonly RequestedAllocation[],
-): Limit[] {
+): readonly Limit[] {
   const demand = sumDemandByScope(allocations);
   return limits.filter((limit) => demand.has(buildScopeKey(limit)));
 }
 
-/** USG-10: the account's lifetime limit of scope everything; without it there is nothing to spend. */
-const isAllowance = (limit: Limit): boolean =>
-  limit.accountId !== null &&
-  limit.window === 'lifetime' &&
-  limit.source === null &&
-  limit.provider === null &&
-  limit.item === null;
-
-/** USG-10, USG-12: why the allocations do not fit the limits. The account's limits come before the platform's. */
-export function admissionRefusal(facts: {
-  readonly activeLimits: readonly Limit[];
-  /** What the applicable ones of them count now. */
-  readonly counted: readonly CountedLimit[];
-  readonly allocations: readonly RequestedAllocation[];
-}): RefusalCode | undefined {
-  const { activeLimits, counted, allocations } = facts;
+/**
+ * Why the allocations do not fit the limits, if they do not. The account's limits come before the
+ * platform's (USG-10, USG-118, USG-119).
+ */
+export function admissionRefusal({
+  activeLimits,
+  counted,
+  allocations,
+}: AdmissionFacts): RefusalCode | undefined {
   if (!activeLimits.some(isAllowance)) {
     return 'account_limit_exceeded';
   }
@@ -281,4 +207,93 @@ export function admissionRefusal(facts: {
     return 'account_limit_exceeded';
   }
   return exceeded.length > 0 ? 'platform_limit_exceeded' : undefined;
+}
+
+function buildLimitIdentity(limit: LimitIdentity): string {
+  return JSON.stringify([
+    limit.mode,
+    limit.accountId,
+    limit.source,
+    limit.provider,
+    limit.item,
+    limit.window,
+    limit.durationMinutes,
+  ]);
+}
+
+/** The caller named a version other than the limit's current one, or retires a retired limit. */
+function isStale(change: LimitChange, current: CurrentLimit): boolean {
+  return (
+    (current?.version ?? null) !== change.expectedVersion ||
+    (change.kind === 'retire' && !isActive(current))
+  );
+}
+
+/** A limit that does not exist is not active. */
+function isActive(current: CurrentLimit): boolean {
+  return current?.retiredAt === null;
+}
+
+function countWindow(
+  limit: Limit,
+  meter: MeterMoney | undefined,
+  facts: CountFacts,
+): WindowCount {
+  if (limit.window === 'lifetime') {
+    return { settled: meter?.settled ?? 0n, period: undefined };
+  }
+  if (limit.window === 'elapsed') {
+    return countElapsedWindow(facts.windows.get(limit.id));
+  }
+  return countCalendarWindow(limit.window, meter, facts);
+}
+
+/** Only the newest window counts, and only while it is current (USG-108). */
+function countElapsedWindow(newest: NewestWindow | undefined): WindowCount {
+  if (newest?.current !== true) {
+    return { settled: 0n, period: undefined };
+  }
+  return {
+    settled: newest.settledMicrousd,
+    period: { start: newest.startsAt, end: newest.endsAt },
+  };
+}
+
+/** The meter's days inside the current day, week or month (USG-108). */
+function countCalendarWindow(
+  window: CalendarWindow,
+  meter: MeterMoney | undefined,
+  { calendar, sums }: CountFacts,
+): WindowCount {
+  if (calendar === undefined) {
+    throw new Error('the calendar was not read');
+  }
+  return {
+    settled: (meter && sums.get(meter.id)?.[window]) ?? 0n,
+    period: calendar.periods[window],
+  };
+}
+
+/** What each scope would hold beyond today if every allocation were admitted, by scope key (USG-116). */
+function sumDemandByScope(
+  allocations: readonly RequestedAllocation[],
+): ReadonlyMap<string, bigint> {
+  const demand = new Map<string, bigint>();
+  for (const route of allocations) {
+    for (const key of listScopes(route).map(buildScopeKey)) {
+      demand.set(key, (demand.get(key) ?? 0n) + route.maxMicrousd);
+    }
+  }
+  return demand;
+}
+
+/** The account's lifetime limit of scope everything; without it there is nothing to spend (USG-10). */
+function isAllowance(limit: Limit): boolean {
+  return (
+    limit.accountId !== null &&
+    limit.window === 'lifetime' &&
+    limit.source === null &&
+    limit.provider === null &&
+    limit.item === null
+  );
 }

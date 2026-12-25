@@ -6,7 +6,7 @@ import type { OperationService } from './spending/operations/operation.service.j
 import type { UsageReportService } from './reports/usage-report.service.js';
 import type { SettlementService } from './spending/settlement/settlement.service.js';
 
-/** What a consumer of funded work asks of Usage, and what a unit test fakes (USG-54, USG-72). */
+/** What a consumer of funded work asks of Usage, and what a unit test fakes (USG-230, USG-72). */
 export interface UsageServices {
   readonly finance: Pick<FinanceTransactionService, 'financeTransaction'>;
   readonly accounts: Pick<AccountService, 'lockPayer'>;
@@ -38,12 +38,12 @@ export interface FundedWorkServices extends UsageServices {
     Pick<OperationService, 'checkHeadroom'>;
 }
 
-/** The read-only views (USG-52). */
+/** The read-only views (USG-228). */
 export interface UsageReadServices {
   readonly reports: Pick<UsageReportService, 'findOperation'>;
 }
 
-/** What an operator's services are (USG-53). */
+/** What an operator's services are (USG-229). */
 export interface AdministrationServices {
   readonly finance: Pick<FinanceTransactionService, 'financeTransaction'>;
   readonly accounts: Pick<AccountService, 'createAccount' | 'setFreeze'>;
@@ -59,7 +59,7 @@ export interface AdministrationServices {
   >;
 }
 
-/** What seeds Usage state in integration tests (USG-60). */
+/** What seeds Usage state in integration tests (USG-232). */
 export type SeedingServices = Pick<
   AdministrationServices,
   'accounts' | 'limits'

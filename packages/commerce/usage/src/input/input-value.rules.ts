@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
-/** USG-46: a text of 1 to `maxBytes` UTF-8 bytes without NUL. */
-export const text = (maxBytes = 256) =>
-  z
+/** A text of 1 to `maxBytes` UTF-8 bytes without NUL, which PostgreSQL cannot store (USG-46). */
+export function text(maxBytes = 256): z.ZodString {
+  return z
     .string()
     .refine(
       (value) =>
@@ -11,3 +11,4 @@ export const text = (maxBytes = 256) =>
         Buffer.byteLength(value, 'utf8') <= maxBytes,
       `1 to ${String(maxBytes)} UTF-8 bytes without NUL`,
     );
+}

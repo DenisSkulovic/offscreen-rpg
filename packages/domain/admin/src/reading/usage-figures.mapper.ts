@@ -37,13 +37,15 @@ const toLimit = (limit: LimitUsage) => ({
   remainingMicrousd: limit.remainingMicrousd.toString(),
 });
 
-/** A freeze change in the wire's shape. */
-export const toFreeze = (state: FreezeState | null) =>
-  state && {
-    ...state,
-    version: String(state.version),
-    changedAt: new Date(state.changedAt).toISOString(),
-  };
+/** A freeze change in the wire's shape, or null when there is none. */
+export const toFreeze = (state: FreezeState | undefined) =>
+  state === undefined
+    ? null
+    : {
+        ...state,
+        version: String(state.version),
+        changedAt: new Date(state.changedAt).toISOString(),
+      };
 
 const toTotals = (totals: {
   allowanceMicrousd: bigint | null;
@@ -123,7 +125,7 @@ type ModeFigures = ReturnType<typeof toModeFigures>;
 export function toBothModes(
   scripted: ModeFigures,
   live: ModeFigures,
-  platform: FreezeState | null,
+  platform: FreezeState | undefined,
   observedAt: string,
 ) {
   const platformFreeze = toFreeze(platform);

@@ -7,15 +7,15 @@ import type { FinanceResult } from './refusal.rules.js';
 /**
  * The one transaction runner for every change to money. It takes Usage's lock first, so
  * changes are serialized and a total read under the lock stays true until commit. The
- * `FinanceLock` handle proves to every Usage operation that it runs inside that body.
+ * `FinanceLock` handle proves to every Usage operation that it runs inside that body (USG-44).
  */
 export class FinanceTransactionService {
-  /** The fake of USG-72 gives a lock that takes nothing. */
+  /** The fake gives a lock that takes nothing (USG-72). */
   constructor(
     private readonly locks: Pick<FinanceLockRepository, 'takeLock'>,
   ) {}
 
-  /** USG-44: runs `body` in one transaction under Usage's lock. */
+  /** Runs `body` in one transaction under Usage's lock, and answers how it ended (USG-44, USG-256). */
   async financeTransaction<T>(
     db: Db,
     body: (tx: Tx, fin: FinanceLock) => Promise<T>,

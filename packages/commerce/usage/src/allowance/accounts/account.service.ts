@@ -1,10 +1,10 @@
 import type { Tx } from '@offscreen/db';
 import type { FinanceLock } from '../../transaction/finance-lock.state.js';
-import {
-  refused,
-  type Conflict,
-  type RefusalCode,
-  type Refusal,
+import { refused } from '../../transaction/refusal.rules.js';
+import type {
+  Conflict,
+  RefusalCode,
+  Refusal,
 } from '../../transaction/refusal.rules.js';
 import type { AccountRepository } from './account.repository.js';
 import {
@@ -12,18 +12,15 @@ import {
   payerRefusal,
   replayedFreeze,
 } from './account.rules.js';
-import {
-  setFreezeInput,
-  userInput,
-  type SetFreezeInput,
-} from './account.schema.js';
+import { setFreezeInput, userInput } from './account.schema.js';
+import type { SetFreezeInput } from './account.schema.js';
 
-export interface Payer {
+interface Payer {
   readonly kind: 'payer';
   readonly accountId: string;
 }
 
-export interface CreatedAccount {
+interface CreatedAccount {
   readonly kind: 'account';
   readonly accountId: string;
 }
@@ -37,12 +34,12 @@ type FreezeAnswer =
 
 /**
  * Who pays: one paying account per user (USG-1, USG-2), the operator's freeze of an account or of
- * the platform (USG-69, USG-70), and whether a payer may spend now.
+ * the platform (USG-69), and whether a payer may spend now (USG-70).
  */
 export class AccountService {
   constructor(private readonly accounts: AccountRepository) {}
 
-  /** USG-1: the user's account, locked for the rest of the transaction. */
+  /** The user's account, locked for the rest of the transaction (USG-1, USG-76). */
   async lockPayer(
     tx: Tx,
     fin: FinanceLock,
@@ -58,7 +55,7 @@ export class AccountService {
       : { kind: 'payer', accountId: account.id };
   }
 
-  /** USG-2: the user's account, created when there is none. */
+  /** The user's account, created when there is none (USG-2, USG-78). */
   async createAccount(
     tx: Tx,
     fin: FinanceLock,
@@ -76,7 +73,7 @@ export class AccountService {
     return { kind: 'account', accountId: account.id };
   }
 
-  /** USG-69: records one freeze or unfreeze against the current freeze version. */
+  /** Records one freeze or unfreeze against the current freeze version (USG-69). */
   async setFreeze(
     tx: Tx,
     fin: FinanceLock,
@@ -92,10 +89,10 @@ export class AccountService {
       await this.accounts.findFreezeByChangeId(tx, change.changeId),
       change,
     );
-    return replay ?? this.recordFreeze(tx, change);
+    return replay ?? (await this.recordFreeze(tx, change));
   }
 
-  /** USG-13, USG-70: why the account cannot spend, or undefined when it can. */
+  /** Why the account cannot spend, or undefined when it can (USG-13, USG-70). */
   async checkSpending(
     tx: Tx,
     accountId: string,
@@ -133,12 +130,11 @@ export class AccountService {
     return { kind: 'set', version };
   }
 
-  /** USG-70: whether the platform or the account is frozen, asked in that order. */
+  /** Whether the platform or the account is frozen, asked in that order (USG-70). */
   private async isFrozen(tx: Tx, accountId: string): Promise<boolean> {
     for (const subject of [null, accountId]) {
-      if (
-        (await this.accounts.findLatestFreeze(tx, subject))?.frozen === true
-      ) {
+      const latest = await this.accounts.findLatestFreeze(tx, subject);
+      if (latest?.frozen === true) {
         return true;
       }
     }

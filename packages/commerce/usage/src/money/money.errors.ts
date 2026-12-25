@@ -1,7 +1,8 @@
+/** A text that is no exact decimal amount. Its message never repeats that text. */
 export class MoneyFormatError extends Error {
+  override readonly name = 'MoneyFormatError';
+
   constructor(reason: string) {
-    // The rejected text is deliberately not echoed.
     super(`Invalid decimal amount: ${reason}`);
-    this.name = 'MoneyFormatError';
   }
 }

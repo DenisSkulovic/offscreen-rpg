@@ -9,8 +9,7 @@ import type { Refusal } from '../transaction/refusal.rules.js';
 import type { Mode } from '../input/input-value.schema.js';
 import type { Scope } from '../allowance/meters/meter.rules.js';
 
-/* The operator's list of paying accounts (USG-71). */
-
+/** A listed account's totals in one mode (USG-226). */
 export interface ModeTotals {
   /** The lifetime limit over all spending, or none. */
   readonly allowanceMicrousd: bigint | null;
@@ -19,6 +18,7 @@ export interface ModeTotals {
   readonly provisionalMicrousd: bigint;
 }
 
+/** A paying account in the operator's list (USG-225). */
 export interface ListedAccount {
   readonly userId: string;
   readonly createdAt: string;
@@ -26,8 +26,7 @@ export interface ListedAccount {
   readonly modes: Readonly<Record<Mode, ModeTotals>>;
 }
 
-/* The account reads (USG-36, USG-65). */
-
+/** An active limit and what it counts now (USG-214). */
 export interface LimitUsage {
   /** The account the limit belongs to; none for the platform's. */
   readonly accountId: string | null;
@@ -47,13 +46,14 @@ export interface LimitUsage {
   readonly remainingMicrousd: bigint;
 }
 
+/** What `readAccountUsage` answers (USG-36). */
 export type AccountUsage =
   | { readonly kind: 'account_missing' }
   | {
       readonly kind: 'account';
       readonly accountId: string;
-      /** The account's own latest freeze change; the platform's is `findPlatformFreeze`'s. */
-      readonly freeze: FreezeState | null;
+      /** The account's own latest freeze change, if any; the platform's is `findPlatformFreeze`'s. */
+      readonly freeze: FreezeState | undefined;
       readonly mode: Mode;
       /** What of the account's settled money is an estimate that may still be corrected. */
       readonly provisionalMicrousd: bigint;
@@ -61,18 +61,19 @@ export type AccountUsage =
       readonly limits: readonly LimitUsage[];
     };
 
+/** A scope's settled and held money (USG-222). */
 export interface ScopeSpending extends Scope {
   readonly settledMicrousd: bigint;
   readonly heldMicrousd: bigint;
 }
 
+/** What `readAccountSpending` answers (USG-65). */
 export type AccountSpending =
   | { readonly kind: 'account_missing' }
   | { readonly kind: 'page'; readonly scopes: readonly ScopeSpending[] }
   | Refusal;
 
-/* One operation (USG-35). */
-
+/** An attempt of a read operation (USG-210). */
 export interface AttemptView {
   readonly attemptId: string;
   readonly attemptKey: string;
@@ -94,6 +95,7 @@ export interface AttemptView {
   readonly settledBy: string | null;
 }
 
+/** What one route of a read operation may spend and has spent. */
 export interface AllocationView {
   readonly source: string;
   readonly provider: string;
@@ -103,6 +105,7 @@ export interface AllocationView {
   readonly reservedMicrousd: bigint;
 }
 
+/** One operation with its attempts and its totals (USG-35, USG-211). */
 export interface OperationView {
   readonly operationId: string;
   readonly taskKey: string;

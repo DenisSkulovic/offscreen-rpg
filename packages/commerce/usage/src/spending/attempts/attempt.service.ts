@@ -1,19 +1,18 @@
 import type { Tx } from '@offscreen/db';
 import type { FinanceLock } from '../../transaction/finance-lock.state.js';
-import {
-  refused,
-  type Conflict,
-  type Refusal,
-} from '../../transaction/refusal.rules.js';
+import { refused } from '../../transaction/refusal.rules.js';
+import type { Conflict, Refusal } from '../../transaction/refusal.rules.js';
 import {
   attemptClearanceInput,
   attemptInput,
   releaseInput,
   reserveInput,
-  type AttemptClearanceInput,
-  type AttemptInput,
-  type ReleaseInput,
-  type ReserveInput,
+} from './attempt.schema.js';
+import type {
+  AttemptClearanceInput,
+  AttemptInput,
+  ReleaseInput,
+  ReserveInput,
 } from './attempt.schema.js';
 import type { AccountService } from '../../allowance/accounts/account.service.js';
 import type { AllocationRepository } from '../operations/allocation.repository.js';
@@ -30,9 +29,8 @@ import {
   decideRelease,
   replayedReservation,
   verifiedReservation,
-  type AttemptClearance,
-  type Reservation,
 } from './attempt.rules.js';
+import type { AttemptClearance, Reservation } from './attempt.rules.js';
 
 type Reserved =
   | { readonly kind: 'reserved' | 'existing'; readonly attemptId: string }
@@ -45,9 +43,9 @@ interface Owned {
 }
 
 /**
- * One provider call before its cost is known: reserved inside the allocation of its route,
- * authorized once, or released (USG-16 to USG-21), and whether it is clear (USG-56). Settlement is
- * `SettlementService`'s.
+ * One provider call before its cost is known: reserved inside the allocation of its route (USG-16),
+ * authorized once (USG-19) or released (USG-21, USG-143), and whether it is clear (USG-56).
+ * Settlement is `SettlementService`'s.
  */
 export class AttemptService {
   constructor(
@@ -57,7 +55,7 @@ export class AttemptService {
     private readonly accounts: AccountService,
   ) {}
 
-  /** USG-16 to USG-18, USG-57: reserves the quoted amount for one provider call. */
+  /** Reserves the quoted amount for one provider call, or verifies an earlier reservation (USG-16, USG-57). */
   async reserveAttempt(
     tx: Tx,
     fin: FinanceLock,
@@ -70,26 +68,21 @@ export class AttemptService {
     }
     const call = parsed.data;
     if (call.expect === 'existing') {
-      return this.verifyReservation(tx, call);
+      return await this.verifyReservation(tx, call);
     }
-    const op = await this.lockBoundOperation(
-      tx,
-      call.operationId,
-      call.execution,
-    );
+    const op = await this.lockBoundOperation(tx, call);
     if ('kind' in op) {
       return op;
     }
-    // USG-18: the earlier reservation under this attempt key, if there is one.
-    const existing = await this.attempts.findByKey(tx, op.id, call.attemptKey);
+    const existing = await this.attempts.findByKey(tx, call);
     const replay = replayedReservation(
       existing && { ...existing, attemptId: existing.id },
       call,
     );
-    return replay ?? this.reserveNew(tx, op, call);
+    return replay ?? (await this.reserveNew(tx, op, call));
   }
 
-  /** USG-19, USG-20: the one transition that permits a send. */
+  /** The one transition that permits a send (USG-19, USG-139). */
   async authorizeAttempt(
     tx: Tx,
     fin: FinanceLock,
@@ -116,7 +109,7 @@ export class AttemptService {
     return decided.answer;
   }
 
-  /** USG-21: returns an attempt's amount to its operation; an authorized one only on proof it was not sent. */
+  /** Returns an attempt's amount to its operation; an authorized one only on proof it was not sent (USG-21, USG-144). */
   async releaseAttempt(
     tx: Tx,
     fin: FinanceLock,
@@ -138,7 +131,7 @@ export class AttemptService {
     return decided.answer;
   }
 
-  /** USG-56: whether one exact physical attempt is settled, and what is known of it. */
+  /** Whether one exact physical attempt is settled, and what is known of it (USG-56). */
   async readAttemptClearance(
     tx: Tx,
     fin: FinanceLock,
@@ -154,13 +147,12 @@ export class AttemptService {
     );
   }
 
-  /** USG-57: the stored reservation when it is still reserved and matches the call, else a refusal. Allocates nothing. */
-  private async verifyReservation(tx: Tx, call: Reservation) {
-    const found = await this.attempts.findByKey(
-      tx,
-      call.operationId,
-      call.attemptKey,
-    );
+  /** The stored reservation when it is still reserved and matches the call, else a refusal; allocates nothing (USG-57, USG-138). */
+  private async verifyReservation(
+    tx: Tx,
+    call: Reservation,
+  ): Promise<Reserved> {
+    const found = await this.attempts.findByKey(tx, call);
     const attempt = found && (await this.attempts.lockAttempt(tx, found.id));
     const op =
       attempt && (await this.operations.lockOperation(tx, attempt.operationId));
@@ -168,6 +160,20 @@ export class AttemptService {
       attempt && { ...attempt, attemptId: attempt.id },
       op?.execution,
       call,
+    );
+  }
+
+  /** The operation, when `execution` is its bound execution (USG-15). */
+  private async lockBoundOperation(
+    tx: Tx,
+    {
+      operationId,
+      execution,
+    }: { readonly operationId: string; readonly execution: string },
+  ): Promise<OperationRow | Refusal> {
+    return boundTo(
+      await this.operations.lockOperation(tx, operationId),
+      execution,
     );
   }
 
@@ -186,39 +192,30 @@ export class AttemptService {
       return allocation;
     }
     const attemptId = await this.attempts.insertReserved(tx, op, call);
-    await this.allocations.changeAllocation(tx, op, allocation, {
-      reservedMicrousd: allocation.reservedMicrousd + call.amountMicrousd,
-    });
+    await this.allocations.changeAllocation(
+      tx,
+      { op, allocation },
+      {
+        reservedMicrousd: allocation.reservedMicrousd + call.amountMicrousd,
+      },
+    );
     await this.operations.countAttempt(tx, op);
     return { kind: 'reserved', attemptId };
-  }
-
-  /** The operation, when `execution` is its bound execution (USG-15). */
-  private async lockBoundOperation(
-    tx: Tx,
-    operationId: string,
-    execution: string,
-  ): Promise<OperationRow | Refusal> {
-    return boundTo(
-      await this.operations.lockOperation(tx, operationId),
-      execution,
-    );
   }
 
   /** The attempt and its bound operation, or why the caller may not act on them. */
   private async lockOwnAttempt(
     tx: Tx,
-    { attemptId, execution }: { attemptId: string; execution: string },
+    { attemptId, execution }: AttemptInput,
   ): Promise<Owned | Refusal> {
     const attempt = await this.attempts.lockAttempt(tx, attemptId);
     if (attempt === undefined) {
       return refused('attempt_missing');
     }
-    const op = await this.lockBoundOperation(
-      tx,
-      attempt.operationId,
+    const op = await this.lockBoundOperation(tx, {
+      operationId: attempt.operationId,
       execution,
-    );
+    });
     return 'kind' in op ? op : { attempt, op };
   }
 
@@ -235,8 +232,12 @@ export class AttemptService {
     if (allocation === undefined) {
       throw new Error('an attempt without its allocation');
     }
-    await this.allocations.changeAllocation(tx, op, allocation, {
-      reservedMicrousd: allocation.reservedMicrousd - attempt.amountMicrousd,
-    });
+    await this.allocations.changeAllocation(
+      tx,
+      { op, allocation },
+      {
+        reservedMicrousd: allocation.reservedMicrousd - attempt.amountMicrousd,
+      },
+    );
   }
 }

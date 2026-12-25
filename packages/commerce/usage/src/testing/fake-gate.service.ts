@@ -8,6 +8,17 @@ import type {
   UsageInputs,
 } from './told-answers.state.js';
 
+type LockedCallName = Exclude<
+  UsageCallName,
+  'financeTransaction' | 'findOperation'
+>;
+
+type LockedOperation<K extends LockedCallName> = (
+  tx: Tx,
+  fin: FinanceLock,
+  input: UsageInputs[K],
+) => Promise<UsageAnswers[K]>;
+
 /** What every call of the fake passes: it is recorded, and answered as the case told or by the ledger. */
 export class FakeGateService {
   constructor(
@@ -25,12 +36,12 @@ export class FakeGateService {
   }
 
   /** Records the call and answers it. */
-  answered<K extends UsageCallName>(
+  async answered<K extends UsageCallName>(
     name: K,
     input: UsageInputs[K],
     own: () => UsageAnswers[K],
   ): Promise<UsageAnswers[K]> {
-    return this.resolve(this.take(name, input), input, own);
+    return await this.resolve(this.take(name, input), input, own);
   }
 
   /** What a told answer says to `input`; `own` answers when nothing was told. */
@@ -48,17 +59,18 @@ export class FakeGateService {
     return typeof told === 'function' ? await told(input, own) : told;
   }
 
-  /** An operation that runs only inside its own transaction (USG-45). */
-  locked<
-    K extends Exclude<UsageCallName, 'financeTransaction' | 'findOperation'>,
-  >(name: K, own: (input: UsageInputs[K]) => UsageAnswers[K]) {
+  /** An operation that runs only inside its own transaction (USG-44). */
+  locked<K extends LockedCallName>(
+    name: K,
+    own: (input: UsageInputs[K]) => UsageAnswers[K],
+  ): LockedOperation<K> {
     return async (
       tx: Tx,
       fin: FinanceLock,
       input: UsageInputs[K],
     ): Promise<UsageAnswers[K]> => {
       fin.assertHolds(tx);
-      return this.answered(name, input, () => own(input));
+      return await this.answered(name, input, () => own(input));
     };
   }
 }

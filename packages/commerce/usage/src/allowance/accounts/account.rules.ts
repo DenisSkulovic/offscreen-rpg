@@ -1,11 +1,6 @@
-import {
-  conflict,
-  type Conflict,
-  type RefusalCode,
-} from '../../transaction/refusal.rules.js';
+import { conflict } from '../../transaction/refusal.rules.js';
+import type { Conflict, RefusalCode } from '../../transaction/refusal.rules.js';
 import type { SetFreezeInput } from './account.schema.js';
-
-/* Whether a payer may spend, and whether a change of a freeze is recorded, decided from what was read. */
 
 /** The latest recorded change of one freeze, of an account or of the platform. */
 export interface FreezeState {
@@ -16,23 +11,32 @@ export interface FreezeState {
   readonly changedAt: string;
 }
 
-/** USG-13, USG-70: why the account cannot spend, if it cannot. */
-export function payerRefusal(payer: {
+interface PayerFacts {
   readonly exists: boolean;
   /** Whether the account or the platform is frozen. */
   readonly frozen: boolean;
-}): RefusalCode | undefined {
-  if (!payer.exists) {
-    return 'payer_missing';
-  }
-  return payer.frozen ? 'frozen' : undefined;
 }
 
 type RecordedFreeze = Omit<SetFreezeInput, 'changeId' | 'expectedVersion'> & {
   readonly version: number;
 };
 
-/** USG-69: the earlier answer to this change identity, if it was used. */
+interface FreezeFacts {
+  /** Whether the account it names exists; true for the platform. */
+  readonly subjectExists: boolean;
+  /** The version of the latest change; null where nothing was recorded. */
+  readonly currentVersion: number | null;
+}
+
+/** Why the account cannot spend, if it cannot (USG-13, USG-70). */
+export function payerRefusal(payer: PayerFacts): RefusalCode | undefined {
+  if (!payer.exists) {
+    return 'payer_missing';
+  }
+  return payer.frozen ? 'frozen' : undefined;
+}
+
+/** The earlier answer to this change identity, if it was used (USG-192, USG-193). */
 export function replayedFreeze(
   recorded: RecordedFreeze | undefined,
   change: SetFreezeInput,
@@ -52,20 +56,15 @@ export function replayedFreeze(
   return same ? { kind: 'existing', version: recorded.version } : conflict;
 }
 
-/** USG-69: why a new change is not recorded, if it is not. */
+/** Why a new change is not recorded, if it is not (USG-191, USG-194). */
 export function freezeRefusal(
   change: SetFreezeInput,
-  facts: {
-    /** Whether the account it names exists; true for the platform. */
-    readonly subjectExists: boolean;
-    /** The version of the latest change; null where nothing was recorded. */
-    readonly currentVersion: number | null;
-  },
+  { subjectExists, currentVersion }: FreezeFacts,
 ): RefusalCode | undefined {
-  if (!facts.subjectExists) {
+  if (!subjectExists) {
     return 'account_missing';
   }
-  return facts.currentVersion === change.expectedVersion
+  return currentVersion === change.expectedVersion
     ? undefined
     : 'version_mismatch';
 }

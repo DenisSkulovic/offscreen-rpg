@@ -7,6 +7,7 @@ import { FinanceLockRepository } from './transaction/finance-lock.repository.js'
 import { FinanceTransactionService } from './transaction/finance-transaction.service.js';
 import { LimitRepository } from './allowance/limits/limit.repository.js';
 import { LimitService } from './allowance/limits/limit.service.js';
+import { MeterMovementRepository } from './allowance/meters/meter-movement.repository.js';
 import { MeterRepository } from './allowance/meters/meter.repository.js';
 import { AllocationRepository } from './spending/operations/allocation.repository.js';
 import { OperationRepository } from './spending/operations/operation.repository.js';
@@ -22,35 +23,21 @@ import type {
   UsageReadServices,
 } from './usage-services.types.js';
 
-/** The services operators and funded work both call, over one set of repositories. */
-function createCommonServices() {
-  const clock = new DatabaseClockRepository();
-  const accountRepository = new AccountRepository();
-  const limits = new LimitService(
-    new LimitRepository(),
-    new MeterRepository(),
-    accountRepository,
-    clock,
-  );
-  return {
-    finance: new FinanceTransactionService(new FinanceLockRepository()),
-    accounts: new AccountService(accountRepository),
-    limits,
-    reports: new UsageReportService(
-      new UsageReportRepository(),
-      accountRepository,
-      limits,
-      clock,
-    ),
-  };
+interface CommonServices {
+  readonly finance: FinanceTransactionService;
+  readonly accounts: AccountService;
+  readonly limits: LimitService;
+  readonly reports: UsageReportService;
 }
 
-/** Creates Usage's services for funded work. They hold no state: the database comes with each call. */
+/** Creates Usage's services for funded work (USG-230). They hold no state: the database comes with each call. */
 export function createUsageServices(): FundedWorkServices {
   const { finance, accounts, limits, reports } = createCommonServices();
   const clock = new DatabaseClockRepository();
   const operationRepository = new OperationRepository();
-  const allocationRepository = new AllocationRepository(new MeterRepository());
+  const allocationRepository = new AllocationRepository(
+    new MeterMovementRepository(),
+  );
   const attemptRepository = new AttemptRepository();
   return {
     finance,
@@ -79,19 +66,42 @@ export function createUsageServices(): FundedWorkServices {
   };
 }
 
-/** Creates the read-only views. */
+/** Creates the read-only views (USG-228). */
 export function createUsageReadServices(): UsageReadServices {
   const { reports } = createCommonServices();
   return { reports };
 }
 
-/** Creates the services an operator works with: accounts and their freeze, limits and the reads. */
+/** Creates the services an operator works with: accounts and their freeze, limits and the reads (USG-229). */
 export function createAdministrationServices(): AdministrationServices {
   return createCommonServices();
 }
 
-/** Creates the services that seed accounts, limits and freezes in integration tests (USG-60). */
+/** Creates the services that seed accounts, limits and freezes in integration tests (USG-232). */
 export function createSeedingServices(): SeedingServices {
   const { accounts, limits } = createCommonServices();
   return { accounts, limits };
+}
+
+/** The services operators and funded work both call, over one set of repositories. */
+function createCommonServices(): CommonServices {
+  const clock = new DatabaseClockRepository();
+  const accountRepository = new AccountRepository();
+  const limits = new LimitService(
+    new LimitRepository(),
+    new MeterRepository(),
+    accountRepository,
+    clock,
+  );
+  return {
+    finance: new FinanceTransactionService(new FinanceLockRepository()),
+    accounts: new AccountService(accountRepository),
+    limits,
+    reports: new UsageReportService(
+      new UsageReportRepository(),
+      accountRepository,
+      limits,
+      clock,
+    ),
+  };
 }

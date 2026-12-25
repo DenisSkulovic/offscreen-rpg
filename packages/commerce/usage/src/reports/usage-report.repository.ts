@@ -9,14 +9,37 @@ import {
   usageSettlement,
 } from '../db/tables/index.js';
 import type { Mode } from '../input/input-value.schema.js';
-import { buildScopeKey, type Scope } from '../allowance/meters/meter.rules.js';
+import { buildScopeKey } from '../allowance/meters/meter.rules.js';
+import type { Scope } from '../allowance/meters/meter.rules.js';
 
 export type OperationSelector =
   { readonly operationId: string } | { readonly taskKey: string };
 
+/** One page of an account's scopes in `mode`, after the scope `after` names. */
+interface MeterPage {
+  readonly accountId: string;
+  readonly mode: Mode;
+  readonly after: Scope | null;
+  readonly limit: number;
+}
+
+interface Reporter {
+  readonly attemptId: string;
+  readonly reporter: string;
+}
+
+interface ProvisionalSum {
+  readonly accountId: string;
+  readonly mode: Mode;
+  readonly microusd: string;
+}
+
 /** What the reads for people and consumers select. It writes nothing and locks nothing. */
 export class UsageReportRepository {
-  async findOperation(db: Executor, by: OperationSelector) {
+  async findOperation(
+    db: Executor,
+    by: OperationSelector,
+  ): Promise<typeof usageOperation.$inferSelect | undefined> {
     const [op] = await db
       .select()
       .from(usageOperation)
@@ -28,18 +51,24 @@ export class UsageReportRepository {
     return op;
   }
 
-  /** In creation order. */
-  readAttempts(db: Executor, operationId: string) {
-    return db
+  /** An operation's attempts in creation order. */
+  async listAttempts(
+    db: Executor,
+    operationId: string,
+  ): Promise<readonly (typeof usageAttempt.$inferSelect)[]> {
+    return await db
       .select()
       .from(usageAttempt)
       .where(eq(usageAttempt.operationId, operationId))
       .orderBy(usageAttempt.createdAt, usageAttempt.id);
   }
 
-  /** Who reported each charge, the first entry of an attempt's ledger (USG-40). */
-  readReporters(db: Executor, operationId: string) {
-    return db
+  /** Who reported each charge, the first entry of an attempt's settlement record (USG-249, USG-252). */
+  async listReporters(
+    db: Executor,
+    operationId: string,
+  ): Promise<readonly Reporter[]> {
+    return await db
       .select({
         attemptId: usageSettlement.attemptId,
         reporter: usageSettlement.reporter,
@@ -63,50 +92,48 @@ export class UsageReportRepository {
     return usd?.total ?? null;
   }
 
-  readAllocations(db: Executor, operationId: string) {
-    return db
+  async listAllocations(
+    db: Executor,
+    operationId: string,
+  ): Promise<readonly (typeof usageAllocation.$inferSelect)[]> {
+    return await db
       .select()
       .from(usageAllocation)
       .where(eq(usageAllocation.operationId, operationId));
   }
 
-  /** The account's meters in `mode`, in scope-key order, strictly after `after`. */
-  readMeterPage(
+  /** The page's meters in scope-key order (USG-65). */
+  async listMeterPage(
     db: Executor,
-    {
-      accountId,
-      mode,
-      after,
-      limit,
-    }: {
-      readonly accountId: string;
-      readonly mode: Mode;
-      readonly after: Scope | null;
-      readonly limit: number;
-    },
-  ) {
-    return db
+    { accountId, mode, after, limit }: MeterPage,
+  ): Promise<readonly (typeof usageMeter.$inferSelect)[]> {
+    return await db
       .select()
       .from(usageMeter)
       .where(
         and(
           eq(usageMeter.mode, mode),
           eq(usageMeter.accountId, accountId),
-          after ? gt(usageMeter.scopeKey, buildScopeKey(after)) : undefined,
+          after === null
+            ? undefined
+            : gt(usageMeter.scopeKey, buildScopeKey(after)),
         ),
       )
       .orderBy(asc(usageMeter.scopeKey))
       .limit(limit);
   }
 
-  /** The accounts' active lifetime limits over all spending. */
-  readAllowances(db: Executor, ids: readonly string[]) {
-    return db
+  /** The accounts' active lifetime limits over all spending (USG-226). */
+  async listAllowances(
+    db: Executor,
+    accountIds: readonly string[],
+  ): Promise<readonly (typeof usageLimit.$inferSelect)[]> {
+    return await db
       .select()
       .from(usageLimit)
       .where(
         and(
-          inArray(usageLimit.accountId, [...ids]),
+          inArray(usageLimit.accountId, [...accountIds]),
           eq(usageLimit.window, 'lifetime'),
           isNull(usageLimit.source),
           isNull(usageLimit.provider),
@@ -116,14 +143,17 @@ export class UsageReportRepository {
       );
   }
 
-  /** The accounts' meters over all spending. */
-  readSpent(db: Executor, ids: readonly string[]) {
-    return db
+  /** The accounts' meters over all spending (USG-226). */
+  async listSpent(
+    db: Executor,
+    accountIds: readonly string[],
+  ): Promise<readonly (typeof usageMeter.$inferSelect)[]> {
+    return await db
       .select()
       .from(usageMeter)
       .where(
         and(
-          inArray(usageMeter.accountId, [...ids]),
+          inArray(usageMeter.accountId, [...accountIds]),
           isNull(usageMeter.source),
           isNull(usageMeter.provider),
           isNull(usageMeter.item),
@@ -132,13 +162,16 @@ export class UsageReportRepository {
   }
 
   /**
-   * USG-36: how much of the accounts' settled money, by account and mode, may still be corrected.
+   * How much of the accounts' settled money, by account and mode, may still be corrected (USG-219).
    * Only an estimate with a read due has a next read, for at most 24 hours (USG-68, USG-75), so the
    * index of the reads due holds all of them however long the history is.
    */
-  readProvisional(db: Executor, accountIds: readonly string[]) {
+  async listProvisional(
+    db: Executor,
+    accountIds: readonly string[],
+  ): Promise<readonly ProvisionalSum[]> {
     const { accountId, mode } = usageOperation;
-    return db
+    return await db
       .select({
         accountId,
         mode,

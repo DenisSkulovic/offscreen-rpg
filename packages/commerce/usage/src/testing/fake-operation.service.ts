@@ -50,7 +50,7 @@ export class FakeOperationService implements Rules<
     }
     const operationId = this.ledger.newId();
     const openedAt = this.ledger.now().toISOString();
-    operations.push(
+    this.ledger.addOperation(
       buildHeldOperation({
         ...{ ...facts, operationId, deadline, openedAt },
         allocations: allocations.map(({ maxMicrousd, ...route }) => ({
@@ -105,7 +105,7 @@ export class FakeOperationService implements Rules<
     return decideDeliverability(
       op && {
         closed: op.closedAt !== null,
-        states: op.attempts.map((a) => a.state),
+        states: op.attempts.map(({ state }) => state),
       },
     );
   };

@@ -1,5 +1,7 @@
 import type { z } from 'zod';
-import { conflict, refused } from '../transaction/refusal.rules.js';
+import { refused } from '../transaction/refusal.rules.js';
+import type { Refusal } from '../transaction/refusal.rules.js';
+import type { DueReconciliation } from '../spending/settlement/settlement.repository.js';
 import { decidePostponement } from '../spending/settlement/reconciliation.rules.js';
 import {
   claimInput,
@@ -12,10 +14,15 @@ import {
   decideCorrection,
   decideEffect,
   decideSettlement,
-  type SettlementDecision,
 } from '../spending/settlement/settlement.rules.js';
+import type { SettlementDecision } from '../spending/settlement/settlement.rules.js';
 import type { HeldAttempt } from './fake-ledger.mapper.js';
 import type { FakeLedgerState, Rules } from './fake-ledger.state.js';
+
+interface ReportedAttempt {
+  readonly attempt: HeldAttempt;
+  readonly effectClaimed: boolean;
+}
 
 /** What provider calls cost, and the reconciling of estimates, over the ledger in memory. */
 export class FakeSettlementService implements Rules<
@@ -60,7 +67,7 @@ export class FakeSettlementService implements Rules<
       found.effectClaimed,
     );
     if (decided.kind === 'refused') {
-      return refused(decided.code);
+      return decided;
     }
     this.keep(found.attempt, decided);
     return { kind: 'settled', warnings: decided.warnings };
@@ -82,11 +89,8 @@ export class FakeSettlementService implements Rules<
       return refused('attempt_missing');
     }
     const decided = decideCorrection(attempt, costUsd);
-    if (decided.kind === 'refused') {
-      return refused(decided.code);
-    }
     if (decided.kind !== 'corrected') {
-      return decided.kind === 'conflict' ? conflict : { kind: 'existing' };
+      return decided;
     }
     this.correctHeld(attempt, decided, measurements);
     const { costMicrousd, deltaMicrousd } = decided;
@@ -114,14 +118,6 @@ export class FakeSettlementService implements Rules<
     return answer;
   };
 
-  private attempts(): HeldAttempt[] {
-    return this.ledger.current.operations.flatMap((op) => op.attempts);
-  }
-
-  private findAttempt(attemptId: string): HeldAttempt | undefined {
-    return this.attempts().find((a) => a.attemptId === attemptId);
-  }
-
   /**
    * The attempt, and whether another one of its provider already has the identity named for its
    * effect (USG-26).
@@ -129,27 +125,34 @@ export class FakeSettlementService implements Rules<
   private findReported(
     attemptId: string,
     effectId: string | null,
-  ): { attempt: HeldAttempt; effectClaimed: boolean } | undefined {
+  ): ReportedAttempt | undefined {
     const attempt = this.findAttempt(attemptId);
-    return (
-      attempt && {
-        attempt,
-        effectClaimed:
-          effectId !== null &&
-          this.attempts().some(
-            (other) =>
-              other !== attempt &&
-              other.provider === attempt.provider &&
-              other.effectId === effectId,
-          ),
-      }
-    );
+    if (attempt === undefined) {
+      return undefined;
+    }
+    const effectClaimed =
+      effectId !== null &&
+      this.listAttempts().some(
+        (other) =>
+          other !== attempt &&
+          other.provider === attempt.provider &&
+          other.effectId === effectId,
+      );
+    return { attempt, effectClaimed };
+  }
+
+  private findAttempt(attemptId: string): HeldAttempt | undefined {
+    return this.listAttempts().find((held) => held.attemptId === attemptId);
+  }
+
+  private listAttempts(): readonly HeldAttempt[] {
+    return this.ledger.current.operations.flatMap((op) => op.attempts);
   }
 
   /** Keeps in memory what `decideSettlement` says a cost does to an attempt. */
   private keep(
     attempt: HeldAttempt,
-    decided: Exclude<SettlementDecision, { kind: 'refused' }>,
+    decided: Exclude<SettlementDecision, Refusal>,
   ): void {
     const now = this.ledger.now().toISOString();
     if (decided.kind === 'corrected') {
@@ -170,45 +173,6 @@ export class FakeSettlementService implements Rules<
     }
   }
 
-  private readDueTime(attempt: HeldAttempt): number {
-    return attempt.reconcileAfter === null
-      ? Infinity
-      : Date.parse(attempt.reconcileAfter);
-  }
-
-  private claim({
-    provider,
-    limit,
-    claimSeconds,
-  }: z.output<typeof claimInput>) {
-    const now = this.ledger.now().getTime();
-    const due = this.attempts()
-      .filter((a) => a.provider === provider && this.readDueTime(a) <= now)
-      .sort(
-        (a, b) =>
-          this.readDueTime(a) - this.readDueTime(b) ||
-          (a.attemptId < b.attemptId ? -1 : 1),
-      )
-      .slice(0, limit);
-    const attempts = due.map((attempt) => {
-      const { attemptId, effectId, endedAt, amountMicrousd } = attempt;
-      if (effectId === null || endedAt === null) {
-        throw new Error(
-          'a read is due only of an ended attempt with its identity',
-        );
-      }
-      const { source, provider, item, host } = attempt;
-      attempt.reconcileAfter = new Date(
-        now + claimSeconds * 1000,
-      ).toISOString();
-      return {
-        ...{ attemptId, effectId, source, provider, item, host },
-        ...{ amountMicrousd, endedAt },
-      };
-    });
-    return { kind: 'claimed', attempts } as const;
-  }
-
   /** Keeps in memory the reported cost that replaces the attempt's estimate (USG-74). */
   private correctHeld(
     attempt: HeldAttempt,
@@ -221,5 +185,58 @@ export class FakeSettlementService implements Rules<
       reconcileAfter: null,
       measurements: measurements ?? attempt.measurements,
     } satisfies Partial<HeldAttempt>);
+  }
+
+  /** The due reads, the longest due first, each moved ahead by the claim's length (USG-73). */
+  private claim({
+    provider,
+    limit,
+    claimSeconds,
+  }: z.output<typeof claimInput>): ReturnType<Rules['claimReconciliations']> {
+    const now = this.ledger.now().getTime();
+    const due = this.listAttempts()
+      .filter(
+        (attempt) =>
+          attempt.provider === provider && this.readDueTime(attempt) <= now,
+      )
+      .sort((a, b) => this.compareDue(a, b))
+      .slice(0, limit);
+    const readAfter = new Date(now + claimSeconds * 1000).toISOString();
+    return {
+      kind: 'claimed',
+      attempts: due.map((attempt) => this.claimRead(attempt, readAfter)),
+    };
+  }
+
+  private compareDue(a: HeldAttempt, b: HeldAttempt): number {
+    const earlier = this.readDueTime(a) - this.readDueTime(b);
+    if (earlier !== 0) {
+      return earlier;
+    }
+    return a.attemptId < b.attemptId ? -1 : 1;
+  }
+
+  private readDueTime(attempt: HeldAttempt): number {
+    return attempt.reconcileAfter === null
+      ? Infinity
+      : Date.parse(attempt.reconcileAfter);
+  }
+
+  private claimRead(
+    attempt: HeldAttempt,
+    readAfter: string,
+  ): DueReconciliation {
+    const { attemptId, effectId, endedAt, amountMicrousd } = attempt;
+    if (effectId === null || endedAt === null) {
+      throw new Error(
+        'a read is due only of an ended attempt with its identity',
+      );
+    }
+    const { source, provider, item, host } = attempt;
+    attempt.reconcileAfter = readAfter;
+    return {
+      ...{ attemptId, effectId, source, provider, item, host },
+      ...{ amountMicrousd, endedAt },
+    };
   }
 }

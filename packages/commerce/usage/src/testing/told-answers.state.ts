@@ -1,28 +1,17 @@
 import type { Refusal } from '../transaction/refusal.rules.js';
 import type { UsageServices } from '../usage-services.types.js';
 
-/* What a case tells the fake Usage to answer, and what the fake was asked. */
-
-/** Every operation of the services, by its name. */
-type UsageOperations = UsageServices['accounts'] &
-  UsageServices['operations'] &
-  UsageServices['attempts'] &
-  UsageServices['settlement'] &
-  UsageServices['reports'];
-
-type Asked = keyof UsageOperations;
-
 /** What each operation answers. A transaction can only be told to refuse; else it runs its body. */
 export type UsageAnswers = {
   [K in Asked]: Awaited<ReturnType<UsageOperations[K]>>;
-} & { financeTransaction: Refusal };
+} & { readonly financeTransaction: Refusal };
 
 /** What each operation is asked: its last argument. */
 export type UsageInputs = {
   [K in Exclude<Asked, 'findOperation'>]: Parameters<UsageOperations[K]>[2];
 } & {
-  findOperation: Parameters<UsageOperations['findOperation']>[1];
-  financeTransaction: undefined;
+  readonly findOperation: Parameters<UsageOperations['findOperation']>[1];
+  readonly financeTransaction: undefined;
 };
 
 export type UsageCallName = keyof UsageAnswers;
@@ -36,29 +25,40 @@ export type Told<K extends UsageCallName> =
       proceed: () => UsageAnswers[K],
     ) => UsageAnswers[K] | Promise<UsageAnswers[K]>);
 
-interface Entry<K extends UsageCallName> {
-  readonly told: Told<K>;
-  readonly times: number | undefined;
-  asked: number;
-}
-
-type Entries = { [K in UsageCallName]?: Entry<K>[] };
-type Inputs = { [K in UsageCallName]?: UsageInputs[K][] };
-
 export interface UsageCall {
   readonly name: UsageCallName;
   readonly input: unknown;
 }
 
+/** Every operation of the services, by its name. */
+type UsageOperations = UsageServices['accounts'] &
+  UsageServices['operations'] &
+  UsageServices['attempts'] &
+  UsageServices['settlement'] &
+  UsageServices['reports'];
+
+type Asked = keyof UsageOperations;
+
+/** An answer the case told; without `times` it applies from now on. */
+interface Entry<K extends UsageCallName> {
+  readonly told: Told<K>;
+  readonly times: number | undefined;
+}
+
+type Entries = { readonly [K in UsageCallName]?: readonly Entry<K>[] };
+type Inputs = { readonly [K in UsageCallName]?: readonly UsageInputs[K][] };
+
+/** What a case tells the fake Usage to answer (USG-236), and what the fake was asked (USG-237). */
 export class ToldAnswers {
   readonly calls: UsageCall[] = [];
   private readonly entries: Entries = {};
   private readonly inputs: Inputs = {};
+  /** How many times each told answer was asked for. */
+  private readonly asked = new Map<object, number>();
 
   tell<K extends UsageCallName>(name: K, told: Told<K>, times?: number): void {
-    const entries: Entry<K>[] = this.entries[name] ?? [];
-    entries.push({ told, times, asked: 0 });
-    Object.assign(this.entries, { [name]: entries });
+    const earlier: readonly Entry<K>[] = this.entries[name] ?? [];
+    Object.assign(this.entries, { [name]: [...earlier, { told, times }] });
   }
 
   listInputs<K extends UsageCallName>(name: K): readonly UsageInputs[K][] {
@@ -71,31 +71,34 @@ export class ToldAnswers {
     input: UsageInputs[K],
   ): Told<K> | undefined {
     this.calls.push({ name, input });
-    const inputs: UsageInputs[K][] = this.inputs[name] ?? [];
-    inputs.push(input);
-    Object.assign(this.inputs, { [name]: inputs });
+    const earlier: readonly UsageInputs[K][] = this.inputs[name] ?? [];
+    Object.assign(this.inputs, { [name]: [...earlier, input] });
     const entry = this.entries[name]?.find(
-      ({ asked, times }) => asked < (times ?? Infinity),
+      (told) => this.countAsked(told) < (told.times ?? Infinity),
     );
     if (entry === undefined) {
       return undefined;
     }
-    entry.asked += 1;
+    this.asked.set(entry, this.countAsked(entry) + 1);
     return entry.told;
   }
 
-  /** Fails the case that told an answer nobody asked for. */
+  /** Fails the case that told an answer nobody asked for (USG-238). */
   verify(): void {
     const missed = Object.entries(this.entries).flatMap(([name, entries]) =>
       entries
-        .filter(({ asked, times }) => asked < (times ?? 1))
-        .map(
-          ({ asked, times }) =>
-            `${name}: asked ${String(asked)} of ${String(times ?? 1)} times`,
-        ),
+        .filter((entry) => this.countAsked(entry) < (entry.times ?? 1))
+        .map((entry) => {
+          const asked = String(this.countAsked(entry));
+          return `${name}: asked ${asked} of ${String(entry.times ?? 1)} times`;
+        }),
     );
     if (missed.length > 0) {
       throw new Error(`fake Usage:\n  ${missed.join('\n  ')}`);
     }
+  }
+
+  private countAsked(entry: object): number {
+    return this.asked.get(entry) ?? 0;
   }
 }

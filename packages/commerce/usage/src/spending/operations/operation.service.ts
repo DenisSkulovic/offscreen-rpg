@@ -3,11 +3,8 @@ import type { AccountService } from '../../allowance/accounts/account.service.js
 import type { ClosingOutcome } from '../../db/tables/column.table.js';
 import type { DatabaseClockRepository } from '../../db/database-clock.repository.js';
 import type { FinanceLock } from '../../transaction/finance-lock.state.js';
-import {
-  refused,
-  type Conflict,
-  type Refusal,
-} from '../../transaction/refusal.rules.js';
+import { refused } from '../../transaction/refusal.rules.js';
+import type { Conflict, Refusal } from '../../transaction/refusal.rules.js';
 import type { LimitService } from '../../allowance/limits/limit.service.js';
 import type { AllocationRepository } from './allocation.repository.js';
 import type { OperationRepository } from './operation.repository.js';
@@ -18,19 +15,21 @@ import {
   releasedOnRoute,
   replayedOpening,
   windowsToJoin,
-  type Deliverability,
 } from './operation.rules.js';
+import type { Deliverability } from './operation.rules.js';
 import {
   bindInput,
   closeInput,
   deliverabilityInput,
   headroomInput,
   openInput,
-  type BindInput,
-  type CloseInput,
-  type DeliverabilityInput,
-  type HeadroomInput,
-  type OpenInput,
+} from './operation.schema.js';
+import type {
+  BindInput,
+  CloseInput,
+  DeliverabilityInput,
+  HeadroomInput,
+  OpenInput,
 } from './operation.schema.js';
 
 type Opened =
@@ -40,8 +39,8 @@ type Opened =
 
 /**
  * One task's budget. Opening holds every allocation against every applicable limit at once, or
- * refuses and writes nothing (USG-9 to USG-13, USG-64); then it is bound to one execution and
- * closed once (USG-14, USG-15, USG-33), and says whether its result may be delivered (USG-58).
+ * refuses and writes nothing (USG-9, USG-120); then it is bound to one execution and closed once
+ * (USG-14, USG-33), and says whether its result may be delivered (USG-58).
  */
 export class OperationService {
   constructor(
@@ -52,14 +51,14 @@ export class OperationService {
     private readonly clock: Pick<DatabaseClockRepository, 'readTime'>,
   ) {}
 
-  /** USG-9 to USG-13: holds every allocation against every applicable limit, or refuses. */
+  /** Holds every allocation against every applicable limit, or refuses (USG-9, USG-113). */
   async openOperation(
     tx: Tx,
     fin: FinanceLock,
     input: OpenInput,
   ): Promise<Opened> {
     fin.assertHolds(tx);
-    // USG-63: the admission time is read once, after the lock is held.
+    // Read once, after the lock is held: an earlier time could belong to a window that has passed (USG-63).
     const at = await this.clock.readTime(tx);
     const parsed = openInput.safeParse(input);
     if (!parsed.success) {
@@ -67,9 +66,11 @@ export class OperationService {
     }
     const open = parsed.data;
     const deadline = new Date(open.deadline).toISOString();
-    // USG-11: the answer the task key already has, if it was used.
     const replay = replayedOpening(
-      await this.operations.findByTaskKey(tx, open.taskKey, deadline),
+      await this.operations.findByTaskKey(tx, {
+        taskKey: open.taskKey,
+        deadline,
+      }),
       open,
     );
     if (replay !== undefined) {
@@ -88,7 +89,7 @@ export class OperationService {
     return { kind: 'opened', operationId: op.id };
   }
 
-  /** USG-12: whether an operation with these allocations would be admitted now. Writes nothing. */
+  /** Whether an operation with these allocations would be admitted now; writes nothing (USG-12, USG-124). */
   async checkHeadroom(
     tx: Tx,
     fin: FinanceLock,
@@ -104,7 +105,7 @@ export class OperationService {
     return 'kind' in admitted ? admitted : { kind: 'ok' };
   }
 
-  /** USG-14: binds an open operation to one execution, once. */
+  /** Binds an open operation to one execution, once (USG-14). */
   async bindExecution(
     tx: Tx,
     fin: FinanceLock,
@@ -121,12 +122,12 @@ export class OperationService {
       execution,
     );
     if (decided.write) {
-      await this.operations.bindExecution(tx, operationId, execution);
+      await this.operations.bindExecution(tx, parsed.data);
     }
     return decided.answer;
   }
 
-  /** USG-33: closes an open operation, releasing what was never sent. */
+  /** Closes an open operation, releasing what was never sent (USG-33, USG-199). */
   async closeOperation(
     tx: Tx,
     fin: FinanceLock,
@@ -148,7 +149,7 @@ export class OperationService {
     return decided.answer;
   }
 
-  /** USG-58: whether the operation's result may be delivered: nothing of it is reserved or authorized. */
+  /** Whether the operation's result may be delivered: nothing of it is reserved or authorized (USG-58). */
   async readDeliverability(
     tx: Tx,
     fin: FinanceLock,
@@ -160,19 +161,19 @@ export class OperationService {
       return refused('invalid_input');
     }
     return decideDeliverability(
-      await this.operations.readDeliveryFacts(tx, parsed.data.operationId),
+      await this.operations.findDeliveryFacts(tx, parsed.data.operationId),
     );
   }
 
-  /** USG-13, USG-70: a payer that cannot spend is refused before any limit is looked at. */
+  /** A payer that cannot spend is refused before any limit is looked at (USG-13, USG-70). */
   private async checkAdmission(
     tx: Tx,
     asked: Parameters<LimitService['checkFit']>[1],
     at: string,
-  ) {
+  ): ReturnType<LimitService['checkFit']> {
     const refusal = await this.accounts.checkSpending(tx, asked.accountId);
     return refusal === undefined
-      ? this.limits.checkFit(tx, asked, at)
+      ? await this.limits.checkFit(tx, asked, at)
       : refused(refusal);
   }
 
@@ -187,8 +188,7 @@ export class OperationService {
     for (const allocation of allocations) {
       await this.allocations.releaseOnClose(
         tx,
-        closed,
-        allocation,
+        { op: closed, allocation },
         releasedOnRoute(allocation, released),
       );
     }

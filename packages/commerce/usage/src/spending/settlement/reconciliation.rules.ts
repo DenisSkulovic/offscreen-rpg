@@ -1,42 +1,32 @@
-import { refused, type Refusal } from '../../transaction/refusal.rules.js';
+import { refused } from '../../transaction/refusal.rules.js';
+import type { Refusal } from '../../transaction/refusal.rules.js';
 import type { Decided } from '../operations/operation.rules.js';
 import type { SettlingAttempt } from './settlement.rules.js';
-
-/*
- * When the provider's record of an estimated attempt is read again (USG-75), decided from what was
- * read. Nothing here reads or writes.
- */
-
-/** How long after an attempt ended its record is still read. */
-const READ_FOR_MS = 24 * 3_600_000;
-
-/**
- * USG-75: when the record of an attempt that ended at `endedAt` is next read, after a read at `now`
- * (both epoch milliseconds): at twice the time since it ended, the last time at 24 hours; null: never.
- */
-function nextReadAt(endedAt: number, now: number): number | null {
-  const since = now - endedAt;
-  return since >= READ_FOR_MS
-    ? null
-    : endedAt + Math.min(2 * since, READ_FOR_MS);
-}
 
 export type Postponed =
   | { readonly kind: 'postponed'; readonly readAfter: string }
   /** No further read is due: the estimate stands. */
   | { readonly kind: 'ended' };
 
-/** USG-75: when the attempt's record is read again, if it is. */
+type ReconcilingAttempt = Pick<SettlingAttempt, 'state'> & {
+  readonly endedAt: string | null;
+  readonly reconcileAfter: string | null;
+};
+
+interface PostponementFacts {
+  /** Epoch milliseconds. */
+  readonly now: number;
+  /** Whether the record found belongs to another model or host. */
+  readonly otherIdentity: boolean;
+}
+
+/** How long after an attempt ended its record is still read (USG-75, USG-186). */
+const READ_FOR_MS = 24 * 3_600_000;
+
+/** When the attempt's record is read again, if it is (USG-75, USG-186 to USG-189). */
 export function decidePostponement(
-  attempt: Pick<SettlingAttempt, 'state'> & {
-    readonly endedAt: string | null;
-    readonly reconcileAfter: string | null;
-  },
-  facts: {
-    /** Epoch milliseconds. */
-    readonly now: number;
-    readonly otherIdentity: boolean;
-  },
+  attempt: ReconcilingAttempt,
+  { now, otherIdentity }: PostponementFacts,
 ): Decided<Postponed | Refusal> {
   if (attempt.state !== 'settled' || attempt.endedAt === null) {
     return { answer: refused('not_settled'), write: false };
@@ -44,14 +34,15 @@ export function decidePostponement(
   if (attempt.reconcileAfter === null) {
     return { answer: { kind: 'ended' }, write: false };
   }
-  const next = facts.otherIdentity
-    ? null
-    : nextReadAt(Date.parse(attempt.endedAt), facts.now);
+  const endedAt = Date.parse(attempt.endedAt);
+  const sinceMs = now - endedAt;
+  if (otherIdentity || sinceMs >= READ_FOR_MS) {
+    return { answer: { kind: 'ended' }, write: true };
+  }
+  // Ever rarer: at twice the time since the attempt ended, the last time at 24 hours.
+  const next = endedAt + Math.min(2 * sinceMs, READ_FOR_MS);
   return {
-    answer:
-      next === null
-        ? { kind: 'ended' }
-        : { kind: 'postponed', readAfter: new Date(next).toISOString() },
+    answer: { kind: 'postponed', readAfter: new Date(next).toISOString() },
     write: true,
   };
 }

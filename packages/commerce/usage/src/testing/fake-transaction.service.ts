@@ -1,7 +1,8 @@
 import type { Db, Tx } from '@offscreen/db';
 import type { FinanceLock } from '../transaction/finance-lock.state.js';
 import type { FinanceTransactionService } from '../transaction/finance-transaction.service.js';
-import { refused, type FinanceResult } from '../transaction/refusal.rules.js';
+import { refused } from '../transaction/refusal.rules.js';
+import type { FinanceResult } from '../transaction/refusal.rules.js';
 import type { FakeGateService } from './fake-gate.service.js';
 import type { FakeLedgerState } from './fake-ledger.state.js';
 
@@ -21,13 +22,18 @@ export class FakeTransactionService {
   ): Promise<FinanceResult<T>> {
     const told = this.gate.take('financeTransaction', undefined);
     if (told !== undefined) {
-      return this.gate.resolve<'financeTransaction'>(told, undefined, () =>
-        refused('busy'),
+      return await this.gate.resolve<'financeTransaction'>(
+        told,
+        undefined,
+        () => refused('busy'),
       );
     }
-    const turn = this.last.then(() => this.restoringUnlessCommitted(db, body));
-    this.last = turn.catch(() => undefined);
-    return turn;
+    // The next transaction waits for this one, whether it commits or fails.
+    const turn = Promise.allSettled([this.last]).then(
+      async () => await this.restoringUnlessCommitted(db, body),
+    );
+    this.last = turn;
+    return await turn;
   }
 
   private async restoringUnlessCommitted<T>(
@@ -42,7 +48,7 @@ export class FakeTransactionService {
       return result;
     } finally {
       if (!committed) {
-        this.ledger.current = before;
+        this.ledger.restore(before);
       }
     }
   }

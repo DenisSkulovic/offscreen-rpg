@@ -6,21 +6,19 @@ import type { UsageServices } from '../usage-services.types.js';
 import { FakeAccountService } from './fake-account.service.js';
 import { FakeAttemptService } from './fake-attempt.service.js';
 import { FakeGateService } from './fake-gate.service.js';
-import {
-  buildHeldOperation,
-  type SeededOperation,
-} from './fake-ledger.mapper.js';
+import { buildHeldOperation } from './fake-ledger.mapper.js';
+import type { SeededOperation } from './fake-ledger.mapper.js';
 import { FakeLedgerState } from './fake-ledger.state.js';
 import { FakeOperationService } from './fake-operation.service.js';
 import { FakeReportService } from './fake-report.service.js';
 import { FakeSettlementService } from './fake-settlement.service.js';
 import { FakeTransactionService } from './fake-transaction.service.js';
-import {
-  ToldAnswers,
-  type Told,
-  type UsageCall,
-  type UsageCallName,
-  type UsageInputs,
+import { ToldAnswers } from './told-answers.state.js';
+import type {
+  Told,
+  UsageCall,
+  UsageCallName,
+  UsageInputs,
 } from './told-answers.state.js';
 
 export interface FakeUsageOptions {
@@ -44,14 +42,61 @@ export interface FakeUsage {
    * Tells what `name` answers instead of what the ledger says: `times` times, or from now on. An
    * answer that is never asked for fails the case.
    */
-  answer<K extends UsageCallName>(name: K, told: Told<K>, times?: number): void;
+  readonly answer: <K extends UsageCallName>(
+    name: K,
+    told: Told<K>,
+    times?: number,
+  ) => void;
   /** Whether an operator has frozen spending. */
-  setFrozen(frozen: boolean): void;
+  readonly setFrozen: (frozen: boolean) => void;
   /** Every call in order, a transaction before the calls made in it. */
   readonly calls: readonly UsageCall[];
-  inputsOf<K extends UsageCallName>(name: K): readonly UsageInputs[K][];
+  readonly inputsOf: <K extends UsageCallName>(
+    name: K,
+  ) => readonly UsageInputs[K][];
   /** The operation as it stands now. */
-  operation(operationId: string): OperationView | undefined;
+  readonly operation: (operationId: string) => OperationView | undefined;
+}
+
+/**
+ * Usage in memory, for the unit tests of its consumers (USG-72). It keeps its accounts, operations
+ * and attempts as the real one promises, over the case's own database: a transaction that fails or
+ * is not committed there leaves nothing here either. It has no limits: tell `openOperation` to
+ * refuse with one (USG-239).
+ */
+export function fakeUsage(options: FakeUsageOptions = {}): FakeUsage {
+  const ledger = new FakeLedgerState(
+    {
+      accounts: options.accounts ?? [],
+      operations: (options.operations ?? []).map(buildHeldOperation),
+      frozen: false,
+    },
+    options.now ?? (() => new Date(0)),
+    options.newId ?? randomUUID,
+  );
+  const answers = new ToldAnswers();
+  atCaseEnd(() => {
+    answers.verify();
+  });
+  const reports = new FakeReportService(ledger);
+  const gate = new FakeGateService(answers, options.onCall);
+  const finance = new FakeTransactionService(
+    gate,
+    ledger,
+    new FinanceTransactionService({ takeLock: () => Promise.resolve() }),
+  );
+  return {
+    services: createFakeServices(ledger, gate, finance),
+    answer: (name, told, times) => {
+      answers.tell(name, told, times);
+    },
+    setFrozen: (frozen) => {
+      ledger.setFrozen(frozen);
+    },
+    calls: answers.calls,
+    inputsOf: (name) => answers.listInputs(name),
+    operation: (operationId) => reports.findOperation({ operationId }),
+  };
 }
 
 /** Usage's services: what the case told, else what the rules say of the ledger. */
@@ -106,46 +151,5 @@ function createFakeServices(
       findOperation: (_db, by) =>
         gate.answered('findOperation', by, () => reports.findOperation(by)),
     },
-  };
-}
-
-/**
- * Usage in memory, for the unit tests of its consumers (USG-72). It keeps its accounts, operations
- * and attempts as the real one promises, over the case's own database: a transaction that fails or
- * is not committed there leaves nothing here either. It has no limits: tell `openOperation` to
- * refuse with one.
- */
-export function fakeUsage(options: FakeUsageOptions = {}): FakeUsage {
-  const ledger = new FakeLedgerState(
-    {
-      accounts: [...(options.accounts ?? [])],
-      operations: (options.operations ?? []).map(buildHeldOperation),
-      frozen: false,
-    },
-    options.now ?? (() => new Date(0)),
-    options.newId ?? randomUUID,
-  );
-  const answers = new ToldAnswers();
-  atCaseEnd(() => {
-    answers.verify();
-  });
-  const reports = new FakeReportService(ledger);
-  const gate = new FakeGateService(answers, options.onCall);
-  const finance = new FakeTransactionService(
-    gate,
-    ledger,
-    new FinanceTransactionService({ takeLock: () => Promise.resolve() }),
-  );
-  return {
-    services: createFakeServices(ledger, gate, finance),
-    answer: (name, told, times) => {
-      answers.tell(name, told, times);
-    },
-    setFrozen: (frozen) => {
-      ledger.current.frozen = frozen;
-    },
-    calls: answers.calls,
-    inputsOf: (name) => answers.listInputs(name),
-    operation: (operationId) => reports.findOperation({ operationId }),
   };
 }

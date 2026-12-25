@@ -1,15 +1,18 @@
-import { sql, type SQL } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
+import type { SQL } from 'drizzle-orm';
 import type { Executor } from '@offscreen/db';
-import { PLATFORM_TIME_ZONE, type Calendar } from './calendar.types.js';
+import { PLATFORM_TIME_ZONE } from './calendar.types.js';
+import type { Calendar } from './calendar.types.js';
 import { iso } from './instant-text.mapper.js';
 
 /** The database's time: the moment now, and the platform's calendar around a moment. */
 export class DatabaseClockRepository {
-  /** The database's `clock_timestamp` as ISO text. A change reads it once, under the finance lock. */
+  /** The database's `clock_timestamp` as ISO text; a change reads it once, under Usage's lock (USG-63). */
   async readTime(db: Executor): Promise<string> {
-    const { rows } = await db.execute<{ at: string }>(
-      sql`select ${iso(sql`clock_timestamp()`)} as at`,
-    );
+    const { rows } = await db.execute<{ readonly at: string }>(sql`
+      SELECT
+        ${iso(sql`clock_timestamp()`)} AS at
+    `);
     const [row] = rows;
     if (row === undefined) {
       throw new Error('the clock was not read');
@@ -17,23 +20,51 @@ export class DatabaseClockRepository {
     return row.at;
   }
 
-  /** The Vilnius day, ISO week and month containing `at`, as dates and as instants. */
+  /** The platform's day, ISO week and month containing `at`, as dates and as instants (USG-5). */
   async readCalendar(db: Executor, at: string): Promise<Calendar> {
-    const instant = (date: SQL) =>
-      iso(sql`(${date})::timestamp at time zone ${PLATFORM_TIME_ZONE}`);
     const { rows } = await db.execute<Record<string, string>>(sql`
-    select d::text as day, wk::text as week_start, mo::text as month_start,
-      ${instant(sql`d`)} as day_start, ${instant(sql`d + 1`)} as day_end,
-      ${instant(sql`wk`)} as week_begin, ${instant(sql`wk + 7`)} as week_end,
-      ${instant(sql`mo`)} as month_begin, ${instant(sql`mo + interval '1 month'`)} as month_end
-    from (select (${at}::timestamptz at time zone ${PLATFORM_TIME_ZONE})::date as d) p,
-      lateral (select date_trunc('week', d::timestamp)::date as wk,
-                      date_trunc('month', d::timestamp)::date as mo) b`);
+      WITH
+        local_day AS (
+          SELECT
+            (
+              ${at}::timestamptz AT TIME ZONE ${PLATFORM_TIME_ZONE}
+            )::date AS today
+        ),
+        period_start AS (
+          SELECT
+            today,
+            date_trunc('week', today::timestamp)::date AS monday,
+            date_trunc('month', today::timestamp)::date AS month_first
+          FROM
+            local_day
+        )
+      SELECT
+        today::text AS "day",
+        monday::text AS week_start,
+        month_first::text AS month_start,
+        ${this.toMidnight(sql`today`)} AS day_start,
+        ${this.toMidnight(sql`today + 1`)} AS day_end,
+        ${this.toMidnight(sql`monday`)} AS week_begin,
+        ${this.toMidnight(sql`monday + 7`)} AS week_end,
+        ${this.toMidnight(sql`month_first`)} AS month_begin,
+        ${this.toMidnight(sql`month_first + interval '1 month'`)} AS month_end
+      FROM
+        period_start
+    `);
     const [row] = rows;
     if (row === undefined) {
       throw new Error('the calendar was not read');
     }
-    const text = (name: string): string => {
+    return this.toCalendar(row);
+  }
+
+  /** The instant a date begins in the platform's time zone. */
+  private toMidnight(date: SQL): SQL {
+    return iso(sql`(${date})::timestamp AT TIME ZONE ${PLATFORM_TIME_ZONE}`);
+  }
+
+  private toCalendar(row: Readonly<Record<string, string>>): Calendar {
+    const read = (name: string): string => {
       const value = row[name];
       if (value === undefined) {
         throw new Error(`the calendar read has no ${name}`);
@@ -41,13 +72,13 @@ export class DatabaseClockRepository {
       return value;
     };
     return {
-      day: text('day'),
-      weekStart: text('week_start'),
-      monthStart: text('month_start'),
+      day: read('day'),
+      weekStart: read('week_start'),
+      monthStart: read('month_start'),
       periods: {
-        day: { start: text('day_start'), end: text('day_end') },
-        week: { start: text('week_begin'), end: text('week_end') },
-        month: { start: text('month_begin'), end: text('month_end') },
+        day: { start: read('day_start'), end: read('day_end') },
+        week: { start: read('week_begin'), end: read('week_end') },
+        month: { start: read('month_begin'), end: read('month_end') },
       },
     };
   }

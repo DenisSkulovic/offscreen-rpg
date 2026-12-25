@@ -27,10 +27,13 @@ export interface Refusal {
   readonly kind: 'refused';
   readonly code: RefusalCode;
 }
+
+/** The key, the identity or the outcome was used before with other facts. */
 export interface Conflict {
   readonly kind: 'conflict';
 }
-/** The body finished but the commit was not acknowledged: read back, never guess. */
+
+/** The body finished but the commit was not acknowledged: read back, never guess (USG-256). */
 export interface CommitUnknown {
   readonly kind: 'commit_unknown';
 }
@@ -41,8 +44,8 @@ export type FinanceResult<T> =
   | Conflict
   | CommitUnknown;
 
-export const refused = (code: RefusalCode): Refusal => ({
-  kind: 'refused',
-  code,
-});
 export const conflict: Conflict = { kind: 'conflict' };
+
+export function refused(code: RefusalCode): Refusal {
+  return { kind: 'refused', code };
+}

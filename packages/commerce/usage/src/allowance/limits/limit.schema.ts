@@ -5,6 +5,9 @@ import { micro } from '../../money/money.schema.js';
 import { scopeInput } from '../meters/scope.schema.js';
 import { DURATION_RULE, hasValidDuration } from './limit-input.rules.js';
 
+export type SetLimitInput = z.input<typeof setLimitInput>;
+export type RetireLimitInput = z.input<typeof retireLimitInput>;
+
 /** What names a limit and records its change: the same for setting and retiring. */
 const limitName = {
   /** The caller's idempotency key. */
@@ -26,7 +29,6 @@ export const setLimitInput = z
     ...operatorRecord,
   })
   .refine(hasValidDuration, DURATION_RULE);
-export type SetLimitInput = z.input<typeof setLimitInput>;
 
 export const retireLimitInput = z
   .strictObject({
@@ -35,4 +37,3 @@ export const retireLimitInput = z
     ...operatorRecord,
   })
   .refine(hasValidDuration, DURATION_RULE);
-export type RetireLimitInput = z.input<typeof retireLimitInput>;

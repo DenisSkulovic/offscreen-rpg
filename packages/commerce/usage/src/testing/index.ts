@@ -1,4 +1,4 @@
-// Test support for consumers (USG-60). Only test files may import this entry.
+// Test support for consumers. Only test files may import this entry (USG-233).
 // For unit tests, Usage in memory (USG-72).
 export {
   fakeUsage,
@@ -6,5 +6,5 @@ export {
   type FakeUsageOptions,
 } from './fake-usage.module.js';
 export type { SeededAttempt, SeededOperation } from './fake-ledger.mapper.js';
-// For integration tests, the services that seed Usage state.
+// For integration tests, the services that seed Usage state (USG-232).
 export { createSeedingServices } from '../usage.module.js';

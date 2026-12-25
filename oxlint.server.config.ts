@@ -10,6 +10,7 @@ import type { OxlintOverride } from 'oxlint';
 const CONVERTED = [
   'packages/commerce/entitlements',
   'packages/commerce/pricing',
+  'packages/commerce/usage',
   'packages/foundation/cache',
   'packages/foundation/config',
   'packages/foundation/db',

@@ -3,13 +3,22 @@ import { and, eq, sql } from 'drizzle-orm';
 import type { Tx } from '@offscreen/db';
 import { usageAttempt, usageOperation } from '../../db/tables/index.js';
 import type { OperationRow } from '../operations/operation.repository.js';
-import type { Reservation } from './attempt.rules.js';
+import type { AttemptFacts, Reservation } from './attempt.rules.js';
 
 export type AttemptRow = typeof usageAttempt.$inferSelect;
 
+/** The name of an attempt inside its operation. */
+interface AttemptName {
+  readonly operationId: string;
+  readonly attemptKey: string;
+}
+
 /** What one provider call reads and writes, from its reservation to its clearance. */
 export class AttemptRepository {
-  /** The attempt, locked, or undefined when there is none. */
+  /**
+   * The attempt, or undefined when there is none. It is held until the transaction ends, so that
+   * its state is still the one read when the change of it is written.
+   */
   async lockAttempt(
     tx: Tx,
     attemptId: string,
@@ -23,7 +32,10 @@ export class AttemptRepository {
   }
 
   /** The attempt this key already has in the operation, if any. */
-  async findByKey(tx: Tx, operationId: string, attemptKey: string) {
+  async findByKey(
+    tx: Tx,
+    { operationId, attemptKey }: AttemptName,
+  ): Promise<AttemptRow | undefined> {
     const [existing] = await tx
       .select()
       .from(usageAttempt)
@@ -78,12 +90,8 @@ export class AttemptRepository {
       operationId,
       attemptKey,
       binding,
-    }: {
-      readonly operationId: string;
-      readonly attemptKey: string;
-      readonly binding: string;
-    },
-  ) {
+    }: AttemptName & { readonly binding: string },
+  ): Promise<AttemptFacts | undefined> {
     const [attempt] = await tx
       .select({
         attemptId: usageAttempt.id,
