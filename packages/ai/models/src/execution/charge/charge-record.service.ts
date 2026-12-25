@@ -1,4 +1,4 @@
-// The supplier's record of one earlier call (CONTRACT, Supplier evidence): one bounded read, taken as
+// The supplier's record of one earlier call: one bounded read, taken as
 // its cost only when the record is of that call, its model and its host.
 import type { GuardedTransportClient } from '../transport/guarded-transport.client.js';
 import { judgeRecord, unavailable } from './charge-record.rules.js';

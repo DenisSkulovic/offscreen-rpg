@@ -59,7 +59,8 @@ None: the package reads no setting; its database arrives with each call.
 - **ENT-25** If the named version is not the current one, `setFeature` is refused with `version_mismatch` and changes nothing.
 - **ENT-7** When a recorded change identity arrives again with the same input, `setFeature` returns `existing` with the version that change gave, and changes nothing.
 - **ENT-27** If a recorded change identity arrives with a different input, `setFeature` returns `conflict` and changes nothing.
-- **ENT-28** While the first call with a change identity is in progress, a repeat waits for it and then receives the answer of a repeat.
+- **ENT-28** While the first call with a change identity is in progress, a repeat waits for its transaction to end.
+  It then receives the answer of a repeat, or of a first call when that transaction was rolled back.
 - **ENT-9** A change to one account's feature changes no feature of another account.
 - **ENT-30** A change to one feature changes no other feature of the same account. (inspection)
 
@@ -107,12 +108,13 @@ A statement the row does not name holds for the package as a whole.
 
 The columns are in [the table declarations](src/db/tables/entitlements.table.ts); the migrations are in [`@offscreen/db`](../../foundation/db/README.md).
 
-| Data                  | Kept until                                            | Erased by                                             | Statements             |
-| --------------------- | ----------------------------------------------------- | ----------------------------------------------------- | ---------------------- |
-| `entitlement_feature` | [Not settled](#open-questions) after account deletion | [Not settled](#open-questions)                        | ENT-11, ENT-12         |
-| `entitlement_change`  | [Not settled](#open-questions) after account deletion | [Not settled](#open-questions); never by this package | ENT-11, ENT-13, ENT-29 |
+| Data                  | Kept until                                            | Erased by                                             | Statements                     |
+| --------------------- | ----------------------------------------------------- | ----------------------------------------------------- | ------------------------------ |
+| `entitlement_feature` | [Not settled](#open-questions) after account deletion | [Not settled](#open-questions)                        | ENT-11, ENT-12                 |
+| `entitlement_change`  | [Not settled](#open-questions) after account deletion | [Not settled](#open-questions); never by this package | ENT-11, ENT-13, ENT-29, ENT-32 |
 
 - **ENT-11** A feature state is identified by the user and the feature, a change by its change identity. (inspection)
+- **ENT-32** The previous state in the record of a first change is the feature's default.
 - **ENT-13** A change record holds the user, the feature, the previous and the new state, the operator, the reason and the time, and no story content. (inspection)
 
 ## Invariants

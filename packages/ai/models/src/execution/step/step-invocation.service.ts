@@ -1,4 +1,4 @@
-// One bounded generation step (CONTRACT, Invocation and Supplier evidence): the permit-gated send, a validated result,
+// One bounded generation step: the permit-gated send, a validated result,
 // and the facts of what may have been spent. The caller runs the step's
 // lifecycle (reserve, authorize, settle) around it.
 import { createHash } from 'node:crypto';

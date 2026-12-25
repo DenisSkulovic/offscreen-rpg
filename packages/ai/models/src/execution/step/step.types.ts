@@ -1,4 +1,4 @@
-// What one step is asked, what its ports are and what it answers (CONTRACT, Wire and Invocation).
+// What one step is asked, what its ports are and what it answers.
 import type { ModelMessage, OutputInterface, ToolSet } from 'ai';
 import type { StepObservation } from './step-result.types.js';
 

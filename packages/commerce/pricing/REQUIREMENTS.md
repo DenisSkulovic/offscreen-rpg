@@ -39,7 +39,7 @@ Consumers: Billing.
 - **PRC-1** The catalogue holds one offer, `membership-monthly`: a subscription billed monthly, quantity one.
 - **PRC-2** When `STRIPE_MEMBERSHIP_PRICE_ID` holds a Stripe Price ID, `findMembershipOffer(env)` returns the offer bound to it.
 - **PRC-6** When `STRIPE_MEMBERSHIP_PRICE_ID` is absent or empty, `findMembershipOffer(env)` returns `undefined`.
-- **PRC-3** If `STRIPE_MEMBERSHIP_PRICE_ID` is not `price_` followed by 1 to 250 letters, digits or underscores, the call throws an error that names the setting and not its value.
+- **PRC-3** If `STRIPE_MEMBERSHIP_PRICE_ID` holds anything else than `price_` followed by 1 to 250 letters, digits or underscores, the call throws an error that names the setting and not its value.
 - **PRC-5** The amount and the currency of an offer are the Stripe Price's; an offer carries neither.
 
 ### Public surface

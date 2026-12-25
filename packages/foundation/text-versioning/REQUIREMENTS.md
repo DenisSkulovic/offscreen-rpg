@@ -124,7 +124,7 @@ Story Play's story lock and Document Collections' collection lock are the locks 
 - **TV-57** The store takes no lock that serializes the writers of a scope. (inspection)
 - **TV-28** `prepareText(text, base?)` does no database work, so a caller can run it before taking its lock.
 - **TV-58** Without a base, or with a base equal to the text, `prepareText` returns the text's digest, its size and its full frame.
-- **TV-79** With another text as base, and that base's id, `prepareText` returns a delta frame against it, and also the full frame unless the delta is under a quarter of the text.
+- **TV-79** With another text as base, and that base's id, `prepareText` returns the text's digest, its size and a delta frame against it, and also the full frame unless the delta is under a quarter of the text.
 - **TV-59** If a text or base text given to `prepareText` is invalid or over the limit (TV-5), it throws `RangeError`.
 - **TV-29** `putTexts` stores each prepared text in its scope and returns the new ids in input order.
 - **TV-60** `putTexts` creates the scope if needed.

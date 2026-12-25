@@ -1,4 +1,4 @@
-// Public `@offscreen/models/execution` entry (CONTRACT): the services of one route and the pure rules of its money.
+// Public `@offscreen/models/execution` entry: the services of one route and the pure rules of its money.
 export { createModelServices } from './models.module.js';
 export type { ModelServices, ModelServicesConfig } from './models.module.js';
 export type { StepInvocationService } from './step/step-invocation.service.js';

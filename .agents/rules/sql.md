@@ -120,6 +120,7 @@ A fragment and the statement that uses it:
 const payer =
   accountId === null ? sql`account_id IS NULL` : sql`account_id = ${accountId}`;
 
+// Serializes the reservations on the meters of one payer.
 sql`
   SELECT
     id

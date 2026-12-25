@@ -171,9 +171,9 @@ The caller chooses the route, its prices and its bounds; Models only computes fr
   It reads nothing from the provider.
 - **MOD-66** A response status of 400, 401, 402, 403, 404, 413, 422 or 429 costs zero, `estimated` when an effect id was seen and `reported` otherwise.
 - **MOD-67** For any other status, a stated cost is taken as `reported` when it is a USD decimal of at most 64 characters, at most the reservation, and positive, or zero where the prices are zero.
-- **MOD-68** A stated cost above the reservation costs the whole reservation, `estimated`.
-- **MOD-69** Without a usable stated cost, with both token counts, the cost is `estimated` as the tokens at the prices: cached input at its own price, or the input price when none is given, never more cached than input, and never above the reservation.
-- **MOD-70** Without a usable stated cost or both token counts, the cost is the whole reservation, `estimated`.
+- **MOD-68** For any other status, a stated cost above the reservation costs the whole reservation, `estimated`.
+- **MOD-69** For any other status, without a cost that MOD-67 or MOD-68 takes and with both token counts, the cost is `estimated` as the tokens at the prices: cached input at its own price, or the input price when none is given, never more cached than input, and never above the reservation.
+- **MOD-70** For any other status, without a cost that MOD-67 or MOD-68 takes and with a token count missing, the cost is the whole reservation, `estimated`.
 
 ### Supplier evidence
 
