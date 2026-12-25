@@ -21,7 +21,7 @@ export interface ReadStep {
   /** The stream's first error, if it had one. */
   readonly failure: unknown;
   readonly cleanup: 'confirmed' | 'unconfirmed';
-  readonly cutOffInput?: boolean | undefined;
+  readonly hasOtherCalls?: boolean | undefined;
 }
 
 type StatedUsage =
@@ -33,10 +33,16 @@ type StatedUsage =
     })
   | undefined;
 
+/** The provider's reasons that mean tool calls. */
+const CALLS_FINISH: ReadonlySet<string> = new Set([
+  'tool_calls',
+  'function_call',
+]);
+
 /** The completed step or its failure; what a completed step stated of its cost and tokens holds either way (MOD-36). */
 export async function toNativeResult(
   request: StepRequest,
-  { step, failure, cleanup, cutOffInput }: ReadStep,
+  { step, failure, cleanup, hasOtherCalls }: ReadStep,
 ): Promise<NativeResult> {
   if (step === undefined) {
     return { ...toNativeFailure(failure), cleanup };
@@ -45,7 +51,7 @@ export async function toNativeResult(
     return toFailedAfterReply(step, failure, cleanup);
   }
   try {
-    return await toCompleted(request, step, { cleanup, cutOffInput });
+    return await toCompleted(request, step, { cleanup, hasOtherCalls });
   } catch (error) {
     return toFailedAfterReply(step, error, cleanup);
   }
@@ -167,7 +173,7 @@ function toNativeFailure(error: unknown): NativeResult {
 async function toCompleted(
   request: StepRequest,
   step: CompletedStep,
-  { cleanup, cutOffInput }: Pick<ReadStep, 'cleanup' | 'cutOffInput'>,
+  { cleanup, hasOtherCalls }: Pick<ReadStep, 'cleanup' | 'hasOtherCalls'>,
 ): Promise<NativeResult> {
   const finishReason = findFinishReason(step);
   const parsed = request.output !== undefined && finishReason === 'stop';
@@ -188,7 +194,7 @@ async function toCompleted(
     content: toNativeContent(step.content),
     responseMessages: step.response.messages,
     ...(parsed ? { object } : {}),
-    ...(cutOffInput === true && { cutOffInput }),
+    ...(hasOtherCalls === true && { hasOtherCalls }),
     quantity: quantityFromUsage(step.usage),
     tokens: tokensFromUsage(step.usage),
     cost: costFromMetadata(step.providerMetadata),
@@ -196,9 +202,18 @@ async function toCompleted(
   };
 }
 
-/** The adapter puts a reason of its own where the provider stated none (MOD-123). */
-function findFinishReason(step: CompletedStep): string | undefined {
-  return step.rawFinishReason === undefined ? undefined : step.finishReason;
+/** The provider's own reason: the adapter makes `tool-calls` of a missing or unknown one when there are calls (MOD-14, MOD-123). */
+function findFinishReason({
+  finishReason,
+  rawFinishReason,
+}: CompletedStep): string | undefined {
+  if (rawFinishReason === undefined) {
+    return undefined;
+  }
+  if (finishReason !== 'tool-calls' || CALLS_FINISH.has(rawFinishReason)) {
+    return finishReason;
+  }
+  return rawFinishReason === 'stop' ? 'stop' : 'other';
 }
 
 function isAdapterZero(total: number, usage: StatedUsage): boolean {

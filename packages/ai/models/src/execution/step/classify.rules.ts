@@ -139,10 +139,8 @@ function classifyAnswer(
   replies: readonly Reply[],
 ): StepVerdict {
   const { responseMessages } = native;
-  if (native.cutOffInput === true) {
-    return reject('invalid_input');
-  }
   if (
+    native.hasOtherCalls === true ||
     native.toolCalls.length > 0 ||
     replies.length > 0 ||
     native.content.some((part) => part.type === 'tool-call')
@@ -180,7 +178,7 @@ function classifyProposals(
   if (native.finishReason !== 'tool-calls') {
     return reject('unexpected_finish');
   }
-  if (native.cutOffInput === true) {
+  if (native.hasOtherCalls === true) {
     return reject('invalid_input');
   }
   if (native.toolCalls.length === 0) {

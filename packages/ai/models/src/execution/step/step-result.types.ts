@@ -124,8 +124,8 @@ export type NativeResult =
       readonly kind: 'ok';
       /** Undefined when the provider stated none. */
       readonly finishReason: string | undefined;
-      /** The provider's input of some call was cut off, whatever the adapter put in its place. */
-      readonly cutOffInput?: boolean;
+      /** The adapter's calls are not those the provider sent (MOD-175). */
+      readonly hasOtherCalls?: boolean;
       readonly toolCalls: readonly NativeToolCall[];
       readonly content: readonly NativePart[];
       readonly responseMessages: readonly ModelMessage[];

@@ -2,14 +2,18 @@ import type {
   LanguageModelV4Middleware,
   LanguageModelV4StreamPart,
 } from '@ai-sdk/provider';
-import { findInputPieces, isCutOffInput } from './tool-input.rules.js';
+import {
+  findInputPieces,
+  isCutOffInput,
+  isSameInputs,
+} from './tool-input.rules.js';
 import type { InputPiece } from './tool-input.rules.js';
 
 type Part = LanguageModelV4StreamPart;
 
 /**
- * The tool-call inputs of one stream as the provider sent them. The adapter puts `{}` in the place of an input that is
- * no JSON and ends it like a whole one, so what was cut off can be told only from the provider's own frames (MOD-101).
+ * The tool calls of one stream as the provider sent them, against those the adapter hands over. The adapter puts `{}` in
+ * the place of an input it does not take and drops a call that never ended, and its parts do not tell (MOD-175).
  */
 export class ToolInputState {
   readonly middleware: LanguageModelV4Middleware = {
@@ -23,9 +27,12 @@ export class ToolInputState {
   };
 
   private readonly inputs = new Map<number, Pick<InputPiece, 'id' | 'text'>>();
+  private readonly handed: string[] = [];
 
-  hasCutOff(): boolean {
-    return [...this.inputs.values()].some(({ text }) => isCutOffInput(text));
+  /** Whether the calls handed over so far are not those the provider sent. */
+  hasOtherCalls(): boolean {
+    const sent = [...this.inputs.values()].map(({ text }) => text);
+    return !isSameInputs(sent, this.handed);
   }
 
   /** The source without its raw frames, and without the end of an input that was cut off (MOD-128). */
@@ -63,7 +70,12 @@ export class ToolInputState {
         findInputPieces(part.rawValue).forEach((piece) => {
           this.addPiece(piece);
         });
-      } else if (part.type !== 'tool-input-end' || !this.isCutOff(part.id)) {
+        continue;
+      }
+      if (part.type === 'tool-call') {
+        this.handed.push(part.input);
+      }
+      if (part.type !== 'tool-input-end' || !this.isCutOff(part.id)) {
         return part;
       }
     }
@@ -71,7 +83,7 @@ export class ToolInputState {
 
   /** A piece without a place belongs to the last call, as the adapter reads it. */
   private addPiece({ index, id, text }: InputPiece): void {
-    const place = index ?? Math.max(this.inputs.size - 1, 0);
+    const place = index ?? Math.max(-1, ...this.inputs.keys());
     const before = this.inputs.get(place);
     this.inputs.set(
       place,
@@ -82,8 +94,7 @@ export class ToolInputState {
   }
 
   private isCutOff(id: string): boolean {
-    return [...this.inputs.values()].some(
-      (input) => input.id === id && isCutOffInput(input.text),
-    );
+    const input = [...this.inputs.values()].find((sent) => sent.id === id);
+    return input !== undefined && isCutOffInput(input.text);
   }
 }

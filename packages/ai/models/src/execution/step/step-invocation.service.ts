@@ -127,12 +127,12 @@ export class StepInvocationService {
     const stream = new StepStreamState(reader, guard);
     const failure = await stream.readAll(request.abortSignal, preview);
     const cleanup = await stream.confirmCancellation(this.cleanupMs);
-    const cutOffInput = inputs.hasCutOff();
+    const hasOtherCalls = inputs.hasOtherCalls();
     return await toNativeResult(request, {
       step,
       failure,
       cleanup,
-      cutOffInput,
+      hasOtherCalls,
     });
   }
 }

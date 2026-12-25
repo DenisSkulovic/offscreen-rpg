@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 
 /** What one provider frame adds to the input of one tool call. */
@@ -31,15 +32,29 @@ export function findInputPieces(frame: unknown): readonly InputPiece[] {
   }));
 }
 
-/** Whether a whole input is neither JSON nor empty, which stands for `{}` (MOD-101, MOD-172). */
+/** Whether two sets of whole inputs are the same, in any order (MOD-175). */
+export function isSameInputs(
+  sent: readonly string[],
+  handed: readonly string[],
+): boolean {
+  return isDeepStrictEqual(
+    sent.map(toWhole).toSorted(),
+    handed.map(toWhole).toSorted(),
+  );
+}
+
+/** Whether an input ended before it was JSON; an empty one was not cut off (MOD-128, MOD-172). */
 export function isCutOffInput(text: string): boolean {
-  if (text.trim() === '') {
-    return false;
-  }
   try {
-    JSON.parse(text);
+    JSON.parse(toWhole(text));
     return false;
   } catch {
     return true;
   }
+}
+
+/** An empty input stands for `{}` (MOD-172). */
+function toWhole(text: string): string {
+  const input = text.trim();
+  return input === '' ? '{}' : input;
 }
