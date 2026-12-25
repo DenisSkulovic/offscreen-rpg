@@ -84,7 +84,7 @@ The interface is `RedisSubscriber` in [`src/subscriber.types.ts`](src/subscriber
 - **CA-13** When a lost subscriber connection is restored, its subscriptions are restored first, and then every listener is called once with `undefined`: messages may have been missed, so the listener reads its truth again.
 - **CA-32** The first connection calls no listener.
 - **CA-14** Once the release that a subscription returned has resolved, its listener is not called again, and every other listener keeps receiving, including those on the same channel.
-- **CA-15** If a listener throws, the exception is discarded, every other listener still receives the same message, and the connection keeps running.
+- **CA-15** If a listener throws, the exception is discarded, every other listener still receives the same message or the same notice of a gap (CA-13), and the connection keeps running.
 - **CA-16** The command deadline does not apply to the subscriber connection.
 - **CA-17** The subscriber connection is not closed for being idle: a quiet channel is healthy. (inspection)
 - **CA-18** After `close()`, no listener is called and the connection is closed.

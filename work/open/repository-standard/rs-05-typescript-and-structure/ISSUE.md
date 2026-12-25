@@ -52,7 +52,7 @@ Write the rules, then ask for the lint rules, then convert unit by unit, provide
 
 The rules are written, and the example compiles with strict settings. Pricing, Cache and Entitlements are the first units in the new form: rules only, a connection, and a database.
 
-Promises the conversion added because the code already kept them and nothing said so: MOD-88 (a cost in evidence is text), TV-81 (a database error reaches the caller), CA-35 (a message published during a gap is lost). One was corrected to the code: Text Versioning's TV-28 had promised a full frame beside every delta, and a small delta has none (TV-79).
+Promises the conversion added because the code already kept them and nothing said so: MOD-88 (a cost in evidence is text), TV-81 (a database error reaches the caller), CA-35 (a message published during a gap is lost). The time of a feature's last change is now a `Date` and no longer text. One was corrected to the code: Text Versioning's TV-28 had promised a full frame beside every delta, and a small delta has none (TV-79).
 
 ## Verification record
 

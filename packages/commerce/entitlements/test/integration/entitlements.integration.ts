@@ -97,7 +97,7 @@ test('ENT-2 ENT-23 a check answers from the last change, or from the default whe
   ]);
 });
 
-test('ENT-6 ENT-12 each change gets the next version and its own record', async () => {
+test('ENT-6 ENT-12 ENT-33 each change gets the next version and its own record', async () => {
   const first = makeNewChange();
   const second = makeNewChange({
     userId: first.userId,

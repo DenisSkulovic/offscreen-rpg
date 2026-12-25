@@ -215,7 +215,7 @@ test('ENT-14 a read whose state cannot be read rejects', async () => {
   await expect(read).rejects.toMatchObject({ cause: LOST });
 });
 
-test('ENT-6 ENT-12 ENT-32 a first change adds the state and records the default it replaced', async () => {
+test('ENT-6 ENT-12 ENT-32 ENT-33 a first change adds the state and records the default it replaced', async () => {
   const { setFeature, listStatements } = setup([
     NO_RECORD,
     makeFirstState([{ version: 1 }]),
@@ -236,7 +236,7 @@ test('ENT-6 ENT-12 ENT-32 a first change adds the state and records the default 
   ]);
 });
 
-test('ENT-6 ENT-12 ENT-16 a later change locks the state, moves it and records what it replaced', async () => {
+test('ENT-6 ENT-12 ENT-16 ENT-33 a later change locks the state, moves it and records what it replaced', async () => {
   const { setFeature, listStatements } = setup([
     NO_RECORD,
     { statement: STATE_LOCK, answer: [makeStateRow()], times: 1 },

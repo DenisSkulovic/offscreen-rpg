@@ -55,7 +55,8 @@ None: the package reads no setting; its database arrives with each call.
 
 ### Changing
 
-- **ENT-6** When `setFeature` names the feature's current version, or none for a feature never changed, it grants or revokes the feature, records the change and returns `updated` with the next version ([operators](../../../docs/product/policies/access-and-entitlements.md#operators)).
+- **ENT-6** When `setFeature` names the feature's current version, or none for a feature never changed, it grants or revokes the feature and returns `updated` with the next version ([operators](../../../docs/product/policies/access-and-entitlements.md#operators)).
+- **ENT-33** When `setFeature` returns `updated`, the change is recorded once, under its change identity and the new version.
 - **ENT-25** If the named version is not the current one, `setFeature` is refused with `version_mismatch` and changes nothing.
 - **ENT-7** When a recorded change identity arrives again with the same input, `setFeature` returns `existing` with the version that change gave, and changes nothing.
 - **ENT-27** If a recorded change identity arrives with a different input, `setFeature` returns `conflict` and changes nothing.
@@ -79,9 +80,9 @@ None: the package reads no setting; its database arrives with each call.
 
 A statement the row does not name holds for the package as a whole.
 
-| Service          | Responsible for                                                 | Statements                                                                                          | May call | Not its job                             |
-| ---------------- | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | -------- | --------------------------------------- |
-| `FeatureService` | Which features an account holds, and operators' changes to them | ENT-1, ENT-2, ENT-6, ENT-7, ENT-9, ENT-10, ENT-12, ENT-16, ENT-22 to ENT-25, ENT-27, ENT-28, ENT-30 | none     | Which operator may make a change; money |
+| Service          | Responsible for                                                 | Statements                                                                                                          | May call | Not its job                             |
+| ---------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | -------- | --------------------------------------- |
+| `FeatureService` | Which features an account holds, and operators' changes to them | ENT-1, ENT-2, ENT-6, ENT-7, ENT-9, ENT-10, ENT-12, ENT-16, ENT-22 to ENT-25, ENT-27, ENT-28, ENT-30, ENT-32, ENT-33 | none     | Which operator may make a change; money |
 
 ## Files
 
