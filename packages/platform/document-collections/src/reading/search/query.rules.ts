@@ -1,7 +1,12 @@
 import { extractLines } from '../../lines/lines.rules.js';
-import type { InvalidQuery, SearchMode } from './search.types.js';
+import type {
+  InvalidQuery,
+  RankedWorkingBody,
+  SearchMode,
+} from './search.types.js';
 
 export const MAX_QUERY_LENGTH = 1000;
+const EXCERPT_UNITS = 200;
 
 /**
  * Positive terms of a `websearch_to_tsquery` string, in order, for line localization
@@ -48,20 +53,30 @@ export function validateQuery(
   return undefined;
 }
 
-/** Line of the first positive term inside the best chunk, document-relative; else null. */
-export function localizeLine(
+/**
+ * Where the first positive term is inside the best chunk: its document-relative line, and that
+ * line as the excerpt. Without one there is no line, and the excerpt is the chunk's first line
+ * with words.
+ */
+export function localizeMatch(
   query: string,
   chunkText: string | null,
   linesBefore: number,
-): number | null {
+): Pick<RankedWorkingBody, 'line' | 'excerpt'> {
+  const chunk = chunkText ?? '';
   const [term] = positiveTerms(query);
-  if (term === undefined || chunkText === null) {
-    return null;
-  }
-  const found = extractLines(chunkText, new RegExp(escapeRegExp(term), 'i'), {
-    maxCountPerFile: 1,
-  }).matches[0];
-  return found === undefined ? null : linesBefore + found.line;
+  const found =
+    term === undefined
+      ? undefined
+      : extractLines(chunk, new RegExp(escapeRegExp(term), 'i'), {
+          maxCountPerFile: 1,
+        }).matches[0];
+  const shown =
+    found?.text ?? chunk.split('\n').find((line) => line.trim() !== '') ?? '';
+  return {
+    line: found === undefined ? null : linesBefore + found.line,
+    excerpt: shown.slice(0, EXCERPT_UNITS),
+  };
 }
 
 /** The end of the token or quoted phrase at `index`, and the words it contributes. */

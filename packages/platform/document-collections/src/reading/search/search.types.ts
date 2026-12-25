@@ -18,6 +18,8 @@ export interface SearchItem {
   readonly path: string;
   /** 1-based line of the first positive term in the best chunk; null for a document lead. */
   readonly line: number | null;
+  /** That line, or the first one with words of the best chunk; absent for metadata mode (DC-157). */
+  readonly excerpt?: string;
   /** Content-mode rank score; absent for metadata mode. Lets Story Play merge working text before `limit`. */
   readonly score?: number;
 }
@@ -82,6 +84,7 @@ export interface RankedWorkingBody {
   readonly score: number;
   /** 1-based line of the first positive term in the best chunk, as the indexed search gives it. */
   readonly line: number | null;
+  readonly excerpt: string;
 }
 
 export type RankWorkingResult =

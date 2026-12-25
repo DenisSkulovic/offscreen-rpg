@@ -1,4 +1,4 @@
-import { localizeLine } from './query.rules.js';
+import { localizeMatch } from './query.rules.js';
 import type { orderHits } from './ranked-hits.rules.js';
 import type {
   ContentRow,
@@ -17,7 +17,7 @@ export function contentHits(
       documentId: row.document_id,
       versionId: row.version_id,
       path: row.path,
-      line: localizeLine(query, row.chunk_text, Number(row.lines_before ?? 0)),
+      ...localizeMatch(query, row.chunk_text, Number(row.lines_before ?? 0)),
       score: Number(row.score),
     })),
     keys: rows.map((row) => ({
@@ -57,6 +57,7 @@ export function onDemandHits(
       versionId: row.version_id,
       path: row.path,
       line: hit.line,
+      excerpt: hit.excerpt,
       score: hit.score,
     })),
     keys: ordered.map(({ hit, row }) => ({

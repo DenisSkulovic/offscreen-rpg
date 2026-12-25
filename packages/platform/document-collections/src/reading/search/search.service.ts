@@ -5,7 +5,7 @@ import { NOT_AVAILABLE } from '../../operations/operation.types.js';
 import type { DocumentTextService } from '../../texts/document-text.service.js';
 import type { EditionRepository } from '../../versions/edition.repository.js';
 import type { EditionRef } from '../../versions/edition.types.js';
-import { localizeLine, validateQuery } from './query.rules.js';
+import { localizeMatch, validateQuery } from './query.rules.js';
 import { compareRanked, orderHits } from './ranked-hits.rules.js';
 import {
   MAX_WORKING_BODIES,
@@ -338,7 +338,7 @@ export class SearchService {
     return {
       id: row.id,
       score: Number(row.score),
-      line: localizeLine(query, chunks[best] ?? null, linesBefore),
+      ...localizeMatch(query, chunks[best] ?? null, linesBefore),
     };
   }
 }
