@@ -60,8 +60,11 @@ const lastOf = (hook: Hook) => hook.result.current.last;
 const isBlocked = (hook: Hook) => hook.result.current.stored !== 'absent';
 
 /** Waits until the last start is no longer being sent, and answers what became of it. */
+/** Looks every 5 ms: a hook changes no document, so nothing else tells `waitFor` to look again. */
+const soon = <T>(check: () => T): Promise<T> => waitFor(check, { interval: 5 });
+
 async function settled(hook: Hook): Promise<StartOutcome> {
-  return waitFor(() => {
+  return soon(() => {
     const outcome = lastOf(hook)?.outcome;
     if (outcome === undefined || outcome === 'sending') {
       throw new Error('not settled');
@@ -82,7 +85,7 @@ async function sendAgain(hook: Hook, count: number) {
   act(() => {
     hook.result.current.sendAgain();
   });
-  await waitFor(() => {
+  await soon(() => {
     expect(posts).toHaveLength(count);
   });
   await settled(hook);
@@ -186,7 +189,7 @@ describe('useStart', () => {
       hook.result.current.sendAgain();
       hook.result.current.sendAgain();
     });
-    await waitFor(() => {
+    await soon(() => {
       expect(push).toHaveBeenCalledTimes(1);
     });
     expect(posts).toHaveLength(2);
@@ -256,7 +259,7 @@ describe('useStart', () => {
     act(() => {
       hook.result.current.send(request);
     });
-    await waitFor(() => {
+    await soon(() => {
       expect(posts).toHaveLength(2);
     });
   });
@@ -339,14 +342,14 @@ describe('useStart', () => {
       act(() => {
         hook.result.current.send(request);
       });
-      await waitFor(() => {
+      await soon(() => {
         expect(posts).toHaveLength(1);
       });
       const { queryKey } = storyListOptions(OWNER_TAG);
       hook.client.setQueryData(queryKey, { pages: [], pageParams: [] });
       hook.unmount();
       held.resolve(null);
-      await waitFor(() => {
+      await soon(() => {
         expect(storedRecord()).toBeNull();
       });
       await settle();
@@ -365,14 +368,14 @@ describe('useStart', () => {
     act(() => {
       left.result.current.send(request);
     });
-    await waitFor(() => {
+    await soon(() => {
       expect(posts).toHaveLength(1);
     });
     left.unmount();
     const back = rendered();
     expect(isBlocked(back)).toBe(true);
     held.resolve(null);
-    await waitFor(() => {
+    await soon(() => {
       expect(push).toHaveBeenCalledTimes(1);
     });
     expect(push).toHaveBeenCalledWith(`/stories/starts/${firstKey()}`);
@@ -396,11 +399,11 @@ describe('useStart', () => {
       storyListOptions(OWNER_TAG),
     );
     const stop = list.subscribe(() => undefined);
-    await waitFor(() => {
+    await soon(() => {
       expect(listReads).toBe(1);
     });
     await started(hook);
-    await waitFor(() => {
+    await soon(() => {
       expect(list.getCurrentResult().data?.pages).toHaveLength(1);
     });
     expect(listReads).toBe(2);
