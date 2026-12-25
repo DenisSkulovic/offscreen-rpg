@@ -61,7 +61,7 @@ test.each([
   { name: 'the limit 101', page: { limit: '101' }, accepted: false },
   { name: 'the limit 1.5', page: { limit: '1.5' }, accepted: false },
 ])(
-  'DC-87 DC-151 whether a query for a page with $name is accepted is $accepted',
+  'DC-151 whether a query for a page with $name is accepted is $accepted',
   ({ page, accepted }) => {
     const collections = { ...catalogue, ...page };
 
@@ -134,7 +134,7 @@ test.each([
   { count: 100, accepted: true },
   { count: 101, accepted: false },
 ])(
-  'DC-87 DC-151 whether a page of $count items is an answer is $accepted',
+  'DC-151 whether a page of $count items is an answer is $accepted',
   ({ count, accepted }) => {
     const collections = {
       items: Array.from({ length: count }, () => collection),

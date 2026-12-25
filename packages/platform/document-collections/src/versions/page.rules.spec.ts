@@ -11,17 +11,17 @@ test.each([
   { asked: 100, held: 100 },
   { asked: 101, held: 100 },
 ])(
-  'DC-87 DC-151 a page limit of $asked is held to $held',
+  'DC-151 DC-155 a page limit of $asked is held to $held',
   ({ asked, held }) => {
     expect(clampLimit(asked)).toBe(held);
   },
 );
 
-test('DC-87 a page whose limit is not named holds what is usual for it', () => {
+test('DC-155 a page whose limit is not named holds what is usual for it', () => {
   expect(clampLimit(undefined, 50)).toBe(50);
 });
 
-test('DC-87 a page holds at most 100 items', () => {
+test('DC-151 a page holds at most 100 items', () => {
   expect(MAX_PAGE).toBe(100);
 });
 

@@ -8,13 +8,13 @@ import {
   deleted,
   ID,
   lifecycle,
+  LIFECYCLE_REPEATS,
+  LIFECYCLE_WRITES,
   OPERATION,
   owned,
   OWNER_WRITES,
   owners,
   recorded,
-  restored,
-  retired,
   revocation,
   REVOCATION_DIGEST,
   updated,
@@ -285,7 +285,7 @@ test.each([
   },
 );
 
-test('DC-30 an operation id that was spent on another input conflicts', async () => {
+test('DC-105 an operation id that was spent on another input conflicts', async () => {
   const { collectionService, db } = setup([
     ordinaryRoot(ID),
     membership(ID, 'alice', 'owner'),
@@ -333,45 +333,36 @@ test.each([
   },
 );
 
-test.each([
-  {
-    operation: 'retireCollection',
-    retiredAt: null,
-    kind: 'collection-retired',
-    change: [retired],
-  },
-  {
-    operation: 'retireCollection',
-    retiredAt: 'then',
-    kind: 'unchanged',
-    change: [],
-  },
-  {
-    operation: 'restoreCollection',
-    retiredAt: 'then',
-    kind: 'collection-restored',
-    change: [restored],
-  },
-  {
-    operation: 'restoreCollection',
-    retiredAt: null,
-    kind: 'unchanged',
-    change: [],
-  },
-] as const)(
-  'DC-8 $operation is recorded as $kind when the collection was retired at $retiredAt',
-  async ({ operation, retiredAt, kind, change }) => {
+test.each(LIFECYCLE_WRITES)(
+  'DC-8 DC-72 $operation is recorded under its own action as $kind when the collection was retired at $retiredAt',
+  async ({ operation, retiredAt, kind, change, action, digest }) => {
     const { collectionService, db } = setup([
       ordinaryRoot(ID, { retiredAt }),
       membership(ID, 'alice', 'owner'),
       receiptRead(ID, OPERATION),
       ...change,
-      recorded(kind),
+      recorded(action, digest, kind),
     ]);
 
     const result = await collectionService[operation](db, alice, lifecycle);
 
     expect(result).toStrictEqual({ kind, replayed: false });
+  },
+);
+
+test.each(LIFECYCLE_REPEATS)(
+  'DC-30 DC-105 $operation under the id of $record answers $expected.kind',
+  async ({ operation, receipt, expected }) => {
+    const { collectionService, db, queries } = setup([
+      ordinaryRoot(ID, { retiredAt: 'then' }),
+      membership(ID, 'alice', 'owner'),
+      receiptRead(ID, OPERATION, [receipt]),
+    ]);
+
+    const result = await collectionService[operation](db, alice, lifecycle);
+
+    expect(result).toStrictEqual(expected);
+    expect(writtenTables(queries())).toStrictEqual([]);
   },
 );
 

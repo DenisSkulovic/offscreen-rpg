@@ -115,7 +115,7 @@ test.each([
   { name: 'canceled', error: TIMEOUT },
   { name: 'canceled in its cause', error: new Error('x', { cause: TIMEOUT }) },
 ])(
-  'DC-56 DC-78 a page that is $name ends the grep as incomplete with the documents before it',
+  'DC-56 DC-78 DC-153 a page that is $name ends the grep as incomplete with the documents before it',
   async ({ error }) => {
     const { scan } = setup();
     const fetchPage = vi
@@ -144,7 +144,7 @@ test.each([
   { stop: 'aborted', incomplete: 'aborted' },
   { stop: 'resource', incomplete: 'resource' },
 ] as const)(
-  'DC-56 DC-78 matching that stops by $stop keeps the documents before it and is incomplete as $incomplete',
+  'DC-56 DC-78 DC-153 matching that stops by $stop keeps the documents before it and is incomplete as $incomplete',
   async ({ stop, incomplete }) => {
     const { scan } = setup();
     const { fetchPage } = makePager({ a: 'foo', b: 'foo' });

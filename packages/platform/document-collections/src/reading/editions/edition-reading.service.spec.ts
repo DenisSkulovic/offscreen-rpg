@@ -378,7 +378,7 @@ test('DC-44 metadata holds only the pairs of a document and a version live at th
   ]);
 });
 
-test('DC-151 metadata of 5,000 pairs is read, and of one more refused before anything is read', async () => {
+test('DC-156 metadata of 5,000 pairs is read, and of one more refused before anything is read', async () => {
   const { readMetadata, queries } = setup([liveDocuments(ref, [], 'v')]);
 
   const refused = readMetadata(makePairs(5001));

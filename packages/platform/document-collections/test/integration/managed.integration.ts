@@ -81,7 +81,7 @@ test('DC-30 DC-34 a repeated managed publication returns its edition and makes n
   assert.deepEqual(await publish(edition), { ...first, replayed: true });
 });
 
-test('DC-34 another scope cannot publish into a managed collection', async () => {
+test('DC-132 another scope cannot publish into a managed collection', async () => {
   const id = await newManaged(store.db, manager);
   const foreign = { ...manager, scopeId: 'story-2' };
   assert.deepEqual(

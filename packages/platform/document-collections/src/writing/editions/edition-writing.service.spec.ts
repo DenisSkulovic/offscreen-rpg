@@ -1,11 +1,13 @@
-import { expect, test, vi } from 'vitest';
+import { expect, test } from 'vitest';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import type { ExpectedStatement } from '@offscreen/db/testing';
 import {
   admission,
+  alice,
   COLLECTION,
   committed,
   creation,
+  digestOf,
   editRecord,
   GONE,
   headRead,
@@ -21,6 +23,7 @@ import {
   titleRead,
   UNKNOWN,
 } from '../../../test/fixtures/edits.js';
+import { watchLog } from '../../../test/fixtures/log-watch.js';
 import {
   lockedRoot,
   membership,
@@ -30,20 +33,10 @@ import {
 } from '../../../test/fixtures/statements.js';
 import { makeTextService } from '../../../test/fixtures/text-service.js';
 import { CollectionLockRepository } from '../../operations/collection-lock.repository.js';
-import { canonicalDigest } from '../../operations/operation-digest.rules.js';
 import { OperationReceiptRepository } from '../../operations/operation-receipt.repository.js';
 import { prepareBatch } from './batch.rules.js';
 import { EditionWriteRepository } from './edition-write.repository.js';
 import { EditionWritingService } from './edition-writing.service.js';
-
-const alice = { userId: 'alice' };
-
-/** The digest under which Alice's batch is recorded. */
-function digestOf(batch: Record<string, unknown>): string {
-  const prepared = prepareBatch(batch);
-  expect.assert(prepared.kind === 'ok');
-  return canonicalDigest('edit-batch', alice, prepared.batch.digestInput);
-}
 
 function setup(given: readonly ExpectedStatement[] = []) {
   const editionWritingService = new EditionWritingService(
@@ -134,7 +127,8 @@ test.each([
   },
 );
 
-test('DC-20 DC-67 DC-68 an edit writes texts, record, edition, closes, opens and search text, in this order', async () => {
+test('DC-20 DC-67 DC-68 DC-83 an edit writes texts, record, edition, closes, opens and search text, in this order, and logs nothing', async () => {
+  const logged = watchLog();
   const { applyBatch, queries } = setup([
     ...threeChangesUpTo([NOTE.versionId, GONE.versionId]),
     ...opened,
@@ -156,6 +150,7 @@ test('DC-20 DC-67 DC-68 an edit writes texts, record, edition, closes, opens and
     'collection_search_chunk',
     'collection_search_text',
   ]);
+  expect(logged).toStrictEqual([]);
 });
 
 test('DC-75 an edit locks the collection before it reads anything else', async () => {
@@ -220,7 +215,7 @@ test.each([
     expected: { kind: 'operation_conflict' },
   },
 ])(
-  'DC-30 an operation id recorded for $record answers $expected.kind',
+  'DC-30 DC-105 an operation id recorded for $record answers $expected.kind',
   async ({ receipt, expected }) => {
     const { applyBatch } = setup([
       ordinaryRoot(COLLECTION),
@@ -244,7 +239,7 @@ test('DC-22 an edit that names an older base conflicts before any text is stored
   expect(result).toStrictEqual({ kind: 'conflict', reason: 'base_edition' });
 });
 
-test('DC-23 a batch that is more than one edit of a document must name its base', async () => {
+test('DC-130 a batch that is more than one edit of a document must name its base', async () => {
   const { applyBatch } = setup(admission);
 
   const result = await applyBatch({ changes: threeChanges });
@@ -311,7 +306,7 @@ test('DC-68 an edit of an edition that is not stored fails', async () => {
   await expect(editing).rejects.toThrow('Head edition is missing');
 });
 
-test('DC-26 restoring a live document conflicts', async () => {
+test('DC-131 restoring a live document conflicts', async () => {
   const { applyBatch } = setup([...admission, ...headReads(4, [NOTE])]);
 
   const result = await applyBatch({
@@ -326,7 +321,7 @@ test('DC-26 restoring a live document conflicts', async () => {
   });
 });
 
-test('DC-26 restoring from a version the document never had conflicts', async () => {
+test('DC-131 restoring from a version the document never had conflicts', async () => {
   const { applyBatch } = setup([
     ...admission,
     ...headReads(4, []),
@@ -351,7 +346,7 @@ test('DC-26 restoring from a version the document never had conflicts', async ()
 });
 
 test('DC-83 an invalid edit opens no transaction, and neither its answer nor the log holds its text', async () => {
-  const written = vi.spyOn(process.stdout, 'write');
+  const logged = watchLog();
   const { applyBatch, statements } = setup();
 
   const result = await applyBatch({
@@ -361,7 +356,7 @@ test('DC-83 an invalid edit opens no transaction, and neither its answer nor the
   expect(result.kind).toBe('invalid_input');
   expect(JSON.stringify(result)).not.toContain('secret');
   expect(statements).toStrictEqual([]);
-  expect(written).not.toHaveBeenCalled();
+  expect(logged).toStrictEqual([]);
 });
 
 test('DC-23 editing one document is a batch of one update without a base', async () => {

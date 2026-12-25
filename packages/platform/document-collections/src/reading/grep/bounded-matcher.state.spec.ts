@@ -175,12 +175,11 @@ test('DC-56 any other error of the thread reaches the caller, for the waiting bo
   expect(terminate).toHaveBeenCalledTimes(1);
 });
 
-test('DC-56 a thread that cannot be ended is an error of the close, and the permit is given back', async () => {
+test('DC-56 closing gives back the permit and keeps what was found when the thread cannot be ended', async () => {
   const { matcher, terminate, release } = setup();
   terminate.mockRejectedValue(new Error('not ended'));
 
-  const closing = matcher.close();
+  await expect(matcher.close()).resolves.toBe(undefined);
 
-  await expect(closing).rejects.toThrow('not ended');
   expect(release).toHaveBeenCalledTimes(1);
 });

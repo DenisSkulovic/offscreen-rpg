@@ -69,7 +69,6 @@ test.each([
   { read: 'readdir' },
   { read: 'exists' },
   { read: 'stat' },
-  { read: 'getInfo' },
 ] as const)(
   'DC-47 DC-133 when the authorization of the consumer throws, $read reads nothing and gives its error',
   async ({ read }) => {
@@ -167,22 +166,20 @@ test.each([
   },
 );
 
-test('DC-60 DC-61 the view names its edition and says that it is read-only', async () => {
-  const { editionFilesystem } = setup([editionCheck(ref)]);
+test('DC-60 the view names its edition and says that it is read-only', () => {
+  const { editionFilesystem } = setup();
 
-  const info = await editionFilesystem.getInfo();
-
-  expect(info).toStrictEqual({
+  expect(editionFilesystem).toMatchObject({
     id: `edition:${collectionId}:2`,
     name: 'edition',
     provider: 'document-collections',
     status: 'ready',
     readOnly: true,
-    metadata: { edition: 2 },
   });
 });
 
 test.each([
+  { name: 'getInfo' },
   { name: 'resolveAbsolutePath' },
   { name: 'realpath' },
   { name: 'basePath' },

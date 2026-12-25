@@ -282,7 +282,7 @@ test('DC-23 DC-67 DC-75 two documents given one new body at once both commit, an
 
 // ---------------------------------------------------------------- what the database refuses
 
-test('DC-68 the application runtime cannot rewrite or delete committed rows', async () => {
+test('DC-68 DC-154 the application runtime cannot rewrite or delete committed rows', async () => {
   const id = await newCollection(store.db);
   await commit(store.db, id, [create('i.md', 'immutable')]);
   for (const statement of [

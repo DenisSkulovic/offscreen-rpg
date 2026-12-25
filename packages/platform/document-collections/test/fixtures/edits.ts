@@ -1,5 +1,7 @@
 import type { ExpectedStatement } from '@offscreen/db/testing';
 import { calculateDigest } from '@offscreen/text-versioning';
+import { canonicalDigest } from '../../src/operations/operation-digest.rules.js';
+import { prepareBatch } from '../../src/writing/editions/batch.rules.js';
 import {
   liveTexts,
   membership,
@@ -9,6 +11,7 @@ import {
   storingTexts,
 } from './statements.js';
 
+export const alice = { userId: 'alice' };
 export const COLLECTION = '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
 export const OPERATION = '4f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6d';
 
@@ -197,4 +200,13 @@ export function makeBatch(changes: object = {}): Record<string, unknown> {
     changes: [makeRename()],
     ...changes,
   };
+}
+
+/** The digest under which Alice's batch is recorded. */
+export function digestOf(batch: Record<string, unknown>): string {
+  const prepared = prepareBatch(batch);
+  if (prepared.kind !== 'ok') {
+    throw new Error('The batch of the case is not valid');
+  }
+  return canonicalDigest('edit-batch', alice, prepared.batch.digestInput);
 }

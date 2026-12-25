@@ -102,7 +102,7 @@ test('DC-7 DC-75 two Owners who demote each other at once leave one Owner', asyn
   ]);
 });
 
-test('DC-9 a retired collection keeps its texts for its Owners, and other members read nothing until it is restored', async () => {
+test('DC-9 DC-104 a retired collection keeps its texts for its Owners, and other members read nothing until it is restored', async () => {
   const reader = person('reader');
   const id = await newCollection(store.db);
   await share(store.db, id, reader, 'reader');
@@ -129,7 +129,7 @@ test('DC-9 a retired collection keeps its texts for its Owners, and other member
   assert.ok(read.kind === 'ok' && read.text === 'kept');
 });
 
-test('DC-9 DC-48 the catalogue lists the active collections an actor owns or was given, at their current title', async () => {
+test('DC-48 DC-104 the catalogue lists the active collections an actor owns or was given, at their current title', async () => {
   const [me, other] = [person('me'), person('other')];
   const mine = await newCollection(store.db, { owner: me, title: 'Alpha' });
   await commit(store.db, mine, [create('a.md', 'a')], {

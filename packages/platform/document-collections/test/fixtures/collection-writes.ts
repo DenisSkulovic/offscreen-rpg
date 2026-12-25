@@ -60,13 +60,75 @@ export const deleted: ExpectedStatement = {
 };
 
 /** The two changes of a collection's lifecycle. */
-export const retired: ExpectedStatement = {
+const retired: ExpectedStatement = {
   statement: /set "retired_at" = now\(\)/,
   values: [ID],
   times: 1,
 };
-export const restored: ExpectedStatement = {
+const restored: ExpectedStatement = {
   statement: /set "retired_at" = \$1/,
   values: [null, ID],
   times: 1,
 };
+
+const RETIREMENT = {
+  action: 'retire-collection',
+  digest: canonicalDigest('retire-collection', alice, { collectionId: ID }),
+};
+const RESTORATION = {
+  action: 'restore-collection',
+  digest: canonicalDigest('restore-collection', alice, { collectionId: ID }),
+};
+
+/** Both lifecycle writes on a collection in each state, and what each records. */
+export const LIFECYCLE_WRITES = [
+  {
+    operation: 'retireCollection',
+    retiredAt: null,
+    kind: 'collection-retired',
+    change: [retired],
+    ...RETIREMENT,
+  },
+  {
+    operation: 'retireCollection',
+    retiredAt: 'then',
+    kind: 'unchanged',
+    change: [],
+    ...RETIREMENT,
+  },
+  {
+    operation: 'restoreCollection',
+    retiredAt: 'then',
+    kind: 'collection-restored',
+    change: [restored],
+    ...RESTORATION,
+  },
+  {
+    operation: 'restoreCollection',
+    retiredAt: null,
+    kind: 'unchanged',
+    change: [],
+    ...RESTORATION,
+  },
+] as const;
+
+const retirementReceipt = {
+  digest: RETIREMENT.digest,
+  resultKind: 'collection-retired',
+};
+
+/** Both lifecycle writes under an operation id that a retirement has used. */
+export const LIFECYCLE_REPEATS = [
+  {
+    operation: 'retireCollection',
+    record: 'the same retirement',
+    receipt: retirementReceipt,
+    expected: { kind: 'collection-retired', replayed: true },
+  },
+  {
+    operation: 'restoreCollection',
+    record: 'a retirement',
+    receipt: retirementReceipt,
+    expected: { kind: 'operation_conflict' },
+  },
+] as const;

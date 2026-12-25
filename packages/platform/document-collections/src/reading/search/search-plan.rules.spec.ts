@@ -38,9 +38,12 @@ test.each([
   { asked: 2.9, held: 2 },
   { asked: 100, held: 100 },
   { asked: 101, held: 100 },
-])('DC-87 a search page of $asked hits holds $held', ({ asked, held }) => {
-  expect(makePlan({ limit: asked }).limit).toBe(held);
-});
+])(
+  'DC-151 DC-155 a search page of $asked hits holds $held',
+  ({ asked, held }) => {
+    expect(makePlan({ limit: asked }).limit).toBe(held);
+  },
+);
 
 test.each([
   { asked: undefined, held: 10_000 },
