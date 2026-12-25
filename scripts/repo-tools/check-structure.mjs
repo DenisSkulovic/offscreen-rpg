@@ -58,6 +58,7 @@ const CONTROL_FILES = [
   'oxlint.config.ts',
   'oxlint.server.config.ts',
   'scripts/lint',
+  'scripts/repo-tools/lint-exceptions.check.ts',
   '.dependency-cruiser.cjs',
   'packages/foundation/config/typescript',
   'packages/foundation/config/package.json',
@@ -133,6 +134,7 @@ if (authorized !== undefined)
 // It keeps the tools from changing silently; it is not a supply-chain guarantee.
 const PROTECTED_SCRIPTS = [
   'check:structure',
+  'docs:check',
   'lint',
   'lint:root',
   'lint:deps',

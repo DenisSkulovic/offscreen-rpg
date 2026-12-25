@@ -15,4 +15,4 @@ lint_files=$(git diff --cached --name-only --diff-filter=ACMR -- '*.ts' '*.tsx' 
 out=$(TURBO_PRINT_VERSION_DISABLED=1 pnpm -s exec turbo run build --filter='[HEAD]' --output-logs=errors-only 2>&1) ||
   { printf '%s\n' "$out" >&2; exit 1; }
 git diff --cached --name-only --diff-filter=ACMR -z -- '*.ts' '*.tsx' '*.mts' '*.cts' '*.js' '*.mjs' '*.cjs' |
-  xargs -0 -r pnpm -s exec oxlint --threads=2 --no-error-on-unmatched-pattern
+  xargs -0 -r pnpm -s exec oxlint -c oxlint.config.ts --threads=2 --no-error-on-unmatched-pattern

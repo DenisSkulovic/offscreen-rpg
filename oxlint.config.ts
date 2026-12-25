@@ -719,7 +719,8 @@ const overrides: OxlintOverride[] = [
         reactHooks.configs.flat['recommended-latest'],
         ...queryPlugin.configs['flat/recommended-strict'],
       ),
-      // Rules the React presets leave off.
+      // Rules the React presets leave off. Two more, `no-implicit-key` and `no-implicit-ref`, need type
+      // information.
       'react-hooks/no-deriving-state-in-effects': 'error',
       '@eslint-react/no-duplicate-key': 'error',
       // It needs type information.

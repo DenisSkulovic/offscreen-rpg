@@ -149,7 +149,7 @@ By kind of file:
 - a plain module directly in `src/` imports neither React nor Next; `index.ts` holds only exports; a file in `server/` imports `server-only`, except its `index.ts`, which needs it only when it exports a module from outside `server/`, as web-http's does; lint does not check that one;
 - a page takes its props from `PageProps`, a route file imports its host through `@/`, and `error.tsx` does not use `reset`.
 
-dependency-cruiser (`pnpm lint:deps`) refuses an `index.ts` imported from inside its own package, so a second barrel has no use, and a `./testing` export outside tests. Prettier orders the class names. ESLint refuses a direct import of server code from a `'use client'` file, and so does dependency-cruiser for the packages; neither is a guarantee about the bundle. Lint sees the usual spelling, not every one: `React.useMemo`, `window.onbeforeunload`, a renamed problem and a dynamic import pass it. The rest is judged in review, against the packages' source and not a green run.
+dependency-cruiser (`pnpm lint:deps`) refuses an `index.ts` imported from inside its own package, so a second barrel has no use, and a `./testing` export outside tests. Prettier orders the class names. lint refuses a direct import of server code from a `'use client'` file, and so does dependency-cruiser for the packages; neither is a guarantee about the bundle. Lint sees the usual spelling, not every one: `React.useMemo`, `window.onbeforeunload`, a renamed problem and a dynamic import pass it. The rest is judged in review, against the packages' source and not a green run.
 
 ## Anti-patterns (review triggers)
 

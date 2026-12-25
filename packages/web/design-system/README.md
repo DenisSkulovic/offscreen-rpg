@@ -91,7 +91,7 @@ Storyhand is one stable reading and choosing surface whose atmosphere may change
 
 ## Import boundary enforcement
 
-`pnpm lint:deps` (dependency-cruiser) checks the resolved import graph of `src/**`: `design-system-leaf` refuses any workspace, app, Next or auth import, `browser-no-server` refuses Node built-ins and server libraries, and `no-cross-package-relative` refuses a relative import that escapes the package. Dynamic imports with a computed specifier are refused by ESLint.
+`pnpm lint:deps` (dependency-cruiser) checks the resolved import graph of `src/**`: `design-system-leaf` refuses any workspace, app, Next or auth import, `browser-no-server` refuses Node built-ins and server libraries, and `no-cross-package-relative` refuses a relative import that escapes the package. Dynamic imports with a computed specifier are refused by lint.
 
 ## Known gaps
 

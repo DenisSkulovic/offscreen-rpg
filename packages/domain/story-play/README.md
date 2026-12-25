@@ -43,7 +43,7 @@ Playing a story: accept what the participant asked for, run the Storyteller's st
 | `./schemas`    | anyone (browser safe) | request and response shapes and the refusal codes, Zod only                                                                              |
 | `./db`         | migrations            | Drizzle tables, declared in `db/tables/`                                                                           |
 
-Everything else is internal and tests reach it by relative import. Cross-package foreign keys use only the public `./db` exports of the owning packages. Only the file named in the lint guard may import `settleAttempt` from Usage (`eslint.config.mjs`). Story Play reads Usage facts only through `@offscreen/usage/composition`, never by querying Usage tables.
+Everything else is internal and tests reach it by relative import. Cross-package foreign keys use only the public `./db` exports of the owning packages. Only the file named in the lint guard may import `settleAttempt` from Usage (`oxlint.config.ts`). Story Play reads Usage facts only through `@offscreen/usage/composition`, never by querying Usage tables.
 
 ## Codec saturation
 
