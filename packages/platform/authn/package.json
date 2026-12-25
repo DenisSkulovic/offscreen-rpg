@@ -23,7 +23,7 @@
     "schema:generate": "auth generate --config scripts/auth.generate.ts --output src/db/auth.table.ts --yes",
     "test:unit": "node node_modules/@offscreen/config/bin/unit-test-vitest.ts --coverage.enabled --project=unit",
     "test:integration": "vitest run --project=integration --coverage.enabled --coverage.reportsDirectory=coverage-integration",
-    "lint": "oxlint -c ../../../oxlint.config.ts",
+    "lint": "oxlint -c ../../../oxlint.config.ts --threads=2",
     "lint:deps": "node node_modules/@offscreen/config/bin/lint-deps.ts"
   },
   "dependencies": {

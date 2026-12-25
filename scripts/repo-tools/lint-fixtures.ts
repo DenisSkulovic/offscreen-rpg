@@ -154,6 +154,7 @@ async function run(trees: string): Promise<Report> {
     execFile(
       command,
       [
+        '--threads=2',
         '--no-ignore',
         '--ignore-pattern',
         '**/oxlint.config.ts',

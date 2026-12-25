@@ -44,11 +44,12 @@ else
   git diff --name-only --diff-filter=d -z "$base" HEAD | xargs -0 -r pnpm -s exec prettier --check --ignore-unknown
 fi
 # Every unit's tasks: the shared task cache replays each task whose inputs did not change, so only
-# what the change reaches runs. Four tasks at once: wider runs of type-aware lint and tests exhaust a
-# small workstation's memory. Unit tests only: integration and end-to-end tests run by hand and in CI.
+# what the change reaches runs. Two compiler or lint tasks at once and four of the others: more has
+# frozen a workstation with 14 GB of memory. Unit tests only: integration and end-to-end tests run
+# by hand and in CI.
 turbo() { TURBO_PRINT_VERSION_DISABLED=1 pnpm -s exec turbo run "$@" --output-logs=errors-only; }
 turbo build --concurrency=4
-turbo typecheck typecheck:root lint lint:root --concurrency=4
+turbo typecheck typecheck:root lint lint:root --concurrency=2
 # After them, not beside them: a loaded machine slows a case past its limit.
 turbo test:unit --concurrency=4
 pnpm -s test:unit:root

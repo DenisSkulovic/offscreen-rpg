@@ -17,7 +17,7 @@
     "storybook": "storybook dev --disable-telemetry --host 127.0.0.1 --port 6006 --exact-port --no-open",
     "storybook:build": "storybook build --disable-telemetry --output-dir storybook-static",
     "screenshots:update": "docker run --rm --ipc=host --user \"$(id -u):$(id -g)\" -e HOME=/tmp -e DS_VISUAL=1 -v \"$(wslpath -w ../../.. 2>/dev/null || realpath ../../..)\":/repo -w /repo/packages/web/design-system mcr.microsoft.com/playwright:v1.65.2-noble node_modules/.bin/vitest run --project stories-light --project stories-dark --update",
-    "lint": "oxlint -c ../../../oxlint.config.ts",
+    "lint": "oxlint -c ../../../oxlint.config.ts --threads=2",
     "lint:deps": "node node_modules/@offscreen/config/bin/lint-deps.ts"
   },
   "dependencies": {

@@ -9,7 +9,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "lint": "oxlint -c ../../oxlint.config.ts",
+    "lint": "oxlint -c ../../oxlint.config.ts --threads=2",
     "serve": "bash ../../scripts/dev.sh stripe-forward"
   },
   "devDependencies": {

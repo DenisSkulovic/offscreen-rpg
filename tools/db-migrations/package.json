@@ -12,7 +12,7 @@
     "check:history": "node scripts/check-history.ts",
     "review:change": "node scripts/review-change.ts",
     "generate": "node scripts/check-history.ts && drizzle-kit generate",
-    "lint": "oxlint -c ../../oxlint.config.ts",
+    "lint": "oxlint -c ../../oxlint.config.ts --threads=2",
     "lint:deps": "node node_modules/@offscreen/config/bin/lint-deps.ts"
   },
   "dependencies": {

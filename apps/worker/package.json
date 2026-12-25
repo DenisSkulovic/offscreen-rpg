@@ -10,7 +10,7 @@
     "test:unit": "node node_modules/@offscreen/config/bin/unit-test-vitest.ts --coverage.enabled --project=unit",
     "test:integration": "vitest run --project=integration --coverage.enabled --coverage.reportsDirectory=coverage-integration",
     "start": "node dist/main.js",
-    "lint": "oxlint -c ../../oxlint.config.ts",
+    "lint": "oxlint -c ../../oxlint.config.ts --threads=2",
     "lint:deps": "node node_modules/@offscreen/config/bin/lint-deps.ts"
   },
   "devDependencies": {
