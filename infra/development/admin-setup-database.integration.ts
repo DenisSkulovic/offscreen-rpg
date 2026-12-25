@@ -150,6 +150,18 @@ test('DEV-9 first start creates separate migration and runtime roles without spe
   ]);
 });
 
+test('DEV-9 the runtime role takes sequence values and creates nothing', () => {
+  const rights = psql([
+    '-c',
+    `SELECT has_sequence_privilege('game_runtime', seq, 'USAGE'), has_sequence_privilege('game_runtime', seq, 'UPDATE'),
+            has_database_privilege('game_runtime', 'game', 'TEMPORARY'), has_database_privilege('game_runtime', 'game', 'CREATE'),
+            has_schema_privilege('game_runtime', 'public', 'CREATE')
+       FROM (VALUES ('public.story_tool_call_sequence_seq')) AS sequences (seq)`,
+  ]);
+  // Takes the next value, sets one, creates a temporary table, a schema, a table.
+  assert.equal(rights.trim(), 't|f|f|f|f');
+});
+
 test('DEV-9 first start refuses two logins with one password, and changes nothing', () => {
   const same = ['POSTGRES', 'GAME_MIGRATE', 'GAME_RUNTIME'].flatMap((name) => [
     '-e',

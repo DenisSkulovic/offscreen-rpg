@@ -259,6 +259,9 @@ export const DATABASE_CLUSTER = {
       ),
     }),
     postgresql: z.object({ pg_hba: z.array(z.string()).default([]) }),
+    bootstrap: z.object({
+      initdb: z.object({ postInitApplicationSQL: z.array(z.string()) }),
+    }),
     plugins: z
       .array(z.object({ isWALArchiver: z.boolean().optional() }))
       .default([]),

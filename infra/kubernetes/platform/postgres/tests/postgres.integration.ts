@@ -72,6 +72,49 @@ test('PG-5 databases are owned by their consumer roles', () => {
   });
 });
 
+/** The statements that say what everyone and the runtime role may do in the application database. */
+function runtimeRights(statements: readonly string[], database: string) {
+  return statements
+    .map((statement) => statement.replaceAll(/\s+/g, ' ').trim())
+    .filter((statement) => /(FROM PUBLIC|TO game_runtime)$/.test(statement))
+    .filter((statement) => !/ON DATABASE (postgres|template1) /.test(statement))
+    .map((statement) => statement.replace(`DATABASE ${database} `, 'DATABASE '))
+    .sort();
+}
+
+test('PG-17 the runtime role gets the rights it has in a development database', () => {
+  const development = readFileSync(
+    join(root, '../development/postgres-init.sh'),
+    'utf8',
+  ).replaceAll(/^\s*(--|#).*$/gm, '');
+  const expected = runtimeRights(development.split(';'), 'game');
+  // Everyone's rights on the database and the schema; then those of the runtime role on the
+  // database, the schema, tables and sequences.
+  assert.equal(expected.length, 6);
+  const { postInitApplicationSQL } = clusterOf().bootstrap.initdb;
+  assert.deepEqual(
+    runtimeRights(postInitApplicationSQL, 'storyhand'),
+    expected,
+  );
+});
+
+test('PG-16 no application role reaches a Temporal database, nor Temporal the application database', () => {
+  const { bootstrap, postgresql } = clusterOf(WITH_TEMPORAL);
+  const refused = ['0.0.0.0/0', '::/0'].map(
+    (network) =>
+      `host temporal,temporal_visibility game_migrate,game_runtime ${network} reject`,
+  );
+  for (const rule of refused) {
+    assert.ok(postgresql.pg_hba.includes(rule), rule);
+  }
+  // Only the owner and the roles granted it may connect once everyone may not (PG-17).
+  assert.ok(
+    bootstrap.initdb.postInitApplicationSQL.includes(
+      'REVOKE CONNECT, TEMPORARY ON DATABASE storyhand FROM PUBLIC',
+    ),
+  );
+});
+
 /** The programs of the applications that the policy admits. */
 const APPLICATION_USERS = ['api', 'worker', 'migration', 'billing-repair'];
 /** Every Pod of a namespace, or those of it that `podSelector` names. */

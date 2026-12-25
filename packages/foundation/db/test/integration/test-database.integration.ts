@@ -112,10 +112,18 @@ test("DB-52 the runtime login has a deployment's rights and no others", async ()
 `,
   );
   const runtime = await shared.openClient('runtime');
+  await runtime.query(`
+  SELECT
+    nextval('public.story_tool_call_sequence_seq')
+`);
   for (const statement of [
     'CREATE TABLE extra (id int)',
     'CREATE TEMPORARY TABLE extra (id int)',
     'CREATE SCHEMA extra',
+    `
+  SELECT
+    setval('public.story_tool_call_sequence_seq', 1)
+`,
     `
   SELECT
     *
