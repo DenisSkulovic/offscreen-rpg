@@ -89,6 +89,14 @@ test.each([
 });
 
 test.each([
+  { setting: 'BETTER_AUTH_TRUSTED_ORIGINS', value: 'https://evil.example' },
+  { setting: 'BETTER_AUTH_SECRETS', value: '1:another-secret' },
+])('AN-88 a $setting of the SDK is refused', ({ setting, value }) => {
+  expect(accepts({ [setting]: '' })).toBe(true);
+  expect(accepts({ [setting]: value })).toBe(false);
+});
+
+test.each([
   { value: undefined, accepted: true },
   { value: '', accepted: true },
   { value: '0', accepted: true },

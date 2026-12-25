@@ -227,14 +227,14 @@ export function runtimeStore(): Database {
 }
 
 /** A further instance over its own pool of the same database, as another replica. */
-export function instance(config: Partial<AuthConfig> = {}) {
-  return instanceOver(runtimeStore().db, { ...CONFIG, ...config });
+export function instance(logger: Warns = { warn: () => undefined }) {
+  return instanceOver(runtimeStore().db, CONFIG, logger);
 }
 
-export function instanceOver(db: Database['db'], config: AuthConfig) {
-  const { auth, sessions } = createAuthnServices(db, config, {
-    warn: () => undefined,
-  });
+type Warns = Parameters<typeof createAuthnServices>[2];
+
+function instanceOver(db: Database['db'], config: AuthConfig, logger: Warns) {
+  const { auth, sessions } = createAuthnServices(db, config, logger);
   return Object.assign(auth, { sessions });
 }
 

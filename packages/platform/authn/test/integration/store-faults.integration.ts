@@ -30,7 +30,12 @@ useNativeStore(
 
 /** Runs `effect` before every `write`, until the returned function takes it away. */
 async function onEach(
-  write: 'INSERT ON account' | 'INSERT ON session' | 'DELETE ON session',
+  write:
+    | 'INSERT ON account'
+    | 'INSERT ON session'
+    | 'DELETE ON session'
+    | 'DELETE ON verification'
+    | 'DELETE ON rate_limit',
   effect: string,
 ) {
   await sql(
@@ -89,4 +94,73 @@ test('AN-28 a sign-out whose session is still there answers 503 and keeps the co
   await repair();
   assert.equal((await github.signOut(jar)).status, 200);
   assert.equal(await sessions(tokenOf(jar)), 0);
+});
+
+test('AN-84 a sign-in succeeds with one warning when an expired session cannot be deleted', async () => {
+  const { jar } = await github.signIn(person);
+  await sql(
+    `UPDATE session SET expires_at = now() - interval '1 minute' WHERE token = '${tokenOf(jar)}'`,
+  );
+  await onEach('DELETE ON session', RAISE);
+  const warnings: unknown[] = [];
+  auth = instance({ warn: (...call: unknown[]) => void warnings.push(call) });
+  const later = await client(auth).signIn(person);
+  assert.equal(await kindOf(later.jar), 'authenticated');
+  assert.deepEqual(warnings, [[{}, 'expired sign-in records not removed']]);
+});
+
+test('AN-84 a sign-in succeeds with one warning when expired OAuth state cannot be deleted', async () => {
+  await sql(
+    `
+  INSERT INTO
+    verification (id, identifier, value, expires_at, updated_at)
+  VALUES
+    (
+      'stale',
+      'stale',
+      'x',
+      now() - interval '1 minute',
+      now()
+    )
+`,
+  );
+  await onEach(
+    'DELETE ON verification',
+    `IF OLD.id = 'stale' THEN ${RAISE}; END IF; RETURN OLD`,
+  );
+  const warnings: unknown[] = [];
+  auth = instance({ warn: (...call: unknown[]) => void warnings.push(call) });
+  const { jar } = await client(auth).signIn(person);
+  assert.equal(await kindOf(jar), 'authenticated');
+  assert.deepEqual(warnings, [[{}, 'expired sign-in records not removed']]);
+});
+
+test('AN-87 a request whose limit window restarts is answered when idle counters cannot be deleted', async () => {
+  const hourAgo = Date.now() - 3_600_000;
+  await sql(
+    `
+  INSERT INTO
+    rate_limit (id, key, count, last_request)
+  VALUES
+    (
+      'idle',
+      '127.0.0.8|/sign-out',
+      1,
+      ${String(hourAgo)}
+    ),
+    (
+      'restart',
+      '127.0.0.9|/sign-out',
+      1,
+      ${String(hourAgo)}
+    )
+`,
+  );
+  await onEach('DELETE ON rate_limit', RAISE);
+  const restarted = client(auth, { address: '127.0.0.9' });
+  assert.equal((await restarted.signOut(new Jar())).status, 200);
+  assert.equal(
+    await count(`SELECT count(*)::int AS n FROM rate_limit WHERE id = 'idle'`),
+    1,
+  );
 });

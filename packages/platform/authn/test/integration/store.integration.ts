@@ -263,7 +263,7 @@ test('AN-51 a sign-in deletes expired sessions', async () => {
   assert.equal(await rowsWhere('session', 'expires_at < now()'), 0);
 });
 
-test('AN-52 a callback deletes expired OAuth state', async () => {
+test('AN-52 a sign-in deletes expired OAuth state', async () => {
   await sql(
     `
   INSERT INTO

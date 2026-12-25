@@ -56,7 +56,7 @@ function setup(changes: { origin?: string; cookiePrefix?: string } = {}) {
         asked.push(['revoke', headers?.get('origin')]);
         await Promise.resolve();
       },
-      removeExpiredSessions: async () => {
+      removeExpired: async () => {
         asked.push(['remove']);
         await Promise.resolve();
       },
@@ -313,7 +313,13 @@ test('AN-23 the instance carries the tag key of the configured secret', () => {
 test('AN-6 AN-12 GitHub is the only way in, and no email links two identities', () => {
   const options = setup().client.options();
 
-  expect(Object.keys(options.socialProviders ?? {})).toStrictEqual(['github']);
+  expect(options.socialProviders).toStrictEqual({
+    github: {
+      clientId: 'client-id',
+      clientSecret: 'client-secret',
+      scope: ['user:email'],
+    },
+  });
   expect(options).not.toHaveProperty('emailAndPassword');
   expect(options).not.toHaveProperty('plugins');
   expect(options.account).toStrictEqual({ accountLinking: { enabled: false } });
@@ -330,7 +336,7 @@ test.each([{ write: 'create' }, { write: 'update' }] as const)(
   },
 );
 
-test('AN-51 a new session has the expired ones removed', async () => {
+test('AN-51 AN-52 a new session has what expired removed', async () => {
   const { client, asked } = setup();
   const hook = client.options().databaseHooks?.session?.create;
 

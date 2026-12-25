@@ -44,7 +44,7 @@ function setup(given: {
   const { db, queries } = scriptedDatabase(
     given.removal === undefined
       ? []
-      : [{ statement: 'delete from "session"', answer: given.removal }],
+      : [{ statement: 'delete from', answer: given.removal }],
   );
   const source: SessionSource = {
     api: {
@@ -226,26 +226,30 @@ test('AN-28 the instance refuses a sign-out with 503 when its store cannot answe
   );
 });
 
-test('AN-51 the sessions that expired before now are deleted', async () => {
+test('AN-51 AN-52 the sessions and the OAuth state that expired before now are deleted', async () => {
   const { sessions, queries, warnings } = setup({ removal: [] });
 
-  await sessions.removeExpiredSessions();
+  await sessions.removeExpired();
 
   expect(queries()).toMatchObject([
     {
       text: 'delete from "session" where "session"."expires_at" < $1',
       values: ['2026-12-01T00:00:00.000Z'],
     },
+    {
+      text: 'delete from "verification" where "verification"."expires_at" < $1',
+      values: ['2026-12-01T00:00:00.000Z'],
+    },
   ]);
   expect(warnings).toStrictEqual([]);
 });
 
-test('AN-84 a failed removal of expired sessions is one warning and no error', async () => {
+test('AN-84 a failed removal of what expired is one warning and no error', async () => {
   const { sessions, warnings } = setup({ removal: LOST });
 
-  await sessions.removeExpiredSessions();
+  await sessions.removeExpired();
 
-  expect(warnings).toStrictEqual([[{}, 'expired sessions not removed']]);
+  expect(warnings).toStrictEqual([[{}, 'expired sign-in records not removed']]);
 });
 
 // (not built) Display settings: the projection carries them, and Authn stores and changes them.

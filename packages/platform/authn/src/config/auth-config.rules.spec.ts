@@ -45,6 +45,8 @@ test.each([
   { setting: 'GITHUB_CLIENT_SECRET', value: '' },
   { setting: 'BETTER_AUTH_COOKIE_PREFIX', value: 'Has Space' },
   { setting: 'BETTER_AUTH_TELEMETRY', value: 'yes' },
+  { setting: 'BETTER_AUTH_TRUSTED_ORIGINS', value: 'https://evil.example' },
+  { setting: 'BETTER_AUTH_SECRETS', value: '1:another-secret' },
 ])(
   'AN-4 AN-64 the error of an invalid $setting names it and not its value',
   ({ setting, value }) => {
