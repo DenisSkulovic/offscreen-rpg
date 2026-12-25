@@ -37,22 +37,22 @@ Consumers: `apps/api` (the account's routes, the webhook and the settings), `@of
 
 The answers of a method name their outcome in `kind`; a `refused` or `failed` one carries a `code`.
 
-| Error                                    | Means                                                                   | What changed                                                      | Statements                                      |
-| ---------------------------------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------- | ----------------------------------------------- |
-| `already_subscribed`                     | The account has a subscription that has not ended, or has just paid     | No new session; what Stripe says is synced                        | BIL-6, BIL-57, BIL-69                           |
-| `no_customer`                            | The account has no Stripe Customer to manage                            | Nothing                                                           | BIL-73                                          |
-| `retry_later`                            | Stripe gave no final answer                                             | Unknown at Stripe; a repeat never makes a second Checkout Session | BIL-8, BIL-60, BIL-62, BIL-74, BIL-135, BIL-136 |
-| `failed` with Stripe's error code        | Stripe refused the request                                              | The operation is `failed`; a portal session stores nothing        | BIL-66, BIL-67, BIL-75                          |
-| `failed` `livemode_refused`              | Stripe answered with a live-mode Customer                               | The operation is `failed`; no Customer is mapped                  | BIL-134                                         |
-| `failed` `customer_of_another_account`   | Stripe answered with a Customer mapped to another account               | The operation is `failed`; the Customer is not used               | BIL-141                                         |
-| `failed` `unexpected_session`            | Stripe answered with a live-mode session, another Customer's, or no URL | The operation is `failed`; no URL is handed out                   | BIL-137                                         |
-| `refused` `invalid_signature`            | The delivery's signature is missing, invalid or expired                 | Nothing                                                           | BIL-78                                          |
-| `refused` `livemode_refused`             | The event is a live-mode one                                            | Nothing                                                           | BIL-12                                          |
-| `skipped` from `processEvent`            | The event is already processed or claimed                               | Nothing                                                           | BIL-83                                          |
-| `failed` with a code from `processEvent` | This attempt to process the event failed                                | The claim is released                                             | BIL-86, BIL-87                                  |
-| `Error` that names a setting             | The billing settings are incomplete or not valid                        | Nothing                                                           | BIL-36 to BIL-40                                |
-| `RangeError` from the sweep              | The limit is outside its bounds                                         | Nothing                                                           | BIL-132                                         |
-| Any other error, thrown                  | The database failed, or a defect                                        | What was committed before stays; no event was accepted            | BIL-13                                          |
+| Error                                    | Means                                                                                                                       | What changed                                                      | Statements                                      |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- | ----------------------------------------------- |
+| `already_subscribed`                     | The account has a subscription that has not ended, or has just paid                                                         | No new session; what Stripe says is synced                        | BIL-6, BIL-57, BIL-69                           |
+| `no_customer`                            | The account has no Stripe Customer to manage                                                                                | Nothing                                                           | BIL-73                                          |
+| `retry_later`                            | Stripe gave no final answer                                                                                                 | Unknown at Stripe; a repeat never makes a second Checkout Session | BIL-8, BIL-60, BIL-62, BIL-74, BIL-135, BIL-136 |
+| `failed` with Stripe's error code        | Stripe refused the request                                                                                                  | The operation is `failed`; a portal session stores nothing        | BIL-66, BIL-67, BIL-75                          |
+| `failed` `livemode_refused`              | Stripe answered with a live-mode Customer                                                                                   | The operation is `failed`; no Customer is mapped                  | BIL-134                                         |
+| `failed` `customer_of_another_account`   | Stripe answered with a Customer mapped to another account                                                                   | The operation is `failed`; the Customer is not used               | BIL-141                                         |
+| `failed` `unexpected_session`            | Stripe answered with a live-mode session, another Customer's, or no URL                                                     | The operation is `failed`; no URL is handed out                   | BIL-137                                         |
+| `refused` `invalid_signature`            | The delivery's signature is missing, invalid or expired                                                                     | Nothing                                                           | BIL-78                                          |
+| `refused` `livemode_refused`             | The event is a live-mode one                                                                                                | Nothing                                                           | BIL-12                                          |
+| `skipped` from `processEvent`            | The event is already processed or claimed                                                                                   | Nothing                                                           | BIL-83                                          |
+| `failed` with a code from `processEvent` | This attempt to process the event failed                                                                                    | The claim is released                                             | BIL-86, BIL-87                                  |
+| `Error` that names a setting             | The billing settings are incomplete or not valid                                                                            | Nothing                                                           | BIL-36 to BIL-40                                |
+| `RangeError` from the sweep              | The limit is outside its bounds                                                                                             | Nothing                                                           | BIL-132                                         |
+| Any other error, thrown                  | The database failed, or a defect; when it fails as Stripe's subscriptions are synced, `startCheckout` returns `retry_later` | What was committed before stays; no event was accepted            | BIL-13                                          |
 
 ### Configuration
 
@@ -88,6 +88,7 @@ The answers of a method name their outcome in `kind`; a `refused` or `failed` on
 - **BIL-134** If the Customer that Stripe answers with is a live-mode one, it is not mapped, its operation is marked `failed`, and `startCheckout` returns `failed` with `livemode_refused`.
 - **BIL-48** If the search finds none within 5 minutes of the operation's last attempt, the operation stays pending, because Stripe's search index may lag.
 - **BIL-49** If the search finds none later than that, the operation is abandoned.
+- **BIL-142** If the search itself fails, the operation stays pending and keeps the server error of BIL-46, so that the request is not sent again; the failure is answered as BIL-60 and BIL-67 say.
 - **BIL-50** After a `customer` operation is abandoned or `failed`, only a call that needs a Customer (`startCheckout`) starts a new one; refreshing and reconciling never start one.
 - **BIL-141** If the Customer that Stripe answers with is mapped to another account, it is not used, its operation is marked `failed`, and `startCheckout` returns `failed` with `customer_of_another_account`.
 - **BIL-135** While the operation waits for the search index (BIL-48), `startCheckout` returns `retry_later`.
@@ -338,8 +339,8 @@ The columns are in [the table declarations](src/db/tables/billing.table.ts); the
 ## Best effort
 
 - **BIL-97** A projection is guaranteed only to converge to Stripe's state at the next sync of its Customer (BIL-23, BIL-24), because two reads can reach Stripe in the other order. (analysis)
-- **BIL-111** If Stripe fails during `refreshAccount`, the failure's code is logged as a warning.
-- **BIL-112** If Stripe fails during `refreshAccount`, the view is returned from the projection as it stands.
+- **BIL-111** If a sync during `refreshAccount` fails, at Stripe or in the database, the failure's code is logged as a warning.
+- **BIL-112** If a sync during `refreshAccount` fails, at Stripe or in the database, the view is returned from the projection as it stands.
 
 ## Concerns
 

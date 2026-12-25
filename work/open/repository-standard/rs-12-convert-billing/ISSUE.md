@@ -18,6 +18,7 @@
 - **Defect found by the split:** the sweep reports an event whose tenth attempt fails with the error's code, not with `event_given_up` as the set always said (BIL-88, BIL-119).
 - **Reworded, because the old text contradicted itself or the code:** a session is read from Stripe again from one minute before its expiry (BIL-9, BIL-58); refreshing and reconciling start no new Customer operation, but may send a pending one again (BIL-50); a pending checkout is resolved by a refresh, but does not lift the quiet period (BIL-106, BIL-110); every `409` leaves the outcome unknown (BIL-61); a session event moves only an operation in flight (BIL-20, BIL-92); a later sweep takes a failed item again only while it is still due (BIL-122).
 - **Settled by the tech lead, as statements for what the code did and no text said:** BIL-134 to BIL-140 and the definition in BIL-102. Each is the safe answer: nothing unexpected from Stripe is handed out, and no path starts a second paid subscription.
+- **Changed on purpose:** a Customer mapped to another account is refused, where its id was used before (BIL-141); a failed search keeps the operation and its saved error, where a create was sent again or a second Customer could follow (BIL-142); a failed refresh goes to the injected logger as a warning, not to the console (BIL-111). BIL-30 names the four tables that have the column, because operations have none.
 - **Open question:** retention after account deletion, which waits for the owner, in the set.
 
 ## Scope
