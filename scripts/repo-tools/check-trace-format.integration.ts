@@ -1,0 +1,269 @@
+// Witness for trace rule 10: a requirement set has the one format.
+import assert from 'node:assert/strict';
+import { test } from 'vitest';
+
+import { build, type Files, type Result } from './check-trace-fixtures.ts';
+
+const UNIT = 'packages/demo';
+const CONCERNS = [
+  'Authorization',
+  'Untrusted input',
+  'Secrets and personal data',
+  'Concurrent calls',
+  'Repetition and retry',
+  'A dependency fails',
+  'Atomicity',
+  'Retention and erasure',
+  'Telemetry',
+  'Paid or external calls',
+];
+const NOTHING = 'None: the unit only adds two numbers.';
+const LINK = `[the owner](https://example.invalid/${'long/'.repeat(60)})`;
+
+/** A set in the format: one statement, one table and every other section with its reason. */
+const GOOD = `# ${UNIT} requirements
+
+- **ID prefix:** \`DM\`
+- **Kind:** server package
+- **Owns:** adding.
+- **Does not own:** subtracting.
+
+## Purpose
+
+It adds two numbers.
+Consumers: the API.
+
+## Interface
+
+### Offers
+
+| Name  | Kind     | Statements |
+| ----- | -------- | ---------- |
+| \`add\` | function | DM-1       |
+
+### Errors
+
+${NOTHING}
+
+### Configuration
+
+${NOTHING}
+
+## Required behavior
+
+### Adding
+
+- **DM-1** When two numbers are given, the call returns their sum. (inspection)
+  It is exact, as ${LINK} asks.
+
+## Services
+
+${NOTHING}
+
+## Files
+
+${NOTHING}
+
+## Owned data
+
+${NOTHING}
+
+## Invariants
+
+${NOTHING}
+
+## Bounds
+
+${NOTHING}
+
+## Best effort
+
+${NOTHING}
+
+## Concerns
+
+| Concern | Answer |
+| ------- | ------ |
+${CONCERNS.map((name) => `| ${name} | ${name === 'Atomicity' ? 'DM-1' : NOTHING} |`).join('\n')}
+
+## Not required
+
+- Subtracting.
+
+## Open questions
+
+None: nothing is open.
+`;
+
+const check = (set: string, src: Files = {}): Result =>
+  build({ [UNIT]: { set, src } }).check([], { TRACE_VERBOSE: '1' });
+const findings = ({ out }: Result): string[] =>
+  /^rule 10 .*\n((?: {2}.*\n)*)/m
+    .exec(out)?.[1]
+    ?.split('\n')
+    .filter((line) => line.startsWith('    '))
+    .map((line) => line.trim()) ?? [`rule 10 did not run: ${out}`];
+
+const words = (count: number): string =>
+  Array.from({ length: count }, () => 'word').join(' ');
+
+test('rule 10 finds nothing in a set that has the format', () => {
+  assert.deepEqual(findings(check(GOOD)), []);
+});
+
+test.each<[string, string, string, RegExp]>([
+  [
+    'a title that is not the path of the unit',
+    `# ${UNIT} requirements`,
+    '# Demo requirements',
+    /the title is not `# packages\/demo requirements`/,
+  ],
+  [
+    'an opening without one of its entries',
+    '- **Owns:** adding.\n',
+    '',
+    /the opening is not the list ID prefix, Kind, Owns, Does not own/,
+  ],
+  [
+    'an unknown kind of unit',
+    'server package',
+    'library',
+    /"library" is no kind of unit/,
+  ],
+  [
+    'a missing section',
+    `## Bounds\n\n${NOTHING}\n\n`,
+    '',
+    /the section Bounds is missing/,
+  ],
+  [
+    'a section the format does not have',
+    '## Bounds',
+    '## Sources\n\nThe sources.\n\n## Bounds',
+    /the section Sources is not part of the format/,
+  ],
+  [
+    'sections in another order',
+    `## Invariants\n\n${NOTHING}\n\n## Bounds\n\n${NOTHING}`,
+    `## Bounds\n\n${NOTHING}\n\n## Invariants\n\n${NOTHING}`,
+    /the sections are not in their order/,
+  ],
+  [
+    'an empty section',
+    `## Invariants\n\n${NOTHING}`,
+    '## Invariants',
+    /Invariants is empty; write `None: <reason>\.`/,
+  ],
+  [
+    'a section that is filled and also says None',
+    '- Subtracting.',
+    `- Subtracting.\n\n${NOTHING}`,
+    /Not required is filled and also says `None:`/,
+  ],
+  [
+    'a None without a reason',
+    'None: nothing is open.',
+    'None.',
+    /Open questions holds neither entries nor `None: <reason>\.`/,
+  ],
+  [
+    'a missing part of Interface',
+    `### Errors\n\n${NOTHING}\n\n`,
+    '',
+    /Interface does not have the parts Offers, Errors, Configuration/,
+  ],
+  [
+    'an empty part of Interface',
+    `### Errors\n\n${NOTHING}`,
+    '### Errors',
+    /Interface, Errors is empty/,
+  ],
+  [
+    'a table of Interface with other columns',
+    '| Name  | Kind     | Statements |',
+    '| Name  | Type     | Statements |',
+    /Interface, Offers has no table with the columns Name, Kind, Statements/,
+  ],
+  [
+    'a missing concern',
+    `| Telemetry | ${NOTHING} |\n`,
+    '',
+    /Concerns does not have its rows in their order/,
+  ],
+  [
+    'a concern without an answer',
+    `| Telemetry | ${NOTHING} |`,
+    '| Telemetry | It is logged. |',
+    /the concern Telemetry names no statement and no `None: <reason>\.`/,
+  ],
+  [
+    'an ID that no statement has',
+    '| Atomicity | DM-1 |',
+    '| Atomicity | DM-7 |',
+    /Concerns cites DM-7, which the set does not declare/,
+  ],
+  [
+    'a statement of more than 60 words',
+    'the call returns their sum.',
+    `the call returns ${words(60)}.`,
+    /DM-1 has more than 60 words/,
+  ],
+  [
+    'two sentences on one line',
+    'It is exact,',
+    'It is exact. It is quick,',
+    /DM-1 has two sentences on one line/,
+  ],
+  [
+    'a table cell of more than 200 characters',
+    '| function |',
+    `| ${words(50)} |`,
+    /Interface has a table cell of more than 200 characters/,
+  ],
+  [
+    'a date',
+    'their sum.',
+    'their sum since 2026-12-25.',
+    /holds history: "2026-12-25"/,
+  ],
+  [
+    'an approval',
+    'It adds two numbers.',
+    'It adds two numbers, approved by the owner.',
+    /holds history: "approved by the owner"/,
+  ],
+  [
+    'a pinned commit',
+    '- Subtracting.',
+    `- [Subtracting](https://example.invalid/blob/${'a1'.repeat(20)}/x.md).`,
+    /holds history: "\/blob\/a1a1a1a/,
+  ],
+])('rule 10 names %s', (_, from, to, expected) => {
+  assert.equal(GOOD.split(from).length, 2, `"${from}" stands once in the set`);
+  const found = findings(check(GOOD.replace(from, to)));
+  assert.ok(
+    found.some((text) => expected.test(text)),
+    found.join('\n'),
+  );
+});
+
+test('rule 10 names a unit that declares tables and says that it owns no data', () => {
+  const found = findings(
+    check(GOOD, { 'db/sum.table.ts': 'export const sum = 1;\n' }),
+  );
+  assert.match(found.join('\n'), /Owned data says `None:`.*db\/sum\.table\.ts/);
+});
+
+test('rule 10 reports what the target has and refuses what a candidate adds', () => {
+  const old = GOOD.replace('server package', 'library');
+  const { write, asTarget } = build({ [UNIT]: { set: old } });
+  const againstTarget = asTarget();
+  assert.equal(againstTarget().status, 0, againstTarget().out);
+  write(
+    `${UNIT}/REQUIREMENTS.md`,
+    old.replace(`## Bounds\n\n${NOTHING}\n\n`, ''),
+  );
+  const { status, out } = againstTarget();
+  assert.equal(status, 1, out);
+  assert.match(out, /^new against HEAD: 1$/m);
+});
