@@ -10,7 +10,6 @@ import { z } from 'zod';
 
 const VITEST =
   'node node_modules/@offscreen/config/bin/unit-test-vitest.ts --coverage.enabled --coverage.reporter=json-summary --coverage.reporter=json';
-const INTEGRATION = 'node --test --test-concurrency=1 ';
 
 /** A server unit on the shared configuration, `@offscreen/config/vitest/server`. */
 const SERVER = {
@@ -25,13 +24,13 @@ const SCRIPTS: Readonly<Record<string, readonly string[]>> = {
     SERVER.unit,
     VITEST,
     // Own needs: config, the design system and Web.
-    "node bin/unit-test.ts 'test/**/*.test.ts'",
+    'node bin/unit-test-vitest.ts --project=unit',
     `${VITEST} --project=unit`,
   ],
   'test:integration': [
     SERVER.integration,
-    `${INTEGRATION}'test/**/*.integration.ts'`,
-    // Own needs: the design system and Web.
+    // Own needs: config, the design system and Web.
+    'vitest run --project=integration',
     'vitest run --project browser --project stories-light --project stories-dark',
     'vitest run --project=integration && playwright test -c test/server/playwright.config.ts',
   ],
@@ -112,6 +111,15 @@ test('every test script is one of the listed ones', () => {
         .map(([name, script]) => `${file} ${name}: ${script}`),
     );
   assert.deepEqual(other, []);
+});
+
+test("no file uses Node's own test runner", () => {
+  const using = files.filter(
+    (file) =>
+      /\.[cm]?[jt]sx?$/u.test(file) &&
+      /(?:from|import|require)\b[ (]*['"]node:test\b/u.test(read(file)),
+  );
+  assert.deepEqual(using, []);
 });
 
 test('every test file is named after a kind its unit has a script for', () => {

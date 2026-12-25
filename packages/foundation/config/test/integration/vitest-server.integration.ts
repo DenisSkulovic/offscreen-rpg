@@ -12,10 +12,12 @@ import {
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import process from 'node:process';
-import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { afterAll, test } from 'vitest';
 import { z } from 'zod';
+
+import { runnerEnv } from '../fixtures/runner-env.ts';
 
 const vitest = join(
   dirname(createRequire(import.meta.url).resolve('vitest/package.json')),
@@ -25,7 +27,7 @@ const vitest = join(
 const parent = fileURLToPath(new URL('../../build/', import.meta.url));
 mkdirSync(parent, { recursive: true });
 const roots: string[] = [];
-after(() => {
+afterAll(() => {
   for (const root of roots) {
     rmSync(root, { recursive: true, force: true });
   }
@@ -48,8 +50,6 @@ function workspace(files: Record<string, string>) {
   }
   return root;
 }
-// Vitest refuses a focused case by itself in CI (CFG-23), so no run here looks like one.
-const { CI: _, ...workstation } = process.env;
 // `timeout` ends the whole process group, the workers included.
 function run(cwd: string, project: string, ...options: string[]) {
   return spawnSync(
@@ -65,7 +65,7 @@ function run(cwd: string, project: string, ...options: string[]) {
       '--outputFile=result.json',
       ...options,
     ],
-    { cwd, env: workstation, encoding: 'utf8' },
+    { cwd, env: runnerEnv, encoding: 'utf8' },
   );
 }
 const results = z.object({
@@ -171,7 +171,7 @@ test('CFG-23 the unit test command refuses a focused case whatever the configura
   const { status, stdout, stderr } = spawnSync(
     'timeout',
     ['--signal=KILL', '30', process.execPath, command],
-    { cwd: root, env: workstation, encoding: 'utf8' },
+    { cwd: root, env: runnerEnv, encoding: 'utf8' },
   );
   assert.equal(status, 1, stdout + stderr);
 });

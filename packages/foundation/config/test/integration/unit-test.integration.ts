@@ -1,33 +1,30 @@
 // Specification tests of the unit test limit (CFG-12 to CFG-16): throwaway test files run by the real
-// runners, `node --test` and Vitest, through the two commands.
+// Vitest through the command.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import process from 'node:process';
-import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { afterAll, test } from 'vitest';
+
+import { runnerEnv } from '../fixtures/runner-env.ts';
+
 const command = fileURLToPath(
-  new URL('../../bin/unit-test.ts', import.meta.url),
-);
-const vitest = fileURLToPath(
   new URL('../../bin/unit-test-vitest.ts', import.meta.url),
 );
 // Inside the package, so that a Vitest fixture resolves `vitest`.
 const parent = fileURLToPath(new URL('../../build/', import.meta.url));
 mkdirSync(parent, { recursive: true });
 const roots: string[] = [];
-after(() => {
+afterAll(() => {
   for (const root of roots) {
     rmSync(root, { recursive: true, force: true });
   }
 });
 
-const NODE = `import { after, afterEach, before, beforeEach, describe, test } from 'node:test';
-import { setTimeout as wait } from 'node:timers/promises';
-`;
-const VITEST = `import { afterAll as after, afterEach, beforeAll as before, beforeEach, describe, test, vi } from 'vitest';
+const HEAD = `import { afterAll as after, afterEach, beforeAll as before, beforeEach, describe, test, vi } from 'vitest';
 import { setTimeout as wait } from 'node:timers/promises';
 `;
 const BLOCK =
@@ -42,16 +39,8 @@ function files(contents: Record<string, string>) {
   }
   return root;
 }
-// The runner's own variables would make a nested \`node --test\` report to this one.
-const { NODE_TEST_CONTEXT: _, ...env } = process.env;
-// Only the case about CI runs as in CI.
-Reflect.deleteProperty(env, 'CI');
-// The cases read the output as text. Vitest colours it in CI, though not in a coding agent's shell,
-// and node ignores NO_COLOR beside FORCE_COLOR.
-Reflect.deleteProperty(env, 'FORCE_COLOR');
-env.NO_COLOR = '1';
 // `timeout` ends the whole process group: a runner that is only killed itself leaves its files running.
-function spawnNode(
+function spawnCommand(
   cwd: string,
   args: string[],
   added: Record<string, string> = {},
@@ -59,29 +48,22 @@ function spawnNode(
   return spawnSync(
     'timeout',
     ['--signal=KILL', '30', process.execPath, ...args],
-    { cwd, env: { ...env, ...added }, encoding: 'utf8' },
+    { cwd, env: { ...runnerEnv, ...added }, encoding: 'utf8' },
   );
-}
-function runNode(body: string, ...options: string[]) {
-  return spawnNode(files({ 'a.test.mjs': NODE + BLOCK + body }), [
-    command,
-    ...options,
-    'a.test.mjs',
-  ]);
 }
 const CONFIG = "export default { test: { include: ['*.test.mjs'] } };\n";
 const PROJECTS =
   "export default { test: { projects: [{ test: { include: ['*.test.mjs'] } }] } };\n";
-function runVitest(body: string, config = CONFIG, ...options: string[]) {
-  return spawnNode(
+function runBody(body: string, config = CONFIG, ...options: string[]) {
+  return spawnCommand(
     files({
-      'a.test.mjs': VITEST + BLOCK + body,
+      'a.test.mjs': HEAD + BLOCK + body,
       'vitest.config.mjs': config,
     }),
-    [vitest, ...options],
+    [command, ...options],
   );
 }
-type Run = ReturnType<typeof spawnNode>;
+type Run = ReturnType<typeof spawnCommand>;
 function refused(run: Run, ...named: string[]) {
   assert.equal(run.status, 1, run.stdout + run.stderr);
   for (const name of named) {
@@ -120,68 +102,15 @@ describe('suite', () => { before(() => block(600)); test('in suite', () => {}); 
 
 const OUTSIDE = 'outside its cases';
 
-test('CFG-12 CFG-29 a case over the limit fails the run and is named with its time, blocking, waiting or in its hooks', () => {
-  const run = runNode(SLOW);
-  refused(run, 'blocks', 'waits', 'slow around');
-  assert.doesNotMatch(run.stderr, /quick/);
-});
-
-test('CFG-12 a slow import and a file of many quick cases are within the limit', () => {
-  accepted(runNode(QUICK));
-});
-
-test('CFG-28 what a file spends outside its cases, in hooks or on timers left running, is held to the limit', () => {
-  refused(runNode(FILE_HOOKS), OUTSIDE);
-  refused(runNode("before(() => block(600)); test('x', () => {});"), OUTSIDE);
-  refused(
-    runNode("test('leaves a timer', () => { setTimeout(() => {}, 700); });"),
-    OUTSIDE,
-  );
-});
-
-test('CFG-13 neither a case, a hook nor a subtest raises the limit', () => {
-  refused(
-    runNode(
-      `test('raised', { timeout: 5000 }, () => wait(600));
-       test('has subtests', async (t) => { await t.test('subtest', { timeout: 5000 }, () => wait(600)); });`,
-    ),
-    'raised',
-    // The limit of the case around a subtest can end both, and then only that case is named.
-    '(subtest|has subtests)',
-  );
-  refused(
-    runNode("before(() => wait(600), { timeout: 5000 }); test('x', () => {});"),
-    // node counts a waiting file hook in the case it delays.
-    `(${OUTSIDE}|x)`,
-  );
-});
-
-test('CFG-31 a file whose case leaves a handle open is ended and fails the run', () => {
-  const run = runNode("test('ends', () => { setInterval(() => {}, 1000); });");
-  assert.equal(run.status, 1, run.stdout + run.stderr);
-  assert.match(run.stdout + run.stderr, /left a timer or handle open/u);
-});
-
-test('CFG-14 CFG-32 CFG-33 output, options and exit status are those of node --test', () => {
-  const passing = runNode("test('quick', () => {});");
-  accepted(passing);
-  assert.match(passing.stdout, /✔ quick/);
-  const failing = runNode("test('broken', () => { throw new Error('no'); });");
-  assert.equal(failing.status, 1);
-  assert.match(failing.stdout, /✖ broken/);
-  const selected = runNode(SLOW, '--test-name-pattern=quick');
-  accepted(selected);
-});
-
-test('CFG-12 CFG-15 Vitest refuses the same cases', () => {
-  const run = runVitest(SLOW);
+test('CFG-12 CFG-15 CFG-28 CFG-29 what is over the limit fails the run and is named with its time, and a slow import is not counted', () => {
+  const run = runBody(SLOW);
   refused(run, 'blocks', 'waits', 'hooks > slow around');
   assert.doesNotMatch(run.stderr, /quick: /);
-  accepted(runVitest(QUICK));
-  refused(runVitest(FILE_HOOKS), OUTSIDE);
+  accepted(runBody(QUICK));
+  refused(runBody(FILE_HOOKS), OUTSIDE);
 });
 
-test('CFG-13 neither a Vitest case, hook, file nor configuration raises the limit', () => {
+test('CFG-13 neither a case, hook, file nor configuration raises the limit', () => {
   const body = `vi.setConfig({ testTimeout: 5000 });
     before(() => wait(600), 5000);
     test('raised', { timeout: 5000 }, () => wait(600));
@@ -192,14 +121,14 @@ test('CFG-13 neither a Vitest case, hook, file nor configuration raises the limi
     `export default { test: { ${settings} } };`,
     `export default { test: { projects: [{ test: { name: 'unit', ${settings} } }] } };`,
   ]) {
-    refused(runVitest(body, config), 'raised', 'raised by its file', OUTSIDE);
+    refused(runBody(body, config), 'raised', 'raised by its file', OUTSIDE);
   }
 });
 
-test('CFG-34 a Vitest case that waits is stopped at the limit', () => {
+test('CFG-34 a case that waits is stopped at the limit', () => {
   const started = Date.now();
   refused(
-    runVitest(
+    runBody(
       "test('waits', () => wait(60_000));",
       "export default { test: { include: ['*.test.mjs'], testTimeout: 60_000 } };",
     ),
@@ -208,8 +137,8 @@ test('CFG-34 a Vitest case that waits is stopped at the limit', () => {
   assert.ok(Date.now() - started < 30_000);
 });
 
-test('CFG-35 no Vitest case is tried again, whatever the configuration says', () => {
-  const run = runVitest(
+test('CFG-35 no case is tried again, whatever the configuration says', () => {
+  const run = runBody(
     `let tries = 0;
      test('flaky', () => { if (++tries < 2) throw new Error('first'); });`,
     "export default { test: { include: ['*.test.mjs'], retry: 2 } };",
@@ -217,9 +146,9 @@ test('CFG-35 no Vitest case is tried again, whatever the configuration says', ()
   assert.equal(run.status, 1, run.stdout + run.stderr);
 });
 
-test('CFG-16 Vitest writes its coverage under the guard', () => {
+test('CFG-16 coverage is written under the guard', () => {
   accepted(
-    runVitest(
+    runBody(
       "test('quick', () => {});",
       CONFIG,
       '--coverage.enabled',
@@ -247,13 +176,12 @@ import fs from 'node:fs';
 import { connect, createServer } from 'node:net';
 `;
 
-for (const [runner, run] of [
-  ['node:test', runNode],
-  ['Vitest', runVitest],
+for (const [setting, run] of [
+  ['one configuration', runBody],
   // A project does not take the options of the command line that start its processes.
-  ['Vitest with projects', (body: string) => runVitest(body, PROJECTS)],
+  ['projects', (body: string) => runBody(body, PROJECTS)],
 ] as const) {
-  test(`CFG-16 CFG-37 under ${runner} every effect outside the process is refused, and named even when caught`, () => {
+  test(`CFG-16 CFG-37 with ${setting} every effect outside the process is refused, and named even when caught`, () => {
     const cases = Object.keys(EFFECTS).map(
       (effect, at) => `test('effect ${String(at)}', async () => {
   let refusal;
@@ -273,16 +201,12 @@ for (const [runner, run] of [
     }
   });
 
-  test(`CFG-38 under ${runner} a stub in place of the effect, and reading a file, are accepted`, () => {
-    const stub =
-      runner !== 'node:test'
-        ? "vi.spyOn(childProcess, 'execFileSync').mockReturnValue('stub')"
-        : "t.mock.method(childProcess, 'execFileSync', () => 'stub')";
+  test(`CFG-38 with ${setting} a stub in place of the effect, and reading a file, are accepted`, () => {
     accepted(
       run(`import childProcess from 'node:child_process';
 import fs from 'node:fs';
-test('stubbed', async (t) => {
-  ${stub};
+test('stubbed', async () => {
+  vi.spyOn(childProcess, 'execFileSync').mockReturnValue('stub');
   childProcess.execFileSync('anything');
   fs.readFileSync('a.test.mjs');
   fs.closeSync(fs.openSync('a.test.mjs'));
@@ -324,7 +248,7 @@ function runNeighbors(
   added?: Record<string, string>,
   project = ['--project=unit'],
 ) {
-  return spawnNode(
+  return spawnCommand(
     files({
       'node_modules/counted/package.json':
         '{ "name": "counted", "type": "module", "exports": "./index.js" }',
@@ -339,7 +263,7 @@ function runNeighbors(
       'f.test.mjs': NEIGHBOR,
       'vitest.config.mjs': `export default { test: { projects: [{ test: { name: '${name}', include: ['*.test.mjs'] } }] } };\n`,
     }),
-    [vitest, ...project],
+    [command, ...project],
     added,
   );
 }
@@ -392,7 +316,7 @@ test('runs', () => { console.log('process', process.pid); });
   }
 
   for (const added of [{}, { CI: 'true' }]) {
-    const run = spawnNode(files(contents), [vitest], added);
+    const run = spawnCommand(files(contents), [command], added);
 
     assert.equal(run.status, 0, run.stdout + run.stderr);
     const processes = run.stdout.match(/process \d+/g) ?? [];

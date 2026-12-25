@@ -15,8 +15,9 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import process from 'node:process';
-import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+
+import { afterAll, test } from 'vitest';
 
 const command = fileURLToPath(
   new URL('../../bin/tsc-build.ts', import.meta.url),
@@ -26,7 +27,7 @@ const compiler = join(
   'bin/tsc',
 );
 const roots: string[] = [];
-after(() => {
+afterAll(() => {
   for (const root of roots) {
     rmSync(root, { recursive: true, force: true });
   }

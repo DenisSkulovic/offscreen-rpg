@@ -19,8 +19,8 @@
     "./case-end": "./unit-test/case-end.ts"
   },
   "scripts": {
-    "test:unit": "node bin/unit-test.ts 'test/**/*.test.ts'",
-    "test:integration": "node --test --test-concurrency=1 'test/**/*.integration.ts'",
+    "test:unit": "node bin/unit-test-vitest.ts --project=unit",
+    "test:integration": "vitest run --project=integration",
     "lint": "oxlint -c ../../../oxlint.config.ts --threads=2",
     "lint:deps": "node bin/lint-deps.ts"
   },
