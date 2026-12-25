@@ -1,7 +1,7 @@
 'use client';
 
 import type * as React from 'react';
-import { Combobox as ComboboxPrimitive } from '@base-ui/react';
+import { Combobox as ComboboxPrimitive } from '@base-ui/react/combobox';
 import { X } from 'lucide-react';
 
 import { mergeClassName } from '../class-name';
