@@ -217,6 +217,7 @@ The columns are in [the table declarations](src/db/auth.table.ts); the migration
 - **AN-79** When a user is removed, its associations and sessions are removed with it.
 - **AN-89** A session's client address and user agent are stored only with the session, and go with it. (inspection)
 - **AN-91** The client address stored with a session is the one the host supplies in `x-offscreen-client-ip` ([API-84](../../../apps/api/REQUIREMENTS.md#required-behavior)).
+  Of an IPv6 address the network is stored, its first 64 bits.
 - **AN-50** The store holds no GitHub access, refresh or ID token.
 - **AN-57** Display settings belong to exactly one user and are removed with it. (not built)
 
