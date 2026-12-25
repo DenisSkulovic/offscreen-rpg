@@ -1,17 +1,23 @@
-# Pricing
+# @offscreen/pricing
 
-**Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).** Product policy: [membership and payments](../../../docs/product/policies/membership-and-payments.md#the-offer).
+Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
 
-`@offscreen/pricing` holds what can be bought: today one offer, the monthly membership, bound to the environment's Stripe Price ID. The amount and currency live on the Stripe Price. Versioned plans, credit offers and tariffs that turn metered usage into service credits are later increments; payment is [Billing](../billing/README.md)'s, features [Entitlements](../entitlements/README.md)'s, spending [Usage](../usage/README.md)'s.
+What can be bought: today one offer, the monthly membership, bound to the environment's Stripe Price. The amount and the currency live on the Stripe Price.
 
-## Source map
+## Using it
 
-The files and what each is for are in [the requirements](REQUIREMENTS.md#files). The one entry is `@offscreen/pricing`.
+```ts
+import { findMembershipOffer } from '@offscreen/pricing';
 
-Consumer: Billing.
+const offer = findMembershipOffer(process.env); // undefined when no Price is configured
+```
 
 ## Development
 
 ```bash
 pnpm --filter @offscreen/pricing build && pnpm test:unit --filter=@offscreen/pricing
 ```
+
+## Known gaps
+
+None.
