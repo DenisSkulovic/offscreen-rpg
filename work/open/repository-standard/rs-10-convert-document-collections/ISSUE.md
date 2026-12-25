@@ -1,7 +1,7 @@
 # RS-10 | Document collections follow the one format
 
 **Type:** Refactor
-**State:** In progress
+**State:** Done
 **Blocked:** no
 **Parent:** [Repository standard](../EPIC.md)
 **Target branch:** `main`
@@ -51,11 +51,12 @@
 
 | Lines         | Expected added | Expected removed | Actual added | Actual removed |
 | ------------- | -------------- | ---------------- | ------------ | -------------- |
-| Source        | 1200           | 1200             |              |                |
-| Tests         | 5000           | 5000             |              |                |
-| Documentation | 450            | 350              |              |                |
+| Source        | 1200           | 1200             | 2051         | 1546           |
+| Tests         | 5000           | 5000             | 8381         | 6807           |
+| Documentation | 450            | 350              | 500          | 290            |
 
 ## Progress
 
 - 2026-12-25: started.
 - 2026-12-25: independent review: one High finding (dropped guarantees), four Medium and five Low ones, all corrected. Swapping the recorded names of retiring and restoring now fails five cases; before, it failed none.
+- 2026-12-25: unit 1050 and integration 77 passed, and so did the unit and integration tests of Stories, Story Play and the API. The browser journeys were NOT RUN before the landing; CI runs them after it.
