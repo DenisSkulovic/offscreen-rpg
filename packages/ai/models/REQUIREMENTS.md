@@ -169,15 +169,17 @@ Every `failed`, `cancelled` and `refused` of a possibly sent step gives way to `
 - **MOD-98** Proposals stand in the native order.
 - **MOD-99** Proposals carry the native response messages.
 - **MOD-53** If a proposed call lacks a non-empty call id of its own, the step fails.
+- **MOD-174** Where the provider sent a call without an id, or repeated an id, the proposal carries an id that the adapter made.
 - **MOD-100** If a proposed call lacks a tool name, the step fails.
-- **MOD-101** If the input of a proposed call is not JSON as the provider sent it, the step fails, whatever the adapter puts in its place.
+- **MOD-101** If the input of a proposed call is not JSON, the step fails.
+- **MOD-175** If the calls that the adapter hands over are not those the provider sent, each with the input it sent, the step fails.
 - **MOD-172** A call that the provider sent with empty input is a proposal with the input `{}`.
 - **MOD-102** If a step finishes with `tool-calls` and proposes no call, the step fails.
 - **MOD-171** If the native layer marks a call as dynamic or invalid and MOD-54 and MOD-104 do not make it a proposal, the step fails.
 - **MOD-103** If the native response messages do not carry each proposed call once, by its call id and tool name, and no other call, the step fails.
 - **MOD-54** When the reply calls a tool the request did not offer, the call is a proposal as the supplier sent it, for the caller to refuse (for [AGT-9](../agents/REQUIREMENTS.md)).
 - **MOD-104** When the input of a call is refused by its tool's schema, the call is a proposal as the supplier sent it, for the tool to refuse.
-- **MOD-55** A tool call in a step that offered no tools is never accepted.
+- **MOD-55** A tool call in a step whose request has no `tools` is never accepted.
 - **MOD-14** If a step finishes for any reason other than `stop` and `tool-calls`, or the provider states no reason, the step fails.
 - **MOD-105** If a step without an output specification finishes with `stop` and empty text, the step fails.
 - **MOD-106** If a step finishes with `stop` and tool calls, the step fails.
@@ -284,7 +286,7 @@ Constrained by [a known charge is recorded once, at the exact supplier amount, m
 - **MOD-76** The supplier's facts never create financial authority.
 - **MOD-37** An answer or proposals observation carries the step's input and output token counts that the provider reported, and no others (for [AGT-36](../agents/REQUIREMENTS.md)).
 - **MOD-41** The token counts of the evidence include the cached input and the reasoning output, each only where the provider reported it.
-- **MOD-123** The evidence has a finish reason only where the provider reported one.
+- **MOD-123** The evidence has a finish reason only where the provider reported one, and `other` for one the package does not know.
 
 ### Public surface
 
@@ -299,10 +301,10 @@ Models is these two services ([what this section is](../../../.agents/rules/serv
 
 | Service                 | Responsible for                                              | Statements                                                                                                                                                                                          | May call | Not its job                                    |
 | ----------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ---------------------------------------------- |
-| `StepInvocationService` | Preparing and sending one model step and reading its outcome | MOD-7, MOD-8, MOD-10 to MOD-21, MOD-29, MOD-30, MOD-32, MOD-35 to MOD-37, MOD-41, MOD-47 to MOD-62, MOD-71, MOD-76, MOD-77, MOD-79, MOD-80, MOD-82 to MOD-92, MOD-95 to MOD-129, MOD-168 to MOD-173 | none     | Money: reserving, settling or stating a charge |
+| `StepInvocationService` | Preparing and sending one model step and reading its outcome | MOD-7, MOD-8, MOD-10 to MOD-21, MOD-29, MOD-30, MOD-32, MOD-35 to MOD-37, MOD-41, MOD-47 to MOD-62, MOD-71, MOD-76, MOD-77, MOD-79, MOD-80, MOD-82 to MOD-92, MOD-95 to MOD-129, MOD-168 to MOD-175 | none     | Money: reserving, settling or stating a charge |
 | `ChargeRecordService`   | Reading what the supplier recorded a call cost               | MOD-22, MOD-24, MOD-31, MOD-38, MOD-72 to MOD-75, MOD-81, MOD-130 to MOD-141                                                                                                                        | none     | Deciding what to charge                        |
 
-Whole package: MOD-1 to MOD-6, MOD-9, MOD-26 to MOD-28, MOD-33, MOD-34, MOD-39, MOD-40, MOD-42 to MOD-46, MOD-63 to MOD-70, MOD-78 MOD-93 and MOD-142 to MOD-167.
+Whole package: MOD-1 to MOD-6, MOD-9, MOD-26 to MOD-28, MOD-33, MOD-34, MOD-39, MOD-40, MOD-42 to MOD-46, MOD-63 to MOD-70, MOD-78, MOD-93 and MOD-142 to MOD-167.
 
 ## Files
 
@@ -328,8 +330,8 @@ Models is exactly these files ([what this section is](../../../.agents/rules/ser
 | `execution/step/step-invocation.service.ts`       | `StepInvocationService`: `prepareWire`, and `invoke` as one send, its native call, the proven-unsent answer and the outcome                                                                          | How a result is judged, which is `execution/step/classify.rules.ts`                         |
 | `execution/step/provider-model.client.ts`         | The AI SDK stream over the pinned OpenRouter adapter, and the capture of its wire (MOD-7, MOD-8, MOD-10, MOD-11, MOD-47 to MOD-50, MOD-77, MOD-90 to MOD-92, MOD-95 to MOD-97)                       | Reading the stream, which is `execution/step/step-stream.state.ts`                          |
 | `execution/step/step-stream.state.ts`             | The one stream being read: preview offers, stop, first error and cancel acknowledgement                                                                                                              | The caps on its parts, which are `execution/step/stream-guard.state.ts`                     |
-| `execution/step/tool-input.state.ts`              | The tool-call inputs of one stream as the provider sent them, and which are cut off (MOD-101, MOD-128, MOD-172)                                                                                      | Reading a frame, which is `execution/step/tool-input.rules.ts`                              |
-| `execution/step/tool-input.rules.ts`              | The pieces of tool-call input in one provider frame, and whether a whole input is JSON (MOD-101, MOD-172)                                                                                            | The inputs of a stream, which are `execution/step/tool-input.state.ts`                      |
+| `execution/step/tool-input.state.ts`              | The tool calls of one stream as the provider sent them, against those the adapter hands over (MOD-128, MOD-175)                                                                                      | Reading a frame, which is `execution/step/tool-input.rules.ts`                              |
+| `execution/step/tool-input.rules.ts`              | The pieces of tool-call input in one provider frame, and whether two sets of inputs are the same (MOD-128, MOD-172, MOD-175)                                                                         | The inputs of a stream, which are `execution/step/tool-input.state.ts`                      |
 | `execution/step/step-cutoff.state.ts`             | When one step must stop: caller abort, deadline and the cleanup bound (MOD-16, MOD-30, MOD-56, MOD-112)                                                                                              | The outcome of a stopped step, which is `execution/step/step-outcome.rules.ts`              |
 | `execution/step/send-record.state.ts`             | What the one send did: permit asked or refused, its effect ids, and the report of the first to the caller's port, off the consumer path (MOD-17, MOD-20, MOD-60 to MOD-62)                           | Finding the id in the response headers, which is `execution/transport/transport.rules.ts`   |
 | `execution/step/preview-handoff.state.ts`         | The bounded, non-blocking queue of preview text (MOD-32, MOD-83 to MOD-85, MOD-87)                                                                                                                   | Reading the stream, which is `execution/step/step-stream.state.ts`                          |
@@ -389,7 +391,7 @@ None: the package stores nothing; its consumers keep what it answers.
 - **MOD-32** Where the caller gives a preview publisher, text deltas and the deltas of tool-call inputs are offered to it as they arrive.
 - **MOD-82** Each tool call's input is offered between the pieces `[tool <name>]` and `[/tool]`, each on its own line.
 - **MOD-127** When tool-call inputs are written at the same time, their pieces are offered as they arrive and can alternate inside their marks.
-- **MOD-128** When a tool call's input is cut off, no closing mark is offered.
+- **MOD-128** When the input of a tool call that the provider gave an id is cut off, no closing mark is offered.
 - **MOD-83** Offering a preview piece never waits.
 - **MOD-84** A full queue, a refusal or a failing publisher turns preview off for the rest of the step.
 - **MOD-85** Preview never delays, fails, retries or changes the step's outcome.
