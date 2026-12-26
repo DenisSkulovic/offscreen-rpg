@@ -222,7 +222,7 @@ What opens above the page is a Dialog, Alert Dialog, Sheet, Popover, Dropdown Me
   Without the last, permanent text would interrupt a screen reader. (for DS-P1, DS-P5)
 - **DS-51** While a Table is wider than its place, its container scrolls sideways, by keyboard too, as a focusable `region` with the table's name; while it fits, it is neither a region nor a stop for Tab.
   The name comes from the caller: a TableCaption, `aria-label` or `aria-labelledby`. (for DS-P2)
-- **DS-50** LocalTime shows an instant in English and in the browser's time zone, even one without a name: as a date and time with its zone, or as a date alone without it.
+- **DS-50** LocalTime shows an instant in English and in the browser's time zone, even a nameless one: a date and time with the zone, or a date alone without.
   The server and the first drawing show the same text, in UTC with the zone named.
   Its `<time>` carries the exact ISO value given; an invalid one throws. (for DS-P7, DS-P9)
 
