@@ -200,9 +200,9 @@ Constrained by [schema changes](../../../docs/system/compatibility-and-delivery.
   If the variable is unset, the error names the command that starts the services.
   If it names a host other than loopback, or carries a parameter, which could redirect the driver, the call is refused before connecting.
   Without it, a test could change a database that somebody uses. (for DB-P7)
-- **DB-75** The named history is in the folder `DB_TEST_MIGRATIONS` gives, absolute or relative to the repository: up from the working directory, to `pnpm-workspace.yaml`.
-  An unset variable, or a folder without a journal, refuses the call before connecting and names the variable.
-  Without it, a checkout's tests could use another's history. (for DB-P7)
+- **DB-75** The named history is in the folder `DB_TEST_MIGRATIONS` gives, absolute or relative to the repository that holds this package, wherever the run starts.
+  An unset variable, or a folder without a journal, refuses the call before connecting, naming the variable and the command that starts the services.
+  Without it, a run could use another checkout's history. (for DB-P7)
 - **DB-55** The named history runs once for each content of it on a server; every further database is a copy.
   Without it, each test file would spend about half of the [second that a case may take](../../../.agents/rules/integration-testing.md#time-and-waiting) on the history. (for DB-P7)
 - **DB-73** If the process that prepares the first copy dies, the next call prepares it again and never hands out a half-prepared one. (for DB-P7)

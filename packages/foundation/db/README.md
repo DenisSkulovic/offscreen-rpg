@@ -6,7 +6,7 @@ One lazy native `pg` Pool per call and the native Drizzle client over it, the mi
 
 ## Source map
 
-The files under `src/`, and what each is for, are listed in [Files](REQUIREMENTS.md#files). Beside it: `migrations/` is the application history (SQL and `meta/_journal.json`, append-only), each `*.spec.ts` beside its source holds that file's offline specification tests, `test/integration/` those against a disposable PostgreSQL, and `test/fixtures/` a one-entry history for the runner's tests and a three-entry one for the history client's and a four-entry one for the test database's.
+The files under `src/`, and what each is for, are listed in [Files](REQUIREMENTS.md#files). Beside it: `migrations/` is the application history (SQL and `meta/_journal.json`, append-only), each `*.spec.ts` beside its source holds that file's offline specification tests, `test/integration/` those against a disposable PostgreSQL, and `test/fixtures/` three small histories: `migrations/` (one entry, for the runner's tests), `history/` (three, for the history client's) and `test-database/` (four, for the test database's).
 
 | Export | Compiled path | Role |
 | --- | --- | --- |
