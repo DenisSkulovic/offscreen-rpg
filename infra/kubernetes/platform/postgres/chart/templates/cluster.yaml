@@ -4,7 +4,7 @@ metadata:
   name: postgres
   labels: {{ include "postgres.labels" . | nindent 4 }}
   annotations:
-    # Removing the release never deletes the database (PG-12, KUB-20).
+    # Removing the release never deletes the database (KUB-20).
     helm.sh/resource-policy: keep
 spec:
   instances: {{ .Values.instances }}
