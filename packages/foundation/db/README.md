@@ -6,7 +6,7 @@ One lazy native `pg` Pool per call and the native Drizzle client over it, the mi
 
 ## Source map
 
-The files under `src/`, and what each is for, are listed in [Files](REQUIREMENTS.md#files). Beside it: `migrations/` is the application history (SQL and `meta/_journal.json`, append-only), each `*.spec.ts` beside its source holds that file's offline specification tests, `test/integration/` those against a disposable PostgreSQL, and `test/fixtures/` a one-entry history for the runner's tests and a three-entry one for the test database's.
+The files under `src/`, and what each is for, are listed in [Files](REQUIREMENTS.md#files). Beside it: `migrations/` is the application history (SQL and `meta/_journal.json`, append-only), each `*.spec.ts` beside its source holds that file's offline specification tests, `test/integration/` those against a disposable PostgreSQL, and `test/fixtures/` a one-entry history for the runner's tests and a three-entry one for the history client's and a four-entry one for the test database's.
 
 | Export | Compiled path | Role |
 | --- | --- | --- |
@@ -38,7 +38,7 @@ The files under `src/`, and what each is for, are listed in [Files](REQUIREMENTS
 ## Development
 
 - `pnpm test:unit --filter=@offscreen/db` runs the offline unit suites. They need no PostgreSQL.
-- `pnpm test:integration --filter=@offscreen/db` runs the integration suite against one disposable PostgreSQL named by `DB_TEST_ADMIN_URL` ([check and test a change](../../../docs/guides/testing.md)). Its migration cases create and drop only their own randomly named databases and roles; the rest use `createTestDatabase`.
+- `pnpm test:integration --filter=@offscreen/db` runs the integration suite against one disposable PostgreSQL named by `DB_TEST_ADMIN_URL`, with the history of `test/fixtures/test-database` (`vitest.config.ts`) ([check and test a change](../../../docs/guides/testing.md)). Its migration cases create and drop only their own randomly named databases and roles; the rest use `createTestDatabase`, which everywhere else needs `DB_TEST_MIGRATIONS` as well; `scripts/test-services.sh` names both.
 - `build` and `typecheck` need no database. `migrate` changes the database it is pointed at; read the [verification policy](../../../.agents/rules/verification.md) before running it.
 
 ## Known gaps

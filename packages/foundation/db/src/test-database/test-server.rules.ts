@@ -8,6 +8,8 @@ export const RUNTIME = 'game_runtime';
 export const PASSWORD = 'disposable';
 
 const LOOPBACK = ['127.0.0.1', 'localhost', '[::1]'];
+const START =
+  'Start the disposable services: eval "$(scripts/test-services.sh start)"';
 
 /** The superuser URL of the disposable server, or a refusal that never shows the value. */
 export function readServerUrl(
@@ -15,9 +17,7 @@ export function readServerUrl(
 ): string {
   const value = env.DB_TEST_ADMIN_URL;
   if (value === undefined || value === '') {
-    throw new Error(
-      'DB_TEST_ADMIN_URL is not set. Start the disposable services: eval "$(scripts/test-services.sh start)"',
-    );
+    throw new Error(`DB_TEST_ADMIN_URL is not set. ${START}`);
   }
   const url = URL.parse(value);
   // A parameter such as `host` would send the driver elsewhere.
@@ -25,6 +25,17 @@ export function readServerUrl(
     throw new Error(
       'DB_TEST_ADMIN_URL must name a disposable server on this machine, without parameters',
     );
+  }
+  return value;
+}
+
+/** The folder of migrations that test databases are made from, or a refusal. */
+export function readHistoryFolder(
+  env: Readonly<Record<string, string | undefined>>,
+): string {
+  const value = env.DB_TEST_MIGRATIONS;
+  if (value === undefined || value === '') {
+    throw new Error(`DB_TEST_MIGRATIONS is not set. ${START}`);
   }
   return value;
 }

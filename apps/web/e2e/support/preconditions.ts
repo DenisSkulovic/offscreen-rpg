@@ -8,6 +8,7 @@ export const TEMPORAL_CLI_SHA256 =
 
 export const REQUIRED_ENV = [
   'DB_TEST_ADMIN_URL',
+  'DB_TEST_MIGRATIONS',
   'CACHE_TEST_REDIS_URL',
   'TEMPORAL_CLI',
   // A disposable loopback S3 service with an existing bucket.
@@ -22,6 +23,8 @@ const PROVIDER_KEY =
 
 export interface Preconditions {
   readonly adminUrl: string;
+  /** The folder the stack's database is made from. */
+  readonly migrations: string;
   readonly redisUrl: string;
   readonly temporalCli: string;
   readonly objectStorage: {
@@ -71,6 +74,7 @@ export function checkPreconditions(
 
   const required = (name: (typeof REQUIRED_ENV)[number]) => env[name] ?? '';
   const adminUrl = required('DB_TEST_ADMIN_URL');
+  const migrations = required('DB_TEST_MIGRATIONS');
   const redisUrl = required('CACHE_TEST_REDIS_URL');
   const temporalCli = required('TEMPORAL_CLI');
   const endpoint = required('E2E_S3_ENDPOINT');
@@ -97,6 +101,7 @@ export function checkPreconditions(
   }
   return {
     adminUrl,
+    migrations,
     redisUrl,
     temporalCli,
     objectStorage: {

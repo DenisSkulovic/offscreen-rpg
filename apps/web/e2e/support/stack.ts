@@ -162,7 +162,7 @@ export async function startStack(pre: Preconditions): Promise<Stack> {
   };
 
   try {
-    database = await createStackDatabase(pre.adminUrl);
+    database = await createStackDatabase(pre);
     await provisionScriptedLimits(database.migratorUrl);
     const funding: FundingState = { migratorUrl: database.migratorUrl };
     await publishBuiltinStorytellers(database.runtimeUrl);

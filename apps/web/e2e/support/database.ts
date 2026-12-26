@@ -2,6 +2,7 @@
 // history, and the restricted login of local Admin.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { Preconditions } from './preconditions';
 import { loadFrom, REPO_ROOT } from './workspace';
 
 export interface StackDatabase {
@@ -44,12 +45,14 @@ async function createAllowanceLogin({
   return url.href;
 }
 
-export async function createStackDatabase(
-  adminUrl: string,
-): Promise<StackDatabase> {
-  // The test database reads DB_TEST_ADMIN_URL; the stack passes the admin URL it was given.
-  const previous = process.env.DB_TEST_ADMIN_URL;
+export async function createStackDatabase({
+  adminUrl,
+  migrations,
+}: Pick<Preconditions, 'adminUrl' | 'migrations'>): Promise<StackDatabase> {
+  // The test database reads its two variables; the stack passes what the run's own services named.
+  const previous = { ...process.env };
   process.env.DB_TEST_ADMIN_URL = adminUrl;
+  process.env.DB_TEST_MIGRATIONS = migrations;
   try {
     const { createTestDatabase } = await loadFrom<{
       createTestDatabase: () => Promise<TestDatabase>;
@@ -64,10 +67,13 @@ export async function createStackDatabase(
       drop: () => database.close(),
     };
   } finally {
-    if (previous === undefined) {
-      Reflect.deleteProperty(process.env, 'DB_TEST_ADMIN_URL');
-    } else {
-      process.env.DB_TEST_ADMIN_URL = previous;
+    for (const name of ['DB_TEST_ADMIN_URL', 'DB_TEST_MIGRATIONS']) {
+      const value = previous[name];
+      if (value === undefined) {
+        Reflect.deleteProperty(process.env, name);
+      } else {
+        process.env[name] = value;
+      }
     }
   }
 }
