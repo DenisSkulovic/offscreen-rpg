@@ -1,188 +1,362 @@
-# API requirements
+# apps/api requirements
 
-Component requirements of `apps/api`, ID prefix `API`. **Owns:** the HTTP contract every route keeps (admission, authentication, bounds, validation, responses and errors), the request telemetry and the process lifecycle of the host. **Does not own:** product behavior (the [product pages](../../docs/product/README.md)), authorization decisions, business rules, SQL and workflows (the owning packages), session issuance and verification ([Authn](../../packages/platform/authn/REQUIREMENTS.md)), what telemetry is exported and admitted ([Observability](../../packages/foundation/observability/REQUIREMENTS.md) and the Collector configuration), and release ingress and TLS (the Gateway). The source map, route inventory, development notes and known gaps are in the [README](README.md); request and response schemas are the owning packages' `./schemas` exports.
+- **ID prefix:** `API`
+- **Kind:** app
+- **Owns:** what holds for every request that reaches Storyhand: who may make it, how much of it is taken, the form of its answer and of its refusal, what is recorded of it; and the start, the health and the stop of this application.
+- **Does not own:** what a story, an account or a membership may do ([the domain and commerce packages](../../docs/architecture/building-blocks.md)), who may read what (the package that owns it), making and checking a session ([AuthN](../../packages/platform/authn/REQUIREMENTS.md)), what telemetry is and where it goes ([Observability](../../packages/foundation/observability/REQUIREMENTS.md)), the edge and TLS of a release ([Gateway](../../infra/kubernetes/platform/gateway/REQUIREMENTS.md)).
 
 ## Purpose
 
-The HTTP host the browser talks to: it admits and authenticates each request, bounds and validates it, delegates to the owning package's operation and maps the result to a stable HTTP contract, and it owns the process lifecycle around them. Consumers: the browser through the Web application, the Web server's session read, and local developer and operator tools.
+The one door through which the pages of Storyhand read and change anything: it lets a request in or refuses it, hands it to the package that owns the matter, and answers in one form ([decision 0006](../../docs/decisions/0006-nestjs-api.md)).
+Consumers: the browser through the [web packages](../../docs/architecture/building-blocks.md#web-packages), the Web server's read of the session, Stripe, the platform that runs the application, and developers and operators on their own machine.
+
+## Promises
+
+- **API-P1** **Only who is signed in, and only what is theirs.** Without an account one can only sign in; besides that, only the payment service and the platform that runs us are let in. Who asks is taken from the sign-in alone, never from what a browser claims. What belongs to somebody else looks as if it did not exist. While it cannot be checked who is asking, nobody is let in.
+  For: [authentication](../../docs/system/identity-and-access.md#authentication), [authorization](../../docs/system/identity-and-access.md#authorization), [who sees a story](../../docs/product/policies/privacy-and-data.md#who-sees-a-story), [Web](../web/REQUIREMENTS.md) (WEB-10 to WEB-12).
+- **API-P2** **Nobody acts through somebody else's browser.** A page that was opened under an earlier sign-in is refused and learns why, and what it still listens to ends. Another website can neither change anything in a person's name nor read their answers.
+  For: [a browser never acts under another session](../../docs/system/identity-and-access.md#authentication), [web-http](../../packages/web/http/REQUIREMENTS.md) (WH-2, WH-23, WH-34), [authn-web](../../packages/web/authn/REQUIREMENTS.md) (AW-17).
+- **API-P3** **Private things stay private.** An answer holds only what was agreed for it, and nothing on the way may keep a copy. A refusal tells nothing of what went wrong inside. What the application writes down about its work holds nothing that a person wrote or sent, and does not say who they are.
+  For: [what a response carries](../../docs/system/privacy-and-data-lifecycle.md#what-a-response-carries), [no private content in ordinary telemetry](../../docs/system/privacy-and-data-lifecycle.md#invariants), [sanitized errors](../../docs/system/security-boundaries.md#trust-boundaries).
+- **API-P4** **A refusal says why.** It has one form and one of a fixed list of reasons, so that a page can say: sign in again, reload, wait this long, your allowance is used up. Trouble on our side never looks like a mistake of the person, or like something that does not exist. In two cases this does not hold yet: a sign-in that fails at its last step, and a payment service that does not answer.
+  For: [states](../../docs/product/experience/reading-and-choosing.md#states), [signing in](../../docs/product/experience/first-contact.md#signing-in), [the membership page](../../docs/product/experience/membership.md#required-behavior), [web-http](../../packages/web/http/REQUIREMENTS.md) (WH-13, WH-26).
+- **API-P5** **Nothing is done twice, and nothing accepted is lost.** Whoever sends the same start, choice or retry again gets the one that already exists. "Received" is answered only once it is stored, and the work goes on even if this application stops. Where nobody can say whether a change was made, the answer says so. News from the payment service is treated in the same way.
+  For: [never charged twice](../../docs/product/policies/charges-and-spending.md#invariants), [command identity](../../docs/system/data-integrity.md#required-behavior), [admitted work survives, unknown outcomes](../../docs/system/durability-and-recovery.md#required-behavior), [Billing](../../packages/commerce/billing/REQUIREMENTS.md) (BIL-P2, BIL-P4).
+- **API-P6** **Nobody can use it up for the others.** In a minute, an account can ask only so often and begin only so much writing, and so can everybody behind one network address where no account is needed. What is sent has a largest size, and a slow sender is not waited for without end.
+  For: [admission and bounds](../../docs/system/performance-and-capacity.md#admission-and-bounds), [work is bounded by construction](../../docs/system/performance-and-capacity.md#invariants), [Stories](../../packages/domain/stories/REQUIREMENTS.md#not-required).
+- **API-P7** **What the pages need is here, and its owner decides.** Beginning, continuing and reading a story, its Library and pictures, hearing that it changed, looking after a membership: a page asks here. Each question goes to the one part that is responsible, and no rule is added on the way. What is not set up says so, and the rest works. Changing personal settings is not built yet.
+  For: [the experience pages](../../docs/product/README.md), [one authority per fact](../../docs/system/data-integrity.md#invariants), [Story Play](../../packages/domain/story-play/REQUIREMENTS.md), [Billing](../../packages/commerce/billing/REQUIREMENTS.md) (BIL-P8), [personal settings](../../docs/product/experience/settings.md#personal-settings).
+- **API-P8** **The tools of developers and operators stay on their machine.** Looking into how a story was written, the operators' pages and the page that describes this application exist only in local development. A release does not contain them, and refuses to start when it is told to open stories to developers.
+  For: [development and release separation](../../docs/system/security-boundaries.md#development-and-release-separation), [operator and developer access](../../docs/system/identity-and-access.md#operator-and-developer-access), [Admin](../../packages/domain/admin/REQUIREMENTS.md) (AD-P10), [the workbench](../../packages/web/story-workbench/REQUIREMENTS.md).
+- **API-P9** **A wrong setup does not start, and a stop cuts nobody off.** It starts only when every setting is right, and a right setting does what it says. The platform can always ask whether it is alive and ready. When it stops, it takes nothing new and finishes what has begun, within a fixed time. Two defects remain: the operator does not learn why a start failed, and a stop can hang on a helper service that does not answer.
+  For: [secrets and credentials](../../docs/system/security-boundaries.md#secrets-and-credentials), [health](../../docs/system/observability-and-operability.md#health), [rollout](../../docs/system/compatibility-and-delivery.md#rollout), [the release's workloads](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md) (WL-4, WL-16), [AuthN](../../packages/platform/authn/REQUIREMENTS.md) (AN-P9).
+- **API-P10** **The operator can see what happened.** Every request leaves one line with its number, its result and the time it took, and failures of ours stand out. The answer carries the same number. In development, one click can be followed from the page to the start of the writing. Keeping these records never changes an answer.
+  For: [useful diagnostic coverage](../../docs/system/observability-and-operability.md#telemetry), [telemetry never changes an outcome](../../docs/system/observability-and-operability.md#invariants), [the Worker](../worker/REQUIREMENTS.md) (WRK-42, WRK-59).
+- **API-P11** **Whoever builds a page can rely on it.** One description names everything that can be asked, what it needs, what it answers and why it can be refused, and it always matches what is built. There is one way to ask for each thing. While a new release is brought in, the pages of the one before go on working.
+  For: [input is validated at every boundary](../../docs/system/security-boundaries.md#trust-boundaries), [rollout](../../docs/system/compatibility-and-delivery.md#rollout), [the web packages](../../docs/architecture/building-blocks.md#web-packages), [web-http](../../packages/web/http/REQUIREMENTS.md).
+
+## Interface
+
+### Offers
+
+| Name                                                                                        | Kind                  | Statements                                     |
+| ------------------------------------------------------------------------------------------- | --------------------- | ---------------------------------------------- |
+| [`openapi.json`](openapi.json): every route, with its input, answers and refusals           | generated description | API-80, API-81                                 |
+| Its area Sign-in: signing in and out, and `GET /api/me`                                     | routes                | API-17, API-22, API-68, API-88                 |
+| Its areas Stories, Story library, Story catalogue and Collections                           | routes                | API-1, API-4, API-31 to API-33, API-79, API-87 |
+| `GET /api/stories/:storyId/events`                                                          | event stream          | API-24, API-25, API-38, API-39, API-66         |
+| Its area Billing: the membership routes and Stripe's webhook                                | routes                | API-70, API-71, API-75 to API-77, API-92       |
+| Its areas Local inspection and Local staff                                                  | routes, local only    | API-2, API-3, API-26, API-40, API-67, API-74   |
+| `/healthz/live`, `/healthz/ready`                                                           | probes                | API-54, API-55                                 |
+| `/api/docs`, `/api/docs/json`                                                               | page, local only      | API-82                                         |
+| `X-Request-Id` on every answer                                                              | header                | API-47                                         |
+| `@offscreen/api/app`: `createApp`, `SERVER_TIMEOUTS`; `@offscreen/api/config`: four readers | exports               | API-72                                         |
+
+### Errors
+
+These are all the codes, and no answer has another (API-41). The third column speaks of a command; a read changes nothing. `Unknown` means that the client reads the same operation (API-46).
+
+| Error                                                                                       | Means                                                                                                                 | What changed                                                                               | Statements             |
+| ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ---------------------- |
+| 400 `invalid_request`                                                                       | The body, an identifier or a query field is not well formed                                                           | Nothing                                                                                    | API-12, API-14, API-90 |
+| 400 `web_owner_malformed`                                                                   | The owner tag is unreadable, or there are two                                                                         | Nothing                                                                                    | API-23, API-24         |
+| 400 `invalid_signature`, `livemode_refused`                                                 | To Stripe alone: the signature does not hold, or the event is not from test mode                                      | Nothing                                                                                    | API-70                 |
+| 401 `unauthenticated`                                                                       | There is no valid session                                                                                             | Nothing; for a staff change unknown ([AD-28](../../packages/domain/admin/REQUIREMENTS.md)) | API-13, API-18         |
+| 402 `allowance_used_up`                                                                     | The account's allowance cannot pay for it                                                                             | Nothing                                                                                    | API-41                 |
+| 403 `forbidden`                                                                             | The caller is no operator, or AuthN refuses the origin or an address of a sign-in or sign-out                         | Nothing                                                                                    | API-41                 |
+| 403 `invalid_origin`                                                                        | A change does not come from the Web application                                                                       | Nothing                                                                                    | API-11                 |
+| 404 `not_available`                                                                         | There is no such route here, or what it names is missing or not for this caller                                       | Nothing                                                                                    | API-10, API-21, API-75 |
+| 404 `not_found`                                                                             | The story, or what is asked for in it, is missing or not for this caller                                              | Nothing by a first command; one sent again may have been stored before                     | API-21                 |
+| 409 `web_owner_changed`                                                                     | The browser now belongs to another session, so the page drops what it shows; it is no conflict in the story           | Nothing; for a staff change unknown ([AD-28](../../packages/domain/admin/REQUIREMENTS.md)) | API-23, API-24         |
+| 409 `already_chosen`, `out_of_date`, `not_retryable`                                        | The story has moved on: another option was chosen, the passage is no longer the latest, the attempt cannot be retried | Nothing                                                                                    | API-41                 |
+| 409 `maximum_changed`                                                                       | The step costs more than the view said; the answer holds the new `maximum`                                            | Nothing                                                                                    | API-31, API-42         |
+| 409 `start_conflict`                                                                        | The client's key belongs to another start                                                                             | Nothing by this command; a start with that key may exist                                   | API-31                 |
+| 409 `already_subscribed`, `no_customer`                                                     | The account has a membership already, or none to manage                                                               | Nothing                                                                                    | API-76                 |
+| 409 `allowance_*` and `freeze_*`: `_revision_mismatch`, `_command_conflict`, `_unavailable` | A staff change was overtaken, or does not fit ([Admin](../../packages/domain/admin/REQUIREMENTS.md#errors))           | Nothing                                                                                    | API-41                 |
+| 413 `body_too_large`                                                                        | The body is over the limit of its route                                                                               | Nothing                                                                                    | API-12                 |
+| 415 `unsupported_media_type`                                                                | The body is not of the type the route takes, or is encoded                                                            | Nothing                                                                                    | API-12                 |
+| 422 `profile_unavailable`, `mode_unavailable`, `inspection_unavailable`, `not_offered`      | It is well formed, but what it names is not offered now; that can change                                              | Nothing                                                                                    | API-41                 |
+| 428 `web_owner_required`                                                                    | The owner tag is missing                                                                                              | Nothing                                                                                    | API-23, API-24         |
+| 429 `rate_limited`                                                                          | This caller is over a limit of this route or stream; the others stay open                                             | Nothing                                                                                    | API-27, API-28, API-66 |
+| 500 `internal_error`                                                                        | A failure of ours                                                                                                     | Unknown                                                                                    | API-43                 |
+| 502 `billing_failed`                                                                        | Stripe refused the request                                                                                            | No page is opened ([Billing](../../packages/commerce/billing/REQUIREMENTS.md#errors))      | API-76                 |
+| 503 `retry_later`                                                                           | Stripe gave no final answer                                                                                           | Unknown at Stripe; a repeat makes no second checkout                                       | API-45, API-76         |
+| 503 `content_busy`                                                                          | Too many texts are being read at once                                                                                 | Nothing                                                                                    | API-45                 |
+| 503 `writing_paused`, `writing_unavailable`                                                 | An operator froze spending, or the platform cannot write now                                                          | Nothing                                                                                    | API-41                 |
+| 503 `unavailable`                                                                           | Something it needs is missing, cannot be reached or is stopping                                                       | Nothing where API-4, API-18 or API-58 answers so, otherwise unknown                        | API-4, API-18, API-87  |
+| 503 `outcome_unknown`, or no answer at all                                                  | Nobody can say whether it was stored                                                                                  | Unknown                                                                                    | API-46                 |
+
+### Configuration
+
+| Setting                                                                                                                       | Required                                                                    | Checked by                                         | Statements           |
+| ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | -------------------------------------------------- | -------------------- |
+| `API_HOST`, `API_PORT`                                                                                                        | No                                                                          | `readConfig`                                       | API-5                |
+| `API_TRUSTED_PROXY_HOPS`                                                                                                      | No                                                                          | `readConfig`                                       | API-30               |
+| `REDIS_URL`                                                                                                                   | With the story settings                                                     | `readConfig`                                       | API-7, API-29        |
+| `DATABASE_URL` and the bounds of the pool                                                                                     | The first                                                                   | `@offscreen/db`                                    | API-5, API-55        |
+| The settings of sign-in                                                                                                       | [AuthN](../../packages/platform/authn/REQUIREMENTS.md#configuration)        | `@offscreen/authn`                                 | API-5, API-11        |
+| `STARTER_CONTENT_DIR`, `TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`, `TEMPORAL_TASK_QUEUE`, `PAYLOAD_CODEC_KEYS`, `WRITER_ROUTES` | All or none                                                                 | `readStoryConfig`                                  | API-4, API-7         |
+| `OBJECT_STORAGE_*`                                                                                                            | With the story settings                                                     | `@offscreen/object-storage`                        | API-7                |
+| `STORYTELLER_REVISION_CACHE`                                                                                                  | No                                                                          | `readStoryConfig`                                  | API-86               |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_MEMBERSHIP_PRICE_ID`                                                    | All or none                                                                 | `@offscreen/billing`                               | API-7, API-75        |
+| `OFFSCREEN_DEPLOYMENT`                                                                                                        | For scripted writing and inspection                                         | `readStoryConfig`                                  | API-3, API-74        |
+| `DEV_INSPECTORS`, `PREVIEW_SUBSCRIBER_REDIS_URL`                                                                              | No; refused outside `development-poc`                                       | `readInspectionConfig`, `readPreviewSubscriberUrl` | API-2, API-3, API-74 |
+| `DEV_API_TLS_CERT_FILE`, `DEV_API_TLS_KEY_FILE`                                                                               | Both or none                                                                | `HostTlsClient`                                    | API-9                |
+| `ADMIN_DATABASE_URL`, `--environment`, `--profile`                                                                            | In the local staff entry                                                    | `LocalAdminService`                                | API-67               |
+| The settings of telemetry                                                                                                     | [No](../../packages/foundation/observability/REQUIREMENTS.md#configuration) | `readTelemetryConfig`                              | API-89               |
+| `OFFSCREEN_DOCUMENT_STORE`, `OFFSCREEN_DOCUMENT_ROOT`, `OFFSCREEN_DEFAULT_RULE_ROOT_HASH`, `OFFSCREEN_DEFAULT_RULE_SOURCE`    | Refused                                                                     | `readConfig`                                       | API-8                |
 
 ## Required behavior
 
-**Composition.** Constrained by the [`apps/api` architecture law](../../.agents/rules/architecture-boundaries.md#appsapi--a-conventional-nestjs-foundation) and [development and release separation](../../docs/system/security-boundaries.md#development-and-release-separation).
+### What it is made of
 
-- **API-1** A handler validates its input, calls one owning package operation and maps the result. The API holds no business rule, SQL, transaction control, retry or provider call. (inspection)
-- **API-2** The release entry point has no developer inspection or staff routes. When either inspection setting is present, even empty, it refuses to start before it starts telemetry or opens a connection.
-- **API-3** Developer inspection and the unfiltered story archive exist only in `development-poc`, and staff routes only in the local staff entry point. Elsewhere their routes do not exist and answer `404`.
-- **API-4** While the story settings are absent, or the story runtime lacks the starter content or writer route a story route needs, that route answers `503` `unavailable` and calls no operation.
-- **API-67** The local staff entry point starts only when the checkout, the ordinary database login and the staff database login match its local profile and the staff login holds exactly the granted privileges. Otherwise it refuses to start, and no staff pool remains open.
+Constrained by the [law of this application](../../.agents/rules/architecture-boundaries.md#appsapi--a-conventional-nestjs-foundation) and by [development and release separation](../../docs/system/security-boundaries.md#development-and-release-separation).
 
-**Configuration.** Constrained by [secrets and credentials](../../docs/system/security-boundaries.md#secrets-and-credentials).
+- **API-1** A handler checks its input, hands it to the operations of the one package that owns the matter, and maps the result.
+  The API holds no business rule, SQL, transaction control, retry or provider call. (inspection)
+  Without it, a rule would hold at this door and not for the Worker. (for API-P7)
+- **API-4** While Story Play or the starter prompts are missing, as without the story settings, a route that needs them answers `503` `unavailable` and calls no operation.
+  Without it, a person would read that their story does not exist. (for API-P4, API-P7)
+- **API-2** The release entry contains no developer inspection and no staff route.
+  When `DEV_INSPECTORS` or `PREVIEW_SUBSCRIBER_REDIS_URL` is present, even empty, it refuses to start, before it starts telemetry or opens a connection. (for API-P8)
+- **API-3** Developer inspection, which is every view of a story that its participants do not have, exists only in `development-poc`, and staff routes only in the local staff entry.
+  Elsewhere their addresses answer `404`. (for API-P8)
+- **API-67** The local staff entry starts only when the checkout, the ordinary database login and the staff login match its local profile, and the staff login holds exactly the granted rights.
+  Otherwise it refuses to start, and no staff pool stays open. (for API-P8)
+- **API-74** In `development-poc`, where `PREVIEW_SUBSCRIBER_REDIS_URL` names another Redis user than the cache's, the API receives the Worker's live previews and offers them to developer inspection ([SP-181](../../packages/domain/story-play/REQUIREMENTS.md#best-effort)).
+  Without the setting there is no preview. (for API-P8)
 
-- **API-5** Configuration is read from the process environment and validated once, at startup. If any setting is invalid, startup fails before the listener opens.
-- **API-6** A configuration failure names the invalid settings, never their values or file contents.
-- **API-7** The settings of one capability are all absent or all valid. A partial set refuses startup.
-- **API-86** The story setting `STORYTELLER_REVISION_CACHE`, `on` unless it says `off`, decides whether the process keeps built-in storytellers in memory ([SP-239](../../packages/domain/story-play/REQUIREMENTS.md#storytellers-in-memory)); any other value is refused.
-- **API-8** A retired setting that is present refuses startup.
-- **API-9** Where the local TLS certificate and key are configured, the API serves HTTPS with them; where neither is configured, plain HTTP. One without the other, or an unreadable pair, refuses startup.
+### Settings
 
-**Admission.** Constrained by [authentication](../../docs/system/identity-and-access.md#authentication), [trust boundaries](../../docs/system/security-boundaries.md#trust-boundaries) and [performance and capacity](../../docs/system/performance-and-capacity.md#required-behavior). Every refusal in this group is made before any operation is called and changes nothing.
+Constrained by [secrets and credentials](../../docs/system/security-boundaries.md#secrets-and-credentials).
 
-- **API-10** A request matches a route only by its exact method and path: there is no trailing-slash, letter-case or `HEAD` alias of a route. Any other request under `/api`, including a retired route, answers `404` `not_available`.
-- **API-11** If a state-changing request (`POST`, `PUT`, `PATCH`, `DELETE`) under `/api` carries an `Origin` other than the configured Web origin, it answers `403` `invalid_origin` as Problem Details. The authentication routes are excluded; Authn checks their origin ([AN-30](../../packages/platform/authn/REQUIREMENTS.md)), and the billing webhook is excluded because Stripe sends no `Origin` and its signature authenticates it (API-77).
-- **API-12** A body larger than its route's limit answers `413` and is not read past the limit. A body that is not `application/json`, or is content-encoded, on a route that takes JSON answers `415`. Malformed JSON answers `400`.
-- **API-13** On the story start, a request without a session cookie answers `401` before its body is read.
-- **API-14** Every path parameter, query field and body is validated against the owning package's schema before the handler runs. A failure answers `400` `invalid_request`. Identifiers are canonical lowercase UUIDs. Every list takes its next page as `cursor`, and a route that takes a query refuses a field it does not read.
-- **API-15** The session is checked before the request's parameters and body are validated.
+- **API-5** The settings are read from the environment of the process and checked once, at the start.
+  If one is invalid, the start fails before the listener opens. (for API-P9)
+- **API-6** The error of a refused setting names every invalid setting, and never a value or what a file holds. (for API-P3)
+- **API-7** The settings of one capability are all absent or all valid; a part of them refuses the start.
+  `REDIS_URL` is a capability of its own, which the story settings need too. (for API-P9)
+- **API-8** If a retired setting still has a value, the start is refused.
+  Without it, an operator would rely on a setting that nothing reads. (for API-P9)
+- **API-9** Where the local certificate and its key are configured, the API serves HTTPS with them; where neither is, plain HTTP.
+  One without the other, or a pair that cannot be read, refuses the start.
+  Without it, the local Web server could not tell this API from a stranger's ([WEB-23](../web/REQUIREMENTS.md)). (for API-P9)
+- **API-86** `STORYTELLER_REVISION_CACHE`, which is `on` unless it says `off`, decides whether built-in storytellers are kept in memory ([SP-239](../../packages/domain/story-play/REQUIREMENTS.md#storytellers-in-memory)); any other value is refused. (for API-P9)
+- **API-89** The settings of telemetry are read by `readTelemetryConfig` ([Observability](../../packages/foundation/observability/REQUIREMENTS.md#configuration-reading)). (inspection)
+  Without it, one setting would mean different things in our applications. (for API-P9)
 
-**Authentication.** Constrained by [authentication](../../docs/system/identity-and-access.md#authentication) and [authorization](../../docs/system/identity-and-access.md#authorization).
+### What a request may be
 
-- **API-16** Every route requires a verified session unless it is declared public. A route declared neither way requires a session.
-- **API-17** The public routes are exactly the health probes, three Better Auth operations (social sign-in, the GitHub callback and sign-out), the Stripe webhook (API-77) and, in the local entry points only, the API's description (API-82). No other path under `/api/auth` reaches the SDK.
-- **API-18** A missing, expired or revoked session answers `401`, and an unavailable identity store `503`. An unexpected failure of the session lookup never authenticates.
-- **API-88** When the API would answer the GitHub callback with an error body, for a request over the limit too, it redirects the browser to a page of the Web application that says that signing in failed ([signing in](../../docs/product/experience/first-contact.md#signing-in)) `(not built)`.
-- **API-19** Only the request's cookie header is passed to session verification.
-- **API-20** The operation receives only the verified session's user as the actor. An actor named in the body, a header or the query is never read.
-- **API-21** The API authorizes no resource itself: the owning operation does, and the API maps its refusal. A resource the caller may not read and a missing one answer the same `404` body, byte for byte apart from its request id.
-- **API-22** `GET /api/me` returns only the session user's own browser-safe projection defined by [Authn](../../packages/platform/authn/REQUIREMENTS.md), including the session incarnation tag.
-- **API-68** The session user can change their own display settings and no one else's ([AN-55, AN-56](../../packages/platform/authn/REQUIREMENTS.md)). An unknown setting or value answers `400` and changes nothing. `(not built)`
-- **API-23** Every route that reads or changes story state requires exactly one `X-Offscreen-Owner` header carrying the session incarnation tag. A missing header answers `428` `web_owner_required`, a malformed or duplicated one `400` `web_owner_malformed`, and a tag unequal to the verified session's `409` `web_owner_changed`, which tells the client to fence its session scope and is not a domain conflict.
-- **API-24** An event stream carries the tag as the `owner` query field instead, because a browser event source cannot send headers; the same refusals apply.
-- **API-25** Work that outlives the guard, such as an event stream or a staff disclosure, looks the session up again before it releases a response or a batch, and stops when that session is no longer the one that opened it.
-- **API-26** Developer inspection and staff routes run their additional server-side checks (allow-list, grant, the story's opt-in) before the operation, and a subject the caller is not granted answers the same `404` as a missing one. The rules are owned by [operator and developer access](../../docs/system/identity-and-access.md#operator-and-developer-access) and the owning packages.
-- **API-74** In `development-poc`, with `PREVIEW_SUBSCRIBER_REDIS_URL` naming a Redis user other than the cache's, the API receives the Worker's live previews and offers them to developer inspection ([SP-181](../../packages/domain/story-play/REQUIREMENTS.md#best-effort)); a failing or unavailable preview connection never stops the API or any route. Without the setting no preview exists.
+Constrained by [trust boundaries](../../docs/system/security-boundaries.md#trust-boundaries) and [admission and bounds](../../docs/system/performance-and-capacity.md#admission-and-bounds). A refusal of this group is made before any operation is called, and changes nothing.
 
-**Rate limits.** Constrained by [performance and capacity](../../docs/system/performance-and-capacity.md#required-behavior).
+- **API-10** A request reaches a route only by its exact method and path: a trailing slash, another letter case or `HEAD` reaches none.
+  Any other request under `/api`, also for a retired route, answers `404` `not_available`, to a `HEAD` without a body. (for API-P11)
+- **API-11** If a request that changes something (`POST`, `PUT`, `PATCH`, `DELETE`) under `/api` does not carry the `Origin` of the Web application, it answers `403` `invalid_origin`.
+  Excluded are the authentication routes, whose origin AuthN checks ([AN-9, AN-30](../../packages/platform/authn/REQUIREMENTS.md)), and Stripe's webhook, which its signature admits (API-70). (for API-P2)
+- **API-12** A body over the limit of its route answers `413` and is not read past that limit.
+  On a route that takes JSON, a body that is not `application/json`, or is content-encoded, answers `415`, and malformed JSON `400`. (for API-P4, API-P6)
+- **API-13** A story start without a session cookie answers `401` before its body is read.
+  Without it, a stranger could make the API read the largest bodies it takes. (for API-P6)
+- **API-14** Every path parameter, query field and body is checked against the owning package's schema before the handler runs, and an identifier is a UUID in its canonical lowercase form.
+  A failure answers `400` `invalid_request`.
+  Without it, a wrong request would look like a failure of ours. (for API-P4)
+- **API-90** Every list takes its next page as `cursor`, and a route that takes a query refuses a field it does not read.
+  Without the last, a misspelled `cursor` would silently answer the first page again. (for API-P11)
 
-- **API-27** Story creation and every command that starts Storyteller work are limited per account and per client address. A request over a limit answers `429` `rate_limited` with `Retry-After` and starts no work.
-- **API-28** Every other authenticated route is limited per account and every public route under `/api` per client address, so none of them is unlimited. The health probes are not limited: they are served to the platform only, and a refused probe would take a healthy process out of service.
-- **API-29** A limit holds across all API processes that share the process Redis (`REDIS_URL`). Without `REDIS_URL`, and while Redis is unavailable or fails a count, each process enforces the same limits on its own. `REDIS_URL` alone is a complete setting (API-7); the story settings require it.
-- **API-30** The client address is the socket's, or the `X-Forwarded-For` address added by the configured number of trusted proxy hops. A forwarded address beyond those hops is ignored, and with no trusted hop configured the header is ignored.
-- **API-85** Every limit per client address counts an IPv6 client by its /64 network, the first 64 bits of its address: all addresses of one network share a count, and two networks never do.
-  An IPv4 client is counted by its whole address, and an IPv4-mapped IPv6 address (`::ffff:192.0.2.1`) counts as the IPv4 address it carries.
-- **API-84** The API sets `x-offscreen-client-ip` to the client address of API-30 on every request it hands to Authn; a value the caller sent is discarded.
+### Who is asking
 
-**Commands.** Constrained by [command identity](../../docs/system/data-integrity.md#required-behavior) and [unknown outcomes](../../docs/system/durability-and-recovery.md#required-behavior).
+Constrained by [authentication](../../docs/system/identity-and-access.md#authentication) and [authorization](../../docs/system/identity-and-access.md#authorization).
 
-- **API-31** A story command carries the identity Story Play defines for it ([SP-16, SP-22, SP-41](../../packages/domain/story-play/REQUIREMENTS.md#continuing-a-story)): a start carries the actor's client key; a choice names its story, passage and option; a retry names the failed attempt. Each command also carries the maximum the participant was shown ([SP-32](../../packages/domain/story-play/REQUIREMENTS.md#admitting-a-step)). The API mints no command identity and signs no quote. `(not built)`
-- **API-32** `202` means the command was durably admitted and its consequence may still be unsettled; an identical repeat returns the same step, also as `202`. `200` on a command means the owner has committed its result. Each command route declares which of the two it returns.
-- **API-33** If starting the admitted work fails after the command was acknowledged, the command still answers `202` with its step, and one fixed warning without error text is logged; the owning package's reconciliation starts the work.
-- **API-78** `POST /api/stories/:storyId/passages/:number/illustration` with the maximum the story view reported asks for an illustration of that passage ([SP-208 to SP-212](../../packages/domain/story-play/REQUIREMENTS.md#required-behavior)): it is a story command (API-31 to API-33), answers `202` with the illustration's identity, and an identical repeat returns the same illustration.
+- **API-16** Every route needs a verified session unless it is declared public; one that is declared neither way needs one.
+  The session is checked before the request's parameters and body are validated. (for API-P1)
+- **API-17** The public routes are exactly the health probes, three operations of Better Auth (social sign-in, the GitHub callback and sign-out), Stripe's webhook (API-77) and, in the local entries only, the description (API-82).
+  No other path under `/api/auth` reaches the SDK. (for API-P1)
+- **API-18** A missing, expired or revoked session answers `401`, and an identity store that cannot be reached `503`.
+  An unexpected failure of the lookup never counts as signed in. (for API-P1, API-P4)
+- **API-88** When the API would answer the GitHub callback with an error body, for a request over the limit too, it redirects the browser to a page of the Web application that says that signing in failed ([signing in](../../docs/product/experience/first-contact.md#signing-in)). (not built) (for API-P4)
+- **API-20** The operation is given only the verified session's user as the actor, and the session is looked up by the cookie header alone.
+  An actor named in the body, a header or the query is never read. (for API-P1)
+- **API-21** The API authorizes no resource itself: the owning operation does, and the API maps its refusal.
+  A resource that the caller may not read and a missing one answer the same `404` body, byte for byte apart from its request id. (for API-P1)
+- **API-22** `GET /api/me` returns only the session user's own projection ([AN-22](../../packages/platform/authn/REQUIREMENTS.md#the-projection-of-the-user)), with the tag of the session.
+  Without the tag, no page could say under which session it was opened. (for API-P2, API-P3)
+- **API-68** The session user can change their own display settings and no one else's ([AN-55, AN-56](../../packages/platform/authn/REQUIREMENTS.md#display-settings)).
+  An unknown setting or value answers `400` and changes nothing. (not built) (for API-P7)
+- **API-23** Every route that needs a session, except `GET /api/me`, needs exactly one `X-Offscreen-Owner` header with the tag of the session.
+  A missing one answers `428` `web_owner_required`, a malformed or repeated one `400` `web_owner_malformed`, and one that is not the verified session's `409` `web_owner_changed`. (for API-P2)
+- **API-24** An event stream and an illustration carry the tag as the query field `owner` instead, because a browser sends no header for them; the same refusals apply. (for API-P2)
+- **API-25** Work that outlives this check, such as an event stream or an answer to staff, looks the session up again before it releases an answer or a notice, and stops when it is no longer the session that opened it. (for API-P1, API-P2)
+- **API-26** Before an operation of developer inspection or of staff, the further checks of its owner (allow-list, grant, the story's opt-in) are made on the server ([SP-141](../../packages/domain/story-play/REQUIREMENTS.md#development-inspection), [AD-9](../../packages/domain/admin/REQUIREMENTS.md)).
+  A subject that is not granted answers the same `404` as a missing one. (for API-P1, API-P8)
+- **API-84** Every request handed to AuthN carries the client address of API-30 in `x-offscreen-client-ip`; a value that the caller sent is discarded. (no reason found)
 
-**Responses.** Constrained by [what a response carries](../../docs/system/privacy-and-data-lifecycle.md#what-a-response-carries).
+### How often
 
-- **API-34** A success body carries only the fields of the route's public response schema; members of an operation's result that the schema does not name, such as its status discriminant, are not sent.
-- **API-35** Every response under `/api` carries `Cache-Control` with `no-store` (a route may add `private`).
-- **API-36** Every response carries `X-Content-Type-Options: nosniff`, a `Content-Security-Policy` that forbids framing by other origins, and no `X-Powered-By`.
+Constrained by [admission and bounds](../../docs/system/performance-and-capacity.md#admission-and-bounds). The numbers are under [Bounds](#bounds).
+
+- **API-27** Starting a story, and every command that starts Storyteller work, is limited per account and per client address.
+  A request over a limit answers `429` `rate_limited` and starts no work. (for API-P6)
+- **API-28** Every other route that needs a session is limited per account, and every public route under `/api` per client address.
+  The probes are not limited: a refused one would take a healthy process out of service. (for API-P6, API-P9)
+- **API-29** A limit holds across all API processes that share the Redis of `REDIS_URL`.
+  Without it, and while Redis is unavailable or fails a count, each process keeps the same limits on its own. (for API-P6)
+- **API-30** The client address is that of the connection, or the one in `X-Forwarded-For` that was added by the configured number of trusted proxies.
+  An address beyond those is ignored; where no proxy is trusted, the header is.
+  Without it, a caller could escape a limit by naming another address. (for API-P6)
+- **API-85** A limit per client address counts an IPv6 client by its /64 network: all addresses of one network share a count, and two networks never do.
+  An IPv4 client is counted by its whole address, also when it is written as an IPv6 one (`::ffff:192.0.2.1`).
+  Without it, one connection could use a new address for each request. (for API-P6)
+
+### Story commands
+
+Constrained by [command identity](../../docs/system/data-integrity.md#required-behavior) and [unknown outcomes](../../docs/system/durability-and-recovery.md#required-behavior).
+
+- **API-31** A story command carries the identity that [Story Play](../../packages/domain/story-play/REQUIREMENTS.md#required-behavior) gives it (SP-16, SP-22, SP-41, SP-209): a start the client's key, a choice its story, passage and option, a retry the failed attempt, an illustration its passage.
+  It also carries the maximum that the view reported (SP-32).
+  The API makes up no identity and signs no quote. (for API-P5)
+- **API-32** `202` means that the command is stored for good and its consequence may still be open; an identical repeat answers the same step or illustration, also with `202`.
+  `200` to a command means that its owner has committed the result.
+  Each command declares which of the two it answers. (for API-P5)
+- **API-33** If starting the stored work fails, the command still answers `202` with its step or illustration, and one fixed warning without the error's text is logged.
+  Story Play's recovery starts the work later ([SP-110, SP-221](../../packages/domain/story-play/REQUIREMENTS.md#required-behavior)). (for API-P5)
+
+### Membership
+
+Constrained by [customer payments](../../docs/system/financial-integrity.md#required-behavior). [Billing](../../packages/commerce/billing/REQUIREMENTS.md) owns the operations.
+
+- **API-75** The billing routes exist only where the billing settings are given ([BIL-1](../../packages/commerce/billing/REQUIREMENTS.md)); otherwise they answer `404` `not_available`.
+  A key that is not a test-mode key refuses the start.
+  Without the first, the membership page could not say that there is no membership here. (for API-P7, API-P9)
+- **API-76** The membership's view and its refresh answer with the view, checkout and portal with the address of Stripe's page, always for the session's user.
+  They take no body, and no field names an account, a price or a customer. (for API-P1, API-P7)
+- **API-97** The answer to a refresh says whether Stripe confirmed the membership ([the membership page](../../docs/product/experience/membership.md#required-behavior), [BIL-112](../../packages/commerce/billing/REQUIREMENTS.md#best-effort)). (not built)
+  Without it, a state from before looks as if it had just been confirmed. (for API-P4)
+
+### News from the payment service
+
+Constrained by [effect identity](../../docs/system/data-integrity.md#required-behavior) and [customer payments](../../docs/system/financial-integrity.md#required-behavior). Stripe is the one provider.
+
+- **API-77** `POST /api/billing/webhook` needs no session, owner tag or `Origin`, and hands the bytes of its body, as they arrived, with the `Stripe-Signature` header to Billing.
+  Without the exact bytes, no signature would hold and no payment would be noticed. (for API-P5)
+- **API-70** The signature of a delivery is checked before anything else ([BIL-11](../../packages/commerce/billing/REQUIREMENTS.md#receiving-events)).
+  If it is missing or invalid, or the event is a live-mode one, the delivery answers `400` with `invalid_signature` or `livemode_refused`, and nothing is recorded.
+  Without it, a stranger could report a payment. (for API-P1)
+- **API-71** A delivery answers `200` only once its event is stored for good, one record for each event of Stripe; a repeated delivery answers the same and adds none ([BIL-13, BIL-80](../../packages/commerce/billing/REQUIREMENTS.md#receiving-events)).
+  If the event cannot be stored, the answer is `500`, so that Stripe delivers it again. (for API-P5)
+- **API-92** An accepted event is processed only after the answer was sent, so that processing never delays or changes it.
+  If processing fails, one fixed warning is logged, and the event stays stored for the repair ([BIL-114](../../packages/commerce/billing/REQUIREMENTS.md)).
+  Without it, Stripe would take a slow answer for a lost one. (for API-P5)
+
+### Answers
+
+Constrained by [what a response carries](../../docs/system/privacy-and-data-lifecycle.md#what-a-response-carries).
+
+- **API-34** A success body carries only the fields of the route's public response schema; what else an operation returns, such as the kind of its result, is not sent. (for API-P3)
+- **API-35** Every response under `/api` carries `Cache-Control` with `no-store`; a route may add `private`. (for API-P3)
+- **API-36** Every response carries `X-Content-Type-Options: nosniff` and a `Content-Security-Policy` that forbids other origins to frame it.
+  Without it, one mistake in an answer would be enough to run somebody's text as a page of ours. (for API-P2)
+- **API-93** No response carries `X-Powered-By`. (no reason found)
 - **API-37** No response carries CORS headers: the API serves only its own Web origin.
-- **API-79** `GET /api/stories/:storyId/passages/:number/illustration?owner=` (an `<img>` sends no header, so the owner tag is the `owner` query parameter, as for the event stream) answers a shown illustration's stored image bytes with the content type Story Play read ([SP-217](../../packages/domain/story-play/REQUIREMENTS.md#required-behavior)), `Cache-Control: private, no-store` and `X-Content-Type-Options: nosniff`. Every case Story Play answers `not_found` is the same `404` problem as a missing story. Illustrations are generated only through the scripted generator in `development-poc`; live illustrations are disabled.
-- **API-87** While the stored image cannot be read for now ([SP-240](../../packages/domain/story-play/REQUIREMENTS.md#required-behavior)), that route answers `503` `unavailable`, never `404`.
+  Without it, a page at another address of our own domain could read a signed-in person's answers. (for API-P2)
+- **API-79** An illustration that is shown answers with its stored bytes and the content type that Story Play read ([SP-217](../../packages/domain/story-play/REQUIREMENTS.md#required-behavior)). (for API-P7)
+- **API-87** While the stored image cannot be read for now ([SP-240](../../packages/domain/story-play/REQUIREMENTS.md#required-behavior)), its route answers `503` `unavailable`, never `404`. (for API-P4)
 
-**Event streams.** Constrained by [authorization](../../docs/system/identity-and-access.md#authorization) and [what a response carries](../../docs/system/privacy-and-data-lifecycle.md#what-a-response-carries).
+### Event streams
 
-- **API-38** A player stream message names the resource and its view version and carries no content. A client that sees a hint, reconnects or receives a heartbeat showing a changed version reads the resource. A heartbeat proves only that the connection is alive. The messages are Story Play's progress events ([Story Play](../../packages/domain/story-play/REQUIREMENTS.md)); the API adds no field and no event id. (inspection)
-- **API-39** A stream whose source fails ends without sending anything from the failure. A stream that cannot be opened is refused before any stream byte is sent, during a drain too.
-- **API-40** On the developer stream, only a timeline record moves the event id, and a heartbeat repeats the last timeline id, so a reconnect resumes after the last record seen. Its first frame is always `ready`: nothing precedes it, not a heartbeat, a preview, nor the frame that says a preview is refused.
+Constrained by [authorization](../../docs/system/identity-and-access.md#authorization) and [progress hints](../../docs/system/data-integrity.md#required-behavior).
 
-**Provider events.** Constrained by [effect identity](../../docs/system/data-integrity.md#required-behavior) and [admitted work survives](../../docs/system/durability-and-recovery.md#required-behavior). The Worker claims recorded events ([WRK-9](../worker/REQUIREMENTS.md#required-behavior)).
+- **API-38** A message on a participant's stream is Story Play's notice as it is: it names the story and nothing else ([SP-100](../../packages/domain/story-play/REQUIREMENTS.md#required-behavior)). (for API-P3, API-P7)
+- **API-39** A stream that cannot be opened is refused before its first byte, also while the API is stopping.
+  If its source fails later, it ends, and nothing of the failure is sent. (for API-P3, API-P4)
+- **API-40** The first message on a developer's stream is `ready`: no heartbeat, no preview and no word that a preview is refused comes before it.
+  While the stream is open, it sends a heartbeat at a fixed interval.
+  Without them, the workbench would take the stream for a false or a lost one ([SWB-7, SWB-8](../../packages/web/story-workbench/REQUIREMENTS.md)). (for API-P7)
 
-- **API-70** When a provider delivers an event by webhook, the API checks the delivery's signature with that provider's secret before anything else; a delivery with a missing or invalid signature is refused and nothing is recorded. Stripe is the one provider today (API-77, [BIL-11 and BIL-78](../../packages/commerce/billing/REQUIREMENTS.md)).
-- **API-71** A verified event is recorded durably, once per provider event identity, by the package that owns the provider ([BIL-13 and BIL-80](../../packages/commerce/billing/REQUIREMENTS.md) for Stripe), for that package to process. The API answers success only after the record commits, and a repeated delivery of a recorded event answers success without a second record.
+### Refusals
 
-**Errors.** Constrained by [trust boundaries](../../docs/system/security-boundaries.md#trust-boundaries).
+Constrained by [trust boundaries](../../docs/system/security-boundaries.md#trust-boundaries). The codes are under [Errors](#errors).
 
-- **API-41** Every error response under `/api` is RFC 9457 Problem Details (`application/problem+json`) with `type`, `title`, `status` and a stable `code` from the closed table below, whatever code the owning package uses inside. This includes refusals made before routing and by the authentication mount.
+- **API-41** Every error response under `/api` is an RFC 9457 problem (`application/problem+json`) with `type`, `title`, `status` and a stable `code` from the closed table of [Errors](#errors), whatever code the owning package uses inside.
+  That includes refusals before a route is found and those of the authentication routes. (for API-P4)
+- **API-42** An error body carries nothing from the exception, the input, a library, the database or a provider.
+  Its only other fields are `requestId` and, where the refusal has one, `maximum`. (for API-P3)
+- **API-43** A thrown value that the API cannot classify answers `500` `internal_error`.
+  Each `5xx` writes one record with only its code, its status and the request id. (for API-P4, API-P10)
+- **API-44** If something fails after the response has begun, the response ends without a word about it. (for API-P3)
+- **API-45** A `429`, a `content_busy` and a `retry_later` carry `Retry-After`, of at least one second. (for API-P4)
+- **API-46** No refusal of a command invites a client to send it under a new identity or another session, and only one that says `Nothing` under [Errors](#errors) proves that it did nothing.
+  After an unknown outcome the client reads the same operation. (inspection) (for API-P5)
 
-  | Status | Codes                                                                                                                                                                                                                                                                                        |
-  | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-  | 400    | `invalid_request`, `web_owner_malformed`, `invalid_signature`, `livemode_refused`                                                                                                                                                                                                            |
-  | 401    | `unauthenticated`                                                                                                                                                                                                                                                                            |
-  | 402    | `allowance_used_up`                                                                                                                                                                                                                                                                          |
-  | 403    | `forbidden`, `invalid_origin`                                                                                                                                                                                                                                                                |
-  | 404    | `not_available`, `not_found`                                                                                                                                                                                                                                                                 |
-  | 409    | `already_chosen`, `already_subscribed`, `allowance_command_conflict`, `allowance_revision_mismatch`, `allowance_unavailable`, `freeze_command_conflict`, `freeze_revision_mismatch`, `maximum_changed`, `no_customer`, `not_retryable`, `out_of_date`, `start_conflict`, `web_owner_changed` |
-  | 413    | `body_too_large`                                                                                                                                                                                                                                                                             |
-  | 415    | `unsupported_media_type`                                                                                                                                                                                                                                                                     |
-  | 422    | `inspection_unavailable`, `mode_unavailable`, `not_offered`, `profile_unavailable`                                                                                                                                                                                                           |
-  | 428    | `web_owner_required`                                                                                                                                                                                                                                                                         |
-  | 429    | `rate_limited`                                                                                                                                                                                                                                                                               |
-  | 500    | `internal_error`                                                                                                                                                                                                                                                                             |
-  | 502    | `billing_failed`                                                                                                                                                                                                                                                                             |
-  | 503    | `content_busy`, `outcome_unknown`, `retry_later`, `unavailable`, `writing_paused`, `writing_unavailable`                                                                                                                                                                                     |
+### What is recorded
 
-- **API-42** An error body carries nothing from the exception, the input, a library, the database or a provider. Its only other field is `requestId`, and, where a refusal carries one, the maximum (`maximum_changed`).
-- **API-43** A thrown value the API does not classify answers `500` `internal_error`. Each `5xx` writes one log record holding only its code, status and request id.
-- **API-44** If a failure happens after the response started, the response ends with no diagnostic payload.
-- **API-45** A `429`, and a `503` `content_busy`, carry `Retry-After`.
-- **API-46** The status codes mean the following, and never what the last column says. After an unknown outcome the client reads the same operation ([unknown outcomes](../../docs/system/durability-and-recovery.md#required-behavior)). (inspection)
+Constrained by [telemetry](../../docs/system/observability-and-operability.md#telemetry).
 
-| Status              | Meaning                                                                                                             | What it must not mean                                                        |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| 400, 413, 415       | The body, identifier or media type failed validation                                                                | Permission to send a corrected paid command under a new id                   |
-| 401                 | No valid session; the operation was not called                                                                      | A reason to retry as a new command under a new session                       |
-| 404                 | Missing, or not readable by this caller; one identical concealed body                                               | A way to infer another user's data, or proof that a command was not admitted |
-| 409                 | The frozen id, a version fence, a stale selection or a changed session incarnation refused it, told apart by `code` | Permission to overwrite blindly or invent a new id                           |
-| 422                 | The input is well formed, but the profile, mode, option or inspection it names is not offered                       | A defect of the body, or a permanent answer                                  |
-| 428                 | The session incarnation tag is missing                                                                              | Permission to replay the old action after bootstrapping                      |
-| 429                 | This caller exceeded a limit of this route or stream                                                                | A limit for every other route, or a reason for an automatic mutation retry   |
-| 503, transport loss | Unavailable or unknown; possibly before the effect, possibly committed                                              | Proof that nothing happened, or proof that a command settled                 |
+- **API-47** Each request gets an id that the server makes, and every response carries it as `X-Request-Id`.
+  One that the caller sent is never used. (for API-P10)
+- **API-48** Each request writes one record when its response finishes or its connection closes: the id, method, status, duration, and the route when it has one, which does not mean that its handler ran.
+  A completed `5xx` is an error; a request that the client left is `request aborted`, at info. (for API-P10)
+- **API-49** Each request records one duration, in seconds, when its response finishes or its connection closes, whether or not it is logged, and says whether it completed or was aborted. (for API-P10)
+- **API-50** The route in a record is the template that the framework matched, from a fixed list that holds every route of API-80, never anything made from the address.
+  It is absent for an unmatched address, an unlisted route, and a refusal before routing.
+  Without it, a record would hold ids from addresses. (for API-P3, API-P10)
+- **API-51** In development only, each request gets one server span, which joins the W3C `traceparent` that the request carries; only Web's server sets that one ([WEB-41, WEB-55](../web/REQUIREMENTS.md), [WL-15](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#required-behavior)).
+  `tracestate` and `baggage` are never read. (for API-P3, API-P10)
+- **API-91** The session check and each command that can spend get one child span of the request's span, whose outcome is `returned` or `threw`; `returned` is not success. (for API-P10)
+- **API-69** In development, when a request starts a durable execution, the execution carries the request's `traceparent`, so that the Worker continues the same trace ([WRK-42, WRK-59](../worker/REQUIREMENTS.md#required-behavior)).
+  It carries nothing else, only while the request's span is recorded, and no span is made for the start. (for API-P10)
+- **API-52** A log record written while a request is handled carries the ids of that request's trace and span. (for API-P10)
+- **API-53** The database pools report their state from the moment they open until they close: the runtime pool from the start, the staff pool once its login is accepted. (for API-P10)
 
-**Request identity and telemetry.** Constrained by [telemetry](../../docs/system/observability-and-operability.md#telemetry).
+### Health
 
-- **API-47** Each request gets a server-generated id, returned in an `X-Request-Id` header on every response. A caller-supplied `X-Request-Id` is never used.
-- **API-48** Each request writes one terminal log record when its response finishes or its connection closes: the request id, method, status, duration and the route template when it has one. A completed `5xx` is logged at error; a request the client abandoned is `request aborted` at info.
-- **API-49** Each request records one duration observation, in seconds, when its response finishes or its connection closes, whether or not it is logged, distinguishing a completed from an aborted request.
-- **API-50** The route attribute is the template the framework matched, and only from the API's fixed route list, never anything built from the URL. That list holds every route of API-80. It is absent for unmatched URLs, unlisted routes and refusals made before a route matched. A matched route does not mean its controller ran.
-- **API-51** In development only, each request gets one server span. It joins the W3C `traceparent` the request carries, and never reads `tracestate` or `baggage`, so a page Web renders and the API requests it makes are one trace ([WEB-41](../web/REQUIREMENTS.md)); only Web's server sets that context, because the release route and Web's development forwarding remove it from browser requests ([workloads WL-15](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#required-behavior), [WEB-55](../web/REQUIREMENTS.md)). The session check and each command that can spend get one child span, whose outcome is `returned` or `threw`; `returned` is not success. Any other span is dropped before the export queue.
-- **API-52** A log record written while a request is handled carries that request's trace and span identifiers.
-- **API-89** The API reads its telemetry settings through `readTelemetryConfig` ([Observability](../../packages/foundation/observability/REQUIREMENTS.md#configuration-reading)), so that one setting means the same in every application. (inspection)
-- **API-69** In development, when a request starts a durable execution, the execution carries the request's trace context, so the Worker's unit of that execution continues the same trace ([WRK-42, WRK-59](../worker/REQUIREMENTS.md#required-behavior)). It carries only `traceparent`, only while the API records the request's span, and makes no span for the start.
-- **API-53** The database pools report their state from the moment they open until they close: the runtime pool from startup, the staff pool once its login is accepted.
+Constrained by [health](../../docs/system/observability-and-operability.md#health). That nobody outside reaches the probes is the release's ([WL-14](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#required-behavior)).
 
-**Health.** Constrained by [health](../../docs/system/observability-and-operability.md#health).
+- **API-54** Liveness is served outside `/api` and answers from the process alone, without asking anything else.
+  Without it, an outage of the database would restart every process. (for API-P9)
+- **API-55** Readiness is served outside `/api` and asks only the database, within the deadline of its probe ([Db](../../packages/foundation/db/REQUIREMENTS.md)): it is not ready while that fails, and ready again once it passes.
+  Redis and telemetry never change it. (for API-P9)
 
-- **API-54** Liveness is served outside `/api` and answers from the process alone, without touching any dependency.
-- **API-55** Readiness is served outside `/api`, checks only the database, reports not ready while the check fails and ready again once it passes. Its duration is bounded by the database probe deadline ([Db](../../packages/foundation/db/REQUIREMENTS.md)). Optional dependencies (cache, telemetry) never affect it.
-- **API-56** The probes are not routed by the Gateway. (inspection)
+### Start and stop
 
-**Lifecycle.** Constrained by [durability and recovery](../../docs/system/durability-and-recovery.md#required-behavior).
+Constrained by [durability and recovery](../../docs/system/durability-and-recovery.md#required-behavior). A pod leaves the routing before it gets the signal ([WL-16](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#required-behavior)).
 
-- **API-57** When shutdown begins (SIGTERM or SIGINT), readiness answers not ready from then on, and the listener stops accepting connections. Taking the pod out of routing before the signal is the workload's ([removed from routing before stopping (WL-16)](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#required-behavior)).
-- **API-58** Once the listener stops, admitted requests and admitted authentication and staff work drain, and new authentication work answers `503`. The database pools close only after that drain, and telemetry is flushed last.
-- **API-83** Closing the story services ends their Redis subscriptions, then closes the object storage, then the Temporal client; closing again changes nothing.
-- **API-59** A failed startup writes one fixed log record, closes whatever it had opened, flushes telemetry and exits nonzero.
-- **API-60** An unhandled rejection or uncaught exception writes one fixed log record and ends the process with a nonzero exit. There is no restart inside the process.
+- **API-57** When a stop begins (`SIGTERM` or `SIGINT`), readiness answers not ready from then on, and the listener takes no more connections. (for API-P9)
+- **API-58** Then the admitted requests and the admitted work of sign-in and staff are finished, and new work of sign-in answers `503`.
+  Only after that do the database pools close, and telemetry is sent last. (for API-P9)
+- **API-83** Closing the story services ends their Redis subscriptions, then closes the object storage, then the Temporal client; closing them again changes nothing.
+  Without it, an open connection would keep the process from ending. (for API-P9)
+- **API-59** A failed start writes one fixed record, closes whatever it had opened, sends its telemetry and exits nonzero. (for API-P9)
+- **API-95** The record of a failed start names the cause: every invalid setting by its name, or what could not be opened or read.
+  It holds no value of a setting, nothing that a file holds and no text of a foreign error. (not built) (for API-P9)
+- **API-96** While Redis has not answered yet, or has fallen silent, a failed start still exits, and a stop still ends with the admitted work. (not built)
+  Without it, a start that failed looks as if it were still going on. (for API-P9)
+- **API-60** An unhandled rejection or an uncaught exception writes one fixed record and ends the process with a nonzero exit; nothing is restarted inside the process.
+  Without it, a process that is damaged would go on answering. (for API-P9)
 
-**Compatibility.** Constrained by [rollout](../../docs/system/compatibility-and-delivery.md#rollout).
+### Compatibility and description
 
-- **API-61** During a rollout the API accepts every request the previous Web release sends. A field or route is removed only after no released Web version uses it. (inspection)
+Constrained by [rollout](../../docs/system/compatibility-and-delivery.md#rollout) and [development and release separation](../../docs/system/security-boundaries.md#development-and-release-separation).
 
-**Public surface.** The package's compiled entries, imported through its own name.
-
-- **API-72** `@offscreen/api/app` exports at runtime exactly `SERVER_TIMEOUTS` and `createApp`, and nothing else.
-- **API-73** `@offscreen/api/config` exports at runtime exactly `readConfig`, `readInspectionConfig`, `readPreviewSubscriberUrl` and `readStoryConfig`, and nothing else.
-
-**Description.** Constrained by [development and release separation](../../docs/system/security-boundaries.md#development-and-release-separation).
-
-- **API-80** One OpenAPI document describes every route the API can serve, in any deployment, and the three authentication operations. For each it states what the route is for, the area it belongs to, its parameters and body, each success answer with its status and shape, every refusal code it can answer grouped by status, and whether it needs a session and the owner tag. It is generated from the routes' own declarations: parameters from the schemas that validate them, answers from the owning packages' response schemas. A route that leaves any of this out fails the tests.
-- **API-81** The document of the current source is kept in [`openapi.json`](openapi.json), so that a change of the API's surface is seen in review. A copy that differs from the source fails the tests.
-- **API-82** Only the local entry points serve the document: as a page at `GET /api/docs` where each route can be read and tried, and as JSON at `GET /api/docs/json`. It describes the routes that process serves. The release entry point does not contain them, and there both paths answer `404` `not_available`. They need no session: the description holds no user's data, and a route tried from the page is an ordinary request.
-
-**Billing.** Constrained by [customer payments](../../docs/system/financial-integrity.md#required-behavior). [Billing](../../packages/commerce/billing/REQUIREMENTS.md) owns the operations.
-
-- **API-75** The billing routes exist only when the billing settings are configured ([BIL-1](../../packages/commerce/billing/REQUIREMENTS.md)); otherwise they answer `404` `not_available`. The three settings are one capability (API-7), and a key that is not a test-mode key refuses startup.
-- **API-76** `GET /api/billing`, `POST /api/billing/checkout`, `POST /api/billing/portal` and `POST /api/billing/refresh` require a session and the owner tag (API-23) and act only for the session's user; they take no body, and no field names an account, a price or a customer. `GET` and `refresh` answer `200` with the view; `checkout` and `portal` answer `200` with the Stripe URL. `already_subscribed` and `no_customer` answer `409`, `retry_later` `503` with `Retry-After`, and `failed` `502` `billing_failed`.
-- **API-77** `POST /api/billing/webhook` needs no session, owner tag or `Origin`. It reads its `application/json` body as raw bytes, at most 256 KiB, and passes them unparsed with the `Stripe-Signature` header to `receiveEvent` (API-70, API-71). `invalid_signature` and `livemode_refused` answer `400` with that code. An accepted event, new or repeated, answers `200` and is then processed (`processEvent`) after the response, so processing never delays or changes the acknowledgement; a failure to store the event answers `500`, so Stripe delivers it again.
+- **API-61** During a rollout the API accepts every request that the Web release before sends.
+  A field or a route is removed only when no released Web version uses it. (inspection) (for API-P11)
+- **API-80** One OpenAPI document, generated from what the routes declare, holds every route of any deployment and the three sign-in operations: its purpose, area, parameters, body, each success answer with status and shape, every refusal code by status, and whether it needs a session and the owner tag.
+  A route that leaves one out fails the tests. (for API-P11)
+- **API-81** The document of the current source is kept in [`openapi.json`](openapi.json); a copy that differs fails the tests.
+  Without it, a changed route would be seen by nobody in review. (for API-P11)
+- **API-82** Only the local entries serve the document, as a page at `/api/docs` and as JSON at `/api/docs/json`, for the routes of that process and without a session, because it holds nobody's data.
+  The release does not contain them: both answer `404` `not_available`.
+  A route tried from the page is an ordinary request. (for API-P8, API-P11)
+- **API-72** `@offscreen/api/app` exports at runtime exactly `SERVER_TIMEOUTS` and `createApp`, and `@offscreen/api/config` exactly `readConfig`, `readInspectionConfig`, `readPreviewSubscriberUrl` and `readStoryConfig`. (no reason found)
 
 ## Services
 
-Four services ([what this section is](../../.agents/rules/service-structure.md#the-service-list)), approved by the owner on 2026-12-23. None is product logic: that is the packages'. Everything that answers a request is one of Nest's own parts (controller, guard, filter, pipe, middleware), not a service.
+Four services ([what this section is](../../.agents/rules/service-structure.md#the-service-list)). None is product logic: that is the packages'. Everything that answers a request is one of Nest's own parts (controller, guard, filter, pipe, middleware), not a service.
 
-| Service               | Responsible for                                                                                                                         | Statements                      | May call                                   | Not its job                                                   |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- | ------------------------------------------ | ------------------------------------------------------------- |
-| `ApiHostService`      | The process's life: opens what the application needs, listens, drains on a signal, and closes everything after a failed start           | API-5, API-57 to API-60, API-65 | `StoryRuntimeService`, `LocalAdminService` | What a request is answered                                    |
-| `StoryRuntimeService` | Opens and closes what the story routes need: starter release, Temporal client, object storage, hint and preview subscribers, Story Play | API-4, API-33, API-69, API-74   | none                                       | Any story rule                                                |
-| `LocalAdminService`   | Whether this local process may serve staff routes, and the staff pool and operations it then opens                                      | API-67                          | none                                       | Grants, audit and staff reads (Admin)                         |
-| `SessionCheckService` | Who a request's session is, and whether that session still stands later                                                                 | API-18, API-19, API-25          | none                                       | Refusing a request (`AuthGuard`) or issuing a session (Authn) |
+| Service               | Responsible for                                                                                                                         | Statements                                            | May call                                   | Not its job                                                   |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------- |
+| `ApiHostService`      | The process's life: opens what the application needs, listens, drains on a signal, and closes everything after a failed start           | API-5, API-57 to API-60, API-65, API-95               | `StoryRuntimeService`, `LocalAdminService` | What a request is answered                                    |
+| `StoryRuntimeService` | Opens and closes what the story routes need: starter release, Temporal client, object storage, hint and preview subscribers, Story Play | API-4, API-33, API-69, API-74, API-83, API-94, API-96 | none                                       | Any story rule                                                |
+| `LocalAdminService`   | Whether this local process may serve staff routes, and the staff pool and operations it then opens                                      | API-67                                                | none                                       | Grants, audit and staff reads (Admin)                         |
+| `SessionCheckService` | Who a request's session is, and whether that session still stands later                                                                 | API-18, API-20, API-25                                | none                                       | Refusing a request (`AuthGuard`) or issuing a session (Authn) |
 
 `ApiHostService` has six dependencies: beside the story runtime, the logger and the telemetry flush, which every process host needs, it is given the process's end, Redis and the host's TLS files. Each is one outside system this process alone opens or ends, and opening and closing them in order is this service's whole job. `LocalAdminService` is not among them: the one entry that has it passes its `open` when it starts, so the release build does not contain it.
 
@@ -223,7 +397,7 @@ Paths are relative to `src/`. Nest's parts keep Nest's suffixes; `app.ts`, `main
 | `app.ts`                                              | `createApp`: the Express server, the Nest application and the request pipeline, and the server timeouts (API-64, API-72)                         | Opening a connection (`host/api-host.service.ts`)                             |
 | `app.module.ts`                                       | The root module: the capabilities this process serves, the global guards in their order and the shutdown hooks                                   | Any route                                                                     |
 | `config/env.schema.ts`                                | The shape of the process's and the story routes' settings (API-5 to API-7)                                                                       | Reading or refusing them (`config/env.rules.ts`)                              |
-| `config/env.rules.ts`                                 | Reads each group of settings, or refuses startup with names only (API-5 to API-8, API-73)                                                        | TLS files (`config/host-tls.client.ts`)                                       |
+| `config/env.rules.ts`                                 | Reads each group of settings, or refuses startup with names only (API-5 to API-8, API-72)                                                        | TLS files (`config/host-tls.client.ts`)                                       |
 | `config/host-tls.client.ts`                           | Reads the local TLS pair from private files and refuses an unusable one (API-9)                                                                  | Any other setting                                                             |
 | `host/api-host.service.ts`                            | `ApiHostService`: opens, listens, drains within the deadline, closes after a failure, and flushes telemetry last (API-58)                        | How a story connection opens (`host/story-runtime/`)                          |
 | `host/process-end.client.ts`                          | The process's signals, fatal errors and exit once output was written (API-60)                                                                    | What a stop does (`host/api-host.service.ts`)                                 |
@@ -233,7 +407,7 @@ Paths are relative to `src/`. Nest's parts keep Nest's suffixes; `app.ts`, `main
 | `host/redis.client.ts`                                | Opens the process's one optional Redis client, closes it, and the hook that does so (API-29)                                                     | What is stored in it                                                          |
 | `host/local-inspection.module.ts`                     | Registers the inspection routes in `development-poc` only (API-3)                                                                                | The routes (`modules/dev-stories/`)                                           |
 | `host/story-runtime/story-runtime.service.ts`         | `StoryRuntimeService`: opens the connections in order and closes them once                                                                       | Its settings (`config/env.rules.ts`)                                          |
-| `host/story-runtime/story-hints.client.ts`            | The hint publisher and the hint and preview subscribers, best effort (API-74)                                                                    | Who receives a notice                                                         |
+| `host/story-runtime/story-hints.client.ts`            | The hint publisher and the hint and preview subscribers, best effort (API-74, API-94)                                                            | Who receives a notice                                                         |
 | `host/story-runtime/execution-trace.client.ts`        | `ExecutionTraceClient`: the Temporal interceptor that carries a recorded request's `traceparent` (API-69)                                        | A span of its own                                                             |
 | `host/local-admin/local-admin.service.ts`             | `LocalAdminService`: checks deployment, address, profile and both logins, then opens the staff pool; an open pool is closed on refusal (API-67)  | Reading files (`host/local-admin/checkout-files.client.ts`)                   |
 | `host/local-admin/checkout-files.client.ts`           | Reads this checkout's path, profile and grant file                                                                                               | What they must say                                                            |
@@ -259,7 +433,7 @@ Paths are relative to `src/`. Nest's parts keep Nest's suffixes; `app.ts`, `main
 | `observation/request-span.client.ts`                  | Starts, carries and ends a request's span; a failure never reaches the response (API-51, API-63)                                                 | The duration                                                                  |
 | `observation/request-outcome.rules.ts`                | The listed routes, and a request's method, route, status and outcome as every signal names them (API-50)                                         | Recording them                                                                |
 | `observation/span-admission.rules.ts`                 | Which spans may leave the process (API-62)                                                                                                       | Making them                                                                   |
-| `observation/operation-trace.client.ts`               | `OperationTraceClient`: a child span around a named operation (API-51, API-63)                                                                   | What the operation answered                                                   |
+| `observation/operation-trace.client.ts`               | `OperationTraceClient`: a child span around a named operation (API-91, API-63)                                                                   | What the operation answered                                                   |
 | `observation/operation-trace.types.ts`                | The scope and the names of the operation spans                                                                                                   | An import: it is loaded before telemetry starts                               |
 | `observation/nest-log.client.ts`                      | `NestLogger`: Nest's diagnostics as fixed records (API-62)                                                                                       | Their text                                                                    |
 | `observation/telemetry-options.mapper.ts`             | The process's telemetry options from its settings                                                                                                | Starting telemetry (`start-api.ts`)                                           |
@@ -269,7 +443,7 @@ Paths are relative to `src/`. Nest's parts keep Nest's suffixes; `app.ts`, `main
 | `openapi/openapi-document.mapper.ts`                  | Completes the generated document: the refusals every route of a kind shares, each status as Problem Details, and readable identifiers (API-80)   | A refusal only one route has (its `DescribeRoute`)                            |
 | `openapi/auth-routes.schema.ts`                       | The entry of the three authentication operations, which no controller declares (API-80)                                                          | Their handling (`modules/auth/auth-routes.module.ts`)                         |
 | `openapi/openapi-document.client.ts`                  | `OpenApiDocumentClient`: generates the document of an application and serves the page over it (API-80, API-82)                                   | When it is served (the local entries)                                         |
-| `modules/auth/session-check.service.ts`               | `SessionCheckService`: looks a session up with the cookie alone, and rechecks it for work that outlives the guard (API-18, API-19, API-25)       | Refusing a request (`modules/auth/auth.guard.ts`)                             |
+| `modules/auth/session-check.service.ts`               | `SessionCheckService`: looks a session up with the cookie alone, and rechecks it for work that outlives the guard (API-18, API-20, API-25)       | Refusing a request (`modules/auth/auth.guard.ts`)                             |
 | `modules/auth/auth.guard.ts`                          | `AuthGuard`: every route needs a session unless marked `Public` (API-16)                                                                         | Looking the session up                                                        |
 | `modules/auth/owner-tag.guard.ts`                     | The owner tag, by header or query (API-23, API-24)                                                                                               | Verifying the session                                                         |
 | `modules/auth/auth-operations.state.ts`               | `AuthOperations`: the admitted database and provider work of this process, refused once shutdown begins (API-58)                                 | The work itself                                                               |
@@ -288,8 +462,8 @@ Paths are relative to `src/`. Nest's parts keep Nest's suffixes; `app.ts`, `main
 | `modules/story-play/story-play.providers.ts`          | The tokens and types of what the process supplies to the story and inspection routes, and the hook that closes it after the drain                | Opening it (`host/story-runtime/story-runtime.service.ts`)                    |
 | `modules/dev-stories/dev-stories.providers.ts`        | The token of the development inspection                                                                                                          | Its type (`modules/story-play/story-play.providers.ts`)                       |
 | `modules/admin/admin.controller.ts`                   | The staff routes: accounts, usage, spending, allowance and freezes (API-1)                                                                       | Grants and audit (Admin)                                                      |
-| `modules/billing/billing.controller.ts`               | Checkout, portal and refresh of the signed-in account (API-76)                                                                                   | The webhook (`modules/billing/billing-webhook.controller.ts`)                 |
-| `modules/billing/billing-webhook.controller.ts`       | Stripe's signed webhook: stored, answered, then processed (API-77)                                                                               | A session check: its signature authenticates it                               |
+| `modules/billing/billing.controller.ts`               | Checkout, portal and refresh of the signed-in account (API-76, API-97)                                                                           | The webhook (`modules/billing/billing-webhook.controller.ts`)                 |
+| `modules/billing/billing-webhook.controller.ts`       | Stripe's signed webhook: stored, answered, then processed (API-77, API-92)                                                                       | A session check: its signature authenticates it                               |
 | `modules/collections/collections.controller.ts`       | The ordinary catalogue and the exact-edition preview (API-1)                                                                                     | Which documents a reader may see (Document Collections)                       |
 | `modules/story-play/story-play.controller.ts`         | The commands: start with its offer and state, choice, retry and illustration request (API-31 to API-34)                                          | Reading a story (`modules/story-play/story-reading.controller.ts`)            |
 | `modules/story-play/story-reading.controller.ts`      | A user's stories, one story, its passages (API-31, API-34)                                                                                       | A passage's documents (`modules/story-play/story-library.controller.ts`)      |
@@ -306,31 +480,92 @@ Paths are relative to `src/`. Nest's parts keep Nest's suffixes; `app.ts`, `main
 | `modules/story-play/event-stream-drain.module.ts`     | Its one instance for the whole application                                                                                                       | Anything else                                                                 |
 | `modules/dev-stories/dev-frames.state.ts`             | The frames of one developer stream: heartbeats, sources in arrival order, previews (API-40)                                                      | Who may see them                                                              |
 
+## Owned data
+
+| Data                                                   | Kept until                     | Erased by        | Statements       |
+| ------------------------------------------------------ | ------------------------------ | ---------------- | ---------------- |
+| The counts of the limits, keys `rate:` in shared Redis | Their window ends, one minute  | Redis, by expiry | API-27 to API-29 |
+| The same counts in a process, while Redis is not there | The window or the process ends | The process      | API-29           |
+
 ## Invariants
 
-- **API-62** Request logs, metrics and spans, and the framework's own log records, never carry the URL, query, headers, body, cookies, user identifiers, exception messages or stacks ([no private content in telemetry](../../docs/system/privacy-and-data-lifecycle.md#invariants)).
-- **API-63** A telemetry failure (meter, tracer, exporter) never changes a response or repeats, alters or ends an operation ([telemetry never changes an outcome](../../docs/system/observability-and-operability.md#invariants)).
+- **API-62** Logs, metrics and spans of requests, and the framework's own records, never carry the address, query, headers, body, cookies, user identifiers, or the message or stack of an exception ([no private content in telemetry](../../docs/system/privacy-and-data-lifecycle.md#invariants)).
+  A span of another kind than those of API-51 and API-91 never leaves the process. (for API-P3)
+- **API-63** A failure of telemetry (meter, tracer, exporter) never changes a response, and never repeats, alters or ends an operation ([telemetry never changes an outcome](../../docs/system/observability-and-operability.md#invariants)). (for API-P10)
 
 ## Bounds
 
-- **API-64** **Limit:** a connection that has not delivered its request headers within the headers timeout, or its whole request within the request timeout, is closed and no operation is called. Event streams are exempt from the request timeout.
-- **API-65** **Limit:** shutdown completes within the drain deadline. Open event streams end without a payload when the drain begins; work still running at the deadline is abandoned, its outcome left to the owning package's recovery, and the process exits nonzero.
-- **API-66** **Limit:** when [Story Play](../../packages/domain/story-play/REQUIREMENTS.md) refuses a player stream at its per-process or per-user limit, the API answers `429` `rate_limited` with `Retry-After` before any stream byte.
-- **Policy:** JSON body limit 256 KiB on the story start, so that the longest Story Prompt and storyteller prompt fit in any script and with every character escaped, and 64 KiB on every other route but the billing webhook (256 KiB raw): [`request-pipeline.module.ts`](src/http/request-pipeline.module.ts) and [`auth-routes.module.ts`](src/modules/auth/auth-routes.module.ts).
-- **Policy:** request limits per minute (per route 300; story work 20 per account and 60 per address; each authentication operation 30 per address): `RATE_LIMITS` in [`rate-limit.rules.ts`](src/http/limits/rate-limit.rules.ts). Server timeouts (headers 10 s, request 30 s, keep-alive 65 s): `SERVER_TIMEOUTS` in [`app.ts`](src/app.ts). Drain deadline 20 s within a 30 s termination grace period: `DRAIN_DEADLINE_MS` in [`api-host.service.ts`](src/host/api-host.service.ts). Trusted proxy hops: `API_TRUSTED_PROXY_HOPS`, 1 in release (the Gateway), 0 by default.
+- **API-64** **Limit:** a connection that has not delivered its headers within the headers timeout, or its whole request within the request timeout, is closed, and no operation is called.
+  The answer of an event stream is not bounded by either. (for API-P6)
+- **API-65** **Limit:** a stop ends within the drain deadline.
+  Open event streams end when it begins, without a payload.
+  Work that still runs at the deadline is abandoned, its outcome left to the recovery of its owner, and the process exits nonzero. (for API-P9)
+- **API-66** **Limit:** when [Story Play](../../packages/domain/story-play/REQUIREMENTS.md) refuses a participant's stream at its limit per process or per user, the API answers `429` `rate_limited` before any byte of the stream. (for API-P4, API-P6)
+
+| Policy value                                                                                                                                                | Value                                       | Serves |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- | ------ |
+| Body of a story start, so that the longest prompts fit in any script and fully escaped: [`request-pipeline.module.ts`](src/http/request-pipeline.module.ts) | 256 KiB                                     | API-12 |
+| Raw body of Stripe's webhook: [`request-pipeline.module.ts`](src/http/request-pipeline.module.ts)                                                           | 256 KiB                                     | API-12 |
+| Any other body: the same file and [`auth-routes.module.ts`](src/modules/auth/auth-routes.module.ts)                                                         | 64 KiB                                      | API-12 |
+| `RATE_LIMITS` in [`rate-limit.rules.ts`](src/http/limits/rate-limit.rules.ts), per minute: each route                                                       | 300                                         | API-28 |
+| `RATE_LIMITS`: story work                                                                                                                                   | 20 an account, 60 an address                | API-27 |
+| `RATE_LIMITS`: each authentication operation                                                                                                                | 30 an address                               | API-28 |
+| `SERVER_TIMEOUTS` in [`app.ts`](src/app.ts)                                                                                                                 | Headers 10 s, request 30 s, keep-alive 65 s | API-64 |
+| `DRAIN_DEADLINE_MS` in [`api-host.service.ts`](src/host/api-host.service.ts)                                                                                | 20 s, within a grace period of 30 s         | API-65 |
+| `HEARTBEAT_MS` in [`dev-frames.state.ts`](src/modules/dev-stories/dev-frames.state.ts)                                                                      | 15 s                                        | API-40 |
+| `API_TRUSTED_PROXY_HOPS`                                                                                                                                    | 1 in release (the Gateway), else 0          | API-30 |
+
+## Best effort
+
+- **API-94** While Redis cannot be reached, for notices or for previews, the API starts, and every route answers.
+  The notices and previews of that time are lost; a page learns of a change with its next read ([SP-180](../../packages/domain/story-play/REQUIREMENTS.md#best-effort)). (for API-P7)
+
+## Concerns
+
+| Concern                   | Answer                                                                                                            |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Authorization             | API-16 to API-18, API-20, API-21, API-25, API-26; the owning operation decides                                    |
+| Untrusted input           | API-10 to API-14, API-20, API-23, API-30, API-47, API-51, API-70, API-90                                          |
+| Secrets and personal data | API-6, API-22, API-34, API-35, API-42, API-50, API-62, API-95                                                     |
+| Concurrent calls          | API-29; two commands that meet are settled by the package that owns them                                          |
+| Repetition and retry      | API-31, API-32, API-46, API-71                                                                                    |
+| A dependency fails        | API-4, API-18, API-29, API-33, API-39, API-55, API-71, API-87, API-94, API-96, API-97                             |
+| Atomicity                 | None: it opens no transaction; `202` and `200` say what their owner has committed (API-32, API-71).               |
+| Retention and erasure     | API-29: only counts, for one minute. What a person owns is kept and erased by its package.                        |
+| Telemetry                 | API-47 to API-53, API-62, API-63, API-69, API-91, API-95                                                          |
+| Paid or external calls    | API-1, API-31 to API-33, API-92: the API calls no provider itself, and starts stored work under its one identity. |
 
 ## Not required
 
 - Business rules, SQL, workflows, provider calls and their timeouts: the owning packages.
-- Session issuance, verification and the authentication routes' own checks: [Authn](../../packages/platform/authn/REQUIREMENTS.md). The browser's session-scope fencing: `@offscreen/authn-web`.
-- Exactly-once commands and authorization decisions: the owning packages, under [data integrity](../../docs/system/data-integrity.md) and [identity and access](../../docs/system/identity-and-access.md).
-- URL versioning: the only client is the first-party Web application, which shares the packages' schemas at compile time; API-61 states compatibility across a rollout.
-- A client generated from the OpenAPI document: Web shares the packages' schemas. The endpoints of Web's own server are not part of the document.
-- Response compression, TLS termination and an edge rate limit: the Gateway.
-- Load shedding on event-loop pressure and a startup probe: not until a measured workload needs them ([capacity is claimed only from measurement](../../docs/system/performance-and-capacity.md#required-behavior)); the listener opens only after initialization.
-- What the Collector admits and the exact exported vocabulary: the observability infrastructure's configuration.
+- Making and checking a session, and the checks of the authentication routes: [AuthN](../../packages/platform/authn/REQUIREMENTS.md). Dropping what a page holds when its session has changed: [authn-web](../../packages/web/authn/REQUIREMENTS.md).
+- That a command counts once, and who may do what: the owning packages, under [data integrity](../../docs/system/data-integrity.md) and [identity and access](../../docs/system/identity-and-access.md).
+- Versions in the address: the one client is our own Web application, which shares the packages' schemas; API-61 says what holds during a rollout.
+- A client generated from the description, and the endpoints of Web's own server in it: Web shares the packages' schemas.
+- Compression of answers, and TLS in a release: the [Gateway](../../infra/kubernetes/platform/gateway/REQUIREMENTS.md).
+- Shedding load when the process is busy, and a startup probe: not until a measured load needs them ([capacity is claimed only from measurement](../../docs/system/performance-and-capacity.md#admission-and-bounds)); the listener opens only when everything else is open.
+- What the Collector lets through and the exact words of what is exported: the [observability installations](../../infra/platform/observability/dev/REQUIREMENTS.md).
 
 ## Open questions
 
-- **Defect:** the API cannot stop cleanly while Redis has not answered, or has fallen silent. Closing the story services first waits for the subscriptions to notices and previews and for their release, and both wait for Redis ([CA-47, CA-48](../../packages/foundation/cache/REQUIREMENTS.md#command-client)). A shutdown then runs into the drain deadline and exits nonzero, and a failed startup never exits. Target: closing ends both subscriptions, whatever Redis does. Decides: the tech lead, how. Waits: API-58, API-59, API-83.
-- **Defect:** a failed startup does not say why. The error is dropped where it is caught, so the operator sees neither the settings that API-6 names nor which [ready-made prompt](../../packages/domain/content-packages/REQUIREMENTS.md#errors) was refused. Target: the record names the cause, without values or file contents. API-59 asks for one fixed record today, and its test allows no further field, so both change first. Decides: the tech lead, whether and how. Waits: API-6, API-59.
+### Defects to fix
+
+Here a page above this set, or a promise of it, says one thing and the build does another. The target is settled; only the way there is open.
+
+- **Defect:** a failed start does not say why. The error is dropped where it is caught, so an operator sees neither the settings that API-6 names nor which [ready-made prompt](../../packages/domain/content-packages/REQUIREMENTS.md#errors) was refused; only the local staff entry names its reason. An invalid setting of telemetry fails before there is a log at all, and leaves the raw error of the runtime. API-59 asks for one fixed record, so its test changes first. Decides: the tech lead, how. Waits: API-P9, API-59, API-95.
+- **Defect:** the API cannot stop cleanly while Redis has not answered, or has fallen silent. Closing the story services first waits for the subscriptions to notices and previews and for their release, and both wait for Redis ([CA-47, CA-48](../../packages/foundation/cache/REQUIREMENTS.md#command-client)). A stop then runs into the drain deadline and exits nonzero, and a failed start never exits. Decides: the tech lead, how. Waits: API-P9, API-96.
+- **Defect:** a sign-in that fails at its last step ends on a page of raw text: when the database cannot be asked, when GitHub answers with something unexpected, and when the address is over its limit. The [product](../../docs/product/experience/first-contact.md#signing-in) brings the visitor back to where they were. [AuthN](../../packages/platform/authn/REQUIREMENTS.md#defects-to-fix) names further cases of its own. Decides: the tech lead, how. Waits: API-P4, API-88.
+- **Defect:** when Stripe does not answer a refresh, the API answers `200` with the old state, as if it had just been confirmed. It is a [defect of Billing](../../packages/commerce/billing/REQUIREMENTS.md#open-questions), whose view does not say it; the answer here follows. Waits: API-P4, API-97.
+
+### Questions for the owner
+
+None was found: nothing open here is for the owner to decide.
+
+### For the tech lead to find out
+
+- **Needs clarification:** what holds back a stranger who sends many requests to routes that need a session? They are refused before anything is counted, so no limit applies to them, and the Gateway [has none either](../../infra/kubernetes/platform/gateway/REQUIREMENTS.md#not-required). Recommended: count a request without a valid session per client address, as on a public route. Decides: the tech lead. Waits: API-P6, API-28.
+- **Needs clarification:** who needs the client address that AuthN is given? It is stored with the session, and [nobody was found who reads it there](../../packages/platform/authn/REQUIREMENTS.md#for-the-tech-lead-to-find-out) (AN-91). Recommended: settle both together. Decides: the tech lead. Waits: API-84.
+- **Needs clarification:** what goes wrong when an answer names the software that made it? The source is public. Recommended: leave it out, as every such server does by default, and drop the statement. Decides: the tech lead. Waits: API-93.
+- **Needs clarification:** does anybody need the exports of this application? No other unit imports them; only the test of their names does. Recommended: remove the two entries. Decides: the tech lead. Waits: API-72.
+- **Needs clarification:** is the refusal of a `HEAD` request to forbid caches too? It is the one answer under `/api` without `no-store`; it has no body and holds nothing private. Recommended: yes, for one rule without an exception. Decides: the tech lead. Waits: API-35.
+- **Needs clarification:** what does a person see when no database connection is free? Today `500`, though trying again later is right. It is [a question of Db](../../packages/foundation/db/REQUIREMENTS.md#open-questions), whose error does not say it yet (DB-71). Waits: API-43.

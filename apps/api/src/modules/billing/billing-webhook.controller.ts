@@ -10,7 +10,7 @@ import { DescribeRoute } from '../../openapi/route-description.mapper.js';
 const receivedSchema = z.strictObject({ received: z.literal(true) });
 
 /**
- * Stripe's webhook (API-77). Its signature, not a session, authenticates it; the body arrives
+ * Stripe's webhook (API-77, API-92). Its signature, not a session, authenticates it; the body arrives
  * raw (`request-pipeline.module.ts`). The event is stored before `200`, and processed after the response.
  */
 @ApiTags('Billing')
