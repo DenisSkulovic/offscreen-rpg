@@ -297,45 +297,67 @@ describe('Now: reading', () => {
     expect(announced()).toHaveTextContent('A new passage is ready.');
   });
 
-  // Not built: both stand on the page without a word to a screen reader.
-  it.fails('SPW-80 a screen reader hears that writing failed', async () => {
-    let current = writing;
+  it('SPW-80 SPW-34 a screen reader hears once that writing failed, after a passage that arrived too', async () => {
+    let current = view(first);
     serve(() => current);
+    const second = passage(2, 'The tide returns.');
+    const sent = servePost(`attempts/${uuid(8)}/retry`, () =>
+      problem(409, 'maximum_changed'),
+    );
     renderNow();
+    await screen.findByText(TEXT);
     await streamOpens();
-    openStream().open();
+    current = view(second, { continuation: writing.continuation });
+    openStream().send({ storyId: STORY });
     await waitFor(() => {
       expect(announced()).toHaveTextContent('is being written');
     });
-    current = view(first, { continuation: failedStep.continuation });
+    current = view(second, { continuation: failedStep.continuation });
     openStream().send({ storyId: STORY });
-    expect(await screen.findByText(/ran out of time/)).toBeInTheDocument();
-    expect(
-      [
-        ...screen.getAllByRole('status'),
-        ...screen.queryAllByRole('alert'),
-      ].some(({ textContent }) => textContent.includes('did not finish')),
-    ).toBe(true);
+    await waitFor(() => {
+      expect(announced()).toHaveTextContent(/did not finish.*ran out of time/);
+    });
+    await press('Try this step again');
+    expect(await said()).toHaveTextContent('Try again.');
+    expect(sent).toHaveLength(1);
+    expect(announced()).not.toHaveTextContent(
+      /did not finish|passage is ready/,
+    );
   });
 
-  it.fails(
-    'SPW-80 a screen reader hears that the connection is lost',
-    async () => {
-      serve();
-      renderNow();
-      await screen.findByText(TEXT);
-      act(() => {
-        onlineManager.setOnline(false);
-      });
-      expect(screen.getByText(/You are offline/)).toBeInTheDocument();
-      expect(
-        [
-          ...screen.getAllByRole('status'),
-          ...screen.queryAllByRole('alert'),
-        ].some(({ textContent }) => textContent.includes('offline')),
-      ).toBe(true);
-    },
-  );
+  it('SPW-80 a failure there when the page was opened is not announced, the next one is', async () => {
+    let current = failedStep;
+    serve(() => current);
+    renderNow();
+    await screen.findByText(/ran out of time/);
+    await streamOpens();
+    expect(announced()).toBeEmptyDOMElement();
+    current = view(null, {
+      continuation: {
+        state: 'failed',
+        reason: 'model_failure',
+        retry: { attemptId: uuid(7), maximum: '15000' },
+      },
+    });
+    openStream().send({ storyId: STORY });
+    await waitFor(() => {
+      expect(announced()).toHaveTextContent('The writing model failed.');
+    });
+  });
+
+  it('SPW-80 a screen reader hears that the connection is lost, and its return repeats nothing', async () => {
+    serve(() => writing);
+    renderNow();
+    await screen.findByText(TEXT);
+    act(() => {
+      onlineManager.setOnline(false);
+    });
+    expect(announced()).toHaveTextContent('You are offline.');
+    act(() => {
+      onlineManager.setOnline(true);
+    });
+    expect(announced()).toBeEmptyDOMElement();
+  });
 
   it('SPW-27 offers a new passage to a reader elsewhere on the page, and goes there only when asked', async () => {
     vi.spyOn(
@@ -591,27 +613,23 @@ describe('Now: choosing', () => {
     ]);
   });
 
-  // Not built: only a screen reader is told that the choice was received.
-  it.fails(
-    'SPW-60 the words that the choice was received can also be seen',
-    async () => {
-      let current = view(first);
-      serve(() => current);
-      servePost(CHOICE, () => {
-        current = view(
-          { ...first, chosen: 0 },
-          { continuation: writing.continuation },
-        );
-        return accepted();
-      });
-      renderNow();
-      await press();
-      await waitFor(() => {
-        expect(announced()).toHaveTextContent('Your choice was received.');
-      });
-      expect(screen.getAllByText(/Your choice was received/)).toHaveLength(2);
-    },
-  );
+  it('SPW-60 the words that the choice was received can also be seen', async () => {
+    let current = view(first);
+    serve(() => current);
+    servePost(CHOICE, () => {
+      current = view(
+        { ...first, chosen: 0 },
+        { continuation: writing.continuation },
+      );
+      return accepted();
+    });
+    renderNow();
+    await press();
+    await waitFor(() => {
+      expect(announced()).toHaveTextContent('Your choice was received.');
+    });
+    expect(screen.getAllByText(/Your choice was received/)).toHaveLength(2);
+  });
 
   // Not built: the pressed option goes with its passage, and the focus with it.
   it.fails(

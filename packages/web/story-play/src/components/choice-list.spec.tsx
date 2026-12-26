@@ -139,6 +139,21 @@ describe('ChoiceList', () => {
     expect(screen.getByText('Costly')).toHaveAttribute('dir', 'auto');
   });
 
+  it('SPW-60 the chosen option says that the choice was received, also on a page opened later', () => {
+    render(
+      <ChoiceList
+        view={view(
+          { ...current, chosen: 1 },
+          { continuation: { state: 'writing', activity: 'drafting' } },
+        )}
+        command={commandState()}
+      />,
+    );
+    const [other, chosen] = within(list()).getAllByRole('listitem');
+    expect(chosen).toHaveTextContent('Your choice was received');
+    expect(other).not.toHaveTextContent('received');
+  });
+
   // Not built: a passage without options leaves an empty list and no way on.
   it.fails(
     'SPW-55 offers to read on where the passage offers no options',
