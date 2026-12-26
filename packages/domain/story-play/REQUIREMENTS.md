@@ -576,11 +576,10 @@ Values marked **Policy** are proposed by the tech lead to satisfy the requiremen
 
 These statements hold for the running system and go, or change, in the pull request of the named step of [TURN-01](../../../work/open/turn-steps/PROPOSAL.md#order-of-work).
 
-| Today  | What goes                                                                               | Replaced by    | Step |
-| ------ | --------------------------------------------------------------------------------------- | -------------- | ---- |
-| SP-223 | One span for each run, and the outcome `interrupted`; `left` stays for a turn that ends | SP-253, SP-254 | 4    |
-| SP-224 | A report each time, without exception                                                   | SP-257         | 8    |
-| SP-227 | Tool counts only of the run that ended the attempt                                      | SP-256         | 8    |
+| Today  | What goes                                          | Replaced by | Step |
+| ------ | -------------------------------------------------- | ----------- | ---- |
+| SP-224 | A report each time, without exception              | SP-257      | 8    |
+| SP-227 | Tool counts only of the run that ended the attempt | SP-256      | 8    |
 
 The new statements are built in these steps:
 
