@@ -6,6 +6,7 @@
 
 # Generated files: GitHub collapses them in a diff, and pnpm repo:footprint counts them apart.
 pnpm-lock.yaml linguist-generated
+package-lock.json linguist-generated
 packages/foundation/db/migrations/meta/** linguist-generated
 *.snap linguist-generated
 tools/db-migrations/test/fixtures/schema-baseline.json linguist-generated

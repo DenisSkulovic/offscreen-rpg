@@ -16,12 +16,11 @@ if (!base) {
 process.chdir(git('rev-parse', '--show-toplevel').trim());
 
 // .gitattributes names the generated files, for GitHub's diff and for this count.
-const generated = new Set(
-  git('ls-files', '-z', ':(attr:linguist-generated)').split('\0'),
-);
+const isGenerated = (path: string): boolean =>
+  git('check-attr', 'linguist-generated', '--', path).endsWith(': set\n');
 
 function kindOf(path: string): string {
-  if (generated.has(path)) {
+  if (isGenerated(path)) {
     return 'generated';
   }
   if (path.startsWith('work/')) {
@@ -61,10 +60,11 @@ function add(
   map.set(key, total);
 }
 function count(path: string, lines: Lines): void {
-  add(totals, kindOf(path), lines);
+  const kind = kindOf(path);
+  add(totals, kind, lines);
   const pkg = packageOf(path);
   if (pkg) {
-    add(packages, `${pkg} (${kindOf(path)})`, lines);
+    add(packages, `${pkg} (${kind})`, lines);
   }
 }
 
@@ -80,12 +80,12 @@ const fields = git(
 for (let i = 0; i < fields.length - 1; i += 1) {
   const [added, removed, path = ''] = (fields[i] ?? '').split('\t');
   const newPath = path === '' ? fields[(i += 2)] : path;
-  // '-' marks a binary file
-  if (added !== '-' && newPath !== undefined) {
+  if (newPath !== undefined) {
+    // '-' marks a binary file, which has no lines
     count(newPath, {
       files: 1,
-      added: Number(added),
-      removed: Number(removed),
+      added: added === '-' ? 0 : Number(added),
+      removed: removed === '-' ? 0 : Number(removed),
     });
   }
 }
@@ -93,13 +93,10 @@ for (const path of git('ls-files', '--others', '--exclude-standard', '-z')
   .split('\0')
   .filter(Boolean)) {
   const text = readFileSync(path, 'utf8');
-  if (!text.includes('\0')) {
-    count(path, {
-      files: 1,
-      added: text.split('\n').length - (text.endsWith('\n') ? 1 : 0),
-      removed: 0,
-    });
-  }
+  const added = text.includes('\0')
+    ? 0
+    : text.split('\n').length - (text.endsWith('\n') ? 1 : 0);
+  count(path, { files: 1, added, removed: 0 });
 }
 
 const rows = (map: ReadonlyMap<string, Lines>) =>
