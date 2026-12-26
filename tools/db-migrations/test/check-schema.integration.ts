@@ -7,7 +7,7 @@ import { onTestFinished, test } from 'vitest';
 import { migrationsDir, toolRoot } from '../scripts/check-history.ts';
 import { checkSchema, inventory } from '../scripts/check-schema.ts';
 
-test('MIG-8 the declared tables are the ones the migration history leaves', async () => {
+test('MIG-8 MIG-22 the declared tables are the ones the migration history leaves', async () => {
   await checkSchema();
 });
 

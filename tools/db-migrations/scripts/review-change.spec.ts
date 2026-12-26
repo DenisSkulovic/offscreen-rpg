@@ -302,7 +302,7 @@ describe('reviewMigrationChange', () => {
     );
   });
 
-  it('MIG-10 refuses a removed journal entry', () => {
+  it('MIG-24 refuses a shorter journal and says how many entries each has', () => {
     const { blobs } = unchangedFixtures();
     const result = reviewMigrationChange({
       base: 'basesha',
@@ -310,8 +310,50 @@ describe('reviewMigrationChange', () => {
       runGit: createFakeRunGit({ ...blobs, [HEAD]: journal([entry0]) }),
     });
     assert.equal(result.exitCode, 1);
-    assert.match(result.refusals.join('\n'), /removed journal/);
+    assert.match(result.refusals.join('\n'), /base has 2, head has 1/);
   });
+
+  it('MIG-10 names a migration whose SQL is missing', () => {
+    const { blobs } = unchangedFixtures();
+    const sql =
+      'packages/foundation/db/migrations/0001_lumpy_menace.sql' as const;
+    const { [`headsha:${sql}` as const]: _removed, ...rest } = blobs;
+    const result = reviewMigrationChange({
+      base: 'basesha',
+      head: 'headsha',
+      runGit: createFakeRunGit(rest),
+    });
+    assert.equal(result.exitCode, 1);
+    assert.deepEqual(result.refusals, [`removed prior migration SQL: ${sql}`]);
+  });
+
+  it('MIG-19 only asks Git to read, accepted or refused', () => {
+    const { blobs } = unchangedFixtures();
+    const asked = new Set<string | undefined>();
+    const review = (files: Readonly<Record<string, string>>) => {
+      const git = createFakeRunGit(files);
+      return reviewMigrationChange({
+        base: 'basesha',
+        head: 'headsha',
+        runGit: (args) => {
+          asked.add(args[0]);
+          return git(args);
+        },
+      }).exitCode;
+    };
+    assert.equal(review(blobs), 0);
+    assert.equal(review({ ...blobs, [HEAD]: journal([entry0]) }), 1);
+    assert.deepEqual([...asked].sort(), [
+      'diff',
+      'merge-base',
+      'rev-parse',
+      'show',
+    ]);
+  });
+
+  it.todo(
+    'MIG-21 CI reviews a change from its base commit and refuses a rewritten migration',
+  );
 
   it('MIG-11 refuses a gap in the numbers', () => {
     const { blobs } = unchangedFixtures();
@@ -434,7 +476,7 @@ describe('lexical review hints', () => {
 });
 
 describe('review output contract', () => {
-  it('MIG-15 uses offscreen.db-migration-review.v1 and omits SQL bodies from JSON', () => {
+  it('uses offscreen.db-migration-review.v1 and omits SQL bodies from JSON', () => {
     const { runGit } = unchangedFixtures();
     const result = reviewMigrationChange({
       base: 'main',
@@ -470,7 +512,7 @@ describe('review output contract', () => {
     assert.equal(result.warnings.length, 1);
   });
 
-  it('MIG-13 MIG-15 human output reports hints without printing SQL bodies', () => {
+  it('MIG-13 human output reports hints without printing SQL bodies', () => {
     const sql = 'DROP TABLE demo;';
     const logs: string[] = [];
     const originalLog = console.log;
