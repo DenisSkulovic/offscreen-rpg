@@ -70,7 +70,7 @@ test.each([
   { read: 'exists' },
   { read: 'stat' },
 ] as const)(
-  'DC-47 DC-133 when the authorization of the consumer throws, $read reads nothing and gives its error',
+  'DC-47 when the authorization of the consumer throws, $read reads nothing and gives its error',
   async ({ read }) => {
     const denied = new Error('denied');
     const { editionFilesystem, database } = setup([], {
@@ -219,7 +219,7 @@ test('DC-60 a file of the view has the size of its document', async () => {
   expect(stat).toMatchObject({ type: 'file', size: 5 });
 });
 
-test('DC-60 DC-119 a directory of the view lists the documents of the edition', async () => {
+test('DC-60 a directory of the view lists the documents of the edition', async () => {
   const { editionFilesystem } = setup([
     editionCheck(ref),
     liveDocuments(ref, [

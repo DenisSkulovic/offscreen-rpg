@@ -51,7 +51,7 @@ describe('content search', () => {
     assert.deepEqual(await search(ref, 'Mara lighthouse'), before);
   });
 
-  test('DC-52 DC-157 a hit shows its best line, whether or not its text is still indexed', async () => {
+  test('DC-52 DC-114 a hit shows its best line, whether or not its text is still indexed', async () => {
     const { id, ref, made } = await editionOf({
       'a.md': 'The hall.\n\nAn old lantern hangs here.\nDust.',
     });
@@ -65,7 +65,7 @@ describe('content search', () => {
     assert.deepEqual(await excerpts(), best);
   });
 
-  test('DC-157 DC-158 the excerpt of a long document is of the piece that matched best', async () => {
+  test('DC-114 the excerpt of a long document is of the piece that matched best', async () => {
     const filler = 'Dust settles.\n'.repeat(400);
     const { ref } = await editionOf({
       'late.md': `# Title\n${filler}\nAn old lantern.\n`,

@@ -107,3 +107,8 @@ test('DC-48 DC-86 a page that ends on the longest title can be continued', () =>
 
   expect(decodeListCursor(cursor, binding)).toStrictEqual(key);
 });
+
+// (not built)
+test.todo(
+  'DC-159 a continuation of the catalogue does not hold the title it goes on after',
+);
