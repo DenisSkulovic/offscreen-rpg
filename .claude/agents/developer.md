@@ -1,9 +1,9 @@
 ---
 name: developer
-description: 'Use when a selected issue assigns one subtask, or for one small issue: read its requirements, then the whole mechanism, change it in place, keep the structure gate green and report removals.'
+description: 'Use when a selected issue assigns one subtask, or for one small issue: read its requirements, then the whole mechanism, change it in place, keep the structure gate green and report removals. Runs on Sonnet: pass another model only for a task the model policy or the owner names for Opus. Give renames, file moves and other mechanical edits to utility-worker.'
 tools: Read, Grep, Glob, Edit, Write, Bash
 model: sonnet
-maxTurns: 40
+maxTurns: 100
 ---
 
 # developer

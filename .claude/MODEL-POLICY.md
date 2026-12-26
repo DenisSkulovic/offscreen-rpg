@@ -14,6 +14,7 @@ These are the owner's routing defaults, not measured costs or a comparison of mo
 | Evidence runner                | `haiku`             | Runs an exact authorized command and reports the result. Judging the result beyond the subtask belongs to the coordinator                                                                       |
 | Failure localization           | `sonnet`            | One failing command or assertion. Read-only; no patch                                                                                                                                           |
 | Documentation edits            | `haiku` or `sonnet` | Haiku for an already-specified link or wording edit; Sonnet when the edit changes a technical claim. Use the utility worker or the developer                                                    |
+| Requirement sets               | `opus`              | Writing and reviewing a unit's [promises and reasons](../.agents/rules/requirement-sets.md): finding why a statement exists takes judgment. The dispatch passes the model                       |
 | Exceptional advanced reasoning | `opus`              | One named task the owner explicitly approves. Never the default                                                                                                                                 |
 
 Do not silently substitute `fable`, a full dated model id or an inherited parent model for these rows. If an alias is unavailable in the running build, stop and report it; do not guess a replacement.
@@ -33,30 +34,35 @@ It dispatches under [parallel dispatch](../.agents/references/coordination.md#pa
 - `utility-worker` for non-trivial deterministic chores;
 - `evidence-runner` for assigned factual checks.
 
-Trivial commands and edits it does directly. It does not use `general-purpose`, `Explore`, agent teams or a second coordinator as the routine implementation route. An exception needs a concrete need the named agents cannot meet, explained before dispatch. Never delegate a whole issue record to one developer. If a named agent is unavailable, report it and do bounded direct work, or stop that assignment.
+Trivial commands and edits it does directly. It does not use `general-purpose`, `Explore`, agent teams or a second coordinator as the routine implementation route. The two directions of a requirement set's [review](../.agents/rules/requirement-sets.md#review) each run in a fresh `general-purpose` agent. Any other exception needs a concrete need the named agents cannot meet, explained before dispatch. Never delegate a whole issue record to one developer. If a named agent is unavailable, report it and do bounded direct work, or stop that assignment.
 
-Launch from the repository root (Claude Code v2.1.217 or later; confirm the installed version and the loaded agent roster):
+Launch from the repository root (Claude Code v2.1.269 or later; confirm the installed version and the loaded agent roster):
 
 ```bash
-CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS=3 \
+CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS=6 \
 CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH=1 \
+CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS=4 \
 claude --model sonnet
 ```
 
 **Dispatch.**
 
-- Fill the three slots whenever independent subtasks are ready.
+- Up to six agents run at once, those of a workflow included. The client does not count workflow agents, so leave room for them before you start one. Fill the slots only with independent work that is ready, and never beyond what the owner can review: [at most three pull requests wait](../.agents/rules/pull-requests.md#order-and-number-waiting).
+- One heavy command (tests, build, lint, type check, push) runs at a time on a machine, across every agent and session. On the owner's workstation a personal hook makes the others wait. When it answers `NOT RUN: another heavy command held the lock`, do other work and try again; never work around it.
 - Do not nest agents, queue workers behind the cap, or spawn replacements for routine reports.
 - Wait on long checks through a completion notification or a bounded wait, not repeated polling turns. Look at progress only for a material failure, a resource risk or a scheduling decision.
 - Keep the assigned verification and its timeouts.
 
-These environment variables limit ordinary agent spawning. They do not limit total tokens, spending, resumed agents or other sessions.
+**Workflows.** A dynamic workflow (a script that runs several agents) is allowed for a sequence that repeats for many units, when the owner has asked for that work to be run with agents. Aim for fewer than five agents in a run. Its agents follow the same rules as any other: the model table (the script names each agent's model, or it runs on the session's), one worktree for each writer, and no merging. Ultracode stays off, because it ignores the agent limit.
+
+These environment variables limit ordinary agent spawning and the agents of one workflow run. They do not limit total tokens, spending, resumed agents or other sessions.
 
 **Do not:**
 
 - enable agent teams;
 - bypass permission controls;
-- change global settings or add hooks;
+- turn on ultracode;
+- change global settings or add hooks, unless the owner asks for it;
 - use arbitrary token or time cutoffs to skip required verification.
 
 Existing worktrees on older branches follow this policy as read from the primary checkout. Do not merge or copy policy files into those branches to refresh them.
@@ -72,7 +78,7 @@ Distinguish five-hour and weekly allowance from API-equivalent estimates. For re
 
 ## What this client does not enforce
 
-**Model choice.** The subagent `model` field selects an alias when the product honors it. No hook here rejects other models, and nothing here observes billing. A frontmatter alias is policy, not proof of what was billed. The parent model is a manual session choice: start coordinators on Sonnet, and use Opus only when the owner selects it.
+**Model choice.** The subagent `model` field selects an alias when the product honors it. No hook here rejects other models, and nothing here observes billing. A frontmatter alias is policy, not proof of what was billed. The parent model is a manual session choice: start coordinators on Sonnet, and use Opus only for the rows that name it or when the owner selects it.
 
 **Permissions.** A parent in an automatic or bypass permission mode can override a subagent's `permissionMode`. Tool allowlists are the control this repository actually sets, and no agent here uses `bypassPermissions`. Bash-capable agents are not OS-level read-only sandboxes: lacking Edit and Write does not prevent shell mutation.
 
