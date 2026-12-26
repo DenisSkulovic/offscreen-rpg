@@ -13,7 +13,7 @@ const PLACES: readonly Place[] = [
 
 /**
  * WEB-60: the one header of the signed-in participant area. It holds nothing personal, since
- * a layout outlives a change of session, and never names the operator area.
+ * a layout outlives a change of session, and never names the operator area (WEB-77).
  */
 export function ParticipantHeader() {
   return (
