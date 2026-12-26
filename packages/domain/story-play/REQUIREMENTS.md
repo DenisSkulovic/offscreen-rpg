@@ -163,8 +163,8 @@ Documents **at hand** are those that the next step is given in full.
 - **SP-37** A step in progress in another story or another account refuses no step. (for SP-P9)
 - **SP-39** Every refusal is one code of a closed set, exported with the HTTP status it is answered with ([API-41](../../../apps/api/REQUIREMENTS.md)). (for SP-P5, SP-P12)
 - **SP-272** For each code, the package says whether it proves that the command started nothing, and exports the check.
-  `start_conflict` does not prove it: that key may have started something.
-  `not_found` proves it only for a command sent for the first time: a start, choice or retry admitted before is not found either, once its actor lost the story. (for SP-P1, SP-P5)
+  `start_conflict` does not: that key may have started something.
+  `not_found` proves it only for a first sending: a start, choice or retry admitted before is not found either, once its actor lost the story. (for SP-P1, SP-P5)
 - **SP-271** When the answer to a command's commit is lost, the command throws `StoryPlayOutcomeUnknown`, and the same command sent again tells what happened (SP-22).
   When Usage could not begin or finish the transaction, it throws `StoryPlayUnavailable`, and nothing changed. (for SP-P1, SP-P5)
 
