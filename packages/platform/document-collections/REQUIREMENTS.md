@@ -106,20 +106,20 @@ None: the package reads no setting; its database arrives with each call.
 
 - **DC-3** When an Owner gives an account the Owner, Editor or Reader role on the whole collection, the result says whether the membership was added, changed or already so ([authorization](../../../docs/system/identity-and-access.md#authorization)). (for DC-P5)
 - **DC-4** When an Owner revokes an account's membership, the result says whether it was revoked or there was none. (for DC-P5)
-- **DC-5** Every member reads every retained edition; Owners and Editors change content; only Owners change membership, visibility and lifecycle. (for DC-P5)
+- **DC-5** Every member reads every retained edition; Owners and Editors change content; only Owners change membership, visibility and lifecycle, except for DC-167. (for DC-P5)
 - **DC-6** If a member who is not an Owner changes a membership or retires or restores the collection, or a Reader edits content, the operation returns `forbidden`. (for DC-P5)
 - **DC-7** If demoting or revoking an Owner would leave the collection without one, the operation returns `last_owner`.
   Without it, one wrong step would leave a collection that nobody can manage; the deletion of an account is another case (DC-168). (for DC-P5)
-- **DC-168** When the account of its only Owner is deleted, a collection that has other members, or is public, stays as it is: its members keep the access they had, and none of them becomes its Owner by that. (not built)
+- **DC-168** When the account of its only Owner is deleted, a collection that has other members, or is public, stays: that account is no longer a member, the others keep the access they had, and none of them becomes its Owner by that. (not built)
   Without it, a person who leaves would take from others what they share. (for DC-P5)
-- **DC-167** When an administrator gives an ordinary collection a new Owner, also one without any, that account becomes an Owner, and its editions, other members and visibility stay as they were. (not built)
+- **DC-167** When an administrator gives an ordinary collection a new Owner, also one without any or a retired one, that account becomes an Owner, and its editions, other members and visibility stay as they were. (not built)
   Without it, nobody could manage a collection again whose Owner has left. (for DC-P5)
 
 ### Retirement
 
 - **DC-8** When an Owner retires an active ordinary collection or restores a retired one, its editions, members and visibility stay as they were; doing either again returns `unchanged`.
   Without it, taking a collection out of use would be a deletion. (for DC-P2, DC-P5)
-- **DC-9** While a collection is retired, its Owners read every retained edition, and edits and membership changes return `retired`.
+- **DC-9** While a collection is retired, its Owners read every retained edition, and edits and membership changes, except for DC-167, return `retired`.
   Without it, a collection that was taken out of use would go on changing. (for DC-P5)
 - **DC-104** While a collection is retired, reads by other members and every new adoption, copy and public read return `not_available`, and the catalogue leaves it out. (for DC-P5)
 
@@ -153,7 +153,7 @@ None: the package reads no setting; its database arrives with each call.
 - **DC-129** If a body is ill-formed or contains NUL, the change returns `invalid_input`.
   Without it, the text would be stored altered, or fail as if the database were broken. (for DC-P1)
 - **DC-165** If a title, a label or a media type is not well-formed Unicode, or the account id of a membership holds NUL, the operation returns `invalid_input`. (not built)
-  Without it, another character would be stored in its place, or the refusal would look like a broken database. (for DC-P1)
+  Without it, another character would be stored in its place, or the refusal would look like a broken database. (for DC-P1, DC-P12)
 
 ### Changing content
 
@@ -295,7 +295,7 @@ None: the package reads no setting; its database arrives with each call.
 - **DC-140** If an erasure cannot complete, it changes nothing and can be repeated. (not built) (for DC-P3, DC-P11)
 - **DC-162** When a collection is erased, none of its texts, titles, paths and labels, of any edition, is kept, nor who its members were; only an edition that a remaining story uses is kept, whole. (not built)
   Without it, a person's Library would outlive their deleted account, or a story would lose what it took in. (for DC-P7, DC-P11)
-- **DC-166** What was erased does not come back: no repeated operation, no restored document (DC-26) and no later edition holds it again. (not built)
+- **DC-166** What was erased does not come back: no repeated operation, no restored document (DC-26) and no later edition takes it over from an earlier one. (not built)
   Without it, an erased text would return with the next restored document. (for DC-P11)
 
 ### Public surface
@@ -486,7 +486,7 @@ The columns are in [the table declarations](src/db/index.ts); the migrations are
 
 ## Invariants
 
-- **DC-73** Every operation is admitted inside its own transaction, in exactly one way: by a current role, as a public read (DC-11), as an Owner's look at a retired collection (DC-9), by the matching manager scope, or by the consumer's own authorization (DC-47). (for DC-P5)
+- **DC-73** Every operation is admitted inside its own transaction, in exactly one way: by a current role, as a public read (DC-11), as an Owner's look at a retired collection (DC-9), by the matching manager scope, by the consumer's own authorization (DC-47), or for an administrator who names an Owner (DC-167). (for DC-P5)
 - **DC-143** A missing collection and one the actor may not see give the same answer, `not_available`. (for DC-P5)
 - **DC-144** A path, id, edition, continuation or mounted view grants nothing. (for DC-P5)
 - **DC-74** A change of membership or visibility holds for every operation admitted after it commits; one already admitted may complete. (for DC-P5)
@@ -568,7 +568,7 @@ The columns are in [the table declarations](src/db/index.ts); the migrations are
 - Story meaning, disclosure, the Storyteller's private working files, deciding when to fork, agent execution and money: [Story Play](../../domain/story-play/REQUIREMENTS.md), [Stories](../../domain/stories/REQUIREMENTS.md), [Agents](../../ai/agents/REQUIREMENTS.md) and [Usage](../../commerce/usage/REQUIREMENTS.md).
 - Writing by agents: they write only Story Play's private working files, which reach a collection only through managed publication.
 - HTTP routes and UI: the apps and web packages. A product route for ordinary writes is the API's.
-- Access to single documents or folders, grants to groups, domains or links, staff bypass, nested collections, empty folders, branches and merges, upstream synchronization, storage in Git, a separate search service, semantic retrieval and text differences between versions.
+- Access to single documents or folders, grants to groups, domains or links, staff bypass other than DC-167, nested collections, empty folders, branches and merges, upstream synchronization, storage in Git, a separate search service, semantic retrieval and text differences between versions.
 - Backup and restore: [durability and recovery](../../../docs/system/durability-and-recovery.md).
 
 ## Open questions
@@ -587,7 +587,7 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 
 ### Questions for the owner
 
-- **Needs clarification:** when a text has to go because of the law or for safety, does it also go from copies in other collections, and from the Libraries and sources of other people's stories? An ordinary withdrawal leaves them as they are (DC-79). Recommended: yes, and those stories say that a source was removed; passages that are already written stay. Decides: the owner. Waits: DC-79, DC-138.
+- **Needs clarification:** when a text has to go because of the law or for safety, does it also go from copies in other collections, and from the Libraries and sources of other people's stories? An ordinary withdrawal leaves them as they are (DC-79). Recommended: yes, and those stories say that a source was removed; passages that are already written stay. Decides: the owner. Waits: DC-79, DC-138, DC-162.
 
 Who may ask for an erasure, and how the request is checked, is open [for the whole system](../../../docs/system/privacy-and-data-lifecycle.md#not-required). Until that is decided, nobody may invoke one.
 
