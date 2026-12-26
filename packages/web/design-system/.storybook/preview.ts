@@ -1,7 +1,7 @@
 import type { Preview } from '@storybook/react-vite';
 import './workshop.css';
 
-/** The root attribute the host sets for the participant's color scheme (DS-4). */
+/** The root attribute the host sets for the person's color scheme (DS-4). */
 function applyScheme(scheme: unknown) {
   const root = document.documentElement;
   if (scheme === 'light' || scheme === 'dark') {

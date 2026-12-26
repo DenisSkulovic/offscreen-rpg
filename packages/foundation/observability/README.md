@@ -2,7 +2,7 @@
 
 Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
 
-Shared application observability for Node processes: a Pino logger, one OpenTelemetry Node SDK per process, database pool and query metrics, and a separate, default-off metadata tracer for the Storyteller's agent traces. API, Web and Worker compose it; each application owns what it logs, measures and traces.
+Shared application observability for Node processes: a Pino logger, one OpenTelemetry Node SDK per process, database pool and query metrics, and a separate, default-off metadata tracer for the steps of agents. API, Web and Worker compose it; each application owns what it logs, measures and traces.
 
 ## Source map
 
@@ -14,7 +14,7 @@ The files under `src/`, and what each is for, are listed in [Files](REQUIREMENTS
 - With `traces: true`, `admitSpan` drops spans before export and `spanAttributes` exports only the listed attribute keys, without events or status descriptions: a host whose framework emits its own spans (Web, with Next's) uses both. `fetch: true` adds a client span per `fetch`, carrying its trace context; its own metric is dropped.
 - `withPoolMetrics(database, name)` takes what `@offscreen/db`'s `createDatabase` returns; call it after `startTelemetry`. The SDK keeps exporting the last value of a series it has seen, so a process that closes a pool and lives on still shows that pool's last counts.
 - `createPlannedSpans` (from `./planned-span`) is for work that no single process lives as long as: `plan(key)` in the first step, `under(plan, work)` in each process that does part of it, `write(plan, end)` where the end is known, with the instrumentation scope that the host's `admitSpan` admits.
-- `startAgentTracing` takes the Storyteller vocabulary from `@offscreen/story-play/activities` (`storyTraceVocabulary`); the Worker decides when to start it and supplies the endpoint and key.
+- `startAgentTracing` takes the vocabulary of whoever runs the agent, and its caller decides when to start it and supplies the endpoint and key. Today that is the Worker, with `storyTraceVocabulary` from `@offscreen/story-play/activities`.
 
 ## Tests
 

@@ -3,7 +3,7 @@ import type { DestinationStream, Logger } from 'pino';
 import { StdoutDestination } from './stdout-destination.client.js';
 
 export interface LoggerOptions {
-  /** Stable service identity, for example `game-api`. */
+  /** Stable service identity, for example `example-api`. */
   readonly serviceName: string;
   /** Pino level; defaults to `info`. */
   readonly level?: string;

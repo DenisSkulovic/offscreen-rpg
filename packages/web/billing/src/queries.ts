@@ -5,7 +5,7 @@ import { redirectSchema } from './wire';
 
 const BILLING_PATH = '/api/billing';
 
-/** The membership read, for whoever sends it: the browser, or the server with the participant's cookie. */
+/** The membership read, for whoever sends it: the browser, or the server with the person's cookie. */
 export const billingRequest = (ownerTag: string) => ({
   path: BILLING_PATH,
   ownerTag,
