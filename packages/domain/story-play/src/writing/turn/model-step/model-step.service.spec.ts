@@ -49,6 +49,8 @@ interface Case {
   readonly withdrawn?: boolean;
   /** The run is stopped from outside while the model is called, with this reason. */
   readonly stoppedBy?: Error;
+  /** The tools the step offers; a final step offers `submit` alone. */
+  readonly exposure?: readonly string[];
 }
 
 const writeFile = bindLocalTool(
@@ -154,7 +156,7 @@ function stepOver(given: Case) {
     stepId: given.stepId ?? 'turn-s3',
     instructions: '',
     messages: [],
-    exposure: ['write_file'],
+    exposure: given.exposure ?? ['write_file'],
     finalOnly: false,
     terminal: { tool: 'submit' },
     remaining: { deadlineAt: 0, inputTokens: 0, outputTokens: 0 },
@@ -234,6 +236,23 @@ it('SP-69 SP-250 the tool calls of a failed answer are recorded as never run, ea
   assert.deepEqual(made.unrun, [
     { effectKey: 'turn-s3:c0', tool: 'write_file', input: { path: 'a' } },
     { effectKey: 'turn-s3:c1', tool: 'unknown', input: {} },
+  ]);
+});
+
+it('SP-250 a discarded call of a tool of the turn keeps its name, also from a final step that did not offer it', async () => {
+  const made = stepOver({
+    exposure: ['submit'],
+    answer: {
+      kind: 'failed',
+      reason: 'cancelled',
+      unusedCalls: [
+        { toolCallId: 'call-1', toolName: 'write_file', input: {} },
+      ],
+    },
+  });
+  await made.generate();
+  assert.deepEqual(made.unrun, [
+    { effectKey: 'turn-s3:c0', tool: 'write_file', input: {} },
   ]);
 });
 
