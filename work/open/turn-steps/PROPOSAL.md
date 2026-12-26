@@ -142,17 +142,17 @@ Not shown by a prototype: the converter, pinned builds and a cancelled Workflow.
 
 ## Order of work
 
-| Step | Pull request                                                                                                                                         | Depends on           |
-| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
-| 1    | The requirements above, the decision on histories and the concept page                                                                               | the owner's approval |
-| 2    | Observability can write a span under a number known before                                                                                           | 1                    |
-| 3    | A tool call is safe to run again: a repeated submission, two copies, the files read given and returned                                               | 1                    |
-| 4    | Prepare, turn and finish are separate, still inside the one Activity; errors are kept and thrown; spans and counts come from where they will be made | 1, 2                 |
-| 5    | Previews are numbered by step                                                                                                                        | 1                    |
-| 6    | The Worker checks the declared expiries before it writes stories in the release                                                                      | 1                    |
-| 7    | The durable tests run with the converter, pinned builds and interceptors of the real Worker                                                          | 1                    |
-| 8    | The Workflow runs the turn over four Activities; the old Activity is deleted                                                                         | 3, 4, 5, 7           |
-| 9    | Calls that never ran are recorded                                                                                                                    | 8                    |
+| Step | Pull request                                                                                                                                                                                                                               | Depends on           |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------- |
+| 1    | The requirements above, the decision on histories and the concept page                                                                                                                                                                     | the owner's approval |
+| 2    | Observability can write a span under a number known before                                                                                                                                                                                 | 1                    |
+| 3    | A tool call is safe to run again: a repeated submission, two copies, the files read given and returned                                                                                                                                     | 1                    |
+| 4    | Prepare, turn and finish are separate, still inside the one Activity; errors are kept and thrown; spans and counts come from where they will be made                                                                                       | 1, 2                 |
+| 5    | Previews are numbered by step                                                                                                                                                                                                              | 1                    |
+| 6    | The Worker checks the declared expiries before it writes stories in the release                                                                                                                                                            | 1                    |
+| 7    | The durable tests run with the converter and pinned builds of the real Worker                                                                                                                                                              | 1                    |
+| 8    | The Workflow runs the turn over four Activities; the old Activity is deleted. A case in `apps/worker`, since a package cannot import an app, checks the parent of every call in the trace; it needs the Workflow interceptor of WRK-59 too | 3, 4, 5, 7           |
+| 9    | Calls that never ran are recorded                                                                                                                                                                                                          | 8                    |
 
 Steps 2, 3, 5, 6 and 7 can be built at the same time. Until step 8 the running system keeps its present shape.
 
@@ -170,4 +170,4 @@ Steps 2, 3, 5, 6 and 7 can be built at the same time. Until step 8 the running s
 | The loop's code must now stay the same for running turns | Pinned builds; the replay test with explicit Activity ids; a turn lasts five minutes |
 | A model step is charged twice after a lost report        | Its record answers first; the durable test kills the Worker at that moment           |
 | The history grows past the warning                       | Measured in step 8 with the largest turn                                             |
-| The trace of a turn falls apart                          | Prototype 2; the durable tests check the parent of every call                        |
+| The trace of a turn falls apart                          | Prototype 2; the case of step 8 in `apps/worker` checks the parent of every call     |
