@@ -206,12 +206,12 @@ None: every answer comes from committed state and every change is recorded or re
 
 ### Defects to fix
 
+- **Defect:** a new account does not hold live writing. The owner decided that every account holds it by default and that only its allowance limits it; scripted writing is for tests. Nobody is stopped today, because no step asks for the feature. Target: ENT-34 says that every account holds it by default, and the product page says the same. Decides: settled. Waits: ENT-34.
 - **Defect:** several pages still speak of a daily limit of steps, which the owner [ended](../../../work/open/entitlements/PROPOSAL.md). A person could be told of a limit that does not exist. They are AD-18 in [Admin](../../domain/admin/REQUIREMENTS.md), ADW-25 and ADW-26 in [Admin web](../../web/admin/REQUIREMENTS.md), STW-14 in [Stories web](../../web/stories/REQUIREMENTS.md), "the day's steps" in [reading and choosing](../../../docs/product/experience/reading-and-choosing.md#illustrations), the [commerce overview](../README.md), and the two planned tests of ADW-25 and ADW-26. None of it is built. Target: the limit goes from all of them, and Admin's say [what the product asks](../../../docs/product/experience/operator-accounts-and-spending.md#features). Decides: the tech lead, before Admin is built on Entitlements. Waits: Admin's use of ENT-6 and ENT-10.
 
 ### Questions for the owner
 
 - **Needs clarification:** what stays when a person deletes their account? Today everything stays without end: which features they held, and who changed them, when and why, in the operator's own words. No time is set for any record of what operators did, [Admin's](../../domain/admin/REQUIREMENTS.md#not-required) included. Choices: delete all of it, or keep only the record of what operators did, for a fixed time. Recommended: the second, with one time for both records. Decides: the owner, with account deletion in [privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md). Waits: the retention of both tables.
-- **Needs clarification:** does a new account hold live writing from the start? Today it does not, and holding it changes nothing, so nothing is needed from you now. The [proposal](../../../work/open/entitlements/PROPOSAL.md) gave the cost of real models as the reason; since then the allowance alone decides [who may spend](../../../docs/product/policies/access-and-entitlements.md#purpose). Choices: every account holds it, or an operator gives it. Recommended: decide when the first step asks for it. Decides: the owner. Waits: ENT-34.
 
 ### For the tech lead to find out
 
