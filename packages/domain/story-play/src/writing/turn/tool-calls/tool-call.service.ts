@@ -79,8 +79,15 @@ interface CallResult {
   readonly committed: boolean;
   /** The kind of the tool that ran; absent where none did. */
   readonly kind?: LocalToolBinding['kind'];
-  /** This copy was cancelled before it did anything, and makes no record (SP-57). */
+  /** This copy was cancelled or failed before it did anything, and makes no record (SP-57). */
   readonly abandoned?: boolean;
+}
+
+/** What one copy of a call answers, unless it is to run again. */
+interface CopyAnswer {
+  readonly outcome: ToolOutcome;
+  /** Nothing is recorded of this copy, so its step ends with an error (SP-57). */
+  readonly toRunAgain?: boolean;
 }
 
 /**
@@ -168,19 +175,36 @@ export class ToolCallService {
     for (const file of filesRead) {
       turn.filesRead.set(file.path, file);
     }
+    const copy = { toRunAgain: false };
     const outcome = await new ToolSpanState(turn.attempt).traceTool(
       call,
       turn.byName.has(call.toolName),
-      () => this.invoke(turn, call, cancellation),
+      async () => {
+        const answered = await this.invoke(turn, call, cancellation);
+        copy.toRunAgain = answered.toRunAgain === true;
+        return answered.outcome;
+      },
     );
+    // Thrown once the span is written, so that it says what the copy came to.
+    if (copy.toRunAgain) {
+      this.endWithError(call, cancellation);
+    }
     return { outcome, filesRead: [...turn.filesRead.values()] };
+  }
+
+  private endWithError(
+    { toolName }: ToolInvocation,
+    cancellation: AttemptCancellation,
+  ): never {
+    cancellation.throwIfStoppedFromOutside();
+    throw new Error(`the tool ${toolName} failed before it had any effect`);
   }
 
   private async invoke(
     turn: Turn,
     call: ToolInvocation,
     cancellation: AttemptCancellation,
-  ): Promise<ToolOutcome> {
+  ): Promise<CopyAnswer> {
     const { attempt, scope, byName, signal } = turn;
     const recorded = await this.records.find(scope.attemptId, call.effectKey);
     if (await this.isSealedSubmission(attempt, call, recorded)) {
@@ -189,7 +213,7 @@ export class ToolCallService {
     await this.attempts.stopIfWithdrawn(attempt, cancellation);
     const binding = byName.get(call.toolName);
     if (recorded !== undefined && !isUnanswered(binding?.kind, recorded)) {
-      return this.answerRecorded(scope.storyId, recorded);
+      return { outcome: await this.answerRecorded(scope.storyId, recorded) };
     }
     if (binding === undefined) {
       return this.refuseUnknown(scope, call);
@@ -223,11 +247,11 @@ export class ToolCallService {
     scope: CallScope,
     call: ToolInvocation,
     recorded: Recorded | undefined,
-  ): Promise<ToolOutcome> {
+  ): Promise<CopyAnswer> {
     const accepted = decideSealedSubmission(scope.attemptId);
     return recorded === undefined
       ? this.settle(scope, call, { kind: 'write', result: accepted })
-      : accepted.outcome;
+      : { outcome: accepted.outcome };
   }
 
   private async answerRecorded(
@@ -258,7 +282,7 @@ export class ToolCallService {
   private async refuseUnknown(
     scope: CallScope,
     call: ToolInvocation,
-  ): Promise<ToolOutcome> {
+  ): Promise<CopyAnswer> {
     const refused: CallResult = {
       state: 'not_invoked',
       inputDigest: digestCall(call.toolName, call.input),
@@ -284,7 +308,7 @@ export class ToolCallService {
       readonly result: Invoked;
       readonly abandoned?: boolean;
     },
-  ): Promise<ToolOutcome> {
+  ): Promise<CopyAnswer> {
     const { outcome, disposition, custody } = result;
     const described =
       outcome.kind === 'unknown'
@@ -314,7 +338,7 @@ export class ToolCallService {
       result,
       answer,
     }: { readonly result: CallResult; readonly answer: ToolOutcome },
-  ): Promise<ToolOutcome> {
+  ): Promise<CopyAnswer> {
     const { erased, standing } = await this.save(scope, call, result);
     const state = standing?.state ?? result.state;
     const abandoned = result.abandoned === true && standing === undefined;
@@ -323,11 +347,12 @@ export class ToolCallService {
       await this.host.announceSilently(scope.storyId);
     }
     if (erased && state !== 'unknown') {
-      return decideErasedAnswer(state === 'applied' ? state : 'not_invoked');
+      const effect = state === 'applied' ? state : 'not_invoked';
+      return { outcome: decideErasedAnswer(effect) };
     }
     return standing === undefined
-      ? answer
-      : this.answerRecorded(scope.storyId, standing);
+      ? { outcome: answer, toRunAgain: abandoned }
+      : { outcome: await this.answerRecorded(scope.storyId, standing) };
   }
 
   /**

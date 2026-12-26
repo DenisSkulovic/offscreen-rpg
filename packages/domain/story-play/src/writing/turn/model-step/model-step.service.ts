@@ -60,10 +60,11 @@ export class ModelStepService {
       failure = answer.reason;
       await this.recordUnusedCalls(attempt, request.stepId, answer);
     });
+    cancellation.throwIfStoppedFromOutside();
     return {
       observation,
       ...(failure !== undefined && { failure }),
-      withdrawn: cancellation.isCancelled,
+      withdrawn: cancellation.wasStopped,
     };
   }
 

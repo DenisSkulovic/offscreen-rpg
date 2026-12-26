@@ -83,6 +83,8 @@ export class WritePassageService {
     }
     const steps = this.stepsOf(prepared);
     const finished = await this.turn.conduct(prepared.turn, steps);
+    // A run stopped from outside records no end of its turn and publishes nothing (SP-64).
+    prepared.cancellation.throwIfStoppedFromOutside();
     return await this.finish(prepared, finished);
   }
 
@@ -113,9 +115,10 @@ export class WritePassageService {
     const cancellation = new AttemptCancellation(signal);
     // A cancelled attempt reads nothing and sends nothing; erased content cannot be read (SP-64, SP-131).
     await this.attempts.stopIfWithdrawn(attempt, cancellation);
-    if (cancellation.isCancelled) {
+    if (cancellation.wasStopped) {
       return await this.endUnprepared(attempt, span, 'cancelled');
     }
+    cancellation.throwIfStoppedFromOutside();
     const scope = await this.briefing.readToolScope(attempt);
     const bound = await this.toolCalls.bind({
       ...scope,
@@ -190,7 +193,7 @@ export class WritePassageService {
       invokeTool: (call, filesRead) =>
         trace.under(span, async () => ({
           ...(await bound.invoke(call, { cancellation, filesRead })),
-          withdrawn: cancellation.isCancelled,
+          withdrawn: cancellation.wasStopped,
         })),
       isCancelled: () => cancellation.isCancelled,
     };
