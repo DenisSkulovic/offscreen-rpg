@@ -75,8 +75,8 @@ interface AnnouncementsProps {
 }
 
 /**
- * What there is to say: the story and the request, a lost connection, and a failure that was not
- * there when the page was opened.
+ * The screen's live regions, one each for the story and the request, the connection, and a failure
+ * that was not there when the page was opened, so that none of them takes back what another says.
  */
 function Announcements({
   story,
@@ -90,53 +90,28 @@ function Announcements({
   if (story?.kind === 'story' && openedOn === undefined) {
     setOpenedOn(attempt);
   }
-  const request = announcement(story, command, isSettled);
-  const lost = connection === 'offline' ? OFFLINE_TEXT : '';
   const isNewFailure = openedOn !== undefined && attempt !== openedOn;
   return (
-    <LiveRegion
-      sources={[
-        { key: request, words: request },
-        { key: lost, words: lost },
-        // Told apart by its attempt, so two failures in the same words are two.
-        failed && isNewFailure
-          ? { key: attempt, words: stepText(failed) }
-          : { key: '', words: '' },
-      ]}
-    />
+    <>
+      <p role="status" className="sr-only">
+        {announcement(story, command, isSettled)}
+      </p>
+      <p role="status" className="sr-only">
+        {connection === 'offline' && OFFLINE_TEXT}
+      </p>
+      <p role="status" className="sr-only">
+        {failed && isNewFailure && (
+          // A new element for each attempt, so two failures in the same words are both told.
+          <span key={attempt}>{stepText(failed)}</span>
+        )}
+      </p>
+    </>
   );
 }
 
 function failureOf(story: StorySnapshot | undefined) {
   const step = story?.kind === 'story' ? story.view.continuation : null;
   return step?.state === 'failed' ? step : undefined;
-}
-
-/**
- * The screen's one live region. It says what changed last, the later source where several changed
- * at once, so nothing is said again because something else came and went.
- */
-function LiveRegion({
-  sources,
-}: {
-  sources: { key: string; words: string }[];
-}) {
-  const [heard, setHeard] = useState(() => ({
-    keys: sources.map(() => ''),
-    said: '',
-  }));
-  const changed = sources.filter(({ key }, index) => key !== heard.keys[index]);
-  if (changed.length > 0) {
-    setHeard({
-      keys: sources.map(({ key }) => key),
-      said: changed.findLast(({ words }) => words)?.words ?? '',
-    });
-  }
-  return (
-    <p role="status" className="sr-only">
-      {heard.said}
-    </p>
-  );
 }
 
 interface ReadStateProps {
