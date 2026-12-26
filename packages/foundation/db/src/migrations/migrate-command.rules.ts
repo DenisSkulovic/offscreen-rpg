@@ -17,24 +17,28 @@ const VARIABLES = [
   'DB_MIGRATE_EXPECTED_ROLE',
 ] as const;
 
-/** The target the three variables name, or the outcome that names the missing ones. */
+/** The target the variables name and the folder of the argument, or one line naming all that is missing. */
 export function readMigrationTarget(
   env: Readonly<Record<string, string | undefined>>,
-): { readonly target: MigrationTarget } | { readonly refused: MigrateOutcome } {
+  folder: string | undefined,
+):
+  | { readonly target: MigrationTarget; readonly folder: string }
+  | { readonly refused: MigrateOutcome } {
   const {
     DATABASE_URL: connectionString,
     DB_MIGRATE_EXPECTED_DATABASE: expectedDatabase,
     DB_MIGRATE_EXPECTED_ROLE: expectedRole,
   } = env;
   if (
-    connectionString === undefined ||
-    connectionString === '' ||
-    expectedDatabase === undefined ||
-    expectedDatabase === '' ||
-    expectedRole === undefined ||
-    expectedRole === ''
+    !isSet(folder) ||
+    !isSet(connectionString) ||
+    !isSet(expectedDatabase) ||
+    !isSet(expectedRole)
   ) {
-    const missing = VARIABLES.filter((name) => (env[name] ?? '') === '');
+    const missing = [
+      ...(isSet(folder) ? [] : ['migrations folder argument']),
+      ...VARIABLES.filter((name) => !isSet(env[name])),
+    ];
     return {
       refused: {
         applied: false,
@@ -42,7 +46,10 @@ export function readMigrationTarget(
       },
     };
   }
-  return { target: { connectionString, expectedDatabase, expectedRole } };
+  return {
+    target: { connectionString, expectedDatabase, expectedRole },
+    folder,
+  };
 }
 
 /** One line for the operator: never SQL, a URL, a database identifier or a driver message. */
@@ -54,4 +61,8 @@ export function describeMigrationFailure(error: unknown): string {
     return error.message;
   }
   return 'Migration failed before applying anything: the database could not be reached, did not answer or refused a check.';
+}
+
+function isSet(value: string | undefined): value is string {
+  return value !== undefined && value !== '';
 }

@@ -1,12 +1,8 @@
-import { resolve } from 'node:path';
 import { describeMigrationFailure } from './migrate-command.rules.js';
 import { createMigrationService } from './migration.module.js';
 
 createMigrationService()
-  .migrateFromEnvironment(
-    process.env,
-    resolve(import.meta.dirname, '../../../migrations'),
-  )
+  .migrateFromEnvironment(process.env, process.argv[2])
   .then(
     ({ applied, line }) => {
       if (applied) {

@@ -100,12 +100,12 @@ test.each([
   },
 );
 
-test('DB-20 DB-21 an unreadable history is refused before connecting', async () => {
+test('DB-20 DB-21 a folder that cannot be read is refused before connecting, as the folder', async () => {
   const { MigrationService: migrations, connect } = await setup();
 
   const run = migrations.applyMigrations(TARGET, '/no-such-history');
 
-  await expect(run).rejects.toThrow(refusal('history'));
+  await expect(run).rejects.toThrow(refusal('folder'));
   expect(connect.mock.calls).toStrictEqual([]);
 });
 
@@ -337,6 +337,28 @@ test('DB-31 a missing variable fails the command before connecting and is named'
   });
   expect(connect.mock.calls).toStrictEqual([]);
 });
+
+test.each([
+  { folder: undefined, role: 'game_migrate', also: '' },
+  { folder: '', role: 'game_migrate', also: '' },
+  { folder: undefined, role: '', also: ', DB_MIGRATE_EXPECTED_ROLE' },
+])(
+  'DB-31 a folder argument of "$folder" with the role "$role" fails the command before connecting and all that is missing is named',
+  async ({ folder, role, also }) => {
+    const { MigrationService: migrations, connect } = await setup();
+
+    const run = await migrations.migrateFromEnvironment(
+      { ...ENV, DB_MIGRATE_EXPECTED_ROLE: role },
+      folder,
+    );
+
+    expect(run).toStrictEqual({
+      applied: false,
+      line: `Migration not started: migrations folder argument${also} not set.`,
+    });
+    expect(connect.mock.calls).toStrictEqual([]);
+  },
+);
 
 test('DB-31 DB-32 a failed command says so in one line that carries no URL, credential or driver message', async () => {
   const { MigrationService: migrations } = await setup([], () =>

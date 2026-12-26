@@ -8,7 +8,7 @@ import { createServer, connect } from 'node:net';
 import type { Server, Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { afterAll, beforeAll, describe, onTestFinished, test } from 'vitest';
+import { afterAll, beforeAll, describe, test } from 'vitest';
 import { sql } from 'drizzle-orm';
 import { Client } from 'pg';
 import type { Database, Db } from '../../src/connection/database.client.js';
@@ -17,7 +17,6 @@ import { readDatabaseConfig } from '../../src/connection/database-config.rules.j
 import { must } from '../fixtures/must.js';
 import { readJournal } from '../fixtures/journal.js';
 import { createMigrationService } from '../../src/migrations/migration.module.js';
-import { createTestDatabase } from '../../src/test-database/test-database.module.js';
 import {
   MigrationRefusedError,
   MigrationUnconfirmedError,
@@ -95,6 +94,16 @@ async function provision(): Promise<Fixture> {
       expectedRole: migrator,
     },
     runtimeUrl: urlFor(runtime, pw, db),
+  };
+}
+
+/** What the migrate command reads to reach this database. */
+function commandEnv({ target }: Fixture) {
+  return {
+    PATH: process.env.PATH,
+    DATABASE_URL: target.connectionString,
+    DB_MIGRATE_EXPECTED_DATABASE: target.expectedDatabase,
+    DB_MIGRATE_EXPECTED_ROLE: target.expectedRole,
   };
 }
 
@@ -391,34 +400,43 @@ test('DB-19 a ledger schema that another role owns leaves the database empty', a
   assert.deepEqual(rows, [{ found: null }]);
 });
 
-test("DB-31 the migrate command applies this package's history, exits 0, and exits 0 again with nothing pending", async () => {
-  // The real history needs the real role names, and a deployment's database has them.
-  const database = await createTestDatabase({ upTo: '0000_initial' });
-  onTestFinished(() => database.close());
-  const env = {
-    PATH: process.env.PATH,
-    DATABASE_URL: database.urls.owner,
-    DB_MIGRATE_EXPECTED_DATABASE: new URL(database.urls.owner).pathname.slice(
-      1,
-    ),
-    DB_MIGRATE_EXPECTED_ROLE: 'game_migrate',
-  };
-  const history = readJournal(
-    resolve(import.meta.dirname, '../../migrations/meta/_journal.json'),
-  ).entries.length;
+test('DB-31 the migrate command applies the history of the folder it is given, exits 0, and exits 0 again with nothing pending', async () => {
+  const f = await provision();
+  const env = commandEnv(f);
   for (let run = 0; run < 2; run += 1) {
-    const result = spawnSync(process.execPath, [CLI], {
+    const result = spawnSync(process.execPath, [CLI, FIXTURE], {
       env,
       encoding: 'utf8',
       timeout: 60_000,
     });
     assert.equal(result.status, 0, result.stderr);
-    assert.equal(await ledgerCount(database.urls.owner), history);
+    assert.equal(await ledgerCount(f.target.connectionString), 1);
   }
 });
 
-test('DB-31 DB-32 a migrate command that cannot run exits 1 and prints nothing but its reason', () => {
+test('DB-31 the migrate command without a folder exits 1, says so and changes nothing', async () => {
+  const f = await provision();
+
   const result = spawnSync(process.execPath, [CLI], {
+    env: commandEnv(f),
+    encoding: 'utf8',
+    timeout: 60_000,
+  });
+
+  assert.equal(
+    result.stderr,
+    'Migration not started: migrations folder argument not set.\n',
+  );
+  assert.equal(result.status, 1);
+  const { rows } = await asSuperuser(
+    f,
+    "SELECT to_regclass('drizzle.__drizzle_migrations') AS found",
+  );
+  assert.deepEqual(rows, [{ found: null }]);
+});
+
+test('DB-31 DB-32 a migrate command that cannot run exits 1 and prints nothing but its reason', () => {
+  const result = spawnSync(process.execPath, [CLI, FIXTURE], {
     env: { PATH: process.env.PATH },
     encoding: 'utf8',
   });
