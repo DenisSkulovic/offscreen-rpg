@@ -23,7 +23,7 @@ const bytea = customType<{ readonly data: Buffer }>({
 // `SET STORAGE EXTERNAL` on `payload` are hand-written SQL in the migration; Drizzle does not
 // model them.
 
-/** A consumer's entity (a story, a collection) that owns texts; its id is the consumer's own. */
+/** A consumer's entity that owns texts; its id is the consumer's own. */
 export const textScope = pgTable('text_scope', {
   id: uuid('id').primaryKey(),
   erasedAt: ts('erased_at'),
