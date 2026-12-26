@@ -48,7 +48,7 @@ type Ended = Readonly<{
 /** The results to join the context with, or how the batch ended the turn. */
 type Ran = readonly Continuing[] | Ended;
 
-/** The batch as it runs: each call's result stands at its place in the proposal (AGT-95). */
+/** The batch as it runs: each call's result stands at its place in the proposal (AGT-15). */
 type Batch = Readonly<{
   turn: TurnState;
   calls: readonly ProposedCall[];
@@ -273,7 +273,7 @@ export class TurnService {
     });
   }
 
-  /** AGT-92, AGT-100: no attempt is reserved; each call is told with the ordinal it would have had. */
+  /** AGT-12, AGT-80: no attempt is reserved; each call is told with the ordinal it would have had. */
   private refuseOverLimit(
     turn: TurnState,
     calls: readonly ProposedCall[],
@@ -393,7 +393,7 @@ export class TurnService {
     results[i] = this.refuseCall(call, { first: first + i, code, detail });
   }
 
-  /** AGT-80, AGT-100, AGT-101: the results of calls that do not run, in their order. */
+  /** AGT-80: the results of calls that do not run, in their order. */
   private refuseEach(
     calls: readonly ProposedCall[],
     { first, code, detail }: Refusal,

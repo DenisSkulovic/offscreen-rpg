@@ -14,19 +14,19 @@ Consumers: `@offscreen/story-play` (the Storyteller's turn, its tools and the si
 
 - **AGT-P1** **It ends, and says how.** Work given to a model ends as finished, with the result that was asked for and accepted, or as stopped, with one named reason. Half-finished work never passes for finished, and once the work has ended, nothing changes how.
   For: [unfinished work never becomes success](../../../docs/system/security-boundaries.md#model-tools-and-agent-execution), [cancellation reaches running work](../../../docs/system/durability-and-recovery.md#required-behavior), [what a research assistant returns](../../../docs/product/storyteller/library-and-workbench.md#writing-skills-and-research-assistants), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-46, SP-61).
-- **AGT-P2** **Never more work than was allowed.** How many steps, tool calls, tokens and bytes a task may use, and until when, is set before it starts. What reaches a limit is stopped or refused, and nothing that the model does raises one.
+- **AGT-P2** **Never more work than was allowed.** How many steps, tool calls, tokens and bytes a task may use, and until when, is set before it starts. What reaches a limit is stopped or refused, and nothing that the model does raises one. What a step reads is known only when it has been sent, so the last step can pass that one allowance.
   For: [one admitted allowance](../../../docs/system/financial-integrity.md#bounds), [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-60, SP-197).
 - **AGT-P3** **Something is kept for the end.** Before the work runs out, the model is told to finish, and steps, tool calls, tokens and time are kept back for that, so that what was paid for can still become a passage.
   For: [the reserve for the final step](../../../docs/system/financial-integrity.md#bounds), [failed attempts count](../../../docs/product/policies/charges-and-spending.md#invariants), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-61).
 - **AGT-P4** **Only the tools it was given.** The model can use the tools that the task allows, as they were allowed, and no others. Its calls are checked before any of them runs, and nothing it writes or reads gives it a further tool.
   For: [model tools and agent execution](../../../docs/system/security-boundaries.md#model-tools-and-agent-execution), [no authority from content](../../../docs/system/security-boundaries.md#invariants), [skills and assistants grant nothing](../../../docs/product/storyteller/library-and-workbench.md#invariants).
-- **AGT-P5** **Nothing is done or paid twice.** Each step is asked for once and each tool call is run once. Work that is taken up again after a crash goes the same way as before, so that what was done and paid is found again.
+- **AGT-P5** **Asked once, and the same way again.** Each step is asked for once and each tool call is given to its tool once. Work that is run again with the same answers at the same times goes the same way as before, so that its owner can find what was already done and paid.
   For: [admitted work survives](../../../docs/system/durability-and-recovery.md#required-behavior), [effects happen once](../../../docs/system/data-integrity.md#invariants), [never charged twice](../../../docs/product/policies/charges-and-spending.md#invariants), [Model Execution](../model-execution/REQUIREMENTS.md) (MEX-82), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-57).
 - **AGT-P6** **What happened is never guessed.** Whether a step was sent and whether a tool call changed something is known, or is said to be unknown. A change that was made is never denied, also when the call then failed.
   For: [unknown outcomes are read, never repeated](../../../docs/system/durability-and-recovery.md#required-behavior), [an unknown outcome is never made a known one](../../../docs/system/durability-and-recovery.md#invariants), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-57, SP-172).
-- **AGT-P7** **The words arrive as they were written.** The instructions and the input reach the model unchanged, and so does everything that was said and done in the task before, in its order, with nothing left out and nothing made up.
+- **AGT-P7** **The words arrive as they were written.** The instructions and the input reach the model unchanged, and so does everything that was said and done in the task before, in its order, with nothing left out and nothing made up. Agents adds only two things of its own: the instruction to finish, at the end of the instructions of a final step, and the reminder to call a tool.
   For: [both texts reach the Storyteller word for word](../../../docs/product/storyteller/profiles-and-settings.md#a-profile-and-a-storys-direction), [model output is untrusted](../../../docs/system/security-boundaries.md#trust-boundaries), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-53).
-- **AGT-P8** **A mistake can be put right.** Where the model asks for something in a wrong way and nothing has happened yet, it is told what was wrong and what to do, and can go on. One clumsy reply does not cost the whole passage.
+- **AGT-P8** **A mistake can be put right.** When the model proposes too many calls, sends a tool a wrong input, or meets a file that is missing or in the way, it is told what was wrong and what to do, and can go on. A call of a tool that it was not offered, or a call id used twice, still ends the work.
   For: [failed attempts count](../../../docs/product/policies/charges-and-spending.md#invariants), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-57, SP-62, SP-230).
 - **AGT-P9** **Files and writing skills are at hand.** The model can find, read, write, move and delete the files of the workspace that it is given, and read its writing skills. It overwrites no file that it has not read.
   For: [the workspace](../../../docs/product/storyteller/library-and-workbench.md#the-workspace), [writing skills](../../../docs/product/storyteller/library-and-workbench.md#writing-skills-and-research-assistants), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-43, SP-54).
@@ -43,77 +43,77 @@ Consumers: `@offscreen/story-play` (the Storyteller's turn, its tools and the si
 
 `@offscreen/agents/turn`:
 
-| Name                                                                                      | Kind     | Statements                                              |
-| ----------------------------------------------------------------------------------------- | -------- | ------------------------------------------------------- |
-| `createTurnService`                                                                       | function | AGT-1, AGT-5, AGT-68, AGT-77                            |
-| `takeTurn`                                                                                | method   | AGT-1, AGT-2, AGT-46, AGT-86                            |
-| `assembleModelContext`                                                                    | function | AGT-25, AGT-74                                          |
-| `CONTEXT_CAPS`                                                                            | value    | AGT-74, AGT-157                                         |
-| `TurnService`, `TurnPorts`                                                                | type     | AGT-1, AGT-5, AGT-18, AGT-80                            |
-| `TurnDefinition`, `AdmittedTurn`, `TurnLimits`                                            | type     | AGT-2, AGT-3, AGT-83, AGT-84                            |
-| `TurnOutcome`, `TurnCode`                                                                 | type     | AGT-1, AGT-19, AGT-20, AGT-45, AGT-46, AGT-129, AGT-130 |
-| `StepRequest`, `StepObservation`, `StepUsage`                                             | type     | AGT-6, AGT-7, AGT-37, AGT-87 to AGT-89                  |
-| `ProposedCall`, `ToolInvocation`, `ToolOutcome`                                           | type     | AGT-10, AGT-15, AGT-16, AGT-94                          |
-| `ContextCaps`, `ContextRefusalCode`, `ContextResult`, `ModelContext`, `ModelContextInput` | type     | AGT-25, AGT-74, AGT-157                                 |
-| `AgentLimits`, `ExecutionDefinition`, `Terminal`, `ToolDescriptor`                        | type     | AGT-3, AGT-40, AGT-42, AGT-118, AGT-124                 |
+| Name                                                                                      | Kind     | Statements                                     |
+| ----------------------------------------------------------------------------------------- | -------- | ---------------------------------------------- |
+| `createTurnService`                                                                       | function | AGT-1, AGT-5, AGT-68, AGT-77                   |
+| `takeTurn`                                                                                | method   | AGT-1, AGT-2, AGT-46, AGT-86                   |
+| `assembleModelContext`                                                                    | function | AGT-25, AGT-74                                 |
+| `CONTEXT_CAPS`                                                                            | value    | AGT-3, AGT-74                                  |
+| `TurnService`, `TurnPorts`                                                                | type     | AGT-1, AGT-5, AGT-18, AGT-80                   |
+| `TurnDefinition`, `AdmittedTurn`, `TurnLimits`                                            | type     | AGT-2, AGT-3, AGT-83, AGT-84                   |
+| `TurnOutcome`, `TurnCode`                                                                 | type     | AGT-1, AGT-19, AGT-20, AGT-45, AGT-46, AGT-130 |
+| `StepRequest`, `StepObservation`, `StepUsage`                                             | type     | AGT-6, AGT-7, AGT-37, AGT-87 to AGT-89         |
+| `ProposedCall`, `ToolInvocation`, `ToolOutcome`                                           | type     | AGT-10, AGT-15, AGT-16, AGT-94                 |
+| `ContextCaps`, `ContextRefusalCode`, `ContextResult`, `ModelContext`, `ModelContextInput` | type     | AGT-3, AGT-25, AGT-74                          |
+| `AgentLimits`, `ExecutionDefinition`, `Terminal`, `ToolDescriptor`                        | type     | AGT-3, AGT-40, AGT-42, AGT-75, AGT-124         |
 
 `@offscreen/agents/composition`:
 
-| Name                                                                                               | Kind     | Statements                               |
-| -------------------------------------------------------------------------------------------------- | -------- | ---------------------------------------- |
-| `composeAgent`                                                                                     | function | AGT-39, AGT-41, AGT-119 to AGT-121       |
-| `bindings.toolsFor`                                                                                | method   | AGT-43, AGT-125, AGT-126                 |
-| `bindings.invoke`                                                                                  | method   | AGT-127                                  |
-| `bindLocalTool`                                                                                    | function | AGT-47 to AGT-49                         |
-| `createToolServices`                                                                               | function | AGT-58, AGT-59, AGT-76                   |
-| `workspaceTools.bindFileTools`                                                                     | method   | AGT-58, AGT-60, AGT-144, AGT-146         |
-| `workspaceTools.bindSkillTools`                                                                    | method   | AGT-59, AGT-143                          |
-| `invocationSettlement.settle`                                                                      | method   | AGT-76                                   |
-| `LocalToolRefusal`                                                                                 | class    | AGT-53, AGT-137, AGT-151                 |
-| `WORKSPACE_TOOLS_CONFIG`                                                                           | value    | AGT-60, AGT-141                          |
-| `MASTRA_TOOL_VERSION`                                                                              | value    | AGT-66                                   |
-| `Workspace`, `FileExistsError`, `FileNotFoundError`, `IsDirectoryError`                            | class    | AGT-79                                   |
-| `AnyWorkspace`, `FileEntry`, `FileStat`, `FilesystemInfo`, `SkillSource`, `WorkspaceFilesystem`    | type     | AGT-79                                   |
-| `AgentBindingsService`, `ComposeInput`, `CompositionRefusal`, `CompositionResult`, `VersionedTool` | type     | AGT-39, AGT-41, AGT-43, AGT-121          |
-| `WorkspaceToolService`, `WorkspaceToolOptions`, `WorkspaceToolPolicy`                              | type     | AGT-58, AGT-59, AGT-73, AGT-146, AGT-151 |
-| `InvocationSettlementService`                                                                      | type     | AGT-76                                   |
-| `LocalOperation`, `LocalToolDescriptor`, `LocalToolBinding`                                        | type     | AGT-47, AGT-49, AGT-73                   |
-| `EffectFact`, `ObserveEffect`                                                                      | type     | AGT-50, AGT-51, AGT-135                  |
-| `InvocationContext`, `InvocationResult`, `InvocationCustody`                                       | type     | AGT-49, AGT-57, AGT-62                   |
+| Name                                                                                               | Kind     | Statements                                |
+| -------------------------------------------------------------------------------------------------- | -------- | ----------------------------------------- |
+| `composeAgent`                                                                                     | function | AGT-39, AGT-41, AGT-119, AGT-121          |
+| `bindings.toolsFor`                                                                                | method   | AGT-43, AGT-125, AGT-126                  |
+| `bindings.invoke`                                                                                  | method   | AGT-127                                   |
+| `bindLocalTool`                                                                                    | function | AGT-47 to AGT-49                          |
+| `createToolServices`                                                                               | function | AGT-58, AGT-59, AGT-76                    |
+| `workspaceTools.bindFileTools`                                                                     | method   | AGT-58, AGT-60, AGT-143, AGT-146          |
+| `workspaceTools.bindSkillTools`                                                                    | method   | AGT-59, AGT-143                           |
+| `invocationSettlement.settle`                                                                      | method   | AGT-76                                    |
+| `LocalToolRefusal`                                                                                 | class    | AGT-53, AGT-137, AGT-151                  |
+| `WORKSPACE_TOOLS_CONFIG`                                                                           | value    | AGT-60, AGT-141                           |
+| `MASTRA_TOOL_VERSION`                                                                              | value    | AGT-66                                    |
+| `Workspace`, `FileExistsError`, `FileNotFoundError`, `IsDirectoryError`                            | class    | AGT-79                                    |
+| `AnyWorkspace`, `FileEntry`, `FileStat`, `FilesystemInfo`, `SkillSource`, `WorkspaceFilesystem`    | type     | AGT-79                                    |
+| `AgentBindingsService`, `ComposeInput`, `CompositionRefusal`, `CompositionResult`, `VersionedTool` | type     | AGT-39, AGT-41, AGT-43, AGT-121           |
+| `WorkspaceToolService`, `WorkspaceToolOptions`, `WorkspaceToolPolicy`                              | type     | AGT-58, AGT-59, AGT-146, AGT-151, AGT-158 |
+| `InvocationSettlementService`                                                                      | type     | AGT-76                                    |
+| `LocalOperation`, `LocalToolDescriptor`, `LocalToolBinding`                                        | type     | AGT-47, AGT-49, AGT-158                   |
+| `EffectFact`, `ObserveEffect`                                                                      | type     | AGT-50, AGT-51                            |
+| `InvocationContext`, `InvocationResult`, `InvocationCustody`                                       | type     | AGT-49, AGT-57, AGT-62                    |
 
 ### Errors
 
 A turn answers its code in the outcome, and a tool call its kind and code in the result. Neither is thrown.
 
-| Error                                                                             | Means                                                                                         | What changed                                             | Statements                                         |
-| --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | -------------------------------------------------------- | -------------------------------------------------- |
-| Turn code `invalid-admission`                                                     | The definition, the task or its limits are refused                                            | Nothing; no port was called                              | AGT-2, AGT-83 to AGT-86                            |
-| Turn code `context-limit`                                                         | The context is over a cap, or the caller refused the step for it                              | What the calls before it did stands                      | AGT-4, AGT-24, AGT-88                              |
-| Turn code `invalid-proposal`                                                      | The batch is malformed, or calls a tool that was not offered                                  | What the calls before it did stands                      | AGT-9, AGT-10                                      |
-| Turn code `duplicate-conflict`                                                    | A call id came twice                                                                          | What the calls before it did stands                      | AGT-11                                             |
-| Turn code `invalid-answer`                                                        | The answer does not have the form that the terminal asks for                                  | What the calls before it did stands                      | AGT-30                                             |
-| Turn code `context-incompatible`                                                  | The response cannot be carried into the next step                                             | What the calls before it did stands                      | AGT-22, AGT-103, AGT-104                           |
-| Turn code `generation-failed`                                                     | The step failed, or was refused for no limit                                                  | What the calls before it did stands                      | AGT-7, AGT-88                                      |
-| Turn code `generation-unresolved`                                                 | Nobody knows whether the step was sent                                                        | What the calls before it did stands                      | AGT-87                                             |
-| Turn code `effect-denied`                                                         | The owner of a tool refused the right to use it                                               | What the calls before it did stands                      | AGT-16                                             |
-| Turn code `effect-failed`                                                         | A tool failed, or its result is unusable or too large                                         | The call may have changed something; the outcome says so | AGT-16, AGT-17                                     |
-| Turn code `unknown-effect`                                                        | Nobody knows whether a call changed something                                                 | Unknown; the recovery reference is given                 | AGT-16, AGT-18, AGT-129                            |
-| Turn code `step-limit`                                                            | No step is left                                                                               | What the calls before it did stands                      | AGT-33                                             |
-| Turn code `generation-limit`                                                      | The tokens are used up, or the caller refused the step for it                                 | What the calls before it did stands                      | AGT-38, AGT-88                                     |
-| Turn code `capacity-limit`                                                        | The caller refused the step for lack of room                                                  | What the calls before it did stands                      | AGT-88                                             |
-| Turn code `deadline`                                                              | The deadline has come                                                                         | What the calls before it did stands                      | AGT-115                                            |
-| Turn code `cancelled`                                                             | The caller cancelled                                                                          | What the calls before it did stands                      | AGT-16, AGT-32, AGT-89                             |
-| `text-too-large`, `invalid-input`, `invalid-unicode`, `caps-invalid`              | `assembleModelContext`: the text is too large, empty or not well formed, or a cap is unusable | Nothing                                                  | AGT-25, AGT-74                                     |
-| `tool-collision`, `allowlist-unknown-tool`                                        | `composeAgent`: two tools of one name, or an allowed tool that is not bound                   | Nothing                                                  | AGT-41, AGT-119                                    |
-| `malformed`, `oversized`, `duplicate`, `invalid-terminal`                         | `composeAgent`: the definition is refused                                                     | Nothing                                                  | AGT-42, AGT-75, AGT-122 to AGT-124                 |
-| `Error`                                                                           | A tool, a workspace or a schema cannot be bound, or a tool that is not composed is asked for  | Nothing                                                  | AGT-47, AGT-60, AGT-122, AGT-126, AGT-143, AGT-144 |
-| `recoverable` `too-many-calls`, `tool-limit`                                      | The batch is too large                                                                        | Nothing; none of its calls ran                           | AGT-12, AGT-82                                     |
-| `recoverable` `submission-not-run`, `several-submissions`                         | The submission was held back                                                                  | Nothing by the submission; the other calls ran           | AGT-107, AGT-108                                   |
-| `recoverable` `invalid-input`, `input-too-large`, `unknown-tool`                  | The call cannot be run as it is                                                               | Nothing                                                  | AGT-48, AGT-61, AGT-127, AGT-131, AGT-132          |
-| `recoverable` `not-applied`, `invalid-pattern`                                    | Mastra said in words that it did nothing                                                      | Nothing                                                  | AGT-152, AGT-153                                   |
-| `recoverable` with the code of a file refusal                                     | A file is missing, in the way, unread, changed or read-only                                   | Nothing                                                  | AGT-64, AGT-140                                    |
-| `failed` `operation-error`, `projection-failed`, `operation-refused-after-effect` | The operation broke, its output is unusable, or it refused too late                           | The effect stands beside the code                        | AGT-52, AGT-137, AGT-138                           |
-| `failed` `permission-error`, `workspace-config-mismatch`                          | The storage or the workspace of the call is not usable                                        | The effect stands beside the code                        | AGT-145, AGT-150                                   |
+| Error                                                                             | Means                                                                                         | What changed                                             | Statements                                |
+| --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ----------------------------------------- |
+| Turn code `invalid-admission`                                                     | The definition, the task or its limits are refused                                            | Nothing; no port was called                              | AGT-2, AGT-83 to AGT-86                   |
+| Turn code `context-limit`                                                         | The context is over a cap, or the caller refused the step for it                              | What the calls before it did stands                      | AGT-4, AGT-24, AGT-88                     |
+| Turn code `invalid-proposal`                                                      | The batch is malformed, or calls a tool that was not offered                                  | What the calls before it did stands                      | AGT-9, AGT-10                             |
+| Turn code `duplicate-conflict`                                                    | A call id came twice                                                                          | What the calls before it did stands                      | AGT-11                                    |
+| Turn code `invalid-answer`                                                        | The answer does not have the form that the terminal asks for                                  | What the calls before it did stands                      | AGT-30                                    |
+| Turn code `context-incompatible`                                                  | The response cannot be carried into the next step                                             | What the calls before it did stands                      | AGT-22, AGT-103, AGT-104                  |
+| Turn code `generation-failed`                                                     | The step failed, or was refused for no limit                                                  | What the calls before it did stands                      | AGT-7, AGT-88                             |
+| Turn code `generation-unresolved`                                                 | Nobody knows whether the step was sent                                                        | What the calls before it did stands                      | AGT-87                                    |
+| Turn code `effect-denied`                                                         | The owner of a tool refused the right to use it                                               | What the calls before it did stands                      | AGT-16                                    |
+| Turn code `effect-failed`                                                         | A tool failed, or its result is unusable or too large                                         | The call may have changed something; the outcome says so | AGT-16, AGT-17                            |
+| Turn code `unknown-effect`                                                        | Nobody knows whether a call changed something                                                 | Unknown; the recovery reference is given                 | AGT-16, AGT-18, AGT-20                    |
+| Turn code `step-limit`                                                            | No step is left                                                                               | What the calls before it did stands                      | AGT-33                                    |
+| Turn code `generation-limit`                                                      | The tokens are used up, or the caller refused the step for it                                 | What the calls before it did stands                      | AGT-38, AGT-88                            |
+| Turn code `capacity-limit`                                                        | The caller refused the step for lack of room                                                  | What the calls before it did stands                      | AGT-88                                    |
+| Turn code `deadline`                                                              | The deadline has come                                                                         | What the calls before it did stands                      | AGT-115                                   |
+| Turn code `cancelled`                                                             | The caller cancelled                                                                          | What the calls before it did stands                      | AGT-16, AGT-32, AGT-89                    |
+| `text-too-large`, `invalid-input`, `invalid-unicode`, `caps-invalid`              | `assembleModelContext`: the text is too large, empty or not well formed, or a cap is unusable | Nothing                                                  | AGT-25, AGT-74                            |
+| `tool-collision`, `allowlist-unknown-tool`                                        | `composeAgent`: two tools of one name, or an allowed tool that is not bound                   | Nothing                                                  | AGT-41, AGT-119                           |
+| `malformed`, `oversized`, `duplicate`, `invalid-terminal`                         | `composeAgent`: the definition is refused                                                     | Nothing                                                  | AGT-42, AGT-75, AGT-122 to AGT-124        |
+| `Error`                                                                           | A tool, a workspace or a schema cannot be bound, or a tool that is not composed is asked for  | Nothing                                                  | AGT-47, AGT-60, AGT-122, AGT-126, AGT-143 |
+| `recoverable` `too-many-calls`, `tool-limit`                                      | The batch is too large                                                                        | Nothing; none of its calls ran                           | AGT-12                                    |
+| `recoverable` `submission-not-run`, `several-submissions`                         | The submission was held back                                                                  | Nothing by the submission; the other calls ran           | AGT-107, AGT-108                          |
+| `recoverable` `invalid-input`, `input-too-large`, `unknown-tool`                  | The call cannot be run as it is                                                               | Nothing                                                  | AGT-48, AGT-61, AGT-127, AGT-131          |
+| `recoverable` `not-applied`, `invalid-pattern`                                    | Mastra said in words that it did nothing                                                      | Nothing                                                  | AGT-152, AGT-153                          |
+| `recoverable` with the code of a file refusal                                     | A file is missing, in the way, unread, changed or read-only                                   | Nothing                                                  | AGT-64, AGT-139                           |
+| `failed` `operation-error`, `projection-failed`, `operation-refused-after-effect` | The operation broke, its output is unusable, or it refused too late                           | The effect stands beside the code                        | AGT-52, AGT-137, AGT-138                  |
+| `failed` `permission-error`, `workspace-config-mismatch`                          | The storage or the workspace of the call is not usable                                        | The effect stands beside the code                        | AGT-145, AGT-150                          |
 
 ### Configuration
 
@@ -127,14 +127,15 @@ Constrained by [model tools and agent execution](../../../docs/system/security-b
 The interface specification is the types that [`src/turn/index.ts`](src/turn/index.ts) exports.
 A turn is the work on one task. It goes in steps: in each, the model gives an answer or proposes a batch of tool calls. The terminal says what finishes the work: a text, an object, or an accepted call of one tool, the submission.
 
-- **AGT-1** When a turn is taken, it resolves to one outcome with one code of `TurnCode`, whatever the model answers. (for AGT-P1)
+- **AGT-1** When a turn is taken, it resolves to one outcome with one code of `TurnCode`, whatever the model answers and whatever the ports that generate a step or run a tool answer or throw.
+  The caller's clock and its answer about cancellation are plain reads, and must not throw. (for AGT-P1)
 - **AGT-2** If a limit of the task is missing, unknown, no safe whole number, or outside its range, the turn ends with `invalid-admission`.
-  Limits are refused, never set right.
-  Without it, a limit that is no number would limit nothing. (for AGT-P2, AGT-P12)
+  Only `textReminders` may be missing, and `submissionAttempts` is 1 to 3; both exist only under a tool terminal.
+  Limits are refused, never set right. (for AGT-P2, AGT-P12)
 - **AGT-83** If the turn id is missing or empty, or the instructions or the input are missing, empty or not well-formed text, the turn ends with `invalid-admission`. (for AGT-P12)
 - **AGT-84** If a turn is given a definition that AGT-42 refuses, or a context cap that is unknown or no whole number, it ends with `invalid-admission`.
   Without it, a definition that was changed on its way could offer a tool that nobody allowed. (for AGT-P4, AGT-P12)
-- **AGT-3** The definition's ceilings lower the admitted numbers of steps and tool attempts, and never raise them. (for AGT-P2)
+- **AGT-3** A definition can lower the admitted numbers of steps and tool attempts and the context caps, and never raises them. (for AGT-P2)
 - **AGT-85** If the lowered limits leave no step, no output beyond the final reserve, or under a tool terminal no step or attempt beyond the reserved submissions, the turn ends with `invalid-admission`. (for AGT-P3, AGT-P12)
 - **AGT-4** If the first context is over a context cap, the turn ends with `context-limit`. (for AGT-P2)
 - **AGT-86** A turn that is refused, or whose first context is too large, has called no port.
@@ -142,9 +143,9 @@ A turn is the work on one task. It goes in steps: in each, the model gives an an
 
 ### Steps
 
-- **AGT-5** Each step makes exactly one generation request through the port.
-  Without it, one step could be paid twice. (for AGT-P5)
-- **AGT-6** A step request carries the step id, the instructions, the context messages, the names of the tools offered, whether the step is final, the terminal, the deadline and the tokens offered. (for AGT-P12)
+- **AGT-5** Each step makes exactly one generation request through its port, and each tool call is given to the tool port at most once.
+  Without it, one step could be paid twice, or one change made twice. (for AGT-P5)
+- **AGT-6** A step request carries the step id, the instructions, the context messages, the names of the tools offered, whether the step is final, the terminal, the deadline and the tokens offered. (for AGT-P2, AGT-P7)
 - **AGT-7** If the port says that a step failed, or throws, the turn ends with `generation-failed`. (for AGT-P1)
 - **AGT-87** If the port says that the outcome of a step is unknown, the turn ends with `generation-unresolved`.
   Without it, a step that may have been sent would count as one that failed. (for AGT-P6)
@@ -155,25 +156,21 @@ A turn is the work on one task. It goes in steps: in each, the model gives an an
 
 Constrained by [model tools and agent execution](../../../docs/system/security-boundaries.md#model-tools-and-agent-execution).
 
-- **AGT-8** A step that is not final offers exactly the tools of the definition. (for AGT-P4)
-- **AGT-90** A final step offers no tool, or under a tool terminal only the submission tool.
-  Without it, the model could go on researching in the step that has to finish. (for AGT-P3)
+- **AGT-8** A step that is not final offers exactly the tools of the definition, and a final step offers none, or under a tool terminal only the submission tool.
+  Without it, the model could go on researching in the step that has to finish. (for AGT-P3, AGT-P4)
 - **AGT-9** If a step proposes a call of a tool that it did not offer, the turn ends with `invalid-proposal`, and no call of the batch runs. (for AGT-P4)
 
 ### Batches of tool calls
 
 A batch is all the calls that one step proposes. It is admitted whole or not at all, before any call of it runs. Each call of an admitted batch uses up one tool attempt.
 
-- **AGT-10** If a batch is empty, or one of its calls has no usable id, no tool name, or an input that is no JSON or over the limit, the turn ends with `invalid-proposal`.
+- **AGT-10** If a batch is empty, or one of its calls has an id that is missing, empty or too long, no tool name, or an input that is no JSON or over the task's limit for one input, the turn ends with `invalid-proposal`.
   No call of the batch runs. (for AGT-P2, AGT-P4)
 - **AGT-11** If a call id repeats one of the same task, the turn ends with `duplicate-conflict`, and no call of the batch runs.
   Without it, the result of one call could be taken for that of another. (for AGT-P6)
-- **AGT-82** When an otherwise admissible batch has more calls than a step may propose, none of them runs, and each gets the `recoverable` result `too-many-calls`. (for AGT-P2, AGT-P8)
-- **AGT-12** When an otherwise admissible batch has more calls than tool attempts are left, none of them runs, and each gets the `recoverable` result `tool-limit`. (for AGT-P2, AGT-P8)
-- **AGT-91** The detail of `too-many-calls` names the limit and the number proposed, and that of `tool-limit` the number left and the number proposed. (for AGT-P8)
-- **AGT-92** A batch refused with `too-many-calls` or `tool-limit` uses up no tool attempt.
-  Without it, a refused reply would leave the model fewer calls to do better with. (for AGT-P8)
-- **AGT-13** A tool attempt that was used up is never given back, also when its call did not run.
+- **AGT-12** When an otherwise admissible batch has more calls than a step may propose, or than tool attempts are left, none of them runs or uses up an attempt.
+  Each gets the `recoverable` result `too-many-calls` or `tool-limit`, whose detail names the number allowed or left and the number proposed. (for AGT-P2, AGT-P8)
+- **AGT-13** A tool attempt that was used up is never given back, also when its call did not run, as with a submission that is held back (AGT-107, AGT-108).
   Without it, two calls could get the same effect key. (for AGT-P2, AGT-P5)
 - **AGT-93** Under a tool terminal, steps that are not final cannot use the tool attempts reserved for the submission. (for AGT-P3)
 
@@ -182,20 +179,16 @@ A batch is all the calls that one step proposes. It is admitted whole or not at 
 - **AGT-14** The calls of an admitted batch run one at a time, in the order proposed, except for the submission (AGT-29).
   Without it, two changes of one file could end in another order than the model is told. (for AGT-P6)
 - **AGT-94** Each call reaches the tool port with its ordinal, its effect key, the tool name, the provider's call id and the input. (for AGT-P5, AGT-P11)
-- **AGT-15** When a call ends as `ok` or `recoverable`, the work goes on. (for AGT-P8)
-- **AGT-95** When every call of a batch has a result, the step's response and one tool message with a result for each call, in the order proposed, join the context. (for AGT-P7)
-- **AGT-96** The model sees an `ok` output as JSON, and a `recoverable` outcome as an error with its code and its detail. (for AGT-P8)
-- **AGT-97** When Agents itself gives a refusal code to the model, the error also holds a sentence that says what to do.
-  Without it, the model would be told a bare code. (for AGT-P8)
-- **AGT-98** The turn never runs a call a second time by itself. (for AGT-P5)
-- **AGT-16** When a call ends as `denied`, `failed`, `cancelled` or `unknown`, the turn ends with `effect-denied`, `effect-failed`, `cancelled` or `unknown-effect`. (for AGT-P1)
-- **AGT-99** Once a call has ended the turn, no later call of its batch runs.
-  Without it, work could be built on a change that nobody is sure of. (for AGT-P6)
+- **AGT-15** When every call of a batch has ended as `ok` or `recoverable`, the work goes on, unless AGT-28 has finished it.
+  The step's response and one tool message with a result for each call, in the order proposed, join the context. (for AGT-P7, AGT-P8)
+- **AGT-96** The model sees an `ok` output as JSON, and a `recoverable` outcome as an error with its code and its detail.
+  Where Agents itself gives the code, a sentence says what to do. (for AGT-P8)
+- **AGT-16** When a call ends as `denied`, `failed`, `cancelled` or `unknown`, the turn ends with `effect-denied`, `effect-failed`, `cancelled` or `unknown-effect`, and no later call of the batch runs.
+  Without it, work could be built on a change that nobody is sure of. (for AGT-P1, AGT-P6)
 - **AGT-17** If an `ok` output is no JSON, or is over the limit of one result or of all results of the task together, the turn ends with `effect-failed`. (for AGT-P2)
 - **AGT-18** If the tool port throws, the outcome of the call is `unknown`, with the recovery reference `recover:<effect key>`. (for AGT-P6)
-- **AGT-80** Each call that the turn refuses to run is told to the caller's optional port `callRefused`, with its ordinal, its tool name and its code. (for AGT-P11)
-- **AGT-100** A call of a batch that used up no attempt is told with the ordinal that it would have had. (for AGT-P11)
-- **AGT-101** A throw of `callRefused` changes nothing in the turn. (for AGT-P11)
+- **AGT-80** Each call that is answered with `too-many-calls`, `tool-limit`, `submission-not-run` or `several-submissions` is told to the caller's optional port `callRefused`, with its tool name, its code and the ordinal that it has or would have had.
+  A throw of the port changes nothing. (for AGT-P11)
 
 ### What the model is shown
 
@@ -218,28 +211,24 @@ Constrained by [trust boundaries](../../../docs/system/security-boundaries.md#tr
 
 ### Finishing the work
 
-A step is final when it has to finish the work. AGT-31 and the statements that follow it say when.
+A step is final when it has to finish the work. AGT-31, AGT-105 and AGT-109 say when.
 
 - **AGT-26** Under the text terminal, an answer with text and nothing else finishes the work: the outcome is `ok` and holds the text. (for AGT-P1)
 - **AGT-27** Under the object terminal, an object without text in a final step finishes the work: the outcome is `ok` and holds the object. (for AGT-P1)
 - **AGT-28** Under a tool terminal, a submission that ends as `ok` finishes the work: the outcome is `ok` and holds the output of the tool. (for AGT-P1)
 - **AGT-105** Under an object or tool terminal, a text answer in a step that is not final joins the context, and the next step is final.
-  The exception is AGT-81. (for AGT-P3)
-- **AGT-81** Under a tool terminal, as many text answers as the limit `textReminders` allows are each followed by a reminder instead, and the next step is not made final by them. (for AGT-P8)
-- **AGT-106** The reminder is a user message that says that every reply must call a tool, and names the submission tool. (for AGT-P8)
+  The exception is AGT-81. (for AGT-P3, AGT-P8)
+- **AGT-81** Under a tool terminal, as many text answers as `textReminders` allows, none when it is absent, are each followed by a user message instead.
+  It says that every reply must call a tool, and names the submission tool. (for AGT-P8)
 - **AGT-29** The submission of a batch runs after all other calls of the batch, wherever it stands among them.
   Without it, a result could be handed in before the work that it rests on is done. (for AGT-P1)
 - **AGT-107** If another call of its batch did not end as `ok`, the submission does not run, and gets the `recoverable` result `submission-not-run`, which names the calls that did not succeed. (for AGT-P1, AGT-P8)
 - **AGT-108** If a batch has more than one submission, none of them runs, and each gets the `recoverable` result `several-submissions`. (for AGT-P1, AGT-P8)
 - **AGT-30** If a step gives any other answer, the turn ends with `invalid-answer`. (for AGT-P1)
 - **AGT-31** The last step that the limits allow is final, and under a tool terminal as many last steps as submissions are reserved. (for AGT-P3)
-- **AGT-109** When all tool attempts that are not reserved are used up, the next step is final. (for AGT-P3)
-- **AGT-110** When the time left is within the final time reserve, the next step is final. (for AGT-P3)
-- **AGT-111** When no output tokens are left but the final reserve, the next step is final. (for AGT-P3)
-- **AGT-112** When fewer input tokens are left than twice what the latest step took, the next step is final. (for AGT-P3)
+- **AGT-109** The next step is also final when the tool attempts that are not reserved are used up, the time left is within the final time reserve, only the final reserve of output tokens is left, or fewer input tokens are left than twice what the latest step took. (for AGT-P3)
 - **AGT-113** The instructions of a final step end with an instruction to finish now from the work that is known. (for AGT-P3)
-- **AGT-114** Under a tool terminal there are at most as many final steps as submissions are reserved. (for AGT-P2)
-- **AGT-33** If no step is left and nothing has finished the work, the turn ends with `step-limit`. (for AGT-P1, AGT-P2)
+- **AGT-33** If no step is left, or under a tool terminal as many final steps were sent as submissions are reserved, and nothing has finished the work, the turn ends with `step-limit`. (for AGT-P1, AGT-P2)
 
 ### Stopping
 
@@ -253,11 +242,11 @@ Constrained by [one admitted allowance](../../../docs/system/financial-integrity
 Agents owns the allowance of the whole task. What one answer may hold, and what is held for it, is decided elsewhere ([Not required](#not-required)).
 
 - **AGT-36** The turn adds up the input and the output tokens that its steps report. (for AGT-P2)
-- **AGT-116** A step is offered all output tokens that the task has left, less the final reserve unless the step is final. (for AGT-P3)
-- **AGT-117** A step is offered all input tokens that the task has left. (no reason found)
+- **AGT-116** A step is offered all the tokens that the task has left, but the final reserve of output tokens only if the step is final. (for AGT-P2, AGT-P3)
 - **AGT-37** If a step gives an answer or a batch without a usable count, everything that it was offered counts as used.
   Without it, a missing count would count as nothing, and the work could go on without end. (for AGT-P2)
-- **AGT-38** If no input tokens are left, or none for the output of the next step, no step is sent and the turn ends with `generation-limit`. (for AGT-P2)
+- **AGT-38** If no input tokens are left, or none for the output of the next step, no step is sent and the turn ends with `generation-limit`.
+  What a step reads is counted only afterwards, so one step can pass the input allowance, and it is then the last. (for AGT-P2)
 
 ### Composing an agent
 
@@ -268,12 +257,9 @@ A definition is the plain list of tools, the terminal and the ceilings. The bind
   Without it, work that is taken up again would ask the model something else. (for AGT-P5)
 - **AGT-40** A tool descriptor carries a SHA-256 digest of the tool's version, its kind and all that the model sees of it: name, description and input schema.
   Without it, nobody could notice that a tool is no longer the one that was allowed. (for AGT-P4)
-- **AGT-118** A tool descriptor carries the size in bytes of all that the model sees of the tool.
-  AGT-75 limits it. (for AGT-P2)
 - **AGT-41** If two bindings share a name, composition fails with `tool-collision`.
   Without it, a call could reach another tool than the model was shown. (for AGT-P4)
-- **AGT-119** If the allowlist names a tool that is not bound, composition fails with `allowlist-unknown-tool`. (for AGT-P12)
-- **AGT-120** An allowlist only removes tools. (for AGT-P4)
+- **AGT-119** An allowlist only removes tools, and if it names one that is not bound, composition fails with `allowlist-unknown-tool`. (for AGT-P4, AGT-P12)
 - **AGT-121** If the resulting definition is refused, composition fails with the code of that refusal. (for AGT-P12)
 - **AGT-42** If a definition has a missing or unknown key, or a value of the wrong form, it is refused as `malformed`. (for AGT-P4, AGT-P12)
 - **AGT-122** If a tool name is not of the form `[a-z][a-z0-9_]{0,63}`, or is `constructor` or `prototype`, the definition is refused as `malformed`.
@@ -291,8 +277,7 @@ A definition is the plain list of tools, the terminal and the ceilings. The bind
 
 Story Play keeps the effect keys with its records. Model Execution reads the number of a step from its id.
 
-- **AGT-44** The call with ordinal `n`, counted from 0 over the whole task in the order proposed, has the effect key `<turnId>:e<n>`. (for AGT-P5)
-- **AGT-128** Step `n` of a turn, counted from 1, has the id `<turnId>:s<n>`.
+- **AGT-44** The call with ordinal `n`, counted from 0 over the whole task in the order proposed, has the effect key `<turnId>:e<n>`, and step `n`, counted from 1, the id `<turnId>:s<n>`.
   Without it, a step that was already paid would not be found again (MEX-82). (for AGT-P5)
 - **AGT-45** A turn code is never renamed and never gets another meaning. (inspection)
   Without it, the codes in older traces would be misread. (for AGT-P11)
@@ -302,25 +287,23 @@ Story Play keeps the effect keys with its records. Model Execution reads the num
 - **AGT-46** The outcome holds an accepted text, object or submission output only with the code `ok`. (for AGT-P1)
 - **AGT-19** The outcome lists, in order, the effect keys of all calls that used up an attempt and never reached the tool port.
   Without it, nobody could record that these calls never ran (SP-57). (for AGT-P11)
-- **AGT-20** The outcome lists the effect keys of the calls known to have changed something: a write that ended as `ok`, or an outcome that says `applied`. (no reason found)
-- **AGT-129** The outcome lists the recovery reference of every call that ended as `unknown`. (for AGT-P6)
+- **AGT-20** The outcome lists the effect keys of the calls known to have changed something, which are a write that ended as `ok` and an outcome that says `applied`, and the recovery reference of every call that ended as `unknown`. (for AGT-P6)
 - **AGT-130** The outcome holds the number of steps sent and of tool attempts used up, and the tokens counted. (no reason found)
 
 ### Tools whose work the domain writes
 
-- **AGT-47** If the input schema of a tool is not a strict object, `bindLocalTool` throws.
-  Without it, a wish that the tool does not know would be dropped, and the model would not learn of it. (for AGT-P8)
-- **AGT-48** If an input is no JSON, or has a key `__proto__`, `constructor`, `prototype` or a symbol key at any depth, the outcome is `recoverable` `invalid-input`. (for AGT-P4)
-- **AGT-131** If an input is over the limit of its binding, the outcome is `recoverable` `input-too-large`. (for AGT-P2, AGT-P8)
-- **AGT-132** If the schema refuses an input, the outcome is `recoverable` `invalid-input`, and its detail names the places that are wrong. (for AGT-P8)
+- **AGT-47** If the name of a tool is not one that AGT-122 allows, or its input schema is not a strict object, `bindLocalTool` throws.
+  Without it, a wish that the tool does not know would be dropped, and the model would not learn of it. (for AGT-P8, AGT-P12)
+- **AGT-48** If an input is no JSON, has a key `__proto__`, `constructor`, `prototype` or a symbol key at any depth, or is refused by the schema, the outcome is `recoverable` `invalid-input`, and its detail names what is wrong. (for AGT-P4, AGT-P8)
+- **AGT-131** If an input is over the limit of the tool's own binding, the outcome is `recoverable` `input-too-large`. (for AGT-P2, AGT-P8)
 - **AGT-133** If the call was aborted before it started, the outcome is `cancelled` with effect `none`. (for AGT-P6)
-- **AGT-134** After each of these refusals the tool's operation has not run. (for AGT-P4, AGT-P6)
+- **AGT-134** After a refusal by AGT-48, AGT-131 or AGT-133 the tool's operation has not run. (for AGT-P4, AGT-P6)
 - **AGT-49** The operation of a tool receives the checked input, the abort signal of the call, an effect observer and the effect key of the call.
   With the key its owner recognizes a call that comes twice. (for AGT-P5, AGT-P6)
-- **AGT-50** Once an effect is reported as applied, no later report replaces it. (for AGT-P6)
-- **AGT-135** An effect reported as unresolved is never replaced by a report of no effect. (for AGT-P6)
+- **AGT-50** Once an effect is reported as applied, no later report replaces it, and one that is reported as unresolved is never replaced by a report of no effect. (for AGT-P6)
 - **AGT-136** A read has the effect `none` unless another is reported. (for AGT-P6)
-- **AGT-51** When a write ends without a report, or its last report is that the effect is unresolved, the outcome is `unknown`, whatever the operation returned or threw. (for AGT-P6)
+- **AGT-51** When the effect that stands at the end of a call is unresolved, or a write has reported none, the outcome is `unknown`, whatever the operation returned or threw.
+  For file tools AGT-63 says what counts where nothing was reported. (for AGT-P6)
 - **AGT-52** If a returned value does not pass the output schema or the output limit, the outcome is `failed` `projection-failed` with the effect that is known. (for AGT-P2, AGT-P6)
 - **AGT-53** When an operation throws a `LocalToolRefusal` and is known to have had no effect, the outcome has the kind, the code and the detail of the refusal. (for AGT-P8)
 - **AGT-137** If an operation throws a `LocalToolRefusal` after an applied effect, the outcome is `failed` `operation-refused-after-effect` with effect `applied`.
@@ -331,7 +314,8 @@ Story Play keeps the effect keys with its records. Model Execution reads the num
 - **AGT-56** An `unknown` outcome carries the recovery reference that the operation gave, or the effect key when it gave none. (for AGT-P6)
 - **AGT-57** The result of an invocation holds the reported effect beside the outcome that the model sees.
   Without it, Story Play could not record that a call which failed did change something. (for AGT-P6)
-- **AGT-76** `invocationSettlement.settle` applies AGT-49 to AGT-53, AGT-55 to AGT-57 and AGT-135 to AGT-138 to an operation that checks its own input. (no reason found)
+- **AGT-76** `invocationSettlement.settle` applies AGT-49 to AGT-53, AGT-55 to AGT-57 and AGT-136 to AGT-138 to an operation that checks its own input.
+  Without it, such a tool would tell what it changed by rules of its own. (for AGT-P6)
 
 ### File and skill tools
 
@@ -340,38 +324,34 @@ The tools are those of Mastra's workspace ([decision](../../../docs/decisions/00
 
 - **AGT-58** `bindFileTools` binds exactly `read_file`, `list_files` and `grep` as reads, and `write_file`, `edit_file`, `delete` and `move_file` as writes. (for AGT-P9)
 - **AGT-139** `move_file` moves a file by one call of the filesystem's `moveFile`.
+  If a file stands at the destination, nothing moves, and the outcome is `recoverable` `file-exists`.
   Without it, a crash in the middle could leave the file twice, or nowhere. (for AGT-P9)
-- **AGT-140** If a file stands at the destination, `move_file` moves nothing, and the outcome is `recoverable` `file-exists`. (for AGT-P9)
 - **AGT-141** `WORKSPACE_TOOLS_CONFIG` demands that a file is read before it is written over or edited.
   Without it, the notes of an earlier attempt could be lost unseen. (for AGT-P9)
-- **AGT-59** `bindSkillTools` binds exactly `skill` and `skill_read`, both as reads. (for AGT-P9)
-- **AGT-142** Reading a skill, a script in it included, runs nothing. (for AGT-P4)
-- **AGT-143** If the workspace has no skills, `bindSkillTools` throws. (for AGT-P12)
+- **AGT-59** `bindSkillTools` binds exactly `skill` and `skill_read`, both as reads, and reading a skill, a script in it included, runs nothing. (for AGT-P4, AGT-P9)
+- **AGT-143** If a workspace has no static filesystem, `bindFileTools` throws, and if it has no skills, `bindSkillTools` throws. (for AGT-P12)
 - **AGT-60** If the tool configuration of a workspace differs from `WORKSPACE_TOOLS_CONFIG`, binding its file tools throws.
-  Without it, the model could be given a tool that runs programs. (for AGT-P4)
-- **AGT-144** If a workspace has no static filesystem, binding its file tools throws.
-  Without it, nobody could tell whether a call changed a file. (for AGT-P6)
-- **AGT-145** If a call is given a workspace that binding would refuse, the outcome is `failed` `workspace-config-mismatch` with effect `none`. (for AGT-P4, AGT-P6)
+  Without it, the model could be given a tool that runs programs, or write over a file that it has not read. (for AGT-P4, AGT-P9)
+- **AGT-145** If a call is given a workspace that binding would refuse, the outcome is `failed` `workspace-config-mismatch` with effect `none`. (for AGT-P4, AGT-P9)
 - **AGT-146** For each call of a file tool the host is asked for a workspace, and is told the effect key and given an observer for what the call changes. (for AGT-P5, AGT-P6)
 - **AGT-79** The composition entry exports Mastra's `Workspace`, filesystem errors and filesystem types from the module instance that its own tools use. (inspection)
-  Without it, Mastra's tools would not recognize the errors of the host's files. (for AGT-P9)
+  Without it, a file error of the host would not be recognized as one that the model can put right. (for AGT-P8)
 - **AGT-61** If an input has a key that a Mastra tool does not declare, the outcome is `recoverable` `invalid-input`, and the tool does not run.
   Mastra itself would ignore the key. (for AGT-P8)
 - **AGT-147** A valid input runs with the defaults of Mastra's own schema. (for AGT-P9)
-- **AGT-62** A call that passes AGT-48 returns custody: the digest of the raw input, the input that ran or null, the tool version, and one digest of tool, version and raw input. (no reason found)
-- **AGT-148** Two calls of one tool with the same input have the same custody. (no reason found)
-- **AGT-63** When a call entered a filesystem method that changes files and nothing was reported, its effect is not known. (for AGT-P6)
-- **AGT-149** When a call entered no filesystem method that changes files and nothing was reported, its effect is `none`.
-  Without it, a write that was refused would end the work. (for AGT-P6, AGT-P8)
+- **AGT-62** A call of a file or skill tool whose input gets as far as the schema returns custody, a record of what was asked and what ran.
+  It holds the raw input's digest, the input that ran or null, the tool version, and one digest of tool, version and raw input, and nothing else. (no reason found)
+- **AGT-63** When nothing was reported, the effect of a file call is not known if it entered a filesystem method that changes files, and `none` if it did not.
+  Without it, a write that was refused would end the work, or one that was made would be denied. (for AGT-P6, AGT-P8)
 - **AGT-64** When Mastra refuses a call for a missing, existing, unread, changed or read-only file, or for a directory of the wrong kind, that error counts as a `recoverable` refusal with its own code. (for AGT-P8)
 - **AGT-150** Mastra's `PermissionError` counts as `failed` `permission-error`, never as `denied`.
-  Without it, trouble with the storage would look like a right that was withdrawn. (for AGT-P6)
+  Without it, trouble with the storage would look like a right that was withdrawn. (for AGT-P1)
 - **AGT-151** Any other error is a refusal only if the mapping that the host gives at binding says so. (for AGT-P8)
 - **AGT-152** When a write tool returns a text without having entered a method that changes files, the outcome is `recoverable` `not-applied` with that text.
   Mastra reports some failures only in words, and the model would take them for success. (for AGT-P6, AGT-P8)
-- **AGT-153** When a search returns that it could not run its pattern, the outcome is `recoverable` `invalid-pattern` with those words. (for AGT-P6, AGT-P8)
+- **AGT-153** When a search returns that it could not run its pattern, the outcome is `recoverable` `invalid-pattern` with those words. (for AGT-P8)
 - **AGT-65** If a read tool returns although a file call of it was rejected with an error that the host's mapping calls a refusal, the outcome is that refusal.
-  Without it, the model would take a part of the files for all of them. (for AGT-P6)
+  Without it, the model would take a part of the files for all of them. (for AGT-P8)
 - **AGT-154** An error of Mastra's own that a read tool passes over leaves the result standing.
   Without it, every listing would fail, since Mastra first looks for a `.gitignore` that is seldom there. (for AGT-P9)
 - **AGT-66** `MASTRA_TOOL_VERSION` equals the installed version of `@mastra/core`. (no reason found)
@@ -380,21 +360,20 @@ The tools are those of Mastra's workspace ([decision](../../../docs/decisions/00
 
 The entries of the package's export map are the contract that consumers import.
 
-- **AGT-77** `@offscreen/agents/turn` exports at runtime exactly `CONTEXT_CAPS`, `assembleModelContext` and `createTurnService`. (for AGT-P12)
-- **AGT-78** `@offscreen/agents/composition` exports at runtime exactly the functions, classes and values that [Offers](#offers) lists for it. (for AGT-P12)
+- **AGT-77** Each entry exports at runtime exactly the functions, classes and values that [Offers](#offers) lists for it. (for AGT-P12)
 
 ## Services
 
 Agents is these four services ([what this section is](../../../.agents/rules/service-structure.md#the-service-list)).
 
-| Service                       | Responsible for                                                                | Statements                                                                                                                          | May call                      | Not its job                                 |
-| ----------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | ------------------------------------------- |
-| `TurnService`                 | Running one agent turn: its steps, tool batches and limits                     | AGT-1 to AGT-24, AGT-26 to AGT-34, AGT-36 to AGT-38, AGT-44, AGT-46, AGT-67, AGT-68, AGT-80 to AGT-117, AGT-128 to AGT-130, AGT-156 | none                          | Calling a provider or running a tool itself |
-| `WorkspaceToolService`        | Binding the file and skill tools of a workspace                                | AGT-58 to AGT-66, AGT-139 to AGT-154                                                                                                | `InvocationSettlementService` | Classifying what an invocation did          |
-| `InvocationSettlementService` | Settling one invocation of any bound tool, a host's included, into its outcome | AGT-49 to AGT-53, AGT-55 to AGT-57, AGT-76, AGT-135 to AGT-138                                                                      | none                          | Validating a tool input or binding a tool   |
-| `AgentBindingsService`        | Which local tools a composed agent exposes, and invoking them                  | AGT-39 to AGT-43, AGT-47, AGT-48, AGT-118 to AGT-124, AGT-126, AGT-127, AGT-131 to AGT-134                                          | none                          | Running the turn                            |
+| Service                       | Responsible for                                                                | Statements                                                                                    | May call                      | Not its job                                 |
+| ----------------------------- | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- | ----------------------------- | ------------------------------------------- |
+| `TurnService`                 | Running one agent turn: its steps, tool batches and limits                     | AGT-1 to AGT-24, AGT-26 to AGT-38, AGT-44, AGT-46, AGT-67, AGT-68, AGT-80 to AGT-116, AGT-130 | none                          | Calling a provider or running a tool itself |
+| `WorkspaceToolService`        | Binding the file and skill tools of a workspace                                | AGT-58 to AGT-66, AGT-139 to AGT-154                                                          | `InvocationSettlementService` | Classifying what an invocation did          |
+| `InvocationSettlementService` | Settling one invocation of any bound tool, a host's included, into its outcome | AGT-49 to AGT-57, AGT-76, AGT-136 to AGT-138                                                  | none                          | Validating a tool input or binding a tool   |
+| `AgentBindingsService`        | Which local tools a composed agent exposes, and invoking them                  | AGT-39 to AGT-43, AGT-47, AGT-48, AGT-119 to AGT-124, AGT-126, AGT-127, AGT-131 to AGT-134    | none                          | Running the turn                            |
 
-Whole package: AGT-25, AGT-45, AGT-69 to AGT-75, AGT-77 to AGT-79, AGT-125, AGT-155, AGT-157.
+Whole package: AGT-25, AGT-45, AGT-69 to AGT-75, AGT-77, AGT-79, AGT-125, AGT-155, AGT-158.
 
 ## Files
 
@@ -410,52 +389,52 @@ Agents is exactly these files ([what this section is](../../../.agents/rules/ser
 | `tools/`       | Bound tools and the invocation contract       | `./`, `ports/`                            |
 | `composition/` | A composed agent, and the Node-side entry     | `definition/`, `tools/`                   |
 
-| File                                     | Its job                                                                                                                                          | Must not hold                                                                         |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
-| `canonical-json.mapper.ts`               | JSON text, JSON copies, JSON byte size and canonical JSON, for limits, comparisons and digests                                                   | The hashing, which its callers do                                                     |
-| `definition/definition.types.ts`         | The execution definition, the tool descriptor, the terminal and the definition refusals                                                          | Their validation, which is `definition/definition.rules.ts`                           |
-| `definition/definition.rules.ts`         | Validation of an untrusted execution definition and the definition caps (AGT-42, AGT-75, AGT-122 to AGT-124)                                     | Building descriptors from bindings, which is `composition/tool-descriptor.mapper.ts`  |
-| `definition/definition.errors.ts`        | The error that carries a definition refusal code                                                                                                 | Refusals returned as values, which are `definition/definition.types.ts`               |
-| `ports/ports.types.ts`                   | The ports, their requests, observations and tool outcomes                                                                                        | The turn outcome, which is `turn/outcome.types.ts`                                    |
-| `context/context.types.ts`               | The context caps, the initial context and why messages are rejected                                                                              | Caps values, which are `context/model-context.rules.ts`                               |
-| `context/context.errors.ts`              | The error that carries why messages are rejected                                                                                                 | Initial context refusals, which are returned values                                   |
-| `context/model-context.rules.ts`         | The context caps, byte and text checks and the initial context (AGT-21, AGT-25, AGT-74, AGT-157)                                                 | Reading of response messages, which is `context/response.rules.ts`                    |
-| `context/json-copy.rules.ts`             | Strict reading of untrusted message data: plain records and bounded JSON copies                                                                  | What a response may hold, which is `context/response.rules.ts`                        |
-| `context/response.rules.ts`              | Which response messages of a step join the context (AGT-22, AGT-23, AGT-103, AGT-104)                                                            | Tool results, which are `context/tool-result.mapper.ts`                               |
-| `context/tool-result.mapper.ts`          | The tool message of one batch and the sentence for each refusal code (AGT-95 to AGT-97)                                                          | Which outcomes end a turn, which is `turn/effects.state.ts`                           |
-| `turn/index.ts`                          | The Workflow-safe public surface                                                                                                                 | Wiring, which is `turn/turn.module.ts`                                                |
-| `turn/turn.module.ts`                    | The one factory of the turn                                                                                                                      | Operations, which are `turn/turn.service.ts`                                          |
-| `turn/turn.service.ts`                   | `TurnService`: the order of a turn, its steps and its batches, and every port call                                                               | Decisions on an observation, which are `turn/step.rules.ts`                           |
-| `turn/admission.rules.ts`                | Whether a definition, task, limits and initial context may start a turn (AGT-2 to AGT-4, AGT-83 to AGT-85)                                       | Planning a step within the limits, which is `turn/budget.state.ts`                    |
-| `turn/admission.types.ts`                | What a turn is admitted with: the definition, the task, its limits and the admission                                                             | The definition shapes, which are `definition/definition.types.ts`                     |
-| `turn/step.rules.ts`                     | Whether a batch is admitted, what an answer means and the code of an unsuccessful step                                                           | Sentences written to the model, which are `turn/turn-wording.rules.ts`                |
-| `turn/turn-wording.rules.ts`             | Every sentence a turn itself writes to the model: final-step instructions, refusal details and the reminder                                      | Sentences for a tool outcome code, which are `context/tool-result.mapper.ts`          |
-| `turn/turn.state.ts`                     | What one turn remembers between steps                                                                                                            | Counting, which is `turn/budget.state.ts` and `turn/effects.state.ts`                 |
-| `turn/budget.state.ts`                   | Steps, attempts and tokens spent, and the next step they allow (AGT-31, AGT-33, AGT-36 to AGT-38, AGT-109 to AGT-112, AGT-114, AGT-116, AGT-117) | Effects of calls, which are `turn/effects.state.ts`                                   |
-| `turn/effects.state.ts`                  | Effect keys, calls never invoked, applied and unresolved effects and result bytes (AGT-16 to AGT-20, AGT-44, AGT-129)                            | Attempt counting, which is `turn/budget.state.ts`                                     |
-| `turn/outcome.types.ts`                  | The closed turn codes and the outcome (AGT-45, AGT-46, AGT-130)                                                                                  | Tool outcomes, which are `ports/ports.types.ts`                                       |
-| `composition/index.ts`                   | The Node-side public surface                                                                                                                     | Wiring, which is `composition/composition.module.ts`                                  |
-| `composition/composition.module.ts`      | `composeAgent`, `createToolServices` and `bindLocalTool`: what connects the services and bindings                                                | Which tools a composition holds, which is `composition/composition.rules.ts`          |
-| `composition/composition.rules.ts`       | Which tools a composition holds and its definition: collisions, narrowing, validation (AGT-39, AGT-41, AGT-119 to AGT-121)                       | Creating the bindings service, which is `composition/composition.module.ts`           |
-| `composition/composition.types.ts`       | The input and result of composition                                                                                                              | The definition shapes, which are `definition/definition.types.ts`                     |
-| `composition/tool-descriptor.mapper.ts`  | A binding as its descriptor and digest (AGT-40, AGT-118)                                                                                         | Validation of descriptors, which is `definition/definition.rules.ts`                  |
-| `composition/agent-bindings.service.ts`  | `AgentBindingsService`: the tool definitions of a step exposure and invocation by name (AGT-43, AGT-126, AGT-127)                                | How one tool validates input, which is its tool file                                  |
-| `tools/workspace-tool.service.ts`        | `WorkspaceToolService`: binds the file and skill tools (AGT-58, AGT-59, AGT-143 to AGT-146)                                                      | One Mastra call, which is `tools/mastra.tool.ts`                                      |
-| `tools/invocation-settlement.service.ts` | `InvocationSettlementService`: runs one operation and settles it into its outcome and disposition (AGT-49, AGT-52, AGT-55, AGT-57, AGT-76)       | What a thrown error means, which is `tools/settlement.rules.ts`                       |
-| `tools/local.tool.ts`                    | `LocalTool`: a host-owned tool with exact input validation (AGT-47, AGT-132)                                                                     | Classifying what the operation did, which is `tools/invocation-settlement.service.ts` |
-| `tools/mastra.tool.ts`                   | `MastraBoundTool`: one Mastra tool call over its tracked workspace (AGT-149)                                                                     | Creating the Mastra tools, which is `tools/workspace-tool.service.ts`                 |
-| `tools/move-file.tool.ts`                | `MoveFileTool`: the move tool Mastra lacks (AGT-139, AGT-140)                                                                                    | Settlement, which is `tools/invocation-settlement.service.ts`                         |
-| `tools/invocation.types.ts`              | The invocation contract: effect facts, context, result, custody, binding and settlement input                                                    | Workspace options, which are `tools/workspace-tool.types.ts`                          |
-| `tools/invocation.errors.ts`             | `LocalToolRefusal`                                                                                                                               | Which errors are refusals, which is `tools/mastra-refusal.rules.ts`                   |
-| `tools/input-check.rules.ts`             | Refusals before an operation: cancellation, unsafe keys, size (AGT-48, AGT-131, AGT-133)                                                         | Checks only a Mastra call makes, which are `tools/mastra-input.rules.ts`              |
-| `tools/settlement.rules.ts`              | What a thrown error means once the effect is known (AGT-53, AGT-137, AGT-138)                                                                    | Holding the effect fact, which is `tools/effect-sink.state.ts`                        |
-| `tools/effect-sink.state.ts`             | The effect fact of one invocation: never downgraded (AGT-50, AGT-51, AGT-56, AGT-135, AGT-136)                                                   | The order of settlement, which is `tools/invocation-settlement.service.ts`            |
-| `tools/mastra-input.rules.ts`            | The checked input and custody of one Mastra call (AGT-61, AGT-62, AGT-147, AGT-148)                                                              | Checks every tool makes, which are `tools/input-check.rules.ts`                       |
-| `tools/mastra-tool.rules.ts`             | The shape the bindings rely on in a Mastra tool, and its check                                                                                   | Calling the tool, which is `tools/mastra.tool.ts`                                     |
-| `tools/mastra-refusal.rules.ts`          | Which of Mastra's own errors are refusals (AGT-64, AGT-150)                                                                                      | The host's mapping, which the host gives at binding                                   |
-| `tools/provider-calls.state.ts`          | What one Mastra call did to its provider: mutations entered and read refusals (AGT-63, AGT-65, AGT-151 to AGT-154)                               | Settling the outcome, which is `tools/invocation-settlement.service.ts`               |
-| `tools/pinned-workspace.rules.ts`        | The pinned Workspace tool configuration, its file tool names and whether a workspace keeps it (AGT-60, AGT-141)                                  | Binding the tools, which is `tools/workspace-tool.service.ts`                         |
-| `tools/workspace-tool.types.ts`          | The pinned version, binding options and the per-call provider                                                                                    | The tool configuration, which is `tools/pinned-workspace.rules.ts`                    |
+| File                                     | Its job                                                                                                                                    | Must not hold                                                                         |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| `canonical-json.mapper.ts`               | JSON text, JSON copies, JSON byte size and canonical JSON, for limits, comparisons and digests                                             | The hashing, which its callers do                                                     |
+| `definition/definition.types.ts`         | The execution definition, the tool descriptor, the terminal and the definition refusals                                                    | Their validation, which is `definition/definition.rules.ts`                           |
+| `definition/definition.rules.ts`         | Validation of an untrusted execution definition and the definition caps (AGT-42, AGT-75, AGT-122 to AGT-124)                               | Building descriptors from bindings, which is `composition/tool-descriptor.mapper.ts`  |
+| `definition/definition.errors.ts`        | The error that carries a definition refusal code                                                                                           | Refusals returned as values, which are `definition/definition.types.ts`               |
+| `ports/ports.types.ts`                   | The ports, their requests, observations and tool outcomes                                                                                  | The turn outcome, which is `turn/outcome.types.ts`                                    |
+| `context/context.types.ts`               | The context caps, the initial context and why messages are rejected                                                                        | Caps values, which are `context/model-context.rules.ts`                               |
+| `context/context.errors.ts`              | The error that carries why messages are rejected                                                                                           | Initial context refusals, which are returned values                                   |
+| `context/model-context.rules.ts`         | The context caps, byte and text checks and the initial context (AGT-3, AGT-21, AGT-25, AGT-74)                                             | Reading of response messages, which is `context/response.rules.ts`                    |
+| `context/json-copy.rules.ts`             | Strict reading of untrusted message data: plain records and bounded JSON copies                                                            | What a response may hold, which is `context/response.rules.ts`                        |
+| `context/response.rules.ts`              | Which response messages of a step join the context (AGT-22, AGT-23, AGT-103, AGT-104)                                                      | Tool results, which are `context/tool-result.mapper.ts`                               |
+| `context/tool-result.mapper.ts`          | The tool message of one batch and the sentence for each refusal code (AGT-15, AGT-96)                                                      | Which outcomes end a turn, which is `turn/effects.state.ts`                           |
+| `turn/index.ts`                          | The Workflow-safe public surface                                                                                                           | Wiring, which is `turn/turn.module.ts`                                                |
+| `turn/turn.module.ts`                    | The one factory of the turn                                                                                                                | Operations, which are `turn/turn.service.ts`                                          |
+| `turn/turn.service.ts`                   | `TurnService`: the order of a turn, its steps and its batches, and every port call                                                         | Decisions on an observation, which are `turn/step.rules.ts`                           |
+| `turn/admission.rules.ts`                | Whether a definition, task, limits and initial context may start a turn (AGT-2 to AGT-4, AGT-83 to AGT-85)                                 | Planning a step within the limits, which is `turn/budget.state.ts`                    |
+| `turn/admission.types.ts`                | What a turn is admitted with: the definition, the task, its limits and the admission                                                       | The definition shapes, which are `definition/definition.types.ts`                     |
+| `turn/step.rules.ts`                     | Whether a batch is admitted, what an answer means and the code of an unsuccessful step                                                     | Sentences written to the model, which are `turn/turn-wording.rules.ts`                |
+| `turn/turn-wording.rules.ts`             | Every sentence a turn itself writes to the model: final-step instructions, refusal details and the reminder                                | Sentences for a tool outcome code, which are `context/tool-result.mapper.ts`          |
+| `turn/turn.state.ts`                     | What one turn remembers between steps                                                                                                      | Counting, which is `turn/budget.state.ts` and `turn/effects.state.ts`                 |
+| `turn/budget.state.ts`                   | Steps, attempts and tokens spent, and the next step they allow (AGT-31, AGT-33, AGT-36 to AGT-38, AGT-109, AGT-116)                        | Effects of calls, which are `turn/effects.state.ts`                                   |
+| `turn/effects.state.ts`                  | Effect keys, calls never invoked, applied and unresolved effects and result bytes (AGT-16 to AGT-20, AGT-44)                               | Attempt counting, which is `turn/budget.state.ts`                                     |
+| `turn/outcome.types.ts`                  | The closed turn codes and the outcome (AGT-45, AGT-46, AGT-130)                                                                            | Tool outcomes, which are `ports/ports.types.ts`                                       |
+| `composition/index.ts`                   | The Node-side public surface                                                                                                               | Wiring, which is `composition/composition.module.ts`                                  |
+| `composition/composition.module.ts`      | `composeAgent`, `createToolServices` and `bindLocalTool`: what connects the services and bindings                                          | Which tools a composition holds, which is `composition/composition.rules.ts`          |
+| `composition/composition.rules.ts`       | Which tools a composition holds and its definition: collisions, narrowing, validation (AGT-39, AGT-41, AGT-119, AGT-121)                   | Creating the bindings service, which is `composition/composition.module.ts`           |
+| `composition/composition.types.ts`       | The input and result of composition                                                                                                        | The definition shapes, which are `definition/definition.types.ts`                     |
+| `composition/tool-descriptor.mapper.ts`  | A binding as its descriptor and digest (AGT-40, AGT-75)                                                                                    | Validation of descriptors, which is `definition/definition.rules.ts`                  |
+| `composition/agent-bindings.service.ts`  | `AgentBindingsService`: the tool definitions of a step exposure and invocation by name (AGT-43, AGT-126, AGT-127)                          | How one tool validates input, which is its tool file                                  |
+| `tools/workspace-tool.service.ts`        | `WorkspaceToolService`: binds the file and skill tools (AGT-58 to AGT-60, AGT-143, AGT-145, AGT-146)                                       | One Mastra call, which is `tools/mastra.tool.ts`                                      |
+| `tools/invocation-settlement.service.ts` | `InvocationSettlementService`: runs one operation and settles it into its outcome and disposition (AGT-49, AGT-52, AGT-55, AGT-57, AGT-76) | What a thrown error means, which is `tools/settlement.rules.ts`                       |
+| `tools/local.tool.ts`                    | `LocalTool`: a host-owned tool with exact input validation (AGT-47, AGT-158)                                                               | Classifying what the operation did, which is `tools/invocation-settlement.service.ts` |
+| `tools/mastra.tool.ts`                   | `MastraBoundTool`: one Mastra tool call over its tracked workspace (AGT-146)                                                               | Creating the Mastra tools, which is `tools/workspace-tool.service.ts`                 |
+| `tools/move-file.tool.ts`                | `MoveFileTool`: the move tool Mastra lacks (AGT-139)                                                                                       | Settlement, which is `tools/invocation-settlement.service.ts`                         |
+| `tools/invocation.types.ts`              | The invocation contract: effect facts, context, result, custody, binding and settlement input                                              | Workspace options, which are `tools/workspace-tool.types.ts`                          |
+| `tools/invocation.errors.ts`             | `LocalToolRefusal`                                                                                                                         | Which errors are refusals, which is `tools/mastra-refusal.rules.ts`                   |
+| `tools/input-check.rules.ts`             | Refusals before an operation: cancellation, unsafe keys, size (AGT-48, AGT-131, AGT-133)                                                   | Checks only a Mastra call makes, which are `tools/mastra-input.rules.ts`              |
+| `tools/settlement.rules.ts`              | What a thrown error means once the effect is known (AGT-53, AGT-137, AGT-138)                                                              | Holding the effect fact, which is `tools/effect-sink.state.ts`                        |
+| `tools/effect-sink.state.ts`             | The effect fact of one invocation: never downgraded (AGT-50, AGT-51, AGT-56, AGT-136)                                                      | The order of settlement, which is `tools/invocation-settlement.service.ts`            |
+| `tools/mastra-input.rules.ts`            | The checked input and custody of one Mastra call (AGT-61, AGT-62, AGT-147)                                                                 | Checks every tool makes, which are `tools/input-check.rules.ts`                       |
+| `tools/mastra-tool.rules.ts`             | The shape the bindings rely on in a Mastra tool, and its check                                                                             | Calling the tool, which is `tools/mastra.tool.ts`                                     |
+| `tools/mastra-refusal.rules.ts`          | Which of Mastra's own errors are refusals (AGT-64, AGT-150)                                                                                | The host's mapping, which the host gives at binding                                   |
+| `tools/provider-calls.state.ts`          | What one Mastra call did to its provider: mutations entered and read refusals (AGT-63, AGT-65, AGT-151 to AGT-154)                         | Settling the outcome, which is `tools/invocation-settlement.service.ts`               |
+| `tools/pinned-workspace.rules.ts`        | The pinned Workspace tool configuration, its file tool names and whether a workspace keeps it (AGT-60, AGT-141)                            | Binding the tools, which is `tools/workspace-tool.service.ts`                         |
+| `tools/workspace-tool.types.ts`          | The pinned version, binding options and the per-call provider                                                                              | The tool configuration, which is `tools/pinned-workspace.rules.ts`                    |
 
 ## Owned data
 
@@ -466,7 +445,8 @@ None: the package stores nothing; Model Execution keeps the steps, and Story Pla
 - **AGT-67** No model output, tool result or input adds a tool, widens an allowlist, changes the terminal or raises a limit. (for AGT-P2, AGT-P4)
 - **AGT-68** The same definition, task, clock readings and port answers give the same port calls in the same order and the same outcome.
   Without it, work that is taken up again after a crash would not find what was already paid for. (for AGT-P5)
-- **AGT-69** The `./turn` entry loads no Node built-in and no runtime code of `ai`, Zod, Mastra or Temporal. (no reason found)
+- **AGT-69** The `./turn` entry loads no Node built-in and no runtime code of `ai`, Zod, Mastra or Temporal.
+  Without it, the turn could not run as Workflow code, as the [decision](../../../docs/decisions/0012-mastra-ai-sdk-openrouter.md#decision-drivers) and the [concept of durable execution](../../../docs/architecture/concepts/durable-execution.md#how-it-works) want. (for AGT-P5)
 - **AGT-70** Everything that crosses a port or the boundary of a turn is plain JSON data, with no function, class instance, secret or handle. (inspection) (for AGT-P10)
 - **AGT-155** The package writes nothing to a log or a trace.
   What it handles are stories and instructions; the caller reports what may be told. (for AGT-P10)
@@ -478,40 +458,38 @@ None: the package stores nothing; Model Execution keeps the steps, and Story Pla
 
 The limits of a task come with it, never from the model. The limits that Usage sets on money do not replace them.
 
-- **AGT-156** **Limit:** the input tokens are checked before each step against what is counted so far.
-  A task can pass its input allowance by the input of one step, and that step is its last. (analysis) (for AGT-P2)
-- **AGT-73** **Limit:** a binding that names no limit for its input or output has the default of its kind.
+- **AGT-158** **Limit:** a binding that names no limit for its input or output has the default of its kind.
   Without it, a limit that was forgotten would be no limit. (for AGT-P2)
 - **AGT-74** **Limit:** the context: the bytes of the instructions, of the input, of each step's whole context and of a call id, and the depth and number of nodes of each JSON value. (for AGT-P2)
-- **AGT-157** **Limit:** a definition can lower a context cap and never raise it. (for AGT-P2)
-- **AGT-75** **Limit:** a definition: the number of its tools, the bytes of each descriptor, the value of each ceiling and its whole serialized size. (for AGT-P2)
+- **AGT-75** **Limit:** a definition: the number of its tools, the size of each, the value of each ceiling and its whole serialized size.
+  The size of a tool is the bytes of all that the model sees of it, and its descriptor carries it. (for AGT-P2, AGT-P12)
 
-| Policy value                                                                    | Value                                                                               | Serves                                                                  |
-| ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| The limits of a task: steps, attempts, calls, sizes, tokens, reserves, deadline | The caller's ([Story Play](../../domain/story-play/src/writing/turn/turn.rules.ts)) | AGT-2, AGT-10, AGT-12, AGT-17, AGT-31, AGT-36, AGT-82, AGT-110, AGT-115 |
-| `CONTEXT_CAPS`                                                                  | [`model-context.rules.ts`](src/context/model-context.rules.ts)                      | AGT-74                                                                  |
-| `DEFINITION_CAPS`                                                               | [`definition.rules.ts`](src/definition/definition.rules.ts)                         | AGT-75                                                                  |
-| Default input and output limits of a local tool                                 | [`local.tool.ts`](src/tools/local.tool.ts)                                          | AGT-73                                                                  |
-| Default input and output limits of a file or skill tool                         | [`workspace-tool.service.ts`](src/tools/workspace-tool.service.ts)                  | AGT-73                                                                  |
+| Policy value                                                                    | Value                                                                               | Serves                                                          |
+| ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| The limits of a task: steps, attempts, calls, sizes, tokens, reserves, deadline | The caller's ([Story Play](../../domain/story-play/src/writing/turn/turn.rules.ts)) | AGT-2, AGT-10, AGT-12, AGT-17, AGT-31, AGT-36, AGT-109, AGT-115 |
+| `CONTEXT_CAPS`                                                                  | [`model-context.rules.ts`](src/context/model-context.rules.ts)                      | AGT-74                                                          |
+| `DEFINITION_CAPS`                                                               | [`definition.rules.ts`](src/definition/definition.rules.ts)                         | AGT-75                                                          |
+| Default input and output limits of a local tool                                 | [`local.tool.ts`](src/tools/local.tool.ts)                                          | AGT-158                                                         |
+| Default input and output limits of a file or skill tool                         | [`workspace-tool.service.ts`](src/tools/workspace-tool.service.ts)                  | AGT-158                                                         |
 
 ## Best effort
 
-None: every refusal of a call is told, every outcome is given whole, and what a tool may lose is for its owner to say.
+None: every outcome is given whole, and what a tool may lose is for its owner to say.
 
 ## Concerns
 
 | Concern                   | Answer                                                                                                   |
 | ------------------------- | -------------------------------------------------------------------------------------------------------- |
 | Authorization             | AGT-8, AGT-9, AGT-67. The package knows no user: what a call may do is decided by the owner of the tool. |
-| Untrusted input           | AGT-9 to AGT-11, AGT-22, AGT-30, AGT-42, AGT-48, AGT-61, AGT-103, AGT-104, AGT-131, AGT-132              |
+| Untrusted input           | AGT-9 to AGT-11, AGT-22, AGT-30, AGT-42, AGT-48, AGT-61, AGT-103, AGT-104, AGT-131                       |
 | Secrets and personal data | AGT-70, AGT-155                                                                                          |
 | Concurrent calls          | AGT-14. Each turn keeps its own state, and the services keep none.                                       |
-| Repetition and retry      | AGT-5, AGT-13, AGT-39, AGT-44, AGT-68, AGT-98, AGT-128                                                   |
+| Repetition and retry      | AGT-5, AGT-13, AGT-39, AGT-44, AGT-68                                                                    |
 | A dependency fails        | AGT-7, AGT-18, AGT-51, AGT-87, AGT-138, AGT-150                                                          |
 | Atomicity                 | AGT-139. Everything else that a call changes is kept whole by the owner of the tool.                     |
 | Retention and erasure     | None: nothing is stored.                                                                                 |
 | Telemetry                 | AGT-19, AGT-45, AGT-80, AGT-155                                                                          |
-| Paid or external calls    | AGT-5, AGT-86, AGT-98. The caller sends each step and holds the money for it.                            |
+| Paid or external calls    | AGT-5, AGT-86. The caller sends each step and holds the money for it.                                    |
 
 ## Not required
 
@@ -532,10 +510,11 @@ None: every refusal of a call is told, every outcome is given whole, and what a 
 
 Here a page above this set, a promise of it or the set of a consumer says one thing and the build does another. The target is settled; only the way there is open.
 
-- **Defect:** a passage that is taken up again shortly before its deadline can lose the work already paid for. The turn is then run again from its first step, with the clock of now. Once the time left is within the final reserve, already its first step counts as final and offers only the submission, so the recorded reply that asked for another tool is refused, and the work ends. Target: [admitted work resumes from what is recorded](../../../docs/system/durability-and-recovery.md#required-behavior). Decides: the tech lead, how; the clock is Story Play's. Waits: AGT-P5, AGT-68, AGT-110.
-- **Defect:** nobody checks that the tools of a task are still those that were admitted. The [system](../../../docs/system/security-boundaries.md#model-tools-and-agent-execution) wants a changed tool, terminal or limit refused before any tool binds. The digest here is made for that, but Story Play neither keeps nor compares it. Work that is taken up again after a new version was installed so goes on with other tools. Decides: the tech lead, how; the change is Story Play's. Waits: AGT-P4, AGT-40.
-- **Defect:** calls that never ran because an earlier one ended the work, and submissions held back, are not recorded. Story Play promises to record them (SP-57), and reads only the code of the outcome. An operator so sees fewer calls than the model proposed. Decides: the tech lead, how; the change is Story Play's. Waits: AGT-P11, AGT-19.
 - **Defect:** in its last steps the Storyteller is told, out of the participant's sight, to "state plainly what is incomplete". That suits a report; in a story the words can end up in the passage. [Nothing hidden shapes the writing](../../../docs/product/storyteller/profiles-and-settings.md#invariants). Target: the last step says how to finish and nothing about what to write. Decides: the tech lead, the words. Waits: AGT-113.
+- **Defect:** a tool can reach the model as more than a description. AGT-125 holds for the tools that Agents binds. What a package hands in as a binding of its own, a function included, is passed on as it is, and the library that sends the step would run it before anybody has admitted the call. No package does so today. Target: Agents passes on only the description and the schemas, and [Models](../models/REQUIREMENTS.md#open-questions) refuses anything more. Waits: AGT-P4, AGT-43, AGT-125.
+- **Defect:** work that is run again shortly before its deadline can lose what was already paid for ([Story Play](../../domain/story-play/REQUIREMENTS.md#defects-to-fix)). Waits: AGT-P5, AGT-68, AGT-109.
+- **Defect:** nobody compares the tools of a task with those that were admitted ([Story Play](../../domain/story-play/REQUIREMENTS.md#defects-to-fix)). Waits: AGT-P4, AGT-40.
+- **Defect:** calls that never ran are not recorded, and those of a batch that ends the work are told to nobody ([Story Play](../../domain/story-play/REQUIREMENTS.md#defects-to-fix)). Waits: AGT-P11, AGT-19, AGT-80.
 
 ### Questions for the owner
 
@@ -544,11 +523,8 @@ No question about a person, money or the product was found that a product page d
 ### For the tech lead to find out
 
 - **Needs clarification:** which small faults may still end the whole work? A tool name that the model made up, a call id that an earlier step already used, a result that is too large, and a read that failed because the database was busy for a moment each end the turn, although nothing was changed; the passage fails and what it cost counts. Recommended: tell the model and go on, as for the other mistakes. Decides: the tech lead. Waits: AGT-P8, AGT-9, AGT-11, AGT-17, AGT-18, AGT-138.
-- **Needs clarification:** who stops a tool that is more than a description? AGT-125 holds for the tools that Agents binds. A package can also hand in a binding of its own, and what that holds, a function included, is passed on as it is; the library that sends the step would run it before anybody has admitted the call. No package does so today. [Models](../models/REQUIREMENTS.md#open-questions) asks the same for its side. Recommended: Agents hands on only the description and the schemas, and Models refuses anything more. Decides: the tech lead. Waits: AGT-P4, AGT-43, AGT-125.
-- **Needs clarification:** must a turn still be able to run as Workflow code? The [concept page](../../../docs/architecture/concepts/durable-execution.md#how-it-works) and the [decision](../../../docs/decisions/0012-mastra-ai-sdk-openrouter.md#decision-drivers) say that it does; Story Play runs it inside one Activity. Recommended: correct the page, and keep the statement only if a turn is to go back into a Workflow. Decides: the tech lead. Waits: AGT-69.
-- **Needs clarification:** who reads the rest of the outcome? Story Play reads the code alone. Nobody was found who reads the changes made, the steps and attempts used, or the tokens counted; and the tokens leave out a last step that failed or whose outcome is unknown, although it may have been sent. Recommended: decide with the defect about calls that never ran. Decides: the tech lead. Waits: AGT-20, AGT-130.
-- **Needs clarification:** who keeps a step within the input tokens that are left? They are offered with each step, and Model Execution does not read them, so a task can pass its allowance by one step (AGT-156). Recommended: check them where the size of the message is known, or stop offering them. Decides: the tech lead. Waits: AGT-117, AGT-156.
-- **Needs clarification:** who needs the custody of a file call? The decision for Mastra's tools has [both inputs recorded](../../../docs/decisions/0012-mastra-ai-sdk-openrouter.md#consequences). Story Play keeps only the digest of tool, version and input, and nobody was found who compares or reads it. Recommended: keep with the call what an operator needs to see, and drop the rest. Decides: the tech lead. Waits: AGT-62, AGT-66, AGT-148.
-- **Needs clarification:** who needs to settle a call from outside? `invocationSettlement` is offered for tools that check their own input, and nothing in production uses it. Decides: the tech lead. Waits: AGT-76.
-- **Needs clarification:** may a turn throw when the caller's clock or its answer about cancellation throws? It does today, and the caller then gets an error in place of an outcome. Neither can throw in Story Play. Recommended: say in the interface that they must not. Decides: the tech lead. Waits: AGT-1.
+- **Needs clarification:** is a step whose port throws failed, or unknown? The turn ends with `generation-failed`, though the step may have been sent, while a tool port that throws gives `unknown`. In Story Play nobody is misled: it keeps the error, throws it again after the turn and leaves the decision to recovery. Another caller would read a failure. Recommended: `generation-unresolved`. Decides: the tech lead. Waits: AGT-P6, AGT-7.
+- **Needs clarification:** does a turn run as Workflow code or inside one Activity? The [first decision](../../../docs/decisions/0008-temporal-durable-execution.md#decision) makes each model call and each tool call an Activity, and the [second](../../../docs/decisions/0012-mastra-ai-sdk-openrouter.md#decision-drivers) and the [concept page](../../../docs/architecture/concepts/durable-execution.md#how-it-works) run the turn as Workflow code. Story Play runs the whole turn in one Activity, and no decision for that was found. Its records in PostgreSQL already let a second run find what was paid. Recommended: keep the one Activity, once the defect of the second run is fixed, and correct the decisions and the page. Decides: the tech lead, who brings the change of a decision to the owner. Waits: AGT-69.
+- **Needs clarification:** who reads the rest of the outcome? Story Play reads the code alone. Nobody was found who reads the changes made, the steps and attempts used, or the tokens counted. The tokens leave out a last step that failed or whose outcome is unknown, although it may have been sent. Recommended: decide with the defect about calls that never ran. Decides: the tech lead. Waits: AGT-20, AGT-130.
+- **Needs clarification:** who needs the custody of a file call? The decision for Mastra's tools has [both inputs recorded](../../../docs/decisions/0012-mastra-ai-sdk-openrouter.md#consequences). Story Play keeps only the digest of tool, version and input, and nobody was found who compares or reads it. Recommended: keep with the call what an operator needs to see, and drop the rest. Decides: the tech lead. Waits: AGT-62, AGT-66.
 - **Needs clarification:** how much of a file does the model see at once? Mastra cuts what `read_file` shows after about 2,000 tokens, and a file is read on by lines, so the rest of a single very long line cannot be read. This set does not say so, and Story Play counts on reading whatever was written (SP-230). Recommended: set the bound in `WORKSPACE_TOOLS_CONFIG` and state it. Decides: the tech lead. Waits: AGT-P9, AGT-58.

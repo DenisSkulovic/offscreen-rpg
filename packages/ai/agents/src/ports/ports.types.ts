@@ -4,7 +4,7 @@ import type { JSONValue, ModelMessage } from 'ai';
 import type { Terminal } from '../definition/definition.types.js';
 
 export type StepRequest = Readonly<{
-  /** `<turnId>:s<n>`, from 1 (AGT-128). */
+  /** `<turnId>:s<n>`, from 1 (AGT-44). */
   stepId: string;
   instructions: string;
   messages: readonly ModelMessage[];
@@ -70,7 +70,7 @@ export type ToolInvocation = Readonly<{
 export interface TurnPorts {
   generateStep(request: StepRequest): Promise<StepObservation>;
   invokeTool(call: ToolInvocation): Promise<ToolOutcome>;
-  /** Told of each call refused without being invoked (AGT-80, AGT-101); it changes nothing. */
+  /** Told of each call refused without being invoked (AGT-80); it changes nothing. */
   callRefused?(refused: {
     readonly ordinal: number;
     readonly toolName: string;

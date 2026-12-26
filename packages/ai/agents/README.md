@@ -17,11 +17,11 @@ Dependencies: `ai` (types only in `./turn`), `zod`, `@mastra/core` 1.82.0 (compo
 
 The files and the services are specified in [REQUIREMENTS.md](REQUIREMENTS.md#files).
 
-**Effect keys.** A turn names the effect of call `n` as `<turnId>:e<n>` (AGT-44) and step `n` as `<turnId>:s<n>` (AGT-128). Story Play persists both and parses the ordinal back from the key.
+**Effect keys.** A turn names the effect of call `n` as `<turnId>:e<n>` and step `n` as `<turnId>:s<n>` (AGT-44). Story Play persists both and parses the ordinal back from the key.
 
-**Token accounting.** Each step observation reports its token usage. The turn sums it and offers each step only the remainder. A count a step does not report is charged as everything the step was offered (AGT-36 to AGT-38, AGT-116, AGT-117).
+**Token accounting.** Each step observation reports its token usage. The turn sums it and offers each step only the remainder. A count a step does not report is charged as everything the step was offered (AGT-36 to AGT-38, AGT-116).
 
-**Mastra bindings.** `bindFileTools` binds `read_file`, `write_file`, `edit_file`, `list_files`, `delete`, `grep` and `move_file` (Agents' own tool on the filesystem's `moveFile`, since Mastra has none); `bindSkillTools` binds `skill` and `skill_read`. Every Workspace must be built with `WORKSPACE_TOOLS_CONFIG`. A per-call filesystem proxy notes entry into any mutating method. With no owner fact, a call that entered none is a known no-effect, and one that entered a mutation is `unknown`. Mastra's own refusal classes map to recoverable codes. Any other error goes through the host's `refusalOf` mapping, given at binding. The proxy also remembers a host refusal that a read swallowed, and the call then returns it (AGT-63 to AGT-65, AGT-149 to AGT-154). Agents names no host error class (AGT-71).
+**Mastra bindings.** `bindFileTools` binds `read_file`, `write_file`, `edit_file`, `list_files`, `delete`, `grep` and `move_file` (Agents' own tool on the filesystem's `moveFile`, since Mastra has none); `bindSkillTools` binds `skill` and `skill_read`. Every Workspace must be built with `WORKSPACE_TOOLS_CONFIG`. A per-call filesystem proxy notes entry into any mutating method. With no owner fact, a call that entered none is a known no-effect, and one that entered a mutation is `unknown`. Mastra's own refusal classes map to recoverable codes. Any other error goes through the host's `refusalOf` mapping, given at binding. The proxy also remembers a host refusal that a read swallowed, and the call then returns it (AGT-63 to AGT-65, AGT-63 to AGT-154). Agents names no host error class (AGT-71).
 
 ## Consumers
 
@@ -35,7 +35,7 @@ The files and the services are specified in [REQUIREMENTS.md](REQUIREMENTS.md#fi
 
 - **Integrated through Story Play.** Story Play runs the turn inside one Temporal Activity, not as Workflow code, covered by Story Play's own suites. This package's tests are provider-free and in-process. Funded execution is not established here; see Story Play and [STATUS](../../../STATUS.md).
 - **Custody is persisted by the consumer.** The Mastra bindings return custody (AGT-62); Story Play's effect records keep the intent digest and tool version, not the raw input digest or the effective input. What of it is needed is an [open question](REQUIREMENTS.md#open-questions).
-- **Work under way.** An Activity that runs again takes the turn from its first step and finds the recorded model calls by step id and the tool calls by effect key. A change of the step request, the order of port calls or the outcome can so send it astray (AGT-72). Nothing compares the tools of such a run with those admitted; that is a [known defect](REQUIREMENTS.md#open-questions).
+- **Work under way.** An Activity that runs again takes the turn from its first step and finds the recorded model calls by step id and the tool calls by effect key. A change of the step request, the order of port calls or the outcome can so send it astray (AGT-72). Nothing compares the tools of such a run with those admitted; that is a [known defect](../../domain/story-play/REQUIREMENTS.md#defects-to-fix).
 
 ## Build and test
 
@@ -43,4 +43,4 @@ The files and the services are specified in [REQUIREMENTS.md](REQUIREMENTS.md#fi
 
 Every test titled with statement IDs is a specification test of those statements; tests without IDs are implementation tests.
 
-AGT-45, AGT-70 to AGT-72 and AGT-79 are verified by inspection; AGT-156 by analysis over the tests of AGT-37 and AGT-38.
+AGT-45, AGT-70 to AGT-72 and AGT-79 are verified by inspection.
