@@ -22,6 +22,7 @@ import {
   ofRelease,
   podsOf,
   render,
+  template,
   WITH_BILLING,
   WITH_WORKER,
 } from '../../../tests/render.ts';
@@ -315,6 +316,47 @@ test('WL-23 a repair starts on time or is skipped, and is over before the next i
   assert.equal(job.template.spec.terminationGracePeriodSeconds, 10);
 });
 
+/** What the Worker is told of the two expiries, in the order of its settings. */
+const expiriesOf = (values: Record<string, string>) => {
+  const { env } = applicationOf(apps(values), 'worker');
+  return [
+    env.get('TEMPORAL_HISTORY_RETENTION'),
+    env.get('TEMPORAL_PAYLOAD_EXPIRY'),
+  ];
+};
+const DECLARED = {
+  'services.temporal.external.historyRetention': '72h',
+  'services.objectStorage.external.payloadExpiry': '5d',
+};
+
+test('WL-24 the Worker is told the periods that the environment declares for its external services', () => {
+  assert.deepEqual(expiriesOf(DECLARED), ['72h', '5d']);
+});
+
+test.each(Object.keys(DECLARED))(
+  'WL-24 a Worker beside an external service does not render without %s',
+  (name) => {
+    const { status, stderr } = template('kind', {
+      ...WITH_WORKER,
+      ...DECLARED,
+      [name]: '',
+    });
+
+    assert.notEqual(status, 0);
+    assert.ok(stderr.includes(`${name} is required`), stderr);
+  },
+);
+
+test('WL-24 periods of external services are not told of services in the cluster', () => {
+  const inCluster = {
+    ...DECLARED,
+    'services.temporal.mode': 'in-cluster',
+    'services.objectStorage.mode': 'in-cluster',
+  };
+
+  assert.deepEqual(expiriesOf(inCluster), [undefined, undefined]);
+});
+
 test.todo(
-  'WL-24 the Worker is told the retention and the payload expiry that are applied',
+  'WL-24 the Worker is told the periods that the platforms in the cluster apply',
 );
