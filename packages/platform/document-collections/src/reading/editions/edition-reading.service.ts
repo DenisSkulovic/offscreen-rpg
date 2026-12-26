@@ -67,7 +67,7 @@ export interface HistoryOptions {
   readonly authorize: ExactAuthorize;
   readonly beforeEdition?: number | undefined;
   readonly limit?: number | undefined;
-  /** A masked document is not available, exactly like a missing one (Story Play overlay). */
+  /** A masked document is not available, exactly like a missing one. */
   readonly maskedDocumentIds?: ReadonlySet<string> | undefined;
 }
 

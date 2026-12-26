@@ -15,6 +15,10 @@ Browser screens for reading and continuing a story: the current passage and its 
 
 The [file list](REQUIREMENTS.md#files) names every file and its job.
 
+## Component jobs
+
+A component is built when a surface needs it: the reading surface, the passage text, the option group, navigation between the current passage, the journal and stories, the read-only past passage, system feedback (waiting, accepted, blocked, uncertain, failed, recovered: never by color or animation alone), scene media, and ordinary forms. What the participant sees of the look is in [presentation](../../../docs/product/experience/reading-and-choosing.md#presentation); the shared parts are in the [design system](../design-system/README.md).
+
 ## Development
 
 `pnpm test:unit --filter=@offscreen/story-play-web` runs the specification tests, one beside each file and titled by the `SPW` IDs they prove; a `(not built)` statement waits as a todo in the spec of the file that would show it.

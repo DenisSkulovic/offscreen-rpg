@@ -76,7 +76,7 @@ The values and their defaults are in [`environments/defaults.yaml`](../../enviro
   Without it, everybody would share one limit, or a caller could escape it. (for GW-P3)
 - **GW-10** The Gateway writes no record of single requests: no address of a client and no URL.
   Where an environment has a proxy of its own in front, that one is set to write none either.
-  Without it, the URL of a live story, with its private mark of the session, would stand in a log. (for GW-P3)
+  Without it, the URL of an open stream, with its private mark of the session, would stand in a log. (for GW-P3)
 
 ## Services
 

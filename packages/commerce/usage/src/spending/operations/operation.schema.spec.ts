@@ -146,7 +146,7 @@ test.each([
   },
 );
 
-test('USG-114 an operation is opened for a story or for none', () => {
+test('USG-114 an operation is opened with an id of what the work is for, or with none', () => {
   const stories = [STORY, null, undefined, '', 'a\0b', 'é'.repeat(129)];
 
   const accepted = stories.map(

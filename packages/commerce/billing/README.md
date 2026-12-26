@@ -71,7 +71,7 @@ Production hardening, in rough priority order:
 - **No operator view or alert** for events ending `failed`, `owner_mismatch` or `unmapped_customer`, operations stuck pending, or a second live subscription on one Customer.
 - **Events are processed in the API process after the response.** A crash in between leaves them to the sweep; a Worker consumer would take this load off the API.
 - **Stripe rate limits** (lower in test mode) are not budgeted; `refreshAccount` is bounded only by the route rate limit and a 10-second quiet period.
-- **A reused checkout URL is not re-checked** while more than a minute of its hour remains; if that session completed but its events were lost and the subscription was then cancelled, the participant reaches a finished session until it expires.
+- **A reused checkout URL is not re-checked** while more than a minute of its hour remains; if that session completed but its events were lost and the subscription was then cancelled, the person reaches a finished session until it expires.
 - **Webhook endpoint configuration** (the event types sent, secret rotation with two secrets) is manual.
 - **Account deletion** removes neither the Stripe Customer nor Billing's rows; what must go and what stays is [settled](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted) and not built.
 - **Live mode** is refused everywhere. Enabling it needs the owner's authorization, a migration relaxing the `livemode = false` checks, tax and invoicing decisions, and a security review.

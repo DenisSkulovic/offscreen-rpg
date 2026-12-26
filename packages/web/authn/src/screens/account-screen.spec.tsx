@@ -49,7 +49,7 @@ describe('AccountScreen', () => {
     expect(screen.getByText('עדה')).toHaveAttribute('dir', 'auto');
   });
 
-  it('AW-6 a participant signs out and leaves for the sign-in page', async () => {
+  it('AW-6 a person signs out and leaves for the sign-in page', async () => {
     const signOut = authOperation('sign-out', 'accepted');
     const assign = vi.fn();
     vi.stubGlobal('location', { assign });

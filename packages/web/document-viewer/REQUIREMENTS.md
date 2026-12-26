@@ -7,12 +7,12 @@
 
 ## Purpose
 
-The viewer shows a document that the Storyteller wrote, so that a reader can read it comfortably and nothing in it can act on the reader's behalf.
+The viewer shows a document whose author is not trusted, such as a model, so that a reader can read it comfortably and nothing in it can act on the reader's behalf.
 Consumers: `@offscreen/library-web` (the story archive).
 
 ## Promises
 
-- **DV-P1** **A document does nothing by itself.** Whatever the Storyteller wrote, showing it runs nothing, contacts nobody and leaves nothing behind in the browser. Only a link that the reader follows leads anywhere, and only to a web address or within the same document.
+- **DV-P1** **A document does nothing by itself.** Whoever wrote it and whatever it holds, showing it runs nothing, contacts nobody and leaves nothing behind in the browser. Only a link that the reader follows leads anywhere, and only to a web address or within the same document.
   For: [model output is untrusted](../../../docs/system/security-boundaries.md#trust-boundaries), [who sees a story](../../../docs/product/policies/privacy-and-data.md#who-sees-a-story).
 - **DV-P2** **Everyone can read it.** A document can be read and its links followed by keyboard, with a screen reader, in a narrow window, with large text and in the reader's own colors. Text in a script that runs from right to left is not shown in its own direction yet.
   For: [accessibility](../../../docs/product/policies/accessibility.md#required-behavior), [settings](../../../docs/product/experience/settings.md#personal-settings).
