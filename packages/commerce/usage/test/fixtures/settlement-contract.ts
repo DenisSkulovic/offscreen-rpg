@@ -8,7 +8,7 @@ const IGNORED = { kind: 'settled', warnings: ['report_ignored'] };
 
 /** Naming the provider's effect of a call, and what the call cost. */
 export function settlementContract(start: StartCase): void {
-  test('USG-234 USG-22 USG-25 USG-29 USG-147 USG-150 USG-154 USG-155 USG-160 USG-170 USG-210 USG-211 each cost is booked exactly with its basis, identity and measurements, and one above the reservation is warned about', async () => {
+  test('USG-234 USG-22 USG-25 USG-29 USG-147 USG-150 USG-154 USG-155 USG-160 USG-210 USG-211 each cost is booked exactly with its basis, identity and measurements, and one above the reservation is warned about', async () => {
     const c = await start();
     const operationId = await c.opened({ maxAttempts: 4 });
     const effectId = randomUUID();

@@ -312,7 +312,7 @@ test.each([
   },
 );
 
-test('USG-73 USG-173 USG-174 the longest due record is claimed first, by the case’s own time, and falls due again when its claim ends', async () => {
+test('USG-73 USG-173 the longest due record is claimed first, by the case’s own time, and falls due again when its claim ends', async () => {
   const at = { now: Date.parse('2026-06-01T01:00:00.000Z') };
   const attempts = [
     makeEstimate(LATER, '2026-06-01T00:59:00.000Z'),

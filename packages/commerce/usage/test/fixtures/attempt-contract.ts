@@ -5,7 +5,7 @@ import type { StartCase } from './contract-case.js';
 
 /** Reserving, authorizing and releasing a provider call, and whether it is clear. */
 export function attemptContract(start: StartCase): void {
-  test('USG-234 USG-16 USG-128 USG-129 a call is reserved with its route, host and quote, inside what its operation holds', async () => {
+  test('USG-234 USG-16 USG-128 USG-129 USG-278 a call is reserved with its route, host and quote, inside what its operation holds', async () => {
     const c = await start();
     const operationId = await c.opened();
 
@@ -56,7 +56,7 @@ export function attemptContract(start: StartCase): void {
     ]);
   });
 
-  test('USG-234 USG-130 the host of a call is no part of its route: it is reserved in the one allocation, and its key is found whatever the host', async () => {
+  test('USG-234 USG-62 the host of a call is no part of its route: it is reserved in the one allocation, and its key is found whatever the host', async () => {
     const c = await start();
     const operationId = await c.opened();
     await c.reserve(operationId, 'k1', {
@@ -105,7 +105,7 @@ export function attemptContract(start: StartCase): void {
     });
   });
 
-  test('USG-234 USG-17 USG-131 USG-132 USG-133 USG-136 a reservation is refused by its route, the remainder of its own allocation and the number of attempts', async () => {
+  test('USG-234 USG-17 USG-131 USG-133 USG-136 a reservation is refused by its route, the remainder of its own allocation and the number of attempts', async () => {
     const c = await start();
     const operationId = await c.opened({ maxAttempts: 2 });
 
@@ -263,7 +263,7 @@ export function attemptContract(start: StartCase): void {
     });
   });
 
-  test('USG-234 USG-77 USG-168 USG-197 a freeze refuses nothing else', async () => {
+  test('USG-234 USG-197 USG-168 a freeze refuses nothing else', async () => {
     const c = await start();
     const taskKey = randomUUID();
     const operationId = await c.opened({ taskKey });
@@ -297,7 +297,7 @@ export function attemptContract(start: StartCase): void {
     expect(clearance.kind).toBe('clear');
   });
 
-  test('USG-234 USG-56 USG-203 USG-205 an attempt is pending until it is settled, then clear with what it cost', async () => {
+  test('USG-234 USG-56 USG-203 an attempt is pending until it is settled, then clear with what it cost', async () => {
     const c = await start();
     const operationId = await c.opened();
     const attemptId = await c.authorized(operationId, 'k1');

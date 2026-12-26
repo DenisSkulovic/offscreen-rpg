@@ -234,7 +234,7 @@ test('USG-99 an operation opened while an elapsed limit is retired is in none of
   assert.deepEqual(windows, [{ settled: 100, recorded: 0 }]);
 });
 
-test('USG-6 USG-107 USG-109 an elapsed limit counts the settled cost of its current window and every hold, whatever window it was admitted in', async () => {
+test('USG-6 USG-108 an elapsed limit counts the settled cost of its current window and every hold, whatever window it was admitted in', async () => {
   const { accountId } = await fundedAccount(t, { account: 100_000n });
   assert.equal(
     (
@@ -274,7 +274,7 @@ test('USG-6 USG-107 USG-109 an elapsed limit counts the settled cost of its curr
   );
 });
 
-test('USG-6 USG-101 USG-109 a calendar limit counts the settled cost admitted in its current period, and a hold stays counted when its period ends', async () => {
+test('USG-6 USG-108 a calendar limit counts the settled cost admitted in its current period, and a hold stays counted when its period ends', async () => {
   const { accountId } = await fundedAccount(t, { account: 100_000n });
   const amountMicrousd = 1000n;
   await setScoped(t.owner, { accountId, window: 'day', amountMicrousd });

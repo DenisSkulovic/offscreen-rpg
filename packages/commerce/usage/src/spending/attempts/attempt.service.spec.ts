@@ -55,7 +55,7 @@ test.each([
   { host: 'host-a', stored: 'host-a' },
   { host: undefined, stored: null },
 ])(
-  'USG-16 USG-128 USG-129 a call on the host $host is recorded with its route and quote, held in its allocation and counted',
+  'USG-16 USG-128 USG-129 USG-278 a call on the host $host is recorded with its route and quote, held in its allocation and counted',
   async ({ host, stored }) => {
     const { attemptService, writes } = setup([
       makeOperationLock(),
@@ -348,7 +348,7 @@ test.each([
   },
   { state: 'authorized', kind: 'pending', cost: {}, settlement: null },
 ])(
-  'USG-56 USG-197 USG-203 USG-205 a $state attempt is $kind, found by its operation, key and binding, and neither the payer nor the closure is read',
+  'USG-56 USG-197 USG-203 a $state attempt is $kind, found by its operation, key and binding, and neither the payer nor the closure is read',
   async ({ state, kind, cost, settlement }) => {
     const { attemptService, queries } = setup([
       makeClearanceRead([makeAttemptRow({ state, ...cost })]),

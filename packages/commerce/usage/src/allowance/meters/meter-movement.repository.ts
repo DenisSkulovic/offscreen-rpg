@@ -189,7 +189,7 @@ export class MeterMovementRepository {
 
   /**
    * The elapsed windows recorded for the operation whose limit's scope is one of the route's
-   * five scopes receive the account's settled delta, and no other window does (USG-107).
+   * five scopes receive the account's settled delta, and no other window does (USG-108).
    */
   private async addToWindows(
     tx: Tx,

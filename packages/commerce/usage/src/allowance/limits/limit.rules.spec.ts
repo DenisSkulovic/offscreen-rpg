@@ -40,7 +40,7 @@ function refusalOf(...rooms: readonly Room[]) {
   });
 }
 
-test('USG-6 USG-100 USG-108 a lifetime limit counts everything settled and held, in no period', () => {
+test('USG-6 USG-108 a lifetime limit counts everything settled and held, in no period', () => {
   const limit = limitRow();
 
   expect(countLimit(limit, makeCountFacts())).toStrictEqual({
@@ -60,7 +60,7 @@ test.each([
   { window: 'week', settled: 20n, counted: 70n, remaining: 930n },
   { window: 'month', settled: 30n, counted: 80n, remaining: 920n },
 ] as const)(
-  'USG-5 USG-6 USG-108 USG-109 a $window limit counts what this $window settled, plus everything held',
+  'USG-5 USG-6 USG-108 a $window limit counts what this $window settled, plus everything held',
   ({ window, settled, counted, remaining }) => {
     const limit = limitRow({ window });
 
@@ -99,7 +99,7 @@ test.each([
   { when: 'has ended', newestWindow: makeWindow({ current: false }) },
   { when: 'was never opened', newestWindow: undefined },
 ])(
-  'USG-6 USG-108 USG-109 an elapsed limit whose window $when counts only what is held, in no period',
+  'USG-6 USG-108 an elapsed limit whose window $when counts only what is held, in no period',
   ({ newestWindow }) => {
     const windows = new Map(
       newestWindow === undefined ? [] : [[ELAPSED.id, newestWindow]],
@@ -363,7 +363,7 @@ test.each([
   },
 );
 
-test('USG-112 a limit below what it counts refuses the smallest opening', () => {
+test('USG-118 a limit below what it counts refuses the smallest opening', () => {
   const counted = [makeCounted({}, -500n)];
 
   const refusal = admissionRefusal({

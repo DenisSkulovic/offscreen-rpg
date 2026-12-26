@@ -68,7 +68,7 @@ async function open(
   );
 }
 
-test('USG-2 USG-78 USG-79 createAccount creates one account per user and never unfreezes it', async () => {
+test('USG-2 USG-78 createAccount creates one account per user and never unfreezes it', async () => {
   const userId = `user-${randomUUID()}`;
   const first = await run(t.db, (tx, fin) => createAccount(tx, fin, userId));
   assert.ok(first.kind === 'account');
@@ -162,7 +162,7 @@ test('USG-198 an authorization that was already waiting when a freeze commits is
   assert.deepEqual(await authorization, FROZEN);
 });
 
-test("USG-80 USG-81 spending in one mode never changes the other mode's totals or headroom", async () => {
+test("USG-9 USG-81 spending in one mode never changes the other mode's totals or headroom", async () => {
   const { accountId } = await fundedAccount(t, { account: 500n });
   await run(t.owner, (tx, fin) =>
     setLimit(tx, fin, {
@@ -189,7 +189,7 @@ test("USG-80 USG-81 spending in one mode never changes the other mode's totals o
   });
 });
 
-test('USG-8 USG-112 USG-216 lowering a limit reports a negative remaining and refuses new operations but not the work of an open one', async () => {
+test('USG-8 USG-118 USG-216 lowering a limit reports a negative remaining and refuses new operations but not the work of an open one', async () => {
   const { accountId } = await fundedAccount(t, { account: 1000n });
   const op = await openBound(t.db, accountId, { cap: 600n, maxAttempts: 2 });
   await run(t.owner, (tx, fin) =>

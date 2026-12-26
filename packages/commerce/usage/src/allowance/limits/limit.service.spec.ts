@@ -142,7 +142,7 @@ test.each([
   },
 );
 
-test('USG-61 USG-94 USG-96 retiring a limit marks it and records the retirement, and touches nothing else', async () => {
+test('USG-61 USG-94 USG-39 retiring a limit marks it and records the retirement, and touches nothing else', async () => {
   const { retireLimit, writes } = setup([
     ...makeChangeFacts({ version: 2 }),
     ...CHANGE_WRITES,

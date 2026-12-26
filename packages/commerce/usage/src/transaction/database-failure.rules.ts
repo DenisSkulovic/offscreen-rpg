@@ -33,7 +33,7 @@ export function decideFailure(
 /**
  * The SQLSTATE of a database failure: a five-character `code` on an error that also has the
  * driver's `severity`, on the error or its `cause` chain (USG-258). The driver's class is not
- * tested, because duplicate copies of the driver would defeat `instanceof` (USG-259).
+ * tested, because duplicate copies of the driver would defeat `instanceof`.
  */
 function findDatabaseCode(error: unknown): string | undefined {
   for (let layer = error, depth = 0; depth < MAX_CAUSES; depth += 1) {

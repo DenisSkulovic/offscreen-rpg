@@ -15,7 +15,7 @@ export const reserveInput = z.strictObject({
   source: text(),
   provider: text(),
   item: text(),
-  /** The upstream execution host, when known before dispatch: evidence only (USG-130). */
+  /** The upstream execution host, when known before dispatch: never a limit dimension (USG-278, USG-62). */
   host: text().optional(),
   amountMicrousd: micro,
   /** Only verify the stored attempt of this key; never allocate (USG-57). */

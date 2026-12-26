@@ -18,7 +18,7 @@ function setup(statement: string) {
   };
 }
 
-test('USG-80 USG-95 USG-217 the platform’s limits are asked for alone, active and of one mode', async () => {
+test('USG-9 USG-95 USG-217 the platform’s limits are asked for alone, active and of one mode', async () => {
   const { limitRepository, db, readFilter } = setup('from "usage_limit"');
 
   await limitRepository.readActiveLimits(db, 'live', null);
@@ -31,7 +31,7 @@ test('USG-80 USG-95 USG-217 the platform’s limits are asked for alone, active 
   ]);
 });
 
-test('USG-36 USG-80 USG-95 an account’s limits are asked for beside the platform’s, active and of one mode', async () => {
+test('USG-36 USG-9 USG-95 an account’s limits are asked for beside the platform’s, active and of one mode', async () => {
   const { limitRepository, db, readFilter } = setup('from "usage_limit"');
 
   await limitRepository.readActiveLimits(db, 'scripted', LIMIT_ACCOUNT);

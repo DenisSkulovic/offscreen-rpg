@@ -335,7 +335,7 @@ test.each([
   },
   { closed_at: AT, states: ['authorized'], expected: { kind: 'closed' } },
 ])(
-  'USG-58 USG-197 USG-206 USG-207 USG-209 an operation closed at $closed_at with attempts $states is $expected.kind, and neither a freeze nor a cost is read',
+  'USG-58 USG-197 USG-206 USG-207 an operation closed at $closed_at with attempts $states is $expected.kind, and neither a freeze nor a cost is read',
   async ({ closed_at, states, expected }) => {
     const { operationService } = setup([
       makeDeliveryRead([makeOperationRow({ closed_at })]),
