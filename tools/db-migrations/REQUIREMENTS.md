@@ -196,7 +196,4 @@ These are decided and wait to be built:
 - **MIG-1:** the test names the packages by hand and so misses a new one. It will find every package that offers `./db` by itself.
 - **MIG-17, MIG-18:** the tests rehearse the move of the stored texts and of the model calls, and a few smaller changes, but nothing asks for a rehearsal of the next one. The [data conventions](../../.agents/rules/stack-data.md#migrations) will.
 - **MIG-8:** `test/fixtures/schema-baseline.json`, a second copy of the last snapshot that is renewed by hand, goes with its tests. A small spec of `canonical-snapshot.rules.ts` stays.
-
-Still open:
-
-- **Needs clarification:** may a migration in the middle have no snapshot (MIG-23)? Today each has one. Recommended: refuse it. Decides: the tech lead. Waits: MIG-23.
+- **MIG-23:** a migration in the middle without a snapshot will be refused like any other. Today each has one, and nobody was found who needs the exception.
