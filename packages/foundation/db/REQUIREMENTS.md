@@ -193,24 +193,23 @@ Constrained by [schema changes](../../../docs/system/compatibility-and-delivery.
 
 `createTestDatabase(options?)` gives an integration test a private, ready database on the disposable server of `scripts/test-services.sh`, under the [integration standard](../../../.agents/rules/integration-testing.md#a-real-private-dependency). The interface specification is `TestDatabase` in [`src/test-database/test-database.client.ts`](src/test-database/test-database.client.ts).
 
-- **DB-52** Without arguments the call returns a new database that holds the whole history in the named folder and no application rows.
+- **DB-52** Without arguments the call returns a new database that holds the whole named history and no application rows.
   Its runtime login may do what a deployment's may and nothing more: it reads and writes rows, takes the next value of a sequence, and creates no table, temporary table or schema, sets no sequence and assumes no other role. (for DB-P7)
 - **DB-53** Each database is private: what is done in one is not seen in another, and any number of files and processes may create theirs at once on one server. (for DB-P7)
 - **DB-54** The server is the one `DB_TEST_ADMIN_URL` names.
   If the variable is unset, the error names the command that starts the services.
   If it names a host other than loopback, or carries a parameter, which could redirect the driver, the call is refused before connecting.
   Without it, a test could change a database that somebody uses. (for DB-P7)
-- **DB-75** The history is that of the folder `DB_TEST_MIGRATIONS` names.
-  A relative name starts at the repository, the nearest folder at or above the working directory that holds `pnpm-workspace.yaml`; an absolute one is taken as it is.
-  If the variable is unset, or the folder holds no journal, the call is refused before connecting, and the error names the variable.
-  Without it, this package would know one application's history, and a test could pass on the history of another checkout. (for DB-P7)
-- **DB-55** The history of the named folder runs once for each content of it on a server; every further database is a copy.
+- **DB-75** The named history is in the folder `DB_TEST_MIGRATIONS` gives, absolute or relative to the repository: up from the working directory, to `pnpm-workspace.yaml`.
+  An unset variable, or a folder without a journal, refuses the call before connecting and names the variable.
+  Without it, a checkout's tests could use another's history. (for DB-P7)
+- **DB-55** The named history runs once for each content of it on a server; every further database is a copy.
   Without it, each test file would spend about half of the [second that a case may take](../../../.agents/rules/integration-testing.md#time-and-waiting) on the history. (for DB-P7)
 - **DB-73** If the process that prepares the first copy dies, the next call prepares it again and never hands out a half-prepared one. (for DB-P7)
 - **DB-56** The roles `game_migrate` and `game_runtime` are created when the server lacks them, as ordinary logins with one fixed disposable password.
   The call never changes or drops a role, and never drops a finished template: the server is disposable.
   Without it, tests that run at the same time would take the login or the template from each other. (for DB-P7)
-- **DB-57** With `upTo`, a migration's tag, `createTestDatabase` returns a database that holds the named folder's history only through that migration; an unknown tag is refused.
+- **DB-57** With `upTo`, a migration's tag, `createTestDatabase` returns a database that holds the history only through that migration; an unknown tag is refused.
   `migrate(upTo?)` of the result then applies the rest, or the part through that tag, as a deployment does.
   Without it, no test could show what a migration does to rows that were there before it. (for DB-P7)
 - **DB-58** The result offers `db` (the runtime login's client), `owner` (the migrator's client), `admin` (a superuser session), the `urls` of the three logins, and `openClient(login)` and `openDatabase(login)` for a further connection or pool.
