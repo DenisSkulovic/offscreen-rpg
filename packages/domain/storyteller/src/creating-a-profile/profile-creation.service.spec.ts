@@ -100,7 +100,7 @@ test('STL-10 create writes the root, the actor as first owner, revision 1 and th
   assert.notEqual(await run('bob'), first);
 });
 
-test('STL-36 a create that names a skill set that cannot mount writes nothing', async () => {
+test('STL-75 a create that names a skill set that cannot mount writes nothing', async () => {
   for (const [names, status] of [
     [['pacing'], 'unknown-skill'],
     [['pacing', 'pacing'], 'ambiguous-skill'],
@@ -123,7 +123,7 @@ test('STL-36 a create that names a skill set that cannot mount writes nothing', 
   }
 });
 
-test('STL-10 STL-36 invalid content, key or source id is refused before any query', async () => {
+test('STL-89 invalid content, key or source id is refused before any query', async () => {
   const { db, statements } = scriptedDatabase();
   await assert.rejects(
     creation.create(db, { ...scope, content: { ...content, name: ' ' } }),
@@ -171,7 +171,7 @@ test('STL-36 a receipt another request holds rolls the new profile back as a con
   assert.equal(statements.at(-1)?.text, 'rollback');
 });
 
-test('STL-36 STL-37 a retried create is answered only to a member of the profile it made', async () => {
+test('STL-36 STL-77 a retried create is answered only to a member of the profile it made', async () => {
   const digest = requestDigest('create', { content });
   const retried = async (
     patch: object,
@@ -207,7 +207,7 @@ test('STL-36 STL-37 a retried create is answered only to a member of the profile
   );
 });
 
-test('STL-37 STL-42 a completed copy replays without its source being read', async () => {
+test('STL-37 STL-16 a completed copy replays without its source being read', async () => {
   const digest = requestDigest('clone', {
     sourceProfileId: id(8),
     sourceRevisionId: id(2),
@@ -226,7 +226,7 @@ test('STL-37 STL-42 a completed copy replays without its source being read', asy
   assert.ok(queries()[1]?.text.endsWith('for share'));
 });
 
-test('STL-16 STL-40 a new copy needs current read access to the source', async () => {
+test('STL-16 STL-40 STL-35 a new copy needs current read access to the source', async () => {
   const sources: ExpectedStatement[][] = [
     [noRoot],
     [root(), roleOf('alice')],
@@ -242,7 +242,7 @@ test('STL-16 STL-40 a new copy needs current read access to the source', async (
   }
 });
 
-test('STL-16 a public reader may copy only the current head', async () => {
+test('STL-13 a public reader may copy only the current head', async () => {
   const { db } = scriptedDatabase([
     noReceipt,
     root({ is_public: true }),
@@ -256,7 +256,7 @@ test('STL-16 a public reader may copy only the current head', async () => {
   });
 });
 
-test('STL-16 STL-42 a member copies an older revision, and a public reader the head, into a new private profile it owns', async () => {
+test('STL-16 STL-13 a member copies an older revision, and a public reader the head, into a new private profile it owns', async () => {
   for (const [role, script] of [
     ['READER', [exact(2)]],
     [undefined, [exact(2), head(2)]],
@@ -297,3 +297,8 @@ test('STL-16 a copy keeps a presentation from before today’s bound as it is', 
     ),
   );
 });
+
+// (not built)
+test.todo(
+  'STL-53 a copy refuses a revision whose text does not match its digest',
+);

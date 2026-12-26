@@ -357,6 +357,8 @@ export interface ProvisionOptions {
 
 /** The real workflows on the Temporal test server (VERIFICATION.md, Durable). */
 export interface DurableHarness extends Harness {
+  /** The task queue of this harness's Workers. */
+  readonly taskQueue: string;
   /** Starts the attempt's real workflow. */
   execute(attemptId: string, storyteller: ScriptedStoryteller): Promise<void>;
   awaitEnd(attemptId: string): Promise<AttemptEnd>;
@@ -374,6 +376,8 @@ export interface DurableHarness extends Harness {
   ): Promise<void>;
   /** Starts a Worker in the place of a lost one. */
   replaceWorker(): Promise<void>;
+  /** Starts a Worker of another build beside what runs, and sends new executions to it. */
+  deploy(buildId: string): Promise<void>;
   /** Starts the illustration's real workflow; the same call twice is a duplicate start. */
   startIllustration(illustrationId: string): Promise<void>;
   /** Waits until the illustration's latest workflow run is closed, however it ended. */
