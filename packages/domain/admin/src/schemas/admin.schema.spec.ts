@@ -64,7 +64,7 @@ test('AD-5 AD-20 a grant names one known action and the right kind of target', (
   }
 });
 
-test('AD-4 a grant’s user IDs are limited by UTF-8 bytes, not characters', () => {
+test('AD-66 a grant’s user IDs are limited by UTF-8 bytes, not characters', () => {
   const withTarget = (resourceUserId: string) => ({
     ...grant,
     resourceUserId,
@@ -73,7 +73,7 @@ test('AD-4 a grant’s user IDs are limited by UTF-8 bytes, not characters', () 
   assert.ok(!accepts(adminGrantSchema, withTarget('é'.repeat(129))));
 });
 
-test('AD-19 a grant list refuses duplicates and more than 200 entries', () => {
+test('AD-20 a grant list refuses duplicates and more than 200 entries', () => {
   assert.ok(
     accepts(adminGrantsSchema, [
       grant,
@@ -92,7 +92,7 @@ test('AD-19 a grant list refuses duplicates and more than 200 entries', () => {
   assert.ok(!accepts(adminGrantsSchema, many));
 });
 
-test('AD-7 AD-8 me and account responses carry no extra facts', () => {
+test('AD-7 AD-37 me and account responses carry no extra facts', () => {
   const me = { environment: grant.environment, actions: ['control.enter'] };
   assert.ok(accepts(adminMeSchema, me));
   assert.ok(
@@ -121,7 +121,7 @@ const change = {
   reason: 'local development',
 };
 
-test('AD-12 an allowance cap is a canonical whole number within bigint', () => {
+test('AD-66 AD-67 an allowance cap is a canonical whole number within bigint', () => {
   assert.ok(accepts(setAllowanceSchema, change));
   assert.ok(
     accepts(setAllowanceSchema, { ...change, limitMicrousd: MAX_BIGINT }),
@@ -143,7 +143,7 @@ test('AD-12 an allowance cap is a canonical whole number within bigint', () => {
   }
 });
 
-test('AD-12 an allowance change needs a plain reason and nothing extra', () => {
+test('AD-46 an allowance change needs a plain reason and nothing extra', () => {
   assert.ok(
     accepts(setAllowanceSchema, { ...change, reason: 'a'.repeat(1024) }),
   );
@@ -154,7 +154,7 @@ test('AD-12 an allowance change needs a plain reason and nothing extra', () => {
   assert.ok(!accepts(setAllowanceSchema, { ...change, scope: 'platform' }));
 });
 
-test('AD-10 a change names exactly one mode and the expected limit version', () => {
+test('AD-10 AD-46 a change names exactly one mode and the expected limit version', () => {
   assert.ok(accepts(setAllowanceSchema, { ...change, mode: 'scripted' }));
   assert.ok(accepts(setAllowanceSchema, { ...change, expectedVersion: '3' }));
   for (const mode of ['both', '', undefined, 'LIVE']) {
@@ -224,7 +224,7 @@ const withLiveLimit = (changed: object) => ({
   modes: { ...usage.modes, live: modeUsage([{ ...limit, ...changed }]) },
 });
 
-test('AD-11 usage totals may exceed bigint and remaining may be negative', () => {
+test('AD-11 AD-67 usage totals may exceed bigint and remaining may be negative', () => {
   assert.ok(accepts(accountUsageSchema, usage));
   for (const remainingMicrousd of ['-0', '+1', '1.0']) {
     assert.ok(
@@ -283,7 +283,7 @@ test('AD-11 there is no fixed number of limits and no cap on sources', () => {
   );
 });
 
-test('AD-11 spending comes a page at a time and resumes from the last scope', () => {
+test('AD-39 spending comes a page at a time and resumes from the last scope', () => {
   const page = {
     status: 'page',
     observedAt: AT,
@@ -313,7 +313,7 @@ test('AD-11 spending comes a page at a time and resumes from the last scope', ()
   assert.ok(!accepts(spendingQuerySchema, { mode: 'other', cursor: '{}' }));
 });
 
-test('AD-11 a missing account is not an account with no limits', () => {
+test('AD-40 a missing account is not an account with no limits', () => {
   assert.ok(
     accepts(accountUsageSchema, {
       status: 'missingAccount',
@@ -355,7 +355,7 @@ test('AD-6 the Usage and allowance grants may leave the target out', () => {
   }
 });
 
-test('AD-19 one actor, action, target and environment is granted once across designations, and a designation names an action and target once', () => {
+test('AD-20 one actor, action, target and environment is granted once across designations, and a designation names an action and target once', () => {
   assert.ok(
     accepts(adminGrantsSchema, [
       grant,
@@ -374,7 +374,7 @@ test('AD-19 one actor, action, target and environment is granted once across des
   );
 });
 
-test('AD-8 an account list holds at most 200 summaries with no other fact', () => {
+test('AD-37 an account list holds at most 200 summaries with no other fact', () => {
   const summary = { userId: 'p', name: 'n', createdAt: AT };
   const list = (count: number) => ({
     accounts: Array.from({ length: count }, () => summary),
@@ -390,7 +390,7 @@ test('AD-8 an account list holds at most 200 summaries with no other fact', () =
   );
 });
 
-test('AD-11 a spending page holds 100 scopes at most, a scope part 256 bytes and a query 2048 characters', () => {
+test('AD-66 a spending page holds 100 scopes at most, a scope part 256 bytes and a query 2048 characters', () => {
   const page = (count: number) => ({
     status: 'page',
     observedAt: AT,
@@ -420,7 +420,7 @@ test('AD-11 a spending page holds 100 scopes at most, a scope part 256 bytes and
   );
 });
 
-test('AD-12 a user without an account has no limit version', () => {
+test('AD-46 a user without an account has no limit version', () => {
   assert.ok(accepts(setAllowanceSchema, { ...change, accountId: null }));
   assert.ok(
     !accepts(setAllowanceSchema, {
@@ -431,7 +431,7 @@ test('AD-12 a user without an account has no limit version', () => {
   );
 });
 
-test('AD-31 a refusal’s body carries its code and request ID and no detail', () => {
+test('AD-53 a refusal’s body carries its code and request ID and no detail', () => {
   const problem = {
     type: 'about:blank',
     title: 'Not found',

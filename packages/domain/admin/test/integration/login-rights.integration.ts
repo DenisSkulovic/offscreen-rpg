@@ -76,7 +76,7 @@ const ELSEWHERE = 'not connected as game_runtime to game';
 const checkRuntime = async (db = testDb.db) =>
   (await localSetup.checkRuntimeDatabaseRole(db)).sort();
 
-test('AD-32 an allowance login with exactly the rights of its grant file is accepted', async () => {
+test('AD-56 an allowance login with exactly the rights of its grant file is accepted', async () => {
   assert.deepEqual(await checkAllowance(await allowanceLogin()), {
     unexpected: [],
     missing: [],
@@ -102,7 +102,7 @@ test.each([
     missing: ['column public.usage_account.created_at SELECT'],
   },
 ])(
-  'AD-32 the allowance login differs from its grant file after: $change',
+  'AD-56 the allowance login differs from its grant file after: $change',
   async ({ change, unexpected, missing }) => {
     const db = await allowanceLogin();
     await testDb.admin.query(change);
@@ -110,7 +110,7 @@ test.each([
   },
 );
 
-test('AD-32 a server setting the allowance login may change is reported', async () => {
+test('AD-56 a server setting the allowance login may change is reported', async () => {
   await asOwnLogin(
     (role) => `grant set on parameter work_mem to ${role};`,
     async (db) => {
@@ -124,7 +124,7 @@ const AUDIT_OPEN =
   'the audit table can be read, changed, emptied, referenced or maintained';
 const LIMIT_CHANGE_WRITTEN = 'public.usage_limit_change can be written';
 
-test('AD-32 the ordinary login of a migrated database exceeds no boundary', async () => {
+test('AD-58 AD-59 the ordinary login of a migrated database exceeds no boundary', async () => {
   assert.deepEqual(await checkRuntime(), [ELSEWHERE]);
 });
 
@@ -178,14 +178,14 @@ test.each([
     problems: ['security definer function admin_definer() can be run'],
   },
 ])(
-  'AD-32 the ordinary login exceeds a boundary after: $change',
+  'AD-58 AD-59 the ordinary login exceeds a boundary after: $change',
   async ({ change, problems }) => {
     await testDb.admin.query(change);
     assert.deepEqual(await checkRuntime(), [ELSEWHERE, ...problems].sort());
   },
 );
 
-test('AD-32 a login that is a member of another role is reported', async () => {
+test('AD-58 AD-59 a login that is a member of another role is reported', async () => {
   await asOwnLogin(
     (role) => `grant game_migrate to ${role} with inherit false;`,
     async (db) => {

@@ -138,7 +138,7 @@ afterAll(async () => {
   await testDb.close();
 });
 
-test('AD-12 AD-13 AD-14 a change sets one mode lifetime limit, replays, and refuses stale or foreign input', async () => {
+test('AD-12 AD-13 AD-14 AD-45 AD-47 a change sets one mode lifetime limit, replays, and refuses stale or foreign input', async () => {
   const player = await newPlayer();
   const { accountId } = player;
   const ops = operations(allOn(player.targetUserId));
@@ -213,7 +213,7 @@ test('AD-12 AD-13 AD-14 a change sets one mode lifetime limit, replays, and refu
   });
 });
 
-test('AD-11 spending comes one page at a time, resumed from the last scope', async () => {
+test('AD-39 AD-40 AD-68 spending comes one page at a time, resumed from the last scope', async () => {
   const { targetUserId, accountId } = await newPlayer();
   await testDb.admin.query(
     `insert into usage_meter (id, mode, account_id, source, provider, item, settled_microusd, held_microusd)
@@ -267,7 +267,7 @@ test('AD-11 spending comes one page at a time, resumed from the last scope', asy
   assert.ok(none.ok && none.value.status === 'missingAccount');
 });
 
-test('a disclosure and a change attempt are each audited with their subject', async () => {
+test('AD-24 a disclosure and a change attempt are each audited with their subject', async () => {
   const player = await newPlayer();
   const { targetUserId } = player;
   const ops = operations(allOn(targetUserId));
@@ -326,7 +326,7 @@ test('AD-29 a grant that expires while the change is open has expired for its la
   });
 });
 
-test('AD-15 AD-28 after Usage wrote, a failed final check never says "not saved"', async () => {
+test('AD-28 after Usage wrote, a failed final check never says "not saved"', async () => {
   const player = await newPlayer();
   const { targetUserId, accountId } = player;
   const ops = operations(allOn(targetUserId));
@@ -355,7 +355,7 @@ test('AD-15 AD-28 after Usage wrote, a failed final check never says "not saved"
   }
 });
 
-test('AD-24 AD-32 the ordinary login is refused every read and change of the audit', async () => {
+test('AD-58 the ordinary login is refused every read and change of the audit', async () => {
   await testDb.admin.query('set role game_runtime');
   try {
     for (const statement of [
@@ -382,7 +382,7 @@ const everyAccount = () => [
   grant('account.allowance.set', null),
 ];
 
-test('a first allowance creates the account once, and a refused one creates nothing', async () => {
+test('AD-14 AD-44 a first allowance creates the account once, and a refused one creates nothing', async () => {
   const newcomer = { targetUserId: await newUser(), accountId: null };
   const player = await newPlayer();
   const ops = operations(everyAccount());
@@ -409,7 +409,7 @@ test('a first allowance creates the account once, and a refused one creates noth
   );
 });
 
-test('a first allowance under a command ID already spent elsewhere conflicts and leaves no account', async () => {
+test('AD-44 AD-47 a first allowance under a command ID already spent elsewhere conflicts and leaves no account', async () => {
   const ops = operations(everyAccount());
   const spent = change(await newPlayer());
   assert.ok((await ops.setAllowance(callerWith(), spent)).ok);
@@ -431,7 +431,7 @@ test('a first allowance under a command ID already spent elsewhere conflicts and
   assert.equal(accounts.rowCount, 0);
 });
 
-test('AD-27 freezing an account and the platform is recorded, replayed, refused when stale and audited', async () => {
+test('AD-14 AD-16 AD-43 AD-45 AD-47 freezing an account and the platform is recorded, replayed, refused when stale and audited', async () => {
   const player = await newPlayer();
   const ops = operations(everyAccount());
   const caller = callerWith();
@@ -507,7 +507,7 @@ async function spendEstimate(
   );
 }
 
-test('AD-11 the staff login reads which spending is an estimate that may still change', async () => {
+test('AD-38 the staff login reads which spending is an estimate that may still change', async () => {
   const player = await newPlayer();
   await spendEstimate(player);
   const read = await operations(allOn(player.targetUserId)).readUsage(
@@ -581,7 +581,7 @@ test('AD-17 the account list reads Usage only, needs the every-account grant and
   }
 });
 
-test('AD-15 AD-30 a change in flight at shutdown is saved and answers outcome_unknown', async () => {
+test('AD-48 AD-54 a change in flight at shutdown is saved and answers outcome_unknown', async () => {
   const ops = operations(everyAccount());
   const command = change({ targetUserId: await newUser(), accountId: null });
   const saved = async () =>

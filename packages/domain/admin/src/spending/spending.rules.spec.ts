@@ -28,7 +28,7 @@ const freeze = {
   accountId: ID,
 };
 
-test('AD-12 AD-14 a valid command keeps its target, command ID and body', () => {
+test('AD-12 a valid command keeps its target, command ID and body', () => {
   assert.deepEqual(parseAllowanceCommand(allowance), allowance);
   assert.deepEqual(parseFreezeCommand(freeze), {
     target: { userId: 'player', accountId: ID },
@@ -41,7 +41,7 @@ test('AD-12 AD-14 a valid command keeps its target, command ID and body', () => 
   );
 });
 
-test('AD-12 a command ID that is no lowercase UUID, or a bad body, is not a command', () => {
+test('AD-46 a command ID that is no lowercase UUID, or a bad body, is not a command', () => {
   const badId = COMMAND_ID.toUpperCase();
   assert.equal(
     parseAllowanceCommand({ ...allowance, commandId: badId }),
@@ -74,7 +74,7 @@ const changes = {
   },
 } as const;
 
-test('AD-15 AD-16 every Usage refusal has its answer for each kind of change', () => {
+test('AD-13 AD-15 AD-45 every Usage refusal has its answer for each kind of change', () => {
   for (const [kind, reason, expected] of [
     ['allowance', 'version_mismatch', 'allowance_revision_mismatch'],
     ['allowance', 'account_missing', 'allowance_unavailable'],
@@ -97,7 +97,7 @@ test('AD-15 AD-16 every Usage refusal has its answer for each kind of change', (
   }
 });
 
-test('AD-14 AD-15 a saved change, a replay, a conflict and an unknown commit', () => {
+test('AD-14 AD-47 AD-48 a saved change, a replay, a conflict and an unknown commit', () => {
   const decide = (answer: Parameters<typeof decideChangeResult>[1]) =>
     decideChangeResult(changes.freeze, answer);
   const receipt = (status: string) => ({

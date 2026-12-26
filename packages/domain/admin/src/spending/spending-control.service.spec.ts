@@ -64,7 +64,7 @@ const account = { ...platform, targetUserId: 'player', accountId: ID };
 
 const applied = { ok: true, value: { status: 'applied', version: '1' } };
 
-test('AD-22 AD-24 AD-25 an allowance change is audited before Usage records the operator, amount and reason', async () => {
+test('AD-12 AD-22 AD-25 AD-51 an allowance change is audited before Usage records the operator, amount and reason', async () => {
   const stack = setup();
   assert.deepEqual(
     await stack.controls.setAllowance(stack.caller, command),
@@ -92,7 +92,7 @@ test('AD-22 AD-24 AD-25 an allowance change is audited before Usage records the 
   assert.deepEqual(stack.failures, []);
 });
 
-test('AD-16 AD-24 the platform and one account are frozen, each audited with its reason recorded by Usage', async () => {
+test('AD-16 AD-24 AD-25 the platform and one account are frozen, each audited with its reason recorded by Usage', async () => {
   const onPlatform = setup({ grants: everyAccount });
   assert.deepEqual(
     await onPlatform.controls.setPlatformFreeze(onPlatform.caller, platform),
@@ -115,7 +115,7 @@ test('AD-16 AD-24 the platform and one account are frozen, each audited with its
   assert.equal(onAccount.audit[0][0].subjectUserId, 'player');
 });
 
-test('AD-12 a user with no account gets the account and its first limit in one transaction', async () => {
+test('AD-44 a user with no account gets the account and its first limit in one transaction', async () => {
   const stack = setup();
   await stack.controls.setAllowance(stack.caller, {
     ...command,
@@ -126,7 +126,7 @@ test('AD-12 a user with no account gets the account and its first limit in one t
   assert.deepEqual(stack.usage.control(), ['begin', 'commit']);
 });
 
-test('AD-12 AD-15 an account that cannot be created rolls back and sets no limit', async () => {
+test('AD-44 AD-48 an account that cannot be created rolls back and sets no limit', async () => {
   const stack = setup({ grants: [enter, ...allOn('other')] });
   // AuthN knows `other`; this Usage ledger never holds the inserted account.
   const result = await stack.controls.setAllowance(stack.caller, {
@@ -162,7 +162,7 @@ test('AD-13 an account that is not the target user’s is refused and nothing is
   }
 });
 
-test('AD-5 AD-19 AD-23 each change needs its own grant', async () => {
+test('AD-5 AD-9 AD-36 each change needs its own grant', async () => {
   const all = ['setAllowance', 'setFreeze', 'setPlatformFreeze'] as const;
   for (const [grants, expected] of [
     [[...allOn('player'), grant('platform.freeze.set', null)], 'forbidden'],
@@ -191,7 +191,7 @@ test('AD-5 AD-19 AD-23 each change needs its own grant', async () => {
   }
 });
 
-test('AD-5 the platform grant freezes no account and the account grant no platform', async () => {
+test('AD-5 AD-50 the platform grant freezes no account and the account grant no platform', async () => {
   const platformOnly = setup({
     grants: [enter, grant('platform.freeze.set', null)],
   });
@@ -213,7 +213,7 @@ test('AD-5 the platform grant freezes no account and the account grant no platfo
   assert.equal(platformOnly.written() + accountOnly.written(), 0);
 });
 
-test('AD-12 an invalid change is refused before anything is audited', async () => {
+test('AD-46 an invalid change is refused before anything is audited', async () => {
   const stack = setup();
   for (const bad of [
     { ...command, mode: 'both' },
@@ -288,7 +288,7 @@ test('AD-21 AD-22 a session that ended or a failed audit stops a change before U
   assert.deepEqual(unaudited.usage.statements, []);
 });
 
-test('AD-15 AD-16 a refused, stale or conflicting change rolls back and saves nothing', async () => {
+test('AD-15 AD-45 AD-47 a refused, stale or conflicting change rolls back and saves nothing', async () => {
   const stale = setup({
     grants: everyAccount,
     ledger: { platformFreeze: 3 },
@@ -367,7 +367,7 @@ const lost = (statement: RegExp): LedgerFacts => ({
   ],
 });
 
-test('AD-15 AD-31 an unacknowledged commit is outcome_unknown and logged by its code', async () => {
+test('AD-31 AD-48 an unacknowledged commit is outcome_unknown and logged by its code', async () => {
   const stack = setup({ grants: everyAccount, ledger: lost(/^commit$/) });
   assert.equal(
     code(await stack.controls.setPlatformFreeze(stack.caller, platform)),
@@ -385,7 +385,7 @@ test('AD-15 AD-31 a database failure before the body finished saved nothing and 
   assert.deepEqual(stack.failures, ['allowance-write transaction_failed']);
 });
 
-test('AD-15 AD-26 an unexpected failure around the write is outcome_unknown, never "not saved"', async () => {
+test('AD-48 an unexpected failure around the write is outcome_unknown, never "not saved"', async () => {
   const stack = setup({
     grants: everyAccount,
     ledger: {
@@ -401,7 +401,7 @@ test('AD-15 AD-26 an unexpected failure around the write is outcome_unknown, nev
   assert.deepEqual(stack.failures, ['freeze-write unknown']);
 });
 
-test('AD-15 AD-21 a session that ended after the write withholds the receipt as itself', async () => {
+test('AD-28 a session that ended after the write withholds the receipt as itself', async () => {
   for (const [session, expected] of [
     ['unauthenticated', 'unauthenticated'],
     ['changed', 'web_owner_changed'],
@@ -416,7 +416,7 @@ test('AD-15 AD-21 a session that ended after the write withholds the receipt as 
   }
 });
 
-test('AD-15 AD-26 a failure after Usage saved the change is outcome_unknown, never "not saved"', async () => {
+test('AD-48 a failure after Usage saved the change is outcome_unknown, never "not saved"', async () => {
   let asked = 0;
   let broken = false;
   const stack = setup({
@@ -449,7 +449,7 @@ test('AD-15 AD-26 a failure after Usage saved the change is outcome_unknown, nev
   assert.deepEqual(stack.failures, ['allowance-write unknown']);
 });
 
-test('AD-15 AD-29 a grant that expires after the commit answers outcome_unknown, neither refused nor a receipt', async () => {
+test('AD-28 a grant that expires after the commit answers outcome_unknown, neither refused nor a receipt', async () => {
   let time = NOW;
   let asked = 0;
   const stack = setup({ now: () => time });
@@ -472,7 +472,7 @@ test('AD-15 AD-29 a grant that expires after the commit answers outcome_unknown,
   assert.equal(stack.usage.control().at(-1), 'commit');
 });
 
-test('AD-13 AD-26 a failed account lookup before the write is not outcome_unknown', async () => {
+test('AD-15 AD-26 a failed account lookup before the write is not outcome_unknown', async () => {
   const stack = setup({ ledger: lost(/from "usage_account"/) });
   await assert.rejects(stack.controls.setAllowance(stack.caller, command));
   assert.equal(stack.written(), 0);

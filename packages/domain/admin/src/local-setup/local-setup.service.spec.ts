@@ -32,7 +32,7 @@ const grantFile = readFileSync(
   'utf8',
 );
 
-test('AD-4 the profile is read from the named file and checked against this checkout', () => {
+test('AD-55 the profile is read from the named file and checked against this checkout', () => {
   const { files, localSetup } = setup();
   const profile = localSetup.readProfile('/checkout/.env.admin', expected);
   assert.deepEqual(files.read, ['/checkout/.env.admin']);
@@ -45,7 +45,7 @@ test('AD-4 the profile is read from the named file and checked against this chec
   );
 });
 
-test('AD-32 the allowance login is compared with the grant file, on the given connection: anything extra or missing is reported, once', async () => {
+test('AD-56 the allowance login is compared with the grant file, on the given connection: anything extra or missing is reported, once', async () => {
   const expected = expectedAllowanceRights(grantFile);
   const compare = (lines: string[]) =>
     setup().localSetup.checkAllowanceDatabaseRole(
@@ -73,7 +73,7 @@ test('AD-32 the allowance login is compared with the grant file, on the given co
   );
 });
 
-test('AD-32 an unreadable grant file is refused before the database is asked', async () => {
+test('AD-57 an unreadable grant file is refused before the database is asked', async () => {
   const { db, statements } = scriptedDatabase();
   await assert.rejects(
     setup().localSetup.checkAllowanceDatabaseRole(db, 'DROP TABLE x;'),
@@ -82,7 +82,7 @@ test('AD-32 an unreadable grant file is refused before the database is asked', a
   assert.deepEqual(statements, []);
 });
 
-test('AD-32 the ordinary login’s problems and the allowance role are asked of the given connection', async () => {
+test('AD-58 AD-59 AD-60 the ordinary login’s problems and the allowance role are asked of the given connection', async () => {
   const { db } = scriptedDatabase([
     {
       statement: 'audit AS (SELECT to_regclass',

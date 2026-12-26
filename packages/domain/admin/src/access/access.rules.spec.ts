@@ -46,7 +46,7 @@ test('AD-19 the trusted grants are a frozen copy of what was given', () => {
   assert.equal(trusted.environment, ENVIRONMENT);
 });
 
-test('AD-20 a grant is dead at the instant it expires, and works one millisecond before', () => {
+test('AD-35 a grant is dead at the instant it expires, and works one millisecond before', () => {
   const dying = grant('account.summary.read', 'player', {
     expiresAt: NOW.toISOString(),
   });
@@ -110,7 +110,7 @@ test('AD-21 AD-26 every session answer but current refuses, an unknown one too',
   );
 });
 
-test('AD-7 AD-9 a lapsed shell is forbidden and any other lapsed grant not available', () => {
+test('AD-9 AD-36 a lapsed shell is forbidden and any other lapsed grant not available', () => {
   assert.equal(toLapsedRefusal(ENTER_CONTROL), 'forbidden');
   for (const action of [
     'account.summary.read',

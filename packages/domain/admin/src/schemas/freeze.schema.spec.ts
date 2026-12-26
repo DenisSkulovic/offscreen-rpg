@@ -20,7 +20,7 @@ const accepts = (
 
 const change = { frozen: true, expectedVersion: null, reason: 'why' };
 
-test('AD-16 a freeze command says what to set, against which version and why, and nothing else', () => {
+test('AD-46 a freeze command says what to set, against which version and why, and nothing else', () => {
   assert.ok(accepts(setPlatformFreezeSchema, change));
   assert.ok(
     accepts(setPlatformFreezeSchema, { ...change, expectedVersion: '1' }),
@@ -51,7 +51,7 @@ const state = {
   changedAt: AT,
 };
 
-test('AD-16 a freeze is shown with who, why and when, and a receipt with its version', () => {
+test('AD-14 AD-38 AD-43 a freeze is shown with who, why and when, and a receipt with its version', () => {
   assert.ok(accepts(freezeStateSchema, state));
   assert.ok(
     !accepts(freezeStateSchema, { ...state, reason: 'r'.repeat(1025) }),
@@ -89,7 +89,7 @@ const page = (accounts: readonly object[]) => ({
   observedAt: AT,
 });
 
-test('AD-17 a page of Usage accounts holds at most 50 and no identity fact', () => {
+test('AD-17 AD-68 a page of Usage accounts holds at most 50 and no identity fact', () => {
   const many = Array.from({ length: 51 }, () => account);
   assert.ok(accepts(usageAccountsSchema, page(many.slice(0, 50))));
   assert.ok(!accepts(usageAccountsSchema, page(many)));
