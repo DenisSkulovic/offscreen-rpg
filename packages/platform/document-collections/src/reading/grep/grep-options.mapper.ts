@@ -8,7 +8,7 @@ export interface GrepEditionOptions {
   readonly maxCountPerFile?: number | undefined;
   readonly maxTotalMatches?: number | undefined;
   readonly contextLines?: number | undefined;
-  /** Documents excluded before ranking, limits and counting (Story Play overlay). */
+  /** Documents excluded before ranking, limits and counting. */
   readonly maskedDocumentIds?: ReadonlySet<string>;
   /** UTF-8 bytes of bodies to examine; at most, and by default, `MAX_SCAN_BYTES`. */
   readonly maxScanBytes?: number;

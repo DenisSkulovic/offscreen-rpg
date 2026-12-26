@@ -20,7 +20,7 @@ export interface SearchItem {
   readonly line: number | null;
   /** That line, or the first one with words of the best chunk; absent for metadata mode (DC-114). */
   readonly excerpt?: string;
-  /** Content-mode rank score; absent for metadata mode. Lets Story Play merge working text before `limit`. */
+  /** Content-mode rank score; absent for metadata mode. Lets a consumer merge texts of its own before `limit`. */
   readonly score?: number;
 }
 
@@ -45,7 +45,7 @@ export interface SearchRequest {
   readonly mode: SearchMode;
   readonly limit: number;
   readonly cursor?: string | undefined;
-  /** Documents excluded before ranking, limits and exposure (Story Play overlay). */
+  /** Documents excluded before ranking, limits and exposure. */
   readonly maskedDocumentIds?: ReadonlySet<string> | undefined;
   readonly statementTimeoutMs?: number | undefined;
 }

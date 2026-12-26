@@ -8,7 +8,8 @@
 ## Purpose
 
 A generic store of versioned document collections, independent of any transport.
-It holds every story's [Library](../../../docs/product/storyteller/library-and-workbench.md#the-library) and the ordinary collections that people create, share, publish and copy, from which stories adopt reference material.
+It holds ordinary collections, which people create, share, publish and copy, and managed ones, which a package keeps for something of its own.
+Today each story has a managed one, its [Library](../../../docs/product/storyteller/library-and-workbench.md#the-library), and adopts editions of ordinary ones as reference material.
 Consumers: `@offscreen/stories` (managed creation, adoption), `@offscreen/story-play` (publication, exact reads, search, grep, the filesystem view), the API (catalogue and member reads), `@offscreen/stories-web` (`./schemas`), `tools/db-migrations` (`./db`).
 
 ## Promises
@@ -23,13 +24,13 @@ Consumers: `@offscreen/stories` (managed creation, adoption), `@offscreen/story-
   For: [command identity](../../../docs/system/data-integrity.md#required-behavior), [unknown outcomes are read, never repeated](../../../docs/system/durability-and-recovery.md#required-behavior), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-82).
 - **DC-P5** **Read only by those who may.** A collection starts private. Its Owners decide who reads it and who changes it, and can take it out of use. What they take away ends with the next request. Everybody else gets the same answer as if it did not exist, and no name, number or address opens anything by itself. The record of a change and the reason of a refusal hold no words of a document. That a title or a path can still stand in the address of a request is a defect.
   For: [authorization](../../../docs/system/identity-and-access.md#authorization), [no private content in ordinary telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants), [who sees a story](../../../docs/product/policies/privacy-and-data.md#who-sees-a-story), [Stories Web](../../web/stories/REQUIREMENTS.md) (STW-44).
-- **DC-P6** **A story's Library changes only with its story.** Only the story itself can change its Library, together with the passage that it publishes. Nobody can open, share or edit it as if it were a collection of their own.
+- **DC-P6** **A managed collection changes only with what it belongs to.** A package can keep a collection for one thing of its own. Only that package can change it, only for that thing, and together with its own changes. Nobody can open, share or edit it as if it were a collection of their own.
   For: [publication](../../../docs/product/storyteller/library-and-workbench.md#publication), [the workspace is never the story](../../../docs/product/storyteller/library-and-workbench.md#invariants), [Stories](../../domain/stories/REQUIREMENTS.md) (STY-13), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-81).
-- **DC-P7** **What a story took in, it keeps.** A story can take in a collection that the person may use at that moment, as it then is. From then on the story reads exactly that, whatever is later changed, taken away or put out of use, unless the law or safety requires it to go, and it gets no right to the collection itself.
+- **DC-P7** **What was taken in is kept.** A package can take in a collection for one thing of its own, if the person may use it at that moment, as it then is. From then on it reads exactly that, whatever is later changed, taken away or put out of use, unless the law or safety requires it to go, and it gets no right to the collection itself.
   For: [adopted sources](../../../docs/system/identity-and-access.md#adopted-sources), [what a story is stays fixed](../../../docs/product/story/configuration.md#changing-the-configuration), [Stories](../../domain/stories/REQUIREMENTS.md) (STY-16, STY-45).
-- **DC-P8** **What is there can be found.** A person finds the collections that a story of theirs may use. The Storyteller finds documents by name or by their words, and learns which document it is and where the words stand. A search that could not look everywhere says so.
+- **DC-P8** **What is there can be found.** A person finds the collections that they may use. Documents are found by name or by their words, and the answer says which document it is and where the words stand. A search that could not look everywhere says so.
   For: [working from the story's sources](../../../docs/product/storyteller/memory-and-research.md#working-from-the-storys-sources), [beginning](../../../docs/product/experience/story-creation.md#beginning), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-54, SP-56), [Stories Web](../../web/stories/REQUIREMENTS.md) (STW-44).
-- **DC-P9** **What is held back leaves no trace.** Documents that the asking package holds back, such as those that would spoil the story, are neither shown nor counted, and no page and no ranking gives them away.
+- **DC-P9** **What is held back leaves no trace.** Documents that the asking package holds back, such as those that a person is not to see yet, are neither shown nor counted, and no page and no ranking gives them away.
   For: [what participants see](../../../docs/product/storyteller/library-and-workbench.md#what-participants-see), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-96).
 - **DC-P10** **Large things are refused, not cut.** A text, a set of changes, a page and a search each have a limit on their size or their time. What is over it is refused before anything happens, comes in further pages, or is said to be incomplete.
   For: [submitted input is size-bounded](../../../docs/system/performance-and-capacity.md#admission-and-bounds), [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-62).
@@ -186,17 +187,17 @@ None: the package reads no setting; its database arrives with each call.
 
 - **DC-32** When a trusted consumer creates a managed collection, it is bound for good to the given manager scope, has a first edition and no members, and commits or rolls back with the consumer's transaction ([publication](../../../docs/product/storyteller/library-and-workbench.md#publication)). (for DC-P6)
 - **DC-33** `prepareManagedEdition` checks a candidate against the exact base it must name, without a database, and returns `invalid_input` for an invalid one.
-  Without it, the Storyteller could not be told what to correct before the passage is published. (for DC-P12)
+  Without it, whoever wrote the changes could not be told what to correct before the consumer commits its own. (for DC-P12)
 - **DC-34** When a candidate is committed inside the consumer's transaction, it becomes the next edition and commits or rolls back with it; a candidate without any change creates an edition too. (for DC-P6)
 - **DC-132** If the base of a candidate is not the current edition, committing returns `conflict`; if its scope is not the collection's, `not_available`. (for DC-P3, DC-P6)
 - **DC-35** Every ordinary operation on a managed collection returns `not_available`. (for DC-P6)
 - **DC-98** `managed.readCurrentEdition` returns the number, title and creation time of the current edition inside the consumer's transaction, or `not_available` when the collection is missing, not managed or of another scope.
   Without it, a publisher could not learn which state its changes start from. (for DC-P12)
 
-### Story forks
+### Forks
 
 - **DC-36** When a trusted consumer forks an exact edition of a managed collection inside its own transaction, the fork reads exactly as the source up to that edition, with the same document, version and edition identities, and holds nothing later ([forks](../../../docs/product/story/continuity-and-history.md#forks)). (not built)
-  Without it, a fork would know what happened after the passage it starts from. (for DC-P2)
+  Without it, a fork would know what happened after the edition it starts from. (for DC-P2)
 - **DC-37** After a fork, a new edition of either collection never appears in the other's reads, history, search or grep. (not built) (for DC-P2, DC-P6)
 - **DC-38** A fork commits whole with the consumer's transaction or not at all; a missing source edition returns `not_available`, and a repeated operation id the same fork. (not built) (for DC-P3)
 
@@ -209,7 +210,7 @@ None: the package reads no setting; its database arrives with each call.
 - **DC-42** A document's history lists the versions that began at or before the named edition, newest first, a page at a time; for a document that is not in the collection it returns `not_available`.
   Without it, a wrong id would look like a document without a past. (for DC-P2)
 - **DC-43** The changes of an edition list the documents whose version ended, began or was replaced at it, with both version ids and paths, a page at a time in document-id order.
-  Without it, nobody could see what a passage changed in the Library, except by comparing two whole states. (for DC-P2)
+  Without it, nobody could see what one edition changed, except by comparing two whole states. (for DC-P2)
 - **DC-44** Given pairs of a document and a version, the metadata read returns the title and labels of each pair live at the named edition; any other pair is absent. (no reason found)
 - **DC-45** Every document, version and hit a read returns carries its document id and version id, from the edition the read named. (for DC-P8)
 - **DC-102** A consumer's listing can be narrowed to the paths that begin with a given text, taken literally, or to one exact path; a path without a live document lists nothing. (for DC-P8)
@@ -229,7 +230,7 @@ None: the package reads no setting; its database arrives with each call.
 - **DC-164** The listing for members gives no digest.
   Without it, the browser, which accepts no field that the shape of the answer does not name, would refuse the whole list. (for DC-P8)
 - **DC-99** A document's history runs inside the caller's transaction when it is given one.
-  Without it, a page could show the history of a story that was changed while it was read. (for DC-P12)
+  Without it, a caller could show a history that does not fit what it read beside it, because of a change in between. (for DC-P12)
 
 ### Excluding documents
 
@@ -272,7 +273,7 @@ None: the package reads no setting; its database arrives with each call.
 - **DC-60** The view of an exact edition follows the agent framework's filesystem contract: read a file whole or in part, list a directory, test existence, read file and directory information.
   Its directories are those of the document paths. (no reason found)
 - **DC-61** Every write through the view fails with a permission error.
-  Without it, an agent could change a Library outside a publication. (for DC-P6)
+  Without it, an agent could change a managed collection without the package that manages it. (for DC-P6)
 - **DC-120** The view neither returns nor resolves a path of the host; a path that no document could have is not found.
   Without it, an agent could reach the files of the server. (for DC-P5)
 - **DC-62** The view reports the document id of each body a read returns, from the same authorized read. (no reason found)
@@ -281,7 +282,7 @@ None: the package reads no setting; its database arrives with each call.
 
 - **DC-63** When an actor with a current role on an active ordinary collection adopts an existing exact edition, admission returns that collection, edition and title inside the consumer's transaction ([adopted sources](../../../docs/system/identity-and-access.md#adopted-sources)). (for DC-P7)
 - **DC-101** When a consumer adopts without naming an edition, admission returns the current one: a publication that races it is either the edition adopted or follows the consumer's commit.
-  Without it, the story could take in another state than the one it recorded. (for DC-P7)
+  Without it, the consumer could take in another state than the one it recorded. (for DC-P7)
 - **DC-64** If the collection is missing, private to the actor, retired or managed, or the edition does not exist, admission returns `not_available`. (for DC-P5)
 - **DC-121** When an adopted edition has unindexed text within the ranking bounds of DC-89, admission indexes it; a larger one is searched on demand. (no reason found)
 - **DC-65** When an authenticated public reader adopts, only the current edition is admitted; if the named one is no longer current, admission returns `conflict`. (not built) (for DC-P5)
@@ -293,10 +294,10 @@ None: the package reads no setting; its database arrives with each call.
   Without it, the erased words would still be read in another document or version. (for DC-P11)
 - **DC-139** After an erasure every other version stays readable byte for byte, also one stored as a difference from the erased body. (not built) (for DC-P1, DC-P11)
 - **DC-140** If an erasure cannot complete, it changes nothing and can be repeated. (not built) (for DC-P3, DC-P11)
-- **DC-162** When a collection is erased, none of its texts, titles, paths and labels, of any edition, is kept, nor who its members were; only an edition that a remaining story uses is kept, whole, except for DC-169. (not built)
-  Without it, a Library would outlive its account, or a story lose what it took in. (for DC-P7, DC-P11)
-- **DC-169** A text that has to go because of the law or for safety is erased from every collection that holds it, also from copies, Libraries and editions that other people's stories use. (not built)
-  Without it, a text that nobody may keep would live on in other stories. (for DC-P11)
+- **DC-162** When a collection is erased, none of its texts, titles, paths and labels, of any edition, is kept, nor who its members were; only an edition that is still adopted elsewhere is kept, whole, except for DC-169. (not built)
+  Without it, a collection would outlive its account, or somebody else lose what they took in. (for DC-P7, DC-P11)
+- **DC-169** A text that has to go because of the law or for safety is erased from every collection that holds it, also from copies, managed collections and editions that others have adopted. (not built)
+  Without it, a text that nobody may keep would live on with others. (for DC-P11)
 - **DC-166** What was erased does not come back: no repeated operation, no restored document (DC-26) and no later edition takes it over from an earlier one. (not built)
   Without it, an erased text would return with the next restored document. (for DC-P11)
 
@@ -500,7 +501,7 @@ The columns are in [the table declarations](src/db/index.ts); the migrations are
   A limit the caller chose is not incompleteness. (for DC-P8, DC-P10)
 - **DC-79** A committed adoption reads its exact edition for good, whatever is later edited, revoked, hidden or retired at the source, unless it had to go for the law or for safety (DC-169). (for DC-P7)
 - **DC-148** A retirement or revocation either precedes the admission of an adoption or follows the consumer's commit.
-  Without it, a story could take in material after the right to it had ended. (for DC-P5, DC-P7)
+  Without it, material could be taken in after the right to it had ended. (for DC-P5, DC-P7)
 - **DC-80** A write is reported only after it commits; a caller who does not know whether it did repeats the operation id and receives the committed outcome or a first execution, never a second edition. (for DC-P4)
 - **DC-152** A committed edition survives a restart of the process and of the database ([durability](../../../docs/system/durability-and-recovery.md)). (inspection) (for DC-P2)
 - **DC-81** If decoding capacity is exhausted, the operation fails with [Text Versioning's busy error](../../foundation/text-versioning/REQUIREMENTS.md#required-behavior) and changes nothing.
@@ -567,8 +568,8 @@ The columns are in [the table declarations](src/db/index.ts); the migrations are
 ## Not required
 
 - Encoding of texts, chains of differences and the storage of bodies: [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md). Transactions: [db](../../foundation/db/REQUIREMENTS.md).
-- Story meaning, disclosure, the Storyteller's private working files, deciding when to fork, agent execution and money: [Story Play](../../domain/story-play/REQUIREMENTS.md), [Stories](../../domain/stories/REQUIREMENTS.md), [Agents](../../ai/agents/REQUIREMENTS.md) and [Usage](../../commerce/usage/REQUIREMENTS.md).
-- Writing by agents: they write only Story Play's private working files, which reach a collection only through managed publication.
+- What a document means, who is shown it, private working files, deciding when to fork, running agents and money: [Story Play](../../domain/story-play/REQUIREMENTS.md), [Stories](../../domain/stories/REQUIREMENTS.md), [Agents](../../ai/agents/REQUIREMENTS.md) and [Usage](../../commerce/usage/REQUIREMENTS.md).
+- Writing by agents: they write only private working files of the package that runs them (today [Story Play](../../domain/story-play/REQUIREMENTS.md)), which reach a collection only through managed publication.
 - HTTP routes and UI: the apps and web packages. A product route for ordinary writes is the API's.
 - Access to single documents or folders, grants to groups, domains or links, staff bypass other than DC-167, nested collections, empty folders, branches and merges, upstream synchronization, storage in Git, a separate search service, semantic retrieval and text differences between versions.
 - Backup and restore: [durability and recovery](../../../docs/system/durability-and-recovery.md).
@@ -579,7 +580,7 @@ The columns are in [the table declarations](src/db/index.ts); the migrations are
 
 Here a page above this set, or a promise of it, says one thing and the build does another. The target is settled; only the way there is open.
 
-- **Defect:** nothing here can be erased. When an account is deleted, its Library and its own collections stay for good, in every old version, with their names and in the search index. Target: 30 days after the deletion they are [really deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted), and what is shared with others stays for them. [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md#stored-texts) can already erase all texts of one collection (TV-35). Titles, paths, labels, members and search texts have no such way, and the applications' database role may not remove titles and paths. Decides: the tech lead, how, and which package asks for it. Waits: DC-P11, DC-66, DC-138 to DC-140, DC-162, DC-166, DC-168.
+- **Defect:** nothing here can be erased. When an account is deleted, its collections, managed ones too, stay for good, in every old version, with their names and in the search index. Target: 30 days after the deletion they are [really deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted), and what is shared with others stays for them. [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md#stored-texts) can already erase all texts of one collection (TV-35). Titles, paths, labels, members and search texts have no such way, and the applications' database role may not remove titles and paths. Decides: the tech lead, how, and which package asks for it. Waits: DC-P11, DC-66, DC-138 to DC-140, DC-162, DC-166, DC-168.
 - **Defect:** a collection that holds no document yet makes a page of the list unreadable: the list names it at edition 0, which the shape of the answer does not allow, so the browser refuses the whole page that names it. Looking inside it is refused as well. No screen can make such a collection yet. Decides: the tech lead, how. Waits: DC-P8, DC-163.
 - **Defect:** the continuation of the catalogue holds the title of the last collection, and that of a preview the path of the last document, in a form that anybody can read back. Both stand in the address of a request, and [derived identifiers never hold private text](../../../docs/system/privacy-and-data-lifecycle.md#invariants). Target: they hold an id, as the list of a story's documents does ([Story Play](../../domain/story-play/REQUIREMENTS.md), SP-96). Decides: the tech lead, how. Waits: DC-P5, DC-159.
 - **Defect:** when the database refuses a statement, its error can hold the text of the document that was being stored. It is a defect of [db](../../foundation/db/REQUIREMENTS.md#open-questions) (DB-67) for every package.
