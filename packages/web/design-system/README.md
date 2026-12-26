@@ -67,7 +67,7 @@ pnpm --filter @offscreen/design-system screenshots:update # remake those screens
 
 ## Display settings interface
 
-The host renders the participant's settings onto `<html>` in the server response (DS-8). The theme honors these attributes; the host does not render them yet.
+The host will render the participant's settings onto `<html>` in the server response (WEB-50); it does not yet. The theme already honors these attributes (DS-8).
 
 | Setting      | Root attribute                 | Values                          | Absent                          |
 | ------------ | ------------------------------ | ------------------------------- | ------------------------------- |
@@ -95,10 +95,7 @@ Storyhand is one stable reading and choosing surface whose atmosphere may change
 
 ## Known gaps
 
-- The host does not store or render the display settings yet (DS-8): [AN-54](../../platform/authn/REQUIREMENTS.md) and [WEB-50](../../../apps/web/REQUIREMENTS.md).
-- The keyboard focus of the Resizable handle and of the Scroll Area viewport is a ring of another width, not the 2 px outline (DS-22), and the handle's pointer target is 4 px wide (DS-23).
-- Checkbox, Radio Group, Switch, Input and Textarea have no hover state (DS-24).
-- The close control of Dialog and Sheet is always named "Close" instead of taking its name from the caller (DS-27).
-- The current item of Breadcrumb is exposed as a disabled link (DS-30).
-- Pressing an addon of Input Group focuses an input but never a textarea.
+What is required and not built, and what is not decided yet, is under [Open questions](REQUIREMENTS.md#open-questions). Besides that:
+
+- A person's display settings are not stored or rendered yet: [AN-54](../../platform/authn/REQUIREMENTS.md) and [WEB-50](../../../apps/web/REQUIREMENTS.md).
 - The title, description, action and footer parts of Card are not exported and nothing uses them.
