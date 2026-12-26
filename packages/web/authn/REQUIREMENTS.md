@@ -214,7 +214,7 @@ Here a page above this set says one thing and the build does another. The target
 - **Defect:** whoever comes back from a failed or given-up sign-in is not told that it failed. The sign-in library adds an `error` of its own to the address, and the page then finds two and shows none. Decides: the tech lead, how. Waits: AW-P1, AW-4.
 - **Defect:** signing out from an old page ends the session of whoever has signed in since ([Authn](../../platform/authn/REQUIREMENTS.md#defects-to-fix)). Decides: the tech lead, how. Waits: AW-P3, AW-29.
 - **Defect:** when a session changes underneath an open page, that page goes on showing what is private until it next asks the server; the account page never asks by itself. The [system](../../../docs/system/identity-and-access.md#authentication) says that it stops. Recommended: pages of one browser tell each other that a session has ended or begun. Decides: the tech lead, how. Waits: AW-P3, AW-31.
-- **Defect:** when a page ends right after a change was refused, the notice says that the change may have taken effect, which is wrong. After a change that got no answer, also one that a story screen has recorded as unknown, it says nothing, although the outcome is [unknown](../../../docs/system/durability-and-recovery.md#required-behavior). Decides: the tech lead, how. Waits: AW-P4, AW-26.
+- **Defect:** when a page ends right after a change was refused, the notice says that the change may have taken effect, which is wrong. After a change that got no answer, also one that another package's screen has recorded as unknown, it says nothing, although the outcome is [unknown](../../../docs/system/durability-and-recovery.md#required-behavior). Decides: the tech lead, how. Waits: AW-P4, AW-26.
 
 ### Questions for the owner
 

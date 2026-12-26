@@ -13,15 +13,15 @@ Consumers: `tools/db-migrations` (`./db`). Nobody asks for or changes a feature 
 
 ## Promises
 
-- **ENT-P1** **Everybody holds live writing, and operators decide the exceptions.** Every account holds it from the start. An operator can give one account a feature or take it away, even one that everybody has by default, and the last decision holds from the next question on.
+- **ENT-P1** **A feature that is held by default is held by everybody, unless an operator decides otherwise.** Every account holds it from the start. An operator can give one account a feature or take it away, even one that everybody has by default, and the last decision holds from the next question on.
   For: [features](../../../docs/product/policies/access-and-entitlements.md#features), [operators](../../../docs/product/policies/access-and-entitlements.md#operators), [losing a feature stops new work](../../../docs/product/policies/access-and-entitlements.md#invariants).
-- **ENT-P2** **Nothing else changes.** A change touches one feature of one account: no other account or feature, no story and no money. An allowance never gives a feature, and asking changes nothing.
+- **ENT-P2** **Nothing else changes.** A change touches one feature of one account: no other account or feature, nothing that the account made and no money. An allowance never gives a feature, and asking changes nothing.
   For: [only the targeted account changes, a feature is not money](../../../docs/product/policies/access-and-entitlements.md#invariants), [acting](../../../docs/product/policies/operator-authority.md#acting), [reads](../../../docs/system/data-integrity.md#required-behavior).
 - **ENT-P3** **When in doubt, no.** An account that lacks a feature, a feature nobody knows and a state that cannot be read never count as holding it, and whoever asks can tell a missing feature from a failure.
   For: [when in doubt, no](../../../docs/product/policies/access-and-entitlements.md#invariants), [participants](../../../docs/product/policies/access-and-entitlements.md#participants), [authorization](../../../docs/system/identity-and-access.md#authorization).
 - **ENT-P4** **A change counts once.** A change that is sent again takes effect once and gets its first answer, and no operator overwrites another's change without having seen it.
   For: [command identity](../../../docs/system/data-integrity.md#required-behavior), [Admin](../../domain/admin/REQUIREMENTS.md) (AD-18).
-- **ENT-P5** **The last change can be explained, and earlier ones stay recorded.** An operator sees each feature of an account, whether it is held, and who last changed it, when and why. Every change is recorded with what it altered, is not rewritten while the record is kept, and holds nothing of a story.
+- **ENT-P5** **The last change can be explained, and earlier ones stay recorded.** An operator sees each feature of an account, whether it is held, and who last changed it, when and why. Every change is recorded with what it altered, is not rewritten while the record is kept, and holds nothing that the account made.
   For: [features](../../../docs/product/experience/operator-accounts-and-spending.md#features), [acting](../../../docs/product/policies/operator-authority.md#acting), [every action is attributed](../../../docs/product/policies/operator-authority.md#invariants), [what an operator sees](../../../docs/product/policies/operator-authority.md#what-an-operator-sees).
 - **ENT-P6** **A clear answer from bounded work.** A change ends as saved, as refused for a stated reason with nothing changed, or as unknown and safe to send again. No check and no change takes more work as an account's history grows.
   For: [operators](../../../docs/product/policies/access-and-entitlements.md#operators), [Admin](../../domain/admin/REQUIREMENTS.md) (AD-18), [submitted input is size-bounded](../../../docs/system/performance-and-capacity.md#required-behavior), [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants).
@@ -155,8 +155,8 @@ The columns are in [the table declarations](src/db/tables/entitlements.table.ts)
   Without it, one account could have two states of a feature, or the identity of a saved change could be used again for another account. (for ENT-P1, ENT-P4)
 - **ENT-32** The previous state in the record of a first change is the feature's default.
   Without it, nobody could tell what the first change altered: no earlier record shows it, and the default may have changed since. (for ENT-P5)
-- **ENT-13** A change record holds the user, the feature, the previous and the new state, the operator, the reason and the time, and no story content. (inspection)
-  Without it, nobody could tell who changed what, when and why, or a story could be read in the record. (for ENT-P5)
+- **ENT-13** A change record holds the user, the feature, the previous and the new state, the operator, the reason and the time, and nothing that the account made. (inspection)
+  Without it, nobody could tell who changed what, when and why, or private content could be read in the record. (for ENT-P5)
 
 ## Invariants
 
@@ -199,8 +199,8 @@ None: every answer comes from committed state and every change is recorded or re
 - Deciding which operators may change an account: [Admin](../../domain/admin/README.md) and [operator authority](../../../docs/product/policies/operator-authority.md).
 - Money, allowances, spending limits and counting what was spent: [Usage](../usage/REQUIREMENTS.md). Whether an account may spend on real models is no feature: its allowance alone decides that.
 - Capacity and rate limiting: they limit the platform, not an account's features.
-- Access to stories and other resources: the owning domain. Holding a feature opens none ([a feature never opens a story](../../../docs/product/policies/access-and-entitlements.md#invariants)).
-- Keeping one's own data readable, exportable and deletable whatever features one holds ([own data is never restricted](../../../docs/product/policies/access-and-entitlements.md#invariants)): the package that owns the data, such as [Story Play](../../domain/story-play/REQUIREMENTS.md#not-required), where a participant's own export and deletion are still held for a later increment.
+- Access to a resource: the package that owns it. Holding a feature opens none ([a feature never opens a story](../../../docs/product/policies/access-and-entitlements.md#invariants)).
+- Keeping one's own data readable, exportable and deletable whatever features one holds ([own data is never restricted](../../../docs/product/policies/access-and-entitlements.md#invariants)): the package that owns the data, such as [Story Play](../../domain/story-play/REQUIREMENTS.md#not-required), where a person's own export and deletion are still held for a later increment.
 - Plans, tiers, purchases, rollout flags, a model per account, and stopping sign-in ([access and entitlements](../../../docs/product/policies/access-and-entitlements.md#not-required)).
 
 ## Open questions

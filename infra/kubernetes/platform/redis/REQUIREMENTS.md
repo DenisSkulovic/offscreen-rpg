@@ -58,9 +58,9 @@ None: Redis answers with its own errors, which [Cache](../../../../packages/foun
 
 - **RDS-2** Every connection logs in as a named user whose password comes from a Secret; the default user is off. (not built) (for RDS-P2)
 - **RDS-5** Redis takes connections only from the API, the Worker, its release test and the Collector of OBR-2. (not built) (for RDS-P2)
-- **RDS-7** The API's user may count requests, and send and hear the notices of a changed story, and the Worker's may send them; neither may run a command that its program does not use. (not built)
+- **RDS-7** The API's user may count requests, and send and hear the notices of a change, and the Worker's may send them; neither may run a command that its program does not use. (not built)
   In development, [`cache`](../../../development/README.md#optional-redis-service) may do all of it.
-  Without them, limits are not shared, and open pages miss a new passage. (for RDS-P2, RDS-P3)
+  Without them, limits are not shared, and open pages learn of a change late. (for RDS-P2, RDS-P3)
 
 ## Services
 

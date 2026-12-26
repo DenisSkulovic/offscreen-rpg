@@ -16,7 +16,7 @@ Consumers: `@offscreen/story-play` (the Storyteller's turn, its tools and the si
   For: [unfinished work never becomes success](../../../docs/system/security-boundaries.md#model-tools-and-agent-execution), [cancellation reaches running work](../../../docs/system/durability-and-recovery.md#required-behavior), [what a research assistant returns](../../../docs/product/storyteller/library-and-workbench.md#writing-skills-and-research-assistants), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-46, SP-61).
 - **AGT-P2** **Never more work than was allowed.** How many steps, tool calls, tokens and bytes a task may use, and until when, is set before it starts. What reaches a limit is stopped or refused, and nothing that the model does raises one. What a step reads is known only when it has been sent, so the last step can pass that one allowance.
   For: [one admitted allowance](../../../docs/system/financial-integrity.md#bounds), [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-60, SP-197).
-- **AGT-P3** **Something is kept for the end.** Before the work runs out, the model is told to finish, and steps, tool calls, tokens and time are kept back for that, so that what was paid for can still become a passage.
+- **AGT-P3** **Something is kept for the end.** Before the work runs out, the model is told to finish, and steps, tool calls, tokens and time are kept back for that, so that what was paid for can still become the result that was asked for.
   For: [the reserve for the final step](../../../docs/system/financial-integrity.md#bounds), [failed attempts count](../../../docs/product/policies/charges-and-spending.md#invariants), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-61).
 - **AGT-P4** **Only the tools it was given.** The model can use the tools that the task allows, as they were allowed, and no others. Its calls are checked before any of them runs, and nothing it writes or reads gives it a further tool.
   For: [model tools and agent execution](../../../docs/system/security-boundaries.md#model-tools-and-agent-execution), [no authority from content](../../../docs/system/security-boundaries.md#invariants), [skills and assistants grant nothing](../../../docs/product/storyteller/library-and-workbench.md#invariants).
@@ -28,11 +28,11 @@ Consumers: `@offscreen/story-play` (the Storyteller's turn, its tools and the si
   For: [both texts reach the Storyteller word for word](../../../docs/product/storyteller/profiles-and-settings.md#a-profile-and-a-storys-direction), [model output is untrusted](../../../docs/system/security-boundaries.md#trust-boundaries), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-53).
 - **AGT-P8** **A mistake can be put right.** When the model proposes too many calls, sends a tool a wrong input, or meets a file that is missing or in the way, it is told what was wrong and what to do, and can go on. A call of a tool that it was not offered, or a call id used twice, still ends the work.
   For: [failed attempts count](../../../docs/product/policies/charges-and-spending.md#invariants), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-57, SP-62, SP-230).
-- **AGT-P9** **Files and writing skills are at hand.** The model can find, read, write, move and delete the files of the workspace that it is given, and read its writing skills. It overwrites no file that it has not read.
+- **AGT-P9** **Files and skills are at hand.** The model can find, read, write, move and delete the files of the workspace that it is given, and read the skills that it is given. It overwrites no file that it has not read.
   For: [the workspace](../../../docs/product/storyteller/library-and-workbench.md#the-workspace), [writing skills](../../../docs/product/storyteller/library-and-workbench.md#writing-skills-and-research-assistants), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-43, SP-54).
-- **AGT-P10** **Nothing private leaks.** The words of a story and of its instructions go to nobody but the caller and the tools, no log or trace gets them from here, and what is handed on holds no secret.
+- **AGT-P10** **Nothing private leaks.** The words of the instructions, the input and the answers go to nobody but the caller and the tools, no log or trace gets them from here, and what is handed on holds no secret.
   For: [no private content in ordinary telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants), [secrets and credentials](../../../docs/system/security-boundaries.md#secrets-and-credentials).
-- **AGT-P11** **The work can be followed.** Whoever looks into a passage can learn which tool calls ran, which were refused or never ran, and why the work ended. Looking changes nothing.
+- **AGT-P11** **The work can be followed.** Whoever looks into a piece of work can learn which tool calls ran, which were refused or never ran, and why the work ended. Looking changes nothing.
   For: [what the Storyteller did in order](../../../docs/product/experience/operator-investigation.md#required-behavior), [Storyteller attempts are observable in development](../../../docs/system/observability-and-operability.md#telemetry), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-57, SP-223, SP-226).
 - **AGT-P12** **One way to give a model work.** Any server-side package can do it with the same few operations, and brings only its instructions, its tools and its limits. A task that is set up wrongly is refused before anything is paid.
   For: [a research assistant is a bounded helper](../../../docs/product/storyteller/library-and-workbench.md#writing-skills-and-research-assistants), [agents run in one loop](../../../docs/decisions/0012-mastra-ai-sdk-openrouter.md#decision), [Model Execution](../model-execution/REQUIREMENTS.md) (MEX-P10), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-60, SP-231).
@@ -207,7 +207,7 @@ Constrained by [trust boundaries](../../../docs/system/security-boundaries.md#tr
   Without it, something the model needs could be left out and nobody would know. (for AGT-P7)
 - **AGT-24** If messages that join the context take it over a context cap, the turn ends with `context-limit`. (for AGT-P2)
 - **AGT-25** `assembleModelContext` answers the first context of a task for given instructions, input and caps, or the code of its refusal.
-  Without it, Story Play could publish a passage that the next step cannot be given (SP-231). (for AGT-P12)
+  Without it, a caller could keep a result that no later task can be given. (for AGT-P12)
 
 ### Finishing the work
 
@@ -229,7 +229,7 @@ A step is final when it has to finish the work. AGT-31, AGT-105 and AGT-109 say 
 - **AGT-109** The next step is also final when the tool attempts that are not reserved are used up, the time left is within the final time reserve, only the final reserve of output tokens is left, or fewer input tokens are left than twice what the latest step took. (for AGT-P3)
 - **AGT-113** The instructions of a final step end with an instruction to finish now from the work that is known.
   It says how to finish, and nothing about what to write.
-  Without it, words that nobody can see could shape a passage. (for AGT-P3, AGT-P7)
+  Without it, words that nobody can see could shape the result. (for AGT-P3, AGT-P7)
 - **AGT-33** If no step is left, or under a tool terminal as many final steps were sent as submissions are reserved, and nothing has finished the work, the turn ends with `step-limit`. (for AGT-P1, AGT-P2)
 
 ### Stopping
@@ -277,7 +277,7 @@ A definition is the plain list of tools, the terminal and the ceilings. The bind
 
 ### Names and codes that are kept
 
-Story Play keeps the effect keys with its records. Model Execution reads the number of a step from its id.
+Consumers keep these: today [Story Play](../../domain/story-play/REQUIREMENTS.md) the effect keys, with its records, and [Model Execution](../model-execution/REQUIREMENTS.md) the ids of steps, from which it reads the number of the step.
 
 - **AGT-44** The call with ordinal `n`, counted from 0 over the whole task in the order proposed, has the effect key `<turnId>:e<n>`, and step `n`, counted from 1, the id `<turnId>:s<n>`.
   Without it, a step that was already paid would not be found again (MEX-82). (for AGT-P5)
@@ -317,7 +317,7 @@ Story Play keeps the effect keys with its records. Model Execution reads the num
 - **AGT-55** If a call is aborted while its operation runs and its effect is known, the outcome is `cancelled` with that effect, and the output is not returned. (for AGT-P1, AGT-P6)
 - **AGT-56** An `unknown` outcome carries the recovery reference that the operation gave, or the effect key when it gave none. (for AGT-P6)
 - **AGT-57** The result of an invocation holds the reported effect beside the outcome that the model sees.
-  Without it, Story Play could not record that a call which failed did change something. (for AGT-P6)
+  Without it, the caller could not record that a call which failed did change something. (for AGT-P6)
 - **AGT-76** `invocationSettlement.settle` applies AGT-49 to AGT-53, AGT-55 to AGT-57, AGT-136 to AGT-138 and AGT-159 to an operation that checks its own input.
   Without it, such a tool would tell what it changed by rules of its own. (for AGT-P6)
 
@@ -454,7 +454,7 @@ None: the package stores nothing; Model Execution keeps the steps, and Story Pla
   Without it, the turn could not run as Workflow code, as the [decision](../../../docs/decisions/0012-mastra-ai-sdk-openrouter.md#decision-drivers) and the [concept of durable execution](../../../docs/architecture/concepts/durable-execution.md#how-it-works) want. (for AGT-P5)
 - **AGT-70** Everything that crosses a port or the boundary of a turn is plain JSON data, with no function, class instance, secret or handle. (inspection) (for AGT-P10)
 - **AGT-155** The package writes nothing to a log or a trace.
-  What it handles are stories and instructions; the caller reports what may be told. (for AGT-P10)
+  What it handles is the caller's private text; the caller reports what may be told. (for AGT-P10)
 - **AGT-71** Agents names no error, type or code of another unit. (inspection) (for AGT-P12)
 - **AGT-72** A change of the step request, of the order of port calls or of the outcome is declared in its record as incompatible with work under way. (inspection)
   Without it, a new version could take up old work and go astray. (for AGT-P5)
@@ -501,11 +501,11 @@ None: every outcome is given whole, and what a tool may lose is for its owner to
 - Calling a provider, retries, routing and the form of the message: [Models](../models/REQUIREMENTS.md).
 - The most that one answer may hold, and the money held for it: the route of the consumer ([Story Play](../../domain/story-play/REQUIREMENTS.md), SP-202), [Model Execution](../model-execution/REQUIREMENTS.md) (MEX-5) and [Models](../models/REQUIREMENTS.md). Agents says only what the whole task has left.
 - Opening, funding and settling spending: [Usage](../../commerce/usage/REQUIREMENTS.md).
-- Deciding what a participant may do, keeping steps, tool calls and files, finding out what a call of unknown effect did, and publishing: [Story Play](../../domain/story-play/REQUIREMENTS.md).
+- Deciding what a person may do, keeping steps, tool calls and files, finding out what a call of unknown effect did, and publishing: [Story Play](../../domain/story-play/REQUIREMENTS.md).
 - Recognizing an effect that comes twice: the owner of the effect, by the effect key.
 - Running again after a crash, and the limits on that: [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-50) and the [Worker](../../../apps/worker/README.md).
 - Traces and logs of a turn: the caller, which sees every step and call ([Story Play](../../domain/story-play/REQUIREMENTS.md), SP-223).
-- Instructions, story and the meaning of a tool: the domain.
+- Instructions, input and the meaning of a tool: the caller.
 - What an earlier task said or found: knowledge that outlasts a task is read through tools.
 - Running tools at the same time, streaming, conversations, shortening a long context, handing work to research assistants, approvals, finding tools, MCP and code mode: deferred in the [backlog](../../../work/backlog/README.md), not withdrawn.
 
@@ -524,7 +524,7 @@ No question about a person, money or the product was found that a product page d
 
 ### For the tech lead to find out
 
-- **Needs clarification:** which small faults may still end the whole work? A tool name that the model made up, a call id that an earlier step already used, a result that is too large, and a read that failed because the database was busy for a moment each end the turn, although nothing was changed; the passage fails and what it cost counts. Recommended: tell the model and go on, as for the other mistakes. Decides: the tech lead. Waits: AGT-P8, AGT-9, AGT-11, AGT-17, AGT-18, AGT-138.
+- **Needs clarification:** which small faults may still end the whole work? A tool name that the model made up, a call id that an earlier step already used, a result that is too large, and a read that failed because the database was busy for a moment each end the turn, although nothing was changed; the work fails and what it cost counts. Recommended: tell the model and go on, as for the other mistakes. Decides: the tech lead. Waits: AGT-P8, AGT-9, AGT-11, AGT-17, AGT-18, AGT-138.
 - **Needs clarification:** is a step whose port throws failed, or unknown? The turn ends with `generation-failed`, though the step may have been sent, while a tool port that throws gives `unknown`. In Story Play nobody is misled: it keeps the error, throws it again after the turn, so that Temporal runs the attempt again and recovery decides if that does not help. Another caller would read a failure. Recommended: `generation-unresolved`. Decides: the tech lead. Waits: AGT-P6, AGT-7.
 - **Needs clarification:** who reads the rest of the outcome? Story Play reads the code and the calls that never ran. Nobody was found who reads the changes made, the steps and attempts used, or the tokens counted. The tokens leave out a last step that failed or whose outcome is unknown, although it may have been sent. Recommended: drop what stays unread. Decides: the tech lead. Waits: AGT-20, AGT-130.
 - **Needs clarification:** who needs the custody of a file call? The decision for Mastra's tools has [both inputs recorded](../../../docs/decisions/0012-mastra-ai-sdk-openrouter.md#consequences). Story Play keeps only the digest of tool, version and input, and nobody was found who compares or reads it. Recommended: keep with the call what an operator needs to see, and drop the rest. Decides: the tech lead. Waits: AGT-62, AGT-66.

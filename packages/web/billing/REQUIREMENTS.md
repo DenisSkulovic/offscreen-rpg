@@ -12,11 +12,11 @@ Consumers: the page `/account/billing` of `apps/web`.
 
 ## Promises
 
-- **BLW-P1** **The page says where the membership stands, and never guesses.** It tells apart: not a member, a checkout in progress, active and until when, ending, needing attention, and ended. It says only what Storyhand's server told it. When it could not learn that, or could not renew it, it says so and what the person can do.
+- **BLW-P1** **The page says where the membership stands, and never guesses.** It tells apart: not a member, a checkout in progress, active and until when, ending, needing attention, and ended. It says only what the application's server told it. When it could not learn that, or could not renew it, it says so and what the person can do.
   For: [membership page](../../../docs/product/experience/membership.md#required-behavior), [Billing](../../commerce/billing/REQUIREMENTS.md) (BIL-P6).
 - **BLW-P2** **Coming back from the payment pages proves nothing.** When a payment page sends somebody back here, the page asks whether the membership changed, and until there is an answer says only that it is being confirmed. Somebody who may just have paid is not told then that they are no member, and is not offered to subscribe again, before that is known. Whoever comes by another way, such as the Back button, sees the page as on any visit.
   For: [only the payment service says it is paid](../../../docs/product/policies/membership-and-payments.md#invariants), [returning from the payment pages](../../../docs/product/experience/membership.md#required-behavior).
-- **BLW-P3** **One press leads to the right payment page.** The page offers to subscribe or to manage the membership, whichever is possible. One press asks once, and nothing is asked again or later by itself. Nobody who has gone elsewhere in Storyhand meanwhile is pulled away.
+- **BLW-P3** **One press leads to the right payment page.** The page offers to subscribe or to manage the membership, whichever is possible. One press asks once, and nothing is asked again or later by itself. Nobody who has gone elsewhere in the application meanwhile is pulled away.
   For: [paying and managing, and never charged twice](../../../docs/product/policies/membership-and-payments.md#required-behavior), [unknown outcomes are never repeated](../../../docs/system/durability-and-recovery.md#required-behavior).
 - **BLW-P4** **When it does not work, nobody has to fear for their money.** If a payment page does not open, the person reads why, or that it is not known, and nothing about their money that might be false.
   For: [an unknown outcome is never shown as success or failure](../../../docs/system/durability-and-recovery.md#required-behavior), [membership and payments](../../../docs/product/policies/membership-and-payments.md#purpose).
@@ -189,7 +189,7 @@ None: whatever is not done is said on the page.
 ### Defects to fix
 
 - **Defect:** the makers set a new price, and somebody who goes on paying the old one reads here that their membership is not active. It is a [defect of Billing](../../commerce/billing/REQUIREMENTS.md#defects-to-fix), which calls them no member; BLW-10 only shows what it says. Waits: BLW-P1, BLW-10.
-- **Defect:** a member comes back from the payment service's pages, the service does not answer Storyhand, and the page shows the old state as if it had just been confirmed. It is a [defect of Billing](../../commerce/billing/REQUIREMENTS.md#defects-to-fix), whose answer does not say it; this page then has to. Waits: BLW-P2, BLW-27, BLW-29.
+- **Defect:** a member comes back from the payment service's pages, the service does not answer our server, and the page shows the old state as if it had just been confirmed. It is a [defect of Billing](../../commerce/billing/REQUIREMENTS.md#defects-to-fix), whose answer does not say it; this page then has to. Waits: BLW-P2, BLW-27, BLW-29.
 
 ### Questions for the owner
 

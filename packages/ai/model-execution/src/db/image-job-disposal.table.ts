@@ -5,7 +5,7 @@ import { ts } from './timestamp.table.js';
 
 /**
  * A job's stored image (named by the job id) and provider job, waiting to be deleted (MEX-168). It
- * names no subject, story, participant or text. `attempted_at` is recorded just before each attempt,
+ * names no subject, account or text. `attempted_at` is recorded just before each attempt,
  * so the queue's order is the longest waiting first (MEX-48).
  */
 export const modelImageJobDisposal = pgTable(

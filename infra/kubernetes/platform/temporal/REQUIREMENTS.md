@@ -7,18 +7,18 @@
 
 ## Purpose
 
-This unit runs the server that remembers how far the writing of each passage has come ([0008](../../../../docs/decisions/0008-temporal-durable-execution.md)).
+This unit runs the server that remembers how far each piece of durable work has come ([0008](../../../../docs/decisions/0008-temporal-durable-execution.md)).
 Where Temporal Cloud or another server is attached instead (KUB-4), this unit is not used.
 Nothing of it is built, so every statement is a target.
 Consumers: the API and the Worker, through the [application chart](../../charts/storyhand/REQUIREMENTS.md).
 
 ## Promises
 
-- **TMP-P1** **A passage that is being written is not forgotten.** Its progress is kept in the database, so it survives when Temporal is restarted or gets a new version, which is the one tried in development. One check shows that Temporal answers. This is not built yet.
+- **TMP-P1** **Work that is under way is not forgotten.** Its progress is kept in the database, so it survives when Temporal is restarted or gets a new version, which is the one tried in development. One check shows that Temporal answers. This is not built yet.
   For: [admitted work survives](../../../../docs/system/durability-and-recovery.md#required-behavior), [0008](../../../../docs/decisions/0008-temporal-durable-execution.md#decision), [Story Play](../../../../packages/domain/story-play/REQUIREMENTS.md).
-- **TMP-P2** **What a person erased goes from here too.** The record of finished work deletes itself after a set time, so that nothing of an erased story is left here after a week; the copies in the backups of the database follow later (PG-20). This is not built yet.
+- **TMP-P2** **What a person erased goes from here too.** The record of finished work deletes itself after a set time, so that nothing erased is left here after a week; the copies in the backups of the database follow later (PG-20). This is not built yet.
   For: [the bound for an erased story](../../../../docs/system/privacy-and-data-lifecycle.md#bounds), [0016](../../../../docs/decisions/0016-histories-lapse.md#decision), [the Worker](../../../../apps/worker/REQUIREMENTS.md) (WRK-67 to WRK-70).
-- **TMP-P3** **Only our own programs can give it work.** Nobody outside can start, stop or look at the writing of a story. This is not built yet.
+- **TMP-P3** **Only our own programs can give it work.** Nobody outside can start, stop or look at work. This is not built yet.
   For: [trust boundaries](../../../../docs/system/security-boundaries.md#trust-boundaries), [Temporal Payloads](../../../../packages/foundation/temporal-payloads/REQUIREMENTS.md#for-the-tech-lead-to-find-out).
 
 ## Interface
@@ -62,7 +62,7 @@ None: the errors of the server reach the API and the Worker through Temporal's o
 ### Letting histories lapse
 
 - **TMP-3** Every namespace that the applications use is declared in the values with the time for which it keeps a finished history, and apply creates it when it is absent. (not built)
-  That time is so short that nothing of an erased story is left [after 7 days](../../../../docs/system/privacy-and-data-lifecycle.md#bounds); the Worker checks it (WRK-68). (for TMP-P2)
+  That time is so short that nothing of what was erased is left [after 7 days](../../../../docs/system/privacy-and-data-lifecycle.md#bounds); the Worker checks it (WRK-68). (for TMP-P2)
 
 ### Who can reach it
 
@@ -122,7 +122,7 @@ None: whatever the server has accepted is in PostgreSQL.
 
 ### Defects to fix
 
-- Nothing is built: a release writes stories only with a Temporal server attached from outside, and the Worker of the chart is told no period for one in the cluster ([WL-24](../../charts/storyhand/REQUIREMENTS.md)).
+- Nothing is built: a release does its durable work only with a Temporal server attached from outside, and the Worker of the chart is told no period for one in the cluster ([WL-24](../../charts/storyhand/REQUIREMENTS.md)).
 
 ### Questions for the owner
 

@@ -3,7 +3,7 @@
 - **ID prefix:** `OBS`
 - **Kind:** server package
 - **Owns:** each Node process's local structured logger, its one OpenTelemetry SDK, the database pool metrics and a separate tracer of caller-declared, content-free spans.
-- **Does not own:** what each application logs, measures and traces (its own requirements), what the Collector admits and the backends keep ([development Grafana group](../../../infra/platform/observability/dev/REQUIREMENTS.md)), the Storyteller's trace vocabulary ([Story Play](../../domain/story-play/REQUIREMENTS.md)), and the platform-wide guarantees ([observability and operability](../../../docs/system/observability-and-operability.md)).
+- **Does not own:** what each application logs, measures and traces (its own requirements), what the Collector admits and the backends keep ([development Grafana group](../../../infra/platform/observability/dev/REQUIREMENTS.md)), the trace vocabulary of an agent (whoever runs it, today [Story Play](../../domain/story-play/REQUIREMENTS.md)), and the platform-wide guarantees ([observability and operability](../../../docs/system/observability-and-operability.md)).
 
 ## Purpose
 
@@ -21,9 +21,9 @@ Give every Node application process one way to write local structured logs and, 
   For: [no private content in ordinary telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants), [secrets and credentials](../../../docs/system/security-boundaries.md#secrets-and-credentials), [Web](../../../apps/web/REQUIREMENTS.md) (WEB-47), [the Worker](../../../apps/worker/REQUIREMENTS.md) (WRK-63).
 - **OBS-P5** **An operator sees whether the database keeps up.** They see how long its work takes, how many connections are in use and how many callers wait for one. A figure that cannot be read is missing, never zero. That failures are shown too is not built yet.
   For: [useful diagnostic coverage](../../../docs/system/observability-and-operability.md#telemetry), [honest observations](../../../docs/system/observability-and-operability.md#invariants), [the API](../../../apps/api/REQUIREMENTS.md) (API-53), [the Worker](../../../apps/worker/REQUIREMENTS.md) (WRK-41).
-- **OBS-P6** **One piece of work is one picture.** A developer who looks up a request sees its steps together and in order, also where one process called another. The same for work that outlives every process, such as a turn of the Storyteller, is not built yet.
+- **OBS-P6** **One piece of work is one picture.** A developer who looks up a request sees its steps together and in order, also where one process called another. The same for work that outlives every process, such as a turn of an agent, is not built yet.
   For: [useful diagnostic coverage](../../../docs/system/observability-and-operability.md#telemetry), [Web](../../../apps/web/REQUIREMENTS.md) (WEB-41), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-253).
-- **OBS-P7** **The Storyteller's steps can be kept apart, without a word of the story.** A separate way out takes only steps and values that were declared beforehand, and drops anything else whole. A developer is told when it was set up wrongly or refused a step, and, once it stops, that something could not be sent. No process uses it yet.
+- **OBS-P7** **The steps of agents can be kept apart, without a word of what they work on.** A separate way out takes only steps and values that were declared beforehand, and drops anything else whole. A developer is told when it was set up wrongly or refused a step, and, once it stops, that something could not be sent. No process uses it yet.
   For: [Storyteller attempts are observable in development](../../../docs/system/observability-and-operability.md#telemetry), [a record with unrecognized content is dropped whole](../../../docs/system/observability-and-operability.md#invariants), [the decision for a separate tracer](../../../docs/decisions/0013-opentelemetry.md#decision), [the Worker](../../../apps/worker/REQUIREMENTS.md) (WRK-54).
 
 ## Interface
@@ -153,12 +153,12 @@ Constrained by [Storyteller attempts are observable in development](../../../doc
   Without it, the key could cross a network in the open. (for OBS-P4, OBS-P7)
 - **OBS-48** No diagnostic of the metadata tracer contains a configured value. (for OBS-P4)
 - **OBS-24** The tracer is independent of the process SDK: it is never registered as the global provider and changes nothing about process telemetry.
-  Without it, the steps of the whole process would go where only the Storyteller's belong. (for OBS-P4, OBS-P7)
+  Without it, the steps of the whole process would go where only those of agents belong. (for OBS-P4, OBS-P7)
 - **OBS-25** `record({ name, startedAtMs, endedAtMs, failed, attributes })` exports one span, over OTLP/HTTP with the key as a bearer token, carrying the resource `service.name` and `openinference.project.name`, the span's OpenInference kind from the vocabulary, its times, its attributes and, when `failed`, an error status with no message. (for OBS-P7)
 - **OBS-26** A record is dropped whole when its vocabulary does not declare its name or one of its attributes, or does not accept a value, or when a time is not finite or it ends before it starts.
   Were only a part dropped, an incomplete step would pass for a whole one. (for OBS-P4, OBS-P7)
 - **OBS-49** A vocabulary declares each span name with its attributes, and each attribute's value as one of a closed set of strings, a bounded integer, a UUID or a decimal string, and as nothing else.
-  Without it, a value could be free text, and so the words of a story. (for OBS-P4, OBS-P7)
+  Without it, a value could be free text, and so the words that an agent was given or wrote. (for OBS-P4, OBS-P7)
 - **OBS-27** The first dropped record reports `agent_tracing_span_rejected` once.
   Without it, a developer would miss a step and not learn that it was refused. (for OBS-P7)
 - **OBS-50** `record` never throws, also after shutdown. (for OBS-P2)
@@ -166,7 +166,7 @@ Constrained by [Storyteller attempts are observable in development](../../../doc
 
 ### Planned spans
 
-For work that no single process lives as long as, such as [a turn of the Storyteller](../../domain/story-play/REQUIREMENTS.md#attempt-telemetry) (SP-253).
+For work that no single process lives as long as, such as a turn of an agent (today [Story Play](../../domain/story-play/REQUIREMENTS.md#attempt-telemetry), SP-253).
 
 - **OBS-51** `plan(key)` answers, as plain JSON data, the trace, the parent, the start and the number of a span that is not written yet; the number follows from the key alone.
   Without it, no later process could name that span as a parent. (for OBS-P6)
@@ -266,7 +266,7 @@ None: nothing is stored; telemetry waits only in bounded queues in the process.
 
 - Deciding what is logged, measured or traced, keeping content out of log fields, span names and allowed attributes, and keeping the values of a metric label few: each application, under [no private content in ordinary telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants).
 - Admitting, rejecting or storing signals: the [development Grafana group](../../../infra/platform/observability/dev/REQUIREMENTS.md).
-- The Storyteller's span names, outcomes and attribute vocabulary, and which Activity becomes which span: [Story Play](../../domain/story-play/REQUIREMENTS.md).
+- The span names, outcomes and attributes of an agent, and which of its steps becomes which span: whoever runs the agent, today [Story Play](../../domain/story-play/REQUIREMENTS.md).
 - Deciding in which deployment the metadata tracer runs, and supplying its endpoint and key: the Worker and the [development Phoenix service](../../../infra/development/README.md).
 - Transport security to the endpoint: development runs on loopback ([security boundaries](../../../docs/system/security-boundaries.md#development-and-release-separation)).
 - Content capture of any kind, and measuring trace coverage. Whether lost signals are to be noticed is [open](#for-the-tech-lead-to-find-out).
@@ -278,7 +278,7 @@ None: nothing is stored; telemetry waits only in bounded queues in the process.
 Here a page above this set, or a promise of it, says one thing and the build does another. The target is settled; only the way there is open.
 
 - **Defect:** a log call can throw, and the request that it describes would fail with it. A field that throws while it is read does so, and so does a message with a place for a value that cannot be written there, such as a symbol. No caller logs such a thing today. Decides: the tech lead, how. Waits: OBS-P2, OBS-56.
-- **Defect:** an error given to the logger is written with its message, its causes and its stack, and under another field with its own fields. [No exception message](../../../docs/system/privacy-and-data-lifecycle.md#invariants) belongs in a log: that of a failed database statement holds the values of the statement ([db](../db/REQUIREMENTS.md#open-questions)), and so perhaps the words of a story. No caller was found that logs one. DB-67 is needed as well, because an error's text can reach other places than a log. Decides: the tech lead, how. Waits: OBS-P4, OBS-61.
+- **Defect:** an error given to the logger is written with its message, its causes and its stack, and under another field with its own fields. [No exception message](../../../docs/system/privacy-and-data-lifecycle.md#invariants) belongs in a log: that of a failed database statement holds the values of the statement ([db](../db/REQUIREMENTS.md#open-questions)), and so perhaps private text. No caller was found that logs one. DB-67 is needed as well, because an error's text can reach other places than a log. Decides: the tech lead, how. Waits: OBS-P4, OBS-61.
 - **Defect:** after a pool is closed, its last counts are still sent as if they were current, against [honest observations](../../../docs/system/observability-and-operability.md#invariants). No process closes its pool and lives on today. Decides: the tech lead, how. Waits: OBS-P5, OBS-58.
 - **Defect:** the library below reads telemetry settings from the process environment by itself. With `OTEL_PROPAGATORS` set to `none` a call no longer carries its trace, and what `OTEL_EXPORTER_OTLP_HEADERS` holds is sent along; limits, compression and certificates among others act too. The [system](../../../docs/system/security-boundaries.md#secrets-and-credentials) lets no ambient setting in. No application needs one: the Collector holds the credential ([OBR-3](../../../infra/kubernetes/platform/observability/REQUIREMENTS.md#required-behavior)). Decides: the tech lead, how. Waits: OBS-P3, OBS-60.
 - **Defect:** some lines never pass through the logger, so they have no common form and are not exported: those of [Model Execution](../../ai/model-execution/REQUIREMENTS.md#defects-to-fix) and [Story Play](../../domain/story-play/REQUIREMENTS.md#defects-to-fix). A line that a process must write before it has a logger, such as a refused start, is no defect. Decides: the tech lead, how. Waits: OBS-P1.

@@ -14,9 +14,9 @@ Consumers: the API, the Worker and the [PostgreSQL platform](../postgres/REQUIRE
 
 ## Promises
 
-- **OS-P1** **What was stored stays until its owner lets it go.** No installation and no upgrade empties the store, a program that asks for a free name never overwrites, and a picture in a story does not expire. This is not built yet.
+- **OS-P1** **What was stored stays until its owner lets it go.** No installation and no upgrade empties the store, a program that asks for a free name never overwrites, and a stored image does not expire. This is not built yet.
   For: [routine operations delete no data](../../../../docs/system/durability-and-recovery.md#required-behavior), [Object Storage](../../../../packages/foundation/object-storage/REQUIREMENTS.md) (OBJ-P1), [Model Execution](../../../../packages/ai/model-execution/REQUIREMENTS.md#image-jobs) (MEX-157).
-- **OS-P2** **What was erased is really gone.** A deleted object leaves no older copy behind. The texts kept for Temporal expire by themselves, so that nothing of an erased story is left among them after a week, and a check shows that this rule is in force; the backups of the database that lie here follow later (PG-20). This is not built yet.
+- **OS-P2** **What was erased is really gone.** A deleted object leaves no older copy behind. The texts kept for Temporal expire by themselves, so that nothing erased is left among them after a week, and a check shows that this rule is in force; the backups of the database that lie here follow later (PG-20). This is not built yet.
   For: [erasure](../../../../docs/system/privacy-and-data-lifecycle.md#erasure), [the bound for an erased story](../../../../docs/system/privacy-and-data-lifecycle.md#bounds), [Temporal Payloads](../../../../packages/foundation/temporal-payloads/REQUIREMENTS.md), [Object Storage](../../../../packages/foundation/object-storage/REQUIREMENTS.md) (OBJ-P3).
 - **OS-P3** **Each program reaches only its own part of the store.** Nobody outside the cluster reaches any of it, and no program holds the key to all. This is not built yet.
   For: [secrets and credentials](../../../../docs/system/security-boundaries.md#secrets-and-credentials), [private media has no public address](../../../../docs/product/policies/privacy-and-data.md#who-sees-a-story).
@@ -63,7 +63,7 @@ None: the store answers with the errors of S3, which [Object Storage](../../../.
 ### Expiry
 
 - **OS-8** Apply gives each bucket exactly the expiry rules in the values, also when they change; one ends what [Temporal Payloads](../../../../packages/foundation/temporal-payloads/REQUIREMENTS.md) stores. (not built)
-  Its period leaves nothing of an erased story [after 7 days](../../../../docs/system/privacy-and-data-lifecycle.md#bounds) and outlasts every history that needs the objects; the Worker checks both (WRK-68, WRK-69). (for OS-P2)
+  Its period leaves nothing of what was erased [after 7 days](../../../../docs/system/privacy-and-data-lifecycle.md#bounds) and outlasts every history that needs the objects; the Worker checks both (WRK-68, WRK-69). (for OS-P2)
 - **OS-10** The `helm test` of the release reads the rules of that bucket from the store, and fails unless its Temporal prefix expires after the declared period. (not built)
   Without it, a rule that was never applied would show only when erased text is still there. (for OS-P2)
 - **OS-9** No expiry rule covers the images, under `image-jobs/` or under that name behind the prefix that a consumer sets for all its objects: they stay until [Model Execution](../../../../packages/ai/model-execution/REQUIREMENTS.md#image-jobs) deletes them (MEX-157, MEX-160). (not built) (for OS-P1)
@@ -85,12 +85,12 @@ None: this section lists the source of packages and apps; the files of this unit
 
 ## Owned data
 
-| Data                        | Kept until                         | Erased by                                                                  | Statements     |
-| --------------------------- | ---------------------------------- | -------------------------------------------------------------------------- | -------------- |
-| The texts kept for Temporal | The period of their rule           | The store                                                                  | OS-8           |
-| The images                  | Their story or their job is erased | [Model Execution](../../../../packages/ai/model-execution/REQUIREMENTS.md) | OS-9           |
-| The backups of the database | Their retention                    | The [PostgreSQL platform](../postgres/REQUIREMENTS.md)                     | OS-2           |
-| The volume with all buckets | The environment is torn down       | The teardown, which is not built                                           | KUB-20, KUB-21 |
+| Data                        | Kept until                    | Erased by                                                                  | Statements     |
+| --------------------------- | ----------------------------- | -------------------------------------------------------------------------- | -------------- |
+| The texts kept for Temporal | The period of their rule      | The store                                                                  | OS-8           |
+| The images                  | What they belong to is erased | [Model Execution](../../../../packages/ai/model-execution/REQUIREMENTS.md) | OS-9           |
+| The backups of the database | Their retention               | The [PostgreSQL platform](../postgres/REQUIREMENTS.md)                     | OS-2           |
+| The volume with all buckets | The environment is torn down  | The teardown, which is not built                                           | KUB-20, KUB-21 |
 
 ## Invariants
 

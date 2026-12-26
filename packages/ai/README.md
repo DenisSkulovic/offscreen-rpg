@@ -10,9 +10,9 @@ The **ai** family has three workspaces under `packages/ai/`. Family directories 
 
 ## Adjacent owners
 
-- **Storyteller** ([domain/storyteller](../domain/storyteller/)) owns domain instructions, task definitions, tools and narrative schemas.
+- **Storyteller** ([domain/storyteller](../domain/storyteller/)) owns the instructions, task definitions, tools and schemas of today's one agent.
 - **Commerce** owns entitlement, spending authorization and financial settlement ([entitlements](../commerce/entitlements/), [usage](../commerce/usage/)).
 
 ## Composition boundary
 
-Agents must **not** import Node-side Models. Domain consumers compose native SDK primitives; durable Workflows use the native Temporal integration and type-only Activity imports. Funded calls go through `@offscreen/model-execution`; Story Play and any other server-side consumer compose it, and the Worker reaches Models only through such a consumer. A funded composition must meet the obligations in the [Models requirements](models/REQUIREMENTS.md).
+Agents must **not** import Node-side Models. Domain consumers compose native SDK primitives; durable Workflows use the native Temporal integration and type-only Activity imports. Funded calls go through `@offscreen/model-execution`; any server-side consumer composes it, today Story Play, and the Worker reaches Models only through such a consumer. A funded composition must meet the obligations in the [Models requirements](models/REQUIREMENTS.md).

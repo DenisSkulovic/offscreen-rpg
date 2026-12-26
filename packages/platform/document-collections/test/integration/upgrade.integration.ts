@@ -186,7 +186,7 @@ test('migration 0005 stores a body that two collections shared once in each', as
   );
 });
 
-test('migration 0005 indexes the current texts and those of the edition a Story uses, and no other', async () => {
+test('migration 0005 indexes the current texts and those of an edition that is in use, and no other', async () => {
   const { rows } = await upgraded().admin.query<{
     text: string;
     chunks: number;

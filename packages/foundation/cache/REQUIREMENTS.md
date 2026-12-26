@@ -122,9 +122,9 @@ The interface is `RedisSubscriber` in [`src/subscriber.types.ts`](src/subscriber
 - **CA-18** After `close()`, no listener is called and the connection is closed.
   Without it, the program could not end. (for CA-P1)
 - **CA-24** `subscribePattern(pattern, listener)` behaves as `subscribe` does (CA-11 to CA-15, CA-18, CA-31), for every channel that matches the glob `pattern`.
-  Without it, a program would need a subscription for each story. (for CA-P3)
+  Without it, a program would need a subscription for each channel. (for CA-P3)
 - **CA-33** A pattern listener receives the channel of each message beside it, and no channel with a notice of a gap.
-  Without it, nobody could tell which story a message is about. (for CA-P3)
+  Without it, nobody could tell on which of the channels a message came. (for CA-P3)
 
 ### Memory cache
 

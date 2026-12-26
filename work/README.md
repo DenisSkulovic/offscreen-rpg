@@ -60,6 +60,7 @@ Standing is summarized here; each record owns the detail.
 | [Strict enforcement](open/strict-enforcement/EPIC.md) (epic) | Baseline approved 2026-12-11 (MONO-REQ-02); MONO-05 Done; [MONO-04A](open/strict-enforcement/mono-04a-restricted-disables/ISSUE.md) Done; [fix inventory](open/strict-enforcement/mono-fix-inventory/ISSUE.md) recorded; MONO-06 next remaining tooling |
 | [Repository health](open/repository-health/EPIC.md) (epic) | In progress; selected 2026-12-19 with D1–D5 approved; HEALTH-01, 02, 06 and 07 done; 03 and 04 next |
 | [TEL-01 telemetry import hook](open/telemetry-import-hook/ISSUE.md) | Proposed 2026-12-25; a started process wraps only the modules that telemetry instruments |
+| [GEN-01 generic packages](open/generic-packages/ISSUE.md) | Proposed; the owner decides the stored names and where the migrations live |
 | [GRAF-D01 operational observability](open/grafana-observability/PROPOSAL.md) | D1 baseline approved; [epic](open/grafana-observability/implementation/EPIC.md): issue 04 open, joint G1–G4 not passed |
 
 ## Elsewhere

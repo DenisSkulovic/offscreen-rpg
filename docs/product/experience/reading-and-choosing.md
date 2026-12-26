@@ -53,10 +53,13 @@ These stay distinct, each with its own wording:
 
 ### Presentation
 
+- Storyhand is one stable reading and choosing surface whose atmosphere may change with the story. Whatever the world (a harbor, a cave, a ship, a galaxy), the participant recognizes the same reading roles, controls, statuses and navigation. This is judged by showing the same passage and options in five atmospheres: an ordinary life, a dark cave, a spacecraft, an abstract nonhuman story, and no art.
 - Illustration, ambience and scene styling may give the story atmosphere, but never block reading or choosing. A story with no art is complete and readable.
 - Media arriving late or failing never blocks the story. A late image attaches only to the passage it was made for. Media from a private story is never exposed at a public address.
 - Scene styling never changes how system status, focus or options look or what they mean. System status is never disguised as part of the fiction.
-- The participant's own display and accessibility preferences outrank any styling a story suggests ([settings](settings.md)).
+- A story's look is persistent and does not drift between passages. A scene's look is tied to its passage, and a quiet scene may have none. (not built)
+- The participant's own display and accessibility preferences ([settings](settings.md)) outrank the platform's look, which outranks the story's, which outranks the scene's, which outranks accents in a passage.
+- The Storyteller never authors HTML, layout or commands. A dramatic scene does not bring huge headers, glowing borders or a HUD; a few intentional details beat everything competing for attention.
 
 ### Illustrations
 

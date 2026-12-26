@@ -40,7 +40,7 @@ export function useMembershipAction(ownerTag: string): MembershipAction {
       }
       sentRef.current = true;
       request.mutate(page, {
-        // Not called once the participant has left the page, so nobody is pulled away.
+        // Not called once the person has left the page, so nobody is pulled away.
         onSuccess: ({ url }) => {
           // If the browser brings this page back, the membership may have changed.
           window.addEventListener('pageshow', (event) => {

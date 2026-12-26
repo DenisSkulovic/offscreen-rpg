@@ -22,7 +22,7 @@ const namespacePattern = /^[A-Za-z0-9._-]{1,128}$/;
 
 /**
  * Moves already-encrypted payloads larger than the threshold into object storage under
- * content-addressed, story-free keys. Storage errors propagate so the task retries.
+ * content-addressed keys that tell nothing of a text. Storage errors propagate so the task retries.
  */
 export class ClaimCheckCodec implements PayloadCodec {
   constructor(

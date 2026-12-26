@@ -120,7 +120,7 @@ describe('content search', () => {
       .repeat(CHUNK_MAX_CP / 7)
       .slice(0, CHUNK_MAX_CP - first.length - last.length - 3)} ${last} `;
 
-  test('DC-50 DC-91 words rank only within one passage of a long body, while grep finds a phrase across two', async () => {
+  test('DC-50 DC-91 words rank only within one chunk of a long body, while grep finds a phrase across two', async () => {
     const { ref } = await editionOf({
       'long.md': passage('dragon', 'frosted') + passage('harbors', 'castle'),
       'short.md': 'frosted harbors in one passage',
@@ -141,7 +141,7 @@ describe('content search', () => {
     );
   });
 
-  test('DC-50 the line of a hit is counted from the start of the document, not of its passage', async () => {
+  test('DC-50 the line of a hit is counted from the start of the document, not of its chunk', async () => {
     const paragraph = 'filler 🚀 line of the text\r\n'.repeat(120);
     const body = [paragraph, paragraph, 'the needle is here', paragraph].join(
       '\r\n\r\n',
