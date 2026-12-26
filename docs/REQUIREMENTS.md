@@ -298,4 +298,4 @@ No question about a person, money or the product was found.
 
 ### For the tech lead to find out
 
-- [`tools/db-migrations`](../tools/db-migrations/README.md) still keeps its requirements in its README. When it gets its set, the [documentation router](README.md) and [WORKFLOW](../WORKFLOW.md#artifacts) no longer name a README as a place for requirements.
+No technical question is open.
