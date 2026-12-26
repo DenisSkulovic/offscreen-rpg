@@ -80,7 +80,7 @@ test('TP-4 TP-26 encoding encrypts with AES-256-GCM under the current key and la
   );
 });
 
-test('TP-4 TP-27 an encoded payload holds no plaintext, and two encodings of the same payload differ in data and nonce', async () => {
+test('TP-4 an encoded payload holds no plaintext, and two encodings of the same payload differ in data and nonce', async () => {
   const { encryptionCodec } = setup();
 
   const encoded = await encryptionCodec.encode([small(), small()]);

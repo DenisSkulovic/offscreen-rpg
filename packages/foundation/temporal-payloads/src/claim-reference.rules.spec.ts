@@ -12,7 +12,7 @@ function toData(claim: unknown): Buffer {
 }
 
 test.each([{ size: 1 }, { size: maximumObjectBytes }])(
-  'TP-11 TP-22 a reference of a digest and a size of $size is read',
+  'TP-11 a reference of a digest and a size of $size is read',
   ({ size }) => {
     const claim = parseClaim(toData({ sha256: HASH, size }));
 
@@ -29,7 +29,7 @@ test.each([
   { digest: 'in uppercase', sha256: HASH.toUpperCase() },
   { digest: 'not hex', sha256: `${HASH.slice(1)}g` },
   { digest: 'in a list', sha256: [HASH] },
-])('TP-11 TP-22 TP-31 a digest that is $digest fails', ({ sha256 }) => {
+])('TP-11 TP-31 a digest that is $digest fails', ({ sha256 }) => {
   expect(() => parseClaim(toData({ sha256, size: 1 }))).toThrow(
     expect.objectContaining(MALFORMED),
   );
@@ -46,7 +46,7 @@ test.each([
   },
   { fault: 'no size', claim: { sha256: HASH } },
   { fault: 'no digest', claim: { size: 1 } },
-])('TP-11 TP-22 TP-31 a reference with $fault fails', ({ claim }) => {
+])('TP-11 TP-31 a reference with $fault fails', ({ claim }) => {
   expect(() => parseClaim(toData(claim))).toThrow(
     expect.objectContaining(MALFORMED),
   );

@@ -51,7 +51,7 @@ test.each([
   { thrown: new ObjectStorageError('too-large'), outcome: 'too-large' },
   { thrown: failure('InternalError', 500), outcome: 'unavailable' },
 ])(
-  'OBJ-39 OBJ-47 a call that fails as $outcome counts as $outcome',
+  'OBJ-18 OBJ-47 a call that fails as $outcome counts as $outcome',
   async ({ thrown, outcome }) => {
     const { calls, collect } = setup();
 
