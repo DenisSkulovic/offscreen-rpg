@@ -75,6 +75,10 @@ test('OBS-1 a record at the configured level is written, and without a level the
   ]);
 });
 
+test.todo(
+  'OBS-56 a field that cannot be read does not make the log call throw',
+);
+
 test('OBS-1 without a destination the lines go to stdout', () => {
   const writes = captureStdout();
 

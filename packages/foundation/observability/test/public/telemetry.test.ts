@@ -91,7 +91,7 @@ test.each([
   },
 );
 
-test('OBS-8 OBS-12 enabled telemetry exports every trace when no ratio is given', async () => {
+test('OBS-8 OBS-57 enabled telemetry exports every trace when no ratio is given', async () => {
   const { exported, telemetry } = setup({
     serviceName: 'probe',
     enabled: true,

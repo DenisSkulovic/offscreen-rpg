@@ -29,7 +29,7 @@ test.each([
   { unsent: 64 * 1024 - 2, written: ['x\n'] },
   { unsent: 64 * 1024 - 1, written: [] },
 ])(
-  'OBS-2 OBS-32 with $unsent bytes unsent, a two-byte line is held to the 64 KiB bound',
+  'OBS-32 with $unsent bytes unsent, a two-byte line is held to the 64 KiB bound',
   ({ unsent, written }) => {
     const { destination, writes } = setup({ writableLength: unsent });
 

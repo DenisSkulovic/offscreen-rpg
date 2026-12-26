@@ -38,7 +38,7 @@ test.each([
   { outcome: 'ok ', admitted: false },
   { outcome: 1, admitted: false },
 ])(
-  'OBS-26 OBS-30 OBS-49 the enum value "$outcome" is admitted: $admitted',
+  'OBS-26 OBS-49 the enum value "$outcome" is admitted: $admitted',
   ({ outcome, admitted }) => {
     const record = step({ 'demo.outcome': outcome });
 
@@ -55,7 +55,7 @@ test.each([
   { value: '01890a5d-ac96-774b-7cce-b302099a8057', admitted: false },
   { value: 'not-a-uuid', admitted: false },
 ])(
-  'OBS-26 OBS-30 OBS-49 the UUID "$value" is admitted: $admitted',
+  'OBS-26 OBS-49 the UUID "$value" is admitted: $admitted',
   ({ value, admitted }) => {
     const record = step({ 'session.id': value });
 
@@ -69,7 +69,7 @@ test.each([
   { value: '0.5' },
   { value: DIGITS },
   { value: `0.${DIGITS}` },
-])('OBS-26 OBS-30 OBS-49 the decimal "$value" is admitted', ({ value }) => {
+])('OBS-26 OBS-49 the decimal "$value" is admitted', ({ value }) => {
   const record = step({ 'demo.cost': value });
 
   expect(isAdmitted(record)).toBe(true);
@@ -86,7 +86,7 @@ test.each([
   { value: '1,5' },
   { value: ' 1' },
   { value: 0.5 },
-])('OBS-26 OBS-30 OBS-49 the decimal "$value" is not admitted', ({ value }) => {
+])('OBS-26 OBS-49 the decimal "$value" is not admitted', ({ value }) => {
   const record = step({ 'demo.cost': value });
 
   expect(isAdmitted(record)).toBe(false);
