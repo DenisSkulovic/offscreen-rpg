@@ -80,7 +80,7 @@ Each of these stops the rendering, so nothing is applied.
 - **WL-36** A Worker of an earlier build stays until the work begun on that build has ended. (not built)
   Without it, a turn that outlives the time to stop would wait for a build that no longer runs. (for WL-P1)
 - **WL-4** Liveness and readiness are separate probes, and liveness checks only the process; the Worker's startup, liveness and readiness probes call its `/startupz`, `/livez` and `/readyz` on the Pod's address, where the kubelet reaches them.
-  Without it, a short outage of the database would restart every copy, or a Worker that works again and again. (for WL-P7)
+  Without it, a short outage of the database would restart every copy, and a Worker that works would be restarted again and again. (for WL-P7)
 
 ### Routing
 
@@ -203,7 +203,7 @@ None: each workload here runs or is reported as failed; the loss of telemetry is
 ### Defects to fix
 
 - **WL-26:** a Worker of the chart does not start. The chart calls every environment a release, a release asks for `WORKFLOW_BUNDLE_PATH`, the chart does not set it, and nothing builds such a bundle ([IMG-7](../../../images/REQUIREMENTS.md)). The code was read and the chart rendered.
-- **WL-27, WL-36:** nothing in the release makes the build of a new Worker the current one. The [development start](../../../../scripts/dev-actions.sh) and the end-to-end tests do it themselves. The Worker before is replaced after its time to stop (WL-17), while the execution of a turn, which stays with its build, may last up to a day. Temporal's own [controller for Worker versions](https://docs.temporal.io/production-deployment/worker-deployments/kubernetes-controller) does both. Decides: the tech lead, how.
+- **WL-27, WL-36:** nothing in the release makes the build of a new Worker the current one. The [development start](../../../../scripts/dev-actions.sh) and the end-to-end tests do it themselves. The Worker before is replaced after its time to stop (WL-17), while the execution of a turn, which stays with its build, may last up to 15.5 minutes. Temporal's own [controller for Worker versions](https://docs.temporal.io/production-deployment/worker-deployments/kubernetes-controller) does both. Decides: the tech lead, how.
 - **WL-35:** the API never gets `REDIS_URL`, also where Redis is attached from outside, so each of its copies counts the limits by itself. This was rendered.
 - **WL-28, WL-29:** the API gets no story setting but the directory, and no step publishes the Storytellers; no image carries either content ([IMG-12](../../../images/REQUIREMENTS.md)).
 - **WL-8:** the cluster deletes the migration Job, failed or not, 7 days after it ended. In an environment where no migration ever succeeded, the next image's apply deletes the failed one at once; later, Helm removes only the Job of the last migration that succeeded. This was read in Helm's source.
