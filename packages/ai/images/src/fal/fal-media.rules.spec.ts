@@ -33,7 +33,7 @@ test('PIX-13 only fal.media and its subdomains over plain https are trusted', ()
   }
 });
 
-test('PIX-13 only a 200 answer with a token of at most 4096 token characters gives a token; else why', () => {
+test('PIX-47 PIX-52 only a 200 answer with a token of at most 4096 token characters gives a token; else why', () => {
   const token = 'a.b~c+d/e=f-g_1';
   assert.deepEqual(readTokenResponse(answered(200, { token })), { token });
   const longest = 't'.repeat(4096);
@@ -58,7 +58,7 @@ test('PIX-13 only a 200 answer with a token of at most 4096 token characters giv
   assert.deepEqual(readTokenResponse(lost), { reason: 'transport' });
 });
 
-test('PIX-14 a missing file is expired; other failures are unavailable; an overflowing body is too large', () => {
+test('PIX-21 PIX-43 PIX-45 PIX-47 a missing file is expired; other failures are unavailable; an overflowing body is too large', () => {
   const read = (sent: Parameters<typeof readDownloadResponse>[0]) =>
     readDownloadResponse(sent, { width: 640, height: 480 });
   for (const status of [404, 410]) {

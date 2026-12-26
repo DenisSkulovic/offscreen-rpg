@@ -31,7 +31,7 @@ function isSuccess(sent: Sent & { kind: 'response' }): boolean {
   return sent.status >= 200 && sent.status < 300;
 }
 
-/** PIX-11: fal reports no per-request billed amount, so a live charge is never exact. */
+/** PIX-11: no answer of fal's queue states a job's cost, so a live charge is never exact. */
 function unresolved(requestId: string, sent?: Sent): ChargeEvidence {
   const units =
     sent?.kind === 'response' ? sent.headers.get('x-fal-billable-units') : null;
@@ -102,7 +102,7 @@ function statusOfBody(
   };
 }
 
-/** PIX-8: once sent, a submission is accepted or unknown, never `not_sent`. */
+/** PIX-8, PIX-42: once sent, a submission is accepted or unknown, never `not_sent`. */
 export function readSubmitResponse(sent: Sent): SubmitOutcome {
   if (sent.kind === 'failed') {
     return { kind: 'unknown', reason: sent.reason };

@@ -56,7 +56,7 @@ const json =
 const declaring = (bytes: number, body: unknown = {}) =>
   json(200, body, { 'content-length': String(bytes) });
 
-test("PIX-23 the submission posts the exact bytes to the model's queue endpoint with the key only in Authorization and the no-retry, no-fallback, no-store and private expiry headers", async () => {
+test("PIX-23 PIX-32 PIX-37 PIX-38 PIX-39 PIX-40 PIX-41 the submission posts the exact bytes to the model's queue endpoint with the key only in Authorization and the no-retry, no-fallback, no-store and private expiry headers", async () => {
   const { fal, calls } = client(json(200, { request_id: ID }));
   assert.deepEqual(await fal.submit(job, undefined), {
     kind: 'accepted',
@@ -84,7 +84,7 @@ test("PIX-23 the submission posts the exact bytes to the model's queue endpoint 
   assert.equal(lifecycle.includes(KEY), false);
 });
 
-test('PIX-7 PIX-9 PIX-10 PIX-25 PIX-26 each read, cancel and delete is one request at its own address with the key', async () => {
+test('PIX-7 PIX-9 PIX-10 PIX-25 PIX-26 PIX-37 each read, cancel and delete is one request at its own address with the key', async () => {
   const cases = [
     ['status', 'GET', `${REQUESTS}/status`],
     ['result', 'GET', REQUESTS],
@@ -106,7 +106,7 @@ test('PIX-7 PIX-9 PIX-10 PIX-25 PIX-26 each read, cancel and delete is one reque
   }
 });
 
-test('PIX-9 PIX-10 PIX-25 PIX-26 each operation reads its answer as its own outcome', async () => {
+test('PIX-9 PIX-10 PIX-43 PIX-50 PIX-51 each operation reads its answer as its own outcome', async () => {
   const answer = json(404, {});
   assert.deepEqual(await client(answer).fal.status(ID, undefined), {
     kind: 'not_found',
@@ -155,7 +155,7 @@ const file =
 const image = { url: MEDIA };
 const size = { width: 640, height: 480 };
 
-test('PIX-13 PIX-14 the key buys a storage token of at most five minutes, and only that token goes with the download', async () => {
+test('PIX-14 PIX-37 PIX-52 the key buys a storage token of at most five minutes, and only that token goes with the download', async () => {
   const { fal, calls } = client(token, file());
   assert.equal((await fal.acquire(image, size, undefined)).kind, 'acquired');
   assert.equal(calls.length, 2);
@@ -186,7 +186,7 @@ test('PIX-13 an untrusted URL is refused and nothing is fetched', async () => {
   assert.equal(calls.length, 0);
 });
 
-test('PIX-13 an exchange that gives no token is unavailable with why, and nothing is downloaded', async () => {
+test('PIX-45 PIX-47 PIX-52 an exchange that gives no token is unavailable with why, and nothing is downloaded', async () => {
   for (const [exchange, reason] of [
     [json(401, { detail: 'no' }), 'http_status'],
     [json(200, { token: '' }), 'malformed'],
@@ -207,7 +207,7 @@ test('PIX-13 an exchange that gives no token is unavailable with why, and nothin
   }
 });
 
-test('PIX-13 a token answer of 16 KiB is still read', async () => {
+test('PIX-21 a token answer of 16 KiB is still read', async () => {
   const { fal } = client(declaring(16_384, { token: 'storage-token' }), file());
   assert.equal((await fal.acquire(image, size, undefined)).kind, 'acquired');
 });
@@ -222,7 +222,7 @@ test('PIX-21 an image of 8 MiB is downloaded and a byte more is too large', asyn
   });
 });
 
-test("PIX-7 the caller's signal reaches every request", async () => {
+test("PIX-22 the caller's signal reaches every request", async () => {
   const caller = new AbortController();
   const { fal, calls } = client(
     json(200, {}),

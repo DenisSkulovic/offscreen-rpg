@@ -96,7 +96,7 @@ export class ImageGeneratorService implements ImageGenerator {
     if (signal?.aborted === true) {
       return { kind: 'not_sent', reason: 'aborted' };
     }
-    // Only `true` permits: the port's declared type is not trusted at run time (PIX-6).
+    // Only `true` permits: the port's declared type is not trusted at run time (PIX-35).
     const allowed: unknown = permit(body);
     return allowed === true
       ? undefined

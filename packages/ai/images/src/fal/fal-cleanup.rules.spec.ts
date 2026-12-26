@@ -8,7 +8,7 @@ import {
 
 const unavailable = { kind: 'unavailable', reason: 'http_status' };
 
-test('PIX-25 the provider answers map to cancelled, cancel_requested, finished, not_found and unavailable', () => {
+test('PIX-43 PIX-45 PIX-50 the provider answers map to cancelled, cancel_requested, finished, not_found and unavailable', () => {
   for (const [sent, expected] of [
     [answered(200, { status: 'OK' }), { kind: 'cancelled' }],
     [
@@ -29,7 +29,7 @@ test('PIX-25 the provider answers map to cancelled, cancel_requested, finished, 
   }
 });
 
-test('PIX-26 disposed only when every output file reports no exception; anything partial or unreadable is unavailable', () => {
+test('PIX-43 PIX-45 PIX-51 disposed only when every output file reports no exception; anything partial or unreadable is unavailable', () => {
   const results = (...exceptions: unknown[]) =>
     answered(200, {
       cdn_delete_results: exceptions.map((exception) => ({
@@ -62,7 +62,7 @@ test('PIX-26 disposed only when every output file reports no exception; anything
   }
 });
 
-test('PIX-16 PIX-26 an outcome carries no provider body or credential', () => {
+test('PIX-16 an outcome carries no provider body or credential', () => {
   const sent = answered(200, {
     cdn_delete_results: [{ exception: 'secret key-id:key-secret' }],
   });

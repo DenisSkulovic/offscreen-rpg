@@ -34,7 +34,7 @@ const scripted: Scripted = {
 };
 const request = { prompt: 'p', width: 512, height: 512 };
 
-test('PIX-1 an invalid configuration throws TypeError and sends nothing', () => {
+test('PIX-1 PIX-28 an invalid configuration throws TypeError and sends nothing', () => {
   const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(() => {
     throw new Error('no network');
   });
@@ -51,7 +51,7 @@ test('PIX-1 an invalid configuration throws TypeError and sends nothing', () => 
   assert.equal(fetch.mock.calls.length, 0);
 });
 
-test('PIX-1 PIX-2 PIX-4 a generator reports its billing supplier and model and quotes at its price', () => {
+test('PIX-2 PIX-4 a generator reports its billing supplier and model and quotes at its price', () => {
   for (const [config, supplier] of [
     [live, 'fal'],
     [scripted, 'scripted'],
@@ -63,7 +63,7 @@ test('PIX-1 PIX-2 PIX-4 a generator reports its billing supplier and model and q
   }
 });
 
-test('PIX-1 a live generator uses the configured transport and credential, or the global fetch', async () => {
+test('PIX-37 a live generator uses the configured transport and credential, or the global fetch', async () => {
   const seen: unknown[] = [];
   const answer =
     (name: string): typeof fetch =>
@@ -81,7 +81,7 @@ test('PIX-1 a live generator uses the configured transport and credential, or th
   ]);
 });
 
-test('PIX-15 a scripted generator keeps time by the configured clock, or by Date.now', async () => {
+test('PIX-54 a scripted generator keeps time by the configured clock, or by Date.now', async () => {
   vi.spyOn(Date, 'now').mockImplementation(() => 7000);
   for (const [config, at] of [
     [{ ...scripted, clock: () => 5000 }, 5000],

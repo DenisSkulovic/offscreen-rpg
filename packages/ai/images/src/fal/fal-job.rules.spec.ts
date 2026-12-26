@@ -62,7 +62,7 @@ test('PIX-8 a success without a usable request id is unknown', () => {
   }
 });
 
-test('PIX-8 an error status is unknown, never not_sent, carrying the request id the response named', () => {
+test('PIX-8 PIX-42 an error status is unknown, never not_sent, carrying the request id the response named', () => {
   for (const status of [199, 300, 307, 422, 429, 500, 502, 503, 504]) {
     assert.deepEqual(
       readSubmitResponse(answered(status, { request_id: ID })),
@@ -80,7 +80,7 @@ test('PIX-8 an error status is unknown, never not_sent, carrying the request id 
   );
 });
 
-test('PIX-8 a lost, late or aborted send is unknown with that reason', () => {
+test('PIX-8 PIX-47 a lost, late or aborted send is unknown with that reason', () => {
   for (const reason of [
     'transport',
     'deadline',
@@ -111,7 +111,7 @@ test('PIX-9 IN_QUEUE is queued, IN_PROGRESS running and COMPLETED completed', ()
   );
 });
 
-test('PIX-9 PIX-11 COMPLETED with an error is failed with its error type and the charge evidence', () => {
+test('PIX-9 PIX-11 PIX-46 COMPLETED with an error is failed with its error type and the charge evidence', () => {
   const failed = (type: unknown) =>
     readStatusResponse(
       answered(200, {
@@ -141,7 +141,7 @@ test('PIX-9 PIX-11 COMPLETED with an error is failed with its error type and the
   }
 });
 
-test('PIX-9 not found is not_found; other failures are unavailable', () => {
+test('PIX-43 PIX-45 PIX-47 not found is not_found; other failures are unavailable', () => {
   assert.deepEqual(readStatusResponse(answered(404), ID), {
     kind: 'not_found',
   });
@@ -179,7 +179,7 @@ const output = (images: unknown[], extra: object = {}) => ({
   ...extra,
 });
 
-test('PIX-10 PIX-24 one https image is succeeded, its URL unchanged, with its declared type and dimensions', () => {
+test('PIX-10 PIX-11 PIX-46 PIX-48 one https image is succeeded, its URL unchanged, with its declared type and dimensions', () => {
   assert.deepEqual(
     readResultResponse(
       answered(200, output([image]), { 'x-fal-billable-units': '0.262144' }),
@@ -199,7 +199,7 @@ test('PIX-10 PIX-24 one https image is succeeded, its URL unchanged, with its de
   );
 });
 
-test('PIX-10 a declared type or dimension that is not one is left out', () => {
+test('PIX-46 a declared type or dimension that is not one is left out', () => {
   for (const extra of [
     { content_type: 1, width: 0, height: -1 },
     { content_type: null, width: 1.5, height: '512' },
@@ -214,7 +214,7 @@ test('PIX-10 a declared type or dimension that is not one is left out', () => {
   }
 });
 
-test('PIX-10 a flagged image is succeeded and flagged, and only the first flag counts', () => {
+test('PIX-44 a flagged image is succeeded and flagged, and only the first flag counts', () => {
   for (const [flags, flagged] of [
     [[true], true],
     [[false, true], false],
@@ -230,7 +230,7 @@ test('PIX-10 a flagged image is succeeded and flagged, and only the first flag c
   }
 });
 
-test('PIX-10 a result that is not exactly one https image is invalid, with the charge evidence', () => {
+test('PIX-10 PIX-11 a result that is not exactly one https image is invalid, with the charge evidence', () => {
   for (const body of [
     output([]),
     output([image, image]),
@@ -249,7 +249,7 @@ test('PIX-10 a result that is not exactly one https image is invalid, with the c
   }
 });
 
-test('PIX-10 a missing result is expired; other failures are unavailable', () => {
+test('PIX-43 PIX-45 PIX-47 a missing result is expired; other failures are unavailable', () => {
   assert.deepEqual(readResultResponse(answered(404), ID), { kind: 'expired' });
   for (const status of [500, 400, 302]) {
     assert.deepEqual(
@@ -263,7 +263,7 @@ test('PIX-10 a missing result is expired; other failures are unavailable', () =>
   });
 });
 
-test('PIX-11 billable units that are not a decimal number are left out', () => {
+test('PIX-48 billable units that are not a decimal number are left out', () => {
   const charge = (units: string) => {
     const outcome = readResultResponse(
       answered(200, output([image]), { 'x-fal-billable-units': units }),

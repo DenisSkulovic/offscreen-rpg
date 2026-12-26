@@ -4,7 +4,7 @@ import type {
   PreparedImageJob,
 } from './image-generator.types.js';
 
-/** PIX-20 policy. */
+/** PIX-20, PIX-58 policy. */
 const PROMPT_MAX_BYTES = 2000;
 const DIMENSION_MIN = 256;
 const DIMENSION_MAX = 1024;
@@ -18,7 +18,7 @@ const REQUEST_ID = /^[A-Za-z0-9-]{1,128}$/u;
 const LINE_FEED = 0x0a;
 const DELETE = 0x7f;
 
-/** PIX-5: a control character other than a line feed. */
+/** PIX-34: a control character other than a line feed. */
 function hasControl(text: string): boolean {
   for (const char of text) {
     const code = char.codePointAt(0) ?? 0;
@@ -42,7 +42,7 @@ export function fitPrompt(text: string): string {
   return bytes.subarray(0, end).toString('utf8');
 }
 
-/** PIX-1: the configuration shared by every kind. */
+/** PIX-1, PIX-28: the configuration shared by every kind. */
 export function checkModelAndPrice(
   model: unknown,
   unitPriceMicrousd: unknown,
