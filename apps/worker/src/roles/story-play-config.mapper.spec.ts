@@ -91,8 +91,8 @@ test('WRK-52: previews are offered only on their own connection', async () => {
   const { config } = configured({
     notices: {
       previews: {
-        publish: (channel: string) => {
-          sent.push(channel);
+        publish: (channel: string, message: string) => {
+          sent.push(`${channel} ${message}`);
           return Promise.resolve();
         },
       },
@@ -100,7 +100,9 @@ test('WRK-52: previews are offered only on their own connection', async () => {
     },
   });
   await config.preview?.('a-1', 2)('text');
-  assert.deepEqual(sent, ['preview:a-1']);
+  assert.deepEqual(sent, [
+    'preview:a-1 {"step":2,"from":1,"to":1,"text":"text"}',
+  ]);
 });
 
 test('SP-221: costs are corrected from the suppliers of the role, and images kept in its storage', () => {
