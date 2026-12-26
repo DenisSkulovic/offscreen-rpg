@@ -131,7 +131,7 @@ export class PublicationService {
       proposal,
     );
     if (passage.length > PASSAGE_UNITS) {
-      // SP-194 also binds a passage given as a workspace file; nothing is stored.
+      // SP-193 also binds a passage given as a workspace file; nothing is stored.
       throw new Error('the sealed passage exceeds the passage length limit');
     }
     return { proposal, passage: await this.texts.prepareText(passage), files };

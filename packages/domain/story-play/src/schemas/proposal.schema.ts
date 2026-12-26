@@ -3,7 +3,7 @@ import { CONTEXT_CAPS } from '@offscreen/agents/turn';
 import { z } from 'zod';
 import { optionSchema, type Option } from './shapes.schema.js';
 
-/** SP-194, SP-195: what one passage and one step may make the system store. */
+/** SP-193: what one passage and one step may make the system store. */
 export const PASSAGE_UNITS = 100_000;
 /** SP-330: the spoiler-sensitive documents a Library may ever have held (DC-100's mask bound). */
 export const SPOILER_DOCUMENT_LIMIT = 5000;
@@ -76,7 +76,7 @@ export const submitInputSchema = z.strictObject({
   atHand: atHand.describe(ABOUT.atHand),
 });
 
-/** The proposal's shape with the counts and sizes a passage may have (SP-192, SP-194). */
+/** The proposal's shape with the counts and sizes a passage may have (SP-192, SP-193). */
 export const proposalSchema = submitInputSchema.extend({
   passage: z
     .union([

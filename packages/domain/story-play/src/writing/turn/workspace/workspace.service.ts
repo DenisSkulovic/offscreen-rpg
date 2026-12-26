@@ -14,7 +14,7 @@ import {
 } from './workspace.rules.js';
 import type { Change, CurrentFile, WriteCall } from './workspace.types.js';
 
-/** A step's private files (SP-43, SP-71 to SP-74, SP-196). Paths are relative to the workspace. */
+/** A step's private files (SP-43, SP-71 to SP-74, SP-193). Paths are relative to the workspace. */
 export class WorkspaceService {
   constructor(
     private readonly records: Pick<

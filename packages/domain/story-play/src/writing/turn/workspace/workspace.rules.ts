@@ -2,7 +2,7 @@ import { LocalToolRefusal } from '@offscreen/agents/composition';
 import { WorkspaceRefusal } from './workspace.errors.js';
 import type { Change, CurrentFile } from './workspace.types.js';
 
-/** SP-196: a workspace holds at most 512 files and 8 MiB per file. */
+/** SP-193: a workspace holds at most 512 files and 8 MiB per file. */
 export const MAX_WORKSPACE_FILES = 512;
 export const MAX_WORKSPACE_FILE_BYTES = 8 * 1024 * 1024;
 

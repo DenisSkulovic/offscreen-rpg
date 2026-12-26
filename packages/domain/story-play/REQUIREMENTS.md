@@ -15,27 +15,27 @@ Consumers: the API (commands, reads, progress, development inspection), the Work
 
 - **SP-P1** **One start, one story; one choice, one next passage.** However often a start, a choice or a retry is sent, by a double click, a reload or after a lost answer, it counts once. What is refused leaves nothing behind.
   For: [one start, one story](../../../docs/product/experience/story-creation.md#invariants), [one choice, one continuation](../../../docs/product/story/options-and-choices.md#invariants), [command identity](../../../docs/system/data-integrity.md#required-behavior).
-- **SP-P2** **What is published stays.** A passage and the changes it makes to the Library appear together, once, or not at all. Neither is changed afterwards, and each passage can be read again as it was.
-  For: [publication](../../../docs/product/storyteller/library-and-workbench.md#publication), [history is immutable](../../../docs/product/story/continuity-and-history.md#invariants).
-- **SP-P3** **Nobody pays twice, or more than was set.** Work starts only when an allowance covers it, and costs at most what was fixed before it began. Work that fails counts too. A scripted story never spends real money and never stands in for a live one.
+- **SP-P2** **What is published stays.** A passage appears together with the changes it makes to the Library, the story's own collection of notes: both at once, or neither. It is never changed afterwards and can be read again as it was. The one exception is a text or picture that has to go because of the law or for safety, which is not built yet.
+  For: [publication](../../../docs/product/storyteller/library-and-workbench.md#publication), [history is immutable](../../../docs/product/story/continuity-and-history.md#invariants), [what must go, goes everywhere](../../../docs/product/policies/privacy-and-data.md#invariants).
+- **SP-P3** **Nobody pays twice, or without a limit.** Work starts only when the account's allowance, the limit on what it may spend, covers the most that the work should cost. Work that fails counts too. If a supplier charges more than was held for a call, the full amount counts. A scripted story, which is made for tests and uses no real model, never spends real money.
   For: [charges and spending](../../../docs/product/policies/charges-and-spending.md#invariants), [financial integrity](../../../docs/system/financial-integrity.md#invariants).
 - **SP-P4** **Only for those who take part.** Only a participant reads or steers a story, and a right that is taken away ends it. For everybody else the story does not exist. Its words reach no other story and no log.
   For: [who sees a story](../../../docs/product/policies/privacy-and-data.md#who-sees-a-story), [story membership](../../../docs/system/identity-and-access.md#story-membership), [no private content in telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants).
-- **SP-P5** **The reader is told what is true.** Whether a passage is there, being written or failed, and why, is what really is so. What would spoil the story is held back, and a refusal says what kind it is.
-  For: [states](../../../docs/product/experience/reading-and-choosing.md#states), [while the Storyteller works](../../../docs/product/experience/reading-and-choosing.md#while-the-storyteller-works), [what participants see](../../../docs/product/storyteller/library-and-workbench.md#what-participants-see), [my stories](../../../docs/product/experience/stories-home.md#my-stories).
-- **SP-P6** **Written from this story, in the participant's own words.** The Storyteller gets the Story Prompt, the instructions and the chosen option word for word, and can look up everything the story holds at that passage.
-  For: [a profile and a story's direction](../../../docs/product/storyteller/profiles-and-settings.md#a-profile-and-a-storys-direction), [honoring choices](../../../docs/product/storyteller/role-and-authority.md#honoring-choices), [working from the story's sources](../../../docs/product/storyteller/memory-and-research.md#working-from-the-storys-sources).
+- **SP-P5** **The reader is told what is true.** Whether a passage is there, being written or failed, and why, is what really is so. A picture is shown only with the passage it was made for. What would spoil the story is held back, and a refusal says what kind it is.
+  For: [states](../../../docs/product/experience/reading-and-choosing.md#states), [while the Storyteller works](../../../docs/product/experience/reading-and-choosing.md#while-the-storyteller-works), [illustrations](../../../docs/product/experience/reading-and-choosing.md#illustrations), [what participants see](../../../docs/product/storyteller/library-and-workbench.md#what-participants-see), [my stories](../../../docs/product/experience/stories-home.md#my-stories).
+- **SP-P6** **Written from this story, in the participant's own words.** The Storyteller gets the Story Prompt, the text a story begins with, its own instructions and the chosen option, all word for word and with nothing hidden beside them. It can look up everything the story holds at that passage.
+  For: [a profile and a story's direction](../../../docs/product/storyteller/profiles-and-settings.md#a-profile-and-a-storys-direction), [nothing hidden shapes the writing](../../../docs/product/storyteller/profiles-and-settings.md#invariants), [honoring choices](../../../docs/product/storyteller/role-and-authority.md#honoring-choices), [working from the story's sources](../../../docs/product/storyteller/memory-and-research.md#working-from-the-storys-sources).
 - **SP-P7** **What the Storyteller writes is a proposal.** It can read, write in its own workspace and hand in a passage. It cannot publish, spend, or give anybody a right.
   For: [what the Storyteller never decides](../../../docs/product/storyteller/role-and-authority.md#what-the-storyteller-never-decides), [the model is not an authority](../../../docs/system/data-integrity.md#invariants), [model tools](../../../docs/system/security-boundaries.md#model-tools-and-agent-execution).
-- **SP-P8** **Work that was paid for is not lost.** When a program stops, the work goes on where it was. After a failure, a retry finds the preparation that was made, and a proposal with mistakes can be corrected.
+- **SP-P8** **Work that was paid for is not lost.** When a server stops in the middle of a passage, another goes on from there. After a failure, a new try finds the notes and drafts that were made, and a passage handed in with mistakes can be corrected.
   For: [admitted work survives](../../../docs/system/durability-and-recovery.md#required-behavior), [the workspace](../../../docs/product/storyteller/library-and-workbench.md#the-workspace).
-- **SP-P9** **A story never hangs.** Every passage that was begun ends, in a limited time, as a passage or as a failure that can be tried again. No story holds up another, and nothing grows without a limit.
-  For: [work is bounded](../../../docs/system/performance-and-capacity.md#invariants), [continuing a story](../../../docs/product/story/options-and-choices.md#continuing-a-story), [durability bounds](../../../docs/system/durability-and-recovery.md#bounds).
-- **SP-P10** **An erased story is gone.** Its words can be read nowhere, and work that ends later brings none of them back. Titles, option labels, file names and a copy of some passages are not erased yet, and nobody can ask for an erasure yet.
+- **SP-P9** **A story never hangs.** Every passage that was begun ends, in a limited time, as a passage or as a failure that can be tried again. No story holds up another, however many are written at once, and nothing grows without a limit. In this first version, every passage offers at least two ways on.
+  For: [work is bounded](../../../docs/system/performance-and-capacity.md#invariants), [many people at once](../../../docs/system/performance-and-capacity.md#design-load), [continuing a story](../../../docs/product/story/options-and-choices.md#continuing-a-story), [durability bounds](../../../docs/system/durability-and-recovery.md#bounds).
+- **SP-P10** **An erased story cannot be read again.** Its passages and the Storyteller's work can no longer be read, and nothing brings them back. Not erased yet are titles, options, file names, the names of collections it used, and a copy of some passages in the records; nor its Library and its Story Prompt, which others keep. Nobody can ask for an erasure yet.
   For: [erasure reaches every copy](../../../docs/system/privacy-and-data-lifecycle.md#erasure), [when an account is deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted).
-- **SP-P11** **Its developers can see what happened, and only they.** In development, a story that was opened for it shows every step of its writing, and each look is recorded. Measurements never hold a story's words.
+- **SP-P11** **What happened can be looked up.** On the developers' own installation, a story that was started for inspection shows its developer every part of its writing, and each look is recorded. Measurements never hold a story's words. Where real participants play, nobody can look yet, although operators are to be able to.
   For: [operator investigation](../../../docs/product/experience/operator-investigation.md#required-behavior), [developer access](../../../docs/system/identity-and-access.md#operator-and-developer-access), [attempts are observable](../../../docs/system/observability-and-operability.md#telemetry), [Story Workbench Web](../../web/story-workbench/REQUIREMENTS.md).
-- **SP-P12** **One engine behind every app.** The API, the Worker and the browser packages find here what they need, with one meaning for all. A scripted story takes the same way as a live one, and a wrong setting is refused.
+- **SP-P12** **One engine behind every app.** The programs that serve the pages and those that write the passages use the same rules from here. A scripted story takes the same way as a live one, and a wrong setting is refused.
   For: [scripted and live are separate](../../../docs/system/financial-integrity.md#required-behavior), [engineering environment](../../../docs/system/engineering-environment.md#invariants), [API](../../../apps/api/REQUIREMENTS.md), [Worker](../../../apps/worker/REQUIREMENTS.md).
 
 ## Interface
@@ -54,7 +54,7 @@ Consumers: the API (commands, reads, progress, development inspection), the Work
 | Subscribing to a story's changes; `toNoticeChannel`                                                                                                           | methods   | SP-100, SP-101                            |
 | `./worker`: the Activities, `createStoryPlayWorkerServices`, `StoryWorkflowClient`, the recovery schedule, longest times, `providerRouting`, `toWriterModels` | functions | SP-50, SP-110, SP-221, SP-242, SP-259     |
 | `./workflows`: `storyAttemptWorkflow`, `storyRecoveryWorkflow`, `storyIllustrationWorkflow`                                                                   | Workflows | SP-110, SP-242, SP-212                    |
-| `./inspection`: `PreviewPublisherClient`, the inspection service's types                                                                                      | class     | SP-140 to SP-149, SP-251, SP-252          |
+| `./inspection`: `PreviewPublisherClient`, the inspection service's types                                                                                      | class     | SP-140 to SP-149, SP-252                  |
 | `./schemas`, safe in a browser: the shapes of requests, answers, refusals, routes and inspection settings, and `checkTransportSuppliers`                      | schemas   | SP-39, SP-92, SP-193, SP-202, SP-203      |
 | `./db`: the ten tables and their value lists                                                                                                                  | tables    | SP-160, SP-205                            |
 
@@ -62,22 +62,22 @@ Consumers: the API (commands, reads, progress, development inspection), the Work
 
 A refusal is a value, `{ refused: code }`; the last three rows are thrown.
 
-| Error                                             | Means                                                                    | What changed                                   | Statements                     |
-| ------------------------------------------------- | ------------------------------------------------------------------------ | ---------------------------------------------- | ------------------------------ |
-| `invalid_request` 400                             | The input is malformed or beyond a limit                                 | Nothing                                        | SP-268, SP-208, SP-306, SP-308 |
-| `allowance_used_up` 402                           | The payer has no allowance left, or never had one                        | Nothing                                        | SP-36                          |
-| `not_found` 404                                   | There is no such story, passage or attempt for this actor                | Nothing, for a command sent for the first time | SP-99, SP-272                  |
-| `start_conflict` 409                              | The client key belongs to another start                                  | Nothing by this request                        | SP-16                          |
-| `already_chosen`, `out_of_date` 409               | The passage has another continuation, or is no longer the current one    | Nothing                                        | SP-21, SP-23                   |
-| `maximum_changed` 409                             | The work may now cost more than the screen knew                          | Nothing                                        | SP-32, SP-210                  |
-| `not_retryable` 409                               | The attempt named is not a failed one that may be retried                | Nothing                                        | SP-40                          |
-| `not_offered` 422                                 | The passage did not offer this option                                    | Nothing                                        | SP-23                          |
-| `profile_unavailable` 422                         | The Storyteller cannot be used by this actor                             | Nothing                                        | SP-267, SP-12                  |
-| `mode_unavailable`, `inspection_unavailable` 422  | This deployment does not offer the mode, or inspection                   | Nothing                                        | SP-122, SP-142                 |
-| `writing_unavailable`, `writing_paused` 503       | The platform cannot pay for work now, or this payer's spending is frozen | Nothing                                        | SP-36, SP-211                  |
-| `StoryPlayUnavailable`, code `unavailable`        | Something the call needs was not available                               | Nothing                                        | SP-240, SP-271                 |
-| `StoryPlayOutcomeUnknown`, code `outcome_unknown` | The answer to the commit was lost                                        | Unknown; the same command tells                | SP-271                         |
-| `SubscriptionLimitReached`, code `rate_limited`   | A limit of open subscriptions is reached                                 | Nothing was opened                             | SP-198                         |
+| Error                                             | Means                                                                    | What changed                                   | Statements                    |
+| ------------------------------------------------- | ------------------------------------------------------------------------ | ---------------------------------------------- | ----------------------------- |
+| `invalid_request` 400                             | The input is malformed or beyond a limit                                 | Nothing                                        | SP-268, SP-208, SP-306, SP-97 |
+| `allowance_used_up` 402                           | The payer has no allowance left, or never had one                        | Nothing                                        | SP-36                         |
+| `not_found` 404                                   | There is no such story, passage or attempt for this actor                | Nothing, for a command sent for the first time | SP-99, SP-272                 |
+| `start_conflict` 409                              | The client key belongs to another start                                  | Nothing by this request                        | SP-16                         |
+| `already_chosen`, `out_of_date` 409               | The passage has another continuation, or is no longer the current one    | Nothing                                        | SP-21, SP-23                  |
+| `maximum_changed` 409                             | The work may now cost more than the screen knew                          | Nothing                                        | SP-32, SP-210                 |
+| `not_retryable` 409                               | The attempt named is not a failed one that may be retried                | Nothing                                        | SP-40                         |
+| `not_offered` 422                                 | The passage did not offer this option                                    | Nothing                                        | SP-23                         |
+| `profile_unavailable` 422                         | The Storyteller cannot be used by this actor                             | Nothing                                        | SP-12                         |
+| `mode_unavailable`, `inspection_unavailable` 422  | This deployment does not offer the mode, or inspection                   | Nothing                                        | SP-122, SP-142                |
+| `writing_unavailable`, `writing_paused` 503       | The platform cannot pay for work now, or this payer's spending is frozen | Nothing                                        | SP-36, SP-211                 |
+| `StoryPlayUnavailable`, code `unavailable`        | Something the call needs was not available                               | Nothing                                        | SP-240, SP-271                |
+| `StoryPlayOutcomeUnknown`, code `outcome_unknown` | The answer to the commit was lost                                        | Unknown; the same command tells                | SP-271                        |
+| `SubscriptionLimitReached`, code `rate_limited`   | A limit of open subscriptions is reached                                 | Nothing was opened                             | SP-198                        |
 
 ### Configuration
 
@@ -98,17 +98,21 @@ The package reads no environment variable; a host gives these to `composeStoryPl
 A **step** is the work toward one passage: the opening step of a start, or one continuation.
 An **attempt** is one try of a step, paid for by one Usage operation.
 A step's **base** is the passage it goes on from, with the Library as it stood there.
+An attempt runs as one **execution**: one run of its Workflow in Temporal, on whichever Workers.
+The Storyteller's **turn** is its work within an attempt: model calls and tool calls, until it submits a proposal.
+The beginning of an attempt, each of these calls and its end are the **parts** of the attempt.
+An attempt is **sealed** once its proposal was accepted and waits for publication, and **fenced** once it was refused for good, because its participant had lost the right to play.
+Documents **at hand** are those that the next step is given in full.
 
 ### Starting a story
 
 - **SP-11** A signed-in actor can start a story from a Story Prompt alone.
   They may add a profile revision, a storyteller prompt that replaces its instructions for this story, and as many reference Libraries as [Stories](../stories/REQUIREMENTS.md#bounds) allows.
-  Nothing else is asked for, and nothing else that shapes the writing is added. (for SP-P6)
-- **SP-267** If the actor may not select the profile revision they name, the start is refused with `profile_unavailable`, and nothing is created. (for SP-P4)
+  Nothing else is asked for, not even a title (STY-6), and nothing else that shapes the writing is added. (for SP-P6)
 - **SP-268** If a storyteller prompt is blank, is beyond its bound or names no profile revision, the start is refused with `invalid_request`.
   Without it, a story would be written without the instructions its participant believes it has. (for SP-P6)
 - **SP-12** Where no profile is named, the story uses the current revision of the built-in `novelist` ([default](../../../docs/product/storyteller/profiles-and-settings.md#profiles)).
-  If that is unavailable, the start is refused with `profile_unavailable`, and nothing is created. (for SP-P6)
+  If the actor may not select the revision they name, or `novelist` is unavailable, the start is refused with `profile_unavailable`, and nothing is created. (for SP-P4, SP-P6)
 - **SP-15** A start creates the story through Stories, with the actor as its only participant, and admits its opening step in one transaction, or does neither.
   Without it, a story could exist that nobody is writing, or that nobody can open. (for SP-P1, SP-P9)
 - **SP-16** A start is known by its actor and client key, compared as [Stories compares creations](../stories/REQUIREMENTS.md#required-behavior).
@@ -116,11 +120,10 @@ A step's **base** is the passage it goes on from, with the Library as it stood t
   The same key with another request is refused with `start_conflict`, and nothing changes. (for SP-P1)
 - **SP-18** After a lost answer, the actor can read by the client key what became of the start: not found, being started, failed with its retry, or playable with the story to open.
   Not found means only not saved yet: the same start sent again settles it. (for SP-P1, SP-P5)
-- **SP-19** A refused start keeps nothing on the server: no story and no prompt. (for SP-P1)
 - **SP-222** The catalogue of storytellers offers each profile with its instructions, so that a participant can read and edit them before starting. (for SP-P6)
 - **SP-269** What a step keeps of its settings holds neither the Story Prompt, nor the storyteller prompt, nor the profile's instructions; all three are read from Stories.
   Without it, an erasure would have further copies to find. (for SP-P10)
-- **SP-17** The Story Prompt reaches the Storyteller exactly as Stories keeps it, never cut, normalized or rewritten ([the prompt is kept](../../../docs/product/experience/story-creation.md#invariants)). (for SP-P6)
+- **SP-17** The Story Prompt reaches the Storyteller exactly as Stories keeps it, up to the longest that [Stories](../stories/REQUIREMENTS.md#bounds) allows: never cut, normalized or rewritten ([the prompt is kept](../../../docs/product/experience/story-creation.md#invariants)). (for SP-P6)
 
 ### Continuing a story
 
@@ -128,9 +131,8 @@ A step's **base** is the passage it goes on from, with the Library as it stood t
 - **SP-21** A passage has at most one continuation.
   Once one is admitted, a command with another option of that passage is refused with `already_chosen`, and nothing changes.
   Of commands sent at the same time for one passage, exactly one is admitted. (for SP-P1)
-- **SP-22** The command that admitted a continuation, sent again, gives that continuation and its present state, with no new effect, whatever has changed since: the maximum, the allowance, another step or the story's passage.
-  The same holds for a start (SP-16) and a retry (SP-41). (for SP-P1)
-- **SP-273** Whether a command was sent before is looked up after the actor's right to play is checked, and before everything else that could refuse it.
+- **SP-22** The command that admitted a continuation, sent again, gives that continuation and its present state, with no new effect, whatever has changed since: the maximum, the allowance, another step or the story's passage. (for SP-P1)
+- **SP-273** Whether a command was sent before is looked up after the actor's right to play is checked, and before everything else that could refuse it; so for a choice, a start and a retry.
   Without it, a repeat could be refused for something that came later, or be answered to somebody who may no longer play. (for SP-P1, SP-P4)
 - **SP-23** A new command that names a passage other than the current one is refused with `out_of_date`; then one with an option that was not offered, with `not_offered`; then SP-21 applies.
   Nothing changes, and no option of a past passage starts a step from anywhere. (for SP-P1)
@@ -138,29 +140,31 @@ A step's **base** is the passage it goes on from, with the Library as it stood t
 
 ### Admitting a step
 
-- **SP-30** A step is admitted together with the opening of its Usage operation, or neither happens; a refused command leaves nothing behind. (for SP-P1, SP-P3)
+- **SP-30** A step is admitted together with the opening of its Usage operation, or neither happens.
+  A refused command leaves nothing behind on the server: no story and no prompt. (for SP-P1, SP-P3)
 - **SP-31** The cap of a step, the most it may cost, is computed by the server from the story's execution policy, for the actor's own payer account and the story's mode.
   No value from a client, prompt, profile or model sets or raises it ([who pays](../../../docs/system/financial-integrity.md#required-behavior)). (for SP-P3)
 - **SP-32** A command that starts a step carries the maximum that the story view gave for it (SP-91).
   If the present maximum is higher, the command is refused with `maximum_changed`, and nothing changes.
-  If it is lower or equal, the step is admitted at the present one. (for SP-P3)
+  If it is lower or equal, the step is admitted at the present one. (no reason found)
 - **SP-33** Only a current participant who may play can start a step; reading, administering or inspecting a story does not allow it ([story membership](../../../docs/system/identity-and-access.md#story-membership)). (for SP-P4)
 - **SP-36** Usage's refusals become the participant's ([USG-10, USG-119](../../commerce/usage/REQUIREMENTS.md#opening-an-operation)): `allowance_used_up` for an account limit or no allowance, which never says that a one-time allowance renews; `writing_unavailable` for the platform's limit or an unknown payer; `writing_paused` for a freeze.
   Any other answer is a defect. (for SP-P3, SP-P5)
-- **SP-274** The allowance alone permits a live step: no feature and no count of earlier steps limits it, however many steps a funded, unrestricted account has started. (inspection) (for SP-P3)
-- **SP-202** One function makes a mode's writer route into its Usage route (source `llm`, supplier, model) and its execution host (the provider).
-  Admission declares that route as the operation's one allocation, with the step's cap, and each model call reserves under the same.
-  Without it, the API and the Worker could disagree about whom the money is for. (for SP-P3)
+- **SP-274** The allowance alone permits a live step: no feature and no count of earlier steps limits it, however many steps a funded, unrestricted account has started.
+  How fast commands may come is limited by the API ([API-27](../../../apps/api/REQUIREMENTS.md)). (inspection) (for SP-P3)
+- **SP-202** One function turns the writer route of a mode into the route that Usage counts under (source `llm`, supplier, model) and the provider that carries it out.
+  A step's cap is set aside for that route alone, and each model call reserves under it.
+  Without it, one step's money could be booked under two suppliers. (for SP-P3)
 - **SP-270** A writer route, live or scripted, that names no billing supplier is refused when the configuration is read. (for SP-P3, SP-P12)
 - **SP-241** The output limit handed over with the quote of a model call is the route's, the one the quote is priced at ([MEX-194](../../ai/model-execution/REQUIREMENTS.md#required-behavior)).
   Without it, the writer could be allowed a far longer answer than the money held for it covers. (for SP-P3)
 - **SP-203** `checkTransportSuppliers`, which the Worker calls at its start, refuses a mode whose route names another supplier than the one its transport bills through ([MOD-38](../../ai/models/REQUIREMENTS.md#required-behavior)).
-  Without it, every call of that mode would fail at its reservation, in front of a participant. (for SP-P3, SP-P12)
+  Without it, real spending could be booked as scripted, or the other way round. (for SP-P3, SP-P12)
 - **SP-37** A step in progress in another story or another account refuses no step. (for SP-P9)
 - **SP-39** Every refusal is one code of a closed set, exported with the HTTP status it is answered with ([API-41](../../../apps/api/REQUIREMENTS.md)). (for SP-P5, SP-P12)
-- **SP-272** Each code is declared as proving that the refused command started nothing, or as not proving it, with a check of an answer.
-  `start_conflict` does not: its key may belong to a start.
-  `not_found` does only for a command sent for the first time: an earlier start is not found once its actor lost access. (for SP-P1, SP-P5)
+- **SP-272** The package says of each code whether it proves that the refused command started nothing, and exports the check.
+  `start_conflict` does not prove it: that key may have started something.
+  `not_found` proves it only for a command sent for the first time: a start, choice or retry that was admitted before is not found either, once its actor lost the story. (for SP-P1, SP-P5)
 - **SP-271** When the answer to a command's commit is lost, the command throws `StoryPlayOutcomeUnknown`, and the same command sent again tells what happened (SP-22).
   When Usage could not begin or finish the transaction, it throws `StoryPlayUnavailable`, and nothing changed. (for SP-P1, SP-P5)
 
@@ -183,14 +187,15 @@ A step's **base** is the passage it goes on from, with the Library as it stood t
 
 - **SP-50** An attempt runs as durable work in the background, started after its admission has committed.
   Whether the start worked never changes the answer to the command; recovery makes a start that was lost. (for SP-P9)
-- **SP-51** An attempt runs under exactly one execution.
+- **SP-51** An attempt runs under exactly one execution, which goes on with it when it is delivered again.
   Each model call, tool effect, submission and publication checks that, and any other execution is refused with no effect. (for SP-P2, SP-P3)
-- **SP-52** An attempt runs on the settings captured at its admission: the profile revision with its skills, the storyteller prompt, and the references with their editions.
-  If the story's settings have changed since, the attempt fails before its first model call. (for SP-P6)
-- **SP-277** If the tools, the route or the work limits of an attempt are no longer those it was admitted with, it is refused before its first model call ([model tools](../../../docs/system/security-boundaries.md#model-tools-and-agent-execution)). (not built)
+- **SP-52** An attempt runs on the settings captured when its step was opened: the profile revision with its skills, the storyteller prompt, and the references with their editions. (for SP-P6)
+- **SP-335** If the story's settings change while a step is open, that neither stops nor changes its attempts, a retry included; the change governs the passages begun after it ([changing the configuration](../../../docs/product/story/configuration.md#changing-the-configuration)). (not built)
+  Without it, an adjustment would throw away a passage that is being paid for, and its step could never be retried. (for SP-P6, SP-P8)
+- **SP-277** If a new version of the program changed the tools, the route or the work limits that an attempt was admitted with, the attempt is refused before its first model call ([model tools](../../../docs/system/security-boundaries.md#model-tools-and-agent-execution)); a retry is admitted under the new ones. (not built)
   Without it, an attempt goes on under rules that nobody checked for it. (for SP-P7)
-- **SP-234** A step's captured settings are read once for its briefing and at most once for each check of a submission; whether they are current is seen from the revision number alone, and publishing does not read them.
-  Without it, every story loads the same long texts again and again. (for SP-P9)
+- **SP-234** A step's captured settings are read once for its briefing and at most once for each check of a submission, and publishing does not read them.
+  Without it, many stories written at once would each load the same long texts again and again. (for SP-P9)
 - **SP-53** The Storyteller is given a bounded orientation: the Story Prompt and the instructions (the storyteller prompt, else the profile's) word for word, the latest passage, and the chosen option or the task of the opening.
   It is never given the whole Library ([working from the sources](../../../docs/product/storyteller/memory-and-research.md#working-from-the-storys-sources)). (for SP-P6)
 - **SP-278** The orientation also holds the full text of every document at hand, ordinary or spoiler-sensitive, as the Library has it at the step's base; what a participant may read stays as SP-96 says. (for SP-P6)
@@ -204,28 +209,29 @@ A step's **base** is the passage it goes on from, with the Library as it stood t
 ### Tool calls
 
 - **SP-57** Each tool call has an identity of its own that stays the same when it is repeated, and an effect that was committed is never applied twice. (for SP-P8)
-- **SP-279** A call whose effect is unknown fails the attempt.
-  Its record stays `unknown` unless another copy of it committed the change (SP-249), nothing repeats it, and a retry goes on from what the workspace holds. (for SP-P8)
-- **SP-280** A call that was stopped from outside or met an operation error before it had an effect leaves no record, so that it can run again.
-  It answers nothing, and its step ends with an error, unless another copy left a record (SP-249) or the story is erased (SP-204). (for SP-P8)
+- **SP-279** A call whose effect is unknown fails the attempt, unless it was a submission that did seal it, which is published (SP-82).
+  Its record stays `unknown` unless another copy of it committed the change (SP-249), nothing repeats it, and a retry goes on from what the workspace holds. (for SP-P8, SP-P9)
+- **SP-280** A call that was stopped from outside, or failed for a reason of the server, before it changed anything leaves no record and gives no answer: its part ends with an error, and it can run again.
+  This does not hold when another copy of it left a record (SP-249) or the story is erased (SP-204). (for SP-P8)
 - **SP-281** The error of such a call names the tool and the kind of what was thrown, never its message.
   Without it, words of the story could reach the records of Temporal. (for SP-P4)
-- **SP-282** A refusal, a call that found the attempt ended, a result that could not be shown to the model, and a call of a withdrawn attempt (SP-64) are answers, and are recorded. (for SP-P8, SP-P11)
+- **SP-282** These are answers, and are recorded: a refusal, a call that found the attempt ended, a result that could not be shown to the model, and a call of a withdrawn attempt (SP-64).
+  A refused call that is repeated gets the same refusal, with its named problems, for as long as the story's text is kept. (for SP-P8, SP-P11)
 - **SP-283** A read that was recorded without a result runs again, and the copy that has a result stores it. (for SP-P8)
-- **SP-284** A refused call that is repeated gets the same refusal, with its code and named problems, for as long as the story's text is kept. (for SP-P8)
 - **SP-285** Each refusal of a Story Play tool says in words what to do, beside its code.
   Without it, the Storyteller spends paid calls on guessing. (for SP-P8)
 - **SP-229** The tool definitions are enough to use the tools: every field of every tool is described.
   `submit` says what each part of a proposal does, the form of a Library path, and each count and size a proposal is held to, taken from where it is enforced. (for SP-P8)
 - **SP-286** The bounds of a proposal are descriptions, not constraints of the tool call.
   Without it, a call beyond one would fail as a whole, instead of being told what to correct (SP-62). (for SP-P8)
-- **SP-287** `submit` says that the passage's text is exactly what the participant reads, without a label or a heading that announces it, that it is not also published as a document, and that documents already in the Library stay.
-  No code rewrites the text. (for SP-P2, SP-P8)
+- **SP-287** `submit` says that the passage is exactly what the participant reads, without a label or heading that announces it, that it is not also published as a document, and that documents in the Library stay.
+  No code rewrites the text.
+  Without it, a reader finds notes to the program in the passage. (for SP-P5)
 - **SP-230** One call of `write_file`, `edit_file` or `submit` takes at most 256 KiB, path and text together.
   Each of the three states that bound, and a call over it is refused so that it can be corrected. (for SP-P8, SP-P9)
 - **SP-288** Every other file tool and every Library tool takes at most 16 KiB for one call, which holds each of its arguments at its own limit.
   Without it, a file could be written, or a document be named, that no call could read, move or delete. (for SP-P8)
-- **SP-289** One model step may propose at most 16 tool calls, which the Storyteller is told with its limits; a step with more runs none of them and is told so ([AGT-12](../../ai/agents/REQUIREMENTS.md)).
+- **SP-289** One model answer may propose at most 16 tool calls, which the Storyteller is told with its limits; an answer with more has none of them run and is told so ([AGT-12](../../ai/agents/REQUIREMENTS.md)).
   An answer without a tool call is reminded to make one ([AGT-81](../../ai/agents/REQUIREMENTS.md)), up to a fixed number of times. (for SP-P8, SP-P9)
 - **SP-232** `library_read` and `passage_read` give at most 10,000 UTF-16 units of a text in one call, never half a character, and say where the rest begins, which a further call can ask for.
   Without it, a long document could not be read to its end. (for SP-P6)
@@ -235,15 +241,17 @@ A step's **base** is the passage it goes on from, with the Library as it stood t
 - **SP-61** A step ends when the Storyteller submits one proposal: the passage in Markdown, a title if it has one, the options, the workspace files to publish, the documents to remove, which new documents are spoilers, and the documents to keep at hand. (for SP-P7)
 - **SP-290** Each option has a label that names what is attempted and, if given, what the participant's side knows of its cost and its risk ([options](../../../docs/product/story/options-and-choices.md#options)). (for SP-P5)
 - **SP-62** A proposal that could not be published is refused so that it can be corrected: one answer names every problem that was found, in words, with the field and the value it is about, and nothing is sealed. (for SP-P8)
-- **SP-291** An accepted proposal seals the attempt; the seal is final, and the proposal never fails to publish because of what it says. (for SP-P2, SP-P8)
+- **SP-291** An accepted proposal seals the attempt, and the seal is final.
+  It never fails to publish because of what it says: every rule that could refuse it (SP-231, SP-292 to SP-298, SP-330) is checked before the seal. (for SP-P2, SP-P8)
 - **SP-292** Refused for its form is a proposal with a number of options outside SP-192, a size beyond its bound, an empty passage, or text that cannot be stored (a NUL character). (for SP-P8)
 - **SP-293** Refused for its changes is a proposal that names a missing workspace file; publishes or removes one path twice, or does both; removes a document that is not there; or keeps at hand a document that the Library would not hold afterwards. (for SP-P8)
 - **SP-294** Refused is also whatever the Library itself would refuse in the edition: a path ([DC-17, DC-86](../../platform/document-collections/REQUIREMENTS.md)), a path that is a file and a folder ([DC-18](../../platform/document-collections/REQUIREMENTS.md)), a document's title and the limits of a batch ([DC-85, DC-86](../../platform/document-collections/REQUIREMENTS.md)). (for SP-P8)
 - **SP-295** A file whose text is that of a document at another path is refused, naming that document, unless the same proposal removes it or gives it another text: a move, a rollover or a swap.
-  Without it, the Library fills with copies that later disagree. (for SP-P8)
+  Without it, the Library fills with copies that later disagree, and the Storyteller works from the wrong one. (for SP-P6)
 - **SP-296** A document published at its own path with its text unchanged changes nothing, and is accepted. (for SP-P8)
 - **SP-297** When a missing workspace file has the path of a Library document, the refusal says that the document is already there and stays unless a changed text is published. (for SP-P8)
-- **SP-298** The passage is kept by itself and is no Library document: publishing the passage's file, or a text equal to the passage, is refused with that reason. (for SP-P8)
+- **SP-298** The passage is kept by itself and is no Library document: publishing the passage's file, or a text equal to the passage, is refused with that reason.
+  Without it, the Storyteller would find the same text twice, as a passage and as a note. (for SP-P6)
 - **SP-231** A proposal is refused, naming the size and the bound, if its passage and documents at hand would not fit, with the Story Prompt, into what the next step can be given ([Agents](../../ai/agents/REQUIREMENTS.md#bounds)).
   Without it, the story could not go on after that passage. (for SP-P9)
 - **SP-63** A new document counts as a spoiler unless the proposal calls it ordinary; a revised one keeps what it was, whatever the proposal says ([what participants see](../../../docs/product/storyteller/library-and-workbench.md#what-participants-see)). (for SP-P5)
@@ -251,28 +259,32 @@ A step's **base** is the passage it goes on from, with the Library as it stood t
 ### Paying for model calls
 
 - **SP-58** Every model call goes through [Model Execution](../../ai/model-execution/REQUIREMENTS.md#required-behavior), with the story as the scope of its texts, the story's lock and `admit` (SP-207).
-  What it guarantees holds here: one recorded input and deadline, one reservation, one send, one settlement, and a release when nothing was sent. (for SP-P3)
-- **SP-207** `admit` allows a call only while the attempt is running, nobody asked to cancel it, the story exists and the attempt's participant may play.
-  It is asked under the story's lock, where the send is authorized and where the call is settled, and only reads ([MEX-6, MEX-105, MEX-190](../../ai/model-execution/REQUIREMENTS.md#required-behavior)). (for SP-P3, SP-P4)
+  What it guarantees holds here: one recorded input and deadline, one reservation, one send and one settlement; what was answered is never sent again, and what was not sent is released. (for SP-P3, SP-P8)
+- **SP-332** The turn goes on only with an answer that Model Execution accepted, and with the token counts the provider reported, also when the call is repeated ([MEX-70, MEX-192](../../ai/model-execution/REQUIREMENTS.md#required-behavior)).
+  Two different provider ids for one call do not stop it: the answer is used, and its cost is an estimate (MEX-14, MEX-69). (for SP-P3, SP-P8)
+- **SP-207** Model Execution asks through `admit`, before a call is sent and when it is settled, whether it may go on.
+  The answer is yes only while the attempt runs, nobody asked to cancel it, the story exists and the participant may play.
+  It is read under the story's lock and changes nothing ([MEX-6, MEX-105, MEX-190](../../ai/model-execution/REQUIREMENTS.md#required-behavior)). (for SP-P3, SP-P4)
 - **SP-69** A turn that was cancelled never goes on from a model answer that comes or is found later; what that answer cost is still settled. (for SP-P3)
-- **SP-206** Only a live route carries a price limit for the provider (`max_price`); a scripted one never does. (for SP-P3)
+- **SP-206** A live model call tells the provider the highest price it may take (`max_price`).
+  A scripted one does not, because no provider stands behind it. (for SP-P3)
 - **SP-299** Each recorded failure of an attempt that ran first settles the calls it left open, in the transaction that closes its operation ([MEX-18, MEX-114](../../ai/model-execution/REQUIREMENTS.md#required-behavior)).
   Without it, a call sent by a process that died would hold the money for good. (for SP-P3)
 
 ### Stopping an attempt
 
-- **SP-64** When an attempt is withdrawn, because its participant lost the right to play or its story was erased, no further model or tool call begins, and calls under way settle.
+- **SP-64** When it is found that an attempt's participant lost the right to play, or that its story was erased, no further model or tool call begins, and calls under way settle.
   Its cost is never taken as zero, its workspace stays, and it is recorded as cancelled ([liabilities survive](../../../docs/system/financial-integrity.md#invariants)). (for SP-P3, SP-P4)
 - **SP-247** An attempt that is stopped from outside, by a Worker that ends, a lost sign of life or a cancelled execution, records no end: it can run again, or recovery decides.
   Without it, a deployment would read as if the participant had lost the story. (for SP-P8)
-- **SP-301** A step stopped from outside ends with the stop, whatever it was doing, and nothing of what it threw leaves it.
+- **SP-301** A part stopped from outside ends with the stop, whatever it was doing, and nothing of what it threw leaves it.
   If it had seen that the attempt was withdrawn, that is still recorded as cancelled. (for SP-P4, SP-P8)
 
-### The steps of a turn
+### The parts of an attempt
 
-The order of the calls is Agents' ([AGT-68](../../ai/agents/REQUIREMENTS.md#invariants)); that each call is a step of its own is a [decision](../../../docs/decisions/0008-temporal-durable-execution.md#decision).
+The order of the calls is Agents' ([AGT-68](../../ai/agents/REQUIREMENTS.md#invariants)); that each call is an Activity of its own is a [decision](../../../docs/decisions/0008-temporal-durable-execution.md#decision).
 
-- **SP-242** The beginning of an attempt, each of its calls and its end are steps of their own: after the loss of a Worker, no step whose result the execution has recorded runs again.
+- **SP-242** The beginning of an attempt, each of its calls and its end run apart: after the loss of a Worker, no part whose result the execution has recorded runs again.
   Without it, every restart of a Worker walks through the whole turn again, and paid work can be lost on the way. (for SP-P8)
 - **SP-243** An answer that the execution has taken in time stays taken: after the loss of a Worker, only work that has not begun is measured against the deadline.
   Without it, an answer that was paid for is refused because less time is left than when it came. (for SP-P8)
@@ -280,32 +292,37 @@ The order of the calls is Agents' ([AGT-68](../../ai/agents/REQUIREMENTS.md#inva
   A read answered from its record is the exception: the file may have to be read again.
   Without it, its next edit is refused, although it knows the file. (for SP-P8)
 - **SP-245** Every model call of a turn is given the instructions and the first message that were composed once, when the attempt began.
-  Without it, a step on another Worker could be told something else than the steps before it. (for SP-P6)
-- **SP-246** If a step of a turn still ends with an error after its last try, the turn records no failure: the attempt stays as it is, and recovery ends it (SP-112).
-  Without it, a turn that does not know what its last step did would decide how the attempt ended. (for SP-P8)
+  Without it, a call on another Worker could be told something else than the calls before it. (for SP-P6)
+- **SP-246** If a part of an attempt still ends with an error after its last try, the turn records no failure: the attempt stays as it is, and recovery ends it (SP-112).
+  Without it, a turn that does not know what its last call did would decide how the attempt ended. (for SP-P8)
 - **SP-248** A submission that this execution has already sealed is answered as accepted when its call runs again, before the permission to go on is asked.
   Without it, the sealed attempt, which is no longer running, would look withdrawn. (for SP-P8)
-- **SP-249** When two copies of one tool call run, both are answered with one result, except as SP-279 to SP-283 and SP-266 say: that of the copy whose change was committed, or, when neither changed anything, that of the copy recorded first.
+- **SP-249** A tool call can run twice at once, when its first Worker was taken for lost.
+  Both copies then give one answer: that of the copy that made the change or, if none did, of the one recorded first (exceptions: SP-266, SP-279 to SP-283).
   Without it, a refused copy could answer for a change that is made. (for SP-P8)
-- **SP-266** While the result of the committed copy is not stored yet, the other copy is answered with a plain success.
-  Without it, the other copy would have to wait for that result, or answer its own refusal of a change that is made. (for SP-P8)
-- **SP-264** In the execution, each model call has the id of its step and each tool call its effect key (SP-57) as its identity.
-  Without it, a change of the program that swaps two calls would go unnoticed when a running turn is continued. (for SP-P8)
-- **SP-261** A cancelled execution ends only when the step it was running has ended.
+- **SP-266** If one copy of a tool call has made its change and has not stored its answer yet, the other copy answers with a plain success.
+  Without it, the other copy would have to wait, or refuse a change that is made. (for SP-P8)
+- **SP-264** In Temporal, each model call is named by its number in the turn, and each tool call by its own identity (SP-57).
+  Without it, a new version of the program that makes two calls in another order would give one the recorded answer of the other. (for SP-P8)
+- **SP-261** A cancelled execution ends only when the part it was running has ended.
   Without it, recovery could end an attempt while its model call is still being answered. (for SP-P8)
-- **SP-263** If a stored payload of the execution that a step needs is gone, the step is not tried again, and no model call is sent again for it.
+- **SP-263** If a stored payload of the execution that a part needs is gone, the part is not tried again, and no model call is sent again for it.
   Without it, a loss that is final would be tried as if it could pass. (for SP-P3, SP-P9)
-- **SP-250** When a turn ends, each call that the model proposed in an answer the turn received, and that never ran, is recorded once as not invoked, under its step and place.
-  Discarded answers count where [MEX-72](../../ai/model-execution/REQUIREMENTS.md#required-behavior) hands them back, and an unoffered name is `unknown`.
-  Without it, a developer does not see them. (for SP-P11)
+- **SP-250** When a turn ends, each tool call that was proposed and never ran is recorded once as not invoked, under its place in the turn; a tool that does not exist is recorded as `unknown`.
+  This includes the calls of an answer thrown away, as far as [MEX-72](../../ai/model-execution/REQUIREMENTS.md#required-behavior) hands them back.
+  Without it, a developer misses them. (for SP-P11)
 
 ### The workspace
 
-- **SP-71** What is in a workspace, given to or answered by a model, or recorded of a tool call is never shown to a participant or to another story, and is no part of the story until it is published. (for SP-P4, SP-P5)
+- **SP-71** What is in a workspace, given to or answered by a model, or recorded of a tool call is never shown to a participant or to another story, and is no part of the story until it is published ([the model is not an authority](../../../docs/system/data-integrity.md#invariants)). (for SP-P4, SP-P5)
 - **SP-72** Each change of a workspace is kept as a revision that never changes, in the same commit as the record of its call, so that the workspace can be read as it was at any point of the step. (for SP-P11)
 - **SP-73** Once its step has published, a workspace takes no change.
   Without it, the record would show work that was no part of the passage. (for SP-P11)
-- **SP-74** A workspace holds only the work of its own step; what the Storyteller keeps for later passages is published to the Library. (for SP-P7)
+- **SP-74** A workspace holds only the work of its own step; what the Storyteller keeps for later passages is published to the Library.
+  A possibility is published there as a spoiler, never as something that happened. (inspection)
+  Without it, the next passage would not find it, or take it for a fact. (for SP-P6)
+- **SP-333** A path in a workspace is relative: a leading slash or `./` names the same file, and a folder exists only through its files.
+  Without it, the Storyteller writes one file and hands in another. (for SP-P8)
 
 ### Publication
 
@@ -313,21 +330,23 @@ The order of the calls is Agents' ([AGT-68](../../ai/agents/REQUIREMENTS.md#inva
   An operation that is not clear is an error, never something to wait for. (for SP-P3, SP-P4)
 - **SP-302** Publishing closes the attempt's Usage operation as delivered, in its own transaction, and writes nothing else about money. (for SP-P3)
 - **SP-81** Publishing saves at once the passage with its title and options, the Library changes as one new edition, the documents at hand, and the end of the step and attempt, or none of them. (for SP-P2)
-- **SP-82** A step publishes at most once, and a repeated publication gives the passage that is there.
-  A sealed attempt is published, also when the answer to its seal was lost or an earlier publication did not commit; only a cancellation or a lost right ends it otherwise (SP-85, SP-131). (for SP-P2, SP-P8)
+- **SP-82** A step publishes at most once; a repeated publication, also by two recovery passes at once, gives the passage that is there.
+  A sealed attempt is published as it was sealed, never written anew, also when an answer was lost.
+  Only a cancellation or a lost right ends it otherwise (SP-85, SP-131). (for SP-P2, SP-P8)
 - **SP-83** Passages are numbered from 1 in the order they are published; a step's passage has the number after its base. (for SP-P2)
 - **SP-84** Each passage keeps the profile revision it was written under and the Library edition it published ([history](../../../docs/product/story/continuity-and-history.md#history)). (for SP-P2)
-- **SP-85** If the participant who asked for the passage may no longer play, it is not published, and the attempt ends as fenced, which reads as a failure by cancellation.
-  It is never revived, even if the right comes back; whoever may play can retry the step. (for SP-P4)
+- **SP-85** If the participant who asked for a passage may no longer play, it is not published, and its attempt is fenced, which reads as cancelled.
+  It never revives, even if the right comes back; whoever may play can retry the step.
+  A right that was lost and given back between two checks is not noticed yet ([STY-43](../stories/REQUIREMENTS.md)). (for SP-P4)
 
 ### Reading a story
 
-- **SP-90** A participant who may read can read the story view: the current passage in full, and the state of its continuation, which is none, being written with what the Storyteller does now, or failed with the reason (SP-46) and the retry that may be taken. (for SP-P5)
-- **SP-89** Before passage 1 is published, the story view has no passage and gives the state of the opening step in the same words. (for SP-P5)
-- **SP-91** Where a control would start a step, the story view carries that step's maximum (SP-32).
-  If the view cannot be read whole, it fails, and says nothing half known. (for SP-P3, SP-P5)
+- **SP-90** A participant who may read can read the story view: the current passage in full, and the state of its continuation, which is none, being written with what the Storyteller does now, or failed with the reason (SP-46) and its retry.
+  Work under way or failed never takes the place of the latest passage in any read. (for SP-P5)
+- **SP-89** Before passage 1 is published, the story view has no passage and gives the state of the opening step in the same words.
+  A view that cannot be read whole fails, and says nothing half known. (for SP-P5)
+- **SP-91** Where a control would start a step, the story view carries that step's maximum (SP-32). (no reason found)
 - **SP-92** What the Storyteller does now (searching, reading, drafting, revising, submitting) is taken from the committed records of the attempt; nothing is reported that did not happen ([while the Storyteller works](../../../docs/product/experience/reading-and-choosing.md#while-the-storyteller-works)). (for SP-P5)
-- **SP-93** Work that is under way or failed never takes the place of the latest published passage in any read. (for SP-P5)
 - **SP-94** A participant can read the story's passages, newest first, in pages, each with a cursor for older ones.
   An entry has the passage's number, title, a preview, its options and when it was published. (for SP-P2)
 - **SP-95** A participant can read one passage by its number exactly as it was published: text, title, options, the option chosen from it, and what it was published with (SP-84).
@@ -342,12 +361,13 @@ The order of the calls is Agents' ([AGT-68](../../ai/agents/REQUIREMENTS.md#inva
   It is a place, not a right: at another passage of the story, the list goes on after that document as it stands there. (for SP-P4)
 - **SP-306** A cursor that names no document the list shows at this passage is refused with `invalid_request`, with the same answer whether it is malformed, unknown, another story's, not there yet or withheld.
   Without it, the answer would tell that a withheld document exists. (for SP-P4, SP-P5)
-- **SP-307** A version of a document that is older than the first passage is given as of passage 0. (for SP-P2)
-- **SP-97** A signed-in actor can read the list of their stories, each with its state (being started, opening failed with its retry, or playable) and the name of the profile that writes it ([my stories](../../../docs/product/experience/stories-home.md#my-stories)). (for SP-P5)
-- **SP-308** The story list is in pages, newest membership first, with Stories' cursor; a cursor that is malformed or was given to another actor is refused with `invalid_request`. (for SP-P4, SP-P9)
-- **SP-233** A full page of the story list takes no more database reads than a page of one story, and reads no storyteller prompt. (for SP-P9)
+- **SP-307** Each version of a document is given with the passage it came with; one that is older than passage 1, from the Library's beginning, is given with passage 0. (for SP-P2)
+- **SP-97** A signed-in actor can read the list of their stories in pages, newest membership first: each with its title, its state (being started, opening failed with its retry, or playable) and the name of its profile ([my stories](../../../docs/product/experience/stories-home.md#my-stories)).
+  A cursor that is malformed or somebody else's is refused with `invalid_request`. (for SP-P4, SP-P5)
+- **SP-233** A full page of the story list takes no more database reads than a page of one story, and reads no storyteller prompt.
+  Without it, the home page of many people at once would keep the database busy. (for SP-P9)
 - **SP-200** Before a start, a signed-in actor can read the most that a start in a mode would cost, which the start must repeat (SP-32).
-  A value that is no mode is refused with `invalid_request`, and a mode that is not offered with `mode_unavailable`. (for SP-P3)
+  A value that is no mode is refused with `invalid_request`, and a mode that is not offered with `mode_unavailable`. (no reason found)
 - **SP-98** No read admits, starts, retries, spends or changes anything ([reading is not steering](../../../docs/product/story/options-and-choices.md#invariants)). (for SP-P1, SP-P3)
 - **SP-99** Each read and command checks the actor's present membership before it reads what is protected.
   A story that is missing and one the actor may not read are both answered `not_found`, with nothing that tells them apart. (for SP-P4)
@@ -356,22 +376,22 @@ The order of the calls is Agents' ([AGT-68](../../ai/agents/REQUIREMENTS.md#inva
 
 The generator is [Images](../../ai/images/REQUIREMENTS.md); the image job is [Model Execution's](../../ai/model-execution/REQUIREMENTS.md#image-jobs).
 
-- **SP-208** A participant who may read and play can ask for an illustration of a published passage, naming the maximum it would cost.
-  A passage that is not published, and an actor without both rights, get `not_found`; a malformed request gets `invalid_request`. (for SP-P4)
+- **SP-208** A participant who may read and play can ask for an illustration of a published passage.
+  A missing, erased or foreign story, a passage that is not published, and an actor without both rights get `not_found`; a malformed request gets `invalid_request`. (for SP-P4, SP-P5)
 - **SP-209** A passage has at most one live illustration, pending or shown; asking again gives that one and opens nothing.
   A failed one is not live, and asking again makes a new one. (for SP-P1)
-- **SP-210** The maximum is what the generator of the story's mode asks for an image ([MEX-164](../../ai/model-execution/REQUIREMENTS.md#image-jobs)).
-  A request with another amount is refused with `maximum_changed` and the present one, and opens nothing. (for SP-P3)
+- **SP-210** A request for an illustration carries the maximum that the passage read gave: what the generator of the story's mode asks for an image ([MEX-164](../../ai/model-execution/REQUIREMENTS.md#image-jobs)), given only to an actor who may play.
+  A request with another amount is refused with `maximum_changed` and the present one, and opens nothing. (no reason found)
 - **SP-211** The story's mode decides the generator (SP-120).
   A mode without one is refused with `writing_unavailable`, and no other generator takes its place. (for SP-P3)
 - **SP-309** `composeStoryPlayConfig` offers a generator only for the scripted mode in development, and none for the live mode. (inspection)
-  Without it, a live story would show an invented picture, or spend money on a generator that nobody approved. (for SP-P3, SP-P12)
-- **SP-310** The scripted image is complete half a second after it was asked for: long enough to pass through each state, and no wait for a developer or a test. (for SP-P12)
+  Without it, a live story would show an invented picture, or send its passages to a supplier before that is [decided](#questions-for-the-owner). (for SP-P3, SP-P12)
+- **SP-310** The scripted image is complete half a second after it was asked for: long enough to pass through each state, and no wait for a developer or a test.
+  It serves only them. (no reason found)
 - **SP-212** A request that is admitted opens, in one transaction, one funded operation with one allocation, one attempt and a deadline, the image job ([MEX-28](../../ai/model-execution/REQUIREMENTS.md#image-jobs)) and the illustration's record.
-  Usage's refusals reach the participant as for a step (SP-36). (for SP-P1, SP-P3)
-- **SP-311** The illustration's Workflow starts only after that commit, and a start that fails is no refusal: recovery makes it good (SP-221). (for SP-P9)
-- **SP-213** A read of a passage says, when the story's mode has a generator, whether its illustration is none, failed, pending or shown with its size; otherwise it says nothing of illustrations.
-  The maximum is given only for none and failed, and only to an actor who may play. (for SP-P3, SP-P5)
+  Usage's refusals reach the participant as for a step (SP-36).
+  The Workflow starts after that; a start that fails is no refusal (SP-221). (for SP-P1, SP-P3)
+- **SP-213** A read of a passage says, when the story's mode has a generator, whether its illustration is none, failed, pending or shown with its size; otherwise it says nothing of illustrations. (for SP-P5)
 - **SP-214** An image job may go on while its illustration's record is there, the story is live, the requester may still play and the passage is published.
   It must stop when the requester lost that right or the passage is missing, and is told `gone` when the record or its story is erased. (for SP-P4, SP-P10)
 - **SP-312** The image job takes the story's lock where it changes something of the story.
@@ -383,7 +403,7 @@ The generator is [Images](../../ai/images/REQUIREMENTS.md); the image job is [Mo
 - **SP-313** What the generator is asked is made from the text of the published passage when it is sent, and is never stored; for a text that is erased, missing, damaged or blank there is none.
   Without it, a copy of the passage would outlive the story. (for SP-P5, SP-P10)
 - **SP-217** A participant who may read, checked anew, can read the image of a shown illustration with its content type.
-  All else is `not_found`: a story or passage they may not see, an illustration that is pending, failed or another passage's, a malformed request, and stored bytes that are not those recorded. (for SP-P4, SP-P5)
+  All else is `not_found`: a missing, erased or foreign story, an illustration that is pending, failed or another passage's, a malformed request, and stored bytes that are not those recorded. (for SP-P4, SP-P5)
 - **SP-240** When the image cannot be read for now ([MEX-59](../../ai/model-execution/REQUIREMENTS.md#image-jobs)), the read fails with `StoryPlayUnavailable`, never `not_found`.
   Without it, a reader would be told that a picture is gone that is only late. (for SP-P5)
 - **SP-218** Erasing a story deletes its illustration records and hands their images over to be deleted ([MEX-47](../../ai/model-execution/REQUIREMENTS.md#image-jobs)), in the same transaction.
@@ -402,7 +422,7 @@ The generator is [Images](../../ai/images/REQUIREMENTS.md); the image job is [Mo
 - **SP-111** An execution counts as ended only when the engine says so, or when its longest time is over and the engine does not know it.
   A lookup that fails changes nothing but the time of the examination ([unknown outcomes](../../../docs/system/durability-and-recovery.md#required-behavior)). (for SP-P8)
 - **SP-115** Recovery sends, repeats and retries no model call: it settles an open one from the records ([MEX-18](../../ai/model-execution/REQUIREMENTS.md#required-behavior)), and it never starts an attempt again that has run. (for SP-P3)
-- **SP-112** An attempt whose execution ended without a seal fails once its open calls are settled: for its deadline when it ran past it, otherwise as a model failure.
+- **SP-112** An attempt whose execution ended without a seal fails once its open calls are settled: for its deadline when it ran past it, otherwise as a model failure, and it may be retried.
   A tool call of unknown effect does not hold it up. (for SP-P9)
 - **SP-113** An attempt that was not started in time is ended as failed only with proof that no execution ran it.
   Without it, an attempt that is being written could be ended from outside. (for SP-P8)
@@ -432,33 +452,35 @@ The generator is [Images](../../ai/images/REQUIREMENTS.md); the image job is [Mo
 ### Storytellers in memory
 
 - **SP-239** Within one process, every service reads a pinned storyteller through one Storyteller instance, which keeps the built-in ones in memory ([STL-48](../storyteller/REQUIREMENTS.md#required-behavior)) exactly when the host's `cacheBuiltinStorytellers` is on.
-  Without it, each step would load the same long texts from the database. (for SP-P9, SP-P12)
+  Without it, many stories written at once would each load the same long texts from the database. (for SP-P9)
 
 ### Erasure
 
 - **SP-130** One operation erases what Story Play holds of a story, by erasing the story's scope in the [store of texts](../../foundation/text-versioning/REQUIREMENTS.md#stored-texts) (TV-35): each passage, workspace revision, model input and output and tool record then reads as erased.
   Nothing takes its place, and an erased text is never revived (TV-40). (for SP-P10)
-- **SP-318** The erasure also reaches what a participant or the Storyteller wrote outside those texts: the titles and option labels of passages, the proposals of attempts, and the paths of files and documents. (not built)
+- **SP-318** The erasure also reaches what a participant or the Storyteller wrote outside those texts: the titles and options of passages, the paths of files and of documents at hand, the proposals of attempts, and the names of reference Libraries that a step keeps. (not built)
   Without it, an erased story still tells what it was about. (for SP-P10)
 - **SP-204** Work of an erased story that ends after the erasure is settled as any other, and none of its text is stored readable or returned.
   This holds whether or not the attempt saw a request to cancel, and also for a write that did not know of the erasure. (for SP-P3, SP-P10)
-- **SP-319** After an erasure, a model call is settled without its result, and the attempt fails as cancelled; an input is neither stored nor sent; a tool result is recorded without its text; a workspace change is not committed; a publication is refused. (for SP-P10)
-- **SP-320** From the erasure on, no preview, inspection or passage is given any of the text.
+- **SP-319** After an erasure, a model call is settled without its result, and the attempt fails as cancelled; an input is neither stored nor sent; a tool result is recorded without its text, and the Storyteller is told `cancelled`; a workspace change is not committed; a publication is refused. (for SP-P10)
+- **SP-320** From the erasure on, nobody is given one of the erased texts, or a piece of a preview, in any read, inspection or stream.
   A piece of a preview that was given before is not called back. (for SP-P10)
 - **SP-131** The erasure asks a running attempt to cancel (SP-64), which then fails as cancelled and closes its operation.
-  It ends every other unfinished attempt itself, settling its open calls and closing its operation in the transaction that erases. (for SP-P3, SP-P10)
-- **SP-321** If an erasure cannot commit, nothing is erased, no attempt changes, and it is refused so that the caller can repeat it. (for SP-P10)
+  It ends every other unfinished attempt itself, settling its open calls and closing its operation in the transaction that erases.
+  If that cannot commit, nothing is erased, no attempt changes, and the caller can repeat it. (for SP-P3, SP-P10)
 - **SP-322** Financial records stay after an erasure, and no settlement needs a text that is erased. (for SP-P3, SP-P10)
+- **SP-334** A text or image that must go because of the law or for safety goes from every story: passages, workspaces, records, Library and illustrations ([what must go](../../../docs/product/policies/privacy-and-data.md#invariants)).
+  The story says that something was removed, and the Storyteller is no longer given it. (not built)
+  Without it, a text that nobody may keep lives on. (for SP-P2, SP-P10)
 
 ### Development inspection
 
-- **SP-140** In the development deployment, a developer on the configured list can inspect a story that was opened for inspection when it started: for each step its attempts, model calls with inputs and outputs, tool calls in the order they were recorded, workspace revisions with their differences, published changes and cost. (for SP-P11)
+- **SP-140** In the development deployment, a developer on the configured list can inspect a story that was opened for inspection when it started: for each step its attempts with their state and reason of failure, model calls with inputs and outputs, tool calls in the order they were recorded, workspace revisions with their differences, published changes and cost. (for SP-P11)
 - **SP-141** That the developer is on the list, that the story was opened for it and that the developer may read it is checked for every inspection read and every batch of a stream.
   A preview is refused as well once the story is erased (SP-320). (for SP-P4, SP-P11)
 - **SP-323** Each disclosure is recorded in the audit before it is given; if it cannot be recorded, it is withheld, and the story is not affected. (for SP-P11)
 - **SP-142** Outside the development deployment there is no inspection, read or stream, and a start that asks for it is refused with `inspection_unavailable` ([trust boundaries](../../../docs/system/security-boundaries.md#trust-boundaries)). (for SP-P4)
 - **SP-143** Inspection gives no right to start, retry, spend, publish, recover or cancel. (for SP-P11)
-- **SP-144** Each inspected attempt gives its state, and a failed one its reason. (for SP-P11)
 - **SP-145** Each inspected attempt says of its model calls and its tool calls whether they are `recorded` or `not applicable`, when it has not run.
   Each stored text it shows is `present`, `erased` or `corrupt`.
   Without it, a text that is withheld or damaged would look like an empty one. (for SP-P11)
@@ -466,11 +488,12 @@ The generator is [Images](../../ai/images/REQUIREMENTS.md); the image job is [Mo
 - **SP-147** A developer can read the Library changes of one published passage in pages: for each document its id, whether it was added, removed or replaced, and its path before and after, without its text. (for SP-P11)
 - **SP-148** A developer can follow a story as a stream, whose first event names the story and the developer, with one event after each committed change (SP-180).
   Each event is checked and audited (SP-141, SP-323), and a denial ends the stream. (for SP-P11)
-- **SP-149** A live preview (SP-181) comes in batches that name the first and last of their pieces, so that pieces lost before a later piece of the same step show as a gap, wherever they were lost. (for SP-P11)
-- **SP-251** The pieces of a live preview are numbered from 1 within their model step, and each batch names that step beside its first and last piece.
-  Without it, two Workers that write steps of one attempt would both count from 1, and lost pieces would not show. (for SP-P11)
-- **SP-252** When a model step is tried again, its pieces are numbered from 1 again and begin a new batch; if a new try loses its first pieces, its numbers can follow on from those of the try before, and the two are then joined.
-  Without it, the text of two tries would read as one. (for SP-P11)
+- **SP-149** A live preview (SP-181) comes in batches, and its pieces are numbered from 1 within their model call.
+  Each batch names that call and its first and last piece, so that pieces lost before a later one of that call show as a gap.
+  Without the call, two Workers of one attempt would both count from 1. (for SP-P11)
+- **SP-252** When a model call is tried again, its pieces are numbered from 1 again and begin a new batch.
+  If the first pieces of the new try are lost, its numbers can follow on from the old ones, and the two are joined.
+  Without the new batch, the text of two tries would read as one. (for SP-P11)
 
 ### Attempt telemetry
 
@@ -479,27 +502,38 @@ The spans of model calls are [Model Execution's](../../ai/model-execution/REQUIR
 
 - **SP-223** The turn of an attempt has a span `invoke_agent storyteller` of the scope `offscreen.story-play`, a child of the span that is active when the attempt is prepared.
   Its model calls are children of it, and so is one span `execute_tool <tool>` for each tool call that it invokes. (for SP-P11)
-- **SP-324** The span of a turn names the operation, the agent, the story, the attempt, the kind of step, the mode, the outcome (`published`, `failed`, or `left` to another owner or a later publication), for the last two the reason, and, if the turn ran, its code (AGT-45). (for SP-P11)
-- **SP-325** The span of a tool call names the operation, the tool (`unknown` when it was not offered), its ordinal, its outcome ([AGT-15, AGT-16](../../ai/agents/REQUIREMENTS.md)) and, for a refusal or failure, its code as `error.type`. (for SP-P11)
-- **SP-326** A turn that failed, and a tool call that is not `ok`, carry the status of an error. (for SP-P11)
+- **SP-324** The span of a turn carries the attributes of the table below, and the status of an error when the turn failed.
+  The Collector lets in only declared names, so an attribute with another name is lost with its whole span ([OBG-4](../../../infra/platform/observability/dev/REQUIREMENTS.md)). (for SP-P11)
+- **SP-325** The span of a tool call carries the attributes of the table below, and the status of an error unless the call was `ok`. (for SP-P11)
 - **SP-225** The model calls of an attempt are given the ids of its story and attempt to carry ([MEX-85](../../ai/model-execution/REQUIREMENTS.md#best-effort)), and each tool span carries them too, so that every span of an attempt is found by either. (for SP-P11)
 - **SP-226** A call that Agents refuses without invoking it ([AGT-80](../../ai/agents/REQUIREMENTS.md)) has a tool span too, with the outcome `recoverable` and the code of the refusal. (for SP-P11)
-- **SP-224** When an attempt is published or fails, the step that brought it there, be it its turn, a later publication, recovery or an erasure, gives the host one report, and no other step gives one.
+- **SP-224** When an attempt is published or fails, the part that brought it there, be it its turn, a later publication, recovery or an erasure, gives the host one report, and no other gives one.
   It holds only the ids, the kind of step, the mode, the outcome, a failure's reason and the totals of SP-227. (for SP-P11)
 - **SP-227** The report carries the totals that Usage holds at that moment: the calls sent or possibly sent, the tokens and cost settled, and how many costs are estimates.
-  When the end of the turn ended the attempt, it also counts tool calls and refused calls. (for SP-P11)
+  When the end of the turn ended the attempt, it also counts the tool calls and refused calls of the whole turn, also when several Workers ran it. (for SP-P11)
 - **SP-327** Making a report waits at most 5 seconds for its reads and for the host.
   Without it, telemetry that hangs would hold up the end of a story's work. (for SP-P9)
 - **SP-253** An attempt whose turn ended has one span `invoke_agent storyteller` for the whole turn, whichever Workers ran it, with the attributes and the parent of SP-223 and all its model and tool calls as children.
-  Without it, one turn would lie in as many traces as it had steps. (for SP-P11)
+  Without it, one turn would lie in as many traces as it had parts. (for SP-P11)
 - **SP-254** When recovery or erasure ends an attempt, no span of its turn is written; its calls are still found by the attempt they carry (SP-225).
   Without it, a developer who misses the span would look for a fault in the telemetry. (for SP-P11)
 - **SP-255** The spans of refused calls (SP-226) are written when the turn ends, each with the time of its refusal.
   Without that time, all refusals would seem to have come at the end. (for SP-P11)
-- **SP-256** The counts of tool calls and refused calls in a report (SP-227) cover the whole turn, also when several Workers ran it.
-  Without it, a long turn would look short after a restart. (for SP-P11)
-- **SP-257** When a step that would end an attempt finds it ended, it cannot tell whether that end was reported, and gives neither a report nor a span.
-  Without it, one end could be counted twice; an end whose report was lost is still in the database (SP-182). (for SP-P11)
+- **SP-257** If a part finds that the attempt it was to end has already ended, it gives neither a report nor a span, because it cannot know whether another one did.
+  Without it, one end could be counted twice; if a report was lost, the end is still in the database (SP-182). (for SP-P11)
+
+| Attribute                                           | On   | Value                                                                                  |
+| --------------------------------------------------- | ---- | -------------------------------------------------------------------------------------- |
+| `gen_ai.operation.name`                             | both | `invoke_agent` or `execute_tool`                                                       |
+| `gen_ai.agent.name`                                 | turn | `storyteller`                                                                          |
+| `offscreen.story.id`, `offscreen.story.attempt.id`  | both | the ids (SP-225)                                                                       |
+| `offscreen.story.step.kind`, `offscreen.story.mode` | turn | the kind of step, the mode                                                             |
+| `offscreen.story.attempt.outcome`                   | turn | `published`, `failed`, or `left` to another owner or a later publication               |
+| `offscreen.story.attempt.reason`                    | turn | the reason, when it failed or was left                                                 |
+| `offscreen.story.turn.code`                         | turn | how the turn ended (AGT-45), when it ran                                               |
+| `gen_ai.tool.name`                                  | tool | the tool, `unknown` when it was not offered                                            |
+| `offscreen.tool.ordinal`, `offscreen.tool.outcome`  | tool | its place in the turn, its outcome ([AGT-15, AGT-16](../../ai/agents/REQUIREMENTS.md)) |
+| `error.type`                                        | tool | the code of a refusal or failure                                                       |
 
 ### What the package gives out
 
@@ -514,24 +548,24 @@ Story Play is these twenty-two services ([what this section is](../../../.agents
 | `StoryAccessService`        | Who may read and play a story, the story's lock, everything read from Stories, and the story's recorded mode and inspection choice | SP-33, SP-99                                                                                                             | none                                                          | Money, attempts and what a captured configuration means          |
 | `SpendingService`           | What an attempt may draw: the finance transaction, the Usage operation and the model calls paid from it                            | SP-30, SP-36, SP-271, SP-274                                                                                             | `StoryAccess`                                                 | Deciding whether a step may be written                           |
 | `StepAdmissionService`      | Opens a step of a story and admits an attempt at it, once                                                                          | SP-21 to SP-24, SP-31, SP-32, SP-37, SP-40, SP-41, SP-44, SP-120, SP-122, SP-197, SP-200, SP-202, SP-222, SP-269, SP-273 | `StoryAccess`, `Spending`                                     | Creating a story or starting the Workflow                        |
-| `StoryCommandService`       | A participant's paid commands: start, choose and retry                                                                             | SP-11, SP-12, SP-15 to SP-17, SP-19, SP-20, SP-267, SP-268                                                               | `Spending`, `StepAdmission`                                   | What a step is made of                                           |
-| `AttemptService`            | An admitted attempt's whole life: one execution, permission to go on, its end and the report of it                                 | SP-45, SP-46, SP-64, SP-182, SP-207, SP-224, SP-227, SP-257, SP-276, SP-299, SP-327, SP-329                              | `Spending`, `StoryAccess`                                     | What is written or published                                     |
-| `WritePassageService`       | The two ends of an attempt: prepares it for its turn, and finishes it by publishing what was sealed or recording why it failed     | SP-50 to SP-52, SP-223, SP-226, SP-245, SP-250, SP-253 to SP-255, SP-277, SP-324, SP-326                                 | `Attempt`, `Briefing`, `ModelStep`, `ToolCall`, `Publication` | The turn between the two ends; attempt states                    |
+| `StoryCommandService`       | A participant's paid commands: start, choose and retry                                                                             | SP-11, SP-12, SP-15 to SP-17, SP-20, SP-268                                                                              | `Spending`, `StepAdmission`                                   | What a step is made of                                           |
+| `AttemptService`            | An admitted attempt's whole life: one execution, permission to go on, its end and the report of it                                 | SP-45, SP-46, SP-64, SP-182, SP-207, SP-224, SP-227, SP-257, SP-276, SP-299, SP-327, SP-332                              | `Spending`, `StoryAccess`                                     | What is written or published                                     |
+| `WritePassageService`       | The two ends of an attempt: prepares it for its turn, and finishes it by publishing what was sealed or recording why it failed     | SP-50 to SP-52, SP-223, SP-226, SP-245, SP-250, SP-253 to SP-255, SP-277, SP-324, SP-335                                 | `Attempt`, `Briefing`, `ModelStep`, `ToolCall`, `Publication` | The turn between the two ends; attempt states                    |
 | `BriefingService`           | What the Storyteller is told and given for one attempt                                                                             | SP-53, SP-234, SP-278                                                                                                    | `Library`, `StoryAccess`                                      | Conducting the turn                                              |
-| `StorytellerTurnService`    | The loop of one prepared turn until it is sealed or runs out, over the steps it is given; it runs in the Workflow                  | SP-60, SP-243, SP-244, SP-246, SP-256, SP-275                                                                            | none                                                          | What a step does, and any reading or writing                     |
+| `StorytellerTurnService`    | The loop of one prepared turn until it is sealed or runs out, over the steps it is given; it runs in the Workflow                  | SP-60, SP-243, SP-244, SP-246, SP-275                                                                                    | none                                                          | What a step does, and any reading or writing                     |
 | `ModelStepService`          | One paid model step of a turn and what its answer causes                                                                           | SP-58, SP-69, SP-181, SP-203, SP-206, SP-241, SP-331                                                                     | `Attempt`, `Spending`, `ToolCall`                             | Running tools                                                    |
-| `ToolCallService`           | The tools of a turn, and the record of every call, run once                                                                        | SP-54, SP-57, SP-225, SP-229, SP-248, SP-249, SP-266, SP-279 to SP-285, SP-325                                           | `Attempt`, `StoryAccess`                                      | What any one tool does                                           |
-| `WorkspaceService`          | A step's private files                                                                                                             | SP-43, SP-71 to SP-74, SP-196, SP-230, SP-288                                                                            | `StoryAccess`                                                 | Recording a call that writes nothing                             |
+| `ToolCallService`           | The tools of a turn, and the record of every call, run once                                                                        | SP-54, SP-57, SP-225, SP-229, SP-248, SP-249, SP-266, SP-279 to SP-283, SP-285, SP-325                                   | `Attempt`, `StoryAccess`                                      | What any one tool does                                           |
+| `WorkspaceService`          | A step's private files                                                                                                             | SP-43, SP-71 to SP-74, SP-230, SP-288, SP-333                                                                            | `StoryAccess`                                                 | Recording a call that writes nothing                             |
 | `LibraryService`            | A participant's reads of a story's Libraries, and the plain reads of a Library edition other services use                          | SP-94 to SP-96, SP-303 to SP-307                                                                                         | `StoryAccess`                                                 | Committing an edition; what the Storyteller's tools are answered |
 | `StorytellerLibraryService` | The reads of a story's Libraries the Storyteller's tools ask for, as of the step's base                                            | SP-55, SP-56, SP-232                                                                                                     | `Library`, `StoryAccess`                                      | A participant's reads                                            |
-| `SubmissionCheckService`    | Whether a submission could publish, judged against the workspace and the Library it would publish over                             | SP-61, SP-62, SP-192 to SP-195, SP-231, SP-291 to SP-298, SP-330                                                         | `Workspace`, `Library`, `StoryAccess`                         | Sealing or writing anything                                      |
+| `SubmissionCheckService`    | Whether a submission could publish, judged against the workspace and the Library it would publish over                             | SP-61, SP-62, SP-192, SP-193, SP-231, SP-291 to SP-298, SP-330                                                           | `Workspace`, `Library`, `StoryAccess`                         | Sealing or writing anything                                      |
 | `PublicationService`        | What publishing a sealed proposal writes, and the published passage a tool reads                                                   | SP-63, SP-80 to SP-85, SP-302                                                                                            | `Attempt`, `SubmissionCheck`, `StoryAccess`                   | Judging a submission; locking, closing and failing an attempt    |
 | `RecoveryService`           | The periodic pass that starts, finishes or ends what was left behind                                                               | SP-110 to SP-116, SP-199, SP-221, SP-314 to SP-317                                                                       | `Attempt`, `Publication`                                      | Sending or repeating a model call                                |
-| `StoryErasureService`       | A story's end: everything of it is erased or closed, together                                                                      | SP-130, SP-131, SP-204, SP-318 to SP-322                                                                                 | `StoryAccess`, `Attempt`                                      | How one content is erased                                        |
-| `StoryReadingService`       | A participant's reads of a story: view, list, passages, a start's state and offer                                                  | SP-18, SP-89 to SP-93, SP-97, SP-98, SP-233, SP-308                                                                      | `StoryAccess`, `Illustration`, `StepAdmission`                | Library reads and changes                                        |
+| `StoryErasureService`       | A story's end: everything of it is erased or closed, together                                                                      | SP-130, SP-131, SP-204, SP-318 to SP-320, SP-322, SP-334                                                                 | `StoryAccess`, `Attempt`                                      | How one content is erased                                        |
+| `StoryReadingService`       | A participant's reads of a story: view, list, passages, a start's state and offer                                                  | SP-18, SP-89 to SP-92, SP-97, SP-98, SP-233                                                                              | `StoryAccess`, `Illustration`, `StepAdmission`                | Library reads and changes                                        |
 | `ProgressService`           | This process's open subscriptions and the notices that reach them                                                                  | SP-100, SP-101, SP-180, SP-198                                                                                           | `StoryAccess`                                                 | Sending a notice to other processes                              |
-| `InspectionService`         | The development view of a story, audited, with its streams                                                                         | SP-140 to SP-149, SP-251, SP-252, SP-300, SP-323                                                                         | `StoryAccess`, `Spending`, `Library`                          | Changing the story                                               |
-| `IllustrationService`       | A participant's illustrations: asking, reading, restarting and discarding                                                          | SP-208 to SP-213, SP-217 to SP-219, SP-240, SP-309 to SP-311                                                             | `StoryAccess`, `Spending`                                     | Generating, storing or charging the image                        |
+| `InspectionService`         | The development view of a story, audited, with its streams                                                                         | SP-140 to SP-149, SP-252, SP-300, SP-323                                                                                 | `StoryAccess`, `Spending`, `Library`                          | Changing the story                                               |
+| `IllustrationService`       | A participant's illustrations: asking, reading, restarting and discarding                                                          | SP-208 to SP-213, SP-217 to SP-219, SP-240, SP-309, SP-310                                                               | `StoryAccess`, `Spending`                                     | Generating, storing or charging the image                        |
 | `IllustrationAnswerService` | What the story answers to the image job                                                                                            | SP-214 to SP-216, SP-312, SP-313                                                                                         | `StoryAccess`                                                 | Asking for a job                                                 |
 
 Stored texts are the text store's, not Story Play's rows: a repository keeps a text's id, and the service that needs the words asks `TextStoreService` of `@offscreen/text-versioning`, which its constructor receives as `texts`. No service of Story Play stands between them, because it would only forward. Likewise only `StoryAccessService` reads from Stories; `StoryCommandService` alone also creates there.
@@ -553,7 +587,7 @@ These have five or six constructor dependencies:
 
 Two dependencies are lists of one shape, not bags: the Storyteller's tools (`ToolCallService`) and, for a story's end, what holds its content (`StoryErasureService`: the story's texts, then the illustrations). Recovery's upkeep is a third: tasks that each take the pass's row limit and signal (restarting pending illustrations, deleting disposed images, correcting costs). `StoryHostClient` is one boundary, what the application around Story Play does for it; it tells this process's listeners (`ProgressService`, `InspectionService`) through the listener type of `story/`, so no service is given either.
 
-These statements hold for the package as a whole: SP-39 and SP-272 (one closed refusal set), SP-121 (both modes use every mechanism), SP-150 (the public surface), SP-160 to SP-165 and SP-328 (owned data), SP-171 to SP-176 (invariants and lock order), SP-191 (Stories' prompt bound), SP-205 (same-story references), SP-239 (one Storyteller instance, which the wiring holds), SP-247 and SP-301 (a stop from outside), SP-270 (the shape of a writer route), SP-286, SP-287, SP-289 and SP-290 (what the tools say), and SP-242, SP-258 to SP-265 (the steps of an attempt and their limits, which its Workflow in `worker/` holds).
+These statements hold for the package as a whole: SP-39 and SP-272 (one closed refusal set), SP-121 (both modes use every mechanism), SP-150 (the public surface), SP-160 to SP-165 and SP-328 (owned data), SP-172, SP-174, SP-176 (invariants and lock order), SP-205 (same-story references), SP-239 (one Storyteller instance, which the wiring holds), SP-247 and SP-301 (a stop from outside), SP-270 (the shape of a writer route), SP-286, SP-287, SP-289 and SP-290 (what the tools say), and SP-242, SP-258 to SP-265 (the steps of an attempt and their limits, which its Workflow in `worker/` holds).
 
 ## Files
 
@@ -597,7 +631,7 @@ Story Play is exactly these files ([what this section is](../../../.agents/rules
 | `schemas/shapes.schema.ts`                          | Declares command inputs, options, step states and their closed lists (SP-193).                                                                                                                         | Response shapes (`schemas/responses.schema.ts`)                                                                                               |
 | `schemas/responses.schema.ts`                       | Declares the responses of the story reads, the start outcomes and the commands.                                                                                                                        | Library and inspection responses (`schemas/reads.schema.ts`)                                                                                  |
 | `schemas/reads.schema.ts`                           | Declares the responses of Library reads, inspection reads and the development stream.                                                                                                                  | Story view shapes (`schemas/responses.schema.ts`)                                                                                             |
-| `schemas/proposal.schema.ts`                        | Declares what `submit` takes and what a proposal is, with the text the model is told and the bounds (SP-61, SP-192, SP-194, SP-229).                                                                   | Checking a proposal (`schemas/proposal.rules.ts`)                                                                                             |
+| `schemas/proposal.schema.ts`                        | Declares what `submit` takes and what a proposal is, with the text the model is told and the bounds (SP-61, SP-192, SP-193, SP-229).                                                                   | Checking a proposal (`schemas/proposal.rules.ts`)                                                                                             |
 | `schemas/proposal.rules.ts`                         | `checkProposal`, and the activity a list of committed tool calls shows (SP-92).                                                                                                                        | Checks that need the Library or the workspace (`writing/publication/proposal-problem.rules.ts`)                                               |
 | `schemas/refusals.schema.ts`                        | Declares the closed set of refusal codes with their HTTP status, in two lists: those that prove nothing was started and those that do not (SP-39, SP-272).                                             | The refusal result type (`story/story-play.types.ts`)                                                                                         |
 | `schemas/refusals.rules.ts`                         | `provesNothingStarted`: whether an answer is a refusal that proves nothing was started (SP-272).                                                                                                       | The codes and their status (`schemas/refusals.schema.ts`)                                                                                     |
@@ -653,7 +687,7 @@ Story Play is exactly these files ([what this section is](../../../.agents/rules
 | `writing/briefing/briefing.service.ts`              | `BriefingService`: what the Storyteller is told and given for one attempt, and whether its configuration is still the admitted one (SP-52, SP-53, SP-234, SP-278).                                     | Binding tools (`writing/turn/tool-calls/tool-call.service.ts`)                                                                                |
 | `writing/briefing/briefing.repository.ts`           | Reads the step's captured revision and tool capture, the base edition, and the row of the passage and the choice to continue from.                                                                     | A stored text (`writing/briefing/briefing.service.ts`)                                                                                        |
 | `writing/briefing/briefing.types.ts`                | Declares the briefing.                                                                                                                                                                                 | Policy shapes (`story/story-play.types.ts`)                                                                                                   |
-| `writing/turn/storyteller-turn.service.ts`          | `StorytellerTurnService`: one prepared turn, conducted by Agents over the steps it is given, and how it ended. It loads in the Workflow sandbox (SP-60, SP-243, SP-244, SP-246, SP-250, SP-256).       | What a step does (`writing/turn/model-step/`, `writing/turn/tool-calls/`), and anything the sandbox refuses                                   |
+| `writing/turn/storyteller-turn.service.ts`          | `StorytellerTurnService`: one prepared turn, conducted by Agents over the steps it is given, and how it ended. It loads in the Workflow sandbox (SP-60, SP-243, SP-244, SP-246, SP-250).               | What a step does (`writing/turn/model-step/`, `writing/turn/tool-calls/`), and anything the sandbox refuses                                   |
 | `writing/turn/turn.types.ts`                        | Declares, as plain data, a prepared turn, the steps a turn is given and how it ended (SP-242).                                                                                                         | The shape of a briefing (`writing/briefing/briefing.types.ts`)                                                                                |
 | `writing/turn/turn-progress.state.ts`               | What one turn has gathered so far: the first error of a step, why a model call failed, the files read, and the calls that were refused (SP-244, SP-246, SP-255).                                       | The counts of its calls (`writing/turn/tool-call-tally.state.ts`)                                                                             |
 | `writing/turn/turn.rules.ts`                        | The turn's admitted limits and how its end counts for the attempt (SP-46, SP-60).                                                                                                                      | Tool bounds (`story/story-limits.types.ts`)                                                                                                   |
@@ -661,22 +695,22 @@ Story Play is exactly these files ([what this section is](../../../.agents/rules
 | `writing/turn/model-step/model-step.service.ts`     | `ModelStepService`: whether this Worker writes in a mode, and one funded model step, asked in plain data, with what its answer causes (SP-58, SP-69, SP-181, SP-203, SP-241, SP-250).                  | Reservation and settlement (`spending/spending.service.ts`)                                                                                   |
 | `writing/turn/model-step/writer-model.rules.ts`     | A writer model from its route: reservation route, quote, prices and provider routing (SP-202, SP-206, SP-241).                                                                                         | Calling the model (Models' invoker)                                                                                                           |
 | `writing/turn/model-step/writer-model.types.ts`     | Declares a writer model and the models of a Worker by mode.                                                                                                                                            | Building them (`writing/turn/model-step/writer-model.rules.ts`)                                                                               |
-| `writing/turn/tool-calls/tool-call.service.ts`      | `ToolCallService`: describes the tools of a turn, and runs, records and announces each call once, asked in plain data (SP-54, SP-57, SP-229, SP-248 to SP-250, SP-266, SP-279 to SP-284).              | What any one tool does (the `*.tool.ts` files)                                                                                                |
+| `writing/turn/tool-calls/tool-call.service.ts`      | `ToolCallService`: describes the tools of a turn, and runs, records and announces each call once, asked in plain data (SP-54, SP-57, SP-229, SP-248 to SP-250, SP-266, SP-279 to SP-283).              | What any one tool does (the `*.tool.ts` files)                                                                                                |
 | `writing/turn/tool-calls/tool-call.repository.ts`   | Reads and writes tool call records, with the id of a result text.                                                                                                                                      | Deciding an answer (`writing/turn/tool-calls/tool-call.rules.ts`)                                                                             |
 | `writing/turn/tool-calls/tool-call.rules.ts`        | What a recorded or lost call answers, its digest, what is kept and what kind of thing a failed call threw (SP-57, SP-204, SP-281).                                                                     | What a refusal says (`tools/tool-refusal.rules.ts`)                                                                                           |
 | `writing/turn/tool-calls/tool-span.state.ts`        | The content-free span of one tool call that ran, under the span of its turn (SP-225, SP-253).                                                                                                          | The span of the turn (`writing/attempt-trace.state.ts`)                                                                                       |
-| `writing/turn/workspace/workspace.service.ts`       | `WorkspaceService`: a step's private files: list, find, read, and commit writes, moves and deletes with the call's row under the story lock (SP-43, SP-71 to SP-74, SP-196).                           | The filesystem Agents expects (`writing/turn/workspace/file.tool.ts`)                                                                         |
+| `writing/turn/workspace/workspace.service.ts`       | `WorkspaceService`: a step's private files: list, find, read, and commit writes, moves and deletes with the call's row under the story lock (SP-43, SP-71 to SP-74, SP-333).                           | The filesystem Agents expects (`writing/turn/workspace/file.tool.ts`)                                                                         |
 | `writing/turn/workspace/workspace.repository.ts`    | Reads live files, locks the step, and inserts revisions, by text id, with the applied call row.                                                                                                        | The limits (`writing/turn/workspace/workspace.rules.ts`)                                                                                      |
-| `writing/turn/workspace/workspace.rules.ts`         | Path form, workspace limits, directory entries from paths and each refusal's words (SP-196, SP-285).                                                                                                   | Reading files (`writing/turn/workspace/workspace.repository.ts`)                                                                              |
+| `writing/turn/workspace/workspace.rules.ts`         | Path form, workspace limits, directory entries from paths and each refusal's words (SP-193, SP-285, SP-333).                                                                                           | Reading files (`writing/turn/workspace/workspace.repository.ts`)                                                                              |
 | `writing/turn/workspace/workspace.types.ts`         | Declares a current file, a change and the call a write records.                                                                                                                                        | Agents' filesystem shapes                                                                                                                     |
 | `writing/turn/workspace/workspace.errors.ts`        | Declares `WorkspaceRefusal`.                                                                                                                                                                           | Its words to the model (`writing/turn/workspace/workspace.rules.ts`)                                                                          |
 | `writing/turn/workspace/file.tool.ts`               | The file tools and the captured profile's skill tools: binds them, each file call over a filesystem of its own (SP-54, SP-71 to SP-73).                                                                | The filesystem itself (`writing/turn/workspace/step-filesystem.state.ts`)                                                                     |
 | `writing/turn/workspace/step-filesystem.state.ts`   | `StepFilesystem`: the filesystem Agents reads and writes one step's files through, for one tool call, and the effect the call reports (SP-57, SP-71 to SP-73).                                         | SQL, locks or limits (`writing/turn/workspace/workspace.service.ts`)                                                                          |
 | `writing/turn/workspace/file-read.state.ts`         | Which files the Storyteller has read, taken from the turn for one call and given back to it, so a write needs a fresh read (SP-244).                                                                   | Workspace content (`writing/turn/workspace/workspace.repository.ts`)                                                                          |
-| `writing/publication/submission-check.service.ts`   | `SubmissionCheckService`: every problem of a submission, the words of the files a proposal names, and the Library it would publish over (SP-61, SP-62, SP-192 to SP-195, SP-231).                      | Writing anything (`writing/publication/publication.service.ts`)                                                                               |
+| `writing/publication/submission-check.service.ts`   | `SubmissionCheckService`: every problem of a submission, the words of the files a proposal names, and the Library it would publish over (SP-61, SP-62, SP-192, SP-193, SP-231).                        | Writing anything (`writing/publication/publication.service.ts`)                                                                               |
 | `writing/publication/publication.service.ts`        | `PublicationService`: the sealed texts, the delivery of a passage and its Library edition inside the attempt's end, and the published passage a tool reads (SP-63, SP-80 to SP-85).                    | Judging a proposal (`writing/publication/submission-check.service.ts`)                                                                        |
 | `writing/publication/publication.repository.ts`     | Reads the sealed attempt and the rows of published passages; saves the passage and document classes; counts spoilers.                                                                                  | Attempt states (`attempts/attempt.repository.ts`)                                                                                             |
-| `writing/publication/publication.rules.ts`          | The passage length and the lifetime spoiler bound of a publication (SP-194, SP-330).                                                                                                                   | Content problems (`writing/publication/proposal-problem.rules.ts`)                                                                            |
+| `writing/publication/publication.rules.ts`          | The passage length and the lifetime spoiler bound of a publication (SP-193, SP-330).                                                                                                                   | Content problems (`writing/publication/proposal-problem.rules.ts`)                                                                            |
 | `writing/publication/proposal-path.rules.ts`        | What a proposal's paths get wrong against the Library's: a path it refuses, changes that contradict each other or name no document, a document that would be a folder (SP-293, SP-294).                | Texts and files (`writing/publication/proposal-problem.rules.ts`)                                                                             |
 | `writing/publication/proposal-problem.rules.ts`     | Every other problem of a proposal, against the workspace's files, the Library's texts and the edition rules, and all of them as one refusal in words (SP-62, SP-292, SP-295 to SP-298).                | Path problems (`writing/publication/proposal-path.rules.ts`)                                                                                  |
 | `writing/publication/next-input.rules.ts`           | Whether the next step could carry the passage and the documents at hand (SP-231).                                                                                                                      | Composing a step's orientation facts (`story/step-context.mapper.ts`)                                                                         |
@@ -688,7 +722,7 @@ Story Play is exactly these files ([what this section is](../../../.agents/rules
 | `writing/recovery/recovery.types.ts`                | Declares an upkeep task and the pass's limits.                                                                                                                                                         | The tasks themselves (`story-play-worker.module.ts` binds them)                                                                               |
 | `erasure/story-erasure.service.ts`                  | `StoryErasureService`: a story's end: in the attempts' transaction, locks the story and erases each of its contents in order, then announces it (SP-130, SP-131, SP-204).                              | Failing an attempt (`attempts/attempt.service.ts`)                                                                                            |
 | `erasure/story-erasure.types.ts`                    | Declares what holds content of a story and erases it in a transaction.                                                                                                                                 | Who holds it (`story-play.module.ts`)                                                                                                         |
-| `reading/story-reading.service.ts`                  | `StoryReadingService`: the story view, the story list, passages, a start's state and the start offer, each authorized first (SP-18, SP-89 to SP-93, SP-97, SP-98, SP-233).                             | Library reads (`library/library.service.ts`)                                                                                                  |
+| `reading/story-reading.service.ts`                  | `StoryReadingService`: the story view, the story list, passages, a start's state and the start offer, each authorized first (SP-18, SP-89 to SP-92, SP-97, SP-98, SP-233).                             | Library reads (`library/library.service.ts`)                                                                                                  |
 | `reading/story-reading.repository.ts`               | The selects of the story view, lists, passages and a start's state, and in one read the openings of a page of stories (SP-233).                                                                        | Writes; the opening step (`steps/admission/step-admission.repository.ts`)                                                                     |
 | `reading/story-view.mapper.ts`                      | Stored rows as the step state, passage and summary shapes (SP-90, SP-92).                                                                                                                              | Authorization (`story/story-access.service.ts`)                                                                                               |
 | `watching/progress/progress.service.ts`             | `ProgressService`: opens subscriptions within their limits, rechecks rights and delivers this process's and received notices (SP-100, SP-101, SP-180, SP-198).                                         | Sending a notice (`story/story-host.client.ts`)                                                                                               |
@@ -697,12 +731,12 @@ Story Play is exactly these files ([what this section is](../../../.agents/rules
 | `watching/progress/progress.errors.ts`              | Declares `SubscriptionLimitReached`.                                                                                                                                                                   | The limits (`watching/progress/progress.service.ts`)                                                                                          |
 | `watching/inspection/inspection.service.ts`         | `InspectionService`: audited disclosure, the step and change reads, and this process's event and preview subscribers (SP-140 to SP-149, SP-181).                                                       | Shaping records (`watching/inspection/inspection-step.mapper.ts`)                                                                             |
 | `watching/inspection/inspection.repository.ts`      | Reads a story's step records and an attempt's story, and writes the audit row (SP-141).                                                                                                                | Deciding who may see (`watching/inspection/inspection.service.ts`)                                                                            |
-| `watching/inspection/inspection-step.mapper.ts`     | Recorded rows, texts and expense as the inspected steps and published changes (SP-144 to SP-147).                                                                                                      | Line differences (`watching/inspection/line-diff.rules.ts`)                                                                                   |
+| `watching/inspection/inspection-step.mapper.ts`     | Recorded rows, texts and expense as the inspected steps and published changes (SP-140, SP-145 to SP-147).                                                                                              | Line differences (`watching/inspection/line-diff.rules.ts`)                                                                                   |
 | `watching/inspection/line-diff.rules.ts`            | The line difference of two texts.                                                                                                                                                                      | Workspace records (`watching/inspection/inspection-step.mapper.ts`)                                                                           |
-| `watching/inspection/preview.rules.ts`              | Joining consecutive preview pieces, the queue bound and reading a channel message (SP-149, SP-251).                                                                                                    | Holding the queue (`watching/inspection/preview-subscription.state.ts`)                                                                       |
+| `watching/inspection/preview.rules.ts`              | Joining consecutive preview pieces, the queue bound and reading a channel message (SP-149, SP-252).                                                                                                    | Holding the queue (`watching/inspection/preview-subscription.state.ts`)                                                                       |
 | `watching/inspection/preview-subscription.state.ts` | One developer's queue of preview batches.                                                                                                                                                              | Permission before a batch (`watching/inspection/inspection.service.ts`)                                                                       |
 | `watching/inspection/change-subscription.state.ts`  | One developer's pending change hint.                                                                                                                                                                   | Permission before an event (`watching/inspection/inspection.service.ts`)                                                                      |
-| `watching/inspection/preview-publisher.client.ts`   | The Worker's end of the preview channel: numbers the pieces of each model step and publishes them (SP-181, SP-251, SP-252).                                                                            | Receiving them (`watching/inspection/inspection.service.ts`)                                                                                  |
+| `watching/inspection/preview-publisher.client.ts`   | The Worker's end of the preview channel: numbers the pieces of each model step and publishes them (SP-181, SP-252).                                                                                    | Receiving them (`watching/inspection/inspection.service.ts`)                                                                                  |
 | `watching/inspection/inspection.types.ts`           | Declares the records read of a story and the event and preview source and publisher.                                                                                                                   | Browser response schemas (`schemas/reads.schema.ts`)                                                                                          |
 | `illustrations/illustration.service.ts`             | `IllustrationService`: a participant's request, a passage's offer and image, the restart of pending ones and the discarding of a story's records (SP-208 to SP-213, SP-217 to SP-219, SP-240).         | What the story answers to the image job (`illustrations/illustration-answer.service.ts`)                                                      |
 | `illustrations/illustration-answer.service.ts`      | `IllustrationAnswerService`: the hooks of the image job: lock, admit, prompt, finish and notify (SP-214 to SP-216, SP-312, SP-313).                                                                    | Asking for a job (`illustrations/illustration.service.ts`)                                                                                    |
@@ -725,22 +759,22 @@ Story Play is exactly these files ([what this section is](../../../.agents/rules
 
 ## Owned data
 
-The columns are in [the table declarations](src/db/tables/index.ts); the migrations are in [`@offscreen/db`](../../foundation/db/README.md).
+The columns are in [the table declarations](src/db/tables/index.ts); the migrations are in [`tools/db-migrations`](../../../tools/db-migrations/README.md).
 Texts lie in [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md#stored-texts), and the rows hold their ids.
 
-| Data                                                                                   | Kept until                                 | Erased by                                                | Statements               |
-| -------------------------------------------------------------------------------------- | ------------------------------------------ | -------------------------------------------------------- | ------------------------ |
-| `story_passage`: number, title, options, documents at hand, what it was published with | Its story is erased                        | SP-130 for the text; the rest [not yet](#defects-to-fix) | SP-160 to SP-162, SP-318 |
-| `story_choice`, `story_setting`                                                        | Its story is erased; they hold no text     | None                                                     | SP-120, SP-161           |
-| `story_step`, `story_attempt` with its proposal                                        | Its story is erased                        | [Not yet](#defects-to-fix), for the proposal             | SP-163, SP-318           |
-| `story_tool_call`, `story_workspace_revision`                                          | Its story is erased                        | SP-130 for the texts; paths [not yet](#defects-to-fix)   | SP-163, SP-328, SP-318   |
-| `story_document_class`                                                                 | As long as the Library                     | None: it holds an id and a class                         | SP-303                   |
-| `story_illustration`                                                                   | It fails and stays, or its story is erased | SP-218                                                   | SP-219                   |
-| `story_inspection_audit`                                                               | It stays; it holds no text                 | None                                                     | SP-323                   |
+| Data                                                                                   | Kept until                                                                                                                                                                                      | Erased by                                                  | Statements               |
+| -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | ------------------------ |
+| `story_passage`: number, title, options, documents at hand, what it was published with | Its story is erased                                                                                                                                                                             | SP-130 for the text; the rest [not yet](#defects-to-fix)   | SP-160 to SP-162, SP-318 |
+| `story_choice`, `story_setting`                                                        | They stay: they hold no words, only a number, a mode and ids                                                                                                                                    | None                                                       | SP-120, SP-161           |
+| `story_step` with the names of its references, `story_attempt` with its proposal       | Its story is erased                                                                                                                                                                             | [Not yet](#defects-to-fix), for the names and the proposal | SP-163, SP-318           |
+| `story_tool_call`, `story_workspace_revision`                                          | Its story is erased                                                                                                                                                                             | SP-130 for the texts; paths [not yet](#defects-to-fix)     | SP-163, SP-328, SP-318   |
+| `story_document_class`                                                                 | As long as the Library                                                                                                                                                                          | None: it holds an id and a class                           | SP-303                   |
+| `story_illustration`                                                                   | It fails and stays, or its story is erased                                                                                                                                                      | SP-218                                                     | SP-219                   |
+| `story_inspection_audit`                                                               | The development database it is in: nothing is inspected elsewhere (SP-142), so no [record of an operator](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted) arises | None: it holds no words                                    | SP-323                   |
 
 - **SP-160** Story Play alone decides a story's passages, options, choices, steps, attempts, tool calls, workspaces, the class of each Library document, the opening for inspection and its audit.
   A passage is known by its story and number, a step by its story and base, an attempt by its step and ordinal. (for SP-P12)
-- **SP-161** A passage, its options, the choice made from it and the record of what it was published with are never changed or removed while the story exists, except by an erasure ([history is immutable](../../../docs/product/story/continuity-and-history.md#invariants)). (for SP-P2)
+- **SP-161** A passage, its options, the choice made from it and the record of what it was published with are never changed or removed while the story exists, except by an erasure (SP-130) or a removal that the law or safety requires (SP-334) ([history is immutable](../../../docs/product/story/continuity-and-history.md#invariants)). (for SP-P2)
 - **SP-162** For every passage, the story as it was then stays readable for as long as the story exists: the passage, the Library's edition, the documents at hand and the settings it was written with.
   Without it, a [fork](../../../docs/product/story/continuity-and-history.md#forks) could later start from nowhere. (for SP-P2)
 - **SP-163** The records of each step (attempts, model inputs and outputs, tool calls and results, workspace revisions, failures and refusals) are kept for as long as the story exists, whether or not anybody looks at them ([operator investigation](../../../docs/product/experience/operator-investigation.md#required-behavior)). (for SP-P11)
@@ -756,38 +790,31 @@ Texts lie in [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md#
 
 ## Invariants
 
-- **SP-171** Only a publication changes what a story has established; what a model writes is a proposal until then ([the model is not an authority](../../../docs/system/data-integrity.md#invariants)). (for SP-P7)
-- **SP-172** An unknown outcome is never recorded as a success, as free of cost, or as proof that nothing happened.
-  A model call without a stated cost is settled at an estimate ([MEX-13](../../ai/model-execution/REQUIREMENTS.md#required-behavior)), a tool call stays `unknown`, and a commit whose answer was lost is read again from its record. (for SP-P3, SP-P5)
-- **SP-329** No attempt waits for an unknown outcome to become known: one that is stopped by it fails with its reason (SP-46) and may be retried. (for SP-P9)
-- **SP-173** A model answer that was paid for and a tool effect that was committed are never made again, and a sealed proposal is never written anew. (for SP-P3, SP-P8)
+- **SP-172** An unknown outcome is never recorded as a success, as free, or as proof that nothing happened, and nothing waits for it to become known.
+  A model call without a stated cost is settled at an estimate ([MEX-13](../../ai/model-execution/REQUIREMENTS.md#required-behavior)), a tool call stays `unknown`, and a commit whose answer was lost is read again from its record. (for SP-P3, SP-P9)
 - **SP-174** No words of a story appear in logs, metrics, traces, messages between processes or readable execution history: no prompt, passage, file path, tool input or output, and no error message ([no private content in telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants)). (for SP-P4)
-- **SP-175** Repeated deliveries, retried Activities, recovery passes at the same time and commands at the same time all come to one outcome. (for SP-P1, SP-P2)
 - **SP-176** Story Play takes its locks in the [order of the whole system](../../../docs/system/data-integrity.md#invariants), one after the other with Stories' changes of members and settings ([Stories](../stories/REQUIREMENTS.md#invariants)).
   Without it, two operations could wait for each other, or a passage appear for somebody just removed. (for SP-P4, SP-P9)
 
 ## Bounds
 
-- **SP-191** **Limit:** a Story Prompt is as long as [Stories](../stories/REQUIREMENTS.md#bounds) allows, 24,000 UTF-16 units, and is never cut. (for SP-P6)
-- **SP-192** **Limit:** a passage offers 2 to 5 options ([first increment](../../../ROADMAP.md#current-direction--first-increment-of-storyhand)).
-  Without it, a story could end in a passage that offers nothing. (for SP-P9)
-- **SP-193** **Limit:** the label of an option, and what it says of cost and risk, have a greatest length. (for SP-P9)
-- **SP-194** **Limit:** a passage has a greatest length. (for SP-P9)
-- **SP-195** **Limit:** a passage keeps at most a fixed number of documents at hand. (for SP-P9)
-- **SP-196** **Limit:** a workspace holds at most a fixed number of files, each of at most a fixed size. (for SP-P9)
-- **SP-330** **Limit:** a Library holds at most a fixed number of spoilers over its whole life; a proposal that would pass it is refused as `spoiler-limit`, and a publication past it writes nothing.
-  Without it, the list of what must be withheld from each read would grow without end. (for SP-P9)
-- **SP-197** **Limit:** the steps, tool calls, tokens and time of an attempt, and the cap of a step, come from the execution policy that its admission carries.
+- **SP-192** **Limit:** in this increment, a passage offers 2 to 5 options; that is no rule of the product, which also knows passages with none ([first increment](../../../ROADMAP.md#current-direction--first-increment-of-storyhand), [options](../../../docs/product/story/options-and-choices.md#options)).
+  Without it, a story could stop at a passage that offers nothing, because reading on is not built. (for SP-P9)
+- **SP-193** **Limit:** the words of an option, the length of a passage, the number of documents at hand, and the number and size of a workspace's files stay within the values below. (for SP-P9)
+- **SP-330** **Limit:** a Library holds at most a fixed number of spoilers over its whole life; a proposal that would pass it is refused as `spoiler-limit` before it is sealed.
+  Publication counts once more, and writes nothing if a defect let one through.
+  Without it, the list of what must be withheld would grow without end. (for SP-P9)
+- **SP-197** **Limit:** the model calls, tool calls, tokens and time of an attempt, and the cap of a step, come from the execution policy that its admission carries.
   The time runs from the moment the attempt begins, which is recorded once; how late it may begin has its own limit (SP-113). (for SP-P3, SP-P9)
 - **SP-198** **Limit:** the open subscriptions for one user and story, those of one process, and the notices waiting in one subscription are limited.
   One more subscription is refused; one more notice is dropped, because those that wait already make the browser read. (for SP-P9)
 - **SP-199** **Limit:** a recovery pass has an interval, a number of rows and a longest time. (for SP-P9)
-- **SP-258** **Limit:** one try of a step of an attempt has a longest time, and a step has a number of tries, with a growing wait between them.
-  Without it, a step that hangs or keeps failing would hold the attempt without end. (for SP-P9)
-- **SP-259** **Limit:** no try of a step may last longer than the Worker gives its work to end ([WRK-20](../../../apps/worker/REQUIREMENTS.md#required-behavior)).
+- **SP-258** **Limit:** one try of a part of an attempt has a longest time, and a part has a number of tries, with a growing wait between them.
+  Without it, a part that hangs or keeps failing would hold the attempt without end. (for SP-P9)
+- **SP-259** **Limit:** no try of a part may last longer than the Worker gives its work to end ([WRK-20](../../../apps/worker/REQUIREMENTS.md#required-behavior)).
   Without it, a deployment would cut off a call that is being paid for. (for SP-P8)
-- **SP-260** **Limit:** a step whose Worker has given no sign of life for a fixed time counts as lost.
-  Without it, a turn whose Worker died would wait until the whole time of the step is over. (for SP-P9)
+- **SP-260** **Limit:** a part whose Worker has given no sign of life for a fixed time counts as lost.
+  Without it, a turn whose Worker died would wait until the whole time of the part is over. (for SP-P9)
 - **SP-262** **Limit:** the execution of an attempt ends within a fixed time of its start, whatever keeps it from going on; recovery then publishes what was sealed or ends the attempt as failed (SP-82, SP-112).
   Without it, a turn whose stored payload cannot be read would be tried again without end, while the participant waits. (for SP-P9)
 - **SP-265** **Limit:** the history of the largest turn that the work limits allow (SP-197) stays below 10 MB.
@@ -795,13 +822,13 @@ Texts lie in [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md#
 
 | Policy value                                                                      | Value                                                              | Serves         |
 | --------------------------------------------------------------------------------- | ------------------------------------------------------------------ | -------------- |
-| Label of an option; its cost; its risk                                            | 120 characters; 500; 500                                           | SP-193         |
+| Label of an option; what is known of its cost and risk                            | 120 characters; 500                                                | SP-193         |
 | Title of a passage; path of a workspace file                                      | 200 characters; 512                                                | SP-61          |
-| Length of a passage                                                               | 100,000 UTF-16 units                                               | SP-194         |
-| Documents at hand                                                                 | 20                                                                 | SP-195         |
-| Files of a workspace; size of one                                                 | 512; 8 MiB                                                         | SP-196         |
+| Length of a passage                                                               | 100,000 UTF-16 units                                               | SP-193         |
+| Documents at hand                                                                 | 20                                                                 | SP-193         |
+| Files of a workspace; size of one                                                 | 512; 8 MiB                                                         | SP-193         |
 | Spoilers of a Library over its life                                               | 5,000                                                              | SP-330         |
-| Work of an attempt, for every mode and kind of step                               | 40 steps, 80 tool calls, 200,000 tokens, 5 minutes                 | SP-197         |
+| Work of an attempt, for every mode and kind of step                               | 40 model calls, 80 tool calls, 200,000 tokens, 5 minutes           | SP-197         |
 | Cap of a step                                                                     | the route's ([writer routes](src/schemas/writer-routes.schema.ts)) | SP-197         |
 | Reminders to call a tool                                                          | 2                                                                  | SP-289         |
 | Subscriptions for one user and story; for one process                             | 2; 20                                                              | SP-198         |
@@ -819,7 +846,7 @@ Texts lie in [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md#
 - The 15.5 minutes are the time of the turn, one try of a model call and one try of the end, and waiting for a Worker counts.
   That is safe, because no call is authorized later than 10 minutes after the admission, when the attempt's operation expires ([USG-20](../../commerce/usage/REQUIREMENTS.md)): the time in which it may begin, and the time of its work.
   What needs longer is left to recovery.
-- A live Worker's sign of life reaches Temporal at most about every 24 seconds, so a running step can hear of a cancellation that much later.
+- A live Worker's sign of life reaches Temporal at most about every 24 seconds, so a running part can hear of a cancellation that much later.
 - The largest turn hands Temporal about 245 payloads, each at most as large as what stays in the history ([TP-10](../../foundation/temporal-payloads/REQUIREMENTS.md#large-payloads)), about 8 MB together; 10 MB is reached at about 300.
   Higher work limits, or one more payload in each call, open that size again.
   The failures of repeated tries are not counted.
@@ -830,25 +857,25 @@ Texts lie in [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md#
   The next read makes up for a lost one, and a process that could not send one logs that, without naming the story. (for SP-P5)
 - **SP-181** A live preview of what the model writes is offered to a developer who inspects the story: its text and the inputs of its tool calls, never its reasoning.
   That it is lost never blocks, retries, settles or cancels paid work, and it is no evidence. (for SP-P11)
-- **SP-331** Each piece of a preview is offered as the model writes it, and never again from the finished answer; a host that offers no preview, or fails to take a piece, turns it off for the rest of that model step ([MOD-84](../../ai/models/REQUIREMENTS.md)). (for SP-P11)
-- **SP-300** A gap in the numbers of a preview (SP-149) does not show the lost end of a step, a step that was lost whole, or pieces after the preview was turned off. (analysis)
+- **SP-331** Each piece of a preview is offered as the model writes it, and never again from the finished answer; a host that offers no preview, or fails to take a piece, turns it off for the rest of that model call ([MOD-84](../../ai/models/REQUIREMENTS.md)). (for SP-P11)
+- **SP-300** A gap in the numbers of a preview (SP-149) does not show the lost end of a call, a call that was lost whole, or pieces after the preview was turned off. (analysis)
   Without it, a developer would take a preview without a gap for a whole one. (for SP-P11)
 - **SP-182** An attempt ends as it otherwise would when its spans and its report are switched off, absent or failing ([telemetry never changes an outcome](../../../docs/system/observability-and-operability.md#invariants)). (for SP-P9)
 
 ## Concerns
 
-| Concern                   | Answer                                                            |
-| ------------------------- | ----------------------------------------------------------------- |
-| Authorization             | SP-33, SP-51, SP-80, SP-85, SP-99, SP-101, SP-141, SP-207, SP-273 |
-| Untrusted input           | SP-23, SP-31, SP-39, SP-62, SP-171, SP-268, SP-292 to SP-294      |
-| Secrets and personal data | SP-71, SP-100, SP-174, SP-281, SP-305                             |
-| Concurrent calls          | SP-21, SP-51, SP-175, SP-176, SP-249                              |
-| Repetition and retry      | SP-16, SP-22, SP-41, SP-57, SP-82, SP-173, SP-242                 |
-| A dependency fails        | SP-50, SP-111, SP-240, SP-246, SP-271, SP-317, SP-329             |
-| Atomicity                 | SP-15, SP-30, SP-81, SP-212, SP-321                               |
-| Retention and erasure     | SP-130, SP-161 to SP-163, SP-204, SP-218, SP-318, SP-322          |
-| Telemetry                 | SP-182, SP-223 to SP-227, SP-253 to SP-257, SP-324 to SP-327      |
-| Paid or external calls    | SP-30, SP-31, SP-58, SP-60, SP-115, SP-212                        |
+| Concern                   | Answer                                                             |
+| ------------------------- | ------------------------------------------------------------------ |
+| Authorization             | SP-33, SP-51, SP-80, SP-85, SP-99, SP-101, SP-141, SP-207, SP-273  |
+| Untrusted input           | SP-23, SP-31, SP-39, SP-62, SP-268, SP-292 to SP-294               |
+| Secrets and personal data | SP-71, SP-100, SP-174, SP-281, SP-305                              |
+| Concurrent calls          | SP-21, SP-51, SP-82, SP-176, SP-249                                |
+| Repetition and retry      | SP-16, SP-22, SP-41, SP-57, SP-58, SP-82, SP-242                   |
+| A dependency fails        | SP-50, SP-111, SP-240, SP-246, SP-271, SP-279, SP-317              |
+| Atomicity                 | SP-15, SP-30, SP-81, SP-131, SP-212                                |
+| Retention and erasure     | SP-130, SP-161 to SP-163, SP-204, SP-218, SP-318, SP-322, SP-334   |
+| Telemetry                 | SP-182, SP-223 to SP-227, SP-253 to SP-257, SP-324, SP-325, SP-327 |
+| Paid or external calls    | SP-30, SP-31, SP-58, SP-60, SP-115, SP-212                         |
 
 ## Not required
 
@@ -863,8 +890,8 @@ Texts lie in [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md#
   - a participant's own export and deletion of a story ([own data is never restricted](../../../docs/product/policies/access-and-entitlements.md#invariants)), for which SP-130 is the means.
 - Steering in a participant's own words ([options and choices](../../../docs/product/story/options-and-choices.md#not-required)).
 - A search by meaning, a fixed set of Library documents, or keeping the Storyteller's private reasoning.
-- Looking into the steps of a story in production: a later capability of operators, with its own grants.
-- Deleting the execution histories of an erased story: they lapse, with the large payloads beside them, within the [bound of the system](../../../docs/system/privacy-and-data-lifecycle.md#bounds) ([0016](../../../docs/decisions/0016-histories-lapse.md)).
+- Looking into the steps of a story in production: a later capability of operators, with its own grants. The [operator page](../../../docs/product/experience/operator-investigation.md#required-behavior) asks for it.
+- Deleting the copies of an erased story in execution histories and in backups: they lapse, the histories with their large payloads after at most 7 days, the backups after 40, by the [bounds of the system](../../../docs/system/privacy-and-data-lifecycle.md#bounds) ([0016](../../../docs/decisions/0016-histories-lapse.md)).
 - What the browser keeps of a refused start, and that no participant is shown an amount: [Stories Web](../../web/stories/REQUIREMENTS.md) and [Story Play Web](../../web/story-play/REQUIREMENTS.md).
 
 ## Open questions
@@ -874,24 +901,37 @@ Texts lie in [Text Versioning](../../foundation/text-versioning/REQUIREMENTS.md#
 Here a page above this set, or a promise of it, says one thing and the build does another.
 The target is settled; only the way there is open.
 
-- **Defect:** an erasure leaves words of the story behind. The titles of passages, the labels, costs and risks of options, the whole proposal of each attempt (which can hold the passage's text) and the paths of files and documents stay in the rows, and a reader still gets title and options. [An erasure reaches every copy](../../../docs/system/privacy-and-data-lifecycle.md#erasure). The applications' database role may not change a passage. Decides: the tech lead, how. Waits: SP-P10, SP-318.
+- **Defect:** an erasure leaves words of the story in the rows of Story Play: the titles, options and paths at hand of passages, the paths of workspace files, the names of references that a step keeps, and the proposals of attempts, which can hold a whole passage. A reader still gets title and options, and inspection the paths. Target: [every copy](../../../docs/system/privacy-and-data-lifecycle.md#erasure) is erased. The way:
+  - the transaction that erases blanks the title, options and paths at hand, and the names in `capture`; gives each workspace path a random id, because it is part of the primary key; and empties the proposals. It does that last, after running attempts were asked to cancel and the others failed: a submission sealed between the two would otherwise stay;
+  - a migration lets the applications' database role change these columns of `story_passage`, `story_step` and `story_workspace_revision`, which it may not today, with a trigger that allows only this blanking and only in an erased scope, as `stored_text_guard_update` does for texts; and blanks the rows of stories erased before.
+
+  Decides: the tech lead. Waits: SP-P10, SP-318.
+
+- **Defect:** the erasure of a story does not reach what others keep of it: the documents of its Library ([Document Collections](../../platform/document-collections/REQUIREMENTS.md#erasure), DC-66, DC-162), and its title, Story Prompt, storyteller prompt and names of references ([Stories](../stories/REQUIREMENTS.md#defects-to-fix), STY-49). Decides: the tech lead, with both. Waits: SP-P10.
+- **Defect:** an attempt fails before its first call when the settings of its story were changed after its step was opened, and so does each retry, although an adjustment [neither discards nor redoes](../../../docs/product/story/configuration.md#changing-the-configuration) a passage being written. No route changes the settings of a story yet, so nobody meets it. Target: the comparison of the two revisions goes. Decides: the tech lead, with the adjustments. Waits: SP-335.
+- **Defect:** a text or an image that has to go because of the law or for safety cannot be removed from a story. [Document Collections](../../platform/document-collections/REQUIREMENTS.md) (DC-169) and [Stories](../stories/REQUIREMENTS.md) (STY-71) state their part. Target: SP-334. Decides: the tech lead, with both. Waits: SP-P2, SP-334.
 - **Defect:** one person can shut everybody else out of live updates. The limit is two subscriptions for one user and story and 20 for a whole process, with none for a user over all their stories, so ten open stories of one account take all 20 of an API process (also in the [API](../../../apps/api/REQUIREMENTS.md#open-questions), API-99). Target: one account can take only a small part. Decides: the tech lead, how. Waits: SP-198.
 - **Defect:** an answer that is cut off at the output limit of its model call ends the whole attempt, and the participant reads only that the writing model failed. They pay for it and can meet the same limit again. Target: they learn that the answer was too long, or the Storyteller is told and goes on within the limit. Decides: the tech lead, which of the two; [Models](../../ai/models/REQUIREMENTS.md#required-behavior) refuses such an answer today (MOD-14). Waits: SP-46, SP-241.
 - **Defect:** when a refused copy of a submission is recorded, and the copy that sealed the attempt dies before it records, the next run of the call is answered with that refusal, although the passage is still published. Target: it is answered as accepted. Decides: the tech lead, how. Waits: SP-82, SP-248.
-- **Defect:** nobody checks that an attempt still has the tools, the route and the limits it was admitted with. Only the revision of the story's settings is compared, the limits are read from today's policy, and the digest that [Agents](../../ai/agents/REQUIREMENTS.md) gives each tool for this (AGT-40) is neither kept nor compared. An attempt that goes on after a new version was installed runs under other rules. Decides: the tech lead, how. Waits: SP-277.
+- **Defect:** nobody checks that an attempt still has the tools, the route and the limits it was admitted with. The limits are read from today's policy, and the digest that [Agents](../../ai/agents/REQUIREMENTS.md) gives each tool for this (AGT-40) is neither kept nor compared. An attempt that goes on after a new version was installed runs under other rules. Decides: the tech lead, how. Waits: SP-277.
 - **Defect:** some calls that never ran are not recorded: those of a turn that recovery or an erasure ends, of an answer thrown away as late or as a model failure, of an attempt that was withdrawn while the Worker was lost, of a settlement that Usage refused, and of a turn whose end was recorded without them. A developer then sees fewer calls than the model proposed. Target: each is recorded once, however the attempt ends. Decides: the tech lead, how. Waits: SP-250.
 - **Defect:** a read checks the right to read first and reads then, and the two do not see one state of the database. Somebody who is removed in between can still get a passage that is published after that. Target: both see one state, as in [Document Collections](../../platform/document-collections/REQUIREMENTS.md#invariants) (DC-74). Decides: the tech lead, how. Waits: SP-99.
 - **Defect:** a start or a notice that fails is printed to the error output of the process, not through the application's logger, with the whole error and the id of the attempt, illustration or story. [No exception message](../../../docs/system/privacy-and-data-lifecycle.md#invariants) belongs there. The API catches these failures before, so nothing is known to have been printed. Decides: the tech lead, how. Waits: SP-174, SP-180.
 - **Defect:** a document without a class appears in the participant's list of the Library, although it cannot be read. Every publication gives its new documents a class, so none is known. Decides: the tech lead, how. Waits: SP-304.
 - **Defect:** somebody who may read a story but not play it is offered the retry of a failed passage, with its maximum, and is refused when they take it. Next passages and illustrations are offered only to those who may play. No story has such a reader yet. Target: a retry is offered in the same way. Decides: the tech lead, before a story has two members. Waits: SP-90, SP-97.
 - **Defect:** the [page](../../../docs/product/experience/story-creation.md#starting) tells a participant whether a start is waiting or being written, and Story Play calls both being written. It stands with [Stories Web](../../web/stories/REQUIREMENTS.md#open-questions). Decides: the tech lead, with Stories Web. Waits: SP-18.
+- **Defect:** every story is listed as `Untitled story`. It stands with [Stories](../stories/REQUIREMENTS.md#defects-to-fix). Waits: SP-97.
 
 ### Questions for the owner
 
-None of its own. How long a passage may take, and when a wait is shown as taking longer than expected, is open for [the whole product](../../../docs/product/policies/responsiveness.md#required-behavior); who may ask for an erasure is open [for the whole system](../../../docs/system/privacy-and-data-lifecycle.md#not-required), and until then no caller is given the operation (SP-130).
+- **Needs clarification:** shall we drop the check of the highest price? When somebody chooses, starts, retries or asks for a picture, their browser sends back the most it may cost, a number they [never see](../../../docs/product/policies/charges-and-spending.md#who-pays-and-how-much). If that number has gone up in the meantime, they are refused, and we cannot tell them why. Choosing is already their agreement. Recommended: yes, drop it; their allowance and the limit set when the work begins still bound the cost. SP-32, SP-91, SP-200 and SP-210 then go, and the [API](../../../apps/api/REQUIREMENTS.md), [Stories Web](../../web/stories/REQUIREMENTS.md) and [Story Play Web](../../web/story-play/REQUIREMENTS.md) follow; Stories and Usage do not carry the number. Decides: the owner. Waits: SP-32, SP-91, SP-200, SP-210.
+
+May the text of a passage be sent to an outside supplier to make a picture of it, and do the pictures need a check of their own? That is the owner's, and stands [with the whole system](../../../docs/system/privacy-and-data-lifecycle.md#erasure). Until then a live story has no illustrations (SP-309), although the [page](../../../docs/product/experience/reading-and-choosing.md#illustrations) offers them.
+Also open for the whole product: how long a passage may take, and when a wait is shown as [longer than expected](../../../docs/product/policies/responsiveness.md#required-behavior); and [who may ask for an erasure](../../../docs/system/privacy-and-data-lifecycle.md#not-required), which is given to no caller until then (SP-130).
 
 ### For the tech lead to find out
 
+- **Needs clarification:** is it worth a statement that the scripted image takes half a second? No reader and no other unit depends on it. Decides: the tech lead. Waits: SP-310.
 - **Needs clarification:** how many open stories does one API process have to serve? At 20 subscriptions each, the 5,000 people of the [design load](../../../docs/system/performance-and-capacity.md#design-load) would need about 250 processes. Decides: the tech lead, with a measurement. Waits: SP-198.
-- **Needs clarification:** what does a story show, and what is the Storyteller given, when a source of it had to be [removed by law or for safety](../../../docs/product/policies/privacy-and-data.md#invariants)? Decides: the tech lead, with [Stories](../stories/REQUIREMENTS.md#for-the-tech-lead-to-find-out) (STY-71) and Document Collections. Waits: SP-55, SP-162.
+- **Needs clarification:** how does a story show, and how is the Storyteller told, that something was [removed by law or for safety](../../../docs/product/policies/privacy-and-data.md#invariants)? Decides: the tech lead, with [Stories](../stories/REQUIREMENTS.md#for-the-tech-lead-to-find-out) (STY-71) and Document Collections. Waits: SP-334.
 - **Needs clarification:** how fast are the story view, the list and a publication, and how long does a passage take? Nothing was measured, and no objective is set. Decides: the tech lead, with a measurement at the design load. Waits: an objective under Bounds.

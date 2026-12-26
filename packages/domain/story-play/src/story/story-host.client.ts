@@ -27,7 +27,7 @@ export class StoryHostClient {
     await this.announce(storyId);
   }
 
-  /** Never fails: a start lost after the commit leaves the illustration pending (SP-311). */
+  /** Never fails: a start lost after the commit leaves the illustration pending (SP-212). */
   async launchIllustration(job: IllustrationStart): Promise<void> {
     try {
       await this.startIllustration(job);
