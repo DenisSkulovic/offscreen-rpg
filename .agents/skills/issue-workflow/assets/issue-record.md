@@ -6,7 +6,7 @@
 **State:** Proposed | Ready | Selected | In progress | In verification | Done | Cancelled | Superseded (the value alone; qualifiers go on the next line)
 **Blocked:** <no | what is missing and who owns it>
 **Parent:** <epic, design proposal or initiative link, or none>
-**Target branch:** <`main`, or the epic branch `implementation/<slug>`>
+**Target branch:** <`main`, or the branch `implementation/<slug>` of an epic that has one>
 **Branch:** <`change/<slug>`, once it exists; `pnpm check:work` refuses a record that is not closed after this branch is merged into `main`>
 **Selected by:** <owner and date, or not selected>
 
@@ -65,7 +65,7 @@ A documentation issue also names each file operation it performs (create, split,
 | Tests         |                |                  |              |                |
 | Documentation |                |                  |              |                |
 
-Estimate before building; fill the actuals from `pnpm repo:footprint --base <ref>` at closure.
+Estimate before building, and split the issue when it is above the [pull request limits](../../../rules/pull-requests.md#size); fill the actuals from `pnpm repo:footprint --base <ref>` at closure.
 
 ## Progress
 

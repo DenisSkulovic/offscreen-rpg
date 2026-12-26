@@ -23,7 +23,7 @@ If blocked, name the exact decision, verification or permission, its owner and r
 
 An issue needs an exact intended outcome that can be shown false: "improve memory" is an initiative; "distinguish published revisions in the report" is an issue. A **documentation** issue edits maintained specifications or standards and never silently expands into executable edits ([documentation issues](../rules/documentation.md#documentation-issues)). Prefer one measurable outcome per issue. Issue types and states are defined in the [process model](../../WORKFLOW.md#work-items).
 
-An epic with several issues has its own folder inside its parent, holding `EPIC.md` and one folder per issue ([layout](../../work/README.md#layout)). `EPIC.md` is the epic plan: issue list, dependencies, collisions and the epic branch. No separate tracker, ledger or schedule file.
+An epic with several issues has its own folder inside its parent, holding `EPIC.md` and one folder per issue ([layout](../../work/README.md#layout)). `EPIC.md` is the epic plan: the issues in landing order, each with its [one sentence, kind and expected size](../rules/pull-requests.md#splitting-larger-work) as a pull request, their dependencies and collisions. No separate tracker, ledger or schedule file.
 
 ## Source investigation
 

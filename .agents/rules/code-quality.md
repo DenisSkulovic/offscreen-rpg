@@ -1,6 +1,6 @@
 # Code quality | readable, strongly typed and safe implementation
 
-**Owns:** the readability bar, the tiers of a convention, dependencies, replacing code before production and the structure gate. **Does not own:** how TypeScript is written ([TypeScript](typescript.md)), the construction rules and who decides ([AGENTS.md](../../AGENTS.md)), where code lives ([architecture boundaries](architecture-boundaries.md)), proof ([verification](verification.md)), or what the quality system as a whole must guarantee ([engineering environment](../../docs/system/engineering-environment.md)).
+**Owns:** the readability bar for code and for diffs, the tiers of a convention, dependencies, replacing code before production and the structure gate. **Does not own:** how TypeScript is written ([TypeScript](typescript.md)), the construction rules and who decides ([AGENTS.md](../../AGENTS.md)), where code lives ([architecture boundaries](architecture-boundaries.md)), proof ([verification](verification.md)), or what the quality system as a whole must guarantee ([engineering environment](../../docs/system/engineering-environment.md)).
 
 Clean formatting, a passing compiler or green tests are not a readability or security review.
 
@@ -49,6 +49,20 @@ if (!story) return { kind: 'not_found' };
 
 **Existing code.** Apply the test to what you write and to the names and functions you materially change; no unrelated rewrite or repository-wide rename. If nearby code in your scope fails it, fix it when local and safe, otherwise raise it ([code that does not comply](service-structure.md#code-that-does-not-comply)); never imitate it. Renaming a persisted or published name (table, column, API field, workflow or activity type, event, environment variable, package export) is a contract change: raise it, do not slip it in.
 
+## The scroll test
+
+> Can the owner scroll through the diff once, without stopping to decode a line, and say what changed, where and in what way?
+
+**(B) Every pull request passes it.** The tired engineer reads one file to change it; the owner skims all of them to approve it. Skimming works only when code is so conventional that everything ordinary can be passed over and only the unusual stands out:
+
+- **The file list tells the story.** Paths and names alone show which areas changed and which kinds of file. A file whose name does not say why it is in the diff is misnamed or does not belong there.
+- **Ordinary code looks ordinary.** The same kind of file has the same order, names and shape as its neighbors, in the most common form of the language and framework. A clever or merely different way costs the owner a stop, even when it is shorter.
+- **The top of a file says what happens.** The public method reads as the steps; the details are below it.
+- **Nothing in the diff is noise.** Do not reorder, rename or reformat what the change does not need. Move a file in a commit of its own without editing it, so that Git shows a move and the edit shows only the edit.
+- **A new pattern is announced.** It is accepted as a change of its rule first, and the description names its first use. A pattern the owner meets unannounced while scrolling is a finding.
+
+When code can only be followed with an explanation beside it, change the code ([pull requests](pull-requests.md#when-the-owner-comments)).
+
 ## Convention tiers
 
 Conventions here and in the stack files carry a tier. All of them stand above patterns observed in the code ([code that does not comply](service-structure.md#code-that-does-not-comply)).
@@ -91,7 +105,7 @@ The [tired-engineer test](#the-tired-engineer-test) is the bar; these habits mee
 3. **Readable control flow.** Guard clauses, named predicates and finite state switches; no nested ternaries, deep anonymous callbacks or repeated structural casts. Split around semantic phases, not line counts.
 4. **Comments explain intent and invariants, not syntax:** an authority boundary, an ordering requirement, a retry or idempotency rule, a security consequence, or why a simpler-looking alternative is wrong. In a long orchestration function, one short plain comment per phase (`// 1. Load the owned story and reject a stale revision.`), including branch and failure decisions, lets a reader skim it; skip obvious code and update the comments in the same diff as the control flow. Short JSDoc for exported complex contracts and non-obvious side effects. A comment must stay true when the code changes.
 5. **Few, findable files.** From the package README a reader reaches the entry point, handler, domain owner and durable effects in about two steps. No generic `utils.ts`, `service.ts` or `types.ts` dumping grounds: a file has a name and a [kind](service-structure.md#the-kinds-of-file). A Nest handler reads as authorize, parse, delegate, map result; a SQL operation shows who owns the transaction, which rows lock and its idempotency rule. These are roles, not layers to create. Never move SQL out of a transaction for folder aesthetics.
-6. **Reviewable diffs.** No unrelated style rewrites. Format changed files with the repository Prettier. The repository uses two-space indentation; no whole-repository whitespace changes.
+6. **Reviewable diffs.** Every diff passes the [scroll test](#the-scroll-test). No unrelated style rewrites. Format changed files with the repository Prettier. The repository uses two-space indentation; no whole-repository whitespace changes.
 
 **Moves and renames.** In a restructuring issue the developer does the routine moves, renames and import cleanup, but does not decide new package boundaries, transaction or auth semantics, public API shape, migrations or retry behavior. Keep the existing behavioral, SQL, authorization and replay tests; do not write tests for moved private helpers.
 

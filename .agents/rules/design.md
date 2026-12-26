@@ -172,7 +172,7 @@ Neutral prompt:
 
 After approval, the tech lead turns the increment into issues and [subtasks](../references/planning.md#subtasks). Parallelism comes from independent mechanisms, never from splitting one mechanism by file. Do not split atomic safety boundaries or move unresolved decisions into construction. Freeze shared contracts and release each issue when it is ready. Direct work, delegated issues or a mix are all legitimate; choose by access, cohesion, risk and total rework.
 
-Selecting an epic creates its epic branch from the verified `main` revision that holds the approved proposal and plan, and records the target and the issue dependency graph in the epic's plan. The epic's issues merge only into that branch; the integrator schedules main checkpoints and final closure under [Git lifecycle](git-lifecycle.md#epic-integration-to-main).
+The epic's plan records the order in which its issues land on `main`, each as one [pull request](pull-requests.md#splitting-larger-work), and their dependency graph. An epic whose steps cannot each leave `main` working gets an [epic branch](git-lifecycle.md#branches), with the owner's agreement.
 
 Infrastructure is delivered as a reproducible repository lifecycle: provisioning, repeated ensure, upgrade, workload verification and acceptance from a fresh clone or cold cluster. Manual actions are diagnostics or authorized maintenance, never hidden setup. Never infer that something is disposable.
 

@@ -15,7 +15,7 @@ Check in this order:
 2. **Authority and safety:** model proposal versus committed story state, data and permission boundaries, billing, secrets, publication.
 3. **Lifecycle correctness:** races, duplicate work, revision fences, partial provider work, retries, time and transactional atomicity.
 4. **Contract fidelity:** missing acceptance, implicit behavior changes, silent relaxation of intended constraints, doc and code drift.
-5. **Readability:** the [tired-engineer test](../../rules/code-quality.md#the-tired-engineer-test).
+5. **Readability:** the [tired-engineer test](../../rules/code-quality.md#the-tired-engineer-test) for the code, the [scroll test](../../rules/code-quality.md#the-scroll-test) for the diff, and the [pull request rule](../../rules/pull-requests.md) for its kind, size and description.
 6. **Gate and evidence:** did `pnpm check:structure` pass, and does its magnitude report show changed files getting worse? Were quality controls touched? Do tests exercise the relevant path, and did test code grow more than the behavior needs?
 
 Then answer the built-result column of [what every review checks](../../rules/review-policy.md#what-every-review-checks). Judge the structure behind each diagnostic instead of repeating lint output; a Knip finding is a lead, not proof of dead code. Necessary sophistication is not overengineering.
