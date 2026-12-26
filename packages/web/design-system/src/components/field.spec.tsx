@@ -40,7 +40,7 @@ describe('Field', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('DS-33 adds an error after the help as an alert, without moving the focus', async () => {
+  it('DS-62 DS-33 adds an error after the help as an alert, without moving the focus', async () => {
     const { rerender } = render(<CodeField />);
     await userEvent.click(code());
     rerender(<CodeField error="Enter a valid code." />);
@@ -75,7 +75,7 @@ describe('Field', () => {
     ['required', { required: true }, '{Backspace}'],
     ['a pattern', { pattern: '[a-z]' }, '1'],
   ])(
-    'DS-33 leaves it to the caller whether a value that breaks %s is invalid',
+    'DS-62 leaves it to the caller whether a value that breaks %s is invalid',
     async (_rule, constraint, keys) => {
       const onKeyDown = vi.fn();
       render(
@@ -90,7 +90,7 @@ describe('Field', () => {
     },
   );
 
-  it('DS-33 forgets an error of the server when the caller does, also when the value was removed', async () => {
+  it('DS-62 forgets an error of the server when the caller does, also when the value was removed', async () => {
     const { rerender } = render(
       <CodeField required defaultValue="a" error="Already used." />,
     );
@@ -100,7 +100,7 @@ describe('Field', () => {
     expect(code()).not.toHaveAttribute('aria-invalid');
   });
 
-  it('DS-33 DS-25 disables its control, which is then not shown as invalid', () => {
+  it('DS-62 DS-25 disables its control, which is then not shown as invalid', () => {
     render(
       <Field disabled invalid>
         <FieldLabel>Code</FieldLabel>
@@ -127,7 +127,7 @@ describe('Field', () => {
 });
 
 describe('Field around a Textarea', () => {
-  it('DS-33 links it, and keeps what the caller passes to it', async () => {
+  it('DS-33 DS-34 links it, and keeps what the caller passes to it', async () => {
     const onChange = vi.fn();
     render(
       <Field invalid>
@@ -160,7 +160,7 @@ describe('Field around a Textarea', () => {
 });
 
 describe('Field around a Radio Group', () => {
-  it('DS-33 names the group and each of its options', async () => {
+  it('DS-33 DS-62 names the group and each of its options', async () => {
     render(
       <Field invalid>
         <FieldTitle>Pace</FieldTitle>

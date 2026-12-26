@@ -227,7 +227,7 @@ test('PUB-10 invalid database settings are returned by name and nothing is chang
   assert.deepEqual(lines, []);
 });
 
-test('PUB-5 a refused tree is returned before any database setting is read', async () => {
+test('PUB-2 a refused tree is returned before any database setting is read', async () => {
   const service = new PublicationService(
     releaseTree,
     { publish: refuse, readRelease: refuse, setArchived: refuse },

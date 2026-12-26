@@ -83,6 +83,11 @@ describe('LocalTime', () => {
     },
   );
 
+  it('DS-50 an instant that is not valid throws', () => {
+    vi.spyOn(console, 'error').mockReturnValue(undefined);
+    expect(() => render(<LocalTime iso="soon" />)).toThrow(RangeError);
+  });
+
   it('DS-50 carries the exact instant', () => {
     render(<LocalTime iso={iso} data-testid="time" />);
     const time = screen.getByTestId('time');

@@ -1,7 +1,7 @@
 import type { Preview } from '@storybook/react-vite';
 import './workshop.css';
 
-/** The root attribute the host sets for the participant's color scheme (DS-13). */
+/** The root attribute the host sets for the participant's color scheme (DS-4). */
 function applyScheme(scheme: unknown) {
   const root = document.documentElement;
   if (scheme === 'light' || scheme === 'dark') {
@@ -34,7 +34,7 @@ const preview: Preview = {
     controls: { expanded: true },
     layout: 'centered',
     a11y: {
-      // DS-37: an axe violation fails the story test.
+      // DS-36: an axe violation fails the story test.
       test: 'error',
       options: {
         runOnly: {

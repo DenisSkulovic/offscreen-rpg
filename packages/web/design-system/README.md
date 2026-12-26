@@ -67,7 +67,7 @@ pnpm --filter @offscreen/design-system screenshots:update # remake those screens
 
 ## Display settings interface
 
-The host renders the participant's settings onto `<html>` in the server response (DS-8). The theme honors these attributes; the host does not render them yet.
+The host will render the participant's settings onto `<html>` in the server response (WEB-50); it does not yet. The theme already honors these attributes (DS-8).
 
 | Setting      | Root attribute                 | Values                          | Absent                          |
 | ------------ | ------------------------------ | ------------------------------- | ------------------------------- |
@@ -84,7 +84,7 @@ Decorative scenery that `data-art="off"` removes carries `data-scenery`.
 Storyhand is one stable reading and choosing surface whose atmosphere may change with the story. Whatever the world (a harbor, a cave, a ship, a galaxy), a participant recognizes the same reading roles, controls, statuses and navigation. What the product must do for readers is in the [reading and choosing experience](../../../docs/product/experience/reading-and-choosing.md) and the [accessibility policy](../../../docs/product/policies/accessibility.md); this section is how the interface looks while doing it. The final art direction is not selected.
 
 - **One foundation.** Typography, spacing, focus, disabled and pending controls, panels, menus, notifications and motion share one deliberate identity across every surface. A one-off that contradicts the rest is a design failure.
-- **Layers.** The participant's preferences outrank the platform, which outranks a story's identity, which outranks a scene's appearance, which outranks passage accents ([DS-40](REQUIREMENTS.md#invariants)). A story's identity is persistent and does not drift between passages; a scene's appearance is tied to its passage, and a quiet scene may carry none. What an appearance may change is bounded by [DS-15 and DS-16](REQUIREMENTS.md#required-behavior).
+- **Layers.** The participant's preferences outrank the platform, which outranks a story's identity, which outranks a scene's appearance, which outranks passage accents ([DS-40](REQUIREMENTS.md#invariants)). A story's identity is persistent and does not drift between passages; a scene's appearance is tied to its passage, and a quiet scene may carry none. What an appearance may change is bounded by [DS-15](REQUIREMENTS.md#required-behavior).
 - **No generated layout.** The Storyteller never authors HTML, layout or commands. A dramatic scene does not bring huge headers, glowing borders or a HUD; a few intentional details beat everything competing for attention.
 - **Components serve jobs.** A component is built when a surface needs it: the reading surface, the passage text, the option group, navigation between the current passage, the journal and stories, the read-only past passage, system feedback (waiting, accepted, blocked, uncertain, failed, recovered: never by color or animation alone), scene media, and ordinary forms.
 - **Specimens across atmospheres.** Beyond the per-family stories ([DS-36](REQUIREMENTS.md#required-behavior)), the same passage and options are shown across contrasting atmospheres (an ordinary life, a dark cave, a spacecraft, an abstract nonhuman story, no art) to judge that roles, options and behavior stay the same in each.
@@ -95,10 +95,7 @@ Storyhand is one stable reading and choosing surface whose atmosphere may change
 
 ## Known gaps
 
-- The host does not store or render the display settings yet (DS-8): [AN-54](../../platform/authn/REQUIREMENTS.md) and [WEB-50](../../../apps/web/REQUIREMENTS.md).
-- The keyboard focus of the Resizable handle and of the Scroll Area viewport is a ring of another width, not the 2 px outline (DS-22), and the handle's pointer target is 4 px wide (DS-23).
-- Checkbox, Radio Group, Switch, Input and Textarea have no hover state (DS-24).
-- The close control of Dialog and Sheet is always named "Close" instead of taking its name from the caller (DS-27).
-- The current item of Breadcrumb is exposed as a disabled link (DS-30).
-- Pressing an addon of Input Group focuses an input but never a textarea.
+What is required and not built, and what is not decided yet, is under [Open questions](REQUIREMENTS.md#open-questions). Besides that:
+
+- A person's display settings are not stored or rendered yet: [AN-54](../../platform/authn/REQUIREMENTS.md) and [WEB-50](../../../apps/web/REQUIREMENTS.md).
 - The title, description, action and footer parts of Card are not exported and nothing uses them.
