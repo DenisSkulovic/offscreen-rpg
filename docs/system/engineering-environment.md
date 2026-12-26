@@ -39,8 +39,8 @@ Let a small team and its coding agents change any part of the workspace concurre
   A departure that exists on `main` is reported until fixed, and a candidate that adds one is refused.
 - **Every requirement says what it is for.** A component requirement set opens with the few promises its unit makes, and every statement names the promise that would break without it ([promises and reasons](../../.agents/rules/requirement-sets.md#promises)). For every `REQUIREMENTS.md`, `pnpm check:trace` refuses, as departures from the format:
   - a set without a Promises section, or with more than 12 promises;
-  - a promise without a name, without a `For:` line that links what it serves outside the set, numbered twice, or that no statement keeps;
-  - a statement that names no promise, more than two, or one that the set does not make;
+  - a promise without a name, without a `For:` line that links what it serves outside the set, numbered twice or with another prefix than the set's, or that no statement keeps, and an entry among the promises that is none;
+  - a statement that does not end with the promise it keeps, or that names more than two, one that the set does not make, or promises in more than one place;
   - a statement marked `(no reason found)` that the Open questions do not list, or that also names a promise.
 
   A set without a Promises section is reported as that one departure. Whether a named reason is true is for the [review](../../.agents/rules/requirement-sets.md#review).
