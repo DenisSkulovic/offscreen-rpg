@@ -11,9 +11,15 @@ import { isReadyFor, nextPreview, parseFrame } from './frames';
 
 const who = { storyId: STORY, ownerTag: OWNER_TAG };
 const frame = (value: object) => parseFrame(JSON.stringify(value));
-const piece = (from: number, to: number, text: string, attemptId = LATEST) => ({
+const piece = (
+  from: number,
+  to: number,
+  text: string,
+  { attemptId = LATEST, step = 1 } = {},
+) => ({
   type: 'preview' as const,
   attemptId,
+  step,
   from,
   to,
   text,
@@ -51,6 +57,7 @@ describe('nextPreview', () => {
   it('SWB-10 joins pieces that follow on', () => {
     expect(nextPreview(first, piece(3, 3, 'upon'))).toEqual({
       attemptId: LATEST,
+      step: 1,
       firstPiece: 1,
       lastPiece: 3,
       text: 'Once upon',
@@ -62,6 +69,7 @@ describe('nextPreview', () => {
     const gap = nextPreview(first, piece(7, 7, 'lost'));
     expect(gap).toEqual({
       attemptId: LATEST,
+      step: 1,
       firstPiece: 1,
       lastPiece: 7,
       text: '',
@@ -84,14 +92,59 @@ describe('nextPreview', () => {
 
   it('SWB-10 a new attempt starts again', () => {
     const gap = nextPreview(first, piece(7, 7, 'lost'));
-    expect(nextPreview(gap, piece(1, 1, 'Anew', id(8)))).toEqual({
-      attemptId: id(8),
+    expect(nextPreview(gap, piece(1, 1, 'Anew', { attemptId: id(8) }))).toEqual(
+      {
+        attemptId: id(8),
+        step: 1,
+        firstPiece: 1,
+        lastPiece: 1,
+        text: 'Anew',
+        interrupted: false,
+      },
+    );
+  });
+});
+
+describe('a preview over several model steps', () => {
+  const first = nextPreview(undefined, piece(1, 2, 'Once '));
+  const next = (from: number, text: string) =>
+    piece(from, from, text, { step: 2 });
+
+  it('SWB-30 numbers that begin again with another step are no gap', () => {
+    expect(nextPreview(first, next(1, 'upon'))).toMatchObject({
+      text: 'Once upon',
+      interrupted: false,
+    });
+  });
+
+  it('SWB-30 numbers that begin again with a new try of a step are no gap', () => {
+    expect(nextPreview(first, piece(1, 1, 'again'))).toMatchObject({
+      text: 'Once again',
+      interrupted: false,
+    });
+  });
+
+  it('SWB-30 a step whose first pieces are lost has a gap, though its numbers follow on', () => {
+    expect(nextPreview(first, next(3, 'lost'))).toMatchObject({
+      text: '',
+      interrupted: true,
+    });
+  });
+
+  it('SWB-30 a gap interrupts its step only; the next one shows from its own first piece', () => {
+    const gap = nextPreview(first, piece(7, 7, 'lost'));
+    expect(nextPreview(gap, next(1, 'upon'))).toEqual({
+      attemptId: LATEST,
+      step: 2,
       firstPiece: 1,
       lastPiece: 1,
-      text: 'Anew',
+      text: 'upon',
+      interrupted: false,
+    });
+    expect(nextPreview(gap, next(4, 'late'))).toMatchObject({
+      firstPiece: 4,
+      text: 'late',
       interrupted: false,
     });
   });
 });
-
-it.todo('SWB-30 a gap in a preview is judged within its model step');

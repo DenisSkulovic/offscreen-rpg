@@ -99,7 +99,7 @@ test('WRK-52: previews are offered only on their own connection', async () => {
       publishHint: () => Promise.resolve(),
     },
   });
-  await config.preview?.('a-1', 'text');
+  await config.preview?.('a-1', 2)?.('text');
   assert.deepEqual(sent, ['preview:a-1']);
 });
 

@@ -49,7 +49,8 @@ export const piece = (
   from: number,
   to: number,
   text: string,
-) => ({ type: 'preview', attemptId, from, to, text });
+  step = 1,
+) => ({ type: 'preview', attemptId, step, from, to, text });
 
 export const stream = () => {
   const source = FakeEventSource.open()[0];

@@ -1,4 +1,5 @@
-// Specification: SP-140 (differences), SP-148 (change stream), SP-149 (preview batches).
+// Specification: SP-140 (differences), SP-148 (change stream), SP-149, SP-251, SP-252 (preview
+// batches).
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
 import { PreviewPublisherClient } from './preview-publisher.client.js';
@@ -7,6 +8,7 @@ import {
   inspectionOver,
   previewOf,
 } from '../../../test/fixtures/inspection-over.js';
+import type { PreviewSteps } from '../../../test/fixtures/target.js';
 
 describe('preview across processes', () => {
   /** A cache with pattern subscription, in memory. */
@@ -42,12 +44,13 @@ describe('preview across processes', () => {
     await inspection.receivePreviews(cache);
     const controller = new AbortController();
     const batches = await previewOf(inspection, 'a1', controller.signal);
-    const publisher = new PreviewPublisherClient(cache);
-    const publish = publisher.publish.bind(publisher);
-    await publish('other', 'x');
-    await publish('a1', 'Hel');
-    await publish('a1', 'lo');
+    const publisher: PreviewSteps = new PreviewPublisherClient(cache);
+    await publisher.openStep('other', 1)('x');
+    const write = publisher.openStep('a1', 1);
+    await write('Hel');
+    await write('lo');
     assert.deepEqual((await batches.next()).value, {
+      step: 1,
       from: 1,
       to: 2,
       text: 'Hello',
@@ -62,23 +65,25 @@ describe('preview across processes', () => {
     const controller = new AbortController();
     const batches = await previewOf(inspection, 'a1', controller.signal);
     let sent = 0;
-    const publisher = new PreviewPublisherClient({
+    const publisher: PreviewSteps = new PreviewPublisherClient({
       publish: (channel, message) => {
         sent += 1;
         // The second message is lost on the way.
         return sent === 2 ? Promise.resolve() : cache.publish(channel, message);
       },
     });
-    const publish = publisher.publish.bind(publisher);
-    await publish('a1', 'one');
-    await publish('a1', 'two');
-    await publish('a1', 'three');
+    const write = publisher.openStep('a1', 1);
+    await write('one');
+    await write('two');
+    await write('three');
     assert.deepEqual((await batches.next()).value, {
+      step: 1,
       from: 1,
       to: 1,
       text: 'one',
     });
     assert.deepEqual((await batches.next()).value, {
+      step: 1,
       from: 3,
       to: 3,
       text: 'three',
@@ -86,37 +91,55 @@ describe('preview across processes', () => {
     controller.abort();
   });
 
-  it('SP-149 the Worker numbers a bounded number of attempts, and forgets the one that sent longest ago', async () => {
-    const bound = 1000;
-    const sent: string[] = [];
-    const publisher = new PreviewPublisherClient({
-      publish: (channel, message) => {
-        sent.push(`${channel} ${message}`);
-        return Promise.resolve();
-      },
-    });
-    const publish = publisher.publish.bind(publisher);
-    await publish('first', 'a');
-    for (let n = 0; n < bound; n += 1) {
-      await publish(`other-${String(n)}`, 'x');
+  /** What the hub hands a developer after the steps were written. */
+  async function batchesAfter(
+    writes: (publisher: PreviewSteps) => Promise<void>,
+    count: number,
+  ) {
+    const cache = fakeCache();
+    const { inspection } = inspectionOver();
+    await inspection.receivePreviews(cache);
+    const controller = new AbortController();
+    const batches = await previewOf(inspection, 'a1', controller.signal);
+    await writes(new PreviewPublisherClient(cache));
+    const read: unknown[] = [];
+    for (let n = 0; n < count; n += 1) {
+      read.push((await batches.next()).value);
     }
-    await publish(`other-${String(bound - 1)}`, 'y');
-    await publish('first', 'b');
-    assert.match(sent.at(-2) ?? '', /"from":2/);
-    assert.match(sent.at(-1) ?? '', /^preview:first .*"from":1/);
+    controller.abort();
+    return read;
+  }
+
+  it('SP-251 the pieces of a preview are numbered within their model step, which each batch names', async () => {
+    const read = await batchesAfter(async (publisher) => {
+      const first = publisher.openStep('a1', 1);
+      await first('a');
+      await first('b');
+      await publisher.openStep('a1', 2)('c');
+    }, 2);
+    assert.deepEqual(read, [
+      { step: 1, from: 1, to: 2, text: 'ab' },
+      { step: 2, from: 1, to: 1, text: 'c' },
+    ]);
+  });
+
+  it('SP-252 a new try of a model step is numbered from 1 and begins a new batch', async () => {
+    const read = await batchesAfter(async (publisher) => {
+      await publisher.openStep('a1', 1)('lost');
+      const again = publisher.openStep('a1', 1);
+      await again('a');
+      await again('b');
+    }, 2);
+    assert.deepEqual(read, [
+      { step: 1, from: 1, to: 1, text: 'lost' },
+      { step: 1, from: 1, to: 2, text: 'ab' },
+    ]);
   });
 
   it('SP-181 a failing publisher is its caller’s', async () => {
-    const failing = new PreviewPublisherClient({
+    const failing: PreviewSteps = new PreviewPublisherClient({
       publish: () => Promise.reject(new Error('down')),
     });
-    await assert.rejects(failing.publish('a1', 'x'), /down/);
+    await assert.rejects(failing.openStep('a1', 1)('x'), /down/);
   });
 });
-
-it.todo(
-  'SP-251 the pieces of a preview are numbered within their model step, which each batch names',
-);
-it.todo(
-  'SP-252 a new try of a model step is numbered from 1 and begins a new batch',
-);

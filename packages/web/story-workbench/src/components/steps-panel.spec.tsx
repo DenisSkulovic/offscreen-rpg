@@ -33,13 +33,14 @@ function Shown({ steps: read, picked, ...rest }: Props) {
   );
 }
 
-const once: Panel['preview'] = {
+const once = {
   attemptId: LATEST,
+  step: 1,
   firstPiece: 1,
   lastPiece: 1,
   text: 'Once upon',
   interrupted: false,
-};
+} satisfies Panel['preview'] & { step: number };
 
 function show(props: Partial<Props> = {}) {
   const all: Props = {
