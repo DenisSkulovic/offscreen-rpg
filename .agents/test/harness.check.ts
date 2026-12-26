@@ -147,6 +147,23 @@ describe('Entry', () => {
     );
   });
 
+  test('AH-37 AGENTS.md links the pull request rule, and the template has the headings the rule names', () => {
+    const rule = '.agents/rules/pull-requests.md';
+    const template = '.github/pull_request_template.md';
+    assert.ok(linkedPages('AGENTS.md').includes(rule), `no link to ${rule}`);
+    const description = source(rule)
+      .split(/^## /m)
+      .find((section) => section.startsWith('The description'));
+    const named = [
+      ...(description ?? '').matchAll(/^\| \*\*([^*]+)\*\* /gm),
+    ].map((match) => match[1]);
+    assert.ok(named.length > 0, 'the rule names no headings');
+    assert.deepEqual(
+      [...source(template).matchAll(/^## (.+)$/gm)].map((match) => match[1]),
+      named,
+    );
+  });
+
   test('AH-2 every client receives AGENTS.md at session start', () => {
     assert.match(source('CLAUDE.md'), /^@AGENTS\.md$/m);
     assert.match(source('.github/copilot-instructions.md'), /AGENTS\.md/);
