@@ -67,8 +67,8 @@ export class ManagedCollectionService {
   }
 
   /**
-   * Applies a prepared edition in the caller's single transaction (with the scene and
-   * progression). Locks the managed root, checks the exact base and the scope, writes the
+   * Applies a prepared edition in the caller's single transaction, with the
+   * caller's own changes. Locks the managed root, checks the exact base and the scope, writes the
    * receipt and edition as in an ordinary edit. A stale base is refused. Lock order: the
    * consumer holds its own earlier-rank locks first; this takes only the collection root.
    */

@@ -19,7 +19,7 @@ interface BillingScreenProps {
   returned: boolean;
 }
 
-/** The participant's membership page (BLW-3, BLW-15, BLW-16). */
+/** A person's own membership page (BLW-3, BLW-15, BLW-16). */
 export function BillingScreen(props: BillingScreenProps) {
   return (
     <Page width="form">

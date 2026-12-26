@@ -51,6 +51,7 @@ Hundreds of statements, each correct, do not show whether the whole makes sense.
 3. **`For:` links what it serves,** as exactly as the target allows: a product rule, a system requirement, a decision record, an external contract, or the consumer that needs it. Many promises exist only for a consumer; that is a complete reason.
 4. **There are 1 to 12.** More means that some are statements, or that the unit does several jobs.
 5. **A promise has no test of its own.** Its statements are tested, and the [review](#review) judges whether they are enough.
+6. **It speaks the language of its unit's level,** as do the statements, reasons and tables: outside the product layer no product word stands in them ([law 4](architecture-boundaries.md#engineering-laws)). The product's case belongs in `For:`.
 
 **Every statement ends with the promise it keeps:** `(for CA-P2)`, or two when each would break. The reason is found by the **removal test**, never by looking for a promise that sounds related: _take this statement away, let the code do the opposite; what goes wrong, and for whom?_
 
