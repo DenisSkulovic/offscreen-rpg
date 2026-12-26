@@ -68,20 +68,23 @@ export function parseCommandRecord(
 
 /** Only `idle` leaves the paid controls free: nothing is being sent and nothing is unresolved. */
 export type CommandStatus =
-  'idle' | 'sending' | 'unconfirmed' | 'checking' | 'unreadable';
+  'idle' | 'sending' | 'resending' | 'unconfirmed' | 'checking' | 'unreadable';
 
 export function commandStatus({
   stored,
   isSending,
+  isResending = false,
   isChecking,
 }: {
   stored: StoredCommand;
   isSending: boolean;
+  /** What is being sent is the recorded command, once more. */
+  isResending?: boolean;
   isChecking: boolean;
 }): CommandStatus {
   // An accepted command has no record any more, but its story is still to be read again.
   if (isSending) {
-    return 'sending';
+    return isResending ? 'resending' : 'sending';
   }
   if (stored === 'absent') {
     return 'idle';

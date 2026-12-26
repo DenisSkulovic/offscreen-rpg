@@ -42,7 +42,7 @@ const NOTICE_TEXT: Record<NoticeCode, string> = {
   storageUnavailable:
     'This browser cannot keep a record of the request, so nothing was sent. Allow site storage and try again.',
   stillUnknown:
-    'It is not yet known whether your request was received. Do not repeat it; check again.',
+    'It is not yet known whether your request was received. Sending it again cannot start it twice.',
 };
 
 /** The notice's wording, never with an amount (SPW-14); `again` names what the participant does next. */
@@ -80,7 +80,7 @@ export function announcement(
   if (story.kind === 'refused') {
     return 'This story is not available.';
   }
-  if (status === 'sending') {
+  if (status === 'sending' || status === 'resending') {
     return 'Sending your request.';
   }
   if (status === 'unconfirmed' || status === 'checking') {

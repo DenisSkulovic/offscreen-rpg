@@ -12,7 +12,7 @@ interface StoryProgressProps {
 
 /** The connection, and what became of the participant's own request. */
 export function StoryProgress({ command, connection }: StoryProgressProps) {
-  const { status, notice, checkStatus } = command;
+  const { status, notice, checkStatus, sendAgain } = command;
   return (
     <>
       {notice && (
@@ -30,12 +30,28 @@ export function StoryProgress({ command, connection }: StoryProgressProps) {
         </Alert>
       )}
       {status === 'sending' && <p>Sending your request…</p>}
-      {(status === 'unconfirmed' || status === 'checking') && (
+      {(status === 'unconfirmed' ||
+        status === 'checking' ||
+        status === 'resending') && (
         <section aria-label="Unconfirmed request" className="space-y-2">
           <p>Your last request is not confirmed yet.</p>
-          <Button pending={status === 'checking'} onClick={checkStatus}>
-            Check status
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              pending={status === 'checking'}
+              disabled={status === 'resending'}
+              onClick={checkStatus}
+            >
+              Check status
+            </Button>
+            <Button
+              variant="outline"
+              pending={status === 'resending'}
+              disabled={status === 'checking'}
+              onClick={sendAgain}
+            >
+              Send it again
+            </Button>
+          </div>
         </section>
       )}
       {connection === 'offline' && (

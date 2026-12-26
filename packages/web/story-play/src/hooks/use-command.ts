@@ -31,9 +31,11 @@ export interface Command {
   notice: NoticeCode | null;
   send: (command: CommandBody) => void;
   checkStatus: () => void;
+  /** Sends the unconfirmed command once more, unchanged; it can start only once (SPW-59). */
+  sendAgain: () => void;
 }
 
-/** The participant's choice or retry: one at a time, never sent again by itself (SPW-8). */
+/** The participant's choice or retry: one at a time, never sent again by itself (SPW-8, SPW-59). */
 export function useCommand({
   storyId,
   ownerTag,
@@ -64,6 +66,7 @@ export function useCommand({
     status: commandStatus({
       stored,
       isSending: submit.isPending,
+      isResending: submit.variables?.again === true,
       isChecking: check.isPending,
     }),
     pressed: submit.variables ?? null,
@@ -79,11 +82,20 @@ export function useCommand({
     },
     checkStatus: () => {
       const pending = parseCommandRecord(readRawCommandRecord(key));
-      if (typeof pending === 'string') {
+      if (inFlightRef.current || typeof pending === 'string') {
         return;
       }
       submit.reset();
       check.mutate(pending);
+    },
+    sendAgain: () => {
+      const pending = parseCommandRecord(readRawCommandRecord(key));
+      if (inFlightRef.current || typeof pending === 'string') {
+        return;
+      }
+      inFlightRef.current = true;
+      check.reset();
+      submit.mutate({ ...pending.command, again: true });
     },
   };
 }

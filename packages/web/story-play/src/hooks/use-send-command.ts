@@ -21,6 +21,9 @@ import {
 import { positionOf, resolvedBy } from '../command-resolution';
 import { isDefinitive, type NoticeCode, refusalNotice } from '../refusals';
 
+/** `again`: the recorded command, sent once more because the participant asked (SPW-59). */
+type SentCommand = CommandBody & { again?: true };
+
 interface Target {
   client: QueryClient;
   storyId: string;
@@ -43,12 +46,12 @@ const refresh = ({ client, ownerTag, storyId }: Target) =>
 /** What a failed request leaves: a refusal's notice, or an outcome that is not known. */
 async function afterFailure(
   target: Target,
-  command: CommandBody,
+  command: SentCommand,
   error: unknown,
   scope: AbortSignal | undefined,
 ): Promise<NoticeCode | null> {
   const key = keyOf(target);
-  if (isDefinitive(error)) {
+  if (isDefinitive(error, command.again)) {
     clearCommandRecord(key);
     await refresh(target);
     return refusalNotice(error);
@@ -60,7 +63,7 @@ async function afterFailure(
   if (scope?.aborted) {
     return null;
   }
-  // The command may have committed: one story read, never a resend.
+  // The command may have committed: one story read, never a resend by itself.
   await refresh(target).catch(() => undefined);
   if (resolvedBy(readSnapshot(target), { storyId: target.storyId, command })) {
     clearCommandRecord(key);
@@ -71,7 +74,7 @@ async function afterFailure(
 
 async function sendOnce(
   target: Target,
-  command: CommandBody,
+  command: SentCommand,
   scope: AbortSignal | undefined,
 ): Promise<NoticeCode | null> {
   const { client, ownerTag, storyId } = target;
@@ -80,14 +83,18 @@ async function sendOnce(
     return null;
   }
   if (client.getQueryData(storyRefusalOptions(ownerTag, storyId).queryKey)) {
-    return 'refused';
+    // Of one sent before, nobody can say that nothing was started.
+    return command.again ? 'stillUnknown' : 'refused';
   }
-  // Another screen of this tab may have sent a command meanwhile.
-  if (readRawCommandRecord(key) !== null) {
-    return null;
-  }
-  if (!saveCommandRecord(key, { storyId, command })) {
-    return 'storageUnavailable';
+  // One sent again is already the record.
+  if (!command.again) {
+    // Another screen of this tab may have sent a command meanwhile.
+    if (readRawCommandRecord(key) !== null) {
+      return null;
+    }
+    if (!saveCommandRecord(key, { storyId, command })) {
+      return 'storageUnavailable';
+    }
   }
   try {
     await postCommand(ownerTag, storyId, command);
@@ -99,7 +106,7 @@ async function sendOnce(
   return null;
 }
 
-/** Sends one command, at once or not at all; its result is the notice it leaves, if any, and where the story stood then. */
+/** Sends one command, or the recorded one again, at once or not at all; its result is the notice it leaves, if any, and where the story stood then. */
 export function useSendCommand({
   storyId,
   ownerTag,
@@ -111,7 +118,7 @@ export function useSendCommand({
 }) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async (command: CommandBody, { meta }) => {
+    mutationFn: async (command: SentCommand, { meta }) => {
       const target = { client, storyId, ownerTag };
       // The scope is aborted once the session is known to be over.
       const notice = await sendOnce(target, command, meta?.scope);
