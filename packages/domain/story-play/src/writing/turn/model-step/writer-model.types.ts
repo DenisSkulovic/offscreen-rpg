@@ -7,6 +7,8 @@ export interface WriterModel {
   readonly invoker: Pick<StepInvocationService, 'prepareWire' | 'invoke'>;
   readonly route: ModelCallInput['route'];
   readonly quote: ModelCallInput['quote'];
+  /** The output limit `quote` is priced at (SP-241). */
+  readonly maxOutputTokens: number;
   readonly prices: ModelCallInput['prices'];
 }
 

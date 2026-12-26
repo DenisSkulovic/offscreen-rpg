@@ -32,6 +32,7 @@ const source: StepSource = {
   admit: given.admit,
   route: given.route,
   quote: given.quote,
+  maxOutputTokens: 1000,
   prices: PRICES,
   signal,
   toolsFor: (exposure) => {
@@ -65,6 +66,17 @@ it('MEX-21 MEX-82 the call is built from the step: its number, recorded input, d
   assert.equal(input.request.abortSignal, signal);
   assert.deepEqual(asked, [['look']]);
 });
+
+it.each([
+  { limit: 50, allowed: 50 },
+  { limit: 100, allowed: 77 },
+])(
+  'MEX-194 with 77 output tokens left and a priced limit of $limit, the call allows $allowed',
+  ({ limit, allowed }) => {
+    const input = toCallInput({ ...source, maxOutputTokens: limit }, request);
+    assert.equal(input.request.maxOutputTokens, allowed);
+  },
+);
 
 it('MEX-85 the consumer’s identifiers go with the call', () => {
   const traceAttributes = { 'offscreen.story.id': 'story-1' };

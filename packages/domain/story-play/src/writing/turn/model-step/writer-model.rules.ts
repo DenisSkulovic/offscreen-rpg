@@ -42,6 +42,7 @@ function toWriterModel(
     invoker,
     route: toReservationRoute(route),
     quote: quoteStep(route),
+    maxOutputTokens: route.maxOutputTokensPerStep,
     prices: route.unitPrices,
   };
 }

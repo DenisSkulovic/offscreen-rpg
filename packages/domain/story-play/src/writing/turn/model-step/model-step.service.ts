@@ -63,14 +63,13 @@ export class ModelStepService {
     request: StepRequest,
   ): Promise<StepObservation> {
     const { attempt, cancellation, toolsFor } = turn;
-    const { invoker, route, quote, prices } = requireWriterModel(
-      this.models,
-      attempt.mode,
-    );
+    const { invoker, route, quote, maxOutputTokens, prices } =
+      requireWriterModel(this.models, attempt.mode);
     const callFunded = this.spending.fundModelSteps(attempt, invoker, {
       admit: (tx) => this.attempts.mayContinue(tx, attempt),
       route,
       quote,
+      maxOutputTokens,
       prices,
       toolsFor,
       signal: cancellation.signal,

@@ -22,6 +22,8 @@ export interface StepSource extends Pick<
   | 'preview'
 > {
   readonly scope: CallScope;
+  /** The output limit `quote` is priced at: no step's call allows more (MEX-194). */
+  readonly maxOutputTokens: number;
   /** The tools to offer for the names the turn exposes. */
   readonly toolsFor: (exposure: TurnStepRequest['exposure']) => Tools;
   readonly signal: AbortSignal;

@@ -179,6 +179,7 @@ export function createDriver(env: DriverEnvironment) {
     invoker,
     route: toReservationRoute(env.workerRoutes[mode]),
     quote: () => 100_000n,
+    maxOutputTokens: env.workerRoutes[mode].maxOutputTokensPerStep,
     prices: {
       inputMicrousdPerMillionTokens: '150000',
       outputMicrousdPerMillionTokens: '600000',

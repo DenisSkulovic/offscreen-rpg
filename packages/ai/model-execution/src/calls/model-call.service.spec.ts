@@ -804,6 +804,7 @@ function source(s: Scenario, onResult?: (kind: string) => void) {
     admit,
     route,
     quote,
+    maxOutputTokens: 100,
     prices,
     toolsFor: () => ({}),
     signal: new AbortController().signal,
