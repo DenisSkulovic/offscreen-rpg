@@ -129,7 +129,7 @@ test('renewal keeps the user, designation and password', async () => {
   assert.equal(database.passwords.length, 1);
 });
 
-test('disable keeps the profile under its other name, also when repeated', async () => {
+test('DEV-57 disable keeps the profile under its other name, also when repeated', async () => {
   const { dir, profile } = await activeAdmin();
   disableAdmin(dir);
   disableAdmin(dir);
@@ -147,7 +147,7 @@ test('re-enable keeps the user, designation and password', async () => {
   assert.equal(database.passwords.length, 1);
 });
 
-test('disable is refused where Admin was never set up', () => {
+test('DEV-57 disable is refused where Admin was never set up', () => {
   assert.throws(() => {
     disableAdmin(adminCheckout());
   }, /never set up/);

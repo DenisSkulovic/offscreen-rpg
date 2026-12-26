@@ -1,5 +1,5 @@
 // Which members of a Compose project exist and whether they belong to this checkout
-// (OBG-19, OBP-7): a member belongs when Compose created it from the checkout's directory. Docker
+// (DEV-8): a member belongs when Compose created it from the checkout's directory. Docker
 // Desktop under WSL reports that directory in its `\\wsl.localhost\…` spelling, which
 // `sameBindSource` accepts as the same path.
 //

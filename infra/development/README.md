@@ -28,6 +28,27 @@ The backing services and launcher configuration of host development. One isolate
 | [`config/temporal.ts`](config/temporal.ts) | The Temporal dev server: setup, validation and admission |
 | [`config/values.ts`](config/values.ts) | Ports and generated secrets |
 
+## Files
+
+The other files of this folder; the Compose files stand in the repository root, because Compose takes the paths in them from there.
+
+| File | Holds |
+| --- | --- |
+| [`postgres-init.sh`](postgres-init.sh), [`redis.conf`](redis.conf) | The first start of the database, and the settings of Redis |
+| [`host-identity.ts`](host-identity.ts), [`host-readiness.ts`](host-readiness.ts) | The API's certificate, and the question over it whether the API is ready |
+| [`check-db-before-start.ts`](check-db-before-start.ts) | The check of the database before each restart of the API |
+| [`docker-engine.ts`](docker-engine.ts), [`docker-identity.ts`](docker-identity.ts), [`compose-members.ts`](compose-members.ts) | Whether the engine, a mounted file and a group's containers are this checkout's |
+| [`data-viewer.sql`](data-viewer.sql), [`data-map.ts`](data-map.ts) | The read-only login, and the maps of the tables |
+| [`object-storage-bucket.ts`](object-storage-bucket.ts) | Whether the bucket exists |
+| [`admin-setup.ts`](admin-setup.ts), [`admin-setup-database.ts`](admin-setup-database.ts), [`admin-allowance-grants.sql`](admin-allowance-grants.sql) | Local Admin: the command, its database work, and the rights of its login |
+| [`provision-scripted.ts`](provision-scripted.ts), [`provision-live.ts`](provision-live.ts) | The two commands that set limits and allowances |
+| [`usage-operator.ts`](usage-operator.ts), [`usage-database.ts`](usage-database.ts), [`usage-administration.ts`](usage-administration.ts) | What these two do, their database, and what they need of Usage |
+| [`scripted-model.ts`](scripted-model.ts), [`scripted-route.json`](scripted-route.json) | The scripted writer, and its model route |
+| [`observability-group.ts`](observability-group.ts), [`observability-query.ts`](observability-query.ts) | Whether the Grafana group is ready, and the address of a query to it |
+| [`phoenix.ts`](phoenix.ts) | Whether Phoenix answers and accepts a key |
+| [`errors.ts`](errors.ts) | Reading a caught value |
+| `tests/`, `*.test.ts`, `*.integration.ts`, `*.e2e.ts` | The tests ([how to run them](#source-checks-no-daemon-contact)) |
+
 ## Local files (ignored by Git, never committed)
 
 | File | Content |
@@ -109,7 +130,7 @@ These need a real Docker engine and run separately from the source checks: first
 
 ## Known gaps
 
-- Not yet built to the [requirements](REQUIREMENTS.md): one Compose definition with profiles (DEV-1; today one file per service), digest pins and release-matching majors for every image (DEV-2), and a health check on every optional service (DEV-3). The launcher's engine and bind-source verification ([`docker-engine.ts`](docker-engine.ts), [`docker-identity.ts`](docker-identity.ts)) and per-service ownership checks are not required (DEV, Not required) and are retired by conformance ([INFRA-REQ-01](../../work/open/component-requirements/infra-req-01-infrastructure-requirements/ISSUE.md)).
+- Not yet built to the [requirements](REQUIREMENTS.md): a digest for the image of PostgreSQL (DEV-2), the check of free memory and disk (DEV-32), a storage key for one bucket (DEV-40), services that stay recognized after a pull (DEV-41), a command that deletes a checkout's data (DEV-50), a preview of a start (DEV-56) and the Worker's health port in every setup (DEV-58). The launcher's engine and bind-source verification ([`docker-engine.ts`](docker-engine.ts), [`docker-identity.ts`](docker-identity.ts)) and per-service ownership checks are not required (DEV, Not required) and are retired by conformance ([INFRA-REQ-01](../../work/open/component-requirements/infra-req-01-infrastructure-requirements/ISSUE.md)).
 
 - The behavior after a lost migration `COMMIT` acknowledgement is not verified.
 - Stopping the optional Redis service under bind-source verification exits 1, and the file watcher and credential-rewrite paths are not verified against the verifier.

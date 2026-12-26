@@ -115,7 +115,7 @@ describe('Entry', () => {
     );
   });
 
-  test('AH-1 AGENTS.md states that the rules stand above existing code, under its own heading', () => {
+  test('AH-38 AGENTS.md states that the rules stand above existing code, under its own heading', () => {
     assert.match(
       source('AGENTS.md'),
       /^## Rules stand above existing code[^\n]*\n\n\S/m,
@@ -165,7 +165,7 @@ describe('Entry', () => {
     );
   });
 
-  test('AH-2 every client receives AGENTS.md at session start', () => {
+  test('AH-2 every client is led to AGENTS.md', () => {
     assert.match(source('CLAUDE.md'), /^@AGENTS\.md$/m);
     assert.match(source('.github/copilot-instructions.md'), /AGENTS\.md/);
     assert.match(source('CHATGPT.md'), /AGENTS\.md/);
@@ -194,7 +194,7 @@ describe('Entry', () => {
     assert.equal(brokenLinks(...targets), '');
   });
 
-  test('AH-5 every harness path named in a code span exists', () => {
+  test('AH-4 every harness path named in a code span exists', () => {
     const missing = HARNESS_PAGES.flatMap((page) =>
       [...inlineCode(page), ...codeBlocks(page)]
         .flatMap(
@@ -209,7 +209,7 @@ describe('Entry', () => {
     assert.deepEqual(missing, []);
   });
 
-  test('AH-6 every pnpm script the harness names exists in the root package.json', () => {
+  test('AH-4 every pnpm script the harness names exists in the root package.json', () => {
     const missing = missingScripts(HARNESS_PAGES).filter(
       (call) => !call.includes(': pnpm <'),
     );
@@ -257,7 +257,7 @@ describe('Layers', () => {
     );
   });
 
-  test('AH-11 the indexes list every rule, reference, skill and knowledge guide', () => {
+  test('AH-3 the indexes list every rule, reference, skill and knowledge guide', () => {
     const indexed = new Set(linkedPages('.agents/README.md'));
     const knowledge = new Set(linkedPages('.agents/knowledge/README.md'));
     const missing = [
@@ -381,7 +381,7 @@ describe('Client adapters', () => {
 });
 
 describe('Invariants and bounds', () => {
-  test('AH-29 no harness file records a commit SHA or an ISO date', () => {
+  test('AH-32 no harness file records a commit SHA or an ISO date', () => {
     const found = HARNESS_PAGES.flatMap((page) =>
       [
         ...source(page).matchAll(/\b(?:[0-9a-f]{40}|20\d\d-[01]\d-[0-3]\d)\b/g),
