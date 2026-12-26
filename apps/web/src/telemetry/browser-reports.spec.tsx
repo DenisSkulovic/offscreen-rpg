@@ -28,7 +28,7 @@ beforeEach(async () => {
   openStoryPage();
 });
 
-describe('WEB-51 each page reports its Core Web Vitals', () => {
+describe('WEB-79 each page reports its Core Web Vitals', () => {
   it('reports largest contentful paint, interaction to next paint and layout shift with the route template and value only', async () => {
     render(<BrowserReports />);
     for (const [name, value] of [
@@ -56,7 +56,7 @@ describe('WEB-51 each page reports its Core Web Vitals', () => {
   });
 });
 
-describe('WEB-51 vitals belong to the page load', () => {
+describe('WEB-79 vitals belong to the page load', () => {
   it('reports each vital once per document, even when observers are registered twice', async () => {
     render(<BrowserReports />);
     vitals.report?.({ name: 'LCP', value: 1800 });

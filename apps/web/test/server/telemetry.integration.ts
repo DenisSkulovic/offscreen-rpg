@@ -169,7 +169,7 @@ test('WEB-47 no diagnostic carries a URL, path or query value, cookie, identity,
   }
 });
 
-test('WEB-51 WEB-54 a page in a browser reports its vitals and an unhandled error, each recorded once by route template', ({
+test('WEB-51 WEB-54 WEB-79 a page in a browser reports its vitals and an unhandled error, each recorded once by route template', ({
   observed: { receiver },
 }) => {
   const lcp = receiver.histogram(LCP);

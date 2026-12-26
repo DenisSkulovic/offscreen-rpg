@@ -25,6 +25,6 @@ Each command prints one line per key and exits nonzero unless every key settled:
 | `<key> not-published operation=… [phase=…] [sqlstate=…]` | Definitively not published; skill versions stored earlier may remain, inert |
 | `<key> unknown operation=profile phase=commit … readback=absent\|mismatch\|failed` | Not resolved; run `publish` again with the same content to read back or replay |
 | `<key> archived\|restored changed=true\|false operator="…"` | The state is current; `changed=false` means it already was |
-| `<key> not-changed\|unknown phase=… operator="…"` | Definitively unchanged, or uncertain; check the state before repeating |
+| `<key> not-changed\|unknown phase=… operator="…"` | Definitively unchanged, or uncertain. Run the same command again: it sets the same state, and `changed=false` means it already was |
 
 Lines carry the SQLSTATE at most, never a database message, query parameter or connection string. Only argument errors, invalid database setting names and release-tree validation errors are printed as text.

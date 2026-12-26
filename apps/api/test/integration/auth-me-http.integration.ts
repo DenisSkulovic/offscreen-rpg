@@ -63,3 +63,9 @@ test('API-12 oversized sign-in body is refused before the SDK', async () => {
     assert.equal(response.status, 413);
   });
 });
+
+test.todo('API-98 a sign-in and a sign-out refuse an encoded body');
+
+test.todo(
+  'API-100 a sign-out refused for its tag answers as every other route',
+);

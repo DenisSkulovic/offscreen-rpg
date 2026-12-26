@@ -1,8 +1,9 @@
 import type { LocalToolBinding } from '@offscreen/agents/composition';
 import type { StepObservation, StepRequest } from '@offscreen/agents/turn';
 import type { StepSource } from '@offscreen/model-execution';
-import type { AttemptCancellation } from '../../../attempts/attempt-cancellation.state.js';
+import { AttemptCancellation } from '../../../attempts/attempt-cancellation.state.js';
 import type { AttemptService } from '../../../attempts/attempt.service.js';
+import type { AttemptExecution } from '../../../attempts/attempt.types.js';
 import type {
   FundedStepOptions,
   SpendingService,
@@ -11,7 +12,10 @@ import type { FailureReason } from '../../../schemas/shapes.schema.js';
 import type { RunningAttempt } from '../../../story/running-attempt.types.js';
 import type { StoryHostClient } from '../../../story/story-host.client.js';
 import type { Mode } from '../../../story/story-play.types.js';
-import type { BriefedToolContext } from '../../../tools/story-tool.types.js';
+import type {
+  BriefedToolContext,
+  ToolScope,
+} from '../../../tools/story-tool.types.js';
 import type { ToolCallService } from '../tool-calls/tool-call.service.js';
 import type { ModelStepAnswer } from '../turn.types.js';
 import { requireWriterModel } from './writer-model.rules.js';
@@ -20,12 +24,11 @@ import type { WriterModels } from './writer-model.types.js';
 type ModelAnswer = Parameters<NonNullable<StepSource['onResult']>>[0];
 type FailedAnswer = Extract<ModelAnswer, { kind: 'failed' }>;
 
-/** The turn that asks for a model call. */
-export interface AskingTurn {
-  readonly attempt: RunningAttempt;
-  readonly cancellation: AttemptCancellation;
+/** One model step of an attempt, as plain data. */
+export interface ModelStepInput extends AttemptExecution {
   /** What its tools are bound with. */
   readonly scope: BriefedToolContext;
+  readonly request: StepRequest;
 }
 
 /** One paid model step of a turn and what its answer causes (SP-58, SP-60). */
@@ -33,7 +36,7 @@ export class ModelStepService {
   constructor(
     private readonly attempts: Pick<
       AttemptService,
-      'stopIfWithdrawn' | 'mayContinue'
+      'readOwned' | 'stopIfWithdrawn' | 'mayContinue'
     >,
     private readonly spending: Pick<SpendingService, 'fundModelSteps'>,
     private readonly models: WriterModels,
@@ -50,15 +53,28 @@ export class ModelStepService {
   }
 
   async generate(
-    turn: AskingTurn,
-    request: StepRequest,
+    { attemptId, executionRef, scope, request }: ModelStepInput,
+    signal: AbortSignal,
   ): Promise<ModelStepAnswer> {
-    const { attempt, cancellation } = turn;
+    const attempt = await this.attempts.readOwned(
+      { attemptId, executionRef },
+      scope.mode,
+    );
+    const cancellation = new AttemptCancellation(signal);
     await this.attempts.stopIfWithdrawn(attempt, cancellation);
+    const toolsFor = await this.describeTools({
+      ...scope,
+      attempt,
+      signal: cancellation.signal,
+    });
     let failure: FailureReason | undefined;
-    const observation = await this.callModel(turn, request, async (answer) => {
-      failure = answer.reason;
-      await this.recordUnusedCalls(attempt, request.stepId, answer);
+    const observation = await this.callModel(attempt, request, {
+      toolsFor,
+      signal: cancellation.signal,
+      onFailed: async (answer) => {
+        failure = answer.reason;
+        await this.recordUnusedCalls(attempt, request.stepId, answer);
+      },
     });
     cancellation.throwIfStoppedFromOutside();
     return {
@@ -70,14 +86,20 @@ export class ModelStepService {
 
   /** `onFailed` tells the rest of Story Play of a failed answer; the turn reads only the recorded call. */
   private async callModel(
-    turn: AskingTurn,
+    attempt: RunningAttempt,
     request: StepRequest,
-    onFailed: (answer: FailedAnswer) => Promise<void>,
+    {
+      toolsFor,
+      signal,
+      onFailed,
+    }: {
+      readonly toolsFor: FundedStepOptions['toolsFor'];
+      readonly signal: AbortSignal;
+      readonly onFailed: (answer: FailedAnswer) => Promise<void>;
+    },
   ): Promise<StepObservation> {
-    const { attempt, cancellation } = turn;
     const { invoker, route, quote, maxOutputTokens, prices } =
       requireWriterModel(this.models, attempt.mode);
-    const toolsFor = await this.describeTools(turn);
     const callFunded = this.spending.fundModelSteps(attempt, invoker, {
       admit: (tx) => this.attempts.mayContinue(tx, attempt),
       route,
@@ -85,7 +107,7 @@ export class ModelStepService {
       maxOutputTokens,
       prices,
       toolsFor,
-      signal: cancellation.signal,
+      signal,
       traceAttributes: {
         'offscreen.story.id': attempt.storyId,
         'offscreen.story.attempt.id': attempt.attemptId,
@@ -104,17 +126,10 @@ export class ModelStepService {
   }
 
   /** The definitions of the tools the attempt's scope binds, for the names a step offers (SP-54). */
-  private async describeTools({
-    attempt,
-    cancellation,
-    scope,
-  }: AskingTurn): Promise<FundedStepOptions['toolsFor']> {
-    const { signal } = cancellation;
-    const { bindings } = await this.toolCalls.bind({
-      ...scope,
-      attempt,
-      signal,
-    });
+  private async describeTools(
+    scope: Omit<ToolScope, 'filesRead'>,
+  ): Promise<FundedStepOptions['toolsFor']> {
+    const bindings = await this.toolCalls.bind(scope);
     return (exposure) =>
       Object.fromEntries(
         exposure.map((name) => [name, this.define(bindings, name)]),

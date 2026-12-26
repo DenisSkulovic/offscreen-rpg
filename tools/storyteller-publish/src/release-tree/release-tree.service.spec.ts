@@ -193,3 +193,8 @@ test('PUB-4 a profile body with a NUL byte is refused', async () => {
   assert.ok(validated.error instanceof ReleaseValidationError);
   assert.equal(validated.error.code, 'nul-byte');
 });
+
+test.todo(
+  'PUB-12 a folder without a body, a manifest or profiles, or with an unknown field, is refused with a code',
+);
+test.todo('PUB-13 a skill whose file is a symbolic link is refused');

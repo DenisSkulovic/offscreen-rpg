@@ -78,7 +78,7 @@ test('SP-149 each preview batch names its attempt', async () => {
   ]);
 });
 
-test('API-40 an open stream beats every fifteen seconds and stops with its signal', async () => {
+test('API-103 an open stream beats every fifteen seconds and stops with its signal', async () => {
   mockTimeouts();
   const abort = new AbortController();
   const beats = new DevFrames('owner-1', abort.signal).heartbeats();
@@ -97,7 +97,7 @@ test('API-40 an open stream beats every fifteen seconds and stops with its signa
   assert.equal((await next).done, true);
 });
 
-test('API-40 a stream already ended beats never', async () => {
+test('API-103 a stream already ended beats never', async () => {
   const stream = new DevFrames('owner-1', AbortSignal.abort());
   assert.deepEqual(await all(stream.heartbeats()), []);
 });

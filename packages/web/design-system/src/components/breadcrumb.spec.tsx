@@ -10,7 +10,7 @@ import {
 } from './breadcrumb';
 
 describe('Breadcrumb navigation', () => {
-  it('DS-30 renders trail links and marks the current page without a link', () => {
+  it('DS-30 renders trail links and marks the current page', () => {
     render(
       <Breadcrumb>
         <BreadcrumbList>
@@ -32,5 +32,10 @@ describe('Breadcrumb navigation', () => {
     const current = screen.getByText('Lighthouse');
     expect(current).toHaveAttribute('aria-current', 'page');
     expect(current.tagName).toBe('SPAN');
+  });
+
+  it.fails('DS-60 the current page is no link', () => {
+    render(<BreadcrumbPage>Lighthouse</BreadcrumbPage>);
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 });

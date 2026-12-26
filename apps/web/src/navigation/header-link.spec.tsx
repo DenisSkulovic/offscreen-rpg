@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import { HeaderLink } from './header-link';
 
-it('WEB-60 a header link keeps a 44 px touch target and passes on what it is given', () => {
+it('WEB-78 a header link keeps a 44 px touch target and passes on what it is given', () => {
   render(
     <HeaderLink href="/home" aria-current="page">
       Home

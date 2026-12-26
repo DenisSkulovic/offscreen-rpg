@@ -7,7 +7,7 @@ import { SourceFileClient } from './source-file.client.js';
 const files = new SourceFileClient();
 const folder = join(packageRoot, 'test/fixtures/source-files');
 
-test('PUB-3 a file is read up to its bound, and an empty or a larger one is refused', async () => {
+test('PUB-2 a file is read up to its bound, and an empty or a larger one is refused', async () => {
   assert.equal(
     (await files.readBoundedBytes(folder, 'four-bytes.txt', 4)).toString(),
     'abc\n',

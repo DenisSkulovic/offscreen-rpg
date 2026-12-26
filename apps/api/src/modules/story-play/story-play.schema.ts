@@ -7,7 +7,7 @@ import {
 import { z } from 'zod';
 
 export const numberParam = z.coerce.number().int().min(1);
-/** A list's next page (API-14). */
+/** A list's next page (API-90). */
 export const pageQuery = z.strictObject({
   cursor: z.string().min(1).max(512).optional(),
 });

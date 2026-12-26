@@ -14,7 +14,7 @@ function Input({ className, type, onKeyDown, ...props }: InputPrimitive.Props) {
       )}
       onKeyDown={(event) => {
         onKeyDown?.(event);
-        // On Enter, Base UI would mark the field by the browser's own validation (DS-33).
+        // On Enter, Base UI would mark the field by the browser's own validation (DS-62).
         event.preventBaseUIHandler();
       }}
       {...props}

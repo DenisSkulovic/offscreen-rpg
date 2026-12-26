@@ -11,7 +11,10 @@ import type { AttemptActivities } from './attempt.activities.js';
 import type { IllustrationActivities } from './illustration.activities.js';
 import type { RecoveryActivities } from './recovery.activities.js';
 
-/** The ceiling of one paid activity; the turn stops itself at its own deadline well before. */
+/**
+ * The longest try of the paid activity. The execution's own limit is lower (SP-262) and ends a try
+ * first; the turn stops itself at its deadline well before both.
+ */
 const RUN_TIMEOUT = '30 minutes';
 const HEARTBEAT_TIMEOUT = '30 seconds';
 

@@ -10,10 +10,9 @@ import type { StepObservation, StepRequest } from '@offscreen/agents/turn';
 import { scriptedDatabase } from '@offscreen/db/testing';
 import type { StepSource } from '@offscreen/model-execution';
 import { quoteMicrousd } from '@offscreen/models/execution';
-import { AttemptCancellation } from '../../../attempts/attempt-cancellation.state.js';
 import type { FundedStepOptions } from '../../../spending/spending.service.js';
 import type { RunningAttempt } from '../../../story/running-attempt.types.js';
-import { ModelStepService, type AskingTurn } from './model-step.service.js';
+import { ModelStepService, type ModelStepInput } from './model-step.service.js';
 import { toWriterModels } from './writer-model.rules.js';
 import {
   route,
@@ -72,10 +71,15 @@ function stepOver(given: Case) {
   let asked = 0;
   const admitted: unknown[] = [];
   const described: unknown[] = [];
+  const read: unknown[] = [];
   const observed: StepObservation = { kind: 'cancelled', code: 'cancelled' };
   const outer = new AbortController();
   const service = new ModelStepService(
     {
+      readOwned: (execution, mode) => {
+        read.push([execution, mode]);
+        return Promise.resolve(attempt);
+      },
       stopIfWithdrawn: (_attempt, cancellation) => {
         asked += 1;
         if (given.withdrawn === true) {
@@ -128,21 +132,22 @@ function stepOver(given: Case) {
           toolScope.attempt.attemptId,
           toolScope.skillVersionIds,
         ]);
-        return Promise.resolve({
-          bindings: [writeFile],
-          invoke: () => Promise.reject(new Error('a model step runs no tool')),
-        });
+        return Promise.resolve([writeFile]);
       },
     },
   );
-  const turn: AskingTurn = {
-    attempt,
-    cancellation: new AttemptCancellation(outer.signal),
+  const execution = {
+    attemptId: attempt.attemptId,
+    executionRef: attempt.executionRef,
+  };
+  const scoped = {
+    ...execution,
     scope: {
       own: { collectionId: 'library', edition: 0 },
       references: [],
       skillVersionIds: ['skill-1'],
       nextPolicy: { steps: 1, toolCalls: 1, tokens: 1 },
+      mode: 'scripted' as const,
     },
   };
   const request: StepRequest = {
@@ -154,17 +159,21 @@ function stepOver(given: Case) {
     terminal: { tool: 'submit' },
     remaining: { deadlineAt: 0, inputTokens: 0, outputTokens: 0 },
   };
+  const input: ModelStepInput = { ...scoped, request };
   return {
     service,
+    input,
+    execution,
+    read,
+    outer,
     described,
     offered,
     answered,
     unrun,
     funded,
     admitted,
-    turn,
     asked: () => asked,
-    generate: () => service.generate(turn, request),
+    generate: () => service.generate(input, outer.signal),
   };
 }
 
@@ -300,6 +309,28 @@ it('SP-64 SP-207 the call is sent only while the attempt may go on, and stops wi
   assert.equal(await db.transaction((tx) => options.admit(tx)), false);
   assert.deepEqual(made.admitted, ['attempt-1']);
   assert.equal(options.signal.aborted, false);
-  made.turn.cancellation.stop();
+  made.outer.abort();
   assert.equal(options.signal.aborted, true);
+});
+
+it('SP-64 SP-207 each step reads its attempt and asks its permission again, whatever its input carries', async () => {
+  const made = stepOver({});
+  await made.generate();
+  await made.generate();
+  const asked = [made.execution, 'scripted'];
+  assert.deepEqual(made.read, [asked, asked]);
+  assert.equal(made.asked(), 2);
+});
+
+/** The value as it arrives over JSON, which must be the value that was sent. */
+function overJson<Value>(value: Value): Value {
+  const arrived: unknown = JSON.parse(JSON.stringify(value));
+  assert.deepEqual(arrived, value);
+  return arrived;
+}
+
+it('SP-242 a model step and its answer go through JSON and come back equal', async () => {
+  const made = stepOver({ answer: { kind: 'failed', reason: 'cancelled' } });
+  overJson(made.input);
+  overJson(await made.generate());
 });

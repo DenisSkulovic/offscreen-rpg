@@ -70,7 +70,9 @@ function serviceOver(given: Case) {
     operation_id: OPERATION,
     actor_id: USER,
     state: given.state ?? 'running',
-    execution_ref: given.boundTo ?? null,
+    // An admitted attempt reads as bound once `begin` has bound it.
+    execution_ref:
+      given.boundTo ?? (given.state === 'admitted' ? 'run-1' : null),
     started_at: given.startedAt === undefined ? NOW.toISOString() : null,
     cancel_requested_at: given.asked ?? null,
     failure_reason: given.reason ?? null,
@@ -244,8 +246,37 @@ it('SP-50 an attempt that could not be bound or committed is an error, and is no
   const unstarted = serviceOver({ boundTo: 'run-1', startedAt: null });
   await assert.rejects(
     unstarted.service.begin(run, writer),
-    /running attempt has no start time/,
+    /bound attempt has no start time/,
   );
+});
+
+it('SP-51 SP-248 an attempt is read for the execution it is bound to, sealed or ended too', async () => {
+  for (const state of ['running', 'sealed', 'published', 'failed']) {
+    const { service } = serviceOver({ state, boundTo: 'run-1' });
+    const read = await service.readOwned(run, 'scripted');
+    assert.equal(read.executionRef, 'run-1', state);
+    assert.equal(read.attemptId, ATTEMPT, state);
+  }
+});
+
+it('SP-52 an attempt read by a call that carries its mode asks Usage nothing', async () => {
+  const { service, usage } = serviceOver({ boundTo: 'run-1' });
+  assert.equal((await service.readOwned(run, 'live')).mode, 'live');
+  assert.deepEqual(usage.inputsOf('findOperation'), []);
+});
+
+it('SP-51 an attempt of another execution, of none or gone is not read', async () => {
+  for (const given of [
+    { state: 'running', boundTo: 'run-2' },
+    { state: 'sealed', boundTo: 'run-2' },
+    { state: 'running' },
+    { gone: 'at once' },
+  ] as const) {
+    await assert.rejects(
+      serviceOver(given).service.readOwned(run, 'scripted'),
+      /not this execution/,
+    );
+  }
 });
 
 it('SP-207 SP-64 a turn goes on only while its attempt runs, nobody asked to cancel it and its participant may play', async () => {
