@@ -123,4 +123,4 @@ Admin Web is exactly these files ([what this section is](../../../.agents/rules/
 
 ## Open questions
 
-- **Defect:** when a change that is not confirmed is sent again and that second sending is refused as `unavailable` or `not_available`, the screen says "Not saved" and offers no retry (ADW-20), though the first sending may have saved it. Target: the change stays not confirmed, since Admin's refusal speaks of one sending only ([AD-15](../../domain/admin/REQUIREMENTS.md#what-became-of-a-change)). Decides: the tech lead, how. Waits: ADW-20, ADW-21.
+- **Defect:** when a change that is not confirmed is sent again and that second sending is refused as `unavailable` or `not_available`, the screen says "Not saved" and offers no retry (ADW-20), though the first sending may have saved it. Target: the change stays not confirmed, since Admin's refusal speaks of one sending only ([AD-15](../../domain/admin/REQUIREMENTS.md#what-became-of-a-change)). ADW-20 itself asks for "not saved" here, so it changes before the screen does. Decides: the tech lead, how. Waits: ADW-20, ADW-21.
