@@ -10,7 +10,7 @@ beforeEach(() => {
   openStoryPage();
 });
 
-describe('WEB-51 one report sent to the report endpoint', () => {
+describe('WEB-79 one report sent to the report endpoint', () => {
   it('is a JSON beacon to /browser-reports holding the report and the route template', async () => {
     sendReport({ type: 'vital', name: 'LCP', value: 1800 }, '/home');
     expect(await sentReports()).toEqual([

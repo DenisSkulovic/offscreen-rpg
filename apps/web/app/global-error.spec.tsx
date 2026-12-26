@@ -11,6 +11,12 @@ import GlobalError from './global-error';
 
 describe('root layout error page', () => {
   beforeEach(openStoryPage);
+  it('WEB-82 has one main region and one level-one heading', () => {
+    render(<GlobalError error={new Error('x')} retry={vi.fn()} />);
+    expect(screen.getAllByRole('main')).toHaveLength(1);
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+  });
+
   it('WEB-29 a failing root layout still gets an error page with retry', async () => {
     const retry = vi.fn();
     render(<GlobalError error={new Error('x')} retry={retry} />);

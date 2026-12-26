@@ -11,7 +11,7 @@ const toErrorClass = (error: unknown) =>
     : 'Error';
 
 /**
- * Sends one report to Web's endpoint (WEB-51) with a route template, or nothing when no template
+ * Sends one report to Web's endpoint (WEB-51, WEB-79) with a route template, or nothing when no template
  * names the page. Delivery never delays the page, and a lost report is not resent.
  */
 export function sendReport(

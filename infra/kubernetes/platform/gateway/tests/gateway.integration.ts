@@ -94,3 +94,14 @@ test('GW-5 the dashboard and admin endpoints are not exposed', () => {
     assert.doesNotMatch(ports, /dashboard|admin|traefik/, metadata.name);
   }
 });
+
+test.fails('GW-7 answers over HTTPS carry Strict-Transport-Security', () => {
+  // As a header of a route, or as the Gateway implementation's own setting for it.
+  const setting = /Strict-Transport-Security|stsSeconds/i;
+  // The definitions of the kinds only describe such a setting.
+  const objects = render()
+    .filter(({ kind }) => kind !== 'CustomResourceDefinition')
+    .map((object) => JSON.stringify(object));
+  assert.ok(objects.length > 0);
+  assert.ok(objects.some((object) => setting.test(object)));
+});

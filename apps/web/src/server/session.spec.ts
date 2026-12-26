@@ -172,7 +172,7 @@ describe('fetchSessionUser', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('WEB-13 distinct cookies never share a payload', async () => {
+  it('WEB-46 distinct cookies never share a payload', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((_url: string, init: RequestInit) => {
