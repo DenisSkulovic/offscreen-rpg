@@ -26,7 +26,7 @@ test('TV-44 the db entry exposes exactly the two tables', () => {
   expect(Object.keys(tables).sort()).toStrictEqual(['storedText', 'textScope']);
 });
 
-test('TV-16 an ES-module consumer imports the named exports of every entry', () => {
+test('TV-25 TV-43 TV-44 an ES-module consumer imports the named exports of every entry', () => {
   const textStore = store.createTextStore();
 
   expect(root.CorruptContentError).toBeTypeOf('function');

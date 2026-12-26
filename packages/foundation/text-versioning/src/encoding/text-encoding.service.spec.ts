@@ -91,7 +91,7 @@ test('TV-7 TV-8 TV-9 a 3-step chain decodes whole, and from any ancestor', async
   );
 });
 
-test('TV-3 TV-46 TV-47 TV-48 compressed payloads are plain zstd frames a standard decoder reads', async () => {
+test('TV-3 compressed payloads are plain zstd frames a standard decoder reads', async () => {
   const { textEncodingService } = setup();
   const t0 = prose(20_000);
   const t1 = `${t0} more`;
@@ -153,7 +153,7 @@ test.each(EARLIER_STORED)(
   },
 );
 
-test('TV-10 TV-17 a frame with a flipped byte fails as corrupt', async () => {
+test('TV-10 a frame with a flipped byte fails as corrupt', async () => {
   const { textEncodingService } = setup();
   const text = prose(20_000);
   const root = await textEncodingService.encodeFull(text);

@@ -5,6 +5,7 @@ import { must } from '../../test/fixtures/must.js';
 import {
   BASE,
   BASE_ID,
+  BUSY_CALLS,
   ID,
   ILL_FORMED_EDITS,
   KEEPING_BASES,
@@ -113,7 +114,7 @@ test.each([
 );
 
 test.each(ILL_FORMED_EDITS)(
-  'TV-59 prepareText refuses a $which that is not well-formed',
+  'TV-5 prepareText refuses a $which that is not well-formed',
   async ({ text, base }) => {
     const { textStoreService } = setup();
 
@@ -152,7 +153,7 @@ test('TV-81 a read the database refuses rejects with its error', async () => {
   await expect(read).rejects.toMatchObject({ cause: refused });
 });
 
-test('TV-29 TV-60 putTexts with nothing to store creates the scope, inserts no texts and returns no ids', async () => {
+test('TV-29 putTexts with nothing to store creates the scope, inserts no texts and returns no ids', async () => {
   const { textStoreService } = setup();
   const server = makePutDatabase({ stores: false });
 
@@ -180,7 +181,7 @@ test('TV-29 putTexts stores a text without a base as a full frame in one insert 
 });
 
 test.each(KEEPING_BASES)(
-  'TV-29 TV-61 TV-62 putTexts keeps a prepared delta when its base is $base',
+  'TV-29 TV-61 putTexts keeps a prepared delta when its base is $base',
   async ({ bases }) => {
     const { textStoreService } = setup();
 
@@ -192,7 +193,7 @@ test.each(KEEPING_BASES)(
 );
 
 test.each(REFUSING_BASES)(
-  'TV-29 TV-61 TV-62 putTexts falls back to the full frame when the base is $base',
+  'TV-29 TV-61 putTexts falls back to the full frame when the base is $base',
   async ({ bases }) => {
     const { textStoreService } = setup();
 
@@ -234,7 +235,7 @@ test('TV-29 TV-61 a kept delta is stored one deeper than its base, with its byte
   expect(values).toContain(1234 + delta.length);
 });
 
-test('TV-29 TV-61 TV-62 putTexts encodes the full frame itself when the prepared delta is refused and none was prepared', async () => {
+test('TV-29 TV-61 putTexts encodes the full frame itself when the prepared delta is refused and none was prepared', async () => {
   const { textStoreService, encoding } = setup();
   const { prepared } = await prepareEdit(textStoreService);
   const server = makePutDatabase({
@@ -320,7 +321,7 @@ test.each(UNREADABLE_ROWS)(
   },
 );
 
-test('TV-31 TV-66 TV-67 readTexts reads a text with a wrong digest, a broken chain or an erased base as corrupt, for that id only', async () => {
+test('TV-31 TV-66 readTexts reads a text with a wrong digest, a broken chain or an erased base as corrupt, for that id only', async () => {
   const { ids, rows } = await makeCorruptRows();
 
   const found = await read(rows, ids);
@@ -388,13 +389,10 @@ test.each(MEMO_ROWS)('TV-76 readTexts $order', async ({ make }) => {
   expect(found.map(({ text }) => text)).toStrictEqual(texts);
 });
 
-test('TV-31 TV-68 readTexts throws CodecBusyError when the codec is full, and reports no text corrupt', async () => {
-  const busy = makeSinglePermitEncoding();
-  const rows = withTarget(ID, await makeChainRows(['abc'], [ID]));
-  const held = busy.encodeFull('the only permit');
+test.each(BUSY_CALLS)('TV-68 a full codec refuses $call', async ({ start }) => {
+  const encoding = makeSinglePermitEncoding();
 
-  const found = read(rows, [ID], { encoding: busy });
+  const refused = start(setup({ encoding }).textStoreService, encoding);
 
-  await expect(found).rejects.toThrow(CodecBusyError);
-  await held;
+  await expect(refused).rejects.toThrow(CodecBusyError);
 });
