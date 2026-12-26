@@ -12,29 +12,29 @@ So a pull request is finished when the owner can say, after one pass, what chang
 
 ## One pull request, one change
 
-**(B) A pull request is one issue: one outcome, stated in one sentence without "and also".** It is complete: its requirements, tests, code and documentation together, with every check green. Merged alone, with nothing after it, it leaves `main` working.
+**(B) A pull request is one issue: one outcome, stated in one sentence without "and also".** It is complete: everything its kind needs (for a behavior its requirements, tests, code and documentation) is in it, with every check green. Merged alone, with nothing after it, it leaves `main` working.
 
 **(B) It is of one kind.** The kind tells the owner how to read it:
 
-| Kind         | Holds                                                                             | The owner looks for                                |
-| ------------ | --------------------------------------------------------------------------------- | -------------------------------------------------- |
-| Behavior     | What the system or a tool does differently, with its requirement and tests        | Is this what I want, and is it in the right place? |
-| Refactoring  | The same behavior in a better shape; no specification test changes its meaning    | Is it simpler, and is it only that?                |
-| Mechanical   | One repeated edit: a move, a rename, formatting, a generated update               | Is it the same edit everywhere?                    |
-| Data         | A migration of stored data, with only the code that must ship with it             | Can data be lost, and can it be undone?            |
-| Dependencies | Version changes and the edits they force                                          | Why now, and what breaks?                          |
-| Documents    | Requirements, designs, rules and records, with at most the check that guards them | Do I agree with the words?                         |
+| Kind         | Holds                                                                                                        | The owner looks for                                |
+| ------------ | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------- |
+| Behavior     | What the system or a tool does differently, with its requirement and tests                                   | Is this what I want, and is it in the right place? |
+| Refactoring  | The same behavior in a better shape; no specification test changes its meaning                               | Is it simpler, and is it only that?                |
+| Mechanical   | One repeated edit: a move, a rename, formatting, a generated update                                          | Is it the same edit everywhere?                    |
+| Data         | A migration of stored data, with only the code that must ship with it                                        | Can data be lost, and can it be undone?            |
+| Dependencies | Version changes and the edits they force                                                                     | Why now, and what breaks?                          |
+| Documents    | Requirements, designs, rules and records, with at most the checks that guard them and expected-failure tests | Do I agree with the words?                         |
 
-A refactoring that prepares a behavior goes first, in its own pull request. A small cleanup inside the lines the change touches anyway stays with it. A defect found on the way becomes its own pull request, unless the change cannot work without its fix.
+A refactoring that prepares a behavior goes first, as its own issue and pull request; that includes the [reshaping](service-structure.md#code-that-does-not-comply) of an operation the behavior is about to change, unless the move is small. A small cleanup inside the lines the change touches anyway stays with it. A defect found on the way becomes its own pull request, unless the change cannot work without its fix.
 
 ## Size
 
-**Count the hand-written lines added and removed outside tests, and all hand-written files.** `pnpm repo:footprint --base origin/main` gives the lines by kind. Generated files count for nothing, and a deleted file counts as one line.
+**The size is what `pnpm repo:footprint --base <base branch>` prints:** the lines added in the rows for code and config, docs and work records, and the files in every row but generated. Removed lines do not count: they are quick to read.
 
-|                                | Aim for   | Not without the owner's agreement |
-| ------------------------------ | --------- | --------------------------------- |
-| Hand-written lines, no tests   | up to 400 | above 1000                        |
-| Hand-written files, with tests | up to 20  | above 50                          |
+|                            | Aim for   | Not without the owner's agreement |
+| -------------------------- | --------- | --------------------------------- |
+| Lines added, without tests | up to 400 | above 1000                        |
+| Files, with tests          | up to 20  | above 50                          |
 
 - **Between the two,** the description says in one sentence why it was not split.
 - **Above the second,** the owner agrees before the work is built, not when it is finished. When a change grows past it unexpectedly, stop and split it.
@@ -49,21 +49,21 @@ A refactoring that prepares a behavior goes first, in its own pull request. A sm
 
 Cut where the result still makes sense alone:
 
-1. **Requirements first,** when the owner has something to decide: the statements land marked `(not built)`.
+1. **Requirements first,** when the owner has something to decide: the statements land marked `(not built)`, each with its expected-failure test (`it.todo` or `it.fails`).
 2. **Preparation:** refactorings and moves that make room for the change.
 3. **Thin slices of behavior,** each one useful or at least testable from its entry to its data. Prefer a slice through all layers to one layer at a time. Where one unit provides something and others use it, the provider goes first, with its first real use when that fits.
 4. **Exposure:** the route, screen or schedule that makes it reachable. Until then the unfinished capability cannot be reached by anyone.
-5. **Removal** of what was replaced, named in the plan from the start.
+5. **Removal.** What a pull request replaces goes in that same pull request. Where old and new must [exist together](code-quality.md#replacing-and-retiring-code-before-production) for a while, the plan names the later one that removes the old.
 
 A conversion of many units to one pattern lands the first unit alone, so that the owner judges the pattern once. Each later unit is its own pull request, and says that it follows the first.
 
-Never split a transaction, a security boundary or a migration from the code that makes it safe, never put the tests of a changed behavior in another pull request than its code, and never split by file count alone. Existing tests that are only rewritten, with the code unchanged, are a refactoring of their own: they land before the change they protect.
+Never split a transaction, a security boundary or a migration from the code that makes it safe, never put the tests of a changed behavior in another pull request than its code (the expected-failure tests of a requirements-first step excepted), and never split by file count alone. Existing tests that are only rewritten, with the code unchanged, are a refactoring of their own: they land before the change they protect.
 
 ## Order and number waiting
 
 - **At most three wait for the owner at once.** Others stay drafts or are not started. Work on what is waiting before you open more: finished work that nobody has read is not progress.
 - **Independent ones** start from `main` and can be merged in any order.
-- **One that needs an unmerged one** waits for it. When waiting would stop the work, it branches from that branch, is opened as a draft with that branch as its base, and names it in the description. Its diff then shows only its own change, and GitHub points it to `main` when the first is merged. No chain is longer than three.
+- **One that needs an unmerged one** waits for it. When waiting would stop the work, it branches from that branch, is opened as a draft with that branch as its base, and names it in the description. Its diff then shows only its own change, and GitHub points it to `main` when the first is merged. CI does not run again by itself then: merge `origin/main` into it, push, and mark it ready only when that run is green. No chain is longer than three.
 - **GitHub's stacked pull requests (`gh stack`) are not used:** they rebase and force-push the branches above, which rewrites the requirement, test and code commits.
 
 ## The description

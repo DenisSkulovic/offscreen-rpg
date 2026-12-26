@@ -58,7 +58,7 @@ if (!story) return { kind: 'not_found' };
 - **The file list tells the story.** Paths and names alone show which areas changed and which kinds of file. A file whose name does not say why it is in the diff is misnamed or does not belong there.
 - **Ordinary code looks ordinary.** The same kind of file has the same order, names and shape as its neighbors, in the most common form of the language and framework. A clever or merely different way costs the owner a stop, even when it is shorter.
 - **The top of a file says what happens.** The public method reads as the steps; the details are below it.
-- **Nothing in the diff is noise.** Do not reorder, rename or reformat what the change does not need. Move a file in a commit of its own without editing it, so that Git shows a move and the edit shows only the edit.
+- **Nothing in the diff is noise.** Do not reorder, rename or reformat what the change does not need. A file that moves and changes much moves first, in a mechanical pull request: otherwise GitHub shows one file deleted and another added.
 - **A new pattern is announced.** It is accepted as a change of its rule first, and the description names its first use. A pattern the owner meets unannounced while scrolling is a finding.
 
 When code can only be followed with an explanation beside it, change the code ([pull requests](pull-requests.md#when-the-owner-comments)).
