@@ -23,7 +23,7 @@ function opened({ returned }: { returned: boolean }) {
 }
 
 describe('useRefreshOnReturn', () => {
-  it('BLW-5 asks once, also under StrictMode, and its answer replaces the view', async () => {
+  it('BLW-5 BLW-27 asks once, also under StrictMode, and its answer replaces the view', async () => {
     const post = holdPost('refresh', () => HttpResponse.json(active));
     const { client, result, rerender } = opened({ returned: true });
     await waitFor(() => {
@@ -40,7 +40,7 @@ describe('useRefreshOnReturn', () => {
     expect(post.owners).toEqual([OWNER]);
   });
 
-  it('BLW-5 an older read that is still running cannot replace the answer', async () => {
+  it('BLW-27 an older read that is still running cannot replace the answer', async () => {
     const post = holdPost('refresh', () => HttpResponse.json(active));
     const { client, result } = opened({ returned: true });
     const older = Promise.withResolvers<typeof PAYING>();
@@ -58,7 +58,7 @@ describe('useRefreshOnReturn', () => {
     expect(client.getQueryData(KEY)).toEqual(active);
   });
 
-  it('BLW-5 without an answer it ends in an error and leaves the view as it was', async () => {
+  it('BLW-29 without an answer it ends in an error and leaves the view as it was', async () => {
     server.use(http.post('*/api/billing/refresh', () => HttpResponse.error()));
     const { client, result } = opened({ returned: true });
     await waitFor(() => {
@@ -74,7 +74,7 @@ describe('useRefreshOnReturn', () => {
     expect(sent).not.toHaveBeenCalled();
   });
 
-  it('BLW-4 BLW-5 offline, the confirmation is asked at once and not held to be sent later', async () => {
+  it('BLW-25 offline, the confirmation is asked at once and not held to be sent later', async () => {
     const post = holdPost('refresh', () => HttpResponse.json(active));
     onlineManager.setOnline(false);
     opened({ returned: true });
