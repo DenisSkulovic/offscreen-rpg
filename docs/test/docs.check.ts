@@ -57,7 +57,7 @@ const usesRequirementSetHeadings = (page: string): boolean =>
   ).join('|');
 
 describe('Navigation', () => {
-  test('DOC-1 every page is reachable from docs/README.md', () => {
+  test('DOC-5 every page is reachable from docs/README.md', () => {
     const reached = new Set(['docs/README.md']);
     for (const page of reached) {
       for (const target of linkedPages(page)) {
@@ -76,7 +76,7 @@ describe('Navigation', () => {
     assert.equal(brokenLinks('docs'), '');
   });
 
-  test('DOC-3 docs/README.md links each area router and this set', () => {
+  test('DOC-5 docs/README.md links each area router and this set', () => {
     const linked = linkedPages('docs/README.md');
     const expected = [
       ...AREAS.map((area) => `docs/${area}/README.md`),
@@ -229,7 +229,7 @@ describe('Product specification', () => {
     );
   });
 
-  test('DOC-12 the vision, the stakeholders page and the glossary each exist exactly once', () => {
+  test('DOC-11 the vision, the stakeholders page and the glossary each exist exactly once', () => {
     const ofType = (type: string) =>
       product.filter((page) => typeOf(page) === type);
     assert.deepEqual(ofType('vision'), ['docs/product/foundations/vision.md']);
@@ -310,7 +310,7 @@ describe('System requirements', () => {
     );
   });
 
-  test('DOC-22 every concern page uses only the requirement-set headings, in order', () => {
+  test('DOC-13 every concern page uses only the requirement-set headings, in order', () => {
     assert.deepEqual(failures(systemConcerns, usesRequirementSetHeadings), []);
   });
 });

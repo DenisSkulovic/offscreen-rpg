@@ -1,6 +1,6 @@
 # Architecture documentation
 
-**Owns:** what the architecture description in `docs/architecture/` is for, its authority, how to choose and draw views, how it is kept current, and how to audit it. **Does not own:** what `docs/architecture/` must hold ([documentation requirements](../../docs/REQUIREMENTS.md#required-behavior), DOC-25 to DOC-35), the other technical document types and the three layers ([technical documentation](technical-documentation.md)), current-state editing and page structure ([documentation](documentation.md)), or how agents enforce the architecture in plans, code and reviews ([architecture boundaries](architecture-boundaries.md)).
+**Owns:** what the architecture description in `docs/architecture/` is for, its authority, how to choose and draw views, how it is kept current, and how to audit it. **Does not own:** what `docs/architecture/` must hold ([documentation requirements](../../docs/REQUIREMENTS.md#required-behavior), DOC-25 to DOC-35 and DOC-69), the other technical document types and the three layers ([technical documentation](technical-documentation.md)), current-state editing and page structure ([documentation](documentation.md)), or how agents enforce the architecture in plans, code and reviews ([architecture boundaries](architecture-boundaries.md)).
 
 Read this before writing, restructuring or reviewing the architecture description, before a change that alters the system's structure, and before auditing `docs/architecture/` for compliance. An audit applies the rules below; it does not substitute the auditor's own idea of good architecture documentation.
 
@@ -21,7 +21,7 @@ Quality scenarios are the bounds in the system requirements and are not repeated
 
 ## Elements and diagrams
 
-The obligations are [DOC-27 to DOC-30](../../docs/REQUIREMENTS.md#required-behavior). In practice:
+The obligations are [DOC-25 to DOC-27, DOC-29, DOC-30 and DOC-69](../../docs/REQUIREMENTS.md#required-behavior). In practice:
 
 - **One model, many views.** Name an element once and reuse the name everywhere; a reader follows it from context to building blocks to a runtime flow.
 - **Stop at C4 level 3.** Inside a unit, the [services and files](service-structure.md#the-file-list) of its requirement set and the code take over. Never draw code-level diagrams.
@@ -35,7 +35,7 @@ Current is the default and describes the source on `main`; a target needs the la
 
 - **Same change.** A change that adds, removes or moves a building block, changes state ownership, a dependency direction, a trust boundary, a consequential runtime flow or a deployment mapping updates the affected views in the same change. Its absence is incomplete work, not a later documentation task.
 - **Fitness functions.** A principle that can be checked automatically names its check (for example dependency direction through `pnpm lint:deps`). A principle that cannot be checked is marked review only and is checked by [architecture boundaries](architecture-boundaries.md) during review.
-- **Traceability.** [DOC-33 and DOC-34](../../docs/REQUIREMENTS.md#required-behavior): every concept and flow links the system requirements it keeps, and every concern is addressed or listed in risks with its owner.
+- **Traceability.** [DOC-33 and DOC-34](../../docs/REQUIREMENTS.md#required-behavior): every concept and flow links the system pages whose guarantees it keeps, and every system page is linked from a view other than the README.
 
 ## Content that belongs elsewhere
 
@@ -43,7 +43,7 @@ The [technical documentation table](technical-documentation.md#content-that-belo
 
 ## Compliance audit
 
-An audit of `docs/architecture/` checks statements DOC-7 to DOC-10 and DOC-25 to DOC-35 and the invariants DOC-63 to DOC-67 of the [documentation requirements](../../docs/REQUIREMENTS.md), and reports each failure as a finding: file, heading, statement ID, the offending text and its target home. `pnpm docs:check` proves the tested statements; the auditor checks those marked `(inspection)`, spot-checking DOC-35 at least for the building blocks against `pnpm-workspace.yaml`, the package manifests and `infra/`. Material content may never be deleted to pass the audit; it moves to its home.
+An audit of `docs/architecture/` checks statements DOC-7 to DOC-10, DOC-25 to DOC-35 and DOC-69 and the invariants DOC-63 to DOC-67 of the [documentation requirements](../../docs/REQUIREMENTS.md), and reports each failure as a finding: file, heading, statement ID, the offending text and its target home. `pnpm docs:check` proves the tested statements; the auditor checks those marked `(inspection)`, spot-checking DOC-35 at least for the building blocks against `pnpm-workspace.yaml`, the package manifests and `infra/`. Material content may never be deleted to pass the audit; it moves to its home.
 
 **Search leads** for DOC-26 and DOC-31. Each hit is dispositioned; a hit is not itself a verdict, and absence of hits does not prove compliance:
 
