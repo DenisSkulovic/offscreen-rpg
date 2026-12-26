@@ -161,7 +161,7 @@ test('OBJ-26 an aborted read of a stored object is unavailable', async () => {
   await expect(call).rejects.toMatchObject(storageError('unavailable'));
 });
 
-test('OBJ-27 OBJ-34 a deleted object is missing and can be written again, and no other is touched', async () => {
+test('OBJ-18 OBJ-26 OBJ-34 a deleted object is missing and can be written again, and no other is touched', async () => {
   const { storage } = setup();
   await storage.putIfAbsent('t/1', Buffer.from('one'), 'text/plain');
   await storage.putIfAbsent('t/2', Buffer.from('two'), 'text/plain');

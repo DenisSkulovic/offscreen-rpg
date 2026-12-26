@@ -85,6 +85,11 @@ test('OBJ-8 OBJ-37 each prefix on a bucket stores, reads and deletes only its ow
   );
 });
 
+// Accepted, not built: a storage under `tenant` reads `a/k` of the one under `tenant/a`.
+test.todo(
+  'OBJ-37 a storage never reads or deletes an object of one whose prefix lies inside its own',
+);
+
 test.each(OPERATIONS)(
   'OBJ-9 OBJ-21 OBJ-34 $operation sends nothing for an invalid key, a key too long under its prefix or an aborted signal',
   async ({ operation }) => {
