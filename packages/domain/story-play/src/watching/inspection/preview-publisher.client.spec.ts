@@ -113,3 +113,10 @@ describe('preview across processes', () => {
     await assert.rejects(failing.publish('a1', 'x'), /down/);
   });
 });
+
+it.todo(
+  'SP-251 the pieces of a preview are numbered within their model step, which each batch names',
+);
+it.todo(
+  'SP-252 a new try of a model step is numbered from 1 and begins a new batch',
+);

@@ -248,3 +248,11 @@ it('SP-197 the turn stops at the deadline counted from the attempt’s start', a
   assert.ok(past.finished.kind === 'failed');
   assert.equal(past.finished.reason, 'deadline');
 });
+
+it.todo(
+  'SP-243 an answer taken in time is not refused when the turn goes on later',
+);
+it.todo(
+  'SP-246 a step that ends with an error ends the turn with that error and records no failure',
+);
+it.todo('SP-247 a cancelled execution ends the turn without recording an end');

@@ -129,3 +129,14 @@ describe('durable recovery', () => {
     assert.equal(policies.overlap, 'SKIP');
   });
 });
+
+it.todo('SP-242 after the loss of a Worker no finished step runs again');
+it.todo(
+  'SP-244 a file read before the loss of a Worker can be changed after it',
+);
+it.todo('SP-260 a step whose Worker gives no sign of life is run elsewhere');
+it.todo('SP-261 a cancelled execution waits for the step it is running');
+it.todo(
+  'SP-262 an execution that cannot go on ends in time, and recovery ends its attempt',
+);
+it.todo('SP-263 a step whose stored text is gone is not tried again');

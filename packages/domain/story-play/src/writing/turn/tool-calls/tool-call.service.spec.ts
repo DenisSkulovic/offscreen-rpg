@@ -305,3 +305,10 @@ it('SP-57 a row carries the digest the call was run under, or else that of the c
   const plain = await invoke({});
   assert.equal(plain.saved[0]?.inputDigest, digestCall('echo', { say: 'hi' }));
 });
+
+it.todo(
+  'SP-248 a submission already sealed is answered as accepted before the permission is asked',
+);
+it.todo(
+  'SP-249 two copies of one call are answered with the result that was recorded',
+);
