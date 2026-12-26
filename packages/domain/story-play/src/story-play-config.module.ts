@@ -9,10 +9,7 @@ import type {
   StoryPlayEnvironment,
 } from './story-play-config.types.js';
 
-export {
-  ATTEMPT_EXECUTION_MS,
-  STEP_DEADLINE_MS,
-} from './steps/admission/step-admission.rules.js';
+export { STEP_DEADLINE_MS } from './steps/admission/step-admission.rules.js';
 
 /** SP-211: development offers a scripted generator for the scripted mode; live illustrations are disabled. */
 function illustrationGenerators(

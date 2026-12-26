@@ -112,8 +112,9 @@ async function confirmHistoryRetention(
     return;
   }
   const retention = new HistoryRetentionClient(
-    client.workflowService,
+    client.connection,
     config.TEMPORAL_NAMESPACE,
+    config.HEALTH_READY_TIMEOUT_MS,
   );
   checkHistoryRetention(
     config.TEMPORAL_HISTORY_RETENTION,

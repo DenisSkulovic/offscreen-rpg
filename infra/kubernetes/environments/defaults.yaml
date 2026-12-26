@@ -52,7 +52,7 @@ services:
   objectStorage:
     mode: disabled
     external:
-      # What the external store applies to the Temporal payload prefix, such as 4d (WL-24).
+      # What the external store applies to the Temporal payload prefix, such as 5d (WL-24).
       payloadExpiry: ''
   temporal:
     mode: disabled

@@ -1,5 +1,5 @@
 import { readObjectStorageConfig } from '@offscreen/object-storage';
-import { ATTEMPT_EXECUTION_MS } from '@offscreen/story-play/worker';
+import { ATTEMPT_RUN_TIMEOUT_MS } from '@offscreen/story-play/worker';
 import type { z } from 'zod';
 import { ConfigurationError } from './env.errors.js';
 import { schema, type WorkerConfig } from './env.schema.js';
@@ -79,11 +79,11 @@ function refusedForExpiry(env: Settings): string[] {
       ...(payload === undefined ? ['TEMPORAL_PAYLOAD_EXPIRY'] : []),
     ];
   }
-  const execution = ATTEMPT_EXECUTION_MS / 1_000;
+  // The limit that attempts really start with.
+  const run = ATTEMPT_RUN_TIMEOUT_MS / 1_000;
   const outlivesBound =
-    execution + Math.max(history, payload) + DELETION_SECONDS >
-    ERASURE_BOUND_SECONDS;
-  const expiresWhileNeeded = payload < execution + history;
+    run + Math.max(history, payload) + DELETION_SECONDS > ERASURE_BOUND_SECONDS;
+  const expiresWhileNeeded = payload <= run + history;
   return outlivesBound || expiresWhileNeeded
     ? ['TEMPORAL_HISTORY_RETENTION', 'TEMPORAL_PAYLOAD_EXPIRY']
     : [];
