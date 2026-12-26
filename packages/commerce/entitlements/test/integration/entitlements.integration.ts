@@ -105,11 +105,22 @@ test('ENT-6 ENT-12 ENT-33 each change gets the next version and its own record',
     expectedVersion: 1,
   });
 
-  const results = [await setFeature(first), await setFeature(second)];
+  const third = makeNewChange({
+    userId: first.userId,
+    held: true,
+    expectedVersion: 2,
+  });
+
+  const results = [
+    await setFeature(first),
+    await setFeature(second),
+    await setFeature(third),
+  ];
 
   expect(results).toStrictEqual([
     { kind: 'updated', version: 1 },
     { kind: 'updated', version: 2 },
+    { kind: 'updated', version: 3 },
   ]);
   expect(await listRecords(first.userId)).toStrictEqual([
     {
@@ -127,6 +138,15 @@ test('ENT-6 ENT-12 ENT-33 each change gets the next version and its own record',
       version: 2,
       previous_held: true,
       held: false,
+      operator_id: 'operator-1',
+      reason: 'closed access',
+    },
+    {
+      id: third.changeId,
+      feature: 'live_writing',
+      version: 3,
+      previous_held: false,
+      held: true,
       operator_id: 'operator-1',
       reason: 'closed access',
     },

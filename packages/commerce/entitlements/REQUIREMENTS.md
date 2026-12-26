@@ -63,7 +63,7 @@ None: the package reads no setting; its database arrives with each call.
 - **ENT-1** The catalog holds one feature, `live_writing` ([features](../../../docs/product/policies/access-and-entitlements.md#features)).
   Without it, an operator could not give or take the one feature the product lists. (for ENT-P1)
 - **ENT-34** Every account holds `live_writing` by default ([features](../../../docs/product/policies/access-and-entitlements.md#features)).
-  Without it, a new account could not write with real models until an operator gave it the feature. (for ENT-P1)
+  Without it, the first step that asks for the feature would refuse every account to which no operator had given it. (for ENT-P1)
 - **ENT-21** Every feature of the catalog has an explicit kind; checking, changing and reading do not depend on it. (inspection) (no reason found)
 - **ENT-22** If a call names a feature outside the catalog, it is refused with `invalid_input` and changes nothing.
   Without it, a misspelled name could pass for a feature the account holds. (for ENT-P3, ENT-P6)
