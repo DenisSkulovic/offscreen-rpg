@@ -5580,6 +5580,9 @@
                         "attemptId": {
                           "type": "string"
                         },
+                        "step": {
+                          "type": "integer"
+                        },
                         "from": {
                           "type": "integer"
                         },
@@ -5590,7 +5593,14 @@
                           "type": "string"
                         }
                       },
-                      "required": ["type", "attemptId", "from", "to", "text"],
+                      "required": [
+                        "type",
+                        "attemptId",
+                        "step",
+                        "from",
+                        "to",
+                        "text"
+                      ],
                       "additionalProperties": false
                     },
                     {

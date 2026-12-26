@@ -6,6 +6,8 @@ import {
 /** Provisional model text of one attempt. It is never replayed and never a result. */
 export interface Preview {
   attemptId: string;
+  /** The model step of the newest piece; pieces are numbered within it. */
+  step: number;
   /** Above 1, the text before it was never received. */
   firstPiece: number;
   lastPiece: number;
@@ -39,23 +41,34 @@ export function isReadyFor(
   );
 }
 
-/** A gap in the numbered pieces clears the attempt's text (SWB-10); a new attempt starts again. */
+/**
+ * A gap in the numbered pieces of a model step clears the text until another step, or a new try of
+ * one, begins (SWB-30); a new attempt starts again.
+ */
 export function nextPreview(
   current: Preview | undefined,
   frame: Extract<InspectionFrame, { type: 'preview' }>,
 ): Preview {
-  const { attemptId, from, to, text } = frame;
+  const { attemptId, step, from, to, text } = frame;
+  const fresh = {
+    attemptId,
+    step,
+    firstPiece: from,
+    lastPiece: to,
+    text,
+    interrupted: false,
+  };
   if (current?.attemptId !== attemptId) {
-    return {
-      attemptId,
-      firstPiece: from,
-      lastPiece: to,
-      text,
-      interrupted: false,
-    };
+    return fresh;
   }
-  if (current.interrupted || from !== current.lastPiece + 1) {
-    return { ...current, lastPiece: to, text: '', interrupted: true };
+  const begins = step !== current.step || from === 1;
+  if (current.interrupted && begins) {
+    return fresh;
   }
-  return { ...current, lastPiece: to, text: current.text + text };
+  const next = { ...current, step, lastPiece: to };
+  const expected = begins ? 1 : current.lastPiece + 1;
+  if (current.interrupted || from !== expected) {
+    return { ...next, text: '', interrupted: true };
+  }
+  return { ...next, text: current.text + text };
 }
