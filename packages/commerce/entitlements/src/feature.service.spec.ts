@@ -117,7 +117,7 @@ test('ENT-2 ENT-24 a feature the last change granted gets no refusal, from one r
 test.each([
   { when: 'the last change revoked it', rows: [makeStateRow({ held: false })] },
   { when: 'it was never changed', rows: [] },
-])('ENT-23 a feature is refused when $when', async ({ rows }) => {
+])('ENT-23 ENT-35 a feature is refused when $when', async ({ rows }) => {
   const { featureService, db } = setup([makeStateRead(rows)]);
 
   const refusal = await featureService.checkFeature(db, LOOKUP);
@@ -129,7 +129,7 @@ test.each([
   { field: 'feature', lookup: { ...LOOKUP, feature: 'other' } },
   { field: 'user', lookup: { ...LOOKUP, userId: '' } },
 ])(
-  'ENT-17 ENT-22 a check with a $field outside its bounds is refused before any read',
+  'ENT-22 ENT-36 a check with a $field outside its bounds is refused before any read',
   async ({ lookup }) => {
     const { featureService, db, listStatements } = setup();
 
@@ -198,7 +198,7 @@ test('ENT-10 a changed feature shows its state and its last change', async () =>
   });
 });
 
-test('ENT-17 a read for a user outside the bounds is refused before any read', async () => {
+test('ENT-36 a read for a user outside the bounds is refused before any read', async () => {
   const { featureService, db, listStatements } = setup();
 
   const read = await featureService.readFeatures(db, { userId: '' });
@@ -383,7 +383,7 @@ test.each([
   { field: 'version', part: { expectedVersion: 0 } },
   { field: 'feature', part: { feature: 'other' } },
 ])(
-  'ENT-17 ENT-22 a change with a $field outside its bounds is refused before any statement',
+  'ENT-22 ENT-36 a change with a $field outside its bounds is refused before any statement',
   async ({ part }) => {
     const { setFeature, listStatements } = setup();
 

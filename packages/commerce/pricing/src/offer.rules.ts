@@ -10,7 +10,7 @@ export const MEMBERSHIP_OFFER_ID = 'membership-monthly';
 
 const PRICE_ID = /^price_[A-Za-z0-9_]{1,250}$/;
 
-/** Throws when the setting holds something else than a Price ID, without quoting it (PRC-3). */
+/** Throws when the setting holds something else than a Price ID, without quoting it (PRC-3, PRC-7). */
 export function findMembershipOffer(
   env: Readonly<Record<string, string | undefined>>,
 ): MembershipOffer | undefined {
