@@ -72,7 +72,7 @@ function PassageArchive({
   const { storyId } = archive;
 
   // Refused first, before what was read: the address names nothing to show, or no longer does (LW-14).
-  // A further page that fails says so in its list (LW-16).
+  // A further page that fails says so in its list (LW-29).
   const failures = [
     passages.isFetchNextPageError ? null : passages.error,
     documents.isFetchNextPageError ? null : documents.error,

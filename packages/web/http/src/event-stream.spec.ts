@@ -77,7 +77,7 @@ describe('keepStreamOpen', () => {
     vi.unstubAllGlobals();
   });
 
-  it('WH-29 opens one connection with the owner tag and gives it to the caller', () => {
+  it('WH-29 WH-34 opens one connection with the owner tag and gives it to the caller', () => {
     const { given } = keep();
     expect(opened().map((source) => source.url)).toEqual([
       '/api/stories/1/events?owner=owner%201',
@@ -85,7 +85,7 @@ describe('keepStreamOpen', () => {
     expect(given).toEqual(opened());
   });
 
-  it('WH-29 adds the owner tag to the parameters a path already has', () => {
+  it('WH-34 adds the owner tag to the parameters a path already has', () => {
     keep(undefined, '/api/stories/1/events?attempt=2');
     expect(latest().url).toBe(
       '/api/stories/1/events?attempt=2&owner=owner%201',
@@ -141,7 +141,7 @@ describe('keepStreamOpen', () => {
     expect(opened()).toHaveLength(2);
   });
 
-  it('WH-30 waits twice as long after each refusal, at most 60 s, and starts again once accepted', async () => {
+  it('WH-35 waits twice as long after each refusal, at most 60 s, and starts again once accepted', async () => {
     keep();
     for (const ms of [2_000, 4_000, 8_000, 16_000, 32_000, 60_000, 60_000]) {
       const before = opened().length;
@@ -158,7 +158,7 @@ describe('keepStreamOpen', () => {
     expect(opened()).toHaveLength(before + 1);
   });
 
-  it('WH-30 half of the wait is random', async () => {
+  it('WH-35 half of the wait is random', async () => {
     vi.mocked(Math.random).mockReturnValue(0);
     keep();
     latest().refuse();
@@ -168,7 +168,7 @@ describe('keepStreamOpen', () => {
     expect(opened()).toHaveLength(2);
   });
 
-  it('WH-30 opens nothing while the page is hidden or offline, and one stream as soon as neither holds', async () => {
+  it('WH-36 opens nothing while the page is hidden or offline, and one stream as soon as neither holds', async () => {
     keep();
     latest().refuse();
     page.visibilityState = 'hidden';
@@ -191,6 +191,17 @@ describe('keepStreamOpen', () => {
     expect(latest().readyState).toBe(2);
     latest().refuse();
     expect(reads).not.toHaveBeenCalled();
+  });
+
+  it.fails('WH-38 opens nothing for a caller that has already left', () => {
+    keepStreamOpen({
+      path: '/api/stories/1/events',
+      ownerTag: 'owner-1',
+      signal: AbortSignal.abort(),
+      listen: () => undefined,
+      readAgain: () => Promise.resolve(),
+    });
+    expect(opened()).toHaveLength(0);
   });
 
   it('WH-31 opens nothing after a read that made the caller leave, or once it left during the wait', async () => {

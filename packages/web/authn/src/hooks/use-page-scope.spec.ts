@@ -29,7 +29,7 @@ describe('usePageScope', () => {
     expect(fence).toHaveBeenCalledWith('changed');
   });
 
-  it('AW-16 a page outside a scope is a defect', () => {
+  it('AW-37 a page outside a scope is a defect', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     expect(() => renderHook(() => usePageScope('a'))).toThrow(
       'PageIdentity requires OwnerScope',

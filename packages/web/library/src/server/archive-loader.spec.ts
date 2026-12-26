@@ -71,7 +71,7 @@ describe('the first view on the server', () => {
     );
   });
 
-  it('LW-10 LW-23 leaves a failed read to the browser after one attempt', async () => {
+  it('LW-10 leaves a failed read to the browser after one attempt', async () => {
     server.use(
       http.get('*/passages/:number/library', () => refusal(503, 'unavailable')),
     );

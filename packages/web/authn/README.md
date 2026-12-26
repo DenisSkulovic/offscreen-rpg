@@ -23,8 +23,6 @@ The [file list](REQUIREMENTS.md#files) names every source file and its job.
 
 ## Known gaps
 
-- No settings screen yet (AW-10 to AW-13); it needs the settings storage and route written into [Authn](../../platform/authn/REQUIREMENTS.md) and the API.
+- What is not built and which defects are known is in the [open questions](REQUIREMENTS.md#open-questions).
 - `callbackURL` and `errorCallbackURL` are better-auth's option names and fail the naming lint rule; they cannot be renamed.
-- Sign-out carries no owner tag (AW-29): Better Auth's route does not read one, so an old tab signs out whichever session the browser holds now.
-- After a failed sign-in the notice does not appear (AW-4).
 - The owner-scope test reaches into the scope's QueryClient through a module variable, which the React Hooks lint rule rejects.

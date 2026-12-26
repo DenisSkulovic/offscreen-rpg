@@ -20,8 +20,4 @@ describe('SignInButton', () => {
       'Sign-in could not start. Please try again.',
     );
   });
-
-  it.todo(
-    'AW-14 sign-in and sign-out controls have 44 by 44 px targets (browser suite)',
-  );
 });

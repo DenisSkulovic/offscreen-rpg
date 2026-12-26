@@ -16,8 +16,9 @@ Every file and its job: [REQUIREMENTS.md, Files](REQUIREMENTS.md#files).
 
 ## Development
 
-`pnpm test:unit --filter=@offscreen/document-viewer` runs the specification tests, each beside the file it proves (the export test is in `test/public/`) and titled by the `DV` IDs they prove; expected failures mark `(not built)` statements. DV-8 (reflow) needs the browser suite the design system's conformance introduces.
+`pnpm test:unit --filter=@offscreen/document-viewer` runs the specification tests, each beside the file it proves (the export test is in `test/public/`) and titled by the `DV` IDs they prove; expected failures mark `(not built)` statements.
 
 ## Known gaps
 
-DV-8 (reflow at 320 px and 200 % text) waits for a browser suite; jsdom cannot lay out text.
+What is not built or not decided is under [Open questions](REQUIREMENTS.md#open-questions).
+DV-8 is shown in a browser only as far as the page checks of Web go (`apps/web/e2e/pages/usable.spec.ts`): they open the archive with a document at 320 CSS pixels and at 200 % zoom, not with larger text alone.

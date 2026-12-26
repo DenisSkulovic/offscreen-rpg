@@ -97,7 +97,7 @@ describe('archive reads', () => {
     );
   });
 
-  describe('LW-23 an unavailable read is sent again once before the failure shows', () => {
+  describe('LW-12 an unavailable read is sent again once before the failure shows', () => {
     async function sentFor(answer: () => Response) {
       server.use(http.get('*/passages/:number/library', answer));
       const sent = recordRequests();

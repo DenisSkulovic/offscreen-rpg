@@ -103,7 +103,7 @@ describe('sending a call', () => {
     expect(init).not.toHaveProperty('body');
   });
 
-  it('WH-4 sends Accept: application/json', async () => {
+  it('WH-37 sends Accept: application/json', async () => {
     const fetchMock = vi
       .fn<(url: string, init: RequestInit) => Promise<Response>>()
       .mockResolvedValue(json(200, { ok: true }));
@@ -214,7 +214,7 @@ describe('acknowledgement', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it('WH-18 a redirect fails the call, which was sent once', async () => {
+  it('WH-33 a redirect fails the call, which was sent once', async () => {
     const fetchMock = vi.fn(() =>
       Promise.reject(new TypeError('unexpected redirect')),
     );
@@ -314,7 +314,7 @@ describe('deadline and cancellation', () => {
     ]);
   });
 
-  it('WH-15 an already aborted caller sends nothing and rejects with its reason', async () => {
+  it('WH-32 an already aborted caller sends nothing and rejects with its reason', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
     const caller = new AbortController();
@@ -426,7 +426,6 @@ describe('deadline and cancellation', () => {
   });
 });
 
-// WH-9 is met by the host's `fetch` instrumentation; Web's WEB-41 telemetry test proves it on the built server.
 describe('server origin and cookie', () => {
   it('WH-6 WH-7 forwards only the supplied cookie to the supplied origin', async () => {
     const fetchMock = vi

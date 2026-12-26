@@ -59,7 +59,7 @@ describe('useSignOut', () => {
     expect(assign).not.toHaveBeenCalled();
   });
 
-  it('AW-6 leaves also when the person has gone to another page meanwhile, which reloads when it is brought back', async () => {
+  it('AW-6 AW-32 leaves also when the person has gone to another page meanwhile, which reloads when it is brought back', async () => {
     const signOut = authOperation('sign-out');
     const { result, unmount } = signingOut();
     act(() => {
@@ -77,7 +77,23 @@ describe('useSignOut', () => {
     expect(reload).toHaveBeenCalled();
   });
 
-  it('AW-7 the end of the scope cancels it, and nothing leaves', async () => {
+  it('AW-23 leaves nothing in the storage of the browser', async () => {
+    localStorage.clear();
+    const signOut = authOperation('sign-out', 'accepted');
+    const { result } = signingOut();
+    act(() => {
+      result.current.signOut();
+    });
+    await waitFor(() => {
+      expect(assign).toHaveBeenCalledWith('/sign-in');
+    });
+    expect(signOut.sent).toHaveLength(1);
+    const kept = Object.keys(localStorage);
+    localStorage.clear();
+    expect(kept).toEqual([]);
+  });
+
+  it('AW-19 the end of the scope cancels it, and nothing leaves', async () => {
     const signOut = authOperation('sign-out');
     const scope = new AbortController();
     const { result } = signingOut(scope.signal);

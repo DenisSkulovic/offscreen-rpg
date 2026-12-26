@@ -64,7 +64,7 @@ describe('version history region', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('LW-13 a document with one version has no earlier versions', async () => {
+  it('LW-4 a document with one version has no earlier versions', async () => {
     historyAnswers(() => HttpResponse.json([{ versionId: V2, passage: 2 }]));
     renderWithClient(<Region />);
     expect(

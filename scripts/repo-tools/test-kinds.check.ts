@@ -46,7 +46,7 @@ const ROOT = {
   'test:unit:root':
     'node packages/foundation/config/bin/unit-test-vitest.ts --project=unit',
   // Two at a time: every suite makes its own database on the shared server.
-  'test:integration': `turbo run test:integration --concurrency=2 ${TURBO}`,
+  'test:integration': `scripts/with-test-services.sh turbo run test:integration --concurrency=2 ${TURBO}`,
   'test:integration:root':
     'turbo run build --filter=@offscreen/api --filter=@offscreen/web^... && vitest run --project=integration',
   'test:e2e': `turbo run test:e2e ${TURBO}`,

@@ -113,7 +113,7 @@ describe('OwnerScope', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  it('AW-17 handles an owner refusal from a command and never sends it again', async () => {
+  it('AW-17 AW-34 handles an owner refusal from a command and never sends it again', async () => {
     const run = vi.fn(() => Promise.reject(asError(ownerChanged)));
     render(scope('a', <Mutation run={run} />));
     client.setQueryData(['private'], 'secret');
@@ -169,7 +169,7 @@ describe('OwnerScope', () => {
     expect(after).toHaveBeenCalledWith(true);
   });
 
-  it('AW-17 cancels in-flight reads, whose late result cannot return to the cache', async () => {
+  it('AW-34 cancels in-flight reads, whose late result cannot return to the cache', async () => {
     const reads: { signal: AbortSignal; settle: (value: string) => void }[] =
       [];
     function Slow() {
@@ -249,7 +249,7 @@ describe('OwnerScope', () => {
     expect(run).toHaveBeenCalledTimes(again);
   });
 
-  it('AW-20 a command issued offline fails at once and is not sent on reconnect', async () => {
+  it('AW-35 a command issued offline fails at once and is not sent on reconnect', async () => {
     const run = vi.fn(() => Promise.reject(new ApiError(0, 'transport')));
     render(scope('a', <Mutation run={run} />));
     act(() => {
@@ -269,7 +269,7 @@ describe('OwnerScope', () => {
     expect(run).toHaveBeenCalledTimes(1);
   });
 
-  it('AW-20 a command is not retried, not even after a transient failure', async () => {
+  it('AW-35 a command is not retried, not even after a transient failure', async () => {
     const run = vi.fn(() => Promise.reject(new ApiError(503, 'unavailable')));
     render(scope('a', <Mutation run={run} />));
     screen.getByRole('button', { name: 'Send' }).click();
@@ -322,4 +322,74 @@ describe('OwnerScope', () => {
     );
     finish('late');
   });
+
+  it.fails(
+    'AW-26 a scope ending after a command without a known outcome says that it is unknown',
+    async () => {
+      const run = () => Promise.reject(new ApiError(0, 'transport'));
+      const view = render(scope('a', <Mutation run={run} />));
+      await userEvent
+        .setup()
+        .click(screen.getByRole('button', { name: 'Send' }));
+      await waitFor(() => {
+        expect(client.getMutationCache().getAll()[0]?.state.status).toBe(
+          'error',
+        );
+      });
+      view.rerender(
+        scope(
+          'a',
+          <Query id="gone" run={() => Promise.reject(asError(ownerChanged))} />,
+        ),
+      );
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        /may or may not have/i,
+      );
+    },
+  );
+
+  // How a feature tells the scope is open; Story Play and Stories resolve with such a word today.
+  it.fails(
+    'AW-26 a scope ending after a feature recorded an unknown outcome says that it is unknown',
+    async () => {
+      const view = render(
+        scope('a', <Mutation run={() => Promise.resolve('stillUnknown')} />),
+      );
+      await userEvent
+        .setup()
+        .click(screen.getByRole('button', { name: 'Send' }));
+      await waitFor(() => {
+        expect(client.getMutationCache().getAll()[0]?.state.status).toBe(
+          'success',
+        );
+      });
+      view.rerender(
+        scope(
+          'a',
+          <Query id="gone" run={() => Promise.reject(asError(ownerChanged))} />,
+        ),
+      );
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        /may or may not have/i,
+      );
+    },
+  );
+
+  it.fails(
+    'AW-26 a command that was refused is not said to have perhaps taken effect',
+    async () => {
+      const run = () => Promise.reject(asError(ownerChanged));
+      render(scope('a', <Mutation run={run} />));
+      await userEvent
+        .setup()
+        .click(screen.getByRole('button', { name: 'Send' }));
+      expect(await screen.findByRole('alert')).not.toHaveTextContent(
+        /may or may not have/i,
+      );
+    },
+  );
+
+  it.todo(
+    'AW-31 a page still open shows nothing private once its session ended in another tab (browser suite)',
+  );
 });
