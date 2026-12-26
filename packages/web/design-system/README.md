@@ -81,13 +81,12 @@ Decorative scenery that `data-art="off"` removes carries `data-scenery`.
 
 ## Visual language
 
-The application is one stable surface whose atmosphere may change with its content. Whatever the content brings, a person recognizes the same text roles, controls, statuses and navigation. What the product must do for its readers is in the [reading and choosing experience](../../../docs/product/experience/reading-and-choosing.md) and the [accessibility policy](../../../docs/product/policies/accessibility.md); this section is how the interface looks while doing it. The final art direction is not selected.
+The application is one stable surface whose atmosphere may change with its content. What the product decided about its look is in [presentation](../../../docs/product/experience/reading-and-choosing.md#presentation) and the [accessibility policy](../../../docs/product/policies/accessibility.md); this section is how the interface looks while doing it. The final art direction is not selected.
 
 - **One foundation.** Typography, spacing, focus, disabled and pending controls, panels, menus, notifications and motion share one deliberate identity across every surface. A one-off that contradicts the rest is a design failure.
-- **Layers.** The person's preferences outrank the platform, which outranks the lasting look of the content, which outranks the look of one part of it, which outranks accents in the text ([DS-40](REQUIREMENTS.md#invariants)). The lasting look does not drift from part to part; the look of a part is tied to that part, and a quiet one may carry none. What an appearance may change is bounded by [DS-15](REQUIREMENTS.md#required-behavior).
-- **No generated layout.** A model never authors HTML, layout or commands. Dramatic content does not bring huge headers, glowing borders or a HUD; a few intentional details beat everything competing for attention.
-- **Components serve jobs.** A component is built when a surface needs it, such as text to read, a group of options, navigation, a read-only view of the past, system feedback (waiting, accepted, blocked, uncertain, failed, recovered: never by color or animation alone), pictures and ordinary forms.
-- **Specimens across atmospheres.** Beyond the per-family stories ([DS-36](REQUIREMENTS.md#required-behavior)), the same text and options are shown across contrasting atmospheres (light, dark, colorful, abstract, no art) to judge that roles, options and behavior stay the same in each.
+- **Layers.** Which look outranks which is [DS-40](REQUIREMENTS.md#invariants), and what an appearance may change is [DS-15](REQUIREMENTS.md#required-behavior).
+- **Components serve jobs.** A component is built when a surface needs it. System feedback is never given by color or animation alone.
+- **Specimens across atmospheres.** Beyond the examples of each family ([DS-36](REQUIREMENTS.md#required-behavior)), parts are shown together in contrasting atmospheres ([DS-65](REQUIREMENTS.md#required-behavior)), to judge that roles, options and behavior stay the same in each.
 
 ## Import boundary enforcement
 
