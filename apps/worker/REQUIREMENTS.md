@@ -117,6 +117,10 @@ How each hosted transport meets the host statements. A source is written here wi
 - **WRK-68** In staging and production, a Worker with a writer route refuses to start when the longest execution of an attempt, the longer of the two periods of WRK-67 and one day for the deletion itself are together longer than the [bound for an erased story](../../docs/system/privacy-and-data-lifecycle.md#bounds). (not built)
 - **WRK-69** In staging and production, a Worker with a writer route refuses to start when stored payloads expire before the longest execution of an attempt and the time its history is kept are both over. (not built)
   Without it, a running turn could lose the text it still needs, or a kept history could no longer be read.
+- **WRK-70** In staging and production, a Worker with a writer route refuses to start unless Temporal itself reports the declared retention for its namespace. (not built)
+  Without it, a namespace whose retention was changed by hand, or never applied, would pass WRK-67 to WRK-69.
+- **WRK-71** The smallest drain deadline the role accepts lies above the longest try of a step of an attempt ([SP-258](../../packages/domain/story-play/REQUIREMENTS.md#bounds)), and not only above the deadline of the turn. (not built)
+  Without it, WRK-20 would not hold for a model call that is settled after the deadline.
 
 ## Invariants
 
@@ -156,7 +160,7 @@ Three services, as the owner approved on 2026-12-23. All three live as long as t
 
 `WorkerHostService` starts before the code it hosts may be loaded (WRK-33), so it is given a loader in its constructor and calls the `TaskQueueService` that the loaded wiring creates.
 
-These statements hold for the unit as a whole and no service carries them: WRK-3, WRK-5, WRK-9, WRK-20, WRK-41, WRK-43, WRK-44, WRK-48, WRK-50 to WRK-56, WRK-58, WRK-60, WRK-62, WRK-65 and WRK-67 to WRK-69. The settings are refused by the rules in `config/`, the role's statements are met by its composition in `roles/`, and the rest by the Worker's design and deployment.
+These statements hold for the unit as a whole and no service carries them: WRK-3, WRK-5, WRK-9, WRK-20, WRK-41, WRK-43, WRK-44, WRK-48, WRK-50 to WRK-56, WRK-58, WRK-60, WRK-62, WRK-65 and WRK-67 to WRK-71. The settings are refused by the rules in `config/`, the role's statements are met by its composition in `roles/`, and the rest by the Worker's design and deployment.
 
 ## Files
 
@@ -197,6 +201,7 @@ Paths are relative to `src/`. A service used by one other service sits inside th
 | `roles/story-play.module.ts`                         | `createStoryPlayRole`: the database, object storage, Temporal client and converter, Models services and Story Play's services, their readiness check and the order in which they close                     | What a setting means or whether it is accepted: `roles/story-play-settings.rules.ts` and `config/`; Redis: `roles/story-notices.client.ts` |
 | `roles/story-play-config.mapper.ts`                  | The role's connections and settings as Story Play's configuration: its deployment, starts, hints, previews, illustrations and attempt-end reports (WRK-53, WRK-64)                                         | Opening or closing a connection: `roles/story-play.module.ts`                                                                              |
 | `roles/story-play-workload.module.ts`                | `createStoryPlayWorkload`: the Workflows file and Activities the role registers through Story Play's Worker entry, and its recovery schedule at start (WRK-60, WRK-62)                                     | Opening a connection: `roles/story-play.module.ts`                                                                                         |
+| `roles/history-retention.client.ts` (not built)      | `HistoryRetentionClient`: asks Temporal how long the namespace keeps a history, and refuses the start when that is not the declared time (WRK-70)                                                          | The checks of the declared periods: `config/env.rules.ts`                                                                                  |
 | `roles/story-play-settings.rules.ts`                 | The settings turned into the deployment, the database settings, the live and scripted transports and each route's model options, or refused (WRK-51, SP-203)                                               | Loading the script module: `roles/script-module.client.ts`                                                                                 |
 | `roles/story-notices.client.ts`                      | `StoryNoticesClient`: the cache client and the previews' own client, connected in the background, each failure a fixed diagnostic; a story's hint, whose loss changes nothing (WRK-31, WRK-52)             | What a preview message holds: `@offscreen/story-play/inspection`                                                                           |
 | `roles/script-module.client.ts`                      | Loads the configured script module and checks that it and its answers have the shape of a provider's (WRK-50)                                                                                              | Which deployment may script: `config/env.rules.ts`                                                                                         |

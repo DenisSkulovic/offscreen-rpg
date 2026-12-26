@@ -108,3 +108,7 @@ Story Workbench is exactly these files ([what this section is](../../../.agents/
 - Existence in a release build: excluded by the host ([WEB-19, WEB-20](../../../apps/web/REQUIREMENTS.md)).
 - Browsing the Library's history as a tree: no workbench consumer asks for it yet.
 - Persisting panel sizes.
+
+## Open questions
+
+- SWB-10 judges a gap, and the first piece, within the whole attempt. That part goes when the numbers begin again with each model step, and SWB-30 replaces it (step 5 of [TURN-01](../../../work/open/turn-steps/PROPOSAL.md#order-of-work)). The rest of SWB-10 stays.
