@@ -580,9 +580,19 @@ These statements hold for the running system and go, or change, in the pull requ
 | ------ | --------------------------------------------------------------------------------------- | -------------- | ---- |
 | SP-149 | The count per attempt by the Worker that runs it, which goes on from step to step       | SP-251, SP-252 | 5    |
 | SP-181 | A piece published with its first and last number alone, without its model step          | SP-251         | 5    |
-| SP-223 | One span for each run, and the outcome `interrupted`; `left` stays for a turn that ends | SP-253, SP-254 | 8    |
+| SP-223 | One span for each run, and the outcome `interrupted`; `left` stays for a turn that ends | SP-253, SP-254 | 4    |
 | SP-224 | A report each time, without exception                                                   | SP-257         | 8    |
 | SP-227 | Tool counts only of the run that ended the attempt                                      | SP-256         | 8    |
+
+The new statements are built in these steps:
+
+- Step 2: OBS-51 to OBS-55.
+- Step 3: SP-248, SP-249.
+- Step 4: SP-245, SP-253 to SP-255.
+- Step 5: SP-251, SP-252, SWB-30.
+- Step 6: WRK-67 to WRK-70, WL-24, OS-10.
+- Step 8: SP-242 to SP-244, SP-246, SP-247, SP-256 to SP-265, WRK-71.
+- Step 9: SP-250.
 
 ### Defects to fix
 
