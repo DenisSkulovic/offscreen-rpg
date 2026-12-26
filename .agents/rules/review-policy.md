@@ -56,7 +56,7 @@ One substantive review, one coordinated correction of the blocking findings, the
 
 - **Requirements:** the target set is clear, complete, minimal, coherent and classified by strength; nothing protected was dropped or invented without its owner; the specifications are current after the change.
 - **Completeness:** each required property is met, violated, partial or unverified.
-- **Necessity:** how much of the retained code, state, interfaces and flow the requirements need, compared with a credible simplest sufficient alternative. Machinery that serves no requirement is a finding, and so is code that no specification test exercises ([unexercised code](verification.md#tests-are-specification)): it is a missing statement, a missing test or unnecessary.
+- **Necessity:** how much of the retained code, state, interfaces and flow the requirements need, compared with a credible simplest sufficient alternative, under the [construction rule](construction.md). Machinery that serves no requirement is a finding, and so is code that no specification test exercises ([unexercised code](verification.md#tests-are-specification)): it is a missing statement, a missing test or unnecessary.
 - **Transition:** data, external contracts, permissions, financial integrity, durability and necessary compatibility are preserved on the way.
 
 A mechanism can be both incomplete and overbuilt; report both. For a significant simplification, show before and after requirement coverage, complexity and footprint.

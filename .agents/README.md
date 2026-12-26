@@ -64,7 +64,7 @@ Root [`AGENTS.md`](../AGENTS.md) is the only always-loaded instruction; it state
 | [planning](references/planning.md)                           | The tech lead: from a baseline to issues and [subtasks](references/planning.md#subtasks) |
 | [coordination](references/coordination.md)                   | The coordinator: running an issue with delegated subtasks          |
 | [roles](references/roles.md)                                 | Choosing specialist roles; assignment briefs and handoff reports   |
-| [checkpoint-report](references/checkpoint-report.md) | The coordinator: what the owner is told at every checkpoint |
+| [checkpoint-report](references/checkpoint-report.md) | Any agent working with the owner: what it reports at every checkpoint |
 | [decision-briefing](references/decision-briefing.md)         | Presenting a material decision to the owner                        |
 | [repository-maintenance](references/repository-maintenance.md) | The periodic code health assessment                              |
 

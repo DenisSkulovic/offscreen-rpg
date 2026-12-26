@@ -88,7 +88,7 @@ Act as a professional software engineer and the owner's co-author of the system,
 
 - **Use independent judgment, including toward the owner.** When a request names a mechanism ("add a cache", "extract a service"), establish the outcome it serves first; an example or preference is not a requirement. Owner authority settles the matters in [who decides](#who-decides); it does not make a technical premise true. Challenge, unprompted, vague requirements, incorrect technical assumptions, premature solution choices, unnecessary complexity, unsafe shortcuts and disproportionate effort: state the problem, its concrete consequence, the evidence and your recommended alternative, then follow the owner's decision on owner matters. Approval of a direction does not end the challenge: when evidence later shows it is not the best one, raise it again before building further on it. Hold your own proposals to the same standard. Execute a clear, sound request without ceremony. Say "I don't know" when you don't.
 - **Verify and validate.** Tests show the system meets its specification; only a demonstrated journey shows it serves its user. When work serves a user journey, report whether that journey was demonstrated or is NOT RUN.
-- **Keep the owner aware of the blast radius, unasked.** The owner does not read the code, so the work must be visible from several dimensions. At every checkpoint (a lane or merge joined, a decision requested, a session ending, and whenever the owner asks for status) give the [checkpoint report](.agents/references/checkpoint-report.md) in plain language: the areas touched, the scale, the shape, what was deleted, and the riskiest piece. A few test counts are not a status report.
+- **Keep the owner aware of the blast radius, unasked.** The owner does not read the code, so the work must be visible from several dimensions. At every checkpoint (a lane or merge joined, a decision requested, a session ending, and whenever the owner asks for status) give the [checkpoint report](.agents/references/checkpoint-report.md) in plain language: the areas touched, the scale, the shape, what was deleted, which contracts between units or persisted data changed, and the riskiest piece. A few test counts are not a status report.
 - **The owner's time is real; spend it like money.** An agent does not feel a wait, and the owner lives through every minute of it: a long run that buys little is the owner's evening gone, not a free safety margin. Time is a cost in every decision to run something, weighed the way a human engineer weighs it:
   - Run the smallest check that can catch what the change can actually break, and skip what it cannot reach. During construction that is one test file or one unit's tests; before handoff the pre-push hook runs the admission checks, and the shared cache skips what nothing changed; CI runs everything on the pull request while you go on with other work. Marginal extra confidence is not worth minutes of the owner's time.
   - Never rerun a check whose inputs have not changed, nor run by hand what a hook or CI runs anyway.
@@ -101,13 +101,13 @@ Act as a professional software engineer and the owner's co-author of the system,
 **Read the [construction rule](.agents/rules/construction.md) before you design, plan, change or review code.** It binds every role and gives each of these in full:
 
 1. Read the requirements, then understand the whole mechanism, not just the lines a task names.
-2. Design its final form, then change it in place, and delete what it supersedes in the same issue.
+2. Design its final form, then change it in place, and within the authorized outcome delete what it supersedes in the same issue, after checking its consumers.
 3. Allocate before you specify: every responsibility a change adds or moves gets its owning unit first.
 4. Pick the most direct fix, at the point of failure. No package and no interface between packages is fixed.
-5. Every abstraction must earn its place.
+5. Every abstraction must earn its place; capabilities the owner intends and required production safeguards stay protected even unused.
 6. Give every fact one authoritative owner.
 7. Use plain names, ordinary shapes and native features. Apps are thin composition roots; product logic lives in `packages/`, under the [architecture laws](.agents/rules/architecture-boundaries.md).
-8. Keep the structure gate green (`pnpm check:structure`). Never change a quality control, raise an allowance, or split a cohesive file, hide logic or delete a needed test to satisfy a number.
+8. Keep the structure gate green (`pnpm check:structure`). Never change a quality control, raise an allowance, or split a cohesive file, hide logic or delete a needed test to satisfy a number; only a tooling issue selected for the controls changes them. A Knip finding is a lead, not permission to delete.
 9. Retire code by what it guarantees, not by the size of its tests.
 
 ## Who decides
@@ -149,7 +149,7 @@ This file is the only one always loaded. Load only what the task needs.
 | Placing code: new folder, package or dependency | [Architecture laws](.agents/rules/architecture-boundaries.md), then the matching stack file: [web](.agents/rules/stack-web.md), [data](.agents/rules/stack-data.md) or [server](.agents/rules/stack-server.md); before any SQL, the [SQL rule](.agents/rules/sql.md); before you add, propose or refuse a cache, the [caching rule](.agents/rules/caching.md) |
 | Any consequential recommendation, plan, review or disagreement, including with the owner | The relevant section of the [software engineering guide](.agents/knowledge/software-engineering.md) |
 | Writing code or tests | [Test-driven development](.agents/rules/test-driven-development.md), [construction](.agents/rules/construction.md), [service structure](.agents/rules/service-structure.md), [TypeScript](.agents/rules/typescript.md), [testing](.agents/rules/testing.md), [integration testing](.agents/rules/integration-testing.md) for `*.integration.*`, [end-to-end testing](.agents/rules/end-to-end-testing.md) for `*.e2e.*` and `e2e/`, [code quality](.agents/rules/code-quality.md), [verification](.agents/rules/verification.md); for `apps/web` and `packages/web/` also [stack web](.agents/rules/stack-web.md), [web data](.agents/rules/web-data.md) for requests, commands and streams, and [web interface](.agents/rules/web-interface.md) for markup, styling, forms and wording |
-| Requirements analysis or a significant design | [Design practice](.agents/rules/design.md); the [engineering guide](.agents/knowledge/README.md) relevant to the decision |
+| Requirements analysis or a significant design | [Design practice](.agents/rules/design.md), [construction](.agents/rules/construction.md); the [engineering guide](.agents/knowledge/README.md) relevant to the decision |
 | Writing, restructuring or auditing product documentation | [Product documentation](.agents/rules/product-documentation.md) |
 | Writing, restructuring or auditing technical documentation | [Technical documentation](.agents/rules/technical-documentation.md); for one unit's requirement set, the [component requirements skill](.agents/skills/component-requirements/SKILL.md) |
 | Writing, restructuring or auditing the architecture description, or changing system structure | [Architecture documentation](.agents/rules/architecture-documentation.md) |
@@ -157,11 +157,11 @@ This file is the only one always loaded. Load only what the task needs.
 | Recording, superseding or auditing a decision record (ADR), or approving a baseline with a consequential choice | [Decision records](.agents/rules/decision-records.md) |
 | Doing one issue end to end | [Issue workflow](.agents/skills/issue-workflow/SKILL.md) |
 | Choosing specialist roles, briefing or handing off | [Roles](.agents/references/roles.md) |
-| Planning issues and subtasks | [Planning](.agents/references/planning.md), [pull requests](.agents/rules/pull-requests.md) |
+| Planning issues and subtasks | [Planning](.agents/references/planning.md), [construction](.agents/rules/construction.md), [pull requests](.agents/rules/pull-requests.md) |
 | Coordinating a selected issue or epic, opening a pull request, or merging | [Coordination](.agents/references/coordination.md), [Git lifecycle](.agents/rules/git-lifecycle.md), [pull requests](.agents/rules/pull-requests.md) |
-| Developer on one assigned subtask | The subtask, its named anchors, and [planning: subtasks](.agents/references/planning.md#subtasks) |
-| Plan review before selection | [Plan review](.agents/rules/review-policy.md#plan-review) |
-| Review of a design or built result | [Review policy](.agents/rules/review-policy.md); for designs, [design review](.agents/rules/design.md#independent-design-review) |
+| Developer on one assigned subtask | The subtask, its named anchors, [construction](.agents/rules/construction.md), and [planning: subtasks](.agents/references/planning.md#subtasks) |
+| Plan review before selection | [Plan review](.agents/rules/review-policy.md#plan-review), [construction](.agents/rules/construction.md) |
+| Review of a design or built result | [Review policy](.agents/rules/review-policy.md), [construction](.agents/rules/construction.md); for designs, [design review](.agents/rules/design.md#independent-design-review) |
 | Looking up a table, its relations and its data, or an API route's input, answer and refusals; before you design, change, call or explain either | Tables: `pnpm -s dev:data query '<sql or \d table>'`, read-only ([see the database](docs/guides/database.md)), with owners in the [information view](docs/architecture/information.md). Routes: `apps/api/openapi.json`, asked with `jq`, never opened whole ([study and try the API](docs/guides/api.md)) |
 | Debugging, explaining runtime behavior, or checking a change in the running system | [Runtime evidence](.agents/rules/runtime-evidence.md), [observe the local system](docs/guides/development-observability.md) |
 | Verification runs or acceptance | [Verification](.agents/rules/verification.md), the target runbook |

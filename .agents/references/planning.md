@@ -45,7 +45,7 @@ Before writing subtasks, name the current requirements and the target delta, or 
 
 Every target requirement in scope ends up covered by a retained, modified or added mechanism, or is recorded as unverified with its verification owner.
 
-Name three approaches (fix at the point of failure, work around it elsewhere, add an abstraction) and pick the direct fix unless one sentence says why it fails. Each fact gets one owner. Build a capability only for a consumer in this increment or an owner intent. Size the expected change with `pnpm repo:footprint --base <ref>`; positive net growth must earn its place against a smaller direct alternative, and the plan, not the developer, makes that case for new machinery.
+Follow the [construction rule](../rules/construction.md). Name three approaches (fix at the point of failure, work around it elsewhere, add an abstraction) and pick the direct fix unless one sentence says why it fails. Each fact gets one owner. Build a capability only for a consumer in this increment or an owner intent. Size the expected change with `pnpm repo:footprint --base <ref>`; positive net growth must earn its place against a smaller direct alternative, and the plan, not the developer, makes that case for new machinery.
 
 ## Dependencies and parallel dispatch
 

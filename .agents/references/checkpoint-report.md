@@ -1,6 +1,6 @@
 # Checkpoint report | what the owner is told, unasked
 
-**Owns:** what the coordinating session reports to the owner at a checkpoint. **Does not own:** the description of a pull request ([pull requests](../rules/pull-requests.md#the-description)), a request for a decision ([decision briefing](decision-briefing.md)), or a subtask's verification record ([planning](planning.md#subtask-verification-record)).
+**Owns:** what any agent working with the owner reports at a checkpoint. **Does not own:** the description of a pull request ([pull requests](../rules/pull-requests.md#the-description)), a request for a decision ([decision briefing](decision-briefing.md)), or a subtask's verification record ([planning](planning.md#subtask-verification-record)).
 
 **Keep the owner aware of the blast radius, unasked.** The owner does not read the code, so the work must be visible from several dimensions. At every checkpoint (a lane or merge joined, a decision requested, a session ending, and whenever the owner asks for status) report in plain language:
 

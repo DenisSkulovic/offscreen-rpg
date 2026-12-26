@@ -39,7 +39,7 @@ For each subtask verification record:
 
 ## Gate at checkpoints and merges
 
-- **Checkpoint** (after about five subtasks, a risky integration or an ownership transition): run `pnpm check:structure` on the combined tree and the tests that point owns. Commit the coherent milestone, not one commit per developer. Then continue without another approval.
+- **Checkpoint** (after about five subtasks, a risky integration or an ownership transition): run `pnpm check:structure` on the combined tree and the tests that point owns. Commit the coherent milestone, not one commit per developer. Give the owner the [checkpoint report](checkpoint-report.md), then continue without another approval.
 - **Merge:** before the pull request to `main`, or under the lock of an epic branch, the integrator runs the target's copy of the gate ([structure gate at merge](../rules/git-lifecycle.md#structure-gate-at-merge)).
 - Run broader suites only at the point that owns them; reuse trustworthy unchanged evidence.
 
