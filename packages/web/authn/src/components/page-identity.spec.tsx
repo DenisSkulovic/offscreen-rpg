@@ -12,7 +12,7 @@ function Probe({ onClient }: { onClient: (client: QueryClient) => void }) {
 }
 
 describe('PageIdentity', () => {
-  it('AW-16 drops the private interface and reloads once for another session', async () => {
+  it('AW-16 AW-34 drops the private interface and reloads once for another session', async () => {
     const reload = vi.fn();
     vi.stubGlobal('location', { reload });
     const clients = new Set<QueryClient>();

@@ -93,7 +93,7 @@ describe('documents region', () => {
     expect(await screen.findByText('a.txt')).toBeVisible();
   });
 
-  it('LW-12 Try again keeps the focus while the documents are read again, and another passage starts at loading', async () => {
+  it('LW-11 LW-12 Try again keeps the focus while the documents are read again, and another passage starts at loading', async () => {
     libraryAnswers(() => refusal(409, 'writing_unavailable'));
     const view = show();
     const again = await screen.findByRole('button', { name: 'Try again' });
@@ -111,7 +111,23 @@ describe('documents region', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('LW-16 documents are read in pages the reader extends, and after the last one the focus is on their heading', async () => {
+  it.fails(
+    'LW-36 the focus stays in the documents when Try again succeeds',
+    async () => {
+      libraryAnswers(() => refusal(409, 'writing_unavailable'));
+      show();
+      const again = await screen.findByRole('button', { name: 'Try again' });
+      libraryAnswers(() =>
+        HttpResponse.json({ items: [entry(KEPT, 'notes/a.txt')] }),
+      );
+      await userEvent.click(again);
+      await screen.findByRole('link', { name: 'a.txt' });
+      const region = screen.getByRole('navigation', { name: 'Documents' });
+      expect(region.contains(document.activeElement)).toBe(true);
+    },
+  );
+
+  it('LW-16 LW-28 documents are read in pages the reader extends, and after the last one the focus is on their heading', async () => {
     server.use(
       http.get('*/passages/:number/library', ({ request }) => {
         const cursor = new URL(request.url).searchParams.get('cursor');
@@ -135,7 +151,7 @@ describe('documents region', () => {
     });
   });
 
-  it('LW-12 LW-16 keeps what is listed when a further page fails', async () => {
+  it('LW-29 keeps what is listed when a further page fails', async () => {
     server.use(
       http.get('*/passages/:number/library', ({ request }) =>
         new URL(request.url).searchParams.has('cursor')
@@ -156,7 +172,7 @@ describe('documents region', () => {
     expect(screen.getByRole('link', { name: 'a.txt' })).toBeVisible();
   });
 
-  it('LW-12 a list whose further page failed is not read again when the reader comes back', async () => {
+  it('LW-31 a list whose further page failed is not read again when the reader comes back', async () => {
     server.use(
       http.get('*/passages/:number/library', ({ request }) =>
         new URL(request.url).searchParams.has('cursor')

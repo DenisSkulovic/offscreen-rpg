@@ -12,7 +12,7 @@ describe('public surface', () => {
     expect(typeof root.ArchiveScreen).toBe('function');
   });
 
-  it('LW-22 the server entry exports exactly loadArchive', () => {
+  it('LW-21 the server entry exports exactly loadArchive', () => {
     expect(names(server)).toEqual(['loadArchive']);
     expect(Object.values(server).every((v) => typeof v === 'function')).toBe(
       true,
