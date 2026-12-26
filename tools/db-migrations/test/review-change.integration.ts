@@ -19,7 +19,7 @@ delete process.env.GIT_INDEX_FILE;
 delete process.env.GIT_COMMON_DIR;
 
 describe('reviewMigrationChange against a git fixture', () => {
-  it('accepts an unchanged history and refuses a rewritten migration', () => {
+  it('MIG-10 accepts an unchanged history and refuses a rewritten migration', () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'review-change-'));
     try {
       const git = (...args: string[]) =>

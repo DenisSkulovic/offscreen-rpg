@@ -10,6 +10,10 @@ import {
   proxyActivities,
   sleep,
 } from '@temporalio/workflow';
+import {
+  DEFAULT_RECOVERY_LIMITS,
+  LONGEST_STEP_TRY_MS,
+} from '../writing/recovery/recovery.rules.js';
 import { StorytellerTurnService } from '../writing/turn/storyteller-turn.service.js';
 import type { AttemptActivities } from './attempt.activities.js';
 import type { IllustrationActivities } from './illustration.activities.js';
@@ -22,7 +26,7 @@ const HEARTBEAT_TIMEOUT = '30 seconds';
  * execution waits for it (SP-261), and a payload that is gone for good is not tried again (SP-263).
  */
 function attemptStep(
-  startToCloseTimeout: '2 minutes' | '5 minutes' | '5.5 minutes',
+  startToCloseTimeout: '2 minutes' | '5 minutes' | typeof LONGEST_STEP_TRY_MS,
   maximumAttempts: number,
   activityId?: string,
 ) {
@@ -60,7 +64,7 @@ export async function storyAttemptWorkflow({
   // Each call is found in the history by its own identity (SP-264).
   const finished = await turns.conduct(turn, {
     generate: (request) =>
-      attemptStep('5.5 minutes', 3, request.stepId).attemptModelStep({
+      attemptStep(LONGEST_STEP_TRY_MS, 3, request.stepId).attemptModelStep({
         attemptId,
         scope,
         span,
@@ -86,7 +90,7 @@ export async function storyAttemptWorkflow({
 }
 
 const recovery = proxyActivities<RecoveryActivities>({
-  startToCloseTimeout: '10 minutes',
+  startToCloseTimeout: DEFAULT_RECOVERY_LIMITS.runTimeoutMs,
   heartbeatTimeout: HEARTBEAT_TIMEOUT,
   retry: { maximumAttempts: 1 },
 });

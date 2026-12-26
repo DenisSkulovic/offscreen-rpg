@@ -13,7 +13,7 @@ These are normative. Code and tests are judged against them, and code cannot ove
 | [product/](product/README.md) | Product requirements (PRD; ISO/IEC/IEEE 29148 StRS) | What the product does for its users: capabilities, rules and experience, in the [product document types](../.agents/rules/product-documentation.md). Start with the [vision](product/foundations/vision.md). |
 | [system/](system/README.md) | System requirements (29148 SyRS / SRS) | System-wide guarantees, one document per concern, in the [technical document types](../.agents/rules/technical-documentation.md). |
 
-Component requirements live beside each package, in its `REQUIREMENTS.md` or the `## Requirements` section of its README ([where requirements live](../REPOSITORY-STRUCTURE.md#where-requirements-live)).
+Component requirements live beside each package, in its `REQUIREMENTS.md` ([where requirements live](../REPOSITORY-STRUCTURE.md#where-requirements-live)).
 
 ## Supporting documentation
 
