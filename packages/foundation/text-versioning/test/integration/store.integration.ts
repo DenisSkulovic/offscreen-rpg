@@ -348,7 +348,7 @@ describe('erasure', () => {
   test.todo('TV-86 erasing chosen texts again succeeds and changes nothing');
 
   test.todo(
-    'TV-87 a damaged text does not stop the erasure of chosen texts and stays corrupt',
+    'TV-87 a damaged text does not stop the erasure of chosen texts, and stays corrupt if it was not chosen',
   );
 
   test('TV-35 TV-41 erasing one scope leaves every other scope readable', async () => {
