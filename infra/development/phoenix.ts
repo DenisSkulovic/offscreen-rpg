@@ -1,5 +1,5 @@
 // What `pnpm dev:service phoenix` and the Worker's tracing activation need beyond Compose
-// (infra/platform/observability/phoenix/REQUIREMENTS.md, OBP-8 and OBP-11), seen from the host through
+// (infra/platform/observability/phoenix/REQUIREMENTS.md, OBP-8, OBP-11 and OBP-18), seen from the host through
 // the relay's loopback port:
 //
 //   node phoenix.ts ready <port>
