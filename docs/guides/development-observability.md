@@ -94,11 +94,11 @@ In Tempo, `{ span.offscreen.http.outcome = "aborted" }` finds abandoned requests
 
 ### Following a Storyteller attempt
 
-An attempt's run is one trace: the Worker's unit span `process <task queue>`, under it `invoke_agent storyteller`, and under that one span per model call (`chat <model>`) and per tool call (`execute_tool <tool>`). Names and identities only, never a prompt, passage, path, tool input or output, or error text.
+An attempt's turn is one trace: the Worker's unit span `process <task queue>`, under it `invoke_agent storyteller`, and under that one span per model call (`chat <model>`) and per tool call (`execute_tool <tool>`). The span of the turn is written when the turn ends, so a run that threw has none: find it by its `activity failed` record. Names and identities only, never a prompt, passage, path, tool input or output, or error text.
 
 | Span | Attributes |
 | --- | --- |
-| `invoke_agent storyteller` | `offscreen.story.id`, `offscreen.story.attempt.id`, `offscreen.story.step.kind`, `offscreen.story.mode`, `offscreen.story.attempt.outcome` (also `left` and `interrupted`), `offscreen.story.attempt.reason`, `offscreen.story.turn.code` |
+| `invoke_agent storyteller` | `offscreen.story.id`, `offscreen.story.attempt.id`, `offscreen.story.step.kind`, `offscreen.story.mode`, `offscreen.story.attempt.outcome` (also `left`), `offscreen.story.attempt.reason`, `offscreen.story.turn.code` |
 | `chat <model>` | `gen_ai.provider.name`, `gen_ai.request.model`, `offscreen.model_call.step`, `.try`, `.dispatch` (`sent`, `not_sent`, `replayed`), `.outcome`, `.result`, `.result_code`, `.settlement`, `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`, `offscreen.usage.cost_known`, `offscreen.usage.cost_usd`, `error.type` |
 | `execute_tool <tool>` | `gen_ai.tool.name`, `offscreen.tool.ordinal`, `offscreen.tool.outcome`, `error.type` (the refusal's code) |
 
