@@ -56,7 +56,7 @@ function routeOf(objects = apps()) {
   return route.spec;
 }
 
-test('WL-1 WL-2 Web, the API and the Worker run as Deployments with replica counts from values', () => {
+test('WL-1 Web, the API and the Worker run as Deployments with replica counts from values', () => {
   const objects = apps({
     'replicas.web': '3',
     'replicas.api': '2',
@@ -94,7 +94,7 @@ test('WL-5 no application Pod mounts a service account token', () => {
   }
 });
 
-test('WL-6 one route sends /api to the API and everything else to Web', () => {
+test('WL-6 WL-31 one route sends /api to the API and everything else to Web, which knows the API', () => {
   const objects = apps({
     'gateway.name': 'spec-gateway',
     hostname: 'spec.example',
@@ -125,7 +125,8 @@ test('WL-7 the migration Job is its own release, from the API image', () => {
 });
 
 test('WL-8 the migration Job is never retried automatically', () => {
-  const { backoffLimit, template } = migrationJob();
+  const { activeDeadlineSeconds, backoffLimit, template } = migrationJob();
+  assert.equal(activeDeadlineSeconds, 300);
   assert.equal(backoffLimit, 0);
   assert.equal(template.spec.restartPolicy, 'Never');
 });
@@ -140,10 +141,7 @@ test('WL-9 WL-10 WL-11 credentials reach only the workloads that need them', () 
     assert.ok(secrets.includes(runtime), name);
     assert.ok(!secrets.includes(migrate), name);
   }
-  assert.doesNotMatch(
-    secretsOf(application('web').container).join(' '),
-    /postgres|redis|temporal|object|rabbit/,
-  );
+  assert.deepEqual(secretsOf(application('web').container), []);
   assert.ok(secretsOf(migrationJob().container).includes(migrate));
 });
 
@@ -230,7 +228,7 @@ test('WL-17 the Worker is given longer to stop than its drain, cancellation and 
   assert.ok(graceMs - drainMs - cancelMs >= 30_000);
 });
 
-test('WL-18 the Worker is probed on its startup, liveness and readiness paths', () => {
+test('WL-4 the Worker is probed on its startup, liveness and readiness paths', () => {
   const { container, env } = application('worker');
   assert.equal(container.startupProbe?.httpGet?.path, '/startupz');
   assert.equal(container.livenessProbe?.httpGet?.path, '/livez');
@@ -364,3 +362,11 @@ test('WL-24 periods of external services are not told of services in the cluster
 test.todo(
   'WL-24 the Worker is told the periods that the platforms in the cluster apply',
 );
+test.todo('WL-21 the billing repair does not receive the webhook secret');
+test.todo('WL-26 the Worker accepts the settings that the chart gives it');
+test.todo('WL-27 a rollout gives new work to the build of the new Worker');
+test.todo('WL-28 the API receives every setting of the story routes');
+test.todo('WL-29 a release publishes the built-in Storytellers');
+test.todo('WL-8 a failed migration Job stays until it is removed');
+test.todo('WL-35 the API receives the address of Redis where there is one');
+test.todo('WL-36 a Worker of an earlier build stays until its work has ended');

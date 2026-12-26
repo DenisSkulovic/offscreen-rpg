@@ -91,7 +91,7 @@ test.each([
   ['in-cluster', [true, true]],
   ['external', [false, false]],
 ])(
-  'KUB-3 KUB-4 a platform service renders resources only in the cluster, none when attached from outside: %s',
+  'KUB-4 a platform service renders resources only in the cluster, none when attached from outside: %s',
   (mode, rendered) => {
     const objects = render({ 'services.postgres.mode': mode });
     assert.deepEqual(
@@ -183,8 +183,22 @@ test.each(['ClusterIP', 'NodePort', 'LoadBalancer'])(
 );
 
 test.todo(
-  'KUB-29 an environment is accepted only on a demonstrated participant journey',
+  'KUB-4 each backing service set to in-cluster is deployed in the cluster',
 );
+test.todo(
+  'KUB-5 a service set to in-cluster that is not contained refuses to render, naming it',
+);
+test.todo(
+  'KUB-19 a smoke check reaches Web, the API and the migrated database',
+);
+test.todo('KUB-21 a teardown asks for the environment and the context by name');
+test.todo(
+  'KUB-29 an environment is accepted only on a demonstrated journey, refused to another participant',
+);
+test.todo(
+  'KUB-30 more connections than the database accepts refuse to render, with both numbers',
+);
+test.todo('KUB-31 a repeated apply does not pass over a failed release');
 
 describe.each(environments)('every workload of the %s environment', (name) => {
   const objects = () => render(COMPLETE, name);
@@ -323,6 +337,9 @@ describe.each(environments)('every workload of the %s environment', (name) => {
           ),
       );
       assert.ok(covered, metadata.name);
+    }
+    for (const { metadata, spec } of budgets) {
+      assert.equal(spec.maxUnavailable, 1, metadata.name);
     }
   });
 });

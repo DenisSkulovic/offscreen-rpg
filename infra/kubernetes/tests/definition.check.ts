@@ -9,7 +9,7 @@ import { z } from 'zod';
 
 const root = join(import.meta.dirname, '..');
 const read = (file: string) => readFileSync(join(root, file), 'utf8');
-// Everything that environments share: only their own values files may name a cluster (KUB-2).
+// Everything that environments share: only their own values files may name a cluster (KUB-1).
 const shared = globSync('**/*.{yml,yaml,tpl,gotmpl}', { cwd: root }).filter(
   (file) => !file.startsWith('environments/'),
 );

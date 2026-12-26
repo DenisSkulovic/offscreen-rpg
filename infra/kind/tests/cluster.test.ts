@@ -60,6 +60,10 @@ test.todo(
   'KND-4 nodes pull from the local registry; nothing loads images onto nodes',
 );
 
+test.todo('KND-9 telemetry goes to the release instance outside the cluster');
+test.todo('KND-10 the whole composition uses at most 6 GiB');
+test.todo('KND-12 no value of a Secret is a command argument');
+
 test('KND-5 the API server and every published port bind to loopback', () => {
   assert.equal(cluster.networking.apiServerAddress, '127.0.0.1');
   for (const { listenAddress } of published) {
@@ -69,7 +73,7 @@ test('KND-5 the API server and every published port bind to loopback', () => {
   assert.match(registry, /-p\s+["']?127\.0\.0\.1:/);
 });
 
-test('KND-6 one published port maps to the Gateway NodePort of the Kind environment', () => {
+test('KND-5 one published port maps to the Gateway NodePort of the Kind environment', () => {
   const { gateway } = z
     .object({
       gateway: z.object({
@@ -84,7 +88,7 @@ test('KND-6 one published port maps to the Gateway NodePort of the Kind environm
   );
 });
 
-test('KND-7 the cluster name appears only in this unit and the Kind environment', () => {
+test('KUB-1 the release definition names the Kind cluster only in its environment file', () => {
   const naming = globSync('**/*.*', { cwd: kubernetes })
     .filter((file) => file !== KIND_ENVIRONMENT)
     .filter((file) =>
