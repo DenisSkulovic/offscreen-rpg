@@ -42,4 +42,4 @@ test('PUB-9 the largest operator and source ref are accepted', () => {
   );
 });
 
-test.todo('PUB-15 a refused argument is not repeated');
+test.todo('PUB-15 a refused argument or folder is not repeated');
