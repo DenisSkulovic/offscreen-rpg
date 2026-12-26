@@ -21,13 +21,13 @@ Consumers: the coding agents of Claude Code, Cursor, Codex, GitHub Copilot and C
   For: [one owner for each fact](../docs/system/engineering-environment.md#invariants), [where requirements live](../REPOSITORY-STRUCTURE.md#where-requirements-live).
 - **AH-P4** **The first page tells every agent what needs the owner's leave.** It may not by itself spend money on model calls, use secrets, deploy, destroy, overwrite published history, throw away the work of others, or bring a change into `main`. This is a request and not a lock: a page cannot stop an agent that ignores it.
   For: [only the owner lands on `main`](../docs/system/engineering-environment.md#engineering-system), [what each approval allows](../WORKFLOW.md#roles-and-decision-rights), [secrets and credentials](../docs/system/security-boundaries.md#secrets-and-credentials).
-- **AH-P5** **What every session reads stays short.** The owner pays for it each time, and an agent overlooks more in a long text. The first page and each procedure have a limit, which counts lines and not their length. Everything but the first page and the descriptions of the procedures is read only when a task needs it.
+- **AH-P5** **What every session reads stays short.** The owner pays for it each time, and an agent overlooks more in a long text. The first page, together with the short start files of the clients, has a limit, and so has each skill, a procedure for one kind of task. Both limits count lines and not their length. Everything but these start pages and the descriptions of the skills is read only when a task needs it.
   For: [Claude Code memory](https://code.claude.com/docs/en/memory), [the Agent Skills specification](https://agentskills.io/specification).
 - **AH-P6** **Helpers run on the models that the owner chose.** The file of each helper that an agent can start by name names a model from the owner's list. Cursor is set up to refuse any other. In Claude Code nothing refuses it, and in both the model of the main session is chosen by hand.
   For: [the owner decides about spending](../WORKFLOW.md#roles-and-decision-rights).
 - **AH-P7** **What an agent reads holds today.** A page says how things are now. It is not a diary, and it does not copy what the code can change behind its back.
   For: [current state, not an edit log](rules/documentation.md#current-state-not-an-edit-log), [the owners of facts](../WORKFLOW.md#artifacts).
-- **AH-P8** **Work looks the same, whoever did it.** For everything that agents make there is one form, the usual one of the trade where there is one, and the page that defines it can be found. Checks refuse some departures; review judges the rest. What reaches the owner is a change that a person can follow.
+- **AH-P8** **Work looks the same, whoever did it.** For everything that agents make there is one form, the usual one of the trade unless a reason for another is given, and the page that defines it can be found. Checks refuse some departures; review judges the rest. What reaches the owner is a change that a person can follow.
   For: [one way to do each recurring thing, and a person can follow what lands](../docs/system/engineering-environment.md#engineering-system).
 
 ## Interface
@@ -76,7 +76,7 @@ Constrained by the [AGENTS.md open format](https://agents.md/).
   It also says that an agent never force-pushes, never discards work that it did not create, and never pushes to `main`, merges a pull request, enables auto-merge or changes the protection of `main`. (inspection) (for AH-P4)
 - **AH-2** Every supported client except ChatGPT is led to `AGENTS.md` at the start of a session: `CLAUDE.md` imports it with `@AGENTS.md`, `.github/copilot-instructions.md` links it, and Cursor and Codex read it natively.
   A ChatGPT chat sees it only when it fetches it, as `CHATGPT.md` instructs. (for AH-P1)
-- **AH-21** `AGENTS.md` is the only instruction file that the sessions of all clients load; beside it, a client loads at most its own start file, and no Cursor rule has `alwaysApply: true`.
+- **AH-21** `AGENTS.md` is the only instruction file meant for every client; beside it, a client loads at most its own start file, and no Cursor rule has `alwaysApply: true`.
   Without it, one client would follow a rule that the others never see, and every session would pay for it. (for AH-P1, AH-P5)
 
 ### Finding what a task needs
@@ -122,7 +122,7 @@ Constrained by the [Agent Skills specification](https://agentskills.io/specifica
   It states no engineering policy that the canonical harness lacks, and contradicts none. (inspection) (for AH-P1, AH-P3)
 - **AH-20** Every skill has a Claude Code adapter `.claude/skills/<name>/SKILL.md` with the same `name` and `description` as the canonical skill and a body that only points to it; there is no adapter without a canonical skill. (for AH-P1, AH-P3)
 - **AH-22** Every native agent has a unique `name`, equal to its file name, under which its client's model policy lists it. (inspection)
-  Without it, the client would choose between two agents of one name, and nobody could find the file of an agent that the policy lists. (for AH-P6)
+  Without it, a client could load only one of two agents with the same name, and the name in the policy would not lead to the agent's file. (for AH-P6)
 - **AH-40** A role that is defined natively in more than one client has the same responsibility, write permission and procedure in each; only its model may differ. (inspection) (for AH-P1, AH-P3)
 - **AH-23** Every native agent's model setting is one its client's model policy permits. (for AH-P6)
 - **AH-41** Before Cursor starts a subagent, it runs the model guard: a model that the policy does not permit, a request that the guard cannot read, or a guard that fails starts none.
