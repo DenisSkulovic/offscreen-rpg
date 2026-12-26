@@ -61,7 +61,7 @@ describe('Start status', () => {
     });
     show();
     expect(await screen.findByText(/^The opening of/)).toBeVisible();
-    expect(document.body).toHaveTextContent(/too long|in time/);
+    expect(document.body).toHaveTextContent(/time/);
   });
 
   it('STW-24 a failed start says so, and its retry has the start read again', async () => {

@@ -1,5 +1,6 @@
 import { http, HttpResponse } from 'msw';
 import { QueryClient } from '@tanstack/react-query';
+import { ApiError } from '@offscreen/web-http';
 import type { StartState } from '@offscreen/story-play/schemas';
 import { describe, expect, it } from 'vitest';
 import { id, OWNER_TAG, recordRequests } from '../test/fixtures/api';
@@ -14,15 +15,15 @@ import {
 } from './queries';
 
 /** The interval the options choose after `answers` answers of `state`. */
-function intervalAfter(answers: number, state: StartState, failed = false) {
+function intervalAfter(answers: number, state: StartState, error?: ApiError) {
   const options = startStateOptions(OWNER_TAG, id(9));
   const queries = new QueryClient();
   for (let answer = 0; answer < answers; answer += 1) {
     queries.setQueryData(options.queryKey, state);
   }
   const query = queries.getQueryCache().find({ queryKey: options.queryKey });
-  if (failed) {
-    query?.setState({ status: 'error' });
+  if (error) {
+    query?.setState({ status: 'error', error });
   }
   const { refetchInterval } = options;
   if (!query || typeof refetchInterval !== 'function') {
@@ -45,9 +46,19 @@ describe('the start state read', () => {
   });
 
   // Not built: a failed read ends the watching.
-  it.fails('STW-82 goes on at the next interval after a failed read', () => {
+  it.fails(
+    'STW-82 goes on at the next interval after a read that failed for a passing reason',
+    () => {
+      const writing: StartState = { state: 'being_started', storyId: id(3) };
+      const failure = new ApiError(503, 'unavailable');
+      expect(intervalAfter(1, writing, failure)).toBe(1_000);
+    },
+  );
+
+  it('STW-82 a refused read is not followed by another', () => {
     const writing: StartState = { state: 'being_started', storyId: id(3) };
-    expect(intervalAfter(1, writing, true)).toBe(1_000);
+    const refused = new ApiError(404, 'not_found');
+    expect(intervalAfter(1, writing, refused)).toBe(false);
   });
 });
 
