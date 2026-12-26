@@ -5,11 +5,20 @@ import { registerNodeServer } from './instrumentation-node';
 
 const startTelemetry = vi.fn<(options: unknown) => unknown>();
 const fatal = vi.fn();
-const config = { enabled: false, endpoint: undefined, deployment: undefined };
+const createLogger = vi.fn<(options: unknown) => unknown>(() => ({
+  fatal,
+  error: vi.fn(),
+}));
+const config = {
+  level: 'info',
+  enabled: false,
+  endpoint: undefined,
+  deployment: undefined,
+};
 let configError: Error | undefined;
 
 vi.mock('@offscreen/observability', () => ({
-  createLogger: () => ({ fatal, error: vi.fn() }),
+  createLogger: (options: unknown) => createLogger(options),
 }));
 vi.mock('@offscreen/observability/startup', () => ({
   startTelemetry: (options: unknown) => startTelemetry(options),
@@ -70,5 +79,14 @@ describe('Node server startup', () => {
     expect(startTelemetry).not.toHaveBeenCalled();
   });
 
-  it.todo('WEB-74 the loggers write from the level that LOG_LEVEL names');
+  it.fails(
+    'WEB-74 the loggers write from the level that LOG_LEVEL names',
+    async () => {
+      config.level = 'warn';
+      await registerNodeServer();
+      expect(createLogger).toHaveBeenCalledWith(
+        expect.objectContaining({ level: 'warn' }),
+      );
+    },
+  );
 });

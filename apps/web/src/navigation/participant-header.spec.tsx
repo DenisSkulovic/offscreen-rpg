@@ -18,7 +18,7 @@ function marks(at: string): Record<string, string | null> {
 }
 
 describe('participant header', () => {
-  it('WEB-60 a header holds the Primary navigation with the participant places and nothing personal', () => {
+  it('WEB-60 WEB-77 a header holds the Primary navigation with the participant places and nothing personal', () => {
     render(<ParticipantHeader />);
     const header = screen.getByRole('banner');
     const nav = within(header).getByRole('navigation', { name: 'Primary' });
@@ -35,7 +35,7 @@ describe('participant header', () => {
     expect(header.querySelector('a[href^="/control"]')).toBeNull();
   });
 
-  it('WEB-60 the links wrap and keep a 44 px touch target', () => {
+  it('WEB-78 the links wrap and keep a 44 px touch target', () => {
     render(<ParticipantHeader />);
     const nav = screen.getByRole('navigation', { name: 'Primary' });
     expect(nav.querySelector('ul')?.className).toContain('flex-wrap');

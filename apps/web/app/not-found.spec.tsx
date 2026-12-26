@@ -1,8 +1,18 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { session, signedIn } from '../test/fixtures/session-answers';
 import NotFound from './not-found';
 
+vi.mock('next/headers', () => ({
+  headers: () => Promise.resolve(new Headers({ cookie: 'session=s' })),
+}));
+
 describe('not-found page', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
   it('WEB-3 the not-found page links home', () => {
     render(<NotFound />);
     expect(screen.getByRole('link', { name: 'Return home' })).toHaveAttribute(
@@ -10,4 +20,16 @@ describe('not-found page', () => {
       '/',
     );
   });
+
+  it.fails(
+    'WEB-75 the not-found page leads a signed-in person to their Home',
+    async () => {
+      session(signedIn);
+      render(await Promise.resolve(NotFound()));
+      expect(screen.getByRole('link', { name: 'Return home' })).toHaveAttribute(
+        'href',
+        '/home',
+      );
+    },
+  );
 });

@@ -148,7 +148,7 @@ describe('next config rewrites', () => {
     ['bad port', 'https://127.0.0.1:0443'],
     ['trailing slash', 'https://127.0.0.1:3101/'],
   ])(
-    'WEB-8 refuses to start the dev server with a %s binding',
+    'WEB-7 refuses to start the dev server with a %s binding',
     (_kind, value) => {
       vi.stubEnv('API_INTERNAL_URL', value);
       expect(() => nextConfig('phase-development-server')).toThrow();
