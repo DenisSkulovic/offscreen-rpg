@@ -13,7 +13,7 @@ A profile is the Storyteller's creative identity: its voice, taste and habits as
 - A profile has a name, a description, creative instructions in words, optional writing skills ([library and workbench](library-and-workbench.md#writing-skills-and-research-assistants)) `(not built)` and an optional portrait `(not built)`. It exists independently of any story.
 - **Built-in** profiles are published by the team and are read-only to everyone else. **Custom** profiles belong to the accounts that own them.
 
-Creating and managing profiles of one's own has no screen yet. `(not built)`
+Custom profiles have no screens yet: of the journeys below, only those of built-in profiles can be used. `(not built)`
 
 | Journey             | Expected result                                                                                                                                                                                                                                                                                                              |
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -32,7 +32,7 @@ Creating and managing profiles of one's own has no screen yet. `(not built)`
 - **Stories keep what they selected.** Later edits, archiving or sharing changes to a profile never change the revision a story uses. Adopting a newer revision is an explicit adjustment (below); there is no silent update.
 - **Default.** A story begun without a choice uses the current revision of the built-in `novelist`. If it is unavailable, no other profile is substituted.
 
-What happens to a profile when an account is deleted, or when the law or safety requires it to go, is decided in [privacy and data](../policies/privacy-and-data.md#when-an-account-is-deleted). `(not built)`
+What happens to a profile when an account is deleted, or when [the law or safety](../policies/privacy-and-data.md#invariants) requires it to go, is decided in [privacy and data](../policies/privacy-and-data.md#when-an-account-is-deleted). `(not built)`
 
 ### A profile and a story's direction
 

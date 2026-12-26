@@ -127,8 +127,8 @@ A step is the Storyteller's work toward one passage, the direction is the Story 
 - **STL-10** When an actor creates a profile, a private custom profile exists with that content as its revision 1 and the actor as its only member, an Owner, or nothing does. (for STL-P5)
 - **STL-78** The content of a profile is a name, a description, the instructions, a presentation (STL-88) and skill versions; anything else is refused.
   Without it, a profile could hold a setting that its reader is not shown. (for STL-P1)
-- **STL-16** When an actor copies a revision that they may read of an active profile, a private custom profile exists whose revision 1 holds exactly that content, with the actor as its only member, an Owner.
-  Nothing that happens to the source changes the copy, except as STL-83 says, and the copy grants nothing on the source. (for STL-P4)
+- **STL-16** When an actor copies a revision that they may read of an active profile, a private custom profile exists whose revision 1 holds exactly that content, with the actor as its only member and Owner.
+  The copy keeps no link to its source: nothing there changes it, except as STL-83 says, and it grants nothing there. (for STL-P4)
 - **STL-37** A copy that was made is answered again without asking the source, also when the source is meanwhile private or archived.
   Without it, a person whose answer was lost would be told that there is no copy. (for STL-P7)
 
@@ -151,7 +151,7 @@ A step is the Storyteller's work toward one passage, the direction is the Story 
 - **STL-91** When an operator gives a custom profile a new Owner, also an archived one or one without any, that account becomes an Owner, and its revisions, other members, public setting and archiving stay as they were. (not built)
   Without it, nobody could manage a profile again whose only Owner has left. (for STL-P5)
 - **STL-17** When an Owner archives or restores a custom profile, its revisions, members and public setting stay as they were.
-  While a profile is archived, nobody edits, copies or chooses it or changes whether it is public, and only the Owners of a custom one read it, by its id or in the list of archived ones. (for STL-P5, STL-P6)
+  While it is archived, nobody edits, copies or chooses it or changes whether it is public, and only the Owners of a custom one find or read it, by id or among the archived ones. (for STL-P5, STL-P6)
 
 ### Finding and choosing
 
@@ -240,15 +240,15 @@ Constrained by [writing skills](../../../docs/product/storyteller/library-and-wo
 Constrained by [when an account is deleted](../../../docs/product/policies/privacy-and-data.md#when-an-account-is-deleted) and [erasure](../../../docs/system/privacy-and-data-lifecycle.md#erasure).
 
 - **STL-81** When a deleted account is erased, its memberships go, and every revision that nobody else may read, except one that somebody else's story uses.
-  A profile with other members stays whole, and a public one with its current revision; nobody becomes its Owner by that. (not built) (for STL-P11)
+  A profile with other members stays whole, also an archived one, and a public one that is not archived with its current revision; nobody becomes its Owner by that. (not built) (for STL-P11)
 - **STL-83** A text or image that has to go because of the law or for safety is erased wherever it is kept: in every revision, copies and those that stories use included, in its name, description, instructions and portrait, in the files, names and descriptions of skills, and in the memory of every process. (not built) (for STL-P11)
-- **STL-92** What was erased does not come back with a restore, a copy, a repeated request or a release, and whoever reads such a revision is told that it was erased, not that it is missing or damaged. (not built)
+- **STL-92** What was erased does not come back with a restore, a copy, a repeated request or a release, and whoever may read such a revision is told that it was erased, not that it is missing or damaged. (not built)
   Without the second half, a story could not say that its Storyteller was removed. (for STL-P11)
 
 ### Public surface
 
 - **STL-1** `@offscreen/storyteller` exports at runtime exactly `PROFILE_LIMITS`, `builtinManifestSchema`, `builtinReleaseDigest`, `composeOrientation`, `createStorytellerServices`, `profileBodySchema`, `profilePinSchema` and `sqlstateOf`; `./db` exactly the tables under [Owned data](#owned-data); and `./schemas`, which runs in a browser, exactly `PROFILE_LIMITS`, `profileBodySchema` and `profilePinSchema`.
-  The created services are the six of [Services](#services); none holds a database, and `pins` works in the caller's own transaction. (for STL-P12)
+  The created services are `reading`, `creation`, `changes`, `pins`, `builtins` and `skills`; none holds a database, and `pins` works in the caller's own transaction. (for STL-P12)
 
 ## Services
 
