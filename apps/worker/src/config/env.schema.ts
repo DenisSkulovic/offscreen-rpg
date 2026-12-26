@@ -6,7 +6,10 @@ import {
   writerRoutesSchema,
   type WriterRoutes,
 } from '@offscreen/story-play/schemas';
-import { STEP_DEADLINE_MS } from '@offscreen/story-play/worker';
+import {
+  LONGEST_STEP_TRY_MS,
+  STEP_DEADLINE_MS,
+} from '@offscreen/story-play/worker';
 import { readKeyRing } from '@offscreen/temporal-payloads';
 import { z } from 'zod';
 
@@ -112,7 +115,7 @@ export const schema = z.object({
       z
         .number()
         .int()
-        .min(STEP_DEADLINE_MS + 1)
+        .min(LONGEST_STEP_TRY_MS + 1)
         .max(3_600_000),
     )
     .prefault(String(STEP_DEADLINE_MS + 60_000)),
