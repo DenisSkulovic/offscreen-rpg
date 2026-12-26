@@ -100,6 +100,7 @@ Serve the participant and operator interfaces to the browser: a conventional Nex
 **Diagnostics.** Constrained by [telemetry](../../docs/system/observability-and-operability.md#telemetry); the provider is the [observability package](../../packages/foundation/observability/REQUIREMENTS.md), and the content rules are [no private content in ordinary telemetry](../../docs/system/privacy-and-data-lifecycle.md#invariants).
 
 - **WEB-39** The server enrolls in the common telemetry as `game-web`, with export off unless it is enabled.
+- **WEB-73** The server reads its telemetry settings through `readTelemetryConfig` ([Observability](../../packages/foundation/observability/REQUIREMENTS.md#configuration-reading)), so that one setting means the same in every application. (inspection)
 - **WEB-40** Each request for a page or a route handler records one duration observation with its method, route template, status, and whether it completed or was aborted. Static assets are not observed.
 - **WEB-41** Each server-side request is one trace: a server span named by its route template, with a child span for each API call made while serving it, and that call carries the trace context to the API.
 - **WEB-42** Each failed server-side request (an unexpected error, a status of `500` or above, or an abort) writes one log record with the route template, the status or abort, the error's class, its reference and the trace identifier.
