@@ -2,7 +2,7 @@
 
 Initial reference: Ubuntu 24.04 x86-64 inside WSL2. Enable Docker Desktop WSL integration for this distribution; keep the checkout in the Linux filesystem. Do not install a second Docker daemon in WSL. Install Git and Bash before cloning.
 
-From the repository root, run `bash infra/host/check.sh`. If system packages are missing, explicitly authorize `bash infra/host/setup.sh --install-system-packages`. Otherwise setup is read-only and reports missing prerequisites.
+From the repository root, run `bash infra/host/check.sh`. If system packages are missing, run `bash infra/host/setup.sh --install-system-packages`, which installs them with administrator rights.
 
 Install missing tools using their official instructions; retain compatible existing installations. Reference versions are not universal compatibility guarantees.
 
@@ -24,4 +24,4 @@ Install missing tools using their official instructions; retain compatible exist
 
 Reference extracted-binary digest: `sha256:960afddde142595ea4bf6c74f0213b4634a4ef2ef8778c2e930af2cce30d7c8a`. The test never downloads a server. It refuses a missing binary, or one whose `temporal --version` is not 1.10.1.
 
-Choose Linux amd64 binaries inside WSL, verify upstream checksums where available, install in a directory on PATH. Do not blindly replace existing version managers or pipe downloaded code into a shell. Repeat setup and resolve reported failures before proceeding. Node and pnpm pins are checked exactly; other tool versions are reported, not fully certified by the host check.
+Choose Linux amd64 binaries inside WSL, verify upstream checksums where available, install in a directory on PATH. Do not blindly replace existing version managers or pipe downloaded code into a shell. Repeat setup and resolve reported failures before proceeding.
