@@ -82,6 +82,7 @@ describe('Entry', () => {
       'runtime-evidence.md',
     ],
     ['the service structure', '## Service structure', 'service-structure.md'],
+    ['the construction rules', '## Before you change code', 'construction.md'],
   ])(
     'AH-1 AGENTS.md states %s under its own heading and links its rule',
     (_, heading, rule) => {

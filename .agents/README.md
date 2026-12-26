@@ -27,6 +27,7 @@ Root [`AGENTS.md`](../AGENTS.md) is the only always-loaded instruction; it state
 | [requirement-sets](rules/requirement-sets.md) | The one format of a unit's requirement set: sections, tables and statements |
 | [service-structure](rules/service-structure.md) | The one structure of server-side logic: services with injected dependencies, the kinds of file, names, and what to do with code that does not comply |
 | [typescript](rules/typescript.md) | How a server-side file is written: its order, types, functions, verbs, outcomes, errors, logging, time and comments |
+| [construction](rules/construction.md) | How a mechanism is understood, designed, changed and retired, for every role |
 | [code-quality](rules/code-quality.md)                      | The readability bar, convention tiers, dependencies, retiring code and the structure gate |
 | [stack-web](rules/stack-web.md) | Route files, web packages, components, hooks, client state and web tests |
 | [web-data](rules/web-data.md) | Reading from the API, commands, streams, refusals and contract changes in web code |
@@ -63,6 +64,7 @@ Root [`AGENTS.md`](../AGENTS.md) is the only always-loaded instruction; it state
 | [planning](references/planning.md)                           | The tech lead: from a baseline to issues and [subtasks](references/planning.md#subtasks) |
 | [coordination](references/coordination.md)                   | The coordinator: running an issue with delegated subtasks          |
 | [roles](references/roles.md)                                 | Choosing specialist roles; assignment briefs and handoff reports   |
+| [checkpoint-report](references/checkpoint-report.md) | Any agent working with the owner: what it reports at every checkpoint |
 | [decision-briefing](references/decision-briefing.md)         | Presenting a material decision to the owner                        |
 | [repository-maintenance](references/repository-maintenance.md) | The periodic code health assessment                              |
 

@@ -1,6 +1,6 @@
 # Code quality | readable, strongly typed and safe implementation
 
-**Owns:** the readability bar for code and for diffs, the tiers of a convention, dependencies, replacing code before production and the structure gate. **Does not own:** how TypeScript is written ([TypeScript](typescript.md)), the construction rules and who decides ([AGENTS.md](../../AGENTS.md)), where code lives ([architecture boundaries](architecture-boundaries.md)), proof ([verification](verification.md)), or what the quality system as a whole must guarantee ([engineering environment](../../docs/system/engineering-environment.md)).
+**Owns:** the readability bar for code and for diffs, the tiers of a convention, dependencies, replacing code before production and the structure gate. **Does not own:** how TypeScript is written ([TypeScript](typescript.md)), the [construction rules](construction.md) and who decides ([AGENTS.md](../../AGENTS.md#who-decides)), where code lives ([architecture boundaries](architecture-boundaries.md)), proof ([verification](verification.md)), or what the quality system as a whole must guarantee ([engineering environment](../../docs/system/engineering-environment.md)).
 
 Clean formatting, a passing compiler or green tests are not a readability or security review.
 
@@ -111,7 +111,7 @@ The [tired-engineer test](#the-tired-engineer-test) is the bar; these habits mee
 
 ## Replacing and retiring code before production
 
-This project has no production compatibility obligation by default; who may replace and remove what is in [AGENTS.md](../../AGENTS.md#before-you-change-code-every-role). No `legacy` or `v2` names, deprecated aliases, dual dispatch, old flags, compatibility exports or dead tests kept just in case. Versioned persisted contracts are not legacy because they are old.
+This project has no production compatibility obligation by default; who may replace and remove what is in the [construction rule](construction.md). No `legacy` or `v2` names, deprecated aliases, dual dispatch, old flags, compatibility exports or dead tests kept just in case. Versioned persisted contracts are not legacy because they are old.
 
 Before removing, confirm actual consumers and incoming assignments, then update callers, exports, dependency declarations, tests, comments and docs in the same issue. Retire tests by the guarantee they prove ([retirement table](verification.md#retiring-code-and-its-tests)).
 
