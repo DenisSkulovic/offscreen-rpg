@@ -11,7 +11,7 @@ const accepts = (
   value: unknown,
 ) => schema.safeParse(value).success;
 
-test('CPK-14 a digest is exactly 64 lowercase hexadecimal characters', () => {
+test('CPK-13 a digest is exactly 64 lowercase hexadecimal characters', () => {
   assert.equal(accepts(contentHashSchema, '0123456789abcdef'.repeat(4)), true);
   for (const value of [
     'a'.repeat(63),
@@ -24,7 +24,7 @@ test('CPK-14 a digest is exactly 64 lowercase hexadecimal characters', () => {
   }
 });
 
-test('CPK-6 a key is 1 to 64 of a-z, 0-9 and the hyphen', () => {
+test('CPK-27 a key is 1 to 64 of a-z, 0-9 and the hyphen', () => {
   for (const value of ['a', 'a-9', 'k'.repeat(64)]) {
     assert.equal(accepts(starterKeySchema, value), true, value);
   }
@@ -33,7 +33,7 @@ test('CPK-6 a key is 1 to 64 of a-z, 0-9 and the hyphen', () => {
   }
 });
 
-test('CPK-8 a release version is a whole number from 1 to 2147483647', () => {
+test('CPK-27 a release version is a whole number from 1 to 2147483647', () => {
   for (const value of [1, 2_147_483_647]) {
     assert.equal(accepts(releaseVersionSchema, value), true, String(value));
   }

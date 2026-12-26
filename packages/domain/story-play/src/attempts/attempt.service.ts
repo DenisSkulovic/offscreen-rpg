@@ -26,6 +26,7 @@ import {
   describeUncommitted,
   settledOutcome,
   toStepKind,
+  wasSealedBy,
 } from './attempt.rules.js';
 import type {
   AttemptDescription,
@@ -110,6 +111,12 @@ export class AttemptService {
     }
     const actor = { userId: attempt.actorId };
     return await this.access.mayPlay(tx, actor, attempt.storyId);
+  }
+
+  /** True when this attempt's own execution sealed it, however it has ended since. */
+  async hasSealed(attempt: RunningAttempt): Promise<boolean> {
+    const found = await this.records.find(attempt.attemptId);
+    return wasSealedBy(found, attempt.executionRef);
   }
 
   /** Stores the proposal of a running attempt; false when it ended. An attempt already sealed stays so. */

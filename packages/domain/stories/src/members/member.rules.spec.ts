@@ -10,7 +10,7 @@ const row = (canAdmin: boolean, canRead: boolean, canPlay: boolean) => ({
   canPlay,
 });
 
-test('STY-24 STY-25 read and play each come from their own flag, and administration from neither', () => {
+test('STY-25 read and play each come from their own flag, and administration from neither', () => {
   assert.deepEqual(requireCapability(row(false, true, false), 'read'), {
     memberId: 'm',
     canAdmin: false,

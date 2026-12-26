@@ -51,7 +51,7 @@ test('STY-28 STY-48 only the actor readable member rows; fallback title; DTO car
   assert.equal(statements.length, 1);
 });
 
-test('STY-28 a further row yields a cursor that resumes after the last returned position', async () => {
+test('STY-28 STY-63 a further row yields a cursor that resumes after the last returned position', async () => {
   const first = await service.listForMember(
     listing([row(3), row(2), row(1)], ['u', true, 3]).db,
     { userId: 'u' },
@@ -67,7 +67,7 @@ test('STY-28 a further row yields a cursor that resumes after the last returned 
   );
 });
 
-test('STY-28 a page is 20 by default and at most 50, and a page exactly full at the end has no cursor', async () => {
+test('STY-68 a page is 20 by default and at most 50, and a page exactly full at the end has no cursor', async () => {
   for (const [input, size] of [
     [{}, 20],
     [{ limit: 1 }, 1],
@@ -84,7 +84,7 @@ test('STY-28 a page is 20 by default and at most 50, and a page exactly full at 
   }
 });
 
-test('STY-28 a cursor of another actor or a malformed one is refused before any query', async () => {
+test('STY-63 a cursor of another actor or a malformed one is refused before any query', async () => {
   const untouched = scriptedDatabase();
   const foreign = encodeStoryCursor('other', { createdAt: at, storyId: id(1) });
   const badDay = encodeStoryCursor('u', {
@@ -100,7 +100,7 @@ test('STY-28 a cursor of another actor or a malformed one is refused before any 
   assert.equal(untouched.statements.length, 0);
 });
 
-test('STY-28 STY-47 limit is bounded, unknown input keys and a malformed actor are refused before any query', async () => {
+test('STY-47 STY-68 limit is bounded, unknown input keys and a malformed actor are refused before any query', async () => {
   const untouched = scriptedDatabase();
   for (const input of [{ limit: 51 }, { limit: 0 }, { userId: 'x' }]) {
     await assert.rejects(
@@ -134,7 +134,7 @@ test('STY-7 the Library id of a story, and nothing for a missing story, without 
   assert.equal(await libraryId([]), undefined);
 });
 
-test('STY-50 the current configuration revision of a story, and nothing for a missing story, without a lock', async () => {
+test('STY-7 the current configuration revision of a story, and nothing for a missing story, without a lock', async () => {
   const revision = async (answer: Record<string, unknown>[]) => {
     const { db, statements } = ofStory(answer);
     const found = await service.readConfigurationRevision(db, id(1));
@@ -162,3 +162,6 @@ test('STY-41 the story root is locked for no key update, and a missing story loc
   });
   assert.equal(await lock(), undefined);
 });
+
+// Selected intent without an implementation; it becomes a test when it is built.
+test.todo('STY-65 the list says that a story has ended');

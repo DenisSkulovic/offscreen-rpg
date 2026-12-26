@@ -29,7 +29,7 @@ test('CPK-18 a regular file below the source folder is read whole', async () => 
   assert.equal(read.toString('utf8'), 'inside');
 });
 
-test('CPK-18 a file that is a link out of the source folder is refused', async () => {
+test('CPK-28 a file that is a link out of the source folder is refused', async () => {
   await symlink(join(outside, 'secret.md'), join(source, 'link.md'));
   await assert.rejects(
     sourceFiles.readFile(source, 'link.md', 1024),
@@ -37,7 +37,7 @@ test('CPK-18 a file that is a link out of the source folder is refused', async (
   );
 });
 
-test('CPK-18 a folder that is a link out of the source folder is refused', async () => {
+test('CPK-28 a folder that is a link out of the source folder is refused', async () => {
   await symlink(outside, join(source, 'escape'));
   await assert.rejects(
     sourceFiles.readFile(source, 'escape/secret.md', 1024),

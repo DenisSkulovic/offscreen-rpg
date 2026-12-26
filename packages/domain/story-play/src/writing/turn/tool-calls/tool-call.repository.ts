@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNull, or } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
 import { storyToolCall } from '../../../db/tables/record.table.js';
 
@@ -22,8 +22,12 @@ export class ToolCallRepository {
   constructor(private readonly db: Db) {}
 
   /** One tool call's recorded row, read by its effect key `(attempt, key)` (SP-57). */
-  async find(attemptId: string, effectKey: string) {
-    const [row] = await this.db
+  async find(
+    attemptId: string,
+    effectKey: string,
+    executor: Db | Tx = this.db,
+  ) {
+    const [row] = await executor
       .select()
       .from(storyToolCall)
       .where(
@@ -68,24 +72,42 @@ export class ToolCallRepository {
     );
   }
 
-  /** A row a write's own transaction made stays as it is. */
+  /**
+   * A call that never ran may be recorded meanwhile, without the story's lock; that row, which holds
+   * no result, takes this one's.
+   */
   async save(tx: Tx, record: CallRecord): Promise<void> {
-    await tx.insert(storyToolCall).values(record).onConflictDoNothing();
+    const { state, resultTextId } = record;
+    await tx
+      .insert(storyToolCall)
+      .values(record)
+      .onConflictDoUpdate({
+        target: [storyToolCall.attemptId, storyToolCall.effectKey],
+        set: { state, resultTextId },
+        setWhere: isNull(storyToolCall.resultTextId),
+      });
   }
 
+  /**
+   * The result of the copy whose change was committed (SP-249): for a row that has none, or that a
+   * copy which changed nothing made; with none to keep, the other copy's refusal goes.
+   */
   async attachResult(
     tx: Tx,
     { attemptId, effectKey }: Pick<CallRecord, 'attemptId' | 'effectKey'>,
-    resultTextId: string,
+    resultTextId: string | null,
   ): Promise<void> {
     await tx
       .update(storyToolCall)
-      .set({ resultTextId })
+      .set({ state: 'applied', resultTextId })
       .where(
         and(
           eq(storyToolCall.attemptId, attemptId),
           eq(storyToolCall.effectKey, effectKey),
-          isNull(storyToolCall.resultTextId),
+          or(
+            isNull(storyToolCall.resultTextId),
+            eq(storyToolCall.state, 'not_invoked'),
+          ),
         ),
       );
   }

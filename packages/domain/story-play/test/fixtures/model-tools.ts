@@ -108,6 +108,7 @@ export async function bindTools(
     own: { collectionId: 'library', edition: 0 },
     references: [],
     skillVersionIds,
+    filesRead: new Map(),
     nextPolicy: { steps: 8, toolCalls: 40, tokens: 20_000 },
   } as const;
   const bindings = [];

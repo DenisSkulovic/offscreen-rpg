@@ -30,12 +30,12 @@ const creates = (fields: object) =>
 const saves = (fields: object) =>
   saveConfigurationSchema.safeParse({ ...save, ...fields }).success;
 
-test('STY-11 create input: at most four references', () => {
+test('STY-68 create input: at most four references', () => {
   assert.equal(creates({ references: [1, 2, 3, 4].map(refId) }), true);
   assert.equal(creates({ references: [1, 2, 3, 4, 5].map(refId) }), false);
 });
 
-test('STY-18 save input: at most four references, each collection once', () => {
+test('STY-68 save input: at most four references, each collection once', () => {
   assert.equal(saves({ references: [1, 2, 3, 4].map(ref) }), true);
   assert.equal(saves({ references: [1, 2, 3, 4, 5].map(ref) }), false);
   assert.equal(
@@ -44,11 +44,11 @@ test('STY-18 save input: at most four references, each collection once', () => {
   );
 });
 
-test('STY-11 duplicate collection in references is rejected', () => {
+test('STY-68 duplicate collection in references is rejected', () => {
   assert.equal(creates({ references: [refId(1), refId(1)] }), false);
 });
 
-test('STY-11 STY-46 direction bound is exactly 24000 UTF-16 units, at creation and save', () => {
+test('STY-68 direction bound is exactly 24000 UTF-16 units, at creation and save', () => {
   for (const ok of [
     (direction: string) => creates({ direction }),
     (direction: string) => saves({ direction }),
@@ -63,7 +63,7 @@ test('STY-11 STY-46 direction bound is exactly 24000 UTF-16 units, at creation a
   }
 });
 
-test('STY-11 a title is 1 to 200 code points, well formed and without NUL', () => {
+test('STY-54 STY-68 a title is 1 to 200 code points, well formed and without NUL', () => {
   assert.equal(creates({ title: 'a' }), true);
   assert.equal(creates({ title: '\u{1F600}'.repeat(200) }), true);
   for (const title of ['', '\u{1F600}'.repeat(201), 'a\0', 'a\ud800']) {
@@ -71,7 +71,7 @@ test('STY-11 a title is 1 to 200 code points, well formed and without NUL', () =
   }
 });
 
-test('STY-9 a storyteller prompt outside the bound of a profile body is invalid input', () => {
+test('STY-68 a storyteller prompt outside the bound of a profile body is invalid input', () => {
   const ok = (storytellerPrompt: string) => creates({ storytellerPrompt });
   assert.equal(ok('\u00e9'.repeat(4096)), true);
   for (const refused of [
@@ -132,7 +132,7 @@ test('STY-18 a saved reference names an edition from 0 to the 32-bit maximum', (
   assert.equal(at(2_147_483_648), false);
 });
 
-test('STY-17 STY-46 a client key is 1 to 128 characters, at creation and save', () => {
+test('STY-68 a client key is 1 to 128 characters, at creation and save', () => {
   for (const ok of [
     (key: string) => creates({ operationId: key }),
     (key: string) => saves({ key }),
@@ -143,7 +143,7 @@ test('STY-17 STY-46 a client key is 1 to 128 characters, at creation and save', 
   }
 });
 
-test('STY-46 STY-47 operation key and actor id refuse NUL and lone surrogates', () => {
+test('STY-54 operation key and actor id refuse NUL and lone surrogates', () => {
   assert.equal(keySchema.safeParse('k\0').success, false);
   assert.equal(keySchema.safeParse('k\ud800').success, false);
   assert.equal(keySchema.safeParse('ok-key').success, true);
@@ -151,7 +151,7 @@ test('STY-46 STY-47 operation key and actor id refuse NUL and lone surrogates', 
   assert.equal(actorSchema.safeParse({ userId: 'u\udc00' }).success, false);
 });
 
-test('STY-47 an actor is a user id of 1 to 256 characters and nothing else', () => {
+test('STY-47 STY-68 an actor is a user id of 1 to 256 characters and nothing else', () => {
   const ok = (value: unknown) => actorSchema.safeParse(value).success;
   assert.equal(ok({ userId: 'u'.repeat(256) }), true);
   assert.equal(ok({ userId: 'u'.repeat(257) }), false);

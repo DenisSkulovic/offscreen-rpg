@@ -13,20 +13,20 @@ const withFirst = (fields: object) =>
 const entries = (count: number) =>
   Array.from({ length: count }, (_, i) => catalogueEntry(`k${String(i)}`));
 
-test('CPK-6 a suggested profile, or any other unknown field, is refused', () => {
+test('CPK-6 CPK-23 a suggested profile, or any other unknown field, is refused', () => {
   assert.equal(accepts(withFirst({})), true);
   assert.equal(accepts(withFirst({ suggestedProfileKey: 'novelist' })), false);
   assert.equal(accepts({ ...withFirst({}), extra: 1 }), false);
 });
 
-test('Bounds: a catalogue holds 1 to 64 templates', () => {
+test('CPK-30 a catalogue holds 1 to 64 templates', () => {
   assert.equal(accepts(catalogueOf(...entries(1))), true);
   assert.equal(accepts(catalogueOf(...entries(64))), true);
   assert.equal(accepts(catalogueOf()), false);
   assert.equal(accepts(catalogueOf(...entries(65))), false);
 });
 
-test('CPK-2 a catalogue of another format, a repeated key or a file not named <key>.md is refused', () => {
+test('CPK-23 CPK-24 a catalogue of another format, a repeated key or a file not named <key>.md is refused', () => {
   assert.equal(
     accepts({
       ...withFirst({}),
@@ -43,14 +43,14 @@ test('CPK-2 a catalogue of another format, a repeated key or a file not named <k
   }
 });
 
-test('Bounds: a title is at most 160 units and a summary at most 512', () => {
+test('CPK-27 a title is at most 160 units and a summary at most 512', () => {
   assert.equal(accepts(withFirst({ title: 't'.repeat(160) })), true);
   assert.equal(accepts(withFirst({ title: 't'.repeat(161) })), false);
   assert.equal(accepts(withFirst({ summary: 's'.repeat(512) })), true);
   assert.equal(accepts(withFirst({ summary: 's'.repeat(513) })), false);
 });
 
-test('CPK-8 template metadata refuses NUL, lone surrogates and out-of-range versions', () => {
+test('CPK-8 CPK-27 template metadata refuses NUL, lone surrogates and out-of-range versions', () => {
   for (const fields of [
     { title: 'a\u0000b' },
     { title: '' },

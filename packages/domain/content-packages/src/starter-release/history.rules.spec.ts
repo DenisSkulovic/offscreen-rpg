@@ -13,7 +13,7 @@ const earlier = inventoryOf(
   inventoryEntry({ kind: 'template', key: 'tide' }),
 );
 
-test('CPK-10 CPK-11 delisting and appending a new version keep the history', () => {
+test('CPK-10 delisting and appending a new version keep the history', () => {
   assert.deepEqual(
     inventoryHistoryProblems(
       earlier,
@@ -27,7 +27,7 @@ test('CPK-10 CPK-11 delisting and appending a new version keep the history', () 
   );
 });
 
-test('CPK-10 CPK-11 a changed recorded digest or a removed identity breaks the history', () => {
+test('CPK-10 a changed recorded digest or a removed identity breaks the history', () => {
   assert.deepEqual(
     inventoryHistoryProblems(
       earlier,
@@ -40,7 +40,7 @@ test('CPK-10 CPK-11 a changed recorded digest or a removed identity breaks the h
   );
 });
 
-test('CPK-11 an invalid inventory on either side is refused', () => {
+test('CPK-10 an invalid inventory on either side is refused', () => {
   assert.throws(() => inventoryHistoryProblems({}, earlier));
   assert.throws(() =>
     inventoryHistoryProblems(earlier, inventoryOf(entry({ version: 0 }))),

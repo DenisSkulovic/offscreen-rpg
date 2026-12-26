@@ -201,7 +201,7 @@ async function inLine<A, B>(
   }
 }
 
-test('STY-32 two identical creations at once converge on one story', async () => {
+test('STY-17 two identical creations at once converge on one story', async () => {
   const src = await newSource();
   const i = input(await newProfile('alice'), { references: [src] });
   const before = await counts();
@@ -229,7 +229,7 @@ test('STY-32 two identical creations at once converge on one story', async () =>
   });
 });
 
-test('STY-32 of two different creations at once under one key one is an operation-conflict, and no collection is left over', async () => {
+test('STY-52 of two different creations at once under one key one is an operation-conflict, and no collection is left over', async () => {
   const src = await newSource();
   const j = input(await newProfile('alice'), { references: [src] });
   const mid = await counts();
@@ -261,7 +261,7 @@ test('STY-32 STY-41 of two saves at once from one revision the first is saved an
   assert.equal((await captured(s.storyId)).direction, 'A');
 });
 
-test('STY-19 a source whose reader is removed at the same time is adopted before the removal, or not at all', async () => {
+test('STY-5 STY-45 a source whose reader is removed at the same time is adopted before the removal, or not at all', async () => {
   const bob = { userId: 'bob' };
   const pin = await newProfile('alice');
   /** Alice's story, and Bob's collection that she may still read. */
@@ -327,7 +327,7 @@ const storyState = async (storyId: string) =>
     )
   )[0];
 
-test('4 concurrent saves of one actor and key on two stories: one saved, one operation-conflict, the loser unchanged', async () => {
+test('STY-52 4 concurrent saves of one actor and key on two stories: one saved, one operation-conflict, the loser unchanged', async () => {
   const pin = await newProfile('alice');
   const one = await made(alice, input(pin));
   const two = await made(alice, input(pin));
@@ -401,7 +401,7 @@ test('6 NEGATIVE: the composite FK rejects a mismatched (profile, revision) pair
   );
 });
 
-test('STY-25 STY-42 STY-43 7 a share-locked participant check blocks removeMember until it commits; then a new check is refused', async () => {
+test('STY-25 STY-61 7 a share-locked participant check blocks removeMember until it commits; then a new check is refused', async () => {
   const pin = await newProfile('alice');
   const s = await made(alice, input(pin));
   await addMember(s.storyId, 'bob', [false, true, true]);
@@ -445,7 +445,7 @@ test('STY-25 STY-42 STY-43 7 a share-locked participant check blocks removeMembe
   );
 });
 
-test('7 changing or removing one member leaves every other member of this and other stories as they were', async () => {
+test('STY-26 7 changing or removing one member leaves every other member of this and other stories as they were', async () => {
   const pin = await newProfile('alice');
   const s = await made(alice, input(pin));
   const other = await made(alice, input(pin));
@@ -490,7 +490,7 @@ test('7 changing or removing one member leaves every other member of this and ot
   assert.deepEqual(await members(), [...untouched, 'this carol f t t']);
 });
 
-test('7 a member who is no administrator does not make the last administrator removable', async () => {
+test('STY-60 7 a member who is no administrator does not make the last administrator removable', async () => {
   const s = await made(alice, input(await newProfile('alice')));
   await addMember(s.storyId, 'bob', [false, true, true]);
   assert.deepEqual(
@@ -499,7 +499,7 @@ test('7 a member who is no administrator does not make the last administrator re
   );
 });
 
-test('STY-8 STY-22 STY-23 STY-50 an admitted revision is captured whole after later saves', async () => {
+test('STY-7 STY-8 STY-23 an admitted revision is captured whole after later saves', async () => {
   const pin = await newProfile('alice');
   const src = await newSource(alice, 'Atlas');
   const s = await made(alice, input(pin));
@@ -604,7 +604,7 @@ test('STY-46 a direction at its bound comes back exactly, with NUL, quotes and c
 const captured = (storyId: string, revision?: number) =>
   db.transaction((tx) => readCaptureForAdmission(tx, storyId, revision));
 
-test('STY-9 a storyteller prompt at its bound of bytes is accepted by the database and kept exactly', async () => {
+test('STY-46 STY-68 a storyteller prompt at its bound of bytes is accepted by the database and kept exactly', async () => {
   const storytellerPrompt = '  "Arr"\n'.padEnd(4100, '\u00e9');
   assert.equal(Buffer.byteLength(storytellerPrompt), 8192);
   const s = await made(

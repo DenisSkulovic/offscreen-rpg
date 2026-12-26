@@ -46,6 +46,7 @@ const scope: ToolScope = {
   own: { collectionId: 'library', edition: 0 },
   references: [],
   skillVersionIds: [],
+  filesRead: new Map(),
   nextPolicy: { steps: 1, toolCalls: 1, tokens: 1 },
 };
 

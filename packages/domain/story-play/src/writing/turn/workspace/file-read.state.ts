@@ -1,33 +1,42 @@
-/** One file as the attempt last read it. */
-interface FileReadRecord {
-  path: string;
-  readAt: Date;
-  modifiedAtRead: Date;
-  scope?: string;
-}
+import type { FileRead } from '../../../tools/story-tool.types.js';
 
-/** The read records of one attempt; a write needs the file read since its last change. */
+/**
+ * The files read, held as plain data in the list a tool call is given (SP-244); a write needs the file
+ * read since its last change.
+ */
 export class FileReadState {
-  private readonly records = new Map<string, FileReadRecord>();
+  constructor(
+    private readonly records: Map<string, FileRead> = new Map<
+      string,
+      FileRead
+    >(),
+  ) {}
 
   recordRead(path: string, modifiedAt: Date, scope?: string): void {
     this.records.set(path, {
       path,
-      readAt: new Date(),
-      modifiedAtRead: modifiedAt,
+      readAt: new Date().toISOString(),
+      modifiedAtRead: modifiedAt.toISOString(),
       ...(scope === undefined ? {} : { scope }),
     });
   }
 
-  getReadRecord(path: string): FileReadRecord | undefined {
-    return this.records.get(path);
+  getReadRecord(path: string) {
+    const record = this.records.get(path);
+    return record === undefined
+      ? undefined
+      : {
+          ...record,
+          readAt: new Date(record.readAt),
+          modifiedAtRead: new Date(record.modifiedAtRead),
+        };
   }
 
   needsReRead(
     path: string,
     currentModifiedAt: Date,
   ): { needsReRead: boolean; reason?: string } {
-    const record = this.records.get(path);
+    const record = this.getReadRecord(path);
     if (record === undefined) {
       return { needsReRead: true, reason: 'not read' };
     }

@@ -7,11 +7,13 @@ import type {
   createTurnService,
 } from '@offscreen/agents/turn';
 import type { AttemptCancellation } from '../../attempts/attempt-cancellation.state.js';
-import type { AttemptService } from '../../attempts/attempt.service.js';
 import type { CallTally } from '../../story/attempt-end.types.js';
 import type { RunningAttempt } from '../../story/running-attempt.types.js';
 import type { Mode } from '../../story/story-play.types.js';
-import type { BriefedToolContext } from '../../tools/story-tool.types.js';
+import type {
+  BriefedToolContext,
+  FileRead,
+} from '../../tools/story-tool.types.js';
 import type { Briefing } from '../briefing/briefing.types.js';
 import type { ModelStepService } from './model-step/model-step.service.js';
 import { ModelStepsState } from './model-step/model-steps.state.js';
@@ -48,13 +50,14 @@ interface Turn {
   readonly tally: ToolCallTally;
   readonly trace: TurnTraceState;
   readonly bound: BoundTools;
+  /** The files read so far, which travel from one tool call to the next (SP-244). */
+  filesRead: readonly FileRead[];
   readonly toolsFor: Parameters<ModelStepService['generate']>[0]['toolsFor'];
 }
 
 /** One briefed turn of the Storyteller: tool calls until it submits or its work runs out (SP-60). */
 export class StorytellerTurnService {
   constructor(
-    private readonly attempts: Pick<AttemptService, 'stopIfWithdrawn'>,
     private readonly toolCalls: Pick<ToolCallService, 'bind'>,
     private readonly modelStep: Pick<
       ModelStepService,
@@ -98,6 +101,7 @@ export class StorytellerTurnService {
       tally,
       trace: new TurnTraceState(attempt),
       bound,
+      filesRead: [],
       toolsFor: composed.bindings.toolsFor.bind(composed.bindings),
     };
     const { code: turnCode } = await this.agentTurn(
@@ -153,17 +157,27 @@ export class StorytellerTurnService {
   }
 
   private async invokeTool(
-    { attempt, cancellation, bound, tally, trace }: Turn,
+    turn: Turn,
     call: ToolInvocation,
   ): Promise<ToolOutcome> {
-    await this.attempts.stopIfWithdrawn(attempt, cancellation);
+    const { bound, tally, trace } = turn;
     const outcome = await trace.traceTool(
       call,
       bound.names.has(call.toolName),
-      () => bound.invoke(call),
+      () => this.runTool(turn, call),
     );
     tally.countAnswered(call.toolName, outcome.kind);
     return outcome;
+  }
+
+  private async runTool(
+    turn: Turn,
+    call: ToolInvocation,
+  ): Promise<ToolOutcome> {
+    const { cancellation, filesRead, bound } = turn;
+    const answered = await bound.invoke(call, { cancellation, filesRead });
+    turn.filesRead = answered.filesRead;
+    return answered.outcome;
   }
 
   /** A call Agents refused before it ran; a name the model made up is never written (SP-226). */

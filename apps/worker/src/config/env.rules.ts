@@ -1,4 +1,5 @@
 import { readObjectStorageConfig } from '@offscreen/object-storage';
+import { ATTEMPT_RUN_TIMEOUT_MS } from '@offscreen/story-play/worker';
 import type { z } from 'zod';
 import { ConfigurationError } from './env.errors.js';
 import { schema, type WorkerConfig } from './env.schema.js';
@@ -7,6 +8,11 @@ type Settings = z.output<typeof schema>;
 
 const isDevelopment = (env: Settings) =>
   env.OFFSCREEN_DEPLOYMENT === 'development-poc';
+
+/** Staging and production: the deployments that are a release. */
+export const isRelease = (env: Pick<Settings, 'OFFSCREEN_DEPLOYMENT'>) =>
+  env.OFFSCREEN_DEPLOYMENT === 'production' ||
+  env.OFFSCREEN_DEPLOYMENT === 'staging';
 
 /** The settings a configured route needs beside it, or forbids. */
 function refusedForRoutes(env: Settings): string[] {
@@ -44,12 +50,43 @@ function refusedForPreview(env: Settings): string[] {
   return !isDevelopment(env) || sharesUser ? ['PREVIEW_REDIS_URL'] : [];
 }
 
-function refusedForBundle(env: Settings): string[] {
-  const deployed =
-    env.OFFSCREEN_DEPLOYMENT === 'production' ||
-    env.OFFSCREEN_DEPLOYMENT === 'staging';
-  return deployed && env.WORKFLOW_BUNDLE_PATH === undefined
+const refusedForBundle = (env: Settings): string[] =>
+  isRelease(env) && env.WORKFLOW_BUNDLE_PATH === undefined
     ? ['WORKFLOW_BUNDLE_PATH']
+    : [];
+
+const DAY_SECONDS = 86_400;
+/** The bound for an erased story (privacy and data lifecycle). */
+const ERASURE_BOUND_SECONDS = 7 * DAY_SECONDS;
+/** What deleting an expired history or payload may itself take. */
+const DELETION_SECONDS = DAY_SECONDS;
+
+/**
+ * A release writes stories, as every Worker with a writer route does, only where the copies that
+ * durable execution holds expire inside the bound, and no payload before it was last needed.
+ */
+function refusedForExpiry(env: Settings): string[] {
+  if (!isRelease(env)) {
+    return [];
+  }
+  const {
+    TEMPORAL_HISTORY_RETENTION: history,
+    TEMPORAL_PAYLOAD_EXPIRY: payload,
+  } = env;
+  // A period the shape refused arrives here as its text: it is named already, and is not compared.
+  if (typeof history !== 'number' || typeof payload !== 'number') {
+    return [
+      ...(history === undefined ? ['TEMPORAL_HISTORY_RETENTION'] : []),
+      ...(payload === undefined ? ['TEMPORAL_PAYLOAD_EXPIRY'] : []),
+    ];
+  }
+  // The limit that attempts really start with.
+  const run = ATTEMPT_RUN_TIMEOUT_MS / 1_000;
+  const outlivesBound =
+    run + Math.max(history, payload) + DELETION_SECONDS > ERASURE_BOUND_SECONDS;
+  const expiresWhileNeeded = payload <= run + history;
+  return outlivesBound || expiresWhileNeeded
+    ? ['TEMPORAL_HISTORY_RETENTION', 'TEMPORAL_PAYLOAD_EXPIRY']
     : [];
 }
 
@@ -60,6 +97,7 @@ const checked = schema.superRefine((env, context) => {
     ...refusedForInspection(env),
     ...refusedForPreview(env),
     ...refusedForBundle(env),
+    ...refusedForExpiry(env),
   ]) {
     context.addIssue({ code: 'custom', path: [name] });
   }

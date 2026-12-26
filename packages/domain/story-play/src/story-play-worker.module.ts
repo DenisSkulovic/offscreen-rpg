@@ -159,7 +159,6 @@ function createWritePassage(
       config.policy,
     ),
     new StorytellerTurnService(
-      attempts,
       toolCalls,
       new ModelStepService(attempts, shared.spending, models, host, toolCalls),
       (ports) => createTurnService({ ...ports, now: () => clock().getTime() }),
@@ -194,6 +193,7 @@ function createToolCalls(
     texts,
     access,
     host,
+    attempts,
   );
 }
 

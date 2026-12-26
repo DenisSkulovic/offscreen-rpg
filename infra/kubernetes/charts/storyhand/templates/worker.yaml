@@ -41,6 +41,13 @@ spec:
               value: {{ required "temporal.address is required" .Values.temporal.address | quote }}
             - {name: TEMPORAL_NAMESPACE, value: {{ .Values.temporal.namespace | quote }}}
             - {name: TEMPORAL_TASK_QUEUE, value: {{ .Values.temporal.taskQueue | quote }}}
+            # Without them the Worker of a release does not start (WL-24).
+            {{- with .Values.temporal.historyRetention }}
+            - {name: TEMPORAL_HISTORY_RETENTION, value: {{ . | quote }}}
+            {{- end }}
+            {{- with .Values.temporal.payloadExpiry }}
+            - {name: TEMPORAL_PAYLOAD_EXPIRY, value: {{ . | quote }}}
+            {{- end }}
             - {name: WORKER_DEPLOYMENT_NAME, value: storyhand-worker}
             - {name: WORKER_BUILD_ID, value: {{ .Values.images.worker | quote }}}
             - name: DATABASE_URL

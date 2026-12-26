@@ -188,7 +188,7 @@ test('STY-15 STY-19 a save that changes the profile or its revision needs curren
   }
 });
 
-test('STY-19 STY-45 a carried reference is not rechecked, and a changed one is admitted at the edition named', async () => {
+test('STY-45 a carried reference is not rechecked, and a changed one is admitted at the edition named', async () => {
   const { asked, service } = choices();
   const result = await inTransaction((tx) =>
     service.resolveReferences(
@@ -213,7 +213,7 @@ test('STY-19 STY-45 a carried reference is not rechecked, and a changed one is a
   ]);
 });
 
-test('STY-19 a save answers the request position of the first source that cannot be adopted', async () => {
+test('STY-5 STY-45 a reference that is not carried needs the right to its source, and the first one refused is named by its position', async () => {
   const { service } = choices({ refused: [id(10)] });
   assert.deepEqual(
     await inTransaction((tx) =>

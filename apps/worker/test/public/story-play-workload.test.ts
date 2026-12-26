@@ -74,7 +74,3 @@ test('WRK-60: a schedule that cannot be ensured fails start', async () => {
   const { workload } = setup(() => Promise.reject(new Error('down')));
   await assert.rejects(workload.start(), /down/);
 });
-
-test.todo(
-  'WRK-70 a namespace whose retention is not the declared one refuses the start',
-);
