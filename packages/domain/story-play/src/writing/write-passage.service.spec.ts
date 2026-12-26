@@ -398,6 +398,35 @@ it('SP-64 the turn’s cancellation follows the run’s', async () => {
   assert.deepEqual(signals, [true]);
 });
 
+it('SP-257 SP-253 an end that is found recorded already writes no span of the turn or of its refused calls', async () => {
+  const refused = [
+    { ordinal: 1, tool: 'submit', code: 'tool-limit', atMs: Date.now() },
+  ] as const;
+  const cases: readonly Answers[] = [
+    {
+      turn: { ...sealed, refused },
+      publication: { state: 'published', passage: 3, foundEnded: true },
+    },
+    {
+      turn: { ...sealed, refused },
+      publication: { state: 'refused', foundEnded: true },
+    },
+    {
+      turn: { ...failedTurn('deadline', 'deadline'), refused },
+      failed: { reason: 'deadline', foundEnded: true },
+    },
+    {
+      sameConfiguration: false,
+      failed: { reason: 'model_failure', foundEnded: true },
+    },
+  ];
+  for (const given of cases) {
+    exporter.reset();
+    await write(given);
+    assert.deepEqual(exporter.getFinishedSpans(), []);
+  }
+});
+
 it.todo(
   'SP-250 every proposed call that never ran is recorded once, under an identity of its own',
 );
