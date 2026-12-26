@@ -26,7 +26,7 @@ async function readObjects() {
   };
 }
 
-test('BIL-16 a subscription row carries what Stripe says, its account, its Customer and the ticket of its read', async () => {
+test('BIL-16 BIL-145 a subscription row carries what Stripe says, its account, its Customer and the ticket of its read', async () => {
   const { subscription } = await readObjects();
 
   const row = toSubscriptionRow(subscription, PROJECTED, 'price_1');

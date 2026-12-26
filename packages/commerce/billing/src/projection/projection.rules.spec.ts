@@ -82,7 +82,7 @@ test('BIL-96 a live-mode object is not projected', () => {
   expect(projected).toStrictEqual({ outcome: 'livemode_refused' });
 });
 
-test('BIL-16 a subscription is kept as Stripe says it is', () => {
+test('BIL-16 BIL-145 a subscription is kept as Stripe says it is', () => {
   const subscription = makeSubscription({
     status: 'canceled',
     cancel_at_period_end: true,

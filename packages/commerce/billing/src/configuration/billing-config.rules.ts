@@ -9,7 +9,7 @@ export interface BillingConfig {
 
 /**
  * The billing settings, or `undefined` when none is set (BIL-1). An error names the
- * setting, never its value (BIL-40).
+ * setting, never its value (BIL-40, BIL-149).
  */
 export function findBillingConfig(
   env: Readonly<Record<string, string | undefined>>,

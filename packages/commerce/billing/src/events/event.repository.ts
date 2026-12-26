@@ -80,7 +80,7 @@ export class EventRepository {
       .where(eq(billingEvent.stripeEventId, eventId));
   }
 
-  /** Those stored at least a minute ago, least recently attempted first (BIL-114). */
+  /** Those stored at least a minute ago, least recently attempted first (BIL-114, BIL-154). */
   async listUnprocessed(
     db: Executor,
     limit: number,
