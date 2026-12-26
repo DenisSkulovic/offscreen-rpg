@@ -29,7 +29,7 @@ The call resolves only when the HTTP status is exactly the expected status and t
 
 `ApiError` carries `status` (0 when no response arrived; the response status once headers arrived, even if the body then failed), `code`, the refusal's `problem` document as the caller's schema validated it, and a fixed message. It does not include response text, cookies, tokens or URLs.
 
-`keepStreamOpen` keeps one `EventSource` open until the caller's signal aborts, opening it again after a refused answer ([WH-29 to WH-31](REQUIREMENTS.md#required-behavior)). The caller listens to its events and reads the resource again.
+`keepStreamOpen` keeps one `EventSource` open until the caller's signal aborts, opening it again after a refused answer ([an event stream](REQUIREMENTS.md#an-event-stream)). The caller listens to its events and reads the resource again.
 
 ## Server
 
@@ -53,4 +53,4 @@ The server entry is `server-only`. It uses the same executor as the browser. The
 
 `isOwnerRefusal` is the one session-end classifier (401, or 409 `web_owner_changed`). Feature packages import it from this package. `retryTransientOnce` is the one retry rule of a read, which the session scope of `@offscreen/authn-web` sets as the default.
 
-`pnpm test:unit --filter=@offscreen/web-http` runs the specification tests, titled by the `WH` IDs they prove: each source file has its spec beside it, `test/public/` checks the exports and `test/fixtures/` holds shared data. WH-9 is proven by Web's WEB-41 telemetry test: the host's `fetch` instrumentation carries trace context.
+`pnpm test:unit --filter=@offscreen/web-http` runs the specification tests, titled by the `WH` IDs they prove: each source file has its spec beside it, `test/public/` checks the exports and `test/fixtures/` holds shared data.

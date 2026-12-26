@@ -1,4 +1,5 @@
 import { composeAgent } from '@offscreen/agents/composition';
+import type { PlannedSpan } from '@offscreen/observability/planned-span';
 import { AttemptCancellation } from '../attempts/attempt-cancellation.state.js';
 import type { AttemptService } from '../attempts/attempt.service.js';
 import type { FailureReason } from '../schemas/shapes.schema.js';
@@ -37,7 +38,7 @@ export type AttemptEnd =
   /** Not ended here: another execution owns the attempt, or recovery finishes it. */
   | { readonly state: 'left'; readonly reason: string };
 
-/** An end, with what the run's span says beyond it (SP-223). */
+/** An end, with what the turn's span says beyond it (SP-223). */
 type TracedEnd = RunEnd & { readonly end: AttemptEnd };
 
 /** An attempt whose turn can be taken: the turn as plain data, and what its steps work with here. */
@@ -47,10 +48,11 @@ interface PreparedAttempt {
   readonly scope: BriefedToolContext;
   readonly bound: BoundTools;
   readonly cancellation: AttemptCancellation;
+  readonly span: PlannedSpan;
 }
 
 type Preparation =
-  | { readonly kind: 'end'; readonly ended: TracedEnd }
+  | { readonly kind: 'end'; readonly end: AttemptEnd }
   | ({ readonly kind: 'turn' } & PreparedAttempt);
 
 /** The two ends of writing a passage: the Storyteller's turn is prepared, and what it submits is published. */
@@ -75,7 +77,20 @@ export class WritePassageService {
 
   /** May be called again for the same attempt: it continues, or publishes what was already sealed (SP-50). */
   async write(run: AttemptRun): Promise<AttemptEnd> {
-    const { attemptId, executionRef, signal } = run;
+    const prepared = await this.prepare(run);
+    if (prepared.kind === 'end') {
+      return prepared.end;
+    }
+    const steps = this.stepsOf(prepared);
+    const finished = await this.turn.conduct(prepared.turn, steps);
+    return await this.finish(prepared, finished);
+  }
+
+  private async prepare({
+    attemptId,
+    executionRef,
+    signal,
+  }: AttemptRun): Promise<Preparation> {
     const begun = await this.attempts.begin(
       { attemptId, executionRef },
       (mode) => {
@@ -83,44 +98,23 @@ export class WritePassageService {
       },
     );
     if (begun.kind === 'other') {
-      return await this.finishEarlierRun(run, begun.state);
+      const run = { attemptId, executionRef };
+      return {
+        kind: 'end',
+        end: await this.finishEarlierRun(run, begun.state),
+      };
     }
     const { attempt } = begun;
     const trace = new AttemptTraceState(attempt);
-    const traced = await trace.traceRun(() =>
-      this.takeAttempt(attempt, signal),
-    );
-    return traced.end;
-  }
-
-  /** Prepares the turn, has it conducted and finishes what it came to. */
-  private async takeAttempt(
-    attempt: RunningAttempt,
-    signal: AbortSignal,
-  ): Promise<TracedEnd> {
-    const prepared = await this.prepare(attempt, signal);
-    if (prepared.kind === 'end') {
-      return prepared.ended;
-    }
-    const steps = this.stepsOf(prepared);
-    const finished = await this.turn.conduct(prepared.turn, steps);
-    new AttemptTraceState(attempt).writeRefused(finished.refused);
-    const ended = await this.finish(attempt, finished);
-    return { ...ended, turnCode: finished.turnCode };
-  }
-
-  private async prepare(
-    attempt: RunningAttempt,
-    signal: AbortSignal,
-  ): Promise<Preparation> {
+    const span = trace.plan();
     if (!(await this.briefing.matchesAdmitted(attempt))) {
-      return await this.endUnprepared(attempt, 'model_failure');
+      return await this.endUnprepared(attempt, span, 'model_failure');
     }
     const cancellation = new AttemptCancellation(signal);
     // A cancelled attempt reads nothing and sends nothing; erased content cannot be read (SP-64, SP-131).
     await this.attempts.stopIfWithdrawn(attempt, cancellation);
     if (cancellation.isCancelled) {
-      return await this.endUnprepared(attempt, 'cancelled');
+      return await this.endUnprepared(attempt, span, 'cancelled');
     }
     const scope = await this.briefing.readToolScope(attempt);
     const bound = await this.toolCalls.bind({
@@ -130,16 +124,29 @@ export class WritePassageService {
     });
     const briefing = await this.briefing.compose(attempt);
     const turn = this.composeTurn(attempt, bound, briefing);
-    return { kind: 'turn', attempt, turn, scope, bound, cancellation };
+    return {
+      kind: 'turn',
+      attempt,
+      turn,
+      scope,
+      bound,
+      cancellation,
+      span,
+    };
   }
 
   /** An attempt that ends before it has a turn. */
   private async endUnprepared(
     attempt: RunningAttempt,
+    span: PlannedSpan,
     reason: FailureReason,
   ): Promise<Preparation> {
-    const ended = await this.recordFailure(attempt, reason);
-    return { kind: 'end', ended };
+    const trace = new AttemptTraceState(attempt);
+    const ended = await trace.under(span, () =>
+      this.recordFailure(attempt, reason),
+    );
+    trace.write(span, ended, []);
+    return { kind: 'end', end: ended.end };
   }
 
   /** The tools and `submit` with as much work as the policy allows, and what is told (SP-54, SP-197, SP-245). */
@@ -167,32 +174,41 @@ export class WritePassageService {
     };
   }
 
-  /** The model step and the tool call of this attempt. */
+  /** The model step and the tool call of this attempt, each under the turn's span (SP-253). */
   private stepsOf({
     attempt,
     scope,
     bound,
     cancellation,
+    span,
   }: PreparedAttempt): TurnSteps {
+    const trace = new AttemptTraceState(attempt);
     const asking = { attempt, cancellation, scope };
     return {
-      generate: (request) => this.modelStep.generate(asking, request),
-      invokeTool: async (call, filesRead) => ({
-        ...(await bound.invoke(call, { cancellation, filesRead })),
-        withdrawn: cancellation.isCancelled,
-      }),
+      generate: (request) =>
+        trace.under(span, () => this.modelStep.generate(asking, request)),
+      invokeTool: (call, filesRead) =>
+        trace.under(span, async () => ({
+          ...(await bound.invoke(call, { cancellation, filesRead })),
+          withdrawn: cancellation.isCancelled,
+        })),
       isCancelled: () => cancellation.isCancelled,
     };
   }
 
   private async finish(
-    attempt: RunningAttempt,
+    { attempt, span }: PreparedAttempt,
     finished: FinishedTurn,
-  ): Promise<TracedEnd> {
-    const { tally } = finished;
-    return finished.kind === 'sealed'
-      ? await this.publish(attempt, tally)
-      : await this.recordFailure(attempt, finished.reason, tally);
+  ): Promise<AttemptEnd> {
+    const trace = new AttemptTraceState(attempt);
+    const { tally, turnCode, refused } = finished;
+    const ended = await trace.under(span, () =>
+      finished.kind === 'sealed'
+        ? this.publish(attempt, tally)
+        : this.recordFailure(attempt, finished.reason, tally),
+    );
+    trace.write(span, { ...ended, turnCode }, refused);
+    return ended.end;
   }
 
   /** An attempt already sealed or published is published once, or answers its passage (SP-82, SP-175). */

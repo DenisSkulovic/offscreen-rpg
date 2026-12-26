@@ -55,11 +55,11 @@ describe('selection link', () => {
     },
   );
 
-  it('LW-17 marks the current selection as current, and no other', () => {
+  it('LW-32 marks the current selection as current, and no other', () => {
     expect(show(true)).toHaveAttribute('aria-current', 'true');
   });
 
-  it('LW-17 does not mark another selection', () => {
+  it('LW-32 does not mark another selection', () => {
     expect(show()).not.toHaveAttribute('aria-current');
   });
 });
