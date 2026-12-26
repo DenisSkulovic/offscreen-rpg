@@ -47,7 +47,7 @@ Serve the participant and operator interfaces to the browser: a conventional Nex
 **Operator area.** Constrained by [operator and developer access](../../docs/system/identity-and-access.md#operator-and-developer-access) and [authority comes from grants](../../docs/product/policies/operator-authority.md#authority-comes-from-grants).
 
 - **WEB-16** An operator page renders operator content only after the API has admitted the session to the operator area, and each operator page checks admission itself.
-- **WEB-17** When the API refuses admission (`403` or `404`), the operator page answers not found, so the area's existence is not disclosed.
+- **WEB-17** When the API denies admission ([ADW-1](../../packages/web/admin/REQUIREMENTS.md)), the operator page answers not found, so the area's existence is not disclosed.
 - **WEB-18** When admission cannot be checked, the operator page shows only the unavailable state, with no operator content.
 
 **Development-only capabilities.** Constrained by [development and release separation](../../docs/system/security-boundaries.md#development-and-release-separation).

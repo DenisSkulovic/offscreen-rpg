@@ -31,14 +31,14 @@ describe('MembershipActions', () => {
       ['Subscribe'],
     ],
     ['nothing allowed', view({ canSubscribe: false }), []],
-  ])('BLW-2 %s', (_state, given, offered) => {
+  ])('BLW-12 %s', (_state, given, offered) => {
     show(given);
     expect(
       screen.queryAllByRole('button').map((button) => button.textContent),
     ).toEqual(offered);
   });
 
-  it('BLW-2 BLW-4 a refusal is told, and focus stays when Subscribe becomes Manage membership', async () => {
+  it('BLW-13 BLW-22 a refusal is told, and focus stays when Subscribe becomes Manage membership', async () => {
     server.use(
       http.post('*/api/billing/checkout', refusal(409, 'already_subscribed')),
     );
@@ -53,7 +53,7 @@ describe('MembershipActions', () => {
     ).toHaveFocus();
   });
 
-  it('BLW-4 says that the payment page is being opened', async () => {
+  it('BLW-20 says that the payment page is being opened', async () => {
     server.use(
       http.post('*/api/billing/checkout', async () => {
         await delay('infinite');
