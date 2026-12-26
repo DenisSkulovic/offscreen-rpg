@@ -60,20 +60,8 @@ export class ToolCallRepository {
       .onConflictDoNothing();
   }
 
-  /**
-   * A call that never ran may be recorded meanwhile, without the story's lock; that row, which holds
-   * no result, takes this one's.
-   */
   async save(tx: Tx, record: CallRecord): Promise<void> {
-    const { state, resultTextId } = record;
-    await tx
-      .insert(storyToolCall)
-      .values(record)
-      .onConflictDoUpdate({
-        target: [storyToolCall.attemptId, storyToolCall.effectKey],
-        set: { state, resultTextId },
-        setWhere: isNull(storyToolCall.resultTextId),
-      });
+    await tx.insert(storyToolCall).values(record);
   }
 
   /**

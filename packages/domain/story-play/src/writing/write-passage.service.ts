@@ -107,8 +107,8 @@ export class WritePassageService {
   }
 
   /**
-   * Records the calls that never ran, publishes what the turn sealed or records why it failed, and
-   * writes its span (SP-250, SP-253).
+   * Publishes what the turn sealed or records why it failed, writes its span and records the calls
+   * that never ran (SP-250, SP-253).
    */
   async finish({
     attemptId,
@@ -121,8 +121,6 @@ export class WritePassageService {
       { attemptId, executionRef },
       mode,
     );
-    // Before the end, so that a repeated end records them again, which adds nothing.
-    await this.toolCalls.recordNotInvoked(attempt, finished.unrun);
     const trace = new AttemptTraceState(attempt);
     const { tally, turnCode, refused } = finished;
     const ended = await trace.under(span, () =>
@@ -131,6 +129,9 @@ export class WritePassageService {
         : this.recordFailure(attempt, finished.reason, tally),
     );
     this.writeSpan(trace, span, { ...ended, turnCode }, refused);
+    // After the end, so that a record that fails holds no passage back; a repeated finish finds the
+    // end recorded and records them then.
+    await this.toolCalls.recordNotInvoked(attempt, finished.unrun);
     return ended.end;
   }
 
