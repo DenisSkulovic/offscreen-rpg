@@ -454,9 +454,12 @@ describe('the dashboards', () => {
     ['Worker activity duration p95 by activity', ['activity']],
     ['Worker technical failures by activity', ['activity']],
     ['Storyteller attempts ended per interval', ['outcome', 'reason']],
-  ])('OBG-32 the Overview dashboard shows: %s', async (title, labels) => {
-    await shows('overview.json', title, labels);
-  });
+  ])(
+    'OBG-14 the Overview dashboard shows for the Worker: %s',
+    async (title, labels) => {
+      await shows('overview.json', title, labels);
+    },
+  );
 
   test.todo('OBG-32 the Worker’s panels show the data of a running Worker');
 

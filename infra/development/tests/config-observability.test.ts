@@ -93,6 +93,10 @@ test.each(['14317', '13300'])(
   },
 );
 
+test.todo(
+  'DEV-58 setup of every service refuses the health port of the Worker',
+);
+
 test.each([OBS_PORTS, OBS_ADMIN])(
   'DEV-7 setup refuses when either file exists, without writing: %s',
   (name) => {
