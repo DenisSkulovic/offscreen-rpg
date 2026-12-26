@@ -96,6 +96,7 @@ Constrained by [commits](../../../docs/system/data-integrity.md#invariants) and 
 - **DB-13** The call succeeds only after the server acknowledges the commit.
   If the server answers the commit with a rollback, the call rejects with Drizzle's `TransactionRollbackError`.
   If the commit fails or is answered with anything else, the call rejects and the outcome is unknown to the caller; no rollback is attempted.
+- **DB-67** The error of a failed statement holds none of the values that the statement was given or that the database holds. (not built)
 - **DB-14** `tx.transaction(callback)` runs the callback in a savepoint: its failure undoes only the savepoint's work, and the enclosing transaction continues.
 - **DB-15** A connection returns to the pool only after an acknowledged begin and an acknowledged commit or rollback with no connection error; otherwise it is destroyed.
   Each connection is released exactly once.
@@ -273,7 +274,7 @@ None: the package starts no work whose loss it hides from its caller.
 | ------------------------- | --------------------------------------------------------------- |
 | Authorization             | DB-23, DB-24, DB-52                                             |
 | Untrusted input           | DB-2, DB-21, DB-22, DB-54                                       |
-| Secrets and personal data | DB-2, DB-32, DB-38                                              |
+| Secrets and personal data | DB-2, DB-32, DB-38, DB-67                                       |
 | Concurrent calls          | DB-25, DB-39, DB-53                                             |
 | Repetition and retry      | DB-8, DB-18, DB-37                                              |
 | A dependency fails        | DB-5, DB-7, DB-10, DB-13, DB-16, DB-30                          |
@@ -295,4 +296,5 @@ None: the package starts no work whose loss it hides from its caller.
 
 ## Open questions
 
+- **Defect:** the error of a failed statement names its parameters, and so can hold the text of a document, a story or a prompt: Drizzle writes them into its message, and PostgreSQL can quote a row in its detail. [Private text stays out of diagnostics](../../../docs/system/privacy-and-data-lifecycle.md#invariants), and every package that runs SQL is affected. The Worker and the API write no such message to their logs. Target: the caller still gets the code of the failure, without the values. Decides: the tech lead, how. Waits: DB-67.
 - **Needs clarification:** the pool defaults are initial values, not measured capacity. The pool size of each process follows from [capacity admission](../../../docs/system/performance-and-capacity.md#required-behavior), which counts every consumer of the store. Decides: the owner, when capacity is measured. Waits: DB-39's policy values.

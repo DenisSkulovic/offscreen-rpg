@@ -8,7 +8,7 @@ import {
 const ids = { document_id: 'd', version_id: 'v', path: 'p' };
 const hit = { documentId: 'd', versionId: 'v', path: 'p' };
 
-test('DC-45 DC-50 DC-114 DC-157 a content hit carries its ids, its score, its line in the document and its excerpt', () => {
+test('DC-45 DC-50 DC-114 a content hit carries its ids, its score, its line in the document and its excerpt', () => {
   const row = {
     ...ids,
     score: '0.0607927',
@@ -50,7 +50,7 @@ test('DC-45 DC-51 a metadata hit has neither line, excerpt nor score', () => {
   });
 });
 
-test('DC-45 DC-52 DC-114 DC-157 a hit ranked on demand takes its ids from the version and its score, line and excerpt from the ranking', () => {
+test('DC-45 DC-52 DC-114 a hit ranked on demand takes its ids from the version and its score, line and excerpt from the ranking', () => {
   const row = { ...ids, text_id: 't', byte_length: 1, byteLength: 1 };
 
   const found = onDemandHits([

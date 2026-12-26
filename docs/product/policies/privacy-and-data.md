@@ -38,12 +38,14 @@ Deleting an account closes it at once and removes its private content after 30 d
 | --- | --- |
 | The account | Marked as deleted at once; for 30 days the person can have it restored, then its details are deleted |
 | Stories, Story Prompts, guidance, the Library and images | Kept for those 30 days, then really deleted; what is shared with others stays for them ([requests about personal data](#requests-about-personal-data)) |
+| A collection shared with others, or public | Stays for them; if it has no Owner left, nobody inherits it, and an administrator can name a new one |
 | Records of payments, and of what operators did | Kept for 5 years, or longer where the law requires it, then deleted |
 
 ## Invariants
 
 - **Private by default.** A story is never visible beyond its participants without a recorded, case-specific reason.
 - **One person's request never exposes another.** Handling one participant's data or restriction never opens another participant's private stories or payment details.
+- **What must go, goes everywhere.** A text or an image that the law or safety requires us to remove is removed wherever it is kept, also from other people's stories and collections that use it, and those stories say that a source was removed. `(not built)`
 
 ## Not required
 

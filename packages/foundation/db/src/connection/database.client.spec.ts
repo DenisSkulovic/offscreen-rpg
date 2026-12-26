@@ -314,3 +314,6 @@ test('DB-38 a transaction logs no SQL', async () => {
   expect(commands).toContain('SELECT');
   expect(log.mock.calls).toStrictEqual([]);
 });
+
+// (not built)
+test.todo('DB-67 the error of a failed statement holds none of its values');

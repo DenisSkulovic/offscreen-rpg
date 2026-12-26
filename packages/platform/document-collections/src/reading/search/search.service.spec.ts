@@ -106,7 +106,7 @@ test.each([
   },
 );
 
-test('DC-47 DC-133 an authorization that throws reaches the caller, and nothing is read', async () => {
+test('DC-47 an authorization that throws reaches the caller, and nothing is read', async () => {
   const { search, queries } = setup();
 
   const searching = search({
@@ -137,7 +137,7 @@ test('DC-51 DC-52 DC-77 a metadata search asks for no index, in one snapshot and
   expect(queries()[1]?.values).toStrictEqual(['10000']);
 });
 
-test('DC-50 DC-114 DC-157 a page holds the limit, with the score, line and excerpt of each hit', async () => {
+test('DC-50 DC-114 a page holds the limit, with the score, line and excerpt of each hit', async () => {
   const { searchContent } = setup(
     indexedSearch(
       [makeHit(), makeHit({ path: 'p2' }), makeHit({ path: 'p3' })],
@@ -241,7 +241,7 @@ test('DC-53 a search in the caller transaction refuses an empty query before it 
   expect(queries()).toStrictEqual([]);
 });
 
-test('DC-50 DC-52 DC-89 DC-157 unindexed text is ranked by score then path, and says that the bound left some out', async () => {
+test('DC-50 DC-52 DC-89 DC-114 unindexed text is ranked by score then path, and says that the bound left some out', async () => {
   const { searchContent } = setup(
     unindexedSearch({ documents: DRAGONS, scores: DRAGON_SCORES }),
   );

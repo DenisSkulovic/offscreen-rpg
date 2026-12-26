@@ -67,7 +67,7 @@ export class GrepService {
   /**
    * The caller holds the REPEATABLE READ transaction in which it authorized the read (one
    * snapshot, so a concurrent edit's prune can never hide an indexed text); any other
-   * isolation level is refused. An edition that does not exist is `not_available` (DC-57),
+   * isolation level is refused. An edition that does not exist is `not_available` (DC-39),
    * as in search. It reads nothing outside the edition scope (and the optional `path` under
    * it). An indexed edition is narrowed and read from `collection_search_text`; any other
    * edition is decoded page by page with no narrowing.

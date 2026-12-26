@@ -233,7 +233,7 @@ test.each([
     noOp: false,
   },
 ])(
-  'DC-28 DC-108 whether a batch with $name is without effect is $noOp',
+  'DC-20 DC-28 whether a batch with $name is without effect is $noOp',
   ({ changes, plan, titleChanged, noOp }) => {
     expect(isNoOpEdit(changes, plan, titleChanged)).toBe(noOp);
   },

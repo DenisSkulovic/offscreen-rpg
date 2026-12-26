@@ -57,7 +57,7 @@ test.each([
     ],
   },
 ])(
-  'DC-60 DC-119 a listing of $name holds its immediate files and the directories of the document paths',
+  'DC-60 a listing of $name holds its immediate files and the directories of the document paths',
   ({ path, documents, entries }) => {
     expect(toFileEntries(documents, path)).toStrictEqual(entries);
   },
@@ -86,7 +86,7 @@ test.each([
     entries: [notes, deep, c],
   },
 ])(
-  'DC-60 DC-119 a recursive listing $name names relative paths and every directory',
+  'DC-60 a recursive listing $name names relative paths and every directory',
   ({ options, entries }) => {
     expect(
       toFileEntries(rows, '', { recursive: true, ...options }),

@@ -57,7 +57,7 @@ function setup(given: readonly ExpectedStatement[] = []) {
 }
 
 test.each(READS)(
-  'DC-47 DC-133 $read whose authorization throws reads nothing, and the error reaches the caller',
+  'DC-47 $read whose authorization throws reads nothing, and the error reaches the caller',
   async ({ read }) => {
     const { [read]: ask, queries } = setup();
 
@@ -268,7 +268,7 @@ test.each([
     reads: [],
   },
 ])(
-  'DC-58 DC-112 the history of a document $document is not available',
+  'DC-42 DC-58 the history of a document $document is not available',
   async ({ id, masked, reads }) => {
     const { readHistory } = setup([editionCheck(ref), ...reads]);
 

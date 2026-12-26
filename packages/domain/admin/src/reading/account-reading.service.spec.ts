@@ -48,6 +48,8 @@ test.todo(
   'AD-18 features of a granted account are read and changed under a grant',
 );
 
+test.todo('AD-33 a granted operator gives a collection a new Owner');
+
 test('AD-7 me lists the caller actions and refuses anyone without Control', async () => {
   const staff = setup();
   assert.deepEqual(await staff.reading.describeCaller(staff.caller), {
