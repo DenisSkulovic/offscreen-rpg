@@ -21,7 +21,7 @@ Nobody outside the team feels this package. Its promises are to the people and a
   For: [a build output holds only what the current sources produce](../../../docs/system/engineering-environment.md#invariants), [a safe edit loop](../../../docs/system/engineering-environment.md#local-environments), [every script is TypeScript](../../../docs/system/engineering-environment.md#engineering-system).
 - **CFG-P3** **A passed test can be believed.** A run fails when a test hides the others, loses one of its checks or reaches for something real instead of a stand-in. One test file does not disturb the next, and code that no test reaches is counted.
   For: [truthful results](../../../docs/system/engineering-environment.md#verification), [the three kinds of test are never mixed, and every unit meets a coverage floor](../../../docs/system/engineering-environment.md#invariants).
-- **CFG-P4** **Tests come back quickly.** A unit test that takes longer than half a second fails and is named. No test waits forever, and a run does not load the same things again and again.
+- **CFG-P4** **Tests come back quickly.** A unit test that takes longer than half a second fails and is named. A unit test that hangs is stopped, unless it sets a longer wait of its own. A run does not load the same things again and again.
   For: [unit tests are instant](../../../docs/system/engineering-environment.md#invariants).
 - **CFG-P5** **A forbidden import is found.** An import that breaks a rule fails the check, and the file and the rule are named. That every file is checked is not built yet.
   For: [architecture laws are enforced, and every file is checked](../../../docs/system/engineering-environment.md#engineering-system).
@@ -123,7 +123,7 @@ A [unit test](../../../.agents/rules/verification.md#test-levels-and-who-runs-wh
 - **CFG-13** A timeout set on a case, on a hook, in a test file or in the runner's configuration does not raise the limit.
   The number is written once. (for CFG-P1, CFG-P4)
 - **CFG-15** The Vitest command runs the workspace's Vitest configuration once and passes its arguments on.
-  Without it, a run could pass without the tests that it was asked for. (for CFG-P3)
+  Without it, a run could leave out tests that the workspace names, or run others than it was asked for. (for CFG-P3)
 - **CFG-34** The Vitest command stops a case that waits at the limit, whatever the configuration says.
   A case that sets a longer timeout of its own is stopped at that one, and still fails (CFG-13).
   Without it, a case that hangs would hold up everyone's checks. (for CFG-P4)
@@ -140,7 +140,7 @@ A [unit test](../../../.agents/rules/verification.md#test-levels-and-who-runs-wh
   A server workspace names them with `serverWithOwnProcess(files)` of `./vitest/server`. (for CFG-P3)
 - **CFG-47** In CI the Vitest command runs the files in a random order and prints its seed, so that a file that depends on another is found. (for CFG-P3)
 - **CFG-48** The Vitest command runs the files that name the same `@vitest-environment` one after another, because a worker serves one environment and a change of it starts a new process that loads everything anew. (for CFG-P4)
-- **CFG-16** Under the Vitest command, which runs unit tests only, and in whatever project of the configuration they stand, a test file that listens on a port, opens a connection or a datagram socket, starts a child process, or makes a temporary folder gets an error that names the operation. (for CFG-P3)
+- **CFG-16** Under the Vitest command, in whatever project of the configuration it stands, a test file that listens on a port, opens a connection or a datagram socket, starts a child process, or makes a temporary folder gets an error that names the operation. (for CFG-P3)
 - **CFG-37** A run in which the guard refused an operation fails, also when the code catches the error: what needs the real thing is an integration test. (for CFG-P3)
 - **CFG-38** A test that replaces a guarded function with its own stub is not refused.
   Without it, code that starts a process could have no unit test at all. (for CFG-P3)
