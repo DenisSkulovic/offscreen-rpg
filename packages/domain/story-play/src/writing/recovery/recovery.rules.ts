@@ -11,6 +11,9 @@ export const DEFAULT_RECOVERY_LIMITS: RecoveryLimits = {
   runTimeoutMs: 10 * 60_000,
 };
 
+/** The longest one try of a step of an attempt lasts: that of a model call (SP-258, SP-259). */
+export const LONGEST_STEP_TRY_MS = 5.5 * 60 * 1000;
+
 /**
  * The longest an attempt's Workflow runs (SP-262): the deadline of the turn, one try of a model
  * call and one try of the end. The engine not knowing a run after this is its answer (SP-111).
