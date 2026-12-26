@@ -106,19 +106,24 @@ function setup(script: readonly ExpectedStatement[] = []) {
   };
 }
 
-test('ENT-2 ENT-24 a feature the last change granted gets no refusal, from one read', async () => {
-  const { featureService, db } = setup([makeStateRead([makeStateRow()])]);
-
-  const refusal = await featureService.checkFeature(db, LOOKUP);
-
-  expect(refusal).toBeUndefined();
-});
-
 test.each([
-  { when: 'the last change revoked it', rows: [makeStateRow({ held: false })] },
+  { when: 'the last change granted it', rows: [makeStateRow()] },
   { when: 'it was never changed', rows: [] },
-])('ENT-23 ENT-35 a feature is refused when $when', async ({ rows }) => {
-  const { featureService, db } = setup([makeStateRead(rows)]);
+])(
+  'ENT-2 ENT-24 ENT-34 a feature gets no refusal when $when, from one read',
+  async ({ rows }) => {
+    const { featureService, db } = setup([makeStateRead(rows)]);
+
+    const refusal = await featureService.checkFeature(db, LOOKUP);
+
+    expect(refusal).toBeUndefined();
+  },
+);
+
+test('ENT-23 ENT-35 a feature the last change revoked is refused', async () => {
+  const { featureService, db } = setup([
+    makeStateRead([makeStateRow({ held: false })]),
+  ]);
 
   const refusal = await featureService.checkFeature(db, LOOKUP);
 
@@ -159,7 +164,7 @@ test('ENT-10 ENT-24 an account never changed sees the catalog from the default, 
       {
         feature: 'live_writing',
         kind: 'boolean',
-        held: false,
+        held: true,
         source: 'default',
         version: undefined,
         lastChange: undefined,
@@ -219,7 +224,7 @@ test('ENT-6 ENT-12 ENT-32 ENT-33 a first change adds the state and records the d
   const { setFeature, listStatements } = setup([
     NO_RECORD,
     makeFirstState([{ version: 1 }]),
-    makeRecordInsert(false),
+    makeRecordInsert(true),
   ]);
 
   const result = await setFeature(makeChange());
@@ -342,7 +347,7 @@ test('ENT-12 ENT-27 a change identity taken meanwhile undoes the state and answe
   const { setFeature, listStatements } = setup([
     NO_RECORD,
     makeFirstState([{ version: 1 }]),
-    makeRecordInsert(false, []),
+    makeRecordInsert(true, []),
     makeRecordRead([makeRecordRow({ reason: 'other' })]),
   ]);
 
@@ -356,7 +361,7 @@ test('ENT-27 a taken change identity whose record cannot be seen is a conflict',
   const { setFeature } = setup([
     makeRecordRead([], 2),
     makeFirstState([{ version: 1 }]),
-    makeRecordInsert(false, []),
+    makeRecordInsert(true, []),
   ]);
 
   const result = await setFeature(makeChange());

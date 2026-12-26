@@ -9,9 +9,9 @@ test('ENT-19 the package exports exactly the catalog and the function that creat
   ]);
 });
 
-test('ENT-1 ENT-34 the catalog holds live_writing alone, held by no account by default', () => {
+test('ENT-1 ENT-34 the catalog holds live_writing alone, held by every account by default', () => {
   expect(root.FEATURES).toStrictEqual({
-    live_writing: { kind: 'boolean', heldByDefault: false },
+    live_writing: { kind: 'boolean', heldByDefault: true },
   });
 });
 

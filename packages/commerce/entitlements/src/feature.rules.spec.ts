@@ -21,7 +21,7 @@ test.each([
     state: makeState({ held: false }),
     held: false,
   },
-  { after: 'no change', state: undefined, held: false },
+  { after: 'no change', state: undefined, held: true },
 ])('ENT-2 ENT-23 a feature after $after is held: $held', ({ state, held }) => {
   expect(isHeld('live_writing', state)).toBe(held);
 });
