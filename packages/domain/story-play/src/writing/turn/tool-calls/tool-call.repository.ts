@@ -72,19 +72,30 @@ export class ToolCallRepository {
     );
   }
 
-  /** A call that never ran may be recorded meanwhile, without the story's lock; its row stays. */
+  /**
+   * A call that never ran may be recorded meanwhile, without the story's lock; that row, which holds
+   * no result, takes this one's.
+   */
   async save(tx: Tx, record: CallRecord): Promise<void> {
-    await tx.insert(storyToolCall).values(record).onConflictDoNothing();
+    const { state, resultTextId } = record;
+    await tx
+      .insert(storyToolCall)
+      .values(record)
+      .onConflictDoUpdate({
+        target: [storyToolCall.attemptId, storyToolCall.effectKey],
+        set: { state, resultTextId },
+        setWhere: isNull(storyToolCall.resultTextId),
+      });
   }
 
   /**
    * The result of the copy whose change was committed (SP-249): for a row that has none, or that a
-   * copy which changed nothing made.
+   * copy which changed nothing made; with none to keep, the other copy's refusal goes.
    */
   async attachResult(
     tx: Tx,
     { attemptId, effectKey }: Pick<CallRecord, 'attemptId' | 'effectKey'>,
-    resultTextId: string,
+    resultTextId: string | null,
   ): Promise<void> {
     await tx
       .update(storyToolCall)

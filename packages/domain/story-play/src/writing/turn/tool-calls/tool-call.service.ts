@@ -19,6 +19,8 @@ import {
   decideSealedSubmission,
   describeResult,
   digestCall,
+  isAbandoned,
+  isUnanswered,
   parseStoredOutcome,
   SUBMIT,
   type StoredOutcome,
@@ -75,14 +77,19 @@ interface CallResult {
   readonly outcome: ToolOutcome | undefined;
   /** This copy of the call committed the change (SP-249). */
   readonly committed: boolean;
+  /** The kind of the tool that ran; absent where none did. */
+  readonly kind?: LocalToolBinding['kind'];
+  /** This copy was cancelled before it did anything, and makes no record (SP-57). */
+  readonly abandoned?: boolean;
 }
 
 /**
  * The tools of a turn, and the record of every call, run once (SP-54, SP-57, SP-229, SP-248, SP-249).
  * A redelivered call answers its recorded result and never runs again, and two copies that both ran
  * are answered from one record; a write whose commit is recorded but whose
- * result was not stored answers a success; a call whose acknowledgement was lost and that left no row
- * is recorded `unknown`, for good. Every call, reads included, ends with a row.
+ * result was not stored answers a success, while a read without one runs again; a call whose
+ * acknowledgement was lost and that left no row is recorded `unknown`, which only a copy that
+ * committed changes. Every call that ran to an end, reads included, has a row.
  */
 export class ToolCallService {
   constructor(
@@ -176,10 +183,10 @@ export class ToolCallService {
       return this.acceptSubmission(scope, call, recorded);
     }
     await this.attempts.stopIfWithdrawn(attempt, cancellation);
-    if (recorded !== undefined) {
+    const binding = byName.get(call.toolName);
+    if (recorded !== undefined && !isUnanswered(binding?.kind, recorded)) {
       return this.answerRecorded(scope.storyId, recorded);
     }
-    const binding = byName.get(call.toolName);
     if (binding === undefined) {
       return this.refuseUnknown(scope, call);
     }
@@ -187,7 +194,11 @@ export class ToolCallService {
       effectKey: call.effectKey,
       signal,
     });
-    return this.settle(scope, call, { kind: binding.kind, result });
+    return this.settle(scope, call, {
+      kind: binding.kind,
+      result,
+      abandoned: isAbandoned(result.outcome, cancellation.wasStopped),
+    });
   }
 
   /** A submission this execution sealed, and was not refused for this call (SP-248). */
@@ -263,7 +274,12 @@ export class ToolCallService {
     {
       kind,
       result,
-    }: { readonly kind: LocalToolBinding['kind']; readonly result: Invoked },
+      abandoned = false,
+    }: {
+      readonly kind: LocalToolBinding['kind'];
+      readonly result: Invoked;
+      readonly abandoned?: boolean;
+    },
   ): Promise<ToolOutcome> {
     const { outcome, disposition, custody } = result;
     const described =
@@ -276,6 +292,8 @@ export class ToolCallService {
         inputDigest:
           custody?.intentSha256 ?? digestCall(call.toolName, call.input),
         committed: kind === 'write' && disposition.kind === 'known-applied',
+        kind,
+        abandoned,
       },
       answer: outcome,
     });
@@ -295,7 +313,8 @@ export class ToolCallService {
   ): Promise<ToolOutcome> {
     const { erased, standing } = await this.save(scope, call, result);
     const state = standing?.state ?? result.state;
-    if (state !== 'not_invoked') {
+    const abandoned = result.abandoned === true && standing === undefined;
+    if (state !== 'not_invoked' && !abandoned) {
       // The activity readers see comes from the calls that ran (SP-92, SP-180).
       await this.host.announceSilently(scope.storyId);
     }
@@ -308,15 +327,17 @@ export class ToolCallService {
   }
 
   /**
-   * Stores the call's row and result under the story's lock. A row that is there is changed only by
-   * the copy that committed the change; any other copy gets it back as `standing`. An erased story
-   * keeps the row without its result text (SP-204).
+   * Stores the call's row and result under the story's lock. A row that is there is changed by the
+   * copy that committed the change, and a read's row without a result by the copy that has one; any
+   * other copy gets it back as `standing`. An erased story keeps the row without its result text
+   * (SP-204).
    */
   private async save(
     { storyId, attemptId }: CallScope,
     call: ToolInvocation,
-    { state, inputDigest, outcome, committed }: CallResult,
+    result: CallResult,
   ): Promise<{ readonly erased: boolean; readonly standing?: Recorded }> {
+    const { state, inputDigest, outcome, committed } = result;
     const prepared =
       outcome === undefined
         ? undefined
@@ -326,7 +347,11 @@ export class ToolCallService {
       const erased = await this.texts.isScopeErased(tx, storyId);
       const identity = { attemptId, effectKey: call.effectKey };
       const row = await this.records.find(attemptId, call.effectKey, tx);
-      if (row !== undefined && !committed) {
+      if (row === undefined && result.abandoned) {
+        return { erased };
+      }
+      const unanswered = row !== undefined && isUnanswered(result.kind, row);
+      if (row !== undefined && !committed && !unanswered) {
         return { erased, standing: row };
       }
       const resultTextId =
@@ -345,7 +370,7 @@ export class ToolCallService {
           state,
           resultTextId,
         });
-      } else if (resultTextId !== null) {
+      } else {
         await this.records.attachResult(tx, identity, resultTextId);
       }
       return { erased };
