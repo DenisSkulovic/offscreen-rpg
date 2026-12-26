@@ -47,7 +47,7 @@ export class FileTool implements StoryTool {
     });
     const { workspaceTools } = createToolServices();
     const files = await workspaceTools.bindFileTools(base, {
-      readTracker: new FileReadState(),
+      readTracker: new FileReadState(scope.filesRead),
       refusalOf: toToolRefusal,
       resolveWorkspace: workspaceFor,
       tools: {

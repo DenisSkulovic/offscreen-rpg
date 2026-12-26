@@ -114,9 +114,9 @@ Constrained by [admitted work survives](../../../docs/system/durability-and-reco
   Without it, a turn that does not know what its last step did would decide how the attempt ended.
 - **SP-247** When the execution of an attempt is cancelled from outside, its turn records no end, and recovery decides. (not built)
   Without it, an execution that an operator stops would read as if the participant had lost access to the story.
-- **SP-248** A submission that this execution has already sealed is answered as accepted when its call runs again, before the permission to go on is asked. (not built)
+- **SP-248** A submission that this execution has already sealed is answered as accepted when its call runs again, before the permission to go on is asked.
   Without it, the sealed attempt, which is no longer running, would look withdrawn.
-- **SP-249** When two copies of one tool call run, both are answered with one result: that of the copy whose change was committed, or, when neither changed anything, that of the copy recorded first. (not built)
+- **SP-249** When two copies of one tool call run, both are answered with one result: that of the copy whose change was committed, or, when neither changed anything, that of the copy recorded first.
   Without it, the second copy, refused because the change is already made, could leave its refusal as the result of that change.
 - **SP-264** In the execution, each model call has the id of its step and each tool call its effect key (SP-57) as its identity. (not built)
   Without it, a change of the program that swaps two calls would go unnoticed when a running turn is continued.
@@ -587,7 +587,6 @@ These statements hold for the running system and go, or change, in the pull requ
 The new statements are built in these steps:
 
 - Step 2: OBS-51 to OBS-55.
-- Step 3: SP-248, SP-249.
 - Step 4: SP-245, SP-253 to SP-255.
 - Step 5: SP-251, SP-252, SWB-30.
 - Step 6: WRK-67 to WRK-70, WL-24, OS-10.

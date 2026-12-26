@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNull, or } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/db';
 import { storyToolCall } from '../../../db/tables/record.table.js';
 
@@ -22,8 +22,12 @@ export class ToolCallRepository {
   constructor(private readonly db: Db) {}
 
   /** One tool call's recorded row, read by its effect key `(attempt, key)` (SP-57). */
-  async find(attemptId: string, effectKey: string) {
-    const [row] = await this.db
+  async find(
+    attemptId: string,
+    effectKey: string,
+    executor: Db | Tx = this.db,
+  ) {
+    const [row] = await executor
       .select()
       .from(storyToolCall)
       .where(
@@ -68,11 +72,15 @@ export class ToolCallRepository {
     );
   }
 
-  /** A row a write's own transaction made stays as it is. */
+  /** A call that never ran may be recorded meanwhile, without the story's lock; its row stays. */
   async save(tx: Tx, record: CallRecord): Promise<void> {
     await tx.insert(storyToolCall).values(record).onConflictDoNothing();
   }
 
+  /**
+   * The result of the copy whose change was committed (SP-249): for a row that has none, or that a
+   * copy which changed nothing made.
+   */
   async attachResult(
     tx: Tx,
     { attemptId, effectKey }: Pick<CallRecord, 'attemptId' | 'effectKey'>,
@@ -80,12 +88,15 @@ export class ToolCallRepository {
   ): Promise<void> {
     await tx
       .update(storyToolCall)
-      .set({ resultTextId })
+      .set({ state: 'applied', resultTextId })
       .where(
         and(
           eq(storyToolCall.attemptId, attemptId),
           eq(storyToolCall.effectKey, effectKey),
-          isNull(storyToolCall.resultTextId),
+          or(
+            isNull(storyToolCall.resultTextId),
+            eq(storyToolCall.state, 'not_invoked'),
+          ),
         ),
       );
   }

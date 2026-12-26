@@ -10,7 +10,10 @@ import type { AttemptCancellation } from '../../attempts/attempt-cancellation.st
 import type { CallTally } from '../../story/attempt-end.types.js';
 import type { RunningAttempt } from '../../story/running-attempt.types.js';
 import type { Mode } from '../../story/story-play.types.js';
-import type { BriefedToolContext } from '../../tools/story-tool.types.js';
+import type {
+  BriefedToolContext,
+  FileRead,
+} from '../../tools/story-tool.types.js';
 import type { Briefing } from '../briefing/briefing.types.js';
 import type { ModelStepService } from './model-step/model-step.service.js';
 import { ModelStepsState } from './model-step/model-steps.state.js';
@@ -47,6 +50,8 @@ interface Turn {
   readonly tally: ToolCallTally;
   readonly trace: TurnTraceState;
   readonly bound: BoundTools;
+  /** The files read so far, which travel from one tool call to the next (SP-244). */
+  filesRead: readonly FileRead[];
   readonly toolsFor: Parameters<ModelStepService['generate']>[0]['toolsFor'];
 }
 
@@ -96,6 +101,7 @@ export class StorytellerTurnService {
       tally,
       trace: new TurnTraceState(attempt),
       bound,
+      filesRead: [],
       toolsFor: composed.bindings.toolsFor.bind(composed.bindings),
     };
     const { code: turnCode } = await this.agentTurn(
@@ -151,17 +157,27 @@ export class StorytellerTurnService {
   }
 
   private async invokeTool(
-    { cancellation, bound, tally, trace }: Turn,
+    turn: Turn,
     call: ToolInvocation,
   ): Promise<ToolOutcome> {
+    const { bound, tally, trace } = turn;
     const outcome = await trace.traceTool(
       call,
       bound.names.has(call.toolName),
-      async () =>
-        (await bound.invoke(call, { cancellation, filesRead: [] })).outcome,
+      () => this.runTool(turn, call),
     );
     tally.countAnswered(call.toolName, outcome.kind);
     return outcome;
+  }
+
+  private async runTool(
+    turn: Turn,
+    call: ToolInvocation,
+  ): Promise<ToolOutcome> {
+    const { cancellation, filesRead, bound } = turn;
+    const answered = await bound.invoke(call, { cancellation, filesRead });
+    turn.filesRead = answered.filesRead;
+    return answered.outcome;
   }
 
   /** A call Agents refused before it ran; a name the model made up is never written (SP-226). */

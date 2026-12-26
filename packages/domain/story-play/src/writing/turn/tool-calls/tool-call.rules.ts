@@ -12,6 +12,15 @@ export interface StoredOutcome {
 
 type Invoked = Awaited<ReturnType<LocalToolBinding['invoke']>>;
 
+/** The tool that ends a turn: its effect is the seal of the attempt. */
+export const SUBMIT = 'submit';
+
+/** What an accepted submission answers, for one that is not run again (SP-248). */
+export const decideSealedSubmission = (attemptId: string): Invoked => ({
+  outcome: { kind: 'ok', output: { sealed: true } },
+  disposition: { kind: 'known-applied', receiptRef: attemptId },
+});
+
 const SYNTHESIZED: ToolOutcome = { kind: 'ok', output: 'done' };
 
 export const digestCall = (tool: string, input: unknown): string =>
