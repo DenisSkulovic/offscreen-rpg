@@ -15,11 +15,10 @@ import {
 
 const queue = env.TEMPORAL_TASK_QUEUE;
 
-/**
- * More than the requests a Worker can hold open for Workflow tasks: at most 10. Each takes one unit
- * of those started after the signal, so the last is taken only by a request made after it.
- */
-const LATE_UNITS = 12;
+/** The most requests for Workflow tasks that the Worker holds open. */
+const OPEN_REQUESTS = 10;
+/** Each open request takes one unit, so more than these show whether a new one was made. */
+const LATE_UNITS = OPEN_REQUESTS + 2;
 
 /** New Workflows go to the Worker's build: the operator's step after a rollout. */
 async function makeCurrent({ workflowService }: Connection): Promise<boolean> {
@@ -51,7 +50,7 @@ beforeEach(async () => {
   client = new Client({ connection });
 });
 
-test('WRK-19 WRK-23 a stopped Worker finishes the unit in flight, asks for no other, and exits zero', async () => {
+test('WRK-19 WRK-20 WRK-23 a stopped Worker finishes the unit in flight, asks for no other, and exits zero', async () => {
   const start = (workflowId: string) =>
     client.workflow.start('storyRecoveryWorkflow', {
       workflowId,
@@ -83,10 +82,14 @@ test('WRK-19 WRK-23 a stopped Worker finishes the unit in flight, asks for no ot
     (event) => event.activityTaskCompletedEventAttributes,
   );
   assert.equal(ends?.length, 1);
-  const last = late.at(-1);
-  assert.ok(last);
-  const { events: untouched } = await last.fetchHistory();
-  assert.ok(
-    !untouched?.some((event) => event.workflowTaskStartedEventAttributes),
+  // WRK-20: the longest try of the recovery pass is inside the smallest drain the role accepts.
+  const bound = events?.find(
+    (event) => event.activityTaskScheduledEventAttributes,
+  )?.activityTaskScheduledEventAttributes?.startToCloseTimeout?.seconds;
+  assert.equal(Number(bound), 300);
+  const histories = await Promise.all(late.map((unit) => unit.fetchHistory()));
+  const taken = histories.filter(({ events: ofUnit }) =>
+    ofUnit?.some((event) => event.workflowTaskStartedEventAttributes),
   );
+  assert.ok(taken.length <= OPEN_REQUESTS, String(taken.length));
 });

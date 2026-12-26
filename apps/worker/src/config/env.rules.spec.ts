@@ -79,13 +79,6 @@ test('WRK-50: a scripted route without a script module is refused', () => {
   );
 });
 
-test('WRK-20 WRK-43: a drain deadline not above the step deadline is refused', () => {
-  assert.equal(
-    refusal({ ...env, WORKER_SHUTDOWN_GRACE_MS: '300000' }),
-    invalid('WORKER_SHUTDOWN_GRACE_MS'),
-  );
-});
-
 test('WRK-52: a preview channel is refused outside the development deployment', () => {
   for (const deployment of ['production', 'staging'] as const) {
     assert.equal(
