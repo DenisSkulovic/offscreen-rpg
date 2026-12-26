@@ -28,7 +28,7 @@ A fault experiment, such as "what survives a Pod deletion", is verification. It 
 
 ## Document types
 
-Runbooks and guides are the complete set; their placement is [DOC-47 and DOC-56] and their opening line DOC-7(../../docs/REQUIREMENTS.md#required-behavior). A document that fits neither is misplaced content, or a proposal to change the documentation requirements, which the owner decides. A runbook answers "event X happened, or is due, in environment E: what do I do?"; a guide answers "how do I accomplish task T in my own checkout or workstation?".
+Runbooks and guides are the complete set; their placement is [DOC-47 and DOC-56](../../docs/REQUIREMENTS.md#required-behavior) and their opening line DOC-7. A document that fits neither is misplaced content, or a proposal to change the documentation requirements, which the owner decides. A runbook answers "event X happened, or is due, in environment E: what do I do?"; a guide answers "how do I accomplish task T in my own checkout or workstation?".
 
 ### Environments
 
@@ -36,7 +36,7 @@ The [deployment view](architecture-documentation.md#views) names each environmen
 
 ### Runbook triggers
 
-A runbook answers exactly one trigger of one class ([DOC-49](../../docs/REQUIREMENTS.md#required-behavior)). The classes, with an example file for each:
+A runbook answers exactly one trigger ([DOC-49](../../docs/REQUIREMENTS.md#required-behavior)), of one class. The classes, with an example file for each:
 
 | Class          | Trigger                                                                          | Example file                         |
 | -------------- | -------------------------------------------------------------------------------- | ------------------------------------ |
@@ -67,7 +67,7 @@ The opening line and sections are [DOC-7 and DOC-57](../../docs/REQUIREMENTS.md#
 
 ## Content standards
 
-The obligations on every command, entrypoint, configuration copy and secret are [DOC-52, DOC-53 and DOC-60 to DOC-62](../../docs/REQUIREMENTS.md#required-behavior). The reasons behind them:
+The obligations on every command, entrypoint, configuration copy and secret are [DOC-52, DOC-53, DOC-60 to DOC-62 and DOC-67](../../docs/REQUIREMENTS.md#required-behavior). The reasons behind them:
 
 - **No default target.** A command that relies on the current context or environment acts on whatever the reader happens to have selected; naming the target makes the procedure safe to copy.
 - **Entrypoints over prose scripts.** A sequence of shell commands that people run repeatedly is toil: automate it into a `pnpm` script or a CLI under `infra/` or `scripts/`, and the procedure shrinks to call it.
