@@ -231,7 +231,7 @@ async function rowsOf(url: string, query: string): Promise<Row[]> {
 const count = async (url: string, table: string) =>
   Number((await rowsOf(url, `SELECT count(*) AS n FROM ${table}`))[0]?.n);
 
-test('the migrations copy every call, leave a held one authorized for recovery to settle (0044), keep Usage rows and erased texts, and drop story_model_call', async () => {
+test('MIG-17 the migrations copy every call, leave a held one authorized for recovery to settle (0044), keep Usage rows and erased texts, and drop story_model_call', async () => {
   const target = await clone('copy');
   const before = await rowsOf(target.superUrl, OLD_ROWS);
   const usageBefore = await rowsOf(
@@ -284,7 +284,7 @@ test('the migrations copy every call, leave a held one authorized for recovery t
   await grants(target);
 });
 
-test('0045 leaves a held attempt to recovery: sealed when it carries a proposal, running otherwise, and refuses the state from then on', async () => {
+test('MIG-17 0045 leaves a held attempt to recovery: sealed when it carries a proposal, running otherwise, and refuses the state from then on', async () => {
   const target = await clone('held_attempts');
   const attempt = (state: string, proposal: string | null) => ({
     id: randomUUID(),
@@ -331,7 +331,7 @@ test('0045 leaves a held attempt to recovery: sealed when it carries a proposal,
   );
 });
 
-test('the whole history leaves exactly the declared tables; only usage_archive holds others', async () => {
+test('MIG-9 the whole history leaves exactly the declared tables; only usage_archive holds others', async () => {
   const target = await clone('declared_tables');
   await migrate(target, HISTORY);
   const live = await rowsOf(
@@ -342,7 +342,7 @@ test('the whole history leaves exactly the declared tables; only usage_archive h
   assert.deepEqual(live.map((row) => row.name).sort(), declaredTables().sort());
 });
 
-test('0046 refuses, and drops nothing, while a replaced Story Play table holds a row', async () => {
+test('MIG-18 0046 refuses, and drops nothing, while a replaced Story Play table holds a row', async () => {
   const target = await clone('replaced_tables');
   await run(target.superUrl, [
     'SET session_replication_role = replica',
@@ -447,7 +447,7 @@ const REFUSED: readonly {
 ];
 
 for (const refused of REFUSED) {
-  test(`the migration refuses ${refused.name} and leaves story_model_call intact`, async () => {
+  test(`MIG-18 the migration refuses ${refused.name} and leaves story_model_call intact`, async () => {
     const target = await clone(
       refused.name.replaceAll(/[^a-z]+/g, '_').slice(0, 30),
     );

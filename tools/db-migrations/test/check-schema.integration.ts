@@ -7,11 +7,11 @@ import { onTestFinished, test } from 'vitest';
 import { migrationsDir, toolRoot } from '../scripts/check-history.ts';
 import { checkSchema, inventory } from '../scripts/check-schema.ts';
 
-test('the declared tables are the ones the migration history leaves', async () => {
+test('MIG-8 the declared tables are the ones the migration history leaves', async () => {
   await checkSchema();
 });
 
-test('a table without a migration is refused, and the history stays as it was', async () => {
+test('MIG-8 MIG-19 a table without a migration is refused, and the history stays as it was', async () => {
   const root = mkdtempSync(path.join(toolRoot, '.check-schema-test-'));
   onTestFinished(() => {
     rmSync(root, { recursive: true, force: true });

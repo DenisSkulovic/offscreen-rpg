@@ -322,11 +322,11 @@ const partitions = [
   modelExecution,
 ];
 
-test('actual explicit registry and root exports match rolling terminal identity', () => {
+test('MIG-1 actual explicit registry and root exports match rolling terminal identity', () => {
   assertRegistry(partitions, registry, terminalNames());
 });
 
-test('duplicate, omitted, unexpected and shadowed table exports are refused', () => {
+test('MIG-1 duplicate, omitted, unexpected and shadowed table exports are refused', () => {
   const expected = terminalNames();
   assert.throws(() => {
     assertRegistry(
@@ -392,7 +392,7 @@ test('duplicate, omitted, unexpected and shadowed table exports are refused', ()
   }, /root export object identity/);
 });
 
-test('auth tables in the registry are exactly the four Better Auth tables', () => {
+test('MIG-1 auth tables in the registry are exactly the four Better Auth tables', () => {
   const partitionTables = collectTables(auth);
   assert.equal(partitionTables.size, AUTH_TABLE_EXPORTS.length);
   assert.deepEqual(
@@ -406,7 +406,7 @@ test('auth tables in the registry are exactly the four Better Auth tables', () =
   assert.deepEqual([...qualified].sort(), [...AUTH_TERMINAL_TABLES].sort());
 });
 
-test('admin tables in the registry are exactly the access audit table by object identity', () => {
+test('MIG-1 admin tables in the registry are exactly the access audit table by object identity', () => {
   const partitionTables = collectTables(admin);
   assert.deepEqual([...partitionTables.keys()], ['accessAudit']);
   assert.equal(registry.accessAudit, admin.accessAudit);
@@ -417,7 +417,7 @@ test('admin tables in the registry are exactly the access audit table by object 
   assert.deepEqual(names, ['admin.access_audit']);
 });
 
-test('usage tables in the registry are exactly the seven finance tables by object identity', () => {
+test('MIG-1 usage tables in the registry are exactly its finance tables by object identity', () => {
   const partitionTables = collectTables(usage);
   assert.deepEqual(
     [...partitionTables.keys()].sort(),
@@ -437,7 +437,7 @@ test('usage tables in the registry are exactly the seven finance tables by objec
   assert.deepEqual([...qualified].sort(), [...USAGE_TERMINAL_TABLES].sort());
 });
 
-test('billing tables in the registry are exactly its five tables by object identity', () => {
+test('MIG-1 billing tables in the registry are exactly its five tables by object identity', () => {
   const tables = [
     'billingCustomer',
     'billingEvent',
@@ -455,7 +455,7 @@ test('billing tables in the registry are exactly its five tables by object ident
   }
 });
 
-test('entitlements tables in the registry are exactly the feature and change tables by object identity', () => {
+test('MIG-1 entitlements tables in the registry are exactly the feature and change tables by object identity', () => {
   const partitionTables = collectTables(entitlements);
   assert.deepEqual([...partitionTables.keys()].sort(), [
     'entitlementChange',
@@ -465,7 +465,7 @@ test('entitlements tables in the registry are exactly the feature and change tab
   assert.equal(registry.entitlementChange, entitlements.entitlementChange);
 });
 
-test('storyteller tables in the registry are exactly the eight profile and skill tables by object identity', () => {
+test('MIG-1 storyteller tables in the registry are exactly the eight profile and skill tables by object identity', () => {
   const partitionTables = collectTables(storyteller);
   assert.deepEqual(
     [...partitionTables.keys()].sort(),
@@ -488,7 +488,7 @@ test('storyteller tables in the registry are exactly the eight profile and skill
   );
 });
 
-test('collections tables in the registry are exactly the eight collection tables by object identity', () => {
+test('MIG-1 collections tables in the registry are exactly the collection tables by object identity', () => {
   const partitionTables = collectTables(collections);
   assert.deepEqual(
     [...partitionTables.keys()].sort(),
@@ -511,7 +511,7 @@ test('collections tables in the registry are exactly the eight collection tables
   );
 });
 
-test('stories tables in the registry are exactly the five story tables by object identity', () => {
+test('MIG-1 stories tables in the registry are exactly the five story tables by object identity', () => {
   const partitionTables = collectTables(stories);
   assert.deepEqual(
     [...partitionTables.keys()].sort(),
@@ -531,7 +531,7 @@ test('stories tables in the registry are exactly the five story tables by object
   assert.deepEqual([...qualified].sort(), [...STORIES_TERMINAL_TABLES].sort());
 });
 
-test('story-play tables in the registry are exactly the ten story-play tables by object identity', () => {
+test('MIG-1 story-play tables in the registry are exactly the ten story-play tables by object identity', () => {
   const partitionTables = collectTables(storyPlay);
   assert.deepEqual(
     [...partitionTables.keys()].sort(),
@@ -554,7 +554,7 @@ test('story-play tables in the registry are exactly the ten story-play tables by
   );
 });
 
-test('text-versioning tables in the registry are exactly the two store tables by object identity', () => {
+test('MIG-1 text-versioning tables in the registry are exactly the two store tables by object identity', () => {
   const partitionTables = collectTables(textVersioning);
   assert.deepEqual(
     [...partitionTables.keys()].sort(),
@@ -577,7 +577,7 @@ test('text-versioning tables in the registry are exactly the two store tables by
   );
 });
 
-test('model-execution tables in the registry are exactly its tables by object identity', () => {
+test('MIG-1 model-execution tables in the registry are exactly its tables by object identity', () => {
   const partitionTables = collectTables(modelExecution);
   assert.deepEqual(
     [...partitionTables.keys()].sort(),
@@ -596,7 +596,7 @@ test('model-execution tables in the registry are exactly its tables by object id
   );
 });
 
-test('migration journal on this branch is unchanged', () => {
+test('DB-33 the migration journal on this branch is unchanged', () => {
   const journalPath = path.resolve(
     '../../packages/foundation/db/migrations/meta/_journal.json',
   );
@@ -617,7 +617,7 @@ test('frozen synthetic baseline digest matches terminal snapshot', () => {
   );
 });
 
-test('auth relation exports are identical to @offscreen/authn/db', () => {
+test('MIG-2 auth relation exports are identical to @offscreen/authn/db', () => {
   for (const name of AUTH_RELATION_EXPORTS) {
     const value = auth[name];
     assert.ok(is(value, Relations), `${name} is not Relations`);
@@ -630,7 +630,7 @@ test('auth relation exports are identical to @offscreen/authn/db', () => {
   assert.equal(registry.accountRelations, sourceAccountRelations);
 });
 
-test('mutating a copied snapshot table name breaks the baseline digest', () => {
+test('MIG-8 mutating a copied snapshot table name breaks the baseline digest', () => {
   const copy = structuredClone(loadBaseline());
   const firstKey = must(Object.keys(copy.tables).sort()[0], 'a table');
   const table = must(copy.tables[firstKey], firstKey);

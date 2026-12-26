@@ -77,15 +77,21 @@ const DAMAGED: readonly (readonly [string, Edits, RegExp])[] = [
   ['invalid journal order', journalOutOfOrder(), /journal entry/],
 ];
 
-test.each(DAMAGED)('history guard refuses %s', (_, edits, reason) => {
-  assert.throws(() => validateHistory(migrationsDir, filesWith(edits)), reason);
-});
+test.each(DAMAGED)(
+  'MIG-5 MIG-6 MIG-7 the history check refuses %s',
+  (_, edits, reason) => {
+    assert.throws(
+      () => validateHistory(migrationsDir, filesWith(edits)),
+      reason,
+    );
+  },
+);
 
-test('history guard refuses missing terminal', () => {
+test('MIG-7 the history check refuses a history without its last snapshot', () => {
   assert.throws(() => validateHistory(NO_SNAPSHOT), /terminal snapshot/);
 });
 
-test('missing terminal refuses before running Kit', async () => {
+test('MIG-7 the schema check refuses a history without its last snapshot before the generator runs', async () => {
   await assert.rejects(
     checkSchema({
       folder: NO_SNAPSHOT,
