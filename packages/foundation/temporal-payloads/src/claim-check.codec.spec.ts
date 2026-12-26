@@ -33,11 +33,11 @@ import { KeyRing } from './key-ring.rules.js';
 import { PayloadTooLargeError } from './payload.errors.js';
 
 /** The documented default of the claim threshold. */
-const THRESHOLD = 131_072;
+const THRESHOLD = 32_768;
 const LABEL = { encoding: Buffer.from('offscreen/claim-v1') };
 const MISMATCH = 'claim check blob does not match its reference';
 
-/** What serializing adds, the same for every size from 2 MiB to 256 MiB, and at 128 KiB. */
+/** What serializing adds, the same for every size from 2 MiB to 256 MiB, and at 32 KiB. */
 const AT_THRESHOLD = serialize(sized(THRESHOLD)).byteLength - THRESHOLD;
 const AT_CEILING = serialize(sized(2_097_152)).byteLength - 2_097_152;
 

@@ -44,11 +44,11 @@ pnpm test:unit --filter=@offscreen/worker   # builds, then runs the unit tests, 
 pnpm test:integration --filter=@offscreen/worker      # the real process, beside a real Temporal and database
 ```
 
-No Worker image or Deployment exists.
+No Worker image exists. The Kubernetes chart has a Worker Deployment, which does not start ([WL-26](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#open-questions)).
 
 ## Known gaps
 
-- Not built: no deployment sets a termination grace period to check WRK-58 against. The Overview dashboard's Worker panels have not been shown with a running Worker's data ([OBG-32](../../infra/platform/observability/dev/REQUIREMENTS.md#required-behavior)). How often a failed unit is offered again is bounded by its role's retry policy; Story Play bounds every policy.
+- Not built: WRK-58. The chart gives the Worker a 420 s grace period ([WL-17](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#workloads-and-rollout)), and no Worker has run under it. The Overview dashboard's Worker panels have not been shown with a running Worker's data ([OBG-32](../../infra/platform/observability/dev/REQUIREMENTS.md#required-behavior)). How often a failed unit is offered again is bounded by its role's retry policy; Story Play bounds every policy.
 - `offscreen.worker.unit.unstarted` counts every failed attempt or Workflow task, retries included; whether the last one ended the unit is not reported. The SDK's own record of such a start goes to stderr (not exported) without the error's text.
 - The unit metrics and spans are proven against in-memory OpenTelemetry providers and a stand-in Activity context. Their delivery through the Collector from a running Worker is NOT RUN.
 - The Temporal frontend health check behind readiness (WRK-14) is proven beside a Temporal dev server in one started process; the SDK's forced stop (WRK-21) only against a fake SDK.

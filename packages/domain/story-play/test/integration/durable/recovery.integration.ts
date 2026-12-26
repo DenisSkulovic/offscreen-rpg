@@ -310,5 +310,3 @@ describe('durable recovery', () => {
     assert.equal(policies.overlap, 'SKIP');
   });
 });
-
-it.todo('SP-265 the history of the largest turn stays below 10 MB');

@@ -448,7 +448,7 @@ Story Play is exactly these files ([what this section is](../../../.agents/rules
 | `writing/publication/submit.tool.ts`                | The `submit` tool: checks the proposal with `SubmissionCheckService` and seals it through `AttemptService` (SP-61, SP-62).                                                                                                                                                                                                                                      | The checks (`writing/publication/submission-check.service.ts`)                                                                                |
 | `writing/publication/passage-read.tool.ts`          | The `passage_read` tool: a published passage of the story (SP-232).                                                                                                                                                                                                                                                                                             | The participant's passage read (`reading/story-reading.service.ts`)                                                                           |
 | `writing/recovery/recovery.service.ts`              | `RecoveryService`: one bounded pass: each unfinished attempt started, left, published, failed or expired, then the other upkeep tasks beside it (SP-110 to SP-116, SP-199, SP-221).                                                                                                                                                                             | Heartbeats (`worker/recovery.activities.ts`) and what an upkeep task does                                                                     |
-| `writing/recovery/recovery.rules.ts`                | What recovery does with an attempt, when an execution has ended, the failure reason and the pass's limits (SP-110 to SP-113, SP-199).                                                                                                                                                                                                                           | Asking Temporal (`worker/story-workflow.client.ts`)                                                                                           |
+| `writing/recovery/recovery.rules.ts`                | What recovery does with an attempt, when an execution has ended, the failure reason, the pass's limits, the longest try of a step and the longest time of an attempt's execution (SP-110 to SP-113, SP-199, SP-258, SP-262).                                                                                                                                    | Asking Temporal (`worker/story-workflow.client.ts`)                                                                                           |
 | `writing/recovery/recovery.types.ts`                | Declares an upkeep task and the pass's limits.                                                                                                                                                                                                                                                                                                                  | The tasks themselves (`story-play-worker.module.ts` binds them)                                                                               |
 | `erasure/story-erasure.service.ts`                  | `StoryErasureService`: a story's end: in the attempts' transaction, locks the story and erases each of its contents in order, then announces it (SP-130, SP-131, SP-204).                                                                                                                                                                                       | Failing an attempt (`attempts/attempt.service.ts`)                                                                                            |
 | `erasure/story-erasure.types.ts`                    | Declares what holds content of a story and erases it in a transaction.                                                                                                                                                                                                                                                                                          | Who holds it (`story-play.module.ts`)                                                                                                         |
@@ -525,7 +525,7 @@ Values marked **Policy** are proposed by the tech lead to satisfy the requiremen
 - **SP-199** **Limit:** the recovery pass's interval, rows per pass and run timeout. **Policy.**
 - **SP-258** **Limit:** one try of a step of an attempt has a longest time, and a step has a number of tries, with a growing wait between them.
   Without it, a step that hangs or keeps failing would hold the attempt without end.
-- **SP-259** **Limit:** no try of a step may last longer than the Worker gives its work to end ([WRK-20](../../../apps/worker/REQUIREMENTS.md#required-behavior)). (not built)
+- **SP-259** **Limit:** no try of a step may last longer than the Worker gives its work to end ([WRK-20](../../../apps/worker/REQUIREMENTS.md#required-behavior)).
   Without it, a deployment would cut off a call that is being paid for.
 - **SP-260** **Limit:** a step whose Worker has given no sign of life for a fixed time counts as lost.
   Without it, a turn whose Worker died would wait until the whole time of the step is over.
@@ -536,8 +536,10 @@ Values marked **Policy** are proposed by the tech lead to satisfy the requiremen
 - **SP-263** If a stored payload of the execution that a step needs is gone, the step is not tried again.
   No model call is sent again for it (SP-173).
   Without it, a loss that is final would be tried as if it could pass.
-- **SP-265** **Limit:** the history of the largest turn that the work limits allow (SP-197) stays below 10 MB. (not built)
+- **SP-265** **Limit:** the history of the largest turn that the work limits allow (SP-197) stays below 10 MB.
   Without it, a long turn could reach the size at which Temporal ends an execution.
+
+**Policy** for SP-265. The largest turn hands Temporal about 245 payloads, each at most as large as what stays in the history ([TP-10](../../foundation/temporal-payloads/REQUIREMENTS.md#large-payloads)), which comes to about 8 MB; 10 MB is reached at about 300. Raising the work limits (SP-197), or a further payload in each call, therefore opens the size of TP-10 again. The failures of repeated tries are not counted in it.
 
 **Policy** for SP-258, SP-260, SP-262 and SP-263. The execution has the deadline of the turn, one try of a model call and one try of the end: 15.5 minutes. Waiting for a Worker counts towards it. That is safe, because no call is authorized later than 10 minutes after the admission: that is where the attempt's operation in Usage expires, the start deadline (SP-113) plus the time the work may take (SP-197, USG-20). What further tries would need beyond that is left to recovery. Payload errors that are final (`PayloadDecodeError`, `PayloadTooLargeError`) are listed as not to be retried. After the last try, recovery decides. 30 seconds without a sign of life count as a loss. A live Worker's sign of life reaches the server at most about every 24 seconds, so a running step can hear of a cancellation that much later. The second try waits 5 seconds, and each next one twice as long.
 
@@ -574,14 +576,6 @@ Values marked **Policy** are proposed by the tech lead to satisfy the requiremen
 - What the other owners in the opening line do. Table shapes, lock identifiers and schedules are realization.
 
 ## Open questions
-
-### Statements that are replaced
-
-The new statements are built in these steps:
-
-- Step 2: OBS-51 to OBS-55.
-- Step 6: WRK-67 to WRK-70, WL-24, OS-10.
-- Step 8: SP-259, SP-265, WRK-71.
 
 ### Defects to fix
 

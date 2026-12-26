@@ -152,12 +152,14 @@ function unchangedFixtures() {
   };
 }
 
+const HEAD = 'headsha:packages/foundation/db/migrations/meta/_journal.json';
+
 /** Why there was no review, or nothing when there was one. */
 const reasonOf = (result: ReturnType<typeof reviewMigrationChange>) =>
   'unavailable' in result ? result.unavailable : '';
 
 describe('reviewMigrationChange', () => {
-  it('accepts unchanged migration history', () => {
+  it('MIG-10 accepts unchanged migration history', () => {
     const { runGit } = unchangedFixtures();
     const result = reviewMigrationChange({
       base: 'main',
@@ -170,7 +172,7 @@ describe('reviewMigrationChange', () => {
     assert.equal(result.refusals.length, 0);
   });
 
-  it('accepts a valid appended migration with matching SQL', () => {
+  it('MIG-11 MIG-14 accepts a valid appended migration with matching SQL', () => {
     const baseJournal = journal([entry0, entry1]);
     const headJournal = journal([entry0, entry1, entry2]);
     const newSql = baseSql2;
@@ -212,7 +214,7 @@ describe('reviewMigrationChange', () => {
     assert.match(added.lexicalRiskNote, /not classify.*safe/i);
   });
 
-  it('refuses rewritten historical journal entries', () => {
+  it('MIG-10 refuses rewritten historical journal entries', () => {
     const baseJournal = journal([entry0, entry1]);
     const mutated = { ...entry1, when: 99 };
     const headJournal = journal([entry0, mutated]);
@@ -241,7 +243,7 @@ describe('reviewMigrationChange', () => {
     );
   });
 
-  it('refuses rewritten historical SQL bytes', () => {
+  it('MIG-10 refuses rewritten historical SQL bytes', () => {
     const j = journal([entry0, entry1]);
     const runGit = createFakeRunGit({
       'basesha:packages/foundation/db/migrations/meta/_journal.json': j,
@@ -265,7 +267,7 @@ describe('reviewMigrationChange', () => {
     );
   });
 
-  it('refuses missing SQL for journaled append and orphan new SQL files', () => {
+  it('MIG-11 refuses missing SQL for journaled append and orphan new SQL files', () => {
     const baseJournal = journal([entry0]);
     const headJournal = journal([entry0, entry1]);
     const runGit = createFakeRunGit(
@@ -300,7 +302,72 @@ describe('reviewMigrationChange', () => {
     );
   });
 
-  it('refuses non-ancestor base/head relationship', () => {
+  it('MIG-24 refuses a shorter journal and says how many entries each has', () => {
+    const { blobs } = unchangedFixtures();
+    const result = reviewMigrationChange({
+      base: 'basesha',
+      head: 'headsha',
+      runGit: createFakeRunGit({ ...blobs, [HEAD]: journal([entry0]) }),
+    });
+    assert.equal(result.exitCode, 1);
+    assert.match(result.refusals.join('\n'), /base has 2, head has 1/);
+  });
+
+  it('MIG-10 names a migration whose SQL is missing', () => {
+    const { blobs } = unchangedFixtures();
+    const sql =
+      'packages/foundation/db/migrations/0001_lumpy_menace.sql' as const;
+    const { [`headsha:${sql}` as const]: _removed, ...rest } = blobs;
+    const result = reviewMigrationChange({
+      base: 'basesha',
+      head: 'headsha',
+      runGit: createFakeRunGit(rest),
+    });
+    assert.equal(result.exitCode, 1);
+    assert.deepEqual(result.refusals, [`removed prior migration SQL: ${sql}`]);
+  });
+
+  it('MIG-19 only asks Git to read, accepted or refused', () => {
+    const { blobs } = unchangedFixtures();
+    const asked = new Set<string | undefined>();
+    const review = (files: Readonly<Record<string, string>>) => {
+      const git = createFakeRunGit(files);
+      return reviewMigrationChange({
+        base: 'basesha',
+        head: 'headsha',
+        runGit: (args) => {
+          asked.add(args[0]);
+          return git(args);
+        },
+      }).exitCode;
+    };
+    assert.equal(review(blobs), 0);
+    assert.equal(review({ ...blobs, [HEAD]: journal([entry0]) }), 1);
+    assert.deepEqual([...asked].sort(), [
+      'diff',
+      'merge-base',
+      'rev-parse',
+      'show',
+    ]);
+  });
+
+  it.todo(
+    'MIG-21 CI reviews a change from its base commit and refuses a rewritten migration',
+  );
+
+  it('MIG-11 refuses a gap in the numbers', () => {
+    const { blobs } = unchangedFixtures();
+    const gap = journal([entry0, entry1, { ...entry2, idx: 5 }]);
+    const result = reviewMigrationChange({
+      base: 'basesha',
+      head: 'headsha',
+      runGit: createFakeRunGit({ ...blobs, [HEAD]: gap }),
+    });
+    assert.equal(result.exitCode, 1);
+    assert.match(result.refusals.join('\n'), /idx discontinuity/);
+  });
+
+  it('MIG-12 refuses non-ancestor base/head relationship', () => {
     const result = reviewMigrationChange({
       base: 'basesha',
       head: 'headsha',
@@ -328,7 +395,7 @@ describe('reviewMigrationChange', () => {
     assert.match(reasonOf(result), /not an ancestor/);
   });
 
-  it('refuses unresolved refs and option-like refs', () => {
+  it('MIG-12 refuses unresolved refs and option-like refs', () => {
     const runGit = createFakeRunGit({});
     const missing = reviewMigrationChange({
       base: 'missing-ref',
@@ -347,7 +414,7 @@ describe('reviewMigrationChange', () => {
     assert.match(reasonOf(option), /option-like/);
   });
 
-  it('reports missing terminal snapshot as warning only', () => {
+  it('MIG-16 reports missing terminal snapshot as warning only', () => {
     const j = journal([entry0, entry1]);
     const runGit = createFakeRunGit({
       'basesha:packages/foundation/db/migrations/meta/_journal.json': j,
@@ -373,7 +440,7 @@ describe('reviewMigrationChange', () => {
 });
 
 describe('lexical review hints', () => {
-  it('detects conservative hint categories including comment false positives', () => {
+  it('MIG-13 detects conservative hint categories including comment false positives', () => {
     const sql = `-- DROP TABLE legacy;\nALTER TABLE users ADD COLUMN x int;\nUPDATE users SET x = 1;`;
     const hints = collectLexicalHintCategories(sql);
     assert.ok(hints.includes('DROP'));
@@ -381,7 +448,7 @@ describe('lexical review hints', () => {
     assert.ok(hints.includes('UPDATE'));
   });
 
-  it('never treats empty hints as safe classification', () => {
+  it('MIG-14 never treats empty hints as safe classification', () => {
     const review = reviewNewMigrationSql(
       'SELECT 1;',
       3,
@@ -395,7 +462,7 @@ describe('lexical review hints', () => {
     assert.equal(checklist.compatibility, true);
   });
 
-  it('maps hints to manual checklist topics', () => {
+  it('MIG-13 maps hints to manual checklist topics', () => {
     const review = reviewNewMigrationSql(
       'ALTER TYPE mood RENAME TO temperament;',
       4,
@@ -422,7 +489,7 @@ describe('review output contract', () => {
     assert.doesNotMatch(json, /sqlBody/i);
   });
 
-  it('keeps stable exit codes for warning-only inventory', () => {
+  it('MIG-16 keeps stable exit codes for warning-only inventory', () => {
     const j = journal([entry0, entry1]);
     const runGit = createFakeRunGit({
       'basesha:packages/foundation/db/migrations/meta/_journal.json': j,
@@ -445,7 +512,7 @@ describe('review output contract', () => {
     assert.equal(result.warnings.length, 1);
   });
 
-  it('human output reports hints without printing SQL bodies', () => {
+  it('MIG-13 human output reports hints without printing SQL bodies', () => {
     const sql = 'DROP TABLE demo;';
     const logs: string[] = [];
     const originalLog = console.log;
@@ -480,11 +547,11 @@ describe('review output contract', () => {
 });
 
 describe('review-change CLI', () => {
-  it('returns usage exit when --base is missing', () => {
+  it('MIG-12 returns usage exit when --base is missing', () => {
     assert.equal(runCli([]), 2);
   });
 
-  it('returns usage exit when --head has no ref', () => {
+  it('MIG-12 returns usage exit when --head has no ref', () => {
     assert.equal(runCli(['--base', 'main', '--head']), 2);
   });
 });
