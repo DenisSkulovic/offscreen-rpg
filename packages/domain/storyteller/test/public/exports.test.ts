@@ -71,7 +71,7 @@ test('STL-1 the factory needs no database and creates the six services with thei
   ]);
 });
 
-test('STL-2 ./db exposes exactly the eight tables', () => {
+test('STL-1 ./db exposes exactly the eight tables', () => {
   assert.deepEqual(Object.keys(db).sort(), [
     'skillBlob',
     'skillVersion',
@@ -84,7 +84,7 @@ test('STL-2 ./db exposes exactly the eight tables', () => {
   ]);
 });
 
-test('STL-3 ./schemas exposes exactly the profile pin, the body bound and its limits', () => {
+test('STL-1 ./schemas exposes exactly the profile pin, the body bound and its limits', () => {
   assert.deepEqual(Object.keys(schemas).sort(), [
     'PROFILE_LIMITS',
     'profileBodySchema',

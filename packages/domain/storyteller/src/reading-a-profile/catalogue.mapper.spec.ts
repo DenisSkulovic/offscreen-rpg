@@ -12,7 +12,7 @@ const shared = {
   description: 'd',
 };
 
-test('STL-18 STL-39 a list entry has the head metadata and no instructions', () => {
+test('STL-18 a list entry has the head metadata and no instructions', () => {
   const row = {
     ...shared,
     role: 'READER' as const,

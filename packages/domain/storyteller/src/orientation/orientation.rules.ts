@@ -1,7 +1,7 @@
 import { canonicalJson } from '../canonical.rules.js';
 
 /**
- * STL-7: the fixed part of the instructions. It names only tools and places the
+ * STL-7, STL-58 to STL-62: the fixed part of the instructions. It names only tools and places the
  * step's workspace provides; the skill line applies only to a profile with skills.
  */
 function hostInstructions(
@@ -33,7 +33,7 @@ function hostInstructions(
   ].join('\n');
 }
 
-/** STL-6: what each kind of step is asked to do, in order of work. */
+/** STL-55, STL-56: what each kind of step is asked to do, in order of work. */
 const OPENING_TASK =
   '<opening-task>\nFirst prepare the foundation of the story, before the passage: write, as workspace files, supporting documents for what the premise sets up and later passages must stay true to. The richer the premise, the more it warrants; a slight one may warrant very little. Then write the opening passage from the premise, offer the first intentions, and submit the passage with those documents in publish.\n</opening-task>';
 const CONTINUATION_TASK =
@@ -68,7 +68,7 @@ export interface ProfileForOrientation {
 }
 
 /**
- * STL-6: the step's instructions and first message from the instructions that write the story and
+ * STL-6, STL-54: the step's instructions and first message from the instructions that write the story and
  * the step's context. Pure and deterministic: replay depends on the same bytes.
  */
 export function composeOrientation(

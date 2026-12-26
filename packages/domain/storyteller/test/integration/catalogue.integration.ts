@@ -34,7 +34,7 @@ async function selectable(actorId: string) {
   return page.items;
 }
 
-test('STL-17 STL-18 archived profiles are listed to their owners alone', async () => {
+test('STL-17 archived profiles are listed to their owners alone', async () => {
   const profile = await world.newProfile('owner');
   await world.makePublic('owner', profile);
   await world.share('owner', profile, 'co-owner', 'OWNER');
@@ -52,7 +52,7 @@ test('STL-17 STL-18 archived profiles are listed to their owners alone', async (
   assert.deepEqual(await listedIds('stranger', 'archived'), []);
 });
 
-test('STL-18 STL-40 the active list shows what is one’s own, shared, public or built in, and nothing private or archived', async () => {
+test('STL-18 STL-40 STL-17 the active list shows what is one’s own, shared, public or built in, and nothing private or archived', async () => {
   const own = await world.newProfile('reader');
   const shared = await world.newProfile('owner');
   await world.share('owner', shared, 'reader', 'READER');
@@ -80,7 +80,7 @@ test('STL-18 a list entry describes the head revision', async () => {
   assert.equal(entry.name, 'Renamed');
 });
 
-test('STL-18 STL-20 a profile is offered for a new story to its owner, and not to its editor', async () => {
+test('STL-9 STL-20 a profile is offered for a new story to its owner, and not to its editor', async () => {
   const mine = await world.newProfile('owner');
   await world.share('owner', mine, 'editor', 'EDITOR');
   assert.deepEqual(
@@ -106,7 +106,7 @@ test('STL-9 a selectable entry carries the instructions of its head revision, an
   );
 });
 
-test('STL-18 profiles made at the same instant are paged once each, without those of others', async () => {
+test('STL-64 profiles made at the same instant are paged once each, without those of others', async () => {
   const mine: string[] = [];
   for (let n = 0; n < 3; n += 1) {
     mine.push((await world.newProfile('owner')).profileId);
@@ -141,7 +141,7 @@ test('STL-19 the default is the newest revision of the novelist', async () => {
   assert.deepEqual(found.pin, head);
 });
 
-test('STL-19 STL-20 an archived novelist is neither the default nor selectable, and another built-in still is', async () => {
+test('STL-19 STL-20 STL-17 an archived novelist is neither the default nor selectable, and another built-in still is', async () => {
   const novelist = await world.publish(builtin('novelist'));
   const observer = await world.publish(builtin('observer'));
   await world.services.builtins.setArchived(world.db, 'novelist', true);
