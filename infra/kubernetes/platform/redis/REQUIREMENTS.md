@@ -1,21 +1,121 @@
-# Redis platform requirements
+# infra/kubernetes/platform/redis requirements
 
-Component requirements of `infra/kubernetes/platform/redis/`, ID prefix `RDS`. **Owns:** the in-cluster cache of the release definition. **Does not own:** what every release meets ([release definition](../../REQUIREMENTS.md)); what the client guarantees and that the cache is never an authority ([`@offscreen/cache`](../../../../packages/foundation/cache/REQUIREMENTS.md)); that an optional cache never fails readiness ([health](../../../../docs/system/observability-and-operability.md#health)). The source map is in the [README](README.md).
+- **ID prefix:** `RDS`
+- **Kind:** infrastructure unit
+- **Owns:** the Redis server of a released environment: its version, its memory, that it keeps nothing, and which user may do what in it.
+- **Does not own:** what a program does when Redis is slow or gone ([Cache](../../../../packages/foundation/cache/REQUIREMENTS.md)), what is kept in it and for how long ([caching rule](../../../../.agents/rules/caching.md)), or the messages and counts that go through it ([Story Play](../../../../packages/domain/story-play/REQUIREMENTS.md#best-effort), [API](../../../../apps/api/REQUIREMENTS.md)).
 
 ## Purpose
 
-Provide Redis to the API and the Worker on any cluster. An environment that uses a managed Redis attaches it as an external service (KUB-4) and does not enable this unit.
+This unit runs the Redis through which the Worker tells open pages that something changed ([0009](../../../../docs/decisions/0009-redis-progress-hints.md)), and in which all copies of the API count requests together.
+Where a hosted Redis is attached instead (KUB-4), this unit is not used.
+Nothing of it is built, so every statement is a target.
+Consumers: the API and the Worker.
+
+## Promises
+
+- **RDS-P1** **It holds nothing that anybody would miss.** When it is full it forgets what was used longest ago, and after a restart it is empty; the work goes on. No private word is left on a disk. This is not built yet.
+  For: [losing a derived copy loses no truth](../../../../docs/system/data-integrity.md#invariants), [erasure](../../../../docs/system/privacy-and-data-lifecycle.md#erasure), [Cache](../../../../packages/foundation/cache/REQUIREMENTS.md) (CA-P1).
+- **RDS-P2** **Each program can do there only what it needs.** Nobody gets in without a name and a password, and nothing but the API and the Worker reaches it. This is not built yet.
+  For: [least secret per process](../../../../docs/system/security-boundaries.md#invariants), [separate Redis users](../../../../docs/decisions/0009-redis-progress-hints.md#decision), [Cache](../../../../packages/foundation/cache/REQUIREMENTS.md) (CA-P5).
+- **RDS-P3** **The programs meet the Redis that they were tested with.** It has the version of the one in development and allows what the API needs for its shared limits; one check shows that it answers. This is not built yet.
+  For: [environment parity](../../../../docs/system/compatibility-and-delivery.md#environment-parity), [the API](../../../../apps/api/REQUIREMENTS.md) (API-29).
+
+## Interface
+
+None of it is built.
+
+### Offers
+
+| Name                                                       | Kind    | Statements          |
+| ---------------------------------------------------------- | ------- | ------------------- |
+| The Redis server                                           | Service | RDS-1, RDS-3, RDS-5 |
+| One user for each program                                  | user    | RDS-2, RDS-7        |
+| `helmfile --environment <name> --selector name=redis test` | command | RDS-6               |
+
+### Errors
+
+None: Redis answers with its own errors, which [Cache](../../../../packages/foundation/cache/REQUIREMENTS.md) hands to its caller.
+
+### Configuration
+
+| Setting                               | Required | Checked by | Statements |
+| ------------------------------------- | -------- | ---------- | ---------- |
+| `services.redis.mode`                 | No       | Rendering  | RDS-1      |
+| The memory of Redis                   | Yes      | Redis      | RDS-4      |
+| The Secrets with the users' passwords | Yes      | Redis      | RDS-2      |
 
 ## Required behavior
 
-- **RDS-1** One Redis instance at a pinned version, whose major version equals the development cache's ([environment parity](../../../../docs/system/compatibility-and-delivery.md#environment-parity)). (not built)
-- **RDS-2** Every connection authenticates as a named user whose password comes from a Secret; the default user is disabled. (not built)
-- **RDS-3** Nothing is persisted: no snapshot, no append-only file and no volume. A restart starts empty. (not built)
-- **RDS-4** Memory is bounded by a value, and at the bound Redis evicts the least recently used keys instead of refusing writes. (not built)
-- **RDS-5** Redis accepts connections only from inside the cluster, and only from the API and the Worker. (not built)
-- **RDS-6** The release's `helm test` authenticates and runs `PING`. (not built)
-- **RDS-7** The API's user may run the shared rate-limit count, `MULTI`, `EXEC`, `INCR`, `PEXPIRE` and `PTTL` ([API-29](../../../../apps/api/REQUIREMENTS.md#required-behavior)), and no command its process does not use, as the development `cache` user ([development Redis](../../../development/README.md#optional-redis-service)). (not built)
+### The server
+
+- **RDS-1** One Redis runs at a pinned version, whose major version equals that of the development Redis. (not built) (for RDS-P3)
+- **RDS-3** Redis writes nothing to a disk, neither a snapshot nor a log of its commands, and starts empty. (not built) (for RDS-P1)
+- **RDS-4** The memory of Redis has the limit that the values give; when it is reached, the keys used longest ago are dropped and no write is refused. (not built) (for RDS-P1)
+- **RDS-6** The `helm test` of the release logs in and runs `PING`. (not built) (for RDS-P3)
+
+### Who gets in, and to what
+
+- **RDS-2** Every connection logs in as a named user whose password comes from a Secret; the default user is off. (not built) (for RDS-P2)
+- **RDS-5** Redis takes connections only from the API and the Worker. (not built) (for RDS-P2)
+- **RDS-7** The user of the API may run the shared count of requests (`MULTI`, `EXEC`, `INCR`, `PEXPIRE`, `PTTL`), and no command that the API does not use, as the `cache` user [in development](../../../development/README.md#optional-redis-service). (not built)
+  Without the count, each copy of the API would keep its own limit. (for RDS-P2, RDS-P3)
+
+## Services
+
+None: the unit is the configuration of an upstream image, and holds no server-side logic.
+
+## Files
+
+None: this section lists the source of packages and apps; the files of this unit are in the [README](README.md#source-map).
+
+## Owned data
+
+| Data                      | Kept until                                        | Erased by | Statements   |
+| ------------------------- | ------------------------------------------------- | --------- | ------------ |
+| Every key, in memory only | Its own time ends, room is needed, or Redis stops | Redis     | RDS-3, RDS-4 |
+
+## Invariants
+
+None: every rule that always holds stands under Required behavior.
+
+## Bounds
+
+None: the memory limit is a value of each environment (RDS-4), and none is chosen yet.
+
+## Best effort
+
+None: everything in Redis may be lost (RDS-3, RDS-4), and what a program does then is [Cache's](../../../../packages/foundation/cache/REQUIREMENTS.md).
+
+## Concerns
+
+| Concern                   | Answer                                                                                                                |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Authorization             | RDS-2, RDS-5, RDS-7                                                                                                   |
+| Untrusted input           | None: only the API and the Worker reach it (RDS-5).                                                                   |
+| Secrets and personal data | RDS-2, RDS-3                                                                                                          |
+| Concurrent calls          | None: Redis runs one command after the other, and `MULTI` keeps a count whole.                                        |
+| Repetition and retry      | None: nothing is sent again by itself ([Cache](../../../../packages/foundation/cache/REQUIREMENTS.md)).               |
+| A dependency fails        | None: Redis depends on no other service.                                                                              |
+| Atomicity                 | None: the count of the API is one `MULTI` (RDS-7), and nothing else here belongs together.                            |
+| Retention and erasure     | RDS-3, RDS-4                                                                                                          |
+| Telemetry                 | None: the counts of the server are gathered by the [release observability](../observability/REQUIREMENTS.md) (OBR-2). |
+| Paid or external calls    | None: Redis calls nobody.                                                                                             |
 
 ## Not required
 
-- Replication, Sentinel, Redis Cluster or TLS inside the cluster.
+- A second instance, Sentinel, Redis Cluster or encryption inside the cluster.
+
+## Open questions
+
+### Defects to fix
+
+- Nothing is built: a release has no Redis unless one is attached, so each copy of the API keeps its own limits ([API-29](../../../../apps/api/REQUIREMENTS.md)).
+
+### Questions for the owner
+
+No question about a person, money or the product was found.
+
+### For the tech lead to find out
+
+No question was found.

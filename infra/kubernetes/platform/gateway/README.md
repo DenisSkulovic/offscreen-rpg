@@ -9,8 +9,12 @@ The values and release of the Gateway platform in the [release definition](../..
 | Path | Holds |
 | --- | --- |
 | `REQUIREMENTS.md` | What the service guarantees |
+| `traefik.values.yaml` | The Gateway API implementation: Traefik, its image and settings |
+| `cert-manager.values.yaml` | cert-manager, which issues and renews the certificate |
+| `chart/` | The Gateway, its redirect to HTTPS, its certificate, the local authority and who may reach it |
 | `tests/gateway.integration.ts` | Its specification tests, rendered offline through the release definition |
 
 ## Known gaps
 
-- Not built here yet: today's source is under [`infra/platform/gateway/`](../../../platform/gateway/README.md) until conformance replaces it ([INFRA-REQ-01](../../../../work/open/component-requirements/infra-req-01-infrastructure-requirements/ISSUE.md)).
+- What is not built is under [defects](REQUIREMENTS.md#defects-to-fix).
+- The superseded source under [`infra/platform/gateway/`](../../../platform/gateway/README.md) is not retired yet ([INFRA-REQ-01](../../../../work/open/component-requirements/infra-req-01-infrastructure-requirements/ISSUE.md)).
