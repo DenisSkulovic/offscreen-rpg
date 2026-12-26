@@ -12,6 +12,33 @@ An operator may freeze spending for one account or for the platform.
 It is source-agnostic: language-model generation, image generation and any other paid provider call use the same contract unchanged.
 Consumers: `@offscreen/story-play` (funded story work), `@offscreen/model-execution` (each model call and image job, and the reconciling of estimates), `@offscreen/admin` (the operator's account reads, limits and freezes), the provisioning scripts in `infra/development/` and the end-to-end support of `apps/web` (`./administration`, as a built file), `tools/db-migrations` (`./db`). The root entry has no consumer yet.
 
+## Promises
+
+- **USG-P1** **Never beyond a limit.** No paid work starts that every limit of the account and every ceiling of the platform cannot cover, however many requests arrive at once.
+  For: [never beyond the limit](../../../docs/product/policies/charges-and-spending.md#invariants), [admission](../../../docs/system/financial-integrity.md#required-behavior).
+- **USG-P2** **Never sent or charged twice.** Each provider call is permitted once and its cost is booked once, whatever is repeated, retried or lost on the way.
+  For: [never charged twice](../../../docs/product/policies/charges-and-spending.md#invariants), [dispatch](../../../docs/system/financial-integrity.md#required-behavior).
+- **USG-P3** **Only admitted work spends, and it gives back the rest.** Money is spent only by the task it was admitted for, on the calls it was admitted for, from the account that pays for that task, and what the task does not use is free again when it ends.
+  For: [who pays and dispatch](../../../docs/system/financial-integrity.md#required-behavior).
+- **USG-P4** **Every cost counts, exactly and where it belongs.** What a call cost counts in full, also when its work failed, under the right account, kind of usage, supplier and period, and test play never mixes with real money.
+  For: [failed attempts count](../../../docs/product/policies/charges-and-spending.md#invariants), [exact amounts and counted once](../../../docs/system/financial-integrity.md#invariants).
+- **USG-P5** **An unknown cost is an estimate until the supplier states it.** It counts at once, is marked as an estimate, is corrected at most once, and holds nobody up.
+  For: [an unknown cost is estimated](../../../docs/product/policies/charges-and-spending.md#invariants), [settlement and delivery](../../../docs/system/financial-integrity.md#required-behavior), [Model Execution](../../ai/model-execution/REQUIREMENTS.md), which reads the suppliers' figures.
+- **USG-P6** **Operators control how much may be spent.** An operator gives an account its allowance and sets, changes and removes limits, as recorded changes that rewrite no spending, disturb no work already admitted and hand out no fresh allowance early.
+  For: [setting the limit](../../../docs/product/experience/operator-accounts-and-spending.md#setting-the-limit), [who pays and how much](../../../docs/product/policies/charges-and-spending.md#who-pays-and-how-much).
+- **USG-P7** **A freeze stops new spending and nothing else.** From the moment an operator freezes an account or the platform no further call is permitted, while what already runs is still counted and closed.
+  For: [freezing spending](../../../docs/product/experience/operator-accounts-and-spending.md#freezing-spending).
+- **USG-P8** **A result waits for its money.** Whoever publishes a result can learn first whether every call behind it is accounted for.
+  For: [settlement and delivery](../../../docs/system/financial-integrity.md#required-behavior), [Story Play](../../domain/story-play/REQUIREMENTS.md), [Model Execution](../../ai/model-execution/REQUIREMENTS.md).
+- **USG-P9** **Spending can be explained.** An operator sees what an account may spend, has spent and still holds, by kind, supplier and model, how much of it may still change, and whether spending is frozen; the packages that spend see what each of their calls cost and used.
+  For: [reading spending](../../../docs/product/experience/operator-accounts-and-spending.md#reading-spending), [finding an account](../../../docs/product/experience/operator-accounts-and-spending.md#finding-an-account), [Admin](../../domain/admin/REQUIREMENTS.md), [Story Play](../../domain/story-play/REQUIREMENTS.md).
+- **USG-P10** **The record lasts and holds nothing private.** What was spent, limited or frozen is never lost or rewritten, also when its story is erased, and the record of a cost never contains what a story says.
+  For: [liabilities survive](../../../docs/system/financial-integrity.md#invariants), [privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md#invariants).
+- **USG-P11** **A caller always learns what happened.** Every change ends as done, refused for a stated reason with nothing changed, or unknown and safe to ask again, and it never waits long for others or slows down as history grows.
+  For: [refusals and recovery](../../../docs/system/financial-integrity.md#required-behavior), [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants).
+- **USG-P12** **One ledger for every kind of paid work.** Any package can pay for any provider's calls through the same small interface, and test itself against Usage without a database.
+  For: [Usage is the sole authority over provider expense](../../../docs/system/financial-integrity.md#purpose), [Model Execution](../../ai/model-execution/REQUIREMENTS.md), [Story Play](../../domain/story-play/REQUIREMENTS.md).
+
 ## Interface
 
 ### Offers
@@ -21,8 +48,8 @@ Consumers: `@offscreen/story-play` (funded story work), `@offscreen/model-execut
 | `./composition`: `createUsageServices`                                                                                                                  | function            | USG-54, USG-230                                  |
 | `./administration`: `createAdministrationServices`                                                                                                      | function            | USG-53, USG-229                                  |
 | `createUsageReadServices`                                                                                                                               | function            | USG-52, USG-228                                  |
-| `finance.financeTransaction`                                                                                                                            | method              | USG-44, USG-48, USG-256 to USG-258, USG-260      |
-| `accounts`: `lockPayer`, `createAccount`                                                                                                                | methods             | USG-1, USG-2, USG-76 to USG-79                   |
+| `finance.financeTransaction`                                                                                                                            | method              | USG-44, USG-48, USG-256, USG-257, USG-260        |
+| `accounts`: `lockPayer`, `createAccount`                                                                                                                | methods             | USG-1, USG-2, USG-76, USG-78                     |
 | `accounts.setFreeze`                                                                                                                                    | method              | USG-69, USG-190 to USG-194                       |
 | `limits`: `setLimit`, `retireLimit`                                                                                                                     | methods             | USG-4, USG-61, USG-87 to USG-91, USG-93          |
 | `operations`: `openOperation`, `checkHeadroom`                                                                                                          | methods             | USG-9 to USG-13, USG-113, USG-124                |
@@ -87,278 +114,273 @@ None: the package reads no setting; its database arrives with each call, and its
 
 ### Accounts
 
-- **USG-1** `lockPayer(userId)` returns the user's paying account and holds it for the rest of the transaction ([who pays](../../../docs/system/financial-integrity.md#required-behavior)).
-- **USG-76** If the user has no paying account, `lockPayer` refuses with `payer_missing`.
-- **USG-77** `lockPayer` does not consult the freeze (USG-70).
+- **USG-1** `lockPayer(userId)` returns the user's paying account and holds it for the rest of the transaction ([who pays](../../../docs/system/financial-integrity.md#required-behavior)). (for USG-P3)
+- **USG-76** If the user has no paying account, `lockPayer` refuses with `payer_missing`. (for USG-P11)
 - **USG-2** When a user has no paying account, `createAccount(userId)` creates it and returns it.
-  It can then spend whatever allowance it is given (USG-10).
-- **USG-78** When the user already has a paying account, `createAccount` returns that account unchanged.
-- **USG-79** `createAccount` never writes a freeze record.
+  It can then spend whatever allowance it is given (USG-10). (for USG-P6)
+- **USG-78** When the user already has a paying account, `createAccount` returns that account unchanged, frozen or not. (for USG-P7, USG-P11)
 
 ### Modes
 
-- **USG-3** Every limit, operation, attempt and total belongs to exactly one mode, `scripted` or `live` ([scripted and live spending are separate](../../../docs/system/financial-integrity.md#required-behavior)).
-- **USG-80** An operation is checked only against limits of its own mode.
-- **USG-81** Spending in one mode never changes a total or a headroom of the other.
+- **USG-3** Every limit, operation, attempt and total belongs to exactly one mode, `scripted` or `live` ([scripted and live spending are separate](../../../docs/system/financial-integrity.md#required-behavior)). (for USG-P4)
+- **USG-81** Spending in one mode never changes a total or a headroom of the other. (for USG-P4)
 
 ### Routes and scopes
 
 - **USG-82** A route is a source, a provider and an item.
-  The source is the kind of usage, such as language-model generation; the provider is the supplier that charges for the call; the item is what that supplier prices.
-- **USG-62** A route belongs to exactly five scopes: everything; its source; its provider, across all sources; its source and provider; its source, provider and item.
-- **USG-83** A limit and a meter each have one scope, of one of the five kinds of USG-62.
-- **USG-84** If a scope names an item without its source and provider, the call refuses with `invalid_input`.
+  The source is the kind of usage, such as language-model generation; the provider is the supplier that charges for the call; the item is what that supplier prices. (for USG-P4)
+- **USG-62** A route belongs to exactly five scopes: everything; its source; its provider, across all sources; its source and provider; its source, provider and item. (for USG-P6)
+- **USG-83** A limit and a meter each have one scope, of one of the five kinds of USG-62. (for USG-P6)
+- **USG-84** If a scope names an item without its source and provider, the call refuses with `invalid_input`. (for USG-P11)
 
 ### Setting limits
 
-- **USG-85** A limit is identified by its mode, its payer (the platform, or one account), its scope and its window, with the duration of an `elapsed` window.
-- **USG-4** When `setLimit` names the limit's current version, or none for a limit that does not exist yet, it sets the limit to an absolute amount of micro-USD and returns `set` with the limit's next version.
-- **USG-86** When a limit changes, the change is recorded with the caller's change identity, the previous and the new amount, the operator and the reason.
-- **USG-87** If the named version differs from the stored one, `setLimit` refuses with `version_mismatch` and changes nothing.
-- **USG-88** When a recorded change identity arrives again with the same input, `setLimit` returns `existing` with the version that change gave, and changes nothing.
-- **USG-89** If a recorded change identity arrives with a different input, `setLimit` returns `conflict` and changes nothing.
-- **USG-90** If the limit is for an account that does not exist, `setLimit` refuses with `account_missing`.
-- **USG-91** If an `elapsed` limit is for the platform, `setLimit` refuses with `invalid_input`.
-- **USG-92** Setting a limit never changes a recorded cost or another limit.
-- **USG-61** When `retireLimit` names the limit's current version, it retires the limit and returns `retired` with the limit's next version.
-- **USG-93** `retireLimit` answers a stale version, a repeated or reused change identity and a missing account as `setLimit` does (USG-87 to USG-90).
-- **USG-94** When a limit is retired, the change is recorded as USG-86 says, with kind `retire`.
-- **USG-95** While a limit is retired, it applies to no new operation and counts nothing toward admission.
-- **USG-96** While a limit is retired, its history, windows and attributions stay.
-- **USG-97** When a retired limit is set again, the same limit is active again, with the next version and with its windows.
-- **USG-98** When the last elapsed window of a limit set again is still current, that window applies again with what it already counts.
-- **USG-99** An operation admitted while an elapsed limit was retired is recorded in none of that limit's windows.
+- **USG-85** A limit is identified by its mode, its payer (the platform, or one account), its scope and its window, with the duration of an `elapsed` window. (for USG-P6)
+- **USG-4** When `setLimit` names the limit's current version, or none for a limit that does not exist yet, it sets the limit to an absolute amount of micro-USD and returns `set` with the limit's next version. (for USG-P6)
+- **USG-86** When a limit changes, the change is recorded with the caller's change identity, the previous and the new amount, the operator and the reason. (for USG-P6)
+- **USG-87** If the named version differs from the stored one, `setLimit` refuses with `version_mismatch` and changes nothing. (for USG-P6)
+- **USG-88** When a recorded change identity arrives again with the same input, `setLimit` returns `existing` with the version that change gave, and changes nothing. (for USG-P11)
+- **USG-89** If a recorded change identity arrives with a different input, `setLimit` returns `conflict` and changes nothing. (for USG-P11)
+- **USG-90** If the limit is for an account that does not exist, `setLimit` refuses with `account_missing`. (for USG-P11)
+- **USG-91** If an `elapsed` limit is for the platform, `setLimit` refuses with `invalid_input`. (no reason found)
+- **USG-92** Setting a limit never changes a recorded cost or another limit. (for USG-P6)
+- **USG-61** When `retireLimit` names the limit's current version, it retires the limit and returns `retired` with the limit's next version. (for USG-P6)
+- **USG-93** `retireLimit` answers a stale version, a repeated or reused change identity and a missing account as `setLimit` does (USG-87 to USG-90). (for USG-P6)
+- **USG-94** When a limit is retired, the change is recorded as USG-86 says, with kind `retire`. (for USG-P6)
+- **USG-95** While a limit is retired, it applies to no new operation and counts nothing toward admission. (for USG-P6)
+- **USG-97** When a retired limit is set again, the same limit is active again, with the next version and with its windows. (for USG-P6)
+- **USG-98** When the last elapsed window of a limit set again is still current, that window applies again with what it already counts. (for USG-P6)
+- **USG-99** An operation admitted while an elapsed limit was retired is recorded in none of that limit's windows. (for USG-P6)
 
 ### Windows
 
-- **USG-100** A `lifetime` window never resets.
-- **USG-5** A `day`, `week` or `month` window is that calendar period in the platform's time zone, `Europe/Vilnius`, half-open, with weeks that start on Monday.
-- **USG-101** An operation counts in the calendar period of its admission time.
-- **USG-102** An `elapsed` window lasts a whole number of minutes from its start, in elapsed time, independent of time zones.
+- **USG-5** A `day`, `week` or `month` window is that calendar period in the platform's time zone, `Europe/Vilnius`, half-open, with weeks that start on Monday. (for USG-P4)
+- **USG-102** An `elapsed` window lasts a whole number of minutes from its start, in elapsed time, independent of time zones. (for USG-P6)
 - **USG-63** An operation's admission time is read once, after Usage's lock is held.
-- **USG-103** The admission time decides everything about an operation's admission: its calendar day, the current calendar periods, which elapsed windows are current and the start of any window it opens.
-- **USG-64** When an operation is admitted under an elapsed limit none of whose windows is current, a window starts at the operation's admission time and ends the limit's duration later.
+  Without it, a request that waited past midnight could count on the wrong day. (for USG-P4)
+- **USG-103** The admission time decides everything about an operation's admission: its calendar day, the current calendar periods, which elapsed windows are current and the start of any window it opens. (for USG-P4)
+- **USG-64** When an operation is admitted under an elapsed limit none of whose windows is current, a window starts at the operation's admission time and ends the limit's duration later. (for USG-P6)
 - **USG-104** A refused opening, `checkHeadroom`, a read and the replay of an existing operation start no window.
-- **USG-105** A limit has at most one current window, and its windows never overlap.
-- **USG-106** When an operation is admitted, the window of every applicable elapsed limit it was counted in is recorded with it.
-- **USG-107** The settled cost of an operation goes to the window recorded with it, and to no other window of that limit.
+  Without it, a repeated request could start a period nobody used. (for USG-P4)
+- **USG-105** A limit has at most one current window, and its windows never overlap. (for USG-P4)
+- **USG-106** When an operation is admitted, the window of every applicable elapsed limit it was counted in is recorded with it. (for USG-P4)
 
 ### What a limit counts
 
-- **USG-6** A limit counts the settled cost of the operations in its payer and scope attributed to its current window, plus everything the operations in its payer and scope still hold, whatever window they were admitted in.
-- **USG-108** Attributed to a `lifetime` window is every operation; to a calendar window, those admitted in the current period; to an elapsed window, those recorded in the current one, and none while no window is current.
-- **USG-109** When a period ends, an amount held in it stays counted.
-- **USG-7** An account's limits count the settled cost of every operation, as the platform's do, however it closed: delivered, failed and cancelled work counts what was spent on it, in every scope and window ([failed attempts count](../../../docs/product/policies/charges-and-spending.md#invariants)).
-- **USG-110** What an operation still holds stays counted against the account's and the platform's limits until it is settled, in every scope and window.
-- **USG-111** A reservation released unsent costs nothing.
-- **USG-112** While a limit stands below what it already counts, because it was lowered or set again after its retirement, it refuses new operations.
+- **USG-6** A limit counts the settled cost of the operations in its payer and scope attributed to its current window, plus everything the operations in its payer and scope still hold, whatever window they were admitted in. (for USG-P1)
+- **USG-108** Attributed to a `lifetime` window is every operation; to a calendar window, those admitted in the current period; to an elapsed window, those recorded in the current one, and none while no window is current. (for USG-P1, USG-P4)
+- **USG-7** An account's limits count the settled cost of every operation, as the platform's do, however it closed: delivered, failed and cancelled work counts what was spent on it, in every scope and window ([failed attempts count](../../../docs/product/policies/charges-and-spending.md#invariants)). (for USG-P4)
+- **USG-111** A reservation released unsent costs nothing. (for USG-P4)
 - **USG-8** Lowering, retiring or setting a limit again never refuses a reservation, authorization, settlement, release or closure of an operation already open.
+  Without it, lowering a limit would strand a step in the middle. (for USG-P6)
 
 ### Opening an operation
 
-- **USG-113** When its allocations are admitted, `openOperation` opens one operation for one task, identified by a task key, in one mode, for one paying account, and returns `opened`.
-- **USG-114** An operation has its allocations, a maximum number of attempts, a deadline and an attribution: the acting user, the purpose and an optional story.
-- **USG-115** An allocation is a distinct route with a maximum amount of at least 1 micro-USD.
-- **USG-9** When an operation is opened, every allocation is held, all at once, against every limit of its mode whose payer is the platform or the account and whose scope is one of the allocation's five ([admission](../../../docs/system/financial-integrity.md#required-behavior)).
-- **USG-116** Allocations of one operation that share a scope add up there.
-- **USG-10** If the account's `lifetime` limit of scope everything in the operation's mode, its allowance, was never set or is retired, the allowance is zero and opening refuses with `account_limit_exceeded`.
-- **USG-117** The allowance is the one limit an operation needs, in every mode: a platform limit that does not exist or is retired caps nothing.
-- **USG-118** If the allocations do not fit within an applicable limit of the account, opening refuses with `account_limit_exceeded`.
-- **USG-119** If the allocations fit the account's limits and not an applicable limit of the platform, opening refuses with `platform_limit_exceeded`.
-- **USG-120** If opening is refused, nothing is written.
-- **USG-11** When a task key that already has an operation is opened again with the same inputs, the allocations compared as a set, `openOperation` returns `existing` with that operation.
-- **USG-121** If a task key that already has an operation is opened with any different input, `openOperation` returns `conflict`.
-- **USG-122** Opening a task key again neither opens a second operation nor changes money.
-- **USG-123** When operations are opened one after another in one transaction, each is checked against what the earlier ones hold.
-- **USG-12** `checkHeadroom(accountId, mode, allocations)` answers whether an operation with those allocations would be admitted now: `ok`, or the refusal `openOperation` would give.
-- **USG-124** `checkHeadroom` writes nothing.
-- **USG-13** If the account is missing, opening refuses with `payer_missing`.
+- **USG-113** When its allocations are admitted, `openOperation` opens one operation for one task, identified by a task key, in one mode, for one paying account, and returns `opened`. (for USG-P3)
+- **USG-114** An operation has its allocations, a maximum number of attempts, a deadline and an attribution: the acting user, the purpose and an optional story. (for USG-P3, USG-P9)
+- **USG-115** An allocation is a distinct route with a maximum amount of at least 1 micro-USD. (for USG-P3)
+- **USG-9** When an operation is opened, every allocation is held, all at once, against every limit of its mode whose payer is the platform or the account and whose scope is one of the allocation's five ([admission](../../../docs/system/financial-integrity.md#required-behavior)). (for USG-P1)
+- **USG-116** Allocations of one operation that share a scope add up there. (for USG-P1)
+- **USG-10** If the account's `lifetime` limit of scope everything in the operation's mode, its allowance, was never set or is retired, the allowance is zero and opening refuses with `account_limit_exceeded`. (for USG-P1)
+- **USG-117** The allowance is the one limit an operation needs, in every mode: a platform limit that does not exist or is retired caps nothing. (for USG-P6)
+- **USG-118** If the allocations do not fit within an applicable limit of the account, opening refuses with `account_limit_exceeded`. (for USG-P1)
+- **USG-119** If the allocations fit the account's limits and not an applicable limit of the platform, opening refuses with `platform_limit_exceeded`. (for USG-P1)
+- **USG-120** If opening is refused, nothing is written. (for USG-P11)
+- **USG-11** When a task key that already has an operation is opened again with the same inputs, the allocations compared as a set, `openOperation` returns `existing` with that operation. (for USG-P2)
+- **USG-121** If a task key that already has an operation is opened with any different input, `openOperation` returns `conflict`. (for USG-P2)
+- **USG-122** Opening a task key again neither opens a second operation nor changes money. (for USG-P2)
+- **USG-123** When operations are opened one after another in one transaction, each is checked against what the earlier ones hold. (for USG-P1)
+- **USG-12** `checkHeadroom(accountId, mode, allocations)` answers whether an operation with those allocations would be admitted now: `ok`, or the refusal `openOperation` would give. (no reason found)
+- **USG-124** `checkHeadroom` writes nothing. (no reason found)
+- **USG-13** If the account is missing, opening refuses with `payer_missing`. (for USG-P11)
 
 ### Execution binding
 
-- **USG-14** When an open operation has no execution yet, `bindExecution(operationId, execution)` binds it to that one reference and returns `bound` ([authorization is bound to the exact execution](../../../docs/system/financial-integrity.md#required-behavior)).
-- **USG-125** When an operation is bound again to the same reference, `bindExecution` returns `bound`.
-- **USG-126** If an operation is bound to another reference, `bindExecution` returns `conflict` and the binding is unchanged.
-- **USG-15** If a reservation, authorization or release names an execution other than the bound one, or comes before any binding, it refuses with `execution_mismatch` and changes nothing.
-- **USG-127** If a closure does not name the bound execution, or names one while the operation was never bound, it refuses with `execution_mismatch` and changes nothing.
+- **USG-14** When an open operation has no execution yet, `bindExecution(operationId, execution)` binds it to that one reference and returns `bound` ([authorization is bound to the exact execution](../../../docs/system/financial-integrity.md#required-behavior)). (for USG-P3, USG-P9)
+- **USG-125** When an operation is bound again to the same reference, `bindExecution` returns `bound`. (for USG-P11)
+- **USG-126** If an operation is bound to another reference, `bindExecution` returns `conflict` and the binding is unchanged. (for USG-P3)
+- **USG-15** If a reservation, authorization or release names an execution other than the bound one, or comes before any binding, it refuses with `execution_mismatch` and changes nothing. (for USG-P3)
+- **USG-127** If a closure does not name the bound execution, or names one while the operation was never bound, it refuses with `execution_mismatch` and changes nothing. (for USG-P3)
 
 ### Reserving a provider call
 
-- **USG-16** `reserveAttempt` reserves an amount for one provider call inside an open operation, within the allocation of the call's route ([dispatch](../../../docs/system/financial-integrity.md#required-behavior)).
-- **USG-128** The amount reserved is the caller's quote for the call.
+- **USG-16** `reserveAttempt` reserves an amount for one provider call inside an open operation, within the allocation of the call's route ([dispatch](../../../docs/system/financial-integrity.md#required-behavior)). (for USG-P3)
+- **USG-128** The amount reserved is the caller's quote for the call. (for USG-P1)
 - **USG-129** When a call is reserved, its route is recorded, and its execution host when the caller knows it before dispatch.
-- **USG-130** The execution host is evidence only and never a dimension of a limit.
-- **USG-131** If the route is not one of the operation's allocations, the reservation refuses with `route_mismatch`.
-- **USG-17** If the amount is more than the unreserved remainder of its allocation, the reservation refuses with `envelope_exceeded`.
-- **USG-132** No allocation lends to another.
-- **USG-133** If the operation has its maximum number of attempts, a reservation refuses with `attempts_exhausted`.
-- **USG-134** If the operation's deadline has passed, a reservation refuses with `operation_expired`.
-- **USG-135** If the operation is closed, a reservation refuses with `operation_closed`.
-- **USG-136** If a reservation is refused, for whatever reason, nothing is written.
-- **USG-18** When an attempt key is reserved again with the same source, provider, item and amount, `reserveAttempt` returns `existing` with that attempt.
-- **USG-137** If an attempt key is reserved again with another source, provider, item or amount, `reserveAttempt` returns `conflict`.
+  Without it, a cost could not be placed under its supplier and model. (for USG-P4)
+- **USG-131** If the route is not one of the operation's allocations, the reservation refuses with `route_mismatch`. (for USG-P3)
+- **USG-17** If the amount is more than the unreserved remainder of its allocation, the reservation refuses with `envelope_exceeded`. (for USG-P3)
+- **USG-133** If the operation has its maximum number of attempts, a reservation refuses with `attempts_exhausted`. (for USG-P3)
+- **USG-134** If the operation's deadline has passed, a reservation refuses with `operation_expired`. (for USG-P3)
+- **USG-135** If the operation is closed, a reservation refuses with `operation_closed`. (for USG-P3)
+- **USG-136** If a reservation is refused, for whatever reason, nothing is written. (for USG-P11)
+- **USG-18** When an attempt key is reserved again with the same source, provider, item and amount, `reserveAttempt` returns `existing` with that attempt. (for USG-P2)
+- **USG-137** If an attempt key is reserved again with another source, provider, item or amount, `reserveAttempt` returns `conflict`. (for USG-P2)
 - **USG-57** When a reservation names an expected existing attempt, it only verifies that attempt against its original facts.
-- **USG-138** If the expected attempt is missing, differs or is no longer reserved, the call refuses with `reservation_mismatch` and allocates nothing.
+  Without it, a replayed call could reserve a second time. (for USG-P2)
+- **USG-138** If the expected attempt is missing, differs or is no longer reserved, the call refuses with `reservation_mismatch` and allocates nothing. (for USG-P2)
 
 ### Authorizing and releasing a call
 
-- **USG-19** When an attempt is reserved, `authorizeAttempt` moves it to authorized and returns `authorized` to the one call that made that change.
-- **USG-139** Every other call to authorize the same attempt returns `not_reserved`, so a repeated request, a retry or a lost acknowledgement never authorizes a second send.
-- **USG-140** An `authorized` answer permits the caller to send only after the transaction that returned it has committed. (inspection)
-- **USG-20** If the operation's deadline has passed, `authorizeAttempt` refuses with `operation_expired`.
-- **USG-141** If the operation is closed, `authorizeAttempt` refuses with `operation_closed`.
+- **USG-19** When an attempt is reserved, `authorizeAttempt` moves it to authorized and returns `authorized` to the one call that made that change. (for USG-P2)
+- **USG-139** Every other call to authorize the same attempt returns `not_reserved`, so a repeated request, a retry or a lost acknowledgement never authorizes a second send. (for USG-P2)
+- **USG-140** An `authorized` answer permits the caller to send only after the transaction that returned it has committed. (inspection) (for USG-P2)
+- **USG-20** If the operation's deadline has passed, `authorizeAttempt` refuses with `operation_expired`. (for USG-P3)
+- **USG-141** If the operation is closed, `authorizeAttempt` refuses with `operation_closed`. (for USG-P3)
 - **USG-142** If an authorization is refused, by the deadline, the closure or a freeze (USG-70), the attempt stays reserved.
-- **USG-143** When the caller asks to release a reserved attempt, it is released.
-- **USG-21** When the caller presents `notSent`, the proof that the request was never sent ([MOD-17](../../ai/models/REQUIREMENTS.md#invocation)), and Usage holds no effect identity for the attempt (USG-24), an authorized attempt is released.
-- **USG-144** When `releaseAttempt` releases an attempt, it returns the attempt's amount to its operation and answers `released`.
-- **USG-145** If an authorized attempt is to be released without `notSent`, or after an effect identity was recorded, `releaseAttempt` returns `not_reserved` and changes nothing.
+  Without it, the caller could not release it. (for USG-P11)
+- **USG-143** When the caller asks to release a reserved attempt, it is released. (for USG-P3)
+- **USG-21** When the caller presents `notSent`, the proof that the request was never sent ([MOD-17](../../ai/models/REQUIREMENTS.md#invocation)), and Usage holds no effect identity for the attempt (USG-24), an authorized attempt is released. (for USG-P4)
+- **USG-144** When `releaseAttempt` releases an attempt, it returns the attempt's amount to its operation and answers `released`. (for USG-P3)
+- **USG-145** If an authorized attempt is to be released without `notSent`, or after an effect identity was recorded, `releaseAttempt` returns `not_reserved` and changes nothing. (for USG-P4)
 - **USG-146** An attempt released once is no longer reserved or authorized: a second release returns `not_reserved`, and a later settlement refuses with `not_authorized` (USG-28).
+  Without it, a second release would give the same money back twice. (for USG-P1)
 
 ### Settling a call
 
-- **USG-22** `settleAttempt` records the cost of the call in exact decimal USD, zero included, and returns `settled` ([settlement](../../../docs/system/financial-integrity.md#required-behavior)).
-- **USG-147** A settlement records its cost's basis: `reported` by the provider, which is the default, or `estimated`.
-- **USG-148** A settlement always states a cost: a caller that does not know it states an estimate, never a zero ([unknown is never zero](../../../docs/system/financial-integrity.md#invariants)).
-- **USG-149** `settled` carries the warnings of USG-25, USG-161, USG-167: what an operator should know of the report, and nothing waits for.
+- **USG-22** `settleAttempt` records the cost of the call in exact decimal USD, zero included, and returns `settled` ([settlement](../../../docs/system/financial-integrity.md#required-behavior)). (for USG-P4)
+- **USG-147** A settlement records its cost's basis: `reported` by the provider, which is the default, or `estimated`. (for USG-P5)
+- **USG-148** A settlement always states a cost: a caller that does not know it states an estimate, never a zero ([unknown is never zero](../../../docs/system/financial-integrity.md#invariants)). (for USG-P5)
+- **USG-149** `settled` carries the warnings of USG-25, USG-161, USG-167: what an operator should know of the report, and nothing waits for. (for USG-P9)
 - **USG-150** When a settlement names the provider's identity for the charge, that identity is recorded with the attempt.
-- **USG-151** When a settlement names no identity, the attempt keeps the one already recorded (USG-24).
-- **USG-152** When a settlement says that the provider named contradicting identities, the attempt is left with none, so that no record is read for it (USG-68).
-- **USG-153** Where the caller priced the cost, the settlement may carry the price list it used, which is recorded with it.
-- **USG-154** When an attempt is settled, its allocation's settled total grows by the cost rounded up to whole micro-USD.
-- **USG-155** When an attempt is settled while its operation is open, the rest of its reservation returns to its allocation.
-- **USG-24** When an authorized attempt's cost is not known yet, `recordEffect` notes the provider's identity for its effect and returns `recorded`; the attempt then shows that identity.
-- **USG-156** When `recordEffect` names a later identity for the attempt, it replaces the earlier one.
-- **USG-157** `recordEffect` moves no money.
-- **USG-158** If another attempt of the provider holds the identity (USG-26), `recordEffect` returns `claimed` and changes nothing.
-- **USG-159** If the attempt is not authorized, `recordEffect` refuses with `not_authorized`.
-- **USG-25** If a cost is above the attempt's reservation, it is recorded in full in every scope and the settlement returns the warning `overrun`.
-- **USG-160** An overrun never gives another allocation or operation more room, and holds nothing back.
-- **USG-26** One provider's effect identity belongs to at most one attempt.
-- **USG-161** If a settlement names an identity already recorded for another attempt of that provider, its attempt is settled without the identity and the warning `effect_claimed` is returned.
-- **USG-27** When a settled attempt is settled again with the same result, `settleAttempt` returns `settled` and changes nothing.
-- **USG-162** A repeated result is the same also when it names no identity, or the one that was left out under USG-161.
-- **USG-163** An `estimated` result never replaces anything of a settled attempt.
-- **USG-164** When an `estimated` result names an identity no other attempt holds (USG-26) and the settled attempt is estimated and has none, the attempt takes that identity.
-- **USG-165** When a `reported` result arrives for an estimated attempt, it is the attempt's correction: the cost, the totals and the settlement record change exactly as USG-74, USG-176 to USG-179 say.
+  Without it, the supplier's record could not be found to correct an estimate. (for USG-P5)
+- **USG-151** When a settlement names no identity, the attempt keeps the one already recorded (USG-24). (for USG-P5)
+- **USG-152** When a settlement says that the provider named contradicting identities, the attempt is left with none, so that no record is read for it (USG-68). (for USG-P5)
+- **USG-153** Where the caller priced the cost, the settlement may carry the price list it used, which is recorded with it. (no reason found)
+- **USG-154** When an attempt is settled, its allocation's settled total grows by the cost rounded up to whole micro-USD. (for USG-P4)
+- **USG-155** When an attempt is settled while its operation is open, the rest of its reservation returns to its allocation. (for USG-P3)
+- **USG-24** When an authorized attempt's cost is not known yet, `recordEffect` notes the provider's identity for its effect and returns `recorded`; the attempt then shows that identity. (for USG-P5)
+- **USG-156** When `recordEffect` names a later identity for the attempt, it replaces the earlier one. (for USG-P5)
+- **USG-157** `recordEffect` moves no money. (for USG-P4)
+- **USG-158** If another attempt of the provider holds the identity (USG-26), `recordEffect` returns `claimed` and changes nothing. (for USG-P2)
+- **USG-159** If the attempt is not authorized, `recordEffect` refuses with `not_authorized`. (for USG-P11)
+- **USG-25** If a cost is above the attempt's reservation, it is recorded in full in every scope and the settlement returns the warning `overrun`. (for USG-P4)
+- **USG-160** An overrun never gives another allocation or operation more room, and holds nothing back. (for USG-P1)
+- **USG-26** One provider's effect identity belongs to at most one attempt. (for USG-P2)
+- **USG-161** If a settlement names an identity already recorded for another attempt of that provider, its attempt is settled without the identity and the warning `effect_claimed` is returned. (for USG-P4)
+- **USG-27** When a settled attempt is settled again with the same result, `settleAttempt` returns `settled` and changes nothing. (for USG-P2)
+- **USG-162** A repeated result is the same also when it names no identity, or the one that was left out under USG-161. (for USG-P2)
+- **USG-163** An `estimated` result never replaces anything of a settled attempt. (for USG-P5)
+- **USG-164** When an `estimated` result names an identity no other attempt holds (USG-26) and the settled attempt is estimated and has none, the attempt takes that identity. (for USG-P5)
+- **USG-165** When a `reported` result arrives for an estimated attempt, it is the attempt's correction: the cost, the totals and the settlement record change exactly as USG-74, USG-176 to USG-179 say. (for USG-P5)
 - **USG-166** When a `reported` result corrects an estimated attempt that has no identity, the attempt takes the identity the result names.
+  Without it, another attempt could claim the same charge. (for USG-P2)
 - **USG-167** If a `reported` result is not the attempt's cost, it changes and records nothing and returns the warning `report_ignored`.
-  That is a result other than the one a reported attempt has, or one that names another identity than the attempt's or one that another attempt already holds.
-- **USG-28** If an attempt is neither authorized nor settled, `settleAttempt` refuses with `not_authorized`.
-- **USG-168** Settlement is accepted after the operation's deadline, after its closure and while spending is frozen.
-- **USG-29** Usage stores and reports the measurements a settlement carries: named whole-number quantities in the source's own units, such as input and output tokens or images.
-- **USG-169** Usage never derives a cost from measurements.
-- **USG-170** A settled attempt keeps its cost's basis.
-- **USG-68** An estimated attempt that has the provider's identity keeps the time its provider record is next to be read; no other attempt does.
-- **USG-171** No settlement waits for a provider. (inspection)
+  That is a result other than the one a reported attempt has, or one that names another identity than the attempt's or one that another attempt already holds. (for USG-P5)
+- **USG-28** If an attempt is neither authorized nor settled, `settleAttempt` refuses with `not_authorized`. (for USG-P4)
+- **USG-168** Settlement is accepted after the operation's deadline, after its closure and while spending is frozen. (for USG-P4)
+- **USG-29** Usage stores and reports the measurements a settlement carries: named whole-number quantities in the source's own units, such as input and output tokens or images. (for USG-P9)
+- **USG-169** Usage never derives a cost from measurements. (for USG-P4)
+- **USG-68** An estimated attempt that has the provider's identity keeps the time its provider record is next to be read; no other attempt does. (for USG-P5)
 
 ### Reconciling an estimate
 
-- **USG-73** `claimReconciliations(provider, limit, claimSeconds)` returns the attempts of one provider whose record is due to be read, the longest due first, ties by id, at most `limit` (1 to 100).
-- **USG-172** Each claimed attempt is returned with its identity for the effect, its route, the time it ended and the amount it reserved.
-- **USG-173** When an attempt is claimed, its next read moves `claimSeconds` (1 to 3,600) ahead, so that no other claim returns it before then.
-- **USG-174** If the caller of a claim stops, its attempts are due again once `claimSeconds` have passed.
-- **USG-175** A claim changes no cost and no total.
-- **USG-74** When the provider reports the exact cost of an estimated attempt, `correctAttempt` replaces the estimate with it and returns `corrected` with the cost and the difference in micro-USD.
-- **USG-176** When an attempt is corrected, the correction is appended to its settlement record with the difference in micro-USD.
-- **USG-177** When an attempt is corrected, its basis becomes `reported` and its reads end.
-- **USG-178** When an attempt is corrected, its allocation's settled total and every total of USG-241 move by the difference, up or down.
-- **USG-179** The difference of a correction goes to the day the operation was admitted on and to the windows it was counted in, whatever the current ones are.
-- **USG-180** A correction is accepted after the operation's deadline, after its closure and while spending is frozen.
-- **USG-181** If a corrected cost is above the attempt's reservation, it is booked in full.
-- **USG-182** When a correction carries measurements, they replace the attempt's; without them the attempt keeps its own.
-- **USG-183** When the cost of an attempt whose cost is already reported arrives again, `correctAttempt` returns `existing` and writes nothing.
-- **USG-184** If another cost arrives for an attempt whose cost is already reported, `correctAttempt` returns `conflict` and writes nothing.
-- **USG-185** If the attempt is not settled, `correctAttempt` refuses with `not_settled`.
-- **USG-75** When less than 24 hours have passed since an attempt with a read due ended, `postponeReconciliation` moves the read to twice the time since then, at most 24 hours after the end, and returns `postponed` with that time.
-- **USG-186** When 24 hours have passed since the attempt ended, `postponeReconciliation` returns `ended`: no further read is due and the estimate stands.
-- **USG-187** When the caller says that the record belongs to another model or host (`otherIdentity`), `postponeReconciliation` returns `ended` at once: no further read is due and the estimate stands.
-- **USG-188** When a settled attempt has no read due, `postponeReconciliation` returns `ended` and changes nothing.
-- **USG-189** If the attempt is not settled, `postponeReconciliation` refuses with `not_settled`.
+- **USG-73** `claimReconciliations(provider, limit, claimSeconds)` returns the attempts of one provider whose record is due to be read, the longest due first, ties by id, at most `limit` (1 to 100). (for USG-P5)
+- **USG-172** Each claimed attempt is returned with its identity for the effect, its route, the time it ended and the amount it reserved. (for USG-P5)
+- **USG-173** When an attempt is claimed, its next read moves `claimSeconds` (1 to 3,600) ahead, so that no other claim returns it before then. (for USG-P5)
+- **USG-175** A claim changes no cost and no total. (for USG-P4)
+- **USG-74** When the provider reports the exact cost of an estimated attempt, `correctAttempt` replaces the estimate with it and returns `corrected` with the cost and the difference in micro-USD. (for USG-P5)
+- **USG-176** When an attempt is corrected, the correction is appended to its settlement record with the difference in micro-USD. (for USG-P10)
+- **USG-177** When an attempt is corrected, its basis becomes `reported` and its reads end. (for USG-P5)
+- **USG-178** When an attempt is corrected, its allocation's settled total and every total of USG-241 move by the difference, up or down. (for USG-P1, USG-P4)
+- **USG-179** The difference of a correction goes to the day the operation was admitted on and to the windows it was counted in, whatever the current ones are. (for USG-P4)
+- **USG-180** A correction is accepted after the operation's deadline, after its closure and while spending is frozen. (for USG-P5)
+- **USG-181** If a corrected cost is above the attempt's reservation, it is booked in full. (for USG-P4)
+- **USG-182** When a correction carries measurements, they replace the attempt's; without them the attempt keeps its own. (for USG-P9)
+- **USG-183** When the cost of an attempt whose cost is already reported arrives again, `correctAttempt` returns `existing` and writes nothing. (for USG-P11)
+- **USG-184** If another cost arrives for an attempt whose cost is already reported, `correctAttempt` returns `conflict` and writes nothing. (for USG-P5)
+- **USG-185** If the attempt is not settled, `correctAttempt` refuses with `not_settled`. (for USG-P11)
+- **USG-75** When less than 24 hours have passed since an attempt with a read due ended, `postponeReconciliation` moves the read to twice the time since then, at most 24 hours after the end, and returns `postponed` with that time. (for USG-P5)
+- **USG-186** When 24 hours have passed since the attempt ended, `postponeReconciliation` returns `ended`: no further read is due and the estimate stands. (for USG-P5)
+- **USG-187** When the caller says that the record belongs to another model or host (`otherIdentity`), `postponeReconciliation` returns `ended` at once: no further read is due and the estimate stands. (for USG-P9)
+- **USG-188** When a settled attempt has no read due, `postponeReconciliation` returns `ended` and changes nothing. (for USG-P11)
+- **USG-189** If the attempt is not settled, `postponeReconciliation` refuses with `not_settled`. (for USG-P11)
 
 ### Freezing spending
 
-- **USG-69** When `setFreeze` names the current freeze version, or none where nothing was ever recorded, it records whether spending is frozen for one account or for the platform and returns `set` with the next version ([admission](../../../docs/system/financial-integrity.md#required-behavior)).
-- **USG-190** When a freeze changes, the caller's change identity, the new state, the operator, the reason and the time are recorded.
-- **USG-191** If the named version is not the current one, `setFreeze` refuses with `version_mismatch`.
-- **USG-192** When a recorded change identity arrives again with the same input, `setFreeze` returns `existing` with the version that change gave, and changes nothing.
-- **USG-193** If a recorded change identity arrives with a different input, `setFreeze` returns `conflict`.
-- **USG-194** If the account does not exist, `setFreeze` refuses with `account_missing`.
-- **USG-195** While no freeze change is recorded, spending is not frozen.
-- **USG-70** While the latest change of the account or of the platform says frozen, `openOperation`, `checkHeadroom`, a new reservation and `authorizeAttempt` refuse with `frozen` and write nothing, in every mode and for every source.
-- **USG-196** While spending is frozen, no further call is authorized; one already authorized may still be sent.
-- **USG-197** While spending is frozen, nothing else is refused: release, settlement, recording an effect, closure, clearance, deliverability, reads and the replay of an existing opening or reservation work as before.
-- **USG-198** When a freeze is committed before an authorization, the authorization is refused.
+- **USG-69** When `setFreeze` names the current freeze version, or none where nothing was ever recorded, it records whether spending is frozen for one account or for the platform and returns `set` with the next version ([admission](../../../docs/system/financial-integrity.md#required-behavior)). (for USG-P7)
+- **USG-190** When a freeze changes, the caller's change identity, the new state, the operator, the reason and the time are recorded. (for USG-P10)
+- **USG-191** If the named version is not the current one, `setFreeze` refuses with `version_mismatch`. (for USG-P7)
+- **USG-192** When a recorded change identity arrives again with the same input, `setFreeze` returns `existing` with the version that change gave, and changes nothing. (for USG-P11)
+- **USG-193** If a recorded change identity arrives with a different input, `setFreeze` returns `conflict`. (for USG-P11)
+- **USG-194** If the account does not exist, `setFreeze` refuses with `account_missing`. (for USG-P11)
+- **USG-195** While no freeze change is recorded, spending is not frozen. (for USG-P7)
+- **USG-70** While the latest change of the account or of the platform says frozen, `openOperation`, `checkHeadroom`, a new reservation and `authorizeAttempt` refuse with `frozen` and write nothing, in every mode and for every source. (for USG-P7)
+- **USG-196** While spending is frozen, no further call is authorized; one already authorized may still be sent. (for USG-P7)
+- **USG-197** While spending is frozen, nothing else is refused: release, settlement, recording an effect, closure, clearance, deliverability, reads and the replay of an existing opening or reservation work as before. (for USG-P7)
+- **USG-198** When a freeze is committed before an authorization, the authorization is refused. (for USG-P7)
 
 ### Closing an operation
 
-- **USG-33** `closeOperation(operationId, execution, outcome)` closes an open operation as `delivered` or `failed` and returns `closed`.
-- **USG-199** When an operation closes, every reserved attempt and the unreserved remainder are released.
+- **USG-33** `closeOperation(operationId, execution, outcome)` closes an open operation as `delivered` or `failed` and returns `closed`. (for USG-P3)
+- **USG-199** When an operation closes, every reserved attempt and the unreserved remainder are released. (for USG-P3)
 - **USG-200** When an operation closes, its authorized attempts stay held.
-- **USG-201** When a closed operation is closed again with the same outcome, `closeOperation` returns `closed`.
-- **USG-202** If a closed operation is closed with the other outcome, `closeOperation` returns `conflict`.
+  Without it, a call that is still being charged would stop counting. (for USG-P1)
+- **USG-201** When a closed operation is closed again with the same outcome, `closeOperation` returns `closed`. (for USG-P11)
+- **USG-202** If a closed operation is closed with the other outcome, `closeOperation` returns `conflict`. (for USG-P11)
 
 ### Clearance and delivery
 
-- **USG-56** Inside `financeTransaction`, `readAttemptClearance` reads one exact physical attempt by its operation, attempt key and binding: its state, the amount reserved for it and its settlement ([SP-66](../../domain/story-play/REQUIREMENTS.md#the-storytellers-step)).
-- **USG-203** `readAttemptClearance` answers `clear` when the attempt is settled and `pending` while it is not.
-- **USG-204** When there is no such attempt, `readAttemptClearance` answers `absent`.
-- **USG-205** `readAttemptClearance` neither consults whether the payer may spend now nor requires the operation to be closed.
-- **USG-58** Inside `financeTransaction`, `readDeliverability` answers `clear` when the operation is open and none of its attempts is reserved or authorized ([a result is delivered only after the operation is clear](../../../docs/system/financial-integrity.md#required-behavior)).
-- **USG-206** While an attempt of an open operation is reserved or authorized, `readDeliverability` answers `blocked` with every reason.
-- **USG-207** When the operation is closed, `readDeliverability` answers `closed`, whatever its attempts hold, so that a composer whose operation was closed learns it before it writes.
-- **USG-208** When there is no such operation, `readDeliverability` answers `absent`.
-- **USG-209** Whether an estimate may still be corrected never blocks a delivery.
+- **USG-56** Inside `financeTransaction`, `readAttemptClearance` reads one exact physical attempt by its operation, attempt key and binding: its state, the amount reserved for it and its settlement ([SP-66](../../domain/story-play/REQUIREMENTS.md#the-storytellers-step)). (for USG-P8)
+- **USG-203** `readAttemptClearance` answers `clear` when the attempt is settled and `pending` while it is not. (for USG-P8)
+- **USG-204** When there is no such attempt, `readAttemptClearance` answers `absent`. (for USG-P8)
+- **USG-58** Inside `financeTransaction`, `readDeliverability` answers `clear` when the operation is open and none of its attempts is reserved or authorized ([a result is delivered only after the operation is clear](../../../docs/system/financial-integrity.md#required-behavior)). (for USG-P8)
+- **USG-206** While an attempt of an open operation is reserved or authorized, `readDeliverability` answers `blocked` with every reason. (for USG-P8)
+- **USG-207** When the operation is closed, `readDeliverability` answers `closed`, whatever its attempts hold, so that a composer whose operation was closed learns it before it writes. (for USG-P8)
+- **USG-208** When there is no such operation, `readDeliverability` answers `absent`. (for USG-P8)
 
 ### Reads
 
-- **USG-35** `findOperation` returns one operation, found by its id or by its task key, with its attempts and its totals.
-- **USG-210** Each attempt of a read operation shows its cost, the cost's basis, its measurements and who booked it.
-- **USG-211** The totals of a read operation are its exact settled USD, and its settled, reserved for attempts, unreserved and held micro-USD.
+- **USG-35** `findOperation` returns one operation, found by its id or by its task key, with its attempts and its totals. (for USG-P9)
+- **USG-210** Each attempt of a read operation shows its cost, the cost's basis, its measurements and who booked it. (for USG-P9)
+- **USG-211** The totals of a read operation are its exact settled USD, and its settled, reserved for attempts, unreserved and held micro-USD. (for USG-P9)
 - **USG-212** None of these reads writes anything or takes a lock.
-- **USG-213** The account read, a page of an account's spending, a page of accounts and the platform's limits each show one state of the database.
-- **USG-36** `readAccountUsage(userId, mode)` returns, as of one moment, the account and each active limit of the account and of the platform in that mode.
-- **USG-214** Each limit is read with its scope, window and duration, its version, the current period's start and end, and what it counts, settled, held and remaining.
-- **USG-215** A `lifetime` limit is read without a period, and so is an elapsed limit that has no current window.
-- **USG-216** The remaining amount of a limit is its amount less what it counts, so it is negative under a limit set below that.
-- **USG-217** `readPlatformLimits(mode)` returns the same fields for each active platform limit alone, with no account, so that trusted provisioning can read them before any account exists.
-- **USG-218** If the user has no account, `readAccountUsage` answers `account_missing`, never zeros.
+  Without it, an operator's look would hold up paid work. (for USG-P11)
+- **USG-213** The account read, a page of an account's spending, a page of accounts and the platform's limits each show one state of the database. (for USG-P9)
+- **USG-36** `readAccountUsage(userId, mode)` returns, as of one moment, the account and each active limit of the account and of the platform in that mode. (for USG-P9)
+- **USG-214** Each limit is read with its scope, window and duration, its version, the current period's start and end, and what it counts, settled, held and remaining. (for USG-P9)
+- **USG-215** A `lifetime` limit is read without a period, and so is an elapsed limit that has no current window. (for USG-P9)
+- **USG-216** The remaining amount of a limit is its amount less what it counts, so it is negative under a limit set below that. (for USG-P9)
+- **USG-217** `readPlatformLimits(mode)` returns the same fields for each active platform limit alone, with no account, so that trusted provisioning can read them before any account exists. (for USG-P6)
+- **USG-218** If the user has no account, `readAccountUsage` answers `account_missing`, never zeros. (for USG-P9)
 - **USG-219** `readAccountUsage` returns how much of the account's settled money in that mode is provisional: the estimated costs whose provider record is still to be read (USG-68).
-  An estimate that stands is not counted.
-- **USG-220** `readAccountUsage` returns the account's own latest freeze change (frozen, version, operator, reason, time), or none.
-- **USG-221** The platform's latest freeze change comes only from `findPlatformFreeze()`.
-- **USG-65** `readAccountSpending(userId, mode, after, limit)` returns one page of at most `limit` (1 to 100) of the account's scopes in that mode, in a stable order, starting after the scope `after` names.
-- **USG-222** Each scope of a page is returned with its settled and its held money.
-- **USG-223** Successive pages of `readAccountSpending` return every scope once.
-- **USG-224** If the user has no account, `readAccountSpending` answers `account_missing`.
-- **USG-71** `listUsageAccounts(after, limit)` returns one page of at most `limit` (1 to 100) accounts in user-identifier order, strictly after `after`.
-- **USG-225** Each listed account shows its user identifier, its creation time and whether its latest freeze change says frozen.
-- **USG-226** Each listed account shows, for each mode, its allowance (the `lifetime` limit of scope everything, or none), its settled money and how much of that is provisional (USG-219).
-- **USG-275** `listUsageAccounts` moves a `limit` outside 1 to 100 to the nearest number inside.
-- **USG-227** A page of accounts shorter than its `limit`, once moved into range, is the last.
+  An estimate that stands is not counted. (for USG-P9)
+- **USG-220** `readAccountUsage` returns the account's own latest freeze change (frozen, version, operator, reason, time), or none. (for USG-P9)
+- **USG-221** The platform's latest freeze change comes only from `findPlatformFreeze()`. (for USG-P9)
+- **USG-65** `readAccountSpending(userId, mode, after, limit)` returns one page of at most `limit` (1 to 100) of the account's scopes in that mode, in a stable order, starting after the scope `after` names. (for USG-P9)
+- **USG-222** Each scope of a page is returned with its settled and its held money. (for USG-P9)
+- **USG-223** Successive pages of `readAccountSpending` return every scope once. (for USG-P9)
+- **USG-224** If the user has no account, `readAccountSpending` answers `account_missing`. (for USG-P9)
+- **USG-71** `listUsageAccounts(after, limit)` returns one page of at most `limit` (1 to 100) accounts in user-identifier order, strictly after `after`. (for USG-P9)
+- **USG-225** Each listed account shows its user identifier, its creation time and whether its latest freeze change says frozen. (for USG-P9)
+- **USG-226** Each listed account shows, for each mode, its allowance (the `lifetime` limit of scope everything, or none), its settled money and how much of that is provisional (USG-219). (for USG-P9)
+- **USG-275** `listUsageAccounts` moves a `limit` outside 1 to 100 to the nearest number inside. (no reason found)
+- **USG-227** A page of accounts shorter than its `limit`, once moved into range, is the last. (for USG-P9)
 
 ### Public surface
 
-- **USG-52** `@offscreen/usage` exports at runtime exactly `createUsageReadServices`.
-- **USG-228** `createUsageReadServices` returns `reports`.
-- **USG-53** `@offscreen/usage/administration` exports at runtime exactly `createAdministrationServices`.
-- **USG-229** `createAdministrationServices` returns `finance`, `accounts`, `limits` and `reports`, each one of the [services](#services).
-- **USG-54** `@offscreen/usage/composition` exports at runtime exactly `createUsageServices`.
-- **USG-230** `createUsageServices` returns `finance`, `accounts`, `operations`, `attempts`, `settlement` and `reports`, each one of the [services](#services).
-- **USG-231** A consumer calls Usage through an argument its unit tests can set, and nothing replaces a function inside Usage. (inspection)
-- **USG-55** `@offscreen/usage/db` exports at runtime exactly the tables `usageAccount`, `usageAllocation`, `usageAttempt`, `usageFreezeChange`, `usageLimit`, `usageLimitChange`, `usageLimitWindow`, `usageMeter`, `usageMeterDay`, `usageOperation`, `usageOperationWindow` and `usageSettlement`, and the constants `ATTEMPT_STATES`, `MODES` and `WINDOWS`.
-- **USG-60** `@offscreen/usage/testing` exports at runtime exactly `createSeedingServices` and `fakeUsage`.
-- **USG-232** `createSeedingServices` returns `accounts` and `limits` of `@offscreen/usage/administration`, so that a consumer's integration tests can seed Usage's state without importing the operator entry.
+- **USG-52** `@offscreen/usage` exports at runtime exactly `createUsageReadServices`. (no reason found)
+- **USG-228** `createUsageReadServices` returns `reports`. (no reason found)
+- **USG-53** `@offscreen/usage/administration` exports at runtime exactly `createAdministrationServices`. (for USG-P12)
+- **USG-229** `createAdministrationServices` returns `finance`, `accounts`, `limits` and `reports`, each one of the [services](#services). (for USG-P12)
+- **USG-54** `@offscreen/usage/composition` exports at runtime exactly `createUsageServices`. (for USG-P12)
+- **USG-230** `createUsageServices` returns `finance`, `accounts`, `operations`, `attempts`, `settlement` and `reports`, each one of the [services](#services). (for USG-P12)
+- **USG-231** A consumer calls Usage through an argument its unit tests can set, and nothing replaces a function inside Usage. (inspection) (for USG-P12)
+- **USG-55** `@offscreen/usage/db` exports at runtime exactly the tables `usageAccount`, `usageAllocation`, `usageAttempt`, `usageFreezeChange`, `usageLimit`, `usageLimitChange`, `usageLimitWindow`, `usageMeter`, `usageMeterDay`, `usageOperation`, `usageOperationWindow` and `usageSettlement`, and the constants `ATTEMPT_STATES`, `MODES` and `WINDOWS`. (for USG-P12)
+- **USG-60** `@offscreen/usage/testing` exports at runtime exactly `createSeedingServices` and `fakeUsage`. (for USG-P12)
+- **USG-232** `createSeedingServices` returns `accounts` and `limits` of `@offscreen/usage/administration`, so that a consumer's integration tests can seed Usage's state without importing the operator entry. (for USG-P12)
 - **USG-233** Only test files import `@offscreen/usage/testing`. (inspection)
+  Without it, the running system could spend on a ledger that records nothing. (for USG-P4)
 
 ### Usage in memory for consumers' tests
 
-- **USG-72** `fakeUsage` is Usage in memory for the unit tests of its consumers: the services of `createUsageServices` without `checkHeadroom`, over the accounts and operations the case states.
-- **USG-234** Each service of the fake answers as the real one does for opening, binding, reserving, authorizing, releasing, recording an effect, settling, reconciling, clearance, closure, reading and a freeze; one set of contract cases runs against both.
-- **USG-235** When a transaction of the fake does not commit, it leaves nothing.
-- **USG-236** A case may tell any operation of the fake what to answer: every refusal, an error, or a later answer.
-- **USG-237** A case reads every call the fake received, with its input.
-- **USG-238** If a case told the fake an answer nobody asked for, the case fails.
-- **USG-239** The fake holds no limits: a refusal by a limit is told.
+- **USG-72** `fakeUsage` is Usage in memory for the unit tests of its consumers: the services of `createUsageServices` without `checkHeadroom`, over the accounts and operations the case states. (for USG-P12)
+- **USG-234** Each service of the fake answers as the real one does for opening, binding, reserving, authorizing, releasing, recording an effect, settling, reconciling, clearance, closure, reading and a freeze; one set of contract cases runs against both. (for USG-P12)
+- **USG-235** When a transaction of the fake does not commit, it leaves nothing. (for USG-P12)
+- **USG-236** A case may tell any operation of the fake what to answer: every refusal, an error, or a later answer. (for USG-P12)
+- **USG-237** A case reads every call the fake received, with its input. (for USG-P12)
+- **USG-238** If a case told the fake an answer nobody asked for, the case fails. (for USG-P12)
+- **USG-239** The fake holds no limits: a refusal by a limit is told. (for USG-P12)
 
 ## Services
 
@@ -367,11 +389,11 @@ A statement no row names holds for the package as a whole; a bound that several 
 
 | Service                     | Responsible for                                                                                                                                                           | Statements                                                                                                                                                  | May call                         | Not its job                                     |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- | ----------------------------------------------- |
-| `FinanceTransactionService` | The one transaction every change runs in: Usage's lock, and what a failed transaction answers                                                                             | USG-44, USG-48, USG-255 to USG-261, USG-272 to USG-274                                                                                                      | none                             | Anything about money                            |
-| `AccountService`            | Who pays: paying accounts, the freeze of an account or the platform, and whether a payer may spend now                                                                    | USG-1, USG-2, USG-69, USG-70, USG-76 to USG-79, USG-190 to USG-198                                                                                          | none                             | Amounts and limits                              |
-| `LimitService`              | How much may be spent: setting and retiring limits, what each limit counts at a moment, and whether an amount fits all of them                                            | USG-3 to USG-8, USG-10, USG-61, USG-62, USG-67, USG-80 to USG-102, USG-108 to USG-112, USG-117 to USG-119, USG-268                                          | none                             | Opening operations; the freeze                  |
-| `OperationService`          | One task's budget: opening it against the limits, binding it to an execution, closing it, and whether its result may be delivered                                         | USG-9, USG-11 to USG-15, USG-33, USG-58, USG-63, USG-64, USG-103 to USG-107, USG-113 to USG-116, USG-120 to USG-127, USG-199 to USG-202, USG-206 to USG-209 | `AccountService`, `LimitService` | Single provider calls                           |
-| `AttemptService`            | One provider call before its cost is known: reserving, authorizing and releasing it, and whether it is clear                                                              | USG-16 to USG-21, USG-56, USG-57, USG-128 to USG-146, USG-203 to USG-205                                                                                    | `AccountService`                 | What the call cost                              |
+| `FinanceTransactionService` | The one transaction every change runs in: Usage's lock, and what a failed transaction answers                                                                             | USG-44, USG-48, USG-255 to USG-257, USG-260, USG-261, USG-272 to USG-274                                                                                    | none                             | Anything about money                            |
+| `AccountService`            | Who pays: paying accounts, the freeze of an account or the platform, and whether a payer may spend now                                                                    | USG-1, USG-2, USG-69, USG-70, USG-76, USG-78, USG-190 to USG-198                                                                                            | none                             | Amounts and limits                              |
+| `LimitService`              | How much may be spent: setting and retiring limits, what each limit counts at a moment, and whether an amount fits all of them                                            | USG-3 to USG-8, USG-10, USG-61, USG-62, USG-67, USG-81 to USG-102, USG-108, USG-111, USG-117 to USG-119, USG-268                                            | none                             | Opening operations; the freeze                  |
+| `OperationService`          | One task's budget: opening it against the limits, binding it to an execution, closing it, and whether its result may be delivered                                         | USG-9, USG-11 to USG-15, USG-33, USG-58, USG-63, USG-64, USG-103 to USG-106, USG-113 to USG-116, USG-120 to USG-127, USG-199 to USG-202, USG-206 to USG-208 | `AccountService`, `LimitService` | Single provider calls                           |
+| `AttemptService`            | One provider call before its cost is known: reserving, authorizing and releasing it, and whether it is clear                                                              | USG-16 to USG-21, USG-56, USG-57, USG-128 to USG-146, USG-203, USG-204                                                                                      | `AccountService`                 | What the call cost                              |
 | `SettlementService`         | What a provider call cost: the provider's identity for it, the cost, its one correction, and when an estimate is checked again                                            | USG-22, USG-24 to USG-29, USG-68, USG-73 to USG-75, USG-147 to USG-189                                                                                      | none                             | Permission to send; reading a provider's record |
 | `UsageReportService`        | Every read for people and consumers: one operation, an account's usage and spending, the account list, the platform's limits and freeze. Takes no lock and writes nothing | USG-35, USG-36, USG-65, USG-71, USG-210 to USG-227, USG-275                                                                                                 | `LimitService`                   | Any decision to spend                           |
 
@@ -489,64 +511,67 @@ The columns are in [the table declarations](src/db/tables/index.ts); the migrati
 | `usage_meter_day`                                             | It is never deleted | Nothing   | USG-38, USG-39, USG-241  |
 | The schema `usage_archive`: the records of the earlier ledger | It is never deleted | Nothing   | USG-39                   |
 
-- **USG-240** Usage is the authority for accounts, limits and their change records, freeze change records, operations, attempts and settlement records. (inspection)
-- **USG-37** An account is identified by its user, one per user; an operation by its task key; an attempt by its operation and attempt key.
+- **USG-240** Usage is the authority for accounts, limits and their change records, freeze change records, operations, attempts and settlement records. (inspection) (for USG-P12)
+- **USG-37** An account is identified by its user, one per user; an operation by its task key; an attempt by its operation and attempt key. (for USG-P2)
 - **USG-241** Usage keeps, per mode, payer and scope, the settled and held money of every scope a route has touched, the settled money per calendar day, and the settled money of each elapsed window.
-- **USG-38** The totals of USG-241 always equal the totals computed from the operations, allocations, attempts and recorded window attributions.
-- **USG-242** Each total of USG-241 changes in the same transaction as the operation, allocation or attempt that moves it.
-- **USG-66** Every operation that is opened has allocations whose maximum amounts sum to its cap.
-- **USG-243** An operation without an allocation is closed, has no attempts, and holds and settled nothing.
-- **USG-39** Nothing in Usage expires or is deleted.
-- **USG-244** Limit changes, freeze changes, window attributions and settlement records are only ever added, and none is rewritten: a correction is a new record (USG-176), and an attempt shows its current cost.
-- **USG-245** A limit's identity is never reused for another limit. (inspection)
-- **USG-246** When a story is erased or its user loses access, the records of its spending stay ([liabilities survive](../../../docs/system/financial-integrity.md#invariants)). (inspection)
-- **USG-247** The database role of the applications can delete nothing of Usage and can rewrite no record of USG-244 ([threat model](../../../docs/architecture/threat-model.md)).
-- **USG-248** The database role of the applications can neither write a limit or a limit change nor record a freeze ([AD-32](../../domain/admin/REQUIREMENTS.md#invariants)).
-- **USG-40** A settlement record holds only the provider's identity for the effect, the cost and its basis, the measurements, the price list, who reported it and when, never a prompt, a provider payload or a credential.
-- **USG-249** The settlement records that moved money are numbered from 1 in their attempt: the charge, then its correction.
-- **USG-250** Each numbered settlement record holds the micro-USD it added or took back, and those of an attempt add up to its cost.
-- **USG-251** A settlement record without a number is a report that moved no money. (inspection)
-- **USG-252** An attempt reads as settled by whoever reported its charge.
+  Without it, every opening would have to add up all past spending. (for USG-P11)
+- **USG-38** The totals of USG-241 always equal the totals computed from the operations, allocations, attempts and recorded window attributions. (for USG-P4)
+- **USG-242** Each total of USG-241 changes in the same transaction as the operation, allocation or attempt that moves it. (for USG-P4)
+- **USG-66** Every operation that is opened has allocations whose maximum amounts sum to its cap. (for USG-P1)
+- **USG-243** An operation without an allocation is closed, has no attempts, and holds and settled nothing. (no reason found)
+- **USG-39** Nothing in Usage expires or is deleted. (for USG-P10)
+- **USG-244** Limit changes, freeze changes, window attributions and settlement records are only ever added, and none is rewritten: a correction is a new record (USG-176), and an attempt shows its current cost. (for USG-P10)
+- **USG-245** A limit's identity is never reused for another limit. (inspection) (for USG-P10)
+- **USG-246** When a story is erased or its user loses access, the records of its spending stay ([liabilities survive](../../../docs/system/financial-integrity.md#invariants)). (inspection) (for USG-P10)
+- **USG-247** The database role of the applications can delete nothing of Usage and can rewrite no record of USG-244 ([threat model](../../../docs/architecture/threat-model.md)). (for USG-P10)
+- **USG-248** The database role of the applications can neither write a limit or a limit change nor record a freeze ([AD-32](../../domain/admin/REQUIREMENTS.md#invariants)). (for USG-P6)
+- **USG-40** A settlement record holds only the provider's identity for the effect, the cost and its basis, the measurements, the price list, who reported it and when, never a prompt, a provider payload or a credential. (for USG-P10)
+- **USG-249** The settlement records that moved money are numbered from 1 in their attempt: the charge, then its correction. (no reason found)
+- **USG-250** Each numbered settlement record holds the micro-USD it added or took back, and those of an attempt add up to its cost. (for USG-P9)
+- **USG-251** A settlement record without a number is a report that moved no money. (inspection) (no reason found)
+- **USG-252** An attempt reads as settled by whoever reported its charge. (no reason found)
 
 ## Invariants
 
-- **USG-41** Money is exact: a cost is kept as the provider's exact decimal USD, never floating point and never clipped.
-- **USG-253** Totals are whole micro-USD, with each attempt's cost rounded up on its own.
-- **USG-42** While an operation is open, its settled total plus what it holds equals its cap, unless an overrun exceeded it.
-- **USG-43** Concurrent openings, however they interleave, never let what any limit counts, of any scope or window, exceed it.
-- **USG-254** Concurrent settlements never book one charge identity twice.
+- **USG-41** Money is exact: a cost is kept as the provider's exact decimal USD, never floating point and never clipped. (for USG-P4)
+- **USG-253** Totals are whole micro-USD, with each attempt's cost rounded up on its own. (for USG-P4)
+- **USG-42** While an operation is open, its settled total plus what it holds equals its cap, unless an overrun exceeded it. (for USG-P1)
+- **USG-43** Concurrent openings, however they interleave, never let what any limit counts, of any scope or window, exceed it. (for USG-P1)
+- **USG-254** Concurrent settlements never book one charge identity twice. (for USG-P2)
 - **USG-44** Every Usage change runs inside `financeTransaction`, which serializes Usage's changes.
+  Without it, two openings could both be given the same room. (for USG-P1)
 - **USG-255** Usage's lock is the first in the [lock order across units](../../../docs/system/data-integrity.md#invariants). (inspection)
-- **USG-256** If a commit is not acknowledged, `financeTransaction` answers `commit_unknown` instead of guessing.
-- **USG-257** If the database fails before the body has finished, `financeTransaction` refuses with `transaction_failed`, also when a lock timeout inside the body is the failure; only a lock timeout while it waits for Usage's own lock is `busy` (USG-48).
-- **USG-258** A database failure is an error that carries a PostgreSQL SQLSTATE, a five-character `code` on an error that also has the driver's `severity`, found on the error or on one of its first three causes.
-- **USG-259** The driver's error class is never tested, because duplicate copies of the driver would defeat it. (inspection)
-- **USG-260** If any other error is thrown, it propagates unchanged.
-- **USG-272** If a change names an operation that does not exist, it refuses with `operation_missing`; `readDeliverability` answers as USG-208 says.
-- **USG-273** If a change names an attempt that does not exist, it refuses with `attempt_missing`; `readAttemptClearance` answers as USG-204 says.
-- **USG-274** If the database fails in a read outside `financeTransaction`, the database's own error reaches the caller.
-- **USG-261** Every change is idempotent by its keys, so a caller retries after a database failure or `commit_unknown`.
-- **USG-45** Usage applies no rule that depends on a particular source, provider or item. (inspection)
+  Without it, two packages could wait for each other forever. (for USG-P11)
+- **USG-256** If a commit is not acknowledged, `financeTransaction` answers `commit_unknown` instead of guessing. (for USG-P11)
+- **USG-257** If the database fails before the body has finished, `financeTransaction` refuses with `transaction_failed`, also when a lock timeout inside the body is the failure; only a lock timeout while it waits for Usage's own lock is `busy` (USG-48). (for USG-P11)
+- **USG-260** If any other error is thrown, it propagates unchanged. (for USG-P11)
+- **USG-272** If a change names an operation that does not exist, it refuses with `operation_missing`; `readDeliverability` answers as USG-208 says. (for USG-P11)
+- **USG-273** If a change names an attempt that does not exist, it refuses with `attempt_missing`; `readAttemptClearance` answers as USG-204 says. (for USG-P11)
+- **USG-274** If the database fails in a read outside `financeTransaction`, the database's own error reaches the caller. (for USG-P11)
+- **USG-261** Every change is idempotent by its keys, so a caller retries after a database failure or `commit_unknown`. (for USG-P2)
+- **USG-45** Usage applies no rule that depends on a particular source, provider or item. (inspection) (for USG-P12)
 - **USG-262** Usage makes no provider call. (inspection)
+  Without it, all spending would wait for a supplier while the lock is held. (for USG-P12)
 
 ## Bounds
 
-- **USG-46** **Limit:** a key, source, provider, item, purpose, story id, charge identity, user or execution reference has 1 to 256 UTF-8 bytes without a NUL character, which PostgreSQL cannot store.
-- **USG-277** **Limit:** the id of an account or an operation is a UUID.
-- **USG-263** **Limit:** the operator of a limit change or a freeze change has 1 to 256 UTF-8 bytes and its reason 1 to 1,024.
-- **USG-264** **Limit:** an operation allows 1 to 1,000 attempts.
-- **USG-265** **Limit:** amounts and caps are whole micro-USD from 0 to 2⁶³ − 1, and a cap is at least 1.
-- **USG-47** **Limit:** a settlement carries at most 20 measurements.
-- **USG-266** **Limit:** the text of a cost has at most 64 characters.
-- **USG-276** **Limit:** a cost has at most 32 digits before its exponent, and an exponent from −18 to 18.
-- **USG-267** **Limit:** an operation has 1 to 8 allocations.
-- **USG-268** **Limit:** the duration of an elapsed window is 60 to 527,040 minutes.
-- **USG-269** If a call is outside a limit of USG-46, USG-47, USG-263 to USG-268, USG-276, USG-277, it refuses with `invalid_input` and writes nothing.
+- **USG-46** **Limit:** a key, source, provider, item, purpose, story id, charge identity, user or execution reference has 1 to 256 UTF-8 bytes without a NUL character, which PostgreSQL cannot store. (for USG-P11)
+- **USG-277** **Limit:** the id of an account or an operation is a UUID. (for USG-P11)
+- **USG-263** **Limit:** the operator of a limit change or a freeze change has 1 to 256 UTF-8 bytes and its reason 1 to 1,024. (for USG-P11)
+- **USG-264** **Limit:** an operation allows 1 to 1,000 attempts. (for USG-P11)
+- **USG-265** **Limit:** amounts and caps are whole micro-USD from 0 to 2⁶³ − 1, and a cap is at least 1. (for USG-P4)
+- **USG-47** **Limit:** a settlement carries at most 20 measurements. (for USG-P11)
+- **USG-266** **Limit:** the text of a cost has at most 64 characters. (for USG-P11)
+- **USG-276** **Limit:** a cost has at most 32 digits before its exponent, and an exponent from −18 to 18. (for USG-P11)
+- **USG-267** **Limit:** an operation has 1 to 8 allocations. (for USG-P11)
+- **USG-268** **Limit:** the duration of an elapsed window is 60 to 527,040 minutes. (no reason found)
+- **USG-269** If a call is outside a limit of USG-46, USG-47, USG-263 to USG-268, USG-276, USG-277, it refuses with `invalid_input` and writes nothing. (for USG-P11)
 - **USG-271** If a source, provider or item of a scope or an allocation holds the character U+001F, which separates the parts of a stored scope, the call refuses with `invalid_input`.
-- **USG-67** **Limit:** at most 32 limits are active per mode for the platform and 32 per mode for each account; setting or reactivating one more refuses with `limit_bound` and writes nothing.
-- **USG-48** **Limit:** `financeTransaction` waits at most 1 s for Usage's lock, then refuses with `busy`.
-- **USG-270** **Limit:** opening, reserving, authorizing, settling and closing read and write a number of rows found by key that is bounded by the bounds on limits and allocations (USG-67, USG-267), whatever the number of past operations. (analysis)
-- **USG-49** **Objective:** the duration of opening, reserving, authorizing, settling and closing does not grow with history: p95 is at most 100 ms at 1,000,000 past operations and 20 changes per second. (analysis)
+  Without it, two different scopes could be stored as one. (for USG-P4)
+- **USG-67** **Limit:** at most 32 limits are active per mode for the platform and 32 per mode for each account; setting or reactivating one more refuses with `limit_bound` and writes nothing. (for USG-P11)
+- **USG-48** **Limit:** `financeTransaction` waits at most 1 s for Usage's lock, then refuses with `busy`. (for USG-P11)
+- **USG-270** **Limit:** opening, reserving, authorizing, settling and closing read and write a number of rows found by key that is bounded by the bounds on limits and allocations (USG-67, USG-267), whatever the number of past operations. (analysis) (for USG-P11)
+- **USG-49** **Objective:** the duration of opening, reserving, authorizing, settling and closing does not grow with history: p95 is at most 100 ms at 1,000,000 past operations and 20 changes per second. (analysis) (for USG-P11)
 
 | Policy value                                 | Value                     | Serves                 |
 | -------------------------------------------- | ------------------------- | ---------------------- |
@@ -594,4 +619,17 @@ None: every change is recorded or refused, every read answers from committed rec
 
 ## Open questions
 
-None: nothing in this set waits for a decision.
+- **Needs clarification:** who will ask whether money would be available without starting anything? `checkHeadroom` answers it and nothing in production calls it. Decides: the owner. Waits: USG-12, USG-124.
+- **Needs clarification:** who will read Usage without paying or administering? The root entry was made for that and nothing in production imports it. Decides: the owner. Waits: USG-52, USG-228.
+- **Needs clarification:** why may a platform ceiling not have a recurring period? The product offers it only lifetime and calendar periods, and gives no reason to refuse one. Decides: the owner. Waits: USG-91.
+- **Needs clarification:** who reads the price list, the numbering of settlement records and who booked a charge? They are recorded and no reader was found. Decides: the owner. Waits: USG-153, USG-249, USG-251, USG-252.
+- **Needs clarification:** may the rule for operations without an allocation go? It appears to describe only records carried over from the earlier ledger. Decides: the tech lead. Waits: USG-243.
+- **Needs clarification:** what sets the shortest and longest recurring period, and why is a wrong page size of the account list moved into range when the other reads refuse one? Decides: the tech lead. Waits: USG-268, USG-275.
+- **Needs clarification:** where does a participant lower their own limit? The [product](../../../docs/product/policies/charges-and-spending.md#who-pays-and-how-much) promises it, no unit provides it, and USG-248 lets only operators write limits. Decides: the owner. Waits: USG-P6.
+- **Needs clarification:** where does an operator set limits per kind, supplier, model or period, set a live platform ceiling, or remove a limit? Usage offers all of it; Admin sets only the lifetime allowance. Decides: the owner. Waits: USG-P6.
+- **Needs clarification:** does spending made while a limit was removed count once it is set again? The [product](../../../docs/product/experience/operator-accounts-and-spending.md#setting-the-limit) says no; USG-99 does so for recurring periods only, and USG-108 counts it for lifetime and calendar limits. Decides: the owner. Waits: USG-99, USG-108.
+- **Needs clarification:** may a removed recurring limit be replaced by one of another length, which starts afresh? The length is part of its identity (USG-85), so a used-up allowance is given again early. Decides: the owner. Waits: USG-P6.
+- **Needs clarification:** is one charge that two attempts report booked once or twice? The [system](../../../docs/system/financial-integrity.md#invariants) counts each charge once; USG-161 books the second in full, with a warning. Decides: the owner. Waits: USG-P2.
+- **Needs clarification:** who stops paid work after a restore that lost records, until they are compared with the suppliers'? [Durability](../../../docs/system/durability-and-recovery.md#invariants) requires it, and no requirement set was found that carries it. Decides: the owner. Waits: USG-P1.
+- **Needs clarification:** what bounds a change once it holds Usage's lock? USG-48 bounds only the wait. Decides: the tech lead. Waits: USG-P11.
+- **Needs clarification:** may one limit cover a model that two suppliers sell? The [product](../../../docs/product/policies/charges-and-spending.md#who-pays-and-how-much) says "on one model"; USG-84 needs its supplier too. Decides: the owner. Waits: USG-84.
