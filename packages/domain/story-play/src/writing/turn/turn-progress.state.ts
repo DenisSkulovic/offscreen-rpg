@@ -1,36 +1,60 @@
 import type { FailureReason } from '../../schemas/shapes.schema.js';
+import type { FileRead } from '../../tools/story-tool.types.js';
 import type { RefusedCall } from './turn.types.js';
 
 /** What one turn has gathered from its steps so far. */
 export class TurnProgressState {
+  private failure: FailureReason | undefined;
+  private error: { readonly thrown: unknown } | undefined;
+  private withdrawn = false;
+  private read: readonly FileRead[] = [];
+  private readonly refused: RefusedCall[] = [];
+
+  /** True once the turn may ask for nothing more. */
   get isStopped(): boolean {
-    throw new Error('not built');
+    return this.withdrawn || this.error !== undefined;
   }
 
   get failureReason(): FailureReason | undefined {
-    throw new Error('not built');
+    return this.failure;
   }
 
   get refusedCalls(): readonly RefusedCall[] {
-    throw new Error('not built');
+    return this.refused;
   }
 
   note(answer: {
     readonly failure?: FailureReason;
     readonly withdrawn: boolean;
   }): void {
-    throw new Error(`not built: ${String(answer.withdrawn)}`);
+    this.failure = answer.failure ?? this.failure;
+    this.withdrawn ||= answer.withdrawn;
+  }
+
+  /** The files read, which go from one tool call to the next (SP-244). */
+  get filesRead(): readonly FileRead[] {
+    return this.read;
+  }
+
+  holdFilesRead(files: readonly FileRead[]): void {
+    this.read = files;
   }
 
   addRefused(call: RefusedCall): void {
-    throw new Error(`not built: ${call.code}`);
+    this.refused.push(call);
   }
 
   keepError(error: unknown): void {
-    throw new Error(`not built: ${String(error)}`);
+    this.error ??= { thrown: error };
   }
 
+  /**
+   * Agents ends a turn whose step throws as if the step had failed. The throw leaves the step's
+   * outcome unknown, so it is thrown again after the turn: the execution ends and recovery decides.
+   */
   rethrowKept(): void {
-    throw new Error('not built');
+    if (this.error !== undefined) {
+      throw this.error.thrown;
+    }
   }
 }

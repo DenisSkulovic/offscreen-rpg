@@ -1,5 +1,5 @@
-// The content-free span of one run of an attempt (SP-223). Model and tool calls report themselves
-// as its children. The OpenTelemetry API is a no-op without an SDK.
+// The content-free span of one run of an attempt (SP-223), and the spans of the calls its turn
+// refused. Model and tool calls report themselves as its children. The OpenTelemetry API is a no-op without an SDK.
 import { SpanStatusCode, trace, type Span } from '@opentelemetry/api';
 import type { TurnCode } from '@offscreen/agents/turn';
 import type { RunningAttempt } from '../story/running-attempt.types.js';
@@ -19,13 +19,11 @@ export class AttemptTraceState {
 
   /** Runs the attempt's run inside its span, which it always ends. */
   async traceRun<T extends RunEnd>(run: () => Promise<T>): Promise<T> {
-    const { storyId, attemptId, kind, mode } = this.attempt;
+    const { kind, mode } = this.attempt;
     const attributes = {
       'gen_ai.operation.name': 'invoke_agent',
       'gen_ai.agent.name': 'storyteller',
-      // What every span of an attempt is found by (SP-225).
-      'offscreen.story.id': storyId,
-      'offscreen.story.attempt.id': attemptId,
+      ...this.identify(),
       'offscreen.story.step.kind': kind,
       'offscreen.story.mode': mode,
     };
@@ -64,9 +62,35 @@ export class AttemptTraceState {
     }
   }
 
+  /** Written when the turn ends, each with the time of its refusal (SP-255). */
   writeRefused(refused: readonly RefusedCall[]): void {
-    throw new Error(
-      `not built: ${this.attempt.attemptId} ${String(refused.length)}`,
-    );
+    for (const call of refused) {
+      this.writeOne(call);
+    }
+  }
+
+  /** A call Agents refused without invoking it, at the time it was refused (SP-226, SP-255). */
+  private writeOne({ ordinal, tool, code, atMs }: RefusedCall): void {
+    const span = trace.getTracer(SCOPE).startSpan(`execute_tool ${tool}`, {
+      startTime: atMs,
+      attributes: {
+        ...this.identify(),
+        'gen_ai.operation.name': 'execute_tool',
+        'gen_ai.tool.name': tool,
+        'offscreen.tool.ordinal': ordinal,
+        'offscreen.tool.outcome': 'recoverable',
+        'error.type': code,
+      },
+    });
+    span.setStatus({ code: SpanStatusCode.ERROR });
+    span.end(atMs);
+  }
+
+  /** What every span of an attempt is found by (SP-225). */
+  private identify() {
+    return {
+      'offscreen.story.id': this.attempt.storyId,
+      'offscreen.story.attempt.id': this.attempt.attemptId,
+    };
   }
 }

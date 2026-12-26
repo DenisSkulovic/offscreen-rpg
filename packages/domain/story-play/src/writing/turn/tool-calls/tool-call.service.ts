@@ -1,12 +1,12 @@
 import type { LocalToolBinding } from '@offscreen/agents/composition';
 import type { ToolInvocation, ToolOutcome } from '@offscreen/agents/turn';
 import type { TextStoreService } from '@offscreen/text-versioning/store';
+import type { AttemptService } from '../../../attempts/attempt.service.js';
+import type { AttemptCancellation } from '../../../attempts/attempt-cancellation.state.js';
 import { readText, storedTextId } from '../../../story/stored-text.rules.js';
 import type { StoryAccessService } from '../../../story/story-access.service.js';
-import type { StoryHostClient } from '../../../story/story-host.client.js';
-import type { AttemptCancellation } from '../../../attempts/attempt-cancellation.state.js';
-import type { AttemptService } from '../../../attempts/attempt.service.js';
 import type { RunningAttempt } from '../../../story/running-attempt.types.js';
+import type { StoryHostClient } from '../../../story/story-host.client.js';
 import type {
   FileRead,
   StoryTool,
@@ -25,6 +25,7 @@ import {
   SUBMIT,
   type StoredOutcome,
 } from './tool-call.rules.js';
+import { ToolSpanState } from './tool-span.state.js';
 
 type Invoked = Awaited<ReturnType<LocalToolBinding['invoke']>>;
 type Recorded = NonNullable<Awaited<ReturnType<ToolCallRepository['find']>>>;
@@ -157,6 +158,7 @@ export class ToolCallService {
     }
   }
 
+  /** Takes the files read as the turn holds them, and answers them once the call ran (SP-244). */
   private async answer(
     turn: Turn,
     call: ToolInvocation,
@@ -166,7 +168,11 @@ export class ToolCallService {
     for (const file of filesRead) {
       turn.filesRead.set(file.path, file);
     }
-    const outcome = await this.invoke(turn, call, cancellation);
+    const outcome = await new ToolSpanState(turn.attempt).traceTool(
+      call,
+      turn.byName.has(call.toolName),
+      () => this.invoke(turn, call, cancellation),
+    );
     return { outcome, filesRead: [...turn.filesRead.values()] };
   }
 

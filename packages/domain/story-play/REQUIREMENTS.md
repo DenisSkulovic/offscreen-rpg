@@ -108,7 +108,7 @@ Constrained by [admitted work survives](../../../docs/system/durability-and-reco
 - **SP-244** After the loss of a Worker, the Storyteller can change a file that it had read and that has not changed since. (not built)
   A read answered from its record is the exception: the file may have to be read again.
   Without it, its next edit is refused, although it knows the file.
-- **SP-245** Every model call of a turn is given the instructions and the first message that were composed once, when the attempt began. (not built)
+- **SP-245** Every model call of a turn is given the instructions and the first message that were composed once, when the attempt began.
   Without it, a step on another Worker could be told something else than the steps before it.
 - **SP-246** If a step of a turn still ends with an error after its last try, the turn records no failure: the attempt stays as it is, and recovery ends it (SP-112). (not built)
   Without it, a turn that does not know what its last step did would decide how the attempt ended.
@@ -260,7 +260,7 @@ Constrained by [Storyteller attempts are observable in development](../../../doc
   Without it, one turn would lie in as many traces as it had steps.
 - **SP-254** When recovery ends an attempt, no span of its turn is written; its calls are still found by the attempt they carry (SP-225). (not built)
   Without it, a developer who misses the span would look for a fault in the telemetry.
-- **SP-255** The spans of refused calls (SP-226) are written when the turn ends, each with the time of its refusal. (not built)
+- **SP-255** The spans of refused calls (SP-226) are written when the turn ends, each with the time of its refusal.
   Without that time, all refusals would seem to have come at the end.
 - **SP-256** The counts `toolCalls` and `refusedCalls` of a report (SP-227) cover the whole turn, also when several Workers ran it. (not built)
   Without it, a long turn would look short after a restart.
@@ -587,16 +587,16 @@ These statements hold for the running system and go, or change, in the pull requ
 The new statements are built in these steps:
 
 - Step 2: OBS-51 to OBS-55.
-- Step 4: SP-245, SP-253 to SP-255.
+- Step 4: SP-253, SP-254.
 - Step 6: WRK-67 to WRK-70, WL-24, OS-10.
-- Step 8: SP-242 to SP-244, SP-246, SP-247, SP-256 to SP-265, WRK-71.
+- Step 8: SP-242 to SP-247, SP-256 to SP-265, WRK-71.
 - Step 9: SP-250.
 
 ### Defects to fix
 
 - **Defect:** an answer that is cut off at the output limit of its model call ends the whole attempt, and the participant reads only that the writing model failed. They pay for the attempt and can meet the same limit when they retry. SP-46 tells a work limit from a model failure, and no statement covers this limit. Target: the participant learns that the answer was too long, or the Storyteller is told and continues within the limit. Decides: the tech lead, which of the two; [Models](../../ai/models/REQUIREMENTS.md#required-behavior) refuses such an answer today (MOD-14). Waits: SP-46, SP-241.
 - **Defect:** when a refused copy of a submission is recorded and the copy that sealed the attempt dies before it records, the next run of the call is answered with that refusal, although the passage is still published (SP-82, SP-248).
-- **Defect:** an attempt runs its whole turn inside one Temporal Activity. The [decision](../../../docs/decisions/0008-temporal-durable-execution.md#decision) makes each model call and each tool call an Activity of its own, as Temporal recommends for agents, and the [concept page](../../../docs/architecture/concepts/durable-execution.md#how-it-works) says the same. After a crash Story Play must so find its place from its own records, and the next two defects come from that. Target: the turn runs as Workflow code, each call is an Activity, and PostgreSQL stays the authority on what was paid. The design is approved ([TURN-01](../../../work/open/turn-steps/PROPOSAL.md)). Waits: SP-242, SP-244 to SP-247, SP-253 to SP-265.
+- **Defect:** an attempt runs its whole turn inside one Temporal Activity. The [decision](../../../docs/decisions/0008-temporal-durable-execution.md#decision) makes each model call and each tool call an Activity of its own, as Temporal recommends for agents, and the [concept page](../../../docs/architecture/concepts/durable-execution.md#how-it-works) says the same. After a crash Story Play must so find its place from its own records, and the next two defects come from that. Target: the turn runs as Workflow code, each call is an Activity, and PostgreSQL stays the authority on what was paid. The design is approved ([TURN-01](../../../work/open/turn-steps/PROPOSAL.md)). Waits: SP-242, SP-244, SP-246, SP-247, SP-253, SP-254, SP-256 to SP-265.
 - **Defect:** when the Activity of an attempt runs again, the briefing is composed again, so a turn can be given instructions or a first message other than those it began with. Target: one preparation for each attempt, kept by the Workflow ([TURN-01](../../../work/open/turn-steps/PROPOSAL.md#order-of-work), step 8). Waits: SP-245.
 - **Defect:** an attempt that is run again shortly before its deadline can lose the work already paid for. The second run takes the turn from its first step with the clock of now. Once the time left is within the reserve for the final step, already its first step counts as final and offers only the submission. The recorded reply that asked for another tool is then refused, and the attempt fails. Target: [admitted work resumes from what is recorded](../../../docs/system/durability-and-recovery.md#required-behavior), so a recorded step is judged by the time at which it was first taken. [Agents](../../ai/agents/REQUIREMENTS.md) counts what the clock port gives it (AGT-68, AGT-109), which will be the time of the execution. Waits: SP-243.
 - **Defect:** nobody checks that the tools of an attempt are still those that were admitted. The [system](../../../docs/system/security-boundaries.md#model-tools-and-agent-execution) wants a changed tool, terminal or limit refused before any tool binds. [Agents](../../ai/agents/REQUIREMENTS.md) gives each tool a digest for that (AGT-40), and Story Play neither keeps nor compares it: the briefing compares only the revision of the configuration. The work limits, too, are read from today's policy and not from what was captured. An attempt that goes on after a new version was installed so runs with other tools and limits. Target: what would run is compared with what was captured, tools and limits included, before the first model call. Decides: the tech lead, how. Waits: SP-52.
