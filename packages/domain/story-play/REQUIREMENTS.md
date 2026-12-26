@@ -258,13 +258,13 @@ Constrained by [Storyteller attempts are observable in development](../../../doc
 - **SP-224** When an attempt reaches `published` or `failed`, whether its turn, a later publication, recovery or erasure brought it there, the step that brought it there gives the host one report, and no other step gives one (SP-257): `storyId`, `attemptId`, `stepKind`, `mode`, `outcome` and, for `failed` its failure reason (SP-46; `cancelled` for a fenced attempt, SP-85). It holds nothing else.
 - **SP-253** An attempt whose turn ended has one span `invoke_agent storyteller` for the whole turn, whichever Workers ran it, with the attributes and the parent of SP-223 and all its model and tool calls as children.
   Without it, one turn would lie in as many traces as it had steps.
-- **SP-254** When recovery ends an attempt, no span of its turn is written; its calls are still found by the attempt they carry (SP-225).
+- **SP-254** When recovery or erasure ends an attempt, no span of its turn is written; its calls are still found by the attempt they carry (SP-225).
   Without it, a developer who misses the span would look for a fault in the telemetry.
 - **SP-255** The spans of refused calls (SP-226) are written when the turn ends, each with the time of its refusal.
   Without that time, all refusals would seem to have come at the end.
 - **SP-256** The counts `toolCalls` and `refusedCalls` of a report (SP-227) cover the whole turn, also when several Workers ran it. (not built)
   Without it, a long turn would look short after a restart.
-- **SP-257** When the step that ends an attempt runs again and finds the attempt ended, it cannot tell whether that end was reported, and gives neither a report nor a span.
+- **SP-257** When a step that would end an attempt finds it ended, it cannot tell whether that end was reported, and gives neither a report nor a span.
   Without it, one end could be counted twice; an end whose report was lost is still in the database (SP-182).
 
 ## Services
