@@ -306,12 +306,5 @@ it('SP-197 the turn stops at the deadline it was prepared with', async () => {
   assert.equal(past.finished.reason, 'deadline');
 });
 
-it.todo(
-  'SP-243 an answer taken in time is not refused when the turn goes on later',
-);
-it.todo(
-  'SP-246 a step that ends with an error ends the turn with that error and records no failure',
-);
-it.todo('SP-247 a cancelled execution ends the turn without recording an end');
-
-it.todo('SP-256 the counts of a turn cover every Worker that ran it');
+// SP-243, SP-246, SP-247 and SP-256 are proved where the turn runs in its Workflow, in
+// test/integration/durable/turn-steps.integration.ts.

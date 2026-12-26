@@ -10,7 +10,12 @@ type Deps = Parameters<typeof createStoryPlayWorkload>[0];
 const unused = () => Promise.reject(new Error('not used'));
 const services = (imageJobs?: Deps['services']['imageJobs']) =>
   stub<Deps['services']>({
-    writePassage: stub<Deps['services']['writePassage']>({ write: unused }),
+    writePassage: stub<Deps['services']['writePassage']>({
+      prepare: unused,
+      finish: unused,
+    }),
+    modelStep: stub<Deps['services']['modelStep']>({ generate: unused }),
+    toolCalls: stub<Deps['services']['toolCalls']>({ answerCall: unused }),
     recovery: stub<Deps['services']['recovery']>({ recover: unused }),
     imageJobs,
   });
@@ -36,9 +41,14 @@ function setup(create?: () => Promise<void>) {
 
 test('WRK-60: the attempt and recovery Activities and the Workflows file are registered', () => {
   const { workload } = setup();
-  assert.equal(typeof workload.activities.attemptRun, 'function');
-  // The attempt's own Activity publishes; its retry and recovery repeat it (SP-82).
-  assert.ok(!('attemptPublish' in workload.activities));
+  for (const step of [
+    'attemptPrepare',
+    'attemptModelStep',
+    'attemptToolCall',
+    'attemptFinish',
+  ] as const) {
+    assert.equal(typeof workload.activities[step], 'function');
+  }
   assert.equal(typeof workload.activities.recoveryPass, 'function');
   assert.match(workload.workflowsPath, /story-play\.workflow\.js$/);
 });

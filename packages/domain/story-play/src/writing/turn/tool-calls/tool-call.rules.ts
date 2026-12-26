@@ -83,6 +83,23 @@ export const isAbandoned = (
     (outcome.kind === 'failed' && outcome.code === 'operation-error')) &&
   outcome.effect === 'none';
 
+/** The kinds of what was thrown, down its causes: names and codes, never a message (SP-57, SP-174). */
+export function describeCause(cause: unknown): string {
+  const kinds: string[] = [];
+  let thrown = cause;
+  while (thrown instanceof Error && kinds.length < 5) {
+    const code =
+      'code' in thrown &&
+      typeof thrown.code === 'string' &&
+      /^\w{1,40}$/u.test(thrown.code)
+        ? ` ${thrown.code}`
+        : '';
+    kinds.push(`${thrown.name}${code}`);
+    thrown = thrown.cause;
+  }
+  return kinds.length === 0 ? 'no error' : kinds.join(', ');
+}
+
 /** A read changes nothing, so its record without a result has no answer yet (SP-57). */
 export const isUnanswered = (
   kind: LocalToolBinding['kind'] | undefined,

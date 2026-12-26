@@ -146,5 +146,3 @@ describe('the span of a turn', () => {
     }
   });
 });
-
-it.todo('a turn whose Activity runs again is one span');

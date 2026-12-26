@@ -351,6 +351,13 @@ test.each([{ payload: '87600s' }, { payload: '87599s' }])(
   },
 );
 
-test.todo(
-  'WRK-71 a drain deadline not above the longest try of a step is refused',
+// Expected to fail until the role refuses such a drain (piece 6a of TURN-01).
+test.fails(
+  'SP-259 WRK-71 a drain deadline not above the longest try of a step is refused',
+  () => {
+    // 5.5 minutes, the longest try of a step: that of a model call (SP-258).
+    const given = { ...env, WORKER_SHUTDOWN_GRACE_MS: '330000' };
+
+    assert.equal(refusal(given), invalid('WORKER_SHUTDOWN_GRACE_MS'));
+  },
 );

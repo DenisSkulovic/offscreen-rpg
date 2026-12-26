@@ -154,6 +154,7 @@ How each hosted transport meets the host statements. A source is written here wi
 ### Defects to fix
 
 - **Defect:** with a live route and `OFFSCREEN_DEPLOYMENT` unset, the Worker skips the checks of a release instead of refusing to start. Target: a live route requires a named deployment. Decides: the tech lead, how. Waits: WRK-48, WRK-67 to WRK-70.
+- **Defect:** a rollout of a new build leaves no Worker of the old one, so a turn that outlives the drain waits until the limit of its execution ([WL-36, the chart's](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#open-questions)).
 
 ## Services
 

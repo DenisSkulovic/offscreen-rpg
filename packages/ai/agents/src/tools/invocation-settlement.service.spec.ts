@@ -270,3 +270,17 @@ test('AGT-76 settle classifies an operation and output check the caller supplies
     { kind: 'recoverable', code: 'busy' },
   );
 });
+
+test('AGT-159 what an operation threw is held beside an operation error, and the model sees none of it', async () => {
+  const thrown = new TypeError('the secret page');
+  for (const fact of [none, applied]) {
+    const settled = await operate((observe) => {
+      fact(observe);
+      throw thrown;
+    });
+    assert.equal(settled.cause, thrown);
+    assert.ok(!JSON.stringify(settled.outcome).includes('secret'));
+  }
+  const refused = await refusesAs('recoverable', 'stale', none);
+  assert.equal(refused.cause, undefined);
+});

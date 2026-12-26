@@ -289,7 +289,6 @@ it('SP-207 SP-64 a turn goes on only while its attempt runs, nobody asked to can
     const { service } = serviceOver({ state, asked, mayPlay });
     const cancellation = new AttemptCancellation(new AbortController().signal);
     await service.stopIfWithdrawn(running, cancellation);
-    assert.equal(cancellation.isCancelled, stopped);
     assert.equal(cancellation.signal.aborted, stopped);
   }
 });
