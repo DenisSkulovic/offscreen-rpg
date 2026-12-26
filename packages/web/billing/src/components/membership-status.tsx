@@ -3,7 +3,7 @@ import { LocalTime } from '@offscreen/design-system';
 
 const NEEDS_ATTENTION = ['past_due', 'unpaid', 'incomplete'];
 
-/** The one sentence that says where the membership stands (BLW-2). */
+/** The one sentence that says where the membership stands (BLW-2, BLW-10). */
 export function MembershipStatus({ view }: { view: BillingView }) {
   const { subscription } = view;
   if (view.membership === 'member' && subscription) {
