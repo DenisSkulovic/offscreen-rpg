@@ -98,7 +98,7 @@ async function measureAtThreshold(): Promise<number> {
   return THRESHOLD - (readReference(probe).size - THRESHOLD);
 }
 
-test('TP-10 TP-22 an encrypted payload at the threshold stays inline', async () => {
+test('TP-10 an encrypted payload at the threshold stays inline', async () => {
   const atThreshold = await measureAtThreshold();
   const { encode, calls } = setup();
 
@@ -109,7 +109,7 @@ test('TP-10 TP-22 an encrypted payload at the threshold stays inline', async () 
   expect(calls.puts).toBe(0);
 });
 
-test('TP-10 TP-22 a payload one byte over the threshold is stored and referenced by digest and size alone', async () => {
+test('TP-10 TP-37 a payload one byte over the threshold is stored and referenced by digest and size alone', async () => {
   const atThreshold = await measureAtThreshold();
   const { encode, memory, calls } = setup();
 
@@ -147,7 +147,7 @@ test('TP-30 storing the same bytes again accepts the existing object', async () 
   expect(second).toStrictEqual(first);
 });
 
-test('TP-10 TP-22 small and large payloads keep their order, each large one in its own object', async () => {
+test('TP-10 small and large payloads keep their order, each large one in its own object', async () => {
   const { claimCheckCodec, calls } = setup();
   const originals = [sized(THRESHOLD + 1), small(), sized(THRESHOLD + 2)];
   const encoded = await claimCheckCodec.encode(originals);
@@ -185,7 +185,7 @@ test('TP-32 no reference is emitted before its object is written', async () => {
   expect(emitted).toHaveLength(1);
 });
 
-test('TP-14 TP-22 a payload at the object storage ceiling is stored', async () => {
+test('TP-14 a payload at the object storage ceiling is stored', async () => {
   const { claimCheckCodec, calls } = setup();
 
   const [stored] = await claimCheckCodec.encode([
@@ -196,7 +196,7 @@ test('TP-14 TP-22 a payload at the object storage ceiling is stored', async () =
   expect(calls.puts).toBe(1);
 });
 
-test('TP-14 a payload over the object storage ceiling fails with a non-retryable PayloadTooLargeError before anything is written', async () => {
+test('TP-14 a payload over the object storage ceiling fails with a non-retryable PayloadTooLargeError and is not written', async () => {
   const { claimCheckCodec, calls } = setup();
 
   const encoded = claimCheckCodec.encode([
@@ -213,7 +213,7 @@ test('TP-14 a payload over the object storage ceiling fails with a non-retryable
   expect(calls.puts).toBe(0);
 });
 
-test('TP-11 TP-22 a reference decodes with its size as the read limit', async () => {
+test('TP-11 a reference decodes with its size as the read limit', async () => {
   const { decode, calls, original, stored, reference } = await setupStored();
   calls.readLimits.length = 0;
 
