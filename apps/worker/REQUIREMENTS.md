@@ -72,29 +72,29 @@ What the platform and the operator can tell apart.
 
 Ranges and defaults are in [`src/config/env.schema.ts`](src/config/env.schema.ts); what the policy values are is under [Bounds](#bounds).
 
-| Setting                                                         | Required                                                                    | Checked by                                  | Statements                       |
-| --------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------- | -------------------------------- |
-| `WORKER_ROLE`                                                   | Yes                                                                         | `readWorkerConfig`                          | WRK-1, WRK-44                    |
-| `WORKER_ACTIVITY_SLOTS`, `WORKER_WORKFLOW_SLOTS`                | No                                                                          | `readWorkerConfig`                          | WRK-43, WRK-47, WRK-57           |
-| `WORKER_SHUTDOWN_GRACE_MS`, `WORKER_SHUTDOWN_CANCEL_MS`         | No                                                                          | `readWorkerConfig`                          | WRK-19 to WRK-21, WRK-43, WRK-71 |
-| `HEALTH_HOST`, `HEALTH_PORT`, `HEALTH_READY_TIMEOUT_MS`         | No                                                                          | `readWorkerConfig`                          | WRK-27, WRK-30, WRK-43, WRK-70   |
-| `TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`, `TEMPORAL_TASK_QUEUE` | Yes                                                                         | `readWorkerConfig`                          | WRK-46, WRK-82                   |
-| `WORKER_DEPLOYMENT_NAME`, `WORKER_BUILD_ID`                     | Yes                                                                         | `readWorkerConfig`                          | WRK-45, WRK-46                   |
-| `WORKFLOW_BUNDLE_PATH`                                          | In staging and production                                                   | `readWorkerConfig`                          | WRK-48                           |
-| `PAYLOAD_CODEC_KEYS`                                            | Yes                                                                         | `@offscreen/temporal-payloads`              | WRK-49                           |
-| `TEMPORAL_HISTORY_RETENTION`, `TEMPORAL_PAYLOAD_EXPIRY`         | In staging and production                                                   | `readWorkerConfig`                          | WRK-67 to WRK-70                 |
-| `OFFSCREEN_DEPLOYMENT`                                          | For scripted writing, previews and inspectors                               | `readWorkerConfig`                          | WRK-50, WRK-52, WRK-53, WRK-81   |
-| `WRITER_ROUTES`                                                 | Yes                                                                         | `@offscreen/story-play`, `readWorkerConfig` | WRK-50, WRK-51                   |
-| `MODELS_API_KEY`                                                | With a live route                                                           | `readWorkerConfig`                          | WRK-51                           |
-| `MODELS_SCRIPT_MODULE`                                          | With a scripted route                                                       | `readWorkerConfig`, `ScriptModuleClient`    | WRK-50, WRK-83                   |
-| `REDIS_URL`                                                     | No                                                                          | `@offscreen/cache`                          | WRK-31                           |
-| `PREVIEW_REDIS_URL`                                             | No; refused outside `development-poc`                                       | `@offscreen/cache`, `readWorkerConfig`      | WRK-52                           |
-| `DEV_INSPECTORS`                                                | No; refused outside `development-poc`                                       | `readWorkerConfig`                          | WRK-53                           |
-| `STORYTELLER_REVISION_CACHE`                                    | No                                                                          | `readWorkerConfig`                          | WRK-66                           |
-| `AGENT_TRACING_ENDPOINT`, `AGENT_TRACING_API_KEY`               | No                                                                          | nothing yet                                 | WRK-54                           |
-| `DATABASE_URL` and the bounds of the pool                       | The first                                                                   | `@offscreen/db`                             | WRK-2                            |
-| `OBJECT_STORAGE_*`                                              | Yes, two of them                                                            | `@offscreen/object-storage`                 | WRK-2                            |
-| The settings of telemetry                                       | [No](../../packages/foundation/observability/REQUIREMENTS.md#configuration) | `readTelemetryConfig`                       | WRK-33, WRK-72                   |
+| Setting                                                                               | Required                                                                    | Checked by                                  | Statements                               |
+| ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------- | ---------------------------------------- |
+| `WORKER_ROLE`                                                                         | Yes                                                                         | `readWorkerConfig`                          | WRK-1, WRK-44                            |
+| `WORKER_ACTIVITY_SLOTS`, `WORKER_WORKFLOW_SLOTS`                                      | No                                                                          | `readWorkerConfig`                          | WRK-43, WRK-47, WRK-57                   |
+| `WORKER_SHUTDOWN_GRACE_MS`, `WORKER_SHUTDOWN_CANCEL_MS`, `WORKER_SHUTDOWN_CLEANUP_MS` | No                                                                          | `readWorkerConfig`                          | WRK-19 to WRK-21, WRK-43, WRK-71, WRK-77 |
+| `HEALTH_HOST`, `HEALTH_PORT`, `HEALTH_READY_TIMEOUT_MS`                               | No                                                                          | `readWorkerConfig`                          | WRK-27, WRK-30, WRK-43, WRK-70           |
+| `TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`, `TEMPORAL_TASK_QUEUE`                       | Yes                                                                         | `readWorkerConfig`                          | WRK-46, WRK-82                           |
+| `WORKER_DEPLOYMENT_NAME`, `WORKER_BUILD_ID`                                           | Yes                                                                         | `readWorkerConfig`                          | WRK-45, WRK-46                           |
+| `WORKFLOW_BUNDLE_PATH`                                                                | In staging and production                                                   | `readWorkerConfig`                          | WRK-48                                   |
+| `PAYLOAD_CODEC_KEYS`                                                                  | Yes                                                                         | `@offscreen/temporal-payloads`              | WRK-49                                   |
+| `TEMPORAL_HISTORY_RETENTION`, `TEMPORAL_PAYLOAD_EXPIRY`                               | In staging and production                                                   | `readWorkerConfig`                          | WRK-67 to WRK-70                         |
+| `OFFSCREEN_DEPLOYMENT`                                                                | For scripted writing, previews and inspectors                               | `readWorkerConfig`                          | WRK-50, WRK-52, WRK-53, WRK-81           |
+| `WRITER_ROUTES`                                                                       | Yes                                                                         | `@offscreen/story-play`, `readWorkerConfig` | WRK-50, WRK-51                           |
+| `MODELS_API_KEY`                                                                      | With a live route                                                           | `readWorkerConfig`                          | WRK-51                                   |
+| `MODELS_SCRIPT_MODULE`                                                                | With a scripted route                                                       | `readWorkerConfig`, `ScriptModuleClient`    | WRK-50, WRK-83                           |
+| `REDIS_URL`                                                                           | No                                                                          | `@offscreen/cache`                          | WRK-31                                   |
+| `PREVIEW_REDIS_URL`                                                                   | No; refused outside `development-poc`                                       | `@offscreen/cache`, `readWorkerConfig`      | WRK-52                                   |
+| `DEV_INSPECTORS`                                                                      | No; refused outside `development-poc`                                       | `readWorkerConfig`                          | WRK-53                                   |
+| `STORYTELLER_REVISION_CACHE`                                                          | No                                                                          | `readWorkerConfig`                          | WRK-66                                   |
+| `AGENT_TRACING_ENDPOINT`, `AGENT_TRACING_API_KEY`                                     | No                                                                          | nothing yet                                 | WRK-54                                   |
+| `DATABASE_URL` and the bounds of the pool                                             | The first                                                                   | `@offscreen/db`                             | WRK-2                                    |
+| `OBJECT_STORAGE_*`                                                                    | Yes, two of them                                                            | `@offscreen/object-storage`                 | WRK-2                                    |
+| The settings of telemetry                                                             | [No](../../packages/foundation/observability/REQUIREMENTS.md#configuration) | `readTelemetryConfig`                       | WRK-33, WRK-72                           |
 
 ## Required behavior
 
@@ -388,19 +388,21 @@ None: a unit is held by its transport and by its handler's store, and what the p
 
 - **WRK-57** **Limit:** for each source, the units in flight never exceed its cap.
   The Worker takes a unit only when it has a free slot; the remaining units stay with the transport, and no unbounded in-memory buffer of units exists. (inspection) (for WRK-P3)
-- **WRK-77** **Limit:** closing the role's resources and connections ends within a fixed time; after that the process still sends its telemetry, within its bound ([OBS-14](../../packages/foundation/observability/REQUIREMENTS.md)), and exits nonzero. (not built)
+- **WRK-77** **Limit:** closing the role's resources and connections ends within a fixed time, `WORKER_SHUTDOWN_CLEANUP_MS`, 20 s unless set; after that the process still sends its telemetry, within its bound ([OBS-14](../../packages/foundation/observability/REQUIREMENTS.md)), and exits nonzero. (not built)
+  The 20 s are what the release leaves: of its grace period of 420 s ([WL-17](../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#workloads-and-rollout)) the drain takes 360 s and the cancellation 30 s, and after the cleanup the telemetry may take 5 s more, which leaves 5 s for the process to end.
   Without it, one connection that does not close holds the process until the platform kills it, and its last records are lost. (for WRK-P2)
 - **WRK-58** **Limit:** the drain deadline, the cancellation time of WRK-21 and the cleanup together stay below the orchestrator's termination grace period, so the process is never killed before it exits. (analysis) (not built: the cleanup has no limit, WRK-77) (for WRK-P2)
 
 The policy values are defaults in [`src/config/env.schema.ts`](src/config/env.schema.ts). Caps are fixed settings; resource-based slot control is adopted only where the SDK provides it.
 
-| Policy value                | Value                                                                   | Serves                 |
-| --------------------------- | ----------------------------------------------------------------------- | ---------------------- |
-| `WORKER_ACTIVITY_SLOTS`     | 20 (1 to 500)                                                           | WRK-47, WRK-57         |
-| `WORKER_WORKFLOW_SLOTS`     | 40 (2 to 500)                                                           | WRK-47, WRK-57         |
-| `WORKER_SHUTDOWN_GRACE_MS`  | The deadline of a Story Play turn plus 60 s (above WRK-71, to one hour) | WRK-19, WRK-20, WRK-71 |
-| `WORKER_SHUTDOWN_CANCEL_MS` | 30 s (1 s to 10 min)                                                    | WRK-21                 |
-| `HEALTH_READY_TIMEOUT_MS`   | 2 s (0.1 to 60 s)                                                       | WRK-30, WRK-70         |
+| Policy value                 | Value                                                                   | Serves                 |
+| ---------------------------- | ----------------------------------------------------------------------- | ---------------------- |
+| `WORKER_ACTIVITY_SLOTS`      | 20 (1 to 500)                                                           | WRK-47, WRK-57         |
+| `WORKER_WORKFLOW_SLOTS`      | 40 (2 to 500)                                                           | WRK-47, WRK-57         |
+| `WORKER_SHUTDOWN_GRACE_MS`   | The deadline of a Story Play turn plus 60 s (above WRK-71, to one hour) | WRK-19, WRK-20, WRK-71 |
+| `WORKER_SHUTDOWN_CANCEL_MS`  | 30 s (1 s to 10 min)                                                    | WRK-21                 |
+| `WORKER_SHUTDOWN_CLEANUP_MS` | 20 s (1 s to 10 min)                                                    | WRK-77                 |
+| `HEALTH_READY_TIMEOUT_MS`    | 2 s (0.1 to 60 s)                                                       | WRK-30, WRK-70         |
 
 ## Best effort
 
