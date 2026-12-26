@@ -229,7 +229,7 @@ describe('Product specification', () => {
     );
   });
 
-  test('DOC-12 the vision, the stakeholders page and the glossary each exist exactly once', () => {
+  test('DOC-11 the vision, the stakeholders page and the glossary each exist exactly once', () => {
     const ofType = (type: string) =>
       product.filter((page) => typeOf(page) === type);
     assert.deepEqual(ofType('vision'), ['docs/product/foundations/vision.md']);
