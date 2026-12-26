@@ -34,7 +34,7 @@ function captureStdout() {
 test('OBS-1 the logger writes one JSON line with service, level name, time and message', () => {
   const { destination, writes } = setup();
   const logger = createLogger(
-    { serviceName: 'game-api', level: 'info' },
+    { serviceName: 'example-api', level: 'info' },
     destination,
   );
 
@@ -43,7 +43,7 @@ test('OBS-1 the logger writes one JSON line with service, level name, time and m
   expect(writes).toStrictEqual([expect.stringMatching(ONE_LINE)]);
   expect(parse(writes)).toStrictEqual([
     {
-      service: 'game-api',
+      service: 'example-api',
       level: 'info',
       time: expect.stringMatching(/^\d{4}-\d\d-\d\dT/) as unknown,
       outcome: 'ok',

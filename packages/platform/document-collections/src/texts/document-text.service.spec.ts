@@ -363,7 +363,7 @@ test.todo('DC-140 an erasure that cannot complete changes nothing');
 
 // (not built)
 test.todo(
-  'DC-162 an erased collection keeps no text, title, path, label or member, except an edition that is still adopted elsewhere',
+  'DC-162 an erased collection keeps no text, title, path, label or member, except an edition that something not itself erased has adopted',
 );
 
 // (not built)
