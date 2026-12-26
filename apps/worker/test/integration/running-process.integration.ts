@@ -60,6 +60,26 @@ beforeEach(async () => {
   await becomes(worker.ready, 200, 20);
 });
 
+test('WRK-76: a Worker told to stop while it starts ends with exit status zero', async () => {
+  const starting = await startWorker({
+    TEMPORAL_ADDRESS: temporal.address,
+    DATABASE_URL: databaseUrl,
+  });
+  await becomes(
+    () =>
+      Promise.resolve(starting.printed().stdout.includes('worker starting')),
+    true,
+    20,
+  );
+  starting.signal('SIGTERM');
+  assert.equal(await starting.exited, 0);
+  const records = recordsOf(starting.printed().stdout.trim().split('\n'));
+  assert.deepEqual(
+    records.map(({ msg }) => msg),
+    ['worker starting', 'worker stopped'],
+  );
+});
+
 test('WRK-14: a role is not ready once its database is lost', async () => {
   database.cut();
   await becomes(worker.ready, 503, 5);

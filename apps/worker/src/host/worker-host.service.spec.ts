@@ -50,6 +50,8 @@ interface Scenario {
   readonly slowTelemetry?: boolean;
   /** The event the loading of the host records. */
   readonly loadedAs?: string;
+  /** What happens while the host loads. */
+  readonly loading?: () => void;
   readonly load?: () => Promise<HostComposition>;
   /** What composing the role does. */
   readonly compose?: (
@@ -139,6 +141,7 @@ function host(scenario: Scenario = {}) {
       if (scenario.loadedAs !== undefined) {
         events.push(scenario.loadedAs);
       }
+      scenario.loading?.();
       return scenario.load?.() ?? Promise.resolve(composition);
     },
     (code) => {
@@ -733,13 +736,96 @@ test('WRK-63 WRK-78: the process exports the unit, Storyteller attempt and model
   );
 });
 
-test.todo(
-  'WRK-76: a signal that comes while the role is still composed ends the start with exit status zero, and no unit is taken',
-);
+const signal = () => void process.emit('SIGTERM');
 
-test.todo(
-  'WRK-58 WRK-77: a cleanup that hangs is given up after a fixed time, and the process sends its telemetry and exits nonzero',
-);
+/** A host that a signal reaches at this point of its start, run until it ends or starts its role. */
+async function signalled(at: 'loading' | 'composing' | 'opening') {
+  const composed: string[] = [];
+  const h = host({
+    ...(at === 'loading' && { loading: signal }),
+    compose: () => {
+      composed.push('role');
+      if (at === 'composing') {
+        signal();
+      }
+    },
+  });
+  if (at === 'opening') {
+    const create = h.sdk.client.createWorker.bind(h.sdk.client);
+    vi.spyOn(h.sdk.client, 'createWorker').mockImplementation((options) => {
+      signal();
+      return create(options);
+    });
+  }
+  const before = listeners();
+  h.release();
+  const running = h.run();
+  // A host that did not hear the signal serves until it gets another.
+  onTestFinished(async () => {
+    signal();
+    await running;
+  });
+  await eventually(
+    () => h.exits.length > 0 || h.events.includes('role started'),
+  );
+  return { ...h, composed, before };
+}
+
+for (const [at, composed, events] of [
+  ['loading', [], ['exit 0']],
+  ['composing', ['role'], ['role closed, health refused', 'exit 0']],
+  ['opening', ['role'], ['role closed, health refused', 'exit 0']],
+] as const) {
+  test(`WRK-76: a signal that comes while the host is ${at} ends the start with exit status zero, and no unit is taken`, async () => {
+    const h = await signalled(at);
+    assert.deepEqual(h.events, events);
+    assert.deepEqual(h.composed, composed);
+    assert.deepEqual(listeners(), h.before);
+    assert.deepEqual(levelsAndMessages(h.log.records()), [
+      ['info', 'worker starting'],
+      ['info', 'worker stopped'],
+    ]);
+  });
+}
+
+/** A close that hangs until the case ends. */
+function hanging() {
+  let release: () => void = () => undefined;
+  const closing = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { close: () => closing, release };
+}
+
+for (const held of ['role', 'connection'] as const) {
+  test(`WRK-77: a ${held} that does not close is given up after the cleanup limit, and the process sends its telemetry and exits nonzero`, async () => {
+    const { close, release } = hanging();
+    if (held === 'connection') {
+      vi.spyOn(TaskQueueService.prototype, 'close').mockImplementation(close);
+    }
+    const h = await ready({
+      ...(held === 'role' && { close }),
+      slowTelemetry: true,
+    });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    onTestFinished(async () => {
+      release();
+      await h.running;
+      vi.useRealTimers();
+    });
+    h.signal();
+    assert.equal(await settled(h.running), false);
+    vi.advanceTimersByTime(700 - 1);
+    assert.equal(await settled(h.running), false);
+    vi.advanceTimersByTime(1);
+    await eventually(() => h.exits.length > 0);
+    assert.deepEqual(h.events.slice(-2), ['telemetry shut down', 'exit 1']);
+    assert.deepEqual(levelsAndMessages(h.log.records()).at(-1), [
+      'error',
+      'worker failed',
+    ]);
+  });
+}
 
 test.todo(
   'WRK-80: an error that nobody handles is one fixed record without its text, and ends the process',
