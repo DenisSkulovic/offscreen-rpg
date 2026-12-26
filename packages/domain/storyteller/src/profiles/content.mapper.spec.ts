@@ -25,7 +25,7 @@ test('STL-21 a stored revision gives its content and nothing about its provenanc
   });
 });
 
-test('STL-21 a stored presentation that is not a map of strings is refused', () => {
+test('STL-88 a stored presentation that is not a map of strings is refused', () => {
   assert.throws(() => toPresentation({ accent: 1 }));
   assert.throws(() => toPresentation(null));
 });

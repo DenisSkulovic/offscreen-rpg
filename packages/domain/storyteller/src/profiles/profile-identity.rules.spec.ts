@@ -7,7 +7,7 @@ import {
   uuidV5,
 } from './profile-identity.rules.js';
 
-test('STL-33 the body digest is the SHA-256 hex of its UTF-8 bytes', () => {
+test('STL-21 the body digest is the SHA-256 hex of its UTF-8 bytes', () => {
   assert.match(bodySha256('x'), /^[0-9a-f]{64}$/);
   assert.equal(
     bodySha256('é'),

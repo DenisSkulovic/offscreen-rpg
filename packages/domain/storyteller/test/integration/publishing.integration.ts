@@ -39,7 +39,7 @@ async function published() {
 }
 const ONCE = { roots: 1, revisions: 1, releases: 1 };
 
-test('STL-24 STL-34 of two operators who publish one release at once one publishes and the other replays it', async () => {
+test('STL-23 STL-24 of two operators who publish one release at once one publishes and the other replays it', async () => {
   const publish = () =>
     world.services.builtins.publish(
       world.database.openDatabase('runtime').db,
@@ -120,7 +120,7 @@ test('STL-26 a COMMIT the server answers with ROLLBACK is reported as not publis
   assert.deepEqual(await published(), { roots: 0, revisions: 0, releases: 0 });
 });
 
-test('STL-30 the same digest gives the same tree and bytes through PostgresBlobStore; only pinned versions are readable', async () => {
+test('STL-30 STL-74 the same digest gives the same tree and bytes through PostgresBlobStore; only pinned versions are readable', async () => {
   const files = {
     'craft/SKILL.md': skillMd('craft'),
     'craft/references/a.md': '# A\nExact bytes: é 😀\n',
