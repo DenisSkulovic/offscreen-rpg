@@ -524,19 +524,19 @@ Values marked **Policy** are proposed by the tech lead to satisfy the requiremen
   Without it, a step that hangs or keeps failing would hold the attempt without end.
 - **SP-259** **Limit:** no try of a step may last longer than the Worker gives its work to end ([WRK-20](../../../apps/worker/REQUIREMENTS.md#required-behavior)). (not built)
   Without it, a deployment would cut off a call that is being paid for.
-- **SP-260** **Limit:** a step whose Worker has given no sign of life for a fixed time counts as lost. (not built)
+- **SP-260** **Limit:** a step whose Worker has given no sign of life for a fixed time counts as lost.
   Without it, a turn whose Worker died would wait until the whole time of the step is over.
-- **SP-261** A cancelled execution ends only when the step it was running has ended. (not built)
+- **SP-261** A cancelled execution ends only when the step it was running has ended.
   Without it, recovery could end an attempt while its model call is still being answered.
-- **SP-262** **Limit:** the execution of an attempt ends within a fixed time of its start, whatever keeps it from going on; recovery then publishes what was sealed or ends the attempt as failed (SP-82, SP-112). (not built)
-  Without it, a turn whose stored payload cannot be read would be tried again for as long as a day, while the participant waits.
+- **SP-262** **Limit:** the execution of an attempt ends within a fixed time of its start, whatever keeps it from going on; recovery then publishes what was sealed or ends the attempt as failed (SP-82, SP-112).
+  Without it, a turn whose stored payload cannot be read would be tried again without end, while the participant waits.
 - **SP-263** If a stored payload of the execution that a step needs is gone, the step is not tried again. (not built)
   No model call is sent again for it (SP-173).
   Without it, a loss that is final would be tried as if it could pass.
 - **SP-265** **Limit:** the history of the largest turn that the work limits allow (SP-197) stays below 10 MB. (not built)
   Without it, a long turn could reach the size at which Temporal ends an execution.
 
-**Policy** for SP-258, SP-260, SP-262 and SP-263. The execution has the deadline of the turn, one try of a model call and one try of the end: 15.5 minutes. What further tries would need beyond that is left to recovery. Payload errors that are final (`PayloadDecodeError`, `PayloadTooLargeError`) are listed as not to be retried. After the last try, recovery decides. A sign of life comes every 5 seconds, and 30 seconds without one count as a loss. The second try waits 5 seconds, and each next one twice as long.
+**Policy** for SP-258, SP-260, SP-262 and SP-263. The execution has the deadline of the turn, one try of a model call and one try of the end: 15.5 minutes. What further tries would need beyond that is left to recovery. Payload errors that are final (`PayloadDecodeError`, `PayloadTooLargeError`) are listed as not to be retried. After the last try, recovery decides. 30 seconds without a sign of life count as a loss. A live Worker's sign of life reaches the server at most about every 24 seconds, so a running step can hear of a cancellation that much later. The second try waits 5 seconds, and each next one twice as long.
 
 | Step       | Activity           | One try at most | Tries                                    |
 | ---------- | ------------------ | --------------- | ---------------------------------------- |
@@ -585,14 +585,14 @@ The new statements are built in these steps:
 
 - Step 2: OBS-51 to OBS-55.
 - Step 6: WRK-67 to WRK-70, WL-24, OS-10.
-- Step 8: SP-242 to SP-247, SP-253, SP-255 to SP-265, WRK-71.
+- Step 8: SP-242 to SP-247, SP-253, SP-255 to SP-259, SP-263 to SP-265, WRK-71.
 - Step 9: SP-250.
 
 ### Defects to fix
 
 - **Defect:** an answer that is cut off at the output limit of its model call ends the whole attempt, and the participant reads only that the writing model failed. They pay for the attempt and can meet the same limit when they retry. SP-46 tells a work limit from a model failure, and no statement covers this limit. Target: the participant learns that the answer was too long, or the Storyteller is told and continues within the limit. Decides: the tech lead, which of the two; [Models](../../ai/models/REQUIREMENTS.md#required-behavior) refuses such an answer today (MOD-14). Waits: SP-46, SP-241.
 - **Defect:** when a refused copy of a submission is recorded and the copy that sealed the attempt dies before it records, the next run of the call is answered with that refusal, although the passage is still published (SP-82, SP-248).
-- **Defect:** an attempt runs its whole turn inside one Temporal Activity. The [decision](../../../docs/decisions/0008-temporal-durable-execution.md#decision) makes each model call and each tool call an Activity of its own, as Temporal recommends for agents, and the [concept page](../../../docs/architecture/concepts/durable-execution.md#how-it-works) says the same. After a crash Story Play must so find its place from its own records, and the next two defects come from that. Target: the turn runs as Workflow code, each call is an Activity, and PostgreSQL stays the authority on what was paid. The design is approved ([TURN-01](../../../work/open/turn-steps/PROPOSAL.md)). Waits: SP-242, SP-244, SP-246, SP-247, SP-256 to SP-265.
+- **Defect:** an attempt runs its whole turn inside one Temporal Activity. The [decision](../../../docs/decisions/0008-temporal-durable-execution.md#decision) makes each model call and each tool call an Activity of its own, as Temporal recommends for agents, and the [concept page](../../../docs/architecture/concepts/durable-execution.md#how-it-works) says the same. After a crash Story Play must so find its place from its own records, and the next two defects come from that. Target: the turn runs as Workflow code, each call is an Activity, and PostgreSQL stays the authority on what was paid. The design is approved ([TURN-01](../../../work/open/turn-steps/PROPOSAL.md)). Waits: SP-242, SP-244, SP-246, SP-247, SP-256 to SP-259, SP-263 to SP-265.
 - **Defect:** when the Activity of an attempt runs again, the briefing is composed again, so a turn can be given instructions or a first message other than those it began with, and its span is planned again. When publishing throws after the seal, the next run finds the attempt sealed and writes no span of its turn, nor of the calls that turn refused. Target: one preparation for each attempt, kept by the Workflow, and a finish that runs again with the outcome of the turn ([TURN-01](../../../work/open/turn-steps/PROPOSAL.md#order-of-work), step 8). Waits: SP-245, SP-253, SP-255.
 - **Defect:** an attempt that is run again shortly before its deadline can lose the work already paid for. The second run takes the turn from its first step with the clock of now. Once the time left is within the reserve for the final step, already its first step counts as final and offers only the submission. The recorded reply that asked for another tool is then refused, and the attempt fails. Target: [admitted work resumes from what is recorded](../../../docs/system/durability-and-recovery.md#required-behavior), so a recorded step is judged by the time at which it was first taken. [Agents](../../ai/agents/REQUIREMENTS.md) counts what the clock port gives it (AGT-68, AGT-109), which will be the time of the execution. Waits: SP-243.
 - **Defect:** nobody checks that the tools of an attempt are still those that were admitted. The [system](../../../docs/system/security-boundaries.md#model-tools-and-agent-execution) wants a changed tool, terminal or limit refused before any tool binds. [Agents](../../ai/agents/REQUIREMENTS.md) gives each tool a digest for that (AGT-40), and Story Play neither keeps nor compares it: the briefing compares only the revision of the configuration. The work limits, too, are read from today's policy and not from what was captured. An attempt that goes on after a new version was installed so runs with other tools and limits. Target: what would run is compared with what was captured, tools and limits included, before the first model call. Decides: the tech lead, how. Waits: SP-52.
