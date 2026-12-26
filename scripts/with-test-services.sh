@@ -24,14 +24,16 @@ docker info >/dev/null 2>&1 9<&- || {
   echo 'The integration tests need Docker, and it does not answer. Start Docker and run this again.' >&2
   exit 1
 }
+# Start and removal each run in a session of their own (setsid), which the terminal's signals do not
+# reach: Docker's client, ended in the middle, leaves containers. So Ctrl-C waits for a start to end.
 remove() {
-  trap '' INT HUP TERM # a second Ctrl-C does not interrupt the removal
-  "$services" stop integration >/dev/null 2>&1
+  trap '' INT HUP TERM
+  setsid -w "$services" stop integration >/dev/null 2>&1
 }
 trap remove EXIT
 trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
-variables=$("$services" start integration 9<&-)
+variables=$(setsid -w "$services" start integration 9<&-)
 eval "$variables"
 "$@" 9<&-
