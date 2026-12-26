@@ -13,17 +13,17 @@ Consumers: the operator, through the [release runbooks](../../docs/runbooks/READ
 
 ## Promises
 
-- **KUB-P1** **What was rehearsed is what is released.** The environment is described once. The same description runs on one workstation and at a hosting company, with exactly the same programs, and only one short file says what differs.
+- **KUB-P1** **What was rehearsed is what is released.** The environment is described once. The same description can run on one workstation and at a hosting company, with exactly the same programs, and only one short file says what differs.
   For: [environment parity](../../docs/system/compatibility-and-delivery.md#environment-parity), [artifacts are identified by content](../../docs/system/compatibility-and-delivery.md#rollout), [one definition for any conforming cluster](../../docs/decisions/0014-kubernetes-deployment.md#decision), [the Kind cluster](../kind/REQUIREMENTS.md).
-- **KUB-P2** **The operator looks first, and changes only what they named.** They can see what a change would do before it is made. It reaches only the environment they named, touches nothing that somebody else put there, and a setup that lacks a service it needs is refused before anything happens.
+- **KUB-P2** **The operator looks first, and changes only what they named.** They can see what a change would do before it is made. It reaches only the environment they named, touches nothing that somebody else put there, and a setup that lacks a service it needs is refused before anything happens. One hole is left: a service that is asked for inside the cluster, but is not part of the description yet, is passed over without a word.
   For: [infrastructure lifecycle](../../docs/system/observability-and-operability.md#infrastructure-lifecycle), [operator control](../../docs/system/observability-and-operability.md#operator-control), [operators inspect before they change anything](../../docs/product/policies/operator-authority.md#acting).
 - **KUB-P3** **A release that fails leaves people with the version that works.** The steps go in their order. When one fails, the operator is told which, the steps that need it are not begun, and the running version goes on. One hole is left: a second try after a failure can pass over the step that failed.
   For: [schema changes](../../docs/system/compatibility-and-delivery.md#schema-changes), [rollout](../../docs/system/compatibility-and-delivery.md#rollout), [failures leave a safe next step](../../docs/system/observability-and-operability.md#operator-control).
 - **KUB-P4** **No ordinary step deletes what people wrote or paid for.** Installing, upgrading, switching off or removing a part keeps its data. Deleting an environment's data is a step of its own, for which its name has to be typed; that step is not built yet.
   For: [environment operations](../../docs/system/durability-and-recovery.md#required-behavior), [data survives everything but teardown](../../docs/system/observability-and-operability.md#infrastructure-lifecycle), [history is exact and persistent](../../docs/product/foundations/vision.md#history-is-exact-and-persistent).
-- **KUB-P5** **Whoever breaks into one part does not get the rest.** Each part runs without special rights and can be reached only by those that need it. No password stands where others can read it.
+- **KUB-P5** **Whoever breaks into one part does not get the rest.** Each part runs without special rights and can be reached only by those that need it. No password stands in the description or in its commands.
   For: [least secret per process](../../docs/system/security-boundaries.md#invariants), [secrets and credentials](../../docs/system/security-boundaries.md#secrets-and-credentials), [the threat model](../../docs/architecture/threat-model.md).
-- **KUB-P6** **One part in trouble does not take the others down.** No part can use up a machine's memory, nobody is sent to a part that is not ready, and emptying a machine for maintenance never stops all copies of a part at once. That more copies than the database can serve are refused is not built yet.
+- **KUB-P6** **One part in trouble does not take the others down.** No part can use up a machine's memory, nobody is sent to a part that is not ready, and emptying a machine for maintenance takes the copies of a part that runs more than once one after another. That more copies than the database can serve are refused is not built yet.
   For: [work is bounded by construction](../../docs/system/performance-and-capacity.md#invariants), [capacity admission](../../docs/system/performance-and-capacity.md#admission-and-bounds), [more processes carry more load](../../docs/system/performance-and-capacity.md#design-load).
 - **KUB-P7** **"It works" means that a person can tell a story there.** An environment counts as working only after somebody signed in, played, came back and found their story, and never because its parts say that they are healthy. The checks for this are not built yet.
   For: [status tells the truth](../../docs/system/observability-and-operability.md#operator-control), [artifacts are identified by content](../../docs/system/compatibility-and-delivery.md#rollout), [admitted work survives](../../docs/system/durability-and-recovery.md#required-behavior).
@@ -34,21 +34,20 @@ The steps are in the [release runbooks](../../docs/runbooks/README.md).
 
 ### Offers
 
-| Name                                      | Kind        | Statements                      |
-| ----------------------------------------- | ----------- | ------------------------------- |
-| `environments/<name>.yaml`                | values file | KUB-1 to KUB-4, KUB-7 to KUB-10 |
-| `helmfile --environment <name> diff`      | command     | KUB-13                          |
-| `helmfile --environment <name> apply`     | command     | KUB-12, KUB-14 to KUB-18        |
-| `helmfile --environment <name> test`      | command     | KUB-34                          |
-| The teardown of an environment, not built | command     | KUB-21                          |
-| The namespaces, with their baseline       | resources   | KUB-20, KUB-22, KUB-25          |
+| Name                                      | Kind        | Statements                    |
+| ----------------------------------------- | ----------- | ----------------------------- |
+| `environments/<name>.yaml`                | values file | KUB-1, KUB-4, KUB-7 to KUB-10 |
+| `helmfile --environment <name> diff`      | command     | KUB-13                        |
+| `helmfile --environment <name> apply`     | command     | KUB-12, KUB-14 to KUB-17      |
+| The teardown of an environment, not built | command     | KUB-21                        |
+| The namespaces, with their baseline       | resources   | KUB-20, KUB-22, KUB-25        |
 
 ### Errors
 
 | Error                                                          | Means                                              | What changed                          | Statements             |
 | -------------------------------------------------------------- | -------------------------------------------------- | ------------------------------------- | ---------------------- |
 | `storyhand needs postgres: …`, `the worker needs <service>: …` | A backing service is neither deployed nor attached | Nothing                               | KUB-5                  |
-| `kubeContext is required`, `hostname is required`              | The environment does not name its target           | Nothing                               | KUB-5, KUB-18          |
+| `kubeContext is required`, `hostname is required`              | The environment does not name its target           | Nothing                               | KUB-5, KUB-12          |
 | Helm's refusal of the Kubernetes version                       | The cluster is outside the supported range         | Nothing                               | KUB-6                  |
 | Helm's refusal to take over a resource                         | A resource of that name is there already           | Nothing of that release               | KUB-16                 |
 | Helmfile names a release as failed                             | It was not ready in time, or its Job failed        | That release; none that depends on it | KUB-15, KUB-17, KUB-28 |
@@ -57,27 +56,24 @@ The steps are in the [release runbooks](../../docs/runbooks/README.md).
 
 The values and their defaults are in [`environments/defaults.yaml`](environments/defaults.yaml).
 
-| Setting                                                           | Required                             | Checked by            | Statements            |
-| ----------------------------------------------------------------- | ------------------------------------ | --------------------- | --------------------- |
-| `kubeContext`, `hostname`                                         | Yes                                  | Rendering             | KUB-5, KUB-12, KUB-18 |
-| `images.registry` and a digest for each image                     | Yes, for each image that is deployed | The application chart | KUB-9                 |
-| `services.<service>.mode`: `in-cluster`, `external` or `disabled` | No                                   | Rendering             | KUB-3 to KUB-5        |
-| `storageClass`                                                    | No                                   | The cluster           | KUB-7                 |
-| `gatewayApi.provided`, `gateway.service.type`                     | No                                   | Nothing               | KUB-8, KUB-10         |
-| `replicas.<application>`                                          | No                                   | Nothing yet (KUB-30)  | KUB-26, KUB-30        |
-| The other values of a unit, such as `billing.enabled`             | No                                   | That unit             | KUB-2                 |
+| Setting                                                           | Required                             | Checked by            | Statements     |
+| ----------------------------------------------------------------- | ------------------------------------ | --------------------- | -------------- |
+| `kubeContext`, `hostname`                                         | Yes                                  | Rendering             | KUB-5, KUB-12  |
+| `images.registry` and a digest for each image                     | Yes, for each image that is deployed | The application chart | KUB-9          |
+| `services.<service>.mode`: `in-cluster`, `external` or `disabled` | No                                   | Rendering             | KUB-4, KUB-5   |
+| `storageClass`                                                    | No                                   | The cluster           | KUB-7          |
+| `gatewayApi.provided`, `gateway.service.type`                     | No                                   | Nothing               | KUB-8, KUB-10  |
+| `replicas.<application>`                                          | No                                   | Nothing yet (KUB-30)  | KUB-26, KUB-30 |
+| The other values of a unit, such as `billing.enabled`             | No                                   | That unit             | KUB-1          |
 
 ## Required behavior
 
 ### One description for every cluster
 
 - **KUB-1** No chart, template or shared values file names a cluster, kubeconfig context, node, host address, cloud provider or a mechanism that only one kind of cluster has.
-  Such facts appear only in one environment's values file. (for KUB-P1)
-- **KUB-2** Each environment is described by one values file under `environments/`; adding an environment adds a file and changes no chart or template. (inspection) (for KUB-P1)
-- **KUB-3** Each platform service is enabled or disabled per environment, independently of the others; a disabled service renders no resources.
-  Without it, an environment with a hosted database would run a second one beside it. (for KUB-P1)
-- **KUB-4** Each backing service (PostgreSQL, Redis, RabbitMQ, object storage, Temporal, telemetry export) is either deployed in the cluster or attached as an external endpoint, chosen per environment.
-  The applications receive the same Secret and configuration keys in both cases. (for KUB-P1)
+  Such facts appear only in one environment's values file under `environments/`; adding an environment adds that file and changes no chart or template. (for KUB-P1)
+- **KUB-4** Each backing service (PostgreSQL, Redis, RabbitMQ, object storage, Temporal, telemetry export) is, per environment and independently of the others, deployed in the cluster, attached as an external endpoint, or disabled. (not built: in the cluster, except PostgreSQL)
+  Only one in the cluster renders resources; the applications receive the same Secret and configuration keys either way. (for KUB-P1)
 - **KUB-9** Every image is referenced by registry, repository and digest taken from values; no workload uses a mutable tag alone or depends on images placed on nodes by hand.
   Without it, a tag that was moved could bring in a program that nobody tested. (for KUB-P1)
 
@@ -97,12 +93,12 @@ The values and their defaults are in [`environments/defaults.yaml`](environments
 
 Constrained by the [infrastructure lifecycle](../../docs/system/observability-and-operability.md#infrastructure-lifecycle).
 
-- **KUB-5** If an enabled application needs a backing service that the environment neither deploys nor attaches, rendering fails with a message naming the service, and nothing is applied. (for KUB-P2)
+- **KUB-5** If an enabled application needs a backing service that the environment neither deploys nor attaches, rendering fails with a message naming the service, and nothing is applied.
+  The same happens for a service that is to run in the cluster and that the definition does not contain. (not built: this second case) (for KUB-P2)
 - **KUB-13** One command shows what an apply would change, without changing the cluster. (demonstration) (for KUB-P2)
-- **KUB-12** One command applies one environment's selected composition to the Kubernetes context named in that environment, in dependency order: CRDs and operators, platform services, the migration Job, then the applications. (demonstration) (for KUB-P2, KUB-P3)
-- **KUB-18** No command reads or changes the kubeconfig's current context. (inspection)
-  Without it, a release could go to whatever cluster the operator last looked at. (for KUB-P2)
-- **KUB-14** Applying an unchanged definition changes no resource; applying a changed one, including a version upgrade, converges the cluster to it. (demonstration)
+- **KUB-12** One command applies one environment's selected composition to the Kubernetes context named in that environment, in dependency order: CRDs and operators, platform services, the migration Job, then the applications. (demonstration)
+  No command of this unit reads or changes the kubeconfig's current context: a release could go to whatever cluster the operator last looked at. (for KUB-P2, KUB-P3)
+- **KUB-14** Applying an unchanged definition changes no resource; applying a changed one, including a version upgrade, brings the cluster to it. (demonstration)
   Without it, a repeated apply could stop what runs, and a preview would not be the whole truth. (for KUB-P2)
 - **KUB-16** If a resource the definition would create already exists and was not created by it, apply refuses that release and leaves the resource unchanged. (demonstration) (for KUB-P2)
 
@@ -118,18 +114,14 @@ Constrained by the [infrastructure lifecycle](../../docs/system/observability-an
 
 - **KUB-19** After apply, one end-to-end smoke check confirms that the route reaches Web, that the API reports ready, and that the database holds at least the migrations of the running version. (not built)
   Without it, an apply that ends well could leave an address that answers nobody. (for KUB-P7)
-- **KUB-34** Each platform release carries its own `helm test` check, named in its set. (inspection)
-  Without it, a database that nobody can log in to would show only in what people see. (for KUB-P7)
 - **KUB-29** An environment is accepted only on a demonstrated journey through its route, never on health or smoke results alone. (not built) (demonstration)
-  A participant signs in, starts a story, acts, continues, reads it back and forks it; after the API Pod is replaced, the story continues. (for KUB-P7)
-- **KUB-33** The same acceptance shows that another participant is refused that story (401 or 403) and that a staff member reads `/control`. (not built) (demonstration)
-  Without it, an environment that shows everybody's stories to everybody would be accepted. (for KUB-P7)
+  A participant signs in, starts a story, acts, continues, reads it back and forks it; another participant is refused that story (401 or 403); after the API Pod is replaced, the story continues. (for KUB-P7)
 
 ### Data
 
 Constrained by [durability and recovery](../../docs/system/durability-and-recovery.md#required-behavior).
 
-- **KUB-20** Every persistent volume claim and database cluster the definition creates is kept when its release is removed or upgraded. (for KUB-P4)
+- **KUB-20** Every persistent volume claim and database cluster the definition creates is kept when its release is upgraded or removed, also when it goes because its service was switched off. (for KUB-P4)
 - **KUB-21** Teardown of an environment is a separate command that requires the environment and context to be confirmed by name; only it deletes persistent data. (not built) (for KUB-P4)
 
 ### What every workload meets
@@ -141,20 +133,19 @@ These hold for every workload in the definition, application or platform. A plat
 - **KUB-23** Every container declares CPU and memory requests and a memory limit.
   Without it, one that leaks memory could push the database off its machine. (for KUB-P6)
 - **KUB-24** Every container that receives traffic through a Service has a readiness probe, so the Service sends traffic only to ready Pods. (for KUB-P6)
-- **KUB-26** Every workload with more than one replica has a PodDisruptionBudget.
+- **KUB-26** Every workload with more than one replica has a PodDisruptionBudget, which lets at most one of its Pods be taken away at a time.
   Without it, emptying a machine could stop all copies at the same time. (for KUB-P6)
-- **KUB-30** If the connections that all replicas may open during a rollout, old and new together, exceed what a database in the cluster accepts, rendering fails and names both numbers. (not built)
-  Without it, adding copies for more people would lock everybody out of the database. (for KUB-P6)
+- **KUB-30** If all connections that a rollout may open to a database in the cluster exceed what it accepts, rendering fails and names both numbers. (not built)
+  Counted are the old and new replicas, the migration, the billing repair and Temporal's stores.
+  Without it, adding copies would lock everybody out of the database. (for KUB-P6)
 
 ### Secrets
 
 Constrained by [secrets and credentials](../../docs/system/security-boundaries.md#secrets-and-credentials).
 
-- **KUB-27** No secret value appears in the repository, a values file or a command argument; workloads reference Kubernetes Secrets by name. (inspection) (for KUB-P5)
-- **KUB-28** When a Secret that a workload references is missing, the workload does not start, and apply reports its release as not ready (KUB-15). (demonstration)
-  Without it, a program could run without the setting that protects it. (for KUB-P3)
-- **KUB-32** The [README](README.md#use) names every Secret an environment needs before apply, with its keys. (inspection)
-  Without it, the operator would learn of each one only from a failed release. (for KUB-P2)
+- **KUB-27** No secret value appears in the repository, a values file or an argument of this unit's commands; workloads reference Kubernetes Secrets by name. (inspection) (for KUB-P5)
+- **KUB-28** When a Secret that a workload references is missing, the workload does not start, and its release fails (KUB-15); the [README](README.md#use) names every Secret an environment needs, with its keys. (demonstration)
+  Without it, the API could take absent payment settings for payments that are switched off. (for KUB-P2, KUB-P3)
 
 ## Services
 
@@ -195,7 +186,7 @@ None: an apply ends with every release ready, or names the one that is not.
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Authorization             | None: whoever holds the credential of the named cluster may apply; who gets it is decided outside this unit.                                                        |
 | Untrusted input           | None: only the operator's own files and arguments are read; what comes from the network meets the [Gateway](platform/gateway/REQUIREMENTS.md).                      |
-| Secrets and personal data | KUB-27, KUB-28, KUB-32                                                                                                                                              |
+| Secrets and personal data | KUB-27, KUB-28                                                                                                                                                      |
 | Concurrent calls          | None: Helm refuses to change a release while another change of it is under way.                                                                                     |
 | Repetition and retry      | KUB-14, KUB-31                                                                                                                                                      |
 | A dependency fails        | KUB-5, KUB-6, KUB-15, KUB-17, KUB-24                                                                                                                                |
@@ -218,9 +209,13 @@ None: an apply ends with every release ready, or names the one that is not.
 ### Defects to fix
 
 - **KUB-31:** after a failed migration, the same `apply` once more brings in the new applications. `helmfile apply` leaves out a release whose preview shows no difference, and the preview compares with the last revision, a failed one included. Until it is fixed, only the [runbook](../../docs/runbooks/release/deploy.md#back-out) holds the operator back. This was read in the source of Helm and its diff plugin and not tried on a cluster. Decides: the tech lead, how.
+- **KUB-4, KUB-5:** with Redis, RabbitMQ, Temporal or object storage set to `in-cluster`, everything renders without a word and without that service. A Worker is then sent to a Temporal that is not there. This was rendered.
 - **KUB-19, KUB-21:** neither the smoke check nor the teardown exists. The deploy runbook checks the route and the migration by hand, and nothing but deleting the whole cluster removes an environment's data.
-- **KUB-29, KUB-33:** nothing runs the journey yet ([known gaps](README.md#known-gaps)).
+- **KUB-29:** nothing runs the journey yet ([known gaps](README.md#known-gaps)).
 - **KUB-30:** 200 copies of the API render without a word, against a database that accepts 100 connections.
+- **KUB-8:** switching `gatewayApi.provided` to true in a running environment removes the CRDs that the definition installed, and with them every route on that cluster. This was read, not tried. Decides: the tech lead, how they are kept.
+- Backups are off in every environment, although the system asks for a [continuous backup](../../docs/system/durability-and-recovery.md#required-behavior), and nothing refuses or warns. Target: an environment with its database in the cluster names a destination (PG-8), or says in its file that its data may be lost.
+- No runbook says how to replace a Secret. A running program keeps the value it started with, and an apply sees no difference, so the runbook restarts the programs that use it.
 - The version before cannot be brought back once a migration was applied: its migration step refuses a database that is ahead of it, and so KUB-17 stops the way back. The decision that an older build accepts such a database is not built ([db](../../packages/foundation/db/REQUIREMENTS.md#defects-to-fix)).
 
 ### Questions for the owner
@@ -229,6 +224,4 @@ No question about a person, money or the product was found.
 
 ### For the tech lead to find out
 
-- **Needs clarification:** which staff member can read `/control` in a released environment? The operators' pages run only in local development, and no release contains them ([Admin](../../packages/domain/admin/REQUIREMENTS.md#purpose)). Recommended: that half of KUB-33 waits until a release has them. Decides: the tech lead. Waits: KUB-33.
-- **Needs clarification:** who notices that an environment has no backups? They are off by default, although the system asks for a [continuous backup](../../docs/system/durability-and-recovery.md#required-behavior), and an environment that forgets them renders without a word. Recommended: an environment with a database in the cluster either names a destination or says in its file that its data may be lost, as the Kind one would. Decides: the tech lead, with the [PostgreSQL platform](platform/postgres/REQUIREMENTS.md) (PG-8). Waits: KUB-P4.
-- **Needs clarification:** when does a changed Secret take effect? A running program keeps the value it started with, and an apply sees no difference. Recommended: the runbook for replacing a secret, which does not exist yet, restarts the programs that use it. Decides: the tech lead. Waits: that runbook.
+None is open: how each defect above is fixed is decided with its fix.

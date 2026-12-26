@@ -15,7 +15,7 @@ Consumers: the operator who rehearses a release ([create the cluster](../../docs
 
 - **KND-P1** **A release can be tried on one machine, for nothing.** A real cluster is there after a few known commands, gets its programs in the same way as a hosted one, and is thrown away when it is no longer needed.
   For: [the release path is rehearsed for real](../../docs/system/compatibility-and-delivery.md#environment-parity), [the decision for Kind](../../docs/decisions/0014-kubernetes-deployment.md#decision), [the release definition](../kubernetes/REQUIREMENTS.md) (KUB-P1).
-- **KND-P2** **Nobody outside the machine gets in.** The cluster and everything it offers answer only on the workstation itself. One gap is left: while its passwords are made, another program on the machine could read them.
+- **KND-P2** **The cluster and its passwords stay with the operator.** It and everything it offers answer only on the workstation itself, and its passwords are shown to no other program there. One gap is left: while they are made, another program on the machine could read them.
   For: [local environments](../../docs/system/engineering-environment.md#local-environments), [secrets and credentials](../../docs/system/security-boundaries.md#secrets-and-credentials).
 - **KND-P3** **Throwing it away hurts nothing else.** The cluster goes with all its data, and everything else on the machine stays as it was.
   For: [only what it owns](../../docs/system/observability-and-operability.md#infrastructure-lifecycle), [the release definition](../kubernetes/REQUIREMENTS.md) (KUB-P4).
@@ -30,11 +30,11 @@ The commands and their order are in the [README](README.md#use).
 
 ### Offers
 
-| Name                                                                | Kind               | Statements                   |
-| ------------------------------------------------------------------- | ------------------ | ---------------------------- |
-| `cluster.yaml`, for `kind create cluster` and `kind delete cluster` | Kind configuration | KND-1 to KND-3, KND-5, KND-6 |
-| `registry.sh start`, `registry.sh connect`                          | commands           | KND-1, KND-4, KND-5          |
-| `secrets.sh`                                                        | command            | KND-11, KND-12               |
+| Name                                                                | Kind               | Statements            |
+| ------------------------------------------------------------------- | ------------------ | --------------------- |
+| `cluster.yaml`, for `kind create cluster` and `kind delete cluster` | Kind configuration | KND-1 to KND-3, KND-5 |
+| `registry.sh start`, `registry.sh connect`                          | commands           | KND-1, KND-4, KND-5   |
+| `secrets.sh`                                                        | command            | KND-11, KND-12        |
 
 ### Errors
 
@@ -59,14 +59,13 @@ The commands and their order are in the [README](README.md#use).
 - **KND-2** The node image is pinned by version and digest, and its Kubernetes version is within the range the release definition supports ([KUB-6](../kubernetes/REQUIREMENTS.md#what-a-cluster-must-provide)). (for KND-P1)
 - **KND-3** The cluster has a default StorageClass with dynamic provisioning and a network plugin that enforces NetworkPolicy (KUB-7, KUB-11). (demonstration)
   Without the plugin, a rehearsal would not show that a program is cut off from what it needs. (for KND-P1)
-- **KND-6** The Gateway is reachable from the workstation on one published port, mapped to the Gateway's NodePort named in the Kind environment values (KUB-10). (for KND-P1)
 
 ### Images and Secrets
 
-- **KND-4** A local image registry on the workstation serves images to the cluster's nodes, which pull from it like any registry ([KUB-9](../kubernetes/REQUIREMENTS.md#one-description-for-every-cluster)); images are never loaded onto nodes directly. (not built)
+- **KND-4** A local image registry on the workstation serves images to the cluster's nodes, which pull from it like any registry ([KUB-9](../kubernetes/REQUIREMENTS.md#one-description-for-every-cluster)); images are never loaded onto nodes directly. (not built: the older way that loads them is still in the repository)
   Without it, the rehearsal would skip a step on which a real release can fail. (for KND-P1)
 - **KND-11** `secrets.sh` creates the Secrets that this environment needs, and never replaces one that exists. (inspection)
-  Without it, a second run would change the passwords of a database that keeps the old ones. (for KND-P1)
+  Without it, a second run would sign everybody out, and running programs would hold a database password that no longer works. (for KND-P1)
 - **KND-12** No value of a Secret is given to a program as a command argument. (not built)
   Without it, every other program on the machine can read it while the command runs. (for KND-P2)
 
@@ -74,11 +73,11 @@ The commands and their order are in the [README](README.md#use).
 
 Constrained by [local environments](../../docs/system/engineering-environment.md#local-environments).
 
-- **KND-5** The API server, the registry and every port the cluster publishes bind to loopback only. (for KND-P2)
+- **KND-5** The cluster publishes one port, which leads to the Gateway's NodePort named in the Kind environment's values (KUB-10); that port, the API server and the registry bind to loopback only. (for KND-P1, KND-P2)
 
 ### Telemetry
 
-- **KND-9** The Kind environment exports its telemetry to the release instance of the workstation's [observability group](../platform/observability/dev/REQUIREMENTS.md) (OBG-33), outside the cluster (OBR-3). (not built) (demonstration) (for KND-P5)
+- **KND-9** The Kind environment sends its telemetry out of the cluster (OBR-3), to the part of the workstation's [observability group](../platform/observability/dev/REQUIREMENTS.md) that keeps a release's records (OBG-33). (not built) (demonstration) (for KND-P5)
 
 ### Deletion
 
@@ -132,7 +131,7 @@ None: the cluster is there or its creation fails; nothing in it is meant to last
 - More than one node, high availability, or data that survives deleting the cluster. Backups in this environment protect against database failure, not against deleting the cluster.
 - Access from another machine.
 - A guard script around Kind: Kind refuses to create a cluster that exists, and deletion names the cluster.
-- Keeping the kubeconfig's current context when the cluster is created. Kind makes the new cluster current, as it documents; development needs no cluster, and every release command names its context instead of reading the current one ([KUB-12, KUB-18](../kubernetes/REQUIREMENTS.md#previewing-and-applying)).
+- Keeping the kubeconfig's current context when the cluster is created. Kind makes the new cluster current, as it documents; development needs no cluster, and every release command names its context instead of reading the current one ([KUB-12](../kubernetes/REQUIREMENTS.md#previewing-and-applying)).
 - That nothing but this unit and its environment file names the cluster: the [release definition](../kubernetes/REQUIREMENTS.md#one-description-for-every-cluster) (KUB-1).
 
 ## Open questions
