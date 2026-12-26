@@ -38,7 +38,7 @@ Deleting an account closes it at once and removes its private content after 30 d
 | --- | --- |
 | The account | Marked as deleted at once; for 30 days the person can have it restored, then its details are deleted |
 | Stories, Story Prompts, guidance, the Library and images | Kept for those 30 days, then really deleted; what is shared with others stays for them ([requests about personal data](#requests-about-personal-data)) |
-| A collection shared with others, or public | Stays for them; if it has no Owner left, nobody inherits it, and an administrator can name a new one |
+| A collection shared with others, or public | Stays for them; if it has no Owner left, nobody inherits it. An administrator can name a new Owner whenever that is needed |
 | Records of payments, and of what operators did | Kept for 5 years, or longer where the law requires it, then deleted |
 
 ## Invariants

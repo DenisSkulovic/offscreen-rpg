@@ -120,8 +120,8 @@ Constrained by [finding an account](../../../docs/product/experience/operator-ac
 
 Constrained by [reading spending](../../../docs/product/experience/operator-accounts-and-spending.md#reading-spending). What the figures mean is [Usage's](../../commerce/usage/REQUIREMENTS.md#reads).
 
-- **AD-11** `readUsage` returns, for each mode, every active limit of the account and of the platform: whose it is, what it covers, its amount, version and period, and what is counted, settled, held for running calls and left.
-  It also returns the account's id, each mode's settled estimates, and both last freeze changes with who, when and why. (for AD-P5)
+- **AD-11** `readUsage` returns, for each mode, every active limit of the account and of the platform: whose it is, what it covers, its amount, version and current period, and what is counted, settled, held and left.
+  Also: the account's id, the part of each mode's settled money that may still change, and both last freeze changes: who, when, why. (for AD-P5)
 - **AD-39** The account's spending by kind, supplier and model comes in pages of at most `PAGE_SIZE`: the first of each mode with `readUsage`, each later one from `readSpending`, which goes on after the entry that the page before names in `next`.
   The last page names none. (for AD-P5, AD-P9)
 - **AD-10** The two modes, scripted and live, have figures and limits of their own: neither is shown in place of the other or added to it, and a change names the one it is for. (for AD-P5, AD-P6)
@@ -142,11 +142,12 @@ Constrained by [setting the limit](../../../docs/product/experience/operator-acc
 - **AD-16** `setFreeze` freezes or unfreezes the spending of one account, and `setPlatformFreeze` that of everybody. (for AD-P8)
 - **AD-13** If the usage account that a change names is not that of the user it names, nothing is saved, and the answer is `allowance_unavailable`, or `not_available` for a freeze. (for AD-P6)
 - **AD-45** If the limit or the freeze no longer has the version that the change names, or already exists where it names none, nothing is saved, and the answer is `allowance_revision_mismatch` or `freeze_revision_mismatch`. (for AD-P6)
-- **AD-46** If a change has no reason, or it or the cursor of `listUsageAccounts` has anything missing, unknown or outside the bounds of `./schemas`, the answer is `invalid_request`, and nothing is recorded, saved or cut to fit. (for AD-P6, AD-P9)
+- **AD-46** If a change has no reason, or it or the cursor of `listUsageAccounts` has anything missing, unknown or outside the bounds of `./schemas`, the answer is `invalid_request`, and nothing is recorded, saved or cut to fit.
+  Such a request learns and changes nothing, so it is no action to record. (for AD-P6, AD-P9)
 - **AD-18** For an account granted to them, an operator sees each feature, whether the account holds it, its configuration and its last change with who, when and why, and grants, revokes or configures it under the rules for a change of the allowance ([features](../../../docs/product/experience/operator-accounts-and-spending.md#features)).
   That never changes a limit or spending. (not built) (for AD-P6, AD-P8)
-- **AD-33** An operator to whom it is granted gives a document collection that is shared or public, with or without an Owner, a new Owner ([DC-167](../../platform/document-collections/REQUIREMENTS.md#named-collaboration)), with a reason and a record; never a private one. (not built)
-  Without that limit, an operator could make themselves the Owner of a private collection and read it. (for AD-P2, AD-P8)
+- **AD-33** An operator with the grant gives an ordinary, shared or public document collection, with or without an Owner, a new Owner ([DC-167](../../platform/document-collections/REQUIREMENTS.md#named-collaboration)), under the rules for a change of the allowance; never a private one. (not built)
+  Without the last, an operator could become Owner of a private one and read it. (for AD-P2, AD-P8)
 
 ### What became of a change
 
@@ -174,15 +175,16 @@ Constrained by [every action is attributed](../../../docs/product/policies/opera
   Without that, private facts would outlast the account. (for AD-P2, AD-P4)
 - **AD-25** The row of a change says that it was allowed, not that it was made: what was saved stands in Usage's own record, under the same command id, with the operator and the reason ([USG-86, USG-190](../../commerce/usage/REQUIREMENTS.md#setting-limits)).
   Without it, a change that failed would stand on record as made. (for AD-P4)
-- **AD-70** An operator gives a reason for each look at an account too, and the record keeps it, with that of a refused request. (not built)
+- **AD-70** An operator gives a reason for each look at an account too, and the record keeps it, with that of a refused request.
+  It names a case or a cause, and no private fact about the person. (not built)
   Without it, nobody could tell afterwards whether the operator had cause to look. (for AD-P4)
 - **AD-71** With a grant of its own, an operator sees [how a passage was written](../../../docs/product/experience/operator-investigation.md#required-behavior), after giving a reason that names the case; the look is recorded first and changes nothing of the story. (not built)
   Without it, nobody could find out why a passage is wrong, or a private story could be read unnoticed. (for AD-P2, AD-P4)
 
 ### Failures and shutdown
 
-- **AD-26** If something that a request needs cannot be reached, also the database's clock, or a read fails in any part or has an unexpected shape, the answer is `unavailable` without any figure, or for a change as AD-15 says.
-  No weaker check takes its place, and an outage is never answered with `not_available`. (for AD-P1, AD-P5)
+- **AD-26** If something a request needs, also the database's clock, cannot be reached, or a read fails in part or has an unexpected shape, the answer is `unavailable` without any figure, or for a change as AD-15 says.
+  No weaker check takes its place, nothing is cut to fit, and no outage is answered with `not_available`. (for AD-P1, AD-P5)
 - **AD-31** When an operation fails unexpectedly, the host is told the step that failed, and `errorCode` makes of the error a short code that may be logged, and never its message, its SQL or a value.
   A refusal holds its code and nothing about the cause. (for AD-P11)
 - **AD-54** When Admin is told to stop, it admits no further request, and `settled` resolves once the admitted ones have ended.
