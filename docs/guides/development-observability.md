@@ -62,13 +62,13 @@ pnpm exec vitest run --project=integration infra/development/tests/dev-group
 
 Generate some local traffic, wait at least one 15-second metric interval, then look in the Grafana folder `Offscreen`. `Grafana ready` alone does not show that data arrives.
 
-| Where                       | What to see                                                                                                                                |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `Offscreen \| Overview`     | A recent runtime sample, backend scrape success 1, and the HTTP and story writing panels                                                   |
-| `Offscreen \| Node runtime` | Event loop utilization, heap, database connection pools and query durations per process; filter by `job` and `instance`                    |
-| `Offscreen \| Telemetry`    | Per signal (log records, metric points, spans): received, refused at the memory limit, dropped by admission, exported and failed to export |
-| Explore, Loki               | `{service_name="game-api"}` and `{service_name="game-worker"}` records. Web sends metrics only                                             |
-| Explore, Tempo              | One trace per API request, with child spans for the session check and story calls                                                          |
+| Where | What to see |
+| --- | --- |
+| `Offscreen \| Overview` | A recent runtime sample, backend scrape success 1, and the HTTP and story writing panels |
+| `Offscreen \| Node runtime` | Event loop utilization, heap, database connection pools and query durations per process; filter by `job` and `instance` |
+| `Offscreen \| Telemetry` | Per signal (log records, metric points, spans): received, refused at the memory limit, dropped by admission, exported and failed to export |
+| Explore, Loki | `{service_name="game-api"}` and `{service_name="game-worker"}` records. Web sends metrics only |
+| Explore, Tempo | One trace per API request, with child spans for the session check and story calls |
 
 ### Reading the data
 
@@ -96,11 +96,11 @@ In Tempo, `{ span.offscreen.http.outcome = "aborted" }` finds abandoned requests
 
 An attempt's turn is one trace: the Worker's unit span `process <task queue>`, under it `invoke_agent storyteller`, and under that one span per model call (`chat <model>`) and per tool call (`execute_tool <tool>`). The span of the turn is written when the turn ends, so a run that threw has none: find it by its `activity failed` record. Names and identities only, never a prompt, passage, path, tool input or output, or error text.
 
-| Span                       | Attributes                                                                                                                                                                                                                                                                                                                 |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `invoke_agent storyteller` | `offscreen.story.id`, `offscreen.story.attempt.id`, `offscreen.story.step.kind`, `offscreen.story.mode`, `offscreen.story.attempt.outcome` (also `left`), `offscreen.story.attempt.reason`, `offscreen.story.turn.code`                                                                                                    |
-| `chat <model>`             | `gen_ai.provider.name`, `gen_ai.request.model`, `offscreen.model_call.step`, `.try`, `.dispatch` (`sent`, `not_sent`, `replayed`), `.outcome`, `.result`, `.result_code`, `.settlement`, `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`, `offscreen.usage.cost_known`, `offscreen.usage.cost_usd`, `error.type` |
-| `execute_tool <tool>`      | `gen_ai.tool.name`, `offscreen.tool.ordinal`, `offscreen.tool.outcome`, `error.type` (the refusal's code)                                                                                                                                                                                                                  |
+| Span | Attributes |
+| --- | --- |
+| `invoke_agent storyteller` | `offscreen.story.id`, `offscreen.story.attempt.id`, `offscreen.story.step.kind`, `offscreen.story.mode`, `offscreen.story.attempt.outcome` (also `left`), `offscreen.story.attempt.reason`, `offscreen.story.turn.code` |
+| `chat <model>` | `gen_ai.provider.name`, `gen_ai.request.model`, `offscreen.model_call.step`, `.try`, `.dispatch` (`sent`, `not_sent`, `replayed`), `.outcome`, `.result`, `.result_code`, `.settlement`, `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`, `offscreen.usage.cost_known`, `offscreen.usage.cost_usd`, `error.type` |
+| `execute_tool <tool>` | `gen_ai.tool.name`, `offscreen.tool.ordinal`, `offscreen.tool.outcome`, `error.type` (the refusal's code) |
 
 Which attributes each span must carry is in [SP-223](../../packages/domain/story-play/REQUIREMENTS.md#attempt-telemetry) and [MEX-53](../../packages/ai/model-execution/REQUIREMENTS.md#best-effort). An absent token count or cost is unknown, not zero.
 
@@ -129,17 +129,17 @@ A held model call says why in `offscreen.model_call.settlement_reason`, a refuse
 
 Two API warnings concern story writing:
 
-| Warning                                             | Meaning                                                                                                                               |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Warning | Meaning |
+| --- | --- |
 | `story play attempt start failed; left to recovery` | The command was admitted but its Workflow did not start; the Worker's recovery pass retries. Look for the Worker's `activity` records |
-| `redis connection error`                            | An API connection to Redis failed; it repeats on every reconnect. Live progress hints may stop; reload to read the current state      |
+| `redis connection error` | An API connection to Redis failed; it repeats on every reconnect. Live progress hints may stop; reload to read the current state |
 
 ## Troubleshooting
 
-| Symptom                                                        | Cause                                                                                                                    | Fix                                                                                       |
-| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
-| An application starts with export off although the group is up | The launcher's check at start found no running Collector, or Docker did not answer in time                               | Run `ps`; restart that application                                                        |
-| `up` or `restart` says `not ready: <members>`                  | Those members did not answer within the start bound; the group is left in place                                          | Read `logs`, fix the cause, run `up` again                                                |
-| Every command refuses with `not confirmed as this checkout's`  | A container of this checkout's Compose project was created from another directory, for example before the checkout moved | Nothing is adopted or removed for you. If it is yours, remove it with Docker and run `up` |
-| A new log message, metric or span never appears                | The Collector drops what is not declared; the Telemetry dashboard counts it                                              | Declare it in `collector.yaml` ([above](#adding-a-log-message-metric-or-span))            |
-| Memory or disk runs short                                      | Retention bounds the volumes (7 days or 3 GB of metrics, 72 hours of logs and traces), but `up` does not check free disk | Stop this group. Do not prune or delete volumes you still want                            |
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| An application starts with export off although the group is up | The launcher's check at start found no running Collector, or Docker did not answer in time | Run `ps`; restart that application |
+| `up` or `restart` says `not ready: <members>` | Those members did not answer within the start bound; the group is left in place | Read `logs`, fix the cause, run `up` again |
+| Every command refuses with `not confirmed as this checkout's` | A container of this checkout's Compose project was created from another directory, for example before the checkout moved | Nothing is adopted or removed for you. If it is yours, remove it with Docker and run `up` |
+| A new log message, metric or span never appears | The Collector drops what is not declared; the Telemetry dashboard counts it | Declare it in `collector.yaml` ([above](#adding-a-log-message-metric-or-span)) |
+| Memory or disk runs short | Retention bounds the volumes (7 days or 3 GB of metrics, 72 hours of logs and traces), but `up` does not check free disk | Stop this group. Do not prune or delete volumes you still want |
