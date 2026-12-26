@@ -6,7 +6,11 @@
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
-import { createStoryPlayWorkerServices } from '../../src/story-play-worker.module.js';
+import {
+  createStoryPlayWorkerServices,
+  type StoryPlayWorkerServices,
+} from '../../src/story-play-worker.module.js';
+import type { ObjectStorage } from '@offscreen/object-storage';
 import { MemoryObjectStorage } from '@offscreen/object-storage/testing';
 import { createDataConverter, KeyRing } from '@offscreen/temporal-payloads';
 import type { DataConverter } from '@temporalio/common';
@@ -35,6 +39,7 @@ import {
   type DurableHarness,
   type ProvisionOptions,
   type ScriptedStoryteller,
+  type StepAt,
 } from './harness.js';
 
 // The Workflow's source beside the constant's compiled file: Temporal bundles it for each run of a
@@ -68,6 +73,8 @@ export interface TemporalHost {
   readonly workflowBundle: WorkflowBundleWithSourceMap;
   /** The converter of `env.client` and of every Worker. */
   readonly dataConverter: DataConverter;
+  /** From now on every large payload but the first one stored is gone. */
+  loseLaterPayloads(): void;
   close(): Promise<void>;
 }
 
@@ -86,14 +93,41 @@ function pinnedTo(
   };
 }
 
+/** The store of the large payloads, which can lose what was stored after the first of them. */
+function losingStorage() {
+  const memory = new MemoryObjectStorage();
+  let first: string | undefined;
+  let losing = false;
+  const storage: ObjectStorage = {
+    putIfAbsent: async (key, bytes, contentType) => {
+      first ??= key;
+      return await memory.putIfAbsent(key, bytes, contentType);
+    },
+    get: async (key, maximumBytes) =>
+      await memory.get(
+        losing && key !== first ? `${key}-gone` : key,
+        maximumBytes,
+      ),
+    delete: (key) => memory.delete(key),
+  };
+  return {
+    storage,
+    loseLaterPayloads: () => {
+      first = undefined;
+      losing = true;
+    },
+  };
+}
+
 /** Starts a Temporal test server and bundles the Workflows; `losesWorkers` shortens how long a lost Worker goes unnoticed. */
 export async function startTemporal({
   losesWorkers = false,
 } = {}): Promise<TemporalHost> {
   // As `apps/worker/src/roles/story-play.module.ts` builds it, under a key of the run.
+  const payloads = losingStorage();
   const dataConverter = createDataConverter({
     keyRing: new KeyRing({ current: { id: 'test', key: randomBytes(32) } }),
-    claimCheck: { storage: new MemoryObjectStorage(), namespace: 'default' },
+    claimCheck: { storage: payloads.storage, namespace: 'default' },
   });
   const env = await TestWorkflowEnvironment.createLocal({
     client: { dataConverter },
@@ -117,7 +151,14 @@ export async function startTemporal({
       }),
       workflowInterceptorModules: losesWorkers ? [SHORT_HEARTBEAT] : [],
     });
-    return { env, workflowBundle, dataConverter, close };
+    const { loseLaterPayloads } = payloads;
+    return {
+      env,
+      workflowBundle,
+      dataConverter,
+      loseLaterPayloads,
+      close,
+    };
   } catch (error) {
     await close();
     throw error;
@@ -168,9 +209,54 @@ export async function provisionDurable(
     ).recovery,
   );
   const { imageJobs } = createStoryPlayWorkerServices(config, {});
+  const counted = { modelStep: 0, toolCall: 0 };
+  let hooks: { at: StepAt; run: () => Promise<void> }[] = [];
+  /** The step, with what the case runs before and after it. */
+  const around = async <T>(
+    part: StepAt['part'],
+    step: () => Promise<T>,
+  ): Promise<T> => {
+    counted[part] += 1;
+    const nth = counted[part];
+    const run = async (when: StepAt['when']) => {
+      for (const hook of hooks) {
+        const { at } = hook;
+        const counts = at.nth === undefined || at.nth === nth;
+        if (at.part === part && counts && at.when === when) {
+          await hook.run();
+        }
+      }
+    };
+    await run('before');
+    const answer = await step();
+    await run('after');
+    return answer;
+  };
+  const hooked = ({
+    writePassage,
+    modelStep,
+    toolCalls,
+  }: StoryPlayWorkerServices): Parameters<
+    typeof createAttemptActivities
+  >[0] => ({
+    writePassage,
+    modelStep: {
+      generate: (input, signal) =>
+        around('modelStep', () => modelStep.generate(input, signal)),
+    },
+    toolCalls: {
+      answerCall: (input, signal) =>
+        around('toolCall', () => toolCalls.answerCall(input, signal)),
+    },
+  });
+  const atStep = (at: StepAt, run: () => Promise<void>) => {
+    counted.modelStep = 0;
+    counted.toolCall = 0;
+    hooks = [{ at, run }];
+  };
   const activities = {
     ...(imageJobs && createIllustrationActivities(imageJobs)),
-    ...createAttemptActivities(h.internals.passageWriter()),
+    ...createAttemptActivities(hooked(h.internals.workerServices())),
     ...recovery,
   };
 
@@ -256,17 +342,41 @@ export async function provisionDurable(
       h.internals.bind(storyteller);
       await realStart(attemptId);
     },
-    async executeUntilLost(attemptId, storyteller, beforeCall) {
+    atStep,
+    async executeUntilLost(attemptId, storyteller, at) {
       const reached = deferred();
       const gone = deferred<never>();
       gone.promise.catch(() => undefined);
-      h.internals.bind(storyteller, {
-        beforeCall,
+      const here = {
         reached: () => {
           reached.resolve(undefined);
         },
         gone: gone.promise,
-      });
+      };
+      if (typeof at === 'number') {
+        h.internals.bind(storyteller, {
+          ...here,
+          call: at,
+          when: 'before_send',
+        });
+      } else if ('sentCall' in at) {
+        h.internals.bind(storyteller, {
+          ...here,
+          call: at.sentCall,
+          when: 'after_send',
+        });
+      } else {
+        h.internals.bind(storyteller);
+        let lostOnce = false;
+        atStep(at, async () => {
+          // The next Worker counts on, so only the first comer is lost.
+          if (!lostOnce) {
+            lostOnce = true;
+            here.reached();
+            await here.gone;
+          }
+        });
+      }
       await realStart(attemptId);
       await reached.promise;
       // Its attempt never returns, so the Worker stops polling now and does not end.

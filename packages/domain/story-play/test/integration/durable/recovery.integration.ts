@@ -2,9 +2,9 @@
 // (VERIFICATION.md, Durable). The model transport serves an attempt with the
 // script made by the latest `h.storyteller(...)` unless `execute` binds another one.
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
 import { Client, type WorkflowClientInterceptor } from '@temporalio/client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { admit, granted } from '../../fixtures/admit.js';
 import { deferred } from '../../fixtures/deferred.js';
 import {
   provisionDurable,
@@ -16,33 +16,7 @@ import {
   storyAttemptWorkflowId,
   StoryWorkflowClient,
 } from '../../../src/worker/index.js';
-import {
-  submitting,
-  type DurableHarness,
-  type Participant,
-} from '../../fixtures/harness.js';
-import { isRefusal, type Result } from '../../fixtures/target.js';
-
-function granted<T>(result: Result<T>): T {
-  if (isRefusal(result)) {
-    assert.fail(`refused: ${result.refused}`);
-  }
-  return result;
-}
-
-async function admit(h: DurableHarness, owner: Participant) {
-  const started = granted(
-    await h.play.start(owner, {
-      clientKey: randomUUID(),
-      mode: 'scripted',
-      maximum: h.policy.opening.scripted.cap,
-      prompt: 'A tide table written in ink.',
-    }),
-  );
-  const attemptId = h.started.at(-1);
-  assert.ok(attemptId !== undefined, 'no attempt was started');
-  return { storyId: started.storyId, attemptId };
-}
+import { submitting, type DurableHarness } from '../../fixtures/harness.js';
 
 /** The attempt's Workflow, started on a live Worker that is held just before its first model call. */
 async function held(
@@ -54,7 +28,8 @@ async function held(
   const gone = deferred();
   const storyteller = h.storyteller(submitting({ text: 'Held.' }));
   h.internals.bind(storyteller, {
-    beforeCall: 1,
+    call: 1,
+    when: 'before_send',
     reached: () => {
       reached.resolve(undefined);
     },
@@ -141,7 +116,8 @@ describe('the limits of an execution', () => {
           event.activityTaskScheduledEventAttributes?.heartbeatTimeout?.seconds?.toNumber() ??
           [],
       );
-      assert.deepEqual(limits, [30]);
+      // The beginning, which has ended, and the model call that is held.
+      assert.deepEqual(limits, [30, 30]);
     } finally {
       step.release();
     }
@@ -179,6 +155,63 @@ describe('the limits of an execution', () => {
     await new Promise((resolve) => setTimeout(resolve, 1_000));
     assert.deepEqual(step.storyteller.sends, [0]);
   }, 30_000);
+});
+
+// The limits as the Workflow sets them, on the server that shortens none of them.
+describe('the limits of a step', () => {
+  let real: TemporalHost;
+  let h: DurableHarness;
+  beforeAll(async () => {
+    real = await startTemporal();
+    h = await provisionDurable(real);
+  });
+  afterAll(async () => {
+    await h.cleanup();
+    await real.close();
+  });
+
+  it('SP-258 SP-259 SP-260 each step has its longest time and its tries, within what the Worker allows', async () => {
+    const owner = await h.participant();
+    const { attemptId } = await admit(h, owner);
+    await h.execute(attemptId, h.storyteller(submitting({ text: 'Timed.' })));
+    await execution(real, attemptId).result();
+
+    const limits = new Map(
+      (await eventsOf(real, attemptId)).flatMap((event) => {
+        const step = event.activityTaskScheduledEventAttributes;
+        const retry = step?.retryPolicy;
+        return step
+          ? [
+              [
+                step.activityType?.name,
+                {
+                  tryS: step.startToCloseTimeout?.seconds?.toNumber(),
+                  tries: retry?.maximumAttempts,
+                  firstWaitS: retry?.initialInterval?.seconds?.toNumber(),
+                  growth: retry?.backoffCoefficient,
+                  silentS: step.heartbeatTimeout?.seconds?.toNumber(),
+                  final: retry?.nonRetryableErrorTypes,
+                },
+              ] as const,
+            ]
+          : [];
+      }),
+    );
+    const shared = {
+      firstWaitS: 5,
+      growth: 2,
+      silentS: 30,
+      final: ['PayloadDecodeError', 'PayloadTooLargeError'],
+    };
+    assert.deepEqual(Object.fromEntries(limits), {
+      attemptPrepare: { tryS: 120, tries: 5, ...shared },
+      attemptModelStep: { tryS: 330, tries: 3, ...shared },
+      attemptToolCall: { tryS: 120, tries: 3, ...shared },
+      attemptFinish: { tryS: 300, tries: 5, ...shared },
+    });
+    // The Worker gives its work 6 minutes to end unless told otherwise (WRK-20).
+    assert.ok(Math.max(...[...limits.values()].map((l) => l.tryS ?? 0)) <= 360);
+  }, 20_000);
 });
 
 describe('a start that failed after commit', () => {
@@ -260,7 +293,8 @@ describe('durable recovery', () => {
     const tries = (await eventsOf(temporal, attemptId)).flatMap(
       (event) => event.activityTaskStartedEventAttributes?.attempt ?? [],
     );
-    assert.deepEqual(tries, [1]);
+    // Beginning, two model calls, two tool calls and the end, none of them tried twice.
+    assert.deepEqual(tries, [1, 1, 1, 1, 1, 1]);
   }, 20_000);
 
   it('SP-110 every Worker keeps one recovery schedule at start, and a later one brings its interval up to date', async () => {
@@ -279,21 +313,4 @@ describe('durable recovery', () => {
   });
 });
 
-it.todo(
-  'SP-242 after the loss of a Worker no step with a recorded result runs again',
-);
-it.todo(
-  'SP-244 a file read before the loss of a Worker can be changed after it',
-);
-it.todo('SP-263 a step whose stored payload is gone is not tried again');
-
-it.todo(
-  'SP-243 an answer taken before the loss of a Worker is kept when the time left is short',
-);
-it.todo(
-  'SP-258 SP-259 each step has its longest time and its tries, within what the Worker allows',
-);
-it.todo(
-  'SP-264 a changed order of calls fails the replay of a recorded history',
-);
 it.todo('SP-265 the history of the largest turn stays below 10 MB');

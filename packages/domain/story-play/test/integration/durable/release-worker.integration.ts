@@ -90,16 +90,18 @@ describe('the payload converter of the Worker', () => {
     ).toEqual([]);
   });
 
-  // About 2 s: Temporal tries the failing Activity three times.
+  // About 2 s: Temporal tries the failing Activity five times, and the execution fails.
   it('SP-50 TP-8 the error of a failed Activity cannot be read in Temporal', async () => {
     // Not an id of an attempt: the real Activity fails at its first read, and its error quotes it.
     const unreadable = 'the-secret-of-the-tide';
     const workflowId = `refused-${randomUUID()}`;
-    await temporal.env.client.workflow.execute('storyAttemptWorkflow', {
-      workflowId,
-      taskQueue: h.taskQueue,
-      args: [{ attemptId: unreadable }],
-    });
+    await expect(
+      temporal.env.client.workflow.execute('storyAttemptWorkflow', {
+        workflowId,
+        taskQueue: h.taskQueue,
+        args: [{ attemptId: unreadable }],
+      }),
+    ).rejects.toThrow();
     const history = await temporal.env.client.workflow
       .getHandle(workflowId)
       .fetchHistory();

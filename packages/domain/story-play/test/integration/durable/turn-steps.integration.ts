@@ -1,0 +1,398 @@
+// Specification: the turn of an attempt as steps of its execution, on the Temporal test server with
+// the converter and the pinned builds of the real Worker (SP-242 to SP-247, SP-253, SP-256, SP-258
+// to SP-264). A Worker is lost between two steps, in a model call, in a tool call and near the
+// deadline; the Worker itself is the harness's, which a short heartbeat limit notices quickly.
+import assert from 'node:assert/strict';
+import { context as telemetry } from '@opentelemetry/api';
+import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { admit, granted } from '../../fixtures/admit.js';
+import { deferred } from '../../fixtures/deferred.js';
+import {
+  provisionDurable,
+  startTemporal,
+  type TemporalHost,
+} from '../../fixtures/durable-harness.js';
+import {
+  call,
+  submitting,
+  tools,
+  type DurableHarness,
+  type ProvisionOptions,
+} from '../../fixtures/harness.js';
+import { exporter } from '../../fixtures/run-spans.js';
+import { storyAttemptWorkflowId } from '../../../src/worker/index.js';
+
+telemetry.setGlobalContextManager(
+  new AsyncLocalStorageContextManager().enable(),
+);
+
+const execution = (host: TemporalHost, attemptId: string) =>
+  host.env.client.workflow.getHandle(storyAttemptWorkflowId(attemptId));
+
+const eventsOf = async (host: TemporalHost, attemptId: string) =>
+  (await execution(host, attemptId).fetchHistory()).events ?? [];
+
+const statusOf = async (host: TemporalHost, attemptId: string) =>
+  (await execution(host, attemptId).describe()).status.name;
+
+/** The status once the execution has closed. */
+async function closedAs(host: TemporalHost, attemptId: string) {
+  await Promise.allSettled([execution(host, attemptId).result()]);
+  return await statusOf(host, attemptId);
+}
+
+/** Each Activity of the execution in the order it was asked for, with the try it ended on. */
+async function stepsOf(host: TemporalHost, attemptId: string) {
+  const events = await eventsOf(host, attemptId);
+  return events.flatMap((event) => {
+    const scheduled = event.activityTaskScheduledEventAttributes;
+    if (!scheduled) {
+      return [];
+    }
+    const started = events.find(
+      (other) =>
+        other.activityTaskStartedEventAttributes?.scheduledEventId?.toString() ===
+        event.eventId?.toString(),
+    );
+    const name = scheduled.activityType?.name ?? '';
+    const call = name === 'attemptModelStep' || name === 'attemptToolCall';
+    return [
+      [
+        name,
+        call ? scheduled.activityId : '-',
+        started?.activityTaskStartedEventAttributes?.attempt ?? 0,
+      ],
+    ];
+  });
+}
+
+/** The steps of a turn of two model calls, each with one tool call, one of them tried again. */
+const twoSteps = (attemptId: string, again?: string) =>
+  [
+    ['attemptPrepare', '-'],
+    ['attemptModelStep', `${attemptId}:s1`],
+    ['attemptToolCall', `${attemptId}:e0`],
+    ['attemptModelStep', `${attemptId}:s2`],
+    ['attemptToolCall', `${attemptId}:e1`],
+    ['attemptFinish', '-'],
+  ].map(([name, id]) => [name, id, id === again ? 2 : 1]);
+
+const revisionsOf = (h: DurableHarness, attemptId: string) =>
+  h.rows(
+    `select r.path, r.revision from story_workspace_revision r
+       join story_attempt a on a.step_id = r.step_id where a.id = $1`,
+    [attemptId],
+  );
+
+const stateOf = async (h: DurableHarness, attemptId: string) =>
+  (
+    await h.rows('select state from story_attempt where id = $1', [attemptId])
+  )[0]?.state;
+
+let temporal: TemporalHost;
+beforeAll(async () => {
+  temporal = await startTemporal({ losesWorkers: true });
+});
+afterAll(async () => {
+  await temporal.close();
+});
+
+/** A harness for the cases of one `describe`. */
+function harness(options?: ProvisionOptions) {
+  let made: DurableHarness | undefined;
+  beforeAll(async () => {
+    made = await provisionDurable(temporal, options);
+  });
+  afterAll(async () => {
+    await made?.cleanup();
+  });
+  return {
+    get h(): DurableHarness {
+      assert.ok(made !== undefined);
+      return made;
+    },
+  };
+}
+
+async function begin(h: DurableHarness) {
+  const owner = await h.participant();
+  return { owner, ...(await admit(h, owner)) };
+}
+
+describe('a Worker lost between two steps', () => {
+  const held = harness();
+
+  it('SP-242 SP-253 SP-256 SP-264 goes on at the step it was at, each call under its own identity', async () => {
+    const { h } = held;
+    const { attemptId } = await begin(h);
+    const storyteller = h.storyteller(submitting({ text: 'Between.' }));
+    await h.executeUntilLost(attemptId, storyteller, {
+      part: 'toolCall',
+      nth: 1,
+      when: 'before',
+    });
+    exporter.reset();
+    await h.replaceWorker();
+
+    assert.equal(await closedAs(temporal, attemptId), 'COMPLETED');
+    assert.deepEqual(await h.awaitEnd(attemptId), {
+      state: 'published',
+      passage: 1,
+    });
+    assert.deepEqual(storyteller.sends, [1, 1]);
+    assert.deepEqual(
+      await stepsOf(temporal, attemptId),
+      twoSteps(attemptId, `${attemptId}:e0`),
+    );
+    const report = h.attemptEnds.find((end) => end.attemptId === attemptId);
+    assert.equal(report?.toolCalls, 2);
+    assert.equal(report.refusedCalls, 0);
+    const turns = exporter
+      .getFinishedSpans()
+      .filter((span) => span.name === 'invoke_agent storyteller');
+    assert.equal(turns.length, 1);
+  }, 20_000);
+});
+
+describe('a Worker lost with a model call sent', () => {
+  const held = harness();
+
+  it('SP-242 the call is tried again and never sent again, and the attempt fails', async () => {
+    const { h } = held;
+    const { attemptId } = await begin(h);
+    const storyteller = h.storyteller(submitting({ text: 'Sent.' }));
+    await h.executeUntilLost(attemptId, storyteller, { sentCall: 2 });
+    await h.replaceWorker();
+
+    assert.equal(await closedAs(temporal, attemptId), 'COMPLETED');
+    assert.deepEqual(await h.awaitEnd(attemptId), {
+      state: 'failed',
+      reason: 'model_failure',
+    });
+    assert.deepEqual(storyteller.sends, [1, 1]);
+    assert.deepEqual(
+      (await stepsOf(temporal, attemptId)).filter(([, , tries]) => tries !== 1),
+      [['attemptModelStep', `${attemptId}:s2`, 2]],
+    );
+  }, 20_000);
+});
+
+describe('a Worker lost in a tool call', () => {
+  const held = harness();
+
+  it('SP-242 a committed write is not made again, and the turn goes on', async () => {
+    const { h } = held;
+    const { attemptId } = await begin(h);
+    const storyteller = h.storyteller(submitting({ text: 'Written once.' }));
+    await h.executeUntilLost(attemptId, storyteller, {
+      part: 'toolCall',
+      nth: 1,
+      when: 'after',
+    });
+    await h.replaceWorker();
+
+    assert.equal(await closedAs(temporal, attemptId), 'COMPLETED');
+    assert.deepEqual(await h.awaitEnd(attemptId), {
+      state: 'published',
+      passage: 1,
+    });
+    assert.deepEqual(storyteller.sends, [1, 1]);
+    assert.deepEqual(await revisionsOf(h, attemptId), [
+      { path: 'passage.md', revision: 1 },
+    ]);
+    assert.deepEqual(
+      await stepsOf(temporal, attemptId),
+      twoSteps(attemptId, `${attemptId}:e0`),
+    );
+  }, 20_000);
+
+  it('SP-244 a file that was read before the loss can be changed after it', async () => {
+    const { h } = held;
+    const { owner, storyId, attemptId } = await begin(h);
+    const [write, submit] = submitting({});
+    assert.ok(write && submit);
+    const storyteller = h.storyteller([
+      write,
+      tools(call('read_file', { path: 'passage.md' })),
+      tools(
+        call('edit_file', {
+          path: 'passage.md',
+          old_string: 'gutters',
+          new_string: 'holds',
+        }),
+      ),
+      submit,
+    ]);
+    await h.executeUntilLost(attemptId, storyteller, 3);
+    await h.replaceWorker();
+
+    assert.deepEqual(await h.awaitEnd(attemptId), {
+      state: 'published',
+      passage: 1,
+    });
+    assert.equal(
+      granted(await h.play.readStory(owner, storyId)).passage?.text,
+      'The lamp holds.',
+    );
+  }, 20_000);
+});
+
+describe('a Worker lost near the deadline', () => {
+  // 3 s more than the reserve of the final step, 30 s: a turn judged by the time of the second
+  // Worker would find that reserve reached at its first step.
+  const policy = (cap: string) => ({
+    cap,
+    steps: 8,
+    toolCalls: 40,
+    tokens: 20_000,
+    deadlineMs: 33_000,
+  });
+  const held = harness({
+    policy: {
+      opening: { live: policy('4000000'), scripted: policy('1000000') },
+    },
+  });
+
+  // About 6 s: the Worker is replaced only once less than the reserve is left.
+  it('SP-243 an answer taken before the loss is kept when the time left is short', async () => {
+    const { h } = held;
+    const { attemptId } = await begin(h);
+    const storyteller = h.storyteller(submitting({ text: 'In time.' }));
+    await h.executeUntilLost(attemptId, storyteller, 2);
+    await new Promise((resolve) => setTimeout(resolve, 3_500));
+    await h.replaceWorker();
+
+    assert.deepEqual(await h.awaitEnd(attemptId), {
+      state: 'published',
+      passage: 1,
+    });
+    assert.deepEqual(storyteller.sends, [1, 1]);
+  }, 30_000);
+});
+
+describe('a step that keeps failing', () => {
+  const held = harness();
+
+  it('SP-246 SP-258 ends the execution as failed after its last try, records no failure and leaves the attempt to recovery', async () => {
+    const { h } = held;
+    const { attemptId } = await begin(h);
+    h.atStep({ part: 'toolCall', when: 'before' }, () =>
+      Promise.reject(new Error('the database is gone')),
+    );
+    await h.execute(attemptId, h.storyteller(submitting({ text: 'Never.' })));
+
+    assert.equal(await closedAs(temporal, attemptId), 'FAILED');
+    assert.deepEqual((await stepsOf(temporal, attemptId)).at(-1), [
+      'attemptToolCall',
+      `${attemptId}:e0`,
+      3,
+    ]);
+    assert.equal(await stateOf(h, attemptId), 'running');
+    await h.runRecovery();
+    assert.deepEqual(await h.awaitEnd(attemptId), {
+      state: 'failed',
+      reason: 'model_failure',
+    });
+  }, 20_000);
+});
+
+describe('an execution cancelled from outside', () => {
+  const held = harness();
+
+  it('SP-247 records no end of its turn and takes no further step', async () => {
+    const { h } = held;
+    const { attemptId } = await begin(h);
+    const reached = deferred();
+    const gone = deferred();
+    h.atStep({ part: 'modelStep', nth: 1, when: 'before' }, async () => {
+      reached.resolve(undefined);
+      await gone.promise;
+    });
+    await h.execute(attemptId, h.storyteller(submitting({ text: 'No.' })));
+    await reached.promise;
+
+    await execution(temporal, attemptId).cancel();
+    await expect
+      .poll(async () =>
+        (await eventsOf(temporal, attemptId)).some(
+          (event) => event.activityTaskCancelRequestedEventAttributes,
+        ),
+      )
+      .toBe(true);
+    gone.resolve(undefined);
+
+    assert.equal(await closedAs(temporal, attemptId), 'CANCELLED');
+    assert.deepEqual(
+      (await stepsOf(temporal, attemptId)).map(([name]) => name),
+      ['attemptPrepare', 'attemptModelStep'],
+    );
+    assert.equal(await stateOf(h, attemptId), 'running');
+  }, 20_000);
+});
+
+describe('a permission lost between two steps', () => {
+  const held = harness();
+
+  it.each([
+    { part: 'toolCall' as const, nth: 1, written: 0 },
+    { part: 'modelStep' as const, nth: 2, written: 1 },
+  ])(
+    'SP-64 is read again before a $part, and nothing more is sent',
+    async ({ part, nth, written }) => {
+      const { h } = held;
+      const { storyId, attemptId } = await begin(h);
+      const storyteller = h.storyteller(submitting({ text: 'Erased.' }));
+      let writes: number | undefined;
+      h.atStep({ part, nth, when: 'before' }, async () => {
+        writes = (await revisionsOf(h, attemptId)).length;
+        await h.eraseWithoutRequest(storyId);
+      });
+      await h.execute(attemptId, storyteller);
+
+      assert.equal(await closedAs(temporal, attemptId), 'COMPLETED');
+      assert.deepEqual(await h.awaitEnd(attemptId), {
+        state: 'failed',
+        reason: 'cancelled',
+      });
+      assert.deepEqual(storyteller.sends, [1]);
+      assert.equal(writes, written);
+    },
+    20_000,
+  );
+});
+
+describe('a stored payload that is gone', () => {
+  const held = harness();
+
+  // Its own server: what it loses stays lost for every execution of the server.
+  it('SP-263 a step whose input cannot be read is not tried again, and no call is sent again', async () => {
+    const { h } = held;
+    const { attemptId } = await begin(h);
+    // Above the size at which a payload leaves the history.
+    const storyteller = h.storyteller(
+      submitting({ text: 'x'.repeat(150_000) }),
+    );
+    temporal.loseLaterPayloads();
+    await h.execute(attemptId, storyteller);
+
+    assert.equal(await closedAs(temporal, attemptId), 'FAILED');
+    const failures = (await eventsOf(temporal, attemptId)).flatMap(
+      (event) =>
+        event.activityTaskFailedEventAttributes?.failure?.applicationFailureInfo
+          ?.type ?? [],
+    );
+    assert.deepEqual(failures, ['PayloadDecodeError']);
+    assert.deepEqual((await stepsOf(temporal, attemptId)).at(-1), [
+      'attemptToolCall',
+      `${attemptId}:e0`,
+      1,
+    ]);
+    await h.runRecovery();
+    assert.deepEqual(await h.awaitEnd(attemptId), {
+      state: 'failed',
+      reason: 'model_failure',
+    });
+    assert.deepEqual(storyteller.sends, [1]);
+  }, 20_000);
+});

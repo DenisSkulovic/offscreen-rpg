@@ -537,6 +537,28 @@ it('SP-57 a read that failed with an operation error leaves no record either', a
   assert.deepEqual(made.saved, []);
 });
 
+it('SP-57 the error of a failed call says what kind of thing was thrown, and nothing of its message', async () => {
+  class QueryError extends Error {
+    override name = 'QueryError';
+  }
+  const thrown = new QueryError('insert failed for the secret page', {
+    cause: Object.assign(new TypeError('the secret page'), { code: '23505' }),
+  });
+  const made = callOf(
+    { result: { ...failedBeforeEffect, cause: thrown }, once: true },
+    'submit',
+  );
+  await assert.rejects(made.run(), (error) => {
+    assert.ok(error instanceof Error);
+    assert.equal(
+      error.message,
+      'the tool submit failed before it had any effect: QueryError, TypeError 23505',
+    );
+    assert.equal(error.cause, undefined);
+    return true;
+  });
+});
+
 it('SP-64 a call stopped from outside before any effect ends with the reason it was stopped with', async () => {
   const reason = new Error('the Worker shuts down');
   for (const result of [cancelled, failedBeforeEffect]) {

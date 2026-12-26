@@ -1,12 +1,10 @@
-// Specification: the two ends of writing a passage and the turn between them: the order of an attempt
-// and how it ends (SP-50, SP-52, SP-64, SP-82, SP-172, SP-202), what a turn is prepared with (SP-197,
-// SP-245) and the one span of the turn (SP-223, SP-253 to SP-255). Each step is a fake here; whole
-// attempts are proved in step.integration.
+// Specification: the two ends of writing a passage: the order in which an attempt is prepared and
+// finished, and how it ends (SP-50, SP-52, SP-64, SP-82, SP-172, SP-202), what a turn is prepared
+// with (SP-197, SP-245) and the one span of the turn (SP-223, SP-253 to SP-255). Each step is a fake
+// here; whole attempts are proved in step.integration, and the turn between the ends in the durable
+// cases.
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { beforeEach, it } from 'vitest';
-import { context, trace } from '@opentelemetry/api';
-import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
 import { z } from 'zod';
 import { bindLocalTool } from '@offscreen/agents/composition';
 import type {
@@ -15,14 +13,8 @@ import type {
   PublishOutcome,
 } from '../attempts/attempt.types.js';
 import { exporter } from '../../test/fixtures/run-spans.js';
-import type {
-  FinishedTurn,
-  PreparedTurn,
-  TurnSteps,
-} from './turn/turn.types.js';
+import type { FinishedTurn } from './turn/turn.types.js';
 import { WritePassageService } from './write-passage.service.js';
-
-context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());
 
 beforeEach(() => {
   exporter.reset();
@@ -68,51 +60,21 @@ const submit = bindLocalTool(
   },
   () => Promise.reject(new Error('no tool is run by the binding')),
 );
-const proposed = {
-  ordinal: 0,
-  effectKey: 'attempt:e0',
-  toolName: 'submit',
-  toolCallId: 'call',
-  input: {},
-};
-const asked = {
-  stepId: 'attempt:s1',
-  instructions: 'Write.',
-  messages: [],
-  exposure: ['submit'],
-  finalOnly: false,
-  terminal: { tool: 'submit' },
-  remaining: { deadlineAt: 0, inputTokens: 0, outputTokens: 0 },
-};
-
 /** What each step answers; by default the Storyteller submits and the passage is published. */
 interface Answers {
   readonly begun?: BegunAttempt;
   readonly sameConfiguration?: boolean;
-  readonly turn?: FinishedTurn | Error;
-  /** What the turn does with the steps it is given. */
-  readonly conducting?: (steps: TurnSteps) => Promise<void>;
+  readonly turn?: FinishedTurn;
   readonly publication?: PublishOutcome;
   readonly failed?: FailedAttempt;
   readonly withdrawn?: boolean;
   /** The run is stopped from outside while the attempt's permission is read, with this reason. */
   readonly runAborted?: Error;
-  /** The run is stopped from outside during the turn, with this reason. */
-  readonly abortedInTurn?: Error;
-  /** A model call finds the attempt withdrawn, and the run is then stopped from outside. */
-  readonly withdrawnInStep?: boolean;
 }
-
-/** A span made by a step, as the model call and the tool call make theirs. */
-const probe = (name: string) => {
-  trace.getTracer('probe').startSpan(name).end();
-};
 
 function composed(answers: Answers) {
   const done: unknown[] = [];
   const signals: boolean[] = [];
-  const prepared: PreparedTurn[] = [];
-  const given: unknown[] = [];
   const execution = new AbortController();
   const answer = <T>(step: readonly unknown[], value: T) => {
     done.push(step);
@@ -164,27 +126,10 @@ function composed(answers: Answers) {
     },
     {
       bind: () => answer(['tools'], [submit]),
-      answerCall: (input, signal) => {
-        given.push(['tool', input, signal.aborted]);
-        probe('tool call');
-        return Promise.resolve({
-          outcome: { kind: 'ok' as const, output: {} },
-          filesRead: input.filesRead,
-          withdrawn: false,
-        });
-      },
     },
     {
       requireWriter: (mode) => {
         done.push(['writer', mode]);
-      },
-      generate: (input) => {
-        given.push(['model', input]);
-        probe('model call');
-        return Promise.resolve({
-          observation: { kind: 'cancelled', code: 'cancelled' },
-          withdrawn: answers.withdrawnInStep === true,
-        });
       },
     },
     {
@@ -194,47 +139,27 @@ function composed(answers: Answers) {
           answers.publication ?? { state: 'published', passage: 3 },
         ),
     },
-    {
-      conduct: async (turn, steps) => {
-        done.push(['turn']);
-        prepared.push(turn);
-        if (answers.abortedInTurn !== undefined) {
-          execution.abort(answers.abortedInTurn);
-        }
-        await answers.conducting?.(steps);
-        if (answers.withdrawnInStep === true) {
-          await steps.generate(asked);
-          execution.abort(new Error('the Worker shuts down'));
-        }
-        if (answers.turn instanceof Error) {
-          throw answers.turn;
-        }
-        return answers.turn ?? sealed;
-      },
-    },
   );
-  return { service, execution, done, signals, prepared, given };
+  return { service, execution, done, signals };
 }
 
+/** Prepares the attempt and, where it has a turn, finishes it with what the turn answered. */
 async function write(answers: Answers) {
-  const { service, execution, done, signals, prepared, given } =
-    composed(answers);
-  const writing = () =>
-    service.write({
-      attemptId: 'attempt',
-      executionRef: 'run-1',
-      signal: execution.signal,
-    });
-  const thrown =
-    answers.turn instanceof Error
-      ? answers.turn
-      : (answers.abortedInTurn ??
-        (answers.withdrawn === true ? undefined : answers.runAborted));
-  if (thrown !== undefined) {
-    await assert.rejects(writing(), (error) => error === thrown);
-    return { end: undefined, done, signals, prepared, given };
+  const { service, execution, done, signals } = composed(answers);
+  const names = { attemptId: 'attempt', executionRef: 'run-1' };
+  const prepared = await service.prepare(names, execution.signal);
+  if (prepared.kind === 'end') {
+    return { end: prepared.end, done, signals, turn: undefined };
   }
-  return { end: await writing(), done, signals, prepared, given };
+  const { turn, scope: given, span } = prepared;
+  const finished = answers.turn ?? sealed;
+  const end = await service.finish({
+    ...names,
+    mode: given.mode,
+    span,
+    finished,
+  });
+  return { end, done, signals, turn };
 }
 
 const turnSpans = () =>
@@ -247,15 +172,9 @@ const begin = [
   ['begin', 'attempt', 'run-1'],
 ];
 const finishing = ['attempt', 'attempt', 'run-1', 'scripted'];
-const preparing = [
-  ['permission'],
-  ['scope'],
-  ['tools'],
-  ['briefing'],
-  ['turn'],
-];
+const preparing = [['permission'], ['scope'], ['tools'], ['briefing']];
 
-it('SP-50 an attempt is begun, its configuration checked, its tools bound before it is briefed, its turn taken and its passage published', async () => {
+it('SP-50 an attempt is begun, its configuration checked and its tools bound before it is briefed, and finished by publishing its passage', async () => {
   const { end, done } = await write({});
   assert.deepEqual(end, { state: 'published', passage: 3 });
   assert.deepEqual(done, [
@@ -268,8 +187,7 @@ it('SP-50 an attempt is begun, its configuration checked, its tools bound before
 });
 
 it('SP-245 SP-197 the turn is prepared once, with its instructions, first message, tools and deadline', async () => {
-  const { prepared, done } = await write({});
-  const [turn] = prepared;
+  const { turn, done } = await write({});
   assert.ok(turn);
   assert.equal(turn.definition.instructions, 'Write.');
   assert.deepEqual(
@@ -288,41 +206,8 @@ it('SP-245 SP-197 the turn is prepared once, with its instructions, first messag
   );
 });
 
-it('SP-50 SP-64 the steps of the turn are the attempt’s model step and its bound tools', async () => {
-  const { given } = await write({
-    conducting: async (steps) => {
-      await steps.generate(asked);
-      assert.deepEqual(await steps.invokeTool(proposed, []), {
-        outcome: { kind: 'ok', output: {} },
-        filesRead: [],
-        withdrawn: false,
-      });
-      assert.equal(steps.isCancelled(), false);
-    },
-  });
-  const execution = { attemptId: 'attempt', executionRef: 'run-1', scope };
-  assert.deepEqual(given, [
-    ['model', { ...execution, request: asked }],
-    ['tool', { ...execution, call: proposed, filesRead: [] }, false],
-  ]);
-});
-
-it('SP-253 SP-223 the turn is one span, and every step of it runs as its child', async () => {
-  await write({
-    conducting: async (steps) => {
-      await steps.generate(asked);
-      await steps.invokeTool(proposed, []);
-    },
-  });
-  const planned = createHash('sha256')
-    .update('attempt')
-    .digest('hex')
-    .slice(0, 16);
-  const parents = exporter
-    .getFinishedSpans()
-    .filter((span) => span.name.endsWith(' call'))
-    .map((span) => span.parentSpanContext?.spanId);
-  assert.deepEqual(parents, [planned, planned]);
+it('SP-253 SP-223 an attempt has one span of its turn, with how it ended', async () => {
+  await write({});
   const [span, ...rest] = turnSpans();
   assert.ok(span);
   assert.equal(rest.length, 0);
@@ -344,11 +229,6 @@ it('SP-255 the calls the turn refused are written when it ends', async () => {
       .length,
     1,
   );
-});
-
-it('SP-254 an attempt left to recovery has no span of its turn written', async () => {
-  await write({ turn: new Error('the database is gone') });
-  assert.deepEqual(turnSpans(), []);
 });
 
 it('SP-52 SP-223 an attempt whose configuration changed fails without a turn', async () => {
@@ -382,26 +262,17 @@ it('SP-82 a failed turn whose attempt is sealed after all is published', async (
   assert.deepEqual(done.at(-1), ['publish', 'attempt', 'run-1', tally]);
 });
 
-it('SP-82 SP-175 an attempt an earlier run sealed or published takes no turn and is published once more', async () => {
-  for (const state of ['sealed', 'published']) {
+it('SP-82 an attempt that is not this execution’s to prepare is left as it is', async () => {
+  for (const state of ['running', 'sealed', 'published']) {
     const { end, done } = await write({ begun: { kind: 'other', state } });
-    assert.deepEqual(end, { state: 'published', passage: 3 });
-    assert.deepEqual(done, [
-      ...begin,
-      ['publish', 'attempt', 'run-1', undefined],
-    ]);
+    assert.deepEqual(end, { state: 'left', reason: state });
+    assert.deepEqual(done, begin);
   }
 });
 
-it('SP-50 an attempt that is not this run’s, or whose publication did not happen, is left as it is', async () => {
-  const other = await write({ begun: { kind: 'other', state: 'running' } });
-  assert.deepEqual(other.end, { state: 'left', reason: 'running' });
-  assert.deepEqual(other.done, begin);
-  const fenced = await write({ publication: { state: 'fenced' } });
-  assert.deepEqual(fenced.end, {
-    state: 'left',
-    reason: 'publication fenced',
-  });
+it('SP-50 an attempt whose publication did not happen is left as it is', async () => {
+  const { end } = await write({ publication: { state: 'fenced' } });
+  assert.deepEqual(end, { state: 'left', reason: 'publication fenced' });
 });
 
 it('SP-64 SP-131 an attempt withdrawn before its turn reads and sends nothing, and fails as cancelled', async () => {
@@ -415,30 +286,24 @@ it('SP-64 SP-131 an attempt withdrawn before its turn reads and sends nothing, a
 });
 
 it('SP-64 a run stopped from outside before its turn records no failure and ends with the reason it was stopped with', async () => {
-  const { done, signals } = await write({
-    runAborted: new Error('the Worker shuts down'),
+  const reason = new Error('the Worker shuts down');
+  const { service, execution, done, signals } = composed({
+    runAborted: reason,
   });
+  await assert.rejects(
+    service.prepare(
+      { attemptId: 'attempt', executionRef: 'run-1' },
+      execution.signal,
+    ),
+    (error) => error === reason,
+  );
   assert.deepEqual(
     signals,
     [true],
-    'the turn’s cancellation follows the run’s',
+    'the preparation’s cancellation follows the run’s',
   );
   assert.deepEqual(done.slice(2), [['configuration'], ['permission']]);
   assert.deepEqual(turnSpans(), []);
-});
-
-it('SP-64 a run stopped from outside during its turn neither records an end nor publishes', async () => {
-  for (const turn of [
-    sealed,
-    failedTurn('model_failure', 'generation-failed'),
-  ]) {
-    const { done } = await write({
-      turn,
-      abortedInTurn: new Error('the Worker shuts down'),
-    });
-    assert.deepEqual(done.at(-1), ['turn']);
-    assert.deepEqual(turnSpans(), []);
-  }
 });
 
 it('SP-64 a withdrawn attempt is recorded as cancelled, also when its run is stopped from outside', async () => {
@@ -448,15 +313,6 @@ it('SP-64 a withdrawn attempt is recorded as cancelled, also when its run is sto
   });
   assert.deepEqual(end, { state: 'failed' });
   assert.deepEqual(done.at(-1), ['fail', 'attempt', 'cancelled', undefined]);
-});
-
-it('SP-64 a turn whose step found the attempt withdrawn is ended, also when its run is then stopped from outside', async () => {
-  const { end, done } = await write({
-    withdrawnInStep: true,
-    turn: failedTurn('model_failure', 'generation-failed'),
-  });
-  assert.deepEqual(end, { state: 'failed' });
-  assert.deepEqual(done.at(-1), ['fail', 'attempt', 'model_failure', tally]);
 });
 
 /** The value as it arrives over JSON, which must be the value that was sent. */
