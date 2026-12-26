@@ -55,7 +55,7 @@ export interface AnsweredCall {
   readonly filesRead: readonly FileRead[];
 }
 
-/** The tools bound for one turn: and how to run a call of them. */
+/** The tools bound for one turn, and how to run a call of them. */
 export interface BoundTools {
   readonly bindings: readonly LocalToolBinding[];
   invoke(call: ToolInvocation, context: CallContext): Promise<AnsweredCall>;

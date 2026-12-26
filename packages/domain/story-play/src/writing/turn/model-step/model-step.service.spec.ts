@@ -42,6 +42,8 @@ interface Case {
   readonly fails?: Error;
   /** Text the model writes during the call. */
   readonly pieces?: readonly string[];
+  /** The name the turn gives the step; its third by default. */
+  readonly stepId?: string;
   /** Whether the host takes a preview piece. */
   readonly taken?: boolean;
   /** The permission asked before the call finds the attempt withdrawn. */
@@ -138,7 +140,7 @@ function stepOver(given: Case) {
     },
   };
   const request: StepRequest = {
-    stepId: 'turn-s3',
+    stepId: given.stepId ?? 'turn-s3',
     instructions: '',
     messages: [],
     exposure: [],
@@ -215,6 +217,25 @@ it('SP-69 the tool calls of a failed answer are recorded as never run, under the
   assert.equal(answer.failure, 'cancelled');
   assert.deepEqual(made.unrun, [
     { effectKey: 'step-3:call-1', tool: 'write_file', input: { path: 'a' } },
+  ]);
+});
+
+it('SP-181 SP-69 a step is numbered by all the digits that end its name', async () => {
+  const made = stepOver({
+    stepId: 'turns-of-s2:s12',
+    pieces: ['The door '],
+    answer: {
+      kind: 'failed',
+      reason: 'cancelled',
+      unusedCalls: [
+        { toolCallId: 'call-1', toolName: 'write_file', input: { path: 'a' } },
+      ],
+    },
+  });
+  await made.generate();
+  assert.deepEqual(made.offered, [['attempt-1', 12, 'The door ']]);
+  assert.deepEqual(made.unrun, [
+    { effectKey: 'step-12:call-1', tool: 'write_file', input: { path: 'a' } },
   ]);
 });
 
