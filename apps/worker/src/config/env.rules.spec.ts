@@ -36,7 +36,7 @@ const release = (deployment: 'production' | 'staging') => ({
   ...liveEnv,
   OFFSCREEN_DEPLOYMENT: deployment,
   WORKFLOW_BUNDLE_PATH: 'b.js',
-  ...periods('3d', '4d'),
+  ...periods('3d', '5d'),
 });
 
 test('WRK-2: an empty environment is refused by setting names, each named once', () => {
@@ -61,7 +61,7 @@ test('WRK-50: scripted routes are refused outside the development deployment', (
         ...env,
         OFFSCREEN_DEPLOYMENT: deployment,
         WORKFLOW_BUNDLE_PATH: 'b.js',
-        ...periods('3d', '4d'),
+        ...periods('3d', '5d'),
       }),
       invalid('WRITER_ROUTES, OFFSCREEN_DEPLOYMENT'),
     );
@@ -259,12 +259,12 @@ test.each([
 );
 
 test('WRK-67 a release is accepted with its periods, read in seconds', () => {
-  const given = { ...release('production'), ...periods('72h', '5760m') };
+  const given = { ...release('production'), ...periods('72h', '7200m') };
 
   const config = readWorkerConfig(given);
 
   assert.equal(config.TEMPORAL_HISTORY_RETENTION, 259_200);
-  assert.equal(config.TEMPORAL_PAYLOAD_EXPIRY, 345_600);
+  assert.equal(config.TEMPORAL_PAYLOAD_EXPIRY, 432_000);
 });
 
 test('WRK-67 development goes on without the periods', () => {
@@ -294,10 +294,10 @@ test.each([
   assert.equal(message, invalid('TEMPORAL_HISTORY_RETENTION'));
 });
 
-// 7 days are 517470 s of expiry, 15.5 minutes of execution and one day for the deletion.
+// 7 days are 5 days of expiry, one day for the longest run and one day for the deletion.
 test.each([
-  { history: '1d', payload: '517470s' },
-  { history: '1d', payload: '143h' },
+  { history: '1d', payload: '432000s' },
+  { history: '3d', payload: '5d' },
 ])(
   'WRK-68 an expiry of $payload is inside the bound of 7 days',
   ({ history, payload }) => {
@@ -310,9 +310,9 @@ test.each([
 );
 
 test.each([
-  { history: '1d', payload: '517471s' },
-  { history: '1d', payload: '144h' },
-  { history: '6d', payload: '4d' },
+  { history: '1d', payload: '432001s' },
+  { history: '1d', payload: '121h' },
+  { history: '6d', payload: '5d' },
 ])(
   'WRK-68 a history of $history with an expiry of $payload passes the bound and is refused',
   ({ history, payload }) => {
@@ -327,25 +327,28 @@ test.each([
   },
 );
 
-// An execution takes 930 s at most, and its history of one day follows.
-test('WRK-69 an expiry at the end of the execution and its history is accepted', () => {
-  const given = { ...release('staging'), ...periods('1d', '87330s') };
+// A run takes a day at most, and its history of one day follows.
+test('WRK-69 an expiry later than the run and its history is accepted', () => {
+  const given = { ...release('staging'), ...periods('1d', '172801s') };
 
   const config = readWorkerConfig(given);
 
-  assert.equal(config.TEMPORAL_PAYLOAD_EXPIRY, 87_330);
+  assert.equal(config.TEMPORAL_PAYLOAD_EXPIRY, 172_801);
 });
 
-test('WRK-69 an expiry one second before the execution and its history are over is refused', () => {
-  const given = { ...release('production'), ...periods('1d', '87329s') };
+test.each([{ payload: '172800s' }, { payload: '172799s' }])(
+  'WRK-69 an expiry of $payload, not later than the run and its history, is refused',
+  ({ payload }) => {
+    const given = { ...release('production'), ...periods('1d', payload) };
 
-  const message = refusal(given);
+    const message = refusal(given);
 
-  assert.equal(
-    message,
-    invalid('TEMPORAL_HISTORY_RETENTION, TEMPORAL_PAYLOAD_EXPIRY'),
-  );
-});
+    assert.equal(
+      message,
+      invalid('TEMPORAL_HISTORY_RETENTION, TEMPORAL_PAYLOAD_EXPIRY'),
+    );
+  },
+);
 
 test.todo(
   'WRK-71 a drain deadline not above the longest try of a step is refused',
