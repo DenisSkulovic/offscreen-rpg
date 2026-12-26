@@ -121,8 +121,8 @@ A question without an answer is an entry under Open questions, and the row links
 6. **Two readers understand the same thing.** No "appropriate", "fast", "properly", "as needed", "etc." or "supports".
 7. **It can be shown false** by a test, or ends with the one other way it is verified: `(inspection)`, `(analysis)` or `(demonstration)`.
 8. **It names no mechanism** that could be replaced while the promise is kept. The parts have their own sections.
-9. **`(not built)` ends a statement** that is accepted and not met yet.
-10. **It ends with the promise it keeps,** `(for CA-P2)` ([promises](#promises)). The order is: the obligation, its verification method, the sentence that says what would go wrong without it, the promise.
+9. **`(not built)` marks a statement** that is accepted and not met yet.
+10. **It ends with the promise it keeps,** `(for CA-P2)` ([promises](#promises)). The order is: the obligation, its verification method or `(not built)`, the sentence that says what would go wrong without it, the promise.
 11. **What another unit must do stands in that unit's set.** Here it is linked, never repeated.
 12. **It holds no history:** no date, approval, work item, migration number, pinned commit or test result. Git, the work items and the decision records keep those.
 
