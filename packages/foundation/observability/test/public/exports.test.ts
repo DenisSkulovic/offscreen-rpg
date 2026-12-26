@@ -13,7 +13,7 @@ test('OBS-36 @offscreen/observability exports exactly createLogger and createStd
   expect(names).toStrictEqual(['createLogger', 'createStdoutDestination']);
 });
 
-test('OBS-37 the config entry exports exactly InvalidTelemetryConfigError and readTelemetryConfig', () => {
+test('OBS-36 the config entry exports exactly InvalidTelemetryConfigError and readTelemetryConfig', () => {
   const names = Object.keys(config).sort();
 
   expect(names).toStrictEqual([
@@ -22,19 +22,19 @@ test('OBS-37 the config entry exports exactly InvalidTelemetryConfigError and re
   ]);
 });
 
-test('OBS-38 the startup entry exports exactly startTelemetry', () => {
+test('OBS-36 the startup entry exports exactly startTelemetry', () => {
   const names = Object.keys(startup);
 
   expect(names).toStrictEqual(['startTelemetry']);
 });
 
-test('OBS-39 the pool-metrics entry exports exactly withPoolMetrics', () => {
+test('OBS-36 the pool-metrics entry exports exactly withPoolMetrics', () => {
   const names = Object.keys(poolMetrics);
 
   expect(names).toStrictEqual(['withPoolMetrics']);
 });
 
-test('OBS-40 the agent-tracing entry exports exactly startAgentTracing', () => {
+test('OBS-36 the agent-tracing entry exports exactly startAgentTracing', () => {
   const names = Object.keys(agentTracing);
 
   expect(names).toStrictEqual(['startAgentTracing']);

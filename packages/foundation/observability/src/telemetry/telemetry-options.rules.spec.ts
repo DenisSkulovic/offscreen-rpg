@@ -34,7 +34,7 @@ test.each([
     origin: 'https://collector.test',
   },
 ])(
-  'OBS-7 OBS-12 the endpoint $endpoint is read as the origin $origin, and every trace is sampled',
+  'OBS-7 OBS-57 the endpoint $endpoint is read as the origin $origin, and every trace is sampled',
   ({ endpoint, origin }) => {
     const decision = decideTelemetry({ enabled: true, endpoint });
 

@@ -51,3 +51,8 @@ Provide PostgreSQL to the API, the Worker, the migration Job, the billing repair
 - Logical replication, sharding or more than one database cluster.
 - Consumers verifying the server's certificate inside the cluster: the network policy (PG-7) limits who reaches the server. An external database may require verification in its `uri`.
 - Backups that survive deleting the Kind cluster when the object store is inside it (KND).
+
+## Open questions
+
+- **Defect:** the server's log can hold the text of a story or a prompt. When the server refuses a statement, it logs the refused row or a piece of the value by default, and neither this cluster nor the [development server](../../../../compose.yaml) changes that. [Logs never contain story content](../../../../docs/system/privacy-and-data-lifecycle.md#invariants). Target: `log_error_verbosity = terse` on both, which leaves out the row but not a value that the message itself quotes, and `log_parameter_max_length_on_error` stays 0, its default. Decides: the tech lead, how.
+- **Needs clarification:** does a confirmed change survive a restart of the server? PostgreSQL confirms it by default only once it is on disk, but no statement here keeps that default. A lost volume may cost the last 5 minutes (PG-13). A failover may cost confirmed changes too; the affected work then [stops until it is reconciled](../../../../docs/system/durability-and-recovery.md#invariants). Before an environment runs more than one instance, the owner decides whether a standby must confirm first. Recommended: a statement that `fsync`, `full_page_writes` and `synchronous_commit` stay on. Decides: the tech lead.
