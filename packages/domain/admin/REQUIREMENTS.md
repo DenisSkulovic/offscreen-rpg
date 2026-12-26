@@ -113,8 +113,8 @@ Constrained by [finding an account](../../../docs/product/experience/operator-ac
 
 - **AD-8** `listAccounts` returns exactly the existing users whose summary is granted to the caller; one who no longer exists is left out without a word.
   Of a person, `listAccounts` and `readAccount` tell the user id, the display name and the time of sign-up, and nothing more. (for AD-P1, AD-P2)
-- **AD-17** For a caller who may read the usage of every account, `listUsageAccounts` returns a page of at most `PAGE_SIZE` accounts that can spend, and says whether there are more.
-  Each has its user id, creation time, frozen or not, and in each mode the allowance, the settled money and the part that may still change; no name and no address. (for AD-P2, AD-P5)
+- **AD-17** For a caller who may read the usage of every account, `listUsageAccounts` returns at most `PAGE_SIZE` accounts that can spend, and whether there are more.
+  Each has its user id, creation time, frozen or not, and per mode the allowance, the settled money and the part that may still change; no name or address. (for AD-P2, AD-P5)
 
 ### Reading spending
 
@@ -169,9 +169,9 @@ Constrained by [every action is attributed](../../../docs/product/policies/opera
   Without it, the record would show that somebody tried, but not whose account. (for AD-P4)
 - **AD-50** Reading the platform's freeze leaves a row, and so does every refusal as `not_available`: also one that concerns no single account, and one by the database's clock (AD-29). (not built)
   Without it, an operator could try what they may not do, and nobody would see it. (for AD-P4)
-- **AD-24** A row names the operator, the environment, the action and its purpose, the outcome, the grant by its id, the account or the platform, the time, and an id: of the command, or one shared by the rows of a read.
+- **AD-24** A row names the operator, the environment, the action and its purpose, the outcome, the grant, the account or the platform, the time, and an id: of the command, or one shared by the rows of a read.
   It holds no name, address, amount, session, credential or content.
-  Without that limit, private facts would outlast the account. (for AD-P2, AD-P4)
+  Without that, private facts would outlast the account. (for AD-P2, AD-P4)
 - **AD-25** The row of a change says that it was allowed, not that it was made: what was saved stands in Usage's own record, under the same command id, with the operator and the reason ([USG-86, USG-190](../../commerce/usage/REQUIREMENTS.md#setting-limits)).
   Without it, a change that failed would stand on record as made. (for AD-P4)
 - **AD-70** An operator gives a reason for each look at an account too, and the record keeps it, with that of a refused request. (not built)
