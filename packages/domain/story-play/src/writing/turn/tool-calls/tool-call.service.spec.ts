@@ -537,11 +537,37 @@ it('SP-57 a read that failed with an operation error leaves no record either', a
   assert.deepEqual(made.saved, []);
 });
 
-it('SP-64 a call stopped from outside before any effect ends with the reason it was stopped with', async () => {
+it('SP-57 the error of a failed call says what kind of thing was thrown, and nothing of its message', async () => {
+  class QueryError extends Error {
+    override name = 'QueryError';
+  }
+  const thrown = new QueryError('insert failed for the secret page', {
+    cause: Object.assign(new TypeError('the secret page'), { code: '23505' }),
+  });
+  const made = callOf(
+    { result: { ...failedBeforeEffect, cause: thrown }, once: true },
+    'submit',
+  );
+  await assert.rejects(made.run(), (error) => {
+    assert.ok(error instanceof Error);
+    assert.equal(
+      error.message,
+      'the tool submit failed before it had any effect: QueryError, TypeError 23505',
+    );
+    assert.equal(error.cause, undefined);
+    return true;
+  });
+});
+
+// The Activity of the step ends it with the stop, whatever the service threw.
+it('SP-57 SP-64 a call stopped from outside before any effect ends with an error and leaves no record', async () => {
   const reason = new Error('the Worker shuts down');
   for (const result of [cancelled, failedBeforeEffect]) {
     const made = callOf({ result, stoppedBy: reason }, 'submit');
-    await assert.rejects(made.run(), (error) => error === reason);
+    await assert.rejects(
+      made.run(),
+      /^Error: the tool submit failed before it had any effect/,
+    );
     assert.deepEqual(made.saved, []);
   }
 });
@@ -590,7 +616,7 @@ it('SP-57 SP-204 a failed call of an erased story is still answered', async () =
 it('SP-57 a call cancelled from outside before any effect leaves no record; a withdrawn one does', async () => {
   const reason = new Error('the Worker shuts down');
   const outside = callOf({ result: cancelled, stoppedBy: reason }, 'echo');
-  await assert.rejects(outside.run(), (error) => error === reason);
+  await assert.rejects(outside.run(), /the tool echo failed/);
   assert.deepEqual(outside.saved, []);
   assert.ok(!outside.done.includes('announce story'));
   const withdrawn = await invoke(

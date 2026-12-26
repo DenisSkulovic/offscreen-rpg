@@ -19,6 +19,11 @@ export interface InvocationResult {
   outcome: ToolOutcome;
   /** Private disposition retained independently of the model projection. */
   disposition: EffectFact | { kind: 'none-observed' };
+  /**
+   * What the operation threw, beside an `operation-error` (AGT-159). It may hold content, so the
+   * consumer records no more of it than its own rules allow.
+   */
+  cause?: unknown;
   /** Third-party bindings only: what the code observed, kept by the consumer with the step record. */
   custody?: InvocationCustody;
 }

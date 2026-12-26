@@ -28,7 +28,7 @@ import {
 import { REPO_ROOT } from './repo-root.js';
 import { createDriver, type LostProcess } from './attempt-driver.js';
 import { seedLibrary, type SeededDocument } from './seed-library.js';
-import type { WritePassageService } from '../../src/writing/write-passage.service.js';
+import type { StoryPlayWorkerServices } from '../../src/story-play-worker.module.js';
 import type { StoryPlayConfig } from '../../src/story-play-config.types.js';
 import { type WriterRoute } from '../../src/schemas/writer-routes.schema.js';
 import { holdClearance } from './usage-evidence.js';
@@ -156,7 +156,7 @@ export interface RecoverOptions {
 /** What the durable harness needs of the in-process one: the product's config and attempt deps. */
 export interface HarnessInternals {
   readonly config: StoryPlayConfig;
-  passageWriter(): WritePassageService;
+  workerServices(): StoryPlayWorkerServices;
   bind(storyteller: ScriptedStoryteller, losing?: LostProcess): void;
 }
 
@@ -355,6 +355,20 @@ export interface ProvisionOptions {
   };
 }
 
+/**
+ * A step of an attempt, counted from 1 within its kind as the Workers come to it, and whether
+ * before it does anything or once it has done its work and before it reports.
+ */
+export interface StepAt {
+  readonly part: 'modelStep' | 'toolCall' | 'finish';
+  /** Absent, every step of the kind. */
+  readonly nth?: number;
+  readonly when: 'before' | 'after';
+}
+
+/** Where a Worker is lost: before a model call (its number), with one sent, or at a step. */
+export type LostAt = number | { readonly sentCall: number } | StepAt;
+
 /** The real workflows on the Temporal test server (VERIFICATION.md, Durable). */
 export interface DurableHarness extends Harness {
   /** The task queue of this harness's Workers. */
@@ -365,15 +379,19 @@ export interface DurableHarness extends Harness {
   /** Runs the real recovery workflow once. */
   runRecovery(): Promise<void>;
   /**
-   * Starts the attempt's real workflow and resolves once its Worker is lost, just before the
-   * attempt's model call `beforeCall`: that Worker polls, heartbeats and works no more. The file's
+   * Starts the attempt's real workflow and resolves once its Worker is lost at `at`: that Worker
+   * polls, heartbeats and works no more. The file's
    * Temporal server is started with `losesWorkers`.
    */
   executeUntilLost(
     attemptId: string,
     storyteller: ScriptedStoryteller,
-    beforeCall: number,
+    at: LostAt,
   ): Promise<void>;
+  /** Runs `run` around a step of the next executions; what it throws is the step's error. */
+  atStep(at: StepAt, run: () => Promise<void>): void;
+  /** Shuts the running Workers down, as a deployment does, and resolves once they have ended. */
+  shutDownWorkers(): Promise<void>;
   /** Starts a Worker in the place of a lost one. */
   replaceWorker(): Promise<void>;
   /** Starts a Worker of another build beside what runs, and sends new executions to it. */
@@ -836,7 +854,7 @@ export async function provision(
     const harness: Harness = {
       internals: {
         config,
-        passageWriter: () => driver.passageWriter(),
+        workerServices: () => driver.workerServices(),
         bind: (storyteller, losing) => {
           driver.bind(storyteller, losing);
         },

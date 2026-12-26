@@ -15,12 +15,12 @@ import {
   createUsageServices,
   type UsageServices,
 } from '@offscreen/usage/composition';
-import { createStoryPlayWorkerServices } from '../../src/story-play-worker.module.js';
+import {
+  createStoryPlayWorkerServices,
+  type StoryPlayWorkerServices,
+} from '../../src/story-play-worker.module.js';
 import type { StoryHost } from '../../src/story/story-host.types.js';
-import type {
-  AttemptEnd as ProductEnd,
-  WritePassageService,
-} from '../../src/writing/write-passage.service.js';
+import type { AttemptEnd as ProductEnd } from '../../src/writing/write-passage.service.js';
 import {
   requireWriterModel,
   toReservationRoute,
@@ -46,6 +46,7 @@ import type {
   ScriptedStep,
   ScriptedStoryteller,
 } from './harness.js';
+import { createExecutions } from './in-process-execution.js';
 import { losingTheSeal } from './lost-seal.js';
 import { isRefusal, type Mode, type StoryPlay } from './target.js';
 
@@ -144,7 +145,10 @@ async function installFaultTriggers(env: DriverEnvironment): Promise<void> {
 
 /** Where a process is lost: just before it prepares this model call, which is 1-based. */
 export interface LostProcess {
-  readonly beforeCall: number;
+  /** The model call that the process is lost at, which is 1-based. */
+  readonly call: number;
+  /** Before anything is sent, or with the request sent and no answer recorded. */
+  readonly when: 'before_send' | 'after_send';
   reached(): void;
   /**
    * A lost process does nothing more, so this rejects when the case is cleaned up. It resolves
@@ -191,6 +195,17 @@ export function createDriver(env: DriverEnvironment) {
   });
   let bound: StorytellerState | undefined;
   let lost: LostProcess | undefined;
+  const runExecution = createExecutions();
+
+  /** Holds the run for good at the model call it is to be lost at. */
+  const loseAt = async (call: number, when: LostProcess['when']) => {
+    if (lost?.call === call && lost.when === when) {
+      const here = lost;
+      lost = undefined;
+      here.reached();
+      await here.gone;
+    }
+  };
 
   let refusesSettlement = false;
   const real = createUsageServices();
@@ -287,8 +302,8 @@ export function createDriver(env: DriverEnvironment) {
       lost = losing;
     },
 
-    /** Durable runs: a writer whose model transport follows the bound, or the latest, script. */
-    passageWriter(): WritePassageService {
+    /** Durable runs: the Worker's services, whose model transport follows the bound, or the latest, script. */
+    workerServices(): StoryPlayWorkerServices {
       const serving = () => {
         const state = bound ?? latest;
         if (state === undefined) {
@@ -302,18 +317,19 @@ export function createDriver(env: DriverEnvironment) {
           prepareWire: async (request) => {
             const state = serving();
             const wire = await invokerOf(state).prepareWire(request);
-            const call = register(state, wire.bytes) + 1;
-            if (lost?.beforeCall === call) {
-              const here = lost;
-              lost = undefined;
-              here.reached();
-              await here.gone;
-            }
+            await loseAt(register(state, wire.bytes) + 1, 'before_send');
             return wire;
           },
-          invoke: (request, ctx) => invokerOf(serving()).invoke(request, ctx),
+          invoke: async (request, ctx) => {
+            const state = serving();
+            const invoker = invokerOf(state);
+            const { bytes } = await invoker.prepareWire(request);
+            const outcome = await invoker.invoke(request, ctx);
+            await loseAt(register(state, bytes) + 1, 'after_send');
+            return outcome;
+          },
         }),
-      ).writePassage;
+      );
     },
 
     storyteller(steps: readonly ScriptedStep[]): ScriptedStoryteller {
@@ -369,16 +385,19 @@ export function createDriver(env: DriverEnvironment) {
       });
       const db =
         fault?.at === 'seal_unacknowledged' ? losingTheSeal(env.db) : env.db;
-      const { writePassage: writer } = createStoryPlayWorkerServices(
+      const services = createStoryPlayWorkerServices(
         withPreview({ ...env.config, usage, db }),
         modelsOver(invoker),
       );
       try {
-        const end = await writer.write({
-          attemptId,
-          executionRef: options?.execution ?? `execution-${attemptId}`,
-          signal: controller.signal,
-        });
+        const end = await runExecution(
+          services,
+          {
+            attemptId,
+            executionRef: options?.execution ?? `execution-${attemptId}`,
+          },
+          controller.signal,
+        );
         return await endOf(env, attemptId, end);
       } catch (error) {
         if (

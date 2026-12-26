@@ -19,6 +19,7 @@ import {
   decideErasedAnswer,
   decideRecordedAnswer,
   decideSealedSubmission,
+  describeCause,
   describeResult,
   digestCall,
   isAbandoned,
@@ -79,6 +80,8 @@ interface CopyAnswer {
   readonly outcome: ToolOutcome;
   /** Nothing is recorded of this copy, so its step ends with an error (SP-57). */
   readonly toRunAgain?: boolean;
+  /** What the tool of such a copy threw. */
+  readonly cause?: unknown;
 }
 
 /**
@@ -132,14 +135,14 @@ export class ToolCallService {
       filesRead: held,
     });
     const binding = bindings.find((bound) => bound.name === call.toolName);
-    const { outcome, toRunAgain } = await new ToolSpanState(attempt).traceTool(
-      call,
-      binding !== undefined,
-      () => this.invoke({ attempt, binding, cancellation }, call),
+    const { outcome, toRunAgain, cause } = await new ToolSpanState(
+      attempt,
+    ).traceTool(call, binding !== undefined, () =>
+      this.invoke({ attempt, binding, cancellation }, call),
     );
     // Thrown once the span is written, so that it says what the copy came to.
     if (toRunAgain === true) {
-      this.endWithError(call, cancellation);
+      this.endWithError(call, cause);
     }
     return {
       outcome,
@@ -187,12 +190,11 @@ export class ToolCallService {
     return bindings;
   }
 
-  private endWithError(
-    { toolName }: ToolInvocation,
-    cancellation: AttemptCancellation,
-  ): never {
-    cancellation.throwIfStoppedFromOutside();
-    throw new Error(`the tool ${toolName} failed before it had any effect`);
+  /** The error says what kind of thing failed, and holds no content (SP-57, SP-174). */
+  private endWithError({ toolName }: ToolInvocation, cause: unknown): never {
+    throw new Error(
+      `the tool ${toolName} failed before it had any effect: ${describeCause(cause)}`,
+    );
   }
 
   private async invoke(
@@ -301,12 +303,12 @@ export class ToolCallService {
       readonly abandoned?: boolean;
     },
   ): Promise<CopyAnswer> {
-    const { outcome, disposition, custody } = result;
+    const { outcome, disposition, custody, cause } = result;
     const described =
       outcome.kind === 'unknown'
         ? { state: 'unknown' as const, outcome: undefined }
         : describeResult(kind, result);
-    return this.record(scope, call, {
+    const answered = await this.record(scope, call, {
       result: {
         ...described,
         inputDigest:
@@ -317,6 +319,7 @@ export class ToolCallService {
       },
       answer: outcome,
     });
+    return { ...answered, cause };
   }
 
   /**

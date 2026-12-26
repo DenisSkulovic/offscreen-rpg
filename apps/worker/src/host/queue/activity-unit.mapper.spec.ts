@@ -21,13 +21,13 @@ test('WRK-8 WRK-38: a unit is named by its role, queue, Activity type, Workflow 
     toActivityUnitIdentity(
       'story-play',
       'queue',
-      activityContext({ kind: 'attemptRun', attempt: 2 }).info,
+      activityContext({ kind: 'attemptFinish', attempt: 2 }).info,
     ),
     {
       role: 'story-play',
       system: 'temporal',
       source: 'queue',
-      unitKind: 'attemptRun',
+      unitKind: 'attemptFinish',
       unitId: 'wf-1/run-1/7',
       attempt: 2,
     },

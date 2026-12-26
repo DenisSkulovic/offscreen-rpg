@@ -33,6 +33,8 @@ Six histories were recorded there from the build of `4c5c875775`, on a Temporal 
 | `illustration`        | `storyIllustrationWorkflow`: submit, poll, finish |
 | `illustration-cancel` | the same, cancelled past its deadline             |
 
+The three `attempt` histories hold the one Activity `attemptRun`, which the Workflow no longer asks for: they must be recorded again before they can be replayed.
+
 All six replayed on the ES module build with `Worker.runReplayHistory`. With one Activity name changed, the two illustration histories were refused.
 
 ## Scope

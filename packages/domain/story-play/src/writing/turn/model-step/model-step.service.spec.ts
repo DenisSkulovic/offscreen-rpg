@@ -273,6 +273,15 @@ it('SP-64 a step that finds the attempt withdrawn answers so', async () => {
   assert.equal((await made.generate()).withdrawn, true);
 });
 
+it('SP-64 a step that finds the attempt withdrawn makes no model call', async () => {
+  const made = stepOver({ withdrawn: true });
+  assert.deepEqual(await made.generate(), {
+    observation: { kind: 'cancelled', code: 'cancelled' },
+    withdrawn: true,
+  });
+  assert.equal(made.funded.length, 0);
+});
+
 it('SP-64 a step stopped from outside answers nothing and ends with the reason it was stopped with', async () => {
   const reason = new Error('the Worker shuts down');
   const made = stepOver({ stoppedBy: reason });

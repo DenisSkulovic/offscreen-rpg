@@ -33,9 +33,9 @@ The files and the services are specified in [REQUIREMENTS.md](REQUIREMENTS.md#fi
 
 ## Realization and known gaps
 
-- **Integrated through Story Play.** Story Play runs the turn inside one Temporal Activity, not as Workflow code, covered by Story Play's own suites. This package's tests are provider-free and in-process. Funded execution is not established here; see Story Play and [STATUS](../../../STATUS.md).
+- **Integrated through Story Play.** Story Play runs the turn as Temporal Workflow code, with each model call and tool call an Activity, covered by Story Play's own suites. This package's tests are provider-free and in-process. Funded execution is not established here; see Story Play and [STATUS](../../../STATUS.md).
 - **Custody is persisted by the consumer.** The Mastra bindings return custody (AGT-62); Story Play's effect records keep the intent digest and tool version, not the raw input digest or the effective input. What of it is needed is an [open question](REQUIREMENTS.md#open-questions).
-- **Work under way.** An Activity that runs again takes the turn from its first step and finds the recorded model calls by step id and the tool calls by effect key. A change of the step request, the order of port calls or the outcome can so send it astray (AGT-72). Nothing compares the tools of such a run with those admitted; that is a [known defect](../../domain/story-play/REQUIREMENTS.md#defects-to-fix).
+- **Work under way.** A running turn is continued by replaying its Workflow code, so a change of the step request, the order of port calls or the outcome can send it astray (AGT-72). The Worker pins a run to its build. Nothing compares the tools of a task with those admitted; that is a [known defect](../../domain/story-play/REQUIREMENTS.md#defects-to-fix).
 
 ## Build and test
 

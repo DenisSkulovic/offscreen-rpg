@@ -1,48 +1,88 @@
-// The attempt's Workflow (SP-50, SP-80). It holds no state of its own: the database says what
-// happened, so every end other than a cancellation simply returns and leaves the rest to
-// recovery. This file is bundled for the Workflow sandbox: it imports Temporal and types only.
+// The attempt's Workflow (SP-50, SP-80, SP-242): it prepares the attempt, conducts the
+// Storyteller's turn over an Activity for each model call and tool call, and finishes it. The
+// database says what happened, so a step that fails for good ends the execution as failed and
+// leaves the attempt to recovery, and a cancelled execution takes no further step (SP-246, SP-247).
+// This file is bundled for the Workflow sandbox: beside Temporal it imports only what loads there.
+import { createTurnService } from '@offscreen/agents/turn';
 import {
   ActivityCancellationType,
-  isCancellation,
+  CancellationScope,
   proxyActivities,
   sleep,
 } from '@temporalio/workflow';
+import { StorytellerTurnService } from '../writing/turn/storyteller-turn.service.js';
 import type { AttemptActivities } from './attempt.activities.js';
 import type { IllustrationActivities } from './illustration.activities.js';
 import type { RecoveryActivities } from './recovery.activities.js';
 
-/**
- * The longest try of the paid activity. The execution's own limit is lower (SP-262) and ends a try
- * first; the turn stops itself at its deadline well before both.
- */
-const RUN_TIMEOUT = '30 minutes';
 const HEARTBEAT_TIMEOUT = '30 seconds';
 
-// A rerun replays from the recorded calls and tool rows, and publishes what an earlier try sealed
-// (SP-82). Cancelling the Workflow reaches the activity's signal.
-const paid = proxyActivities<AttemptActivities>({
-  startToCloseTimeout: RUN_TIMEOUT,
-  heartbeatTimeout: HEARTBEAT_TIMEOUT,
-  // SP-50: a lost Worker is retried in the same run, which replays from the recorded calls and
-  // tool rows under the same execution; a send is never repeated without proven release (SP-67).
-  retry: { maximumAttempts: 3, initialInterval: '5 seconds' },
-  cancellationType: ActivityCancellationType.WAIT_CANCELLATION_COMPLETED,
-});
+/**
+ * One step of an attempt: its longest try and its tries (SP-258, SP-259, SP-260). A cancelled
+ * execution waits for it (SP-261), and a payload that is gone for good is not tried again (SP-263).
+ */
+function attemptStep(
+  startToCloseTimeout: '2 minutes' | '5 minutes' | '5.5 minutes',
+  maximumAttempts: number,
+  activityId?: string,
+) {
+  return proxyActivities<AttemptActivities>({
+    ...(activityId !== undefined && { activityId }),
+    startToCloseTimeout,
+    heartbeatTimeout: HEARTBEAT_TIMEOUT,
+    retry: {
+      maximumAttempts,
+      initialInterval: '5 seconds',
+      backoffCoefficient: 2,
+      nonRetryableErrorTypes: ['PayloadDecodeError', 'PayloadTooLargeError'],
+    },
+    cancellationType: ActivityCancellationType.WAIT_CANCELLATION_COMPLETED,
+  });
+}
 
-/** Runs one attempt: begin, the turn and its publication, in one Activity. */
+/** Runs one attempt: its beginning, its turn and its end. */
 export async function storyAttemptWorkflow({
   attemptId,
 }: {
   readonly attemptId: string;
 }): Promise<void> {
-  try {
-    await paid.attemptRun({ attemptId });
-  } catch (error) {
-    // Any other end is left to recovery, which reads the database.
-    if (isCancellation(error)) {
-      throw error;
-    }
+  const prepared = await attemptStep('2 minutes', 5).attemptPrepare({
+    attemptId,
+  });
+  if (prepared.kind === 'end') {
+    return;
   }
+  const { turn, scope, span } = prepared;
+  const turns = new StorytellerTurnService(
+    (ports) => createTurnService(ports),
+    () => Date.now(),
+  );
+  // Each call is found in the history by its own identity (SP-264).
+  const finished = await turns.conduct(turn, {
+    generate: (request) =>
+      attemptStep('5.5 minutes', 3, request.stepId).attemptModelStep({
+        attemptId,
+        scope,
+        span,
+        request,
+      }),
+    invokeTool: (call, filesRead) =>
+      attemptStep('2 minutes', 3, call.effectKey).attemptToolCall({
+        attemptId,
+        scope,
+        span,
+        call,
+        filesRead,
+      }),
+    isCancelled: () => CancellationScope.current().consideredCancelled,
+  });
+  const { mode } = scope;
+  await attemptStep('5 minutes', 5).attemptFinish({
+    attemptId,
+    mode,
+    span,
+    finished,
+  });
 }
 
 const recovery = proxyActivities<RecoveryActivities>({

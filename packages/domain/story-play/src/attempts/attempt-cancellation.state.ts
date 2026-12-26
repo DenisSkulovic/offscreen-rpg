@@ -15,10 +15,6 @@ export class AttemptCancellation {
     return this.stopped;
   }
 
-  get isCancelled(): boolean {
-    return this.signal.aborted;
-  }
-
   /** A stop from outside is no withdrawal: the step ends with its reason, not an answer (SP-64). */
   throwIfStoppedFromOutside(): void {
     if (!this.stopped) {

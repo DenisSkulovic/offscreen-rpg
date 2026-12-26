@@ -62,6 +62,11 @@ export class ModelStepService {
     );
     const cancellation = new AttemptCancellation(signal);
     await this.attempts.stopIfWithdrawn(attempt, cancellation);
+    // Nothing is prepared or sent for an attempt that may not go on (SP-64).
+    if (cancellation.wasStopped) {
+      const observation = { kind: 'cancelled', code: 'cancelled' } as const;
+      return { observation, withdrawn: true };
+    }
     const toolsFor = await this.describeTools({
       ...scope,
       attempt,
@@ -80,7 +85,7 @@ export class ModelStepService {
     return {
       observation,
       ...(failure !== undefined && { failure }),
-      withdrawn: cancellation.wasStopped,
+      withdrawn: false,
     };
   }
 
