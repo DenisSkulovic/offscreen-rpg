@@ -63,16 +63,17 @@ Consumers: the API and Worker composition roots (including the API's local Admin
 
 ### Configuration
 
-| Setting                          | Required                 | Checked by                                  | Statements               |
-| -------------------------------- | ------------------------ | ------------------------------------------- | ------------------------ |
-| `DATABASE_URL`                   | Yes                      | `readDatabaseConfig`; the `migrate` command | DB-1, DB-2, DB-31, DB-72 |
-| `DB_POOL_MAX`                    | No                       | `readDatabaseConfig`                        | DB-1, DB-2               |
-| `DB_CONNECT_TIMEOUT_MS`          | No                       | `readDatabaseConfig`                        | DB-1, DB-2               |
-| `DB_STATEMENT_TIMEOUT_MS`        | No                       | `readDatabaseConfig`                        | DB-1, DB-2               |
-| `DB_IDLE_TRANSACTION_TIMEOUT_MS` | No                       | `readDatabaseConfig`                        | DB-1, DB-2               |
-| `DB_MIGRATE_EXPECTED_DATABASE`   | For `migrate`            | the `migrate` command                       | DB-31                    |
-| `DB_MIGRATE_EXPECTED_ROLE`       | For `migrate`            | the `migrate` command                       | DB-31                    |
-| `DB_TEST_ADMIN_URL`              | For `createTestDatabase` | `createTestDatabase`                        | DB-54                    |
+| Setting                                  | Required                 | Checked by                                  | Statements               |
+| ---------------------------------------- | ------------------------ | ------------------------------------------- | ------------------------ |
+| `DATABASE_URL`                           | Yes                      | `readDatabaseConfig`; the `migrate` command | DB-1, DB-2, DB-31, DB-72 |
+| `DB_POOL_MAX`                            | No                       | `readDatabaseConfig`                        | DB-1, DB-2               |
+| `DB_CONNECT_TIMEOUT_MS`                  | No                       | `readDatabaseConfig`                        | DB-1, DB-2               |
+| `DB_STATEMENT_TIMEOUT_MS`                | No                       | `readDatabaseConfig`                        | DB-1, DB-2               |
+| `DB_IDLE_TRANSACTION_TIMEOUT_MS`         | No                       | `readDatabaseConfig`                        | DB-1, DB-2               |
+| `DB_MIGRATE_EXPECTED_DATABASE`           | For `migrate`            | the `migrate` command                       | DB-31                    |
+| `DB_MIGRATE_EXPECTED_ROLE`               | For `migrate`            | the `migrate` command                       | DB-31                    |
+| The folder of the history (the argument) | For `migrate`            | the `migrate` command                       | DB-31                    |
+| `DB_TEST_ADMIN_URL`                      | For `createTestDatabase` | `createTestDatabase`                        | DB-54                    |
 
 The source map, development notes and known gaps are in the [README](README.md).
 
@@ -167,8 +168,8 @@ Constrained by [schema changes](../../../docs/system/compatibility-and-delivery.
   Without it, the run could build on tables that nobody reviewed. (for DB-P4)
 - **DB-29** The run succeeds only when, after applying, the ledger records exactly the full history. (for DB-P4)
 - **DB-30** If anything fails after applying began, the run rejects with `MigrationUnconfirmedError`: the database state must be read from the ledger before another run. (for DB-P4, DB-P5)
-- **DB-31** The `migrate` command reads the target from `DATABASE_URL`, `DB_MIGRATE_EXPECTED_DATABASE` and `DB_MIGRATE_EXPECTED_ROLE`, applies this package's history, and exits 0 on success and 1 on failure.
-  A missing variable is a failure before connecting, and the output names it. (for DB-P4, DB-P5)
+- **DB-31** The `migrate` command reads the target from `DATABASE_URL`, `DB_MIGRATE_EXPECTED_DATABASE` and `DB_MIGRATE_EXPECTED_ROLE`, applies the history in the folder given as its argument, and exits 0 on success and 1 on failure.
+  A missing variable or argument is a failure before connecting, and the output names it. (for DB-P4, DB-P5)
 - **DB-32** The `migrate` command's output says whether the history was applied, the run was refused (with its reason), failed before applying or is unconfirmed, and contains no SQL, connection string, credential, database identifier or driver message. (for DB-P2, DB-P5)
 
 ### The database stub
@@ -258,10 +259,10 @@ Paths are relative to `src/`.
 | `migrations/target-database.repository.ts`  | What the run asks of and sets on the target's session: identity, privilege, lock, ledger                                                                         | What an answer means: `migrations/migration.rules.ts`                                                    |
 | `migrations/migrator.client.ts`             | `MigratorClient`: the dedicated connection, Drizzle's history reader and native migrator                                                                         | Which history or target is acceptable: `migrations/migration.rules.ts`                                   |
 | `migrations/migration.rules.ts`             | Whether a URL, a history, an identity and a ledger are acceptable (DB-21 to DB-23, DB-26, DB-44)                                                                 | The command's variables and lines: `migrations/migrate-command.rules.ts`                                 |
-| `migrations/migrate-command.rules.ts`       | The target the command's variables name and the one line per outcome (DB-31, DB-32)                                                                              | Applying: `migrations/migration.service.ts`                                                              |
+| `migrations/migrate-command.rules.ts`       | The target the variables name, the folder the argument names and the one line per outcome (DB-31, DB-32)                                                         | Applying: `migrations/migration.service.ts`                                                              |
 | `migrations/migration.errors.ts`            | `MigrationRefusedError`, `MigrationUnconfirmedError` and the refusal words                                                                                       | The printed lines: `migrations/migrate-command.rules.ts`                                                 |
 | `migrations/migration.types.ts`             | `MigrationTarget` and `LedgerRow`                                                                                                                                | Connection settings: `migrations/migrator.client.ts`                                                     |
-| `migrations/migrate.entry.ts`               | The `migrate` command: runs the service and sets the exit code                                                                                                   | Messages: `migrations/migrate-command.rules.ts`                                                          |
+| `migrations/migrate.entry.ts`               | The `migrate` command: passes its argument to the service and sets the exit code                                                                                 | Messages: `migrations/migrate-command.rules.ts`                                                          |
 | `testing/index.ts`                          | The `./testing` export (DB-45)                                                                                                                                   | Behavior: the files beside it                                                                            |
 | `testing/scripted-database.module.ts`       | `scriptedDatabase`: one case's script, pool and client, verified when the case ends                                                                              | How a statement is answered: `testing/script.state.ts`                                                   |
 | `testing/scripted-database.client.ts`       | The pg client and pool that never connect                                                                                                                        | Which answer fits: `testing/script.state.ts`                                                             |
