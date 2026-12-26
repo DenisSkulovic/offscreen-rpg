@@ -1,5 +1,23 @@
 import type { AttemptEndReport } from '../story/attempt-end.types.js';
 import type { AttemptView } from '@offscreen/usage/composition';
+import type { Mode } from '../story/story-play.types.js';
+import type { AttemptEnding, StepRow } from './attempt.types.js';
+
+/** What the host is told of an ended attempt, from its step, its operation and how it ended (SP-224). */
+export function describeAttemptEnd(
+  ended: {
+    readonly attempt: Pick<StepRow['attempt'], 'id'>;
+    readonly step: Pick<StepRow['step'], 'storyId' | 'kind'>;
+  },
+  operation: {
+    readonly mode: Mode;
+    readonly attempts: readonly AttemptView[];
+  },
+  ending: AttemptEnding,
+): AttemptEndReport {
+  const report = `${ending.outcome} of ${ended.attempt.id}`;
+  throw new Error(`not built: the report of ${report} in ${operation.mode}`);
+}
 
 /** The model calls sent or possibly sent, and what Usage has settled of them (SP-227). */
 export function calculateAttemptTotals(

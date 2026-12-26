@@ -9,6 +9,7 @@ import {
   type Harness,
   type Participant,
 } from '../fixtures/harness.js';
+import { holdStory } from '../fixtures/story-lock.js';
 import { isRefusal, type Result, type StoryView } from '../fixtures/target.js';
 
 function granted<T>(result: Result<T>): T {
@@ -121,5 +122,33 @@ describe('the recovery pass', () => {
       { state: 'failed', charged: '100000' },
     );
     assert.deepEqual(storyteller.sends, sends, 'recovery sent a model call');
+  });
+
+  it('SP-257 SP-224 two passes that meet over one attempt fail it once and report that end once', async () => {
+    const owner = await h.participant();
+    const { storyId, attemptId } = await admittedStep(h, owner);
+    const storyteller = h.storyteller(submitting({}));
+    const died = await h.runAttempt(attemptId, storyteller, {
+      at: 'before_send',
+      call: 1,
+    });
+    assert.equal(died.state, 'interrupted');
+
+    // Both passes have taken the attempt as unfinished when the lock is given up.
+    const held = await holdStory(h, storyId);
+    const passes = Promise.all([
+      h.recover({ executionEnded: true }),
+      h.recover({ executionEnded: true }),
+    ]);
+    await h.waitUntilBlocked(2);
+    await held.finish();
+    await passes;
+
+    assert.deepEqual(
+      h.attemptEnds
+        .filter((report) => report.attemptId === attemptId)
+        .map(({ outcome }) => outcome),
+      ['failed'],
+    );
   });
 });

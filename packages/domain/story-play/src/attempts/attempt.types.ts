@@ -6,8 +6,17 @@ import type {
   storyAttempt,
   storyStep,
 } from '../db/tables/progression.table.js';
+import type {
+  AttemptEndReport,
+  CallTally,
+} from '../story/attempt-end.types.js';
 
 export type AttemptRow = typeof storyAttempt.$inferSelect;
+
+/** How an attempt ended, and the tool calls of its run where the run that ended it made them. */
+export type AttemptEnding = Pick<AttemptEndReport, 'outcome' | 'reason'> & {
+  readonly tally?: Readonly<CallTally> | undefined;
+};
 
 /** An attempt and the step it is an attempt at. */
 export interface StepRow {
