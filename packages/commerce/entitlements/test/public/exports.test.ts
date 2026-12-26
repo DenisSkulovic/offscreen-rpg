@@ -9,7 +9,7 @@ test('ENT-19 the package exports exactly the catalog and the function that creat
   ]);
 });
 
-test('ENT-1 the catalog holds live_writing alone, held by no account by default', () => {
+test('ENT-1 ENT-34 the catalog holds live_writing alone, held by no account by default', () => {
   expect(root.FEATURES).toStrictEqual({
     live_writing: { kind: 'boolean', heldByDefault: false },
   });
@@ -21,7 +21,7 @@ test('ENT-31 the services are exactly the features', () => {
   ]);
 });
 
-test('ENT-20 the db entry exports exactly the two tables', () => {
+test('ENT-20 ENT-37 the db entry exports exactly the two tables', () => {
   expect(Object.keys(tables).sort()).toStrictEqual([
     'entitlementChange',
     'entitlementFeature',

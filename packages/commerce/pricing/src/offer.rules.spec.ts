@@ -40,7 +40,7 @@ test.each([
   { given: 'text before the prefix', value: 'xprice_a' },
   { given: 'a space at the end', value: 'price_a ' },
 ])(
-  'PRC-3 a setting with $given throws, naming the setting and not its value',
+  'PRC-3 PRC-7 a setting with $given throws, naming the setting and not its value',
   ({ value }) => {
     const find = () =>
       findMembershipOffer({ STRIPE_MEMBERSHIP_PRICE_ID: value });
