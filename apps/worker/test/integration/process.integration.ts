@@ -39,7 +39,6 @@ async function denyingTemporal(): Promise<string> {
 }
 
 const failed = ['worker starting', 'worker failed'];
-const signalOnLoad = new URL('../fixtures/signal-on-load.ts', import.meta.url);
 
 test('WRK-23 WRK-33: a refused telemetry setting is named, and the process exits 1 before it loads the host', async () => {
   assert.deepEqual(await failedStart({ OTEL_SDK_DISABLED: 'secret-canary' }), {
@@ -53,19 +52,6 @@ test('WRK-2 WRK-34: a refused setting is named, and the process exits 1', async 
     messages: failed,
     stderr: 'Invalid Worker configuration: WORKER_ROLE\n',
   });
-});
-
-test('WRK-18 WRK-76: signals that come while the process still loads end the start with exit status zero', async () => {
-  const worker = await startWorker({
-    ...database,
-    NODE_OPTIONS: `--import=${signalOnLoad.href}`,
-  });
-  assert.equal(await worker.exited, 0);
-  const records = recordsOf(worker.printed().stdout.trim().split('\n'));
-  assert.deepEqual(
-    records.map(({ msg }) => msg),
-    ['worker starting', 'worker stopped'],
-  );
 });
 
 // A denied call fails at once; the SDK tries for ten seconds to reach a server that is not there.

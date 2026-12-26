@@ -12,6 +12,7 @@ import {
 } from '../fixtures/running-worker.js';
 
 const databaseUrl = process.env.DB_TEST_ADMIN_URL ?? '';
+const signalOnLoad = new URL('../fixtures/signal-on-load.ts', import.meta.url);
 
 /** A port of this machine that reaches `target`, until it is cut. */
 async function relay(target: URL) {
@@ -74,6 +75,20 @@ test('WRK-76: a Worker told to stop while it starts ends with exit status zero',
   starting.signal('SIGTERM');
   assert.equal(await starting.exited, 0);
   const records = recordsOf(starting.printed().stdout.trim().split('\n'));
+  assert.deepEqual(
+    records.map(({ msg }) => msg),
+    ['worker starting', 'worker stopped'],
+  );
+});
+
+test('WRK-18 WRK-76: signals that come while the process still loads end the start with exit status zero', async () => {
+  const signalled = await startWorker({
+    TEMPORAL_ADDRESS: temporal.address,
+    DATABASE_URL: databaseUrl,
+    NODE_OPTIONS: `--import=${signalOnLoad.href}`,
+  });
+  assert.equal(await signalled.exited, 0);
+  const records = recordsOf(signalled.printed().stdout.trim().split('\n'));
   assert.deepEqual(
     records.map(({ msg }) => msg),
     ['worker starting', 'worker stopped'],
