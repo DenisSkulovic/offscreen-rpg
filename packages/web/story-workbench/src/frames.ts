@@ -8,6 +8,8 @@ export interface Preview {
   attemptId: string;
   /** The model step of the newest piece; pieces are numbered within it. */
   step: number;
+  /** The text of the steps before it, which a new try of the step starts from again. */
+  before: string;
   /** Above 1, the text before it was never received. */
   firstPiece: number;
   lastPiece: number;
@@ -43,7 +45,8 @@ export function isReadyFor(
 
 /**
  * A gap in the numbered pieces of a model step clears the text until another step, or a new try of
- * one, begins (SWB-30); a new attempt starts again.
+ * one, begins, and a new try replaces the text of the try before it (SWB-30); a new attempt starts
+ * again.
  */
 export function nextPreview(
   current: Preview | undefined,
@@ -53,6 +56,7 @@ export function nextPreview(
   const fresh = {
     attemptId,
     step,
+    before: '',
     firstPiece: from,
     lastPiece: to,
     text,
@@ -61,12 +65,18 @@ export function nextPreview(
   if (current?.attemptId !== attemptId) {
     return fresh;
   }
-  const begins = step !== current.step || from === 1;
-  if (current.interrupted && begins) {
+  const sameStep = step === current.step;
+  if (sameStep && from === 1) {
+    const { before } = current;
+    const firstPiece = before === '' ? from : current.firstPiece;
+    return { ...fresh, before, firstPiece, text: before + text };
+  }
+  if (current.interrupted && !sameStep) {
     return fresh;
   }
-  const next = { ...current, step, lastPiece: to };
-  const expected = begins ? 1 : current.lastPiece + 1;
+  const before = sameStep ? current.before : current.text;
+  const next = { ...current, step, before, lastPiece: to };
+  const expected = sameStep ? current.lastPiece + 1 : 1;
   if (current.interrupted || from !== expected) {
     return { ...next, text: '', interrupted: true };
   }
