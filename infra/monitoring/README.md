@@ -16,13 +16,13 @@ The Python companion modules in this directory are installed to `/usr/local/lib/
 | `operation-event.ts`, `operation-identity.ts`, `operation-entrypoint.ts` | `operation` records for instrumented entrypoints; not installed |
 | `install.sh`, `config/`, `systemd/` | Guarded plan and apply: Netdata configuration (dbengine tiers, loopback bind, telemetry and cloud off) and the companion unit `offscreen-monitor@.service` |
 
-Supplemental records use `schemaVersion=1`. The kinds are listed in `records.py::RECORD_KINDS`, and their meaning is in [measurement semantics](REQUIREMENTS.md#measurement-semantics).
+Supplemental records use `schemaVersion=1`. The kinds are listed in `records.py::RECORD_KINDS`, and their meaning is in [what a figure means](REQUIREMENTS.md#what-a-figure-means).
 
-The tests are the Python suite under `tests/`. It includes a staged `install.sh --apply --confirm` under `OFFSCREEN_MONITOR_FIXTURE=1` temporary roots, which runs the installed `collector.py --config`. `pnpm test:integration:root` and `pnpm infra:verify --suite diagnostic` run it. The operation records have Vitest cases beside it.
+The tests are the Python suite under `tests/`. It includes a staged `install.sh --apply --confirm` under `OFFSCREEN_MONITOR_FIXTURE=1` temporary roots, which runs the installed `collector.py --config`. `pnpm test:integration:root` and `pnpm infra:verify --suite diagnostic` run it. The operation records have Vitest cases beside it. A Python case names the statements it proves in its first line; [`python.integration.ts`](tests/python.integration.ts) repeats them in its title, where the trace check reads them.
 
 ## Operating
 
-Run these steps as your own workstation user, not as root.
+Plan as your own workstation user. Applying needs root and names that user, for whom the recorder will run.
 
 **Prerequisites:**
 
@@ -44,15 +44,15 @@ If a prerequisite is missing, `install.sh` reports `BLOCKED` and names it.
 2. **Apply.**
 
    ```sh
-   bash infra/monitoring/install.sh --apply --confirm
+   sudo bash infra/monitoring/install.sh --apply --confirm --user "$USER"
    ```
 
-   Expected: the companion tree, the per-user configuration and the unit are installed. An existing Netdata configuration that the installer does not own is not overwritten, unless you have backed it up and pass `--netdata-replace`. The installer does not enable Docker, kubeconfig, `wsl.conf` or privileged collectors.
+   Expected: the companion tree, the per-user configuration and the unit are installed. An existing Netdata configuration that the installer does not own is not overwritten, unless you have backed it up and pass `--netdata-replace`. The installer does not enable `wsl.conf` or privileged collectors. Docker and the cluster are observed only when `OFFSCREEN_MONITOR_DOCKER_CONTEXT` and `OFFSCREEN_MONITOR_KUBECONFIG_PATH` are set for the command, after `sudo`; set them again on every apply, because an apply without them switches both off.
 
 3. **Activate.**
 
    ```sh
-   bash infra/monitoring/install.sh --apply --confirm --activate
+   sudo bash infra/monitoring/install.sh --apply --confirm --user "$USER" --activate
    ```
 
    Expected: `offscreen-monitor@$USER.service` is enabled and started. Netdata answers on `http://127.0.0.1:19999` with dbengine tiers, and `~/.local/state/offscreen-monitor/capability-manifest.json` is written. A missing capability reports `BLOCKED`.
