@@ -174,7 +174,7 @@ The formats are the labels in [`src/payload.types.ts`](src/payload.types.ts), th
 ## Bounds
 
 The limits are stated where they act: what stays inline (TP-10), what is stored at most (TP-14) and what a decoding reads at most (TP-11).
-The claim threshold follows from the longest turn of a story, which hands Temporal about 250 payloads: at 32 KiB each they come to about 8 MB, whatever they hold, and its history stays below 10 MB ([SP-265](../../domain/story-play/REQUIREMENTS.md#bounds)).
+At the claim threshold, the history of an execution of 250 payloads stays below 10 MB, where Temporal begins to warn, whatever they hold.
 
 | Policy value                                                                       | Value        | Serves       |
 | ---------------------------------------------------------------------------------- | ------------ | ------------ |

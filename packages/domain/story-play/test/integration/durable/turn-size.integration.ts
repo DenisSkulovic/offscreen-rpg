@@ -159,7 +159,8 @@ it('SP-265 the largest turn is replayed after a lost Worker, and its history sta
     ...(event.activityTaskScheduledEventAttributes?.input?.payloads ?? []),
     ...(event.activityTaskCompletedEventAttributes?.result?.payloads ?? []),
   ]);
-  // Another mix can fill the payloads that this turn leaves small, up to the size that stays.
+  // Another mix can fill the payloads that this turn leaves small, up to the size that stays. Left
+  // out are the failures of repeated tries: only that of the lost Worker is in the measured size.
   const unused = payloads.reduce(
     (sum, payload) => sum + largestInline - sizeOf(payload),
     0,

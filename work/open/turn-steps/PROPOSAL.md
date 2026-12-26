@@ -124,7 +124,20 @@ Prototype 1 measured the largest turn, 40 model steps and 80 tool calls, with Ac
 | 2 KB                  | 4 MB                                                              |
 | 16 KB                 | 28 MB, over Temporal's warning at 10 MB, under its limit of 50 MB |
 
-Large payloads leave the history for object storage, which the prototype did not include. The durable test of step 8 measures the largest turn with it. At 128 KiB its history came to 17.6 MB, so a payload now leaves at 32 KiB, which keeps every mix under 10 MB.
+Large payloads leave the history for object storage, which the prototype did not include. The durable test of step 8 measures the largest turn with it. At 128 KiB its history came to 17.6 MB, so a payload now leaves at 32 KiB, which keeps every mix under 10 MB, the failures of repeated tries not counted.
+
+The price is more requests to object storage, measured with its in-memory stand-in:
+
+| Turn                                                                    | Leaves at | Writes, no Worker lost | Reads, no Worker lost | Writes, one lost | Reads, one lost |
+| ----------------------------------------------------------------------- | --------- | ---------------------- | --------------------- | ---------------- | --------------- |
+| 11 model steps, nine texts of 10,000 characters (assumed to be typical) | 128 KiB   | 0                      | 0                     | 0                | 0               |
+| the same                                                                | 32 KiB    | 7                      | 7                     | 11               | 7               |
+| 40 model steps, 80 tool calls that write and read texts of that size    | 128 KiB   | 33                     | 33                    | 60               | 33              |
+| the same                                                                | 32 KiB    | 40                     | 40                    | 72               | 42              |
+
+The cost falls on turns whose conversation lies between 32 and 128 KiB. Each replay after a lost Worker encrypts the earlier inputs again and stores every large one as a new object, which nothing uses. Nothing expires these objects yet, so OS-8 is a condition for a release.
+
+**Open, before a release:** how long a replay takes against real object storage is not measured. Each request has one try, and a Workflow Task has 10 seconds.
 
 After a crash Temporal waits about 10 seconds before another Worker takes over the Workflow. That setting is left as it is.
 
