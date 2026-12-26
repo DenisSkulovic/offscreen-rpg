@@ -85,6 +85,8 @@ const renderNow = ({
   );
 
 const said = () => screen.findByRole('alert');
+/** The step's words where a person reads them, apart from what the live region says. */
+const step = () => screen.findByRole('region', { name: 'The next passage' });
 /** The live region is on the page from the start, before anything else. */
 const announced = () => screen.getAllByRole('status')[0];
 const streamOpens = () =>
@@ -282,7 +284,9 @@ describe('Now: reading', () => {
       screen.queryByText(/Live updates are unavailable/),
     ).not.toBeInTheDocument();
     onlineManager.setOnline(false);
-    expect(await screen.findByText(/You are offline/)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getAllByText(/You are offline/)).toHaveLength(2);
+    });
   });
 
   it('SPW-26 SPW-34 a change notice reads the story again, and the new passage is announced', async () => {
@@ -467,7 +471,9 @@ describe('Now: choosing', () => {
     renderNow({ state });
     await streamOpens();
     openStream().open();
-    expect(await screen.findByText(/ran out of time/)).toBeInTheDocument();
+    await waitFor(async () => {
+      expect(await step()).toHaveTextContent(/ran out of time/);
+    });
     expect(stored()).not.toBeNull();
     expect(option('Try this step again')).toBeDisabled();
   });
