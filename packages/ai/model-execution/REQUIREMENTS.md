@@ -336,7 +336,7 @@ One funded asynchronous image job: the consumer opens its Usage operation, and t
 - **MEX-40** A job that may have been submitted is settled once, when it ends: at the exact cost the supplier states, as reported, zero included. (for MEX-P3)
 - **MEX-132** If the supplier states no exact cost, a job that may have been submitted is settled at its quote, the amount reserved, as an estimate. (for MEX-P3)
 - **MEX-133** The estimate of a job is final: it names no effect identity (USG-68), and the request id stays on the job.
-  The supplier has no record of a job's cost to read later; without it, passes would look for one in vain. (for MEX-P3, MEX-P11)
+  Nothing reads a supplier's record of a job's cost; without it, passes would look for one in vain. (for MEX-P3, MEX-P11)
 - **MEX-134** If Usage refuses a stated cost, that is logged and the job is settled at its quote instead. (for MEX-P3)
 - **MEX-135** If Usage refuses the quote too, that is logged and the job still ends.
   Without it, a person would see an image as pending for ever. (for MEX-P5)
@@ -364,7 +364,7 @@ One funded asynchronous image job: the consumer opens its Usage operation, and t
 - **MEX-140** `notify` is best-effort and never fails the job.
   Without it, a step whose work is committed would fail and be run again. (for MEX-P5)
 - **MEX-45** A job ends with one reason of the closed set: `no_generator`, `not_reserved`, `not_authorized`, `gone`, `no_attempt`, `submission_unknown`, `not_sent`, `prompt_unavailable`, `stopped`, `deadline`, `job_lost`, `no_job`, `provider_failed`, `result_expired`, `result_unavailable`, `image_flagged`, `image_invalid`, `image_refused`, `image_expired`, `image_unavailable`, `stored_image_differs`, `delivery_blocked` and `not_settled`. (for MEX-P5)
-- **MEX-177** No reason, log or error of a job carries a prompt, an image URL or a credential. (for MEX-P8)
+- **MEX-177** No reason, log, error, record or step answer of a job carries a prompt, an image URL or a credential. (for MEX-P8)
 - **MEX-46** `imageJobs.read(jobId)` returns the stored image's bytes and content type. (for MEX-P6)
 - **MEX-165** When a job has no delivered image, the object is absent or its bytes differ from the recorded size or digest, `imageJobs.read` answers `not_found`. (for MEX-P6)
 - **MEX-166** Where `imageJobs` is composed without the generators and the storage, it quotes and reads nothing (`not_found`). (no reason found)
@@ -469,6 +469,8 @@ Here a page above this set, or a statement of it, says one thing and the build d
 
 - **Defect:** a step is interrupted before its question was sent, and is taken up again with a different question, for example because a new version of Storyhand words it differently. The new question is sent, while the record still shows the old one, which was never sent. The [system](../../../docs/system/data-integrity.md#required-behavior) refuses the same identity with a different intent. The money is right either way, since what is held and charged is that of the question sent; it is the record that is untrue. A question taken up after a release (MEX-62) has the same fault. Target: only the recorded question is ever sent. Decides: the tech lead, how. Waits: MEX-1, MEX-2.
 - **Defect:** a submission of an image ends without a clear answer but with the supplier's number for it, and another run has ended the job meanwhile. The number is then forgotten, so the supplier is never asked to delete that image when its story is erased. The money is right; what suffers is the erasure. Target: the number is kept and the image queued for disposal, as MEX-145 says. Decides: the tech lead, how. Waits: MEX-144, MEX-145.
+- **Defect:** one lost answer throws away an image that is made and paid for. When the read of the result or the download gets no answer, the job ends at once as `result_unavailable` or `image_unavailable`, although the time of the job is not up and the same read could succeed a moment later. While an image is being made, such an answer only means to wait (MEX-150). Target: the read is repeated until the job's deadline. Decides: the tech lead, how. Waits: MEX-P4, MEX-155.
+- **Defect:** the estimate for a live image is never corrected, although its supplier states the cost of each request in its billing records ([Images](../images/REQUIREMENTS.md#defects-to-fix)). Waits: MEX-P3, MEX-133.
 - **Defect:** when the database is busy at the moment a call is first recorded, the consumer receives the database's own error instead of the one that says that the call can be run again. Nothing is lost, because the Workflow tries again. It is already listed in [service structure](../../../work/open/service-structure/EPIC.md). Decides: the tech lead, how. Waits: MEX-20.
 
 ### Questions for the owner

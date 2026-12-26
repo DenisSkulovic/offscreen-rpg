@@ -18,7 +18,7 @@ fal's official client was tried first and replaced: its `queue.submit` hard-code
 
 Output files are private: every submission sets `initial_acl` default `forbid` with a one-hour expiry. A private file cannot be read with the key itself, so acquisition exchanges the key for a storage read token of five minutes (`POST https://rest.fal.ai/storage/auth/token?storage_type=fal-cdn-v3`) and sends only that token to the media host.
 
-A live job's charge evidence is always `unresolved`. fal publishes no per-request billed amount (its usage API aggregates by endpoint and time; requests-by-endpoint has no cost), so the caller settles a live job at its quote, as a final estimate ([live illustrations](../../../work/backlog/live-illustrations/PROPOSAL.md)). A scripted job reports its scripted cost exactly.
+A live job's charge evidence is always `unresolved`. No answer of the queue states what a job cost, so the caller settles a live job at its quote, as an estimate. fal's [billing events](https://fal.ai/docs/platform-apis/v1/models/billing-events.md) do state it for each request id; nothing here reads them yet ([open questions](REQUIREMENTS.md#defects-to-fix)). A scripted job reports its scripted cost exactly.
 
 The scripted generator encodes the submission time and the size in its request id (`scripted-<ms>-<w>x<h>-<uuid>`), so a status read in another Worker process, after a restart, answers the same way. Its image is a grey PNG generated in memory and passed through the same validation as a downloaded one.
 
@@ -56,5 +56,5 @@ The tests are offline: the live generator gets a stub `fetch` that throws on any
 
 ## Known gaps
 
-- No per-request billed amount from fal: a live job's cost is its quote, never compared with the supplier's period totals yet.
+- A live job's cost stays its quote: fal's billing record of the request is not read ([open questions](REQUIREMENTS.md#open-questions)).
 - Webhooks and streaming status are not used.
