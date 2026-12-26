@@ -36,7 +36,7 @@ Consumers: `apps/api` (the account's routes, the webhook and the settings), `@of
 - **BIL-P11** **An operator can see what went wrong.** The repair says truthfully what it did and what failed, and a message of Stripe that repeating does not cure is given up after a fixed number of tries and left on record with its cause.
   For: [status tells the truth](../../../docs/system/observability-and-operability.md#operator-control), [bounded retries](../../../docs/system/durability-and-recovery.md#bounds), [the billing repair](../../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#required-behavior) (WL-22).
 - **BIL-P12** **Each user of Billing gets its own small part.** The API, the membership page and the database migrations each take exactly what is made for them, and nothing of the server reaches the browser.
-  For: [API](../../../apps/api/REQUIREMENTS.md) (API-76, API-77), [Billing web](../../web/billing/REQUIREMENTS.md), [migrations](../../../tools/db-migrations/README.md), [secrets and credentials](../../../docs/system/security-boundaries.md#secrets-and-credentials).
+  For: [API](../../../apps/api/REQUIREMENTS.md) (API-76, API-77), [Billing web](../../web/billing/REQUIREMENTS.md), [migrations](../../../tools/db-migrations/REQUIREMENTS.md), [secrets and credentials](../../../docs/system/security-boundaries.md#secrets-and-credentials).
 
 ## Interface
 

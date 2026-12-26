@@ -17,7 +17,7 @@ Requirements: [REQUIREMENTS.md](REQUIREMENTS.md). What each file is for is in it
 From the repository root:
 
 ```bash
-pnpm --filter @offscreen/db-migrations review:change -- --base main
+pnpm --filter @offscreen/db-migrations review:change -- --base "$(git merge-base origin/main HEAD)"
 ```
 
 Lexical hints are heuristic (they may match SQL comments and miss dynamic SQL). **Absence of hints does not mean a migration is safe** ([MIG-14](REQUIREMENTS.md#reviewing-a-change)). Recovery and compatibility are for the reviewer.
@@ -44,7 +44,7 @@ Copy into your PR description when adding migrations:
 ### New migrations (from `review:change`)
 
 - Tags:
-- Integrity: `pnpm --filter @offscreen/db-migrations review:change -- --base <integration-ref>`
+- Integrity: `pnpm --filter @offscreen/db-migrations review:change -- --base "$(git merge-base origin/main HEAD)"`
 - Metadata: `pnpm --filter @offscreen/db-migrations check:history`
 
 ### Manual checklist
