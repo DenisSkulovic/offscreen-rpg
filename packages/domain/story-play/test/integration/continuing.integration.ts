@@ -133,7 +133,7 @@ describe('continuing a story', () => {
     );
   });
 
-  it('SP-21 SP-23 SP-170 twenty concurrent mixed choices on one passage admit exactly one continuation', async () => {
+  it('SP-21 SP-23 twenty concurrent mixed choices on one passage admit exactly one continuation', async () => {
     const owner = await h.participant();
     const { storyId } = await h.startedStory(owner, 1);
     const before = h.started.length;

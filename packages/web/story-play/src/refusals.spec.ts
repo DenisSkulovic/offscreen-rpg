@@ -36,6 +36,11 @@ describe('refusals', () => {
     expect(isDefinitive(error)).toBe(false);
   });
 
+  it('SPW-59 of a command sent again, not_found proves nothing, and another refusal does', () => {
+    expect(isDefinitive(new ApiError(404, 'not_found'), true)).toBe(false);
+    expect(isDefinitive(new ApiError(503, 'writing_paused'), true)).toBe(true);
+  });
+
   it('SPW-24 SPW-63 only a 404 refuses the story', () => {
     expect(isStoryRefusal(new ApiError(404, 'not_found'))).toBe(true);
     expect(isStoryRefusal(new ApiError(503, 'not_found'))).toBe(false);

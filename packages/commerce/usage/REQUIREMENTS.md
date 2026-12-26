@@ -321,7 +321,7 @@ None: the package reads no setting; its database arrives with each call, and its
 
 ### Clearance and delivery
 
-- **USG-56** Inside `financeTransaction`, `readAttemptClearance` reads one exact physical attempt by its operation, attempt key and binding: its state, the amount reserved for it and its settlement ([SP-66](../../domain/story-play/REQUIREMENTS.md#the-storytellers-step)). (for USG-P8)
+- **USG-56** Inside `financeTransaction`, `readAttemptClearance` reads one exact physical attempt by its operation, attempt key and binding: its state, the amount reserved for it and its settlement ([SP-58](../../domain/story-play/REQUIREMENTS.md#paying-for-model-calls)). (for USG-P8)
 - **USG-203** `readAttemptClearance` answers `clear` when the attempt is settled and `pending` while it is not. (for USG-P8)
 - **USG-204** When there is no such attempt, `readAttemptClearance` answers `absent`. (for USG-P8)
 - **USG-58** Inside `financeTransaction`, `readDeliverability` answers `clear` when the operation is open and none of its attempts is reserved or authorized ([a result is delivered only after the operation is clear](../../../docs/system/financial-integrity.md#required-behavior)). (for USG-P8)

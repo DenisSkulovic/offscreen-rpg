@@ -72,7 +72,7 @@ export function describeResult(
 
 /**
  * A copy, not withdrawn, that was cancelled from outside or failed with an operation error before it
- * had any effect: the call has not run (SP-57).
+ * had any effect: the call has not run (SP-280).
  */
 export const isAbandoned = (
   outcome: ToolOutcome,
@@ -83,7 +83,7 @@ export const isAbandoned = (
     (outcome.kind === 'failed' && outcome.code === 'operation-error')) &&
   outcome.effect === 'none';
 
-/** The kinds of what was thrown, down its causes: names and codes, never a message (SP-57, SP-174). */
+/** The kinds of what was thrown, down its causes: names and codes, never a message (SP-281, SP-174). */
 export function describeCause(cause: unknown): string {
   const kinds: string[] = [];
   let thrown = cause;
@@ -100,7 +100,7 @@ export function describeCause(cause: unknown): string {
   return kinds.length === 0 ? 'no error' : kinds.join(', ');
 }
 
-/** A read changes nothing, so its record without a result has no answer yet (SP-57). */
+/** A read changes nothing, so its record without a result has no answer yet (SP-283). */
 export const isUnanswered = (
   kind: LocalToolBinding['kind'] | undefined,
   {

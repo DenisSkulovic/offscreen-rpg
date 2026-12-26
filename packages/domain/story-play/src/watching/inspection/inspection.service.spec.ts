@@ -228,7 +228,7 @@ describe('who a preview still reaches', () => {
     }
   });
 
-  it('SP-204 SP-141 an erasure withholds the pieces that wait and those written after it, and no preview opens', async () => {
+  it('SP-320 SP-141 an erasure withholds the pieces that wait and those written after it, and no preview opens', async () => {
     let erased = false;
     const { inspection: hub } = inspectionOver({
       isErased: () => Promise.resolve(erased),
@@ -429,7 +429,7 @@ it('SP-140 an attempt whose operation Usage does not hold is an error, never an 
   await assert.rejects(stepsWith(), /has no Usage operation/);
 });
 
-it('SP-140 a published attempt shows its call, tool call and files, and a text that is gone is never shown as an empty text that is there', async () => {
+it('SP-140 SP-145 a published attempt shows its call, tool call and files, and a text that is gone is never shown as an empty text that is there', async () => {
   const text = '00000000-0000-4000-8000-0000000000d1';
   const steps = await stepsWith({}, [
     ...recordsOf(
@@ -516,7 +516,7 @@ it('SP-140 a published attempt shows its call, tool call and files, and a text t
   );
 });
 
-it('SP-141 a read that cannot be audited is denied, and shows nothing', async () => {
+it('SP-323 a read that cannot be audited is denied, and shows nothing', async () => {
   const steps = await stepsWith({}, [
     {
       statement: 'insert into "story_inspection_audit"',
@@ -526,7 +526,7 @@ it('SP-141 a read that cannot be audited is denied, and shows nothing', async ()
   assert.deepEqual(steps, { refused: 'not_found' });
 });
 
-it('SP-140 an attempt that has not run says its calls are not there to be recorded yet', async () => {
+it('SP-145 an attempt that has not run says its calls are not there to be recorded yet', async () => {
   const steps = await stepsWith({}, [
     ...recordsOf({}, { state: 'admitted' }),
     ...rest,

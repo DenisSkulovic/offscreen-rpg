@@ -8,7 +8,7 @@ import {
 const SPOILER_LIMIT_PROBLEM =
   'spoiler-limit: the Library holds too many spoiler documents; publish new ones with spoiler: false, or remove some that are no longer needed';
 
-/** An empty passage, or one over the bound, given as text or as a file (SP-194). */
+/** An empty passage, or one over the bound, given as text or as a file (SP-193). */
 export function passageProblems(passage: string): string[] {
   if (passage.length === 0) {
     return ['passage: the passage is empty'];
@@ -20,7 +20,7 @@ export function passageProblems(passage: string): string[] {
     : [];
 }
 
-/** SP-96: whether a publication would take the Library past its lifetime spoiler bound. */
+/** SP-330: whether a publication would take the Library past its lifetime spoiler bound. */
 export function pastSpoilerLimit(
   held: number,
   proposal: Proposal,

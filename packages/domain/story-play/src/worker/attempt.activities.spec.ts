@@ -197,7 +197,7 @@ it.each(STEPS)(
 );
 
 it.each(STEPS)(
-  'SP-64 SP-247 $name stopped from outside ends with the stop, whatever it threw',
+  'SP-301 SP-247 $name stopped from outside ends with the stop, whatever it threw',
   async ({ name, input }) => {
     const env = new MockActivityEnvironment({ heartbeatTimeoutMs: 30_000 });
     const made = registered(env, () => {
@@ -213,7 +213,7 @@ it.each(STEPS)(
 );
 
 it.each(STEPS)(
-  'SP-64 $name that was not stopped ends with what it threw',
+  'SP-301 $name that was not stopped ends with what it threw',
   async ({ name, input }) => {
     const env = new MockActivityEnvironment({ heartbeatTimeoutMs: 30_000 });
     const thrown = new Error('wire not captured');

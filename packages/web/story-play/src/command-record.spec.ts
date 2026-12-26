@@ -98,6 +98,12 @@ describe('command record', () => {
       { isSending: true },
       'sending',
     ],
+    [
+      'a record being sent again',
+      record,
+      { isSending: true, isResending: true },
+      'resending',
+    ],
     ['a record without an outcome', record, {}, 'unconfirmed'],
     ['a record being checked', record, { isChecking: true }, 'checking'],
     ['a record that cannot be read', 'unreadable', {}, 'unreadable'],

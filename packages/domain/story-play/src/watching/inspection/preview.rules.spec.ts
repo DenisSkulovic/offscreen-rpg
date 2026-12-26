@@ -48,7 +48,7 @@ it('SP-181 a message of an attempt’s channel is read; a reconnect, another cha
   }
 });
 
-it('SP-251 pieces of two model steps are never one batch, though their numbers follow on', () => {
+it('SP-149 pieces of two model steps are never one batch, though their numbers follow on', () => {
   const { batch, rest } = takeConsecutive(piece(1), [piece(2, 2)]);
   assert.deepEqual(batch, piece(1));
   assert.deepEqual(rest, [piece(2, 2)]);

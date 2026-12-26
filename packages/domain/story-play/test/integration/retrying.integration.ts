@@ -146,7 +146,7 @@ describe('retrying a step', () => {
     assert.equal(view.continuation?.state, 'failed');
   });
 
-  it('SP-46 a freeze while a step runs stops it before its next call, as paused', async () => {
+  it('SP-276 a freeze while a step runs stops it before its next call, as paused', async () => {
     const owner = await h.participant();
     const { storyId, attemptId } = await chosenStory(h, owner);
     const storyteller = h.storyteller(submitting({}));

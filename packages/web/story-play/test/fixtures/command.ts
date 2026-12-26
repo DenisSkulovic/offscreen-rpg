@@ -8,5 +8,6 @@ export const commandState = (over: Partial<Command> = {}): Command => ({
   notice: null,
   send: vi.fn(),
   checkStatus: vi.fn(),
+  sendAgain: vi.fn(),
   ...over,
 });

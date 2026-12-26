@@ -10,7 +10,7 @@ export type StepCapture = Omit<
 
 /**
  * A step keeps its captured configuration without the Story Prompt, the storyteller prompt and the
- * profile's instructions, which are read from Stories; it says only whether the story has its own (SP-222, SP-146).
+ * profile's instructions, which are read from Stories; it says only whether the story has its own (SP-269, SP-146).
  */
 export function toStepCapture(capture: ConfigurationCapture): StepCapture {
   const {

@@ -56,7 +56,7 @@ interface Judged {
   readonly texts: ProposalTexts;
 }
 
-/** Whether a submission could publish (SP-61, SP-62, SP-192 to SP-195, SP-231). */
+/** Whether a submission could publish (SP-61, SP-62, SP-192, SP-193, SP-231). */
 export class SubmissionCheckService {
   constructor(
     private readonly records: Pick<PublicationRepository, 'countSpoilers'>,

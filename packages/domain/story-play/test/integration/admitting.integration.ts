@@ -183,7 +183,7 @@ describe('admitting a step', () => {
     admitted(await retry());
   });
 
-  it('SP-39 a story the actor cannot read is answered exactly as a missing story, on every command', async () => {
+  it('SP-99 a story the actor cannot read is answered exactly as a missing story, on every command', async () => {
     const owner = await h.participant();
     const stranger = await h.participant();
     const { storyId } = await h.startedStory(owner, 1);

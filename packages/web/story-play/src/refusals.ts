@@ -6,9 +6,17 @@ import { ApiError } from '@offscreen/web-http';
 
 type RefusedError = ApiError & { readonly code: PreAdmissionRefusal };
 
-/** Whether this failure proves that the command started nothing. */
-export const isDefinitive = (error: unknown): error is RefusedError =>
-  error instanceof ApiError && provesNothingStarted(error);
+/**
+ * Whether this failure proves that the command started nothing. `not_found` does not prove it of
+ * one sent again: it may have been admitted before the participant lost the story (SPW-59).
+ */
+export const isDefinitive = (
+  error: unknown,
+  resent = false,
+): error is RefusedError =>
+  error instanceof ApiError &&
+  provesNothingStarted(error) &&
+  !(resent && error.code === 'not_found');
 
 export type NoticeCode =
   | 'maximumChanged'

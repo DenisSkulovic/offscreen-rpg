@@ -4,7 +4,7 @@ import { it } from 'vitest';
 import { toStepCapture } from './step-capture.mapper.js';
 import { capture } from '../../../test/fixtures/step-capture.js';
 
-it('SP-222 SP-146 a stored capture holds neither prompt nor the profile’s instructions, only whether the story has its own', () => {
+it('SP-269 SP-146 a stored capture holds neither prompt nor the profile’s instructions, only whether the story has its own', () => {
   const kept = toStepCapture(capture);
   assert.doesNotMatch(JSON.stringify(kept), /pirate|A lamp|plainly/);
   assert.equal(kept.ownStorytellerPrompt, true);

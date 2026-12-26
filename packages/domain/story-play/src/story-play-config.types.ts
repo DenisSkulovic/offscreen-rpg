@@ -22,7 +22,7 @@ export interface StoryPlayEnvironment extends StoryHost {
     readonly storage: ObjectStorage;
     startIllustration: NonNullable<StoryHost['startIllustration']>;
   };
-  /** SP-221: whose records correct estimated costs; the Worker gives its routes' suppliers. */
+  /** SP-316: whose records correct estimated costs; the Worker gives its routes' suppliers. */
   readonly suppliers?: readonly CostSupplier[] | undefined;
   readonly clock?: () => Date;
 }

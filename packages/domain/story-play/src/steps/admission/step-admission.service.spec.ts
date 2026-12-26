@@ -298,7 +298,7 @@ const choice = { storyId: STORY, passage: 3, option: 1, maximum: '1000' };
 
 const failed = { storyId: STORY, attemptId: ATTEMPT, maximum: '1000' };
 
-it('SP-22 SP-23 SP-33 a choice made before is answered with its step, and one that may not be made is refused, each before anything is admitted', async () => {
+it('SP-273 SP-23 SP-33 a choice made before is answered with its step, and one that may not be made is refused, each before anything is admitted', async () => {
   const made = { ...choice, stepId: STEP, actorId: USER, createdAt: '' };
   const choose = (latest: number) =>
     funded(

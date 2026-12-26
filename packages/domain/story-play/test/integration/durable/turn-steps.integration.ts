@@ -1,5 +1,5 @@
 // Specification: the turn of an attempt as steps of its execution, on the Temporal test server with
-// the converter and the pinned builds of the real Worker (SP-242 to SP-247, SP-253, SP-256, SP-258
+// the converter and the pinned builds of the real Worker (SP-242 to SP-247, SP-253, SP-227, SP-258
 // to SP-264). A Worker is lost between two steps, in a model call, in a tool call, in the end and
 // near the deadline, and one is shut down during a tool call; the Worker itself is the harness's, which a short heartbeat limit notices quickly.
 import assert from 'node:assert/strict';
@@ -160,7 +160,7 @@ async function begin(h: DurableHarness) {
 describe('a Worker lost between two steps', () => {
   const held = harness();
 
-  it('SP-242 SP-253 SP-256 SP-264 goes on at the step it was at, each call under its own identity', async () => {
+  it('SP-242 SP-253 SP-227 SP-264 goes on at the step it was at, each call under its own identity', async () => {
     const { h } = held;
     const { attemptId } = await begin(h);
     const storyteller = h.storyteller(submitting({ text: 'Between.' }));
@@ -409,7 +409,7 @@ describe('an execution cancelled from outside', () => {
     { how: 'goes on', thrown: undefined },
     { how: 'throws', thrown: new Error('wire not captured') },
   ])(
-    'SP-64 SP-247 records no end of its turn and takes no further step when its step $how',
+    'SP-247 records no end of its turn and takes no further step when its step $how',
     async ({ thrown }) => {
       const { h } = held;
       const { attemptId } = await begin(h);
