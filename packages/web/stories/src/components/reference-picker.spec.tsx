@@ -27,7 +27,7 @@ function Holder({ initial }: { initial: ChosenReference[] }) {
 }
 
 describe('ReferencePicker', () => {
-  it('STW-67 detaches on the form, and moves the focus to Add collections', async () => {
+  it('STW-44 detaches on the form, and moves the focus to Add collections', async () => {
     renderScoped(
       <Holder
         initial={[

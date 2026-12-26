@@ -16,7 +16,7 @@ describe('the answers this package parses itself', () => {
     );
   });
 
-  it('STW-57 offers a developer control only where the answer says true', () => {
+  it('STW-48 offers a developer control only where the answer says true', () => {
     expect(devCapabilitiesSchema.safeParse({ inspect: true }).data).toEqual({
       inspect: true,
     });

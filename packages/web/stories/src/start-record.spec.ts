@@ -62,7 +62,7 @@ describe('the tab’s record of a start', () => {
     spy.mockRestore();
   });
 
-  it('STW-75 removes only the record of the start that resolved', () => {
+  it('STW-19 removes only the record of the start that resolved', () => {
     window.sessionStorage.setItem(
       RECORD_KEY,
       JSON.stringify(startRecord(id(9))),

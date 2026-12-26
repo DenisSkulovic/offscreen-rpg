@@ -23,7 +23,7 @@ describe('the retry of the opening', () => {
     return count;
   }
 
-  it('STW-79 STW-30 two presses in one turn send one retry', async () => {
+  it('STW-24 STW-30 two presses in one turn send one retry', async () => {
     const count = countRetries();
     const { client, result } = renderScopedHook(() =>
       useRetryOpening(OWNER_TAG, id(9), id(3)),
@@ -39,7 +39,7 @@ describe('the retry of the opening', () => {
     expect(count.sent).toBe(1);
   });
 
-  it('STW-79 another retry may be sent once one is answered', async () => {
+  it('STW-24 another retry may be sent once one is answered', async () => {
     const count = countRetries();
     const { client, result } = renderScopedHook(() =>
       useRetryOpening(OWNER_TAG, id(9), id(3)),
@@ -55,7 +55,7 @@ describe('the retry of the opening', () => {
     }
   });
 
-  it('STW-78 STW-79 sends once, and has the start read again when no answer comes', async () => {
+  it('STW-24 STW-78 sends once, and has the start read again when no answer comes', async () => {
     const sent: unknown[] = [];
     server.use(
       http.post(
@@ -81,7 +81,7 @@ describe('the retry of the opening', () => {
     expect(sent).toEqual([{ maximum: '1000' }]);
   });
 
-  it('STW-79 offline, the retry is sent at once and not again on reconnect', async () => {
+  it('STW-24 offline, the retry is sent at once and not again on reconnect', async () => {
     let sent = 0;
     server.use(
       http.post('*/api/stories/:storyId/attempts/:attemptId/retry', () => {
@@ -107,7 +107,7 @@ describe('the retry of the opening', () => {
     expect(sent).toBe(1);
   });
 
-  it('STW-79 the retry ends with the session scope it runs under', async () => {
+  it('STW-24 the retry ends with the session scope it runs under', async () => {
     let sent = 0;
     server.use(
       http.post(

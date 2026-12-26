@@ -100,7 +100,7 @@ describe('Home', () => {
     ['a refusal', () => new HttpResponse(null, { status: 404 }), 1],
     ['a malformed body', () => HttpResponse.json({ view: 'begin' }), 1],
   ])(
-    'STW-5 shows %s as unavailable, never as empty, and retries on request',
+    'STW-1 shows %s as unavailable, never as empty, and retries on request',
     async (...[, failure, attempts]) => {
       let calls = 0;
       server.use(
@@ -131,7 +131,7 @@ describe('Home', () => {
     ['keeps the way into the stories', [story(1)], true],
     ['offers no Begin', [], false],
   ])(
-    'STW-5 after a failed refresh %s and says so',
+    'STW-1 after a failed refresh %s and says so',
     async (_name, items, isKept) => {
       answer({ items });
       const { client } = show();

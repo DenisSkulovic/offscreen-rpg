@@ -41,7 +41,7 @@ async function filled(
 }
 
 describe('useStartDraft', () => {
-  it('STW-70 STW-73 has no start before there is a maximum', () => {
+  it('STW-34 STW-72 has no start before there is a maximum', () => {
     server.use(offers('1500000', null), noInspection);
     const { result } = renderScopedHook(() => useStartDraft(OWNER_TAG, null));
     act(() => {
@@ -52,7 +52,7 @@ describe('useStartDraft', () => {
     expect(result.current.offer.isPending).toBe(true);
   });
 
-  it('STW-72 STW-73 is live until the scripted run is ticked, and each mode has its own maximum', async () => {
+  it('STW-72 is live until the scripted run is ticked, and each mode has its own maximum', async () => {
     server.use(noInspection);
     const { result, change } = await filled('1500000', '700000');
     expect(result.current.offered.scripted).toBe(true);
@@ -77,7 +77,7 @@ describe('useStartDraft', () => {
     expect(result.current.request).toMatchObject({ mode: 'live' });
   });
 
-  it('STW-73 where only the scripted mode is offered there is no start until it is ticked', async () => {
+  it('STW-72 where only the scripted mode is offered there is no start until it is ticked', async () => {
     server.use(noInspection);
     const { result, change } = await filled(null, '700000');
     expect(result.current.request).toBeNull();
@@ -89,7 +89,7 @@ describe('useStartDraft', () => {
     });
   });
 
-  it('STW-69 STW-73 the next start of a mode carries the maximum its refusal reported, and the other mode its own', async () => {
+  it('STW-69 STW-72 the next start of a mode carries the maximum its refusal reported, and the other mode its own', async () => {
     server.use(noInspection);
     const outcome = { refused: 'maximum_changed', maximum: '2000000' } as const;
     const last = { mode: 'live', resent: false, outcome } as const;
@@ -101,7 +101,7 @@ describe('useStartDraft', () => {
     expect(result.current.request).toMatchObject({ maximum: '700000' });
   });
 
-  it('STW-63 STW-74 an unavailable Storyteller is a problem of the picker while it is chosen, unless the start was sent again', async () => {
+  it('STW-14 STW-74 an unavailable Storyteller is a problem of the picker while it is chosen, unless the start was sent again', async () => {
     server.use(noInspection);
     const chosen = { profile: profile(1, 'Novelist'), prompt: 'Mine' };
     const last = {
@@ -126,7 +126,7 @@ describe('useStartDraft', () => {
     ['denies it', () => HttpResponse.json({ inspect: false }), false],
     ['does not answer', () => refusal(500, 'internal_error'), false],
   ])(
-    'STW-57 where the server %s, inspection is offered and sent only when ticked',
+    'STW-48 where the server %s, inspection is offered and sent only when ticked',
     async (_name, body, isOffered) => {
       server.use(inspection(body));
       const { result, change } = await filled('1500000', null);

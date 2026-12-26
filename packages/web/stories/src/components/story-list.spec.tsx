@@ -33,6 +33,19 @@ describe('StoryList', () => {
     expect(screen.getByText('Being started')).toBeVisible();
   });
 
+  it('STW-9 says that an opening failed, and that opening the story leads to the retry', () => {
+    render(
+      <StoryList
+        title="Yours"
+        stories={[story(1, 'Tides', 'opening_failed')]}
+      />,
+    );
+    expect(
+      screen.getByText('The opening failed; open it to retry'),
+    ).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Open Tides' })).toBeVisible();
+  });
+
   it('STW-9 shows no titled list without stories', () => {
     const { container } = render(<StoryList title="Yours" stories={[]} />);
     expect(container).toBeEmptyDOMElement();

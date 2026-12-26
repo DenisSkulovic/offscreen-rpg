@@ -3,7 +3,14 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
-import { id, OWNER_TAG, refusal, story } from '../../test/fixtures/api';
+import {
+  id,
+  OWNER_TAG,
+  RECORD_KEY,
+  refusal,
+  startRecord,
+  story,
+} from '../../test/fixtures/api';
 import { readOnServer, renderScoped } from '../../test/fixtures/render';
 import { server } from '../../test/server';
 import { storyListOptions } from '../queries';
@@ -111,6 +118,24 @@ describe('My stories', () => {
     expect(await screen.findByText('No stories yet')).toBeInTheDocument();
   });
 
+  // Not built: the list knows only what the server returned.
+  it.fails(
+    'STW-84 tells of a start whose outcome is not known, and does not claim to be empty',
+    () => {
+      window.sessionStorage.setItem(
+        RECORD_KEY,
+        JSON.stringify(startRecord(id(7))),
+      );
+      renderScoped(
+        <HydrationBoundary state={readOnServer(OWNER_TAG, [])}>
+          <MyStoriesScreen ownerTag={OWNER_TAG} />
+        </HydrationBoundary>,
+      );
+      expect(screen.queryByText('No stories yet')).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Check status' })).toBeVisible();
+    },
+  );
+
   it('STW-8 shows a failed read as unavailable, not empty', async () => {
     server.use(
       http.get('*/api/stories', () => new HttpResponse(null, { status: 503 })),
@@ -149,7 +174,7 @@ describe('My stories', () => {
       0,
     ],
   ])(
-    'STW-5 STW-8 after a failed refresh %s',
+    'STW-1 STW-8 after a failed refresh %s',
     async (_name, items, words, rows) => {
       server.use(http.get('*/api/stories', () => HttpResponse.json({ items })));
       const { client } = show();

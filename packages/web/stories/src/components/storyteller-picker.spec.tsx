@@ -84,7 +84,7 @@ const withoutNovelist = () => ({
 });
 
 describe('StorytellerPicker', () => {
-  it('STW-43 STW-61 names the default, views it first, and Select chooses another', async () => {
+  it('STW-43 names the default, views it first, and Select chooses another', async () => {
     const { user, dialog, reopen } = await open();
     expect(dialog.getByText('How Observer writes')).toBeVisible();
     expect(screen.getByText('Storyteller: Observer (default)')).toBeVisible();
@@ -107,7 +107,7 @@ describe('StorytellerPicker', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it('STW-61 with no default it says one must be chosen', async () => {
+  it('STW-43 with no default it says one must be chosen', async () => {
     const { dialog } = await open(catalogue(null));
     expect(dialog.getByText('How Novelist writes')).toBeVisible();
     expect(
@@ -164,7 +164,7 @@ describe('StorytellerPicker', () => {
     });
   });
 
-  it('STW-64 STW-46 STW-53 states the size against the bound, refuses a blank text and restores the own one', async () => {
+  it('STW-46 STW-53 states the size against the bound, refuses a blank text and restores the own one', async () => {
     const { user, dialog } = await open();
     const field = box(dialog);
     expect(field).toHaveAttribute('dir', 'auto');
@@ -181,7 +181,7 @@ describe('StorytellerPicker', () => {
     expect(select(dialog)).toBeEnabled();
   });
 
-  it('STW-64 refuses a text beyond the bound, counted in bytes', async () => {
+  it('STW-46 refuses a text beyond the bound, counted in bytes', async () => {
     const { user, dialog } = await open();
     const field = box(dialog);
     await user.clear(field);
@@ -218,7 +218,7 @@ describe('StorytellerPicker', () => {
     );
   });
 
-  it('STW-66 an edited choice that leaves the list stays listed and viewed', async () => {
+  it('STW-65 an edited choice that leaves the list stays listed and viewed', async () => {
     const { user, dialog, reopen, relist } = await open();
     await view(user, dialog, 'Novelist');
     await write(user, box(dialog), ' two');
@@ -234,7 +234,7 @@ describe('StorytellerPicker', () => {
     expect(select(again)).toBeDisabled();
   });
 
-  it('STW-66 an edited storyteller dropped by a later read while its dialog is open stays viewed, and Select takes it', async () => {
+  it('STW-65 an edited storyteller dropped by a later read while its dialog is open stays viewed, and Select takes it', async () => {
     const { user, dialog, relist } = await open();
     await view(user, dialog, 'Novelist');
     await write(user, box(dialog), ' two');

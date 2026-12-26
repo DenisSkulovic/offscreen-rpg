@@ -40,7 +40,7 @@ describe('which failures prove that nothing was started', () => {
     expect(isStartRefusal(error, false)).toBe(false);
   });
 
-  it('STW-76 STW-21 of a start sent again, not found does not prove it, and another refusal does', () => {
+  it('STW-21 of a start sent again, not found does not prove it, and another refusal does', () => {
     expect(isStartRefusal(new ApiError(404, 'not_found'), true)).toBe(false);
     expect(isStartRefusal(new ApiError(503, 'writing_paused'), true)).toBe(
       true,
@@ -95,7 +95,7 @@ describe('what a start that did not go says', () => {
       /cannot keep a record of the start, so nothing was sent/,
     ],
     [
-      'STW-25 a start the server has no record of',
+      'STW-20 a start the server has no record of',
       'not_found',
       /no record of that start yet/,
     ],

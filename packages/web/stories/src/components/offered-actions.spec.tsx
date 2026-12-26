@@ -44,7 +44,7 @@ const onRetry = (answer: () => Response | Promise<Response>) => {
 const retry = () => screen.getByRole('button', { name: 'Retry the opening' });
 
 describe('the actions offered for a start', () => {
-  it('STW-23 a playable start offers Open, a link to the story', () => {
+  it('STW-22 a playable start offers Open, a link to the story', () => {
     show({ state: 'playable', storyId: id(3) });
     expect(screen.getByRole('link', { name: 'Open' })).toHaveAttribute(
       'href',
@@ -62,7 +62,7 @@ describe('the actions offered for a start', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
-  it('STW-25 STW-81 a start not found yet is never called not started, and only its own tab can send it again', () => {
+  it('STW-20 STW-25 a start not found yet is never called not started, and only its own tab can send it again', () => {
     const elsewhere = show({ state: 'not_found' });
     expect(screen.getByRole('alert')).toHaveTextContent(
       'no record of this start yet',
@@ -84,7 +84,7 @@ describe('the actions offered for a start', () => {
     );
   });
 
-  it('STW-79 STW-30 a retry sends the reported maximum, keeps the focus while it waits, and is sent once', async () => {
+  it('STW-24 STW-30 a retry sends the reported maximum, keeps the focus while it waits, and is sent once', async () => {
     const answer = Promise.withResolvers<Response>();
     const sent = onRetry(() => answer.promise);
     show(failed);

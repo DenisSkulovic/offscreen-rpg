@@ -14,12 +14,12 @@ describe('the start the form makes', () => {
     });
   });
 
-  it('STW-56 STW-73 is none with a wrong prompt or without a maximum', () => {
+  it('STW-11 STW-72 is none with a wrong prompt or without a maximum', () => {
     expect(toStartRequest({ ...draft, premise: '  ' }, '5')).toBeNull();
     expect(toStartRequest(draft, null)).toBeNull();
   });
 
-  it('STW-44 STW-57 STW-72 carries the collections, the inspection and the scripted mode that were chosen', () => {
+  it('STW-44 STW-48 STW-72 carries the collections, the inspection and the scripted mode that were chosen', () => {
     const references = [{ collectionId: id(21), title: 'Lore' }];
     expect(
       toStartRequest(

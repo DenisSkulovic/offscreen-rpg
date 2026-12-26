@@ -40,7 +40,7 @@ describe('StoryPresetPicker', () => {
     expect(screen.getByText('The fish strike.')).toHaveAttribute('dir', 'auto');
   });
 
-  it('STW-58 Select fills with the viewed preset', async () => {
+  it('STW-42 Select fills with the viewed preset', async () => {
     const onChange = await open();
     await view('Lighthouse');
     expect(screen.queryByText('The fish strike.')).not.toBeInTheDocument();
@@ -48,7 +48,7 @@ describe('StoryPresetPicker', () => {
     expect(onChange.mock.calls).toEqual([[{ premise: 'A keeper waits.' }]]);
   });
 
-  it('STW-42 STW-58 views the preset whose text the field holds, and disables Select for it and for one without text', async () => {
+  it('STW-42 views the preset whose text the field holds, and disables Select for it and for one without text', async () => {
     await open('A keeper waits.');
     expect(screen.getByText('A keeper waits.')).toBeVisible();
     expect(select()).toBeDisabled();
@@ -66,7 +66,7 @@ describe('StoryPresetPicker', () => {
     expect(screen.queryByText(/replaces/)).not.toBeInTheDocument();
   });
 
-  it('STW-58 a preset whose text the field already holds is disabled, whichever preset filled it', async () => {
+  it('STW-42 a preset whose text the field already holds is disabled, whichever preset filled it', async () => {
     const items = [
       template('a', 'One', 'Same.'),
       template('b', 'Two', 'Same.'),

@@ -53,7 +53,7 @@ describe('StartControl', () => {
     expect(show({ blocked: true }).begin).toBeDisabled();
   });
 
-  it('STW-70 cannot be pressed before there is a maximum, and says that it waits', () => {
+  it('STW-34 cannot be pressed before there is a maximum, and says that it waits', () => {
     const { begin } = show({ ready: false, offer: catalogueRead(undefined) });
     expect(begin).toBeDisabled();
     expect(
@@ -61,7 +61,7 @@ describe('StartControl', () => {
     ).toBeVisible();
   });
 
-  it('STW-70 STW-30 alerts when the offer cannot be read, and reads it again on request', async () => {
+  it('STW-34 STW-30 alerts when the offer cannot be read, and reads it again on request', async () => {
     const offer = catalogueRead(undefined, true);
     const { begin } = show({ ready: false, offer });
     expect(begin).toBeDisabled();
@@ -72,7 +72,7 @@ describe('StartControl', () => {
     expect(offer.refetch).toHaveBeenCalledTimes(1);
   });
 
-  it('STW-70 a failed refresh of the offer changes nothing while a maximum is known', () => {
+  it('STW-34 a failed refresh of the offer changes nothing while a maximum is known', () => {
     show({ offer: catalogueRead({ maximum: '1' }, true) });
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });

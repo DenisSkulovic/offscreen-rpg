@@ -40,7 +40,7 @@ async function open(patch: Partial<ComponentProps<typeof PickerChoices>> = {}) {
 const button = (name: string) => screen.getByRole('button', { name });
 
 describe('PickerChoices', () => {
-  it('STW-42 STW-43 STW-58 views the initial item, and Select takes the one viewed, from the keyboard', async () => {
+  it('STW-42 STW-43 views the initial item, and Select takes the one viewed, from the keyboard', async () => {
     const onSelect = await open({ initialId: 'b' });
     expect(screen.getByRole('region', { name: 'Item b' })).toHaveTextContent(
       'About b',

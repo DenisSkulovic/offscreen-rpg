@@ -123,7 +123,7 @@ describe('Beginning a story', () => {
     expect(stored()).toBeNull();
   });
 
-  it('STW-56 Begin with a blank prompt sends nothing, says so at the field and focuses it, until there is a text', async () => {
+  it('STW-11 Begin with a blank prompt sends nothing, says so at the field and focuses it, until there is a text', async () => {
     onStart();
     const user = await typed('');
     await user.click(begin());
@@ -156,7 +156,7 @@ describe('Beginning a story', () => {
     expect(posts[1]).toMatchObject({ maximum: '2000000', prompt: 'My prompt' });
   });
 
-  it('STW-70 when the offer cannot be read the form says so, and Begin works once it is read again', async () => {
+  it('STW-34 when the offer cannot be read the form says so, and Begin works once it is read again', async () => {
     server.use(offers(null, null));
     show();
     expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -183,7 +183,7 @@ describe('Beginning a story', () => {
     ]);
   });
 
-  it('STW-16 STW-81 a start that never arrived is sent again only by the participant, with the same key and request', async () => {
+  it('STW-16 STW-25 a start that never arrived is sent again only by the participant, with the same key and request', async () => {
     let reads = 0;
     onStart(() => HttpResponse.error(), arrived);
     server.use(
@@ -289,7 +289,7 @@ describe('Beginning a story', () => {
 });
 
 describe('What the form adds to the start', () => {
-  it('STW-58 a preset fills the Story Prompt, which stays editable', async () => {
+  it('STW-42 a preset fills the Story Prompt, which stays editable', async () => {
     const user = await typed('');
     await user.click(button('Pick a story preset'));
     await user.click(button('Lighthouse'));
@@ -313,7 +313,7 @@ describe('What the form adds to the start', () => {
     expect(posts[0]).toMatchObject({ profile: { id: id(1), revision: 1 } });
   });
 
-  it('STW-63 an unavailable Storyteller is refused at its picker, until another is chosen', async () => {
+  it('STW-14 an unavailable Storyteller is refused at its picker, until another is chosen', async () => {
     onStart(() => refusal(422, 'profile_unavailable'));
     const user = await typed();
     const choose = async (name: string) => {
@@ -347,7 +347,7 @@ describe('What the form adds to the start', () => {
     expect(posts[0]).toMatchObject({ references: [id(21)] });
   });
 
-  it('STW-57 STW-72 STW-73 the start carries what the developer ticked', async () => {
+  it('STW-48 STW-72 the start carries what the developer ticked', async () => {
     server.use(
       offers('1500000', '700000'),
       http.get('*/api/dev/capabilities', () =>
@@ -411,6 +411,26 @@ describe('A start sent again after a reload', () => {
       expect(
         screen.getByDisplayValue('A tide that never turns.'),
       ).toBeVisible();
+    },
+  );
+
+  // Not built, for the same reason.
+  it.fails(
+    'STW-71 leaves its edited storyteller prompt on New Story when it is refused',
+    async () => {
+      window.sessionStorage.setItem(
+        RECORD_KEY,
+        JSON.stringify({
+          ...startRecord(id(9)),
+          profile: { id: id(1), revision: 1 },
+          storytellerPrompt: 'Only rain.',
+        }),
+      );
+      onStart(() => refusal(503, 'writing_paused'));
+      show();
+      await userEvent.click(button('Send the same start again'));
+      await screen.findByText(/Writing is paused/);
+      expect(screen.getByText(/prompt edited/)).toBeVisible();
     },
   );
 });
@@ -485,6 +505,17 @@ describe('A start whose answer comes after the participant left New Story', () =
     await screen.findByText(/Writing is paused/);
     await userEvent.click(await screen.findByRole('checkbox'));
     expect(screen.queryByText(/Writing is paused/)).not.toBeInTheDocument();
+  });
+
+  // Not built: the form that comes back starts empty.
+  it.fails('STW-71 leaves its Story Prompt on New Story', async () => {
+    const release = await leftFor(
+      () => <NewStoryScreen key="again" ownerTag={OWNER_TAG} />,
+      paused,
+    );
+    release();
+    await screen.findByText(/Writing is paused/);
+    expect(screen.getByDisplayValue('Fish')).toBeVisible();
   });
 
   it('STW-77 the status screen of another start keeps its own state', async () => {
