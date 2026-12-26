@@ -187,7 +187,7 @@ None: a command does its work or ends with a status other than zero; that the hi
 
 ### Defects to fix
 
-- **MIG-21:** an earlier migration whose SQL was edited passes every check that runs by itself: `check:history` accepts it, and neither CI nor a hook runs `review:change`. A changed journal is noticed, because a test holds its fingerprint (MIG-25). The next database that has the old text then refuses every migration (DB-26). Target: CI runs the review from the base commit of the pull request, or from the commit before a push, to the head, with the full history, and fails on status 1 and on status 2. Not from `origin/main`: for a branch behind it, that ends with status 2. After the folder of migrations has moved.
+- **MIG-21:** an earlier migration whose SQL was edited passes every check that runs by itself: `check:history` accepts it, and neither CI nor a hook runs `review:change`. A changed journal is noticed, because a test holds its fingerprint (MIG-25). The next database that has the old text then refuses every migration (DB-26). Target: CI runs the review from the base commit of the pull request, or from the commit before a push, to the head, with the full history, and fails on status 1 and on status 2. Not from `origin/main`: for a branch behind it, that ends with status 2.
 - **MIG-24:** the review does not name the entries that are missing. Target: it names each.
 - **MIG-10:** the snapshots of earlier migrations are not compared, so a rewritten one is not named. Target: they are compared too.
 

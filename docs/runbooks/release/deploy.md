@@ -34,10 +34,10 @@ Deployment is a live operation on the environment and applies schema migrations.
 
 2. The checkout is clean and at the reviewed revision: `git status --short` prints nothing.
 
-3. The migrations the build adds are reviewed and compatible with the running version, which keeps running during and after the migration ([rollout](../../system/compatibility-and-delivery.md#rollout)). `<deployed>` is the revision that runs now.
+3. The migrations the build adds are reviewed and compatible with the running version, which keeps running during and after the migration ([rollout](../../system/compatibility-and-delivery.md#rollout)). `<deployed>` is the revision that runs now; an older one still has the migrations in the first of the two folders, and they then show as renamed.
 
    ```sh
-   git diff <deployed> HEAD -- tools/db-migrations/migrations
+   git diff -M <deployed> HEAD -- packages/foundation/db/migrations tools/db-migrations/migrations
    ```
 
    If a migration is not compatible with the running version, drain first (step 3).

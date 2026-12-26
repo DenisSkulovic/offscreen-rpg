@@ -2,7 +2,7 @@
 
 Requirements: [REQUIREMENTS.md](REQUIREMENTS.md).
 
-One lazy native `pg` Pool per call and the native Drizzle client over it and the migration runner. This package declares no domain tables.
+One lazy native `pg` Pool per call and the native Drizzle client over it, and the migration runner. This package declares no domain tables.
 
 ## Source map
 
