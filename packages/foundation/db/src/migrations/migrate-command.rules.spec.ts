@@ -18,8 +18,8 @@ const ABSENT = Object.keys(ENV).flatMap((name) =>
   [undefined, ''].map((value) => ({ name, value })),
 );
 
-test('DB-31 the three variables name the target', () => {
-  const read = readMigrationTarget(ENV);
+test('DB-31 the three variables name the target, and the argument the folder', () => {
+  const read = readMigrationTarget(ENV, 'history');
 
   expect(read).toStrictEqual({
     target: {
@@ -27,13 +27,14 @@ test('DB-31 the three variables name the target', () => {
       expectedDatabase: 'game',
       expectedRole: 'game_migrate',
     },
+    folder: 'history',
   });
 });
 
 test.each(ABSENT)(
   'DB-31 a $name of "$value" refuses the command and is named',
   ({ name, value }) => {
-    const read = readMigrationTarget({ ...ENV, [name]: value });
+    const read = readMigrationTarget({ ...ENV, [name]: value }, 'history');
 
     expect(read).toStrictEqual({
       refused: {
@@ -45,7 +46,10 @@ test.each(ABSENT)(
 );
 
 test('DB-31 several missing variables are named together', () => {
-  const read = readMigrationTarget({ DATABASE_URL: ENV.DATABASE_URL });
+  const read = readMigrationTarget(
+    { DATABASE_URL: ENV.DATABASE_URL },
+    'history',
+  );
 
   expect(read).toStrictEqual({
     refused: {

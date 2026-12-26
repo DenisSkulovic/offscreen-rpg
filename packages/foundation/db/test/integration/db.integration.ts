@@ -425,7 +425,7 @@ test('DB-31 the migrate command without a folder exits 1, says so and changes no
 
   assert.equal(
     result.stderr,
-    'Migration not started: no migrations folder given.\n',
+    'Migration not started: migrations folder argument not set.\n',
   );
   assert.equal(result.status, 1);
   const { rows } = await asSuperuser(
