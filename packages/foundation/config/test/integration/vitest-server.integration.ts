@@ -99,7 +99,7 @@ test('CFG-18 each project runs its own files and none of the other', () => {
   assert.deepEqual(casesOf(root), ['beside', 'command', 'integration']);
 });
 
-test('CFG-18 a mock, a global and a variable that a case replaced are back in the next one', () => {
+test('CFG-44 a mock, a global and a variable that a case replaced are back in the next one', () => {
   const root = workspace({
     'src/a.spec.ts': `import { expect, test, vi } from 'vitest';
 test('replaces', () => {

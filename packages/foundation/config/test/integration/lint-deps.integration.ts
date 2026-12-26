@@ -44,7 +44,7 @@ function run(cwd: string, ...args: string[]) {
   });
 }
 
-test('CFG-10 CFG-25 CFG-27 it checks each folder of its kind and its top-level files, with paths from the repository root', () => {
+test('CFG-10 CFG-25 it checks each folder of its kind and its top-level files, with paths from the repository root', () => {
   const cases = {
     'apps/web': ['app', 'src', 'test', 'e2e'],
     'packages/a/one': ['src', 'test', 'stories', 'scripts', '.storybook'],
@@ -81,6 +81,8 @@ test('CFG-10 CFG-26 it checks only its own workspace; --all checks every workspa
   assert.equal(all.status, 1);
   assert.match(all.stdout, /no-forbidden: packages\/a\/two\/src\/importer\.ts/);
 });
+
+test.todo('CFG-49 --all checks the scripts that no list of a workspace names');
 
 test('CFG-11 it refuses whatever the number of violations, 256 included', () => {
   const files: Record<string, string> = {
