@@ -272,7 +272,7 @@ The display settings (AN-54 to AN-56, AN-70) and the closing of an account (AN-9
 
 ## Owned data
 
-The columns are in [the table declarations](src/db/auth.table.ts); the migrations are in [`@offscreen/db`](../../foundation/db/README.md).
+The columns are in [the table declarations](src/db/auth.table.ts); the migrations are in [`tools/db-migrations`](../../../tools/db-migrations/README.md).
 
 | Data           | Kept until                                                                                                      | Erased by                                 | Statements                        |
 | -------------- | --------------------------------------------------------------------------------------------------------------- | ----------------------------------------- | --------------------------------- |

@@ -31,4 +31,6 @@ evidence
 content
 infra
 tools
+# except the history that the API image's migration command applies (IMG-5)
+!tools/db-migrations/migrations
 scripts

@@ -1,5 +1,6 @@
 // The private database of an integration test, on the real server: DB-52, DB-53 and DB-55 to DB-60, DB-73,
-// and that DB-54's refusal reaches the caller. Needs DB_TEST_ADMIN_URL.
+// and that DB-54's refusal reaches the caller. Needs DB_TEST_ADMIN_URL; DB_TEST_MIGRATIONS is set by
+// vitest.config.ts to the history of test/fixtures/test-database (DB-75).
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { afterAll, beforeAll, onTestFinished, test, vi } from 'vitest';
@@ -11,13 +12,13 @@ import type { TestDatabase } from '../../src/test-database/test-database.client.
 import { createTestDatabase } from '../../src/test-database/test-database.module.js';
 import { readJournal } from '../fixtures/journal.js';
 
-const HISTORY = resolve(import.meta.dirname, '../../migrations');
-/** The migration before the one that adds `story_attempt.recovery_examined_at`. */
-const EARLIER = '0028_usage_metering';
+const HISTORY = resolve(import.meta.dirname, '../fixtures/test-database');
+/** The migration before the one that adds `item.weight`. */
+const EARLIER = '0001_note';
 /** An end of the history no other case uses, so that its template may be broken here. */
-const INTERRUPTED = '0003_document_collections';
+const INTERRUPTED = '0002_item_weight';
 /** Another, whose template no run finds ready. */
-const UNPREPARED = '0002_storyteller_profiles_and_skills';
+const UNPREPARED = '0000_item';
 
 let shared: TestDatabase;
 /** Outside every test database, to see what the server holds. */
@@ -95,7 +96,7 @@ test('DB-52 without arguments a database holds the whole history, no rows, and s
   SELECT
     count(*)::int AS value
   FROM
-    story
+    item
 `,
     ),
     0,
@@ -106,15 +107,15 @@ test("DB-52 the runtime login has a deployment's rights and no others", async ()
   await shared.db.execute(
     sql`
   INSERT INTO
-    "user" (id, name, email)
+    item (id, label)
   VALUES
-    ('rights', 'R', 'r@example.test')
+    (1, 'rights')
 `,
   );
   const runtime = await shared.openClient('runtime');
   await runtime.query(`
   SELECT
-    nextval('public.story_tool_call_sequence_seq')
+    nextval('public.note_id_seq')
 `);
   for (const statement of [
     'CREATE TABLE extra (id int)',
@@ -122,7 +123,7 @@ test("DB-52 the runtime login has a deployment's rights and no others", async ()
     'CREATE SCHEMA extra',
     `
   SELECT
-    setval('public.story_tool_call_sequence_seq', 1)
+    setval('public.note_id_seq', 1)
 `,
     `
   SELECT
@@ -168,18 +169,18 @@ test('DB-53 what one database holds is not in another', async () => {
   await shared.db.execute(
     sql`
   INSERT INTO
-    "user" (id, name, email)
+    item (id, label)
   VALUES
-    ('private', 'P', 'p@example.test')
+    (2, 'private')
 `,
   );
   const count = `
   SELECT
     count(*)::int AS value
   FROM
-    "user"
+    item
   WHERE
-    id = 'private'
+    id = 2
 `;
   assert.equal(await valueOf(shared.admin, count), 1);
   assert.equal(await valueOf(other.admin, count), 0);
@@ -196,7 +197,7 @@ test('DB-53 ten databases created at once are all complete and distinct, the fir
   assert.equal(new Set(made.map(nameOf)).size, 10);
   assert.deepEqual(
     await Promise.all(made.map(ledgerLength)),
-    made.map(() => 3),
+    made.map(() => 1),
   );
 });
 
@@ -220,22 +221,22 @@ test('DB-57 a database at an earlier migration keeps its rows when the rest appl
   FROM
     information_schema.columns
   WHERE
-    table_name = 'story_attempt'
-    AND column_name = 'recovery_examined_at'
+    table_name = 'item'
+    AND column_name = 'weight'
 `;
-  assert.equal(await ledgerLength(database), 29);
+  assert.equal(await ledgerLength(database), 2);
   assert.equal(await valueOf(database.admin, column), 0);
   await database.owner.execute(
     sql`
   INSERT INTO
-    "user" (id, name, email)
+    item (id, label)
   VALUES
-    ('old', 'O', 'o@example.test')
+    (3, 'old')
 `,
   );
 
-  await database.migrate('0029_story_attempt_recovery_order');
-  assert.equal(await ledgerLength(database), 30);
+  await database.migrate('0002_item_weight');
+  assert.equal(await ledgerLength(database), 3);
   assert.equal(await valueOf(database.admin, column), 1);
 
   await database.migrate();
@@ -247,9 +248,9 @@ test('DB-57 a database at an earlier migration keeps its rows when the rest appl
   SELECT
     count(*)::int AS value
   FROM
-    "user"
+    item
   WHERE
-    id = 'old'
+    id = 3
 `,
     ),
     1,
@@ -272,7 +273,7 @@ test('DB-73 a template whose preparation was killed is prepared again', async ()
   await dying.query('CREATE TABLE half_prepared (id int)');
 
   const database = await ownDatabase(INTERRUPTED);
-  assert.equal(await ledgerLength(database), 4);
+  assert.equal(await ledgerLength(database), 3);
   assert.equal(
     await valueOf(
       database.admin,
@@ -344,7 +345,7 @@ test('DB-55 DB-56 DB-60 close ends what was opened and drops that database only'
 async function blocked(database: TestDatabase, waiters: number) {
   const holder = await database.openClient('owner');
   await holder.query('BEGIN');
-  await holder.query('LOCK TABLE story IN ACCESS EXCLUSIVE MODE');
+  await holder.query('LOCK TABLE item IN ACCESS EXCLUSIVE MODE');
   const waiting = await Promise.all(
     Array.from({ length: waiters }, () => database.openClient('runtime')),
   );
@@ -353,7 +354,7 @@ async function blocked(database: TestDatabase, waiters: number) {
   SELECT
     1
   FROM
-    story
+    item
 `),
   );
   return async () => {

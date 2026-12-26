@@ -236,11 +236,11 @@ What this section is: [file list](../../../.agents/rules/service-structure.md#th
 | `store/read-memo.state.ts`          | The decoded texts one `readTexts` call keeps, within its byte bound (TV-76)                         | Reading or decoding, which is the service                                             |
 | `store/store.types.ts`              | The shapes the store's operations take, read and give, and the longest chain a read follows (TV-42) | Table declarations, which are `store/stored-text.table.ts`                            |
 | `store/text-store.module.ts`        | `createTextStore`                                                                                   | The encoding's instance, which is `text-encoding.module.ts`                           |
-| `store/stored-text.table.ts`        | The two tables, also the `./db` export (TV-44)                                                      | Grants and triggers, which are the migrations of `@offscreen/db`                      |
+| `store/stored-text.table.ts`        | The two tables, also the `./db` export (TV-44)                                                      | Grants and triggers, which are in the migrations (`tools/db-migrations`)              |
 
 ## Owned data
 
-The store is the authority for scopes and stored texts. The schema is [`src/store/stored-text.table.ts`](src/store/stored-text.table.ts) and the migrations of [`@offscreen/db`](../db/REQUIREMENTS.md).
+The store is the authority for scopes and stored texts. The schema is [`src/store/stored-text.table.ts`](src/store/stored-text.table.ts) and, with its grants and triggers, the migrations in [`tools/db-migrations`](../../../tools/db-migrations/README.md).
 
 | Data          | Kept until                                      | Erased by                                       | Statements                          |
 | ------------- | ----------------------------------------------- | ----------------------------------------------- | ----------------------------------- |
