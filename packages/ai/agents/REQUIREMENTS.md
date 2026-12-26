@@ -287,7 +287,7 @@ Story Play keeps the effect keys with its records. Model Execution reads the num
 ### The outcome
 
 - **AGT-46** The outcome holds an accepted text, object or submission output only with the code `ok`. (for AGT-P1)
-- **AGT-19** The outcome lists, in order, the effect keys of all calls that used up an attempt and never reached the tool port.
+- **AGT-19** The outcome lists, in the order proposed, every call that a step proposed and that never reached the tool port, also of a batch of which no call ran, each with its key `<turnId>:s<n>:c<i>` (`i` counts from 0 in the batch), its tool name and its input.
   Without it, nobody could record that these calls never ran (SP-57). (for AGT-P11)
 - **AGT-20** The outcome lists the effect keys of the calls known to have changed something, which are a write that ended as `ok` and an outcome that says `applied`, and the recovery reference of every call that ended as `unknown`. (for AGT-P6)
 - **AGT-130** The outcome holds the number of steps sent and of tool attempts used up, and the tokens counted. (no reason found)
@@ -416,7 +416,7 @@ Agents is exactly these files ([what this section is](../../../.agents/rules/ser
 | `turn/turn-wording.rules.ts`             | Every sentence a turn itself writes to the model: final-step instructions, refusal details and the reminder                                         | Sentences for a tool outcome code, which are `context/tool-result.mapper.ts`          |
 | `turn/turn.state.ts`                     | What one turn remembers between steps                                                                                                               | Counting, which is `turn/budget.state.ts` and `turn/effects.state.ts`                 |
 | `turn/budget.state.ts`                   | Steps, attempts and tokens spent, and the next step they allow (AGT-31, AGT-33, AGT-36 to AGT-38, AGT-109, AGT-116)                                 | Effects of calls, which are `turn/effects.state.ts`                                   |
-| `turn/effects.state.ts`                  | Effect keys, calls never invoked, applied and unresolved effects and result bytes (AGT-16 to AGT-20, AGT-44)                                        | Attempt counting, which is `turn/budget.state.ts`                                     |
+| `turn/effects.state.ts`                  | Effect keys, proposed calls never invoked, applied and unresolved effects and result bytes (AGT-16 to AGT-20, AGT-44)                               | Attempt counting, which is `turn/budget.state.ts`                                     |
 | `turn/outcome.types.ts`                  | The closed turn codes and the outcome (AGT-45, AGT-46, AGT-130)                                                                                     | Tool outcomes, which are `ports/ports.types.ts`                                       |
 | `composition/index.ts`                   | The Node-side public surface                                                                                                                        | Wiring, which is `composition/composition.module.ts`                                  |
 | `composition/composition.module.ts`      | `composeAgent`, `createToolServices` and `bindLocalTool`: what connects the services and bindings                                                   | Which tools a composition holds, which is `composition/composition.rules.ts`          |
