@@ -1,4 +1,4 @@
-// Specification: a call's money in Usage, through `CallBudgetService` (MEX-5 to MEX-8, MEX-12,
+// Specification: a call's money in Usage, through `CallBudgetService` (MEX-5, MEX-6, MEX-8, MEX-12,
 // MEX-13, MEX-18, MEX-20, MEX-26), with the
 // database scripted and Usage's fake holding the attempts.
 import assert from 'node:assert/strict';
