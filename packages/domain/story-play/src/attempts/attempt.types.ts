@@ -33,7 +33,7 @@ export type PublishOutcome = (
   FoundEnded;
 
 /** Set when the attempt had ended before the call: it then gives no report and no span (SP-257). */
-export interface FoundEnded {
+interface FoundEnded {
   readonly foundEnded?: true;
 }
 
