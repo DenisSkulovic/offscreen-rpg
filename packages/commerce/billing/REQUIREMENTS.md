@@ -13,27 +13,27 @@ Consumers: `apps/api` (the account's routes, the webhook and the settings), `@of
 
 ## Promises
 
-- **BIL-P1** **Never charged twice.** However often a membership is started, clicked, repeated or picked up again after a lost answer, an account gets at most one, and pays for it once.
+- **BIL-P1** **Never charged twice.** However often a membership is started, clicked, repeated or picked up again after a lost answer, an account gets at most one, and pays at most once for each period.
   For: [never charged twice](../../../docs/product/policies/membership-and-payments.md#invariants), [customer payments](../../../docs/system/financial-integrity.md#required-behavior).
 - **BIL-P2** **Only Stripe says who is a member.** An account becomes a member, and stops being one, only on Stripe's own word about its membership; coming back from a payment page, or a forged, old or late message, proves nothing.
-  For: [only the payment service says it is paid](../../../docs/product/policies/membership-and-payments.md#invariants), [customer payments](../../../docs/system/financial-integrity.md#required-behavior).
+  For: [only the payment service says it is paid](../../../docs/product/policies/membership-and-payments.md#invariants), [customer payments](../../../docs/system/financial-integrity.md#required-behavior), [the webhook](../../../apps/api/REQUIREMENTS.md) (API-70).
 - **BIL-P3** **Only your own.** People see, start and manage only their own membership, and nothing they send chooses whose it is or what it costs.
   For: [only your own](../../../docs/product/policies/membership-and-payments.md#invariants), [customer payments](../../../docs/system/financial-integrity.md#required-behavior).
 - **BIL-P4** **Nothing Stripe tells us is lost.** Each message is stored before it is confirmed and worked off once however often it comes; one that failed, one that never came and a request left without an answer are made good later, without anybody asking.
-  For: [customer payments](../../../docs/system/financial-integrity.md#required-behavior), [admitted work survives](../../../docs/system/durability-and-recovery.md#required-behavior), [the webhook](../../../apps/api/REQUIREMENTS.md) (API-70, API-71), [the billing repair](../../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#required-behavior) (WL-22, WL-23).
+  For: [customer payments](../../../docs/system/financial-integrity.md#required-behavior), [admitted work survives](../../../docs/system/durability-and-recovery.md#required-behavior), [the webhook](../../../apps/api/REQUIREMENTS.md) (API-71), [the billing repair](../../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#required-behavior) (WL-22, WL-23).
 - **BIL-P5** **Paying and managing always has a way on.** A person can start a membership, continue an unfinished checkout, start afresh when one has failed or run out, and manage what they have, on Stripe's own pages, and comes back to the membership page.
   For: [paying and managing](../../../docs/product/policies/membership-and-payments.md#paying-and-managing), [membership page](../../../docs/product/experience/membership.md#required-behavior).
-- **BIL-P6** **The membership page can always say where things stand.** It can tell not a member, checkout in progress, active, ending, needing attention and ended apart, can have Stripe asked again after a visit to its pages, and still shows the last known state when Stripe does not answer.
+- **BIL-P6** **The membership page can always say where things stand.** It can tell not a member, checkout in progress, active, ending, needing attention and ended apart, can have Stripe asked again after a visit to its pages, and, when Stripe does not answer, still shows the last known state and says that it could not be confirmed.
   For: [membership page](../../../docs/product/experience/membership.md#required-behavior), [Billing web](../../web/billing/REQUIREMENTS.md).
 - **BIL-P7** **No payment details and nothing private.** Billing keeps no card details and no email, name or address of a payer, and no record, message or log shows a secret key or a private text.
   For: [no payment details and no private content](../../../docs/system/privacy-and-data-lifecycle.md#invariants), [secrets and credentials](../../../docs/system/security-boundaries.md#secrets-and-credentials), [paying and managing](../../../docs/product/policies/membership-and-payments.md#paying-and-managing).
-- **BIL-P8** **Off, or in test mode.** Payments work only where they are set up completely, and then only with test money until the owner allows real payments; a half-finished or wrong setup is refused at the start, with the name of what is wrong.
-  For: [test mode](../../../docs/product/policies/membership-and-payments.md#test-mode), [unavailable](../../../docs/product/experience/membership.md#required-behavior), [API settings](../../../apps/api/REQUIREMENTS.md) (API-75), [development settings](../../../infra/development/REQUIREMENTS.md) (DEV-28).
+- **BIL-P8** **Off, or in test mode.** Payments work only where they are set up completely, and then only with test money, and people are told so, until the owner allows real payments. An incomplete, malformed or live-mode setup is refused at the start, with the name of the setting.
+  For: [test mode](../../../docs/product/policies/membership-and-payments.md#test-mode), [unavailable](../../../docs/product/experience/membership.md#required-behavior), [API settings](../../../apps/api/REQUIREMENTS.md) (API-75), [customer payments](../../../docs/system/financial-integrity.md#required-behavior), [development settings](../../../infra/development/REQUIREMENTS.md) (DEV-28).
 - **BIL-P9** **A clear answer from bounded work.** Every request ends as done, as refused with a reason, or as unknown and safe to ask again; what was refused is not tried again by itself, and no request or repair waits or works without end.
-  For: [unknown outcomes and retries](../../../docs/system/durability-and-recovery.md#required-behavior), [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants), [the billing routes](../../../apps/api/REQUIREMENTS.md) (API-76).
+  For: [repeating with the same key](../../../docs/system/financial-integrity.md#required-behavior), [refusals are not retried](../../../docs/system/durability-and-recovery.md#required-behavior), [work is bounded by construction](../../../docs/system/performance-and-capacity.md#invariants), [the billing routes](../../../apps/api/REQUIREMENTS.md) (API-76).
 - **BIL-P10** **Payments change nothing else.** No payment raises a spending limit, counts as spending or grants a feature.
   For: [payments are not spending](../../../docs/product/policies/membership-and-payments.md#invariants), [what a membership gives](../../../docs/product/policies/membership-and-payments.md#what-a-membership-gives), [customer payments](../../../docs/system/financial-integrity.md#required-behavior).
-- **BIL-P11** **An operator can see what went wrong.** The repair says truthfully what it did and what failed, and trouble that repeating does not cure is given up after a fixed number of tries and left on record with its cause.
+- **BIL-P11** **An operator can see what went wrong.** The repair says truthfully what it did and what failed, and a message of Stripe that repeating does not cure is given up after a fixed number of tries and left on record with its cause.
   For: [status tells the truth](../../../docs/system/observability-and-operability.md#operator-control), [bounded retries](../../../docs/system/durability-and-recovery.md#bounds), [the billing repair](../../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#required-behavior) (WL-22).
 - **BIL-P12** **Each user of Billing gets its own small part.** The API, the membership page and the database migrations each take exactly what is made for them, and nothing of the server reaches the browser.
   For: [API](../../../apps/api/REQUIREMENTS.md) (API-76, API-77), [Billing web](../../web/billing/REQUIREMENTS.md), [migrations](../../../tools/db-migrations/README.md), [secrets and credentials](../../../docs/system/security-boundaries.md#secrets-and-credentials).
@@ -42,23 +42,23 @@ Consumers: `apps/api` (the account's routes, the webhook and the settings), `@of
 
 ### Offers
 
-| Name                                                          | Kind                | Statements                                                                               |
-| ------------------------------------------------------------- | ------------------- | ---------------------------------------------------------------------------------------- |
-| `findBillingConfig`                                           | function            | BIL-1, BIL-36 to BIL-40                                                                  |
-| `createStripeClient`                                          | function            | BIL-2, BIL-41, BIL-42                                                                    |
-| `createBillingServices`                                       | function            | BIL-26, BIL-125                                                                          |
-| `checkout.startCheckout`                                      | method              | BIL-5 to BIL-9, BIL-50 to BIL-71, BIL-134 to BIL-138, BIL-141, BIL-142, BIL-146, BIL-148 |
-| `checkout.openPortal`                                         | method              | BIL-10, BIL-72 to BIL-76                                                                 |
-| `stripeEvents.receiveEvent`                                   | method              | BIL-11 to BIL-13, BIL-77 to BIL-80, BIL-147                                              |
-| `stripeEvents.processEvent`                                   | method              | BIL-14, BIL-15, BIL-20, BIL-81 to BIL-92, BIL-139                                        |
-| `membership.readBilling`                                      | method              | BIL-21, BIL-22, BIL-98 to BIL-105, BIL-143, BIL-144                                      |
-| `membership.refreshAccount`                                   | method              | BIL-23, BIL-106 to BIL-112                                                               |
-| `BillingConfig`, `BillingServices`                            | types               | BIL-1, BIL-125                                                                           |
-| `CheckoutResult`, `PortalResult`                              | types               | BIL-5, BIL-6, BIL-10, BIL-60, BIL-67, BIL-73 to BIL-75                                   |
-| `./db`: the five tables and `billingSyncTicket`               | tables and sequence | BIL-27                                                                                   |
-| `./db`: `OperationRequest`                                    | type                | BIL-45, BIL-55                                                                           |
-| `./schemas`: `billingViewSchema`, `BillingView`               | schema and type     | BIL-28, BIL-105                                                                          |
-| The command `storyhand-billing-reconcile`, script `reconcile` | command             | BIL-24, BIL-25, BIL-113 to BIL-124, BIL-126                                              |
+| Name                                                          | Kind                | Statements                                                                                                            |
+| ------------------------------------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `findBillingConfig`                                           | function            | BIL-1, BIL-36 to BIL-40, BIL-149                                                                                      |
+| `createStripeClient`                                          | function            | BIL-2, BIL-41, BIL-42                                                                                                 |
+| `createBillingServices`                                       | function            | BIL-26, BIL-125                                                                                                       |
+| `checkout.startCheckout`                                      | method              | BIL-5 to BIL-9, BIL-50 to BIL-71, BIL-134 to BIL-138, BIL-141, BIL-142, BIL-146, BIL-148, BIL-150 to BIL-152, BIL-155 |
+| `checkout.openPortal`                                         | method              | BIL-10, BIL-72 to BIL-76                                                                                              |
+| `stripeEvents.receiveEvent`                                   | method              | BIL-11 to BIL-13, BIL-77 to BIL-80, BIL-147                                                                           |
+| `stripeEvents.processEvent`                                   | method              | BIL-14, BIL-15, BIL-20, BIL-81 to BIL-92, BIL-139, BIL-153                                                            |
+| `membership.readBilling`                                      | method              | BIL-21, BIL-22, BIL-98 to BIL-105, BIL-143, BIL-144                                                                   |
+| `membership.refreshAccount`                                   | method              | BIL-23, BIL-106 to BIL-112                                                                                            |
+| `BillingConfig`, `BillingServices`                            | types               | BIL-1, BIL-125                                                                                                        |
+| `CheckoutResult`, `PortalResult`                              | types               | BIL-5, BIL-6, BIL-10, BIL-60, BIL-67, BIL-73 to BIL-75                                                                |
+| `./db`: the five tables and `billingSyncTicket`               | tables and sequence | BIL-27                                                                                                                |
+| `./db`: `OperationRequest`                                    | type                | BIL-45, BIL-55                                                                                                        |
+| `./schemas`: `billingViewSchema`, `BillingView`               | schema and type     | BIL-28, BIL-105                                                                                                       |
+| The command `storyhand-billing-reconcile`, script `reconcile` | command             | BIL-24, BIL-25, BIL-113 to BIL-124, BIL-126, BIL-154                                                                  |
 
 ### Errors
 
@@ -100,7 +100,8 @@ The answers of a method name their outcome in `kind`; a `refused` or `failed` on
 - **BIL-38** If the webhook secret does not start with `whsec_`, `findBillingConfig` throws.
   Without it, every message of Stripe would be refused while payments look set up. (for BIL-P8)
 - **BIL-39** If the Price ID is invalid ([PRC-3](../pricing/REQUIREMENTS.md)), `findBillingConfig` throws. (for BIL-P8)
-- **BIL-40** An error of `findBillingConfig` names the setting and never its value. (for BIL-P7)
+- **BIL-40** An error of `findBillingConfig` names the setting that is wrong. (for BIL-P8)
+- **BIL-149** An error of `findBillingConfig` never holds the value of a setting. (for BIL-P7)
 - **BIL-2** `createStripeClient(config)` returns the official Stripe SDK client with the API version `2026-12-16.endive` stated explicitly.
   Without it, a new version at Stripe could change what its answers mean. (for BIL-P2)
 
@@ -109,19 +110,22 @@ The answers of a method name their outcome in `kind`; a `refused` or `failed` on
 - **BIL-3** An account has at most one Stripe Customer ([only your own](../../../docs/product/policies/membership-and-payments.md#invariants)).
   Without it, a membership under a second Customer would not be found, and could be paid for again. (for BIL-P1)
 - **BIL-43** A Stripe Customer belongs to at most one account. (for BIL-P3)
-- **BIL-44** A Customer that Billing creates carries the metadata `storyhand_user_id` and no other personal data.
-  Without the account in it, a Customer whose creation got no answer could not be found again. (for BIL-P1, BIL-P7)
+- **BIL-44** A Customer that Billing creates carries the account as `storyhand_user_id` in its metadata.
+  Without it, a Customer whose creation got no answer could not be found again. (for BIL-P1)
+- **BIL-150** A Customer that Billing creates carries no personal data but that identifier. (for BIL-P7)
 - **BIL-45** Before Billing sends the create of a Customer, it commits a `customer` operation that holds the idempotency key and the exact request.
   Without it, a crash after the send would leave nothing to repeat, and a second Customer would be made. (for BIL-P1)
 - **BIL-4** When a pending `customer` operation is retried within 23 hours of its creation, Billing sends the committed request again with the committed key. (for BIL-P1)
-- **BIL-46** If 23 hours have passed, or Stripe has answered the operation with a server error (`api_error`), Billing searches Stripe for a Customer whose `storyhand_user_id` is the account, and does not send the request again.
-  Stripe saves such an answer under the key and would replay it unchanged. (for BIL-P1)
+- **BIL-46** If 23 hours have passed, or Stripe has answered the operation with a server error (`api_error`), Billing searches Stripe for a Customer whose `storyhand_user_id` is the account.
+  Without it, a Customer that was made although its answer was lost would never be found. (for BIL-P1)
+- **BIL-151** In the cases of BIL-46, the create is not sent again.
+  Without it, a second Customer could be made once Stripe has forgotten the key; before that, Stripe would only repeat its saved error. (for BIL-P1)
 - **BIL-47** When the search finds the account's Customer, that Customer is mapped to the account. (for BIL-P1)
 - **BIL-134** If the Customer that Stripe answers with is a live-mode one, it is not mapped, its operation is marked `failed`, and `startCheckout` returns `failed` with `livemode_refused`. (for BIL-P8)
 - **BIL-48** If the search finds none within 5 minutes of the operation's last attempt, the operation stays pending, because Stripe's search index may lag. (for BIL-P1)
 - **BIL-49** If the search finds none later than that, the operation is abandoned.
   Without it, the account could never start a membership. (for BIL-P5)
-- **BIL-142** If the search itself fails, the operation stays pending and keeps the server error of BIL-46, so that the request is not sent again; the failure is answered as BIL-60 and BIL-67 say. (for BIL-P1)
+- **BIL-142** If the search itself fails, the operation stays pending and keeps the server error of BIL-46, so that the request is not sent again. (for BIL-P1)
 - **BIL-50** After a `customer` operation is abandoned or `failed`, only a call that needs a Customer (`startCheckout`) starts a new one; refreshing and reconciling never start one.
   Without it, every sweep would send again what Stripe has refused. (for BIL-P9)
 - **BIL-141** If the Customer that Stripe answers with is mapped to another account, it is not used, its operation is marked `failed`, and `startCheckout` returns `failed` with `customer_of_another_account`. (for BIL-P3)
@@ -130,11 +134,14 @@ The answers of a method name their outcome in `kind`; a `refused` or `failed` on
 ### Starting a checkout
 
 - **BIL-5** When `checkout.startCheckout` has a Checkout Session for the account, it returns `redirect` with the URL of that Stripe-hosted session. (for BIL-P5)
-- **BIL-51** The session is in `subscription` mode, for the account's Customer and one unit of the membership offer's Price. (for BIL-P3, BIL-P5)
+- **BIL-51** The session is in `subscription` mode, for one unit of the membership offer's Price. (for BIL-P3, BIL-P5)
+- **BIL-152** The session is for the account's own Customer. (for BIL-P3)
 - **BIL-52** The session gives its subscription the account as `storyhand_user_id` in the subscription's metadata.
   Without it, a subscription placed under the wrong Customer would not be noticed (BIL-95). (for BIL-P3)
 - **BIL-148** The session carries the account in `client_reference_id`, and as `storyhand_user_id` in its own metadata. (no reason found)
-- **BIL-53** The session returns to the configured return URL, with `?checkout=returned` on success and `?checkout=cancelled` on cancel. (for BIL-P5)
+- **BIL-53** The session returns to the configured return URL, with `?checkout=returned`, when the payment is done. (for BIL-P5, BIL-P6)
+- **BIL-155** The session returns to the configured return URL, with `?checkout=cancelled`, when the person cancels.
+  Without a mark of its own, the page would say that it is confirming a payment nobody made. (for BIL-P5, BIL-P6)
 - **BIL-55** Before Billing sends the create of a Checkout Session, it commits a `checkout` operation that holds the idempotency key and the exact request. (for BIL-P1)
 - **BIL-6** While the account has a subscription that has not ended, `startCheckout` returns `already_subscribed` and creates no session ([never charged twice](../../../docs/product/policies/membership-and-payments.md#invariants)). (for BIL-P1)
 - **BIL-56** A subscription has ended when its status is `canceled` or `incomplete_expired`, and with no other status.
@@ -193,7 +200,7 @@ The answers of a method name their outcome in `kind`; a `refused` or `failed` on
 - **BIL-78** If the signature is missing, invalid or expired, `receiveEvent` returns `refused` with `invalid_signature` and writes nothing. (for BIL-P2)
 - **BIL-12** If a verified event's `livemode` is true, `receiveEvent` returns `refused` with `livemode_refused` and writes nothing. (for BIL-P8)
 - **BIL-13** When a verified test-mode event arrives, its record is committed before `receiveEvent` returns `accepted`. (for BIL-P4)
-- **BIL-79** An event's record is identified by the event's id and holds its type and the id of its object, never its payload. (for BIL-P4, BIL-P7)
+- **BIL-79** An event's record is identified by the event's id and holds its type and the id of its object. (for BIL-P4)
 - **BIL-147** An event's record holds the time at which Stripe created the event. (no reason found)
 - **BIL-80** When a stored event is delivered again, `receiveEvent` returns `accepted` with `duplicate: true` and changes nothing. (for BIL-P4)
 
@@ -210,7 +217,9 @@ The answers of a method name their outcome in `kind`; a `refused` or `failed` on
   Without it, an event that kills its process would be tried for ever. (for BIL-P11)
 - **BIL-86** If processing fails in any other way before the tenth attempt, the claim is released and the event stays unprocessed. (for BIL-P4)
 - **BIL-87** A failed attempt records Stripe's error code or the error's name, never its message. (for BIL-P7, BIL-P11)
-- **BIL-88** If the tenth attempt fails, the event is marked processed with the outcome `failed`, for an operator to inspect, and `processEvent` returns that outcome. (for BIL-P11)
+- **BIL-88** If the tenth attempt fails, the event is marked processed with the outcome `failed`, for an operator to inspect. (for BIL-P11)
+- **BIL-153** When the tenth attempt fails, `processEvent` returns the outcome `failed`.
+  Without it, the repair could not report that the event was given up (BIL-119). (for BIL-P11)
 - **BIL-89** When an event is claimed after ten attempts, whose processes died, it is marked processed with the outcome `failed` and is not attempted again. (for BIL-P11)
 - **BIL-15** The event types that are applied are `checkout.session.completed`, `checkout.session.expired`, every `customer.subscription.*` and every `invoice.*`. (for BIL-P4)
 - **BIL-90** When an event of any other type is processed, it is marked processed with the outcome `ignored`.
@@ -253,8 +262,10 @@ The answers of a method name their outcome in `kind`; a `refused` or `failed` on
   Without it, an account with two would be shown one of them now and the other later. (for BIL-P6)
 - **BIL-101** When all of the account's subscriptions have ended, its current subscription is the one that ended last, whatever order they were synced in. (for BIL-P6)
 - **BIL-102** The view says that a checkout is in progress while the account may subscribe (BIL-103) and has a `checkout` operation that is pending, or open and before its expiry. (for BIL-P6)
-- **BIL-103** The view says that the account may subscribe exactly when it has no subscription that has not ended (BIL-56). (for BIL-P6)
-- **BIL-104** The view says that the account may manage its membership exactly when it has a Customer. (for BIL-P6)
+- **BIL-103** The view says that the account may subscribe exactly when it has no subscription that has not ended (BIL-56).
+  Without it, a person whose membership has ended would not be offered Subscribe. (for BIL-P5)
+- **BIL-104** The view says that the account may manage its membership exactly when it has a Customer.
+  Without it, a member would not be offered the page on which to cancel. (for BIL-P5)
 - **BIL-105** Every view matches `billingViewSchema`.
   Without it, the page would refuse the answer and show nothing. (for BIL-P6)
 - **BIL-22** An account is a `member` while it has a subscription of the membership offer whose status is `active` or `trialing`; otherwise it is `not_member`. (for BIL-P2)
@@ -273,9 +284,10 @@ The answers of a method name their outcome in `kind`; a `refused` or `failed` on
 ### Reconciling
 
 - **BIL-24** `reconcileBilling(limit)` runs one sweep that takes at most `limit` items of each of four kinds: pending operations, stored events, open checkouts and Customers. (for BIL-P4, BIL-P9)
-- **BIL-113** A sweep takes pending operations and replays or resolves each (BIL-4, BIL-46 to BIL-49, BIL-59, BIL-64). (for BIL-P4)
-- **BIL-114** A sweep takes stored events that are unprocessed for at least one minute, least recently attempted first, and processes each (BIL-14).
-  Without the order, events that keep failing would keep the others waiting. (for BIL-P4)
+- **BIL-113** A sweep takes pending operations and replays or resolves each (BIL-4, BIL-46 to BIL-49, BIL-59, BIL-64, BIL-151). (for BIL-P4)
+- **BIL-114** A sweep takes stored events that are unprocessed for at least one minute and processes each (BIL-14). (for BIL-P4)
+- **BIL-154** A sweep takes the least recently attempted events first.
+  Without it, events that keep failing would keep the others waiting. (for BIL-P4)
 - **BIL-115** A sweep takes open `checkout` operations past their expiry and checks each with Stripe (BIL-68, BIL-70, BIL-146). (for BIL-P4)
 - **BIL-116** A sweep takes the Customers least recently synced and syncs the subscriptions of each (BIL-23). (for BIL-P4)
 - **BIL-117** `reconcileBilling` returns, for each kind, how many items it took and the code of each that failed. (for BIL-P11)
@@ -302,12 +314,12 @@ The answers of a method name their outcome in `kind`; a `refused` or `failed` on
 
 A statement no row names holds for the package as a whole.
 
-| Service              | Responsible for                                                                    | Statements                                                                                | May call                                                     | Not its job               |
-| -------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------- |
-| `ProjectionService`  | Keeping our copy of subscriptions and invoices the way Stripe has them             | BIL-16 to BIL-19, BIL-93 to BIL-97, BIL-140, BIL-145                                      | none                                                         | Deciding when to sync     |
-| `CheckoutService`    | Sending an account to Stripe's checkout and customer portal without charging twice | BIL-3 to BIL-10, BIL-43 to BIL-76, BIL-134 to BIL-138, BIL-141, BIL-142, BIL-146, BIL-148 | `ProjectionService`                                          | Webhooks                  |
-| `StripeEventService` | Receiving each webhook, storing it once and applying it                            | BIL-11 to BIL-15, BIL-20, BIL-77 to BIL-92, BIL-139, BIL-147                              | `ProjectionService`, `CheckoutService`                       | Showing the membership    |
-| `MembershipService`  | What the account sees, and catching up on missed events                            | BIL-21 to BIL-25, BIL-98 to BIL-124, BIL-143, BIL-144                                     | `ProjectionService`, `CheckoutService`, `StripeEventService` | Starting a first checkout |
+| Service              | Responsible for                                                                    | Statements                                                                                                             | May call                                                     | Not its job               |
+| -------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------- |
+| `ProjectionService`  | Keeping our copy of subscriptions and invoices the way Stripe has them             | BIL-16 to BIL-19, BIL-93 to BIL-97, BIL-140, BIL-145                                                                   | none                                                         | Deciding when to sync     |
+| `CheckoutService`    | Sending an account to Stripe's checkout and customer portal without charging twice | BIL-3 to BIL-10, BIL-43 to BIL-76, BIL-134 to BIL-138, BIL-141, BIL-142, BIL-146, BIL-148, BIL-150 to BIL-152, BIL-155 | `ProjectionService`                                          | Webhooks                  |
+| `StripeEventService` | Receiving each webhook, storing it once and applying it                            | BIL-11 to BIL-15, BIL-20, BIL-77 to BIL-92, BIL-139, BIL-147, BIL-153                                                  | `ProjectionService`, `CheckoutService`                       | Showing the membership    |
+| `MembershipService`  | What the account sees, and catching up on missed events                            | BIL-21 to BIL-25, BIL-98 to BIL-124, BIL-143, BIL-144, BIL-154                                                         | `ProjectionService`, `CheckoutService`, `StripeEventService` | Starting a first checkout |
 
 ## Files
 
@@ -324,52 +336,51 @@ A statement no row names holds for the package as a whole.
 | `reconciling/`   | The entry of the `reconcile` command                                           | `./`, `configuration/`, `stripe/`                                   |
 | `./`             | The public root and the wiring                                                 | every folder                                                        |
 
-| File                                    | Its job                                                                                                                                                                       | Must not hold                                                                                      |
-| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `index.ts`                              | The root entry: the named exports of BIL-26                                                                                                                                   | Construction (`billing.module.ts`)                                                                 |
-| `billing.module.ts`                     | Creates the services and their repositories and the Stripe SDK client with its stated API version and retry bounds (BIL-2, BIL-41, BIL-42, BIL-125)                           | Any call or decision (the services)                                                                |
-| `configuration/billing-config.rules.ts` | Reads and refuses the three settings, test-mode keys only (BIL-1, BIL-36 to BIL-40)                                                                                           | Which Price is the offer (`@offscreen/pricing`)                                                    |
-| `db/tables/billing.table.ts`            | The `db` entry: the five tables, the ticket sequence and the shape of a stored request (BIL-27, BIL-30)                                                                       | Queries (the `*.repository.ts` files)                                                              |
-| `schemas/billing-view.schema.ts`        | The `schemas` entry: the account view's runtime schema (BIL-28, BIL-105, BIL-127)                                                                                             | How the view is decided (`membership/membership-view.rules.ts`)                                    |
-| `stripe/stripe.client.ts`               | Every call to Stripe with its parameters, and the check of a webhook's signature                                                                                              | What an answer means (the services and rules)                                                      |
-| `stripe/stripe-error.rules.ts`          | What a failed Stripe call means: known or unknown outcome, saved server error, missing object, the code to record                                                             | What a failure does to an operation (`checkout/operation.rules.ts`)                                |
-| `stripe/stripe-object.rules.ts`         | Reads the id of an expandable Stripe field                                                                                                                                    | What Billing keeps of an object (`projection/projection.rules.ts`)                                 |
-| `projection/projection.service.ts`      | `ProjectionService`: reads subscriptions and invoices from Stripe and writes them under the ordering ticket                                                                   | When to sync (the other services)                                                                  |
-| `projection/projection.repository.ts`   | The ticket, the subscription and invoice rows, and the Customer's owner and last sync                                                                                         | The Customer mapping's creation (`checkout/checkout.repository.ts`)                                |
-| `projection/projection.rules.ts`        | Who an object is projected for, what Billing keeps of a subscription, whether it has ended and which one an account sees (BIL-17, BIL-56, BIL-93 to BIL-96, BIL-100, BIL-101) | Building the stored row (`projection/projection.mapper.ts`)                                        |
-| `projection/projection.mapper.ts`       | A Stripe subscription or invoice as the row Billing writes, with its owner and ticket (BIL-18, BIL-19)                                                                        | Which facts of a subscription are kept (`projection/projection.rules.ts`)                          |
-| `projection/projection.types.ts`        | The outcome of a sync and the ended and paid-up statuses                                                                                                                      | Stripe's own types                                                                                 |
-| `checkout/checkout.service.ts`          | `CheckoutService`: the Customer, Checkout Sessions and the Portal, replaying each create with its committed key                                                               | SQL (`checkout/checkout.repository.ts`) and projection writes (`projection/projection.service.ts`) |
-| `checkout/checkout.repository.ts`       | The Customer mapping, operation rows and the account lock (BIL-3, BIL-7, BIL-43)                                                                                              | Opening a transaction (`checkout/checkout.service.ts`)                                             |
-| `checkout/checkout.rules.ts`            | A Checkout Session's request, its reuse, replay or end, and what a read one means (BIL-51 to BIL-54, BIL-58, BIL-59, BIL-64, BIL-68 to BIL-71, BIL-137, BIL-146, BIL-148)     | The Customer create's windows (`checkout/customer.rules.ts`)                                       |
-| `checkout/customer.rules.ts`            | Whether a Customer create is replayed or searched for, how long "not found" is trusted, and which result is the account's (BIL-4, BIL-46 to BIL-49)                           | Checkout Session windows (`checkout/checkout.rules.ts`)                                            |
-| `checkout/operation.rules.ts`           | The row a new operation starts as, and what a failed call does to it (BIL-8, BIL-62, BIL-66, BIL-129)                                                                         | Reading the clock or making ids (`checkout/checkout.service.ts`)                                   |
-| `checkout/checkout.types.ts`            | The operation record and the results of checkout, portal and Customer calls                                                                                                   | Event results (`events/event.types.ts`)                                                            |
-| `events/stripe-event.service.ts`        | `StripeEventService`: verifies, stores, claims and applies webhook events                                                                                                     | How a session settles its operation (`checkout/checkout.service.ts`)                               |
-| `events/event.repository.ts`            | Event rows: insert once, claim, finish, release (BIL-13, BIL-14, BIL-80, BIL-86)                                                                                              | Which events apply (`events/event.rules.ts`)                                                       |
-| `events/event.rules.ts`                 | Which object an event makes Billing read, and what an error on an attempt means (BIL-15, BIL-84, BIL-88, BIL-90, BIL-139)                                                     | Stripe error classification (`stripe/stripe-error.rules.ts`)                                       |
-| `events/event.types.ts`                 | The results of receiving and processing an event                                                                                                                              | The stored row's type (`db/tables/billing.table.ts`)                                               |
-| `membership/membership.service.ts`      | `MembershipService`: the account view, a refresh from Stripe and one bounded sweep                                                                                            | Settling an operation itself (`checkout/checkout.service.ts`)                                      |
-| `membership/membership-view.rules.ts`   | The account view from stored facts, and whether a Customer was just synced (BIL-22, BIL-99, BIL-102 to BIL-104, BIL-108 to BIL-110, BIL-143, BIL-144)                         | Reading those facts (`membership/membership.service.ts`)                                           |
-| `membership/sweep.rules.ts`             | The bound on one sweep's items (BIL-35), and which answers of an item mean that it failed (BIL-118 to BIL-120)                                                                | The phases of a sweep (`membership/membership.service.ts`)                                         |
-| `reconciling/reconcile.entry.ts`        | The `reconcile` command: settings, database, one sweep, exit status (BIL-25, BIL-123, BIL-124)                                                                                | The sweep itself (`membership/membership.service.ts`)                                              |
+| File                                    | Its job                                                                                                                                                                                     | Must not hold                                                                                      |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `index.ts`                              | The root entry: the named exports of BIL-26                                                                                                                                                 | Construction (`billing.module.ts`)                                                                 |
+| `billing.module.ts`                     | Creates the services and their repositories and the Stripe SDK client with its stated API version and retry bounds (BIL-2, BIL-41, BIL-42, BIL-125)                                         | Any call or decision (the services)                                                                |
+| `configuration/billing-config.rules.ts` | Reads and refuses the three settings, test-mode keys only (BIL-1, BIL-36 to BIL-40, BIL-149)                                                                                                | Which Price is the offer (`@offscreen/pricing`)                                                    |
+| `db/tables/billing.table.ts`            | The `db` entry: the five tables, the ticket sequence and the shape of a stored request (BIL-27, BIL-30)                                                                                     | Queries (the `*.repository.ts` files)                                                              |
+| `schemas/billing-view.schema.ts`        | The `schemas` entry: the account view's runtime schema (BIL-28, BIL-105, BIL-127)                                                                                                           | How the view is decided (`membership/membership-view.rules.ts`)                                    |
+| `stripe/stripe.client.ts`               | Every call to Stripe with its parameters, and the check of a webhook's signature                                                                                                            | What an answer means (the services and rules)                                                      |
+| `stripe/stripe-error.rules.ts`          | What a failed Stripe call means: known or unknown outcome, saved server error, missing object, the code to record                                                                           | What a failure does to an operation (`checkout/operation.rules.ts`)                                |
+| `stripe/stripe-object.rules.ts`         | Reads the id of an expandable Stripe field                                                                                                                                                  | What Billing keeps of an object (`projection/projection.rules.ts`)                                 |
+| `projection/projection.service.ts`      | `ProjectionService`: reads subscriptions and invoices from Stripe and writes them under the ordering ticket                                                                                 | When to sync (the other services)                                                                  |
+| `projection/projection.repository.ts`   | The ticket, the subscription and invoice rows, and the Customer's owner and last sync                                                                                                       | The Customer mapping's creation (`checkout/checkout.repository.ts`)                                |
+| `projection/projection.rules.ts`        | Who an object is projected for, what Billing keeps of a subscription, whether it has ended and which one an account sees (BIL-17, BIL-56, BIL-93 to BIL-96, BIL-100, BIL-101)               | Building the stored row (`projection/projection.mapper.ts`)                                        |
+| `projection/projection.mapper.ts`       | A Stripe subscription or invoice as the row Billing writes, with its owner and ticket (BIL-18, BIL-19)                                                                                      | Which facts of a subscription are kept (`projection/projection.rules.ts`)                          |
+| `projection/projection.types.ts`        | The outcome of a sync and the ended and paid-up statuses                                                                                                                                    | Stripe's own types                                                                                 |
+| `checkout/checkout.service.ts`          | `CheckoutService`: the Customer, Checkout Sessions and the Portal, replaying each create with its committed key                                                                             | SQL (`checkout/checkout.repository.ts`) and projection writes (`projection/projection.service.ts`) |
+| `checkout/checkout.repository.ts`       | The Customer mapping, operation rows and the account lock (BIL-3, BIL-7, BIL-43)                                                                                                            | Opening a transaction (`checkout/checkout.service.ts`)                                             |
+| `checkout/checkout.rules.ts`            | A Checkout Session's request, its reuse, replay or end, and what a read one means (BIL-51 to BIL-54, BIL-58, BIL-59, BIL-64, BIL-68 to BIL-71, BIL-137, BIL-146, BIL-148, BIL-152, BIL-155) | The Customer create's windows (`checkout/customer.rules.ts`)                                       |
+| `checkout/customer.rules.ts`            | Whether a Customer create is replayed or searched for, how long "not found" is trusted, and which result is the account's (BIL-4, BIL-46 to BIL-49, BIL-151)                                | Checkout Session windows (`checkout/checkout.rules.ts`)                                            |
+| `checkout/operation.rules.ts`           | The row a new operation starts as, and what a failed call does to it (BIL-8, BIL-62, BIL-66, BIL-129)                                                                                       | Reading the clock or making ids (`checkout/checkout.service.ts`)                                   |
+| `checkout/checkout.types.ts`            | The operation record and the results of checkout, portal and Customer calls                                                                                                                 | Event results (`events/event.types.ts`)                                                            |
+| `events/stripe-event.service.ts`        | `StripeEventService`: verifies, stores, claims and applies webhook events                                                                                                                   | How a session settles its operation (`checkout/checkout.service.ts`)                               |
+| `events/event.repository.ts`            | Event rows: insert once, claim, finish, release (BIL-13, BIL-14, BIL-80, BIL-86)                                                                                                            | Which events apply (`events/event.rules.ts`)                                                       |
+| `events/event.rules.ts`                 | Which object an event makes Billing read, and what an error on an attempt means (BIL-15, BIL-84, BIL-88, BIL-90, BIL-139)                                                                   | Stripe error classification (`stripe/stripe-error.rules.ts`)                                       |
+| `events/event.types.ts`                 | The results of receiving and processing an event                                                                                                                                            | The stored row's type (`db/tables/billing.table.ts`)                                               |
+| `membership/membership.service.ts`      | `MembershipService`: the account view, a refresh from Stripe and one bounded sweep                                                                                                          | Settling an operation itself (`checkout/checkout.service.ts`)                                      |
+| `membership/membership-view.rules.ts`   | The account view from stored facts, and whether a Customer was just synced (BIL-22, BIL-99, BIL-102 to BIL-104, BIL-108 to BIL-110, BIL-143, BIL-144)                                       | Reading those facts (`membership/membership.service.ts`)                                           |
+| `membership/sweep.rules.ts`             | The bound on one sweep's items (BIL-35), and which answers of an item mean that it failed (BIL-118 to BIL-120)                                                                              | The phases of a sweep (`membership/membership.service.ts`)                                         |
+| `reconciling/reconcile.entry.ts`        | The `reconcile` command: settings, database, one sweep, exit status (BIL-25, BIL-123, BIL-124)                                                                                              | The sweep itself (`membership/membership.service.ts`)                                              |
 
 ## Owned data
 
 The columns are in [the table declarations](src/db/tables/billing.table.ts); the migrations are in [`@offscreen/db`](../../foundation/db/README.md).
 
-| Data                               | Kept until                                            | Erased by                      | Statements                       |
-| ---------------------------------- | ----------------------------------------------------- | ------------------------------ | -------------------------------- |
-| `billing_customer`                 | [Not settled](#open-questions) after account deletion | [Not settled](#open-questions) | BIL-3, BIL-29, BIL-30, BIL-43    |
-| `billing_operation`                | [Not settled](#open-questions) after account deletion | [Not settled](#open-questions) | BIL-7, BIL-29, BIL-45, BIL-55    |
-| `billing_event`                    | [Not settled](#open-questions)                        | [Not settled](#open-questions) | BIL-29, BIL-30, BIL-79, BIL-147  |
-| `billing_subscription`             | [Not settled](#open-questions) after account deletion | [Not settled](#open-questions) | BIL-16, BIL-30, BIL-128          |
-| `billing_invoice`                  | [Not settled](#open-questions) after account deletion | [Not settled](#open-questions) | BIL-19, BIL-30, BIL-128, BIL-145 |
-| The sequence `billing_sync_ticket` | It is a counter and holds no record                   | Nothing                        | BIL-18                           |
+| Data                               | Kept until                                            | Erased by                      | Statements                              |
+| ---------------------------------- | ----------------------------------------------------- | ------------------------------ | --------------------------------------- |
+| `billing_customer`                 | [Not settled](#open-questions) after account deletion | [Not settled](#open-questions) | BIL-3, BIL-29, BIL-30, BIL-43           |
+| `billing_operation`                | [Not settled](#open-questions) after account deletion | [Not settled](#open-questions) | BIL-7, BIL-29, BIL-45, BIL-55           |
+| `billing_event`                    | [Not settled](#open-questions)                        | [Not settled](#open-questions) | BIL-29, BIL-30, BIL-31, BIL-79, BIL-147 |
+| `billing_subscription`             | [Not settled](#open-questions) after account deletion | [Not settled](#open-questions) | BIL-16, BIL-30, BIL-116                 |
+| `billing_invoice`                  | [Not settled](#open-questions) after account deletion | [Not settled](#open-questions) | BIL-19, BIL-30, BIL-145                 |
+| The sequence `billing_sync_ticket` | It is a counter and holds no record                   | Nothing                        | BIL-18                                  |
 
 - **BIL-29** Billing is the authority for the Customer mapping, its operations and its stored events. (inspection)
   Without it, nobody could say whose Customer it is or which request was sent. (for BIL-P1, BIL-P3)
-- **BIL-128** Subscription and invoice rows are a projection of Stripe's and are rebuilt from Stripe by BIL-23 and BIL-24. (inspection) (for BIL-P2)
 - **BIL-30** Every row of a Customer, a subscription, an invoice or an event has `livemode` false, enforced by the schema. (for BIL-P8)
 - **BIL-31** No row holds card or payment-method details, an email, a name, an address or an event payload. (inspection) (for BIL-P7)
 
@@ -384,8 +395,8 @@ The columns are in [the table declarations](src/db/tables/billing.table.ts); the
 ## Bounds
 
 - **BIL-35** **Limit:** `reconcileBilling` takes a whole `limit` from 1 to 500. (for BIL-P9)
-- **BIL-131** When `reconcileBilling` is called without a limit, it uses 25.
-  Without it, the repair of the release, which names no limit, would have none. (for BIL-P9)
+- **BIL-131** When `reconcileBilling` is called without a limit, it takes at most 25 items of each kind.
+  Without a default, the repair of the release, which names no limit, would take everything at once. (for BIL-P9)
 - **BIL-132** If the limit is outside BIL-35, `reconcileBilling` throws a `RangeError` before any work. (for BIL-P9)
 - **BIL-41** **Limit:** the client of `createStripeClient` retries a request at most 2 times over the network. (for BIL-P9)
 - **BIL-42** **Limit:** the client of `createStripeClient` waits at most 20 seconds for an answer. (for BIL-P9)
@@ -403,11 +414,13 @@ The columns are in [the table declarations](src/db/tables/billing.table.ts); the
 | Time a claim on an event holds                        | 1 minute   | BIL-14         |
 | Age at which a sweep takes an unprocessed event       | 1 minute   | BIL-114        |
 | Attempts of an event                                  | 10         | BIL-88, BIL-89 |
+| Items of each kind when a sweep is given no limit     | 25         | BIL-131        |
 | Quiet period after a Customer was synced              | 10 seconds | BIL-108        |
 
 ## Best effort
 
-- **BIL-97** A projection is guaranteed only to converge to Stripe's state at the next sync of its Customer (BIL-23, BIL-24), because two reads can reach Stripe in the other order. (analysis) (for BIL-P2)
+- **BIL-97** A projection is guaranteed only to converge to Stripe's state at the next sync of its Customer (BIL-23, BIL-24), because two reads can reach Stripe in the other order. (analysis)
+  Until that sync, a membership may be shown as it was a moment earlier. (for BIL-P2)
 - **BIL-111** If a sync during `refreshAccount` fails, at Stripe or in the database, the failure's code is logged as a warning. (for BIL-P11)
 - **BIL-112** If a sync during `refreshAccount` fails, at Stripe or in the database, the view is returned from the projection as it stands. (for BIL-P6)
 
@@ -417,7 +430,7 @@ The columns are in [the table declarations](src/db/tables/billing.table.ts); the
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | Authorization             | BIL-10, BIL-17, BIL-21, BIL-95; the caller has established the account ([API-76](../../../apps/api/REQUIREMENTS.md)) |
 | Untrusted input           | BIL-11, BIL-12, BIL-78, BIL-132                                                                                      |
-| Secrets and personal data | BIL-31, BIL-40, BIL-44, BIL-79, BIL-87                                                                               |
+| Secrets and personal data | BIL-31, BIL-87, BIL-149, BIL-150                                                                                     |
 | Concurrent calls          | BIL-3, BIL-7, BIL-14, BIL-18, BIL-83                                                                                 |
 | Repetition and retry      | BIL-4, BIL-8, BIL-58, BIL-59, BIL-80, BIL-83                                                                         |
 | A dependency fails        | BIL-8, BIL-60 to BIL-62, BIL-66, BIL-67, BIL-74, BIL-75, BIL-86, BIL-111, BIL-112, BIL-121                           |
@@ -434,13 +447,29 @@ The columns are in [the table declarations](src/db/tables/billing.table.ts); the
 
 ## Open questions
 
-- **Needs clarification:** how long Billing's rows and the Stripe Customer are kept after an account is deleted, how long events are kept, and what erases them. Decides: the owner, with account deletion in [privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md). Waits: the retention of every table.
-- **Needs clarification:** who reads the latest invoice? Billing keeps its status and amounts and shows them in the view, the membership page uses none of it, and the [product](../../../docs/product/experience/membership.md#not-required) leaves invoices to Stripe's page. The view also carries the offer, the day a membership ended and the invoice's amounts, which no statement names. Decides: the owner. Waits: BIL-19, BIL-143, BIL-145.
-- **Needs clarification:** who reads the time at which Stripe created an event, and the account written on the Checkout Session itself? Both are recorded and nothing was found that uses them. Decides: the tech lead. Waits: BIL-147, BIL-148.
-- **Needs clarification:** may opening the Customer Portal stay without a stored operation? The [system](../../../docs/system/financial-integrity.md#required-behavior) wants one for every request to Stripe whose outcome can be lost; BIL-76 stores nothing. Decides: the tech lead. Waits: BIL-76.
-- **Needs clarification:** is a person who pays an earlier price still a member after the makers choose a new one? The [product](../../../docs/product/policies/membership-and-payments.md#what-a-membership-gives) says that whoever is paid up is a member. BIL-93 knows only the Price that is set now, so BIL-22 would call them no member while BIL-6 still refuses a new checkout. Decides: the owner. Waits: BIL-93, BIL-22.
-- **Needs clarification:** who notices when an account has two memberships that have not ended, for example one made by hand at Stripe? BIL-6 prevents a second one from Storyhand; nothing reports or ends one that exists. Decides: the owner. Waits: BIL-P1.
-- **Needs clarification:** who makes sure that Stripe's management page offers cancelling but no change of plan and no pause? The [product](../../../docs/product/policies/membership-and-payments.md#paying-and-managing) offers no change of plan; it is a setting made by hand at Stripe, and nothing checks it. Decides: the tech lead. Waits: BIL-P5.
-- **Needs clarification:** where does an operator see events that were given up, or that belong to no account or to another one, and operations that stay pending? They stand only in the database; the repair's report names an event only in the run that gave it up. Decides: the owner. Waits: BIL-P11.
-- **Needs clarification:** what does a person get who has paid, whose messages were all lost and whose membership then ended within the hour? BIL-58 sends them back to the finished checkout until it expires. Decides: the tech lead. Waits: BIL-58.
-- **Needs clarification:** may the repair hold the webhook secret, which it never uses? The [system](../../../docs/system/security-boundaries.md#secrets-and-credentials) gives each process only the secrets of its own role; BIL-1 and BIL-36 take the three settings as one. Decides: the tech lead. Waits: BIL-36.
+### Defects to fix
+
+Here a page above this set, or a promise of it, says one thing and the build does another. The target is settled; only the way there is open.
+
+- **Defect:** a member comes back from Stripe's pages, Stripe does not answer, and the page shows the old state as if it had just been confirmed. The [membership page](../../../docs/product/experience/membership.md#required-behavior) promises both the last known state and the word that it could not be confirmed. Target: the answer of a refresh says whether Stripe confirmed it. It also needs the API's answer (API-76) and the page (BLW-5). Decides: the tech lead, how. Waits: BIL-P6, BIL-23, BIL-112.
+- **Defect:** the makers set a new price, and everybody who goes on paying the old one is told that their membership is not active, while Stripe keeps charging them. The [product](../../../docs/product/policies/membership-and-payments.md#what-a-membership-gives) calls whoever is paid up a member. Target: a paid-up membership counts at whatever price it was sold. BIL-22 and BIL-93 describe today's build, which knows only the price set now, and conflict with that. Decides: the tech lead, how earlier prices are known. Waits: BIL-22, BIL-93.
+- **Defect:** the repair can get stuck. It begins with the people it has not checked for longest, and one whose check always fails stays at the front; 25 of them would fill every run, and nobody else's missed payment or cancellation would be made good. Unfinished checkouts, taken in no order, can block each other in the same way. Target: one that failed goes to the back. Decides: the tech lead, how. Waits: BIL-P4, BIL-115, BIL-116.
+- **Defect:** the repair is given the secret that proves a message comes from Stripe, and never uses it. Whoever broke into the repair could forge such messages. The [system](../../../docs/system/security-boundaries.md#secrets-and-credentials) gives each process only the secrets of its own role; BIL-36 and [WL-21](../../../infra/kubernetes/charts/storyhand/REQUIREMENTS.md#required-behavior) ask for all three settings. Target: the repair runs without it. Decides: the tech lead, how. Waits: BIL-25, BIL-36.
+- **Defect:** a repair that is stopped at its time limit says nothing about what it did or what failed, because it reports only at the end. The stopped run itself does show as failed. Target: the report covers what was done until then. Decides: the tech lead, how. Waits: BIL-P11, BIL-25, BIL-117.
+- **Defect:** a person has paid, every message about it was lost, and the membership ended within the hour. Subscribe then sends them back to the finished checkout, until it expires. Target: Subscribe starts a new one. It is rare and costs no money. Decides: the tech lead, whether it is worth asking Stripe each time. Waits: BIL-P5, BIL-58.
+
+### Questions for the owner
+
+- **Needs clarification:** what happens to a person's payment records when they delete their account? Today everything stays, here and at Stripe, without end. Choices: delete all of it, or keep for a fixed time what accounting needs. Recommended: end the membership, keep only the records of payments, and delete the rest; we find out the legal period first. Decides: the owner, with account deletion in [privacy and data lifecycle](../../../docs/system/privacy-and-data-lifecycle.md). Waits: the retention of every table.
+- **Needs clarification:** what if a person has two memberships, for example because one was made by hand at Stripe? They pay twice every month and nobody notices; Storyhand itself never starts a second one. Choices: tell an operator, or end one automatically. Recommended: tell an operator, because a program cannot know which one the person wants. Decides: the owner. Waits: BIL-P1.
+- **Needs clarification:** how does an operator learn that a payment message was given up, or that a payment belongs to nobody we know? The person may have paid without being a member. Today it stands only in the database; a run of the repair names a given-up message once, if that run gave it up. Choices: a page in Admin, an alert, or both. Recommended: an alert first, a page when there are real customers. Decides: the owner. Waits: BIL-P11.
+- **Needs clarification:** shall we go on keeping each person's invoices? Nobody sees or uses them today, and Stripe shows people their own. The [README](README.md#known-gaps) plans to give credits for each paid invoice, which would need them. Choices: keep them for that plan, or remove them until it is built. Recommended: keep them, if you still want such credits. After a loss of our copy only the latest invoice of each membership would come back. Decides: the owner. Waits: BIL-19, BIL-143, BIL-145.
+
+### For the tech lead to find out
+
+- **Needs clarification:** what happens to a person whose record at Stripe was deleted there? Billing goes on using the deleted one, so they may be unable to subscribe or manage anything, and their check may fail every time. How Stripe answers was not verified. Recommended: try it in test mode, then state the behavior. Decides: the tech lead. Waits: BIL-3, BIL-116.
+- **Needs clarification:** who makes sure that Stripe's management page offers what the [product](../../../docs/product/policies/membership-and-payments.md#paying-and-managing) promises? It is set up by hand at Stripe, and nothing checks that people can cancel, change their payment method and see their invoices there, and cannot change plan or pause. Recommended: check the setup once at each release. Decides: the tech lead. Waits: BIL-P5, BIL-10.
+- **Needs clarification:** when does looking for a lost Stripe customer end? While the search fails, it is repeated at every run and the person cannot subscribe; [retries are bounded](../../../docs/system/durability-and-recovery.md#bounds) for the whole system. Each run does report the failure. Recommended: keep looking, since giving up could make a second customer, but alert an operator after a day. Decides: the tech lead. Waits: BIL-142.
+- **Needs clarification:** which of two system pages holds for a request to Stripe without an answer? [Durability](../../../docs/system/durability-and-recovery.md#required-behavior) says never repeat it, only read; [customer payments](../../../docs/system/financial-integrity.md#required-behavior) says send the same request with the same key, as Billing does. Recommended: add the second as a named exception to the first. Decides: the tech lead. Waits: BIL-4, BIL-59.
+- **Needs clarification:** may the visit to Stripe's management page be opened without a stored record? [Customer payments](../../../docs/system/financial-integrity.md#required-behavior) wants one for every request whose answer can be lost; Billing stores none. A lost one leaves an unused link and moves no money. Recommended: name the exception there. Decides: the tech lead. Waits: BIL-76.
+- **Needs clarification:** can three recorded or shown facts go? Nothing was found that uses the time Stripe created a message, or the account written on the checkout itself. The view also carries the offer, the day a membership ended and the invoice's amounts, which no statement names. Recommended: remove what nobody reads. Decides: the tech lead. Waits: BIL-99, BIL-147, BIL-148.
