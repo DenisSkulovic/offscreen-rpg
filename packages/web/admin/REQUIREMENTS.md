@@ -1,6 +1,6 @@
 # Admin Web requirements
 
-Component requirements of `@offscreen/admin-web`, ID prefix `ADW`. **Owns:** the operator screens of Offscreen Control: the account lists, an account's figures, and the forms that change an account's limit and features and freeze or unfreeze spending, with what each shows and refuses to show. **Does not own:** authorization, concealment, audit, financial validity and the outcome codes ([Admin](../../domain/admin/REQUIREMENTS.md), [Usage](../../commerce/usage/REQUIREMENTS.md)); admission to the area before anything renders ([WEB-16 to WEB-18](../../../apps/web/REQUIREMENTS.md)); the session fence ([AW-15 to AW-21](../authn/REQUIREMENTS.md)). The source map and known gaps are in the [README](README.md).
+Component requirements of `@offscreen/admin-web`, ID prefix `ADW`. **Owns:** the operator screens of Offscreen Control: the account lists, an account's figures, and the forms that change an account's limit and features and freeze or unfreeze spending, with what each shows and refuses to show. **Does not own:** authorization, concealment, audit, financial validity and the outcome codes ([Admin](../../domain/admin/REQUIREMENTS.md), [Usage](../../commerce/usage/REQUIREMENTS.md)); admission to the area before anything renders ([WEB-16 to WEB-18](../../../apps/web/REQUIREMENTS.md)); the session fence ([the owner scope](../authn/REQUIREMENTS.md#the-owner-scope)). The source map and known gaps are in the [README](README.md).
 
 ## Purpose
 
