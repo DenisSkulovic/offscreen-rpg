@@ -106,6 +106,40 @@ test('PIX-7 PIX-9 PIX-10 PIX-25 PIX-26 PIX-37 each read, cancel and delete is on
   }
 });
 
+test.fails(
+  'PIX-42 an order whose answer breaks off keeps the request id its header named',
+  async () => {
+    const breaking = () =>
+      new Response(
+        new ReadableStream({
+          pull(controller) {
+            controller.error(new Error('reset'));
+          },
+        }),
+        { status: 200, headers: { 'x-fal-request-id': ID } },
+      );
+    assert.deepEqual(await client(breaking).fal.submit(job, undefined), {
+      kind: 'unknown',
+      reason: 'transport',
+      requestId: ID,
+    });
+  },
+);
+
+test('PIX-26 a job may be deleted again, with one more request and its own answer', async () => {
+  const deleted = json(200, { cdn_delete_results: [] });
+  const { fal, calls } = client(deleted, deleted, json(404, {}));
+  assert.deepEqual(
+    [
+      await fal.dispose(ID, undefined),
+      await fal.dispose(ID, undefined),
+      await fal.dispose(ID, undefined),
+    ],
+    [{ kind: 'disposed' }, { kind: 'disposed' }, { kind: 'not_found' }],
+  );
+  assert.equal(calls.length, 3);
+});
+
 test('PIX-9 PIX-10 PIX-43 PIX-50 PIX-51 each operation reads its answer as its own outcome', async () => {
   const answer = json(404, {});
   assert.deepEqual(await client(answer).fal.status(ID, undefined), {

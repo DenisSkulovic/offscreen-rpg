@@ -80,6 +80,16 @@ test('PIX-8 PIX-42 an error status is unknown, never not_sent, carrying the requ
   );
 });
 
+test.fails(
+  'PIX-42 a success with a damaged body keeps the request id its header named',
+  () => {
+    assert.deepEqual(
+      readSubmitResponse(answered(200, 'not json', { 'x-fal-request-id': ID })),
+      { kind: 'unknown', reason: 'malformed', requestId: ID },
+    );
+  },
+);
+
 test('PIX-8 PIX-47 a lost, late or aborted send is unknown with that reason', () => {
   for (const reason of [
     'transport',
@@ -214,13 +224,10 @@ test('PIX-46 a declared type or dimension that is not one is left out', () => {
   }
 });
 
-test('PIX-44 a flagged image is succeeded and flagged, and only the first flag counts', () => {
+test('PIX-44 a flagged image is succeeded and flagged, any other is not', () => {
   for (const [flags, flagged] of [
     [[true], true],
-    [[false, true], false],
-    [['true'], false],
-    [true, false],
-    [undefined, false],
+    [[false], false],
   ] as const) {
     const outcome = readResultResponse(
       answered(200, output([image], { has_nsfw_concepts: flags })),
@@ -229,6 +236,31 @@ test('PIX-44 a flagged image is succeeded and flagged, and only the first flag c
     assert.equal('flagged' in outcome && outcome.flagged, flagged);
   }
 });
+
+test.fails(
+  'PIX-59 a result without one readable safety check of its image is invalid',
+  () => {
+    const kinds = [
+      undefined,
+      null,
+      true,
+      [],
+      ['true'],
+      [null],
+      [false, true],
+    ].map(
+      (flags) =>
+        readResultResponse(
+          answered(200, output([image], { has_nsfw_concepts: flags })),
+          ID,
+        ).kind,
+    );
+    assert.deepEqual(
+      kinds,
+      kinds.map(() => 'invalid'),
+    );
+  },
+);
 
 test('PIX-10 PIX-11 a result that is not exactly one https image is invalid, with the charge evidence', () => {
   for (const body of [

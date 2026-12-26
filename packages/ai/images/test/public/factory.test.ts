@@ -81,6 +81,19 @@ test('PIX-37 a live generator uses the configured transport and credential, or t
   ]);
 });
 
+test('PIX-32 preparing a job sends nothing, and submitting it sends that exact message', async () => {
+  const bodies: unknown[] = [];
+  const fetch: typeof globalThis.fetch = (_url, init) => {
+    bodies.push(init?.body);
+    return Promise.resolve(new Response('{}', { status: 500 }));
+  };
+  const generator = createImageGenerator({ ...live, fetch });
+  const job = generator.prepare(request);
+  assert.deepEqual(bodies, []);
+  await generator.submit(job, { permit: () => true });
+  assert.deepEqual(bodies, [job.body]);
+});
+
 test('PIX-54 a scripted generator keeps time by the configured clock, or by Date.now', async () => {
   vi.spyOn(Date, 'now').mockImplementation(() => 7000);
   for (const [config, at] of [

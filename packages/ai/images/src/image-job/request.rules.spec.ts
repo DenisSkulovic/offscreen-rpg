@@ -70,7 +70,7 @@ test('PIX-12 a request id is 1 to 128 letters, digits and hyphens', () => {
   assert.equal(isRequestId(7), false);
 });
 
-test('PIX-3 PIX-29 PIX-30 PIX-31 PIX-33 the prepared request asks for exactly one bounded image, the same bytes every time', () => {
+test('PIX-3 PIX-29 PIX-30 PIX-31 PIX-33 PIX-60 the prepared request asks for exactly one bounded image, the same bytes every time', () => {
   const job = prepareJob(request, 3000);
   assert.equal(
     job.body,
