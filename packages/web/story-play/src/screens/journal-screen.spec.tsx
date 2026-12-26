@@ -2,7 +2,7 @@ import { scopedQueryClient } from '@offscreen/authn-web/testing';
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { held, serveStory } from '../../test/fixtures/api';
 import { pageTitle } from '../../test/fixtures/page';
 import { renderWithQuery } from '../../test/fixtures/render';
@@ -32,7 +32,7 @@ const serve = (answer: (cursor: string | null) => Response) => {
 const button = (name: string) => screen.getByRole('button', { name });
 
 describe('Journal', () => {
-  it('SPW-28 lists passages as the server returns them, each opening on its own page', async () => {
+  it('SPW-28 SPW-29 lists passages as the server returns them, each opening on its own page', async () => {
     serve(() =>
       HttpResponse.json({
         items: [
@@ -73,7 +73,7 @@ describe('Journal', () => {
     ).toHaveAttribute('id', 'entry-3');
   });
 
-  it('SPW-28 loads older passages only when asked, keeping those shown through a failure', async () => {
+  it('SPW-28 SPW-63 loads older passages only when asked, keeping those shown through a failure', async () => {
     const asked: string[] = [];
     let older = () => problem(400, 'invalid_request') as Response;
     serve((before) => {
@@ -102,7 +102,37 @@ describe('Journal', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('SPW-28 SPW-51 cannot be asked for older passages twice while they are read, keeps the focus, and gives it to the list at the end', async () => {
+  // Not built: after five minutes away the list starts again with its first page.
+  it.fails(
+    'SPW-66 still shows the older passages after a long read elsewhere',
+    async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+      serve((before) =>
+        HttpResponse.json(
+          before === null
+            ? { items: [entry(2, 'Newer.')], next: 'c1' }
+            : { items: [entry(1, 'Older.')] },
+        ),
+      );
+      const { client, unmount } = render();
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Load older' }),
+      );
+      await screen.findByText('Older.');
+      unmount();
+      await vi.advanceTimersByTimeAsync(6 * 60_000);
+      render(client);
+      await screen.findByText('Newer.');
+      expect(screen.getByText('Older.')).toBeInTheDocument();
+    },
+  );
+
+  it.todo('SPW-68 has an overview and can be searched');
+
+  it('SPW-28 SPW-77 cannot be asked for older passages twice while they are read, keeps the focus, and gives it to the list at the end', async () => {
     const older = held(() => HttpResponse.json({ items: [] }));
     let asked = 0;
     server.use(
@@ -129,7 +159,7 @@ describe('Journal', () => {
     expect(screen.getByRole('list', { name: 'Passages' })).toHaveFocus();
   });
 
-  it('SPW-24 keeps the passages when a later read fails, and says so', async () => {
+  it('SPW-63 keeps the passages when a later read fails, and says so', async () => {
     let answer = () =>
       HttpResponse.json({ items: [entry(1, 'Kept.')] }) as Response;
     serve(() => answer());
@@ -161,7 +191,7 @@ describe('Journal', () => {
     ).toBeInTheDocument();
   });
 
-  it('SPW-31 SPW-52 a failed journal is never shown as empty, and Try again reads it', async () => {
+  it('SPW-63 SPW-52 a failed journal is never shown as empty, and Try again reads it', async () => {
     serve(() => problem(400, 'invalid_request'));
     render();
     expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -180,7 +210,7 @@ describe('Journal', () => {
     expect(await screen.findByText('Back.')).toBeInTheDocument();
   });
 
-  it('SPW-24 SPW-34 SPW-52 a refused story removes the journal', async () => {
+  it('SPW-24 SPW-79 SPW-52 a refused story removes the journal', async () => {
     serve(() => problem(404, 'not_found'));
     render();
     expect(await screen.findByRole('alert')).toHaveTextContent(

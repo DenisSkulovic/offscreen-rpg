@@ -18,7 +18,7 @@ describe('public surface', () => {
     );
   });
 
-  it('SPW-43 the server entry exports exactly loadStoryView', () => {
+  it('SPW-42 the server entry exports exactly loadStoryView', () => {
     expect(names(server)).toEqual(['loadStoryView']);
     expect(Object.values(server).every((v) => typeof v === 'function')).toBe(
       true,

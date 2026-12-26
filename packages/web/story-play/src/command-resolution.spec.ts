@@ -65,13 +65,13 @@ const cases: [string, CommandRecord, StoryView, boolean][] = [
 
 describe('command resolution', () => {
   it.each(cases)(
-    'SPW-12 a view showing %s resolves the command as such',
+    'SPW-58 a view showing %s resolves the command as such',
     (_name, record, shown, resolved) => {
       expect(resolvedBy({ kind: 'story', view: shown }, record)).toBe(resolved);
     },
   );
 
-  it('SPW-12 nothing but a read of the browser proves a command resolved', () => {
+  it('SPW-58 nothing but a read of the browser proves a command resolved', () => {
     const shown = view(passage(3, 'x'));
     expect(
       resolvedBy({ kind: 'story', view: shown, rendered: true }, chose),

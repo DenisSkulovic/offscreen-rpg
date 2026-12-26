@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { acknowledgementSchema, changeNoticeSchema } from './wire';
 
 describe('wire', () => {
-  it('SPW-12 takes any object as an acknowledgement, and nothing that is not one', () => {
+  it('SPW-58 takes any object as an acknowledgement, and nothing that is not one', () => {
     expect(acknowledgementSchema.safeParse({ stepId: 'x' }).success).toBe(true);
     expect(acknowledgementSchema.safeParse('ok').success).toBe(false);
   });

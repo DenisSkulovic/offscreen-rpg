@@ -53,7 +53,7 @@ describe('ContinuationPanel', () => {
     ).toBeDisabled();
   });
 
-  it('SPW-51 the retry that was pressed is busy and keeps the focus', () => {
+  it('SPW-77 the retry that was pressed is busy and keeps the focus', () => {
     render(
       <ContinuationPanel
         step={failed}
@@ -69,4 +69,5 @@ describe('ContinuationPanel', () => {
   });
 
   it.todo('SPW-18 taking longer than expected is its own state');
+  it.todo('SPW-73 opens the record of a check that may be shown');
 });

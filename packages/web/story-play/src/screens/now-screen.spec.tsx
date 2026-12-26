@@ -110,7 +110,7 @@ afterEach(() => {
 });
 
 describe('Now: reading', () => {
-  it('SPW-1 SPW-2 SPW-5 SPW-52 shows the passage as text and each option once, with no amount', async () => {
+  it('SPW-1 SPW-2 SPW-14 SPW-52 shows the passage as text and each option once, with no amount', async () => {
     serve();
     renderNow();
     expect(screen.getByText('Loading the story')).toBeInTheDocument();
@@ -154,7 +154,7 @@ describe('Now: reading', () => {
     ['ahead', HOUR],
     ['behind', -HOUR],
   ])(
-    'SPW-24 a page shown again as it was first rendered does not bring back a story since refused, the server clock being %s',
+    'SPW-62 a page shown again as it was first rendered does not bring back a story since refused, the server clock being %s',
     async (_name, ahead) => {
       const state = await rendered(view(first), ahead);
       vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -195,7 +195,7 @@ describe('Now: reading', () => {
     },
   );
 
-  it('SPW-24 a visit after a refusal asks again at once, so access that returned shows the story', async () => {
+  it('SPW-62 a visit after a refusal asks again at once, so access that returned shows the story', async () => {
     let answer: Response | undefined = problem(404, 'not_found');
     serve(() => answer ?? view(first));
     const { client, unmount } = renderNow();
@@ -238,7 +238,7 @@ describe('Now: reading', () => {
     expect(announced()).toHaveTextContent('This story is not available.');
   });
 
-  it('SPW-24 SPW-52 an outage says what could not be loaded, and Try again reads the story', async () => {
+  it('SPW-63 SPW-52 an outage says what could not be loaded, and Try again reads the story', async () => {
     let answer: StoryView | undefined = undefined;
     serve(() => answer ?? problem(400, 'invalid_request'));
     renderNow();
@@ -249,7 +249,7 @@ describe('Now: reading', () => {
     expect(await screen.findByText(TEXT)).toBeInTheDocument();
   });
 
-  it('SPW-24 SPW-34 keeps the passage when a refresh fails, says so below it, and Try again reads again', async () => {
+  it('SPW-63 SPW-54 SPW-79 keeps the passage when a refresh fails, says so below it, and Try again reads again', async () => {
     let answer: StoryView | Response = view(first);
     serve(() => answer);
     renderNow();
@@ -267,7 +267,7 @@ describe('Now: reading', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('SPW-22 SPW-26 says when the connection is lost, and when live updates are, keeping the passage', async () => {
+  it('SPW-22 SPW-65 says when the connection is lost, and when live updates are, keeping the passage', async () => {
     serve();
     renderNow();
     await screen.findByText(TEXT);
@@ -296,6 +296,46 @@ describe('Now: reading', () => {
     expect(await screen.findByText('The tide returns.')).toBeInTheDocument();
     expect(announced()).toHaveTextContent('A new passage is ready.');
   });
+
+  // Not built: both stand on the page without a word to a screen reader.
+  it.fails('SPW-80 a screen reader hears that writing failed', async () => {
+    let current = writing;
+    serve(() => current);
+    renderNow();
+    await streamOpens();
+    openStream().open();
+    await waitFor(() => {
+      expect(announced()).toHaveTextContent('is being written');
+    });
+    current = view(first, { continuation: failedStep.continuation });
+    openStream().send({ storyId: STORY });
+    expect(await screen.findByText(/ran out of time/)).toBeInTheDocument();
+    expect(
+      [
+        ...screen.getAllByRole('status'),
+        ...screen.queryAllByRole('alert'),
+      ].some(({ textContent }) => textContent.includes('did not finish')),
+    ).toBe(true);
+  });
+
+  it.fails(
+    'SPW-80 a screen reader hears that the connection is lost',
+    async () => {
+      serve();
+      renderNow();
+      await screen.findByText(TEXT);
+      act(() => {
+        onlineManager.setOnline(false);
+      });
+      expect(screen.getByText(/You are offline/)).toBeInTheDocument();
+      expect(
+        [
+          ...screen.getAllByRole('status'),
+          ...screen.queryAllByRole('alert'),
+        ].some(({ textContent }) => textContent.includes('offline')),
+      ).toBe(true);
+    },
+  );
 
   it('SPW-27 offers a new passage to a reader elsewhere on the page, and goes there only when asked', async () => {
     vi.spyOn(
@@ -370,7 +410,7 @@ describe('Now: choosing', () => {
     expect(option('Walk away')).toBeDisabled();
   });
 
-  it('SPW-12 clears the record when the story view shows a continuation of that passage', async () => {
+  it('SPW-58 clears the record when the story view shows a continuation of that passage', async () => {
     let admitted = false;
     serve(() => (admitted ? writing : view(first)));
     servePost(CHOICE, () => HttpResponse.error());
@@ -388,7 +428,7 @@ describe('Now: choosing', () => {
     expect(announced()).toHaveTextContent('The next passage is being written.');
   });
 
-  it('SPW-12 the view a page was rendered with resolves no recorded retry', async () => {
+  it('SPW-58 the view a page was rendered with resolves no recorded retry', async () => {
     const state = await rendered(
       view(null, { continuation: { state: 'writing', activity: 'drafting' } }),
     );
@@ -416,7 +456,7 @@ describe('Now: choosing', () => {
     expect(stored()).toBe('{not json');
   });
 
-  it('SPW-6 SPW-15 SPW-34 SPW-51 while a choice is being sent, says so, keeps the focus on it and does not call it unconfirmed', async () => {
+  it('SPW-6 SPW-34 SPW-77 while a choice is being sent, says so, keeps the focus on it and does not call it unconfirmed', async () => {
     serve();
     const answer = held(accepted);
     const sent = servePost(CHOICE, answer.respond);
@@ -439,7 +479,7 @@ describe('Now: choosing', () => {
     });
   });
 
-  it('SPW-8 never sends a record found at mount again, and forgets those of other sessions', async () => {
+  it('SPW-8 SPW-11 SPW-12 never sends a record found at mount again, and forgets those of other sessions', async () => {
     window.sessionStorage.setItem(
       RECORD,
       JSON.stringify({
@@ -463,6 +503,78 @@ describe('Now: choosing', () => {
       window.sessionStorage.getItem('offscreen.command.old.story'),
     ).toBeNull();
   });
+
+  // Not built: a request that never arrived is never settled, and nothing in this tab can be sent any more.
+  it.fails(
+    'SPW-59 a choice whose request never arrived can be sent again on purpose',
+    async () => {
+      serve();
+      servePost(CHOICE, () => HttpResponse.error());
+      renderNow();
+      await press();
+      expect(await said()).toHaveTextContent(/not yet known/);
+      expect(
+        screen.getByRole('button', { name: /send .*again/i }),
+      ).toBeInTheDocument();
+    },
+  );
+
+  // Not built: only a screen reader is told that the choice was received.
+  it.fails(
+    'SPW-60 the words that the choice was received can also be seen',
+    async () => {
+      let current = view(first);
+      serve(() => current);
+      servePost(CHOICE, () => {
+        current = view(
+          { ...first, chosen: 0 },
+          { continuation: writing.continuation },
+        );
+        return accepted();
+      });
+      renderNow();
+      await press();
+      await waitFor(() => {
+        expect(announced()).toHaveTextContent('Your choice was received.');
+      });
+      expect(screen.getAllByText(/Your choice was received/)).toHaveLength(2);
+    },
+  );
+
+  // Not built: the pressed option goes with its passage, and the focus with it.
+  it.fails(
+    'SPW-78 the focus stays in the story when the next passage takes the chosen option away',
+    async () => {
+      let current = view(first);
+      serve(() => current);
+      servePost(CHOICE, () => {
+        current = view(passage(2, 'The tide returns.'));
+        return accepted();
+      });
+      renderNow();
+      await press();
+      expect(await screen.findByText('The tide returns.')).toBeInTheDocument();
+      expect(document.body).not.toHaveFocus();
+    },
+  );
+
+  it.fails(
+    'SPW-78 the focus stays in the story when a retry is accepted',
+    async () => {
+      let current = failedStep;
+      serve(() => current);
+      servePost(`attempts/${uuid(8)}/retry`, () => {
+        current = view(null, { continuation: writing.continuation });
+        return accepted();
+      });
+      renderNow();
+      await press('Try this step again');
+      expect(
+        await screen.findByText('The Storyteller is drafting.'),
+      ).toBeInTheDocument();
+      expect(document.body).not.toHaveFocus();
+    },
+  );
 
   it('SPW-44 SPW-17 before passage 1 shows the opening step, and retries a failed one with its attempt', async () => {
     serve(() => failedStep);
@@ -494,7 +606,7 @@ describe('Now: illustrations', () => {
     expect(screen.getByText(TEXT)).toBeInTheDocument();
   });
 
-  it('SPW-45 SPW-47 offers an illustration without an amount and sends the reported maximum once, then reads the story again', async () => {
+  it('SPW-14 SPW-47 SPW-74 offers an illustration without an amount and sends the reported maximum once, then reads the story again', async () => {
     let current = illustrated({ state: 'none', maximum: '40000' });
     serve(() => current);
     const sent = servePost('passages/1/illustration', () => {

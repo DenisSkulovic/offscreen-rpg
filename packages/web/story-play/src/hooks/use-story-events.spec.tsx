@@ -79,7 +79,7 @@ describe('useStoryEvents', () => {
     });
   });
 
-  it('SPW-22 SPW-26 a lost stream reads as unavailable and reads the story once per loss', async () => {
+  it('SPW-65 a lost stream reads as unavailable and reads the story once per loss', async () => {
     const story = serveStory(() => first);
     const { result, read } = watch();
     await read();
@@ -100,7 +100,7 @@ describe('useStoryEvents', () => {
     });
   });
 
-  it('SPW-26 reads unsettled work again, often while no stream is live and seldom with one', async () => {
+  it('SPW-26 SPW-65 reads unsettled work again, often while no stream is live and seldom with one', async () => {
     // Real time keeps passing, so answers arrive; the wait between two reads is skipped.
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
@@ -195,7 +195,7 @@ describe('useStoryEvents', () => {
     expect(FakeEventSource.opened).toHaveLength(opened);
   });
 
-  it('SPW-24 keeps no stream for a refused story', async () => {
+  it('SPW-50 keeps no stream for a refused story', async () => {
     serveStory(() => problem(404, 'not_found'));
     watch();
     await waitFor(() => {
@@ -203,7 +203,7 @@ describe('useStoryEvents', () => {
     });
   });
 
-  it('SPW-24 keeps no stream once the session is refused', async () => {
+  it('SPW-50 keeps no stream once the session is refused', async () => {
     serveStory(() => problem(401, 'unauthenticated'));
     watch();
     await waitFor(() => {

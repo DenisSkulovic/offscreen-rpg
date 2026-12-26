@@ -54,7 +54,7 @@ describe('story queries', () => {
     expect(historyKey).toEqual(['story-play', OWNER, 'passages', STORY]);
   });
 
-  it('SPW-24 a refused story drops its history and stays refused however long ago it was left, until it is read again', async () => {
+  it('SPW-24 SPW-62 a refused story drops its history and stays refused however long ago it was left, until it is read again', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     let answer: Response | undefined = problem(404, 'not_found');
     serveStory(() => answer ?? first);
@@ -75,7 +75,7 @@ describe('story queries', () => {
     });
   });
 
-  it('SPW-24 a story read before and refused later stays refused just as long', async () => {
+  it('SPW-62 a story read before and refused later stays refused just as long', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     serveStory(() => first);
     const client = scopedQueryClient();
@@ -95,7 +95,7 @@ describe('story queries', () => {
     expect(client.getQueryData(storyKey)).toBeUndefined();
   });
 
-  it('SPW-24 an outage is retried once and stays an error', async () => {
+  it('SPW-63 an outage is retried once and stays an error', async () => {
     const story = serveStory(() => problem(503, 'unavailable'));
     const client = scopedQueryClient();
     await expect(client.query(options())).rejects.toMatchObject({
@@ -178,7 +178,7 @@ describe('story queries', () => {
     expect(client.getQueryData(storyKey)).toEqual({ kind: 'refused' });
   });
 
-  it('SPW-24 a missing single passage says nothing about the story', async () => {
+  it('SPW-64 a missing single passage says nothing about the story', async () => {
     server.use(http.get(`${API}/passages/7`, () => problem(404, 'not_found')));
     const client = scopedQueryClient();
     await expect(
@@ -187,7 +187,7 @@ describe('story queries', () => {
     expect(client.getQueryData(storyKey)).toBeUndefined();
   });
 
-  it('SPW-29 a passage that fails to read stays an error', async () => {
+  it('SPW-63 a passage that fails to read stays an error', async () => {
     server.use(http.get(`${API}/passages/1`, () => problem(400, 'bad')));
     const client = scopedQueryClient();
     await expect(
@@ -215,7 +215,7 @@ describe('story queries', () => {
     expect(retried.map((call) => call.body)).toEqual([{ maximum: '15000' }]);
   });
 
-  it('SPW-12 only a 202 acknowledges a command', async () => {
+  it('SPW-58 only a 202 acknowledges a command', async () => {
     servePost('passages/1/choice', () => HttpResponse.json({}));
     await expect(
       postCommand(OWNER, STORY, {
@@ -249,13 +249,13 @@ describe('story queries', () => {
     expect(asked).toBe(1);
   });
 
-  it('SPW-45 reads the image with the owner tag in its address', () => {
+  it('SPW-46 reads the image with the owner tag in its address', () => {
     expect(illustrationImagePath('a b&c', 's/1', 2)).toBe(
       '/api/stories/s%2F1/passages/2/illustration?owner=a%20b%26c',
     );
   });
 
-  it('SPW-47 asks for an illustration with the maximum, and accepts only a 202', async () => {
+  it('SPW-74 asks for an illustration with the maximum, and accepts only a 202', async () => {
     let status = 202;
     const sent = servePost('passages/1/illustration', () =>
       HttpResponse.json({}, { status }),

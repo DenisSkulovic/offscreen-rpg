@@ -47,7 +47,7 @@ describe('story text', () => {
     expect(text).not.toMatch(/[$0-9]/);
   });
 
-  it('SPW-5 a changed maximum is explained without an amount', () => {
+  it('SPW-7 SPW-14 a changed maximum is explained without an amount', () => {
     const text = noticeText('maximumChanged');
     expect(text).toBe(
       'Something changed, so nothing was started. Choose again.',
@@ -57,7 +57,7 @@ describe('story text', () => {
     );
   });
 
-  it('SPW-49 words a paused step and refusal', () => {
+  it('SPW-17 SPW-49 words a paused step and refusal', () => {
     expect(
       stepText({
         state: 'failed',
@@ -97,7 +97,7 @@ describe('story text', () => {
     [new ApiError(500, 'internal'), /^It is not yet known/],
     [new ApiError(503, 'outcome_unknown'), /^It is not yet known/],
   ])(
-    'SPW-7 SPW-20 SPW-47 a failed illustration request (%s) says whether anything started',
+    'SPW-7 SPW-20 SPW-75 a failed illustration request (%s) says whether anything started',
     (error, words) => {
       expect(illustrationFailureText(error)).toMatch(words);
     },
