@@ -116,7 +116,7 @@ Constrained by [admitted work survives](../../../docs/system/durability-and-reco
   Without it, an execution that an operator stops would read as if the participant had lost access to the story.
 - **SP-248** A submission that this execution has already sealed is answered as accepted when its call runs again, before the permission to go on is asked.
   Without it, the sealed attempt, which is no longer running, would look withdrawn.
-- **SP-249** When two copies of one tool call run, both are answered with one result, except as SP-266 says: that of the copy whose change was committed, or, when neither changed anything, that of the copy recorded first.
+- **SP-249** When two copies of one tool call run, both are answered with one result, except as SP-57 and SP-266 say: that of the copy whose change was committed, or, when neither changed anything, that of the copy recorded first.
   Without it, a copy refused because the change is already made could leave its refusal as that change's result.
 - **SP-266** While the result of the committed copy is not stored yet, the other copy is answered with a plain success.
   Without it, the other copy would have to wait for that result, or answer its own refusal of a change that is made.
