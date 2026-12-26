@@ -47,9 +47,9 @@ Statements under this heading hold for every role and every source. How each sou
 - **WRK-17** Readiness is true only while the process has started, every source is taking units and no shutdown has begun.
 - **WRK-18** One owner in the process handles SIGTERM and SIGINT. (inspection)
 - **WRK-19** On SIGTERM or SIGINT, readiness turns false at once and no source asks for a further unit. Units in flight then have until the drain deadline to finish.
-- **WRK-73** A unit that the transport still hands to a request open at the signal is not begun.
-  It counts as lost and is offered again after its timeout, or, if it has one try, is made good by its role's recovery. (analysis)
-  Core 1.24 waits for open polls only if the server reports `worker_poll_complete_on_shutdown`; Temporal 1.32.2 does not.
+- **WRK-73** A unit that the transport still hands to a request open at the signal is normally not begun.
+  It then counts as lost and is offered again after its timeout, or, if it has one try, is made good by its role's recovery. One that is begun drains under WRK-19. (analysis)
+  Core 1.24 waits for open polls only if the server reports `worker_poll_complete_on_shutdown`; Temporal 1.32.2 does not by default.
 - **WRK-20** The drain deadline exceeds the longest execution time bound (WRK-10) of the role's units; a shorter deadline is refused at startup.
 - **WRK-21** At the drain deadline, the units still in flight are cancelled and given a further bounded time to settle, after which the process stops them. A unit not acknowledged by then is offered again by its transport (WRK-7).
 - **WRK-22** When the sources have stopped, the process closes its health surface, its role's resources and its transport connections, then flushes telemetry, then exits.
