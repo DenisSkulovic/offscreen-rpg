@@ -65,7 +65,7 @@ function Picture({
   );
 }
 
-/** Asking sends the reported maximum, never shown (SPW-47); asking again is offered after a failure. */
+/** Asking sends the reported maximum, never shown (SPW-14, SPW-74); asking again is offered after a failure. */
 function Offer({
   disabled,
   hasFailed,

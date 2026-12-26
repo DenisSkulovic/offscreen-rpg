@@ -17,7 +17,7 @@ export interface IllustrationRequest {
   ask: (maximum: string) => void;
 }
 
-/** Asks for the illustration of a passage: one request in flight, never sent again by itself (SPW-47). */
+/** Asks for the illustration of a passage: one request in flight, never sent again by itself (SPW-74). */
 export function useIllustrationRequest({
   ownerTag,
   storyId,
