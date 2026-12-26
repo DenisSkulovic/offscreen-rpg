@@ -60,7 +60,7 @@ const changesAsked = () =>
   api.requests.filter((one) => one.includes('/changes'));
 
 describe('InspectionSession', () => {
-  it('SWB-4 heads and fills only the panels it is given, and reads changes only for documents', async () => {
+  it('SWB-23 heads and fills only the panels it is given, and reads changes only for documents', async () => {
     open();
     const agent = screen.getByRole('complementary', {
       name: 'Agent execution',
@@ -75,7 +75,7 @@ describe('InspectionSession', () => {
     expect(changesAsked()).toEqual([]);
   });
 
-  it('SWB-15 reads the changes of the passage for the open documents panel', async () => {
+  it('SWB-32 reads the changes of the passage for the open documents panel', async () => {
     open({ documents: true });
     const documents = screen.getByRole('complementary', { name: 'Documents' });
     expect(
@@ -119,7 +119,7 @@ describe('InspectionSession', () => {
     },
   );
 
-  it('SWB-16 a re-read that fails hides the earlier rows until one succeeds', async () => {
+  it('SWB-39 a re-read that fails hides the earlier rows until one succeeds', async () => {
     open();
     await text('one-latest');
     emit(ready);

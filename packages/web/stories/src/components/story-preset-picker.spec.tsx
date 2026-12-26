@@ -57,7 +57,7 @@ describe('StoryPresetPicker', () => {
     expect(select()).toBeDisabled();
   });
 
-  it('STW-42 says when Select would replace own words, as its description', async () => {
+  it('STW-59 says when Select would replace own words, as its description', async () => {
     await open('My own');
     expect(select()).toHaveAccessibleDescription(
       /replaces what you have written/,
@@ -76,7 +76,7 @@ describe('StoryPresetPicker', () => {
     expect(select()).toBeDisabled();
   });
 
-  it('STW-42 says that there are no presets', async () => {
+  it('STW-60 says that there are no presets', async () => {
     await open('', { items: [] });
     expect(screen.getByText('There are no story presets yet.')).toBeVisible();
   });

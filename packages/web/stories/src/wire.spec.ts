@@ -6,7 +6,7 @@ import {
 } from './wire';
 
 describe('the answers this package parses itself', () => {
-  it('STW-34 keeps the maximum of a problem document, and refuses a malformed one', () => {
+  it('STW-69 keeps the maximum of a problem document, and refuses a malformed one', () => {
     const body = { type: 'about:blank', status: 409, code: 'maximum_changed' };
     expect(problemSchema.parse({ ...body, maximum: '2000000' })).toMatchObject({
       maximum: '2000000',
@@ -16,7 +16,7 @@ describe('the answers this package parses itself', () => {
     );
   });
 
-  it('STW-12 offers a developer control only where the answer says true', () => {
+  it('STW-48 offers a developer control only where the answer says true', () => {
     expect(devCapabilitiesSchema.safeParse({ inspect: true }).data).toEqual({
       inspect: true,
     });

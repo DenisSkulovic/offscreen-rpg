@@ -28,7 +28,7 @@ export function useStartDraft(ownerTag: string, last: LastStart | null) {
     scripted: scriptedOffer.data !== undefined,
   };
   const offer = draft.scripted ? scriptedOffer : liveOffer;
-  // Before this form sends a start, a refusal left behind speaks (STW-21).
+  // Before this form sends a start, a refusal left behind speaks (STW-77).
   const leftBehind = useRefusalLeftBehind(ownerTag);
   const said = outcomeInMode(last ?? leftBehind, modeOf(draft));
   // A refusal's maximum is the newest the server reported; else the offer read before the click.
