@@ -47,13 +47,12 @@ A paid step is admitted only when the domain authorizes the resource, Entitlemen
 
 _Changed from the draft:_ the draft's three-state account standing (active, restricted, suspended) is dropped. Restricting an account is revoking its features, which is the conventional model and needs no second concept. A ban that stops sign-in belongs to AuthN and is not selected now.
 
-### D2. Live writing is the first boolean feature, granted by an operator — adopted
+### D2. Live writing is the first boolean feature, held by every account by default — adopted
 
-- Writing with real models requires the account to hold _live writing_. It is not held by default: an operator grants it. This is the usual arrangement for a product in closed access whose model costs the platform pays, and it keeps today's fail-closed behavior (Usage accounts are created disabled).
+- Writing with real models requires the account to hold _live writing_. Every account holds it by default; an operator can take it from one account. What real models may cost is limited by the account's allowance alone.
 - Scripted test play spends no real money and is not gated by an entitlement; Usage's scripted limits bound it.
 - The spending limit stays Usage's. Holding live writing never sets a limit, and a limit never grants live writing.
 - Usage answers only whether the account can pay: its allowance and limits, and no freeze.
-- Revisit the default when participants can pay or a free allowance becomes a product policy.
 
 ### D3. No metered feature — owner decision 2026-12-19
 
@@ -83,6 +82,6 @@ _Changed from the draft:_ the draft's three-state account standing (active, rest
 | `packages/commerce/usage`                     | No change: FREEZE-01 removed `enabled` and `payer_disabled`                                                                                                                                                                                                                                                             |
 | `packages/domain/story-play`                  | Step admission checks live writing beside Usage's headroom                                                                                                                                                                                                                                                              |
 | `packages/domain/admin`, `packages/web/admin` | Operators see and change an account's features, with reasons                                                                                                                                                                                                                                                            |
-| Provisioning and fixtures                     | Wherever accounts are provisioned today, live writing is also granted                                                                                                                                                                                                                                                   |
+| Provisioning and fixtures                     | No change: every account holds live writing by default                                                                                                                                                                                                                                                                  |
 
 Order: product pages → Entitlements requirement set and failing specification tests → Usage requirements change → build Entitlements → Story Play and Admin consume it. Entitlements goes first among the open Usage, Story Play and Admin requirement issues, because they link to it.

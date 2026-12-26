@@ -12,7 +12,7 @@ The makers must be able to decide which accounts hold a product feature, and to 
 
 - An account holds a feature or does not. A feature may also carry configuration for that account; no feature does today.
 - An account holds a feature because an operator granted it, or because every account holds it by default. An operator can revoke a feature from one account, even one every account holds by default.
-- **Live writing** is the one feature listed today. No product step asks for it, or for any other feature: holding or lacking it changes nothing.
+- **Live writing**, which is writing with real models, is the one feature listed today. Every account holds it by default; how much it may use is decided by its allowance alone. No product step asks for it, or for any other feature: holding or lacking it changes nothing.
 
 ### Operators
 

@@ -13,7 +13,7 @@ Consumers: `tools/db-migrations` (`./db`). Nobody asks for or changes a feature 
 
 ## Promises
 
-- **ENT-P1** **Operators decide who holds a feature.** An operator can give one account a feature or take it away, even one that everybody has by default, and the last decision holds from the next question on.
+- **ENT-P1** **Everybody holds live writing, and operators decide the exceptions.** Every account holds it from the start. An operator can give one account a feature or take it away, even one that everybody has by default, and the last decision holds from the next question on.
   For: [features](../../../docs/product/policies/access-and-entitlements.md#features), [operators](../../../docs/product/policies/access-and-entitlements.md#operators), [losing a feature stops new work](../../../docs/product/policies/access-and-entitlements.md#invariants).
 - **ENT-P2** **Nothing else changes.** A change touches one feature of one account: no other account or feature, no story and no money. An allowance never gives a feature, and asking changes nothing.
   For: [only the targeted account changes, a feature is not money](../../../docs/product/policies/access-and-entitlements.md#invariants), [acting](../../../docs/product/policies/operator-authority.md#acting), [reads](../../../docs/system/data-integrity.md#required-behavior).
@@ -62,7 +62,8 @@ None: the package reads no setting; its database arrives with each call.
 
 - **ENT-1** The catalog holds one feature, `live_writing` ([features](../../../docs/product/policies/access-and-entitlements.md#features)).
   Without it, an operator could not give or take the one feature the product lists. (for ENT-P1)
-- **ENT-34** No account holds `live_writing` by default. (no reason found)
+- **ENT-34** Every account holds `live_writing` by default ([features](../../../docs/product/policies/access-and-entitlements.md#features)).
+  Without it, a new account could not write with real models until an operator gave it the feature. (for ENT-P1)
 - **ENT-21** Every feature of the catalog has an explicit kind; checking, changing and reading do not depend on it. (inspection) (no reason found)
 - **ENT-22** If a call names a feature outside the catalog, it is refused with `invalid_input` and changes nothing.
   Without it, a misspelled name could pass for a feature the account holds. (for ENT-P3, ENT-P6)
@@ -206,7 +207,6 @@ None: every answer comes from committed state and every change is recorded or re
 
 ### Defects to fix
 
-- **Defect:** a new account does not hold live writing. The owner decided that every account holds it by default and that only its allowance limits it; scripted writing is for tests. Nobody is stopped today, because no step asks for the feature. Target: ENT-34 says that every account holds it by default, and the product page says the same. Decides: settled. Waits: ENT-34.
 - **Defect:** several pages still speak of a daily limit of steps, which the owner [ended](../../../work/open/entitlements/PROPOSAL.md). A person could be told of a limit that does not exist. They are AD-18 in [Admin](../../domain/admin/REQUIREMENTS.md), ADW-25 and ADW-26 in [Admin web](../../web/admin/REQUIREMENTS.md), STW-14 in [Stories web](../../web/stories/REQUIREMENTS.md), "the day's steps" in [reading and choosing](../../../docs/product/experience/reading-and-choosing.md#illustrations), the [commerce overview](../README.md), and the two planned tests of ADW-25 and ADW-26. None of it is built. Target: the limit goes from all of them, and Admin's say [what the product asks](../../../docs/product/experience/operator-accounts-and-spending.md#features). Decides: the tech lead, before Admin is built on Entitlements. Waits: Admin's use of ENT-6 and ENT-10.
 
 ### Questions for the owner
@@ -223,4 +223,4 @@ None: every answer comes from committed state and every change is recorded or re
 - **Needs clarification:** what is the kind of a feature for? There is one kind, "held or not"; `readFeatures` returns it and nobody reads it, and the [proposal](../../../work/open/entitlements/PROPOSAL.md) asks for it without saying what goes wrong without it. Recommended: keep it, and give it its reason with the first feature that carries configuration. Decides: the tech lead. Waits: ENT-10, ENT-21.
 - **Needs clarification:** what goes wrong when `./db` exports one more name? The [verification rule](../../../.agents/rules/verification.md#tests-are-specification) asks for the exact names, and nobody was found whom one more would harm. Recommended: settle it once for all sets. Decides: the tech lead. Waits: ENT-37.
 - **Needs clarification:** does reading an account's features stay as little work as its history grows? One query fetches them by key, but ENT-18 speaks only of a check and a change. Recommended: add the read to ENT-18 after an analysis. Decides: the tech lead. Waits: ENT-P6, ENT-18.
-- **Needs clarification:** which cases still need a statement or a test? No statement says that a change which cannot be written leaves nothing behind (its test names ENT-14), nor that a version that is not a whole number from 1, a state that is neither yes nor no, or an unknown field is refused (their tests name ENT-17 and ENT-36). No test covers a repeat after a rollback (ENT-28) or a feature held by default (ENT-2); no feature is. Recommended: add them. Decides: the tech lead. Waits: ENT-2, ENT-14, ENT-17, ENT-28.
+- **Needs clarification:** which cases still need a statement or a test? No statement says that a change which cannot be written leaves nothing behind (its test names ENT-14), nor that a version that is not a whole number from 1, a state that is neither yes nor no, or an unknown field is refused (their tests name ENT-17 and ENT-36). No test covers a repeat after a rollback (ENT-28). Recommended: add them. Decides: the tech lead. Waits: ENT-14, ENT-17, ENT-28.
