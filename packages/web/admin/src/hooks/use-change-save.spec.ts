@@ -159,7 +159,7 @@ describe('useChangeSave', () => {
     });
   });
 
-  it('ADW-74 AW-19 the end of the session scope cancels a change', async () => {
+  it('ADW-28 AW-19 the end of the session scope cancels a change', async () => {
     const request = vi.fn<Request>(() => Promise.resolve(RECEIPT));
     const scope = new AbortController();
     const { send } = setup(request, true, scope.signal);

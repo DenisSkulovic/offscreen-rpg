@@ -70,7 +70,7 @@ describe('change requests', () => {
     expect(platform[0]?.path).toBe('/api/admin/freeze/command-2');
   });
 
-  it('ADW-74 sends nothing once the session scope has ended', async () => {
+  it('ADW-28 sends nothing once the session scope has ended', async () => {
     const writes = onWrite(ALLOWANCE_WRITES, saved);
     const freezes = onWrite(PLATFORM_FREEZE_WRITES, saved);
     const ended = AbortSignal.abort();

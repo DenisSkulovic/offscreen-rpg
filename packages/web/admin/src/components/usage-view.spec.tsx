@@ -135,7 +135,7 @@ describe('UsageView', () => {
     }
   });
 
-  it('ADW-30 ADW-47 ADW-48 shows every active limit with scope, window, period end and amounts, and what of the spending may still change', () => {
+  it('ADW-7 ADW-47 ADW-48 shows every active limit with scope, window, period end and amounts, and what of the spending may still change', () => {
     render(view(paged()));
     const live = mode('Live');
     const supplierRow = limitRow(live, /day.*openrouter/i);
@@ -197,7 +197,7 @@ describe('UsageView', () => {
   });
 
   it.each([403, 404])(
-    'ADW-5 ADW-41 a next page answered %s reads as not available, and the pages before go',
+    'ADW-5 a next page answered %s reads as not available, and the pages before go',
     async (status) => {
       onSpending(() => problem(status, 'not_available'));
       render(view(paged()));
@@ -258,7 +258,7 @@ describe('UsageView', () => {
     expect(row).not.toHaveTextContent('$');
   });
 
-  it('ADW-50 shows a mode without limits as such', () => {
+  it('ADW-8 shows a mode without limits as such', () => {
     const read = usage();
     read.modes.live = {
       limits: [],
@@ -274,7 +274,7 @@ describe('UsageView', () => {
     expect(live.getByText('No spending is recorded.')).toBeInTheDocument();
   });
 
-  it('ADW-50 shows a missing account as such, with no figure', () => {
+  it('ADW-8 shows a missing account as such, with no figure', () => {
     render(view(missingAccount()));
     expect(
       screen.getByText('This user has no Usage account.'),

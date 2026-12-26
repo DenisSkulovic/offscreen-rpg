@@ -21,7 +21,7 @@ function onEntry(answer: () => Response) {
 }
 
 describe('admission', () => {
-  it('ADW-1 ADW-38 admits only an entry read that lists control.enter', async () => {
+  it('ADW-1 admits only an entry read that lists control.enter', async () => {
     onEntry(me(['control.enter']));
     await expect(loadAdminEntry(input)).resolves.toMatchObject({
       status: 'admitted',
@@ -45,7 +45,7 @@ describe('admission', () => {
   it.each([
     [403, 'forbidden'],
     [404, 'not_available'],
-  ])('ADW-38 a %s answer is refused', async (status, code) => {
+  ])('ADW-1 a %s answer is refused', async (status, code) => {
     onEntry(() => problem(status, code));
     await expect(loadAdminEntry(input)).resolves.toEqual({ status: 'denied' });
   });
@@ -54,7 +54,7 @@ describe('admission', () => {
     ['a server error', () => problem(503, 'unavailable')],
     ['a malformed body', () => HttpResponse.json({ actions: 'all' })],
     ['a network failure', () => HttpResponse.error()],
-  ])('ADW-38 %s is unavailable, never admitted', async (name, answer) => {
+  ])('ADW-1 %s is unavailable, never admitted', async (name, answer) => {
     onEntry(answer);
     await expect(loadAdminEntry(input)).resolves.toEqual({
       status: 'unavailable',

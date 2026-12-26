@@ -54,7 +54,7 @@ const chooseLive = (user: ReturnType<typeof userEvent.setup>) =>
   user.click(radio('Live'));
 
 describe('AllowanceForm', () => {
-  it('ADW-12 ADW-66 changes the chosen mode only and names it in the outcome', async () => {
+  it('ADW-12 ADW-19 changes the chosen mode only and names it in the outcome', async () => {
     const writes = onWrite(ALLOWANCE_WRITES, saved);
     const { user } = show(usage({ live: null }));
     expect(
@@ -114,6 +114,19 @@ describe('AllowanceForm', () => {
     expect(writes[1]?.commandId).not.toBe(writes[0]?.commandId);
     expect(writes[1]?.body).toMatchObject({ expectedVersion: '4' });
   });
+
+  it.fails(
+    'ADW-79 a first limit below what is already spent needs the confirmation too',
+    async () => {
+      onWrite(ALLOWANCE_WRITES, saved);
+      const { user } = show(usage({ live: null }));
+      await chooseLive(user);
+      await submitDraft(user, '1');
+      expect(
+        screen.getByRole('checkbox', { name: /Those amounts remain owed/ }),
+      ).toBeInvalid();
+    },
+  );
 
   it('ADW-27 chooses the mode with the keyboard', async () => {
     const { user } = show();
@@ -179,7 +192,7 @@ describe('AllowanceForm', () => {
     },
   );
 
-  it("ADW-60 another version of the chosen mode's limit empties the draft and its confirmation", async () => {
+  it("ADW-22 another version of the chosen mode's limit empties the draft and its confirmation", async () => {
     const { user, reread } = show();
     await paste(user, amountField(), '1');
     await user.click(
@@ -190,14 +203,14 @@ describe('AllowanceForm', () => {
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
   });
 
-  it("ADW-60 a change of the other mode's limit keeps the draft", async () => {
+  it("ADW-22 a change of the other mode's limit keeps the draft", async () => {
     const { user, reread } = show();
     await paste(user, amountField(), '12');
     reread(usage({ live: '8' }));
     expect(amountField()).toHaveValue('12');
   });
 
-  it('ADW-59 an unconfirmed change survives a new version and retries its own mode', async () => {
+  it('ADW-22 an unconfirmed change survives a new version and retries its own mode', async () => {
     const writes = onWrite(
       ALLOWANCE_WRITES,
       () => problem(503, 'outcome_unknown'),

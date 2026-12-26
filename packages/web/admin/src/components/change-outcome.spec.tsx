@@ -75,7 +75,7 @@ describe('ChangeOutcome', () => {
     ).toBeInTheDocument();
   });
 
-  it('ADW-20 ADW-66 names the target and the reason of a refusal and offers no retry', () => {
+  it('ADW-20 ADW-19 names the target and the reason of a refusal and offers no retry', () => {
     const { regions } = show(refused);
     expect(regions.alert).toHaveTextContent(
       'Not saved to the target of command-1: the limit changed.',

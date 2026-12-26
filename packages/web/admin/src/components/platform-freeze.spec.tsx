@@ -67,6 +67,27 @@ describe('PlatformFreeze', () => {
     expect(await findFreezeButton('Unfreeze')).toBeDisabled();
   });
 
+  it.fails(
+    'ADW-81 says when a state that could not be refreshed was read',
+    async () => {
+      const readAt = '2026-01-03T00:00:00.000Z';
+      let reads = 0;
+      const user = show(() => {
+        reads += 1;
+        return reads === 1
+          ? HttpResponse.json({ freeze: change(true, '1'), observedAt: readAt })
+          : problem(503, 'unavailable');
+      });
+      onWrite(PLATFORM_FREEZE_WRITES, saved);
+      await changeFreeze(user, 'Unfreeze', 'Fixed');
+      await screen.findByText('The platform’s freeze could not be refreshed.');
+      const times = screen.getAllByRole('time');
+      expect(times.map((time) => time.getAttribute('datetime'))).toContain(
+        readAt,
+      );
+    },
+  );
+
   it('ADW-5 says a refused state is not available', async () => {
     show(() => problem(403, 'not_available'));
     expect(

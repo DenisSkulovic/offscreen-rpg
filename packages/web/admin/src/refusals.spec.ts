@@ -44,6 +44,12 @@ describe('refusals', () => {
     expect(told).not.toMatch(/refreshed/);
   });
 
+  it.fails('ADW-78 forbidden says that nothing was saved', () => {
+    const failure = new ApiError(403, 'forbidden');
+    expect(notSavedReason(failure)).toBeDefined();
+    expect(freezeNotSavedReason(failure)).toBeDefined();
+  });
+
   it.each([
     [503, 'outcome_unknown'],
     [409, 'unavailable'],

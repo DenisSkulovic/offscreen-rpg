@@ -58,7 +58,7 @@ function show(props: Partial<FreezeChangeProps> = {}) {
 }
 
 describe('FreezeChange', () => {
-  it('ADW-14 ADW-18 ADW-55 ADW-64 ADW-66 requires a reason, sends it with the version just read, names the change and reads again', async () => {
+  it('ADW-14 ADW-18 ADW-55 ADW-64 ADW-19 requires a reason, sends it with the version just read, names the change and reads again', async () => {
     const writes = onWrite(ACCOUNT_FREEZE_WRITES, applied('1'));
     const { user, state } = show();
     await user.click(freezeButton('Freeze'));
@@ -86,6 +86,22 @@ describe('FreezeChange', () => {
     });
   });
 
+  it.fails.each([
+    ['this account', {}, /this account/i],
+    [
+      'the whole platform',
+      { userId: null, accountId: null },
+      /whole platform/i,
+    ],
+  ])(
+    'ADW-77 the dialog names %s as its target',
+    async (name, props, target) => {
+      const { user } = show(props);
+      await user.click(freezeButton('Freeze'));
+      expect(await findDialog('Freeze')).toHaveTextContent(target);
+    },
+  );
+
   it('ADW-18 ADW-64 unfreezes what is frozen, naming the platform and sending no account', async () => {
     const writes = onWrite(PLATFORM_FREEZE_WRITES, applied('5'));
     const { user } = show({
@@ -102,7 +118,7 @@ describe('FreezeChange', () => {
     });
   });
 
-  it('ADW-20 ADW-21 ADW-66 says a refused change was not saved and an unknown one may have been', async () => {
+  it('ADW-20 ADW-21 ADW-19 says a refused change was not saved and an unknown one may have been', async () => {
     const writes = onWrite(
       ACCOUNT_FREEZE_WRITES,
       () => problem(409, 'freeze_revision_mismatch'),

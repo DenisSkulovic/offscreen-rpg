@@ -21,7 +21,7 @@ const returnedTo = (given: BillingView) => (
 );
 
 describe('MembershipDetails', () => {
-  it('BLW-5 BLW-28 BLW-31 the page starts with an empty status and no state, and then says that it confirms', async () => {
+  it('BLW-5 BLW-28 the page starts with an empty status and no state, and then says that it confirms', async () => {
     const post = holdPost('refresh', () => HttpResponse.json(PAYING));
     const page = document.createElement('div');
     page.innerHTML = renderToString(returnedTo(PAYING));

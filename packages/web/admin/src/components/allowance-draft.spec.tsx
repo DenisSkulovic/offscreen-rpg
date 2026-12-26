@@ -40,7 +40,7 @@ const confirmation = () =>
   screen.getByRole('checkbox', { name: /Those amounts remain owed/ });
 
 describe('AllowanceDraft', () => {
-  it('ADW-13 ADW-14 ADW-54 pressed while incomplete, says at each field what is missing, focuses the first and sends nothing', async () => {
+  it('ADW-13 ADW-14 pressed while incomplete, says at each field what is missing, focuses the first and sends nothing', async () => {
     const { user, onSubmit } = show();
     expect(reasonField()).toHaveValue('');
     expect(reasonField()).toBeRequired();
@@ -57,7 +57,7 @@ describe('AllowanceDraft', () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  it('ADW-54 the messages follow what is typed once the button was pressed, and say nothing before', async () => {
+  it('ADW-14 the messages follow what is typed once the button was pressed, and say nothing before', async () => {
     const { user, onSubmit } = show();
     await fillDraft(user, '1,5');
     expect(amountField()).toBeValid();
@@ -88,6 +88,17 @@ describe('AllowanceDraft', () => {
     });
   });
 
+  it.fails(
+    'ADW-80 does not blame the decimal places of an amount that is too large',
+    async () => {
+      const { user, onSubmit } = show();
+      await fillDraft(user, '9'.repeat(30));
+      await user.click(submitButton());
+      expect(onSubmit).not.toHaveBeenCalled();
+      expect(screen.getByRole('alert')).not.toHaveTextContent(WHY_AMOUNT);
+    },
+  );
+
   it('ADW-27 confirms and submits with the keyboard', async () => {
     const { user, onSubmit } = show();
     await fillDraft(user, '1');
@@ -111,7 +122,7 @@ describe('AllowanceDraft', () => {
     expect(second?.[0].commandId).not.toBe(first?.[0].commandId);
   });
 
-  it('ADW-15 ADW-16 previews what remains and sends a limit below what is counted only once that is confirmed', async () => {
+  it('ADW-15 previews what remains and sends a limit below what is counted only once that is confirmed', async () => {
     const { user, onSubmit } = show();
     await fillDraft(user, '1');
     expect(screen.getByText(/-\$1\.50/)).toHaveTextContent('not a reservation');

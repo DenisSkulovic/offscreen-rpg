@@ -60,7 +60,7 @@ describe('UsageAccounts', () => {
     expect(first).toHaveAttribute('aria-disabled', 'true');
   });
 
-  it('ADW-44 ADW-70 keeps the page, dimmed, and the focus of its button while the next one is read', async () => {
+  it('ADW-43 ADW-70 keeps the page, dimmed, and the focus of its button while the next one is read', async () => {
     const answer = Promise.withResolvers<null>();
     server.use(
       http.get('*/api/admin/usage-accounts', async ({ request }) => {
@@ -90,6 +90,45 @@ describe('UsageAccounts', () => {
     // The last page leads nowhere, and its button still holds the focus.
     expect(next).toHaveFocus();
     expect(next).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it.fails(
+    'ADW-82 says politely that the next page is being read',
+    async () => {
+      const user = show(() =>
+        HttpResponse.json({
+          accounts: [usageRow('first')],
+          next: 'first',
+          observedAt: OBSERVED,
+        }),
+      );
+      await screen.findByRole('link', { name: 'first' });
+      server.use(
+        http.get('*/api/admin/usage-accounts', () => delay('infinite')),
+      );
+      await user.click(screen.getByRole('button', { name: 'Next page' }));
+      expect(screen.getByRole('status')).toHaveTextContent(/loading|reading/i);
+    },
+  );
+
+  it('ADW-5 the page before is gone once the next is refused', async () => {
+    const user = show((after) =>
+      after === null
+        ? HttpResponse.json({
+            accounts: [usageRow('first')],
+            next: 'first',
+            observedAt: OBSERVED,
+          })
+        : problem(403, 'forbidden'),
+    );
+    await screen.findByRole('link', { name: 'first' });
+    await user.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(
+      await screen.findByText('Usage accounts are not available.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'first' }),
+    ).not.toBeInTheDocument();
   });
 
   it('ADW-70 Try again on a further page that failed keeps the focus while it is read', async () => {

@@ -134,7 +134,7 @@ describe('reading an account', () => {
     expect(form()).not.toBeInTheDocument();
   });
 
-  it('ADW-41 figures read before are gone once a later read is refused', async () => {
+  it('ADW-5 figures read before are gone once a later read is refused', async () => {
     const user = await open();
     server.use(
       http.get('*/api/admin/accounts/:userId/usage', () =>
@@ -213,7 +213,7 @@ describe('setting a lifetime limit', () => {
     });
   });
 
-  it('ADW-59 an account appearing where there was none keeps the outcome and empties the draft', async () => {
+  it('ADW-22 an account appearing where there was none keeps the outcome and empties the draft', async () => {
     const writes = onWrite(ALLOWANCE_WRITES, saved);
     nextUsage = () => (writes.length === 0 ? missingAccount() : usage());
     const user = await open();
@@ -245,7 +245,7 @@ describe('setting a lifetime limit', () => {
     expect(submitButton()).toBeDisabled();
   });
 
-  it('ADW-21 ADW-59 keeps the unconfirmed change retryable when the figures cannot be read', async () => {
+  it('ADW-21 ADW-22 keeps the unconfirmed change retryable when the figures cannot be read', async () => {
     const writes = onWrite(ALLOWANCE_WRITES, unknown, saved);
     const user = await open();
     await submitDraft(user, '12');

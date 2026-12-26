@@ -91,7 +91,7 @@ describe('BillingScreen states', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('BLW-16 a later read that fails keeps the membership and says so', async () => {
+  it('BLW-16 BLW-24 a later read that fails keeps the membership and its button, and offers to try again', async () => {
     server.use(
       http.get('*/api/billing', refusal(403, 'forbidden')),
       http.post('*/api/billing/portal', refusal(409, 'no_customer')),
@@ -105,6 +105,14 @@ describe('BillingScreen states', () => {
       await screen.findByText('The membership could not be refreshed.'),
     ).toBeInTheDocument();
     expect(screen.getByText(/Your membership is active/)).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Try again' }),
+    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', { name: 'Manage membership' }),
+      ).not.toHaveAttribute('aria-disabled', 'true');
+    });
   });
 });
 
