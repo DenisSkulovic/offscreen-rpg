@@ -1,4 +1,4 @@
-// A script module that answers what it was given (WRK-50).
+// A script module that answers what it was given (WRK-83).
 export const script = (wire: Uint8Array<ArrayBuffer>): Response =>
   new Response(wire);
 export const generation = (id: string, signal: AbortSignal): Response =>

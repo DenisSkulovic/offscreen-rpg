@@ -12,7 +12,7 @@ const ROLE_DIAGNOSTICS: ReadonlySet<string> = new Set([
   'agent_tracing_start_failed',
 ]);
 
-/** The host's unit spans and the content-free ones the role's packages declare (WRK-63). */
+/** The host's unit spans and the content-free ones the role's packages declare (WRK-63, WRK-78). */
 const EXPORTED_SCOPES: ReadonlySet<string> = new Set([
   WORKER_SCOPE,
   'offscreen.story-play',

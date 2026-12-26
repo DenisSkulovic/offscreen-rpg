@@ -1,5 +1,5 @@
 // What the Worker records about every unit, whatever its source, and about the source itself
-// (WRK-13, WRK-37 to WRK-40, WRK-42). Created after telemetry has started, so the meter and
+// (WRK-13, WRK-37, WRK-39, WRK-40, WRK-42). Created after telemetry has started, so the meter and
 // tracer are the exporting ones.
 import {
   context,

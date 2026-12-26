@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { sdkRecord } from './sdk-record.rules.js';
 
-test('WRK-35: an SDK record keeps the identity, attempt, duration and state of its unit or worker', () => {
+test('WRK-75: an SDK record keeps the identity, attempt, duration and state of its unit or worker', () => {
   const kept = {
     activityId: '7',
     activityType: 'publish',
@@ -23,7 +23,7 @@ test('WRK-35: an SDK record keeps the identity, attempt, duration and state of i
   });
 });
 
-test('WRK-35: an SDK record drops every other field', () => {
+test('WRK-75: an SDK record drops every other field', () => {
   assert.deepEqual(
     sdkRecord('Activity failed', {
       error: new Error('secret'),
@@ -39,7 +39,7 @@ test('WRK-35: an SDK record drops every other field', () => {
   );
 });
 
-test('WRK-35: the error text after the colon of an SDK message is dropped', () => {
+test('WRK-75: the error text after the colon of an SDK message is dropped', () => {
   assert.equal(
     sdkRecord('Error while processing ActivityTask.start: secret: more')
       ?.message,
@@ -49,14 +49,14 @@ test('WRK-35: the error text after the colon of an SDK message is dropped', () =
   assert.equal(sdkRecord('')?.message, '');
 });
 
-test('WRK-35: an SDK record without fields has none', () => {
+test('WRK-75: an SDK record without fields has none', () => {
   assert.deepEqual(sdkRecord('Worker created'), {
     message: 'Worker created',
     fields: {},
   });
 });
 
-test('WRK-35: a Core record says which part of Core it came from and nothing of its text', () => {
+test('WRK-75: a Core record says which part of Core it came from and nothing of its text', () => {
   assert.deepEqual(
     sdkRecord('gRPC call retried because secret', {
       sdkComponent: 'core',
@@ -71,7 +71,7 @@ test('WRK-35: a Core record says which part of Core it came from and nothing of 
   );
 });
 
-test('WRK-35: a failed call keeps only the name of its gRPC status', () => {
+test('WRK-75: a failed call keeps only the name of its gRPC status', () => {
   const status = (error: unknown) =>
     sdkRecord('Worker failed', { error })?.fields;
   assert.deepEqual(
@@ -86,7 +86,7 @@ test('WRK-35: a failed call keeps only the name of its gRPC status', () => {
   }
 });
 
-test('WRK-35: what a handler or a Workflow logs through the SDK is not written', () => {
+test('WRK-75: what a handler or a Workflow logs through the SDK is not written', () => {
   for (const sdkComponent of ['activity', 'workflow']) {
     assert.equal(sdkRecord('secret', { sdkComponent }), undefined);
   }

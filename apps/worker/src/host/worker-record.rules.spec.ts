@@ -35,7 +35,7 @@ test('WRK-64: an attempt-end record is info for published and warn otherwise', (
   }
 });
 
-test('WRK-63: the unit, Storyteller attempt and model-call scopes are exported, and no other', () => {
+test('WRK-63 WRK-78: the unit, Storyteller attempt and model-call scopes are exported, and no other', () => {
   assert.deepEqual(
     [
       'offscreen.worker',

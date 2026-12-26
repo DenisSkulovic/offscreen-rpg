@@ -31,7 +31,7 @@ async function unhandled(work: () => Promise<void>): Promise<unknown[]> {
   return rejections;
 }
 
-test('WRK-27 WRK-29: the health paths follow their probes, without a body, and other paths are 404', async () => {
+test('WRK-27 WRK-30: the health paths follow their probes, without a body, and other paths are 404', async () => {
   const server = serve({
     started: () => false,
     ready: () => Promise.reject(new Error('down')),
@@ -62,7 +62,7 @@ test('WRK-27: each path asks its own probe', async () => {
   assert.equal(await status(serve(), '/readyz'), 200);
 });
 
-test('WRK-29 WRK-32: a failing readiness check answers 503 without an unhandled rejection', async () => {
+test('WRK-30 WRK-32: a failing readiness check answers 503 without an unhandled rejection', async () => {
   const rejections = await unhandled(async () => {
     for (const ready of [
       () => Promise.reject(new Error('probe failed')),

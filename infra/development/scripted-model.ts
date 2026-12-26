@@ -168,7 +168,7 @@ export function script(wire: Uint8Array): Response {
 }
 
 /**
- * The scripted provider's record of one of its generations (WRK-50), as the supplier's generation
+ * The scripted provider's record of one of its generations (WRK-83), as the supplier's generation
  * lookup returns it: the same model, provider and cost as the reply.
  */
 export function generation(id: string): Response {
