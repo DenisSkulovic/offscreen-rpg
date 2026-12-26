@@ -10,6 +10,13 @@
 Pricing answers "what can be bought, and which Stripe Price is it in this environment?" for [membership and payments](../../../docs/product/policies/membership-and-payments.md#the-offer).
 Consumers: Billing.
 
+## Promises
+
+- **PRC-P1** **One offer, at the price the makers set at Stripe.** There is one thing to buy, a monthly membership. Its price is chosen at Stripe and stands nowhere in Storyhand, and nobody who buys can choose another.
+  For: [the offer](../../../docs/product/policies/membership-and-payments.md#the-offer), [only your own](../../../docs/product/policies/membership-and-payments.md#invariants), [customer payments](../../../docs/system/financial-integrity.md#required-behavior), [Billing](../billing/REQUIREMENTS.md) (BIL-51, BIL-93).
+- **PRC-P2** **No price, no offer.** Where no price is set, nothing is for sale and everything else works. A setting that cannot be a price is refused by its name, and what it holds is never shown.
+  For: [unavailable](../../../docs/product/experience/membership.md#required-behavior), [secrets and credentials](../../../docs/system/security-boundaries.md#secrets-and-credentials), [Billing](../billing/REQUIREMENTS.md) (BIL-1, BIL-39, BIL-40).
+
 ## Interface
 
 ### Offers
@@ -36,15 +43,19 @@ Consumers: Billing.
 
 ### The offer
 
-- **PRC-1** The catalogue holds one offer, `membership-monthly`: a subscription billed monthly, quantity one.
-- **PRC-2** When `STRIPE_MEMBERSHIP_PRICE_ID` holds a Stripe Price ID, `findMembershipOffer(env)` returns the offer bound to it.
+- **PRC-1** The catalogue holds one offer, `membership-monthly`: a subscription billed monthly, quantity one. (for PRC-P1)
+- **PRC-2** When `STRIPE_MEMBERSHIP_PRICE_ID` holds a Stripe Price ID, `findMembershipOffer(env)` returns the offer bound to it. (for PRC-P1)
 - **PRC-6** When `STRIPE_MEMBERSHIP_PRICE_ID` is absent or empty, `findMembershipOffer(env)` returns `undefined`.
+  Without it, a deployment without payments would not start. (for PRC-P2)
 - **PRC-3** If `STRIPE_MEMBERSHIP_PRICE_ID` holds anything else than `price_` followed by 1 to 250 letters, digits or underscores, the call throws an error that names the setting and not its value.
+  Without it, the mistake would show only when somebody pays, and a secret pasted there would stand in an error. (for PRC-P2)
 - **PRC-5** The amount and the currency of an offer are the Stripe Price's; an offer carries neither.
+  Without it, Storyhand could name one price while Stripe charges another. (for PRC-P1)
 
 ### Public surface
 
 - **PRC-4** `@offscreen/pricing` exports at runtime exactly `MEMBERSHIP_OFFER_ID` and `findMembershipOffer`.
+  Without it, Billing would have to define the offer and read its setting a second time. (for PRC-P1)
 
 ## Services
 
@@ -98,4 +109,11 @@ None: no work is started that could be lost.
 
 ## Open questions
 
-None: the one offer is settled in product policy.
+### Defects to fix
+
+- **Defect:** the makers set a new price, and everybody who goes on paying the old one is told that their membership is not active. The [product](../../../docs/product/policies/membership-and-payments.md#what-a-membership-gives) calls whoever is paid up a member. Pricing knows only the price set now, and Billing recognises a membership by it (BIL-22, BIL-93). Target: a paid-up membership counts at whatever price it was sold. Decides: the tech lead, whether Pricing names earlier prices or Billing remembers them. Waits: PRC-2.
+
+### For the tech lead to find out
+
+- **Needs clarification:** who makes sure that the price set at Stripe is a monthly one? Nothing compares it with the offer, so a yearly price would be sold as the [monthly membership](../../../docs/product/policies/membership-and-payments.md#the-offer). Only the [setup guide](../billing/README.md#sandbox-guide-stripe-cli) asks for a monthly one. Recommended: Billing, which is the one that calls Stripe, checks it. Decides: the tech lead. Waits: PRC-P1, PRC-1.
+- **Needs clarification:** who uses what the offer says about its month and its quantity? Billing takes only the price from it and writes the quantity of one itself, so the same fact stands twice. Recommended: Billing takes both from the offer. Decides: the tech lead. Waits: PRC-1.
