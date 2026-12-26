@@ -112,7 +112,8 @@ for (const signal of ['SIGINT', 'SIGHUP'] as const) {
       expect(existing(containers)).toEqual(containers);
 
       await run.end(signal);
-      expect(isAlive(app)).toBe(false);
+      // The run ends right after it kills the application, which the system may still list for a moment.
+      await expect.poll(() => isAlive(app)).toBe(false);
       expect(existing(containers)).toEqual([]);
     },
   );
