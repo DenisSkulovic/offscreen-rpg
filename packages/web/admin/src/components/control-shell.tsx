@@ -6,7 +6,7 @@ interface ControlShellProps {
   children: ReactNode;
 }
 
-/** The header of every Control page, around the page (ADW-27). */
+/** The header of every Control page, around the page (ADW-72). */
 export function ControlShell({ environment, children }: ControlShellProps) {
   return (
     <>

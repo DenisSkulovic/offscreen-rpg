@@ -58,12 +58,12 @@ const sentences: [string, BillingView, string][] = [
 ];
 
 describe('MembershipStatus', () => {
-  it.each(sentences)('BLW-2 %s', (_state, given, sentence) => {
+  it.each(sentences)('BLW-2 BLW-10 BLW-11 %s', (_state, given, sentence) => {
     const { container } = render(<MembershipStatus view={given} />);
     expect(container.textContent).toBe(sentence);
   });
 
-  it('BLW-2 the server names the zone of the date, so the browser repeats the same text', () => {
+  it('BLW-11 the server names the zone of the date, so the browser repeats the same text', () => {
     expect(renderToString(<MembershipStatus view={active} />)).toContain(
       'Mar 17, 2030, UTC',
     );

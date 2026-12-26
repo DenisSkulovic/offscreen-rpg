@@ -12,7 +12,7 @@ describe('FreezeSummary', () => {
     ).toBeInTheDocument();
   });
 
-  it('ADW-10 ADW-27 ADW-35 shows that it is frozen, and who changed it, when to the minute, and why', () => {
+  it('ADW-35 ADW-52 ADW-71 shows that it is frozen, and who changed it, when to the minute, and why', () => {
     const view = render(
       <FreezeSummary subject="The whole platform" state={change(true, '4')} />,
     );

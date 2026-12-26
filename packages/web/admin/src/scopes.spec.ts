@@ -8,7 +8,10 @@ describe('describeScope', () => {
     [null, 'openrouter', null, 'supplier openrouter'],
     ['llm', 'openrouter', null, 'supplier openrouter for llm'],
     ['llm', 'openrouter', 'gpt', 'model gpt (llm via openrouter)'],
-  ])('ADW-6 words the scope %s, %s, %s', (source, provider, item, words) => {
-    expect(describeScope({ source, provider, item })).toBe(words);
-  });
+  ])(
+    'ADW-48 ADW-49 words the scope %s, %s, %s',
+    (source, provider, item, words) => {
+      expect(describeScope({ source, provider, item })).toBe(words);
+    },
+  );
 });
