@@ -38,11 +38,13 @@ test('AGT-81 the reminder is a user message naming the submission tool', () => {
   assert.match(message.content, /must call a tool.*call submit\./);
 });
 
-test('AGT-113 the final instructions keep the instructions and say how to finish', () => {
-  const plain = finalInstructions('Rules.', undefined);
-  assert.ok(plain.startsWith('Rules.\n\n'));
-  assert.match(plain, /Do not call tools/);
-  const submitting = finalInstructions('Rules.', 'submit');
-  assert.ok(submitting.startsWith('Rules.\n\n'));
-  assert.match(submitting, /by calling submit\. Call no other tool/);
+test('AGT-113 the final instructions keep the instructions and say only how to finish', () => {
+  assert.equal(
+    finalInstructions('Rules.', undefined),
+    'Rules.\n\nProduce the final result now from the known work. Do not call tools.',
+  );
+  assert.equal(
+    finalInstructions('Rules.', 'submit'),
+    'Rules.\n\nSubmit the final result now from the known work by calling submit. Call no other tool.',
+  );
 });

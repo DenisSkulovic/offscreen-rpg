@@ -23,7 +23,7 @@ export const toolReminder = (submission: string): ModelMessage => ({
   content: `Every reply must call a tool. To finish, call ${submission}.`,
 });
 
-/** The instructions of a final step: finish now, by submitting when the terminal is a tool. */
+/** AGT-113: the instructions of a final step, and how to finish; never what to write. */
 export function finalInstructions(
   instructions: string,
   submission: string | undefined,
@@ -32,5 +32,5 @@ export function finalInstructions(
     submission === undefined
       ? 'Produce the final result now from the known work. Do not call tools.'
       : `Submit the final result now from the known work by calling ${submission}. Call no other tool.`;
-  return `${instructions}\n\n${finishing} State plainly what is incomplete.`;
+  return `${instructions}\n\n${finishing}`;
 }
