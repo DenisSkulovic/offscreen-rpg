@@ -12,10 +12,7 @@ import type { FailureReason } from '../../../schemas/shapes.schema.js';
 import type { RunningAttempt } from '../../../story/running-attempt.types.js';
 import type { StoryHostClient } from '../../../story/story-host.client.js';
 import type { Mode } from '../../../story/story-play.types.js';
-import type {
-  BriefedToolContext,
-  ToolScope,
-} from '../../../tools/story-tool.types.js';
+import type { BriefedToolContext } from '../../../tools/story-tool.types.js';
 import type { ToolCallService } from '../tool-calls/tool-call.service.js';
 import type { ModelStepAnswer } from '../turn.types.js';
 import { requireWriterModel } from './writer-model.rules.js';
@@ -67,18 +64,22 @@ export class ModelStepService {
       const observation = { kind: 'cancelled', code: 'cancelled' } as const;
       return { observation, withdrawn: true };
     }
-    const toolsFor = await this.describeTools({
+    const bindings = await this.toolCalls.bind({
       ...scope,
       attempt,
       signal: cancellation.signal,
     });
     let failure: FailureReason | undefined;
     const observation = await this.callModel(attempt, request, {
-      toolsFor,
+      toolsFor: this.describeTools(bindings),
       signal: cancellation.signal,
       onFailed: async (answer) => {
         failure = answer.reason;
-        await this.recordUnusedCalls(attempt, request.stepId, answer);
+        await this.recordUnusedCalls(attempt, {
+          stepId: request.stepId,
+          bindings,
+          answer,
+        });
       },
     });
     cancellation.throwIfStoppedFromOutside();
@@ -130,11 +131,10 @@ export class ModelStepService {
     return await callFunded(request);
   }
 
-  /** The definitions of the tools the attempt's scope binds, for the names a step offers (SP-54). */
-  private async describeTools(
-    scope: Omit<ToolScope, 'filesRead'>,
-  ): Promise<FundedStepOptions['toolsFor']> {
-    const bindings = await this.toolCalls.bind(scope);
+  /** The definitions of the bound tools, for the names a step offers (SP-54). */
+  private describeTools(
+    bindings: readonly LocalToolBinding[],
+  ): FundedStepOptions['toolsFor'] {
     return (exposure) =>
       Object.fromEntries(
         exposure.map((name) => [name, this.define(bindings, name)]),
@@ -149,19 +149,29 @@ export class ModelStepService {
     return binding.definition;
   }
 
-  /** The tool calls of an answer that is not used are recorded as never run (SP-69). */
+  /**
+   * The tool calls of an answer that is not used are recorded as never run (SP-69, SP-250). A name
+   * is kept when the turn has that tool, whether or not the step offered it.
+   */
   private async recordUnusedCalls(
     attempt: RunningAttempt,
-    stepId: string,
-    { unusedCalls = [] }: FailedAnswer,
+    {
+      stepId,
+      bindings,
+      answer: { unusedCalls = [] },
+    }: {
+      readonly stepId: string;
+      readonly bindings: readonly LocalToolBinding[];
+      readonly answer: FailedAnswer;
+    },
   ): Promise<void> {
-    const step = this.stepNumber(stepId);
+    const names = new Set(bindings.map((binding) => binding.name));
     await this.toolCalls.recordNotInvoked(
       attempt,
-      unusedCalls.map((call) => ({
-        effectKey: `step-${String(step)}:${call.toolCallId}`,
-        tool: call.toolName,
-        input: call.input,
+      unusedCalls.map(({ toolName, input }, place) => ({
+        effectKey: `${stepId}:c${String(place)}`,
+        tool: names.has(toolName) ? toolName : 'unknown',
+        input,
       })),
     );
   }

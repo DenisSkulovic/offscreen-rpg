@@ -46,8 +46,13 @@ export type TurnOutcome = Readonly<{
   object?: JSONValue;
   /** Tool terminal: the submission's output, with `ok` only. */
   submitted?: JSONValue;
-  /** Effect keys reserved but never passed to the tool port, in order. */
-  notInvoked: readonly string[];
+  /** Every proposed call that never reached the tool port, in the order proposed (AGT-19). */
+  notInvoked: readonly Readonly<{
+    /** `<turnId>:s<n>:c<i>`, its step and its place in the batch. */
+    key: string;
+    toolName: string;
+    input: unknown;
+  }>[];
   effects: Readonly<{
     /** Effect keys of calls known to have applied an effect. */
     applied: readonly string[];

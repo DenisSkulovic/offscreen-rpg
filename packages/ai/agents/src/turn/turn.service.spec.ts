@@ -64,6 +64,9 @@ function at<T>(list: readonly T[], index: number): T {
   return found;
 }
 
+const keys = (r: Awaited<ReturnType<typeof run>>) =>
+  r.outcome.notInvoked.map((c) => Reflect.get(Object(c), 'key') as unknown);
+
 /** The outputs of the tool message a request ends with. */
 function outputs(request: StepRequest): ToolResultPart['output'][] {
   const last = request.messages.at(-1);
@@ -371,7 +374,7 @@ test('AGT-13 AGT-19 attempts are reserved for the whole batch and never refunded
   });
   assert.equal(r.outcome.code, 'effect-denied');
   assert.equal(r.outcome.usage.toolAttempts, 2);
-  assert.deepEqual(r.outcome.notInvoked, ['turn-1:e1']);
+  assert.deepEqual(keys(r), ['turn-1:s1:c1']);
 });
 
 // ---- Tool calls ----------------------------------------------------------------------------------
@@ -488,7 +491,7 @@ test('AGT-5 AGT-16 a stopping tool outcome ends the turn with its code and runs 
     });
     assert.equal(r.outcome.code, code);
     assert.deepEqual(portCalls(r), [1, 1]);
-    assert.deepEqual(r.outcome.notInvoked, ['turn-1:e1']);
+    assert.deepEqual(keys(r), ['turn-1:s1:c1']);
     assert.equal(r.outcome.answer, undefined);
   }
 });
@@ -529,7 +532,7 @@ test('AGT-1 AGT-18 a throwing tool port is an unknown outcome with recover:<effe
   assert.deepEqual(r.outcome.effects.unresolved, ['recover:turn-1:e0']);
 });
 
-test('AGT-19 notInvoked lists every reserved key that never reached the tool port, in order', async () => {
+test('AGT-19 notInvoked lists every call that never reached the tool port, in the order proposed', async () => {
   const all = await run({
     generate: [proposals([read('c1'), read('c2')]), answer('done')],
     invoke: [ok(), ok()],
@@ -546,7 +549,58 @@ test('AGT-19 notInvoked lists every reserved key that never reached the tool por
     ],
   });
   assert.equal(halted.outcome.code, 'cancelled');
-  assert.deepEqual(halted.outcome.notInvoked, ['turn-1:e1', 'turn-1:e2']);
+  assert.deepEqual(keys(halted), ['turn-1:s1:c1', 'turn-1:s1:c2']);
+});
+
+test('AGT-19 a batch of which no call ran is listed whole, each call with its key, tool name and input', async () => {
+  const batch = [read('c1', 'A'), read('c2', 'B')];
+  const listed = (step: number, ...names: string[]) =>
+    names.map((toolName, i) => ({
+      key: `turn-1:s${String(step)}:c${String(i)}`,
+      toolName,
+      input: { key: ['A', 'B'][i] },
+    }));
+  const cases: [string, Setup, unknown[]][] = [
+    [
+      'a tool that was not offered',
+      {
+        generate: [
+          proposals([read('c1', 'A'), call('c2', 'made_up', { key: 'B' })]),
+        ],
+      },
+      listed(1, 'read_doc', 'made_up'),
+    ],
+    [
+      'a response that cannot be carried on',
+      { generate: [{ ...proposals(batch), responseMessages: [] }] },
+      listed(1, 'read_doc', 'read_doc'),
+    ],
+    [
+      'cancelled as the answer arrived',
+      {
+        generate: [
+          (_request, control) => {
+            control.cancel();
+            return proposals(batch);
+          },
+        ],
+      },
+      listed(1, 'read_doc', 'read_doc'),
+    ],
+    [
+      'over a limit, and a later call runs',
+      {
+        admitted: { maxCallsPerStep: 1 },
+        generate: [proposals(batch), proposals([read('c3')]), answer('done')],
+        invoke: [ok()],
+      },
+      listed(1, 'read_doc', 'read_doc'),
+    ],
+  ];
+  for (const [why, setup, expected] of cases) {
+    const r = await run(setup);
+    assert.deepEqual(r.outcome.notInvoked, expected, why);
+  }
 });
 
 test('AGT-20 applied effects and unresolved references are listed', async () => {
@@ -781,7 +835,7 @@ test('AGT-15 AGT-107 a failed call keeps the submission from running and is name
   );
   assert.equal(r.outcome.code, 'ok');
   assert.equal(r.log.invoke.length, 2);
-  assert.deepEqual(r.outcome.notInvoked, ['turn-1:e0']);
+  assert.deepEqual(keys(r), ['turn-1:s1:c0']);
   const results = outputs(at(r.log.generate, 1)).map(errorValue);
   assert.equal(at(results, 0).code, 'submission-not-run');
   assert.match(at(results, 0).detail, /read_doc.*call 2.*not-found/);
@@ -797,7 +851,7 @@ test('AGT-108 two submissions in one reply are both refused in words while the o
     [ok({ text: 'a' }), ok({ proposal: 'p1' })],
   );
   assert.equal(r.outcome.code, 'ok');
-  assert.deepEqual(r.outcome.notInvoked, ['turn-1:e0', 'turn-1:e2']);
+  assert.deepEqual(keys(r), ['turn-1:s1:c0', 'turn-1:s1:c2']);
   const results = outputs(at(r.log.generate, 1));
   assert.equal(errorValue(at(results, 0)).code, 'several-submissions');
   assert.match(errorValue(at(results, 2)).detail, /one submission/);
@@ -809,7 +863,7 @@ test('AGT-16 AGT-19 a stopping call leaves the later calls and the submission li
     [{ kind: 'denied', code: 'x', effect: 'none' }],
   );
   assert.equal(r.outcome.code, 'effect-denied');
-  assert.deepEqual(r.outcome.notInvoked, ['turn-1:e0', 'turn-1:e2']);
+  assert.deepEqual(keys(r), ['turn-1:s1:c0', 'turn-1:s1:c2']);
 });
 
 test('AGT-9 AGT-30 an answer of the wrong form ends with invalid-answer; a final-step proposal with invalid-proposal', async () => {
@@ -941,7 +995,7 @@ test('AGT-115 the deadline is checked before each step, each call and each answe
     ],
   });
   assert.equal(betweenCalls.outcome.code, 'deadline');
-  assert.deepEqual(betweenCalls.outcome.notInvoked, ['turn-1:e1']);
+  assert.deepEqual(keys(betweenCalls), ['turn-1:s1:c1']);
   const justInTime = await run({
     now: DEADLINE - 1,
     generate: [answer('done')],

@@ -1,7 +1,7 @@
 // Specification of what a turn knows of its tool effects (AGT-16 to AGT-20, AGT-44).
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { LIMITS, descriptor, ok } from '../../test/fixtures/turn.js';
+import { LIMITS, descriptor, ok, read } from '../../test/fixtures/turn.js';
 import type { ToolOutcome } from '../ports/ports.types.js';
 import { EffectsState } from './effects.state.js';
 
@@ -18,14 +18,17 @@ test('AGT-44 the call with ordinal n has effect key <turnId>:e<n>', () => {
   assert.equal(effects().key(12), 'turn-9:e12');
 });
 
-test('AGT-19 the calls never invoked are listed in ordinal order, whatever order they were skipped in', () => {
+test('AGT-19 the proposed calls that never reached the port are listed with their keys, in the order proposed', () => {
   const state = effects();
-  state.skip(10, 1);
-  state.skip(1, 2);
-  assert.deepEqual(state.record(), {
-    notInvoked: ['turn-9:e1', 'turn-9:e2', 'turn-9:e10'],
-    effects: { applied: [], unresolved: [] },
-  });
+  const first = [read('c1', 'A'), read('c2', 'B'), read('c3', 'C')] as const;
+  state.propose('turn-9:s1', first);
+  state.propose('turn-9:s2', [null]);
+  state.reach(first[1]);
+  assert.deepEqual(state.record().notInvoked, [
+    { key: 'turn-9:s1:c0', toolName: 'read_doc', input: { key: 'A' } },
+    { key: 'turn-9:s1:c2', toolName: 'read_doc', input: { key: 'C' } },
+    { key: 'turn-9:s2:c0', toolName: '', input: undefined },
+  ]);
 });
 
 test('AGT-16 AGT-20 each outcome stops the turn or not, and lists what it applied', () => {

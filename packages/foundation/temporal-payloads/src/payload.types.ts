@@ -9,4 +9,4 @@ export interface ClaimCheckOptions {
 export const encodingKey = 'encoding';
 
 /** Encrypted payloads larger than this are stored in object storage. */
-export const CLAIM_THRESHOLD_BYTES = 131_072;
+export const CLAIM_THRESHOLD_BYTES = 32_768;
