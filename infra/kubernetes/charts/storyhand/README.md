@@ -17,8 +17,13 @@ The chart is installed twice: as `storyhand-migration` with `component: migratio
 
 `kubectl get jobs -l app.kubernetes.io/name=billing-repair` lists the last runs, and the log of a run's Pod is the report of what it took and what failed ([BIL-117](../../../../packages/commerce/billing/REQUIREMENTS.md#required-behavior)). `kubectl create job --from=cronjob/billing-repair <name>` starts one at once.
 
+## Expiry periods of the Worker
+
+A Worker of the release does not start until it is told how long histories and stored payloads live (WL-24). For external services an environment says it in `services.temporal.external.historyRetention` and `services.objectStorage.external.payloadExpiry`, with the values that the services apply, such as `72h` and `4d`.
+
 ## Known gaps
 
+- For Temporal or object storage in the cluster the chart tells the Worker neither period, because no platform applies one yet (TMP-3, OS-8), so such a Worker does not start.
 - The API runs without its story routes: the chart cannot give it the other story settings yet (Temporal, payload keys, writer routes, Redis, object storage), and the image does not carry `content/starter`.
 - Nobody is told when the billing repair keeps failing: a failed run is only visible as a failed Job.
 
