@@ -80,14 +80,17 @@ async function eventsOf(host: TemporalHost, attemptId: string) {
 const statusOf = async (host: TemporalHost, attemptId: string) =>
   (await execution(host, attemptId).describe()).status.name;
 
-/** A three-hundredth of the run timeout that Story Play asks for, so a case can wait for it. */
+/** A three-hundredth, in whole seconds, of the run timeout that Story Play asks for, so a case can wait for it. */
 const hurried: WorkflowClientInterceptor = {
   startWithDetails: (input, next) =>
     next({
       ...input,
       options: {
         ...input.options,
-        workflowRunTimeout: Number(input.options.workflowRunTimeout) / 300,
+        workflowRunTimeout: {
+          seconds:
+            input.options.workflowRunTimeout?.seconds?.divide(300) ?? null,
+        },
       },
     }),
 };

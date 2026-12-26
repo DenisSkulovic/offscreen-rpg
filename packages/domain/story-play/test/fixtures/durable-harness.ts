@@ -11,6 +11,7 @@ import { MemoryObjectStorage } from '@offscreen/object-storage/testing';
 import { createDataConverter, KeyRing } from '@offscreen/temporal-payloads';
 import type { DataConverter } from '@temporalio/common';
 import { sql } from 'drizzle-orm';
+import type { Context } from '@temporalio/activity';
 import { WorkflowFailedError } from '@temporalio/client';
 import { TestWorkflowEnvironment } from '@temporalio/testing';
 import {
@@ -19,6 +20,7 @@ import {
   type WorkerOptions,
   type WorkflowBundleWithSourceMap,
 } from '@temporalio/worker';
+import { vi } from 'vitest';
 import {
   attemptWorkflowsPath,
   createAttemptActivities,
@@ -172,9 +174,15 @@ export async function provisionDurable(
     ...recovery,
   };
 
-  let workers: { worker: Worker; running: Promise<void> }[] = [];
+  let workers: {
+    worker: Worker;
+    running: Promise<void>;
+    /** Silences the Activities it runs: a lost Worker gives no sign of life. */
+    readonly silence: () => void;
+  }[] = [];
   /** A polling Worker of the build. */
   const startWorker = async (buildId: string) => {
+    const run = new Set<Context>();
     const worker = await Worker.create({
       connection: env.nativeConnection,
       namespace,
@@ -183,8 +191,24 @@ export async function provisionDurable(
       activities,
       dataConverter,
       workerDeploymentOptions: pinnedTo(taskQueue, buildId),
+      interceptors: {
+        activity: [
+          (context) => {
+            run.add(context);
+            return {};
+          },
+        ],
+      },
     });
-    workers.push({ worker, running: worker.run() });
+    workers.push({
+      worker,
+      running: worker.run(),
+      silence: () => {
+        for (const context of run) {
+          vi.spyOn(context, 'heartbeat').mockImplementation(() => undefined);
+        }
+      },
+    });
   };
   /** New executions go to this build, once the server has heard from one of its Workers. */
   const makeCurrent = async (buildId: string) => {
@@ -248,7 +272,8 @@ export async function provisionDurable(
       // Its attempt never returns, so the Worker stops polling now and does not end.
       const lost = workers;
       workers = [];
-      for (const { worker } of lost) {
+      for (const { worker, silence } of lost) {
+        silence();
         worker.shutdown();
       }
       endLost = async () => {
