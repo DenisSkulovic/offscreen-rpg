@@ -151,4 +151,29 @@ describe('the recovery pass', () => {
       ['failed'],
     );
   });
+
+  it('SP-257 SP-224 SP-131 recovery that meets an erasure over one sealed attempt leaves one report of its end', async () => {
+    const owner = await h.participant();
+    const { storyId, attemptId } = await admittedStep(h, owner);
+    const died = await h.runAttempt(attemptId, h.storyteller(submitting({})), {
+      at: 'after_seal',
+    });
+    assert.equal(died.state, 'interrupted');
+
+    // Erasure asks for the lock first, then the pass that has the attempt as sealed.
+    const held = await holdStory(h, storyId);
+    const erasing = h.play.eraseStory(storyId);
+    await h.waitUntilBlocked();
+    const passing = h.recover({ executionEnded: true });
+    await h.waitUntilBlocked(2);
+    await held.finish();
+    await Promise.all([erasing, passing]);
+
+    assert.deepEqual(
+      h.attemptEnds
+        .filter((report) => report.attemptId === attemptId)
+        .map(({ outcome, reason }) => [outcome, reason]),
+      [['failed', 'cancelled']],
+    );
+  });
 });

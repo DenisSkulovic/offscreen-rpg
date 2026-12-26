@@ -2,10 +2,7 @@
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import type { AttemptView } from '@offscreen/usage/composition';
-import {
-  calculateAttemptTotals,
-  describeAttemptEnd,
-} from './attempt-report.rules.js';
+import { describeAttemptEnd } from './attempt-report.rules.js';
 
 const call = (
   state: AttemptView['state'],
@@ -26,30 +23,6 @@ const call = (
   measurements: null,
   settledBy: null,
   ...rest,
-});
-
-it('SP-227 only calls sent or possibly sent are counted and summed, and a missing measurement or cost adds nothing', () => {
-  const spent = {
-    measurements: { input_tokens: 10, output_tokens: 3 },
-    costMicrousd: 1_500_000n,
-  };
-  assert.deepEqual(
-    calculateAttemptTotals([
-      call('settled', { ...spent, costBasis: 'estimated' }),
-      call('settled', { ...spent, costBasis: 'reported' }),
-      // Sent, its charge not yet known.
-      call('authorized'),
-      call('reserved', { ...spent, costBasis: 'estimated' }),
-      call('released', { ...spent, costBasis: 'estimated' }),
-    ]),
-    {
-      modelCalls: 3,
-      inputTokens: 20,
-      outputTokens: 6,
-      costUsd: 3,
-      costEstimatedCalls: 1,
-    },
-  );
 });
 
 const endedStep = (kind: string) => ({
@@ -128,4 +101,36 @@ it('SP-227 an attempt whose turn did not run here is reported without tool count
     outcome: 'published',
     ...nothingSpent,
   });
+});
+
+it('SP-227 only calls sent or possibly sent are counted and summed, and a missing measurement or cost adds nothing', () => {
+  const spent = {
+    measurements: { input_tokens: 10, output_tokens: 3 },
+    costMicrousd: 1_500_000n,
+  };
+  const attempts = [
+    call('settled', { ...spent, costBasis: 'estimated' }),
+    call('settled', { ...spent, costBasis: 'reported' }),
+    // Sent, its charge not yet known.
+    call('authorized'),
+    call('reserved', { ...spent, costBasis: 'estimated' }),
+    call('released', { ...spent, costBasis: 'estimated' }),
+  ];
+  assert.deepEqual(
+    describeAttemptEnd(
+      endedStep('opening'),
+      { mode: 'scripted', attempts },
+      { outcome: 'published' },
+    ),
+    {
+      ...identities,
+      stepKind: 'opening',
+      outcome: 'published',
+      modelCalls: 3,
+      inputTokens: 20,
+      outputTokens: 6,
+      costUsd: 3,
+      costEstimatedCalls: 1,
+    },
+  );
 });
