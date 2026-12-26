@@ -20,7 +20,7 @@ function nested(depth: number) {
   return value;
 }
 
-test('AGT-48 an aborted signal cancels with no effect, whatever the input', () => {
+test('AGT-133 an aborted signal cancels with no effect, whatever the input', () => {
   const aborted = new AbortController();
   aborted.abort();
   assert.deepEqual(prevalidateRaw({ text: 1n }, 1, aborted.signal), {
@@ -41,7 +41,7 @@ test('AGT-48 a prototype, constructor or symbol key is unsafe at any depth', () 
   }
 });
 
-test('AGT-48 an input may be exactly the limit in UTF-8 bytes and not one more', () => {
+test('AGT-131 an input may be exactly the limit in UTF-8 bytes and not one more', () => {
   const input = { text: '€€' }; // {"text":"…"} is 11 bytes around 6
   assert.equal(jsonBytes(input), 17);
   assert.equal(outcome(input, 17), undefined);

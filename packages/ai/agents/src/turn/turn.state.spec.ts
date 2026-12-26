@@ -28,7 +28,7 @@ test('AGT-21 a turn starts from the admitted context with nothing reminded or pr
   assert.equal(turn.effects.key(0), 'turn-7:e0');
 });
 
-test('AGT-12 AGT-29 only a tool terminal has a submission tool and a reserve for it', () => {
+test('AGT-29 AGT-93 only a tool terminal has a submission tool and a reserve for it', () => {
   const tool = state({ tool: 'submit' });
   assert.equal(tool.submission, 'submit');
   assert.equal(tool.budget.attemptsLeft(false), 3);

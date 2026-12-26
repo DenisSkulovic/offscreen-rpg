@@ -12,7 +12,7 @@ import {
   isPinnedWorkspace,
 } from './pinned-workspace.rules.js';
 
-test('AGT-60 the configuration enables the six file tools only, with read-before-write on write and edit', () => {
+test('AGT-60 AGT-141 the configuration enables the six file tools only, with read-before-write on write and edit', () => {
   assert.ok(Object.isFrozen(WORKSPACE_TOOLS_CONFIG));
   const { enabled, ...tools } = WORKSPACE_TOOLS_CONFIG;
   assert.equal(enabled, false);
@@ -45,7 +45,7 @@ test('AGT-58 only the six Mastra file tool names are file tools', () => {
   }
 });
 
-test('AGT-60 a workspace keeps the pin only with a static filesystem and exactly the configuration', () => {
+test('AGT-60 AGT-143 a workspace keeps the pin only with a static filesystem and exactly the configuration', () => {
   const { fs } = createMemoryFilesystem();
   const pinned = createWorkspace(fs);
   assert.equal(findFilesystem(pinned), fs);

@@ -141,7 +141,7 @@ test('AGT-61 an undeclared input key, including a provider call id, is refused a
   assert.equal(calls.length, 0);
 });
 
-test('AGT-61 a valid input runs with the Mastra schema defaults applied', async () => {
+test('AGT-147 a valid input runs with the Mastra schema defaults applied', async () => {
   const { by } = await harness({ files: { 'a.txt': 'hello\nworld' } });
   const result = await by('read_file').invoke({ path: 'a.txt' }, context());
   // showLineNumbers defaulted to true
@@ -183,7 +183,7 @@ test('AGT-62 a call that passes the input checks but fails the Mastra schema kee
   assert.equal(calls.length, 0);
 });
 
-test('AGT-63 the host resolves one workspace per call and receives its effect key, tool name, intent and observer', async () => {
+test('AGT-146 the host resolves one workspace per call and receives its effect key, tool name, intent and observer', async () => {
   const { by, calls } = await harness({ files: { 'a.txt': 'x' } });
   await by('read_file').invoke({ path: 'a.txt' }, context(undefined, 'e1'));
   await by('list_files').invoke({ path: '/' }, context(undefined, 'e2'));
@@ -196,7 +196,7 @@ test('AGT-63 the host resolves one workspace per call and receives its effect ke
   );
 });
 
-test('AGT-63 a write the provider reports applied is ok with its receipt, after read-before-write', async () => {
+test('AGT-141 AGT-146 a write the provider reports applied is ok with its receipt, after read-before-write', async () => {
   const { by, store } = await harness({ files: { 'a.txt': 'old' } });
   await by('read_file').invoke({ path: 'a.txt' }, context());
   const result = await by('write_file').invoke(
@@ -214,7 +214,7 @@ test('AGT-63 a write the provider reports applied is ok with its receipt, after 
   assert.equal(store.get('/a.txt')?.content, 'new');
 });
 
-test('AGT-63 a write refused before any mutating method is entered has effect none', async () => {
+test('AGT-63 AGT-141 a write refused before any mutating method is entered has effect none', async () => {
   const { by, store } = await harness({ files: { 'a.txt': 'old' } });
   const blocked = await by('write_file').invoke(
     { path: 'a.txt', content: 'new' },
@@ -274,7 +274,7 @@ test('AGT-63 cancellation reports the effect the provider reported, and unknown 
   assert.deepEqual((await write(silent.by, quiet.signal)).outcome, unknown);
 });
 
-test('AGT-63 a write over its output limit after the commit fails with projection-failed and effect applied', async () => {
+test('AGT-52 a write over its output limit after the commit fails with projection-failed and effect applied', async () => {
   const { by } = await harness({
     tools: { write_file: { maxOutputBytes: 4 } },
   });
@@ -330,7 +330,7 @@ for (const [make, code] of MASTRA_REFUSALS) {
   });
 }
 
-test('AGT-64 a host error classified by the host refusal mapping becomes that refusal only after known no effect', async () => {
+test('AGT-137 AGT-151 a host error classified by the host refusal mapping becomes that refusal only after known no effect', async () => {
   const cases = [
     [
       () => new HostDeniedError(),
@@ -351,7 +351,7 @@ test('AGT-64 a host error classified by the host refusal mapping becomes that re
   }
 });
 
-test('AGT-64 an error neither Mastra nor the host mapping classifies is an operation error, not a refusal', async () => {
+test('AGT-138 AGT-151 an error neither Mastra nor the host mapping classifies is an operation error, not a refusal', async () => {
   const operationError = {
     proven: { kind: 'failed', code: 'operation-error', effect: 'none' },
     unproven: unknown,
@@ -367,7 +367,7 @@ test('AGT-64 an error neither Mastra nor the host mapping classifies is an opera
   );
 });
 
-test('AGT-64 Mastra PermissionError is failed permission-error, never denied, even when the host mapping says denied', async () => {
+test('AGT-150 Mastra PermissionError is failed permission-error, never denied, even when the host mapping says denied', async () => {
   const deniesEverything = () =>
     new LocalToolRefusal('denied', 'authority-denied');
   const { proven, unproven } = await writeOutcomes(
@@ -448,7 +448,7 @@ test('AGT-65 a swallowed error the host mapping does not classify leaves the lis
   assert.equal((await list(by)).outcome.kind, 'ok');
 });
 
-test('AGT-65 a Mastra error that Mastra swallows leaves its listing standing, even when the host mapping classifies it', async () => {
+test('AGT-154 a Mastra error that Mastra swallows leaves its listing standing, even when the host mapping classifies it', async () => {
   const mapsEverything = () =>
     new LocalToolRefusal('denied', 'authority-denied');
   const { by, fs } = await harness({
@@ -502,7 +502,7 @@ test('AGT-64 AGT-65 missing content and corruption on a read are reported as the
   }
 });
 
-test('AGT-64 a failed edit or search that Mastra reports in text is a refusal holding its words', async () => {
+test('AGT-152 AGT-153 a failed edit or search that Mastra reports in text is a refusal holding its words', async () => {
   const { by } = await harness({ files: { 'a.txt': 'old' } });
   await by('read_file').invoke({ path: 'a.txt' }, context());
   const edit = await by('edit_file').invoke(
@@ -519,7 +519,7 @@ test('AGT-64 a failed edit or search that Mastra reports in text is a refusal ho
   assert.match(String(search.outcome.detail), /Invalid regex/);
 });
 
-test('AGT-1 a tool call writes no input or file text to the console', async () => {
+test('AGT-155 a tool call writes no input or file text to the console', async () => {
   const written = (
     ['debug', 'error', 'info', 'log', 'trace', 'warn'] as const
   ).map((level) =>

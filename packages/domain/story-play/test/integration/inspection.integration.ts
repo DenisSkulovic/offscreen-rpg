@@ -65,7 +65,7 @@ describe('development inspection', () => {
       tools(
         call('write_file', { path: 'passage.md', content: 'First draft.' }),
       ),
-      // The workspace refuses to overwrite a file the turn has not read (AGT-60).
+      // The workspace refuses to overwrite a file the turn has not read (AGT-141).
       tools(
         call('read_file', { path: 'passage.md' }),
         call('write_file', { path: 'passage.md', content: 'Second draft.' }),

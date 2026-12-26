@@ -78,7 +78,7 @@ export class BudgetState {
     );
   }
 
-  /** Makes the next step final (AGT-27, AGT-28). */
+  /** Makes the next step final (AGT-105). */
   finishNext(): void {
     this.forceFinal = true;
   }
@@ -100,7 +100,7 @@ export class BudgetState {
       : undefined;
   }
 
-  /** How many more tool attempts a step may reserve (AGT-12). */
+  /** How many more tool attempts a step may reserve (AGT-93). */
   attemptsLeft(final: boolean): number {
     const ceiling = final
       ? this.limits.maxToolAttempts

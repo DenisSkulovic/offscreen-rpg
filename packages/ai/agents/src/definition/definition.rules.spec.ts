@@ -40,7 +40,7 @@ test('AGT-42 a definition of the documented shape is returned as a normalized co
   assert.notEqual(result.definition.tools[0], value.tools[0]);
 });
 
-test('AGT-42 anything outside the documented shape is refused', () => {
+test('AGT-42 AGT-122 anything outside the documented shape is refused', () => {
   const withoutDigest: Record<string, unknown> = { ...descriptor('read_doc') };
   delete withoutDigest.digest;
   const invalid: unknown[] = [
@@ -81,7 +81,7 @@ test('AGT-42 anything outside the documented shape is refused', () => {
   }
 });
 
-test('AGT-42 duplicate names and a terminal that is not an own write tool have their own codes', () => {
+test('AGT-123 AGT-124 duplicate names and a terminal that is not an own write tool have their own codes', () => {
   assert.equal(
     code({
       ...carried(),
@@ -126,7 +126,7 @@ test('AGT-42 a refusal names where the definition is wrong', () => {
   });
 });
 
-test('AGT-1 a fault that is not a refusal is thrown on', () => {
+test('AGT-42 a fault that is not a refusal is thrown on', () => {
   const broken = new Error('broken');
   const value = Object.defineProperty({}, 'tools', {
     enumerable: true,

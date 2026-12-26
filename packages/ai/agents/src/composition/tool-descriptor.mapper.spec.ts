@@ -36,7 +36,7 @@ const seen = (description: string) =>
     inputSchema: z.toJSONSchema(schema),
   });
 
-test('AGT-40 a descriptor carries name, version, kind, model-visible bytes and the digest of version, kind and what the model sees', () => {
+test('AGT-40 AGT-75 a descriptor carries name, version, kind, model-visible bytes and the digest of version, kind and what the model sees', () => {
   const text = seen('Synthetic base ping, é.');
   assert.deepEqual(
     describe(binding({ description: 'Synthetic base ping, é.' })),
@@ -71,7 +71,7 @@ test('AGT-40 changing the version, the description, the kind or the input schema
   }
 });
 
-test('AGT-40 a binding without a description is seen with an empty one', () => {
+test('AGT-40 AGT-75 a binding without a description is seen with an empty one', () => {
   assert.equal(
     describe(binding({ description: undefined })).bytes,
     Buffer.byteLength(seen('')),

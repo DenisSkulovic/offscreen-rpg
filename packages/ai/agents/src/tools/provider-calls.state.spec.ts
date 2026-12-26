@@ -87,7 +87,7 @@ test('AGT-65 a read reports a denial wherever it occurred, else the thrown or fi
   assert.equal(calls.refusal('write', undefined), undefined);
 });
 
-test('AGT-64 an error is classified by Mastra first and then by the host mapping', () => {
+test('AGT-64 AGT-151 an error is classified by Mastra first and then by the host mapping', () => {
   const calls = new ProviderCallsState(() => denied);
   const error = Object.assign(new Error('x'), { name: 'FileNotFoundError' });
   assert.equal(calls.classify(error)?.code, 'file-not-found');
@@ -95,7 +95,7 @@ test('AGT-64 an error is classified by Mastra first and then by the host mapping
   assert.equal(new ProviderCallsState(undefined).classify({}), undefined);
 });
 
-test('AGT-64 a failure reported in text refuses with its words', () => {
+test('AGT-152 AGT-153 a failure reported in text refuses with its words', () => {
   const calls = new ProviderCallsState(undefined);
   const refuses = (code: string, detail: string) => (error: unknown) =>
     error instanceof LocalToolRefusal &&
@@ -121,7 +121,7 @@ test('AGT-64 a failure reported in text refuses with its words', () => {
   calls.failureInText('write', 'edit_file', 'done');
 });
 
-test('AGT-60 a workspace without a filesystem cannot be tracked', () => {
+test('AGT-143 a workspace without a filesystem cannot be tracked', () => {
   const calls = new ProviderCallsState(undefined);
   assert.throws(
     () => calls.track(createWorkspace(() => createMemoryFilesystem().fs)),

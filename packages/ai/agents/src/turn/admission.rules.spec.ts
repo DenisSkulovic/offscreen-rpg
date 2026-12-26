@@ -1,4 +1,4 @@
-// Specification of turn admission (AGT-1 to AGT-4, AGT-42, AGT-73, AGT-75): what may start a turn
+// Specification of turn admission (AGT-1 to AGT-4, AGT-42, AGT-75, AGT-83 to AGT-85): what may start a turn
 // and what it starts with.
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
@@ -48,7 +48,7 @@ test('AGT-1 AGT-21 an admission holds the definition, the task id, its limits, t
   assert.equal(admitted({}, { caps: { stepBytes: 900 } }).caps.stepBytes, 900);
 });
 
-test('AGT-2 a malformed admission or definition is refused', () => {
+test('AGT-2 AGT-83 AGT-84 a malformed admission or definition is refused', () => {
   for (const scenario of malformedAdmissions()) {
     assert.equal(
       admitRaw(scenario.definition, scenario.admitted),
@@ -58,7 +58,7 @@ test('AGT-2 a malformed admission or definition is refused', () => {
   }
 });
 
-test('AGT-2 a user input that is not text is refused', () => {
+test('AGT-83 a user input that is not text is refused', () => {
   for (const userInput of [7, null]) {
     assert.equal(
       admitRaw(createDefinition(), { ...createAdmitted(), userInput }),
@@ -93,7 +93,7 @@ test('AGT-2 each limit must be given, and is refused below its least value, neve
   }
 });
 
-test('AGT-3 lowered limits that leave no usable turn are refused', () => {
+test('AGT-85 lowered limits that leave no usable turn are refused', () => {
   for (const scenario of unusableAdmissions()) {
     assert.equal(
       admit(scenario.definition, scenario.admitted),
@@ -103,7 +103,7 @@ test('AGT-3 lowered limits that leave no usable turn are refused', () => {
   }
 });
 
-test('AGT-3 the output allowance must be larger than the final reserve by at least one token', () => {
+test('AGT-85 the output allowance must be larger than the final reserve by at least one token', () => {
   assert.equal(admitted({ finalOutputTokens: 1023 }).turnId, 'turn-1');
   assert.equal(
     admit(createDefinition(), createAdmitted({ finalOutputTokens: 1024 })),
@@ -123,7 +123,7 @@ test('AGT-3 definition ceilings lower the admitted step and attempt limits and n
   assert.equal(higher.limits.maxToolAttempts, 3);
 });
 
-test('AGT-3 AGT-81 a tool terminal takes 1 to 3 submission attempts with one ordinary step and attempt more', () => {
+test('AGT-2 AGT-81 AGT-85 a tool terminal takes 1 to 3 submission attempts with one ordinary step and attempt more', () => {
   for (const submissionAttempts of [1, 3]) {
     const exact = {
       submissionAttempts,
@@ -148,7 +148,7 @@ test('AGT-3 AGT-81 a tool terminal takes 1 to 3 submission attempts with one ord
   );
 });
 
-test('AGT-4 an initial context over a cap is a context limit', () => {
+test('AGT-4 AGT-84 an initial context over a cap is a context limit', () => {
   for (const caps of [{ inputBytes: 10 }, { instructionsBytes: 10 }]) {
     assert.equal(
       admit(createDefinition({ caps }), createAdmitted()),
@@ -161,7 +161,7 @@ test('AGT-4 an initial context over a cap is a context limit', () => {
   );
 });
 
-test('AGT-42 AGT-75 a turn admits only a carried definition of the documented shape within the definition caps', () => {
+test('AGT-42 AGT-75 AGT-84 a turn admits only a carried definition of the documented shape within the definition caps', () => {
   const carried = () =>
     createDefinition({ tools: SUBMIT_TOOLS, terminal: 'text' });
   const run = (definition: unknown) => admitRaw(definition, createAdmitted());

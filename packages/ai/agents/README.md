@@ -19,9 +19,9 @@ The files and the services are specified in [REQUIREMENTS.md](REQUIREMENTS.md#fi
 
 **Effect keys.** A turn names the effect of call `n` as `<turnId>:e<n>` and step `n` as `<turnId>:s<n>` (AGT-44). Story Play persists both and parses the ordinal back from the key.
 
-**Token accounting.** Each step observation reports its token usage. The turn sums it and offers each step only the remainder. A count a step does not report is charged as everything the step was offered (AGT-36 to AGT-38).
+**Token accounting.** Each step observation reports its token usage. The turn sums it and offers each step only the remainder. A count a step does not report is charged as everything the step was offered (AGT-36 to AGT-38, AGT-116).
 
-**Mastra bindings.** `bindFileTools` binds `read_file`, `write_file`, `edit_file`, `list_files`, `delete`, `grep` and `move_file` (Agents' own tool on the filesystem's `moveFile`, since Mastra has none); `bindSkillTools` binds `skill` and `skill_read`. Every Workspace must be built with `WORKSPACE_TOOLS_CONFIG`. A per-call filesystem proxy notes entry into any mutating method. With no owner fact, a call that entered none is a known no-effect, and one that entered a mutation is `unknown`. Mastra's own refusal classes map to recoverable codes. Any other error goes through the host's `refusalOf` mapping, given at binding. The proxy also remembers a host refusal that a read swallowed, and the call then returns it (AGT-64, AGT-65). Agents names no host error class (AGT-71).
+**Mastra bindings.** `bindFileTools` binds `read_file`, `write_file`, `edit_file`, `list_files`, `delete`, `grep` and `move_file` (Agents' own tool on the filesystem's `moveFile`, since Mastra has none); `bindSkillTools` binds `skill` and `skill_read`. Every Workspace must be built with `WORKSPACE_TOOLS_CONFIG`. A per-call filesystem proxy notes entry into any mutating method. With no owner fact, a call that entered none is a known no-effect, and one that entered a mutation is `unknown`. Mastra's own refusal classes map to recoverable codes. Any other error goes through the host's `refusalOf` mapping, given at binding. The proxy also remembers a host refusal that a read swallowed, and the call then returns it (AGT-63 to AGT-65, AGT-63 to AGT-154). Agents names no host error class (AGT-71).
 
 ## Consumers
 
@@ -29,13 +29,13 @@ The files and the services are specified in [REQUIREMENTS.md](REQUIREMENTS.md#fi
 | ------------------------------------------------------ | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | [Story Play](../../domain/story-play/README.md) writer | Production source and tests | In `src/writing/`: `createTurnService` and `composeAgent` in `turn/storyteller-turn.service.ts` (the Worker's wiring, `src/story-play-worker.module.ts`, hands in `createTurnService`); `createToolServices` in `turn/workspace/file.tool.ts`; `bindLocalTool` in the tools of `publication/` and `src/library/`; `LocalToolRefusal` in `publication/submit.tool.ts`, `turn/workspace/workspace.rules.ts` (the host's `refusalOf`) and `src/tools/tool-refusal.rules.ts`; `assembleModelContext` and `CONTEXT_CAPS` for the next step's input in `publication/next-input.rules.ts`. Tool terminal `submit` only. From the turn outcome it reads `code`; each step reports its token usage. |
 
-No API, Web or Worker source imports Agents directly; the Worker reaches it through Story Play.
+[Model Execution](../model-execution/README.md) imports types only from `./turn`: the form of a step's request and answer. No API, Web or Worker source imports Agents directly; the Worker reaches it through Story Play.
 
 ## Realization and known gaps
 
-- **Integrated through Story Play.** Story Play runs the turn as Workflow code, covered by Story Play's own suites. This package's tests are provider-free and in-process. Funded execution is not established here; see Story Play and [STATUS](../../../STATUS.md).
-- **Custody is persisted by the consumer.** The Mastra bindings return custody (AGT-62); Story Play's effect records keep the intent digest and tool version, not the raw or effective input digests. That gap is Story Play's.
-- **History compatibility.** Serialized turn data and port order are recorded in Story Play's Workflow history. A change to the context caps, the step request or the outcome changes Story Play's composition digest, which refuses admissions made under the old runtime (AGT-72).
+- **Integrated through Story Play.** Story Play runs the turn inside one Temporal Activity, not as Workflow code, covered by Story Play's own suites. This package's tests are provider-free and in-process. Funded execution is not established here; see Story Play and [STATUS](../../../STATUS.md).
+- **Custody is persisted by the consumer.** The Mastra bindings return custody (AGT-62); Story Play's effect records keep the intent digest and tool version, not the raw input digest or the effective input. What of it is needed is an [open question](REQUIREMENTS.md#open-questions).
+- **Work under way.** An Activity that runs again takes the turn from its first step and finds the recorded model calls by step id and the tool calls by effect key. A change of the step request, the order of port calls or the outcome can so send it astray (AGT-72). Nothing compares the tools of such a run with those admitted; that is a [known defect](../../domain/story-play/REQUIREMENTS.md#defects-to-fix).
 
 ## Build and test
 
@@ -43,4 +43,4 @@ No API, Web or Worker source imports Agents directly; the Worker reaches it thro
 
 Every test titled with statement IDs is a specification test of those statements; tests without IDs are implementation tests.
 
-AGT-45 and AGT-70 to AGT-72 are verified by inspection; AGT-73 by analysis over the limit statements' tests.
+AGT-45, AGT-70 to AGT-72 and AGT-79 are verified by inspection.

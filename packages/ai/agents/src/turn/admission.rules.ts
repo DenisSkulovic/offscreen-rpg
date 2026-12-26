@@ -14,7 +14,7 @@ import type {
 } from './admission.types.js';
 import type { TurnCode } from './outcome.types.js';
 
-// Accepting admitted limits (AGT-2, AGT-3, AGT-73).
+// Accepting admitted limits (AGT-2, AGT-3, AGT-85).
 const NON_NEGATIVE = [
   'deadlineAt',
   'maxToolAttempts',

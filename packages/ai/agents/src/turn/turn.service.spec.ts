@@ -1,5 +1,5 @@
 // Specification of TurnService: the order of a turn, its steps and batches, what each port receives
-// and what every outcome becomes (AGT-1 to AGT-38, AGT-44, AGT-46, AGT-67, AGT-68, AGT-80 to AGT-82).
+// and what every outcome becomes (AGT-1 to AGT-38, AGT-44, AGT-46, AGT-67, AGT-68, AGT-80 to AGT-89, AGT-102 to AGT-116).
 import assert from 'node:assert/strict';
 import { test, vi } from 'vitest';
 import type { JSONValue, ToolResultPart } from 'ai';
@@ -93,7 +93,7 @@ const nothing = {
 
 // ---- Admission ---------------------------------------------------------------------------------
 
-test('AGT-1 AGT-46 a completed turn resolves to the closed outcome', async () => {
+test('AGT-1 AGT-46 AGT-130 a completed turn resolves to the closed outcome', async () => {
   const r = await run({
     generate: [
       proposals([read('c1', 'A'), read('c2', 'B')]),
@@ -111,7 +111,7 @@ test('AGT-1 AGT-46 a completed turn resolves to the closed outcome', async () =>
   assert.deepEqual(portCalls(r), [2, 2]);
 });
 
-test('AGT-2 a malformed admission or definition ends with invalid-admission and calls no port', async () => {
+test('AGT-2 AGT-83 AGT-84 AGT-86 a malformed admission or definition ends with invalid-admission and calls no port', async () => {
   for (const { label, definition, admitted } of malformedAdmissions()) {
     const r = await runRaw(definition, admitted);
     assert.deepEqual(
@@ -123,7 +123,7 @@ test('AGT-2 a malformed admission or definition ends with invalid-admission and 
   }
 });
 
-test('AGT-3 lowered limits that leave no usable turn are invalid-admission before any port call', async () => {
+test('AGT-85 AGT-86 lowered limits that leave no usable turn are invalid-admission before any port call', async () => {
   for (const { label, definition, admitted } of unusableAdmissions()) {
     const r = await runRaw(definition, admitted);
     assert.deepEqual(
@@ -161,7 +161,7 @@ test('AGT-3 definition ceilings lower the admitted limits, never raise them', as
   assert.equal(fewer.log.invoke.length, 0);
 });
 
-test('AGT-4 an initial context over a cap ends with context-limit and calls no port', async () => {
+test('AGT-4 AGT-86 an initial context over a cap ends with context-limit and calls no port', async () => {
   const r = await run({ caps: { inputBytes: 10 } });
   assert.deepEqual(r.outcome, { code: 'context-limit', ...nothing });
   assert.deepEqual(r.log.events, []);
@@ -206,7 +206,7 @@ test('AGT-6 AGT-44 a step request carries exactly the step id, context, offered 
   });
 });
 
-test('AGT-7 each non-answer observation and a throwing port map to their codes', async () => {
+test('AGT-1 AGT-7 AGT-87 AGT-88 AGT-89 each non-answer observation and a throwing port map to their codes', async () => {
   const cases = [
     [{ kind: 'failed', code: 'x' }, 'generation-failed'],
     [{ kind: 'unknown', code: 'x' }, 'generation-unresolved'],
@@ -376,7 +376,7 @@ test('AGT-13 AGT-19 attempts are reserved for the whole batch and never refunded
 
 // ---- Tool calls ----------------------------------------------------------------------------------
 
-test('AGT-14 AGT-44 calls run serially in proposal order with ordinals and effect keys counted across the task', async () => {
+test('AGT-14 AGT-44 AGT-94 calls run serially in proposal order with ordinals and effect keys counted across the task', async () => {
   const r = await run({
     generate: [
       proposals([read('c1', 'A'), read('c2', 'B')]),
@@ -439,7 +439,7 @@ test('AGT-14 a call starts only after the call before it has resolved', async ()
   assert.deepEqual(order, ['start c1', 'end c1', 'start c2', 'end c2']);
 });
 
-test('AGT-15 ok and recoverable results continue as one tool message in proposal order', async () => {
+test('AGT-15 AGT-96 ok and recoverable results continue as one tool message in proposal order', async () => {
   const step = proposals([read('c1', 'A'), read('c2', 'B')]);
   const r = await run({
     generate: [step, answer('done')],
@@ -474,7 +474,7 @@ test('AGT-15 ok and recoverable results continue as one tool message in proposal
   ]);
 });
 
-test('AGT-16 AGT-35 a stopping tool outcome ends the turn with its code and runs no later call', async () => {
+test('AGT-5 AGT-16 a stopping tool outcome ends the turn with its code and runs no later call', async () => {
   const cases = [
     [{ kind: 'denied', code: 'x', effect: 'none' }, 'effect-denied'],
     [{ kind: 'failed', code: 'x', effect: 'none' }, 'effect-failed'],
@@ -516,7 +516,7 @@ test('AGT-17 AGT-20 an ok output that is not JSON or over a result limit ends wi
   assert.equal(notJson.outcome.code, 'effect-failed');
 });
 
-test('AGT-18 a throwing tool port is an unknown outcome with recover:<effectKey>', async () => {
+test('AGT-1 AGT-18 a throwing tool port is an unknown outcome with recover:<effectKey>', async () => {
   const r = await run({
     generate: [proposals([read('c1')])],
     invoke: [
@@ -578,7 +578,7 @@ test('AGT-20 applied effects and unresolved references are listed', async () => 
 
 // ---- Model context -------------------------------------------------------------------------------
 
-test('AGT-21 each step sees the instructions, one user message holding the input as written, then everything accepted, in order', async () => {
+test('AGT-21 AGT-102 each step sees the instructions, one user message holding the input as written, then everything accepted, in order', async () => {
   const s1 = proposals([read('c1')]);
   const s2 = proposals([read('c2')]);
   const r = await run({
@@ -609,7 +609,7 @@ test('AGT-22 a response that does not carry exactly the proposed calls ends the 
   assert.deepEqual(portCalls(r), [1, 0]);
 });
 
-test('AGT-22 a text answer that joins the context must be an assistant text message', async () => {
+test('AGT-103 a text answer that joins the context must be an assistant text message', async () => {
   const r = await run({
     terminal: 'object',
     generate: [
@@ -679,7 +679,7 @@ test('AGT-26 the text terminal completes on non-empty text', async () => {
   assert.deepEqual(portCalls(r), [1, 0]);
 });
 
-test('AGT-27 the object terminal completes on an object in the final step; earlier text joins the context and forces it', async () => {
+test('AGT-27 AGT-105 the object terminal completes on an object in the final step; earlier text joins the context and forces it', async () => {
   const draft = answer('Alpha is the label.');
   const r = await run({
     terminal: 'object',
@@ -700,7 +700,7 @@ const SUBMITTING = {
   terminal: { tool: 'submit' },
 } as const;
 
-test('AGT-28 the tool terminal completes on an ok submission; nothing more runs', async () => {
+test('AGT-28 AGT-105 the tool terminal completes on an ok submission; nothing more runs', async () => {
   const r = await run({
     ...SUBMITTING,
     admitted: { submissionAttempts: 1 },
@@ -771,7 +771,7 @@ test('AGT-14 AGT-29 the other calls run first and the submission last, whatever 
   assert.deepEqual(r.outcome.notInvoked, []);
 });
 
-test('AGT-29 a failed call keeps the submission from running and is named; results stay in proposal order', async () => {
+test('AGT-15 AGT-107 a failed call keeps the submission from running and is named; results stay in proposal order', async () => {
   const r = await oneSubmission(
     [
       proposals([call('c1', 'submit'), read('c2')]),
@@ -788,7 +788,7 @@ test('AGT-29 a failed call keeps the submission from running and is named; resul
   assert.equal(at(results, 1).code, 'not-found');
 });
 
-test('AGT-29 two submissions in one reply are both refused in words while the other calls run', async () => {
+test('AGT-108 two submissions in one reply are both refused in words while the other calls run', async () => {
   const r = await oneSubmission(
     [
       proposals([call('c1', 'submit'), read('c2'), call('c3', 'submit')]),
@@ -803,7 +803,7 @@ test('AGT-29 two submissions in one reply are both refused in words while the ot
   assert.match(errorValue(at(results, 2)).detail, /one submission/);
 });
 
-test('AGT-19 AGT-29 a stopping call leaves the later calls and the submission listed in order', async () => {
+test('AGT-16 AGT-19 a stopping call leaves the later calls and the submission listed in order', async () => {
   const r = await oneSubmission(
     [proposals([call('c1', 'submit'), read('c2'), read('c3')])],
     [{ kind: 'denied', code: 'x', effect: 'none' }],
@@ -812,7 +812,7 @@ test('AGT-19 AGT-29 a stopping call leaves the later calls and the submission li
   assert.deepEqual(r.outcome.notInvoked, ['turn-1:e0', 'turn-1:e2']);
 });
 
-test('AGT-30 an answer of the wrong form ends with invalid-answer; a final-step proposal with invalid-proposal', async () => {
+test('AGT-9 AGT-30 an answer of the wrong form ends with invalid-answer; a final-step proposal with invalid-proposal', async () => {
   const bare = { kind: 'answer', responseMessages: [] } as const;
   const cases: Setup[] = [
     { generate: [answer('')] },
@@ -846,7 +846,7 @@ test('AGT-30 an answer of the wrong form ends with invalid-answer; a final-step 
   assert.equal(proposal.log.invoke.length, 0);
 });
 
-test('AGT-31 a final step carries the instructions followed by the instruction to finish', async () => {
+test('AGT-113 a final step carries the instructions followed by the instruction to finish', async () => {
   const r = await run({
     admitted: { maxSteps: 1 },
     generate: [answer('done')],
@@ -857,12 +857,12 @@ test('AGT-31 a final step carries the instructions followed by the instruction t
   assert.ok(only.instructions.startsWith('You are a bounded research agent.'));
 });
 
-test('AGT-31 the time left is read from the clock port', async () => {
+test('AGT-109 the time left is read from the clock port', async () => {
   const r = await run({ now: DEADLINE - 1000, generate: [answer('done')] });
   assert.equal(at(r.log.generate, 0).finalOnly, true);
 });
 
-test('AGT-31 AGT-33 a tool terminal has one final step per reserved submission, then ends with step-limit', async () => {
+test('AGT-8 AGT-31 AGT-33 a tool terminal has one final step per reserved submission, then ends with step-limit', async () => {
   const refused: ToolOutcome = { kind: 'recoverable', code: 'too-short' };
   const r = await run({
     ...SUBMITTING,
@@ -918,7 +918,7 @@ test('AGT-32 cancellation is checked before each step, each call and each answer
   assert.equal(lateAnswer.outcome.answer, undefined);
 });
 
-test('AGT-32 the deadline is checked before each step, each call and each answer', async () => {
+test('AGT-115 the deadline is checked before each step, each call and each answer', async () => {
   const past = await run({ now: DEADLINE });
   assert.equal(past.outcome.code, 'deadline');
   assert.equal(past.log.generate.length, 0);
@@ -1012,7 +1012,7 @@ test('AGT-68 the same inputs and port results give the same port calls and outco
   assert.deepEqual(a.log, b.log);
 });
 
-test('AGT-82 a batch over the per-step limit runs nothing, names the limit and the turn goes on', async () => {
+test('AGT-12 a batch over the per-step limit runs nothing, names the limit and the turn goes on', async () => {
   const r = await run({
     generate: [
       proposals([read('c1'), read('c2'), read('c3')]),
@@ -1065,7 +1065,7 @@ async function refusals(script: Script, setup: Setup = {}) {
   return { told, outcome };
 }
 
-test('AGT-80 AGT-82 each call of an oversized batch is told to the port', async () => {
+test('AGT-12 AGT-80 each call of an oversized batch is told to the port', async () => {
   const r = await refusals({
     generate: [
       proposals([read('c1'), read('c2'), read('c3')]),
@@ -1079,7 +1079,7 @@ test('AGT-80 AGT-82 each call of an oversized batch is told to the port', async 
   assert.equal(r.outcome.code, 'ok');
 });
 
-test('AGT-80 each call refused without being invoked is told to the port, whose throw changes nothing', async () => {
+test('AGT-80 AGT-108 each call refused without being invoked is told to the port, whose throw changes nothing', async () => {
   const r = await refusals(
     {
       generate: [
@@ -1115,7 +1115,7 @@ test('AGT-80 a call over the attempt limit is told with the ordinal it would hav
   ]);
 });
 
-test('AGT-80 a submission held back by a failed call is told with the ordinal of its place', async () => {
+test('AGT-80 AGT-107 a submission held back by a failed call is told with the ordinal of its place', async () => {
   const r = await refusals(
     {
       generate: [
@@ -1130,7 +1130,7 @@ test('AGT-80 a submission held back by a failed call is told with the ordinal of
   assert.equal(r.outcome.code, 'ok');
 });
 
-test('AGT-1 a turn writes no prompt, answer or tool text to the console', async () => {
+test('AGT-155 a turn writes no prompt, answer or tool text to the console', async () => {
   const written = (
     ['debug', 'error', 'info', 'log', 'trace', 'warn'] as const
   ).map((level) =>

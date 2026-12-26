@@ -34,7 +34,7 @@ function agent(names: readonly string[]) {
   return { bindings, ran };
 }
 
-test('AGT-43 the bindings give schema-only definitions for exactly the requested names', () => {
+test('AGT-43 AGT-125 the bindings give schema-only definitions for exactly the requested names', () => {
   const { bindings } = agent(['ping', 'other']);
   assert.deepEqual(bindings.names, ['ping', 'other']);
   const tools = bindings.toolsFor(['ping']);
@@ -44,7 +44,7 @@ test('AGT-43 the bindings give schema-only definitions for exactly the requested
   assert.deepEqual(bindings.toolsFor([]), {});
 });
 
-test('AGT-43 a name not composed gives no definition and runs nothing, also an inherited name', async () => {
+test('AGT-126 AGT-127 a name not composed gives no definition and runs nothing, also an inherited name', async () => {
   const { bindings, ran } = agent(['ping']);
   for (const name of [
     'cat_g01_t01_v1',

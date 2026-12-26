@@ -1,4 +1,4 @@
-// Specification of the tool message of one batch (AGT-15).
+// Specification of the tool message of one batch (AGT-15, AGT-96).
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { read } from '../../test/fixtures/turn.js';
@@ -25,7 +25,7 @@ function refused(code: string, detail?: string): unknown {
   return part.output.value;
 }
 
-test('AGT-15 a batch becomes one tool message with a result per call in proposal order', () => {
+test('AGT-15 AGT-96 a batch becomes one tool message with a result per call in proposal order', () => {
   const message = toolResultMessage(
     [read('c1'), read('c2')],
     [
@@ -53,7 +53,7 @@ test('AGT-15 a batch becomes one tool message with a result per call in proposal
   });
 });
 
-test('AGT-15 a refusal Agents itself gives says what to do', () => {
+test('AGT-96 a refusal Agents itself gives says what to do', () => {
   const codes = [
     'invalid-input',
     'input-too-large',
@@ -79,7 +79,7 @@ test('AGT-15 a refusal Agents itself gives says what to do', () => {
   }
 });
 
-test("AGT-15 a consumer's own code keeps its code and detail and gets no sentence", () => {
+test("AGT-96 a consumer's own code keeps its code and detail and gets no sentence", () => {
   assert.deepEqual(refused('too-short', 'one more line'), {
     code: 'too-short',
     detail: 'one more line',

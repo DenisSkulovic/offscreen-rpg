@@ -24,13 +24,13 @@ test('AGT-64 each of Mastra’s refusals is recoverable with its code, matched b
   }
 });
 
-test('AGT-64 PermissionError is failed permission-error, never denied', () => {
+test('AGT-150 PermissionError is failed permission-error, never denied', () => {
   const refusal = mastraRefusal(named('PermissionError'));
   assert.equal(refusal?.refusal, 'failed');
   assert.equal(refusal.code, 'permission-error');
 });
 
-test('AGT-64 AGT-71 no other error is one of Mastra’s refusals', () => {
+test('AGT-71 AGT-151 no other error is one of Mastra’s refusals', () => {
   for (const error of [
     named('FilesystemError'),
     named('Error'),

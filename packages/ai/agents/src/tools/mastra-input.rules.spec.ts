@@ -19,7 +19,7 @@ const spec = {
 const sha = (text: string) => createHash('sha256').update(text).digest('hex');
 const check = (raw: unknown) => checkInput(spec, raw, ctx());
 
-test('AGT-62 a checked input carries the effective input and custody over the canonical raw input', () => {
+test('AGT-62 AGT-147 a checked input carries the effective input and custody over the canonical raw input', () => {
   const checked = check({ path: 'é' });
   assert.ok(!('outcome' in checked));
   assert.deepEqual(checked.effective, { path: 'é', lines: true });
@@ -39,7 +39,7 @@ test('AGT-62 a checked input carries the effective input and custody over the ca
   assert.equal(reordered.intentSha256, ordered.intentSha256);
 });
 
-test('AGT-61 AGT-62 an undeclared key or a value the schema rejects is refused with custody and no effective input', () => {
+test('AGT-48 AGT-61 AGT-62 an undeclared key or a value the schema rejects is refused with custody and no effective input', () => {
   for (const [raw, detail] of [
     [{ extra: 1, path: 'a' }, 'unknown-key'],
     [{ path: 5 }, 'path:invalid_type'],

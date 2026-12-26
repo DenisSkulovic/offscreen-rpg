@@ -18,7 +18,7 @@ const toolCallPart = (c: ProposedCall, extra: object = {}) => ({
 const accept = (messages: unknown, calls: readonly ProposedCall[] = [c1]) =>
   acceptResponse(messages, calls, CONTEXT_CAPS);
 
-test('AGT-22 a response whose messages do not carry exactly the proposed calls is incompatible', () => {
+test('AGT-22 AGT-103 a response whose messages do not carry exactly the proposed calls is incompatible', () => {
   const bad: unknown[] = [
     assistant('I will read.'), // no tool-call part
     assistant([toolCallPart({ ...c1, toolCallId: 'other' })]),
@@ -48,7 +48,7 @@ test('AGT-22 the calls must stand in the order they were proposed', () => {
   assert.equal(accept(assistant(content), [c1, c2]), 'incompatible');
 });
 
-test('AGT-22 text beside the calls is allowed and the accepted messages are a copy', () => {
+test('AGT-103 text beside the calls is allowed and the accepted messages are a copy', () => {
   const messages = assistant([
     { type: 'text', text: 'Reading.' },
     toolCallPart(c1, { providerExecuted: false }),
@@ -72,7 +72,7 @@ test('AGT-22 an input with the same keys in another order is the same call', () 
   assert.ok(Array.isArray(accept(assistant(content), [two])));
 });
 
-test('AGT-23 only the empty OpenRouter reasoning marker is carried, unchanged; other provider state is refused', () => {
+test('AGT-23 AGT-104 only the empty OpenRouter reasoning marker is carried, unchanged; other provider state is refused', () => {
   const marker = { openrouter: { reasoning_details: [] } };
   const withMarker = assistant([toolCallPart(c1, { providerOptions: marker })]);
   assert.deepEqual(accept(withMarker), withMarker);

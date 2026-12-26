@@ -70,7 +70,7 @@ export type ToolInvocation = Readonly<{
 export interface TurnPorts {
   generateStep(request: StepRequest): Promise<StepObservation>;
   invokeTool(call: ToolInvocation): Promise<ToolOutcome>;
-  /** Told of each call refused without being invoked (AGT-80, AGT-82); it changes nothing. */
+  /** Told of each call refused without being invoked (AGT-80); it changes nothing. */
   callRefused?(refused: {
     readonly ordinal: number;
     readonly toolName: string;
