@@ -160,3 +160,32 @@ it('SP-249 a copy that is refused while the other commits leaves the record to t
   assert.deepEqual(await replayed(), { kind: 'ok', output: 'written' });
   assert.equal((await late).kind, 'ok');
 });
+
+it('SP-249 a committed copy that records after a refused one puts its result on the record', async () => {
+  const attempt = await admitted();
+  const refused = await copy(attempt, 'write', () =>
+    Promise.resolve({
+      outcome: { kind: 'recoverable', code: 'invalid-proposal' },
+      disposition: { kind: 'known-no-effect' },
+    }),
+  );
+  let release = (): void => undefined;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  // As a submission: its commit makes no record of its own.
+  const committing = await copy(attempt, 'write', async () => {
+    await gate;
+    return {
+      outcome: { kind: 'ok', output: 'sealed' },
+      disposition: { kind: 'known-applied', receiptRef: 'k' },
+    };
+  });
+  const sealed = committing();
+  await refused();
+  release();
+
+  assert.deepEqual(await sealed, { kind: 'ok', output: 'sealed' });
+  const replayed = await copy(attempt, 'write', answering('never run'));
+  assert.deepEqual(await replayed(), { kind: 'ok', output: 'sealed' });
+});
