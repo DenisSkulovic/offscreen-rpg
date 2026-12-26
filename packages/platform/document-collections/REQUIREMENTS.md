@@ -25,7 +25,7 @@ Consumers: `@offscreen/stories` (managed creation, adoption), `@offscreen/story-
   For: [authorization](../../../docs/system/identity-and-access.md#authorization), [no private content in ordinary telemetry](../../../docs/system/privacy-and-data-lifecycle.md#invariants), [who sees a story](../../../docs/product/policies/privacy-and-data.md#who-sees-a-story), [Stories Web](../../web/stories/REQUIREMENTS.md) (STW-44).
 - **DC-P6** **A story's Library changes only with its story.** Only the story itself can change its Library, together with the passage that it publishes. Nobody can open, share or edit it as if it were a collection of their own.
   For: [publication](../../../docs/product/storyteller/library-and-workbench.md#publication), [the workspace is never the story](../../../docs/product/storyteller/library-and-workbench.md#invariants), [Stories](../../domain/stories/REQUIREMENTS.md) (STY-13), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-81).
-- **DC-P7** **What a story took in, it keeps.** A story can take in a collection that the person may use at that moment, as it then is. From then on the story reads exactly that, whatever is later changed, taken away or put out of use, and it gets no right to the collection itself.
+- **DC-P7** **What a story took in, it keeps.** A story can take in a collection that the person may use at that moment, as it then is. From then on the story reads exactly that, whatever is later changed, taken away or put out of use, unless the law or safety requires it to go, and it gets no right to the collection itself.
   For: [adopted sources](../../../docs/system/identity-and-access.md#adopted-sources), [what a story is stays fixed](../../../docs/product/story/configuration.md#changing-the-configuration), [Stories](../../domain/stories/REQUIREMENTS.md) (STY-16, STY-19).
 - **DC-P8** **What is there can be found.** A person finds the collections that a story of theirs may use. The Storyteller finds documents by name or by their words, and learns which document it is and where the words stand. A search that could not look everywhere says so.
   For: [working from the story's sources](../../../docs/product/storyteller/memory-and-research.md#working-from-the-storys-sources), [beginning](../../../docs/product/experience/story-creation.md#beginning), [Story Play](../../domain/story-play/REQUIREMENTS.md) (SP-54, SP-56), [Stories Web](../../web/stories/REQUIREMENTS.md) (STW-44).
@@ -293,8 +293,10 @@ None: the package reads no setting; its database arrives with each call.
   Without it, the erased words would still be read in another document or version. (for DC-P11)
 - **DC-139** After an erasure every other version stays readable byte for byte, also one stored as a difference from the erased body. (not built) (for DC-P1, DC-P11)
 - **DC-140** If an erasure cannot complete, it changes nothing and can be repeated. (not built) (for DC-P3, DC-P11)
-- **DC-162** When a collection is erased, none of its texts, titles, paths and labels, of any edition, is kept, nor who its members were; only an edition that a remaining story uses is kept, whole. (not built)
-  Without it, a person's Library would outlive their deleted account, or a story would lose what it took in. (for DC-P7, DC-P11)
+- **DC-162** When a collection is erased, none of its texts, titles, paths and labels, of any edition, is kept, nor who its members were; only an edition that a remaining story uses is kept, whole, except for DC-169. (not built)
+  Without it, a Library would outlive its account, or a story lose what it took in. (for DC-P7, DC-P11)
+- **DC-169** A text that has to go because of the law or for safety is erased from every collection that holds it, also from copies, Libraries and editions that other people's stories use. (not built)
+  Without it, a text that nobody may keep would live on in other stories. (for DC-P11)
 - **DC-166** What was erased does not come back: no repeated operation, no restored document (DC-26) and no later edition takes it over from an earlier one. (not built)
   Without it, an erased text would return with the next restored document. (for DC-P11)
 
@@ -324,7 +326,7 @@ A statement no row names holds for the package as a whole.
 | `MemberReadingService`     | What a member may see now: the current edition, documents, history and previews       | DC-11, DC-29, DC-46, DC-92, DC-164                                                 | `DocumentTextService`                        | A consumer's reads of a pinned edition |
 | `SearchService`            | Ranked search, in a transaction it opens or the caller's                              | DC-50 to DC-53, DC-59, DC-114, DC-115                                              | `SnapshotService`, `DocumentTextService`     | Exact text search                      |
 | `GrepService`              | Exact text search, with its bounded matchers and the one cap on workers per process   | DC-54 to DC-56, DC-137                                                             | `DocumentTextService`                        | Ranking                                |
-| `DocumentTextService`      | Stores, reads and indexes the texts of documents                                      | DC-66, DC-76, DC-138 to DC-140, DC-142, DC-145, DC-162, DC-166                     | none                                         | Deciding who may read                  |
+| `DocumentTextService`      | Stores, reads and indexes the texts of documents                                      | DC-66, DC-76, DC-138 to DC-140, DC-142, DC-145, DC-162, DC-166, DC-169             | none                                         | Deciding who may read                  |
 | `SnapshotService`          | One repeatable-read transaction for a read, tried again once when it cannot serialize | DC-77                                                                              | none                                         | What is read in it                     |
 
 ## Files
@@ -496,7 +498,7 @@ The columns are in [the table declarations](src/db/index.ts); the migrations are
   Without it, a hit could vanish because somebody saved a change during the search. (for DC-P2, DC-P8)
 - **DC-78** A search or grep that could not examine its whole scope says `incomplete`, and what it still returns is admitted, named, ordered and continued as in a complete one.
   A limit the caller chose is not incompleteness. (for DC-P8, DC-P10)
-- **DC-79** A committed adoption reads its exact edition for good, whatever is later edited, revoked, hidden or retired at the source. (for DC-P7)
+- **DC-79** A committed adoption reads its exact edition for good, whatever is later edited, revoked, hidden or retired at the source, unless it had to go for the law or for safety (DC-169). (for DC-P7)
 - **DC-148** A retirement or revocation either precedes the admission of an adoption or follows the consumer's commit.
   Without it, a story could take in material after the right to it had ended. (for DC-P5, DC-P7)
 - **DC-80** A write is reported only after it commits; a caller who does not know whether it did repeats the operation id and receives the committed outcome or a first execution, never a second edition. (for DC-P4)
@@ -549,18 +551,18 @@ The columns are in [the table declarations](src/db/index.ts); the migrations are
 
 ## Concerns
 
-| Concern                   | Answer                                                                                                     |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Authorization             | DC-5, DC-46, DC-47, DC-73, DC-74, DC-143, DC-144                                                           |
-| Untrusted input           | DC-2, DC-17, DC-53, DC-55, DC-56, DC-113, DC-115, DC-120, DC-129, DC-136, DC-149, DC-165                   |
-| Secrets and personal data | DC-72, DC-83, DC-159                                                                                       |
-| Concurrent calls          | DC-23, DC-75, DC-77, DC-101, DC-148                                                                        |
-| Repetition and retry      | DC-30, DC-31, DC-80, DC-105, DC-161                                                                        |
-| A dependency fails        | DC-47, DC-76, DC-80, DC-81, DC-152                                                                         |
-| Atomicity                 | DC-20, DC-32, DC-34, DC-122                                                                                |
-| Retention and erasure     | DC-66, DC-70, DC-138 to DC-140, DC-154, DC-162, DC-166, DC-168 and the [open questions](#open-questions)   |
-| Telemetry                 | None: the package logs nothing. A bounded answer says so (DC-78), and the database package traces queries. |
-| Paid or external calls    | None: it calls only its database, and its own worker threads.                                              |
+| Concern                   | Answer                                                                                                           |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Authorization             | DC-5, DC-46, DC-47, DC-73, DC-74, DC-143, DC-144                                                                 |
+| Untrusted input           | DC-2, DC-17, DC-53, DC-55, DC-56, DC-113, DC-115, DC-120, DC-129, DC-136, DC-149, DC-165                         |
+| Secrets and personal data | DC-72, DC-83, DC-159                                                                                             |
+| Concurrent calls          | DC-23, DC-75, DC-77, DC-101, DC-148                                                                              |
+| Repetition and retry      | DC-30, DC-31, DC-80, DC-105, DC-161                                                                              |
+| A dependency fails        | DC-47, DC-76, DC-80, DC-81, DC-152                                                                               |
+| Atomicity                 | DC-20, DC-32, DC-34, DC-122                                                                                      |
+| Retention and erasure     | DC-66, DC-70, DC-138 to DC-140, DC-154, DC-162, DC-166, DC-168, DC-169 and the [open questions](#open-questions) |
+| Telemetry                 | None: the package logs nothing. A bounded answer says so (DC-78), and the database package traces queries.       |
+| Paid or external calls    | None: it calls only its database, and its own worker threads.                                                    |
 
 ## Not required
 
@@ -587,7 +589,7 @@ Here a page above this set, or a promise of it, says one thing and the build doe
 
 ### Questions for the owner
 
-- **Needs clarification:** when a text has to go because of the law or for safety, does it also go from copies in other collections, and from the Libraries and sources of other people's stories? An ordinary withdrawal leaves them as they are (DC-79). Recommended: yes, and those stories say that a source was removed; passages that are already written stay. Decides: the owner. Waits: DC-79, DC-138, DC-162.
+No question about a person, money or the product was found that a product page does not answer.
 
 Who may ask for an erasure, and how the request is checked, is open [for the whole system](../../../docs/system/privacy-and-data-lifecycle.md#not-required). Until that is decided, nobody may invoke one.
 
